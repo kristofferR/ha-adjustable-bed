@@ -160,7 +160,7 @@ def test_alarm_reply_at_seven_byte_boundary(header):
 
 def test_cb24_header_and_ed_massage():
     decoder = codec.MovitaReplyDecoder()
-    assert decoder.receive(bytes.fromhex("a50b0e")) == codec.MovitaMassage(0xA5, 11, 14)
+    assert decoder.receive(bytes.fromhex("a50b0e")) is None
     assert decoder.receive(bytes.fromhex("edfe16000000000006000000000032")) == codec.MovitaMassage(
         2, 3, 3
     )

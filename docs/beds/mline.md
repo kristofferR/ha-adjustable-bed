@@ -298,8 +298,9 @@ integration. The ACK is sent only when you call `history_ack`.
 Choose **Sinca Comfort Bed app** and your receiver. Setup can suggest a receiver
 from the Bluetooth name and manufacturer data. A name containing OKIN selects
 extended commands. SMART selects the smart receiver, with its BCD clock when
-company 89 has a five-byte payload beginning with 5. SLEEP or an empty name
-uses the Sleep defaults. An unclassified name uses the basic command route.
+company 89 has a five-byte payload ending in 5. A bed saved as SMART by an older
+version gets that clock too. SLEEP or an empty name uses the Sleep defaults. An
+unclassified name uses the basic command route.
 An advertised write service plus an admitted name can suggest the app during setup.
 Both advertised services are shared. Choose the app you use when setting up the bed.
 

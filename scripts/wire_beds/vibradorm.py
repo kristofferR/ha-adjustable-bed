@@ -2,7 +2,7 @@
 
 Sources are de.fuse.lattoflex.lattoflex 1.3.1 (11) final E04–E14,
 de.vibradorm.diamant 0.3 (3) repair 002 and de.vibradorm.werkmeister 0.2
-(2) repair 001. The generic two-motor route uses docs/beds/vibradorm.md
+(2) repair 001, and de.vibradorm.riposa 1.5 (16) with its scoped recheck. The generic two-motor route uses docs/beds/vibradorm.md
 and the legacy literals in tests/vibradorm_vectors.py. The GATT inventory,
 identity, memory contents, travel, reply latency and link loss are synthetic.
 """
@@ -31,6 +31,7 @@ _READS = {
 }
 _READ_ORDER = tuple(_READS)
 _SLOTS = (0x0E, 0x0F, 0x0C, 0x1A, 0x1B, 0x1C)
+_MANAGEMENT = "00001533" + _VENDOR
 
 
 class Lattoflex:
@@ -377,6 +378,139 @@ class Remote(_Buttons):
         return None
 
 
+class Riposa(_Buttons):
+    """riposa remote P1: type 6, or type 7 with a feet motor and a light.
+
+    The app shows no position. Its only answer while in use is the sync status.
+    """
+
+    loss_deadline_ms = 207  # The app's gap before a press, its 7 ms write, then the gap before the refresh.
+    _levels = (0x00, 0x20, 0x40, 0x60, 0x80, 0xA0, 0xC0, 0xE0, 0xFA)
+
+    def __init__(self, control: str) -> None:
+        super().__init__()
+        self.four_motors = control == "7"
+        self._info = 0
+        self._sync = False
+        self._pending: int | None = None
+        self._lost = False
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "disconnect":
+            self._lost = self.held in (b"\x00\x0b", b"\x80\x0b")
+            self.subscribed = False
+            self.held = self._pending = None
+            self.toggle = 0
+        elif action == "before":
+            self.boundary()
+            if self._info or self._pending is not None:
+                raise ValueError("Unfinished information or sync exchange")
+        elif action == "subscribe" and uuid == _RESPONSE:
+            self.subscribed = True
+        elif not self.subscribed:
+            raise ValueError("The app enables responses before anything else")
+        elif action == "read":
+            self.boundary()
+            if uuid != _READ_ORDER[2 + self._info]:
+                raise ValueError("Out-of-order information read")
+            self._info = (self._info + 1) % 3
+            return _READS[uuid]
+        elif action != "write" or uuid != _CBI:
+            raise ValueError("Wrong app operation or endpoint")
+        elif data == b"\x00\xff":
+            self.release()
+            self._pending = None
+        elif self.releases or self.held:
+            if data != self.held:
+                raise ValueError("Missing app release or changed held packet")
+        else:
+            self._command(data, notify)
+        return b""
+
+    def _command(self, data: bytes, notify: Notify) -> None:
+        high, opcode = data[:2]
+        if self.stores == 4:
+            if len(data) != 2 or high != 0 or opcode not in _SLOTS[:4]:
+                raise ValueError("A save ends in one of the app's four memories, without toggle")
+            self.store(opcode)
+            self.toggle ^= 0x80
+        elif opcode == 0x11 and self.four_motors:
+            if len(data) != 4 or data[2] not in self._levels or data[3] > 60 or high & 0x7F:
+                raise ValueError("Invalid light level or timer")
+            # The light button flips the bit first; every light frame flips it twice.
+            self.toggle = high
+        elif high != self.toggle:
+            raise ValueError(f"Wrong toggle bit {data.hex()}")
+        elif self._pending is not None:
+            if len(data) != 2 or opcode != self._pending:
+                raise ValueError("Wrong sync action for the last status")
+            self._sync = opcode == 0x18
+            self._pending = None
+            self.held = data
+            self.toggle ^= 0x80
+        elif data[1:] == b"\x3d\x3f":
+            self._pending = 0x19 if self._sync else 0x18
+            self.toggle ^= 0x80
+            notify(_RESPONSE, bytes.fromhex("203f40" if self._sync else "3f0000"))
+        elif len(data) == 2 and opcode == 0x0D:
+            self.store(opcode)
+            self.toggle ^= 0x80
+        elif len(data) == 2 and not self.stores and (
+            opcode in (0x00, 0x02, 0x03, 0x08, 0x09, 0x0A, 0x0B, 0x10, *_SLOTS)
+            or self.four_motors and opcode in (0x04, 0x05)
+        ):
+            self.held = data
+            self.toggle ^= 0x80
+        else:
+            raise ValueError(f"Not a command of this remote {data.hex()}")
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            self._lost and declared and name == "fault:link_loss"
+            and (error, detail) == ("ConnectionError", "Not connected")
+        ):
+            return "The link dropped while a motor was held, before its next refresh and release."
+        if detail == "Confirm this action before sending it.":
+            return "Saving over a memory needs a confirmation."
+        if declared or error != "ValueError":
+            return None
+        if name in _ZONE_KEYS:
+            return "The app has no massage controls."
+        if self.four_motors:
+            return None
+        if name in ("feet_up", "feet_down") and detail == "This bed model does not offer that control":
+            return "The first remote has no feet motor."
+        if name in ("lights_toggle", "lights_on", "lights_off") and detail == (
+            "This bed model has no floor light"
+        ):
+            return "The first remote has no light."
+        return None
+
+
+def _riposa(control: str) -> Recipe:
+    extra = {"save:refused": method("program_memory", 1)}
+    for slot in range(1, 5):
+        extra[f"save:{slot}"] = method("program_memory_confirmed", slot)
+        extra[f"recall:{slot}"] = method("hold_control", f"memory_{slot}", 100)
+    for key in ("anti_snore", "zero_g", "all_up", "all_down"):
+        extra[f"held:{key}"] = method("hold_control", key, 100)
+    # The vector's 250 ms hold, then the opposite direction from the other phase.
+    extra["held:back_up"] = method("hold_control", "back_up", 250)
+    extra["held:back_down"] = method("hold_control", "back_down", 100)
+    extra["sync:again"] = method("hold_control", "sync", 350)
+    if control == "7":
+        for minutes in (0, 1, 60):
+            timer = f"{minutes} min" if minutes else "Off"
+            extra[f"light:{minutes}:timer"] = method("set_light_timer", timer)
+            for level in range(1, 9):
+                extra[f"light:{minutes}:{level}"] = method("set_light_level", level)
+            extra[f"light:{minutes}:off"] = method("lights_off")
+            extra[f"light:{minutes}:on"] = method("lights_on")
+    extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
+    extra["sync:reconnect"] = method("hold_control", "sync", 350)
+    return Recipe(Riposa(control), renew=(1200, 800), loss_after_ms=135, extra=extra)
+
+
 def _lattoflex() -> Recipe:
     return Recipe(
         Lattoflex(),
@@ -503,6 +637,18 @@ def build(route: Route) -> Recipe | None:
                 "has_massage",
             )
         )
+        if profile == "riposa":
+            if (
+                isinstance(control, str)
+                and (control, flags)
+                in (("6", (False,) * 5), ("7", (False, True, False, False, False)))
+                and "write-without-response" in props.get(_CBI, ())
+                and {_CBI, _RESPONSE} <= channels
+                and _MANAGEMENT in services.get("00001527" + _VENDOR, ())
+                and set(_READ_ORDER[2:]) <= set(services.get("0000180a" + _STANDARD, ()))
+            ):
+                return _riposa(control)
+            return None
         if not isinstance(control, str) or (profile, control, flags) not in (
             ("caresse", "2", (False, False, False, False, False)),
             ("caresse", "6", (True, True, True, True, True)),

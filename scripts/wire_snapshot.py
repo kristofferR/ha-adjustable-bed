@@ -156,7 +156,8 @@ Schema 4 adds these replay inputs and outputs:
   a proxy backend alone or a BlueZ adapter with explicit endpoints.
   An adapter or proxy sighting remains queryable by address after startup.
   A service_info scanner with manufacturer_data (decimal company IDs to hex)
-  also keeps that sighting available for actions on the same device.
+  or service_data (UUIDs to hex) also keeps that sighting available for
+  actions on the same device.
   scanner.name is its optional BLE name, setup.advertisement_hex the raw packet.
   setup.environment can override device and coordinator names, motor count,
   entry state and queue occupancy. ``disable_angle_sensing`` defaults to true.
@@ -1034,7 +1035,9 @@ def plan_commands(
                 sleep_timer=20, reference_time=wall,
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
-    if controller._coordinator.bed_type in {"adjustable_lift_bed", "ergobed", "moodbase", "vivasleep"} and controller.alarm_capability:
+    if controller._coordinator.bed_type in {
+        "adjustable_lift_bed", "ergobed", "hollywood_dreams", "moodbase", "vivasleep",
+    } and controller.alarm_capability:
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
         for intensity in (0, 1, 2):
@@ -1344,7 +1347,7 @@ def _argument_commands(controller: Any, wall: datetime.datetime) -> list[Command
         (255, 128, 0, 64),
     )
     timer_options = _value(c, "light_timer_options", []) if _flag(c, "supports_light_timer") else []
-    if c._coordinator.bed_type == "vivasleep":
+    if c._coordinator.bed_type in {"vivasleep", "hollywood_dreams"}:
         # The picker admits every minute. Bound the wire fixture to off, on and
         # both edges; artifact vectors and HA tests cover its parameter domain.
         timer_options = [option for option in ("Off", "1 min", "10 min", "1439 min") if option in timer_options]
@@ -2479,6 +2482,10 @@ class Coordinator:
                 self.controller_state[update.key] = update.value
         if updates:
             self.save_app_state()
+
+    async def async_ensure_connected(self, reset_timer: bool = True) -> bool:
+        """Only a reconnect row in the plan opens another link."""
+        return self.is_connected
 
     record_command_trace = _ignore
     clear_position_feedback = resume_disconnect_timer = _ignore

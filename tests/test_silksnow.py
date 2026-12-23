@@ -426,14 +426,14 @@ async def test_native_light_builders_require_fresh_live_permission(rgb):
     await ctrl.set_light_timer("300 min" if rgb else "7.5 min")
     await ctrl.lights_off()
     assert frames(c) == (
-        ["6e0b20040101001234563b", "6e0a2004020100012ccc", "6e09200404010000a0"]
+        ["6e200b040101001234563b", "6e200a04020100012ccc", "6e20090404010000a0"]
         if rgb
         else ["6e0cff128b6e0d345605", "6e0b01c23c", "6e010075e4"]
     )
     if rgb:
         c.client.write_gatt_char.reset_mock()
         await ctrl.light_effect("scroll")
-        assert frames(c) == ["6e0a20040501000204a8"]
+        assert frames(c) == ["6e200a040501000204a8"]
     ctrl.on_disconnect()
     await ctrl.start_notify()
     c.client.write_gatt_char.reset_mock()
@@ -450,7 +450,7 @@ async def test_native_set_alarm_cancel_and_reconnect_permission(hass):
     await call_set_alarm(
         hass, ctrl, {"enabled": False, "slot": 2}, side="both", bed_type="silksnow"
     )
-    assert frames(c) == ["6e082005020102a0"]
+    assert frames(c) == ["6e200805020102a0"]
     request = AlarmRequest(enabled=False, slot=2, reference_time=datetime.now(UTC))
     await ctrl.check_alarm(request)
     ctrl.on_disconnect()
@@ -631,7 +631,7 @@ async def test_repeating_alarm_requires_explicit_slot_and_current_permission(has
     )
     await call_set_alarm(hass, ctrl, {**payload, "slot": 7}, bed_type="silksnow")
     # The report's repeat-add fixture uses mask 0x82. An enabled Mon/Sun alarm sets bit 0.
-    assert frames(c) == ["6e0d200501010100071e458390", "6e0d200501010700071e450114"]
+    assert frames(c) == ["6e200d0501010100071e458390", "6e200d0501010700071e450114"]
 
 
 async def test_legacy_cancel_low_then_high_and_repeat_query_clock():
@@ -651,7 +651,7 @@ async def test_legacy_cancel_low_then_high_and_repeat_query_clock():
         return_value=datetime(2026, 11, 27, 8, 30, 15, tzinfo=UTC),
     ):
         await repeat.sync_clock()
-    assert frames(c) == ["6e0820050100009c", "6e0d20080301380b1b081e0f3a"]
+    assert frames(c) == ["6e2008050100009c", "6e200d080301380b1b081e0f3a"]
 
 
 def test_parser_keeps_only_direct_bed_events_and_raw_motor_identity():

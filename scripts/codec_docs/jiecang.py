@@ -13,7 +13,18 @@ from custom_components.adjustable_bed.const import (
     JIECANG_APP_PROFILES,
 )
 from custom_components.adjustable_bed.profiles import jiecang as jiecang_profiles
-from scripts.codec_docs import _a80, _avanti, _dreamotion_smart, _duroflex, _lea, _neomotion, _vitapur
+from scripts.codec_docs import (
+    _a80,
+    _avanti,
+    _dream_comfort,
+    _dream_motion,
+    _dream_relax,
+    _dreamotion_smart,
+    _duroflex,
+    _lea,
+    _neomotion,
+    _vitapur,
+)
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/jiecang.md"
@@ -70,7 +81,10 @@ _OWN_BED_TYPES = {
     for name, profile in (
         ("Avanti Motion", jiecang_profiles.AVANTI_MOTION),
         ("Vitapur RisePro", jiecang_profiles.VITAPUR),
-        ("Smart Bed LEA", jiecang_profiles.SMART_BED_LEA),
+        ("Smart Bed and Smart Bed LEA", jiecang_profiles.SMART_BED_LEA),
+        ("Dream Motion (version 2)", jiecang_profiles.DREAM_MOTION),
+        ("Dream Comfort", jiecang_profiles.DREAM_COMFORT),
+        ("Dream Relax", jiecang_profiles.DREAM_RELAX),
     )
 }
 
@@ -628,6 +642,9 @@ BLOCKS: list[Block] = [
     (GUIDE, "avanti-motion", _avanti.render),
     (GUIDE, "vitapur-risepro", _vitapur.render),
     (GUIDE, "smart-bed-lea", _lea.render),
+    (GUIDE, "dream-motion-2", _dream_motion.render),
+    (GUIDE, "dream-comfort", _dream_comfort.render),
+    (GUIDE, "dream-relax", _dream_relax.render),
 ]
 
 BLOCKS.append((GUIDE, 'dreamotion-smart', _dreamotion_smart.render))

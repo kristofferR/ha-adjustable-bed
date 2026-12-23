@@ -7,8 +7,9 @@ The length-looking bytes are command-specific, not a universal envelope.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Final, Literal
 
 from .keeson import p2
@@ -118,14 +119,14 @@ def query(fmt: Format, kind: str) -> bytes:
     return bytes((0x2A, 0, 0, 3 if kind == "alarm" else 2, 0x81, 1, 1 if kind == "alarm" else 3))
 
 
-def gain_week(mask: int, scheduled: datetime, now: datetime) -> int:
-    """Source gainWeek, including equality after flooring to milliseconds."""
-    epoch = datetime(1970, 1, 1, tzinfo=UTC if scheduled.tzinfo else None)
-    if (mask <= 0 or mask == 128) and (scheduled - epoch) // timedelta(milliseconds=1) <= (
-        now - epoch
-    ) // timedelta(milliseconds=1):
-        return 1 << ((scheduled.isoweekday() + 1) % 7)
-    return mask
+def alarm_week(weekdays: Iterable[int], occurrence: datetime) -> int:
+    """The app's day mask: Sunday is bit 0, and bit 7 repeats the chosen days.
+
+    A one-time alarm carries the single day it goes off, without bit 7.
+    """
+    if days := {(day + 1) % 7 for day in weekdays}:
+        return 0x80 | sum(1 << day for day in days)
+    return 1 << (occurrence.isoweekday() % 7)
 
 
 def alarm(

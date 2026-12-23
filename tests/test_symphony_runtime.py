@@ -260,6 +260,31 @@ async def test_single_address_stop_all_stops_both_captured_sides(hass, monkeypat
         await pair.async_shutdown()
 
 
+@pytest.mark.parametrize(
+    "product,selector,axis,zero,page_stop",
+    [
+        ("20", 4, "head_foot_lift", ("05020000000000",), "e6fe16000000000005"),
+        ("13", 4, "elevation", ("aa000001010400000000", "aa0000010200"), "e6fe16000000000005"),
+        ("13", 3, "elevation", ("aa000001010400000000", "aa0000010200"), "05020000000000"),
+    ],
+)
+async def test_an_axis_moved_in_another_format_still_gets_the_page_stop(
+    hass, monkeypatch, product, selector, axis, zero, page_stop
+):
+    """The app ends every motor on the page, these two included, with the page's STOP."""
+    coordinator, _, client, _, _ = await target(
+        hass, monkeypatch, product=product, selector=selector
+    )
+    with virtual_clock():
+        await coordinator.async_execute_controller_command(
+            lambda ctrl: ctrl.hold_control(f"{axis}_up", 100)
+        )
+        release = packets(client)[1:]
+        client.write_gatt_char.reset_mock()
+        await coordinator.async_stop_command()
+    assert release == packets(client) == [*zero, page_stop]
+
+
 async def test_real_platform_builders_retire_product_specific_controls(hass, monkeypatch):
     from custom_components.adjustable_bed.cover import AdjustableBedCover
     from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
@@ -392,6 +417,40 @@ async def test_registered_split_alarm_hydrates_peer_and_repeats_captured_frame(h
     assert writes[2:4] == ["e180039b", "e180039b"]
     assert writes[4:] == ["ed800300000000071e3e11090f821170"] * 2 + ["e180039b"]
     assert controller._alarm_cache is not None
+
+
+async def test_stopping_the_first_bed_holds_back_the_second_beds_waiting_alarm(hass, monkeypatch):
+    first, _, first_client, _, first_device = await target(hass, monkeypatch)
+    second, controller, client, _, device = await target(hass, monkeypatch)
+    await async_register_services(hass)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        lambda *_: ([(first, "both"), (second, "both")], []),
+    )
+    lane = controller.ble_lock
+
+    async def write(_char, _frame, **_kwargs):
+        # Both beds are checked first; then the first bed's alarm is the first record.
+        if len(first_client.write_gatt_char.call_args_list) == 4 and not lane.locked():
+            await lane.acquire()
+
+    first_client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        call = asyncio.create_task(hass.services.async_call(
+            DOMAIN,
+            "set_alarm",
+            {"device_id": [first_device, device], "enabled": True, "time": "09:15:00",
+             "wake_action": controller.alarm_capability.wake_actions[0]},
+            blocking=True,
+        ))
+        await asyncio.sleep(10)
+        assert lane.locked() and not call.done()
+        prepared = packets(client)
+        await first.async_stop_command()
+        lane.release()
+        with pytest.raises(PreparedCommandInvalidated):
+            await call
+    assert packets(client) == prepared
 
 
 @pytest.mark.parametrize("side", (1, 2))

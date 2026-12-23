@@ -7,6 +7,8 @@
     "flexispot:eb703": {"bed_type": "flexispot", "entry_data": {"product_type": "eb703"}, "layout_id": "flexispot"},
     "flexispot:eb704": {"bed_type": "flexispot", "entry_data": {"product_type": "eb704"}, "layout_id": "flexispot"},
     "flexispot:eb803": {"bed_type": "flexispot", "entry_data": {"product_type": "eb803"}, "layout_id": "flexispot"},
-    "ghostbed": {"bed_type": "ghostbed", "layout_id": "flexispot"}
+    "ghostbed": {"bed_type": "ghostbed", "layout_id": "flexispot"},
+    "bevmarks": {"bed_type": "bevmarks", "entry_data": {"product_type": "s5_v2"}, "layout_id": "flexispot"},
+    "bevmarks:s5_v1": {"bed_type": "bevmarks", "entry_data": {"product_type": "s5_v1", "has_massage": false}, "layout_id": "flexispot"}
   }
 }

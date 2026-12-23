@@ -107,11 +107,15 @@ class HugelController(BedController):
             and esphome_peer(link.client, link.session.address) is link.roles.proxy
         )
 
-    def _live(self, link: _Link | None = None, *, require_ready: bool = True) -> _Link:
+    def _live(
+        self, link: _Link | None = None, *, require_ready: bool = True, release: bool = False,
+    ) -> _Link:
         if link is None:
             link = self._link
         if (
-            link is None or not self._is_current(link) or link.retired
+            link is None or not self._is_current(link)
+            # An unanswered write through a proxy bars new keys, never a release or Stop.
+            or (link.retired and not (release and link.roles.proxy is not None))
             or (require_ready and (not link.ready or link.subscription is None))
         ):
             raise BedNotConnectedError
@@ -241,7 +245,7 @@ class HugelController(BedController):
         caller_is_cancelling = capture_caller_cancellation()
 
         def admit() -> None:
-            self._live(link, require_ready=not setup)
+            self._live(link, require_ready=not setup, release=cleanup)
             if link.subscription is None:
                 raise BedNotConnectedError
             if (
@@ -268,6 +272,7 @@ class HugelController(BedController):
                     await write_proxy_response(
                         link.client, proxy, lock, link.roles.writer, outbound,
                         loop.time() + _IO_TIMEOUT_S, admit=admit, on_submit=on_submit, owner=owner,
+                        release=cleanup,
                     )
                 except BedNotConnectedError:
                     if lock.proxy_disconnect_pending:
@@ -365,7 +370,7 @@ class HugelController(BedController):
             due = min(times) + app.RELEASE_MS / 1000
             await asyncio.sleep(max(0, due - loop.time()))
             try:
-                if not self._is_current(link) or link.retired:
+                if not self._is_current(link) or (link.retired and link.roles.proxy is None):
                     note_frame_skipped()
                     raise BedNotConnectedError
                 await self._send(link, release_frame, asyncio.Event(), cleanup=True)
@@ -395,7 +400,7 @@ class HugelController(BedController):
                 raise
 
     async def stop_all(self) -> None:
-        link = self._live()
+        link = self._live(release=True)
         context = current_command_context()
         if self._released is not None and context is not None:
             owner_link, owner = self._released

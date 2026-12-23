@@ -1,0 +1,20 @@
+{
+  "layouts": {
+    "tec_moon": {
+      "services": {
+        "c1457816-ce55-48a1-aa97-42cf9db791e3": ["f4320c41-5031-410f-a4c4-83743594b086", "eef9b4a7-947d-45dd-9562-622958bd2d2a"]
+      },
+      "properties": {
+        "f4320c41-5031-410f-a4c4-83743594b086": ["write"],
+        "eef9b4a7-947d-45dd-9562-622958bd2d2a": ["read", "notify"]
+      }
+    }
+  },
+  "scenarios": {
+    "tec_moon": {
+      "bed_type": "tec_moon", "layout_id": "tec_moon",
+      "entry_data": {"tec_moon_unit_id": "001122AABBCC"},
+      "factory_kwargs": {"device_name": "MC-AA:BB:CC:DD:EE:FF"}
+    }
+  }
+}

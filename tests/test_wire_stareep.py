@@ -10,6 +10,7 @@ import pytest
 from scripts import wire_contract, wire_snapshot, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.stareep import Stareep, _mi_items, _mi_report, build
+from tests import stareep_102_vectors as s3_vectors
 from tests import stareep_vectors as vectors
 
 _WRITE = "00000000-0000-0000-0000-000000000126"
@@ -27,8 +28,6 @@ type Writes = dict[str, list[tuple[int, str]]]
 def test_older_mi_carrier_and_motor_slot_gate() -> None:
     for contents, frame in vectors.MI_106_VECTORS:
         assert _mi_items(bytes.fromhex(frame)) == tuple(bytes.fromhex(item) for item in contents)
-    for content, frame in vectors.MI_SHORT_FORMAT:
-        assert _mi_items(bytes.fromhex(frame)) == (bytes.fromhex(content),)
     older = {**_ENTRY, "stareep_app_profile": "v106"}
     assert build(Route("stareep", "mi70", "other", _GATT, older)) is None
     recipe = build(Route("stareep", "mi30", "other", _GATT, older))
@@ -47,9 +46,13 @@ def test_older_mi_carrier_and_motor_slot_gate() -> None:
         write(vectors.MI_MOTION[0][1])
     with pytest.raises(ValueError, match="CRC"):
         write(vectors.MI_QUERY[:-2] + "00")
+    for _, frame in vectors.MI_SHORT_FORMAT[1:]:
+        with pytest.raises(ValueError, match="cipher block|CRC"):
+            write(frame)
     write(vectors.MI_QUERY, 1207)
     assert (
-        b"".join(call.args[1] for call in notify.call_args_list).hex() == vectors.MI_BASE_REPORT_53
+        b"".join(call.args[1] for call in notify.call_args_list[:2]).hex()
+        == vectors.MI_BASE_REPORT_53
     )
     # A124 encodes this right-side sample, but no ordinary gesture targets it.
     with pytest.raises(ValueError, match="base slot"):
@@ -300,12 +303,11 @@ def _check_mi(
         ("button:stareep_106_mi_flexible_wake_up", 13),
     ):
         assert writes[name] == [(0, vectors.MI_PRESETS[code])]
-    assert writes["button:stareep_106_mi_relax_after_standing"] == [
-        (0, "aa10156861493c78577f80ec94d005b2a57402ec10")
-    ]
-    assert writes["button:stareep_106_mi_edema_relief"] == [
-        (0, "aa1015802dc0974466c6cafd3297d829fa15961d58")
-    ]
+    # The S3 in this fixture reports firmware 00.00.67, from before the comfort modes.
+    relax, edema = (17, 28) if model == "mi10" else (35, 36)
+    assert writes["button:stareep_106_mi_relax_after_standing"] == [(0, _s3(relax))]
+    assert writes["button:stareep_106_mi_edema_relief"] == [(0, _s3(edema))]
+    _check_mattress(model, rows, writes, stream)
     if model != "mi30":
         assert rows["lights_on"]["intended"] and rows["lights_off"]["intended"]
         return
@@ -338,16 +340,90 @@ def _check_mi(
             writes["number:stareep_lullaby_maximum_brightness=80"]
             == writes["lullaby:maximum_brightness"]
         )
-    # The edits survive a new link and arrive in one reassembled base/A9 reply.
-    at = rows["reconnect:fault:link_loss"]["at_ms"] + (1207 if older else 207)
+    # The edits survive a new link and arrive in one reassembled base/A9 reply,
+    # which the mattress report follows.
+    at = rows["reconnect:fault:link_loss"]["at_ms"] + (1214 if older else 214)
     assert [
         at,
-        len(stream.device),
+        len(stream.device) - 1,
         "state",
         "stareep_lullaby_maximum_brightness",
         80,
     ] in stream.published
-    assert [at, len(stream.device), "state", "stareep_lullaby_sync", False] in stream.published
+    assert [at, len(stream.device) - 1, "state", "stareep_lullaby_sync", False] in stream.published
+
+
+def _s3(row: int) -> str:
+    return s3_vectors.S3[row][2]
+
+
+def _check_mattress(
+    model: str, rows: dict, writes: Writes, stream: wire_contract.Timeline, *, base: bool = True
+) -> None:
+    """Stareep 1.0.2 on the S3 models: its commands and what the bed reports back."""
+    published = {(key, value) for _, _, _, key, value in stream.published}
+    twice = lambda row: [(0, _s3(row)), (507, _s3(row))]  # noqa: E731
+    assert writes["switch:stareep_left_automatic_adjustment=on"] == [(0, _s3(37))]
+    assert writes["select:stareep_right_sleep_aid=massage"] == [(0, _s3(48))]
+    assert writes["switch:stareep_key_tone=on"] == twice(138)
+    # The first change of an alarm asks for all three, then writes them all twice.
+    for index, side in enumerate(("left", "right")):
+        (asked, query), first, second = writes[f"switch:stareep_{side}_alarm_1_enabled=on"]
+        assert (asked, query) == (0, _s3(129 + index))
+        assert second == (first[0] + 507, first[1])
+    # The next ones build on it, because the bed can still answer with what was before.
+    changed, repeated = writes["alarm:left_2"]
+    assert repeated == (507, changed[1])
+    (alarms,) = _mi_items(bytes.fromhex(changed[1]))
+    # The generic set_alarm rows ran before and left alarm 1 at 07:30 without days.
+    assert alarms == bytes((0x6A, 0, 7, 30, 0, 1, 6, 45, 0x15, 0, 0, 0, 0))
+    assert ("stareep_left_alarm_1", "07:30 Mon Tue Wed Thu Fri") in published
+    assert ("stareep_left_sleep_schedule", "22:00 – 07:15") in published
+    assert {("stareep_left_automatic_adjustment", True), ("stareep_right_sleep_aid", "floating")} <= published
+    queries = [frame for _, frame in writes["button:stareep_refresh"]]
+    asked = {129, 130, 133} | ({131, 132} if base else set())
+    if model in ("mi20", "mi30"):
+        asked |= {134} if base else set()
+        assert ("stareep_left_heating_remaining", 25) in published
+        assert ("stareep_left_heating_timer", "22:00 – 06:30 Mon Tue Wed Thu Fri 35 °C") in published
+        assert {
+            ("stareep_left_heart_rate", 58), ("stareep_left_bed_presence", True),
+            ("stareep_right_heart_rate", None), ("stareep_right_bed_presence", False),
+        } <= published
+    assert set(queries) == {_s3(row) for row in asked}
+    assert ("button:stareep_mi_focus_study" in rows) is base
+    if base:
+        assert writes["button:stareep_mi_focus_study"] == [(0, _s3(30))]
+        assert writes["preset_anti_snore"] == [(0, _s3(15))]
+        assert writes["select:stareep_alarm_lift=20"] == twice(122)
+    assert ("button:stareep_calibrate_travel" in rows) is (base and model != "mi01")
+    if model != "mi01":
+        assert writes["button:stareep_lock"] == twice(137)
+        assert ("stareep_child_lock", False) in published
+    if model == "mi30":
+        assert writes["select:stareep_music_timer=15_minutes"] == [(0, _s3(173))]
+        assert ("stareep_music_volume", 40) in published
+        assert ("stareep_breathing_interval", 3) in published
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+def test_s3_mattress_without_a_motor_base(instant: int) -> None:
+    fixture = wire_store.load(family="stareep")
+    case = fixture["scenarios"]["stareep:mi30:no_base"]
+    wire_store.require_full(case)
+    info = case["info"]
+    overlay = info["second"] if instant else {}
+    rows = dict(wire_contract.ordered(case["commands"], overlay.get("commands", {})))
+    stream = wire_contract.timeline(case, fixture["chars"], instant)
+    writes: Writes = defaultdict(list)
+    for op in stream.operations:
+        if op.kind is False:
+            writes[op.command].append((op.at_ms - rows[op.command]["at_ms"], op.payload.hex()))
+    assert writes["connect"] == [(200, vectors.MI_QUERY)]
+    assert not [name for name in rows if name.startswith(("cover:", "button:stareep_mi_"))]
+    for name in ("back_up", "legs_down", "preset_flat", "preset_anti_snore"):
+        assert rows[name]["intended"] and name not in writes
+    _check_mattress("mi30", rows, writes, stream, base=False)
 
 
 def _check_thermal(rows: dict, writes: Writes, stream: wire_contract.Timeline) -> None:
@@ -397,6 +473,8 @@ def _check_thermal(rows: dict, writes: Writes, stream: wire_contract.Timeline) -
         ":fi10",
         ":fi11",
         ":fi21",
+        ":mi01",
+        ":mi10",
         ":mi30",
         ":mi70",
         ":v106:fi10",
@@ -426,7 +504,7 @@ def test_stareep_wire(suffix: str, instant: int) -> None:
             writes[op.command].append((op.at_ms - rows[op.command]["at_ms"], op.payload.hex()))
     assert not overlay.get("interrupted_writes", info.get("interrupted_writes"))
     assert not any(e[2] == "position" for e in stream.published)
-    assert info["time_controls"] == (["clock", "alarm"] if fi else [])
+    assert info["time_controls"] == (["clock", "alarm"] if fi else [] if model == "mi70" else ["alarm"])
     assert rows["memory_recall_1"]["intended"] and rows["memory_program_1"]["intended"]
     for at, trigger, kind, uuid, _, sub in stream.device:
         if kind == "notify":
@@ -449,7 +527,10 @@ def test_stareep_wire(suffix: str, instant: int) -> None:
         ] in stream.device
         assert reconnect["handles"] == [[258, _WRITE], [259, _NOTIFY]]
         assert subscriptions == [("connect", 0), ("reconnect:fault:link_loss", reconnect["at_ms"])]
-        assert writes["reconnect:fault:link_loss"] == writes["connect"]
+        # The new link first stops the motor that the lost one left running.
+        startup = writes["reconnect:fault:link_loss"]
+        assert startup[0] == (200, writes["back_up"][-1][1])
+        assert [frame for _, frame in startup[1:]] == [frame for _, frame in writes["connect"]]
         assert writes["after_reconnect:legs_down"] == writes["legs_down"]
     else:
         assert subscriptions == [("connect", 0)]
@@ -491,7 +572,8 @@ async def test_replay_rejects_stale_notification(sid: str) -> None:
         key = "stareep_alarm_buzzer"
     else:
         # Reconnect still sees the base, but A9 reports 75% instead of 80%.
-        events[-1][4] = "7bb94e564244b8ba284a23e58803d8b7887599fd170de1c71ebcf644113d42621a29"
+        # The mattress report comes after it.
+        events[-2][4] = "7bb94e564244b8ba284a23e58803d8b7887599fd170de1c71ebcf644113d42621a29"
         key = "stareep_lullaby_maximum_brightness"
     failures = await wire_snapshot.replay(fixture, [sid], require_full=True)
     assert failures[sid].startswith("published at ") and key in failures[sid]

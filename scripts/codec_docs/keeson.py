@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable, Mapping
 from datetime import datetime
+from pathlib import Path
 from typing import Any, cast
 
 from custom_components.adjustable_bed.beds import innova as innova_module
@@ -79,6 +81,7 @@ _KEESON_NAMES: dict[str, str] = {
     "dynasty_bases": "Dynasty Bases",
     "maxcoil_una": "MaxCoil Una",
     "sialiy": "SIALIY",
+    "cheers_remote": "芝华仕 (CHEERS)",
     "jalon_13": "OkinComfortBed II P1",
     "jalon_15": "OkinComfortBed II P2",
     "jalon_24": "OkinComfortBed II P3",
@@ -792,6 +795,45 @@ def render_keeson_ore() -> str:
     )
 
 
+def render_cheers_remote() -> str:
+    from custom_components.adjustable_bed.profiles import cheers_remote as app
+
+    ore, profile = ore_module, keeson_profiles.CHEERS_REMOTE
+    axes = {"back": "Back", "feet": "Feet", "both": "Back and legs"}
+    memory = [
+        (f"Memory {'AB'[slot - 1]}", ore.RECALL_MEMORY[slot], ore.SAVE_MEMORY[slot])
+        for slot in ore.RECALL_MEMORY
+    ]
+    *waits, last = (f"{wait} ms" for wait, _stop in profile.release.steps)
+    return _block(
+        _table(("Axis", "Up", "Down"), (
+            (axes[key], _kframe(profile, up), _kframe(profile, down))
+            for key, _tk, up, down in ore.LAYOUTS[2]
+        )),
+        _table(("Position", "Recall", "Save"), (
+            ("Zero gravity", _kframe(profile, ore.RECALL_ZERO_G), "none"),
+            ("Flat", _kframe(profile, ore.RECALL_FLAT), "none"),
+            *((name, _kframe(profile, recall), _kframe(profile, save)) for name, recall, save in memory),
+        )),
+        _table(("Command", "Frame"), (
+            ("Motor stop", _kframe(profile, keeson_codec.RELEASE)),
+            ("Preset stop", _kframe(profile, app.PRESET_STOP)),
+            ("Reset saved positions", _kframe(profile, app.RESET_MEMORY)),
+            ("Light on / off", f"{_kframe(profile, ore.LIGHT_ON)} / {_kframe(profile, ore.LIGHT_OFF)}"),
+            *((f"Massage timer {minutes} min", _kframe(profile, word)) for minutes, word in ore.MASSAGE_TIMER.items()),
+            *((f"{zone.title()} massage level 0-{ore.MASSAGE_LEVEL_MAX}",
+               f"{_kframe(profile, base)} … {_kframe(profile, base + ore.MASSAGE_LEVEL_MAX)}")
+              for zone, base in ore.MASSAGE_BASE.items()),
+        )),
+        _table(("Operation", "Timing"), (
+            ("Hold", f"One motor stop, then the key at once and every {profile.refresh_ms} ms"),
+            ("Release", f"{len(profile.release.steps)} motor stops, {', '.join(waits)} and {last} after the write before"),
+            ("Reset saved positions", f"{app.RESET_REFRESHES} held refreshes, then the release"),
+            ("Massage", f"{app.MASSAGE_GAP_MS} ms between the timer, wave, head and foot words"),
+        )),
+    )
+
+
 def render_jalon_bed() -> str:
     from custom_components.adjustable_bed.profiles import jalon_bed as app
     rows = [(axis + direction, _word(word), _kframe(app.PROFILE, word))
@@ -825,11 +867,8 @@ def _render_ortho(*keys: str) -> str:
            if wire.lumbar else {}),
         "Movement release / raw alarm follow-up": keeson_codec.RELEASE,
         **wire.presets,
-        **{label: word for label, word in app.ACCESSORIES.items()
-           if wire.wave_controls or not label.startswith("massage_wave_")},
+        **app.ACCESSORIES,
     }
-    if profile.wave_word is not None:
-        commands["Wave"] = profile.wave_word
     return _block(
         _table(("Role", "Service", "Characteristic"), [
             ("Commands", f"`{keeson_codec.JALON_WRITE_SERVICE}`", f"`{keeson_codec.JALON_WRITE}`"),
@@ -954,6 +993,7 @@ def render_keeson_scott_living() -> str:
 
 # Keeson layout apps
 
+_STRINGS = Path(keeson_layout_app_module.__file__).parents[2] / "strings.json"
 _C033_ROLES = {
     keeson_layout_app_module.FFE9: "FFE9",
     keeson_layout_app_module.FFE4: "FFE4",
@@ -1065,22 +1105,30 @@ def _anchor(title: str) -> str:
 def render_keeson_app_controls(app: str) -> str:
     """One row per distinct app key, with the layouts that show it."""
     layouts = keeson_profiles.APP_LAYOUTS[app]
+    strings = json.loads(_STRINGS.read_text())["entity"]["button"]
+    covers = {"head_up": "Back", "head_down": "Back", "foot_up": "Legs", "foot_down": "Legs"}
     rows: dict[tuple[str, ...], list[str]] = {}
     for layout in layouts:
         profile = keeson_profiles.app_profile(app, layout)
         controller = _c033_controller(profile)
+        shown = {
+            spec.key: strings[spec.translation_key]["name"].format(
+                **spec.translation_placeholders or {}
+            )
+            for spec in controller.controller_button_specs
+        }
+        shown |= {key: f"{cover} cover" for key, cover in covers.items()} | {"flat": "Flat"}
         for action in profile.actions:
-            cover = {"head_up": "Back", "head_down": "Back", "foot_up": "Legs", "foot_down": "Legs"}
-            label = action.name + (f" ({cover[action.key]} cover)" if action.key in cover else "")
             row = (
-                label,
+                action.name,
+                shown[action.key],
                 f"`{action.key}`",
                 f"`{action.mask:#x}`",
                 _hex(controller._frame(action.mask)),
                 f"`{action.mode}`",
             )
             rows.setdefault(row, []).append(layout)
-    header = ("App label", "Key", "Mask", "Frame", "Behavior")
+    header = ("App label", "HA name", "Key", "Mask", "Frame", "Behavior")
     if len(layouts) == 1:
         return _block(_table(header, rows))
     return _block(
@@ -1222,6 +1270,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "keeson-jd-jingzao", render_jd_jingzao),
     *_OKIMATTMOTION_BLOCKS,
     (GUIDE, "keeson-jalon-bed", render_jalon_bed),
+    (GUIDE, "keeson-cheers-remote", render_cheers_remote),
     (GUIDE, "keeson-ortho-falcon", render_ortho_falcon),
     (GUIDE, "keeson-ortho-titan", render_ortho_titan),
     (GUIDE, "keeson-profiles", render_keeson_profiles),

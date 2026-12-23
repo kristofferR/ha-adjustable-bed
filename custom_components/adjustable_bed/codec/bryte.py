@@ -1,4 +1,4 @@
-"""Bryte Balance transactions, payloads and reports shared by protocols 3 and 4."""
+"""Transactions, payloads and reports shared by both Bryte mattress generations."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import re
 import struct
 import zlib
 from collections import OrderedDict
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from enum import IntEnum
 
@@ -17,6 +17,7 @@ class Command(IntEnum):
     SAVE_ZONES = 22
     SIDE_SETTINGS = 23
     RESTART = 25
+    READ_SIDE_SETTINGS = 36
     SYSTEM_SETTINGS = 41
     READ_SETTINGS = 42
     START = 44
@@ -25,6 +26,7 @@ class Command(IntEnum):
     STOP_SURFACE = 48
     INFORMATION = 50
     RESET_SIDE = 53
+    CANCEL_TASK = 55
     FACTORY_RESET = 56
     CHANNEL = 68
     OCCUPANCY = 71
@@ -125,10 +127,10 @@ def clock(seconds: int) -> Request:
     return Request(Command.CLOCK, seconds.to_bytes(4))
 
 
-def zones(side: Side, values: Sequence[int]) -> Request:
+def zones(side: Side, values: Sequence[int], *, preview: bool = False) -> Request:
     if len(values) != 8:
         raise ValueError
-    return Request(Command.SAVE_ZONES, bytes((side, 1, *values, 0)))
+    return Request(Command.SAVE_ZONES, bytes((side, 1, *values, preview)))
 
 
 def _float32(value: float) -> float:
@@ -190,8 +192,17 @@ def timeline(
     )
 
 
-def stop(identifier: int, code: int) -> Request:
-    return Request(Command.STOP, bytes((identifier, code, 0)))
+def run(side: Side, code: int, seconds: int, extra: bytes = b"") -> Request:
+    return Request(Command.START, struct.pack(">BBHB", side, code, seconds, len(extra)) + extra)
+
+
+def stop(identifier: int, code: int, *, cancel: bool = False) -> Request:
+    return Request(Command.STOP, bytes((identifier, code, cancel)))
+
+
+def cancel_wake(side: Side) -> Request:
+    """Skip today's wake program, the only task the app cancels by number."""
+    return Request(Command.CANCEL_TASK, bytes((side, 1)))
 
 
 def surface_stop(side: Side) -> Request:
@@ -212,6 +223,7 @@ def surface_stop(side: Side) -> Request:
 
 REFRESH = Request(Command.OPERATIONS, bytes((1, 1, 1)))
 RESTART = Request(Command.RESTART)
+DELAYED_RESTART = Request(Command.RESTART, b"\x03")
 RESET = Request(Command.FACTORY_RESET)
 
 
@@ -247,6 +259,15 @@ def side_settings(side: Side, settings: Iterable[bytes]) -> Request:
     return Request(Command.SIDE_SETTINGS, b"".join(bytes([side]) + row for row in settings))
 
 
+def read_side_settings(side: Side, *ids: int) -> Request:
+    return Request(Command.READ_SIDE_SETTINGS, bytes((side, len(ids), *ids)))
+
+
+def day_times(rows: Iterable[tuple[int, int]]) -> bytes:
+    """Encode (day, minutes after midnight) rows as one setting's value."""
+    return b"".join(struct.pack(">BH", day, minutes) for day, minutes in rows)
+
+
 def schedule(days: Sequence[tuple[int, int, int]]) -> Iterator[bytes]:
     seen = {day for day, _, _ in days}
     missing = [(day, 65535, 65535) for day in range(1, 8) if day not in seen]
@@ -264,9 +285,13 @@ class Reply:
 
 
 class Receiver:
-    """Use separate response and broadcast assemblers. The first fragment owns status."""
+    """Use separate response and broadcast assemblers. The first fragment owns status.
 
-    def __init__(self) -> None:
+    ``paired`` names the reports whose length counts two-byte pairs, not bytes.
+    """
+
+    def __init__(self, paired: Collection[int] = ()) -> None:
+        self._paired = frozenset(paired)
         self._parts: OrderedDict[int, tuple[int, int, bytearray]] = OrderedDict()
 
     def feed(self, frame: bytes) -> Reply | None:
@@ -276,7 +301,7 @@ class Receiver:
         last = flag & 15 == 1
         if flag & 15 == 2:
             self._parts.pop(tx, None)
-            length = int.from_bytes(frame[3:7])
+            length = int.from_bytes(frame[3:7]) * (2 if op in self._paired else 1)
             if len(frame) < 7 or length > 65536:
                 raise ValueError
             if len(self._parts) == 200:
@@ -311,6 +336,21 @@ def fields(data: bytes) -> dict[int, bytes]:
     return result
 
 
+def side_fields(data: bytes) -> list[tuple[Side, int, bytes]]:
+    result = []
+    while data:
+        if len(data) < 3 or len(data) < 3 + data[2]:
+            raise ValueError
+        side, key, length = data[:3]
+        result.append((Side(min(side, 2)), key, data[3 : 3 + length]))
+        data = data[3 + length :]
+    return result
+
+
+def pairs(data: bytes) -> list[tuple[int, int]]:
+    return list(zip(data[::2], data[1::2], strict=True))
+
+
 def reachability(data: bytes) -> bool:
     value = fields(data).get(1)
     if value == b"":
@@ -338,6 +378,7 @@ class Operation:
     content: str | None = None
     device: str | None = None
     adjustment: Adjustment | None = None
+    extra: bytes = b""
 
     @property
     def key(self) -> tuple[int, int]:
@@ -381,6 +422,7 @@ def operations(data: bytes) -> list[Operation]:
                 content,
                 device,
                 adjustment,
+                extra,
             )
         )
     return result

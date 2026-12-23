@@ -14,6 +14,7 @@ from ...codec import smartlife as wire
 from ...command_scheduler import note_frame_skipped
 from ...const import CONF_PRODUCT_TYPE
 from ...errors import BedCommandTimedOutError, BedNotConnectedError, invalid
+from ...profiles import berex
 from ...profiles import smartlife as app
 from ..base import BedController, require_controller
 from ..catalog_buttons import Kind, catalog_button, save_button, unique_buttons
@@ -466,13 +467,23 @@ class SmartlifeController(SmartlifeRecords):
         return state.flags(self.profile)
 
 
-async def build_controller(ctx: BuildContext) -> SmartlifeController:
+async def build_controller(ctx: BuildContext) -> BedController:
     key = ctx.data.get(CONF_PRODUCT_TYPE)
     if not isinstance(key, str) or key not in app.PROFILES:
         raise BedNotConnectedError("smartlife_receiver")
     profile = app.PROFILES[key]
     if profile.variant != (ctx.variant or "auto"):
         raise BedNotConnectedError("smartlife_receiver")
+    if profile.variant == berex.APP:
+        await ctx.preload("smartlife.berex")
+        from .berex import BerexController
+
+        return BerexController(ctx.coordinator, berex.MODELS[key], ctx.live_device_name)
+    if profile.variant == app.IOBED:
+        await ctx.preload("smartlife.iobed")
+        from .iobed import IobedController
+
+        return IobedController(ctx.coordinator, profile)
     if profile.mobile:
         await ctx.preload("smartlife.mobile")
         from .mobile import MobileController

@@ -636,6 +636,31 @@ async def test_gvrm_keeps_head_only_old_getters_without_a_fake_save(clock, wire)
         await ctrl.press("foot_up")
 
 
+def test_gvrm_head_massage_keys_do_not_sound_like_movement():
+    ctrl, _ = controller("GVRM", "RAW")
+    listed = {spec.key: spec.name for spec in ctrl.controller_button_specs}
+    assert {key: listed[f"jerome_{key}"] for key in ("head_up", "head_down", "head_off")} == {
+        "head_up": "Head massage up", "head_down": "Head massage down",
+        "head_off": "Toggle head massage",
+    }
+
+
+async def test_a_corrected_name_keeps_its_released_key(clock):
+    """BERM's motor arrows were released under the memory names the app gives their codes."""
+    ctrl, coord = controller("BERM", "RAW")
+    listed = {spec.key: spec for spec in ctrl.controller_button_specs}
+    for key, name, code in (
+        ("m1", "Motor 3 up", "42"), ("save_m1", "Motor 3 down", "43"),
+        ("m2", "Motor 4 up", "44"), ("save_m2", "Motor 4 down", "45"),
+    ):
+        spec = listed[f"jerome_{key}"]
+        assert (spec.name, spec.requires_confirmation) == (name, False)
+        assert spec.hold is not None
+        coord.client.write_gatt_char.reset_mock()
+        await ctrl.press(key, keep=True, duration_ms=1)
+        assert packets(coord)[0] == code
+
+
 async def test_alarm_accounts_for_time_spent_connecting(clock, monkeypatch):
     from datetime import timedelta
 
@@ -1070,6 +1095,27 @@ async def test_native_both_movement_and_stop_emit_both_source_side_modes(hass, c
             "6e01006edd",
             "6e01016ede",
         ]
+    inner._cancel_disconnect_timer()
+    client.is_connected = False
+
+
+async def test_stop_reaches_every_base_an_action_can_name(hass, clock):
+    from unittest.mock import patch
+
+    inner, ctrl = native_runtime(hass, layout="BTRM")
+    client = inner.client
+    with patch.object(inner, "async_ensure_connected", AsyncMock(return_value=True)):
+        await inner.async_execute_controller_command(
+            lambda c: c.press("head_up", mode=1, duration_ms=1)
+        )
+        assert client.write_gatt_char.await_args_list[-1].args[1].hex() == "6e01016ede"
+        client.write_gatt_char.reset_mock()
+        await inner.async_stop_command()
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "6e01006edd",
+        "6e01016ede",
+        "6e01026edf",
+    ]
     inner._cancel_disconnect_timer()
     client.is_connected = False
 

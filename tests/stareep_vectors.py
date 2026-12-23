@@ -149,7 +149,25 @@ MI_LULLABY = {
     "min_25": "aa10151558f7634cff2170bc0efd1af757a1afe697",
 }
 
-# Synthetic opcode 50 values used to exercise the carrier's formatting branches.
+# The S3 Ultra night-light settings and MI 70 targets whose frame the app's sender shortens,
+# with both bytes of the checksum and every cipher byte kept.
+MI_WHOLE_NIGHT_LIGHT = (
+    (9, "1 hour", "aa1015f604bca4655b41cd66966757617b503c5a00"),
+    (24, "4 hours", "aa101500edf4a0abf9da5adec9416710a312096583"),
+    (42, "8 hours", "aa1015a800314f2c70a397f7aaeb52175f371dec00"),
+    (44, "1 hour", "aa1015a6e32f1c31f41c40a57a4bf01fd8926d7000"),
+    (49, "2 hours", "aa101508dde4d7441c940990ff7242bcce3a431800"),
+    (60, "2 hours", "aa1015b380c6ce72ac5bb873499b2426d72edc9200"),
+    (87, "3 hours", "aa1015ad0d8111a17f9bfd8226670f3a34c093cb00"),
+    (88, "3 hours", "aa101505c0d8958cc9640bd4da231218da7d9def00"),
+)
+MI_WHOLE_RIGHT_TARGET = (
+    (17.6, "aa1015d4e987e7be81df17e64dd71613428bdd1000"),
+    (37.7, "aa101563bef0e245e2198c4a18b8f00930d8e47200"),
+)
+
+# Synthetic opcode 50 values as the apps' own senders write them. The first is whole, the
+# second a byte short and the last two have a wrong checksum.
 MI_SHORT_FORMAT = (
     ("500004", "aa1015c0432b6b1ea166be2521904dfc5fe45cd904"),
     ("500107", "aa10142a61fa74855b7102c6d72d826b2bd36de6"),

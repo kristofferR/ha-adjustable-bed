@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_AUDIO
 from ...codec import ff_frame as codec
-from ...command_scheduler import copy_context_without_command
+from ...command_scheduler import command_frames_counted, copy_context_without_command
 from ...const import (
     SOLACE_CHAR_UUID,
     SOLACE_VARIANT_HOMEKOBO,
@@ -768,18 +768,17 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         sound: str,
     ) -> None:
         """Program the MotionFlex alarm surface."""
-        await self.write_command(
-            build_solace_alarm_command(
-                enabled=enabled,
-                hour=hour,
-                minute=minute,
-                weekdays=weekdays,
-                mode=mode,
-                massage=massage,
-                sound=sound,
-            ),
-            cancel_event=asyncio.Event(),
+        frame = build_solace_alarm_command(
+            enabled=enabled,
+            hour=hour,
+            minute=minute,
+            weekdays=weekdays,
+            mode=mode,
+            massage=massage,
+            sound=sound,
         )
+        with command_frames_counted():
+            await self.write_command(frame, cancel_event=asyncio.Event())
         self.forward_controller_state_updates(
             ALARM_ENABLED(enabled),
             ALARM_TIME(f"{hour:02d}:{minute:02d}"),

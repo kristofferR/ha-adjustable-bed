@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING, Final, Literal, cast
 
@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...codec import richmat as codec
+from ...command_scheduler import note_release_failed
 from ...const import RICHMAT_PROTOCOL_SINGLE, RICHMAT_PROTOCOL_WILINKE, RichmatFeatures
 from ...controller_state import StateKey
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
@@ -43,8 +44,9 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat.controller import RichmatController
-from ..richmat.labels import function_label
-from .profiles import RichmatAction, get_product_profile
+from ..richmat.fans import FanRemote, fan_remote
+from ..richmat.labels import function_label, tap_saves
+from .profiles import RichmatAction, RichmatProductProfile, get_product_profile
 from .protocol import (
     Notification,
     NotificationBuffer,
@@ -207,6 +209,9 @@ def _long_press_saves(action: RichmatAction, label: str) -> bool:
 class RmcontrolController(RichmatController):
     """Artifact-derived opt-in app profile without changing legacy controllers."""
 
+    # How the app orders the header of its long frames.
+    _record: codec.Record = staticmethod(codec.record_20_len)
+
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
@@ -220,8 +225,9 @@ class RmcontrolController(RichmatController):
         entry_title: str | None = None,
         configured_name: str | None = None,
         device_name: str | None = None,
+        profile: RichmatProductProfile | None = None,
     ) -> None:
-        profile = get_product_profile(rmcontrol_product)
+        profile = profile or get_product_profile(rmcontrol_product)
         if profile is None:
             raise ValueError(f"Unknown RMControl product: {rmcontrol_product}")
         if profile.code in _DESK_PRODUCTS:
@@ -254,6 +260,10 @@ class RmcontrolController(RichmatController):
         self._forwarded_state_keys: set[str] = set()
         self._notification_buffer = NotificationBuffer()
         self._notify_uuid: str | None = None
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.product_profile.code)
 
     @property
     def rmcontrol_product(self) -> str:
@@ -391,9 +401,10 @@ class RmcontrolController(RichmatController):
         finally:
             try:
                 await self.write_command(self._build_stop_command(), cancel_event=asyncio.Event())
-            except Exception:
+            except Exception as err:
                 if not movement_failed:
                     raise
+                note_release_failed(err)
                 _LOGGER.warning("Failed to release RMControl held action", exc_info=True)
 
     def _frames(self, action: RichmatAction, long_press: bool) -> Frames:
@@ -460,6 +471,11 @@ class RmcontrolController(RichmatController):
         actions = sorted(
             self.product_profile.actions, key=lambda a: a.getter != "get _ detailsPageDisplayList"
         )
+        saved = {
+            self._frames(action, False)[0]: function_label(action.action)
+            for action in actions
+            if _is_transport_action(action) and tap_saves(action.action, action.short_opcode)
+        }
         for action in actions:
             if not _is_transport_action(action):
                 continue
@@ -473,14 +489,23 @@ class RmcontrolController(RichmatController):
             getter_key = action.getter.removeprefix("get _ ")
             action_key = action.action.removeprefix("deviceFunction")
             label = function_label(action.action)
-            for long_press in gestures:
+            tap_save = tap_saves(action.action, action.short_opcode)
+            # Where a tap saves and a long press recalls, each button does what it says.
+            swapped = tap_save and len(gestures) == 2 and _long_press_saves(action, label)
+            for button_long in gestures:
+                long_press = button_long != swapped
                 frames = self._frames(action, long_press)
                 if frames[0] == MUSIC_LOCK_CODE or frames in sent.setdefault(action.action, set()):
                     continue
+                # On this receiver another control's save can have this very code.
+                other_save = None if tap_save else saved.get(frames[0])
                 sent[action.action].add(frames)
-                others = set(shown.setdefault((action.action, long_press), set()))
-                shown[(action.action, long_press)].add(frames)
-                saves = long_press and _long_press_saves(action, label)
+                saves = other_save is not None or tap_save and not long_press or (
+                    long_press and not tap_save and _long_press_saves(action, label)
+                )
+                group = (action.action, button_long or saves)
+                others = set(shown.setdefault(group, set()))
+                shown[group].add(frames)
 
                 async def press(
                     ctrl: BedController,
@@ -496,9 +521,9 @@ class RmcontrolController(RichmatController):
 
                 long_only = action.operate == "longPress"
                 name = (
-                    "Save " + label
+                    "Save " + (other_save or label)
                     if saves
-                    else label + (" (long press)" if long_press and not long_only else "")
+                    else label + (" (long press)" if button_long and not long_only else "")
                 )
                 if others:
                     # Another command under a listed control's name: an extra.
@@ -508,15 +533,25 @@ class RmcontrolController(RichmatController):
                     catalog_button(
                         # The product-action namespace keeps earlier unique IDs.
                         f"product_action_rmcontrol_{getter_key}_{action_key}_{action.occurrence}"
-                        f"_{'long' if long_press else 'short'}".lower(),
+                        f"_{'long' if button_long else 'short'}".lower(),
                         name,
                         press,
                         kind=Kind.SAVE if saves else Kind.EXTRA if others else None,
                         # Another long operand's effect is unnamed: there to enable.
-                        enabled=not others and (not long_press or long_only or bool(saves)),
+                        enabled=not (others or other_save)
+                        and (not button_long or long_only or bool(saves)),
                     )
                 )
         return unique_buttons(specs)
+
+    @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        # A recall or save listed second under its name was once a disabled extra.
+        return frozenset(
+            ("button", spec.key)
+            for spec in self.controller_button_specs
+            if spec.entity_registry_enabled_default
+        )
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -909,6 +944,14 @@ class RmcontrolController(RichmatController):
             else []
         )
 
+    def _reported_light_timer(self, seconds: object) -> str | None:
+        """The timer option for the time the bed reports."""
+        if seconds in (0, 65535):
+            return "Always On"
+        if isinstance(seconds, int) and 60 <= seconds <= 900 and seconds % 60 == 0:
+            return f"{seconds // 60} min"
+        return None
+
     def _accept_notification(self, notification: Notification) -> None:
         """Accept only semantic fields validated by the protocol decoder."""
         if notification.kind == "capability":
@@ -946,13 +989,9 @@ class RmcontrolController(RichmatController):
         if notification.kind in ("rgb", "white_light") and "on" in notification.values:
             forwarded.append(UNDER_BED_LIGHTS_ON(bool(notification.values["on"])))
         if notification.kind == "light_timer":
-            seconds = notification.values.get("seconds")
-            option = None
-            if seconds in (0, 65535):
-                option = "Always On"
-            elif isinstance(seconds, int) and 60 <= seconds <= 900 and seconds % 60 == 0:
-                option = f"{seconds // 60} min"
-            forwarded.append(LIGHT_TIMER_OPTION(option))
+            forwarded.append(
+                LIGHT_TIMER_OPTION(self._reported_light_timer(notification.values.get("seconds")))
+            )
         self._forwarded_state_keys.update(updates)
         self.forward_controller_state_updates(*forwarded)
 
@@ -1047,6 +1086,21 @@ class RmcontrolController(RichmatController):
         characteristic = client.services.get_characteristic(notify_uuid)
         if characteristic is None or "notify" not in characteristic.properties:
             raise ValueError("RMControl notification characteristic is unavailable")
+        self._reset_session()
+        self._notify_callback = callback
+
+        def receive(_sender: object, data: bytearray) -> None:
+            self.forward_raw_notification(notify_uuid, bytes(data))
+            for notification in self._notification_buffer.feed(bytes(data)):
+                self._accept_notification(notification)
+
+        async with self.ble_lock:
+            await client.start_notify(notify_uuid, receive)
+        self._notify_uuid = notify_uuid
+        await self._probe_menus()
+
+    def _reset_session(self) -> None:
+        """Forget what the previous connection reported and list the replies to wait for."""
         self._notification_buffer.clear()
         self._reported_capabilities.clear()
         self._pending_capabilities = set()
@@ -1066,41 +1120,38 @@ class RmcontrolController(RichmatController):
         }
         self._forwarded_state_keys = set()
         self.forward_controller_state_updates(
-            *(_state_key(name)(None) for name in previous_keys),
+            *(_state_key(name)(None) for name in sorted(previous_keys)),
             UNDER_BED_LIGHTS_RGB(None),
             UNDER_BED_LIGHTS_ON(None),
             LIGHT_TIMER_OPTION(None),
         )
-        self._notify_callback = callback
 
-        def receive(_sender: object, data: bytearray) -> None:
-            self.forward_raw_notification(notify_uuid, bytes(data))
-            for notification in self._notification_buffer.feed(bytes(data)):
-                self._accept_notification(notification)
+    def _query(self, action: str, code: int = 1) -> bytes:
+        """One of the app's fixed frames: its exit limit or a question about a menu."""
+        return build_action(
+            code, side=self._side_value, nordic=self._nordic, action=_PREFIX + action
+        )
 
-        async with self.ble_lock:
-            await client.start_notify(notify_uuid, receive)
-        self._notify_uuid = notify_uuid
+    def _clock_frames(self, now: datetime) -> tuple[bytes, ...]:
+        """How the app sets the bed's clock."""
+        return build_alarm_time_sync(now, build=self._record)
+
+    async def _startup_frames(self) -> AsyncIterator[bytes]:
+        """The app's frames after subscribing, each built when it is sent."""
+        yield self._query("ExitLimit", 0)
+        if self._has_alarm_catalog:
+            for frame in self._clock_frames(dt_util.now()):
+                yield frame
+        if self.product_profile.settings.rmc_sleep_monitoring_type == "deviceSleepMonitoringBle":
+            yield query_sleep_advertisement(build=self._record)
+        yield self._query("CheckClock")
+        yield self._query("CheckLight")
+
+    async def _probe_menus(self) -> None:
+        """Send the app's startup frames, then wait for the menus the product can show."""
         try:
-            await self.write_command(
-                build_action(
-                    0, side=self._side_value, nordic=self._nordic, action=_PREFIX + "ExitLimit"
-                )
-            )
-            if self._has_alarm_catalog:
-                for frame in build_alarm_time_sync(dt_util.now()):
-                    await self.write_command(frame)
-            if (
-                self.product_profile.settings.rmc_sleep_monitoring_type
-                == "deviceSleepMonitoringBle"
-            ):
-                await self.write_command(query_sleep_advertisement())
-            for action in ("CheckClock", "CheckLight"):
-                await self.write_command(
-                    build_action(
-                        1, side=self._side_value, nordic=self._nordic, action=_PREFIX + action
-                    )
-                )
+            async for frame in self._startup_frames():
+                await self.write_command(frame)
             try:
                 async with asyncio.timeout(_CAPABILITY_TIMEOUT):
                     await self._capabilities_ready.wait()
@@ -1149,6 +1200,7 @@ class RmcontrolController(RichmatController):
             # Repeating products keep seven numbered alarms; others count down once.
             weekdays=repeat,
             slots=7 if repeat else 1,
+            requires_slot=repeat,
             # The app always asks which action the alarm runs.
             requires_wake_action=True,
         )
@@ -1238,19 +1290,20 @@ class RmcontrolController(RichmatController):
             for day in weekdays
         ):
             raise ValueError("Weekdays must use Monday=0 through Sunday=6")
-        mask = sum(1 << (7 - day) for day in set(weekdays))
+        # Bit 0 is the alarm's on/off switch.
+        mask = 1 | sum(1 << (7 - day) for day in set(weekdays))
         alarm = RepeatAlarm(alarm_id, hour, minute, self._alarm_command(action), mask)
-        await self.write_command(build_repeat_alarm(alarm))
+        await self.write_command(build_repeat_alarm(alarm, build=self._record))
 
     async def rmcontrol_delete_alarm(self, alarm_id: int) -> None:
         self._require_alarm(repeat=True)
-        frame = delete_repeat_alarm(alarm_id)
+        frame = delete_repeat_alarm(alarm_id, build=self._record)
         # Invalidate the old observation; this does not assert device deletion.
         self._alarm_records.pop(alarm_id, None)
         if self._reported_state.get("rmcontrol_repeat_alarm_alarm_id") == alarm_id:
-            previous_keys = {
+            previous_keys = [
                 name for name in self._reported_state if name.startswith("rmcontrol_repeat_alarm_")
-            }
+            ]
             for key in previous_keys:
                 self._reported_state.pop(key)
             self.forward_controller_state_updates(
@@ -1261,24 +1314,23 @@ class RmcontrolController(RichmatController):
     async def rmcontrol_query_alarms(self) -> None:
         self._require_alarm(repeat=True)
         self._alarm_records.clear()
-        previous_keys = {
+        previous_keys = [
             name for name in self._reported_state if name.startswith("rmcontrol_repeat_alarm_")
-        }
+        ]
         for key in previous_keys:
             self._reported_state.pop(key)
         if previous_keys:
             self.forward_controller_state_updates(
                 *(_state_key(name)(None) for name in previous_keys)
             )
-        await self.write_command(query_repeat_alarms())
+        await self.write_command(query_repeat_alarms(build=self._record))
 
     async def rmcontrol_sync_alarm_time(self, now: datetime) -> None:
         if not self.supports_rmcontrol_alarm_time_sync:
             raise NotImplementedError(
                 "This product has no RMControl alarm time synchronization route"
             )
-        frames = build_alarm_time_sync(now)
-        for frame in frames:
+        for frame in self._clock_frames(now):
             await self.write_command(frame)
 
     def _require_anti_snore(self) -> None:
@@ -1287,15 +1339,18 @@ class RmcontrolController(RichmatController):
 
     async def rmcontrol_anti_snore_switch(self, enabled: bool) -> None:
         self._require_anti_snore()
-        await self.write_command(build_anti_snore_switch(enabled))
+        await self.write_command(build_anti_snore_switch(enabled, build=self._record))
 
     async def rmcontrol_anti_snore_config(self, mode: Literal["count", "time"], value: int) -> None:
         self._require_anti_snore()
-        await self.write_command(build_anti_snore_config(mode, value))
+        await self.write_command(build_anti_snore_config(mode, value, build=self._record))
 
     async def rmcontrol_query_anti_snore(self) -> None:
         self._require_anti_snore()
-        for frame in (query_anti_snore_switch(), query_anti_snore_config()):
+        for frame in (
+            query_anti_snore_switch(build=self._record),
+            query_anti_snore_config(build=self._record),
+        ):
             await self.write_command(frame)
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:

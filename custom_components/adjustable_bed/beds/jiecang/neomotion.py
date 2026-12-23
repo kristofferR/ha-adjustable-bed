@@ -15,6 +15,7 @@ from ...card import CARD_MASSAGE
 from ...codec import jiecang as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...const import CONF_HAS_LIGHT, CONF_HAS_MASSAGE, CONF_JIECANG_APP_TRANSPORT
+from ...controller_state import StateUpdate
 from ...errors import BedNotConnectedError, invalid
 from ...profiles.jiecang import (
     MOTION_LIGHT_DEFAULT,
@@ -40,7 +41,7 @@ from ...state_keys import (
     massage_intensity,
 )
 from ..base import require_controller
-from ..entity_specs import ControllerHoldSpec, ControllerNumberSpec
+from ..entity_specs import ControllerNumberSpec
 from ..family_actions import YogaPresetActions
 from .qualified import QualifiedJiecangController, Receiver, _Session, receiver_roles
 
@@ -95,6 +96,7 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
     layout_error = "neomotion_layout"
     readiness_error = "neomotion_layout_report"
     use_android_write_type = True
+    brightness_repeats = 1
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, layout: Layout, *, light: bool, massage: bool,
@@ -203,11 +205,14 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
             aliases["legs"] = "motion_bed_left_legs"
         return tuple(replace(spec, translation_key=aliases.get(spec.key, spec.translation_key)) for spec in specs)
 
+    def _clock_frame(self) -> bytes:
+        return codec.clock(dt_util.now(), iso_weekday=self.profile.clock_iso_weekday)
+
     async def _reply_to_clock(self, session: _Session, *, startup: bool) -> None:
         async def reply(controller: BedController) -> None:
             if controller is self and self._current(session) and session.admitted:
                 await self._write(
-                    session, codec.clock(dt_util.now()), self._coordinator.cancel_command,
+                    session, self._clock_frame(), self._coordinator.cancel_command,
                     command_frame=False,
                 )
 
@@ -217,7 +222,7 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
             try:
                 if startup:
                     # The notification session is qualified before the app shows motion controls.
-                    await self._write(session, codec.clock(dt_util.now()), asyncio.Event(), command_frame=False)
+                    await self._write(session, self._clock_frame(), asyncio.Event(), command_frame=False)
                 else:
                     await self._coordinator.async_execute_controller_command(reply, cancel_running=False)
             except (ConnectionError, TimeoutError, BleakError):
@@ -233,7 +238,7 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
         self._live()
         if not self.supports_clock_sync:
             raise invalid("clock_sync_not_supported", device_name=self._coordinator.name)
-        await self.write_command(codec.clock(dt_util.now()))
+        await self.write_command(self._clock_frame())
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -288,17 +293,18 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
         return alarm.head_massage_level, alarm.foot_massage_level
 
     async def _write_alarm(self, state: codec.AlarmState, frame: bytes) -> None:
-        await self.write_command(frame)
+        session = self._live()
+
+        def written() -> None:
+            # Turning the alarm off later repeats this time, not an older reported one.
+            if self._current(session):
+                self._alarm = state
+
+        await self._write(session, frame, self._coordinator.cancel_command, on_written=written)
 
     @property
     def supports_preset_yoga(self) -> bool:
         return self._layout_verified and self._yoga
-
-    def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
-        control = key.removeprefix("preset_")
-        if control != key and control in self.held_control_options:
-            return ControllerHoldSpec(control)
-        return None
 
     @property
     def _alarm_actions(self) -> tuple[str, ...]:
@@ -309,10 +315,6 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
     @property
     def held_control_options(self) -> tuple[str, ...]:
         return self._alarm_actions
-
-    def validate_hold_control(self, control: str, duration_ms: int) -> None:
-        if not 1 <= duration_ms <= 60_000:
-            raise invalid("neomotion_hold_duration")
 
     @property
     def _divided(self) -> bool:
@@ -501,9 +503,13 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
     def _publish_rgb(self, rgb: codec.RGBState) -> None:
         self.forward_controller_state_updates(
             UNDER_BED_LIGHTS_ON(rgb.on), UNDER_BED_LIGHTS_RGB((rgb.red, rgb.green, rgb.blue)),
-            LIGHT_LEVEL(rgb.brightness),
-            LIGHT_TIMER_OPTION(str(rgb.seconds) if rgb.seconds in MOTION_LIGHT_TIMERS else None),
+            LIGHT_LEVEL(rgb.brightness), self._timer_update(rgb),
         )
+
+    @staticmethod
+    def _timer_update(rgb: codec.RGBState) -> StateUpdate:
+        """Another app can store a time this one does not offer."""
+        return LIGHT_TIMER_OPTION(str(rgb.seconds) if rgb.seconds in MOTION_LIGHT_TIMERS else None)
 
     def _known_rgb(self) -> codec.RGBState:
         self._live()
@@ -570,36 +576,48 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
     ) -> None:
         red, green, blue = rgb_color
         state = replace(self._known_rgb(), red=red, green=green, blue=blue, brightness=level, on=True)
-        await self._write_picker(state, repeat=True)
+        await self._write_picker(state, repeats=self.brightness_repeats)
 
     async def set_light_level(self, level: int) -> None:
         state = replace(self._known_rgb(), brightness=level, on=True)
-        await self._write_picker(state, repeat=True)
+        await self._write_picker(state, repeats=self.brightness_repeats)
 
     async def set_light_timer(self, timer_option: str) -> None:
         if timer_option not in self.light_timer_options:
             raise invalid("neomotion_light_state")
         state = replace(self._known_rgb(), seconds=int(timer_option), on=True)
-        await self._write_picker(state, repeat=True)
+        await self._write_picker(state, repeats=1)
 
-    async def _write_picker(self, rgb: codec.RGBState, *, repeat: bool = False) -> None:
+    async def _write_picker(self, rgb: codec.RGBState, *, repeats: int = 0) -> None:
         previous = self._rgb
         session = self._live()
         cancel = self._coordinator.cancel_command
 
-        def submitted() -> None:
+        def written() -> None:
             if self._rgb is previous:
                 self._rgb = rgb
                 self._light_on = True
 
         with self.sent_state(
             UNDER_BED_LIGHTS_ON(True), UNDER_BED_LIGHTS_RGB((rgb.red, rgb.green, rgb.blue)),
-            LIGHT_LEVEL(rgb.brightness), LIGHT_TIMER_OPTION(str(rgb.seconds)),
+            LIGHT_LEVEL(rgb.brightness), self._timer_update(rgb),
             is_current=lambda: self._current(session) and self._rgb is rgb,
         ):
-            if await self._write(session, self._rgb_frame(rgb), cancel):
-                submitted()
-                if repeat and not await self._pause(100, cancel):
+            loop = asyncio.get_running_loop()
+            started = loop.time()
+
+            def mark_start() -> None:
+                nonlocal started
+                started = loop.time()
+
+            if await self._write(
+                session, self._rgb_frame(rgb), cancel, on_submit=mark_start, on_written=written,
+            ):
+                for sent in range(1, repeats + 1):
+                    wait = sent * 100 - (loop.time() - started) * 1000 if self.profile.fixed_rate else 100
+                    # Every repeat is the same complete state, so a STOP here loses nothing.
+                    if await self._pause(wait, cancel):
+                        return
                     await self._write(session, self._rgb_frame(rgb), cancel)
 
     async def set_automatic_light(self, enabled: bool) -> None:

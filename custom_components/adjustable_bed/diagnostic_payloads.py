@@ -5,7 +5,14 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
+
+from .codec import zleep
+from .profiles import mok_planet
+
+# Manufacturer records no export may contain: HomeLink's registration keys and
+# sleep data, the device address in ZLEEP AI's and the serial number that is Mok Planet's.
+PRIVATE_COMPANIES: Final = frozenset({0xFFF0, zleep.COMPANY, mok_planet.COMPANY})
 
 MAX_ASCII_PREVIEW_LENGTH = 64
 MAX_REPEATED_PAYLOADS = 5
@@ -67,7 +74,7 @@ def format_mapping_payloads(mapping: dict[Any, bytes] | None) -> dict[str, dict[
     return {
         str(key): format_payload(value) or {"hex": "", "length": 0, "ascii_preview": ""}
         for key, value in mapping.items()
-        if key != 0xFFF0  # HomeLink discovery keys and sleep data
+        if key not in PRIVATE_COMPANIES
     }
 
 

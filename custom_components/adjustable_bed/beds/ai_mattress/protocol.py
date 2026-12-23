@@ -5,14 +5,9 @@ from __future__ import annotations
 from datetime import datetime, time, timedelta
 from math import floor, isfinite
 
-from ...codec.stareep_mi import frame, standard_trailer
 from ...errors import invalid
 from ...profiles.sensai import SIDES, Side
 from ..sensai.protocol import ZONE_ORDER
-
-
-def message(*records: bytes) -> bytes:
-    return standard_trailer(frame(*records))
 
 
 def partial(op: int, size: int, offset: int, value: int) -> bytes:

@@ -33,7 +33,7 @@ async def receiver(hass, variant):
     c.client.address = c.address = "AA:BB:CC:DD:EE:01"
     c.bed_type = "air_pedic"
     c.entry.data = {"bed_type": "air_pedic", "protocol_variant": variant, "address": c.address}
-    _, layout = wire_inputs.case(f"air_pedic:{'anm2' if variant == 'anm' else variant}")
+    _, layout = wire_inputs.case(f"air_pedic:{variant}{'2' if variant.endswith('anm') else ''}")
     c.client.services = wire_snapshot.FakeServices(layout)
     c.client._connected_device = None
     ctrl = await create_controller(c, "air_pedic", variant, c.client)
@@ -359,7 +359,15 @@ async def test_slow_wake_skips_expired_ticks_but_keeps_release_schedule(hass, cl
     assert sent[-4:] == [(9800, b"\1"), (12000, b"\0"), (12200, b"\0"), (12400, b"\0")]
 
 
-def test_pairing_suggestion_requires_a_matching_base():
+@pytest.mark.parametrize(
+    ("app", "variant", "others"),
+    [
+        ("air_pedic", "rev", ("reverie", "rev_lumbar", "ras")),
+        ("kingsdown", "epitome", ("reverie", "lifted", "pump")),
+        ("mianchong_sleep", "bed_base", ("air_mattress",)),
+    ],
+)
+def test_pairing_suggestion_requires_a_matching_base(app, variant, others):
     from homeassistant.config_entries import ConfigEntryState
 
     from custom_components.adjustable_bed.pairing_candidates import active_pairing_candidates
@@ -374,7 +382,7 @@ def test_pairing_suggestion_requires_a_matching_base():
             state=ConfigEntryState.LOADED,
             options={},
             data={
-                "bed_type": "air_pedic",
+                "bed_type": app,
                 "address": f"AA:BB:CC:DD:EE:{len(entries):02X}",
                 "protocol_variant": variant,
             },
@@ -382,9 +390,9 @@ def test_pairing_suggestion_requires_a_matching_base():
         entries.append(entry)
         return entry
 
-    rev = add("rev")
-    add("reverie")
-    add("rev_lumbar")
+    first = add(variant)
+    for other in others:
+        add(other)
     assert not active_pairing_candidates(hass)
-    matching = add("rev")
-    assert active_pairing_candidates(hass) == [rev, matching]
+    matching = add(variant)
+    assert active_pairing_candidates(hass) == [first, matching]

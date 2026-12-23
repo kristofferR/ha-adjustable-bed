@@ -1,4 +1,4 @@
-"""Shared HHC letter sessions for Bedgear, L2 Motion and MoodBase."""
+"""Shared HHC letter sessions for the apps built on the ``hhc_layout`` panels."""
 
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ from ...command_scheduler import (
     current_command_context,
     delivered,
     note_frame_skipped,
+    recheck_next_frame,
 )
 from ...const import CONF_BLE_DEVICE_NAME
 from ...controller_state import StateKey
@@ -38,12 +39,13 @@ from ...errors import failed, invalid
 from ...labels import display_label
 from ...profiles.bedgear import BedgearProfile, Control
 from ...profiles.ergobed import ErgoBedProfile
+from ...profiles.hollywood_dreams import HollywoodDreamsProfile
 from ...profiles.l2motion import L2MotionProfile
 from ...profiles.moodbase import MoodBaseProfile
 from ...profiles.vivasleep import VivaSleepProfile
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
-from ..cancellation import settled
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import save_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -119,7 +121,14 @@ async def press(controller: BedController, *, key: str) -> None:
 
 
 class BedgearController(
-    ProfileExecution[BedgearProfile | L2MotionProfile | MoodBaseProfile | ErgoBedProfile | VivaSleepProfile],
+    ProfileExecution[
+        BedgearProfile
+        | L2MotionProfile
+        | MoodBaseProfile
+        | ErgoBedProfile
+        | VivaSleepProfile
+        | HollywoodDreamsProfile
+    ],
     BedController,
 ):
     _receiver_type: ClassVar[type[Receiver]] = Receiver
@@ -132,7 +141,12 @@ class BedgearController(
         coordinator: AdjustableBedCoordinator,
         *,
         name: str,
-        profile: L2MotionProfile | MoodBaseProfile | ErgoBedProfile | VivaSleepProfile | None = None,
+        profile: L2MotionProfile
+        | MoodBaseProfile
+        | ErgoBedProfile
+        | VivaSleepProfile
+        | HollywoodDreamsProfile
+        | None = None,
     ) -> None:
         super().__init__(coordinator)
         self.profile = profile if profile is not None else BedgearProfile(name)
@@ -612,7 +626,9 @@ class BedgearController(
             if isinstance(bind, dict):
                 self._bind = (bind["available"] is True, bind["active"] is True)
                 value = fields.get("sync_type")
-                if isinstance(value, int) or not isinstance(self.profile, (MoodBaseProfile, VivaSleepProfile)):
+                if isinstance(value, int) or not isinstance(
+                    self.profile, (MoodBaseProfile, VivaSleepProfile, HollywoodDreamsProfile)
+                ):
                     self._sync = value if isinstance(value, int) else None
             self._publish()
 
@@ -806,12 +822,15 @@ class BedgearController(
 
     async def _stop(self, link: Link) -> None:
         started = monotonic()
-        for tick in range(self.profile.stop_count):
+
+        async def send(tick: int) -> None:
             if tick:
                 await asyncio.sleep(
                     max(0, started + tick * self.profile.stop_interval_ms / 1000 - monotonic())
                 )
             await self._send(self._letter("b"), link, asyncio.Event())
+
+        await attempt_all(partial(send, tick) for tick in range(self.profile.stop_count))
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
@@ -1196,6 +1215,7 @@ class BedgearController(
                 )
             await self._send(self._letter("z"), link, cancel)
             if await self._wait(0.05, cancel):
+                recheck_next_frame()
                 await self._send(frame, link, cancel)
             else:
                 note_frame_skipped()

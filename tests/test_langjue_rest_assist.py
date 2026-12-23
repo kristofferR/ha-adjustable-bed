@@ -11,7 +11,7 @@ from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.beds.langjue import ALARM_ENABLED, ALARM_TIME
 from custom_components.adjustable_bed.codec import langjue as codec
-from custom_components.adjustable_bed.codec.langjue import Op, WireFormat
+from custom_components.adjustable_bed.codec.langjue import Op
 from custom_components.adjustable_bed.command_scheduler import HoldLease
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
@@ -34,7 +34,6 @@ from tests.hold_lease_wire import virtual_clock
 from tests.test_detection import _make_service_info
 from tests.test_langjue import make_client, make_controller, writes
 
-REST = WireFormat.REST_ASSIST
 VECTORS = json.loads(
     (Path(__file__).parent / "fixtures/langjue_rest_assist_vectors.json").read_text()
 )
@@ -42,10 +41,10 @@ VECTORS = json.loads(
 
 def test_rest_assist_frozen_writes():
     setup = (
-        codec.handshake(wire=REST),
-        codec.bed_frame(Op.VERSION, wire=REST),
-        codec.bed_frame(Op.RELEASE_DATE, wire=REST),
-        codec.bed_frame(Op.READ_LIGHT, 8, wire=REST),
+        codec.handshake(),
+        codec.frame(Op.VERSION),
+        codec.frame(Op.RELEASE_DATE),
+        codec.frame(Op.READ_LIGHT, 8),
     )
     assert setup == tuple(bytes.fromhex(row["expected_bytes"]) for row in VECTORS[:4])
 
@@ -58,48 +57,48 @@ def test_rest_assist_frozen_writes():
         }
         if "index" in inputs:
             axes[inputs["index"]] = inputs.get("direction", "up") == "up"
-        assert codec.motion_vector(count, axes, wire=REST) == bytes.fromhex(row["expected_bytes"])
+        assert codec.motion_vector(count, axes) == bytes.fromhex(row["expected_bytes"])
 
     presets = (
-        codec.preset(app.PRESETS["flat"], wire=REST),
-        codec.light(True, wire=REST),
-        codec.light(False, wire=REST),
-        *(codec.preset(app.PRESETS[key], wire=REST) for key in (
+        codec.preset(app.PRESETS["flat"]),
+        codec.light(True),
+        codec.light(False),
+        *(codec.preset(app.PRESETS[key]) for key in (
             "relax_to_sleep", "zero_g", "reading", "anti_snore", "stretch", "backrest"
         )),
-        *(codec.preset(mode, save=save, wire=REST) for mode in app.MEMORY_MODES
+        *(codec.preset(mode, save=save) for mode in app.MEMORY_MODES
           for save in (False, True)),
     )
     assert presets == tuple(bytes.fromhex(row["expected_bytes"]) for row in VECTORS[40:55])
 
     accessories = (
-        codec.massage_level(1, 3, wire=REST),
-        codec.massage_level(2, 3, wire=REST),
-        codec.massage_level(1, 0, wire=REST),
-        codec.massage_level(2, 0, wire=REST),
-        codec.massage_level(1, 1, wire=REST),
-        codec.massage_level(2, 1, wire=REST),
-        codec.bed_frame(Op.MASSAGE_PATTERN, 2, b"\x00\x01", wire=REST),
-        codec.bed_frame(Op.MASSAGE_TIMER, 2, b"\x00\x01", wire=REST),
-        codec.bed_frame(Op.MASSAGE_PATTERN, 2, b"\x00\x04", wire=REST),
-        codec.bed_frame(Op.MASSAGE_TIMER, 2, b"\x00\x03", wire=REST),
-        codec.bed_frame(Op.READ_MASSAGE_LEVEL, 1, b"\x01", wire=REST),
-        codec.bed_frame(Op.READ_MASSAGE_LEVEL, 1, b"\x02", wire=REST),
-        codec.bed_frame(Op.READ_MASSAGE_TIME, wire=REST),
-        codec.bed_frame(Op.READ_MASSAGE_STATE, wire=REST),
-        codec.clock(datetime(2026, 12, 6, 23, 59, 58), wire=REST),
-        codec.bed_frame(Op.READ_ALARM, 1, b"\x00", wire=REST),
-        codec.alarm(4, (0, 6), 7, 45, wire=REST),
-        codec.alarm(3, (), 8, 5, wire=REST),
-        codec.alarm_enabled(bytes((0, 1, 2, 4, 65, 7, 45, 0)), False, wire=REST),
-        codec.alarm_enabled(bytes((0, 0, 2, 4, 65, 7, 45, 0)), True, wire=REST),
+        codec.massage_level(1, 3),
+        codec.massage_level(2, 3),
+        codec.massage_level(1, 0),
+        codec.massage_level(2, 0),
+        codec.massage_level(1, 1),
+        codec.massage_level(2, 1),
+        codec.frame(Op.MASSAGE_PATTERN, 2, b"\x00\x01"),
+        codec.frame(Op.MASSAGE_TIMER, 2, b"\x00\x01"),
+        codec.frame(Op.MASSAGE_PATTERN, 2, b"\x00\x04"),
+        codec.frame(Op.MASSAGE_TIMER, 2, b"\x00\x03"),
+        codec.frame(Op.READ_MASSAGE_LEVEL, 1, b"\x01"),
+        codec.frame(Op.READ_MASSAGE_LEVEL, 1, b"\x02"),
+        codec.frame(Op.READ_MASSAGE_TIME),
+        codec.frame(Op.READ_MASSAGE_STATE),
+        codec.clock(datetime(2026, 12, 6, 23, 59, 58)),
+        codec.frame(Op.READ_ALARM, 1, b"\x00"),
+        codec.alarm(4, (0, 6), 7, 45),
+        codec.alarm(3, (), 8, 5),
+        codec.alarm_enabled(bytes((0, 1, 2, 4, 65, 7, 45, 0)), False, rest_assist=True),
+        codec.alarm_enabled(bytes((0, 0, 2, 4, 65, 7, 45, 0)), True, rest_assist=True),
     )
     assert accessories == tuple(bytes.fromhex(row["expected_bytes"]) for row in VECTORS[55:75])
 
 
 @pytest.mark.parametrize("row", VECTORS[75:])
 def test_rest_assist_frozen_notifications(row):
-    reply = codec.notification(bytes.fromhex(row["inputs"]["notification_hex"]), wire=REST)
+    reply = codec.notification(bytes.fromhex(row["inputs"]["notification_hex"]))
     assert reply is not None
     if reply.op is Op.HANDSHAKE:
         actual = {"motor_count": reply.decimal_value or 0}
@@ -119,16 +118,16 @@ def test_rest_assist_frozen_notifications(row):
     assert actual == row["expected_parse"]
 
 
-def rest_assist_client(count=5, *, alarm="aa00000032080001020441072d00"):
+def rest_assist_client(count=5, *, alarm="5500000032080001020441072d00"):
     client = make_client()
     client.replies.clear()
     client.replies.update({
-        bytes.fromhex("aa8d00008108000200007efa1cf7"): bytes.fromhex("aa0000008101")
+        bytes.fromhex("558d00008108000200007efa1cf7"): bytes.fromhex("550000008101")
         + bytes((count,)),
-        bytes.fromhex("aa0000008200"): bytes.fromhex("aa0000008200"),
-        bytes.fromhex("aa0000008300"): bytes.fromhex("aa0000008300"),
-        bytes.fromhex("aa0000001808"): bytes.fromhex("aa000000180102"),
-        bytes.fromhex("aa000000320100"): bytes.fromhex(alarm),
+        bytes.fromhex("550000008200"): bytes.fromhex("550000008200"),
+        bytes.fromhex("550000008300"): bytes.fromhex("550000008300"),
+        bytes.fromhex("550000001808"): bytes.fromhex("55000000180102"),
+        bytes.fromhex("55000000320100"): bytes.fromhex(alarm),
     })
     return client
 
@@ -179,7 +178,7 @@ async def test_catalog_keeps_original_ports(hass, layout, variant, motor, port):
     count = len(app.CATALOG[layout].slots)
     client = (
         rest_assist_client(count) if variant == app.REST_ASSIST_VARIANT
-        else make_client(count, alya=variant == app.ALYA_VARIANT)
+        else make_client(count)
     )
     coordinator, bed = await make_controller(
         hass, client, protocol_variant=variant, product_type=layout,
@@ -241,9 +240,9 @@ async def test_a_short_receiver_still_controls_slots_inside_its_report(hass):
             assert error.value.translation_key == "langjue_motor_slot_unavailable"
             await bed.move_feet_down()
         assert writes(client) == [
-            (bytes.fromhex("aaeb010001028368"), False),
-            (bytes.fromhex("aaeb010001028368"), False),
-            (bytes.fromhex("aa06010001028383"), False),
+            (bytes.fromhex("55eb010001028368"), False),
+            (bytes.fromhex("55eb010001028368"), False),
+            (bytes.fromhex("5506010001028383"), False),
         ]
     finally:
         await coordinator.async_shutdown()
@@ -251,7 +250,7 @@ async def test_a_short_receiver_still_controls_slots_inside_its_report(hass):
 
 async def test_rest_assist_gates_movement_until_release_date_reply(hass):
     client = rest_assist_client()
-    client.replies.pop(bytes.fromhex("aa0000008300"))
+    client.replies.pop(bytes.fromhex("550000008300"))
     coordinator, bed = await make_controller(
         hass, client, protocol_variant=app.REST_ASSIST_VARIANT, product_type="5515",
     )
@@ -290,13 +289,13 @@ async def test_rotobed_overlapping_holds_release_all_and_never_resume(hass, disc
                     lease=HoldLease("foot", 1, "down", 5),
                 ))
                 frame, start = await asyncio.wait_for(client_frames.get(), 1)
-                assert frame == bytes.fromhex("aa74010001058368838383")
+                assert frame == bytes.fromhex("5574010001058368838383")
                 rotate = asyncio.create_task(coordinator.async_execute_stream_member(
                     motor="rotate", resource="motor:rotate", action="up", duration_s=5,
                     lease=HoldLease("rotate", 1, "up", 5),
                 ))
                 frame, joined = await asyncio.wait_for(client_frames.get(), 1)
-                assert frame == bytes.fromhex("aa76010001058368838385")
+                assert frame == bytes.fromhex("5576010001058368838385")
                 assert joined - start < 0.5
                 refresh, refreshed = await asyncio.wait_for(client_frames.get(), 1)
                 assert refresh == frame and refreshed - joined == pytest.approx(0.5)
@@ -312,7 +311,7 @@ async def test_rotobed_overlapping_holds_release_all_and_never_resume(hass, disc
                 else:
                     await coordinator.async_release_hold("rotate", 1)
                     release, _ = await asyncio.wait_for(client_frames.get(), 1)
-                    assert release == bytes.fromhex("aa8f010001058383838383")
+                    assert release == bytes.fromhex("558f010001058383838383")
                     await asyncio.gather(foot, rotate)
                     assert client_frames.empty()
     finally:
@@ -320,7 +319,7 @@ async def test_rotobed_overlapping_holds_release_all_and_never_resume(hass, disc
 
 
 async def test_rest_assist_accessories_and_alarm_payload(hass):
-    client = rest_assist_client(alarm="aa00000032080001020441072d00aa")
+    client = rest_assist_client(alarm="5500000032080001020441072d00aa")
     coordinator, bed = await make_controller(
         hass, client, protocol_variant=app.REST_ASSIST_VARIANT, product_type="5515",
     )
@@ -349,16 +348,16 @@ async def test_rest_assist_accessories_and_alarm_payload(hass):
             await bed._set_alarm_enabled(False)
         assert writes(client) == [
             (bytes.fromhex(frame), False) for frame in (
-                "aa010000100101", "aa020000020102", "aa800000020180",
-                "aa070000020107", "aa070000040107",
+                "55010000100101", "55020000020102", "55800000020180",
+                "55070000020107", "55070000040107",
             )
         ] + [
             (bytes.fromhex(frame), True) for frame in (
-                "aa02000020020101", "aa03000020020201",
-                "aa01000021020001", "aa01000022020001",
-                "aa01000020020100", "aa02000020020200",
-                "aa000000320100", "aa000000320100", "aa25000031080000020441072d00aa",
-                "aa000000320100",
+                "5502000020020101", "5503000020020201",
+                "5501000021020001", "5501000022020001",
+                "5501000020020100", "5502000020020200",
+                "55000000320100", "55000000320100", "5525000031080000020441072d00aa",
+                "55000000320100",
             )
         ]
     finally:
@@ -374,13 +373,13 @@ async def test_zone_command_uses_massage_feedback_received_during_the_write(hass
         with virtual_clock():
             await bed.start_notify()
             receiver, on_notify = client.start_notify.await_args.args
-            on_notify(receiver, bytearray.fromhex("aa00000028020101"))
-            on_notify(receiver, bytearray.fromhex("aa00000028020201"))
+            on_notify(receiver, bytearray.fromhex("5500000028020101"))
+            on_notify(receiver, bytearray.fromhex("5500000028020201"))
             assert coordinator.controller_state[MASSAGE_ACTIVE] is True
 
             async def write(_char, frame, *, response):
-                assert response and frame == bytes.fromhex("aa01000020020100")
-                on_notify(receiver, bytearray.fromhex("aa00000028020200"))
+                assert response and frame == bytes.fromhex("5501000020020100")
+                on_notify(receiver, bytearray.fromhex("5500000028020200"))
 
             client.write_gatt_char.side_effect = write
             await bed.set_massage_intensity("head", 0)
@@ -395,6 +394,6 @@ async def test_zone_command_uses_massage_feedback_received_during_the_write(hass
     b"", bytes((0, 1, 0, 4, 65, 7, 45, 0)), bytes((0, 1, 2, 0, 65, 7, 45, 0)),
 ])
 def test_rest_assist_empty_alarm_cannot_be_toggled(payload):
-    assert not codec.has_alarm(payload, wire=REST)
+    assert not codec.has_alarm(payload, rest_assist=True)
     with pytest.raises(ValueError, match="recognized alarm"):
-        codec.alarm_enabled(payload, True, wire=REST)
+        codec.alarm_enabled(payload, True, rest_assist=True)

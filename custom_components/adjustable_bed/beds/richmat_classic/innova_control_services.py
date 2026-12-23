@@ -33,6 +33,8 @@ FIELDS[vol.Required("operation")] = vol.In(
         "leave_group",
     )
 )
+# OHKAWA counts up to 15 minutes; each app checks its own range.
+FIELDS[vol.Optional("seconds")] = vol.All(cv.positive_int, vol.Range(max=900))
 FIELDS[vol.Optional("group")] = vol.All(str, vol.Length(min=4, max=4))
 FIELDS[vol.Optional("confirmed", default=False)] = cv.boolean
 

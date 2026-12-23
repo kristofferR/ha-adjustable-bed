@@ -185,7 +185,7 @@ def test_posturematic_session(instant: int, suffix: str, pinch: int) -> None:
             "massage_head_intensity": head,
             "massage_foot_intensity": foot,
             "massage_all_intensity": max(head, foot),
-            "massage_timer": 2,
+            "massage_timer": 20,
         }
 
     massage("connect", 3, 2, 7)

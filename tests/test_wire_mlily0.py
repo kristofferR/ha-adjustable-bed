@@ -152,7 +152,7 @@ def _check_alarm(run: _Run, name: str, start: datetime, repeat: bool) -> None:
         daily = name != "alarm:once"
         if name == _REAPPLY:
             hour, minute = 8, 4
-            wake, code = {"bedM6": ("memory_2", 0x2F), "bedc": ("reading", 0xF2)}[run.product]
+            wake, code = {"bedM6": ("memory_2", 0xF0), "bedc": ("reading", 0x30)}[run.product]
         else:
             requested = row["call"]["args"][0]["alarm"]
             assert requested["enabled"] is True and requested["reference_time"] == "local_start"
@@ -273,14 +273,14 @@ def test_product_specific_presets_and_speaker_keys(
     assert base.frames("memory_recall_1") == ["6e01002e9d"]
     assert base.frames("memory_program_1") == ["6e01002b9a"]
     assert base.offsets("memory_program_1") == [3000]
-    # F2 is absent from bedc's picker. M6 alone cannot prove that the
-    # saved default is admitted, as its 2F also names the Yoga choice.
+    # A saved alarm wakes with this product's own key, as a new one does. F2,
+    # another product's Reading, is absent from bedc's picker.
     reading = _Run(snapshot, _READING, instant)
-    assert reading.frames(_REAPPLY)[1] == "6e0601f267"
+    assert reading.frames(_REAPPLY)[1] == "6e060130a5"
     assert reading.frames("alarm:once")[1] == "6e060130a5"
     m6 = _Run(snapshot, _RESTORED, instant)
     assert m6.frames("memory_recall_2") == ["f0"] and m6.frames("memory_program_2") == ["f1"]
-    assert m6.frames(_REAPPLY)[1] == "6e06012fa4"
+    assert m6.frames(_REAPPLY)[1] == "6e0601f065"
     assert m6.frames("alarm:once")[1] == "6e0601f065"
     assert m6.trace.published[0] == [0, 0, "state", "mlily0_saved_alarm_available", True]
 

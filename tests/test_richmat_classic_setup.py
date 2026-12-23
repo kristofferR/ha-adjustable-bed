@@ -24,6 +24,7 @@ from custom_components.adjustable_bed.const import (
     CONF_RICHMAT_CLASSIC_THIRD_SERVICE,
 )
 from custom_components.adjustable_bed.detection import get_bed_type_options
+from custom_components.adjustable_bed.profiles.richmat_early import ROW_LABELS
 from custom_components.adjustable_bed.profiles.richmat_resource_apps import APPS as RESOURCE_APPS
 from custom_components.adjustable_bed.setup_questions import SetupProfile, setup_profile
 
@@ -50,8 +51,8 @@ def test_all_app_choices_are_findable_and_model_inventories_are_distinct():
     # Each app is an answer of the Richmat question and has its own searchable row.
     rows = {o['value']: o['label'] for o in get_bed_type_options()}
     for app, name in APP_NAMES.items():
-        # The older SVEN & SON app's row puts the marker after "app".
-        expected = 'SVEN & SON app (older)' if app == 'svenson' else f'{name} app'
+        # A row with a version or an "older" marker puts it after "app".
+        expected = {'svenson': 'SVEN & SON app (older)', **ROW_LABELS}.get(app, f'{name} app')
         assert rows['richmat_classic_apps:' + app] == expected
     assert {app: len(models) for app, models in MODEL_CHOICES.items()} == {
         'axisdrive': 302,
@@ -66,6 +67,8 @@ def test_all_app_choices_are_findable_and_model_inventories_are_distinct():
         'homezone': 559,
         'innova2': 558,
         **dict.fromkeys(RESOURCE_APPS, 243),
+        'ilift': 272, 'zaozuo': 315, 'fule': 345, 'brentwood': 354, 'platinum': 354,
+        'dezzen': 488, 'mika': 546, 'ohkawa': 654,
     }
     for app, models in MODEL_CHOICES.items():
         # Innova retains this dead resource in evidence, outside its 558 picker entries.

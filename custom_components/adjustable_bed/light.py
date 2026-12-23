@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Coroutine, Mapping
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -24,6 +24,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.restore_state import RestoreEntity
 
+from .beds.cancellation import settled_within
 from .beds.octo.runtime import octo_controller
 from .card import CARD_LIGHTING
 from .command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
@@ -63,6 +64,10 @@ ASSUMED_LIGHT_DESCRIPTION = LightEntityDescription(
     icon="mdi:led-strip-variant",
     entity_registry_enabled_default=False,
 )
+
+
+# How long STOP lets the bed answer a toggle that is on its way.
+_TOGGLE_ANSWER_S = 1.0
 
 
 def _normalize_rgb_color(value: Any) -> tuple[int, int, int] | None:
@@ -207,19 +212,24 @@ class AdjustableBedAssumedLight(AdjustableBedEntity, RestoreEntity, LightEntity)
             self._attr_is_on = last_state.state == STATE_ON
 
     async def async_turn_on(self, **kwargs: object) -> None:
-        """Toggle only when the current estimate is off."""
+        """Send light-on, or toggle when the current estimate is off."""
         await self._async_set_state(True)
 
     async def async_turn_off(self, **kwargs: object) -> None:
-        """Toggle only when the current estimate is on."""
+        """Send light-off, or toggle when the current estimate is on."""
         await self._async_set_state(False)
 
     async def _async_set_state(self, is_on: bool) -> None:
         """Check and update the estimate inside the coordinator's command lock."""
 
         async def set_state(ctrl: BedController) -> None:
-            if self._attr_is_on != is_on:
-                await self._async_toggle_to(ctrl, is_on)
+            if (
+                ctrl.supports_explicit_light_on_control is True
+                and ctrl.supports_explicit_light_off_control is True
+            ):
+                await self._async_send_to(ctrl.lights_on if is_on else ctrl.lights_off, is_on)
+            elif self._attr_is_on != is_on:
+                await self._async_send_to(ctrl.lights_toggle, is_on)
 
         await self._coordinator.async_execute_controller_command(set_state, cancel_running=False)
 
@@ -227,16 +237,18 @@ class AdjustableBedAssumedLight(AdjustableBedEntity, RestoreEntity, LightEntity)
         """Always send one native toggle, then invert the estimate."""
 
         async def toggle(ctrl: BedController) -> None:
-            await self._async_toggle_to(ctrl, not self._attr_is_on)
+            await self._async_send_to(ctrl.lights_toggle, not self._attr_is_on)
 
         await self._coordinator.async_execute_controller_command(toggle, cancel_running=False)
 
-    async def _async_toggle_to(self, ctrl: BedController, is_on: bool) -> None:
-        """Toggle, then move the estimate only if the toggle reached the light.
+    async def _async_send_to(
+        self, send: Callable[[], Coroutine[Any, Any, None]], is_on: bool
+    ) -> None:
+        """Send one light command, then move the estimate only if it reached the light.
 
         An unsent toggle must not invert the estimate for good. Its first frame
         is the toggle, so a partly sent one counts, also when cancellation
-        interrupts its release frames.
+        interrupts its release frames. STOP waits for the answer that says so.
         """
 
         def show(delivery: Delivery) -> None:
@@ -245,7 +257,7 @@ class AdjustableBedAssumedLight(AdjustableBedEntity, RestoreEntity, LightEntity)
                 self.async_write_ha_state()
 
         with delivered(show):
-            await ctrl.lights_toggle()
+            await settled_within(send(), _TOGGLE_ANSWER_S)
 
 
 class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
@@ -619,6 +631,9 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
     async def _send_rgb(self, ctrl: BedController, kwargs: Mapping[str, Any]) -> Callable[[], None]:
         """Send an RGB turn-on; return how to show it once it was sent."""
         requested_rgb = _normalize_rgb_color(kwargs.get(ATTR_RGB_COLOR))
+        if requested_rgb is None and self._attr_rgb_color == (0, 0, 0):
+            # Black is not a color to turn on with.
+            requested_rgb = self._default_rgb_color or (255, 255, 255)
         if ctrl.uses_native_rgb_power is True:
             brightness = kwargs.get(ATTR_BRIGHTNESS)
             level = (
@@ -640,7 +655,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         requested_brightness = kwargs.get(ATTR_BRIGHTNESS)
         carries_level = ctrl.light_color_carries_level is True
         brightness = requested_brightness or (
-            None if self._attr_is_on and not carries_level else self._attr_brightness
+            None if self._attr_is_on and not carries_level else self._attr_brightness or None
         )
         level = (
             _brightness_to_level(brightness, self._light_level_max, min_level=ctrl.light_level_min)
@@ -693,10 +708,14 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
     ) -> Callable[[], None]:
         """Send an RGBW turn-on; return how to show it once it was sent."""
         requested_rgbw = _normalize_rgbw_color(kwargs.get(ATTR_RGBW_COLOR))
-        target_rgbw = requested_rgbw or self._attr_rgbw_color or (255, 255, 255, 255)
+        target_rgbw = requested_rgbw or self._attr_rgbw_color
+        if target_rgbw is None or requested_rgbw is None and not any(target_rgbw):
+            target_rgbw = (255, 255, 255, 255)
         requested_brightness = kwargs.get(ATTR_BRIGHTNESS)
         intensity = (
-            max(0, min(255, requested_brightness)) if type(requested_brightness) is int else None
+            max(0, min(255, requested_brightness)) if type(requested_brightness) is int
+            # Without one the bed keeps its level, and 0 is not one to turn on with.
+            else 255 if self._attr_brightness == 0 else None
         )
         if ctrl.supports_explicit_light_on_control:
             await ctrl.lights_on()

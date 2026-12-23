@@ -6,6 +6,12 @@ and HA's Stretch and massage schedules. The synthetic address, GATT table
 (one complete service), firmware, initial state, parser-shaped replies,
 fragmentation, status cadence and link loss are test inputs. FI angle writes
 are scene targets and MI base status is presence. Neither reports position.
+
+A327 com.dreame.yuexsleep 1.0.2 (8), scoped recheck accepted, adds the S3
+mattress: firmness, modes, heating, alarms, bedtime, locks, travel limits,
+breathing light and music. It names no reply to the poll 34/35 or to a write.
+Here the poll answers with every type its screens parse without a query of
+their own, 94 answers with the type it names, and writes only change state.
 """
 
 from __future__ import annotations
@@ -24,6 +30,13 @@ _FI = {"fi10", "fi11", "fi12", "fi21", "fi22"}
 _FOUR_AXIS = {"fi21", "fi22"}
 _MI = {"mi01", "mi10", "mi20", "mi21", "mi30"}
 _PREFIX = b"\xff" * 4
+# A327: the mattress cells P1.. that each S3 model's screen fills, and the warm models.
+_CELLS = {
+    "mi01": {*range(1, 7)}, "mi10": {*range(1, 12)} - {6}, "mi20": {*range(1, 13)},
+    "mi30": {*range(1, 20)} - {10},
+}
+_WARM = {"mi20", "mi30"}
+_OPEN = b"\xff"
 _BASE_QUERY = (b"\x34\0", b"\x35\0")
 _THERMAL_QUERY = (b"\x35\0",)
 _STANDARD = bytes.fromhex("ff0c0a0064010c04")
@@ -56,21 +69,16 @@ def _mi_report(*items: bytes) -> bytes:
     return frame + _crc(frame).to_bytes(2, "little")
 
 
-def _mi_items(frame: bytes, *, full_crc: bool = False) -> tuple[bytes, ...]:
-    """Validate an Android write, including its BigInteger and short-CRC quirks."""
+def _mi_items(frame: bytes) -> tuple[bytes, ...]:
+    """A bed takes whole cipher blocks and both CRC bytes, unlike the apps' own senders."""
     if len(frame) < 6 or frame[:2] != b"\xaa\x10" or frame[2] != len(frame):
         raise ValueError("invalid MI length or header")
-    crc = _crc(frame[:-2])
-    # One prepended zero nibble. An unpaired final nibble is dropped.
-    if crc < 256 and not full_crc:
-        trailer = bytes((0, crc if crc < 16 else crc >> 4))
-    else:
-        trailer = crc.to_bytes(2, "little")
-    if frame[-2:] != trailer:
+    if len(frame) % 16 != 5:
+        raise ValueError("invalid MI cipher block")
+    if frame[-2:] != _crc(frame[:-2]).to_bytes(2, "little"):
         raise ValueError("invalid MI CRC")
-    encrypted = frame[3:-2]
     cipher = _CIPHER.decryptor()
-    plain = cipher.update(bytes(-len(encrypted) % 16) + encrypted) + cipher.finalize()
+    plain = cipher.update(frame[3:-2]) + cipher.finalize()
     pad = plain[-1]
     if (
         not 1 <= pad <= 16
@@ -118,6 +126,23 @@ class Stareep:
         default_factory=lambda: bytearray.fromhex("0100010a010e0115ffff000000000000")
     )
     adjustment: bytes = b"\x01\x02"
+    base: bool = True
+    version: bytes = b"00.00.68"
+    # Percent times 1.8 for 20 cells, then values the app stores but never shows.
+    pressure: list[int] = field(default_factory=lambda: [54 + 9 * (cell % 6) for cell in range(20)])
+    modes: dict[int, bytes] = field(
+        default_factory=lambda: {0x68: b"\x01\x00\x01", 0x69: b"\x00\x02\x00"}
+    )
+    heat: dict[int, bytes] = field(default_factory=lambda: {
+        0x20: bytes((1, 22, 0, 6, 30, 0x1F, 35, 34, 0, 25)), 0x02: bytes((0, 0, 0, 0, 0, 0, 30, 30, 0, 0)),
+    })
+    settings: dict[int, bytes] = field(default_factory=lambda: {
+        0x6A: bytes((1, 7, 30, 0x1F, 0, 8, 0, 0x60, 0, 0, 0, 0)),
+        0x6B: bytes((0, 6, 45, 0x7F, 0, 0, 0, 0, 0, 0, 0, 0)),
+        0x91: b"\x01\x03", 0x9E: b"\x01\x0a\0\0\0\0", 0x90: b"\x03\x03",
+        0x58: bytes((7, 15, 22, 0, 6, 30, 23, 0)), 0x8D: b"\0", 0x93: b"\x01",
+        0xA5: b"\x01\x03\x01\xe0\x01\xe0", 0xD1: bytes((2, 0, 0, 0, 40, 0, 0, 0, 0)),
+    })
 
     @property
     def loss_deadline_ms(self) -> int:
@@ -135,9 +160,9 @@ class Stareep:
                 and self.lost_while_held
                 and error == "BedNotConnectedError"
                 and detail
-                == "The selected Stareep address must offer an unambiguous Bluetooth write channel and notification channel."
+                == "Home Assistant could not confirm that the bed received Stop on the original Bluetooth connection."
             ):
-                return "The held control cannot release on a link lost during the press."
+                return "The link is gone; the next one sends the owed STOP first."
             if (
                 self.model == "fi11"
                 and self.ready
@@ -165,7 +190,11 @@ class Stareep:
             absent.update(
                 preset_flat="raw or repeated commands", preset_zero_g="raw or repeated commands"
             )
-        axes = {"head", "back", "legs", "feet"} if self.model == "mi70" else {"head"}
+        if not self.base:
+            presets = ("preset_flat", "preset_zero_g")
+            absent.update(dict.fromkeys(presets, "raw or repeated commands"))
+            absent["preset_anti_snore"] = "this preset"
+        axes = {"head", "back", "legs", "feet"} if self.model == "mi70" or not self.base else {"head"}
         if self.model not in _FOUR_AXIS:
             for axis in axes:
                 absent[f"{axis}_stop"] = "this motor"
@@ -177,8 +206,9 @@ class Stareep:
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if action == "disconnect":
+            # The bed runs on; the next link starts with this motor's STOP.
             self.lost_while_held = self.motion is not None
-            self.motion = self.subscribed = None
+            self.subscribed = None
             self.ready = False
         elif action == "before":
             if not self.ready:
@@ -189,19 +219,30 @@ class Stareep:
             self.subscribed = now_ms
         elif action == "write" and uuid == self.writer and self.subscribed is not None:
             delay = 1200 if self.older and self.model in _MI else 200
-            if now_ms < self.subscribed + delay:
+            owed = self.motion is not None and not self.ready
+            if now_ms < self.subscribed + (200 if owed else delay):
                 raise ValueError("Stareep write before notify setup settled")
+            if owed and data != self._owed_stop():
+                raise ValueError("a new link starts with the STOP the old one owed")
             if self.model in _FI:
                 if len(data) < 11 or data != _fi(data[4:-2]):
                     raise ValueError("invalid FI header or checksum")
                 if reply := self._fi_reply(data[4:-2]):
                     notify(self.receiver, reply)
-            elif reply := self._mi_reply(_mi_items(data), notify):
+            elif reply := self._mi_reply(items := _mi_items(data), notify):
                 notify(self.receiver, reply[:3])
                 notify(self.receiver, reply[3:])
+                if self.model in _CELLS and items == _BASE_QUERY:
+                    notify(self.receiver, self._mattress_report())
         else:
             raise ValueError("unexpected Stareep operation or characteristic")
         return b""
+
+    def _owed_stop(self) -> bytes:
+        if self.model in _FI:
+            return _fi(bytes.fromhex("0500000000"))
+        slots = bytes(0 if slot == self.motion else 255 for slot in range(4))
+        return _mi_report(b"\x92" + slots)
 
     def _fi_reply(self, body: bytes) -> bytes:
         if body.startswith(b"\x05\x00") and len(body) == 5:
@@ -334,13 +375,13 @@ class Stareep:
         if self.model == "mi70":
             return self._thermal(items)
         # A124 P2 reports motor presence under 53. A125 Dec 5 Q3 reports 81.
-        status = bytes((0x53 if self.older else 0x81, 1, 1, 0, 0))
+        status = bytes((0x53 if self.older else 0x81, self.base, self.base, 0, 0))
         if items == _BASE_QUERY:
             self.ready = True
             if self.lullaby is not None:
                 return _mi_report(status, b"\xa9" + self.lullaby)
             return _mi_report(status)
-        if not self.ready:
+        if not self.ready and self.motion is None:
             raise ValueError("MI action before the base poll")
         if items in (
             (b"\x68\xff\x11\xff", b"\x69\xff\x11\xff"),
@@ -350,6 +391,10 @@ class Stareep:
         if len(items) != 1:
             raise ValueError("invalid MI item group")
         op, args = items[0][0], items[0][1:]
+        if self.model in _CELLS and (reply := self._mattress(op, args)) is not None:
+            return reply
+        if not self.base and op in (0x92, 0x53, 0x18):
+            raise ValueError("motor command without a motor base")
         if op == 0x92 and len(args) == 4:
             if args == bytes(4) and self.motion is None:
                 return b""  # Stretch cancellation.
@@ -392,6 +437,99 @@ class Stareep:
                 ):
                     return _mi_report(items[0])
         raise ValueError(f"unsupported {self.model} command {items[0].hex()}")
+
+    def _mattress_report(self) -> bytes:
+        words = b"".join(value.to_bytes(2, "big") for value in self.pressure)
+        items = [
+            b"\x8c" + words + words + bytes(20),
+            *(bytes((op,)) + value for op, value in self.modes.items()),
+            b"\x93" + self.settings[0x93],
+            b"\x14" + self.version,
+        ]
+        if self.model != "mi01":
+            items.append(b"\x8d" + self.settings[0x8D])
+        if self.model in _WARM:
+            items += [bytes((0x66, region)) + value for region, value in self.heat.items()]
+            # Asleep on the left, out of bed on the right.
+            items.append(bytes((0x72, 58, 14, 1, 3, 61, 15, 0, 4)))
+        if self.model == "mi30":
+            items += [bytes((op,)) + self.settings[op] for op in (0xA5, 0xD1)]
+        return _mi_report(*items)
+
+    def _mattress(self, op: int, args: bytes) -> bytes | None:
+        """One S3 mattress write, or None for a command of the motor base."""
+        warm, ultra = self.model in _WARM, self.model == "mi30"
+        state = self.settings
+        if op == 0x94 and args in (b"\x6a", b"\x6b", b"\x91", b"\x9e\x01", b"\x58", b"\x90"):
+            if args[0] == 0x90 and not warm or args[0] in (0x90, 0x91, 0x9E) and not self.base:
+                raise ValueError("no page asks for this S3 setting")
+            # The app reads the alarms only from a report of at least 13 bytes.
+            return _mi_report(args[:1] + state[args[0]] + (b"\0" if args[0] in (0x6A, 0x6B) else b""))
+        if op == 0x8B and len(args) == 46 and args[:40] == _OPEN * 40:
+            mask, value = int.from_bytes(args[40:44], "big"), int.from_bytes(args[44:], "big")
+            cells = {bit + 1 for bit in range(32) if mask >> bit & 1}
+            if not cells or not cells <= _CELLS[self.model] or not 54 <= value <= 180:
+                raise ValueError("no such S3 mattress cell or firmness")
+            for cell in cells:
+                self.pressure[cell - 1] = value
+        elif op in self.modes and len(args) == 3 and args.count(255) == 2:
+            allowed = (
+                {0, 1, 0x0F, 0x1F} if ultra else {0, 1},
+                {0, 1} if self.model == "mi01" else {0, 1, 2},
+                {0, 1} if warm else set(),
+            )
+            if not all(value in {*choices, 255} for value, choices in zip(args, allowed, strict=True)):
+                raise ValueError("no such S3 mode")
+            self.modes[op] = _merge(self.modes[op], args)
+        elif op == 0x66 and warm and len(args) == 11 and args[0] in self.heat:
+            now, timer = args[1:8] == _OPEN * 7, args[8:] == _OPEN * 3
+            if now and 30 <= args[8] <= 42 and int.from_bytes(args[9:], "big") in {
+                0, 15, 30, 45, 60, 120, 240, 480,
+            }:
+                self.heat[args[0]] = self.heat[args[0]][:7] + args[8:]
+            elif timer and (args[1] == 1 and args[6] and 30 <= args[7] <= 42 or args[1:8] == bytes(
+                (0, 0, 0, 0, 0, 0x1F, 30)
+            )):
+                self.heat[args[0]] = args[1:8] + self.heat[args[0]][7:]
+            else:
+                raise ValueError("invalid S3 heating")
+        elif op in (0x6A, 0x6B) and len(args) == 12:
+            state[op] = _merge(state[op], args)
+        elif (
+            op == 0x91 and self.base and sorted(args) in ([1, 255], [3, 255])
+            or op == 0x9E and self.base and args[:2] in (b"\x01\x07", b"\x01\x0a", b"\x01\x0e", b"\xff\0")
+            and args[2:] == bytes(4)
+            or op == 0x90 and self.base and warm and args in (b"\x01\x01", b"\x02\x02", b"\x03\x03")
+            or op == 0x58 and len(args) == 8 and _OPEN * 4 in (args[:4], args[4:])
+            or op == 0x8D and self.model != "mi01" and args in (b"\0", b"\x01")
+            or op == 0x93 and args in (b"\0", b"\x01")
+        ):
+            state[op] = args if op == 0x9E else _merge(state[op], args)
+        elif op == 0x74 and self.base and self.model != "mi01":
+            if len(args) != 2 or args[0] not in (1, 2, 0xAA) or args[1] not in (2, 4):
+                raise ValueError("invalid S3 travel limit")
+        elif op == 0x67 and self.base and self.model != "mi01" and args == b"\xaa":
+            pass
+        elif op == 0xA5 and ultra and len(args) == 6 and args[0] <= 1 and 1 <= args[1] <= 5:
+            if args[4:] != state[op][4:] or int.from_bytes(args[2:4], "big") not in (10, 480, 600):
+                raise ValueError("invalid S3 breathing light")
+            state[op] = args
+        elif op == 0xD1 and ultra and len(args) == 9 and args[:8].count(255) == 7:
+            field_, value = next((i, v) for i, v in enumerate(args[:8]) if v != 255)
+            choices = {
+                1: {0, 1}, 2: {0, 1}, 4: set(range(101)), 5: {0, 15, 30, 45, 60, 120, 240},
+                6: {0, 1, 2}, 7: {0, 1},
+            }
+            if value not in choices.get(field_, ()) or field_ == 5 and args[8]:
+                raise ValueError("invalid S3 music command")
+            if field_ != 2:
+                state[op] = _merge(state[op][:8], args[:8]) + bytes((value if field_ == 5 else args[8],))
+        elif op == 0x18 and self.base and len(args) == 6 and args[2:] == b"\xff\xff\x08\x08":
+            if not all(steps == 0 or 3 <= steps <= 20 for steps in args[:2]):
+                raise ValueError("invalid S3 base angle")
+        else:
+            return None
+        return b""
 
     def _lullaby(self, args: bytes) -> bytes:
         previous = self.lullaby or (b"\0" + _STANDARD[1:])
@@ -462,6 +600,28 @@ def _massage_calls() -> dict[str, Description]:
     return calls
 
 
+def _mattress_calls(model: str) -> dict[str, Description]:
+    def alarm(side: str, slot: int, *, enabled: bool = True) -> Description:
+        return method("configure_alarm", {"alarm": {
+            "enabled": enabled, "hour": 6, "minute": 45, "weekdays": [0, 2, 4], "slot": slot,
+            "mattress_side": side, "reference_time": "local_start", "record_identity": None,
+        }})
+
+    calls = {
+        "alarm:left_2": alarm("left", 2),
+        "alarm:right_1_off": alarm("right", 1, enabled=False),
+        "firmness:several": method(
+            "set_firmness",
+            ["left_left_hip", "right_right_hip"] if model == "mi20" else ["left_waist", "right_waist"],
+            73,
+        ),
+        "mattress:readback": method("async_refresh_diagnostics"),
+    }
+    if model in _WARM:
+        calls["heating:left_40"] = climate("stareep_left_heating", temperature=40)
+    return calls
+
+
 def build(route: Route) -> Recipe | None:
     model = route.variant
     profile = route.entry_data.get("stareep_app_profile", "global")
@@ -501,6 +661,8 @@ def build(route: Route) -> Recipe | None:
         firmware,
         [*gears, 0, 0],
         bytes((1, 12, 10, 100, minimum, 1, 12, 4)) if minimum is not None else None,
+        base=options.get("base", True),
+        version=str(options.get("version", "00.00.68")).encode(),
     )
     if model == "mi70":
         return Recipe(
@@ -545,7 +707,13 @@ def build(route: Route) -> Recipe | None:
             extra[f"lullaby:{key}"] = set_value("number", f"stareep_lullaby_{key}", value)
         extra["night:timer"] = method("set_light_timer", "30 min")
         extra["night:level"] = method("set_light_level", 50)
-    if model in {"mi30", "fi21"}:
+    if model in _CELLS:
+        extra.update(_mattress_calls(model))
+    if model in {"mi30", "fi21"} and bed.base:
         extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
         extra["after_reconnect:legs_down"] = method("move_legs_down")
+    if not bed.base:
+        # Nothing to hold: a setting is one write.
+        probe = FiniteProbe(climate("stareep_left_heating", power=True), 5, 3, cancel_only=True)
+        return Recipe(bed, finite=probe, extra=extra)
     return Recipe(bed, renew=(1200, 800), extra=extra, loss_after_ms=300)

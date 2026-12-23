@@ -102,7 +102,7 @@ async def test_registered_runtime_entities_alarm_light_and_timed_callers(hass, r
     notify(target, "6e200d0501020100071e5989ab")
     client.write_gatt_char.reset_mock()
     await invoke(hass, "enable", alarm_id=1, enabled=False)
-    assert written(client) == ["6e0d200501010100071e5988a9"]
+    assert written(client) == ["6e200d0501010100071e5988a9"]
     client.write_gatt_char.reset_mock()
     await invoke(hass, "light_color", rgb_color=[1, 2, 3])
     assert written(client) == ["6e0cff017a6e0d020380"]
@@ -183,7 +183,7 @@ async def test_all_target_preflight_rejects_before_first_settings_write(hass, ru
         ("light_off", {}, "6e010075e4"),
         ("light_color", {"rgb_color": [1, 2, 3]}, "6e0cff017a6e0d020380"),
         ("light_duration", {"seconds": 300}, "6e0b012ca6"),
-        ("alarms", {}, "6e0820050100009c"),
+        ("alarms", {}, "6e2008050100009c"),
         (
             "repeat",
             {"alarm_id": 1, "datetime": "2026-11-18T07:30:00+00:00", "mode": "lounge"},
@@ -519,7 +519,7 @@ async def test_native_paired_child_target_keeps_physical_bed_and_side_owned_prod
         elif operation == "light_off":
             assert written(client).count("6e010075e4") == (2 if target_side == "both" else 1)
         else:
-            assert written(client)[-1] == "6e0d200501010100071e5988a9"
+            assert written(client)[-1] == "6e200d0501010100071e5988a9"
         assert all(packet[4:6] == "00" for packet in written(client) if packet.startswith("6e01"))
         with pytest.raises(ServiceValidationError):
             await hass.services.async_call(

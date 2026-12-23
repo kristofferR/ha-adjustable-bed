@@ -11,6 +11,8 @@
     "garvee:p2": {"bed_type": "richmat_app", "protocol_variant": "garvee_cnrn", "receiver_options": {"version_after_loss": 1}},
     "richmat_app": {"bed_type": "richmat_app", "protocol_variant": "6BRM"},
     "richmat_app_sleep": {"bed_type": "richmat_app_sleep", "protocol_variant": "hj"},
+    "richmat_app:A5RN": {"bed_type": "richmat_app", "protocol_variant": "A5RN", "layout_id": "richmat_app"},
+    "richmat_app:AERM": {"bed_type": "richmat_app", "protocol_variant": "AERM", "layout_id": "richmat_app"},
     "richmat_app:7IRM:v1": {"bed_type": "richmat_app", "protocol_variant": "7IRM", "receiver_options": {"version": 1}}
   }
 }

@@ -78,6 +78,15 @@ def async_last_advertised_local_name(hass: HomeAssistant, address: str) -> str |
     return None
 
 
+@callback
+def async_last_advertised_name(hass: HomeAssistant, address: str) -> str | None:
+    """The packet name, or the name Home Assistant holds when the packet had none."""
+    if name := async_last_advertised_local_name(hass, address):
+        return name
+    info = bluetooth.async_last_service_info(hass, address, connectable=True)
+    return info.name if info is not None else None
+
+
 class TransportClass(StrEnum):
     """Which kind of Bluetooth transport a connection path uses.
 

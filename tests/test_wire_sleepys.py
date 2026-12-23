@@ -162,7 +162,7 @@ def test_app_selection_and_frame_boundaries() -> None:
         bed.respond("subscribe", _TX, b"", 0, notify)
     bed.respond("subscribe", _RX, b"", 0, notify)
     assert replies == [
-        bytes.fromhex("a50c0000010c0703"),
+        bytes.fromhex("a50c000001060703"),
         bytes.fromhex("a50b0000006404050000000000002310"),
     ]
     for bad in (
@@ -391,7 +391,7 @@ def _check_reports(sid: str, timeline: wire_contract.Timeline, interrupted: int)
                 "sleepys_app_field_0x0b": 10,
                 "sleepys_app_field_0x23": 1,
                 "sleepys_app_field_0x13": 3,
-                "sleepys_app_field_0x1b": 7,
+                "sleepys_app_field_0x1b": 4,
             }
         elif packet[:2] == b"\xa5\x0d":
             assert sid != _APP

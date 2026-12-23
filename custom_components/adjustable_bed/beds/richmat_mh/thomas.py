@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
 from contextvars import Context
 from dataclasses import dataclass, field
@@ -283,6 +283,8 @@ class ThomasController(RichmatMhController):
             coordinator, app=app.APP, protocol_variant=protocol_variant, device_name=device_name
         )
         self._link: _Link | None = None
+        # A release that never went out.
+        self._unreleased: Callable[[], Awaitable[None]] | None = None
         self._motor_group = motor_group if isinstance(motor_group, str) and motor_group in app.MOTOR_GROUPS else "single"
         self._address = coordinator.address.casefold()
         if self._stored_snapshot.get("app") != app.APP:
@@ -387,7 +389,7 @@ class ThomasController(RichmatMhController):
                     translation_key="factory_reset", icon="mdi:restart-alert",
                     confirmed_press_fn=_confirmed_reset, requires_confirmation=True,
                     enforce_confirmation=True, combine_sides=False,
-                    scheduler_resource="configuration",
+                    scheduler_resource="configuration", entity_registry_enabled_default=False,
                 ),
             )
         if self._lock_code is not None:
@@ -615,8 +617,12 @@ class ThomasController(RichmatMhController):
 
     async def stop_all(self) -> None:
         # The coordinator cancels the current gesture, which owns its release.
-        # This frame has no verified meaning as a free-standing global STOP.
-        note_frame_skipped()
+        # This frame has no verified meaning as a free-standing global STOP, so
+        # only a release that never went out is sent.
+        if (release := self._unreleased) is None:
+            note_frame_skipped()
+            return
+        await release()
 
     @property
     def route(self) -> str:
@@ -1311,7 +1317,9 @@ class ThomasController(RichmatMhController):
 
         async def release() -> None:
             if not self._is_current(link):
+                self._unreleased = None
                 return
+            self._unreleased = release
             await self._write_on(
                 link,
                 wire.stop_frame(mode),
@@ -1319,6 +1327,7 @@ class ThomasController(RichmatMhController):
                 count_write=False,
                 retry_in_progress=True,
             )
+            self._unreleased = None
             if context is not None:
                 context.cleanup_stop_sent = True
 

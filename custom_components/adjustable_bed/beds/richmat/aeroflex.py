@@ -16,7 +16,7 @@ from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...bluetooth_transport import async_last_advertised_local_name
 from ...card import CardRole, CardSection, motor_card
 from ...codec import richmat
@@ -51,7 +51,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat_classic.protocol import ALARM_QUERY, AROMA_QUERY, INITIALIZE, LAMP_QUERY, aroma
-from .labels import resource_label
+from .labels import drawn_label, resource_label
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -292,7 +292,7 @@ class AeroflexBedController(BedController):
             and self.client is self._unconfirmed_receiver.client
         )
 
-    def _current(self, receiver: Receiver | None) -> Receiver:
+    def _current(self, receiver: Receiver | None, *, release: bool = False) -> Receiver:
         if (
             receiver is None
             or self._receiver is not receiver
@@ -300,7 +300,8 @@ class AeroflexBedController(BedController):
             or not receiver.client.is_connected
         ):
             raise BedNotConnectedError("aeroflex_gatt")
-        if self._unconfirmed_receiver is receiver:
+        # An unanswered write bars new commands, never STOP.
+        if self._unconfirmed_receiver is receiver and not release:
             raise BedNotConnectedError("aeroflex_write_unconfirmed")
         return receiver
 
@@ -316,8 +317,8 @@ class AeroflexBedController(BedController):
             return
 
         # The backend can still deliver the frame or reply after cancellation.
-        # Retire this link before unlocking so neither release nor a new press
-        # can be mistaken for a continuation of the timed-out operation.
+        # Retire this link before unlocking so that no new press can be mistaken
+        # for a continuation of the timed-out operation.
         if self._receiver is receiver:
             self._unconfirmed_receiver = receiver
         error = BedNotConnectedError("aeroflex_write_unconfirmed")
@@ -338,6 +339,7 @@ class AeroflexBedController(BedController):
         frame: bytes,
         *,
         cleanup: bool = False,
+        release: bool = False,
         on_submit: Callable[[], None] | None = None,
         on_write: Callable[[], None] | None = None,
         repeat_count: int = 1,
@@ -346,7 +348,7 @@ class AeroflexBedController(BedController):
         check: Callable[[], None] | None = None,
     ) -> None:
         def require_current() -> None:
-            self._current(receiver)
+            self._current(receiver, release=release)
             if check is not None:
                 check()
 
@@ -386,7 +388,6 @@ class AeroflexBedController(BedController):
         def can_release() -> bool:
             return (
                 self._receiver is receiver
-                and self._unconfirmed_receiver is not receiver
                 and self.client is receiver.client
                 and receiver.client.is_connected
             )
@@ -397,11 +398,15 @@ class AeroflexBedController(BedController):
                 return
 
             def released() -> None:
+                # After an unanswered write this reply may be that write's.
+                if self._unconfirmed_receiver is receiver:
+                    raise BedNotConnectedError("aeroflex_write_unconfirmed")
                 if (context := current_command_context()) is not None:
                     context.cleanup_stop_sent = True
 
             await self._send(
-                receiver, receiver.frame(app.Code(richmat.STOP)), cleanup=True, on_write=released
+                receiver, receiver.frame(app.Code(richmat.STOP)), cleanup=True, release=True,
+                on_write=released,
             )
 
         if can_release():
@@ -477,7 +482,7 @@ class AeroflexBedController(BedController):
             context is not None and any(c.cleanup_stop_sent for c in context.preempted_contexts)
         ):
             return
-        receiver = self._current(self._receiver)
+        receiver = self._current(self._receiver, release=True)
         await self._release(receiver, asyncio.get_running_loop().time() + app.RELEASE_MS / 1000)
 
     async def _tap_move(self, control: str) -> None:
@@ -809,7 +814,7 @@ class AeroflexBedController(BedController):
         minutes = alarm.minutes_until(dt_util.now()) if alarm.enabled else 0
         frames = richmat.countdown(minutes, self._alarm_operand(alarm))
         expected = "alarm_set" if alarm.enabled else "alarm_cancel"
-        await self._write_settings(receiver, frames, 300, expected, check=ALARM_WRITE_ADMISSION.get())
+        await self._write_settings(receiver, frames, 300, expected)
 
     @staticmethod
     def validate_aroma(times: tuple[int, int, int]) -> None:
@@ -825,15 +830,15 @@ class AeroflexBedController(BedController):
 
     async def _write_settings(
         self, receiver: Receiver, frames: tuple[bytes, ...], spacing_ms: int, expected: str,
-        *, rejected: str | None = None, check: Callable[[], None] | None = None,
+        *, rejected: str | None = None,
     ) -> None:
         for frame in frames[:-1]:
-            await self._send(receiver, frame, check=check)
+            await self._send(receiver, frame)
             await self._setting_delay(spacing_ms)
         reply: asyncio.Future[str] = asyncio.get_running_loop().create_future()
         self._reply = (frozenset({expected, rejected} if rejected else {expected}), reply)
         try:
-            await self._send(receiver, frames[-1], check=check)
+            await self._send(receiver, frames[-1])
             result = await cancellable(asyncio.wait_for(reply, 2), self._coordinator.cancel_command)
             self._current(receiver)
             if result != expected:
@@ -1011,13 +1016,15 @@ class AeroflexBedController(BedController):
             "massage_feet_up": "Increase foot massage",
             "massage_feet_down": "Decrease foot massage",
         }
-        for key in self.layout.massage_for(raw=self._raw):
+        for key, code in self.layout.massage_for(raw=self._raw).items():
+            # A3RM's light key was released as "massage_head_up".
+            drawn = drawn_label(self._layout_name, code.framed) if self._raw else None
             specs.append(
                 catalog_button(
                     "aeroflex_" + key,
-                    massage_labels.get(key, resource_label(key)),
+                    drawn or massage_labels.get(key, resource_label(key)),
                     partial(_press, action=key),
-                    kind=Kind.MASSAGE,
+                    kind=None if drawn else Kind.MASSAGE,
                 )
             )
         for key in self.layout.movement:

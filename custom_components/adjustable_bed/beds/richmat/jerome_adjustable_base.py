@@ -17,6 +17,7 @@ from ...card import CARD_CONTROLLED_SIDE
 from ...codec import richmat as codec
 from ...command_scheduler import (
     CommandContext,
+    admit_frame,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
@@ -203,6 +204,8 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
             if admit_write is not None and not admit_write():
                 note_frame_skipped()
                 return False
+            if cancel is not None:
+                admit_frame(cancel)
             response = "write-without-response" not in link.tx.properties
             self._next_write = monotonic() + TICK_S
             self._record_command_trace(

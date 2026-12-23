@@ -2046,7 +2046,7 @@
       "inputs": {
         "on": true
       },
-      "expected_bytes": "6e09200404010001a1"
+      "expected_bytes": "6e20090404010001a1"
     },
     {
       "id": "rgb-power-off",
@@ -2054,7 +2054,7 @@
       "inputs": {
         "on": false
       },
-      "expected_bytes": "6e09200404010000a0"
+      "expected_bytes": "6e20090404010000a0"
     },
     {
       "id": "rgb-color",
@@ -2064,7 +2064,7 @@
         "green": 52,
         "blue": 86
       },
-      "expected_bytes": "6e0b20040101001234563b"
+      "expected_bytes": "6e200b040101001234563b"
     },
     {
       "id": "rgb-timer300",
@@ -2072,7 +2072,7 @@
       "inputs": {
         "value": 300
       },
-      "expected_bytes": "6e0a2004020100012ccc"
+      "expected_bytes": "6e200a04020100012ccc"
     },
     {
       "id": "rgb-groove4",
@@ -2080,7 +2080,7 @@
       "inputs": {
         "mode": 4
       },
-      "expected_bytes": "6e0a20040501000204a8"
+      "expected_bytes": "6e200a040501000204a8"
     },
     {
       "id": "rgb-mode3",
@@ -2088,13 +2088,13 @@
       "inputs": {
         "mode": 3
       },
-      "expected_bytes": "6e0a20040501000103a6"
+      "expected_bytes": "6e200a040501000103a6"
     },
     {
       "id": "rgb-breathe",
       "action": "rgb_breathe",
       "inputs": {},
-      "expected_bytes": "6e082004060100a1"
+      "expected_bytes": "6e200804060100a1"
     },
     {
       "id": "white-seconds300",
@@ -2169,7 +2169,7 @@
           130
         ]
       },
-      "expected_bytes": "6e0d200501010100071e45828f"
+      "expected_bytes": "6e200d0501010100071e45828f"
     },
     {
       "id": "repeat-delete",
@@ -2177,13 +2177,13 @@
       "inputs": {
         "index": 1
       },
-      "expected_bytes": "6e0820050201019f"
+      "expected_bytes": "6e2008050201019f"
     },
     {
       "id": "repeat-list",
       "action": "repeat_list",
       "inputs": {},
-      "expected_bytes": "6e0820050100009c"
+      "expected_bytes": "6e2008050100009c"
     },
     {
       "id": "local-time",
@@ -2198,7 +2198,7 @@
           15
         ]
       },
-      "expected_bytes": "6e0d20080301380b1b081e0f3a"
+      "expected_bytes": "6e200d080301380b1b081e0f3a"
     },
     {
       "id": "reply-rgb",

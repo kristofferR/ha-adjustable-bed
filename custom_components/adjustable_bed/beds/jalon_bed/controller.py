@@ -13,6 +13,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER
 from ...codec import keeson as codec
+from ...command_scheduler import recheck_next_frame
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...profiles import jalon_bed as app
@@ -481,6 +482,7 @@ class JalonBedController(ProfileExecution[KeesonProfile], BedController):
                 await asyncio.sleep(app.ALARM_DELAY_MS / 1000)
                 if session != self._session:
                     raise ConnectionError("Jalon session ended before scheduled alarm write")
+                recheck_next_frame()
             await self.write_command(
                 frame, repeat_count=1 if enabled else app.DISABLE_REPEATS, repeat_delay_ms=0
             )

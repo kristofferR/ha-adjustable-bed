@@ -42,6 +42,8 @@ export const MOTOR_ORDER = [
   "legs",
   "back_legs",
   "head",
+  "head_side_a",
+  "head_side_b",
   "feet",
   "langjue_foot",
   "lumbar",
@@ -206,6 +208,7 @@ export function bedEntitiesForDevice(
     if (attributes?.held_stop_scope === "motor" || attributes?.held_stop_scope === "side") {
       item.coverStopScope = attributes.held_stop_scope;
     }
+    if (attributes?.single_press === true) item.singlePress = true;
     if (typeof up === "string" && typeof down === "string" &&
         (typeof attributes?.hold_release_button_key !== "string" || releaseButton || holdLease)) {
       if (attributes?.timed_move !== false &&

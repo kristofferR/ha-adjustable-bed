@@ -62,8 +62,8 @@ def _legacy() -> Iterator[tuple[str, bytes]]:
 
 
 def _app_layouts(app: str) -> Iterator[profiles.VibradormAppProfile]:
-    if app == "vmat":
-        for ordinal, r in profiles.VMAT_REMOTES.items():
+    if app in ("vmat", "riposa"):
+        for ordinal, r in profiles.app_remotes(app).items():
             yield profiles.validate_vibradorm_app_profile(
                 app,
                 r.control_type,
@@ -92,6 +92,8 @@ def _app(app: str) -> Iterator[tuple[str, bytes]]:
             and layout.groups
             or action.rsplit("_", 1)[0] in layout.groups
         ] + list(profiles.MEMORY[: layout.memory_slots])
+        if app == "riposa":
+            codes += profiles.RIPOSA_PRESETS.values()
         if layout.basic:
             yield from ((MOTOR, codec.motor(code)) for code in (*codes, codec.STOP))
         else:
@@ -117,7 +119,7 @@ def _app(app: str) -> Iterator[tuple[str, bytes]]:
         if layout.massage:
             word = (0 if layout.basic else profiles.EXTENSION) | profiles.MASSAGE_OFF
             yield from ((CBI, codec.command(word, b"\x00", t)) for t in TOGGLES)
-    if app == "vmat":
+    if app in ("vmat", "riposa"):
         yield from ((CBI, stage[1]) for stage in profiles.VMAT_QUERY_STAGES)
         yield CBI, profiles.VMAT_CLOSE
 
@@ -155,7 +157,7 @@ def test_profile_sends_exactly_its_frozen_frames(key: str) -> None:
 
 
 def test_profiles_cover_the_vectors() -> None:
-    keys = {profiles.LEGACY.key, *vmatbasic.PROFILES, "caresse", "werkmeister", "vmat"}
+    keys = {profiles.LEGACY.key, *vmatbasic.PROFILES, "caresse", "werkmeister", "vmat", "riposa"}
     assert keys == set(FROZEN)
 
 
@@ -233,6 +235,15 @@ async def test_vibradorm_drives_the_legacy_profile() -> None:
                 const.CONF_VIBRADORM_FLOOR_LIGHT: True,
             },
             "vmat",
+        ),
+        (
+            {
+                const.CONF_VIBRADORM_APP_PROFILE: "riposa",
+                const.CONF_VIBRADORM_CONTROL_TYPE: "7",
+                const.CONF_VIBRADORM_VMAT_REMOTE: "2",
+                const.CONF_VIBRADORM_FLOOR_LIGHT: True,
+            },
+            "riposa",
         ),
         *(({const.CONF_VMATBASIC_PROFILE: key}, key) for key in vmatbasic.PROFILES),
     ],

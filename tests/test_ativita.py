@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -13,8 +14,9 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.adjustable_bed import const
-from custom_components.adjustable_bed.alarm import ALARM_WRITE_ADMISSION, AlarmRequest
+from custom_components.adjustable_bed import const, coordinator_connection
+from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.bed_traits import DeviceKind, bed_traits
 from custom_components.adjustable_bed.beds.ativita.controller import AtivitaController
 from custom_components.adjustable_bed.binary_sensor import AdjustableBedControllerStateBinarySensor
 from custom_components.adjustable_bed.ble_diagnostics import REDACTED, BLEDiagnosticRunner
@@ -27,6 +29,7 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.light import _light_entities_for
 from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
+from custom_components.adjustable_bed.profiles import ativita as app
 from custom_components.adjustable_bed.select import (
     AdjustableBedControllerSelect,
     _select_entities_for,
@@ -38,11 +41,21 @@ from tests.test_config_flow import _advance_progress, form_fields
 from tests.test_controller_contract import _FactoryCoordinator
 from tests.test_detection import _make_service_info
 
+CONTROLLER = "custom_components.adjustable_bed.beds.ativita.controller"
+DRAWN_APPS = {
+    "vida_mais": "Vida Mais",
+    "haiflex": "Haiflex",
+    "damie": "Damie",
+    "plenosono": "Plenosono",
+    "seven_connect": "7Connect",
+    "baroni": "Baroni",
+}
 INDEPENDENT_MODE_APPS = {
     "fisiosonno": "Fisiosonno",
     "bell_arte": "Bell’Arte",
     "takeda_colchoes": "Takeda Colchões",
     "relaxmag_infinity": "RelaxMag Infinity",
+    **DRAWN_APPS,
 }
 APPS = {
     "ativita": "Ativitá",
@@ -53,13 +66,49 @@ APPS = {
     "kenko_patto_relax": "Kenko Patto Relax",
     **INDEPENDENT_MODE_APPS,
 }
+# These lack sections the shared tests use. They have their own tests below.
+ALL_APPS = {
+    **APPS,
+    "sleep_az": "Sleep AZ",
+    "trinomio": "Trinomio",
+    "ativita_lite": "Ativitá Lite",
+}
+# A full Ativitá Lite status: every section, four points and no motor running.
+LITE_STATUS = [
+    "MCC0CB0PC0PB0",
+    "B1",
+    "WB0",
+    "C15",
+    "D1",
+    "F1",
+    "N0",
+    "G1500",
+    "WG0",
+    "RDO1",
+    "RRE1",
+    "L2",
+    "Y1",
+    "WL0",
+    "V1",
+    "WV0",
+    "I1",
+    "H8",
+    "J15",
+    "O1",
+    "P15",
+    "WO0",
+    "U15",
+    "WU0",
+    "ES1L1C1P1",
+    "ZM",
+]
 
 
-@pytest.mark.parametrize("profile", APPS)
+@pytest.mark.parametrize("profile", ALL_APPS)
 async def test_choose_by_app_and_address(hass, enable_custom_integrations, profile):
-    name = APPS[profile]
+    name = ALL_APPS[profile]
     info = _make_service_info(name=name, service_uuids=[wire.SERVICE])
-    assert detect_bed_type_detailed(info).bed_type not in APPS
+    assert detect_bed_type_detailed(info).bed_type not in ALL_APPS
     flow = hass.config_entries.flow
     with patch(
         "custom_components.adjustable_bed.config_flow.get_discovered_service_info", return_value=[]
@@ -106,14 +155,22 @@ async def bed(request, monkeypatch):
     )
     ctrl = await create_controller(coordinator, request.param, None, client)
     assert isinstance(ctrl, AtivitaController)
-    assert ctrl.profile.name == APPS[request.param]
+    assert ctrl.profile.name == ALL_APPS[request.param]
     runtime = _Runtime(ctrl)
-    await ctrl.start_notify()
-    callback = client.start_notify.await_args.args[1]
 
     def receive(*frames):
         for frame in frames:
-            callback(endpoint, bytearray(frame.encode("latin1")))
+            # Always the first subscription, so a later one can prove it is stale.
+            notify = client.start_notify.await_args_list[0].args[1]
+            notify(endpoint, bytearray(frame.encode("latin1")))
+
+    lite = request.param == "ativita_lite"
+    if lite:  # Its clock waits for the end of the status.
+        client.write_gatt_char.side_effect = lambda _char, frame, **_kw: (
+            receive(*LITE_STATUS) if frame == b"Z1" else None
+        )
+    await ctrl.start_notify()
+    client.write_gatt_char.side_effect = None
 
     def sent():
         writes = client.write_gatt_char.await_args_list
@@ -122,7 +179,7 @@ async def bed(request, monkeypatch):
         client.write_gatt_char.reset_mock()
         return result
 
-    clock, config = sent()
+    clock, config = reversed(sent()) if lite else sent()
     assert clock.startswith(b"WT") and config == b"Z1"
 
     def entities(platform, cls):
@@ -169,6 +226,7 @@ async def test_banks_share_primary_mask_but_stop_independently(bed):
     await c.hold_control("left_legs_down", 200)
     await c.move_head_up()
     assert bed.sent() == [b"MECC0CB0PC0PB0", b"MCC0CB0PC0PB0"]
+    bed.receive("MECCNCBNPCNPB0", "MCC0CBNPC0PB0")
     with pytest.raises(HomeAssistantError):
         await c.hold_control("left_head_down", 200)
     await c.hold_control("left_head_up", 200)
@@ -184,6 +242,8 @@ async def test_banks_share_primary_mask_but_stop_independently(bed):
 )
 async def test_every_mask_and_last_point_in_each_editor(bed, layout, indexes):
     zones = ("neck", "lumbar", "thighs", "calves")
+    if bed.profile in DRAWN_APPS:
+        zones = app.DRAWN_ZONES[layout]
     for prefix, hide, restore in [("", "VN", "V1"), ("audio_", "BN", "B1")]:
         bed.receive(hide)
         for mask in range(1, 1 << len(indexes)):
@@ -192,7 +252,8 @@ async def test_every_mask_and_last_point_in_each_editor(bed, layout, indexes):
             active = bits.index(1)
             bed.receive(frame)
             switches = bed.switches()
-            assert [i for i, zone in enumerate(zones) if prefix + zone in switches] == indexes
+            places = [prefix + zone if zone else None for zone in zones]
+            assert [i for i, place in enumerate(places) if place in switches] == indexes
             switch = switches[prefix + zones[active]]
             assert switch.is_on
             if mask.bit_count() == 1:
@@ -256,11 +317,37 @@ async def test_feedback_fans_out_but_edits_are_local(bed):
 
 
 async def test_point_labels_follow_app(bed):
-    labels = {spec.key: spec.translation_key for spec in bed.ctrl.controller_switch_specs}
-    for prefix in ("ativita_", "ativita_audio_"):
-        for n, point in enumerate(("neck", "lumbar", "thighs", "calves"), 1):
-            expected = point if bed.profile in ("sono_quality", "nippon_brasil") else f"point_{n}"
-            assert labels[prefix + point] == prefix + expected
+    zones = ("neck", "lumbar", "thighs", "calves")
+    drawn = {
+        "ES1L1C1P1": dict(zip(zones, zones, strict=True)),
+        "E$1L0C1P1": {"neck": "back", "thighs": "thighs", "calves": "calves"},
+        "Es1L0C0P1": {"neck": "back", "calves": "legs"},
+    }
+    for report, places in drawn.items():
+        bed.receive(report)
+        labels = {spec.key: spec.translation_key for spec in bed.ctrl.controller_switch_specs}
+        for prefix in ("ativita_", "ativita_audio_"):
+            for point, place in places.items():
+                if bed.profile in DRAWN_APPS:
+                    point = place
+                elif bed.profile not in ("sono_quality", "nippon_brasil"):
+                    place = f"point_{zones.index(point) + 1}"
+                else:
+                    place = point
+                assert labels[prefix + point] == prefix + place
+
+
+@pytest.mark.parametrize("bed", DRAWN_APPS, indirect=True)
+async def test_later_layout_report_retires_the_old_zone(bed):
+    neck = bed.switches()["neck"]
+    assert neck.available
+    bed.receive("Es1L0C0P1")
+    assert not neck.available and bed.switches()["back"].is_on
+    with pytest.raises(HomeAssistantError):
+        await neck.async_turn_off()
+    assert not bed.sent()
+    await bed.switches()["legs"].async_turn_off()
+    assert bed.sent() == [b"Es1L0C0P0"]
 
 
 async def test_light_feedback_and_manual_controls(bed):
@@ -479,16 +566,6 @@ async def test_alarm_days_recheck_after_first_write_and_time_validation(bed):
     assert enable == b"G0710WG1" and clock.startswith(b"WT")
     await switches["alarm"].async_turn_off()
     assert bed.sent() == [b"WG0"]
-    with (
-        ALARM_WRITE_ADMISSION.set(Mock(side_effect=asyncio.CancelledError)),
-        pytest.raises(asyncio.CancelledError),
-    ):
-        await bed.ctrl.configure_alarm(
-            AlarmRequest(
-                enabled=True, hour=7, minute=10, reference_time=datetime(2026, 1, 1, tzinfo=UTC)
-            )
-        )
-    assert not bed.sent()
 
 
 @pytest.mark.parametrize(("report", "enabled"), [("G0800", False), ("RDO1", True)])
@@ -582,7 +659,18 @@ async def live(hass, monkeypatch, mock_bleak_client, mock_coordinator_connected,
         await sleep(0 if 0.0 < delay <= 0.8 else delay)
 
     monkeypatch.setattr(asyncio, "sleep", fast)
+    monkeypatch.setattr(f"{CONTROLLER}.FIRST_REPORT_SECONDS", 0)
     await async_register_services(hass)
+    if request.param == "ativita_lite":
+
+        async def answer(_char, frame, **_kwargs):
+            if frame == b"Z1":
+                for report in LITE_STATUS:
+                    mock_bleak_client.start_notify.await_args.args[1](
+                        endpoint, bytearray(report.encode())
+                    )
+
+        writes.side_effect = answer
     try:
         assert await coordinator.async_connect()
         notify = mock_bleak_client.start_notify.await_args.args[1]
@@ -592,11 +680,15 @@ async def live(hass, monkeypatch, mock_bleak_client, mock_coordinator_connected,
         notify(endpoint, bytearray(b"#P1"))
         controller = coordinator.controller
         assert isinstance(controller, AtivitaController)
-        left = next(spec for spec in controller.motor_control_specs if spec.key == "left_head")
+        left = next(
+            (spec for spec in controller.motor_control_specs if spec.key == "left_head"),
+            controller.motor_control_specs[0],
+        )
         cover = AdjustableBedCover(coordinator, _build_cover_description(left))
         cover.hass = hass
         monkeypatch.setattr(cover, "async_write_ha_state", Mock())
-        card = ControllerActionButton(coordinator, controller.controller_button_specs[0])
+        buttons = controller.controller_button_specs
+        card = ControllerActionButton(coordinator, buttons[0]) if buttons else None
         writes.reset_mock()
         with patch(
             "custom_components.adjustable_bed.services._resolve_sided_targets",
@@ -665,9 +757,7 @@ async def test_shared_actions_on_live_coordinator(hass, live):
 
 
 async def test_idle_layout_can_reconnect_but_cannot_authorize_a_new_link(hass, live, monkeypatch):
-    monkeypatch.setattr(
-        "custom_components.adjustable_bed.beds.ativita.controller.RECONNECT_GRACE_SECONDS", 0
-    )
+    monkeypatch.setattr(f"{CONTROLLER}.RECONNECT_GRACE_SECONDS", 0)
     assert await live.coordinator.async_disconnect(reason="idle_timeout")
     assert live.cover.available and live.card.available
     assert "left_head_down" in live.coordinator.capability_controller.held_control_options
@@ -699,9 +789,7 @@ async def test_reconnect_requires_primary_mask_for_left_motion(hass, live, monke
         assert not controller.held_control_options
 
     if not delayed:
-        monkeypatch.setattr(
-            "custom_components.adjustable_bed.beds.ativita.controller.RECONNECT_GRACE_SECONDS", 0
-        )
+        monkeypatch.setattr(f"{CONTROLLER}.RECONNECT_GRACE_SECONDS", 0)
     monkeypatch.setattr(AtivitaController, "async_after_connect", finish)
     assert await live.coordinator.async_disconnect(reason="idle_timeout")
     live.client.is_connected = True
@@ -860,3 +948,426 @@ async def test_inactive_time_edit_disables_despite_late_feedback(bed, monkeypatc
     )
     off, edit, clock = bed.sent()
     assert (off, edit) == (b"WG0", b"G0605") and clock.startswith(b"WT")
+
+
+SETTLED_APPS = [*DRAWN_APPS, "trinomio"]
+
+
+@pytest.mark.parametrize("bed", [*SETTLED_APPS, "ativita_lite"], indirect=True)
+async def test_running_motor_stops_before_another_direction(bed):
+    stop = b"MCC0CB0PC0PB0"
+    bed.receive("MCC1CB0PC0PB0")
+    await bed.ctrl.hold_control("head_down", 200)
+    assert bed.sent() == [stop, b"MCC0CB1PC0PB0", stop]
+    # The bed never reported that stop, and the next start still starts.
+    await bed.ctrl.hold_control("head_up", 200)
+    assert bed.sent() == [b"MCC1CB0PC0PB0", stop]
+    # The same direction toggles off, as a second tap in the app does.
+    bed.receive("MCC1CB0PC0PB0")
+    await bed.ctrl.hold_control("head_up", 200)
+    assert bed.sent() == [stop]
+    bed.receive("MCC0CB0PC0PB0")
+    await bed.ctrl.move_head_up()
+    assert bed.sent() == [b"MCC1CB0PC0PB0", stop]
+
+
+@pytest.mark.parametrize("bed", SETTLED_APPS, indirect=True)
+async def test_direction_reported_while_a_start_waits_is_stopped_first(bed, monkeypatch):
+    stop = b"MCC0CB0PC0PB0"
+    reports = ["MCC0CB1PC0PB0"]
+
+    async def delay(_seconds):
+        if reports:
+            bed.receive(reports.pop())
+
+    monkeypatch.setattr(asyncio, "sleep", delay)
+    await bed.ctrl.hold_control("head_up", 200)
+    assert bed.sent() == [stop, b"MCC1CB0PC0PB0", stop]
+
+
+@pytest.mark.parametrize("bed", SETTLED_APPS, indirect=True)
+@pytest.mark.parametrize("failures", [1, 2])
+async def test_failed_stop_is_retried_and_then_ends_the_link(bed, failures):
+    stop = b"MCC0CB0PC0PB0"
+    left = [TimeoutError] * failures
+    bed.coord.async_disconnect = AsyncMock()
+
+    def write(_endpoint, frame, **_kwargs):
+        if frame == stop and left:
+            raise left.pop()
+
+    bed.client.write_gatt_char.side_effect = write
+    if failures == 1:
+        await bed.ctrl.hold_control("head_up", 100)
+        assert not bed.ctrl.owes_stop
+        bed.coord.async_disconnect.assert_not_awaited()
+    else:
+        with pytest.raises(TimeoutError):
+            await bed.ctrl.hold_control("head_up", 100)
+        assert bed.ctrl.owes_stop and bed.ctrl.requests_connection_recovery
+        bed.coord.async_disconnect.assert_awaited_once()
+    assert bed.sent() == [b"MCC1CB0PC0PB0", stop, stop]
+
+
+@pytest.mark.parametrize("live", [*SETTLED_APPS, "ativita_lite"], indirect=True)
+async def test_next_link_sends_the_stop_a_lost_link_could_not(live, monkeypatch):
+    monkeypatch.setattr(coordinator_connection, "_AUTO_RECONNECT_DELAY_SECONDS", 0)
+    coordinator = live.coordinator
+    if coordinator.bed_type == "ativita_lite":
+        live.receive(b"MCC0CB0PCNPBN")
+    hold = asyncio.create_task(
+        coordinator.async_execute_controller_command(lambda c: c.hold_control("head_up", 50))
+    )
+    async with asyncio.timeout(2):
+        while not live.sent():
+            await asyncio.sleep(0)
+    live.client.is_connected = False
+    coordinator._on_disconnect(live.client)
+    assert coordinator.capability_controller.requests_connection_recovery
+    live.client.is_connected = True
+    with pytest.raises(HomeAssistantError):
+        await hold
+    async with asyncio.timeout(2):
+        while coordinator.capability_controller.owes_stop:
+            await asyncio.sleep(0)
+    start, stop = live.sent()[:2]
+    assert (start, stop) == (
+        (b"MCC1CB0PCNPBN", b"MCC0CB0PCNPBN")
+        if coordinator.bed_type == "ativita_lite"
+        else (b"MCC1CB0PC0PB0", b"MCC0CB0PC0PB0")
+    )
+
+
+@pytest.mark.parametrize("live", ["haiflex"], indirect=True)
+async def test_refused_stop_reaches_the_next_link_without_a_disconnect_callback(live, monkeypatch):
+    monkeypatch.setattr(coordinator_connection, "_AUTO_RECONNECT_DELAY_SECONDS", 0)
+    coordinator, stop = live.coordinator, b"MCC0CB0PC0PB0"
+    left = [TimeoutError] * 2
+
+    async def write(_endpoint, frame, **_kwargs):
+        if frame == stop and left:
+            raise left.pop()
+
+    live.writes.side_effect = write
+
+    async def disconnect():  # This backend never reports the end of the link.
+        live.client.is_connected = False
+
+    live.client.disconnect = AsyncMock(side_effect=disconnect)
+    connects = live.client.start_notify.await_count
+    with pytest.raises(HomeAssistantError):
+        await coordinator.async_execute_controller_command(lambda c: c.hold_control("head_up", 50))
+    live.client.is_connected = True
+    async with asyncio.timeout(2):
+        while coordinator.capability_controller.owes_stop:
+            await asyncio.sleep(0)
+    assert live.client.start_notify.await_count == connects + 1
+    assert live.sent()[:4] == [b"MCC1CB0PC0PB0", stop, stop, stop]
+
+
+@pytest.mark.parametrize("bed", [*SETTLED_APPS, "sleep_az"], indirect=True)
+async def test_first_layout_arrives_before_entities_are_built(bed, monkeypatch):
+    monkeypatch.setattr(f"{CONTROLLER}.QUIET_SECONDS", 0.02)
+    bed.coord.cache_capability_controller = Mock()
+    loop = asyncio.get_running_loop()
+    loop.call_later(0.01, bed.receive, "BN")
+    loop.call_later(0.02, bed.receive, "B1", "Es1L0C0P1")
+    await bed.ctrl.async_after_connect(Mock())
+    labels = {spec.translation_key for spec in bed.ctrl.controller_switch_specs}
+    assert {"ativita_back", "ativita_legs"} <= labels
+    assert not labels & {"ativita_neck", "ativita_calves"}
+
+
+@pytest.mark.parametrize("bed", ["sleep_az"], indirect=True)
+async def test_sleep_az_offers_massage_alarm_and_routines_only(bed):
+    ctrl = bed.ctrl
+    bed.receive(
+        "MCC0CB0PC0PB0",
+        "MECC0CB0PC0PB0",
+        "V2",
+        "H5",
+        "T5",
+        "O3",
+        "P20",
+        "WO1",
+        "L2H",
+        "U20",
+        "@U2",
+        "#P1",
+        "RSI1",
+        "WG1",
+    )
+    assert not ctrl.supports_motor_control and not ctrl.supports_stop_all
+    assert not ctrl.motor_control_specs and not ctrl.held_control_options
+    assert not ctrl.supports_lights and not ctrl.supports_light_timer
+    for command in (ctrl.stop_all, ctrl.move_head_stop, ctrl.lights_on):
+        with pytest.raises(NotImplementedError):
+            await command()
+    assert set(bed.numbers()) == {"program", "massage_power"}
+    assert set(bed.selects()) == {"side"}
+    switches = bed.switches()
+    assert {"massage", "automatic", "neck", "lumbar", "thighs", "calves", "alarm"} < set(switches)
+    assert not {"audiovibe", "heat", "quantica", "audio_neck"} & set(switches)
+    assert set(bed.sensors()) == {"alarm_time", "routine"}
+    assert bed_traits("sleep_az").kind is DeviceKind.MATTRESS
+    # The bed reports Portuguese day codes and the app sends English ones.
+    assert switches["alarm_monday"].is_on
+    days = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+    for day, code in zip(days, b"MO TU WE TH FR SA SU".split(), strict=True):
+        await switches["alarm_" + day].async_turn_on()
+        assert bed.sent() == [b"R" + code + b"1", b"RRE1"]
+    # The sections it hides still take part in its routines.
+    for routine, frames in {
+        "dormir_bem": b"WB1 WL1 WO1 WU0 N1 B1 D1 C15 L8 O2 P15",
+        "despertar": b"WB1 WL0 WO1 WU0 N0 B10 D1 C5 O5 P5",
+        "meditacao": b"WB1 WL1 WO0 WU0 N1 B1 D1 C20 L1",
+        "anti_stress": b"WB1 WL1 WO1 WU0 N1 B1 D5 C20 L1 O3 P20",
+        "free": b"WB0 WL0 WU0 WO0",
+    }.items():
+        await bed.buttons()[routine].async_press()
+        assert bed.sent() == frames.split()
+
+
+@pytest.mark.parametrize("bed", ["trinomio"], indirect=True)
+async def test_trinomio_uses_quantica_in_routines_only(bed):
+    bed.receive("L2H", "WL1", "#P1", "V2")
+    assert "quantica" not in bed.switches() and "quantum_timer" not in bed.selects()
+    assert {"massage", "audiovibe", "heat", "automatic"} < set(bed.switches())
+    assert {"side", "color", "heat_side", "audio_timer", "heat_timer"} < set(bed.selects())
+    assert bed.ctrl.supports_lights and len(bed.ctrl.motor_control_specs) == 2
+    await bed.buttons()["dormir_bem"].async_press()
+    assert bed.sent() == b"WB1 WL1 WO1 WU0 N1 B1 D1 C15 L8 O2 P15".split()
+
+
+async def _reconnect(bed, *status):
+    """Start another subscription that answers Z1 with ``status``."""
+
+    def write(endpoint, frame, **_kwargs):
+        if frame == b"Z1":
+            notify = bed.client.start_notify.await_args.args[1]
+            for report in status:
+                notify(endpoint, bytearray(report.encode()))
+
+    await bed.ctrl.stop_notify()
+    bed.client.write_gatt_char.side_effect = write
+    await bed.ctrl.start_notify()
+    bed.client.write_gatt_char.side_effect = None
+    notify = bed.client.start_notify.await_args.args[1]
+    return lambda *reports: [notify(bed.endpoint, bytearray(report.encode())) for report in reports]
+
+
+@pytest.mark.parametrize("bed", ["ativita_lite"], indirect=True)
+async def test_lite_shows_only_what_its_board_reported(bed):
+    ctrl = bed.ctrl
+    assert ctrl.controller_entity_discovery_complete
+    receive = await _reconnect(bed, "ZB")
+    assert [frame[:2] for frame in bed.sent()] == [b"Z1", b"WT"]
+    assert not bed.switches() and not bed.numbers() and not bed.selects() and not bed.sensors()
+    assert not ctrl.motor_control_specs and ctrl.alarm_capability is None
+    receive("M0")
+    assert not ctrl.held_control_options  # A page without arrows.
+    receive("MCC1CB0PCNPBN", "M0")
+    assert ctrl.held_control_options == ("head_up", "head_down")
+    assert bed.values["ativita_movement"] == "Head up"
+    receive("B7", "NN", "FN", "V1", "J15", "Es1L0C0P1", "L4", "O1", "U15")
+    assert set(bed.switches()) == {
+        "massage",
+        "back",
+        "legs",
+        "audiovibe",
+        "audio_back",
+        "audio_legs",
+        "heat",
+        "quantica",
+    }
+    assert set(bed.selects()) == {"audio_timer", "quantum_timer", "color", "heat_timer"}
+    receive("N1", "F2", "C15", "D3", "H4", "I2", "P15", "YN", "JN")
+    assert "automatic" in bed.switches() and {"side", "audio_side"} <= set(bed.selects())
+    assert not {"quantum_timer", "audio_timer"} & set(bed.selects())
+    receive("L3")  # Any hours report brings the timer back.
+    assert bed.selects()["quantum_timer"].current_option == "3 h"
+    receive("Y9")
+    assert bed.selects()["quantum_timer"].current_option == "9 h"
+    # The board marks the end of its status, so gone rows can be retired.
+    assert ctrl.controller_entity_discovery_complete
+
+
+@pytest.mark.parametrize("bed", ["ativita_lite"], indirect=True)
+async def test_lite_clock_does_not_wait_forever_for_the_status(bed, monkeypatch):
+    monkeypatch.setitem(app.PROFILES, "ativita_lite", replace(bed.ctrl.profile, status_wait=0))
+    bed.ctrl.profile = app.PROFILES["ativita_lite"]
+    await _reconnect(bed)
+    assert [frame[:2] for frame in bed.sent()] == [b"Z1", b"WT"]
+    assert not bed.ctrl.controller_entity_discovery_complete and not bed.switches()
+
+
+@pytest.mark.parametrize("bed", ["ativita_lite"], indirect=True)
+async def test_lite_moves_head_and_legs_together(bed):
+    frames = {
+        "head_legs_up": b"MCC1CB0PC1PB0",
+        "head_legs_down": b"MCC0CB1PC0PB1",
+        "head_up_legs_down": b"MCC1CB0PC0PB1",
+        "head_down_legs_up": b"MCC0CB1PC1PB0",
+    }
+    stop = b"MCC0CB0PC0PB0"
+    for control, frame in frames.items():
+        await bed.ctrl.hold_control(control, 200)
+        assert bed.sent() == [frame, stop]
+    together = {spec.key: spec for spec in bed.ctrl.motor_control_specs}["head_legs"]
+    await together.open_fn(bed.ctrl)
+    await together.close_fn(bed.ctrl)
+    await together.stop_fn(bed.ctrl)
+    assert bed.sent() == [b"MCC1CB0PC1PB0", stop, b"MCC0CB1PC0PB1", stop, stop]
+    bed.receive("MCC1CB0PC0PB1")
+    assert bed.values["ativita_movement"] == "Head up, legs down"
+    await bed.ctrl.hold_control("head_up", 100)
+    assert bed.sent() == [stop, b"MCC1CB0PC0PB0", stop]
+
+
+@pytest.mark.parametrize("bed", ["ativita_lite"], indirect=True)
+async def test_lite_motion_keeps_the_directions_its_board_lacks(bed):
+    bed.receive("MCC0CB0PCNPB0")
+    assert set(bed.ctrl.held_control_options) == {
+        "head_up",
+        "head_down",
+        "legs_down",
+        "head_legs_down",
+        "head_up_legs_down",
+    }
+    await bed.ctrl.hold_control("head_up", 100)
+    await bed.ctrl.stop_all()
+    assert bed.sent() == [b"MCC1CB0PCNPB0", b"MCC0CB0PCNPB0", b"MCC0CB0PCNPB0"]
+    bed.receive("MCCNCBNPCNPBN")
+    await bed.ctrl.stop_all()
+    assert bed.sent() == [b"MCCNCBNPCNPBN"]
+
+
+@pytest.mark.parametrize("bed", ["ativita_lite"], indirect=True)
+async def test_lite_settings_and_alarm(bed):
+    selects, switches = bed.selects(), bed.switches()
+    assert selects["heat_timer"].options[-1] == "45 min"
+    assert selects["audio_timer"].options[-1] == "95 min"
+    assert selects["quantum_timer"].options[-1] == "12 h"
+    assert "heat_side" not in selects and not bed.buttons() and not bed.binary_sensors()
+    assert not bed.ctrl.supports_device_rename
+    assert bed.numbers()["program"].native_max_value == 20
+    bed.receive("H10")
+    assert bed.numbers()["intensity"].native_value == 10
+    await selects["heat_timer"].async_select_option("30 min")
+    await selects["audio_side"].async_select_option("Left")
+    await switches["audio_neck"].async_turn_off()
+    assert bed.sent() == [b"U30", b"F3", b"ES0L1C1P1"]
+
+    # An alarm time keeps the weekdays, and repeat is its own switch.
+    bed.receive("G0630")
+    assert switches["alarm_sunday"].is_on and switches["alarm_repeat"].is_on
+    await switches["alarm"].async_turn_on()
+    assert bed.sent() == [b"G0630", b"WG1"]
+    await switches["alarm_monday"].async_turn_on()
+    day, clock = bed.sent()
+    assert day == b"RSI1" and clock.startswith(b"WT")
+    await switches["alarm_repeat"].async_turn_off()
+    await switches["alarm"].async_turn_off()
+    assert bed.sent() == [b"RRE0", b"WG0"]
+    await bed.ctrl.configure_alarm(
+        AlarmRequest(
+            enabled=True,
+            hour=6,
+            minute=5,
+            weekdays=(2,),
+            reference_time=datetime(2026, 1, 1, tzinfo=UTC),
+        )
+    )
+    frames = [frame for frame in bed.sent() if not frame.startswith(b"WT")]
+    assert frames == b"G0605 RSI0 RTE0 RQA1 RQI0 RSE0 RSB0 RDO0 RRE1 G0605 WG1".split()
+    bed.receive("GN")
+    assert bed.ctrl.alarm_capability is None and "alarm" not in bed.switches()
+
+
+def test_reconfigure_offers_the_family_where_its_service_fits(hass):
+    from custom_components.adjustable_bed.fitting_apps import fitting_app_choices
+
+    data = {CONF_ADDRESS: "11:22:33:44:55:68", const.CONF_BED_TYPE: "haiflex"}
+    offered = fitting_app_choices(hass, data, [wire.SERVICE])
+    assert set(ALL_APPS) - set(offered) == {"haiflex"}
+    assert not set(ALL_APPS) & set(fitting_app_choices(hass, data))
+
+
+@pytest.mark.parametrize("late", [False, True])
+@pytest.mark.parametrize("profile", ["haiflex", "sleep_az", "ativita_lite"])
+async def test_configured_bed_builds_its_reported_layout(
+    hass,
+    monkeypatch,
+    mock_bleak_client,
+    mock_coordinator_connected,
+    enable_custom_integrations,
+    profile,
+    late,
+):
+    """Set up an entry as the flow saves it, with two point zones and no motors."""
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant.common import MockConfigEntry
+
+    monkeypatch.setattr(f"{CONTROLLER}.QUIET_SECONDS", 0.01)
+    endpoint = SimpleNamespace(
+        uuid=wire.CHARACTERISTIC,
+        handle=5,
+        descriptors=[],
+        description="Control",
+        properties=["write-without-response", "notify"],
+    )
+    service = SimpleNamespace(uuid=wire.SERVICE, characteristics=[endpoint])
+    client = mock_bleak_client
+    client.services.__iter__ = lambda _: iter([service])
+    client.start_notify, client.stop_notify = AsyncMock(), AsyncMock()
+
+    def report(*frames):
+        for frame in frames:
+            client.start_notify.await_args.args[1](endpoint, bytearray(frame.encode()))
+
+    async def write(_char, frame, **_kwargs):
+        if frame == b"Z1":  # The reply comes after the write, as over the air.
+            rows = ["MN", "B3", "WB1", "Es1L0C0P1", "VN", "UN", "LN", "ON", "G0630", "ZB"]
+            hass.loop.call_later(0.01, report, *(row for row in rows if row[0] != "E" or not late))
+
+    writes = client.write_gatt_char = AsyncMock(side_effect=write)
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        title="Bed",
+        unique_id="AA:BB:CC:DD:EE:FF",
+        data={
+            CONF_ADDRESS: "AA:BB:CC:DD:EE:FF",
+            "name": "Bed",
+            const.CONF_BED_TYPE: profile,
+            const.CONF_HAS_MASSAGE: True,
+            const.CONF_DISABLE_ANGLE_SENSING: True,
+        },
+        version=AdjustableBedConfigFlow.VERSION,
+        minor_version=AdjustableBedConfigFlow.MINOR_VERSION,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    if late:
+        report("Es1L0C0P1")
+        await hass.async_block_till_done()
+    rows = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    names = {
+        state.attributes["friendly_name"].removeprefix("Bed "): row.entity_id
+        for row in rows
+        if (state := hass.states.get(row.entity_id)) is not None and state.state != "unavailable"
+    }
+    assert {"Massage", "Back massage", "Leg massage", "Alarm"} <= names.keys()
+    assert not {"Neck massage", "Calf massage", "Lumbar massage", "Head", "Legs"} & names.keys()
+    assert not any(
+        word in name
+        for name in names
+        for word in ("Audiovibe", "Heating", "Quântica", "Light timer")
+    )
+    assert hass.states.get(names["Massage"]).state == "on"
+    writes.reset_mock()
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": names["Leg massage"]}, blocking=True
+    )
+    assert [call.args[1] for call in writes.await_args_list] == [b"Es1L0C0P0"]
+    assert await hass.config_entries.async_unload(entry.entry_id)

@@ -41,7 +41,8 @@ class Luffabenzpro3Controller(QualifiedKeesonController):
     word_order = "big"
     _release_attempts = app.RELEASE_ATTEMPTS
     _last_recall: int | None = None
-    _preset_pending = False
+    # None: a new connection, which may follow a preset that still runs.
+    _preset_pending: bool | None = None
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -85,7 +86,7 @@ class Luffabenzpro3Controller(QualifiedKeesonController):
 
     def on_disconnect(self) -> None:
         self._last_recall = None
-        self._preset_pending = False
+        self._preset_pending = None
         super().on_disconnect()
 
     def _is_current(self, link: _Link) -> bool:
@@ -107,10 +108,13 @@ class Luffabenzpro3Controller(QualifiedKeesonController):
         await super().hold_control(control, duration_ms)
 
     async def stop_all(self) -> None:
-        if self._preset_pending:
-            await self._stop_preset(self._connection(), asyncio.Event(), cleanup=True)
-        else:
-            await self._stop_link(require_completed_release=True)
+        pending = self._preset_pending
+        try:
+            if pending is not False:
+                await self._stop_preset(self._connection(), asyncio.Event(), cleanup=True)
+        finally:
+            if not pending:
+                await self._stop_link(require_completed_release=True)
 
     move_back_stop = move_head_stop = move_legs_stop = move_feet_stop = stop_all
 

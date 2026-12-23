@@ -8,25 +8,18 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
-from ..execution import STREAM_HOLD, ExecutionCapabilities
-
-SERVICE: Final = "0000ffe0-0000-1000-8000-00805f9b34fb"
-WRITE: Final = "0000ffe1-0000-1000-8000-00805f9b34fb"
+from .hhc_binary import INTERVAL_MS as INTERVAL_MS
+from .hhc_binary import STOP as STOP
+from .hhc_binary import Pair
 
 # The scan lists a name containing RMT; CZJM then selects the full remote. Both
 # are case-sensitive.
 NAME_TOKEN: Final = "RMT"
 FULL_REMOTE_TOKEN: Final = "CZJM"
 
-EXECUTION: Final[ExecutionCapabilities] = STREAM_HOLD
-# One interval serves held keys, the release pair, presets and the light prelude.
-INTERVAL_MS: Final = 100
-# A shorter press of a held button in the card is a tap.
-TAP_MS: Final = 500
 RELEASE_SENDS: Final = 2
 PRESET_SENDS: Final = 3
 
-STOP: Final = 0x0000
 FLAT: Final = 0x5555
 # Sent before every massage and light key. The app does not say what it does.
 PRELUDE: Final = 0x8101
@@ -38,7 +31,6 @@ PRESETS: Final = {"anti_snore": 0x800B, "tv": 0x800C, "zero_g": 0x800D}
 MEMORY_RECALL: Final = (0x8009, 0x800A)
 MEMORY_SAVE: Final = (0x811A, 0x811B)
 
-type Pair = tuple[int, int]
 _BACK: Final[Pair] = (0x0002, 0x0001)
 _LEGS: Final[Pair] = (0x0008, 0x0004)
 _TWO_MOTORS: Final[Mapping[str, Pair]] = {

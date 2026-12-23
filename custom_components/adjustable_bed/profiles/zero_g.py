@@ -2,10 +2,14 @@
 
 Input analysis.json SHA-256: 987804d4a528d1d1f7cf7ec14b1682f4fcee60190a39ccd55ddb8b87b4c36cdb
 Each character is a separate Nordic UART write. Android-only controls have no
-user-facing action. T2 and T3 name their head-section, foot-section and
-flashlight icons after the pictures, since their screens say nothing else.
-Their SET key recalls a position on a tap and stores the current one on a long
-hold, as their M1 and M2 keys do, so it is a third memory rather than zero gravity.
+user-facing action. T2 and T3 open with placeholder pictures, and each key swaps
+its own for the picture of what it sends on the first touch, so the names follow
+the second one. They have no head down or foot down key; h26_motor and
+h26_massage are T4's, and the screens' own command tables list their codes.
+M1, M2 and SET recall a position on a tap and store the current one on a long
+hold, so they keep their first names as three memories.
+ON's FLAT and P keys were taken for up and down arrows, and TL's light sends the
+light code of its repeat timer: the press kept one from older key numbers.
 """
 
 from typing import Final, NamedTuple
@@ -221,8 +225,8 @@ _SCREENS: Final[dict[str, tuple[int, int, tuple[Gesture, ...]]]] = {
         Gesture('posture3', 'Head down', 'm', '%', 'n', True),
         Gesture('posture2', 'Foot up', 'm', '&', 'n', True),
         Gesture('posture4', 'Foot down', 'm', "'", 'n', True),
-        Gesture('up_btn', 'Head and foot up', 'm', '1', 'n', True),
-        Gesture('down_btn', 'Head and foot down', 'm', '.', 'n', True),
+        Gesture('up_btn', 'Flat', 'm', '1', 'n', True),
+        Gesture('down_btn', 'Position P', 'm', '.', 'n', True),
         Gesture('iv_switch1', 'Head massage on/off', 'm', '2', 'n'),
         Gesture('iv_switch3', 'Foot massage on/off', 'm', '3', 'n'),
         Gesture('iv_switch2', 'Bed light', 'm', '<', 'n'),
@@ -239,26 +243,30 @@ _SCREENS: Final[dict[str, tuple[int, int, tuple[Gesture, ...]]]] = {
         Gesture('h26_tv', 'Memory 1', 'm', 'd', 'n', False, 'XXX', 20, 15),
         Gesture('h26_zg', 'Memory 3', 'm', 'f', 'n', False, 'EEE', 20, 15),
         Gesture('h26_hdup', 'Head up', 'm', '$', 'n', True),
-        Gesture('h26_ftup', 'Head down', 'm', '&', 'n', True),
-        Gesture('h26_mfinc', 'Foot up', 'm', 'L', 'n', True),
-        Gesture('h26_mode', 'Bed light', 'm', 'H', 'n'),
-        Gesture('h26_mfdec', 'Foot down', 'm', 'N', 'n', True),
-        Gesture('h26_tiltup', 'Head section', 'm', '?', 'n'),
-        Gesture('h26_mhinc', 'Foot section', 'm', '<', 'n'),
-        Gesture('h26_moff', 'Flashlight', 'm', '_', 'n'),
+        Gesture('h26_motor', 'Head down', 'm', '%', 'n', True),
+        Gesture('h26_ftup', 'Foot up', 'm', '&', 'n', True),
+        Gesture('h26_massage', 'Foot down', 'm', "'", 'n', True),
+        Gesture('h26_tiltup', 'Tilt up', 'm', '?', 'n', True),
+        Gesture('h26_mhinc', 'Bed light', 'm', '<', 'n'),
+        Gesture('h26_moff', 'Timer / all off', 'm', '_', 'n'),
+        Gesture('h26_mfinc', 'Head massage up', 'm', 'L', 'n'),
+        Gesture('h26_mode', 'Massage mode', 'm', 'H', 'n'),
+        Gesture('h26_mfdec', 'Foot massage up', 'm', 'N', 'n'),
     )),
     'T3': (0, 300, (
         Gesture('h26_lounge', 'Memory 2', 'm', 'e', 'n', False, 'YYY', 20, 15),
         Gesture('h26_tv', 'Memory 1', 'm', 'd', 'n', False, 'XXX', 20, 15),
         Gesture('h26_zg', 'Memory 3', 'm', 'f', 'n', False, 'EEE', 20, 15),
         Gesture('h26_hdup', 'Head up', 'm', '$', 'n', True),
-        Gesture('h26_ftup', 'Head down', 'm', '&', 'n', True),
-        Gesture('h26_mfinc', 'Foot up', 'm', 'L', 'n', True),
-        Gesture('h26_mode', 'Bed light', 'm', 'H', 'n'),
-        Gesture('h26_mfdec', 'Foot down', 'm', 'N', 'n', True),
-        Gesture('h26_tiltup', 'Head section', 'm', '?', 'n'),
-        Gesture('h26_mhinc', 'Foot section', 'm', '<', 'n'),
-        Gesture('h26_moff', 'Flashlight', 'm', '_', 'n'),
+        Gesture('h26_motor', 'Head down', 'm', '%', 'n', True),
+        Gesture('h26_ftup', 'Foot up', 'm', '&', 'n', True),
+        Gesture('h26_massage', 'Foot down', 'm', "'", 'n', True),
+        Gesture('h26_tiltup', 'Tilt up', 'm', '?', 'n', True),
+        Gesture('h26_mhinc', 'Bed light', 'm', '<', 'n'),
+        Gesture('h26_moff', 'Timer / all off', 'm', '_', 'n'),
+        Gesture('h26_mfinc', 'Head massage up', 'm', 'L', 'n'),
+        Gesture('h26_mode', 'Massage mode', 'm', 'H', 'n'),
+        Gesture('h26_mfdec', 'Foot massage up', 'm', 'N', 'n'),
     )),
     'T4': (0, 300, (
         Gesture('h26_flattest', 'Flat', 'm', '1', 'n'),
@@ -307,7 +315,7 @@ _SCREENS: Final[dict[str, tuple[int, int, tuple[Gesture, ...]]]] = {
         Gesture('iv_post4', 'Foot down', 'm', "'", 'n', True),
         Gesture('iv_post5', 'Head and foot up', 'm', ')', 'n', True),
         Gesture('iv_post6', 'Head and foot down', 'm', '*', 'n', True),
-        Gesture('iv_post8', 'Bed light', '2', '', 'n'),
+        Gesture('iv_post8', 'Bed light', '<', '', 'n'),
     )),
     'TW': (500, 100, (
         Gesture('iv_post1', 'Head up', 'm', '$', 'n', True),
@@ -352,7 +360,7 @@ _V1_ROUTINE: Final = (
 )
 _RECALL_LABELS: Final = frozenset({
     "Flat", "Lounge", "TV", "Zero gravity", "Anti-snore", "Memory", "Memory 1",
-    "Memory 2", "Memory 3", "POST1", "POST2", "POST3",
+    "Memory 2", "Memory 3", "POST1", "POST2", "POST3", "Position P",
 })
 
 
@@ -391,5 +399,6 @@ def zero_g_profiles() -> dict[str, LegacyProfile]:
             single_tick_press=True,
             prefer_unacknowledged=True,
             stop_control="h26_tv" if code == "LP" else None,
+            strict=True,
         )
     return result

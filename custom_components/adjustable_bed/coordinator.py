@@ -187,6 +187,7 @@ from .const import (
     SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_WOOSA,
     STARCODE_GROUP_BED_TYPES,
+    VIBRADORM_NORDIC_APPS,
     get_motor_pulse_defaults,
     get_richmat_motor_count,
     resolve_richmat_remote_code,
@@ -451,7 +452,7 @@ class AdjustableBedCoordinator(
         self._connection_timeout: float = (
             traits.connection_timeout or profile_settings.connection_timeout
         )
-        if entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
+        if entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS:
             self._connection_timeout = 10.0
         self._post_connect_delay: float = profile_settings.post_connect_delay
 
@@ -551,6 +552,8 @@ class AdjustableBedCoordinator(
         self._position_callbacks: set[Callable[[dict[str, float]], None]] = set()
         # CB35 autonomous presets can outlive the connection-scoped controller.
         self.okin_cb35_preset_started_at: float | None = None
+        # So can Independence's automatic flat and sitting up.
+        self.customatic_demo_auto_started_at: float | None = None
         self._controller_state = ControllerState()
         # App command source belongs to this physical bed, beyond one BLE link.
         self.rize_home_source: Literal["button", "speak"] = "button"
@@ -1684,7 +1687,7 @@ class AdjustableBedCoordinator(
         stored = self.entry.data.get(CONF_VIBRADORM_APP_METADATA)
         merged: dict[str, str | None] = {}
         fields = ("model", "firmware", "software", "main_firmware_article")
-        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
+        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS:
             fields += ("xmc_status", "opmode", "device_name", "revision_id", "revision_string", "variant")
         for field in fields:
             old = stored.get(field) if isinstance(stored, dict) else None
@@ -1699,7 +1702,7 @@ class AdjustableBedCoordinator(
         if self._bed_type != BED_TYPE_VIBRADORM_APP:
             raise ValueError("App metadata requires an explicit Vibradorm app profile")
         fields = {"model", "firmware", "software", "main_firmware_article"}
-        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
+        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS:
             from .profiles.vibradorm import VMAT_METADATA_FIELDS
 
             fields.update(VMAT_METADATA_FIELDS)
@@ -2199,9 +2202,15 @@ class AdjustableBedCoordinator(
             ):
                 if requires_ack:
                     self._unconfirmed_stop_link = (client, generation)
-                await (controller.stop_all if cleanup is None else cleanup)()
+                await self._async_deliver_stop(controller.stop_all if cleanup is None else cleanup)
                 if requires_ack:
                     self._unconfirmed_stop_link = None
+            elif (
+                self._controller is not None and self.is_connected
+                and any(c.cleanup_stop_relinked for c in context.preempted_contexts)
+            ):
+                # The interrupted movement already replaced the link this STOP was meant for.
+                await self._controller.stop_all()
             elif current_link_only or requires_ack:
                 raise BedNotConnectedError
 
@@ -2327,11 +2336,20 @@ class AdjustableBedCoordinator(
                         except Exception as stop_error:
                             raise cleanup_error from stop_error
                     raise cleanup_error
+            unconfirmed = None
             if self.okin_legacy_stop_unconfirmed:
-                raise BedNotConnectedError("okin_legacy_write_unconfirmed")
-            if async_get_connect_lock(self.hass, self.address).proxy_disconnect_pending:
-                raise BedNotConnectedError("bed_stop_unconfirmed")
-            await stop()
+                unconfirmed = BedNotConnectedError("okin_legacy_write_unconfirmed")
+            elif async_get_connect_lock(self.hass, self.address).proxy_disconnect_pending:
+                unconfirmed = BedNotConnectedError("bed_stop_unconfirmed")
+            if unconfirmed is None:
+                await stop()
+                return
+            # Nothing can confirm this Stop, but the open link may still carry it.
+            try:
+                await stop()
+            except Exception as stop_error:
+                raise unconfirmed from stop_error
+            raise unconfirmed
 
     def _not_connected_error(self) -> BedNotConnectedError:
         """Return the specific reason the bed could not be reached when known."""
@@ -2358,6 +2376,40 @@ class AdjustableBedCoordinator(
         if self.stalls_on_host_adapter:
             return BedNotConnectedError("bed_connection_stalls")
         return BedNotConnectedError()
+
+    async def _async_stop_unconfirmed_link(
+        self, stop: Callable[[BedController], Awaitable[None]],
+    ) -> None:
+        """Send Stop at once on a link that an unanswered write makes us replace.
+
+        The new link repeats it, but closing the old one and connecting takes seconds.
+        """
+        if (controller := self._controller) is None or not async_get_connect_lock(
+            self.hass, self.address
+        ).proxy_disconnect_pending:
+            return
+        try:
+            await stop(controller)
+        except Exception:
+            _LOGGER.debug("Stop on the unconfirmed link to %s failed", self._address, exc_info=True)
+
+    async def _async_deliver_stop(self, stop: Callable[[], Awaitable[None]]) -> None:
+        """Run STOP, and fail it if the link dropped before its first frame.
+
+        Many beds pause before that frame and skip it on a dead link. A STOP that
+        interrupted a movement leaves the frames, and their failure, to that one.
+        """
+        dropped = self._last_disconnected
+        await stop()
+        context = current_command_context()
+        if (
+            context is not None
+            and not context.wrote
+            and not context.preempted_contexts
+            and self._last_disconnected is not dropped
+            and self._last_disconnect_reason == "unexpected"
+        ):
+            raise self._not_connected_error()
 
     async def _async_send_stop_command(
         self,
@@ -2387,6 +2439,7 @@ class AdjustableBedCoordinator(
                     if controller.disconnected_transport_ready is not True:
                         raise BedNotConnectedError("pairlink_not_ready", device_name=self.name)
                 else:
+                    await self._async_stop_unconfirmed_link(lambda current: current.stop_all())
                     if not await self.async_ensure_connected(reset_timer=False):
                         _LOGGER.debug("Cannot send stop: not connected to bed")
                         raise self._not_connected_error()
@@ -2416,7 +2469,7 @@ class AdjustableBedCoordinator(
 
                 # Use controller's stop_all method which knows the correct protocol
                 with bluetooth_errors_translated():
-                    await controller.stop_all()
+                    await self._async_deliver_stop(controller.stop_all)
                 _LOGGER.info("Stop command sent")
             finally:
                 if (
@@ -2577,6 +2630,12 @@ class AdjustableBedCoordinator(
                 except asyncio.CancelledError:
                     if caller_task is not None and caller_task.cancelling():
                         raise
+                if (
+                    context is not None
+                    and context.release_error is not None
+                    and not context.stop_reports_release
+                ):
+                    raise context.release_error
                 if raise_on_cancel:
                     raise asyncio.CancelledError
                 return None
@@ -2641,6 +2700,7 @@ class AdjustableBedCoordinator(
                 and command_context.kind not in (CommandKind.STOP, CommandKind.SAFETY)
             )
             cancel_event = self.cancel_command
+            operation_link: BleakClient | None = None
             controller_before_prepare = self._controller
             disconnected_transport = (
                 controller_before_prepare is not None
@@ -2728,6 +2788,7 @@ class AdjustableBedCoordinator(
                     return None
                 self._active_operation_name = operation_name
                 self._last_protocol_operation_start = datetime.now(UTC)
+                operation_link = self._client
 
                 poll_stop: asyncio.Event | None = None
                 poll_task: asyncio.Task[None] | None = None
@@ -2807,6 +2868,18 @@ class AdjustableBedCoordinator(
                 return result
             except BedCommandFailedError, BedCommandTimedOutError:
                 raise
+            except asyncio.CancelledError as err:
+                # A lost link cancels the reply a controller waits for. Nobody
+                # cancelled the command, so its caller must hear that it failed.
+                caller = asyncio.current_task()
+                if (
+                    operation_link is None
+                    or (self._client is operation_link and operation_link.is_connected)
+                    or cancel_event.is_set()
+                    or (caller is not None and caller.cancelling())
+                ):
+                    raise
+                raise BedNotConnectedError from err
             # The one place a Bluetooth error or timeout from an admitted
             # command or motor STOP gets the integration's wording.
             except TimeoutError as err:
@@ -3013,7 +3086,7 @@ class AdjustableBedCoordinator(
                 if require_current_link:
                     raise self._not_connected_error()
                 return
-            await stop_fn(controller)
+            await self._async_deliver_stop(lambda: stop_fn(controller))
 
         async def stop_operation(context: CommandContext) -> None:
             with command_target_scope(targets):
@@ -3029,8 +3102,10 @@ class AdjustableBedCoordinator(
                         expected_generation=generation if traits.session_bound_stop else None,
                     )
                     return
+                async with self._command_lock:
+                    await self._async_stop_unconfirmed_link(stop_fn)
                 await self._async_execute_controller_operation(
-                    stop_fn,
+                    lambda ctrl: self._async_deliver_stop(lambda: stop_fn(ctrl)),
                     cancel_running=False,
                     skip_disconnect=False,
                     raise_on_lock_cancel=False,

@@ -50,34 +50,22 @@ def _crc(body: bytes) -> int:
     return crc
 
 
-def _trailer(body: bytes) -> bytes:
-    digits = f"{_crc(body):x}"
-    if len(digits) < 4:
-        digits = "0" + digits
-    # Android drops an unpaired nibble and puts a lone byte at the end.
-    if len(digits) < 4:
-        return bytes((0, int(digits[:2], 16)))
-    return bytes.fromhex(digits)[::-1]
-
-
-def frame(*elements: bytes, preserve_ciphertext: bool = False) -> bytes:
-    body = b"".join(bytes((len(element) + 1,)) + element for element in elements)
-    plain = bytes((len(body) + 1,)) + body
+def seal(plain: bytes, *, cipher: Cipher[modes.ECB] = _CIPHER) -> bytes:
+    """Encrypt plaintext that already carries its lengths. SleepyQ has its own key."""
     padder = padding.PKCS7(128).padder()
-    encryptor = _CIPHER.encryptor()
-    cipher = encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
-    if preserve_ciphertext:
-        frame = _HEADER + bytes((len(cipher) + 5,)) + cipher
-        return frame + _crc(frame).to_bytes(2, "little")
-    # The app converts through an unsigned BigInteger before writing the carrier.
-    cipher = cipher.lstrip(b"\x00") or b"\x00"
-    frame = _HEADER + bytes((len(cipher) + 5,)) + cipher
-    return frame + _trailer(frame)
+    encryptor = cipher.encryptor()
+    sealed = encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
+    packet = _HEADER + bytes((len(sealed) + 5,)) + sealed
+    return packet + _crc(packet).to_bytes(2, "little")
 
 
-def mattress_frame(*elements: bytes) -> bytes:
-    """Luna's Meimeng variant carries a full AES block and a two-byte CRC."""
-    return frame(*elements, preserve_ciphertext=True)
+def frame(*elements: bytes) -> bytes:
+    """Build a frame with whole cipher blocks and both checksum bytes.
+
+    The Stareep, SensAI and AI MATTRESS apps lose leading zero bytes. That fault is not copied.
+    """
+    body = b"".join(bytes((len(element) + 1,)) + element for element in elements)
+    return seal(bytes((len(body) + 1,)) + body)
 
 
 BASE_QUERY: Final = frame(b"\x34\x00", b"\x35\x00")
@@ -219,12 +207,23 @@ def _elements(frame: bytes, *, allow_partial: bool = False) -> Elements:
     return _decrypt(frame[3:-2], allow_partial=allow_partial)
 
 
-def _decrypt(cipher: bytes, *, allow_partial: bool, slice_total: bool = False) -> Elements:
-    if not cipher or len(cipher) % _BLOCK_BYTES:
+def unseal(frame: bytes, cipher: Cipher[modes.ECB]) -> Elements:
+    """The elements of one complete frame under another app's key."""
+    return _decrypt(frame[3:-2], allow_partial=True, slice_total=True, cipher=cipher)
+
+
+def _decrypt(
+    sealed: bytes,
+    *,
+    allow_partial: bool,
+    slice_total: bool = False,
+    cipher: Cipher[modes.ECB] = _CIPHER,
+) -> Elements:
+    if not sealed or len(sealed) % _BLOCK_BYTES:
         return ()
     try:
-        decryptor = _CIPHER.decryptor()
-        padded = decryptor.update(cipher) + decryptor.finalize()
+        decryptor = cipher.decryptor()
+        padded = decryptor.update(sealed) + decryptor.finalize()
         unpadder = padding.PKCS7(128).unpadder()
         plain = unpadder.update(padded) + unpadder.finalize()
     except ValueError:
@@ -310,6 +309,47 @@ class Notifications:
         return tuple(packets)
 
 
+SLEEP_SIGNS: Final = 0x72
+
+
+class PrivateReports:
+    """Find the notifications of one channel that hold sleepers' rates, whole or in part.
+
+    The key is public and each cipher block stands alone, so a fragment is
+    private until its frame turns out to be something else.
+    """
+
+    def __init__(self) -> None:
+        self._buffer = bytearray()
+
+    def feed(self, data: bytes) -> bool:
+        buffer = self._buffer
+        private = False
+        continued = bool(buffer)
+        buffer.extend(data)
+        while (start := buffer.find(_HEADER)) != -1:
+            del buffer[:start]
+            if len(buffer) < 3:
+                return private
+            size = buffer[2]
+            if size < _BLOCK_BYTES + 5 or size % _BLOCK_BYTES != 5:
+                del buffer[0]
+                continue
+            if len(buffer) < size:
+                return True
+            if elements := _elements(bytes(buffer[:size]), allow_partial=True):
+                private = private or any(op == SLEEP_SIGNS for op, _ in elements)
+                del buffer[:size]
+            else:
+                # Another family's frame, or one cut short that swallowed the start of the next.
+                private = private or continued
+                del buffer[0]
+            continued = False
+        # A header can be split between two notifications.
+        del buffer[:len(buffer) - buffer.endswith(_HEADER[:1])]
+        return private
+
+
 class BaseNotifications:
     """Decode only MI motor-base reports."""
 
@@ -350,11 +390,6 @@ class SensaiNotifications:
         return _decrypt(bytes(self._buffer[3:3 + size]), allow_partial=True, slice_total=True)
 
 
-def standard_trailer(packet: bytes) -> bytes:
-    """AI MATTRESS retains minimal unsigned ciphertext, but always sends both CRC bytes."""
-    return packet[:-2] + _crc(packet[:-2]).to_bytes(2, "little")
-
-
 class MattressNotifications:
     """AI MATTRESS scans for AA10 and resynchronizes one byte after a bad checksum."""
 
@@ -382,7 +417,7 @@ class MattressNotifications:
             if len(buf) < size:
                 break
             packet = bytes(buf[:size])
-            if standard_trailer(packet) != packet:
+            if int.from_bytes(packet[-2:], "little") != _crc(packet[:-2]):
                 del buf[0]
                 continue
             del buf[:size]

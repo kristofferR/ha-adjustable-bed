@@ -13,7 +13,7 @@ from . import FiniteProbe, Notify, Recipe, Route
 
 _SERVICE = "00001000-0000-1000-8000-00805f9b34fb"
 _WRITE = "00001001-0000-1000-8000-00805f9b34fb"
-_TAPS = {0x20, 0x21, 0x30, 0x31, 0x80, 0x81, 0x82, 0x96, 0x97}
+_TAPS = {0x20, 0x21, 0x30, 0x31, 0x70, 0x71, 0x80, 0x81, 0x82, 0x96, 0x97}
 
 
 class Ore:
@@ -60,7 +60,7 @@ class Ore:
         if (
             declared
             and name == "fault:link_loss"
-            and self.interrupted == 0x05
+            and self.interrupted == 0x01
             and error == "ConnectionError"
             and detail == "GATT link lost during write"
         ):

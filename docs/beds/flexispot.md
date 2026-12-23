@@ -1,4 +1,4 @@
-# Flexispot / GhostBed
+# Flexispot / GhostBed / Bevmarks
 
 **Status:** Not yet tested
 
@@ -10,6 +10,7 @@
 - Bluetooth names containing `W_LeGe`, case-sensitive. The name does not identify the model.
 
 - GhostBed app beds; Bluetooth names containing `GhostBed` or `W_LeGe`.
+- Bevmarks app beds, layouts S5-V1 and S5-V2; Bluetooth names containing `W_LeGe`.
 
 ## Apps
 
@@ -17,26 +18,27 @@
 |---|---|---|---|
 | ✅ | [Flexispot](https://play.google.com/store/apps/details?id=com.loctek.flexispotpro) 1.1 (2) | `com.loctek.flexispotpro` | Four explicit products |
 | ✅ | [GhostBed](https://play.google.com/store/apps/details?id=com.loctek.ghostbed) 1.3 (4) | `com.loctek.ghostbed` | [GhostBed](#ghostbed) |
+| ✅ | [Bevmarks](https://play.google.com/store/apps/details?id=com.loctek.powerbedapp) 1.0.3 (3) | `com.loctek.powerbedapp` | [Bevmarks](#bevmarks) |
 
 ## Features
 
-| Feature | EB632 | EB703 | EB704 | EB803 | GhostBed |
-|---|---|---|---|---| --- |
-| Motor control | Back, feet | Back, feet, lumbar | Back, feet, neck, lumbar | Left back, right back, shared feet | Back/head, feet |
-| Position feedback | None | None | None | None | None |
-| Presets | Flat, zero gravity, Sleep, M1–M3 | Flat, zero gravity, Sleep, TV | Same as EB703 | Flat, zero gravity, Memory and TV per side | Flat, zero gravity, Sleep, M1–M3 |
-| Memory programming | Sleep, M1–M3 | Sleep, TV | Sleep, TV | Memory and TV per side | Sleep, M1–M3 |
-| Light | On/off | None | On/off | On/off | On/off |
-| Massage | Power, upper/feet steps, four patterns, timer | Same | Same | Power, left/right waist and leg intensity, four named patterns, timer | Power, head/feet levels, four modes, timer |
-| Snore intervention | None | None | None | Global or per-side enable, sensitivity, angle setting | Home enable and left settings |
-| Onboard wake-up alarms | None | None | None | Two weekday schedules, Basic or Pro pattern | Four weekday schedules, Basic or Pro |
+| Feature | EB632 | EB703 | EB704 | EB803 | GhostBed | Bevmarks |
+|---|---|---|---|---| --- | --- |
+| Motor control | Back, feet | Back, feet, lumbar | Back, feet, neck, lumbar | Left back, right back, shared feet | Back/head, feet | Back, feet |
+| Position feedback | None | None | None | None | None | None |
+| Presets | Flat, zero gravity, Sleep, M1–M3 | Flat, zero gravity, Sleep, TV | Same as EB703 | Flat, zero gravity, Memory and TV per side | Flat, zero gravity, Sleep, M1–M3 | Flat, zero gravity, anti-snore; Reading (S5-V1), M1–M3 (S5-V2) |
+| Memory programming | Sleep, M1–M3 | Sleep, TV | Sleep, TV | Memory and TV per side | Sleep, M1–M3 | Anti-snore; Reading (S5-V1), M1–M3 (S5-V2) |
+| Light | On/off | None | On/off | On/off | On/off | None |
+| Massage | Power, upper/feet steps, four patterns, timer | Same | Same | Power, left/right waist and leg intensity, four named patterns, timer | Power, head/feet levels, four modes, timer | S5-V2: power, head/foot steps and levels, four modes, timer |
+| Snore intervention | None | None | None | Global or per-side enable, sensitivity, angle setting | Home enable and left settings | None |
+| Onboard wake-up alarms | None | None | None | Two weekday schedules, Basic or Pro pattern | Four weekday schedules, Basic or Pro | None |
 
 GhostBed provides two motors, Flat, zero gravity, three memories and Sleep (all four programmable), under-bed light, head/feet massage levels, Basic/Cycle/Pulse/Wave massage, a timer, anti-snore home and left settings, four bed alarms, clock sync and a confirmed reset. It has no physical position feedback or right-side motor controls.
 
 ## Choosing a profile
 
 Select **Flexispot app**, then the exact model shown in your app. All models use
-one Bluetooth address. Choose **GhostBed app** for the current GhostBed app controls; shared Bluetooth names may offer both apps, so choose the one you use. EB803 exposes its left/right controls together; it does
+one Bluetooth address. Choose **GhostBed app** for the current GhostBed app controls; shared Bluetooth names may offer both apps, so choose the one you use. Choose **Bevmarks app** for S5-V1 and S5-V2 beds. EB803 exposes its left/right controls together; it does
 not require combining two entries. No Bluetooth bond or PIN is required by this app.
 
 <!-- generated:flexispot-profiles -->
@@ -49,11 +51,14 @@ not require combining two entries. No Bluetooth bond or PIN is required by this 
 | eb704 | EB704M-8060-02 | back: `01`, feet: `02`, head: `03`, lumbar: `04` | tv: `02`, sleep: `04` | Yes |
 | eb803 | EB803M-8060 | left_back: `01`, feet: `02`, right_back: `03` | memory: `03`, tv: `02` | Yes |
 | ghostbed | GhostBed | back: `01`, feet: `02` | memory_1: `01`, memory_2: `03`, memory_3: `02`, sleep: `04` | Yes |
+| s5_v1 | S5-V1 (Read books button, no massage) | back: `01`, feet: `02` | anti_snore: `04`, reading: `03` | No |
+| s5_v2 | S5-V2 (M1 to M3 buttons and massage) | back: `01`, feet: `02` | memory_1: `01`, memory_2: `03`, memory_3: `02`, anti_snore: `04` | No |
 
 Movement refresh: 200 ms; release delay: 100 ms; relative massage step: 200 ms.
 The app saves after a 5000 ms press; Home Assistant uses confirmed save actions.
 Flexispot startup subscribes to notifications and sends no query or authentication
-frame. GhostBed timing and clock startup are listed in its profile section.
+frame. GhostBed and Bevmarks timing, and GhostBed's clock startup, are listed in
+their profile sections.
 <!-- /generated -->
 
 ## Wire codec
@@ -70,7 +75,7 @@ frame. GhostBed timing and clock startup are listed in its profile section.
 
 Writes use the discovered characteristic's write-with-response property when
 available, otherwise write-without-response. Both roles must belong to the listed
-service. Notifications are required; there is no startup query. GhostBed synchronizes the bed clock after subscription succeeds.
+service. Notifications are required; there is no startup query. GhostBed synchronizes the bed clock after subscription succeeds. Bevmarks sends nothing at startup.
 
 ### Framing and checksum
 
@@ -232,8 +237,9 @@ time displays as time plus one, matching the app. Zero is a timer value, not a
 proven massage-off command. Use the separate massage power switch to turn it off.
 
 EB803 snore controls require valid current-link settings to preserve the other
-side. The angle setting uses the other side's sensitivity in its packed pair,
-as this version of the app does. Global enable/disable sends zero angle and
+side. Each side keeps its own angle. The app's angle setter overwrites the other
+side's angle with that side's sensitivity; the integration keeps the angle the
+bed reported. Global enable/disable sends zero angle and
 sensitivity pairs. Settings remain unknown until another report after a change.
 
 #### Timing
@@ -389,6 +395,114 @@ Based on GhostBed 1.3 (4), `com.loctek.ghostbed`. Frozen byte vectors and formul
 checks are in `tests/test_ghostbed.py`; the shared encoder is
 `codec/flexispot.py`. No hardware capture has confirmed this route yet.
 
+
+### Bevmarks
+
+**App:** [Bevmarks](https://play.google.com/store/apps/details?id=com.loctek.powerbedapp) 1.0.3 (3), `com.loctek.powerbedapp`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Select **Bevmarks app**, then the layout you pick in the app. The app never checks
+it against the bed, and the bed does not report it. S5-V1 has a Read books button
+and no massage. S5-V2 has M1 to M3 and a massage page. **Reconfigure** changes the
+layout.
+
+Detection: a new bed whose Bluetooth name contains `W_LeGe` (case-sensitive) is
+offered Bevmarks beside GhostBed and Flexispot, which share the name. A bed
+already set up with either app is not asked to change. There is no PIN, pairing
+or login.
+
+#### Controls
+
+Both layouts have back and feet movement, Flat, Zero gravity and Anti-snore. S5-V1
+adds Reading, the app's Read books button. S5-V2 adds three memories. The slots
+are crossed, for recall and save alike: M2 is wire slot 3 and M3 is wire slot 2.
+On S5-V1, slot 3 is Reading.
+
+Saving a position overwrites it, and Reset saved positions (**Resume original
+setting** in the app) resets the bed's memory positions. Each needs confirmation,
+which the card asks for. In an automation, use `adjustable_bed.press_confirmed` on
+the button. S5-V2's M1 to M3 can also be saved with `adjustable_bed.save_preset` and
+`confirmed: true`. The reset button is disabled by
+default. Which positions the bed restores is not known.
+
+S5-V2 has a massage switch, up and down buttons and a level sensor for head and
+foot, a mode select and a timer. The app names mode 0 **MODE** and the others
+**MODE1** to **MODE3**.
+
+The app's light button switches on the phone's torch, so there is no bed light.
+
+<!-- generated:bevmarks-commands -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Layout | Action | Frame |
+|---|---|---|
+| S5-V1 and S5-V2 | back up | `9B 00 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 81 7E 9D` |
+| S5-V1 and S5-V2 | back down | `9B 00 02 01 00 00 00 00 00 00 00 00 00 00 00 00 00 C2 7F 9D` |
+| S5-V1 and S5-V2 | back release | `9B 00 03 01 00 00 00 00 00 00 00 00 00 00 00 00 00 03 7F 9D` |
+| S5-V1 and S5-V2 | feet up | `9B 00 01 02 00 00 00 00 00 00 00 00 00 00 00 00 00 82 7D 9D` |
+| S5-V1 and S5-V2 | feet down | `9B 00 02 02 00 00 00 00 00 00 00 00 00 00 00 00 00 C1 7C 9D` |
+| S5-V1 and S5-V2 | feet release | `9B 00 03 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 7C 9D` |
+| S5-V1 and S5-V2 | Flat | `9B 00 05 02 00 00 00 00 00 00 00 00 00 00 00 00 00 86 7E 9D` |
+| S5-V1 and S5-V2 | Zero gravity | `9B 00 07 05 00 00 00 00 00 00 00 00 00 00 00 00 00 02 B8 9D` |
+| S5-V1 and S5-V2 | Reset saved positions | `9B 00 05 0A 00 00 00 00 00 00 00 00 00 00 00 00 00 8F B6 9D` |
+| S5-V1 | Recall anti_snore | `9B 00 07 04 00 00 00 00 00 00 00 00 00 00 00 00 00 02 79 9D` |
+| S5-V1 | Save anti_snore | `9B 00 06 04 00 00 00 00 00 00 00 00 00 00 00 00 00 C3 79 9D` |
+| S5-V1 | Recall reading | `9B 00 07 03 00 00 00 00 00 00 00 00 00 00 00 00 00 04 BE 9D` |
+| S5-V1 | Save reading | `9B 00 06 03 00 00 00 00 00 00 00 00 00 00 00 00 00 C5 BE 9D` |
+| S5-V2 | Recall memory_1 | `9B 00 07 01 00 00 00 00 00 00 00 00 00 00 00 00 00 07 7C 9D` |
+| S5-V2 | Save memory_1 | `9B 00 06 01 00 00 00 00 00 00 00 00 00 00 00 00 00 C6 7C 9D` |
+| S5-V2 | Recall memory_2 | `9B 00 07 03 00 00 00 00 00 00 00 00 00 00 00 00 00 04 BE 9D` |
+| S5-V2 | Save memory_2 | `9B 00 06 03 00 00 00 00 00 00 00 00 00 00 00 00 00 C5 BE 9D` |
+| S5-V2 | Recall memory_3 | `9B 00 07 02 00 00 00 00 00 00 00 00 00 00 00 00 00 04 7F 9D` |
+| S5-V2 | Save memory_3 | `9B 00 06 02 00 00 00 00 00 00 00 00 00 00 00 00 00 C5 7F 9D` |
+| S5-V2 | Recall anti_snore | `9B 00 07 04 00 00 00 00 00 00 00 00 00 00 00 00 00 02 79 9D` |
+| S5-V2 | Save anti_snore | `9B 00 06 04 00 00 00 00 00 00 00 00 00 00 00 00 00 C3 79 9D` |
+| S5-V2 | Massage on | `9B 00 0E 01 00 00 00 00 00 00 00 00 00 00 00 00 00 CE 7A 9D` |
+| S5-V2 | Massage off | `9B 00 0E 00 00 00 00 00 00 00 00 00 00 00 00 00 00 CE BB 9D` |
+| S5-V2 | Head massage up | `9B 00 0C 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4C BA 9D` |
+| S5-V2 | Head massage down | `9B 00 12 00 00 00 00 00 00 00 00 00 00 00 00 00 00 D2 B2 9D` |
+| S5-V2 | Foot massage up | `9B 00 11 00 00 00 00 00 00 00 00 00 00 00 00 00 00 91 B3 9D` |
+| S5-V2 | Foot massage down | `9B 00 0D 00 00 00 00 00 00 00 00 00 00 00 00 00 00 8D BA 9D` |
+| S5-V2 | Massage mode_0 | `9B 00 10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 50 B3 9D` |
+| S5-V2 | Massage mode_1 | `9B 00 10 01 00 00 00 00 00 00 00 00 00 00 00 00 00 50 72 9D` |
+| S5-V2 | Massage mode_2 | `9B 00 10 02 00 00 00 00 00 00 00 00 00 00 00 00 00 53 71 9D` |
+| S5-V2 | Massage mode_3 | `9B 00 10 03 00 00 00 00 00 00 00 00 00 00 00 00 00 53 B0 9D` |
+
+Movement refresh: 200 ms; release delay: 100 ms. The app saves after a 5000 ms
+press; Home Assistant uses confirmed save actions. Massage timer:
+`frame(0F, minutes)` with 0–59.
+<!-- /generated -->
+
+#### Timing
+
+See the generated table above. Releasing or cancelling a movement sends that
+motor's release once. Presets, saves and massage keys are single writes without a
+release.
+
+#### Notifications
+
+There is no query, so the bed sends its massage state on its own. Reports of type
+`26` and `27` drive the massage switch, levels, mode and timer on S5-V2. Massage
+counts as on when either level is not zero. While it is on, the timer shows the
+reported minutes plus one, as the app does, up to the dial's 59; otherwise it shows
+zero. After an up or
+down press the level is unknown until the next report. The bed reports no
+position. The report's light byte and the light-only type `04` have no control in
+the app and appear only in diagnostics.
+
+#### Services
+
+There are no bed alarms. The app's alarm is a timer on the phone that sends one
+preset; use a Home Assistant automation for that.
+
+#### Evidence
+
+Based on Bevmarks 1.0.3 (3). `tests/fixtures/bevmarks_vectors.json` holds its
+frames, and `tests/test_bevmarks.py` checks them against the shared encoder.
+Hardware behavior remains unverified.
 
 ## Notes
 

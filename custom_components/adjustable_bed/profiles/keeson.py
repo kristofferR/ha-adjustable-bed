@@ -587,6 +587,12 @@ BEDSENSE_BASES: Final = replace(_ORE, key="bedsense_bases", execution=STREAM_HOL
 DYNASTY_BASES: Final = replace(_ORE, key="dynasty_bases", execution=STREAM_HOLD)
 MAXCOIL_UNA: Final = replace(_ORE, key="maxcoil_una", execution=STREAM_HOLD)
 SIALIY: Final = replace(_ORE, key="sialiy", execution=STREAM_HOLD)
+# 芝华仕 1.0 (1): single writes go out at once, and a release is two zero words and a
+# third 100 ms later.
+CHEERS_REMOTE: Final = replace(
+    _ORE, key="cheers_remote", execution=STREAM_HOLD, tap_wait_ms=0,
+    release=Release(steps=((0, codec.RELEASE), (0, codec.RELEASE), (100, codec.RELEASE))),
+)
 # Bed types whose controllers keep their key tables, sessions and timing, over the
 # nine-byte E6 frame. Only the frame is profile data here.
 _E6: Final = KeesonProfile(key="e6", header=0xE6, side=0, hold=None)
@@ -665,7 +671,7 @@ ORTHO_FALCON: Final = KeesonProfile(
     release=Release(steps=((0, codec.RELEASE), (0, codec.RELEASE))),
     presets={"flat": 0x08000000, "zero_g": 0x1000, "reading": 0x2000, "anti_snore": 0x8000},
     memory={1: 0x10000, 2: 0x40000}, memory_slots=2,
-    massage="zone_steps", wave_controls=True, tilt=False, keeson_motor_names=False,
+    massage="zone_steps", tilt=False, keeson_motor_names=False,
 )
 
 # Ortho Falcon 1.0.2 (3) maps its two memory buttons to different words.
@@ -675,7 +681,7 @@ ORTHO_FALCON_102: Final = replace(
 
 # Ortho Titan 1.0.2 (4) shares the newer memory words and uses two axes.
 ORTHO_TITAN: Final = replace(
-    ORTHO_FALCON_102, key="ortho_titan", lumbar=False, wave_controls=False,
+    ORTHO_FALCON_102, key="ortho_titan", lumbar=False,
 )
 
 # Ortho Titan 1.0 (1), com.ore.jalon.otromattresss2motor, has its own slot words.
@@ -762,6 +768,7 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
         DYNASTY_BASES,
         MAXCOIL_UNA,
         SIALIY,
+        CHEERS_REMOTE,
         GLIDEAWAY_MOTION,
         MALOUF_LEGACY_OKIN,
         SLEEPYS_BOX15,
@@ -788,7 +795,7 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
 
 
 # Keeson layout apps (beds/keeson/layout_app.py): the Tempur Curve, Q-Plus, Serta MP Remote,
-# Omazz, Ergomotion, ROW Control, Ergo Slim and TEMPUR AU apps, chosen by hand with
+# Omazz, Ergomotion, ROW Control, Ergo Slim, TEMPUR AU and Lotus Slimflex III apps, chosen by hand with
 # a layout. Each accepted report proves its own key table; repeated masks are
 # separate package receipts, not inferred family equivalence.
 
@@ -823,6 +830,8 @@ class AppProfile:
     clock_init_delay_ms: int | None = None
     shutdown_count: int = 0
     shutdown_delay_ms: int = 400
+    subscription_required: bool = True
+    """False when the app never writes the notification setup: a refused one leaves the keys working."""
 
 
 APP_LAYOUTS: Final[dict[str, tuple[str, ...]]] = {
@@ -834,6 +843,7 @@ APP_LAYOUTS: Final[dict[str, tuple[str, ...]]] = {
     "row_control": ("Elevate", "Lifestyle", "Curve", "Lifestyle Plus", "Zero-G Box"),
     "ergo_slim": ("A", "B", "C"),
     "tempur_au": ("B1", "B2", "C1", "D1", "E1"),
+    "lotus_slimflex": ("standard",),
 }
 DEFAULT_LAYOUTS: Final[dict[str, str]] = {
     "tempur_curve": "standard",
@@ -844,6 +854,7 @@ DEFAULT_LAYOUTS: Final[dict[str, str]] = {
     "row_control": "Elevate",
     "ergo_slim": "A",
     "tempur_au": "B2",
+    "lotus_slimflex": "standard",
 }
 APP_NAMES: Final[dict[str, str]] = {
     "tempur_curve": "Tempur Curve",
@@ -854,6 +865,7 @@ APP_NAMES: Final[dict[str, str]] = {
     "row_control": "ROW Control",
     "ergo_slim": "Ergo Slim",
     "tempur_au": "TEMPUR AU",
+    "lotus_slimflex": "Lotus Slimflex III",
 }
 
 _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {
@@ -1281,6 +1293,24 @@ _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {
         AppAction("tv", "TV preset icon", 0x4000, "held"),
         AppAction("zg", "ZERO-G preset", 0x1000, "single"),
     ),
+    # com.sfd.LotusRemote 1.0 (5): the taps send no zero frame.
+    ("lotus_slimflex", "standard"): (
+        AppAction("head_up", "Head up", 0x1, "held"),
+        AppAction("head_down", "Head down", 0x2, "held"),
+        AppAction("foot_up", "Foot up", 0x4, "held"),
+        AppAction("foot_down", "Foot down", 0x8, "held"),
+        AppAction("flat", "Flat", 0x8000000, "single"),
+        AppAction("zero_g", "Zero G", 0x1000, "single"),
+        AppAction("position_i", "I", 0x8000, "held"),
+        AppAction("position_ii", "II", 0x2000, "held"),
+        AppAction("position_iii", "III", 0x4000, "held"),
+        AppAction("memory", "M", 0x10000, "held"),
+        AppAction("ubb", "Light bulb", 0x20000, "single"),
+        AppAction("massage_head", "Head massage", 0x800, "single"),
+        AppAction("massage_foot", "Foot massage", 0x400, "single"),
+        AppAction("massage_all", "Massage all", 0x100, "single"),
+        AppAction("massage_timer", "Massage timer", 0x200, "single"),
+    ),
 }
 # Q-Plus MX's sparse P2 builder.
 _MX_KEYS: Final = frozenset(
@@ -1334,7 +1364,7 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         raise ValueError(f"Unknown {APP_NAMES[app]} layout: {layout}")
     alarm = (
         None
-        if app == "serta_mp_remote"
+        if app in ("serta_mp_remote", "lotus_slimflex")
         else AlarmTableScheduleSpec(
             0 if app in ("omazz_adjusto_iii", "ergomotion_app") else 128,
             16 if app == "qplus_app" else 3,
@@ -1354,7 +1384,7 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         if app in ("row_control", "ergomotion_app")
         else 14,
         rename_trimmed=app != "qplus_app",
-        clock=app not in ("serta_mp_remote", "qplus_app"),
+        clock=app not in ("serta_mp_remote", "qplus_app", "lotus_slimflex"),
         clock_init_delay_ms=2000
         if app in ("tempur_curve", "row_control", "tempur_au")
         else 0
@@ -1366,6 +1396,7 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         if app in ("tempur_curve", "row_control", "tempur_au")
         else 0,
         shutdown_delay_ms=200 if app in ("qplus_app", "ergo_slim") else 400,
+        subscription_required=app != "lotus_slimflex",
     )
 
 

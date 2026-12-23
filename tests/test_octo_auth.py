@@ -522,7 +522,7 @@ async def test_setup_retries_without_saving_unverified_entry(hass, status):
         result = await flow.async_step_verify_octo_pin({CONF_OCTO_PIN: " 5678 "})
     assert result["type"] is FlowResultType.SHOW_PROGRESS
     assert flow._pending_entry[CONF_OCTO_PIN] == "5678"
-    assert not flow._octo_pin_form_shown
+    assert not flow._pin_form_shown
 
 
 @pytest.mark.parametrize("invalid_pin", ["abc", "¹²³⁴", "١٢٣٤"])

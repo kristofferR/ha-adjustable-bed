@@ -169,6 +169,8 @@ def test_endpoints_modes_renewal_and_stop(snapshot: dict, instant: int) -> None:
     for sid, case in snapshot["scenarios"].items():
         if sid in _DEFAULTS or sid in _COMPAT or sid == "richmat_sleep_receiver":
             continue
+        if case["info"]["bed_type"] in ("rmbed", "rm_smart_bed", "fafacasa"):
+            continue  # tests/test_wire_rmbed.py and tests/test_wire_fafacasa.py
         rows, trace = _run(snapshot, sid, instant)
         info = case["info"]
         app = info["bed_type"]

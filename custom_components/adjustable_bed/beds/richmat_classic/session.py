@@ -9,7 +9,7 @@ from contextvars import ContextVar
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ..base import BedController
 from ..cancellation import settled
 from .controller import BEFORE_SETTINGS_WRITE, RichmatClassicController
@@ -78,6 +78,7 @@ class SessionController(RichmatClassicController):
                 if before_write is not None and not before_write():
                     note_frame_skipped()
                     return
+                admit_frame(cancel)
                 self._record_command_trace(
                     destination.uuid, packet, response=response, characteristic=destination
                 )

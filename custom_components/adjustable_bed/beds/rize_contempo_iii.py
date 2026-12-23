@@ -362,8 +362,14 @@ class _IFlexController(Okin5ASessionController):
             return
 
     async def _send_stop(self) -> None:
-        if not CONTROLLER_GESTURE_RELEASE.get():
-            await super()._send_stop()
+        if CONTROLLER_GESTURE_RELEASE.get():
+            return
+        try:
+            await self._write_frame(
+                self._live(release=True), self.profile.frame("stop"), asyncio.Event(), release=True,
+            )
+        except WriteEnded:
+            return
 
     async def _recall(self, action: Action) -> None:
         await self._send(action)

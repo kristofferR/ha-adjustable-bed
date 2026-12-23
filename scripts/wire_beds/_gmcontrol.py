@@ -13,6 +13,10 @@ _VECTORS = json.loads(
     (Path(__file__).resolve().parents[2] / "tests/fixtures/gmcontrol_vectors.json").read_text()
 )
 
+# The app stores zero gravity on these remotes with memory 3's code. This one is zero
+# gravity's own, from the vendor's later apps.
+_ZERO_GRAVITY_SAVES = ("U1RM", "Y2RM")
+
 
 class Receiver:
     """Accept the selected form's gestures only, including a separate release."""
@@ -22,6 +26,8 @@ class Receiver:
         self.allowed: set[bytes] = set()
         self.streams: set[bytes] = set()
         self.pending = b""
+        if code in _ZERO_GRAVITY_SAVES:
+            self.allowed.add(b"fff")
         for ids in _VECTORS["screens"][code].values():
             for ref in ids:
                 mode, _, writes = _VECTORS["events"][ref]

@@ -15,7 +15,7 @@ from bleak.exc import BleakError
 from homeassistant.exceptions import ServiceValidationError
 
 from ...codec import taly as wire
-from ...command_scheduler import note_frame_skipped
+from ...command_scheduler import admit_frame, note_frame_skipped
 from ...errors import BedNotConnectedError
 from ...profiles.taly import CHUNK_DELAY, CHUNK_LIMIT
 from ..base import BedController
@@ -152,6 +152,9 @@ class TalyTransport(BedController):
             raise BedNotConnectedError("taly_receiver_mismatch")
 
         def before_write(first_chunk: bool) -> None:
+            if first_chunk and not preparation:
+                # The chunks of a long frame are sent with an event of their own.
+                admit_frame(cancel)
             try:
                 self.live(link)
                 if validate is not None:

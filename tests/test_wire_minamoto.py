@@ -145,11 +145,11 @@ def test_route_release_and_saved_schedules(sid: str, instant: int) -> None:
         assert writes["alarm:duplicate_time"] == [(0, "00c0"), (307, "00d0")]
         for name, payload in (
             ("set_1", "07058205080a000101"),
-            ("set_2", "0707c0061625000101"),
+            ("set_2", "0706c0061625000101"),
             ("disable_1", "070500000000000000"),
-            ("disable_2", "070700000000000000"),
+            ("disable_2", "070600000000000000"),
             ("enable_saved_1", "07058205080a000101"),
-            ("enable_saved_2", "0707c0061625000101"),
+            ("enable_saved_2", "0706c0061625000101"),
             ("once", f"0705{week}050300000101"),
         ):
             assert writes[f"alarm:{name}"] == [
@@ -233,7 +233,7 @@ def test_transport_is_independent_of_route_and_both_stops_are_required() -> None
     with pytest.raises(ValueError, match="clock weekday"):
         p2.bed.respond("write", _TX, bytes.fromhex("070419011a000d0607"), 0, notify)
     with pytest.raises(ValueError, match="P2 frame"):
-        p2.bed.respond("write", _TX, bytes.fromhex("0706c0061625000101"), 0, notify)
+        p2.bed.respond("write", _TX, bytes.fromhex("0707c0061625000101"), 0, notify)
     intended = recipe.bed.intended
     detail = "Home Assistant has no saved schedule for alarm slot 1. Set its time and wake position first."
     assert intended(

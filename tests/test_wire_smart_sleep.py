@@ -366,8 +366,8 @@ def test_local_clock_enabled_alarm_and_readback(capture) -> None:
             key = f"alarm:{label}"
             assert writes[key] == [(0, _V[vector]), (7, _V[39])]
             assert reports[key][0][1]["alarm_action"] == action
-        # Past in UTC on Friday, still ahead on Thursday in Kathmandu.
-        week = ("40", "80")[instant]
+        # Past in UTC on Friday, so Saturday. Still ahead on Thursday in Kathmandu.
+        week = ("40", "10")[instant]
         assert writes["alarm:once"] == [(0, f"aa000003020701{week}0601022d00"), (7, _V[39])]
         assert reports["alarm:once"] == [
             (
@@ -391,10 +391,13 @@ def test_local_clock_enabled_alarm_and_readback(capture) -> None:
         assert writes["sync_clock"] == [(0, clock[instant])]
         flex = model == 67
         key = "alarm:flexible" if flex else "alarm:once"
-        assert writes[key] == [(0, _V[110 if flex else 111]), (307, saved[instant]), (614, _V[2])]
+        # Later today: Friday, then Thursday.
+        today = (0x20, 0x10)[instant]
+        alarm = _V[110] if flex else f"0705{today:02x}08173b00010100"
+        assert writes[key] == [(0, alarm), (307, saved[instant]), (614, _V[2])]
         assert reports[key][0][1] == {
             "alarm_on": True,
-            "alarm_week": 0 if flex else 128,
+            "alarm_week": 0,
             "alarm_action": 5 if flex else 8,
             "alarm_time": "06:30:00" if flex else "23:59:00",
             "flexible_wake": flex,

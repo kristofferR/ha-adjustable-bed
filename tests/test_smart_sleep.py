@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.exceptions import ServiceValidationError
 
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.smart_sleep import state_keys as state
 from custom_components.adjustable_bed.beds.smart_sleep.controller import SmartSleepController
 from custom_components.adjustable_bed.codec import smart_sleep as codec
@@ -378,7 +379,7 @@ async def test_all_real_entity_specs_build_and_actions_reach_wire(fmt, no_delays
         entity.hass = ctrl._coordinator.hass
         with patch(
             "custom_components.adjustable_bed.button.invalidate_on_command",
-            side_effect=lambda _hass, command: command,
+            side_effect=lambda _hass, command, **_kwargs: command,
         ):
             await entity.async_press()
         runtime.async_execute_controller_command.assert_awaited_once()
@@ -468,7 +469,7 @@ async def test_set_alarm_preflights_all_targets_before_any_write(hass):
     [
         ("memory_1", 5),
         ("memory_2", 6),
-        ("zero_g", 0),
+        ("zero_g", 1),  # The app names 9 Flat, and its older page sends 1 for Zero gravity.
         ("flat", 9),
         ("lounge", 2),
         ("tv", 3),
@@ -484,13 +485,13 @@ async def test_set_alarm_newer_format_wake_vectors(hass, wake_action, value):
     written = []
 
     async def configure(**kwargs):
-        written.append(ctrl.alarm_frame(**kwargs, now=datetime(2026, 11, 12, 12)))
+        written.append(ctrl.alarm_frame(**kwargs))
 
     ctrl.configure_clock_alarm = configure
     await call_set_alarm(
         hass, ctrl, {"enabled": True, "time": "06:30:00", "wake_action": wake_action}
     )
-    assert written[0][8] == codec.wrap(value, 1, 9)
+    assert written[0][8] == value
 
 
 @pytest.mark.parametrize("fmt", ["p1", "p2"])
@@ -533,20 +534,8 @@ def test_alarm_wire_actions_ui_mismatch_raw_week_and_model_gate():
             minute=30,
             preset=name,
             week_mask=255,
-            now=datetime(2026, 11, 12, 12),
         )
         assert frame[7] == 255 and frame[8] == codec.wrap(value, 1, 9)
-    assert (
-        ctrl.alarm_frame(
-            enabled=True,
-            weekdays=(0, 6),
-            hour=6,
-            minute=30,
-            preset="memory_1",
-            now=datetime(2026, 11, 12, 12),
-        )[7]
-        == 6
-    )
     first = controller("p1", 3)
     with pytest.raises(ValueError, match="67"):
         first.alarm_frame(
@@ -669,42 +658,34 @@ async def test_p2_bounded_preset_save_and_single_release_recall_without_real_tim
     assert ctrl.execution.hold_for("back_up") == "stream"
 
 
+# The app's day buttons run Sunday to Saturday, one bit each. It sends chosen days
+# with bit 7, and a one-time alarm as the single day it goes off.
+@pytest.mark.parametrize("fmt,week_byte", [("p1", 2), ("p2", 7)])
 @pytest.mark.parametrize(
-    "mask,scheduled,now,expected",
+    "weekdays,hour,expected",
     [
-        (0, datetime(2026, 11, 12, 6), datetime(2026, 11, 12, 12), 32),
-        (128, datetime(2026, 11, 12, 13), datetime(2026, 11, 12, 12), 128),
-        (21, datetime(2026, 11, 12, 6), datetime(2026, 11, 12, 12), 21),
-        (0, datetime(2026, 11, 12, 12, 0, 0, 1), datetime(2026, 11, 12, 12), 32),
-        (0, datetime(2026, 11, 14, 6), datetime(2026, 11, 14, 12), 1),
+        ((0, 1, 2, 3, 4), 6, 0b10111110),  # Monday to Friday
+        ((6,), 6, 0b10000001),  # Sunday
+        ((5,), 6, 0b11000000),  # Saturday
+        ((), 23, 0b00100000),  # Friday, later today
+        ((), 6, 0b01000000),  # Friday 06:30 has passed: Saturday
     ],
 )
-def test_source_week_formula_and_floored_equality(mask, scheduled, now, expected):
-    assert codec.gain_week(mask, scheduled, now) == expected
-
-
-def test_alarm_does_not_invent_tomorrow_before_app_week_conversion():
-    ctrl = controller("p2")
-    assert (
-        ctrl.alarm_frame(
+async def test_alarm_goes_off_on_the_chosen_days(fmt, week_byte, weekdays, hour, expected):
+    ctrl = controller(fmt)
+    ctrl._wait_cancel = AsyncMock(return_value=True)
+    await ctrl.configure_alarm(
+        AlarmRequest(
             enabled=True,
-            weekdays=(),
-            hour=6,
+            hour=hour,
             minute=30,
-            preset="memory_1",
-            now=datetime(2026, 11, 12, 12),
-        )[7]
-        == 32
+            weekdays=weekdays,
+            wake_action="memory_1",
+            reference_time=datetime(2026, 11, 13, 12, tzinfo=UTC),
+        )
     )
-    legacy = controller("p1")
-    with pytest.raises(ValueError, match="week_mask"):
-        legacy.alarm_frame(enabled=True, weekdays=(0,), hour=6, minute=30, preset="flat")
-    assert (
-        legacy.alarm_frame(
-            enabled=True, weekdays=(0,), hour=6, minute=30, preset="flat", week_mask=129
-        )[2]
-        == 129
-    )
+    frame = ctrl.client.write_gatt_char.call_args_list[0].args[1]
+    assert frame[week_byte] == expected
 
 
 @pytest.mark.parametrize("fmt", ["p1", "p2"])
@@ -729,14 +710,6 @@ async def test_child_mode_change_stops_refresh_but_not_release_or_shared_setting
         codec.privacy(True),
         codec.query(fmt, "settings"),
     ]
-
-
-@pytest.mark.parametrize(
-    "day,expected", [(0, 4), (1, 8), (2, 16), (3, 32), (4, 64), (5, 1), (6, 2)]
-)
-def test_all_seven_frozen_week_bits(day, expected):
-    instant = datetime(2026, 11, 9 + day, 6)
-    assert codec.gain_week(128, instant, instant) == expected
 
 
 @pytest.mark.parametrize("fmt", ["p1", "p2"])
@@ -813,7 +786,7 @@ async def test_real_memory_and_preset_entities_publish_card_routes(hass, fmt, no
         entity.hass = hass
         with patch(
             "custom_components.adjustable_bed.button.invalidate_on_command",
-            side_effect=lambda _hass, command: command,
+            side_effect=lambda _hass, command, **_kwargs: command,
         ):
             await entity.async_press()
         assert [call.args[1] for call in ctrl.client.write_gatt_char.call_args_list] == [
@@ -843,7 +816,7 @@ async def test_set_alarm_reaches_model_67_flexible_wake(hass, fmt, model, offere
     written = []
 
     async def configure(**kwargs):
-        written.append(ctrl.alarm_frame(**kwargs, now=datetime(2026, 11, 12, 12)))
+        written.append(ctrl.alarm_frame(**kwargs))
 
     ctrl.configure_clock_alarm = configure
     await call_set_alarm(

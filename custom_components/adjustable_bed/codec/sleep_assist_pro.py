@@ -173,9 +173,9 @@ def mcu_capacity_marker(data: bytes) -> int | None:
 _TIMER_BANDS: Final = {0: 10, 1: 20, 2: 30, 0xFF: 0}
 
 
-def _duration_band(seconds: int) -> int | None:
-    band = (seconds + 599) // 600 if 0 < seconds <= 1800 else 0xFF
-    return _TIMER_BANDS.get(band)
+def _remaining_minutes(seconds: int) -> int:
+    """Seconds left as the 10, 20 or 30 minute timer; the app shows one step too many."""
+    return (seconds + 599) // 600 * 10 if 0 < seconds <= 1800 else 0
 
 
 def _base_long(data: bytes) -> Feedback | None:
@@ -196,7 +196,7 @@ def _base_long(data: bytes) -> Feedback | None:
             if offset + size <= len(data) and status is None:
                 ticks = int.from_bytes(data[offset + 4 : offset + 8], "little")
                 lamp = bool(data[offset + size - 2] >> 6)
-                status = Feedback(lamp, _duration_band(ticks // 100))
+                status = Feedback(lamp, _remaining_minutes(ticks // 100))
         elif 0x20 <= tag <= 0x2F:
             size = 1 + 15 * (tag - 0x20)
         else:
@@ -217,11 +217,11 @@ def base_feedback(data: bytes) -> Feedback | None:
         and data.startswith(b"\xa5\x0b\x0d")
         or length == 19
     ):
-        return Feedback(bool(data[12]), _duration_band(int.from_bytes(data[3:5], "big")))
+        return Feedback(bool(data[12]), _remaining_minutes(int.from_bytes(data[3:5], "big")))
     if length == 31:
         if data.startswith(b"\x1c\x0b"):
-            return Feedback(bool(data[10]), _duration_band(int.from_bytes(data[3:5], "big")))
-        return Feedback(timer_minutes=_duration_band(int.from_bytes(data[2:4], "big")))
+            return Feedback(bool(data[10]), _remaining_minutes(int.from_bytes(data[3:5], "big")))
+        return Feedback(timer_minutes=_remaining_minutes(int.from_bytes(data[2:4], "big")))
     if length > 80:
         return _base_long(data)
     if length == 16 and not data[13] & 0x20 or length in (20, 23):

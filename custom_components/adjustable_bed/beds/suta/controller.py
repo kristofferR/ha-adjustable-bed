@@ -21,6 +21,7 @@ from ...codec import suta as codec
 from ...command_scheduler import (
     CommandKind,
     Delivery,
+    admit_frame,
     current_command_context,
     delivered,
     note_frame_skipped,
@@ -41,6 +42,7 @@ from ...profiles.suta import (
 )
 from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -153,6 +155,11 @@ class Request:
     suffix: str = ""
     logical_side: int | None = None
     value: int | None = None
+
+
+def _is_text(packet: bytes) -> bool:
+    """Whether an RBHC packet is (part of) a text reply. Angles always hold zero bytes."""
+    return packet.isascii() and packet.decode().replace("\r\n", "").isprintable()
 
 
 class SutaController(BedController):
@@ -560,7 +567,7 @@ class SutaController(BedController):
                 state = moon(packet)
             elif self.family == "TEMP":
                 state = temp(packet)
-            elif self.name.startswith("SUTA-RBHC"):
+            elif self.name.startswith("SUTA-RBHC") and not _is_text(packet):
                 state = {}
                 if len(packet) >= 9:
                     import struct
@@ -621,20 +628,32 @@ class SutaController(BedController):
 
     async def _refresh_heating_state(self, link: Link) -> None:
         """Ask for the full state, as the app does when it shows a side."""
+        asked = False
+
+        def written() -> None:
+            nonlocal asked
+            asked = True
 
         async def send(controller: BedController) -> None:
             # Only on the link that acknowledged; a later link reads state on connect.
             if controller is self and self._link is link:
                 query = BINARY["temperature_controller_state"].prefixes[0]
-                await self._send(link, codec.from_prefix(query), self._coordinator.cancel_command)
+                await self._send(
+                    link, codec.from_prefix(query), self._coordinator.cancel_command, on_written=written
+                )
 
-        try:
-            # An inspection never preempts a running or queued command.
-            await self._coordinator.async_execute_controller_command(
-                send, kind=CommandKind.INSPECTION, read_positions_after_operation=False
-            )
-        except Exception as err:  # noqa: BLE001 - the setpoints stay unknown
-            _LOGGER.debug("SUTA heating state was not refreshed: %s", err)
+        while self._link is link:
+            try:
+                # An inspection never preempts a running or queued command.
+                await self._coordinator.async_execute_controller_command(
+                    send, kind=CommandKind.INSPECTION, read_positions_after_operation=False
+                )
+            except Exception as err:  # noqa: BLE001 - the setpoints stay unknown
+                _LOGGER.debug("SUTA heating state was not refreshed: %s", err)
+                return
+            if asked:
+                return
+            await asyncio.sleep(1)  # Stop or a newer command dropped the question.
 
     def on_disconnect(self) -> None:
         self._link = None
@@ -701,6 +720,7 @@ class SutaController(BedController):
                 if cancel.is_set() or deadline is not None and monotonic() >= deadline:
                     note_frame_skipped()
                     return
+                admit_frame(cancel)
                 stamp = monotonic()
                 # Normal BED h writes retain Android WRITE_TYPE_DEFAULT (2).
                 self._record_command_trace(link.write.uuid, packet, response=True, characteristic=link.write)
@@ -710,20 +730,7 @@ class SutaController(BedController):
                     if on_written is not None:
                         on_written()
 
-        task = asyncio.create_task(write())
-        interrupted = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                interrupted = True
-            except Exception:
-                break
-        if interrupted:
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
-        task.result()
+        await settled(write())
         return stamp
 
     async def _schedule(self, link: Link, command: Command, suffix: str, cancel: asyncio.Event) -> None:
@@ -767,24 +774,17 @@ class SutaController(BedController):
         if command is None or self._link is not link:
             return
 
-        async def release() -> None:
-            await self._schedule(link, command, "", asyncio.Event())
+        async def stop(index: int) -> None:
+            await asyncio.sleep((command.interval_ms if index else command.delay_ms) / 1000)
+            await self._send(link, codec.text(command.text), asyncio.Event())
 
-        task = asyncio.create_task(release())
-        interrupted = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                interrupted = True
-            except Exception:
-                break
-        task.result()
-        if (context := current_command_context()) is not None:
-            context.cleanup_stop_sent = True
-            self._cleanup_context = context
-        if interrupted:
-            raise asyncio.CancelledError
+        async def release() -> None:
+            await attempt_all(partial(stop, index) for index in range(command.count))
+            if (context := current_command_context()) is not None:
+                context.cleanup_stop_sent = True
+                self._cleanup_context = context
+
+        await settled(release())
 
     def on_gesture_release(self) -> None:
         self._gesture_released = True

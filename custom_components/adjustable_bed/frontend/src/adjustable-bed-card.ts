@@ -1435,13 +1435,23 @@ export class AdjustableBedCard extends LitElement {
     // Without a cover, Stop or release control, letting go would send nothing.
     const disabled = !entityId || coverDirectionDisabled || (!canStop && !m.releaseButton) ||
       (this._config?.layout === "compact" && (!canStop || !this._available(entityId)));
-    if (!m.cover && entityId &&
-        this.hass?.states[entityId]?.attributes.requires_confirmation === true) {
-      // A button that asks first is one confirmed press: no hold, pulse or tap move.
+    const asksFirst = !m.cover && !!entityId &&
+      this.hass?.states[entityId]?.attributes.requires_confirmation === true;
+    if (entityId && (m.singlePress || asksFirst)) {
+      // One press each: no hold, pulse or tap move. A cover that runs on by
+      // itself keeps going until Stop, and a button that asks first is confirmed.
       return html`
         <button class="cg-btn"
           aria-label=${localize(this.hass, `action.motor_${direction}`, { motor: this._motorName(m) })}
-          @click=${() => this._press(entityId)}
+          @keydown=${(e: KeyboardEvent) => {
+            // A held Enter repeats native clicks; one keypress is one press.
+            if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+          }}
+          @click=${() => {
+            if (!m.cover) return this._press(entityId);
+            this._markCompactTarget(m, stopId);
+            this._cover(m.cover, direction === "up" ? "open_cover" : "close_cover");
+          }}
           ?disabled=${disabled}
         ><ha-icon icon=${`mdi:chevron-${direction}`}></ha-icon></button>`;
     }
@@ -1811,9 +1821,16 @@ export class AdjustableBedCard extends LitElement {
   private _climate(bed: BedEntities): typeof nothing | TemplateResult {
     const items = climateEntities(bed);
     if (items.length === 0) return nothing;
+    // A fan or cooling key is pressed, not looked at.
+    const buttons = items.filter((id) => id.startsWith("button."));
     return html`
       ${this._heading("section.climate")}
-      ${items.map((id) => this._moreInfoRow(id))}
+      ${buttons.length
+        ? html`<div class="tiles">
+            ${buttons.map((id) => this._actionTile(id, bed.stop))}
+          </div>`
+        : nothing}
+      ${items.filter((id) => !buttons.includes(id)).map((id) => this._moreInfoRow(id))}
     `;
   }
 
@@ -2207,9 +2224,14 @@ export class AdjustableBedCard extends LitElement {
   private _confirmDialog(entityId: string): TemplateResult {
     const action = entityLabel(this.hass, entityId);
     // Only a save replaces something; a reset or clear says what it sends.
-    const save = this.hass?.states[entityId]?.attributes.card_role === "save";
+    const attributes = this.hass?.states[entityId]?.attributes;
+    const save = attributes?.card_role === "save";
+    // An action with more to know before confirming names its own text.
+    const question = attributes?.confirmation_key
+      ? `confirm.${attributes.confirmation_key}`
+      : save ? "action.confirm" : "action.confirm_send";
     return html`
-      <p>${this._t(save ? "action.confirm" : "action.confirm_send", { action })}</p>
+      <p>${this._t(question, { action })}</p>
       <div class="dialog-actions">
         <button class="dialog-btn" @click=${this._closeEstimateDialog}>${this._t("memory.cancel")}</button>
         <button class="dialog-btn primary" @click=${() => {

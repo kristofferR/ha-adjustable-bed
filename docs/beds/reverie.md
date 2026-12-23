@@ -598,7 +598,9 @@ before applying its length and field offsets. The accepted profiles include R510
 Harmoniq Upgrade advertisement variants and the documented app-model fallback. The
 host manifest uses the same separated company IDs. Manufacturer data refines
 an identified Pairlink model; it does not independently claim a bed protocol
-from a generic mesh record.
+from a generic mesh record. Kaidi beds advertise the same service and record.
+Product numbers 144 (R510L) and 145 (Harmoniq Upgrade) are only accepted by the
+Reverie app, so they tell the two apart.
 The central GATT profiles are:
 
 | Profile | Service | Write | Notify |

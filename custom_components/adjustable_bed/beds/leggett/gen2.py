@@ -333,8 +333,11 @@ class LeggettGen2Controller(BedController):
         return self.supports_light_level_control
 
     def _shown_rgb(self) -> tuple[int, int, int]:
-        """The colour a brightness change keeps: the reported one, else white."""
-        return self._light_rgb or (255, 255, 255)
+        """The colour a brightness change keeps: the reported one, else white.
+
+        Black has no brightness, so keeping it would show a dark light as on.
+        """
+        return self._light_rgb if self._light_rgb and any(self._light_rgb) else (255, 255, 255)
 
     async def set_light_level(self, level: int) -> None:
         await self.set_light_color_with_level(self._shown_rgb(), level)

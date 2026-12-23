@@ -1,4 +1,5 @@
-"""KingKoil Smartlife 1.1.1 (11), iOBED Remote 1.0.3 (9), Adaptive Sleep and Auto Pilot 1.0.0 (5).
+"""KingKoil Smartlife 1.1.1 (11), iOBED Remote 1.0.3 (9), Adaptive Sleep and Auto Pilot 1.0.0 (5),
+and iOBED 2.2.2 (23).
 
 Mobile literals shared across apps keep their original example IDs in the request table.
 """
@@ -453,4 +454,86 @@ MOBILE_RX = (
     (2, b"<RS<L05>", ("RS", "R", 0)),
     (2, b"<ARL02123451x>", ("AR", "L", codec.Alarm("L", 2, True, time(23, 45), (0,)))),
     (2, b"<ALR030070520x0109>", ("AR", "R", codec.Alarm("R", 3, False, time(7, 5), (0, 4, 6)))),
+)
+
+IOBED_TX = (
+    ("V01", codec.VERSION, b"<VG>"),
+    ("V02", codec.relaxation("L"), b"<RXLG0>"),
+    ("V03", codec.relaxation("R"), b"<RXRG0>"),
+    ("V04", codec.relaxation("L", True), b"<RXLST>"),
+    ("V05", codec.relaxation("R", True), b"<RXRST>"),
+    ("V06", codec.relaxation("L", False), b"<RXLED>"),
+    ("V07", codec.relaxation("R", False), b"<RXRED>"),
+    ("V08", codec.firmness("L"), b"<CTL0>"),
+    ("V09", codec.firmness("R"), b"<CTR0>"),
+    ("V11", codec.firmness("L", 1), b"<CTL1>"),
+    ("V12", codec.firmness("L", 2), b"<CTL2>"),
+    ("V13", codec.firmness("L", 3), b"<CTL3>"),
+    ("V14", codec.firmness("L", 4), b"<CTL4>"),
+    ("V15", codec.firmness("L", 5), b"<CTL5>"),
+    ("V16", codec.firmness("R", 6), b"<CTR6>"),
+    ("V17", codec.firmness("R", 7), b"<CTR7>"),
+    ("V18", codec.firmness("R", 8), b"<CTR8>"),
+    ("V19", codec.firmness("R", 9), b"<CTR9>"),
+    ("V20", codec.duration("L"), b"<RTLG0>"),
+    ("V21", codec.duration("R"), b"<RTRG0>"),
+    ("V22", codec.duration("L", 5), b"<RTL05>"),
+    ("V23", codec.duration("L", 10), b"<RTL10>"),
+    ("V24", codec.duration("R", 20), b"<RTR20>"),
+    ("V25", codec.duration("R", 30), b"<RTR30>"),
+    ("V26", codec.relief("L"), b"<BRL>"),
+    ("V27", codec.relief("R"), b"<BRR>"),
+    ("V28", codec.relief("L", 2), b"<BPLEN>"),
+    ("V29", codec.relief("R", 0), b"<BPRDS>"),
+    ("V30", codec.self_check("L"), b"<LGL>"),
+    ("V31", codec.self_check("R"), b"<LGR>"),
+    ("V32", codec.self_check("L", time(14, 5)), b"<LSLEN1405>"),
+    ("V33", codec.self_check("R", time(0, 0)), b"<LSREN0000>"),
+    ("V34", codec.CALIBRATE, b"<INST>"),
+    ("V35", codec.CALIBRATING, b"<ING0>"),
+    ("V36", codec.ALARMS, b"<AG>"),
+    (
+        "V37",
+        codec.Alarm("L", 1, True, time(7, 30), (0, 1, 2, 3, 4, 5, 6)).write(),
+        b"<ASL011107301111111>",
+    ),
+    (
+        "V38",
+        codec.Alarm("R", 12, False, time(21, 5), (0, 1, 2, 3, 4)).write(),
+        b"<ASR121021051111100>",
+    ),
+    ("V39", codec.mobile_delete(3), b"<ASL030001010001000>"),
+    ("V40", codec.clock(datetime.fromisoformat("2026-12-22T20:24")), b"<ST26122220243>"),
+    ("V41", codec.clock(datetime.fromisoformat("2026-12-27T07:05")), b"<ST26122707051>"),
+    ("V42", codec.today("L"), b"<QGL>"),
+    ("V43", codec.today("R"), b"<QGR>"),
+)
+
+# Incoming text and the event it becomes. Sleep figures are score, deep, light and tossing.
+IOBED_RX = (
+    (b"<FVVER123>", [("FVVER", "", "1.2.3")]),
+    (b"<CPL51>", [("CP", "L", (5, True))]),
+    (b"<CPR90>", [("CP", "R", (9, False))]),
+    (b"<RRLCM>", [("RR", "L", "completed")]),
+    (
+        b"<RRRAC><RRRFN><RRRBS>",
+        [("RR", "R", "activating"), ("RR", "R", "finishing"), ("RR", "R", "busy")],
+    ),
+    (b"<AK>", [("AK", "", True)]),
+    (
+        b"<ARS><ARL01107301111111><ARR02021050000011><ARE>",
+        [
+            ("AR", "", "S"),
+            ("AR", "L", codec.Alarm("L", 1, True, time(7, 30), (0, 1, 2, 3, 4, 5, 6))),
+            ("AR", "R", codec.Alarm("R", 2, False, time(21, 5), (5, 6))),
+            ("AR", "", "E"),
+        ],
+    ),
+    (b"<QRL80,10,30,60>", [("QR", "", (80, 60, 30, 10))]),
+    (b"<LTR1405>", [("LT", "R", time(14, 5))]),
+    (b"<BSLEN><BSRDS>", [("BS", "L", 2), ("BS", "R", 0)]),
+    (b"<INAC><INCM>", [("IN", "", True), ("IN", "", False)]),
+    (b"<RSR20>", [("RS", "R", 20)]),
+    (b"noise<AK>", []),
+    (b"<XX>", [None]),
 )

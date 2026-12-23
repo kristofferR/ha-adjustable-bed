@@ -131,9 +131,13 @@ _MOTORS: Final[dict[str, str]] = {
     "all motor": "all_motors",
     "all motors": "all_motors",
     "whole bed": "all_motors",
-    "bed height": "bed_height",
+    # display_label drops the leading "Bed" of "Bed height".
+    "height": "bed_height",
+    "whole bed tilt": "bed_tilt",
     "head tilt": "head_tilt",
     "foot tilt": "foot_tilt",
+    "head end tilt": "head_end_tilt",
+    "foot end tilt": "foot_end_tilt",
     "headrest": "headrest",
     "head rest": "headrest",
     "mid-body": "mid_body",
@@ -206,6 +210,7 @@ _EXTRA_WORDS: Final = re.compile(
     re.IGNORECASE,
 )
 _CLOCK: Final = re.compile(r"\bclock\b", re.IGNORECASE)
+_FACTORY_RESET: Final = re.compile(r"\bfactory reset\b", re.IGNORECASE)
 # Both ends moving in opposite directions: a one-touch position, not a motor row.
 _COMBO: Final = re.compile(
     r"(?:head|foot) (?:up|down)(?: and)? (?:head|foot) (?:up|down|stop)", re.IGNORECASE
@@ -423,8 +428,14 @@ def catalog_button(
             else {"action": name}
         )
         control = replace(control, name=name, placeholders=placeholders)
+    if _FACTORY_RESET.search(control.name):
+        # It wipes what the bed has stored, whichever app or remote lists it.
+        kwargs |= {"enforce_confirmation": True, "combine_confirmed": True, "enabled": False}
     requires_confirmation = (
-        kwargs.pop("requires_confirmation", False) or control.card == CARD_PRESET_SAVE
+        kwargs.pop("requires_confirmation", False)
+        # A button that refuses an ordinary press must offer the confirmed one.
+        or kwargs.get("enforce_confirmation", False)
+        or control.card == CARD_PRESET_SAVE
     )
     if requires_confirmation:
         # A button that asks for confirmation never publishes a held gesture.
@@ -601,6 +612,7 @@ def relabel(
         translation_placeholders=control.placeholders,
         card=control.card,
         requires_confirmation=control.card == CARD_PRESET_SAVE
+        or spec.enforce_confirmation
         or spec.requires_confirmation and kind_of(spec) is not Kind.SAVE,
         entity_registry_enabled_default=spec.entity_registry_enabled_default and control.enabled,
     )

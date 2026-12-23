@@ -1,0 +1,13 @@
+{
+  "layouts": {
+    "ss_sleep": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"*": ["write", "write-without-response", "notify"]}}
+  },
+  "scenarios": {
+    "ss_sleep": {"bed_type": "ss_sleep", "entry_data": {"product_type": "SS200-202", "motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "ss_sleep:ss200-200": {"bed_type": "ss_sleep", "entry_data": {"product_type": "SS200-200", "motor_count": 2, "has_massage": false, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "ss_sleep"},
+    "ss_sleep:ss200-200a": {"bed_type": "ss_sleep", "entry_data": {"product_type": "SS200-200A", "motor_count": 2, "has_massage": false, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "ss_sleep"},
+    "ss_sleep:ss200-200m": {"bed_type": "ss_sleep", "entry_data": {"product_type": "SS200-200M", "motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "ss_sleep"},
+    "ss_sleep:ss200-201m": {"bed_type": "ss_sleep", "entry_data": {"product_type": "SS200-201M", "motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "ss_sleep"},
+    "ss_sleep:ss300-001": {"bed_type": "ss_sleep", "entry_data": {"product_type": "SS300-001", "motor_count": 3, "has_massage": false, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "ss_sleep"}
+  }
+}

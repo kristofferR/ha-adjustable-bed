@@ -442,11 +442,24 @@ async def test_manual_setup_preserves_registration_route_only(
     from tests.test_okin_family_flow import finish_check
 
     if profile.mobile:
-        client = _client(MobileMattress(profile.single))
+        from scripts.wire_beds._smartlife_iobed import IobedMattress
+        from tests.test_smartlife_iobed import iobed_client
+
+        client = (
+            _client(MobileMattress(profile.single))
+            if profile.history
+            else iobed_client(IobedMattress(profile.single))
+        )
         code = "ZZZx" + ("C" if profile.single else "c") + CODE[5:-5] + "abc01"
-        client.name = "other-ABC01"
+        client.name = "other-C-ABC01"
         assert app.registration(code, "other-12345", profile.variant) is None
         assert app.registration(code + "x", client.name, profile.variant) is None
+    elif profile.variant == "berex":
+        from tests.berex_support import LABELS, connect_receiver, receiver
+
+        code, name = LABELS[profile.key]
+        client = _client(Mattress(False, False))
+        connect_receiver(client, receiver(profile.key), name)
     else:
         client = _client(Mattress(profile.cow, False))
         code = CODE if profile.cow else "abc" + CODE[3:]
@@ -462,7 +475,7 @@ async def test_manual_setup_preserves_registration_route_only(
     flow_id = result["flow_id"]
     await manager.async_configure(flow_id, {CONF_ADDRESS: "select_by_app"})
     result = await manager.async_configure(
-        flow_id, {CONF_BED_TYPE: app.MOBILE_APPS.get(profile.variant, "KingKoil Smartlife")}
+        flow_id, {CONF_BED_TYPE: app.APPS.get(profile.variant, "KingKoil Smartlife")}
     )
     assert result["step_id"] == "manual_entry"
     result = await manager.async_configure(flow_id, {CONF_ADDRESS: ADDRESS})
@@ -580,7 +593,9 @@ async def test_alarm_changes_check_both_sides_before_writing(action, monkeypatch
     await ctrl.stop_notify()
 
 
-@pytest.mark.parametrize("profile", app.MOBILE.values(), ids=lambda profile: profile.key)
+@pytest.mark.parametrize(
+    "profile", [p for p in app.MOBILE.values() if p.history], ids=lambda profile: profile.key
+)
 async def test_mobile_ha_controls(
     hass,
     monkeypatch,

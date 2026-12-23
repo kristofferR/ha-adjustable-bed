@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.beds.richmat_classic import protocol as cl
 from custom_components.adjustable_bed.beds.richmat_mh import controller as mh_bed
 from custom_components.adjustable_bed.beds.richmat_mh import protocol as mh
 from custom_components.adjustable_bed.beds.richmat_mh import thomas as thomas_bed
+from custom_components.adjustable_bed.beds.richmat_mh.app_catalog import catalog
 from custom_components.adjustable_bed.beds.ruf_richmat import controller as ruf_richmat
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles import lp_control, majestichome
@@ -30,6 +31,15 @@ from custom_components.adjustable_bed.profiles.bobpowerbase import WIRE as BOB_W
 from custom_components.adjustable_bed.profiles.okimiki import CATALOG as OKIMIKI_CATALOG
 from custom_components.adjustable_bed.profiles.okimiki import CONTROLS as OKIMIKI_CONTROLS
 from custom_components.adjustable_bed.profiles.okimiki import WIRE as OKIMIKI_WIRE
+from custom_components.adjustable_bed.profiles.richmat_page_apps import APPS as PAGE_APPS
+from custom_components.adjustable_bed.profiles.richmat_page_apps import FAN_TIMER_LAYOUTS
+from custom_components.adjustable_bed.profiles.richmat_remote_apps import APPS as REMOTE_APPS
+from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
+    controls as remote_controls,
+)
+from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
+    products as remote_products,
+)
 from custom_components.adjustable_bed.profiles.richmat_resource_apps import APPS as RESOURCE_APPS
 from tests.richmat_vectors import FROZEN_FRAMES
 
@@ -67,6 +77,7 @@ PROFILES = {
     "majestichome": majestichome.catalog("FARM").wire,
     "bobpowerbase": BOB_WIRE,
     "galaxy": profiles.GALAXY,
+    **{app.key: app.wire for app in REMOTE_APPS.values()},
     "okimiki": OKIMIKI_WIRE,
     "leggett_lp_legacy": profiles.LP_LEGACY,
     # Every motor, the massage page and the light: the broadest choice.
@@ -122,7 +133,7 @@ def _decode(data: bytes) -> bytes:
     if _is_rgb_pair(data):
         return codec.rgb(data[3], data[7], data[8])
     if data[0] == codec.BED and data[1] == len(data) and data[2] == 0x20:
-        return codec.record(data[3], data[4], data[5], data[6:-1])
+        return codec.record_20_len(data[3], data[4], data[5], data[6:-1])
     if len(data) >= 7 and data[0] == codec.BED and data[1] == 0x20 and data[2] == len(data):
         return codec.record_20_len(data[3], data[4], data[5], data[6:-1])
     return codec.frame(*data[:-1])
@@ -152,6 +163,10 @@ _RUF_RICHMAT_QUERIES: dict[str, set[bytes]] = {
     "americanstar": {*ruf_richmat.INIT_VER2, ruf_richmat.MUSIC_QUERY, _CALENDAR_QUERY},
     "bailey2": {*ruf_richmat.INIT_VER2, ruf_richmat.MUSIC_QUERY, _CALENDAR_QUERY},
     "tx": {_CALENDAR_QUERY},
+    **dict.fromkeys(
+        ("rmbed", "rm_smart_bed"),
+        {*ruf_richmat.INIT_VER2, ruf_richmat.MUSIC_QUERY, _CALENDAR_QUERY},
+    ),
 }
 
 
@@ -190,6 +205,19 @@ def _mh_census(app: str) -> set[str]:
                 if (model := thomas_bed.load_model(key)) is not None
                 for control in model.controls
             ),
+        }
+    if app == "fafacasa":
+        return {
+            frame.hex()
+            for frame in (
+                mh.stop_frame(), mh.TX_EXIT_ONE_MIN, mh.TX_ALARM, mh.TX_LED, mh.TX_AROMA,
+                mh.TX_MATTRESS, *mh.TX_ALARM_CANCEL,
+                *(
+                    mh.control_frame(control.code)
+                    for model in catalog(app).values()
+                    for control in model.controls
+                ),
+            )
         }
     queries = {*mh.INIT_VER0, *mh.INIT_VER1, mh.TX_VERSION, mh.TX_SPEECH, *mh.TX_ALARM_CANCEL}
     if app in {"nisco", "mlily_supreme"}:
@@ -293,6 +321,28 @@ def _galaxy_census() -> set[str]:
     }
 
 
+def _remote_app_census(app: str) -> set[str]:
+    """Every button on both framings and each product's sides, STOP and the startup queries."""
+    single = {codec.STOP, 0x75, 0, 1}
+    framed = {(codec.STOP, 0)}
+    for remote in remote_products(app).values():
+        for control in remote_controls(remote).values():
+            framed |= {
+                (code, side)
+                for code in (control.code, control.save, codec.STOP) if code
+                for side in range(remote.sides)
+            }
+            single.add(control.code if control.nordic is None else control.nordic)
+            if control.save:
+                single.add(control.save if control.nordic_save is None else control.nordic_save)
+    queries = {"ExitLimit": 0, "CheckClock": 1, "CheckLight": 1}
+    return {
+        *(codec.function(code, single=True).hex() for code in single),
+        *(codec.function(code, side).hex() for code, side in framed),
+        *(codec.function(code, action=f"deviceFunctionItem{name}").hex() for name, code in queries.items()),
+    }
+
+
 def _classic_census() -> set[str]:
     """The classic apps' fixed frames, in mode 0.
 
@@ -349,7 +399,7 @@ def _census(key: str) -> set[str]:
             codec.function(code, action=action, single=single).hex()
             for action, code in majestichome.catalog("FARM").startup
             for single in (False, True)
-        } | {codec.record(5, 1, 0, (0,)).hex()}
+        } | {codec.record_20_len(5, 1, 0, (0,)).hex()}
     if key == "okimiki":
         # Actual four-product controls, STOP/light-off and startup builders.
         # Parameterized alarms, RGB, time and duration retain their 71 literals.
@@ -368,7 +418,7 @@ def _census(key: str) -> set[str]:
             codec.function(code, action=action, single=single).hex()
             for action, code in OKIMIKI_CATALOG.startup for single in (False, True)
         } | {
-            codec.record(5, 1, 0, (0,)).hex(),
+            codec.record_20_len(5, 1, 0, (0,)).hex(),
             *(frame.hex() for frame in okimiki.countdown(0, 0)),
         }
     if key == "bobpowerbase":
@@ -423,6 +473,8 @@ def _census(key: str) -> set[str]:
         return _goodvibe_census()
     if key == "galaxy":
         return _galaxy_census()
+    if key in REMOTE_APPS:
+        return _remote_app_census(key)
     if key == "leggett_lp_legacy":
         return _lp_legacy_census()
     if key == "richmat_classic_jerome2":
@@ -460,6 +512,17 @@ def _census(key: str) -> set[str]:
             *(classic.massage_popup(choice) for choice in classic.MASSAGE_POPUP),
             *(classic.massage_timer(layout, progress)
               for layout in ("D1RM", "D9RM") for progress in range(6)),
+        )}
+    if (page_app := PAGE_APPS.get(key.removeprefix("richmat_classic_"))) is not None:
+        # Every page's keys are pressed in test_richmat_page_apps.
+        modes = (0, 1, 2) if "BTRM" in page_app.layouts else (0,)
+        return {frame.hex() for frame in (
+            classic.release("RAW"), *(classic.release("FRAMED", mode) for mode in modes),
+            classic.INITIALIZE, classic.ALARM_QUERY, classic.LAMP_QUERY, classic.AROMA_QUERY,
+            *classic.alarm(0, 0),
+            *(classic.massage_popup(choice) for choice in classic.MASSAGE_POPUP),
+            *(classic.massage_timer(layout, progress)
+              for layout in FAN_TIMER_LAYOUTS & set(page_app.layouts) for progress in (0, 2, 3, 5)),
         )}
     if key in ("richmat_classic_maxprime", "richmat_classic_dreamlab2"):
         return {frame.hex() for frame in (

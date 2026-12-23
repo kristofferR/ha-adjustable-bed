@@ -63,7 +63,8 @@ class ReentrantAddressLock:
         self._retained_setup_requires_native_teardown = False
         self._retained_setup_operation: asyncio.Task[None] | None = None
         self._confirm_proxy_disconnect: Callable[[], Coroutine[object, object, None]] | None = None
-        self._proxy_write_in_flight = False
+        self._proxy_link: object = None
+        self._proxy_writer: Callable[[], Coroutine[object, object, None]] | None = None
 
     @property
     def proxy_disconnect_pending(self) -> bool:
@@ -73,43 +74,54 @@ class ReentrantAddressLock:
     @property
     def proxy_write_in_flight(self) -> bool:
         """Whether the owner is still waiting for its write reply."""
-        return self._proxy_write_in_flight
+        return self._proxy_writer is not None
 
     def reserve_proxy_write(
         self,
         confirm: Callable[[], Coroutine[object, object, None]],
         *,
         caller: asyncio.Task[object] | None = None,
+        link: object = None,
+        release: bool = False,
     ) -> bool:
-        """Reserve the address before submitting an ESPHome response write."""
+        """Reserve the address before submitting an ESPHome response write.
+
+        ``link`` names the connection and handle written to. While an unresolved
+        reply holds the address, only a ``release`` on that same link may still go
+        out, and it leaves the address held.
+        """
+        pending = self.proxy_disconnect_pending
         if (
-            self.proxy_disconnect_pending
+            self.proxy_write_in_flight
+            or (pending and not (release and link is not None and link == self._proxy_link))
             or (self.locked() and (caller is None or self._owner is not caller))
             or self.retained_setup_client is not None
         ):
             return False
-        self._confirm_proxy_disconnect = confirm
-        self._proxy_write_in_flight = True
+        if not pending:
+            self._confirm_proxy_disconnect = confirm
+            self._proxy_link = link
+        self._proxy_writer = confirm
         return True
 
     def finish_proxy_write(
         self, confirm: Callable[[], Coroutine[object, object, None]], *, settled: bool,
     ) -> None:
         """Settle only this write's reservation, retaining ambiguous responses."""
-        if self._confirm_proxy_disconnect is not confirm:
+        if self._proxy_writer is not confirm:
             return
-        self._proxy_write_in_flight = False
-        if settled:
-            self._confirm_proxy_disconnect = None
+        self._proxy_writer = None
+        if settled and self._confirm_proxy_disconnect is confirm:
+            self._confirm_proxy_disconnect = self._proxy_link = None
 
     async def async_confirm_proxy_disconnect(self) -> None:
         """Release the fence only when the captured disconnect completes."""
         await self._acquire(allow_retained=False, allow_proxy_disconnect=True)
         try:
-            if not self._proxy_write_in_flight and (confirm := self._confirm_proxy_disconnect) is not None:
+            if not self.proxy_write_in_flight and (confirm := self._confirm_proxy_disconnect) is not None:
                 await confirm()
                 if self._confirm_proxy_disconnect is confirm:
-                    self._confirm_proxy_disconnect = None
+                    self._confirm_proxy_disconnect = self._proxy_link = None
         finally:
             self.release()
 

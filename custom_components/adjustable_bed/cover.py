@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -59,6 +59,11 @@ class AdjustableBedCoverEntityDescription(CoverEntityDescription):
     requires_live_connection: bool = False
     reconnect_direction_state: StateKey[bool] | None = None
     stop_only_state: AnyStateKey | None = None
+    motion_state: StateKey[str | None] | None = None
+    closed_state: StateKey[bool | None] | None = None
+    name_placeholders: Mapping[str, str] | None = None
+    opens_only: bool = False
+    single_press: bool = False
 
 
 # Note: For Linak beds:
@@ -296,7 +301,7 @@ def _build_cover_description(
     return AdjustableBedCoverEntityDescription(
         key=spec.key,
         translation_key=spec.translation_key,
-        icon=template.icon if template is not None else "mdi:bed-outline",
+        icon=spec.icon or (template.icon if template is not None else "mdi:bed-outline"),
         device_class=(template.device_class if template is not None else CoverDeviceClass.DAMPER),
         open_fn=spec.open_fn,
         close_fn=spec.close_fn,
@@ -310,6 +315,12 @@ def _build_cover_description(
         requires_live_connection=spec.requires_live_connection,
         reconnect_direction_state=spec.reconnect_direction_state,
         stop_only_state=spec.stop_only_state,
+        motion_state=spec.motion_state,
+        closed_state=spec.closed_state,
+        name_placeholders=spec.translation_placeholders,
+        opens_only=spec.opens_only,
+        single_press=spec.single_press,
+        entity_registry_enabled_default=spec.entity_registry_enabled_default,
     )
 
 
@@ -328,8 +339,13 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
     ) -> None:
         """Initialize the cover."""
         translation_key = description.translation_key or description.key
-        super().__init__(coordinator, motor_card(translation_key))
+        placeholders = description.name_placeholders
+        super().__init__(
+            coordinator, motor_card(translation_key if placeholders is None else description.key)
+        )
         self.entity_description = description
+        if placeholders is not None:
+            self._attr_translation_placeholders = dict(placeholders)
         self._attr_translation_key = translation_key
         self._attr_unique_id = coordinator.entity_unique_id(description.key)
         self._is_moving = False
@@ -349,6 +365,8 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
         if (
             self.entity_description.available_fn is not None
             or self.entity_description.stop_only_state is not None
+            or self.entity_description.motion_state is not None
+            or self.entity_description.closed_state is not None
             or self.entity_description.reconnect_direction_state is not None
             or octo_controller(controller) is not None
         ):
@@ -399,6 +417,8 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
         """Turn off direction features when only STOP is usable."""
         if self.entity_description.stop_only_state is not None and not self._directions_available:
             return CoverEntityFeature.STOP
+        if self.entity_description.opens_only:
+            return CoverEntityFeature.OPEN | CoverEntityFeature.STOP
         return self._attr_supported_features
 
     @property
@@ -441,6 +461,8 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
                 attributes["hold_release_button_key"] = hold.release_button_key
         elif self.entity_description.stop_scope is not None:
             attributes["held_stop_scope"] = self.entity_description.stop_scope
+        if self.entity_description.single_press:
+            attributes["single_press"] = True
         return attributes
 
     @property
@@ -464,6 +486,8 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
     @property
     def is_closed(self) -> bool | None:
         """Return if the cover is closed (flat position)."""
+        if (closed := self.entity_description.closed_state) is not None:
+            return self._coordinator.controller_state.get(closed)
         if self._coordinator.disable_angle_sensing:
             return None
         # We don't have position feedback for all motor types
@@ -477,12 +501,19 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
     @property
     def is_opening(self) -> bool:
         """Return if the cover is opening."""
-        return self._is_moving and self._move_direction == "open"
+        return self._moves("opening")
 
     @property
     def is_closing(self) -> bool:
         """Return if the cover is closing."""
-        return self._is_moving and self._move_direction == "close"
+        return self._moves("closing")
+
+    def _moves(self, motion: str) -> bool:
+        """Whether this entity, or the bed's own report, has the motor moving this way."""
+        if self._is_moving:
+            return self._move_direction == ("open" if motion == "opening" else "close")
+        reported = self.entity_description.motion_state
+        return reported is not None and self._coordinator.controller_state.get(reported) == motion
 
     @property
     def current_cover_position(self) -> int | None:

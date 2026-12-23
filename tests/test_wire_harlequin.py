@@ -432,35 +432,35 @@ def test_massage_and_diagnostic_queries(trace: _Trace) -> None:
         ]
         trace.report(
             "async_refresh_diagnostics",
-            "2a00000281010300235802320000",
+            "2a000002810103235802320000",
             0,
             massage_active=True,
-            massage_timer=2,
+            massage_timer=20,
         )
-        trace.report(timer, "2a0000028101030033b004320000", massage_timer=3)
-        trace.report(on, "2a0000028101030030b00432b004", massage_active=True, massage_timer=3)
-        trace.report(off, "2a0000028101030030b004320000", massage_active=False, massage_timer=0)
+        trace.report(timer, "2a00000281010333b004320000", massage_timer=30)
+        trace.report(on, "2a00000281010330b00432b004", massage_active=True, massage_timer=30)
+        trace.report(off, "2a00000281010330b004320000", massage_active=False, massage_timer=0)
         trace.report(
             "massage:right_cycles",
-            "2a0000028101030030b004035802",
-            massage_timer=2,
+            "2a00000281010330b004035802",
+            massage_timer=20,
             split_massage={
-                "left": {"mode": 3, "intensity": 0, "timer_minutes": 3},
-                "right": {"mode": 0, "intensity": 3, "timer_minutes": 2},
+                "left": {"mode": 3, "intensity": 0, "timer_minutes": 30},
+                "right": {"mode": 0, "intensity": 3, "timer_minutes": 20},
             },
         )
         trace.report(
             "massage:left_off",
-            "2a00000281010300300000035802",
+            "2a000002810103300000035802",
             massage_active=False,
             massage_timer=0,
         )
         trace.report(
             "after_reconnect:refresh",
-            "2a00000281010300300000035802",
+            "2a000002810103300000035802",
             0,
             massage_active=True,
-            massage_timer=2,
+            massage_timer=20,
         )
     for name, frame in frames.items():
         assert writes[name] == [(0, frame), (307 if trace.sleep and trace.split else 7, queries[0])]

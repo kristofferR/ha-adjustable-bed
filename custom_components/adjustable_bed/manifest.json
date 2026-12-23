@@ -28,6 +28,12 @@
       "service_uuid": "00001527-9f03-0de5-96c5-b8f4f3081186"
     },
     {
+      "service_uuid": "00002000-5571-cc8e-f24f-eb3c1a014cfa"
+    },
+    {
+      "service_uuid": "00003589-0000-1000-8000-00805f9b34fb"
+    },
+    {
       "service_uuid": "0000681e-0000-1000-8000-00805f9b34fb"
     },
     {
@@ -149,6 +155,9 @@
       "service_uuid": "b9934c43-5c91-462b-80a1-30fccc29d758"
     },
     {
+      "service_uuid": "c1457816-ce55-48a1-aa97-42cf9db791e3"
+    },
+    {
       "service_uuid": "d44bc439-abfd-45a2-b575-925416129600"
     },
     {
@@ -160,6 +169,12 @@
     },
     {
       "service_uuid": "ffffd1fd-388d-938b-344a-939d1f6efee0"
+    },
+    {
+      "service_data_uuid": "00001234-0000-1000-8000-00805f9b34fb"
+    },
+    {
+      "service_data_uuid": "0000fec5-0000-1000-8000-00805f9b34fb"
     },
     {
       "manufacturer_id": 89
@@ -191,6 +206,12 @@
       ]
     },
     {
+      "manufacturer_id": 17491,
+      "manufacturer_data_start": [
+        67
+      ]
+    },
+    {
       "manufacturer_id": 24576,
       "manufacturer_data_start": [
         66,
@@ -203,6 +224,13 @@
     },
     {
       "manufacturer_id": 65520
+    },
+    {
+      "manufacturer_id": 65535,
+      "manufacturer_data_start": [
+        186,
+        190
+      ]
     },
     {
       "manufacturer_id": 65535,
@@ -260,7 +288,13 @@
       "local_name": "3605*"
     },
     {
+      "local_name": "3I_2*"
+    },
+    {
       "local_name": "400[Ii]*"
+    },
+    {
+      "local_name": "4I_2*"
     },
     {
       "local_name": "6BR[Mm]*"
@@ -395,6 +429,9 @@
       "local_name": "AIRBED-10*"
     },
     {
+      "local_name": "AIRWAVY*"
+    },
+    {
       "local_name": "AIR[MN]*"
     },
     {
@@ -441,6 +478,9 @@
     },
     {
       "local_name": "AORM*"
+    },
+    {
+      "local_name": "APEX BLE Bedding*"
     },
     {
       "local_name": "APR[MN]*"
@@ -492,6 +532,9 @@
     },
     {
       "local_name": "ATs-*"
+    },
+    {
+      "local_name": "AUPING_CM*"
     },
     {
       "local_name": "AUR[MN]*"
@@ -720,6 +763,9 @@
       "connectable": true
     },
     {
+      "local_name": "BTCB*"
+    },
+    {
       "local_name": "BTR[MN]*"
     },
     {
@@ -759,6 +805,9 @@
     },
     {
       "local_name": "Ber[Mm]*"
+    },
+    {
+      "local_name": "Bioquantico*"
     },
     {
       "local_name": "BzR[Mm]*"
@@ -907,6 +956,9 @@
       "local_name": "CZR[MN]*"
     },
     {
+      "local_name": "CZSS*"
+    },
+    {
       "local_name": "CoN[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
@@ -1042,6 +1094,12 @@
       "local_name": "DFR[MN]*"
     },
     {
+      "local_name": "DG+*"
+    },
+    {
+      "local_name": "DG-*"
+    },
+    {
       "local_name": "DGR[MN]*"
     },
     {
@@ -1157,6 +1215,15 @@
       "local_name": "EBRM*"
     },
     {
+      "local_name": "EC204*01*"
+    },
+    {
+      "local_name": "EC205*01*"
+    },
+    {
+      "local_name": "EC205*02*"
+    },
+    {
       "local_name": "ECRM*"
     },
     {
@@ -1205,6 +1272,9 @@
       "local_name": "EQRM*"
     },
     {
+      "local_name": "ERA-TP*"
+    },
+    {
       "local_name": "ERRM*"
     },
     {
@@ -1250,7 +1320,7 @@
       "local_name": "F5R[MN]*"
     },
     {
-      "local_name": "F6RM*"
+      "local_name": "F6R[MN]*"
     },
     {
       "local_name": "F7R[MN]*"
@@ -1272,6 +1342,9 @@
     },
     {
       "local_name": "FC200*"
+    },
+    {
+      "local_name": "FCB*"
     },
     {
       "local_name": "FCR[MN]*"
@@ -1301,6 +1374,9 @@
       "local_name": "FKR[MN]*"
     },
     {
+      "local_name": "FL1*"
+    },
+    {
       "local_name": "FLR[MN]*"
     },
     {
@@ -1316,7 +1392,13 @@
       "local_name": "FQR[MN]*"
     },
     {
+      "local_name": "FR1*"
+    },
+    {
       "local_name": "FRR[MN]*"
+    },
+    {
+      "local_name": "FS1*"
     },
     {
       "local_name": "FSR[MN]*"
@@ -1341,6 +1423,9 @@
     },
     {
       "local_name": "FZR[MN]*"
+    },
+    {
+      "local_name": "FangChuiBo*"
     },
     {
       "local_name": "Fc200*"
@@ -1955,6 +2040,18 @@
       "local_name": "KZRN*"
     },
     {
+      "local_name": "King-IK*"
+    },
+    {
+      "local_name": "King-IS*"
+    },
+    {
+      "local_name": "King-WK*"
+    },
+    {
+      "local_name": "King-WS*"
+    },
+    {
       "local_name": "KsB[Tt]*",
       "connectable": true
     },
@@ -2215,7 +2312,13 @@
       "connectable": true
     },
     {
+      "local_name": "MB-650*"
+    },
+    {
       "local_name": "MBR[MN]*"
+    },
+    {
+      "local_name": "MC-*"
     },
     {
       "local_name": "MCR[MN]*"
@@ -2243,6 +2346,9 @@
     },
     {
       "local_name": "MKRN*"
+    },
+    {
+      "local_name": "ML-*"
     },
     {
       "local_name": "MLR[MNm]*"
@@ -2301,6 +2407,9 @@
     },
     {
       "local_name": "MQR[MN]*"
+    },
+    {
+      "local_name": "MR-*"
     },
     {
       "local_name": "MRR[MNm]*"
@@ -2536,7 +2645,16 @@
       "local_name": "NFRN*"
     },
     {
+      "local_name": "NGM-LC*"
+    },
+    {
+      "local_name": "NGM-WF*"
+    },
+    {
       "local_name": "NGRN*"
+    },
+    {
+      "local_name": "NGmatt*"
     },
     {
       "local_name": "NHRN*"
@@ -2612,6 +2730,9 @@
     },
     {
       "local_name": "OARM*"
+    },
+    {
+      "local_name": "OKIMAT*"
     },
     {
       "local_name": "OKIN*"
@@ -2775,6 +2896,12 @@
       "local_name": "PNRN*"
     },
     {
+      "local_name": "PSRN*"
+    },
+    {
+      "local_name": "PXRN*"
+    },
+    {
       "local_name": "PYRN*"
     },
     {
@@ -2790,10 +2917,16 @@
       "local_name": "QJ-*"
     },
     {
+      "local_name": "QKRN*"
+    },
+    {
       "local_name": "QMS*"
     },
     {
       "local_name": "QR-*"
+    },
+    {
+      "local_name": "QRM*"
     },
     {
       "local_name": "QRR[Mm]*"
@@ -2845,6 +2978,9 @@
     },
     {
       "local_name": "REv*"
+    },
+    {
+      "local_name": "RF3409*"
     },
     {
       "local_name": "RHRN*"
@@ -2925,10 +3061,19 @@
       "local_name": "SARM*"
     },
     {
+      "local_name": "SHRN*"
+    },
+    {
       "local_name": "SJRN*"
     },
     {
+      "local_name": "SKRN*"
+    },
+    {
       "local_name": "SLEEPSTAR*"
+    },
+    {
+      "local_name": "SMART BED*"
     },
     {
       "local_name": "SMARTBED*",
@@ -2939,8 +3084,20 @@
       "connectable": true
     },
     {
+      "local_name": "SMA[tT][iI][cC]*"
+    },
+    {
+      "local_name": "SMRN*"
+    },
+    {
       "local_name": "SMa[rR][tT][bB][eE][dD]*",
       "connectable": true
+    },
+    {
+      "local_name": "SMa[tT][iI][cC]*"
+    },
+    {
+      "local_name": "SNRN*"
     },
     {
       "local_name": "SOFA*",
@@ -2953,6 +3110,12 @@
       "local_name": "SOf[Aa]*"
     },
     {
+      "local_name": "SSCZ*"
+    },
+    {
+      "local_name": "SSRN*"
+    },
+    {
       "local_name": "STAR*"
     },
     {
@@ -2960,6 +3123,9 @@
     },
     {
       "local_name": "SUTA*"
+    },
+    {
+      "local_name": "SZRN*"
     },
     {
       "local_name": "Sealy*"
@@ -2972,8 +3138,14 @@
       "connectable": true
     },
     {
+      "local_name": "SmA[tT][iI][cC]*"
+    },
+    {
       "local_name": "Sma[rR][tT][bB][eE][dD]*",
       "connectable": true
+    },
+    {
+      "local_name": "Sma[tT][iI][cC]*"
     },
     {
       "local_name": "SmartBed*",
@@ -3008,7 +3180,7 @@
       "local_name": "T21*"
     },
     {
-      "local_name": "T2RM*"
+      "local_name": "T2R[MN]*"
     },
     {
       "local_name": "T3R[Mm]*"
@@ -3017,10 +3189,10 @@
       "local_name": "T3r[Mm]*"
     },
     {
-      "local_name": "T4RM*"
+      "local_name": "T4R[MN]*"
     },
     {
-      "local_name": "T5RM*"
+      "local_name": "T5R[MN]*"
     },
     {
       "local_name": "T6RM*"
@@ -3053,19 +3225,25 @@
       "local_name": "TCRM*"
     },
     {
-      "local_name": "TDRM*"
+      "local_name": "TDR[MN]*"
     },
     {
       "local_name": "TE00*"
     },
     {
-      "local_name": "TERM*"
+      "local_name": "TER[MN]*"
     },
     {
       "local_name": "THR[Mm]*"
     },
     {
       "local_name": "THr[Mm]*"
+    },
+    {
+      "local_name": "TJRN*"
+    },
+    {
+      "local_name": "TKRN*"
     },
     {
       "local_name": "TL-[aA]-*",
@@ -3084,7 +3262,7 @@
       "connectable": true
     },
     {
-      "local_name": "TLR[Mm]*"
+      "local_name": "TLR[MNm]*"
     },
     {
       "local_name": "TLr[Mm]*"
@@ -3096,10 +3274,13 @@
       "local_name": "TRRN*"
     },
     {
-      "local_name": "TWR[Mm]*"
+      "local_name": "TWR[MNm]*"
     },
     {
       "local_name": "TWr[Mm]*"
+    },
+    {
+      "local_name": "TXRN*"
     },
     {
       "local_name": "TZR[Mm]*"
@@ -3157,13 +3338,13 @@
       "local_name": "U1r[Mm]*"
     },
     {
-      "local_name": "U2R[Mm]*"
+      "local_name": "U2R[MNm]*"
     },
     {
       "local_name": "U2r[Mm]*"
     },
     {
-      "local_name": "U3R[Mm]*"
+      "local_name": "U3R[MNm]*"
     },
     {
       "local_name": "U3r[Mm]*"
@@ -3178,7 +3359,7 @@
       "local_name": "U5r[Mm]*"
     },
     {
-      "local_name": "U6RM*"
+      "local_name": "U6R[MN]*"
     },
     {
       "local_name": "U7R[Mm]*"
@@ -3211,10 +3392,10 @@
       "local_name": "UBr[Mm]*"
     },
     {
-      "local_name": "UCRM*"
+      "local_name": "UCR[MN]*"
     },
     {
-      "local_name": "UDRM*"
+      "local_name": "UDR[MN]*"
     },
     {
       "local_name": "UER[Mm]*"
@@ -3256,7 +3437,7 @@
       "local_name": "UMRM*"
     },
     {
-      "local_name": "UNRM*"
+      "local_name": "UNR[MN]*"
     },
     {
       "local_name": "UORM*"
@@ -3268,10 +3449,13 @@
       "local_name": "UQRM*"
     },
     {
-      "local_name": "URRM*"
+      "local_name": "URR[MN]*"
     },
     {
-      "local_name": "UTRM*"
+      "local_name": "USRN*"
+    },
+    {
+      "local_name": "UTR[MN]*"
     },
     {
       "local_name": "UURM*"
@@ -3283,7 +3467,7 @@
       "local_name": "UWRM*"
     },
     {
-      "local_name": "UXRM*"
+      "local_name": "UXR[MN]*"
     },
     {
       "local_name": "UYRM*"
@@ -3382,7 +3566,7 @@
       "local_name": "V9RM*"
     },
     {
-      "local_name": "VARM*"
+      "local_name": "VAR[MN]*"
     },
     {
       "local_name": "VBRM*"
@@ -3409,7 +3593,7 @@
       "local_name": "VGRM*"
     },
     {
-      "local_name": "VHRM*"
+      "local_name": "VHR[MN]*"
     },
     {
       "local_name": "VIRM*"
@@ -3493,7 +3677,7 @@
       "local_name": "W2r[Mm]*"
     },
     {
-      "local_name": "W3RM*"
+      "local_name": "W3R[MN]*"
     },
     {
       "local_name": "W4RM*"
@@ -3508,7 +3692,7 @@
       "local_name": "W7RM*"
     },
     {
-      "local_name": "W8RM*"
+      "local_name": "W8R[MN]*"
     },
     {
       "local_name": "W9RM*"
@@ -3645,6 +3829,9 @@
     },
     {
       "local_name": "XFRM*"
+    },
+    {
+      "local_name": "XG0B*"
     },
     {
       "local_name": "XGRM*"
@@ -3947,7 +4134,7 @@
       "local_name": "ZRRM*"
     },
     {
-      "local_name": "ZRS[0123456]*"
+      "local_name": "ZRS*"
     },
     {
       "local_name": "ZSRM*"
@@ -4526,6 +4713,18 @@
       "local_name": "kUk[aA] [sS]8*"
     },
     {
+      "local_name": "king-ik*"
+    },
+    {
+      "local_name": "king-is*"
+    },
+    {
+      "local_name": "king-wk*"
+    },
+    {
+      "local_name": "king-ws*"
+    },
+    {
       "local_name": "ksB[Tt]*",
       "connectable": true
     },
@@ -4565,6 +4764,9 @@
     },
     {
       "local_name": "l22*"
+    },
+    {
+      "local_name": "lenart-wallbed*"
     },
     {
       "local_name": "limos*"
@@ -4711,6 +4913,9 @@
     {
       "local_name": "man[wW][aA][hH]*",
       "connectable": true
+    },
+    {
+      "local_name": "massage-topper*"
     },
     {
       "local_name": "mlR[Mm]*"
@@ -4993,8 +5198,14 @@
       "connectable": true
     },
     {
+      "local_name": "sMA[tT][iI][cC]*"
+    },
+    {
       "local_name": "sMa[rR][tT][bB][eE][dD]*",
       "connectable": true
+    },
+    {
+      "local_name": "sMa[tT][iI][cC]*"
     },
     {
       "local_name": "sOF[Aa]*"
@@ -5013,8 +5224,14 @@
       "connectable": true
     },
     {
+      "local_name": "smA[tT][iI][cC]*"
+    },
+    {
       "local_name": "sma[rR][tT][bB][eE][dD]*",
       "connectable": true
+    },
+    {
+      "local_name": "sma[tT][iI][cC]*"
     },
     {
       "local_name": "smartbed*",

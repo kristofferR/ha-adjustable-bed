@@ -51,6 +51,7 @@ from ..profiles.okin_nframe import (
 )
 from .base import BedController, ProfileExecution
 from .builder import BuildContext
+from .cancellation import attempt_all, settled
 from .entity_specs import ControllerStateBinarySensorSpec, MotorControlSpec
 from .furnimove.repair import CONF_OKIMAT_MODEL_ON_CST, async_refresh_furnimove_layout_issues
 
@@ -405,14 +406,17 @@ class OkinCstController(ProfileExecution[OkinNFrameProfile], BedController):
         finally:
             self._motor_state.pop(motor, None)
             if not self._motor_state:
-                await self._send_stop_sequence()
+                await settled(self._send_stop_sequence())
 
     async def _send_stop_sequence(self) -> None:
         """Send the app-style CST STOP sequence."""
         stop_event = asyncio.Event()
-        for _ in range(self.profile.hold.releases):
+
+        async def stop() -> None:
             await asyncio.sleep(self.profile.hold.release_ms / 1000)
             await self.write_command(codec.frame96(0), cancel_event=stop_event)
+
+        await attempt_all([stop] * self.profile.hold.releases)
 
     async def _send_stop_sequence_after_command(self) -> None:
         """Send cleanup STOPs and remember that an explicit STOP may follow."""

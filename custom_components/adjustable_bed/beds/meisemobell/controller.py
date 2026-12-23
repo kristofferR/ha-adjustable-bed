@@ -19,6 +19,7 @@ from ...command_scheduler import (
     current_command_context,
     delivered,
     note_frame_skipped,
+    recheck_next_frame,
 )
 from ...controller_state import StateUpdate
 from ...errors import BedNotConnectedError, invalid
@@ -446,6 +447,7 @@ class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
             frame = app.alarm_pair(records[1], records[2])
         else:
             frame = app.alarm_slot(alarm.slot, value)
+        recheck_next_frame()
         await self._write_alarms(link, frame, cancel, {alarm.slot: value})
         self._assert_link(link)
         if cancel.is_set():

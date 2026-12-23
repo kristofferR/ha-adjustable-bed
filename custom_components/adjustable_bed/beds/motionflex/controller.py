@@ -11,11 +11,12 @@ from typing import TYPE_CHECKING
 
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_LIGHT_TOGGLE, CARD_LIGHTING
 from ...codec import richmat as codec
 from ...command_scheduler import (
     Delivery,
+    admit_frame,
     delivered,
     note_frame_skipped,
     note_frame_written,
@@ -134,6 +135,8 @@ class MotionFlexController(RichmatProfileController):
         self._last_event: str | None = None
         self._alarm: dict[str, object] | None = None
         self._repeat_alarms: dict[int, RepeatAlarmReply] = {}
+        # Alarms the bed listed on this link and nobody deleted here.
+        self._listed_alarms: set[int] = set()
         self._repeat_alarm_tokens: dict[int, int] = {}
         self._repeat_alarm_revision = 0
         self._repeat_alarm_allocation: tuple[int, int] | None = None
@@ -219,6 +222,7 @@ class MotionFlexController(RichmatProfileController):
     def _clear(self) -> None:
         self._events.clear()
         self._clear_repeat_alarms()
+        self._listed_alarms.clear()
         self._repeat_alarm_event.set()
         self._stream = Stream()
         self._last_event = None
@@ -315,6 +319,8 @@ class MotionFlexController(RichmatProfileController):
                 return False
             if unless is not None and unless():
                 return False
+            if own and not cleanup:
+                admit_frame(cancel)
             if dispatch is not None:
                 dispatch()
             response = "write-without-response" not in link.tx.properties
@@ -526,6 +532,7 @@ class MotionFlexController(RichmatProfileController):
                     self._repeat_alarm_revision += 1
                     self._repeat_alarm_tokens[values.alarm_id] = self._repeat_alarm_revision
                 self._repeat_alarms[values.alarm_id] = values
+                self._listed_alarms.add(values.alarm_id)
                 self._last_event = "repeat_alarm_list" if values.listed else "repeat_alarm_update"
                 self._repeat_alarm_event.set()
             return
@@ -1012,7 +1019,7 @@ class MotionFlexController(RichmatProfileController):
         if not self._supports_alarm_list:
             raise invalid("alarm_not_supported", device_name=self._coordinator.name)
         await self._write(
-            self._current(), codec.fixed_length_repeat_alarm_list(), own=own,
+            self._current(), codec.record_20_len(5, 1, 0, (0,)), own=own,
             dispatch=self._clear_repeat_alarms,
         )
 
@@ -1112,14 +1119,14 @@ class MotionFlexController(RichmatProfileController):
             return
         self.validate_alarm(alarm)
         link = self._current()
-        had_records = bool(self._repeat_alarms)
         await self.refresh_alarms(own=False)
         if alarm.slot_provided:
             await self._wait_for_repeat_alarm_record(link, alarm.slot)
             return
         await cancellable(asyncio.sleep(REPEAT_ALARM_READ_S), self._coordinator.cancel_command)
         self._check(link)
-        if had_records and not self._repeat_alarms:
+        if self._listed_alarms - self._repeat_alarms.keys():
+            # A lost record looks like a free number, and the new alarm would replace it.
             raise invalid("motionflex_alarm_list")
         number = next((number for number in REPEAT_ALARM_IDS if number not in self._repeat_alarms), None)
         if number is None:
@@ -1146,14 +1153,19 @@ class MotionFlexController(RichmatProfileController):
             return self._repeat_alarm_allocation
         return None
 
-    async def _write_repeat_alarm(self, packet: bytes, current_identity: Callable[[], tuple[int, int] | None], identity: tuple[int, int]) -> None:
+    async def _write_repeat_alarm(
+        self,
+        packet: bytes,
+        current_identity: Callable[[], tuple[int, int] | None],
+        identity: tuple[int, int],
+        *,
+        deletes: bool = False,
+    ) -> None:
         link = self._current()
         submitted = False
 
         def admit() -> None:
             nonlocal submitted
-            if (check_selection := ALARM_WRITE_ADMISSION.get()) is not None:
-                check_selection()
             if current_identity() != identity:
                 raise invalid("motionflex_alarm_record")
             submitted = True
@@ -1163,6 +1175,10 @@ class MotionFlexController(RichmatProfileController):
         finally:
             if submitted and self._link_is_current(link):
                 self._clear_repeat_alarms()
+                # The bed can have saved it even if the write failed or STOP cut it short.
+                self._listed_alarms.add(identity[0])
+        if deletes:
+            self._listed_alarms.discard(identity[0])
         await cancellable(asyncio.sleep(REPEAT_ALARM_REFRESH_S), self._coordinator.cancel_command)
         self._check(link)
         await self.refresh_alarms(own=False)
@@ -1174,14 +1190,14 @@ class MotionFlexController(RichmatProfileController):
         number = identity[0]
         if alarm.enabled:
             mask = 1 | sum(0x80 >> day for day in set(alarm.weekdays))
-            packet = codec.motionflex_repeat_alarm(
+            packet = codec.record_20_len(5, 1, 1, (
                 number, 0, alarm.hour, alarm.minute, REPEAT_ALARM_PRESETS[alarm.wake_action], mask,
-            )
+            ))
         else:
             row = self._repeat_alarms[number]
-            packet = codec.motionflex_repeat_alarm(
+            packet = codec.record_20_len(5, 1, 1, (
                 number, row.auxiliary, row.hour, row.minute, row.preset_code, row.mask & 0xFE,
-            )
+            ))
         await self._write_repeat_alarm(packet, partial(self.alarm_record_identity, alarm), identity)
 
     async def delete_repeat_alarm(self, number: int) -> None:
@@ -1192,7 +1208,10 @@ class MotionFlexController(RichmatProfileController):
         identity = self._record_identity(number)
         if identity is None:
             raise invalid("motionflex_alarm_record")
-        await self._write_repeat_alarm(codec.motionflex_delete_alarm(number), partial(self._record_identity, number), identity)
+        await self._write_repeat_alarm(
+            codec.record_20_len(5, 2, 1, (number,)), partial(self._record_identity, number), identity,
+            deletes=True,
+        )
 
     def _alarm_packets(self, alarm: AlarmRequest) -> tuple[bytes, bytes]:
         if not alarm.enabled:
@@ -1222,24 +1241,30 @@ class MotionFlexController(RichmatProfileController):
             return
         link = self._current()
         packets = self._alarm_packets(alarm)
-        self._pending_alarm = {
-            "enabled": alarm.enabled,
-            "hour": alarm.hour,
-            "minute": alarm.minute,
-            "wake_action": alarm.wake_action,
-        }
-        self._alarm_complete = False
-        self._alarm_ack_armed = False
-        self._alarm_ack = None
+        started = False
+
+        def start() -> None:
+            nonlocal started
+            started = True
+            self._pending_alarm = {
+                "enabled": alarm.enabled,
+                "hour": alarm.hour,
+                "minute": alarm.minute,
+                "wake_action": alarm.wake_action,
+            }
+            self._alarm_complete = False
+            self._alarm_ack_armed = False
+            self._alarm_ack = None
+
         try:
             for index, packet in enumerate(packets):
-                await self._write(
-                    link, packet, dispatch=self._arm_alarm_ack if index == 1 else None
-                )
+                await self._write(link, packet, dispatch=self._arm_alarm_ack if index else start)
             self._alarm_complete = True
             self._ack_alarm()
             self._publish()
         except BaseException:
+            if not started:
+                raise  # The bed still has its previous alarm.
             self._pending_alarm = self._alarm = None
             self._alarm_complete = False
             self._alarm_ack_armed = False

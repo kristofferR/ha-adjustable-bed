@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from typing import Final
 
-from ..catalog_buttons import MUSIC_KEYS
+from ..catalog_buttons import MUSIC_KEYS, Kind, classify
 
 _PREFIXES: Final = ("deviceFunctionItem", "deviceFunctionSofa", "deviceFunction")
 
@@ -30,6 +30,9 @@ _NAMES: Final[dict[str, str]] = {
     "Send Stop Detection": "Stop detection",
     "Forward": "Sofa forward",
     "Backward": "Sofa backward",
+    # The apps draw "Factory Reset" on both controls.
+    "Relieve Zero Gravity Setting": "Factory reset",
+    "Relieve Snore Setting": "Factory reset",
 }
 
 # Misspellings and literal translations in the shared vocabulary.
@@ -143,6 +146,26 @@ _SCREEN: Final[dict[str, str]] = {
 }
 
 
+# The enum's long-press operands: each stores the current position in its preset.
+_PRESET_SAVES: Final = frozenset({
+    0x2B, 0x2C, 0x2D, 0x64, 0x65, 0x66, 0x69, 0x6A, 0x6D, 0x8D, 0x8F,
+    0x92, 0x94, 0x95, 0xB3, 0xBB, 0xF1, 0xF3, 0xF5, 0xF7, 0xF8,
+})
+
+
+def tap_saves(enum: str, code: int) -> bool:
+    """Whether a ``deviceFunction*`` control's own tap saves its position.
+
+    Some layouts list a preset's save as a second control under the preset's
+    name (HCRM's memory 1 is ``2B`` and ``2E``), and FIRM and FRRM swap the two:
+    a tap saves Reading (``F3``) and a long press recalls it (``F2``).
+    """
+    if code not in _PRESET_SAVES:
+        return False
+    control = classify(function_label(enum))
+    return control is not None and control.kind in (Kind.PRESET, Kind.MEMORY)
+
+
 def screen_label(text: str) -> str:
     """Tidy a vendor screen label: one line, no shouting, known typos fixed."""
     words = " ".join(text.split())
@@ -203,6 +226,9 @@ _RESOURCE_NAMES: Final[dict[str, str]] = {
     "com_msg_ubl_on_off_old": "Underbed light on/off",
 }
 
+# The apps draw "Factory Reset" on all of these: EQRM's is the snore one, GXRM's the motor one.
+_RESET_RESOURCES: Final = frozenset({"com_reset", "k_reset", "k_snore_reset", "k_motor_reset"})
+
 # The music keys drive the bed's own speaker: named as ``MH_CODES`` names their
 # command codes. Only for buttons keyed by node; Jerome keys its buttons by
 # name, so renaming them would change their unique IDs.
@@ -229,6 +255,8 @@ def resource_label(name: str) -> str:
         return "Button " + name.removeprefix("Control ")
     if (named := _RESOURCE_NAMES.get(name)) is not None:
         return named
+    if name.replace(" ", "_") in _RESET_RESOURCES:
+        return "Factory reset"
     words = name.replace("_", " ").split()
     save = any(w in ("set", "save") for w in words)
     out: list[str] = []
@@ -260,6 +288,64 @@ def resource_label(name: str) -> str:
     if save and not label.startswith(("M", "TV", "Zero Gravity", "Anti-snore")):
         label = label[:1].lower() + label[1:]
     return f"Save {label}" if save else label
+
+
+# Later remotes reuse the first ones' single-byte codes for other keys, and the apps keep the
+# first key's resource name ("k_m1_set_old2"). These name such a key after what the app draws.
+# "_btn" keeps the light key the button it was released as, not a light entity.
+REUSED_CODES: Final[dict[str, dict[int, str]]] = {
+    "A3RM": {0x46: "k_ubl_on_off_btn"},
+    "BERM": {
+        0x42: "k_motor3_up_old", 0x43: "k_motor3_down_old",
+        0x44: "k_motor4_up_old", 0x45: "k_motor4_down_old",
+    },
+    "GVRM": {
+        0x31: "k_motor1_up_old", 0x32: "k_motor1_down_old", 0x35: "k_msg1_on_off_old",
+        0x37: "k_msg1_intensity_inc_old", 0x38: "k_msg1_intensity_dec_old",
+        0x42: "k_tv_back_old", 0x43: "k_lounge_back_old", 0x44: "k_zg_back_old",
+        0x45: "k_flat_old", 0x46: "k_ubl_on_off_btn",
+    },
+    "MMRM": {0x49: "k_msg_off_old"},
+    "R2RM": {
+        0x46: "k_ubl_on_off_btn",
+        0x48: "k_msg2_intensity_inc_old", 0x49: "k_msg1_intensity_inc_old",
+        0x4A: "k_msg1_intensity_dec_old", 0x4B: "k_msg2_intensity_dec_old",
+    },
+    "TWRM": {0x32: "k_flat_old"},
+    "TZRM": {0x32: "k_flat_old", 0x42: "k_motor3_up_old", 0x43: "k_motor3_down_old"},
+}
+
+
+def drawn_label(layout: str, code: int | None) -> str | None:
+    """Name the key behind a reused single-byte ``code``; None when the app's own name is right."""
+    drawn = REUSED_CODES.get(layout, {}).get(code) if code is not None else None
+    return resource_label(drawn) if drawn else None
+
+
+# These remotes have no massage key: they run fans with codes that are massage on every other
+# remote, as the pictures and the "Fan Function" heading of the apps' pages show. Kept apart from
+# ``REUSED_CODES``, whose corrected keys also take the shape of what they draw: these entities
+# keep their released shape and are only shown as fans (``fans.py``).
+_FANS: Final = {0x4C: "Head fan", 0x4E: "Foot fan", 0x5E: "Fan off"}
+_FAN_HOURS: Final = {
+    0x5F: "Fan timer 2 hours", 0x63: "Fan timer 3 hours", 0x61: "Fan timer 5 hours",
+}
+_FAN_DIRECTIONS: Final = {0x48: "Fan mode", 0x49: "Fan clockwise", 0x4A: "Fan counterclockwise"}
+FAN_KEYS: Final[dict[str, dict[int, str]]] = {
+    "D1RM": {**_FANS, **_FAN_HOURS},
+    "D3RM": {**_FANS, **_FAN_HOURS},
+    # Its timer slider has an off code of its own.
+    "D9RM": {**_FANS, **_FAN_HOURS, 0x8B: "Fan timer off"},
+    # Some older apps have one "Wave" key here where the others have the two directions.
+    "J2RM": {**_FANS, **_FAN_DIRECTIONS, **_FAN_HOURS, 0x39: "Fan wave"},
+    "J3RM": {**_FANS, **_FAN_DIRECTIONS, **_FAN_HOURS, 0x39: "Fan wave"},
+    "J7RM": {**_FANS, **_FAN_DIRECTIONS, **_FAN_HOURS},
+    "ZERM": {
+        **_FANS, 0x48: "Fan mode", 0x5E: "Fan timer or off",
+        0x5F: "Fan timer 10 minutes", 0x63: "Fan timer 20 minutes", 0x61: "Fan timer 30 minutes",
+    },
+    "ZWRM": {**_FANS, 0x48: "Fan mode", 0x5E: "Fan timer or off", **_FAN_HOURS},
+}
 
 
 # ---------------------------------------------------------------- MH family
@@ -536,7 +622,6 @@ def preset_name(label: str, *, slot: int | None = None) -> str:
 # The Richmat app names its actions by enum. These read as the MH family's names
 # for the same controls; every other enum reads well as ``function_label`` gives it.
 _APP_NAMES: Final[dict[str, str]] = {
-    "RelieveZeroGravitySetting": "Factory reset",
     "MassageModeChange": "Massage mode",
     "MassageModeAllOff": "Massage off",
     "MassageModeAllOn": "Massage on",

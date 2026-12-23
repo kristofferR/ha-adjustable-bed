@@ -17,6 +17,8 @@
   },
   "scenarios": {
     "swiss_sense": {"bed_type": "swiss_sense", "entry_data": {"disable_angle_sensing": true}, "startup": ["async_on_connect"]},
-    "swiss_sense:alert": {"bed_type": "swiss_sense", "entry_data": {"disable_angle_sensing": true}, "startup": ["async_on_connect"], "prepare_disconnect": true}
+    "swiss_sense:alert": {"bed_type": "swiss_sense", "entry_data": {"disable_angle_sensing": true}, "startup": ["async_on_connect"], "prepare_disconnect": true},
+    "octo_intelligent_home": {"bed_type": "octo_intelligent_home", "layout_id": "swiss_sense", "entry_data": {"disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "octo_intelligent_home:alert": {"bed_type": "octo_intelligent_home", "layout_id": "swiss_sense:alert", "entry_data": {"disable_angle_sensing": true}, "startup": ["async_on_connect"], "prepare_disconnect": true}
   }
 }

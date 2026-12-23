@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...card import memory_card
 from ...codec import richmat as codec
 from ...command_scheduler import Delivery, current_command_context, delivered
@@ -665,8 +665,6 @@ class AvocadoPlusController(FixedRichmatAppController):
         cancel = self._coordinator.cancel_command
 
         def admit() -> None:
-            if (check := ALARM_WRITE_ADMISSION.get()) is not None:
-                check()
             self._require_clock()
             if revision != self._slot_revision[slot]:
                 raise invalid("avocado_alarm_record")

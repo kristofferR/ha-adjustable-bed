@@ -52,7 +52,7 @@ def alarm_choices(declared: dict[str, int]) -> dict[str, int]:
     result = dict(declared)
     available = set(declared.values())
     massage = {
-        "head_and_foot": 0x4C in available and 0x4E in available,
+        "head_and_foot": 0x5D in available or {0x4C, 0x4E} <= available,
         "head": 0x4C in available,
         "foot": 0x4E in available,
     }
@@ -66,7 +66,7 @@ def alarm_choices(declared: dict[str, int]) -> dict[str, int]:
                 result[f"{key}_{suffix}"] = code
     # The alarm dialog's independent massage and buzzer choices. Mode1/2 and
     # flat-sleep with massage have no sender branch and are deliberately absent.
-    if massage["head_and_foot"]:
+    if {0x4C, 0x4E} <= available:
         result["massage_head_and_foot"] = 0x5D
     return result
 

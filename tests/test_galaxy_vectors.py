@@ -39,6 +39,46 @@ def test_all_runtime_descriptor_operands_against_the_frozen_common_oracle():
     assert seen == {key for key, action in ACTIONS.items() if not action.local}
 
 
+# The app builds these controls inline and stores each code as a tagged small
+# integer, twice its value: `mov x0, #0x84` is Lumbar down's 66. Read as they
+# stand, L2RN's Lumbar down is 132, the code that locks the control box.
+_INLINE = {
+    "deviceFunctionItemAllMotorUp": {
+        (67, 0, 67): ("EVRN", "ZR70", "ZR80"),
+        (91, 0, 91): ("JCRN", "JDRN"),
+    },
+    "deviceFunctionItemAllMotorDown": {
+        (68, 0, 68): ("EVRN", "ZR70", "ZR80"),
+        (92, 0, 92): ("JCRN", "JDRN"),
+    },
+    "deviceFunctionItemPillowUp": {(63, 0, 63): ("L2RN",)},
+    "deviceFunctionItemPillowDown": {(64, 0, 64): ("L2RN",)},
+    "deviceFunctionItemLumberUp": {(65, 0, 65): ("L2RN",)},
+    "deviceFunctionItemLumberDown": {(66, 0, 66): ("L2RN",)},
+    "deviceFunctionItemHeadAndFootDown": {(42, 0, 57): ("YJRM",)},
+    "deviceFunctionItemYogaPosition": {(240, 241, 240): ("Y4RM",)},
+    "deviceFunctionItemMassageModeChange": {
+        (57, 0, 57): ("ZHRM", "ZIRM", "ZKRM", "ZLRM", "ZRI0"),
+    },
+    "deviceFunctionItemMassageModeAllOff": {
+        (93, 0, 93): ("PARN", "PNRN", "XVRM", "YGRM"),
+        (95, 0, 95): ("L2RN", "XJRM", "XKRM", "Y3RM", "YHRM", "YJRM", "YWRM", "Z8RM", "ZFRM"),
+    },
+}
+
+
+def test_codes_the_app_builds_inline_are_not_doubled():
+    for label, by_code in _INLINE.items():
+        for codes, products in by_code.items():
+            for product in products:
+                (action,) = (
+                    a for key in PRODUCTS[product].actions if (a := ACTIONS[key]).label == label
+                )
+                assert (action.short, action.long, action.legacy_short) == codes, product
+    # No code of this app needs more than the frame's one byte.
+    assert all(max(a.short, a.long, a.legacy_short) < 256 for a in ACTIONS.values())
+
+
 def test_every_product_configuration_and_reachable_control():
     from dataclasses import asdict
 
@@ -113,21 +153,21 @@ def test_frozen_normal_advanced_builders():
             actual = codec.rgb(*(math.floor(v * 255 + 0.5) for v in i["rgb"]))
         elif kind == "zone_epoch":
             now = datetime.fromtimestamp(i["epoch"], timezone(timedelta(hours=i["zone"])))
-            actual = p.sync_time(now, build=codec.record)[0]
+            actual = p.sync_time(now, build=codec.record_20_len)[0]
         elif kind == "zone_calendar":
             actual = codec.calendar(datetime(**i, tzinfo=UTC))
         elif kind == "snore_config":
-            actual = p.snore_config(i["count"], i["value"], build=codec.record)
+            actual = p.snore_config(i["count"], i["value"], build=codec.record_20_len)
         elif kind == "snore_switch":
-            actual = p.snore_switch(i["on"], build=codec.record)
+            actual = p.snore_switch(i["on"], build=codec.record_20_len)
         elif kind == "alarm_add":
             actual = p.repeat_alarm(
-                i["slot"], i["hour"], i["minute"], i["mode"], i["repeat"], build=codec.record
+                i["slot"], i["hour"], i["minute"], i["mode"], i["repeat"], build=codec.record_20_len
             )
         elif kind == "alarm_delete":
-            actual = p.delete_alarm(i["slot"], build=codec.record)
+            actual = p.delete_alarm(i["slot"], build=codec.record_20_len)
         else:
-            actual = p.queries(codec.record)[
+            actual = p.queries(codec.record_20_len)[
                 {
                     "sleep_advert": "sleep_name",
                     "snore_config_query": "snore_config",

@@ -4,19 +4,25 @@ from __future__ import annotations
 
 import gzip
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
-from typing import Final, NotRequired, TypedDict, cast
+from typing import Any, Final, NotRequired, TypedDict, cast
 
-from ..const import BED_TYPE_ZERO_G
+from ..const import BED_TYPE_MLILY_LEGACY, BED_TYPE_RMCONTROL_LEGACY, BED_TYPE_ZERO_G
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
 _LEGACY_APP_NAMES: Final = {
     "sleep_evolution": "SleepEvolution",
     "wsilver_legacy": "W.Silver Products (3.x)",
 }
-APP_NAMES: Final = {**_LEGACY_APP_NAMES, BED_TYPE_ZERO_G: "ZERO G"}
+APP_NAMES: Final = {
+    **_LEGACY_APP_NAMES,
+    BED_TYPE_ZERO_G: "ZERO G",
+    BED_TYPE_MLILY_LEGACY: "MLILY 3.3.5",
+    BED_TYPE_RMCONTROL_LEGACY: "RMControl 5",
+}
 
 
 class BranchData(TypedDict):
@@ -76,6 +82,8 @@ class Action:
     delayed_save: tuple[int, str] | None = None
     repositions: bool = False
     destructive: bool = False
+    # The app does not say what the key does: the action can run it, no entity shows it.
+    action_only: bool = False
 
     @property
     def programmable(self) -> bool:
@@ -121,6 +129,10 @@ class LegacyProfile:
     single_tick_press: bool = False
     prefer_unacknowledged: bool = False
     stop_control: str | None = None
+    # A save or reset needs confirmation, and a cancelled press never recalls.
+    strict: bool = False
+    # The setup choice, where the code alone does not tell two layouts apart.
+    label: str = ""
 
     execution: ExecutionCapabilities = field(init=False)
 
@@ -143,8 +155,78 @@ class LegacyProfile:
         raise ValueError("Choose a control offered by this app and prefix")
 
 
+def _named(**labels: str) -> dict[str, dict[str, Any]]:
+    return {key: {"label": label} for key, label in labels.items()}
+
+
+def _pair(up: str, down: str, name: str) -> dict[str, dict[str, Any]]:
+    return _named(**{up: f"{name} up", down: f"{name} down"})
+
+
+# Keys of SleepEvolution and W.Silver 3.3.7 whose app command or name is wrong
+# for the person pressing them. Each value is what the vendor's later apps show
+# and send for the same remote.
+_FIXES: Final[Mapping[str, Mapping[str, Mapping[str, Any]]]] = {
+    # The app crossed these two keys: its head down picture sends foot up (26)
+    # and its foot up picture head down (25). Each key keeps its command.
+    "TH": {
+        **_named(hddn="Head down", ftup="Foot up"),
+        **_pair("syup", "sydn", "Head and foot"),
+    },
+    "ON": {
+        **_named(hddn="Head down", ftup="Foot up"),
+        # FLAT, and a letter P. Its 2E recalls memory 1 on other remotes.
+        **_named(syup="Flat", sydn="Position P"),
+    },
+    # The pictures fill in the pillow, or tilt it.
+    "M4": _pair("h26_mema", "h26_memb", "Pillow"),
+    "T4": _pair("h26_mema", "h26_memb", "Pillow"),
+    "BE": _pair("h26_lrup", "h26_lrdn", "Pillow"),
+    "U5": _pair("neckinc", "neckdec", "Pillow"),
+    "M3": _pair("h26_tiltup", "h26_tiltdn", "Head tilt"),
+    "Mr": _pair("h26_tiltup", "h26_tiltdn", "Head tilt"),
+    "Ms": _pair("h26_tiltup", "h26_tiltdn", "Head tilt"),
+    # The app stores these under another key's slot.
+    "A2": {"h26_tv": {"save": ","}, "h26_zg": {"save": "-"}},
+    "U1": {"h26_zg": {"save": "f"}},
+    "U2": {"h26_zg": {"save": "f"}},
+    "Y2": {"iv_post8": {"save": "f"}},
+    # The press kept the light code of the vendor's older key numbers, which is
+    # head massage here. The app's own repeat timer has the right one.
+    "TL": {"iv_post8": {"down": ("<",)}},
+}
+
+
+def _fixed(action: Action, change: Mapping[str, Any]) -> Action:
+    change = dict(change)
+    if (save := change.pop("save", None)) is not None:
+        change["branches"] = tuple(
+            (arm, replace(branch, writes=(save,))) for arm, branch in action.branches
+        )
+    return replace(action, **change)
+
+
+def _corrected(profile: LegacyProfile) -> LegacyProfile:
+    fixes = _FIXES.get(profile.code)
+    if fixes is None:
+        return profile
+    return replace(
+        profile,
+        actions=tuple(_fixed(action, fixes.get(action.key, {})) for action in profile.actions),
+    )
+
+
 @cache
 def profiles() -> dict[str, LegacyProfile]:
+    from .richmat_ascii_apps import ascii_app_profiles
+    from .zero_g import zero_g_profiles
+
+    result = {key: _corrected(profile) for key, profile in app_profiles().items()}
+    return result | zero_g_profiles() | ascii_app_profiles(result)
+
+
+def app_profiles() -> dict[str, LegacyProfile]:
+    """SleepEvolution and W.Silver 3.3.7 exactly as the apps send them."""
     data = cast(
         dict[str, ScreenData],
         json.loads(
@@ -192,19 +274,17 @@ def profiles() -> dict[str, LegacyProfile]:
             actions=primary.actions
             + tuple(replace(a, key="massage_" + a.key) for a in massage.actions),
         )
-    from .zero_g import zero_g_profiles
-
-    return result | zero_g_profiles()
+    return result
 
 
 def choices(app: str) -> dict[str, str]:
-    return {p.code: p.code for p in profiles().values() if p.app == app}
+    return {p.code: p.label or p.code for p in profiles().values() if p.app == app}
 
 
 def matching_profile(app: str, name: str | None) -> str:
     """Exact two-character case-sensitive source gates, only after app selection."""
-    if name is not None:
-        for profile in profiles().values():
-            if profile.app == app and name.startswith(profile.routes):
-                return profile.code
-    return ""
+    if name is None:
+        return ""
+    codes = [p.code for p in profiles().values() if p.app == app and name.startswith(p.routes)]
+    # Two versions of an app can list one prefix with different commands: ask.
+    return codes[0] if len(codes) == 1 else ""

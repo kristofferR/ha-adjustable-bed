@@ -68,6 +68,7 @@ from .command_scheduler import (
     HoldLease,
     HoldWindow,
     StaleHoldLease,
+    check_first_frame,
     command_resources,
     current_command_context,
 )
@@ -97,6 +98,7 @@ from .const import (
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
     BED_TYPE_MINAMOTO,
+    BED_TYPE_NISCO_BASE,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_QPLUS_APP,
@@ -115,6 +117,7 @@ from .const import (
     DEFAULT_MOTOR_COUNT,
     DOMAIN,
     LINAK_VARIANT_TEMPUR_RELAX,
+    OKIN_GATEWAY_APP_TYPES,
     OKIN_KEY_REMOTE_BED_TYPES,
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
@@ -1130,6 +1133,15 @@ async def _cancel_held_button(entity: Entity, _call: ServiceCall) -> None:
     await entity.async_cancel_hold()
 
 
+# Beds whose app has no Stop command: Stop can cancel what waits, nothing more.
+_NO_STOP_COMMAND: Final = {
+    BED_TYPE_AI_MATTRESS: "ai_mattress_stop_unavailable",
+    "ibedflex": "ibedflex_stop_unavailable",
+    "sleepyq": "sleepyq_stop_unavailable",
+    "saatva_solaire": "solaire_stop_unavailable",
+}
+
+
 async def handle_stop_all(call: ServiceCall) -> None:
     """Handle stop_all service call."""
     hass = call.hass
@@ -1172,9 +1184,9 @@ async def handle_stop_all(call: ServiceCall) -> None:
             await coordinator.async_stop_command(side=side)
         else:
             await coordinator.async_stop_command()
-            if coordinator.bed_type == BED_TYPE_AI_MATTRESS:
+            if (error := _NO_STOP_COMMAND.get(coordinator.bed_type)) is not None:
                 # The scheduler has cancelled queued work. No packet can stop a submitted target.
-                raise invalid("ai_mattress_stop_unavailable")
+                raise invalid(error)
 
     results = await asyncio.gather(
         *(_stop_one(coordinator, side) for coordinator, side in targets),
@@ -1252,7 +1264,7 @@ def _position_config(
         raise invalid("angle_sensing_disabled", device_name=coordinator.name)
 
     # Define motor configurations.
-    # Direct setters with percentage sliders (Kaidi, BOX25 and others) and
+    # Direct setters with percentage sliders (BOX25 and others) and
     # setters with their own native bounds target their position sliders.
     # For Keeson/Ergomotion: only head and feet are valid, they map to back/legs keys.
     # For standard beds: based on motor_count (2=back/legs, 3=+head, 4=+feet).
@@ -1264,8 +1276,9 @@ def _position_config(
         and all(spec.native_unit_of_measurement == POSITION_UNIT_PERCENT for spec in specs)
     )
     motor_configs: dict[str, dict[str, Any]]
-    # Q-Plus reports back/legs only, within its pulse tables.
-    if bed_type in (BED_TYPE_ASKONA, BED_TYPE_HEKA, BED_TYPE_SLEEP_NUMBER_MCR, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_QPLUS_APP, "active_sleep") or (
+    # Q-Plus reports back/legs only, within its pulse tables. Nisco Base's one
+    # product with positions reports percentages.
+    if bed_type in (BED_TYPE_ASKONA, BED_TYPE_HEKA, BED_TYPE_SLEEP_NUMBER_MCR, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_QPLUS_APP, BED_TYPE_NISCO_BASE, "active_sleep") or (
         percentage_targets and (supports_direct_position_control or not specs)
     ):
         motor_configs = {
@@ -2467,6 +2480,23 @@ def _hold_seconds(value: object) -> Decimal:
     return duration
 
 
+def _overlapping_controls(bed_type: str) -> Collection[str]:
+    """Held motor controls that may run together on this app's receiver."""
+    if bed_type == BED_TYPE_DEWERT_SMART_REMOTE:
+        from .profiles.dewert_smart_remote import PROFILE
+
+        return PROFILE.keys
+    if bed_type in OKIN_KEY_REMOTE_BED_TYPES:
+        from .profiles.flex_remote import CONCURRENT_CONTROLS
+
+        return CONCURRENT_CONTROLS
+    if bed_type in OKIN_GATEWAY_APP_TYPES:
+        from .profiles.okin_gateway_apps import PROFILES
+
+        return PROFILES[bed_type].concurrent_controls
+    return ()
+
+
 async def handle_hold_control(call: ServiceCall) -> None:
     """Hold one controller-declared control, then run its protocol release."""
     targets = _call_targets(call)
@@ -2487,26 +2517,17 @@ async def handle_hold_control(call: ServiceCall) -> None:
     lease = _hold_lease(call, control, duration_ms)
     if (
         len(targets) == 1 and isinstance(targets[0][0], AdjustableBedCoordinator)
-        and targets[0][0].bed_type in (BED_TYPE_DEWERT_SMART_REMOTE, *OKIN_KEY_REMOTE_BED_TYPES)
+        and control in _overlapping_controls(targets[0][0].bed_type)
     ):
-        from .profiles.dewert_smart_remote import PROFILE as DEWERT_PROFILE
-        from .profiles.flex_remote import CONCURRENT_CONTROLS
-
-        controls = (
-            DEWERT_PROFILE.keys
-            if targets[0][0].bed_type == BED_TYPE_DEWERT_SMART_REMOTE
-            else CONCURRENT_CONTROLS
-        )
-        if control in controls:
-            motor, _, direction = control.rpartition("_")
-            if lease is None:
-                await _async_timed_move(targets, motor, direction, duration_ms)
-            else:
-                await _async_with_hold_lease(
-                    targets, lease, lambda target: _timed_move_resource(target, motor),
-                    lambda: _async_timed_move(targets, motor, direction, MAX_HOLD_LEASE_MS, lease=lease),
-                )
-            return
+        motor, _, direction = control.rpartition("_")
+        if lease is None:
+            await _async_timed_move(targets, motor, direction, duration_ms)
+        else:
+            await _async_with_hold_lease(
+                targets, lease, lambda target: _timed_move_resource(target, motor),
+                lambda: _async_timed_move(targets, motor, direction, MAX_HOLD_LEASE_MS, lease=lease),
+            )
+        return
     if lease is not None:
         _require_hold_topology(targets)
         if route == "svane" or control == "floor_hold":
@@ -2666,6 +2687,12 @@ def _require_held_control(
     options = controller.held_control_options
     if not options:
         raise invalid("held_controls_not_supported", device_name=target.name)
+    if any(
+        spec.key == control and spec.enforce_confirmation
+        for spec in controller.controller_button_specs
+    ):
+        # A hold carries no confirmation.
+        raise invalid("button_confirmation_required")
     if control not in options:
         raise invalid("held_control_not_supported", device_name=target.name, control=control, valid_controls=", ".join(options))
 
@@ -2968,21 +2995,29 @@ async def handle_set_alarm(call: ServiceCall) -> None:
         await set_symphony_alarm(call, alarm, given)
         return
     if route == "zseries":
+        zseries = _Selection.capture(targets, primary_feature="alarm")
         await async_import_modules(call.hass, "beds.serenity.services")
         from .beds.serenity.services import _execute_zseries_alarm
 
         # Z-Series alarms exist only after a live manufacturer read. The options
         # are checked on every target, connecting where needed, before anything
         # is scheduled.
+        def admit_zseries() -> None:
+            zseries.require_unchanged(call)
+            if zseries.stopped():
+                raise _AlarmWriteStopped
+
         async def write_zseries(controller: BedController) -> None:
-            await controller.configure_alarm(
-                _check_alarm(controller._coordinator.name, controller, alarm, given)
-            )
+            request = _check_alarm(controller._coordinator.name, controller, alarm, given)
+            with contextlib.suppress(_AlarmWriteStopped), check_first_frame(admit_zseries):
+                await controller.configure_alarm(request)
 
         def check_zseries(controller: BedController) -> None:
             _check_alarm(controller._coordinator.name, controller, alarm, given)
 
-        await _execute_zseries_alarm(call, write_zseries, validate=check_zseries)
+        await _execute_zseries_alarm(
+            call, write_zseries, validate=check_zseries, stopped=zseries.stopped
+        )
         return
 
     selection = _Selection.capture(targets, primary_feature="alarm")
@@ -3253,25 +3288,22 @@ async def _write_checked_alarms(
                 )
             if _capability.live_slots and request.mattress_side is None and request.record_identity is None:
                 raise _bed_changed()
-            if needs_live_options:
-                def check_admission() -> None:
-                    nonlocal stopped
-                    if not unchanged(written):
-                        stopped = True
-                        raise asyncio.CancelledError
+            # A live check read this side's own session too, so verify it with the others.
+            admitted = written if needs_live_options else skip
 
-                await controller.configure_checked_alarm(request, check_admission)
-            else:
-                def admit_first_setting() -> None:
-                    if not unchanged(skip):
-                        raise _AlarmWriteStopped
+            def admit_first_setting() -> None:
+                if not unchanged(admitted):
+                    raise _AlarmWriteStopped
 
-                try:
-                    with ALARM_WRITE_ADMISSION.set(admit_first_setting):
-                        await controller.configure_alarm(request)
-                except _AlarmWriteStopped:
-                    stopped = True
-                    return
+            try:
+                with (
+                    check_first_frame(admit_first_setting) as admit,
+                    ALARM_WRITE_ADMISSION.set(admit),
+                ):
+                    await controller.configure_alarm(request)
+            except _AlarmWriteStopped:
+                stopped = True
+                return
             written.add(id(child))
 
         return step(configure)
@@ -3688,13 +3720,19 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.dreamsense.services import async_register_dreamsense_services
     from .beds.enso2.services import register_services as register_enso2_services
     from .beds.ergobq.services import register_services as register_ergobq_services
+    from .beds.fitbed.services import register_services as register_fitbed_services
     from .beds.fsm_relax.services import async_register_fsm_relax_services
     from .beds.furnimove.services import async_register_furnimove_services
+    from .beds.ghostbed_topper.services import (
+        register_services as register_ghostbed_topper_services,
+    )
+    from .beds.glamour.services import register_services as register_glamour_services
     from .beds.gmmotor.services import async_register_gmmotor_services
     from .beds.gmmotors_302.services import register_services as register_gmmotors_302_services
     from .beds.goodvibe.services import async_register_goodvibe_services
     from .beds.heka.services import register_services as register_heka_services
     from .beds.hjbed.services import async_register_hjbed_services
+    from .beds.ibedflex.services import register_services as register_ibedflex_services
     from .beds.ifit.services import register_services as register_ifit_services
     from .beds.instant_comfort.services import (
         register_services as register_instant_comfort_services,
@@ -3715,13 +3753,17 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_services as register_sleep_assist_pro_services,
     )
     from .beds.keeson.somos_services import register_services as register_somos_services
+    from .beds.king_care.services import register_services as register_king_care_services
+    from .beds.kingsdown.services import register_services as register_kingsdown_services
     from .beds.leggett.okin_services import async_register_leggett_okin_services
+    from .beds.leisi.services import register_services as register_leisi_services
     from .beds.limoss.remote_services import async_register_limoss_remote_services
     from .beds.linak.services import async_register_linak_services
     from .beds.linx.services import register_services as register_linx_services
     from .beds.logicdata.app_services import async_register_logicdata_app_services
     from .beds.majestichome.services import async_register_majestichome_services
     from .beds.meise_motion.services import register_services as register_meise_motion_services
+    from .beds.mianchong.services import register_services as register_mianchong_services
     from .beds.mlily_classic.services import async_register_mlily_classic_settings
     from .beds.mlily_remote.services import register_services as register_mlily_remote_services
     from .beds.mline.services import register_services as register_mline_services
@@ -3739,6 +3781,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.personal_comfort.services import (
         register_services as register_personal_comfort_services,
     )
+    from .beds.relax_remote.services import register_services as register_relax_remote_services
     from .beds.reverie.services import async_register_reverie_services
     from .beds.richmat.aeroflex_services import async_register_aeroflex_aroma
     from .beds.richmat.avocado_services import async_register_avocado_alarm
@@ -3764,9 +3807,11 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.sinca_comfort.services import register_services as register_sinca_comfort_services
     from .beds.sleep_number.services import async_register_sleep_number_services
     from .beds.sleeptracker.services import async_register_sleeptracker_services
+    from .beds.sleepyq.services import register_services as register_sleepyq_services
     from .beds.smartlife.services import register_services as register_smartlife_services
     from .beds.sonicsleep.services import async_register_sonicsleep_services
     from .beds.starcode.accessory_group import register_group_services
+    from .beds.stareep.services import register_services as register_stareep_services
     from .beds.superior_sleep.services import register_services as register_superior_sleep_services
     from .beds.suta.services import register_services as register_suta_services
     from .beds.suta_king_koil.services import register_services as register_suta_king_koil_services
@@ -3788,8 +3833,13 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_mline_services,
         register_meise_motion_services,
         register_smartlife_services,
+        register_king_care_services,
+        register_ghostbed_topper_services,
+        register_sleepyq_services,
         register_sinca_comfort_services,
         register_air_pedic_services,
+        register_kingsdown_services,
+        register_mianchong_services,
         register_instant_comfort_services,
         register_personal_comfort_services,
         async_register_mlily_classic_settings,
@@ -3797,14 +3847,17 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_bedtech_services,
         register_adaptiq_services,
         register_aireloom_adapt_services,
+        register_ibedflex_services,
         register_auto_pilot_2_services,
         register_bryte_services,
         register_ergobq_services,
         register_ar_connect_services,
+        register_leisi_services,
         register_linx_services,
         register_ifit_services,
         register_somos_services,
         register_cheerssleep_services,
+        register_relax_remote_services,
         register_enso2_services,
         register_gmmotors_302_services,
         register_symphony_sense_services,
@@ -3869,9 +3922,12 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_onlysnore_services,
         register_taly_services,
         register_cnzxa_services,
+        register_fitbed_services,
+        register_glamour_services,
         register_heka_services,
         register_ai_mattress_services,
         register_sensai_services,
+        register_stareep_services,
         register_shus_services,
         register_customatic_demo_services,
         async_register_logicdata_app_services,

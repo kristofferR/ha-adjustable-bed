@@ -118,7 +118,7 @@ async def test_series_3_keeps_replied_entity_ids_across_notification_loss_and_re
         await call("motionflex_light_off", "press")
         await call("motionflex_refresh_alarms", "press")
         assert frames(coordinator) == [
-            "6e0cff00796e0dff007a", "6e0b012ca6", "6e010075e4", "6e200501000094",
+            "6e0cff00796e0dff007a", "6e0b012ca6", "6e010075e4", "6e2008050100009c",
         ]
         await controller.stop_notify()
         await hass.async_block_till_done()

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
+
+from bleak.exc import BleakError
 
 from ...command_scheduler import note_frame_skipped
 from ...const import KEESON_BASE_NOTIFY_CHAR_UUID, KEESON_VARIANT_SIALIY
@@ -29,6 +31,16 @@ class _Link:
     response: bool
 
 
+def writer_response(writer: BleakGATTCharacteristic) -> bool:
+    """Android's default write type: without response when the receiver offers it."""
+    properties = {prop.lower() for prop in writer.properties}
+    if "write-without-response" in properties:
+        return False
+    if "write" in properties:
+        return True
+    raise BedNotConnectedError("bed_missing_service")
+
+
 def select_writer(client: BleakClient, address: str) -> tuple[BleakGATTCharacteristic, bool]:
     """Resolve the stock app's last writer and require the receive role too."""
     if not client.is_connected or client.address.upper() != address.upper():
@@ -36,20 +48,17 @@ def select_writer(client: BleakClient, address: str) -> tuple[BleakGATTCharacter
     writer, receiver = resolve_roles(client.services)
     if writer is None or receiver is None:
         raise BedNotConnectedError("bed_missing_service")
-    properties = {prop.lower() for prop in writer.properties}
-    # The app leaves Android's characteristic write type at its default.
-    if "write-without-response" in properties:
-        return writer, False
-    if "write" in properties:
-        return writer, True
-    raise BedNotConnectedError("bed_missing_service")
+    return writer, writer_response(writer)
 
 
 class SialiyController(OreComfortBedController):
     """Use the shared ORE commands only while the selected BLE link is current."""
 
+    app_variant: ClassVar[str] = KEESON_VARIANT_SIALIY
+    select_writer = staticmethod(select_writer)
+
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
-        super().__init__(coordinator, app=KEESON_VARIANT_SIALIY)
+        super().__init__(coordinator, app=self.app_variant)
         self._link: _Link | None = None
 
     @property
@@ -61,7 +70,7 @@ class SialiyController(OreComfortBedController):
         client = session.client
         if client is None or not session.is_current():
             raise BedNotConnectedError
-        writer, response = select_writer(client, session.address)
+        writer, response = self.select_writer(client, session.address)
         self._link = _Link(client, self._coordinator.connection_generation, writer, response)
 
     def on_disconnect(self) -> None:
@@ -128,17 +137,29 @@ class SialiyController(OreComfortBedController):
         await self._write_on_link(link, self._frame(word))
 
     async def _release_link(self, link: _Link, *, explicit_stop: bool = False) -> None:
-        ((wait_ms, word),) = self.profile.release.steps
-        assert isinstance(word, int)
-        try:
-            await asyncio.sleep(wait_ms / 1000)
-        finally:
-            if self._is_current(link):
-                await self._write_on_link(link, self._frame(word), cancel_event=asyncio.Event())
-            else:
-                note_frame_skipped()
-                if explicit_stop:
-                    raise BedNotConnectedError("bed_stop_unconfirmed")
+        failure: BleakError | TimeoutError | None = None
+        delivered = False
+        for wait_ms, word in self.profile.release.steps:
+            assert isinstance(word, int)
+            try:
+                await asyncio.sleep(wait_ms / 1000)
+            finally:
+                current = self._is_current(link)
+                if current:
+                    try:
+                        await self._write_on_link(link, self._frame(word), cancel_event=asyncio.Event())
+                        delivered = True
+                    except (BleakError, TimeoutError) as err:
+                        # A later stop covers one the receiver missed.
+                        failure = err
+                else:
+                    note_frame_skipped()
+                    if explicit_stop and not delivered:
+                        raise BedNotConnectedError("bed_stop_unconfirmed")
+            if not current:
+                break
+        if failure is not None and not delivered:
+            raise failure
 
     async def _send_release(self) -> None:
         await settled(self._release_link(self._require_link(), explicit_stop=True))

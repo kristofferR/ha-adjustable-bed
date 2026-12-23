@@ -44,7 +44,7 @@ from ...const import (
 from ...controller_state import StateKey, StateUpdate
 from ...detection import is_mac_like_name
 from ...errors import invalid
-from ...profiles import doctor_sleep
+from ...profiles import doctor_sleep, fafacasa, rmbed
 from ...profiles.posh_lavish import APP as POSH_LAVISH
 from ...profiles.richmat import RICHMAT_MH, RichmatProfile
 from ...profiles.richmat_thomas import APP as THOMAS_APP
@@ -64,6 +64,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..family_actions import YogaPresetActions
+from ..richmat.fans import FanRemote, fan_remote
 from ..richmat.labels import MH_CODES, preset_name, richmat_mh_name, richmat_mh_timer_minutes
 from ..ruf_richmat.models import MODEL_IDS as RUF_RICHMAT_MODEL_IDS
 from . import catalog
@@ -316,7 +317,7 @@ def resolve_model(
     sentinel (Idealbed also asks for names starting with ``Cool Touch``), and a
     prefix without a live model is reported as invalid.
     """
-    if app == doctor_sleep.APP and protocol_variant not in (None, VARIANT_AUTO) and not protocol_variant.startswith(MODEL_VARIANT_PREFIX):
+    if app in (doctor_sleep.APP, fafacasa.APP, *rmbed.BUILDS) and protocol_variant not in (None, VARIANT_AUTO) and not protocol_variant.startswith(MODEL_VARIANT_PREFIX):
         return None, "unknown_model"
     if app in RICHMAT_MH_APP_CATALOGS.values() and protocol_variant == "sleep":
         return "sleep", None
@@ -334,8 +335,13 @@ def resolve_model(
         return None, "no_name"
     if app in ("idealbed", "wsilver2", "americanstar", "bailey2", "tx", "bedtech_classic", doctor_sleep.APP, THOMAS_APP) and len(name) >= 10 and name[:10].lower() == COOL_TOUCH:
         return None, "choose_model"
+    if app in rmbed.BUILDS:
+        return rmbed.model_for_name(app, name)
     prefix = name[:4].lower()
     if prefix == "qrrm":
+        if app == fafacasa.APP:
+            # Its product dialog has one layout, whatever the choice.
+            return fafacasa.AIR_MATTRESS, None
         return None, "choose_model"
     if not _model_is_known(app, prefix):
         return None, "unknown_model"
@@ -562,6 +568,10 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         self._arrivals = 0
 
     # ------------------------------------------------------------------ profile
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self._model.model_id if self._model else None)
 
     @property
     def app(self) -> str:
@@ -1055,8 +1065,6 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                 _tap_action(tap.code),
                 kind=_TAP_KINDS.get(tap.translation_key),
                 icon="mdi:content-save" if tap.translation_key == "richmat_mh_save" else "mdi:gesture-tap",
-                # A factory reset forgets every saved position.
-                requires_confirmation=tap.code == FACTORY_RESET_CODE,
                 # The speaker's keys start disabled, as they did under the app's labels.
                 enabled=tap.clear and tap.code not in MUSIC_KEYS,
             )
@@ -1520,11 +1528,12 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
             frames = (
                 alarm_frames(minutes, action, slot) if action is not None else alarm_delete_frames(slot)
             )
-            await self._write_sequence(frames, MULTI_ALARM_SLEEP_S)
-        elif action is None:
-            await self._write_sequence(TX_ALARM_CANCEL, ALARM_TASK_SLEEP_S)
+            sleep_s = MULTI_ALARM_SLEEP_S
         else:
-            await self._write_sequence(alarm_frames(minutes, action), ALARM_TASK_SLEEP_S)
+            frames = TX_ALARM_CANCEL if action is None else alarm_frames(minutes, action)
+            sleep_s = ALARM_TASK_SLEEP_S
+        with command_frames_counted():
+            await self._write_sequence(frames, sleep_s)
 
     @property
     def supports_richmat_mh_aroma(self) -> bool:
@@ -1570,7 +1579,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
             )
         else:
             frame = waist_frame(WAIST_ALARM, codes[3])
-        await self.write_command(frame, cancel_event=asyncio.Event())
+        with command_frames_counted():
+            await self.write_command(frame, cancel_event=asyncio.Event())
 
     async def _write_sequence(self, frames: Sequence[bytes], sleep_s: float) -> None:
         """The app's task list: each frame, then its fixed sleep before the next."""
@@ -1628,7 +1638,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                 break
         if write is None or notify is None:
             raise ValueError("The Richmat MH app needs a writable and a notifying characteristic")
-        if self.app in (POSH_LAVISH, doctor_sleep.APP) and (
+        if self.app in (POSH_LAVISH, doctor_sleep.APP, *rmbed.BUILDS) and (
             selected_service is None or write not in selected_service.characteristics
         ):
             raise ValueError("The selected Richmat MH service has no matching write characteristic")
@@ -2017,11 +2027,9 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                     task.cancel()
             except Exception:
                 break
-        if cancelled:
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
         task.result()
+        if cancelled:
+            raise asyncio.CancelledError
 
     async def tap(self, code: int) -> None:
         """An app tap: one frame, then STOP 120 ms later.

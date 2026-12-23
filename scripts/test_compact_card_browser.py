@@ -685,6 +685,20 @@ async def main():
         assert await held.evaluate("el=>getComputedStyle(el).touchAction") == "none"
         flat = card.get_by_role("button", name="Flat", exact=True)
         assert await flat.evaluate("el=>getComputedStyle(el).touchAction") == "manipulation"
+        # A fan key in the climate section presses, like the massage keys.
+        await page.evaluate("""async () => {
+          const id='button.left_head_fan';
+          hass={...nativeHass,entities:{...nativeHass.entities,[id]:{entity_id:id,device_id:'left',
+            platform:'adjustable_bed',translation_key:'catalog_climate',name:'Head fan'}},
+            states:{...nativeHass.states,[id]:{entity_id:id,state:'unknown',last_changed:'',last_updated:'',
+              attributes:{bed_side:'left',card_section:'climate'}}}};
+          card.hass=hass;calls=[];
+          await configure({device_id:'left',default_target:'left',layout:'full',show_climate:true});
+        }""")
+        await card.get_by_role("button", name="Head fan", exact=True).click()
+        assert await page.evaluate("calls.map(c=>c.service+' '+c.entity_id)") == [
+            "press button.left_head_fan"
+        ]
         await page.evaluate(
             "async () => {hass=nativeHass;card.hass=hass;await configure({show_motors:true})}"
         )

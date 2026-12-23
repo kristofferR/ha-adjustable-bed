@@ -21,7 +21,7 @@ from dataclasses import fields, replace
 from itertools import chain
 from pathlib import Path
 from typing import NamedTuple, cast
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from homeassistant.helpers.entity import Entity
 
@@ -87,6 +87,7 @@ from custom_components.adjustable_bed.number import (
     AdjustableBedPositionNumber,
     AdjustableBedSideStateNumber,
     AdjustableBedSleepNumberSettingNumber,
+    PairedBedCombinedMassageNumber,
     PairedBedCombinedPositionNumber,
     _build_position_description,
 )
@@ -250,6 +251,9 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.harlequin import HarlequinController
     from custom_components.adjustable_bed.beds.ictrl_x1 import ICtrlX1Controller
     from custom_components.adjustable_bed.beds.jiecang.avanti import AvantiController
+    from custom_components.adjustable_bed.beds.jiecang.dream_comfort import DreamComfortController
+    from custom_components.adjustable_bed.beds.jiecang.dream_motion import DreamMotionController
+    from custom_components.adjustable_bed.beds.jiecang.dream_relax import DreamRelaxController
     from custom_components.adjustable_bed.beds.jiecang.lea import LeaController
     from custom_components.adjustable_bed.beds.jiecang.vitapur import VitapurController
     from custom_components.adjustable_bed.beds.keeson.enso import EnsoController
@@ -274,6 +278,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.richmat_classic.jerome import JeromeController
     from custom_components.adjustable_bed.beds.richmat_classic.lp2 import Lp2Controller
     from custom_components.adjustable_bed.beds.richmat_classic.maxprime import MaxprimeController
+    from custom_components.adjustable_bed.beds.richmat_classic.page_app import PageAppController
     from custom_components.adjustable_bed.beds.richmat_classic.profiles import load_catalog
     from custom_components.adjustable_bed.beds.richmat_classic.receive import ReceiveState
     from custom_components.adjustable_bed.beds.richmat_classic.resource_controller import (
@@ -285,6 +290,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.richmat_mh.app_controller import (
         RichmatMHAppController,
     )
+    from custom_components.adjustable_bed.beds.rmcontrol.apps import RemoteAppController
     from custom_components.adjustable_bed.beds.ruf_richmat.controller import RufRichmatController
     from custom_components.adjustable_bed.beds.simmons_blue import SimmonsBlueController
     from custom_components.adjustable_bed.beds.sleeptracker.controller import SleeptrackerController
@@ -306,6 +312,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.truemotion.controller import TrueMotionController
     from custom_components.adjustable_bed.beds.vibradorm.app import VibradormAppController
     from custom_components.adjustable_bed.beds.vmatbasic.controller import VMatBasicController
+    from custom_components.adjustable_bed.beds.zleep.controller import ZleepController
     from custom_components.adjustable_bed.codec import active_sleep as active_sleep_codec
     from custom_components.adjustable_bed.const import DORSAL_ROOMI_S655_PLUS
     from custom_components.adjustable_bed.profiles import (
@@ -328,6 +335,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         LAYOUTS as SIMMONS_BLUE_LAYOUTS,
     )
     from custom_components.adjustable_bed.profiles.suta import ROUTES as SUTA_ROUTES
+    from custom_components.adjustable_bed.profiles.zleep import Feature as ZleepFeature
 
     def variant(controller: BedController, **attributes: object) -> BedController:
         clone = copy.copy(controller)
@@ -344,17 +352,28 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             yield variant(controller, profile=AUTO_PILOT_MODELS["WTC-X6A"])
         if isinstance(controller, AtivitaController):
             status = controller.profile.new_status()
-            for frame in (b"MECC0CB0PC0PB0", b"V2", b"#P1"):
+            reports = b"MECC0CB0PC0PB0 V2 #P1"
+            if controller.profile.unreported:  # Nothing shows before its report.
+                reports = b"MCC0CB0PC0PB0 B1 C15 D1 F1 N0 G1500 L2 V1 I1 H8 J15 O1 P15 U15 ES1L1C1P1"
+            for frame in reports.split():
                 status.receive(frame)
             yield variant(controller, status=status)
+            if controller.profile.points == "drawn":  # Two zones have names of their own.
+                status = copy.deepcopy(status)
+                status.receive(b"Es1L0C0P1")
+                yield variant(controller, status=status)
         if isinstance(controller, AvantiController):
             yield variant(controller, _layout_verified=True, _alarm_visible=True, _human_visible=controller.model.human)
-        if isinstance(controller, VitapurController):
+        if isinstance(controller, (DreamMotionController, VitapurController)):
             yield variant(
                 controller, _layout_verified=True, _alarm_visible=True, _human_visible=True,
                 _has_light=True, _has_massage=True,
             )
-        if isinstance(controller, LeaController):
+        if isinstance(controller, DreamComfortController):
+            yield variant(
+                controller, _layout_verified=True, _alarm_visible=True, _yoga=True, _has_light=True, _has_massage=True,
+            )
+        if isinstance(controller, (DreamRelaxController, LeaController)):
             yield variant(controller, _layout_verified=True)
         if isinstance(controller, ICtrlX1Controller):
             yield variant(controller, session=replace(controller.session, layout=controller.profile.layouts[4]))
@@ -416,6 +435,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         yield controller
         if isinstance(controller, ErgoBQController):
             yield variant(controller, axes=(1, 2, 3, 4))
+        if isinstance(controller, ZleepController):
+            yield variant(controller, features=set(ZleepFeature))
         if isinstance(controller, RestonicController):
             for layout in ("lombar", "infinity"):
                 yield RestonicController(controller._coordinator, branch="box24", layout=layout)
@@ -435,6 +456,9 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             yield from (variant(controller, _layout=layout) for layout in SIMMONS_BLUE_LAYOUTS.values())
         if isinstance(controller, SmartBaseController):
             yield variant(controller, _flags={"led_on", "alarm"})
+        if isinstance(controller, RemoteAppController):
+            # The bed answered the light and clock questions.
+            yield variant(controller, _reported_capabilities={"light", "alarm"})
         if isinstance(controller, SmartBedController) and controller.protocol == 5:
             yield variant(controller, _sonic=True, _rgb=True, _motors=5)
         if isinstance(controller, CheersSmartButlerController):
@@ -539,6 +563,16 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
                 model=load_catalog("sleepfunction").models[layout]
                 yield variant(controller,layout=layout,_model=model,_controls=model.controls,
                               _receive=SleepFunctionReceive(light_capable=True))
+        elif isinstance(controller, PageAppController):
+            # Its keys are named as it is built, so each remote is a controller of its own.
+            data = controller._coordinator.entry.data
+            for layout in ("D1RM", "D9RM", "Y6RM", "UBRM", "P2RM", "BTRM", "DHRM", "YGRM", "DXRM", "W9RM"):
+                if layout not in controller.page_app.layouts:
+                    continue
+                with patch.dict(data, product_type=layout):
+                    page = PageAppController(controller._coordinator, app=controller.app)
+                page._receive.light_capable = page._receive.aroma_capable = True
+                yield page
         elif isinstance(controller, InnovaControlController):
             from custom_components.adjustable_bed.beds.richmat_classic.homezone import (
                 HomeZoneReceive,
@@ -606,9 +640,13 @@ def sample_entities(declared: Iterable[Placed]) -> list[Entity]:
     for placed in declared:
         entity = placed.build(runtime)
         assert isinstance(entity, PlacedInCard), placed.cls.__name__
-        assert (entity.translation_key, entity._card) == (placed.translation_key, placed.card), (
+        card = placed.card
+        if isinstance(entity, AdjustableBedCover) and entity.entity_description.name_placeholders:
+            # Units that share a name each move a motor of their own.
+            card = motor_card(entity.entity_description.key)
+        assert (entity.translation_key, entity._card) == (placed.translation_key, card), (
             f"{placed.cls.__name__} builds {entity.translation_key} {entity._card}, "
-            f"not {placed.translation_key} {placed.card}"
+            f"not {placed.translation_key} {card}"
         )
         entities.append(entity)
     return entities
@@ -647,6 +685,7 @@ def description_entities() -> list[Entity]:
         *(AdjustableBedPositionNumber(runtime, d) for d in NUMBER_DESCRIPTIONS),
         *(PairedBedCombinedPositionNumber(runtime, d) for d in NUMBER_DESCRIPTIONS),
         *(AdjustableBedMassageNumber(runtime, d) for d in MASSAGE_NUMBER_DESCRIPTIONS),
+        *(PairedBedCombinedMassageNumber(runtime, d) for d in MASSAGE_NUMBER_DESCRIPTIONS),
         *(AdjustableBedLevelNumber(runtime, d) for d in (LIGHT_LEVEL_DESCRIPTION, FAN_LEVEL_DESCRIPTION)),
         AdjustableBedSleepNumberSettingNumber(runtime, SLEEP_NUMBER_SETTING_DESCRIPTION),
         *(

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from copy import copy
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import ANY, AsyncMock, patch
 
 import pytest
 import voluptuous as vol
@@ -3781,7 +3781,7 @@ class TestSideServiceRouting:
             _combined_motor_buttons_for,
         )
 
-        motor3_up = MagicMock(name="motor3_up")
+        motor3_up = AsyncMock(name="motor3_up")
         head_spec = MotorControlSpec(
             key="head",
             translation_key="head",
@@ -3815,11 +3815,14 @@ class TestSideServiceRouting:
         coord.async_execute_controller_command = AsyncMock()
         await btn.async_press()
         coord.async_execute_controller_command.assert_awaited_once_with(
-            motor3_up,
+            ANY,
             side="both",
             cancel_running=True,
             resource=scheduler_resource or "motor:back",
         )
+        side = SimpleNamespace()
+        await coord.async_execute_controller_command.await_args.args[0](side)
+        motor3_up.assert_awaited_once_with(side)
         assert btn._attr_unique_id == "pair_x_head_up_both"
 
         # The builder intersects each side's specs and builds from THEM, not from
@@ -4689,12 +4692,15 @@ class TestOfflineSafeBedTypes:
                 child[CONF_BLE_DEVICE_NAME] = "SealyMF Base"
             elif bed_type == BED_TYPE_AIRELOOM_ADAPT:
                 child[CONF_PRODUCT_TYPE] = "2" if child[CONF_SIDE] == SIDE_LEFT else "3"
+            elif bed_type == "ibedflex":
+                child[CONF_PRODUCT_TYPE] = "NGmatt"
+                child["ibedflex_layout"] = "single"
             elif bed_type == BED_TYPE_AUTO_PILOT_2:
                 child[CONF_PRODUCT_TYPE] = "WTC-X3"
                 child[CONF_AUTO_PILOT_LAYOUT] = child[CONF_SIDE]
             elif bed_type == BED_TYPE_AMADA:
                 child[CONF_PRODUCT_TYPE] = "a" if child[CONF_SIDE] == SIDE_LEFT else "b"
-            elif bed_type in ("bedgear", "ergobed", "l2motion", "moodbase", "vivasleep"):
+            elif bed_type in ("bedgear", "ergobed", "l2motion", "moodbase", "vivasleep", "hollywood_dreams"):
                 child[CONF_BLE_DEVICE_NAME] = "HHC0000001D00X"
             elif bed_type == "adjustable_lift_bed":
                 child["adjustable_lift_bed_receiver"] = child[CONF_ADDRESS]
@@ -4709,7 +4715,7 @@ class TestOfflineSafeBedTypes:
                 child.update({CONF_PROTOCOL_VARIANT: "avocadoecobase", "product_type": "6BRM"})
             elif bed_type == "personal_comfort":
                 child.update({CONF_PROTOCOL_VARIANT: "malouf", "product_type": "pf4"})
-            elif bed_type in ("sleep_evolution", "wsilver_legacy"):
+            elif bed_type in ("sleep_evolution", "wsilver_legacy", "mlily_legacy", "rmcontrol_legacy"):
                 child[CONF_PROTOCOL_VARIANT] = "GV"
             elif bed_type == "gmcontrol":
                 child[CONF_PROTOCOL_VARIANT] = "A7RM"

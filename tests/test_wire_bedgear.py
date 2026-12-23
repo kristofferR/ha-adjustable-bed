@@ -109,9 +109,8 @@ def test_alarm_bytes_and_status_at_both_instants(snapshot: dict, instant: int) -
         marker, scheduled = _operations(run, command)
         assert scheduled.at_ms - marker.at_ms == 57
         fields, values = _feedback(run, command)
-        indices = (11, 12, 14) if app == "bedgear" else (8, 9, 11)
         assert len(fields) == 75
-        assert [fields[i] for i in indices] == ["06", "45", "1"]
+        assert [fields[i] for i in (8, 9, 11)] == ["06", "45", "1"]
         assert ["bedgear_alarm", "06:45"] in values
         assert ["bedgear_alarm_strength", 1] in values
 
@@ -212,7 +211,7 @@ def test_rgb_channel_order_marker_and_publication(
         channels = [b"$#003150012000004R\r", b"$#003160003000007R\r", b"$#003170012000006R\r"]
         raw, state = ["120", "30", "120"], ["bedgear_rgb", "255,63,255"]
     elif sid == "moodbase:rgb":
-        channels = [b"$#000100031500006R\r", b"$#000300031600007R\r", b"$#000300031700006R\r"]
+        channels = [b"$#003150001000006R\r", b"$#003160003000007R\r", b"$#003170003000006R\r"]
         raw, state = ["10", "30", "30"], ["bedgear_rgb", "21,63,63"]
     else:
         channels = [b"$#003150012000004R\r", b"$#003160006000002R\r", b"$#003170000000005R\r"]
@@ -245,7 +244,7 @@ def test_rgb_channel_order_marker_and_publication(
     "sid, command, frames, value",
     [
         ("bedgear", "light:timer_10", [b"$z", b"$#003190001000010R\r"], 10),
-        ("moodbase:rgb", "light:timer_90", [b"$#000900031900002R\r"], 90),
+        ("moodbase:rgb", "light:timer_90", [b"$#003190009000002R\r"], 90),
         ("ergobed", "light:timer_120", [b"$z", b"$#003190012000008R\r"], 120),
         (
             "adjustable_lift_bed",

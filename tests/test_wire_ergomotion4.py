@@ -170,22 +170,20 @@ def test_receiver_rejects_corrupt_and_wrong_layout_writes() -> None:
     notify.assert_not_called()
 
 
-def test_m10_timer_status_expires_on_virtual_time() -> None:
+def test_m10_reports_its_massage_wave() -> None:
     notify = Mock()
     bed = Ergomotion4("M10", TX, (RX,))
     bed.respond("subscribe", RX, b"", 0, notify)
     query = bytes.fromhex(QUERY)
     for now in (307, 614, 921):
         bed.respond("write", TX, query, now, notify)
-    off = bytes.fromhex("a50b0d0000ff00000000000000000000")
-    notify.assert_called_once_with(RX, off)
+    notify.assert_called_once_with(RX, bytes.fromhex("a50b0d00000000000000000000000000"))
 
     bed.respond("write", TX, bytes.fromhex("040204000000"), 1000, notify)  # C082.
-    bed.respond("write", TX, query, 1607, notify)
+    for now in (1607, 601_000):
+        bed.respond("write", TX, query, now, notify)
     notify.assert_called_with(RX, bytes.fromhex("a50b0d00000100000000000000000000"))
-    bed.respond("write", TX, query, 601_000, notify)
-    notify.assert_called_with(RX, off)
-    assert notify.call_count == 3
+    assert notify.call_count == 2
 
 
 async def test_replay_rejects_a_changed_light_notification(snapshot: wire_store.Snapshot) -> None:

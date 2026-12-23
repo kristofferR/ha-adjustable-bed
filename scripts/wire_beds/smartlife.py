@@ -193,6 +193,14 @@ class Mattress:
 
 
 def build(route: Route) -> Recipe | None:
+    if route.variant == "iobed":
+        from ._smartlife_iobed import build as iobed
+
+        return iobed(route)
+    if route.variant == "berex":
+        from ._smartlife_berex import build as berex
+
+        return berex(route)
     if route.variant not in (None, "auto"):
         from ._smartlife_mobile import build as mobile
 

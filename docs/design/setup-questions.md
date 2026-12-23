@@ -259,6 +259,7 @@ These steps serve every bed type or route, so no profile owns them.
 | `leggett_lp_legacy` | Model code, protocol mode and the confirmed write and notification characteristics (free text). Its `normalize` cleans the code and UUIDs before they are checked. |
 | `vibradorm_app@werkmeister` | Remote (control type). |
 | `vibradorm_app@vmat` | VMAT remote; `normalize` derives its control type and features. |
+| `vibradorm_app@riposa` | One of two remote choices; `normalize` derives its control type and light. |
 | `vibradorm_app@caresse` | Restored setup; when restored, its control type, floor light, RGB, massage, light extension and floor default. `normalize` clears retained settings an answer no longer allows. |
 | `vmatbasic` | Product; for CBI and XT-Box, the floor light level and timer (the exact ranges are checked on save). |
 | `sleepys_elite_app` | Control box selector; the BOX25 selectors derive massage and position feedback. |
@@ -291,7 +292,7 @@ These steps serve every bed type or route, so no profile owns them.
 | `starcode_m5x5`, `starcode_m1x12` | The exact Bluetooth name, the bedding class it selects and the lifts this main drives, which are other config entries. |
 | `star_elevate` | The lifts an ELEVATE main drives. |
 | `fsm_relax` | Bed or chair, light, massage, the four reversals and the eight memory names. |
-| `tempur_curve`, `qplus_app`, `serta_mp_remote`, `omazz_adjusto_iii`, `ergomotion_app`, `row_control`, `ergo_slim`, `tempur_au`, `ergomotion_4` | The layout the app shows. Q-Plus also asks its A, B or Both addressing, Serta MP Remote its four local memories' head and foot angles, and Ergomotion 4.0's Other product its model keys, massage keys, name, light and RGB. The app's labelled controls own every generic field, except that Q-Plus leaves reading positions to the user. |
+| `tempur_curve`, `qplus_app`, `serta_mp_remote`, `omazz_adjusto_iii`, `ergomotion_app`, `row_control`, `ergo_slim`, `tempur_au`, `lotus_slimflex`, `ergomotion_4` | The layout the app shows. Q-Plus also asks its A, B or Both addressing, Serta MP Remote its four local memories' head and foot angles, and Ergomotion 4.0's Other product its model keys, massage keys, name, light and RGB. The app's labelled controls own every generic field, except that Q-Plus leaves reading positions to the user. |
 | `octo` | The PIN (free text; empty when the bed has none) and the motor layout: the advertised count or an explicit 1 to 4. Octo has no app step, so setup asks them in the final settings. Owns the motor count. |
 | `smartbed` | The receiver, the motor count it takes, the Bluetooth name and, on CB24AB only, the native side: both, A or B. |
 | `limoss_remote` | Bed or chair, light, massage, the four reversals and the optional artwork theme; the connected device supplies its key layout. |

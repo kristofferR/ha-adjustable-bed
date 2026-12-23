@@ -5,7 +5,8 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Final, cast
+from functools import partial
+from typing import TYPE_CHECKING, ClassVar, Final, cast
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -22,6 +23,7 @@ from ...errors import invalid as command_error
 from ...profiles import flexispot as app
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController, ProfileExecution
+from ..cancellation import attempt_all
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -68,6 +70,9 @@ class _AdmissionExpired(Exception):
 
 class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController):
     """Explicit product selection; no inferred positions, authentication or pairing."""
+
+    unavailable_error: ClassVar[str] = "flexispot_control_unavailable"
+    gatt_roles_error: ClassVar[str] = "flexispot_gatt_roles"
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, *, profile: app.FlexispotProfile | None = None
@@ -125,7 +130,7 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
 
     @property
     def supports_massage(self) -> bool:
-        return True
+        return self.profile.massage
 
     @property
     def supports_massage_off_control(self) -> bool:
@@ -133,11 +138,11 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
 
     @property
     def auto_enable_massage(self) -> bool:
-        return True
+        return self.profile.massage
 
     @property
     def supports_massage_timer(self) -> bool:
-        return True
+        return self.profile.massage
 
     @property
     def massage_timer_options(self) -> list[int]:
@@ -164,7 +169,7 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
                     char = service.get_characteristic(uuid)
                     if char is not None:
                         return char
-        raise BedNotConnectedError("flexispot_gatt_roles")
+        raise BedNotConnectedError(self.gatt_roles_error)
 
     async def async_discover_capabilities(self) -> None:
         self.on_disconnect()
@@ -173,7 +178,7 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
             not {"write", "write-without-response"}.intersection(write.properties)
             or "notify" not in notify.properties
         ):
-            raise BedNotConnectedError("flexispot_gatt_roles")
+            raise BedNotConnectedError(self.gatt_roles_error)
         client = self.client
         assert client is not None
         owner = object()
@@ -262,7 +267,7 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
                 note_frame_skipped()
                 raise _AdmissionExpired
             if not {"write", "write-without-response"}.intersection(link.write.properties):
-                raise BedNotConnectedError("flexispot_gatt_roles")
+                raise BedNotConnectedError(self.gatt_roles_error)
             if submitted is not None:
                 submitted()
 
@@ -425,7 +430,7 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
     async def move_axis(self, axis: str, up: bool, duration_ms: int | None = None) -> None:
         motors = dict(self.profile.motors)
         if axis not in motors:
-            raise command_error("flexispot_control_unavailable")
+            raise command_error(self.unavailable_error)
         link, motor = self._live(), motors[axis]
         event = self._coordinator.cancel_command
         duration = self.leased_hold_ms(
@@ -476,7 +481,7 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
             or type(duration_ms) is not int
             or not 1 <= duration_ms <= 30000
         ):
-            raise command_error("flexispot_control_unavailable")
+            raise command_error(self.unavailable_error)
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
@@ -486,14 +491,16 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
     async def stop_axis(self, axis: str) -> None:
         motor = dict(self.profile.motors).get(axis)
         if motor is None:
-            raise command_error("flexispot_control_unavailable")
+            raise command_error(self.unavailable_error)
         await self._send(self._live(), codec.frame(3, motor), asyncio.Event(), cleanup=True)
 
     async def stop_all(self) -> None:
         # Fan out the proven per-motor stops, never invent a global stop key.
         link = self._live()
-        for _, motor in self.profile.motors:
-            await self._send(link, codec.frame(3, motor), asyncio.Event(), cleanup=True)
+        await attempt_all(
+            partial(self._send, link, codec.frame(3, motor), asyncio.Event(), cleanup=True)
+            for _, motor in self.profile.motors
+        )
 
     async def move_head_up(self) -> None:
         await self.move_axis(
@@ -561,7 +568,7 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
 
     @property
     def supports_memory_presets(self) -> bool:
-        return self.profile.key == "eb632"
+        return ("memory_1", 1) in self.profile.memories
 
     @property
     def supports_memory_programming(self) -> bool:
@@ -573,12 +580,12 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
 
     async def preset_memory(self, memory_num: int) -> None:
         if not self.supports_memory_presets or not 1 <= memory_num <= 3:
-            raise command_error("flexispot_control_unavailable")
+            raise command_error(self.unavailable_error)
         await self.preset(self.profile.memories[memory_num - 1][1])
 
     async def program_memory(self, memory_num: int) -> None:
         if not self.supports_memory_presets or not 1 <= memory_num <= 3:
-            raise command_error("flexispot_control_unavailable")
+            raise command_error(self.unavailable_error)
         await self.preset(self.profile.memories[memory_num - 1][1], save=True)
 
     async def preset_flat(self) -> None:
@@ -688,12 +695,17 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
 
     async def _light(self, on: bool) -> None:
         if not self.profile.light:
-            raise command_error("flexispot_control_unavailable")
+            raise command_error(self.unavailable_error)
         link = self._live()
         with self.sent_state(UNDER_BED_LIGHTS_ON(on), is_current=lambda: self._current(link)):
             await self._send(link, codec.frame(4, 1 if on else 2), self._coordinator.cancel_command)
 
+    def _require_massage(self) -> None:
+        if not self.profile.massage:
+            raise command_error(self.unavailable_error)
+
     async def massage_power(self, on: bool) -> None:
+        self._require_massage()
         link = self._live()
         with self.sent_state(POWER(on), is_current=lambda: self._current(link)):
             await self._send(link, codec.frame(14, int(on)), self._coordinator.cancel_command)
@@ -702,9 +714,10 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
         await self.massage_power(False)
 
     async def massage_step(self, zone: str, up: bool) -> None:
+        self._require_massage()
         opcode = (17 if up else 13) if zone == "feet" else (12 if up else 18)
         if zone not in LEVELS or zone == "right" and not self.profile.split:
-            raise command_error("flexispot_control_unavailable")
+            raise command_error(self.unavailable_error)
         link = self._live()
         with self.sent_state(LEVELS[zone](None), is_current=lambda: self._current(link)):
             await self._send(
@@ -721,7 +734,7 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
             or not float(value).is_integer()
             or not 0 <= value <= 6
         ):
-            raise command_error("flexispot_control_unavailable")
+            raise command_error(self.unavailable_error)
         status = self._status
         current = getattr(status, zone, None)
         if current is None or current not in range(7):
@@ -745,8 +758,9 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
             await self.massage_step(zone, value > current)
 
     async def set_mode(self, value: str) -> None:
+        self._require_massage()
         if value not in self.mode_options:
-            raise command_error("flexispot_control_unavailable")
+            raise command_error(self.unavailable_error)
         link = self._live()
         with self.sent_state(MODE(value), is_current=lambda: self._current(link)):
             await self._send(
@@ -756,8 +770,9 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
             )
 
     async def set_massage_timer(self, minutes: int) -> None:
+        self._require_massage()
         if minutes != 0 and minutes not in self.massage_timer_options:
-            raise command_error("flexispot_control_unavailable")
+            raise command_error(self.unavailable_error)
         link = self._live()
         with self.sent_state(
             MASSAGE_TIMER_MINUTES(minutes), is_current=lambda: self._current(link)
@@ -779,24 +794,22 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
     async def set_snore(self, side: str, kind: str, value: str | bool) -> None:
         s = self._snore_status()
         assert s.snore_mask is not None and s.angles is not None and s.sensitivities is not None
-        sensitivities = codec.unpair(s.sensitivities)
-        assert sensitivities is not None
         index = 0 if side == "left" else 1
         mask, angles, sensitivity = s.snore_mask, s.angles, s.sensitivities
         if kind == "enabled":
             mask = (mask | 1 << index) if value else (mask & ~(1 << index))
         else:
             values = ("low", "medium", "high") if kind == "sensitivity" else ("8", "12", "15")
-            selected = values.index(str(value))
-            pair = (
-                codec.pair(selected, sensitivities[1])
-                if index == 0
-                else codec.pair(sensitivities[0], selected)
-            )
+            both = codec.unpair(sensitivity if kind == "sensitivity" else angles)
+            assert both is not None
+            selected = list(both)
+            selected[index] = values.index(str(value))
+            # The app's angle setter overwrites the other side's angle with its sensitivity.
+            # That side keeps its own angle here.
             if kind == "sensitivity":
-                sensitivity = pair
+                sensitivity = codec.pair(*selected)
             else:
-                angles = pair  # Shipped angle setter uses the OTHER side's sensitivity.
+                angles = codec.pair(*selected)
         link = self._live()
         await self._send(
             link,
@@ -807,7 +820,7 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
 
     async def snore_global(self, enabled: bool) -> None:
         if not self.profile.split:
-            raise command_error("flexispot_control_unavailable")
+            raise command_error(self.unavailable_error)
         link = self._live()
         with self.sent_state(GLOBAL_SNORE(enabled), is_current=lambda: self._current(link)):
             await self._send(
@@ -819,6 +832,8 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if not self.profile.massage:
+            return ()
         result = [
             ControllerSwitchSpec(
                 "massage",
@@ -854,6 +869,8 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        if not self.profile.massage:
+            return ()
         result = [
             ControllerSelectSpec(
                 "massage_mode",
@@ -932,7 +949,7 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
             or not 0 <= alarm.minute <= 59
             or alarm.wake_action not in ("none", "wake_mode_1", "wake_mode_2")
         ):
-            raise command_error("flexispot_control_unavailable")
+            raise command_error(self.unavailable_error)
         slots = self._alarm_slots()
         if alarm.enabled:
             if not alarm.weekdays:

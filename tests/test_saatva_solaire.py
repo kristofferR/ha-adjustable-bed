@@ -1,4 +1,4 @@
-"""Solaire setup, per-side pressure controls and link-scoped PV20 state."""
+"""Solaire and Digital Sleep setup, per-side controls and link-scoped PV20 state."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import voluptuous as vol
 from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -32,7 +33,7 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.pairing import standalone_only_app
 from custom_components.adjustable_bed.profiles import smart_zone_bed as app
 from custom_components.adjustable_bed.runtime_data import entry_runtime
-from tests.saatva_solaire_vectors import RX, TX
+from tests.saatva_solaire_vectors import DIGITAL_SLEEP_RX, RX, TX, UNREADABLE
 from tests.state_helpers import state_writer
 from tests.test_smart_zone_bed import ADDRESS, _client, _coordinator, _notify, _writes
 
@@ -49,6 +50,11 @@ def pump():
         ],
     ))
     return client
+
+
+def entry_device(hass, entry):
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    return device.id
 
 
 def test_pv20_transmit_vectors():
@@ -84,19 +90,32 @@ def test_solaire_reply_layouts_and_invalid_chunks():
         codec.ExtendedRetStatus(
             codec.PressureStatus((1, -126), 66, (33, 255), (16, 17)), (10, 11), (4660, 43981), -1, (48, 64),
         ),
-        None,
+        codec.UnreadableStatus(),
         codec.ExtendedRbdStatus(
             codec.PressureStatus((1, 2), 66, (1, 2, 3, 4), (5, 6, 7, 8)),
             (2057, 2571, 3085, 3599), (-155647, 515, 1029, 1543),
         ),
         codec.PumpId("123"), codec.PumpTime("2026-12-20 13:14:15"), codec.MovementCount(3),
-        None, None, None, None, None, None,
+        codec.PressureStatus((0, 0), 66, (10, 20), (30, 40)),
+        None, codec.UnreadableStatus(), None, None, None,
     ]
     stream = codec.SolaireStream()
     for index, (chunks, result) in enumerate(zip(RX, expected, strict=True), 1):
         assert [stream.feed(chunk) for chunk in chunks] == [None] * (len(chunks) - 1) + [result], index
-    extended = b"".join(RX[5])
-    assert [stream.feed(extended[i:i + 20]) for i in range(0, len(extended), 20)] == [None, None, expected[5]]
+
+
+@pytest.mark.parametrize("size", [1, 7, 20])
+@pytest.mark.parametrize(("frame", "pressures", "memory", "second"), DIGITAL_SLEEP_RX)
+def test_digital_sleep_replies_survive_any_split(frame, pressures, memory, second, size):
+    stream = codec.SolaireStream()
+    *unfinished, reply = [stream.feed(frame[i:i + size]) for i in range(0, len(frame), size)]
+    assert not any(unfinished)
+    status = reply.ordinary if isinstance(reply, codec.ExtendedRetStatus) else reply
+    assert (status.pressures, status.memory) == (pressures, memory)
+    assert getattr(reply, "second_memory", None) == second
+    # An unfinished reply gives way to the next header.
+    assert stream.feed(frame[:9]) is None
+    assert stream.feed(frame) == reply
 
 
 @pytest.mark.parametrize("services", [[], [app.SERVICE]])
@@ -108,7 +127,7 @@ def test_case_sensitive_platform_name_and_explicit_app_choice(services):
     result = detect_bed_type_detailed(advert)
     assert result.bed_type == BED_TYPE_SAATVA_SOLAIRE
     assert config_flow._confident_auto_detect(result) is None
-    assert standalone_only_app(result.bed_type) == "Saatva Solaire"
+    assert standalone_only_app(result.bed_type) == "Saatva Solaire / Digital Sleep"
     advert.name = "FAP1"
     for name in (None, "FAP", "fap1", " FAP1", "6ZONE-1"):
         advert.device.name = name
@@ -166,6 +185,28 @@ async def test_settings_readback_survives_recall_and_failed_poll():
         TX["on"], TX["recall_2_1"], TX["settings"], TX["settings"], TX["pressure"],
     ]
     await controller.stop_notify()
+
+
+async def test_a_pump_with_unreadable_extended_replies_is_polled_for_the_ordinary_one():
+    client = pump()
+    coordinator = _coordinator(client, "dual_king")
+    state = {}
+    coordinator.handle_controller_state_updates = state_writer(state)
+    controller = SolaireController(coordinator, app.SOLAIRE_LAYOUTS["dual_king"])
+    await controller.start_notify()
+    await controller.async_refresh_diagnostics()
+    _notify(client, UNREADABLE)
+    assert state.get("solaire_side_1_pressure") is None
+    await controller.async_refresh_diagnostics()
+    await controller.async_refresh_diagnostics()
+    refresh = next(spec for spec in controller.controller_button_specs if spec.key == "solaire_refresh_pressure")
+    await refresh.press_fn(controller)
+    assert [data for data, _ in _writes(client)] == [TX["pressure"], *[TX["settings"]] * 3]
+    _notify(client, DIGITAL_SLEEP_RX[4][0])
+    assert (state["solaire_side_1_pressure"], state["solaire_side_2_pressure"]) == (25, 25)
+    assert state["solaire_side_1_memory_2"] is None
+    controller.on_disconnect()
+    assert controller.pressure_query == TX["pressure"]
 
 
 async def test_subscription_and_partial_replies_belong_to_one_link(hass, monkeypatch):
@@ -256,6 +297,14 @@ async def test_ha_pressures_and_confirmed_memories(
         assert {k for k in entries if k.startswith("solaire_check_")} == (
             {f"solaire_check_{side}" for side in sides} if len(sides) == 2 else set()
         )
+
+        before = len(_writes(client))
+        with pytest.raises(ServiceValidationError) as stop:
+            await hass.services.async_call(
+                DOMAIN, "stop_all", {"device_id": entry_device(hass, entry)}, blocking=True,
+            )
+        assert stop.value.translation_key == "solaire_stop_unavailable"
+        assert not [data for data, _ in _writes(client)[before:] if data.startswith(b"C>")]
 
         def reading(key):
             return hass.states.get(entries[f"solaire_{key}"]).state

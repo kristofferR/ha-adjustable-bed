@@ -57,15 +57,12 @@ _NAMES: Final = {
     "double up arrows": "Head and foot up", "double down arrows": "Head and foot down",
     "upper-bed segment up pictogram": "Upper Section Up",
     "upper-bed segment down pictogram": "Upper Section Down",
-    "lower-bed segment up pictogram": "Lower Section Up",
-    "lower-bed segment down pictogram": "Lower Section Down",
     "whole-bed tilt up pictogram": "Tilt Up", "whole-bed tilt down pictogram": "Tilt Down",
     "head up": "Head Up", "head down": "Head Down", "foot up": "Foot Up", "foot down": "Foot Down",
     "lumbar up": "Lumbar Up", "lumbar down": "Lumbar Down",
     "tilt up": "Tilt Up", "tilt down": "Tilt Down",
     "zg up": "Zero Gravity Up", "zg down": "Zero Gravity Down",
     "head rest up": "Head Rest Up", "head rest down": "Head Rest Down",
-    "additional up arrow": "Extra Up", "additional down arrow": "Extra Down",
     "compound posture pictogram hufu": "Head Up Foot Up",
     "compound posture pictogram hufd": "Head Up Foot Down",
     "compound posture pictogram hdfu": "Head Down Foot Up",
@@ -99,9 +96,12 @@ _NAMES: Final = {
     "foot massage increase pictogram": "Massage: Foot Up",
     "foot massage decrease pictogram": "Massage: Foot Down",
     "three intensity arcs": "Massage: Intensity Level 3",
+    "two intensity arcs": "Massage: Intensity Level 2",
     "one intensity arc": "Massage: Intensity Level 1",
+    "set position": "Set position",
 }
 # Labels whose meaning depends on the screen: name them by the command they send.
+# RMControl 5 numbers its keys, so its labels never reach this.
 _BY_COMMAND: Final = {
     "2": "Massage: Head Toggle", "3": "Massage: Foot Toggle",
     "4": "Massage: Intensity Up", "5": "Massage: Intensity Down",
@@ -130,11 +130,13 @@ _MH_WORDING: Final = {
     "Massage: Wave": "Wave",
     "Massage: Constant": "Constant",
     "Massage: Intensity Level 1": "Intensity 1",
+    "Massage: Intensity Level 2": "Intensity 2",
     "Massage: Intensity Level 3": "Intensity 3",
 }
 _PRESET_NAMES: Final = frozenset({
     "Flat", "Lounge", "TV", "Read/TV", "Relax", "Zero Gravity", "Anti-Snore",
     "Memory", "Memory 1", "Memory 2", "Memory 3", "Position 1", "Position 2", "Position 3",
+    "Position P",
 })
 
 
@@ -151,6 +153,10 @@ def _button_name(action: Action, variant: int | None = None) -> str:
     if command in _BY_COMMAND:
         return _BY_COMMAND[command]
     return action.label
+
+
+def _resets(action: Action) -> bool:
+    return action.label.lower() == "factory reset"
 
 
 def _variants(action: Action) -> tuple[int | None, ...]:
@@ -491,6 +497,7 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
                 or action.key in timers
                 or not sent - {"m", "n"}
                 or action.label == "Tilt ZG selector (mode 2)"
+                or action.action_only
             ):
                 continue
             for variant in _variants(action):
@@ -501,9 +508,9 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
                     label = shown
                     if program:
                         label = ("Save to " if name.startswith("Memory") else "Save ") + shown
-                    if program or zero_g and label.startswith("Save "):
+                    if program or label.startswith("Save "):
                         kind: Kind | None = Kind.SAVE
-                    elif action.motion:
+                    elif action.motion and name not in _PRESET_NAMES:
                         kind = Kind.MOTOR
                     elif zero_g:
                         # V1 has a separate Memory key beside the numbered slots.
@@ -519,7 +526,7 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
                         kind = Kind.LIGHT
                     else:
                         kind = None
-                    confirm = action.destructive or zero_g and program
+                    confirm = action.destructive or _resets(action) or self.profile.strict and program
                     press = partial(_press, control=control, program=program)
                     specs.append(
                         catalog_button(
@@ -531,7 +538,7 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
                             confirmed_press_fn=partial(press, confirmed=True) if confirm else None,
                             kind=kind,
                             hold=ControllerHoldSpec(control) if action.motion else None,
-                            requires_confirmation=label == "Factory Reset" or confirm,
+                            requires_confirmation=confirm,
                             enforce_confirmation=confirm,
                             invalidates_position=action.motion or (action.repositions and not program),
                             scheduler_resource="*",
@@ -561,6 +568,11 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
             for axis, names in (
                 ("back", ("head up", "head down")),
                 ("legs", ("foot up", "foot down")),
+                # A four-section remote pictures each section on its own row.
+                ("head_tilt", ("head section up", "head section down")),
+                ("back", ("back section up", "back section down")),
+                ("legs", ("leg section up", "leg section down")),
+                ("feet", ("foot section up", "foot section down")),
             ):
                 if a.motion and label in names:
                     pairs.setdefault(axis, {})[label == names[0]] = a.key
@@ -594,13 +606,15 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
         context = current_command_context()
         if context is not None and context.lease is not None and (program or not action.motion):
             raise ValueError("Only movement controls can be held until released")
-        if self.profile.app == BED_TYPE_ZERO_G and not confirmed:
+        if not confirmed and (self.profile.strict or _resets(action)):
             self._require_save_confirmation(action, duration_ms, program=program, press=press)
         return action
 
     def _require_save_confirmation(
         self, action: Action, duration_ms: int, *, program: bool, press: bool
     ) -> None:
+        if _resets(action):
+            raise invalid("confirmation_required", action="reset the bed")
         if program or action.destructive:
             raise invalid("confirmation_required", action="save the bed position")
         # A native recall skips the programming counter. A timed hold may run it.
@@ -783,10 +797,10 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
             # Dedicated save cancellation must never turn into short recall.
             if action.reset_counter:
                 link.counters[action.screen] = 0
-            recall = not program and (completed or self.profile.app != BED_TYPE_ZERO_G)
+            recall = not program and (completed or not self.profile.strict)
             await self._release(
                 link, phase, count, recall=recall,
-                request_cancel=cancel if self.profile.app == BED_TYPE_ZERO_G else None,
+                request_cancel=cancel if self.profile.strict else None,
                 repositions=action.repositions,
             )
         if program and not completed and not cancel.is_set():

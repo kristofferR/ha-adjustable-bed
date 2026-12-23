@@ -17,6 +17,7 @@ from ...card import CARD_HIDDEN, CARD_PRESET_SAVE, CARD_PRESETS, CARD_UTILITY, C
 from ...command_scheduler import (
     CommandKind,
     Delivery,
+    admit_frame,
     command_frames_counted,
     command_frames_not_counted,
     current_command_context,
@@ -225,6 +226,7 @@ class SleepFunctionController(ResourceBedController):
                 if cancel is not None and cancel.is_set():
                     note_frame_skipped()
                     return
+                admit_frame(cancel)
                 self._record_command_trace(
                     session.write.uuid,
                     packet,
@@ -587,7 +589,7 @@ class SleepFunctionController(ResourceBedController):
             labels = {
                 "37": "Increase head massage",
                 "31": "Head up",
-                "35": "Head massage off",
+                "35": "Head massage on/off",
                 "32": "Head down",
                 "38": "Decrease head massage",
             }
@@ -946,12 +948,14 @@ class SleepFunctionController(ResourceBedController):
         raise invalid("sleepfunction_control")
 
     def _alarm_code(self, request: AlarmRequest) -> int:
+        if not request.enabled:
+            return 0
         code = self._alarm_actions().get(request.wake_action)
-        if request.enabled and code is None and request.sound != "alarm":
+        if code is None and request.sound != "alarm":
             raise invalid("sleepfunction_control")
-        if request.enabled and request.sound == "alarm":
+        if request.sound == "alarm":
             code = 0x80
-        elif request.enabled and request.massage:
+        elif request.massage:
             zone_code = self._alarm_massage().get(request.massage_zone or "both")
             if zone_code is None:
                 raise invalid("sleepfunction_control")

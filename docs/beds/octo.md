@@ -16,8 +16,9 @@
 - One-motor products of the same protocol family: the official `RTV` **Lift 1M**
   is supported as a separate TV Lift device
 - Octo Remote Star2 receivers (separate [Star2 variant](#star2-variant-octo-remote-star2)).
-  Beds that came with the Spirit Adaptix or Swiss Sense app have
-  [their own profile](octo-star2.md#spirit-adaptix-and-swiss-sense) for these receivers
+  Devices that came with the Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home or
+  PMT app have [their own profiles](octo-star2.md#choosing-a-profile) for these
+  receivers
 
 ### Bed brands that ship OCTO actuators
 
@@ -199,8 +200,8 @@ not declare the Standard P1 session requirement, PIN workflow, dynamic lights or
 memory features. The Standard-only session gate does not apply to Star2.
 
 **Note:** Star2 variant does not support lights or PIN authentication. The
-[Spirit Adaptix and Swiss Sense profile](octo-star2.md#spirit-adaptix-and-swiss-sense)
-controls the light of the same receivers. [Octo Star2 receivers](octo-star2.md#wire-codec)
+[Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT profiles](octo-star2.md#choosing-a-profile)
+control the light of the same receivers. [Octo Star2 receivers](octo-star2.md#wire-codec)
 describes the frames.
 
 ## Detection

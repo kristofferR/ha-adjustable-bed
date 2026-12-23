@@ -48,6 +48,7 @@ from .bluetooth_transport import (
     async_clear_proxy_gatt_cache,
     async_connection_paths,
     async_last_advertised_local_name,
+    async_last_advertised_name,
     async_path_for_source,
     async_prepare_fresh_proxy_gatt,
     client_source,
@@ -81,6 +82,7 @@ from .const import (
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
+    BED_TYPE_EMMA_MOTION,
     BED_TYPE_EMONS,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_FURNIMOVE,
@@ -103,6 +105,7 @@ from .const import (
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
+    BED_TYPE_MOBE_MOTIONBED,
     BED_TYPE_MORPHEUS,
     BED_TYPE_MPE_V2,
     BED_TYPE_NEUMA,
@@ -125,8 +128,10 @@ from .const import (
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_SMATIC,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_STAREEP,
+    BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRA_SONIC,
@@ -146,18 +151,19 @@ from .const import (
     IDLE_DISCONNECT_KEEP_CONNECTED,
     IFLEX_RECEIVER_KEYS,
     JIECANG_MOTION_APPS,
-    KEESON_VARIANT_SIALIY,
     LOWRIDER_CODEC_BED_TYPES,
     MOTECK_ADAPTER_BED_TYPES,
     OKIMAT_SERVICE_UUID,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_KEY_REMOTE_BED_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
+    ORE_CHECKED_VARIANTS,
     PAIRLINK_ROLE_PERIPHERAL,
     PV20_BED_TYPES,
     SONIC_RECEIVER_TYPES,
     STRICT_IFLEX_RECEIVER_TYPES,
     VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS,
+    VIBRADORM_NORDIC_APPS,
     VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS,
     grants_one_connection_per_pairing_window,
     requires_pairing,
@@ -175,6 +181,7 @@ from .detection import (
 from .diagnostic_payloads import new_connection_attempt_details
 from .errors import (
     BedGattAccessDeniedError,
+    BedModelMismatchError,
     BedNotConnectedError,
     ComfortBaseManagementBackendError,
     EmonsManagementBackendError,
@@ -187,6 +194,7 @@ from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
+from .profiles.tec_moon import TEC_MOON
 from .runtime_data import DomainKey, domain_registry
 from .support_proxy_logs import capture_proxy_logs
 from .unsupported import delete_pairing_required_issue
@@ -368,8 +376,11 @@ class _ConnectSession:
     async def async_record_verified_bond(self) -> None:
         await self._coordinator._async_record_verified_bond(self._attempt_details)
 
-    def persist_capability_snapshot(self) -> None:
-        self._coordinator._persist_capability_snapshot()
+    def persist_capability_snapshot(self, *, reconcile: bool = False) -> None:
+        coordinator = self._coordinator
+        coordinator._persist_capability_snapshot()
+        if reconcile and coordinator._link_ready and coordinator._reconciles_persistent_entities():
+            coordinator._schedule_pending_capability_reload()
 
     def store_device_info(
         self, manufacturer: str | None, model: str | None, *, update_registry: bool = False,
@@ -827,7 +838,7 @@ class CoordinatorConnectionMixin:
                     try:
                         await client.disconnect()
                     finally:
-                        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli") and client.is_connected:
+                        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS and client.is_connected:
                             connect_lock.retain_setup_client(client)
             _LOGGER.debug("Disconnect cleanup successful")
         except Exception as disconnect_err:
@@ -837,7 +848,7 @@ class CoordinatorConnectionMixin:
                 type(disconnect_err).__name__,
             )
         finally:
-            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli") and client.is_connected:
+            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS and client.is_connected:
                 self._client = client
                 self._vmat_unready_client = client
             else:
@@ -954,7 +965,7 @@ class CoordinatorConnectionMixin:
             or is_okin_key_remote
             or self._is_dr_oz_profile()
             or self._bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
-            or self._protocol_variant == KEESON_VARIANT_SIALIY
+            or self._protocol_variant in ORE_CHECKED_VARIANTS
             or self._bed_type in (
                 BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA,
                 BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
@@ -1453,6 +1464,11 @@ class CoordinatorConnectionMixin:
                     else:
                         connection_class = LiftBedBleakClient
                         lift_bed_route = LiftBedRoute.require(self.hass, self._address, name, evidence.source)
+                elif self._bed_type == BED_TYPE_TEC_MOON and TEC_MOON.updating(
+                    async_last_advertised_name(self.hass, self._address)
+                ):
+                    adapter_result = AdapterSelectionResult(None, None, None, None, [])
+                    self._last_bed_admission_error = BedNotConnectedError("tec_moon_update_mode")
                 else:
                     adapter_result = await select_adapter(
                         self.hass,
@@ -1738,7 +1754,7 @@ class CoordinatorConnectionMixin:
                     is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
                     axisdrive = is_axisdrive(self.entry.data)
                     app_checks_gatt = (
-                        self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) or dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
+                        self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) or dr_oz or is_svenson or axisdrive or self._protocol_variant in ORE_CHECKED_VARIANTS
                         or self._bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
                     )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
@@ -1795,7 +1811,7 @@ class CoordinatorConnectionMixin:
                     onboarding_deadline = (
                         asyncio.get_running_loop().time() + (
                             VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS
-                            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+                            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS
                             else VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS
                         )
                         if self._bed_type == BED_TYPE_VIBRADORM_APP else None
@@ -1884,7 +1900,7 @@ class CoordinatorConnectionMixin:
                                 self._name,
                                 max_attempts=1,
                                 timeout=(
-                                    5.0 if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+                                    5.0 if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS
                                     and not self._ble_bond_established else self._connection_timeout
                                 ),
                                 ble_device_callback=ble_device_callback,
@@ -1991,7 +2007,7 @@ class CoordinatorConnectionMixin:
                                 )
                             else:
                                 bond_created = await self._async_pair_on_live_link(pairing_details)
-                            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
+                            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS:
                                 if not bond_created:
                                     raise ConnectionError("This app requires verified native bond/address proof before control")
                                 if (
@@ -2049,7 +2065,7 @@ class CoordinatorConnectionMixin:
                             # Release it before the compatibility retry.
                             if self._client is not None:
                                 client = self._client
-                                if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
+                                if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS:
                                     await self._async_cleanup_failed_connection()
                                     if client.is_connected:
                                         raise ConnectionError("The previous setup link is still connected") from pair_err
@@ -2098,7 +2114,7 @@ class CoordinatorConnectionMixin:
                             self._attempt_used_pairing = False
                             if (
                                 self._bed_type == BED_TYPE_VIBRADORM_APP
-                                and self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+                                and self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS
                             ):
                                 actual_source = client_source(self._client) or "unknown"
                                 self._connection_path = async_path_for_source(self.hass, actual_source)
@@ -2140,7 +2156,7 @@ class CoordinatorConnectionMixin:
                 except BaseException:
                     if (
                         self._bed_type == BED_TYPE_VIBRADORM_APP
-                        and self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+                        and self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS
                         and self._client is not None
                     ):
                         # Retain before releasing the lock, including cancellation.
@@ -2734,14 +2750,18 @@ class CoordinatorConnectionMixin:
 
                 # Track connection error for diagnostics (issue #168)
                 self._connecting = False
-                if self._bed_type in (
+                if isinstance(err, BedModelMismatchError) or (self._bed_type in (
                     BED_TYPE_ADJUSTABLE_LIFT_BED,
                     BED_TYPE_DUNLOPILLO_OFFLINE,
                     BED_TYPE_LUFFABENZPRO3,
                     BED_TYPE_OKIN_COWAY,
                     BED_TYPE_MATTRESS1ST,
+                    BED_TYPE_TEC_MOON,
                     BED_TYPE_TEMPUR_CHINA,
-                ) and isinstance(err, BedNotConnectedError):
+                    BED_TYPE_EMMA_MOTION,
+                    BED_TYPE_SMATIC,
+                    BED_TYPE_MOBE_MOTIONBED,
+                ) and isinstance(err, BedNotConnectedError)):
                     self._last_bed_admission_error = err
                 self._last_connection_error = str(err)
                 self._last_connection_error_type = type(err).__name__
@@ -2762,7 +2782,7 @@ class CoordinatorConnectionMixin:
                 )
                 await self._async_cleanup_failed_connection()
                 self._connection_attempt_details.append(attempt_details)
-                if isinstance(err, BedGattAccessDeniedError) or (
+                if isinstance(err, (BedGattAccessDeniedError, BedModelMismatchError)) or (
                     self._bed_type == BED_TYPE_SOFTIDE_335 and self._last_bed_admission_error is err
                 ):
                     break
@@ -3631,6 +3651,17 @@ class CoordinatorConnectionMixin:
             # _on_disconnect, which may not fire after a clean disconnect).
             self._last_disconnected = datetime.now(UTC)
             self._notify_connection_state_change(False)
+        # The live controller may be gone: a link can drop while this waits for a lock.
+        remembered = self.capability_controller
+        if (
+            remembered is not None
+            and remembered.owes_stop is True
+            and reason in ("idle_timeout", "intentional")
+            and not self._shutting_down
+        ):
+            self._reconnect_timer = self.hass.loop.call_later(
+                self._auto_reconnect_delay(), self._schedule_auto_reconnect
+            )
         self._schedule_pending_capability_reload()
         if cancelled is not None:
             raise cancelled
@@ -3754,7 +3785,7 @@ class CoordinatorConnectionMixin:
                 return False
             if async_get_connect_lock(self.hass, self._address).proxy_disconnect_pending:
                 return await self._async_connect_locked(reset_timer=reset_timer)
-            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli") and (
+            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS and (
                 self._shutting_down or self._vmat_unready_link_pending() or self._controller is None
             ):
                 return await self._async_connect_locked(reset_timer=reset_timer)

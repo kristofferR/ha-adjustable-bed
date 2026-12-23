@@ -14,10 +14,12 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...card import memory_card
 from ...codec import jiecang as codec
 from ...command_scheduler import (
+    admit_frame,
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
+    note_write_not_counted,
 )
 from ...const import CONF_PRODUCT_TYPE
 from ...errors import BedNotConnectedError, invalid
@@ -249,6 +251,8 @@ class A80Controller(JiecangProfileController):
                 return False
 
             async def send() -> None:
+                if command_frame:
+                    admit_frame(cancel)
                 self._record_command_trace(
                     link.write.uuid, command, response=link.response, characteristic=link.write
                 )
@@ -258,6 +262,8 @@ class A80Controller(JiecangProfileController):
                     await link.client.write_gatt_char(link.write, command, response=link.response)
                 if command_frame:
                     note_frame_written(cancel)
+                else:
+                    note_write_not_counted()
 
             await settled(send(), eager_start=True)
             return True

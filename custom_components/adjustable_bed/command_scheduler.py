@@ -34,10 +34,13 @@ from contextvars import Context, ContextVar, Token, copy_context
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any, Final, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Final, Literal, Protocol
 from uuid import uuid4
 
 from .errors import BedNotConnectedError
+
+if TYPE_CHECKING:
+    from .beds.base import BedController
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -731,6 +734,8 @@ class CommandContext:
     hold_owns_release: bool = False
     cleanup_stop_sent: bool = False
     cleanup_stop_session: tuple[int, object] | None = None
+    # The movement's own link was lost, and a new one it opened took its STOP.
+    cleanup_stop_relinked: bool = False
     # A controller with per-motor releases may narrow the cleanup proof to
     # a resource on the original still-current connection.
     cleanup_covers_motor: Callable[[str], bool] | None = field(default=None, repr=False)
@@ -770,6 +775,15 @@ class CommandContext:
     # stopped it from sending; together they say what reached the bed.
     frames_written: int = 0
     frames_skipped: int = 0
+    # No release or STOP has gone out since the operation's last own frame.
+    awaits_release: bool = False
+    # The first release that failed in an operation that ended cancelled.
+    release_error: Exception | None = field(default=None, repr=False)
+    # A STOP for this command's own motors ended it, so that one reports whether
+    # the bed was told to stop. Another side's or motor's STOP does not.
+    stop_reports_release: bool = False
+    # Any frame went out for this operation, its own or not.
+    wrote: bool = False
 
     def cleanup_stop_matches(self, generation: int, session: object | None) -> bool:
         """Check delivery and any session identity recorded by the writer."""
@@ -1020,21 +1034,102 @@ def note_frame_written(cancel_event: asyncio.Event | None) -> None:
     cleanup is not the command's frame, and neither is link preparation.
     """
     context = current_command_context()
+    if context is None or _preparing_link(context):
+        return
+    context.wrote = True
+    context.awaits_release = _frame_owner(cancel_event) is not None
+    if context.awaits_release:
+        context.frames_written += 1
+
+
+def _frame_owner(cancel_event: asyncio.Event | None) -> CommandContext | None:
+    """Return the running command when a write gated on ``cancel_event`` is its own frame."""
+    context = current_command_context()
     if (
         context is not None
         and (cancel_event is context.cancel_event or _FRAMES_COUNTED.get())
         and not _preparing_link(context)
     ):
-        context.frames_written += 1
+        return context
+    return None
+
+
+@dataclass(slots=True)
+class _FirstFrameCheck:
+    check: Callable[[], object]
+    # The command this check is for. A STOP started from its task is another one.
+    command: CommandContext | None
+    pending: bool = True
+
+    def __call__(self) -> None:
+        try:
+            self.check()
+        except BaseException:
+            note_frame_skipped()
+            raise
+
+
+# One object per block, so every task the command starts sees when it is spent.
+_FIRST_FRAME_CHECK: ContextVar[_FirstFrameCheck | None] = ContextVar(
+    "adjustable_bed_first_frame_check", default=None
+)
+
+
+@contextlib.contextmanager
+def check_first_frame(check: Callable[[], object]) -> Generator[Callable[[], None]]:
+    """Run ``check`` right before the first of the command's own frames sent in this block.
+
+    ``check`` raises to hold the frame back. Once a frame has passed, the ones
+    after it always go out, so a setting is never left half written. Writes
+    that are not the command's frames (a STOP, a release, a keep-alive, a
+    query) are never checked: see ``note_frame_written``. Yields the same check
+    for a controller to run itself before one of those.
+    """
+    first = _FirstFrameCheck(check, current_command_context())
+    token = _FIRST_FRAME_CHECK.set(first)
+    try:
+        yield first
+    finally:
+        # A task that outlives the block keeps this object in its context.
+        first.check = lambda: None
+        _FIRST_FRAME_CHECK.reset(token)
+
+
+def admit_frame(cancel_event: asyncio.Event | None) -> None:
+    """Hold back a frame that ``check_first_frame`` refuses.
+
+    The shared GATT writer calls this. A controller with its own write loop
+    calls it under its write lock, right before ``write_gatt_char``, with the
+    event it gives ``note_frame_written``.
+    """
+    first = _FIRST_FRAME_CHECK.get()
+    if first is None or not first.pending:
+        return
+    command = _frame_owner(cancel_event)
+    if command is not None and command is first.command:
+        first()
+        first.pending = False
+
+
+def recheck_next_frame() -> None:
+    """Check the next frame too: the ones sent so far only prepared for it.
+
+    For a command that sends a clock or a wake frame, and then its setting.
+    """
+    if (first := _FIRST_FRAME_CHECK.get()) is not None:
+        first.pending = True
 
 
 def note_write_not_counted() -> None:
     """Declare a write that is not the running command's frame.
 
     For writes that only prepare the link (wake, handshake, subscription),
-    cleanup frames, and writers whose caller counts the frame. It does
-    nothing: every write must say which it is (tests/test_frame_delivery_guard.py).
+    cleanup frames, and writers whose caller counts the frame. Every write must
+    say which it is (tests/test_frame_delivery_guard.py).
     """
+    if (context := current_command_context()) is not None and not _preparing_link(context):
+        context.wrote = True
+        context.awaits_release = False
 
 
 def note_frame_skipped() -> None:
@@ -1047,6 +1142,18 @@ def note_frame_skipped() -> None:
     context = current_command_context()
     if context is not None and not _preparing_link(context):
         context.frames_skipped += 1
+
+
+def note_release_failed(error: Exception) -> None:
+    """Record a release that failed while its movement was already ending.
+
+    A cancelled movement stays cancelled, so the coordinator reports this error
+    in its place, unless a STOP was admitted: that one sends its own frames and
+    reports them. Releasing a hold sends no other STOP, so nobody else would
+    know. A movement that failed by itself reports its own error instead.
+    """
+    if (context := current_command_context()) is not None:
+        context.release_error = context.release_error or error
 
 
 def _delivery_since(
@@ -1100,6 +1207,55 @@ def delivered(show: Callable[[Delivery], None]) -> Generator[None]:
         show(_delivery_since(context, written, skipped, "failed"))
         raise
     show(_delivery_since(context, written, skipped, "returned"))
+
+
+def _link_gone(controller: BedController) -> bool:
+    return not controller.requires_disconnected_transport and (
+        (client := controller.client) is None or not client.is_connected
+    )
+
+
+def _lost_movement(
+    controller: BedController, context: CommandContext
+) -> BedNotConnectedError | None:
+    """The error of a movement whose link went before it began, or before its release."""
+    if not _link_gone(controller):
+        return None
+    if context.awaits_release:
+        return BedNotConnectedError("bed_lost_during_movement")
+    # The bed got at most a frame that prepares it, such as a mode key.
+    return None if context.frames_written else BedNotConnectedError()
+
+
+def fail_on_lost_release(
+    movement: Callable[[BedController], Coroutine[Any, Any, None]],
+) -> Callable[[BedController], Coroutine[Any, Any, None]]:
+    """Fail a movement whose link dropped before it began or before its release went out.
+
+    Many controllers skip the release once the link it belongs to is gone, so
+    the movement would otherwise look finished, or stopped.
+    """
+
+    async def checked(controller: BedController) -> None:
+        context = current_command_context()
+        if context is None or _link_gone(controller):
+            await movement(controller)  # Nothing to lose; it finds that out itself.
+            return
+        try:
+            await movement(controller)
+            if (lost := _lost_movement(controller, context)) is not None:
+                raise lost
+        except asyncio.CancelledError:
+            if (lost := _lost_movement(controller, context)) is not None:
+                context.release_error = lost
+            raise
+        except Exception as error:
+            if context.cancel_event.is_set() and not context.cleanup_stop_sent:
+                # It had already been told to end, so its release is what failed.
+                context.release_error = context.release_error or error
+            raise
+
+    return checked
 
 
 def copy_context_without_command() -> Context:
@@ -1555,6 +1711,8 @@ class DeviceCommandScheduler:
         preempted_contexts = (
             (active.context,) if active is not None and (overlaps or holds_motion) else ()
         )
+        if active is not None and overlaps:
+            active.context.stop_reports_release = True
         stop_epoch = self.request_stop(normalized_resources)
         if active is not None and holds_motion and not active.future.done():
             active.context.request_cancel(CommandOutcome.STOPPED)
@@ -1584,6 +1742,11 @@ class DeviceCommandScheduler:
         token: Token[CommandContext | None] = _CURRENT_COMMAND_CONTEXT.set(handle.context)
         try:
             await handle.intent.operation(handle.context)
+            if not handle.context.wrote:
+                # The movement's own release was all there was to tell the bed.
+                for owner in handle.context.preempted_contexts:
+                    if owner.stop_reports_release and owner.release_error is not None:
+                        raise owner.release_error
         except asyncio.CancelledError:
             outcome = CommandOutcome.SHUTDOWN if self._closed else CommandOutcome.CALLER_CANCELLED
             self._finish(handle, outcome)

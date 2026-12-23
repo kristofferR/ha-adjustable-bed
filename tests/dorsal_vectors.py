@@ -5,8 +5,9 @@ CONTROL = (
     ("Head down", "25", "6e 01 00 25 94"),
     ("Foot up", "26", "6e 01 00 26 95"),
     ("Foot down", "27", "6e 01 00 27 96"),
-    ("Head and foot up", "29", "6e 01 00 29 98"),
-    ("Head and foot down", "2a", "6e 01 00 2a 99"),
+    # The control records a9c001 and a9bf01 carry their own short codes.
+    ("Head and foot up", "56", "6e 01 00 56 c5"),
+    ("Head and foot down", "57", "6e 01 00 57 c6"),
     ("Lumber up", "3f", "6e 01 00 3f ae"),
     ("Lumber down", "40", "6e 01 00 40 af"),
     ("Pillow up", "41", "6e 01 00 41 b0"),

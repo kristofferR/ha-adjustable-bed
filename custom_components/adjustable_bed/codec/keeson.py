@@ -380,8 +380,9 @@ class MovitaReplyDecoder:
             case b"\xed\x80\x03" | b"\xa5\x0c\x0e" if len(frame) >= 7:
                 return MovitaAlarm(*frame[3:7])
             case b"\xa5\x0b\x0e":
-                # The app passes the three header bytes into its massage callback.
-                return MovitaMassage(*frame[:3])
+                # The app reads the three header bytes as the values, which always
+                # looks like massage off. What the report does say is not known.
+                return None
             case b"\xed\xfe\x16" if len(frame) >= 15:
                 return MovitaMassage(
                     frame[14] & 0x0F, _MOVITA_INTENSITY.get(frame[8], 0), frame[14] >> 4
@@ -477,6 +478,39 @@ def parse_jingzao_massage_status(data: bytes) -> JingzaoMassageStatus | None:
         _JINGZAO_MASSAGE_LEVELS.get(data[6], 0),
         _JINGZAO_MASSAGE_LEVELS.get(data[7], 0),
         minutes,
+    )
+
+
+# SIMMONS+ (com.keeson.ximengsi 1.1.0) sends this constant when it hears snoring.
+# Bytes 2-5 are the anti-snore key word; the app does not say what 5A 19 means.
+SIMMONS_PLUS_SNORE: Final = bytes.fromhex("0603000080005a19")
+
+
+@dataclass(frozen=True, slots=True)
+class SimmonsPlusStatus:
+    """The massage, program and light values SIMMONS+ shows on its full remote."""
+
+    massage_seconds: int
+    massage_mode: int
+    leg_level: int
+    program: int
+    program_seconds: int
+    light: bool
+
+
+def parse_simmons_plus_status(data: bytes) -> SimmonsPlusStatus | None:
+    """Decode an ``A5 0B`` status of 13 bytes or more; the app checks no checksum."""
+    if len(data) < 13 or not data.startswith(b"\xa5\x0b"):
+        return None
+    # A signed Java byte: 80 to FF also shows level 1.
+    level = int.from_bytes(data[7:8], signed=True)
+    return SimmonsPlusStatus(
+        massage_seconds=int.from_bytes(data[3:5], "big"),
+        massage_mode=data[5],
+        leg_level=0 if level == 0 else 1 if level <= 2 else 2 if level <= 4 else 3,
+        program=data[11],
+        program_seconds=int.from_bytes(data[16:18], "big") if len(data) >= 18 else 0,
+        light=data[12] == 1,
     )
 
 

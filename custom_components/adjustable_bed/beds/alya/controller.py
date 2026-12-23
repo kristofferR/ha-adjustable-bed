@@ -12,7 +12,13 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability
 from ...card import CARD_HIDDEN
-from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    admit_frame,
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+    recheck_next_frame,
+)
 from ...const import CONF_CB24_BED_SELECTION, CONF_HAS_MASSAGE, CONF_PROTOCOL_VARIANT
 from ...errors import invalid
 from ...profiles.alya import PROFILES, AlyaProfile
@@ -413,6 +419,7 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
             if cancel.is_set():
                 note_frame_skipped()
                 raise asyncio.CancelledError
+            admit_frame(cancel)
             operation.started = True
             self._record_command_trace(
                 operation.session.write.uuid,
@@ -680,6 +687,7 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
                 note_frame_skipped()
                 return
         op.started = False
+        recheck_next_frame()
         try:
             await self._send(op, frame, cancel)
         finally:

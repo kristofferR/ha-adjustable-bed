@@ -2,7 +2,8 @@
 
 Bedgear 2.0.1 DART_PROTOCOL, L2 Motion 2.0.2 DART_EVIDENCE (A1/A2
 corrections), MoodBase 1.0.5 accepted normal returns, ErgoBed 1.0.3 E15–E24,
-Adjustable Lift Bed 1.0.4 (A54 audit), and VivaSleep 1.0.4 full-contract.
+Adjustable Lift Bed 1.0.4 (A54 audit), VivaSleep 1.0.4 full-contract and
+Dreams by Hollywood 1.0.0 (A439 audit).
 
 For the music pages omitted by the older Bedgear, MoodBase and VivaSleep
 audits, use each app's Controls section in docs/beds/motomotion.md and the
@@ -24,7 +25,15 @@ from scripts.wire_calls import Description, method, set_value, steps
 
 from . import Notify, Recipe, Route
 
-BED_TYPES = ("bedgear", "l2motion", "moodbase", "ergobed", "adjustable_lift_bed", "vivasleep")
+BED_TYPES = (
+    "bedgear",
+    "l2motion",
+    "moodbase",
+    "ergobed",
+    "adjustable_lift_bed",
+    "vivasleep",
+    "hollywood_dreams",
+)
 CHARACTERISTIC = "0000ffe1-0000-1000-8000-00805f9b34fb"
 _REFRESH_ONLY = {"ergobed", "adjustable_lift_bed"}
 _COLOR_FIELDS = {"00315": 0, "00316": 1, "00317": 2}
@@ -37,6 +46,7 @@ _ALARM_EXAMPLES = {
     "ergobed": ((7, 30, 0), (12, 34, 1), (23, 45, 2)),
     "adjustable_lift_bed": ((7, 5, 0), (7, 5, 1), (23, 59, 2)),
     "vivasleep": ((6, 30, 0), (6, 30, 1), (6, 30, 2), (23, 59, 2)),
+    "hollywood_dreams": ((7, 30, 0), (7, 30, 1), (22, 5, 2)),
 }
 _ARROWS = frozenset("KLMNPQpq")
 _MOTION = _ARROWS | frozenset("ORSTUV")
@@ -177,7 +187,9 @@ class Bed:
     def buttons(self) -> str:
         panel = self.panel
         keys = "".join(self.axes.values())
-        if panel == "six_zg":
+        if self.app == "hollywood_dreams" and panel in {"e", "five", "six", "six_zg"}:
+            pass  # This app draws neither a flat nor a zero gravity button here.
+        elif panel == "six_zg":
             keys += "T"
         elif panel != "e" or self.app != "bedgear":
             keys += "O"
@@ -223,7 +235,7 @@ class Bed:
         fields = ["0"] * count
         if count == 75:
             if self.has_alarm:
-                indices = (11, 12, 14) if self.app == "bedgear" else (8, 9, 11)
+                indices = (8, 9, 11)
                 hour, minute, strength = self.alarm
                 for index, value in zip(
                     indices, (f"{hour:02d}", f"{minute:02d}", str(strength)), strict=True
@@ -328,9 +340,6 @@ class Bed:
             self._report(75, notify)
             return
 
-        # MoodBase's 00315–00319 vectors put the value before the opcode.
-        if self.app == "moodbase":
-            first, second = second, first
         value = int(second)
         if first in _COLOR_FIELDS and self.has_rgb and value <= 120:
             self.rgb[_COLOR_FIELDS[first]] = value
@@ -373,11 +382,12 @@ class Bed:
         """Only the specific absence demonstrated by the handset's app route."""
         if (
             name in {"light_color", "lights_on", "lights_off"}
-            and self.app in {"moodbase", "vivasleep", "ergobed", "adjustable_lift_bed"}
+            and self.app
+            in {"moodbase", "vivasleep", "hollywood_dreams", "ergobed", "adjustable_lift_bed"}
             and not self.has_rgb
         ):
             return "The app leaves the RGB picker unavailable for this handset."
-        if self.app not in {"moodbase", "vivasleep"}:
+        if self.app not in {"moodbase", "vivasleep", "hollywood_dreams"}:
             return None
         axis, _, direction = name.rpartition("_")
         if axis in {"feet", "legs", "neck", "lumbar", "tilt"} and direction in {"up", "down"}:
@@ -476,13 +486,15 @@ class Bed:
                 return "The app exposes synchronization settings only on names ending in X."
         if (
             declared
-            and self.app == "vivasleep"
+            and self.app in {"vivasleep", "hollywood_dreams"}
             and not self.has_sync_settings
             and name == "sync:handset_without_mode"
             and error == "ServiceValidationError"
             and detail == "Confirm the synchronization mode change before sending it to the bed."
         ):
-            return "VivaSleep R4 exposes settings only on names ending in X."
+            if self.app == "vivasleep":
+                return "VivaSleep R4 exposes settings only on names ending in X."
+            return "The app exposes synchronization settings only on names ending in X."
         return None
 
 
@@ -539,7 +551,7 @@ def build(route: Route) -> Recipe | None:
     extra: dict[str, Description] = {}
     if (
         bed.has_alarm
-        and (app != "vivasleep" or bed.panel == "zero")
+        and (app not in {"vivasleep", "hollywood_dreams"} or bed.panel == "zero")
         and (app != "adjustable_lift_bed" or bed.has_rgb)
     ):
         for hour, minute, strength in _ALARM_EXAMPLES.get(app, ()):
@@ -584,7 +596,7 @@ def build(route: Route) -> Recipe | None:
                 )
         elif name[13] == "H":
             extra["sync:handset_without_mode"] = _configure("sync_mode", wired=True, confirm=True)
-    if app == "vivasleep":
+    if app in {"vivasleep", "hollywood_dreams"}:
         if bed.has_sync_settings:
             for mode in ("wireless", "wired"):
                 extra[f"sync:confirmed_{mode}"] = method("set_sync_mode", mode, confirmed=True)

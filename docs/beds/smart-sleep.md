@@ -45,7 +45,7 @@ controls.
 | Memory Presets | Two recalls; no save | Two recalls; save for six named presets |
 | Massage | All/off, wave, timer and strength steps | All/off, steps and fixed choices |
 | Lights | Toggle | On/off and toggle; brightness shown, not settable |
-| Alarm / clock | Weekly alarms set with a raw `week_mask`, five wake actions; flexible wake on model 67 | Weekly alarms by weekday or raw mask, nine wake actions with the app's labels |
+| Alarm / clock | Once or on chosen weekdays, five wake actions; flexible wake on model 67 | Once or on chosen weekdays, nine wake actions |
 | Shared settings | Privacy, antisnore, sensitivity, local child mode | Same |
 
 ## Choosing a profile
@@ -257,16 +257,18 @@ Wave cycling uses its own fallback; other catalogs wrap below/above the range.
 P1 alarm fields are week/action/hour/minute, with a trailing flexible-wake
 boolean. That boolean is not a side selector. On model 67, the one model whose
 app shows the toggle, `set_alarm` sets it with `gentle_wake`. P2 has nine wire actions;
-the five `app_*` options preserve the original UI mismatch: its ordinal zero
-wraps to action 9, and ordinals 1 through 4 emit actions 1 through 4.
-The explicit action names address the nine catalog entries directly.
+the five `app_*` rows are what the P2 app page sends for its five labels: the
+label's position instead of its action, so Zero gravity (0, wrapped to 9) wakes
+the bed Flat. `set_alarm` sends the action itself, 1 for Zero gravity.
 
 Both formats carry local wall-clock time. P1 uses year minus 1900, zero-based
 month and Monday-zero weekday. P2 uses year minus 2000, one-based month and
-Monday-one weekday. The action accepts exact byte masks when reproducing an
-app schedule; P2's weekday bit is `2**((isoweekday + 1) % 7)`.
-No-repeat mask 128 is retained for a future scheduled time; a past scheduled
-time replaces it with that date's weekday bit.
+Monday-one weekday.
+
+The alarm's day byte is the same on both formats: Sunday is bit 0, Saturday bit
+6. Bit 7 repeats the chosen days, so Monday to Friday is `BE`. A one-time alarm
+carries the single day it goes off, without bit 7: today, or tomorrow when the
+time has passed.
 
 ### Responses
 
@@ -377,6 +379,3 @@ or separate-side protocol.
 
 Based on OKIN Smart Sleep 2.4.9 (`com.bedding.monitor.sleep_monitor.release`).
 
-Legacy P1 weekly schedules use `week_mask` directly; the P2 weekday conversion
-is not inferred for legacy masks. Supplying P1 `weekdays` without an exact
-mask is rejected before writing.

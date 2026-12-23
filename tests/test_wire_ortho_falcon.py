@@ -149,6 +149,9 @@ def test_app_specific_wire_controls(sid: str, instant: int) -> None:
     frames = [bytes.fromhex(v["expected_bytes"]) for v in vectors[: 22 if falcon else 19]]
     keys = {int.from_bytes(frame[3:7], "little"): frame.hex() for frame in frames}
     assert len(keys) == len(frames) and keys[0] == _ZERO
+    if falcon:
+        # The app can build this wave frame, but no button on its screen sends it.
+        del keys[0x400000]
     assert {op.payload.hex() for op in trace.operations if op.payload[:1] == b"\xe6"} == set(
         keys.values()
     )
@@ -186,10 +189,8 @@ def test_app_specific_wire_controls(sid: str, instant: int) -> None:
         "massage_foot_up": 0x400,
         "massage_foot_down": 0x1000000,
         "after_reconnect:massage": 0x100,
-        ("massage_wave_previous" if falcon else "button:massage_wave"): 0x10000000,
+        "button:massage_wave": 0x10000000,
     }
-    if falcon:
-        singles["massage_wave_next"] = 0x400000
     for command, word in singles.items():
         assert writes.pop(command) == [(0, keys[word])]
     for ending, duration, count, stops in (("expire", 2000, 20, 2), ("stop", 1375, 14, 4)):
@@ -255,11 +256,7 @@ def test_notifications_are_bound_to_delivered_commands(sid: str, instant: int) -
         "massage_mode_step": (next_timer, head, foot, wave),
         "after_reconnect:massage": (0, 0, 0, -1),
     }
-    if app.startswith("ortho_falcon"):
-        levels["massage_wave_next"] = (next_timer, head, foot, wave + 1)
-        levels["massage_wave_previous"] = (next_timer, head, foot, wave)
-    else:
-        levels["button:massage_wave"] = (next_timer, head, foot, wave - 1)
+    levels["button:massage_wave"] = (next_timer, head, foot, wave - 1)
     alarms = {
         "button:falcon_refresh_alarm": _CLEAR,
         "after_reconnect:alarm": _SET[instant],

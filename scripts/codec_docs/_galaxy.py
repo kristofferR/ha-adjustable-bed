@@ -72,14 +72,14 @@ def commands() -> str:
 
 def settings() -> str:
     frames = {
-        **p.queries(codec.record),
-        "snore on": p.snore_switch(True, build=codec.record),
-        "snore count 3": p.snore_config(True, 3, build=codec.record),
-        "snore time 15": p.snore_config(False, 15, build=codec.record),
+        **p.queries(codec.record_20_len),
+        "snore on": p.snore_switch(True, build=codec.record_20_len),
+        "snore count 3": p.snore_config(True, 3, build=codec.record_20_len),
+        "snore time 15": p.snore_config(False, 15, build=codec.record_20_len),
         "repeat slot 1, 07:30, mode 2, Mon/Sun enabled": p.repeat_alarm(
-            1, 7, 30, 2, 131, build=codec.record
+            1, 7, 30, 2, 131, build=codec.record_20_len
         ),
-        "delete slot 3": p.delete_alarm(3, build=codec.record),
+        "delete slot 3": p.delete_alarm(3, build=codec.record_20_len),
         "light 300 seconds": p.light_duration(300),
         "red": codec.rgb(255, 0, 0),
     }

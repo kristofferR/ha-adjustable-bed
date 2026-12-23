@@ -314,7 +314,11 @@ class JunaSleepController(KeesonController):
             await self.query_status()
 
     async def _toggle_light_to(self, on: bool) -> None:
-        if self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is None:
+        if (
+            self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is None
+            and asyncio.get_running_loop().time() < self._next_query
+        ):
+            # The shared path asks with the poll, which is not due yet.
             await self.query_status()
         await super()._toggle_light_to(on)
 

@@ -25,7 +25,8 @@ Diamond Mattress pressure mattresses listed in [Choosing a profile](#choosing-a-
 
 Choose **Auto Pilot 2.0 (Diamond Mattress)** for this app. The older
 [Auto Pilot](smartlife.md#auto-pilot) has its own setup. Match the exact model
-in the app. `IoT-Mattress` means `IoT-MatT`. A longer name with the same
+in the app. The maker's AF-DM05 and AF-DM06 adjustable bases use the separate
+[Diamond Mattress app](richmat.md#diamond-mattress). `IoT-Mattress` means `IoT-MatT`. A longer name with the same
 beginning does not identify a model. Choose **Other** if unsure.
 
 <!-- generated:auto-pilot-2-profiles -->

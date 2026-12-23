@@ -18,6 +18,7 @@ from ...card import CARD_MASSAGE
 from ...codec import keeson as codec
 from ...command_scheduler import (
     CommandContext,
+    admit_frame,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
@@ -236,6 +237,7 @@ class MovitaController(KeesonController):
                 return
             if not self._current(link):
                 raise _SessionChanged("Movita BLE session changed")
+            admit_frame(cancel)
             self._record_command_trace(
                 link.write.uuid, command, response=False, characteristic=link.write
             )

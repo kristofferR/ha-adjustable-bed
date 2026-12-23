@@ -1154,7 +1154,7 @@
     "inputs": {
       "builder": "alarm_list"
     },
-    "expected_bytes": "6e0820050100009c"
+    "expected_bytes": "6e2008050100009c"
   },
   {
     "id": "delete-alarm-1",
@@ -1164,7 +1164,7 @@
       "builder": "alarm_delete",
       "number": 1
     },
-    "expected_bytes": "6e0820050201019f"
+    "expected_bytes": "6e2008050201019f"
   },
   {
     "id": "delete-alarm-7",
@@ -1174,7 +1174,7 @@
       "builder": "alarm_delete",
       "number": 7
     },
-    "expected_bytes": "6e082005020107a5"
+    "expected_bytes": "6e200805020107a5"
   },
   {
     "id": "add-alarm-weekdays",
@@ -1189,7 +1189,7 @@
       "preset": 46,
       "repeat": 249
     },
-    "expected_bytes": "6e0d200501010100071e2ef9ef"
+    "expected_bytes": "6e200d0501010100071e2ef9ef"
   },
   {
     "id": "add-alarm-once-off",
@@ -1204,7 +1204,7 @@
       "preset": 69,
       "repeat": 0
     },
-    "expected_bytes": "6e0d200501010700162d450031"
+    "expected_bytes": "6e200d0501010700162d450031"
   },
   {
     "id": "sync-epoch-positive-zone",
@@ -1215,7 +1215,7 @@
       "epoch_seconds": 1700000000,
       "offset_hours": 1
     },
-    "expected_bytes": "6e0c200802016553f100014f"
+    "expected_bytes": "6e200c0802016553f100014f"
   },
   {
     "id": "sync-epoch-negative-zone",
@@ -1226,7 +1226,7 @@
       "epoch_seconds": 1700000000,
       "offset_hours": -5
     },
-    "expected_bytes": "6e0c200802016553f100fb49"
+    "expected_bytes": "6e200c0802016553f100fb49"
   },
   {
     "id": "sync-calendar",
@@ -1241,7 +1241,7 @@
       "minute": 4,
       "second": 5
     },
-    "expected_bytes": "6e0d20080301360102030405ec"
+    "expected_bytes": "6e200d080301360102030405ec"
   },
   {
     "id": "literal-notify-00",

@@ -14,6 +14,7 @@ from ...alarm import AlarmCapability, AlarmError
 from ...alarm import AlarmRequest as SharedAlarm
 from ...card import CARD_MASSAGE, CARD_UTILITY, CardPlacement, CardRole, CardSection
 from ...codec import richmat as codec
+from ...command_scheduler import recheck_next_frame
 from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError
 from ..entity_specs import (
@@ -133,8 +134,8 @@ CALENDAR_ALARMS: Final = StateKey[dict[int, dict[str, int]]]("ruf_richmat_calend
 CALENDAR_ALARM_COUNT: Final = StateKey[int]("ruf_richmat_calendar_alarm_count")
 
 
-def _mattress_alarm_key(side: str) -> StateKey[str]:
-    return StateKey[str](f"ruf_richmat_mattress_{side}_alarm")
+def _mattress_alarm_key(side: str) -> StateKey[str | None]:
+    return StateKey[str | None](f"ruf_richmat_mattress_{side}_alarm")
 
 
 def _mattress_setting_key(side: str, setting: str) -> StateKey[str | None]:
@@ -292,6 +293,8 @@ class RufRichmatController(RichmatMhController):
                 "lumbar1": "lumbar",
                 "lumbar2": "richmat_mh_lumbar_2",
                 "head_feet": "head_feet",
+                "motor3": "motor_3",
+                "motor4": "motor_4",
                 "motor5": "richmat_mh_motor_5",
                 "motor6": "richmat_mh_motor_6",
                 "pillow_lumbar_both": "richmat_mh_pillow_lumbar",
@@ -1046,6 +1049,7 @@ class RufRichmatController(RichmatMhController):
             request = replace(
                 request, bed=self._calendar_alarms.get(request.slot, {}).get("bed", 0)
             )
+        recheck_next_frame()
         await self.write_command(alarm_frame(request, now))
         if request.family == "calendar":
             await asyncio.sleep(0.3)

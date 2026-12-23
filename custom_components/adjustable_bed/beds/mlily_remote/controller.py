@@ -13,7 +13,12 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.util import dt as dt_util
 
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
+from ...command_scheduler import (
+    admit_frame,
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ...controller_state import StateKey
 from ...profiles.mlily_remote import ACTIONS, PROFILES, SAVE_MS, STARTUP, TICK_S
 from ..base import BedController, require_controller
@@ -190,6 +195,8 @@ class MlilyRemoteController(CasperBaseController):
             if deadline is not None and loop.time() > deadline + 1e-9:
                 note_frame_skipped()
                 return False
+            if not cleanup:
+                admit_frame(cancel)
             self._next_write = loop.time() + TICK_S
             response = "write-without-response" not in link.tx.properties
             self._coordinator.record_command_trace(
@@ -273,7 +280,11 @@ class MlilyRemoteController(CasperBaseController):
             nonlocal attempted
             attempted = True
 
-        try:
+        async def release() -> None:
+            if attempted and self._can_release_link(link):
+                await self._release_link(link, side)
+
+        async with self.releasing(release):
             # First tick is delayed 100 ms. Drop missed ticks rather than backfilling.
             # A supported short hold gets its first tick even if scheduling was late;
             # once sent, its elapsed budget cannot be extended by slow writes.
@@ -288,9 +299,6 @@ class MlilyRemoteController(CasperBaseController):
                 due = max(
                     due + TICK_S, start + (math.floor((loop.time() - start) / TICK_S) + 1) * TICK_S
                 )
-        finally:
-            if attempted and self._can_release_link(link):
-                await self._release_link(link, side)
 
     def _can_release_link(self, link: Link) -> bool:
         return self._link is link and self.client is link.client and link.client.is_connected

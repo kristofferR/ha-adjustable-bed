@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -35,6 +36,7 @@ from custom_components.adjustable_bed.profiles.jiecang import (
     motion_command,
     preset_command,
 )
+from custom_components.adjustable_bed.state_keys import LIGHT_TIMER_OPTION
 from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, _settings
@@ -344,6 +346,66 @@ async def test_clock_request_and_alarm_apply_only_after_live_support_reports(mon
         await controller.async_after_connect(SimpleNamespace())
         await controller.configure_alarm(wake)
         assert wire(client, start) == [(0, vector("alarm-config").hex())]
+
+
+async def test_switching_the_alarm_off_keeps_the_time_set_last():
+    client, _, data, _ = receiver()
+    _, controller = await make_controller(client)
+    changed = AlarmRequest(
+        enabled=True, hour=6, minute=15, weekdays=(1,), wake_action="flat",
+        reference_time=datetime(2026, 12, 1, 7, 45),
+    )
+    with virtual_clock():
+        await admit(controller)
+        report(client, data, "rx-alarm")
+        client.writes.clear()
+        await controller.configure_alarm(changed)
+        await controller.configure_alarm(
+            replace(changed, enabled=False, time_provided=False, hour=0, minute=0)
+        )
+    on, off = (bytes.fromhex(frame) for _, _, frame, _ in client.writes)
+    assert controller._alarm == codec.AlarmState(
+        False, tuple(day == 1 for day in range(7)), 6, 15, "flat", 0, 0
+    )
+    assert [a != b for a, b in zip(on[4:-2], off[4:-2], strict=True)].count(True) == 1
+
+
+async def test_a_light_change_that_stop_interrupts_is_not_written_back():
+    client, _, data, _ = receiver()
+    co, controller = await make_controller(client)
+    with virtual_clock():
+        await admit(controller)
+        report(client, data, "rx-human")
+        report(client, data, "rx-rgb")
+        client.writes.clear()
+        write = client.write_gatt_char
+
+        async def stopped(*args, **kwargs):
+            await write(*args, **kwargs)
+            asyncio.current_task().cancel()
+            change.cancel()
+
+        client.write_gatt_char = stopped
+        change = asyncio.create_task(controller.set_light_color((1, 2, 3)))
+        with pytest.raises(asyncio.CancelledError):
+            await change
+        client.write_gatt_char = write
+        await controller.set_light_level(40)
+    assert client.writes[-1][2].startswith("f1f1520703020128")
+
+
+async def test_a_light_change_hides_a_timer_that_is_not_offered():
+    client, _, data, _ = receiver()
+    co, controller = await make_controller(client)
+    with virtual_clock():
+        await admit(controller)
+        report(client, data, "rx-human")
+        report(client, data, "rx-rgb")
+        controller._rgb = replace(controller._rgb, seconds=45)
+        co.handle_controller_state_updates.reset_mock()
+        await controller.set_light_level(40)
+    updates = [u for call in co.handle_controller_state_updates.call_args_list for u in call.args]
+    assert [u for u in updates if u.key is LIGHT_TIMER_OPTION] == [LIGHT_TIMER_OPTION(None)]
 
 
 async def test_clock_request_during_subscription_is_answered_before_layout(monkeypatch):

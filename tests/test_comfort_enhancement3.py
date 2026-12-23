@@ -896,9 +896,12 @@ async def test_set_alarm_reaches_every_wake_up_program_number(hass, bed):
     c, _, _ = bed
     await c.async_discover_capabilities()
     c.delete_wakeup = AsyncMock()
-    for slot in (0, 99):
+    for slot in (0, 1, 99):
         await call_set_alarm(hass, c, {"enabled": False, "slot": slot})
-    assert [call.args[0] for call in c.delete_wakeup.await_args_list] == [0, 99]
+    assert [call.args[0] for call in c.delete_wakeup.await_args_list] == [0, 1, 99]
+    # Every massage stop overwrites program 0, so a wake-up there would not go off.
+    with pytest.raises(ServiceValidationError, match="slot"):
+        await call_set_alarm(hass, c, {"enabled": True, "time": "07:00", "slot": 0})
 
 
 async def test_massage_end_reaches_the_sensor_platform_as_a_timestamp(bed):

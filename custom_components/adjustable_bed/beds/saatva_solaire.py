@@ -1,4 +1,4 @@
-"""Saatva Solaire one-shot mattress controls over PV20."""
+"""Saatva Solaire and Digital Sleep one-shot mattress controls over PV20."""
 
 from __future__ import annotations
 
@@ -41,6 +41,11 @@ def _press(frame: bytes) -> MotorCommandCallable:
     return press
 
 
+async def _refresh_pressure(controller: BedController) -> None:
+    solaire = require_controller(controller, SolaireController)
+    await solaire.send_control(solaire.pressure_query)
+
+
 async def _require_confirmation(_: BedController) -> None:
     raise invalid("button_confirmation_required")
 
@@ -59,7 +64,7 @@ class SolaireController(PV20Controller):
     def __init__(self, coordinator: AdjustableBedCoordinator, layout: app.SolaireLayout) -> None:
         super().__init__(coordinator, app.SOLAIRE)
         self.layout = layout
-        self._poll = codec.EXTENDED_QUERY
+        self.pressure_query = self._poll = codec.EXTENDED_QUERY
         self._second_memory: tuple[int, ...] | None = None
 
     @property
@@ -98,12 +103,12 @@ class SolaireController(PV20Controller):
                     enforce_confirmation=True, confirmed_press_fn=_press(codec.side_frame(save, selector)),
                     combine_sides=False,
                 ))
-        for key, label, frame in (
-            ("pressure", "Refresh mattress pressure", codec.EXTENDED_QUERY),
-            ("settings", "Refresh automatic fill", codec.STATUS_QUERY),
+        for key, label, refresh in (
+            ("pressure", "Refresh mattress pressure", _refresh_pressure),
+            ("settings", "Refresh automatic fill", _press(codec.STATUS_QUERY)),
         ):
             buttons.append(catalog_button(
-                f"solaire_refresh_{key}", label, _press(frame), kind=Kind.EXTRA,
+                f"solaire_refresh_{key}", label, refresh, kind=Kind.EXTRA,
                 diagnostic=True, inspection=True, combine_sides=False,
             ))
         return unique_buttons(buttons)
@@ -176,15 +181,19 @@ class SolaireController(PV20Controller):
             if frame in codec.AUTO_FILL.values():
                 self._poll = codec.STATUS_QUERY
             elif frame == codec.STATUS_QUERY:
-                self._poll = codec.EXTENDED_QUERY
+                self._poll = self.pressure_query
 
         await self._send(link, frame, self._coordinator.cancel_command, track=track, on_write=select_next_poll)
 
     async def async_refresh_diagnostics(self) -> None:
         await self.send_control(self._poll, track=False)
 
+    def _on_unreadable_status(self) -> None:
+        # A 2618BD pump answers the settings query with readable pressures.
+        self.pressure_query = self._poll = codec.STATUS_QUERY
+
     def on_disconnect(self) -> None:
-        self._poll = codec.EXTENDED_QUERY
+        self.pressure_query = self._poll = codec.EXTENDED_QUERY
         super().on_disconnect()
 
 

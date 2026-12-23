@@ -55,6 +55,7 @@ if TYPE_CHECKING:
     from .ergomotion_app import ErgomotionAppController as ErgomotionAppController
     from .eshine.controller import EshineController as EshineController
     from .eshine_okin.controller import EshineOkinController as EshineOkinController
+    from .flexispot.bevmarks import BevmarksController as BevmarksController
     from .flexispot.ghostbed import GhostBedController as GhostBedController
     from .fsm_relax.controller import FsmRelaxController as FsmRelaxController
     from .furnimove.controller import FurniMoveController as FurniMoveController
@@ -108,6 +109,7 @@ if TYPE_CHECKING:
     from .logicdata.air_pump import LogicdataAirPumpController as LogicdataAirPumpController
     from .logicdata.app import LogicdataAppController as LogicdataAppController
     from .logicdata.controller import LogicdataController as LogicdataController
+    from .lotus_slimflex import LotusSlimflexController as LotusSlimflexController
     from .luniosmart.controller import LunioSmartController as LunioSmartController
     from .majestichome.controller import MajesticHomeController as MajesticHomeController
     from .malouf.app import MaloufAppController as MaloufAppController
@@ -210,6 +212,7 @@ if TYPE_CHECKING:
 _EXPORT_MODULES = {
     "ArConnectController": "ar_connect.native",
     "IntellibedController": "intellibed.controller",
+    "BevmarksController": "flexispot.bevmarks",
     "GhostBedController": "flexispot.ghostbed",
     "InstantComfortBase": "instant_comfort.controller",
     "SuperiorSleepController": "superior_sleep.controller",
@@ -257,6 +260,7 @@ _EXPORT_MODULES = {
     'ErgoBQController': 'ergobq.controller',
     'ErgoSlimController': 'ergo_slim',
     'TempurAUController': 'tempur_au',
+    "LotusSlimflexController": "lotus_slimflex",
     "CasperBaseController": "casper_base.controller",
     "HushBaseController": "hush_base.controller",
     "SilkSnowController": "casper_base.silksnow",
@@ -404,6 +408,7 @@ _EXPORT_MODULES = {
 
 __all__ = [
     "ArConnectController",
+    "BevmarksController",
     "GhostBedController",
     "InstantComfortBase",
     "DoubleSleepController",
@@ -419,6 +424,7 @@ __all__ = [
     'ErgoBQController',
     'ErgoSlimController',
     'TempurAUController',
+    "LotusSlimflexController",
 
     # Base class
     "BedController",

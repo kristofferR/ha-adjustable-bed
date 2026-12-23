@@ -26,6 +26,7 @@ from custom_components.adjustable_bed.beds.leggett.lp_legacy_profiles import (
 )
 from custom_components.adjustable_bed.beds.luniosmart.discovery import ALIASES as LUNIO_ALIASES
 from custom_components.adjustable_bed.beds.luuna import controller as luuna_bed
+from custom_components.adjustable_bed.beds.richmat.labels import FAN_KEYS
 from custom_components.adjustable_bed.beds.richmat_classic import dynasty as dynasty_frames
 from custom_components.adjustable_bed.beds.richmat_classic import protocol as classic_frames
 from custom_components.adjustable_bed.beds.richmat_classic import (
@@ -50,6 +51,7 @@ from custom_components.adjustable_bed.codec import richmat as richmat_codec
 from custom_components.adjustable_bed.profiles import (
     aeroflex,
     aeroflex_bed,
+    diamond_mattress,
     dreamsense,
     lp_control,
     mlily_classic,
@@ -84,14 +86,21 @@ from scripts.codec_docs import (
     _motionflex,
     _muuegm,
     _okimiki,
+    _richmat_early,
     _richmat_legacy,
     _richmat_mh_apps,
+    _richmat_brand_apps,
+    _richmat_remote_apps,
+    _fafacasa,
+    _richmat_page_apps,
+    _rmbed,
     _sleepfunction,
     _tss_remote,
 )
 from scripts.codec_docs._awmotion import BLOCKS as AWMOTION_BLOCKS
 from scripts.codec_docs._bedsmart import BLOCKS as BEDSMART_BLOCKS
 from scripts.codec_docs._common import Block, _block, _hex, _table
+from scripts.codec_docs._diamond_mattress import BLOCKS as DIAMOND_MATTRESS_BLOCKS
 from scripts.codec_docs._dreamsense import BLOCKS as DREAMSENSE_BLOCKS
 from scripts.codec_docs._innova_control import render as render_innova_control
 from scripts.codec_docs._likimio import BLOCKS as LIKIMIO_BLOCKS
@@ -122,6 +131,10 @@ _RICHMAT_NAMES = {
     "bedtech": "BedTech legacy",
     **{p.key: f"Saatva {saatva.CHOICES[key]}" for key, p in saatva.PROFILES.items()},
     **{
+        p.key: f"Diamond Mattress {key.upper().replace('_', '-')}"
+        for key, p in diamond_mattress.PROFILES.items()
+    },
+    **{
         profile.key: f"BedTech app {model.upper()}"
         for model, profile in richmat_profiles.BEDTECH_APP_PROFILES.items()
     },
@@ -146,7 +159,8 @@ _RICHMAT_NAMES = {
             (
                 *("Revive Control", "Best Mattress", "Blvd Home", "HARMONY", "Posh+ Lavish", "Idealbed", "Thomas Cole Sleep"),
                 *("RUF Betten", "W.Silver", "AMERICANSTAR", "Bailey", "TX"),
-                *("Nisco", "MLILY Supreme", "Bed Tech", "DoctorSleep"),
+                *("Nisco", "MLILY Supreme", "Bed Tech", "DoctorSleep", "RMBed", "RMSmart Bed"),
+                "花花卡莎",
             ),
             strict=True,
         )
@@ -160,6 +174,7 @@ _FIXED_ROUTES = (
     *richmat_profiles.RICHMAT.values(),
     richmat_profiles.BEDTECH,
     *saatva.PROFILES.values(),
+    *diamond_mattress.PROFILES.values(),
     *richmat_profiles.BEDTECH_APP_PROFILES.values(),
     richmat_profiles.LEGGETT_WILINKE,
     lp_control.profile("pillow_head_lumbar_feet", massage=True, light=True),
@@ -236,6 +251,10 @@ def bed_types() -> dict[str, tuple[str, ...]]:
         "afeg302": ("super_colchones",),
         "afeg350": ("super_colchones",),
         **{p.key: ("saatva",) for p in saatva.PROFILES.values()},
+        **{
+            p.key: (_const.BED_TYPE_DIAMOND_MATTRESS,)
+            for p in diamond_mattress.PROFILES.values()
+        },
         "luniosmart": (_const.BED_TYPE_LUNIOSMART,),
         **{key: (profile.app,) for key, profile in legacy_profiles().items()},
         **{
@@ -361,6 +380,8 @@ def render_richmat_profiles() -> str:
             ("MLILY 1.0.3", "`mlily_classic`",
              ", ".join(key.upper() for key in richmat_profiles.CLASSIC_TRANSPORTS),
              "explicit remote layout", "renewable lease"),
+            ("Early remote apps", "`richmat_classic_apps`", "third service, by position",
+             "per-layout keys", "renewable lease"),
             *(
                 (
                     _RICHMAT_NAMES[key],
@@ -520,6 +541,23 @@ def render_richmat_memory() -> str:
         ),
         "The Richmat remote code decides how many slots appear (up to three); "
         "recall and save accept every listed slot.",
+    )
+
+
+def render_richmat_fans() -> str:
+    route = richmat_profiles.RICHMAT["wilinke"]
+    keys: dict[tuple[str, int], list[str]] = {}
+    for remote, names in FAN_KEYS.items():
+        for code, name in names.items():
+            keys.setdefault((name, code), []).append(remote)
+    return _block(
+        _table(
+            ("Key", "Nordic", "Framed", "Remotes"),
+            (
+                (name, f"`{code:02X}`", _hex(route.frame(code)), ", ".join(remotes))
+                for (name, code), remotes in sorted(keys.items())
+            ),
+        )
     )
 
 
@@ -1652,6 +1690,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "richmat-framing", render_richmat_framing),
     (GUIDE, "richmat-commands", render_richmat_commands),
     (GUIDE, "richmat-memory", render_richmat_memory),
+    (GUIDE, "richmat-fans", render_richmat_fans),
     (GUIDE, "richmat-ggrm", render_richmat_ggrm),
     (GUIDE, "richmat-lights", render_richmat_lights),
     (GUIDE, "richmat-functions", render_richmat_functions),
@@ -1682,6 +1721,8 @@ BLOCKS += THRIVESLEEP_BLOCKS
 BLOCKS += _galaxy.BLOCKS
 BLOCKS += _okimiki.BLOCKS
 BLOCKS += _richmat_mh_apps.BLOCKS
+BLOCKS += _richmat_remote_apps.BLOCKS
+BLOCKS += _richmat_brand_apps.BLOCKS
 
 
 def render_ruf_richmat_legacy_command_modes() -> str:
@@ -1967,11 +2008,11 @@ def render_majestichome() -> str:
                 ("Exit limit", _hex(codec.function(0, action="deviceFunctionItemExitLimit"))),
                 ("Clock query", _hex(codec.function(1, action="deviceFunctionItemCheckClock"))),
                 ("STOP", _hex(codec.function(majestic.STOP))),
-                ("Alarm list", _hex(codec.record(5, 1, 0, (0,)))),
-                ("Delete alarm 1", _hex(codec.record(5, 2, 1, (1,)))),
+                ("Alarm list", _hex(codec.record_20_len(5, 1, 0, (0,)))),
+                ("Delete alarm 1", _hex(codec.record_20_len(5, 2, 1, (1,)))),
                 (
                     "Alarm 1, memory 1, 07:30 weekdays enabled",
-                    _hex(codec.record(5, 1, 1, (1, 0, 7, 30, 46, 249))),
+                    _hex(codec.record_20_len(5, 1, 1, (1, 0, 7, 30, 46, 249))),
                 ),
             ),
         ),
@@ -2081,8 +2122,12 @@ BLOCKS.append((GUIDE, "mlily-remote-commands", render_mlily_remote))
 BLOCKS += _sleepfunction.BLOCKS
 
 BLOCKS += _bedtech_classic.BLOCKS
+BLOCKS += _rmbed.BLOCKS
+BLOCKS += _fafacasa.BLOCKS
+BLOCKS += _richmat_page_apps.BLOCKS
 BLOCKS += _dreamlab.BLOCKS
 BLOCKS += _tss_remote.BLOCKS
+BLOCKS += _richmat_early.BLOCKS
 
 
 BLOCKS += LP2_BLOCKS
@@ -2210,7 +2255,7 @@ def render_baseremote() -> str:
                 continue
             resource = (c.resource_keys.get("press_long") if c.excluded_short else c.resource_keys.get("press_short") or c.resource_keys.get("press_short_old") or c.resource_keys.get("press_long")) or ""
             key = (
-                "Set" if resource == "@string/k_set_old" else resource_label(resource.removeprefix("@string/")),
+                resource_label(resource.removeprefix("@string/")),
                 short or "", old or "", long or "", c.status, c.threshold_ms,
             )
             commands.setdefault(key, []).append(layout)
@@ -2409,6 +2454,7 @@ def render_atlas_lift() -> str:
 
 
 BLOCKS.append((GUIDE, "atlas-lift", render_atlas_lift))
+BLOCKS.extend(DIAMOND_MATTRESS_BLOCKS)
 
 
 def render_jerome_adjustable_models() -> str:
@@ -2557,9 +2603,6 @@ def render_mlily0() -> str:
         )),
         _table(("Setting", "Frames"), (
             ("300 minutes, memory 1", " / ".join(_hex(b) for b in codec.countdown(300, 0x2E))),
-            ("Reapply saved memory 2, 300 minutes", " / ".join(
-                _hex(b) for b in codec.countdown(300, mlily156.ALARM_PRESETS["memory_2"][1])
-            )),
             ("Cancel", " / ".join(_hex(b) for b in codec.countdown(0, 0))),
             ("Once", _hex(codec.frame(codec.BED, 0x14, 0, 0xFE))),
             ("Daily", _hex(codec.frame(codec.BED, 0x14, 1, 0xFE))),
@@ -2756,7 +2799,7 @@ def render_silksnow_commands() -> str:
 
 def render_silksnow_settings() -> str:
     rows = [(action, _hex(codec.function(code, action=action))) for action, code in (("deviceFunctionItemExitLimit", 0), ("deviceFunctionItemCheckClock", 1), ("deviceFunctionItemCheckLight", 1), ("deviceFunctionItemCheckMusic", 1))]
-    rows += [("RGB power on", _hex(codec.record(4, 4, 1, (0, 1)))), ("RGB power off", _hex(codec.record(4, 4, 1, (0, 0)))), ("RGB color 18, 52, 86", _hex(codec.record(4, 1, 1, (0, 18, 52, 86)))), ("RGB timer 300 minutes", _hex(codec.record(4, 2, 1, (0, 1, 44)))), ("RGB scroll", _hex(codec.record(4, 5, 1, (0, 2, 4)))), ("RGB cycling", _hex(codec.record(4, 5, 1, (0, 1, 3)))), ("RGB breathe", _hex(codec.record(4, 6, 1, (0,)))), ("White color 18, 52, 86 (one write)", _hex(codec.rgb(18, 52, 86))), ("White timer 300 seconds", _hex(codec.light_timer(1, 44))), ("White always on", _hex(codec.light_timer(255, 255))), ("Cancel legacy clock, low then high", "; ".join(_hex(frame) for frame in codec.countdown(0, 0))), ("List repeating alarms", _hex(codec.record(5, 1, 0, (0,)))), ("Delete alarm 1", _hex(codec.record(5, 2, 1, (1,)))), ("Local calendar example", _hex(codec.calendar(datetime(2026, 11, 27, 8, 30, 15))))]
+    rows += [("RGB power on", _hex(codec.record_20_len(4, 4, 1, (0, 1)))), ("RGB power off", _hex(codec.record_20_len(4, 4, 1, (0, 0)))), ("RGB color 18, 52, 86", _hex(codec.record_20_len(4, 1, 1, (0, 18, 52, 86)))), ("RGB timer 300 minutes", _hex(codec.record_20_len(4, 2, 1, (0, 1, 44)))), ("RGB scroll", _hex(codec.record_20_len(4, 5, 1, (0, 2, 4)))), ("RGB cycling", _hex(codec.record_20_len(4, 5, 1, (0, 1, 3)))), ("RGB breathe", _hex(codec.record_20_len(4, 6, 1, (0,)))), ("White color 18, 52, 86 (one write)", _hex(codec.rgb(18, 52, 86))), ("White timer 300 seconds", _hex(codec.light_timer(1, 44))), ("White always on", _hex(codec.light_timer(255, 255))), ("Cancel legacy clock, low then high", "; ".join(_hex(frame) for frame in codec.countdown(0, 0))), ("List repeating alarms", _hex(codec.record_20_len(5, 1, 0, (0,)))), ("Delete alarm 1", _hex(codec.record_20_len(5, 2, 1, (1,)))), ("Local calendar example", _hex(codec.calendar(datetime(2026, 11, 27, 8, 30, 15))))]
     rows += [
         (
             "Set legacy alarm to zero gravity in 300 minutes, low then high",
@@ -2766,7 +2809,7 @@ def render_silksnow_settings() -> str:
         ),
         (
             "Set repeating alarm 1 to zero gravity at 07:30 on Monday and Sunday",
-            _hex(codec.record(
+            _hex(codec.record_20_len(
                 5, 1, 1, (1, 0, 7, 30, silksnow.PROFILES["nisconup300"].alarm_actions["zero_g"], 0x83)
             )),
         ),

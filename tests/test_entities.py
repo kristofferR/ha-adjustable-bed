@@ -1708,13 +1708,13 @@ class TestButtonEntities:
             is None
         )
 
-    async def test_kaidi_entities_expose_book_leisure_direct_position_and_filtered_massage(
+    async def test_kaidi_entities_expose_book_leisure_and_filtered_massage(
         self,
         hass: HomeAssistant,
         mock_coordinator_connected,
         enable_custom_integrations,
     ):
-        """Kaidi should expose the newly wired presets, direct-position controls, and clean light/massage entities."""
+        """Kaidi should expose the newly wired presets and clean light/massage entities."""
         entry = MockConfigEntry(
             domain=DOMAIN,
             title="Kaidi Feature Bed",
@@ -1757,14 +1757,12 @@ class TestButtonEntities:
             registry.async_get_entity_id("button", DOMAIN, "AA:BB:CC:DD:EE:40_toggle_light") is None
         )
 
-        assert (
-            registry.async_get_entity_id("number", DOMAIN, "AA:BB:CC:DD:EE:40_back_position")
-            is not None
-        )
-        assert (
-            registry.async_get_entity_id("number", DOMAIN, "AA:BB:CC:DD:EE:40_legs_position")
-            is not None
-        )
+        for key, offered in (
+            ("massage_head_intensity", True), ("massage_foot_intensity", True),
+            ("back_position", False), ("legs_position", False),
+        ):
+            entity_id = registry.async_get_entity_id("number", DOMAIN, f"AA:BB:CC:DD:EE:40_{key}")
+            assert (entity_id is not None) is offered, key
         assert registry.async_get_entity_id("cover", DOMAIN, "AA:BB:CC:DD:EE:40_lumbar") is not None
         assert (
             registry.async_get_entity_id("number", DOMAIN, "AA:BB:CC:DD:EE:40_head_position")

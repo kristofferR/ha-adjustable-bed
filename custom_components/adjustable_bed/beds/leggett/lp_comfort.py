@@ -543,7 +543,7 @@ class LPComfortController(BedController):
         self._has_secondary = bool(data[11] & 0x80)
         flags = lp_comfort_light_flags(data[6])
         self._control_locked = bool(data[12] & 0x80)
-        mode_code, speed_code = data[0] >> 4, data[0] & 0x0F
+        speed_code, mode_code = data[0] >> 4, data[0] & 0x0F
         mode = next((key for key in self._catalog.modes if profile.MASSAGE_MODES[key] == mode_code), None)
         speed = next((key for key, code in profile.WAVE_SPEEDS.items() if code == speed_code), None)
         updates = [

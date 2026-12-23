@@ -25,7 +25,10 @@ _AUTO = ("revive", "idealbed", "best_mattress", "blvd_home", "harmony")
 _CATALOG = ("mlily_supreme", "nisco")
 BED_TYPES = (
     "doctor_sleep",
+    "fafacasa",
     "posh_lavish",
+    "rmbed",
+    "rm_smart_bed",
     *(f"richmat_{app}" for app in (*_AUTO, *_CATALOG, "thomas", "sleep_receiver")),
 )
 _N1 = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
@@ -879,6 +882,14 @@ def build(route: Route) -> Recipe | None:
         from . import _doctor_sleep
 
         return _doctor_sleep.build(route)
+    if route.bed_type == "fafacasa":
+        from . import _fafacasa
+
+        return _fafacasa.build(route)
+    if route.bed_type in ("rmbed", "rm_smart_bed"):
+        from . import _rmbed
+
+        return _rmbed.build(route)
     if route.bed_type not in BED_TYPES:
         return None
     app = route.bed_type.removeprefix("richmat_")

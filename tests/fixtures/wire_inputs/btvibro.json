@@ -1,0 +1,25 @@
+{
+  "layouts": {
+    "btvibro": {"services": {"0000180a-0000-1000-8000-00805f9b34fb": ["00002a29-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"00002a29-0000-1000-8000-00805f9b34fb": ["read"], "0000ffe1-0000-1000-8000-00805f9b34fb": ["read", "write-without-response", "notify"]}},
+    "btvibro:other_first": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fff1-0000-1000-8000-00805f9b34fb": ["read", "write", "notify"], "0000fff2-0000-1000-8000-00805f9b34fb": ["write-without-response"], "0000ffe1-0000-1000-8000-00805f9b34fb": ["write", "notify"]}}
+  },
+  "scenarios": {
+    "btvibro": {"bed_type": "btvibro", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:keiko": {"bed_type": "btvibro", "protocol_variant": "keiko", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:kenko": {"bed_type": "btvibro", "protocol_variant": "kenko", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:perfect_spine": {"bed_type": "btvibro", "protocol_variant": "perfect_spine", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:sol": {"bed_type": "btvibro", "protocol_variant": "sol", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:vida_saude": {"bed_type": "btvibro", "protocol_variant": "vida_saude", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:olpe": {"bed_type": "btvibro", "protocol_variant": "olpe", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:beaumont": {"bed_type": "btvibro", "protocol_variant": "beaumont", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:eko7": {"bed_type": "btvibro", "protocol_variant": "eko7", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:relaxtek": {"bed_type": "btvibro", "protocol_variant": "relaxtek", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:maca_desejo": {"bed_type": "btvibro", "protocol_variant": "maca_desejo", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:ciclo_do_sono": {"bed_type": "btvibro", "protocol_variant": "ciclo_do_sono", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:revigore": {"bed_type": "btvibro", "protocol_variant": "revigore", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:mills": {"bed_type": "btvibro", "protocol_variant": "mills", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:photon": {"bed_type": "btvibro", "protocol_variant": "photon", "layout_id": "btvibro", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:sol:other_first": {"bed_type": "btvibro", "protocol_variant": "sol", "layout_id": "btvibro:other_first", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "btvibro:mills:other_first": {"bed_type": "btvibro", "protocol_variant": "mills", "layout_id": "btvibro:other_first", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"]}
+  }
+}
