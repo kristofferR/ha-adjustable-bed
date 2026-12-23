@@ -4589,8 +4589,9 @@ sender uses only the first selected operand byte. Legacy short operands can
 differ from current ones. All five shipped constructors leave the legacy long
 getter null, and the integration does not use that ignored XML attribute.
 `GVRM` foot selection reaches that null getter, so it cannot invent a movement
-packet. Raw SelectView armed-save DOWN has no handler; it does not become a
-working save by copying another profile's bytes.
+packet. On RAW the apps keep the armed SelectView save (GXRM, JDRM, JFRM, JGRM) in
+the release branch, which their touch code never reaches, so an armed press saves
+nothing there. HA sends that branch's long operand on the press.
 
 ##### Resource-selected controls
 
@@ -5708,6 +5709,11 @@ See [Catalog app timing](#catalog-app-timing).
   short-and-long gestures do not acquire an invented release frame. Releasing a
   short-and-long card control before the long threshold sends its short action;
   explicit STOP and aborted operations do not.
+- A preset's three-second press saves it and is its **Save …** button. HCRM, OMRM,
+  VXRM, MMRM and R2RM list the save as a second control under the preset's name, and
+  FIRM and FRRM save Reading and Deep sleep on a tap and recall them on a long
+  press. Each button sends what its name says, on Galaxy, MLILY Control, RMControl
+  and Dorsal too.
 - A renewable hold (`hold_control` with `hold_owner` and `hold_generation`,
   which the card uses for press-and-hold) is offered only on controls whose
   effective gesture is a sustained press. It keeps the sustained refresh while
@@ -23082,7 +23088,9 @@ checked on the live link.
 | Saved project | Layout-specific movement, presets and memory | Some layouts add levels, timers, massage, fans, vibration, air, the base's music player or other accessories |
 | Roomi | Head, foot, lumbar, pillow, flat, zero gravity, anti-snore, read, relax and memory 1–2 | Under-bed light, massage pattern, head and foot intensity steps and 10-, 20- and 30-minute timers |
 
-The Save controls send the preset’s alternate command once, on confirmation.
+The Save controls send the preset’s alternate command once, on confirmation. The
+memory slots recall only with a recall key: HCRM, OMRM, VXRM, MMRM, R2RM and R5RN
+also list the save key under the memory's name.
 Music keys drive the speaker built into the base: volume, play or pause, next
 and previous track, its Bluetooth input, music mode, song and music off, as
 each layout offers them. They are utility buttons, disabled until enabled.
