@@ -502,8 +502,8 @@ Command bytes below are wrapped by the Protocol 108 packet builder.
 The app's four wave buttons send patterns 1 to 4, and tapping the active one
 or Stop sends Stop Massage, so the wave select's Off stops head and foot
 massage too. The packet builder appends the decimal integer to the text `4`,
-then applies the source checksum and complete-hex-pair decoder. It does not
-clamp or cycle the value, which the massage mode step button relies on.
+then applies the source checksum and complete-hex-pair decoder. The massage
+mode button steps through patterns 1 to 4 and then starts again at 1.
 
 ### Protocol 110 and STK
 
