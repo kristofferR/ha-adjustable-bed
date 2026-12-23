@@ -171,15 +171,15 @@ class Request:
         if op == "single":
             assert self.when is not None
             return p.countdown(
-                p.countdown_minutes(dt_util.now(), self.when), CONTROLS["lounge"].opcode
+                p.single_alarm_minutes(dt_util.now(), self.when), CONTROLS["lounge"].opcode
             )
         if op == "cancel_single":
             return p.countdown(0, 0)
         if op == "alarms":
-            return (codec.record(5, 1, 0, (0,)),)
+            return (codec.record_20_len(5, 1, 0, (0,)),)
         if op == "delete":
             assert self.alarm_id is not None
-            return (codec.record(5, 2, 1, (self.alarm_id,)),)
+            return (codec.record_20_len(5, 2, 1, (self.alarm_id,)),)
         if op == "enable":
             assert self.record is not None and self.enabled is not None
             return (

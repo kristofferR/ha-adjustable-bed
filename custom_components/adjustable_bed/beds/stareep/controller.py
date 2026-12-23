@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import sys
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
@@ -15,10 +16,10 @@ from bleak.exc import BleakError
 from homeassistant.const import PERCENTAGE, UnitOfTime
 from homeassistant.util import dt as dt_util
 
-from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
-from ..card import CARD_CLIMATE, CARD_MASSAGE
-from ..codec import stareep_mi as codec
-from ..command_scheduler import (
+from ...alarm import AlarmCapability, AlarmRequest
+from ...card import CARD_CLIMATE, CARD_MASSAGE
+from ...codec import stareep_mi as codec
+from ...command_scheduler import (
     CommandOutcome,
     Delivery,
     capture_caller_cancellation,
@@ -27,13 +28,14 @@ from ..command_scheduler import (
     note_frame_skipped,
     note_write_not_counted,
 )
-from ..const import CONF_STAREEP_APP_PROFILE, CONF_STAREEP_RECEIVER
-from ..controller_state import StateKey, StateUpdate
-from ..errors import BedNotConnectedError, bluetooth_errors_translated, invalid
-from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
-from ..profiles import stareep as app
-from ..profiles import stareep_106 as app106
-from ..state_keys import (
+from ...const import BED_TYPE_STAREEP, CONF_STAREEP_APP_PROFILE, CONF_STAREEP_RECEIVER
+from ...controller_state import StateKey, StateUpdate
+from ...errors import BedNotConnectedError, bluetooth_errors_translated, invalid
+from ...execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
+from ...profiles import stareep as app
+from ...profiles import stareep_106 as app106
+from ...profiles import stareep_s3 as s3
+from ...state_keys import (
     AUTOMATIC_LIGHT,
     LIGHT_LEVEL,
     LIGHT_TIMER_OPTION,
@@ -42,10 +44,10 @@ from ..state_keys import (
     massage_active,
     massage_intensity,
 )
-from .base import BedController, require_controller
-from .bluez_write import native_bluez_backend, write_bluez_with_admission
-from .catalog_buttons import Kind, catalog_button
-from .entity_specs import (
+from ..base import BedController, require_controller
+from ..bluez_write import native_bluez_backend, write_bluez_with_admission
+from ..catalog_buttons import Kind, catalog_button
+from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
@@ -62,15 +64,19 @@ if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
-    from ..coordinator import AdjustableBedCoordinator
-    from .builder import BuildContext
-    from .lifecycle import ControllerSession
+    from ...coordinator import AdjustableBedCoordinator
+    from ..builder import BuildContext
+    from ..lifecycle import ControllerSession
+
+_LOGGER = logging.getLogger(__name__)
 
 _CCCD: Final = "00002902-0000-1000-8000-00805f9b34fb"
 _FI_WIFI_SERVICE: Final = "00000001-0000-1000-8000-00805f9b34fb"
 _WRITE_TIMEOUT: Final = 1.0
 _BASE_TIMEOUT: Final = 3.0
 _MOTORS: Final = ("back", "legs")
+# STOP frames per address that no link has taken yet. A new link sends them first.
+_OWED_STOPS: Final[dict[str, set[bytes]]] = {}
 _MI_PRESETS: Final = frozenset(
     codec.recall(preset) for preset in (codec.Preset.FLAT, codec.Preset.ZERO_G, codec.Preset.CRADLE_SLEEP)
 )
@@ -221,9 +227,14 @@ async def _qualify(
     variant: str,
     raw_notify: Callable[[str, bytes], None] | None = None,
     mi_notify: Callable[[codec.Elements], None] | None = None,
+    stop_first: Callable[[], Awaitable[None]] | None = None,
     query_delay_ms: int = 0,
 ) -> None:
-    """Subscribe to the selected link and check the selected MI role."""
+    """Subscribe to the selected link and check the selected MI role.
+
+    An S3 mattress also works on a frame without motors, which then says so or
+    only reports the mattress.
+    """
     mi = variant.startswith("mi")
     thermal = variant == app.THERMAL_MODEL
     query = codec.THERMAL_QUERY if thermal else codec.BASE_QUERY
@@ -240,6 +251,8 @@ async def _qualify(
             link.acquired_write_capacity = backend.mtu_size - 3
     if mi:
         link.require_capacity(query)
+    mattress = variant in s3.MODELS
+    mattress_reported = False
     received = asyncio.Event()
     notifications: codec.Notifications | None = None
 
@@ -248,6 +261,7 @@ async def _qualify(
         notifications = codec.Notifications()
 
     def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+        nonlocal mattress_reported
         if sender is not link.notify or not is_current():
             return
         raw = bytes(data)
@@ -265,6 +279,8 @@ async def _qualify(
                 elif (present := codec.base_state(elements)) is not None:
                     link.base_present = present
                     received.set()
+                elif any(op in s3.MATTRESS_REPORTS for op, _ in elements):
+                    mattress_reported = True
                 if mi_notify is not None:
                     mi_notify(elements)
 
@@ -276,6 +292,8 @@ async def _qualify(
     await asyncio.sleep(app.NOTIFY_SETTLE_MS / 1000)
     if not is_current():
         raise BedNotConnectedError("stareep_gatt")
+    if stop_first is not None:
+        await stop_first()
     if not mi:
         # The stretch frames and massage query share the longest FI width.
         link.require_capacity(app.FI_MASSAGE_QUERY)
@@ -288,8 +306,9 @@ async def _qualify(
             await poll(open_reply_window)
             await received.wait()
     except TimeoutError as err:
-        raise BedNotConnectedError(role_error) from err
-    if not is_current() or not link.base_present:
+        if not (mattress and mattress_reported):
+            raise BedNotConnectedError(role_error) from err
+    if not is_current() or not (link.base_present or mattress):
         raise BedNotConnectedError(role_error)
     link.ready = True
 
@@ -300,8 +319,11 @@ async def probe_receiver(
     variant: str | None,
     *,
     version_106: bool = False,
-) -> None:
-    """Check the live GATT roles and send the selected MI read-only poll."""
+) -> bool:
+    """Check the live GATT roles and send the selected MI read-only poll.
+
+    Returns whether the bed has motors.
+    """
     if variant is None or variant not in app.CHOICES:
         raise BedNotConnectedError("stareep_model")
     link = _bind(client, address)
@@ -320,6 +342,7 @@ async def probe_receiver(
         link, link.is_current, poll, variant=variant,
         query_delay_ms=app106.MI_QUERY_DELAY_MS if version_106 and variant != app.THERMAL_MODEL else 0,
     )
+    return link.base_present
 
 
 class StareepController(BedController):
@@ -331,6 +354,8 @@ class StareepController(BedController):
         super().__init__(coordinator)
         self._variant = variant
         self._thermal = variant == app.THERMAL_MODEL
+        # Whether this bed has motors at all.
+        self._moves = not self._thermal
         self._version_106 = version_106 and not self._thermal
         self._mi = variant.startswith("mi")
         self._motors = (*_MOTORS, "head", "waist") if variant in app.FI_EXTRA_MOTORS else _MOTORS
@@ -347,6 +372,11 @@ class StareepController(BedController):
     def _fi(self) -> bool:
         # 1.0.6 and 1.1.0 ship the same FI module, so both app choices drive FI alike.
         return not self._mi
+
+    @property
+    def _reports_sleep(self) -> bool:
+        """Whether notifications can hold a sleeper's rates, which are never logged."""
+        return False
 
     @property
     def _mi30_lullaby(self) -> bool:
@@ -421,19 +451,19 @@ class StareepController(BedController):
 
     @property
     def supports_stop_all(self) -> bool:
-        return not self._thermal
+        return self._moves
 
     @property
     def supports_preset_flat(self) -> bool:
-        return not self._thermal
+        return self._moves
 
     @property
     def supports_preset_zero_g(self) -> bool:
-        return not self._thermal
+        return self._moves
 
     @property
     def supports_preset_tv(self) -> bool:
-        return not self._thermal
+        return self._moves
 
     @property
     def supports_preset_anti_snore(self) -> bool:
@@ -441,11 +471,11 @@ class StareepController(BedController):
 
     @property
     def execution(self) -> ExecutionCapabilities:
-        return ExecutionCapabilities() if self._thermal else ExecutionCapabilities(hold="latched")
+        return ExecutionCapabilities(hold="latched") if self._moves else ExecutionCapabilities()
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        if self._thermal:
+        if not self._moves:
             return ()
         return tuple(
             f"{motor}_{direction}" for motor in self._motors for direction in ("up", "down")
@@ -483,7 +513,7 @@ class StareepController(BedController):
             )
 
         def receive(uuid: str, data: bytes) -> None:
-            self.forward_raw_notification(uuid, data)
+            self.forward_raw_notification(uuid, data, log_payload=not self._reports_sleep)
             if not self._mi and link.ready:
                 self._receive_fi(link, data)
 
@@ -495,6 +525,7 @@ class StareepController(BedController):
                 variant=self._variant,
                 raw_notify=receive,
                 mi_notify=lambda elements: self._receive_mi(link, elements),
+                stop_first=lambda: self._send_owed_stops(link),
                 query_delay_ms=app106.MI_QUERY_DELAY_MS if self._version_106 else 0,
             )
             self._arm_mi_watchdog(link)
@@ -696,7 +727,9 @@ class StareepController(BedController):
         validate: Callable[[], None] | None = None,
         release: bool = False,
         probe: bool = False,
+        moves: bool = True,
     ) -> None:
+        """Write one frame on this link. ``moves`` is False for one that needs no motors."""
         context = current_command_context() if not release and not probe else None
         caller_cancelling = capture_caller_cancellation()
 
@@ -704,7 +737,7 @@ class StareepController(BedController):
             if not self._is_current(link):
                 note_frame_skipped()
                 raise BedNotConnectedError("stareep_gatt")
-            if not probe and not release and not link.base_present:
+            if moves and not probe and not release and not link.base_present:
                 note_frame_skipped()
                 raise BedNotConnectedError("stareep_motor_base")
             try:
@@ -812,7 +845,7 @@ class StareepController(BedController):
             try:
                 if not self._mi:
                     await asyncio.sleep(app.FI_RELEASE_MS / 1000)
-                await self._write(link, stop, asyncio.Event(), release=True)
+                stopped = await self._release(link, stop)
             except Exception as err:
                 if context is not None:
                     context.hold_cleanup_error = err
@@ -820,7 +853,7 @@ class StareepController(BedController):
             if context is not None:
                 context.cleanup_stop_sent = True
                 context.cleanup_covers_motor = lambda resource: (
-                    self._is_current(link) and (not self._mi or resource == f"motor:{motor}")
+                    stopped() and (not self._mi or resource == f"motor:{motor}")
                 )
 
         async with self.releasing(release):
@@ -833,17 +866,50 @@ class StareepController(BedController):
             except TimeoutError:
                 pass
 
+    async def _release(self, link: _Link, frame: bytes) -> Callable[[], bool]:
+        """Send the STOP of a movement, on a new link if its own takes no writes.
+
+        One start frame moves the bed until STOP, and nothing shows that a lost
+        link ends it. Returns whether the link that took the STOP is still in use.
+        """
+        try:
+            await self._write(link, frame, asyncio.Event(), release=True)
+            return lambda: self._is_current(link)
+        except (BleakError, OSError) as err:
+            _LOGGER.debug("Could not stop on the original link, reconnecting", exc_info=True)
+            failure = err
+        _OWED_STOPS.setdefault(self._coordinator.address, set()).add(frame)
+        try:
+            controller = require_controller(
+                await self.reconnect_to_stop(link.client), StareepController
+            )
+            stopped_on = controller._live()
+            # A new link already sent it while connecting.
+            await controller._send_owed_stops(stopped_on)
+        except (BleakError, OSError):
+            raise BedNotConnectedError("bed_stop_unconfirmed") from failure
+        if (context := current_command_context()) is not None:
+            context.cleanup_stop_relinked = True
+        return lambda: controller._is_current(stopped_on)
+
+    async def _send_owed_stops(self, link: _Link) -> None:
+        """Stop what an earlier link left moving, before anything else is sent."""
+        owed = _OWED_STOPS.get(self._coordinator.address, set())
+        for frame in tuple(owed):
+            await self._write(link, frame, asyncio.Event(), release=True)
+            owed.discard(frame)
+
     def _stop_frame(self, motor: str) -> bytes:
         return codec.motor(_MOTORS.index(motor), codec.Motion.STOP) if self._mi else app.FI_STOP
 
     async def _stop_motor(self, motor: str) -> None:
-        if self._thermal or motor not in self._motors:
+        if not self._moves or motor not in self._motors:
             raise self.not_supported("this motor")
-        await self._write(self._live(), self._stop_frame(motor), asyncio.Event())
+        await self._write(self._live(), self._stop_frame(motor), asyncio.Event(), release=True)
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        if self._thermal:
+        if not self._moves:
             return ()
 
         def spec(motor: str) -> MotorControlSpec:
@@ -897,7 +963,7 @@ class StareepController(BedController):
 
     async def stop_all(self) -> None:
         """Stop the supported motor slots on the current link."""
-        if self._thermal:
+        if not self._moves:
             return
         context = current_command_context()
         preempted = context.preempted_contexts if context is not None else ()
@@ -911,7 +977,6 @@ class StareepController(BedController):
             return
 
         link = self._live()
-        cancel = asyncio.Event()
         first_error: Exception | None = None
         with bluetooth_errors_translated():
             for motor in _MOTORS:
@@ -923,7 +988,7 @@ class StareepController(BedController):
                 ):
                     continue
                 try:
-                    await self._write(link, self._stop_frame(motor), cancel)
+                    await self._write(link, self._stop_frame(motor), asyncio.Event(), release=True)
                 except (BleakError, ConnectionError, TimeoutError) as err:
                     if not self._is_current(link):
                         raise
@@ -933,7 +998,7 @@ class StareepController(BedController):
 
     async def start_stretch(self) -> None:
         """Run the app's finite stretch program in the normal command lane."""
-        if self._thermal:
+        if not self._moves:
             raise self.not_supported("stretch")
         if self._fi:
             await self._run_fi_scene(app.fi_stretch_scene(self._variant))
@@ -993,14 +1058,14 @@ class StareepController(BedController):
             if not submitted or completed:
                 return
             try:
-                await self._write(link, stop_frame, asyncio.Event(), release=True)
+                stopped = await self._release(link, stop_frame)
             except Exception as err:
                 if context is not None:
                     context.hold_cleanup_error = err
                 raise
             if context is not None:
                 context.cleanup_stop_sent = True
-                context.cleanup_covers_motor = lambda _resource: self._is_current(link)
+                context.cleanup_covers_motor = lambda _resource: stopped()
 
         def replaced() -> bool:
             return (
@@ -1029,7 +1094,7 @@ class StareepController(BedController):
         cancel_event: asyncio.Event | None = None,
     ) -> None:
         if (
-            self._thermal
+            not self._moves
             or repeat_count != 1
             or command not in (_MI_PRESETS if self._mi else _FI_PRESETS)
         ):
@@ -1057,7 +1122,7 @@ class StareepController(BedController):
         await self._write(self._live(), app.FI_ANTI_SNORE, self._coordinator.cancel_command)
 
     async def _mi_scene(self, name: str) -> None:
-        if not self._mi or self._thermal:
+        if not self._mi or not self._moves:
             raise self.not_supported("this preset")
         await self._write(self._live(), app.MI_SCENES[name][1], self._coordinator.cancel_command)
 
@@ -1145,6 +1210,7 @@ class StareepController(BedController):
                 link,
                 codec.night_light(on, level, app.MI_LIGHT_TIMERS[timer]),
                 self._coordinator.cancel_command,
+                moves=False,
             )
 
     async def set_light_level(self, level: int) -> None:
@@ -1405,7 +1471,9 @@ class StareepController(BedController):
 
         values = tuple(_LULLABY_NUMBERS[key](value) for key, value in (settings or {}).items())
         with self.sent_state(*updates, *values, is_current=lambda: self._is_current(link)), delivered(record):
-            await self._write(link, frame, self._coordinator.cancel_command, on_submit=suppress_echo)
+            await self._write(
+                link, frame, self._coordinator.cancel_command, on_submit=suppress_echo, moves=False
+            )
 
     @staticmethod
     async def _set_lullaby_sync(controller: BedController, on: bool) -> None:
@@ -1542,8 +1610,15 @@ class StareepController(BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        if self._thermal:
-            return ()
+        buttons = self._position_buttons() if self._moves else ()
+        if not self._mi30_lullaby:
+            return buttons
+        return (*buttons, ControllerButtonSpec(
+            "stareep_lullaby_standard", "Use standard lullaby settings", self._set_lullaby_standard,
+            translation_key="stareep_lullaby_standard", cancel_movement=False,
+        ))
+
+    def _position_buttons(self) -> tuple[ControllerButtonSpec, ...]:
         extras = self._mi_scene_buttons() if self._mi else self._fi_quick_buttons()
         presets: tuple[ControllerButtonSpec, ...] = ()
         if self._mi:
@@ -1564,11 +1639,6 @@ class StareepController(BedController):
             invalidates_position=True,
         )
         assert stretch is not None
-        if self._mi30_lullaby:
-            return (*presets, stretch, *extras, ControllerButtonSpec(
-                "stareep_lullaby_standard", "Use standard lullaby settings", self._set_lullaby_standard,
-                translation_key="stareep_lullaby_standard", cancel_movement=False,
-            ))
         return (*presets, stretch, *extras)
 
     def _fi_quick_buttons(self) -> tuple[ControllerButtonSpec, ...]:
@@ -1677,7 +1747,7 @@ class StareepController(BedController):
         with self.sent_state(
             _ALARM_ENABLED(alarm.enabled), _ALARM_BUZZER(buzzer), is_current=lambda: self._is_current(link),
         ):
-            await self._write(link, frame, cancel, validate=ALARM_WRITE_ADMISSION.get())
+            await self._write(link, frame, cancel)
         if alarm.enabled:
             await _cancelled_after(cancel, app.FI_ALARM_SAVE_MS)
 
@@ -1846,10 +1916,17 @@ async def build_controller(ctx: BuildContext) -> StareepController:
         )
     ):
         raise BedNotConnectedError("stareep_model")
-    return StareepController(
-        ctx.coordinator, variant,
-        version_106=ctx.data.get(CONF_STAREEP_APP_PROFILE) == app106.VERSION_106,
-    )
+    version_106 = ctx.data.get(CONF_STAREEP_APP_PROFILE) == app106.VERSION_106
+    if variant in s3.MODELS:
+        await ctx.preload("stareep.mattress")
+        from .mattress import MattressController
+
+        # Setup stores this only for a mattress on a frame without motors.
+        stored = ctx.stored_capabilities(BED_TYPE_STAREEP) or {}
+        return MattressController(
+            ctx.coordinator, variant, version_106=version_106, base=stored.get("base") is not False
+        )
+    return StareepController(ctx.coordinator, variant, version_106=version_106)
 
 
 _STOP_MOTOR: Final[dict[str, MotorCommandCallable]] = {

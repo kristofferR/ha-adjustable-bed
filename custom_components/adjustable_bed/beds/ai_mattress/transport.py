@@ -17,7 +17,7 @@ from ...bluetooth_freshness import (
     fresh_scanner_advertisement,
 )
 from ...bluetooth_transport import async_connection_paths, client_source
-from ...codec.stareep_mi import MattressNotifications, standard_trailer
+from ...codec.stareep_mi import MattressNotifications
 from ...command_scheduler import note_write_not_counted
 from ...errors import BedNotConnectedError
 from ...profiles import ai_mattress as app
@@ -216,7 +216,7 @@ class Transport(MattressController):
         async with link.lock:
             await self._write_gatt_with_retry(
                 WRITE,
-                standard_trailer(frame),
+                frame,
                 response=response,
                 characteristic=link.tx,
                 expected_client=link.client,

@@ -175,10 +175,6 @@ class DrOzController(MaloufAppController):
         return False
 
     @property
-    def supports_light_toggle_control(self) -> bool:
-        return self.supports_lights
-
-    @property
     def exposes_light_toggle_with_feedback(self) -> bool:
         return True
 

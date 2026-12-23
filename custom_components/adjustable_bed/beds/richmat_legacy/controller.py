@@ -57,15 +57,12 @@ _NAMES: Final = {
     "double up arrows": "Head and foot up", "double down arrows": "Head and foot down",
     "upper-bed segment up pictogram": "Upper Section Up",
     "upper-bed segment down pictogram": "Upper Section Down",
-    "lower-bed segment up pictogram": "Lower Section Up",
-    "lower-bed segment down pictogram": "Lower Section Down",
     "whole-bed tilt up pictogram": "Tilt Up", "whole-bed tilt down pictogram": "Tilt Down",
     "head up": "Head Up", "head down": "Head Down", "foot up": "Foot Up", "foot down": "Foot Down",
     "lumbar up": "Lumbar Up", "lumbar down": "Lumbar Down",
     "tilt up": "Tilt Up", "tilt down": "Tilt Down",
     "zg up": "Zero Gravity Up", "zg down": "Zero Gravity Down",
     "head rest up": "Head Rest Up", "head rest down": "Head Rest Down",
-    "additional up arrow": "Extra Up", "additional down arrow": "Extra Down",
     "compound posture pictogram hufu": "Head Up Foot Up",
     "compound posture pictogram hufd": "Head Up Foot Down",
     "compound posture pictogram hdfu": "Head Down Foot Up",
@@ -139,6 +136,7 @@ _MH_WORDING: Final = {
 _PRESET_NAMES: Final = frozenset({
     "Flat", "Lounge", "TV", "Read/TV", "Relax", "Zero Gravity", "Anti-Snore",
     "Memory", "Memory 1", "Memory 2", "Memory 3", "Position 1", "Position 2", "Position 3",
+    "Position P",
 })
 
 
@@ -155,6 +153,10 @@ def _button_name(action: Action, variant: int | None = None) -> str:
     if command in _BY_COMMAND:
         return _BY_COMMAND[command]
     return action.label
+
+
+def _resets(action: Action) -> bool:
+    return action.label.lower() == "factory reset"
 
 
 def _variants(action: Action) -> tuple[int | None, ...]:
@@ -508,7 +510,7 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
                         label = ("Save to " if name.startswith("Memory") else "Save ") + shown
                     if program or label.startswith("Save "):
                         kind: Kind | None = Kind.SAVE
-                    elif action.motion:
+                    elif action.motion and name not in _PRESET_NAMES:
                         kind = Kind.MOTOR
                     elif zero_g:
                         # V1 has a separate Memory key beside the numbered slots.
@@ -524,7 +526,7 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
                         kind = Kind.LIGHT
                     else:
                         kind = None
-                    confirm = action.destructive or self.profile.strict and program
+                    confirm = action.destructive or _resets(action) or self.profile.strict and program
                     press = partial(_press, control=control, program=program)
                     specs.append(
                         catalog_button(
@@ -536,7 +538,7 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
                             confirmed_press_fn=partial(press, confirmed=True) if confirm else None,
                             kind=kind,
                             hold=ControllerHoldSpec(control) if action.motion else None,
-                            requires_confirmation=label == "Factory Reset" or confirm,
+                            requires_confirmation=confirm,
                             enforce_confirmation=confirm,
                             invalidates_position=action.motion or (action.repositions and not program),
                             scheduler_resource="*",
@@ -604,14 +606,14 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
         context = current_command_context()
         if context is not None and context.lease is not None and (program or not action.motion):
             raise ValueError("Only movement controls can be held until released")
-        if self.profile.strict and not confirmed:
+        if not confirmed and (self.profile.strict or _resets(action)):
             self._require_save_confirmation(action, duration_ms, program=program, press=press)
         return action
 
     def _require_save_confirmation(
         self, action: Action, duration_ms: int, *, program: bool, press: bool
     ) -> None:
-        if action.label.lower() == "factory reset":
+        if _resets(action):
             raise invalid("confirmation_required", action="reset the bed")
         if program or action.destructive:
             raise invalid("confirmation_required", action="save the bed position")

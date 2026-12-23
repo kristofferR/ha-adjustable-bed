@@ -29,8 +29,8 @@ _WRITERS = {
     "0000fff0-0000-1000-8000-00805f9b34fb": "0000fff2-0000-1000-8000-00805f9b34fb",
     "0000e0ff-3c17-d293-8e48-14fe2e4da212": "00000002-3c17-d293-8e48-14fe2e4da212",
 }
-_LINK = "6e0820060300009f"
-_LIST = "6e0820050100009c"
+_LINK = "6e2008060300009f"
+_LIST = "6e2008050100009c"
 _MOTORS = {0x24: (1, 0), 0x25: (-1, 0), 0x26: (0, 1), 0x27: (0, -1), 0x29: (1, 1), 0x2A: (-1, -1)}
 _SAVE = {0x66: 0x45, 0x65: 0x59, 0x64: 0x58, 0x69: 0x46, 0x2B: 0x2E, 0x2C: 0x2F}
 
@@ -93,7 +93,7 @@ class SonicSleep:
             elif self.stage == 2:
                 notify(self.notifier, bytes.fromhex("6e200d06030200524d2d4100b3"))
             self.stage += 1
-        elif self.stage < 5 or self.epoch is not None or data[2:3] == b"\x20":
+        elif self.stage < 5 or self.epoch is not None or data[1:2] == b"\x20":
             if self.moving is not None:
                 raise ValueError("Setting during a held control")
             self._extended(data, notify)
@@ -139,7 +139,7 @@ class SonicSleep:
     def _extended(self, data: bytes, notify: Notify) -> None:
         if (
             len(data) < 8
-            or data[:3] != bytes((0x6E, len(data), 0x20))
+            or data[:3] != bytes((0x6E, 0x20, len(data)))
             or data != _checked(data[:-1])
         ):
             raise ValueError("Invalid SonicSleep extended frame")

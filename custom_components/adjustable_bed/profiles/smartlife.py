@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from typing import Final
 
+from . import berex
+
 SERVICE: Final = "4880c12c-fdcb-4077-8920-a450d7f9b907"
 CHANNEL: Final = "fec26ec4-6d71-4442-9f81-55bc21d658d6"
 CCCD: Final = "00002902-0000-1000-8000-00805f9b34fb"
@@ -13,6 +15,7 @@ MOBILE_APPS: Final = {
     "auto_pilot": "Auto Pilot",
     IOBED: "iOBED",
 }
+APPS: Final = {**MOBILE_APPS, berex.APP: berex.LABEL}
 MOBILE_POLL: Final = 5.0
 MOBILE_STEP: Final = 1.0
 MOBILE_REPLY: Final = 1.0
@@ -87,11 +90,19 @@ MOBILE: Final = {
     for variant in MOBILE_APPS
     for single in (True, False)
 }
-PROFILES: Final = {profile.key: profile for profile in (STANDARD, COW, *MOBILE.values())}
+BEREX: Final = {
+    key: Profile(key, False, berex.APP, model.single) for key, model in berex.MODELS.items()
+}
+PROFILES: Final = {
+    profile.key: profile for profile in (STANDARD, COW, *MOBILE.values(), *BEREX.values())
+}
 
 
 def registration(code: str, name: str | None, variant: str = "auto") -> Profile | None:
-    """Use UTF-16 offsets on the original code. Only KingKoil trims it."""
+    """Use UTF-16 offsets on the original code. Only KingKoil and BEREX trim it."""
+    if variant == berex.APP:
+        model = berex.identify(code, name)
+        return BEREX[model] if model else None
     units = (code.strip() if variant == "auto" else code).encode("utf-16-le", "surrogatepass")
     if len(units) != 36 or not name:
         return None

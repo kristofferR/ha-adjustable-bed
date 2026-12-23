@@ -49,6 +49,7 @@ from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, MotorControlSpec
+from .fans import FanRemote, fan_remote
 from .features import get_richmat_features
 
 if TYPE_CHECKING:
@@ -453,6 +454,10 @@ class RichmatController(RichmatProfileController):
         return RICHMAT_LIGHT_PROTOCOL_LEGACY_RGB
 
     @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self._remote_code)
+
+    @property
     def protocol_diagnostics(self) -> dict[str, object]:
         return {"richmat_is_wilinke": self._is_wilinke}
 
@@ -850,7 +855,7 @@ class RichmatController(RichmatProfileController):
         await self._send("sync_on" if enabled else "sync_off")
 
 
-def _wilinke_response(properties: Iterable[str]) -> bool | None:
+def _declared_response(properties: Iterable[str]) -> bool | None:
     """Prefer acknowledged writes on a dedicated writer. None means read-only."""
     props = {prop.lower() for prop in properties}
     if "write" in props:
@@ -888,7 +893,7 @@ async def detect_richmat_variant(client: BleakClient) -> tuple[bool, str | None,
                 )
                 writer = service.get_characteristic(write_uuid)
                 if writer is not None:
-                    response = _wilinke_response(writer.properties)
+                    response = _declared_response(writer.properties)
                     if response is None:
                         found_unwritable = True
                         continue
@@ -905,17 +910,19 @@ async def detect_richmat_variant(client: BleakClient) -> tuple[bool, str | None,
                 if notify_uuid != write_uuid:
                     notify_char = service.get_characteristic(notify_uuid)
                     if notify_char:
-                        # Exact property match avoids "write-without-response".
                         props = {prop.lower() for prop in notify_char.properties}
-                        if "write" in props:
+                        if props & {"write", "write-without-response"}:
+                            # Single-char variants may not ack writes, but BlueZ
+                            # refuses an unacknowledged write the bed does not declare.
+                            response = "write-without-response" not in props
                             _LOGGER.info(
                                 "Detected WiLinke Richmat variant using notify char for writing "
-                                "(service: %s, write char: %s, response: False)",
+                                "(service: %s, write char: %s, response: %s)",
                                 service_uuid,
                                 notify_uuid,
+                                response,
                             )
-                            # Single-char variants may not ack writes.
-                            return True, notify_uuid, False
+                            return True, notify_uuid, response
                     _LOGGER.debug("Notify characteristic %s not writable or not found", notify_uuid)
         except Exception as err:
             _LOGGER.debug("WiLinke variant check failed for service %s: %s", service_uuid, err)
@@ -932,14 +939,16 @@ async def detect_richmat_variant(client: BleakClient) -> tuple[bool, str | None,
             "Found Nordic UART service, using single-byte Richmat variant (char: %s)",
             nordic.write_uuid,
         )
-        return False, nordic.write_uuid, True
+        writer = nordic_service.get_characteristic(nordic.write_uuid)
+        response = _declared_response(writer.properties) if writer is not None else None
+        return False, nordic.write_uuid, response is not False
 
     # Like the Germany Motions app, default to W1 (FEE9) rather than Nordic.
     w1_write_char = codec.TRANSPORTS["w1"].write_uuid
     # Bleak resolves a UUID across services, including outside the W0–W5 list.
     writer = client.services.get_characteristic(w1_write_char)
     if writer is not None:
-        response = _wilinke_response(writer.properties)
+        response = _declared_response(writer.properties)
         if response is not None:
             return True, w1_write_char, response
     if writer is not None or found_unwritable:

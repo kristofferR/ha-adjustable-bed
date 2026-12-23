@@ -32,10 +32,12 @@ from ...codec import okin_5a
 from ...command_scheduler import note_frame_skipped, note_frame_written
 from ...const import CONF_BLE_DEVICE_NAME, CONF_STARCODE_M1X12_PROFILE
 from ...controller_state import StateUpdate
+from ...errors import BedNotConnectedError
 from ...execution import ExecutionCapabilities
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import BedController
 from ..builder import BuildContext
+from ..cancellation import settled
 from ..catalog_buttons import as_save
 from ..entity_specs import (
     POSITION_UNIT_PERCENT,
@@ -291,7 +293,7 @@ class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
             or not self._ready
             or not owner.is_connected
         ):
-            raise asyncio.CancelledError("M1X12 write session was superseded")
+            raise BedNotConnectedError
 
     @property
     def profile(self) -> str:
@@ -817,7 +819,8 @@ class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
         return normal_packet(star if self.dialect == "star" else legacy, self.dialect)
 
     async def _send_stop(self) -> None:
-        await self.write_command(self._normal("stop") or b"", cancel_event=asyncio.Event())
+        # It waits for the sender's next tick, which a new command must not cut short.
+        await settled(self.write_command(self._normal("stop") or b"", cancel_event=asyncio.Event()))
 
     async def stop_all(self) -> None:
         from .accessory_group import cancel_group_operations
@@ -1393,7 +1396,7 @@ class StarElevateM1X12Controller(StarElevateController):
             or self._coordinator.client is not client
             or not client.is_connected
         ):
-            raise asyncio.CancelledError("M1X12 ELEVATE write session was superseded")
+            raise BedNotConnectedError
 
         characteristic = client.services.get_characteristic(self.control_characteristic_uuid)
         payload = self._format_command_trace_payload(command)
@@ -1418,7 +1421,7 @@ class StarElevateM1X12Controller(StarElevateController):
                 or self._coordinator.client is not client
                 or not client.is_connected
             ):
-                raise asyncio.CancelledError("M1X12 ELEVATE write session was superseded")
+                raise BedNotConnectedError
             await client.write_gatt_char(
                 self.control_characteristic_uuid,
                 command,

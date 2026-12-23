@@ -15,7 +15,7 @@ from homeassistant.util import dt as dt_util
 
 from ...card import CARD_CLIMATE, CARD_CONTROLLED_SIDE, CARD_HIDDEN
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...controller_state import StateKey
 from ...profiles.richmat import GARVEE_VARIANT, RICHMAT_APP, RichmatProfile
 from ...state_keys import HEAT_LEVEL, MASSAGE_TIMER_MINUTES, massage_intensity
@@ -40,6 +40,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
+from ..richmat.fans import FanRemote, fan_remote
 from ..richmat.labels import (
     SHARED_PRESETS,
     function_label,
@@ -120,9 +121,6 @@ _HEAT: Final = {
     "deviceFunctionItemHeatingMiddleGear": "medium",
     "deviceFunctionItemHeatingHighGear": "high",
 }
-_RESETS: Final = frozenset(
-    {"deviceFunctionItemRelieveZeroGravitySetting", "deviceFunctionItemRelieveSnoreSetting"}
-)
 _NONE: Final = "deviceFunctionItemNone"
 _LOCK: Final = "deviceFunctionItemControlBoxLock"
 _LOCK_DETAIL: Final = next(detail for detail, action in ACTIONS.items() if action["enum"] == _LOCK)
@@ -175,6 +173,10 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
         self._rejection: str | None = None
         self._usb_at = float("-inf")
         self._locked: bool | None = None
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.product_key)
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -274,6 +276,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
             if admit is not None and not admit():
                 note_frame_skipped()
                 return False
+            admit_frame(cancel)
             self._last_write = monotonic()
             response = "write-without-response" not in link.tx.properties
             self._coordinator.record_command_trace(
@@ -912,17 +915,15 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                     name = preset_name(meaning)
             else:
                 name, clear = richmat_app_name(enum, label)
-            # The app's "relieve setting" actions reset a stored position: they ask first.
-            # So does the lock, which toggles without saying which way.
-            reset = enum in _RESETS or enum == _LOCK
+            # The lock toggles without saying which way, so it asks first.
+            lock = enum == _LOCK
             spec = catalog_button(
                 "richmat_app_" + detail,
                 name,
                 partial(_press, detail=detail),
                 meaning=meaning,
-                requires_confirmation=reset,
-                enforce_confirmation=enum == _LOCK,
-                enabled=clear and not reset,
+                enforce_confirmation=lock,
+                enabled=clear and not lock,
             )
             rows.append(spec if clear or spec is None else own_label(spec))
             if spec is not None and self._saves(detail):

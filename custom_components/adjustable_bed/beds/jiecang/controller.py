@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ...codec import jiecang as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...const import JIECANG_CHAR_UUID
 from ...profiles.jiecang import (
     LEGACY,
@@ -28,6 +29,7 @@ from ...profiles.jiecang import (
     preset_command,
 )
 from ..base import BedController, ProfileExecution
+from ..cancellation import attempt_all, settled
 from ..entity_specs import MotorControlSpec
 
 if TYPE_CHECKING:
@@ -101,6 +103,7 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], BedController):
                 note_frame_skipped()
                 return
             async with self._ble_lock:
+                admit_frame(cancel)
                 await self.client.write_gatt_char(
                     self._write_uuid, command, response=self._write_with_response
                 )
@@ -119,9 +122,9 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], BedController):
             return False
         return True
 
-    async def _schedule(self, schedule: Schedule, *, cleanup: bool = False) -> bool:
-        """Send frames at absolute offsets. Cleanup cannot be cancelled."""
-        cancel = asyncio.Event() if cleanup else self._coordinator.cancel_command
+    async def _schedule(self, schedule: Schedule) -> bool:
+        """Send frames at absolute offsets until the command is cancelled."""
+        cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         started = loop.time()
         for offset, command in schedule:
@@ -129,6 +132,17 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], BedController):
                 return False
             await self.write_command(command, cancel_event=cancel)
         return not cancel.is_set()
+
+    async def _send_releases(self, releases: Schedule, interrupted: asyncio.Event) -> None:
+        """Send every delayed release, also when cancelled. ``interrupted`` ends the pauses."""
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+
+        async def send(offset: float, command: bytes) -> None:
+            await self._pause(offset - (loop.time() - started) * 1000, interrupted)
+            await self.write_command(command, cancel_event=asyncio.Event())
+
+        await settled(attempt_all(partial(send, *frame) for frame in releases))
 
     async def _tap(self, command: bytes, tap: Tap) -> None:
         try:
@@ -191,14 +205,14 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], BedController):
             if hold.final_frame and not cancel.is_set() and leased is None:
                 await self.write_command(command)
         finally:
-            await self._schedule(hold.releases, cleanup=True)
+            await self._send_releases(hold.releases, self._hold_interrupted())
 
     async def stop_all(self) -> None:
         # An explicit stop has no release delay before its first frame.
         releases = self.profile.hold.releases
-        await self._schedule(
+        await self._send_releases(
             tuple((offset - releases[0][0], command) for offset, command in releases),
-            cleanup=True,
+            asyncio.Event(),
         )
 
     async def move_back_up(self) -> None:

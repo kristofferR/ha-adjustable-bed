@@ -246,7 +246,7 @@ async def test_real_entities_every_held_command_and_alarm_service(
             mock_bleak_client.write_gatt_char.reset_mock()
             await hass.services.async_call(const.DOMAIN, "set_alarm",
                 {"device_id": device, "enabled": True, "time": "07:30", "wake_action": wake}, blocking=True)
-            assert written(mock_bleak_client) == [codec.clock(now).hex(), app.alarm(7, 30, 32, kind).hex()]
+            assert written(mock_bleak_client) == [codec.clock(now).hex(), app.alarm(7, 30, 64, kind).hex()]
         mock_bleak_client.write_gatt_char.reset_mock()
         await hass.services.async_call(const.DOMAIN, "set_alarm", {"device_id": device, "enabled": False}, blocking=True)
         assert written(mock_bleak_client) == [app.alarm(0, 0, 0, 0).hex()]

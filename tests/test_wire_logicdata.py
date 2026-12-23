@@ -193,13 +193,13 @@ def test_app_traffic(sid: str, instant: int) -> None:
         (0, down),
         (100, down),
         (200, down),
-        (400, SHORT),
-        (407, SHORT),
+        (300, SHORT),
+        (307, SHORT),
     ]
     assert writes["stop_all"] == [(0, SHORT)]
     for end, ms, count, releases in (
         ("expire", 2000, 20, [(2100, SHORT)]),
-        ("stop", 1375, 14, [(1475, SHORT), (1482, SHORT)]),
+        ("stop", 1375, 14, [(1375, SHORT), (1382, SHORT)]),
     ):
         label = f"lease:{end}"
         row = rows[label]

@@ -1,6 +1,6 @@
 # Vibradorm
 
-**Status:** Partly tested (the generic controller; the Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex app profiles need testing)
+**Status:** Partly tested (the generic controller; the Caresse, Werkmeister, VMAT, Froli Control, riposa remote, V-MAT Basic and Lattoflex app profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -28,6 +28,8 @@
   pick it yourself.
 
 - Receivers used with [Froli Control](#froli-control), with its four explicit remote choices.
+- riposa AG SWISS SLEEP beds operated by the riposa remote app, with three motors
+  or with four motors and an under-bed light: [riposa remote](#riposa-remote).
 - Receivers controlled over Bluetooth by the [Lattoflex](#lattoflex) app.
 
 ## Apps
@@ -40,13 +42,14 @@
 | ✅ | [Werkmeister Unterfederung](https://play.google.com/store/apps/details?id=de.vibradorm.werkmeister) 0.2, code 2 | `de.vibradorm.werkmeister` | [Caresse and Werkmeister](#caresse-and-werkmeister) |
 | ✅ | [VIBRADORM Remote](https://play.google.com/store/apps/details?id=de.vibradorm.vmat) (VMAT) 1.11 (49) | `de.vibradorm.vmat` | [VMAT](#vmat) |
 | ✅ | [Froli Control](https://play.google.com/store/apps/details?id=de.vibradorm.froli) 0.23 (20) | `de.vibradorm.froli` | [Froli Control](#froli-control) |
+| ✅ | riposa remote 1.5 (16) | `de.vibradorm.riposa` | [riposa remote](#riposa-remote) |
 | ✅ | Lattoflex 1.3.1 (11) | `de.fuse.lattoflex.lattoflex` | [Lattoflex](#lattoflex) |
 
 - The generic controller's protocol comes from the VIBRADORM Remote and
   VIBRADORM Remote for Beds apps.
 - Each app has its own profile, picked in setup. Follow the section for the app
   and remote you use.
-- VMAT, Froli Control, Caresse / Werkmeister and V-MAT Basic each have their own controls,
+- VMAT, Froli Control, riposa remote, Caresse / Werkmeister and V-MAT Basic each have their own controls,
   remotes and setup; one never borrows another's behavior.
 - [Issue #403](#issue-403-reconciliation) lists which requested features
   shipped and which these beds cannot do. The Caresse, Werkmeister and VMAT
@@ -54,22 +57,22 @@
 
 ## Features
 
-| Feature | Generic controller | Caresse / Werkmeister | VMAT | V-MAT Basic | Froli Control | Lattoflex |
-|---------|--------------------|-----------------------|------|-------------| ------ | --------- |
-| Motor Control | ✅ (2, 3 or 4 configured motor groups) | ✅ (the app's hold-to-move groups; see [profiles](#explicit-profiles-and-retained-state)) | ✅ (movement groups per remote; All Up/All Down) | ✅ (two named movement groups: back, legs; all up/down) | ✅ (remote-specific groups; all up/down) | ✅ (up to five actuators from the live bed report) |
-| Position Feedback | ⚠️ (estimated angles on some variants) | ❌ | ❌ | ❌ | ❌ | ❌ (raw receiver values in diagnostics) |
-| Memory Presets | ✅ (6 slots) | ⚠️ (6 with save on CBI layouts; 3 recalls on the seat layout; none on a new Caresse setup) | ✅ (six slots on remotes 07–11 and 13) | ❌ | ✅ (six recall/save slots on remote 03) | ❌ |
-| Flat Preset | ✅ | ❌ (hold All down instead) | ❌ (hold All Down instead) | ❌ (hold all down instead) | ❌ (hold all down instead) | ❌ |
-| Light Control / Floor light | ✅ | ✅ (Werkmeister; Caresse with restored settings) | ✅ (level 0–8 and timer on remotes 01, 04–10) | ✅ CBI and XT-Box (see the product table below) | ✅ (remotes 01–03; brightness and pending timer) | ❌ (readback in diagnostics when reported) |
-| Mood light | ❌ | ✅ (Caresse with restored settings only: 18-color palette, three effects, speed) | ✅ (remotes 12/13: 18 palette choices, three effects, speed 0–8) | ✅ XT-Box only (palette choices; no arbitrary RGB) | ✅ (remotes 02/03; palette, RGB action, toggle, effects, speed) | ❌ |
-| Massage | ✅ (vibration toggle on CBI beds) | ✅ (Caresse with restored settings only) | ✅ (remotes 12/13: automatic/individual modes, zones, waves, speed) | ✅ XT-Box only (six massage buttons; no intensity; state not shown) | ✅ (remotes 02/03; two zone intensities, waves, speed and off) | ❌ |
-| Sync | ❌ | ✅ (Werkmeister type 7 only) | ✅ (remotes 07–11, hold to use, once the bed answers) | ❌ | ❌ | ❌ |
-| Device information / diagnostics | ❌ | ✅ (device details; article number on types 5/6/7) | ✅ (device details; setup progress) | ✅ (model, controller temperature, floor status, firmware, ED, signal) | ✅ (model, firmware and software) | ✅ (bed, engine and accessory reports) |
-| Pairing | ❌ | ✅ (setup pairs after reading the device details) | ✅ (required) | ❌ (not required) | ✅ (native host bond required; additional app setup unavailable) | Existing host bond if needed by the receiver |
-| Rename | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
-| Linked pair | ❌ | ❌ | ❌ | ⚠️ CBI and CBI with XT-Box at two addresses only | ❌ (no one-address side protocol) | ❌ |
-| Battery, firmware update, calibration | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Hold until release | ❌ | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`: 100 ms refresh, then STOP) | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`, through the Vibradorm app profile) | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`, then STOP) | ✅ (100 ms refresh, then route-specific STOP) | ✅ (bounded direction refresh) |
+| Feature | Generic controller | Caresse / Werkmeister | VMAT | V-MAT Basic | Froli Control | riposa remote | Lattoflex |
+|---------|--------------------|-----------------------|------|-------------| ------ | ------------- | --------- |
+| Motor Control | ✅ (2, 3 or 4 configured motor groups) | ✅ (the app's hold-to-move groups; see [profiles](#explicit-profiles-and-retained-state)) | ✅ (movement groups per remote; All Up/All Down) | ✅ (two named movement groups: back, legs; all up/down) | ✅ (remote-specific groups; all up/down) | ✅ (head, back and legs; feet on the second remote choice; all up/down) | ✅ (up to five actuators from the live bed report) |
+| Position Feedback | ⚠️ (estimated angles on some variants) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ (raw receiver values in diagnostics) |
+| Memory Presets | ✅ (6 slots) | ⚠️ (6 with save on CBI layouts; 3 recalls on the seat layout; none on a new Caresse setup) | ✅ (six slots on remotes 07–11 and 13) | ❌ | ✅ (six recall/save slots on remote 03) | ✅ (four slots, save asks first; anti-snore and zero gravity recall) | ❌ |
+| Flat Preset | ✅ | ❌ (hold All down instead) | ❌ (hold All Down instead) | ❌ (hold all down instead) | ❌ (hold all down instead) | ❌ (hold all down instead) | ❌ |
+| Light Control / Floor light | ✅ | ✅ (Werkmeister; Caresse with restored settings) | ✅ (level 0–8 and timer on remotes 01, 04–10) | ✅ CBI and XT-Box (see the product table below) | ✅ (remotes 01–03; brightness and pending timer) | ✅ (second remote choice; brightness 1–8 and timer) | ❌ (readback in diagnostics when reported) |
+| Mood light | ❌ | ✅ (Caresse with restored settings only: 18-color palette, three effects, speed) | ✅ (remotes 12/13: 18 palette choices, three effects, speed 0–8) | ✅ XT-Box only (palette choices; no arbitrary RGB) | ✅ (remotes 02/03; palette, RGB action, toggle, effects, speed) | ❌ | ❌ |
+| Massage | ✅ (vibration toggle on CBI beds) | ✅ (Caresse with restored settings only) | ✅ (remotes 12/13: automatic/individual modes, zones, waves, speed) | ✅ XT-Box only (six massage buttons; no intensity; state not shown) | ✅ (remotes 02/03; two zone intensities, waves, speed and off) | ❌ | ❌ |
+| Sync | ❌ | ✅ (Werkmeister type 7 only) | ✅ (remotes 07–11, hold to use, once the bed answers) | ❌ | ❌ | ✅ (hold to use, once the bed answers) | ❌ |
+| Device information / diagnostics | ❌ | ✅ (device details; article number on types 5/6/7) | ✅ (device details; setup progress) | ✅ (model, controller temperature, floor status, firmware, ED, signal) | ✅ (model, firmware and software) | ✅ (model, firmware and software) | ✅ (bed, engine and accessory reports) |
+| Pairing | ❌ | ✅ (setup pairs after reading the device details) | ✅ (required) | ❌ (not required) | ✅ (native host bond required; additional app setup unavailable) | ✅ (required) | Existing host bond if needed by the receiver |
+| Rename | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Linked pair | ❌ | ❌ | ❌ | ⚠️ CBI and CBI with XT-Box at two addresses only | ❌ (no one-address side protocol) | ❌ (no one-address side protocol) | ❌ |
+| Battery, firmware update, calibration | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Hold until release | ❌ | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`: 100 ms refresh, then STOP) | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`, through the Vibradorm app profile) | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`, then STOP) | ✅ (100 ms refresh, then route-specific STOP) | ✅ (100 ms refresh, then STOP) | ✅ (bounded direction refresh) |
 
 **Generic motor configurations:** the generic controller offers 2, 3, or 4
 configured motor groups. The standard 2-motor configuration has back and legs
@@ -93,7 +96,7 @@ controls.
 
 Detection suggests the generic `vibradorm` bed type (see
 [Generic controller](#generic-controller)). The app profiles are explicit
-choices: the bed-type picker has one **VMAT, Froli Control, Caresse Diamant,
+choices: the bed-type picker has one **VMAT, Froli Control, riposa remote, Caresse Diamant,
 Werkmeister, V-MAT Basic · Vibradorm** entry. Choose the app you use on your phone, then its
 remote or product, or **Legacy setup** for the generic controller. Each profile
 keeps its own command table and timing. For Lattoflex, search for **Lattoflex app**.
@@ -108,6 +111,7 @@ keeps its own command table and timing. For Lattoflex, search for **Lattoflex ap
 | `werkmeister` | `vibradorm_app` | `vibradorm_app_profile` = Werkmeister | [Caresse and Werkmeister](#caresse-and-werkmeister) |
 | `vmat` | `vibradorm_app` | `vibradorm_app_profile` = VMAT | [VMAT](#vmat) |
 | `froli` | `vibradorm_app` | `vibradorm_app_profile` = Froli Control | [Froli Control](#froli-control) |
+| `riposa` | `vibradorm_app` | `vibradorm_app_profile` = riposa remote | [riposa remote](#riposa-remote) |
 | `basic` | `vmatbasic` | `vmatbasic_profile` = V-MAT-BASIC-RF | [V-MAT Basic](#v-mat-basic) |
 | `cbi` | `vmatbasic` | `vmatbasic_profile` = V-MAT-BASIC-RF-CBI | [V-MAT Basic](#v-mat-basic) |
 | `xtbox` | `vmatbasic` | `vmatbasic_profile` = V-MAT-BASIC-RF-CBI with XT-Box | [V-MAT Basic](#v-mat-basic) |
@@ -116,7 +120,7 @@ keeps its own command table and timing. For Lattoflex, search for **Lattoflex ap
 
 ### Guided setup and migration
 
-The bed-type list has one **Vibradorm: VMAT, Froli Control, Caresse Diamant, Werkmeister,
+The bed-type list has one **Vibradorm: VMAT, Froli Control, riposa remote, Caresse Diamant, Werkmeister,
 V-MAT Basic** choice. Choose the app you use on your phone, then its remote or
 product. **Legacy setup** remains available inside this choice for fresh setup,
 and in Reconfigure an app or V-MAT Basic entry can move back to it.
@@ -237,7 +241,7 @@ VMAT, Froli Control and V-MAT Basic keep whitespace and NULs.
 | Profile | Release | Notes |
 |---------|---------|-------|
 | Generic controller | Motor `FF`, with a fresh cancel signal | Sent after every movement, flat and memory recall |
-| Caresse / Werkmeister, VMAT, Froli Control | Motor `FF` on basic layouts; CBI `00 FF` otherwise | STOP never carries or advances `T` |
+| Caresse / Werkmeister, VMAT, Froli Control, riposa remote | Motor `FF` on basic layouts; CBI `00 FF` otherwise | STOP never carries or advances `T` |
 | V-MAT Basic | Motor `FF` | Sent after admitted movement; XT `floor_hold` has no release frame |
 
 ### Vectors
@@ -273,7 +277,7 @@ Detection:
 These are generic discovery hints, not proof of an app, remote layout or every
 optional feature.
 
-Choose **Legacy setup** inside the **VMAT, Froli Control, Caresse Diamant,
+Choose **Legacy setup** inside the **VMAT, Froli Control, riposa remote, Caresse Diamant,
 Werkmeister, V-MAT Basic · Vibradorm** entry for this controller, which then asks the motor
 count, whether massage motors are fitted and whether to read positions before
 pairing. Existing entries keep their saved controller until you explicitly
@@ -431,7 +435,7 @@ position behavior.
 
 #### Setup
 
-For fresh setup, choose **Vibradorm: VMAT, Froli Control, Caresse Diamant, Werkmeister,
+For fresh setup, choose **Vibradorm: VMAT, Froli Control, riposa remote, Caresse Diamant, Werkmeister,
 V-MAT Basic**, then **Caresse Diamant** or **Werkmeister** and the matching
 remote/settings. Existing entries use the
 [guided reconfigure](#guided-setup-and-migration), which keeps the current
@@ -529,7 +533,7 @@ CBI response (`1551`) roles of the [transport table](#transports).
 
 ##### Home Assistant setup
 
-Select **VMAT, Froli Control, Caresse Diamant, Werkmeister, V-MAT Basic · Vibradorm** in the
+Select **VMAT, Froli Control, riposa remote, Caresse Diamant, Werkmeister, V-MAT Basic · Vibradorm** in the
 bed-type picker, then choose Caresse Diamant or Werkmeister. Existing generic
 entries keep their legacy setup until explicitly reconfigured. Bluetooth identifiers do not select an app
 or remote layout. Werkmeister offers its two remote
@@ -1000,7 +1004,7 @@ move through CBI. Detection: none; the profile is an explicit choice.
 
 ##### VMAT remote selection
 
-- Choose **VMAT, Froli Control, Caresse Diamant, Werkmeister, V-MAT Basic · Vibradorm** in the
+- Choose **VMAT, Froli Control, riposa remote, Caresse Diamant, Werkmeister, V-MAT Basic · Vibradorm** in the
   bed-type picker, then **VMAT** and the same zero-based remote ordinal used by
   the app.
 - **Legacy setup** inside the family chooser retains the older generic
@@ -1131,7 +1135,7 @@ After native pairing, setup closes with `01 A7`.
 
 ##### Home Assistant setup
 
-Choose **VMAT, Froli Control, Caresse Diamant, Werkmeister, V-MAT Basic · Vibradorm** in the
+Choose **VMAT, Froli Control, riposa remote, Caresse Diamant, Werkmeister, V-MAT Basic · Vibradorm** in the
 bed-type picker, then **VMAT** and the same remote ordinal as the app. Its fourteen
 shipped selections derive the logical axes, memory, sync, floor, mood and
 massage controls. Independent feature overrides
@@ -1474,6 +1478,126 @@ Based on the complete static contracts for Froli Control 0.23 (20), including
 setup scheduling, palette arithmetic and massage history. The command,
 manufacturer and state fixtures are source-derived, not captured hardware traffic.
 
+### riposa remote
+
+**App:** riposa remote 1.5 (16), `de.vibradorm.riposa`
+
+**Status:** Not yet tested
+
+The bed type is `vibradorm_app` with app profile `riposa`, for beds by riposa AG
+SWISS SLEEP. It uses the [VMAT](#vmat) connection and setup with its own remotes,
+presets and save rules.
+
+#### Setup
+
+Choose **Vibradorm**, **riposa remote**, then the remote picture you picked in the
+app. The app shows three pictures, but the second and third give the same
+controls, so setup offers two choices.
+
+<!-- generated:vibradorm-riposa -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Choice | App picture | Movement groups | Memories with save | Light levels |
+|---|---|---|---|---|
+| First remote picture (3 motors, no light) | `vif_cdl_cf_15_o_d_21_387_vi_c_99_3_d` | head, back, legs | 4 | None |
+| Second or third remote picture (4 motors and light) | `vif_cdl_cf_15_od_black`, `vif_prestige_f_21_555` | head, back, legs, feet | 4 | 1–8 |
+
+| Command | CBI frame, T = 0 |
+|---|---|
+| Hold `head_up` | `00 03` |
+| Hold `head_down` | `00 02` |
+| Hold `back_up` | `00 0B` |
+| Hold `back_down` | `00 0A` |
+| Hold `legs_up` | `00 09` |
+| Hold `legs_down` | `00 08` |
+| Hold `feet_up` | `00 05` |
+| Hold `feet_down` | `00 04` |
+| Hold `all_up` | `00 10` |
+| Hold `all_down` | `00 00` |
+| Hold `memory_1` | `00 0E` |
+| Hold `memory_2` | `00 0F` |
+| Hold `memory_3` | `00 0C` |
+| Hold `memory_4` | `00 1A` |
+| Hold `anti_snore` | `00 1B` |
+| Hold `zero_g` | `00 1C` |
+| Save, four times | `00 0D` |
+| Sync: ask for the status | `00 3D 3F` |
+| Sync: hold when it is off | `00 18` |
+| Sync: hold when it is on | `00 19` |
+| Light brightness 1 | `00 11 20 00` |
+| Light brightness 8, 30 minutes | `00 11 FA 1E` |
+| Light off | `00 11 00 00` |
+| Release | `00 FF` |
+
+A save sends the save word four times with alternating T, the memory's word
+without T and four releases.
+<!-- /generated -->
+
+Detection:
+
+- Company ID `03B0`, the Vibradorm service or a `VMAT` name suggests Vibradorm,
+  as for every app of this family.
+- Older control boxes advertise company ID `FFFF` with data starting `BA BE`. A
+  new bed found this way is offered as Vibradorm. A bed that is already set up is
+  not questioned.
+- The app also reads a teach-in bit and the advertising flags. Home Assistant does
+  not see those flags, so put the bed in pairing mode if it refuses to pair.
+- The advertisement names neither the app nor the remote, so setup asks.
+
+Pairing is required. Setup reads model, firmware and software, sends the seven
+[VMAT onboarding](#vmat-onboarding) requests, pairs, sends the disconnect request
+and closes the link. A missing answer only waits for its timeout. If the bed
+refuses to pair, or the pairing is lost later, Home Assistant raises the pairing
+repair. The app itself also sets the bed up again when its phone pairing is gone.
+
+#### Controls
+
+The generated table above lists the frames. The
+[toggle bit](#toggle-bit-t) `T` alternates once per press, not per repeat.
+
+- **Movement:** head, back, legs and, on the second choice, feet, plus all motors
+  up and down. Every key is held. All down is a held movement, not a flat preset.
+- **Two keys at once:** the app lets the last key win, and releasing either key
+  stops both. Home Assistant therefore runs one movement at a time.
+- **Memory 1 to 4, Anti-snore and Zero gravity:** the app recalls a position only
+  while its button is held. One press in Home Assistant holds it for up to 20
+  seconds and then stops, because the bed never reports that it has arrived.
+  **Stop** ends it at once, and `hold_control` holds it for a chosen time.
+- **Saving:** memories 1 to 4 can be saved. The save button and action ask for
+  confirmation first. Anti-snore and Zero gravity cannot be saved.
+- **Sync:** hold to use. The app asks the bed for its status first. If the bed
+  answers that sync is on, holding sends the off word, otherwise the on word.
+  Without an answer nothing more than the stop is sent. The app does not show what
+  the bed does when sync is on.
+- **Under-bed light (second choice):** brightness 1 to 8 and a timer of 1 to 60
+  minutes. The timer goes out with the next light command, as in the app. The
+  first brightness is 6. The shown state is what was last sent, not a report.
+
+#### Timing
+
+- A held key repeats 100 ms after the previous write completes. The next command
+  and the stop wait the same gap.
+- The stop follows every release, cancel, **Stop**, time limit and failed write.
+  A write already handed to Bluetooth finishes first. The stop that ends a hold
+  stays on the link the hold started on. Pressing **Stop** reconnects if needed.
+
+#### Notifications
+
+Only the sync status is used while the bed is in use. The setup answers are kept
+as diagnostics. The app reads no motor position, and none is shown.
+
+#### Services
+
+Use the standard movement and memory actions. `hold_control` accepts the motor
+directions, `all_up`, `all_down`, `memory_1` to `memory_4`, `anti_snore`,
+`zero_g` and `sync`.
+
+#### Evidence
+
+Based on riposa remote 1.5 (16), with its frames in
+`tests/fixtures/riposa-vectors.json`. They are read from the app, not captured
+from a bed.
+
 ### V-MAT Basic
 
 **App:** [VIBRADORM Remote for Beds](https://play.google.com/store/apps/details?id=com.vibradorm.vmatbasic) (V-MAT Basic) 2.4.3 (code 14), `com.vibradorm.vmatbasic`
@@ -1486,7 +1610,7 @@ The bed type is `vmatbasic` with profile `basic`, `cbi` or `xtbox` (see the
 
 #### Setup
 
-- Select **VMAT, Froli Control, Caresse Diamant, Werkmeister, V-MAT Basic · Vibradorm**, then
+- Select **VMAT, Froli Control, riposa remote, Caresse Diamant, Werkmeister, V-MAT Basic · Vibradorm**, then
   **V-MAT Basic** and the product explicitly: V-MAT-BASIC-RF,
   V-MAT-BASIC-RF-CBI, or V-MAT-BASIC-RF-CBI with XT-Box. Detection: none.
 - Existing entries keep their controllers until a
@@ -1542,7 +1666,7 @@ bonding, a PIN, authentication exchange or authenticated-GATT proof.
 
 ##### Home Assistant setup
 
-Choose **VMAT, Froli Control, Caresse Diamant, Werkmeister, V-MAT Basic · Vibradorm**, then
+Choose **VMAT, Froli Control, riposa remote, Caresse Diamant, Werkmeister, V-MAT Basic · Vibradorm**, then
 **V-MAT Basic** and the exact Basic, CBI or CBI with XT-Box product. Bluetooth
 identifiers and diagnostic model strings do not choose this profile. CBI exposes
 saved floor level 0–255 and timer 0–1439 minutes; XT exposes level 1–6 and timer
@@ -1848,6 +1972,8 @@ Based on the direct Bluetooth route in Lattoflex 1.3.1 (11).
   security and physical effects remain unverified.
 - VMAT: tests cover controller and setup delivery, the vectors, the bond checks,
   timing and failure cleanup. It is not yet tested on hardware.
+- riposa remote: which motor each word drives, the stored anti-snore and zero gravity
+  positions and the effect of sync still need testing by owners.
 - V-MAT Basic: physical packet delivery, movement effects, floor timing/scales,
   mood and massage effects, rename persistence, temperature interpretation,
   optional read support, dual connection behavior and security still need
@@ -1861,5 +1987,5 @@ Based on the direct Bluetooth route in Lattoflex 1.3.1 (11).
 ### Analysis provenance
 
 Based on Caresse Remote 0.3 (`de.vibradorm.diamant`), Werkmeister
-Unterfederung 0.2 (`de.vibradorm.werkmeister`), VMAT 1.11 (`de.vibradorm.vmat`)
-and V-MAT Basic 2.4.3 (`com.vibradorm.vmatbasic`).
+Unterfederung 0.2 (`de.vibradorm.werkmeister`), VMAT 1.11 (`de.vibradorm.vmat`),
+riposa remote 1.5 (`de.vibradorm.riposa`) and V-MAT Basic 2.4.3 (`com.vibradorm.vmatbasic`).

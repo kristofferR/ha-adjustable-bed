@@ -2,6 +2,7 @@
 
 from ..const import (
     BED_TYPE_DOCTOR_SLEEP,
+    BED_TYPE_FAFACASA,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_RICHMAT,
     BED_TYPE_RM_SMART_BED,
@@ -10,7 +11,7 @@ from ..const import (
 )
 from ..profiles.doctor_sleep import SURFACES
 from ..profiles.posh_lavish import NAME_PREFIXES as POSH_LAVISH_PREFIXES
-from ..profiles.richmat_mh_apps import SURFACE_IDS
+from ..profiles.richmat_mh_apps import SURFACE_IDS, models
 from ..profiles.rmbed import SURFACES as RMBED_SURFACES
 from ._hints import Case, Hint, names
 
@@ -19,7 +20,9 @@ from ._hints import Case, Hint, names
 # The apps compare the ID without regard to case; beds advertise it in upper
 # case, so discovery admits only that spelling.
 _RMBED_BUILDS = {BED_TYPE_RMBED, BED_TYPE_RM_SMART_BED}
-_OLDER_CATALOGS = set(RICHMAT_MH_APP_CATALOGS) - {BED_TYPE_DOCTOR_SLEEP} - _RMBED_BUILDS
+_OLDER_CATALOGS = (
+    set(RICHMAT_MH_APP_CATALOGS) - {BED_TYPE_DOCTOR_SLEEP, BED_TYPE_FAFACASA} - _RMBED_BUILDS
+)
 HINTS: tuple[Hint, ...] = (
     # Admit advertised model codes in uppercase. Case-folding every prefix
     # would also wake HA for "firmware", "warmup" and "wormhole".
@@ -31,6 +34,11 @@ HINTS: tuple[Hint, ...] = (
         *(key.upper() for key in RMBED_SURFACES if len(key) == 4),
         bed_types={BED_TYPE_RICHMAT, *_RMBED_BUILDS},
     ),
+    names(
+        *(key.upper() for key in models(RICHMAT_MH_APP_CATALOGS[BED_TYPE_FAFACASA])),
+        bed_types={BED_TYPE_RICHMAT, BED_TYPE_FAFACASA},
+    ),
+    names("qrrm", bed_types={BED_TYPE_RICHMAT, BED_TYPE_FAFACASA}, case=Case.IGNORE_CASE),
     names(
         "qrrm", "Cool Touch",
         bed_types={BED_TYPE_RICHMAT, BED_TYPE_DOCTOR_SLEEP, *_RMBED_BUILDS}, case=Case.IGNORE_CASE,

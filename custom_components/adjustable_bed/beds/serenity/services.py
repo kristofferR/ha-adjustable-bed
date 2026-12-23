@@ -31,8 +31,12 @@ async def _execute_zseries_alarm(
     call: ServiceCall,
     command: Callable[[ZSeriesController], Awaitable[None]],
     validate: Callable[[ZSeriesController], None] | None = None,
+    stopped: Callable[[], bool] = lambda: False,
 ) -> None:
-    """Preflight every physical Z-Series target before any alarm or clock write."""
+    """Preflight every physical Z-Series target before any alarm or clock write.
+
+    Beds not yet written are left alone once ``stopped`` returns True.
+    """
     await async_import_modules(call.hass, "beds.serenity.controller")
     from .controller import ZSeriesController
 
@@ -92,6 +96,9 @@ async def _execute_zseries_alarm(
                     feature="this action",
                 )
         for coordinator, side in targets:
+            if stopped():
+                await _release_preflighted(preflighted)
+                return
             # The app cancels the running stream first; HA also releases it safely.
             await _execute_sided(
                 coordinator, side, _family_command(ZSeriesController, command)

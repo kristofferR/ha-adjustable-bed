@@ -460,6 +460,26 @@ class TestDetectBedTypeByServiceUUID:
             == "Reverie Pairlink (R510L / Harmoniq)"
         )
 
+    @pytest.mark.parametrize("company_id", [0xFFFF, 0x05B9])
+    @pytest.mark.parametrize(
+        ("product", "bed_type"),
+        [
+            (144, BED_TYPE_REVERIE_PAIRLINK),
+            (145, BED_TYPE_REVERIE_PAIRLINK),
+            (143, BED_TYPE_KAIDI),
+        ],
+    )
+    def test_shared_mesh_record_is_told_apart_by_its_product(self, product, bed_type, company_id):
+        """Kaidi and Reverie share the service and record. Only Reverie's app admits 144 and 145."""
+        service_info = _make_service_info(
+            name="",
+            service_uuids=[REVERIE_PAIRLINK_SERVICE_UUID],
+            manufacturer_data={
+                company_id: b"\xc0\xff\x01" + bytes(4) + bytes((product, 0, 0)) + bytes(6)
+            },
+        )
+        assert detect_bed_type(service_info) == bed_type
+
     def test_detect_octo_star2_by_uuid(self):
         """Test Octo Star2 detection by unique service UUID."""
         service_info = _make_service_info(
@@ -711,9 +731,9 @@ class TestDetectBedTypeByNamePattern:
 
     @pytest.mark.parametrize("prefix", ["MOTOB", "MOTOS"])
     def test_detect_binary_motosleep_by_exact_model_name(self, prefix: str):
-        """Exact 28-character MOTO bed names select the bed integration."""
-        service_info = _make_service_info(name=prefix + "0044DQNX" + "0" * 15)
-        assert len(service_info.name) == 28
+        """Exact 14-character MOTO bed names select the bed integration."""
+        service_info = _make_service_info(name=prefix + "0044DQNX0")
+        assert len(service_info.name) == 14
         assert detect_bed_type(service_info) == BED_TYPE_MOTOSLEEP
 
     @pytest.mark.parametrize(
@@ -722,7 +742,11 @@ class TestDetectBedTypeByNamePattern:
             "MOTOAMP",
             "AUDIO",
             "MOTOB004DQNX",
-            "MOTOB004DQNX" + "0" * 16,
+            "MOTOB0044DQNX" + "0" * 15,
+            # The app's headboards and lift table.
+            "MOTOB00A4DQNX0",
+            "MOTOB00B4DQNX0",
+            "MOTOB00T4DQNX0",
         ],
     )
     def test_motosleep_discovery_rejects_audio_and_incomplete_names(self, name: str):

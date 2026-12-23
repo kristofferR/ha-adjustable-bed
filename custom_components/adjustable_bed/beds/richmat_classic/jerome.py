@@ -21,6 +21,7 @@ from ...card import CARD_HIDDEN, CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
 from ...codec.richmat import local_group
 from ...command_scheduler import (
     Delivery,
+    admit_frame,
     current_command_context,
     delivered,
     note_frame_skipped,
@@ -34,7 +35,7 @@ from ...const import (
     SIDE_RIGHT,
 )
 from ...controller_state import StateKey
-from ...errors import invalid
+from ...errors import BedNotConnectedError, invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.jerome2 import (
     ALARM_CODES,
@@ -44,7 +45,7 @@ from ...profiles.jerome2 import (
 )
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
-from ..cancellation import settled
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -209,6 +210,8 @@ class JeromeController(RichmatClassicController):
                 if cancel is not None and cancel.is_set():
                     note_frame_skipped()
                     return
+                if cancel is not None:
+                    admit_frame(cancel)
                 self._record_command_trace(
                     session.write.uuid,
                     packet,
@@ -383,6 +386,8 @@ class JeromeController(RichmatClassicController):
                 raise invalid("jerome_confirm")
             if keep:
                 raise invalid("jerome_hold")
+        if action.name == "Factory reset" and not confirm:
+            raise invalid("confirmation_required", action="reset the bed")
         if keep and not (
             action.keep or button.hold_affected and not button.view_id.endswith("Long")
         ):
@@ -517,9 +522,20 @@ class JeromeController(RichmatClassicController):
 
     async def stop_all(self) -> None:
         self._worker.cancel()
-        if not CONTROLLER_GESTURE_RELEASE.get():
-            with self._transaction():
-                await self._release(p.HELD_RELEASE_MS)
+        if CONTROLLER_GESTURE_RELEASE.get():
+            return
+        with self._transaction() as session:
+            modes = (self._mode_for(),)
+            # An action can name another base, which nothing remembers.
+            if (
+                session.wire == "FRAMED"
+                and self.command_side not in (SIDE_LEFT, SIDE_RIGHT)
+                and self.layout not in SIDE_LAYOUTS
+            ):
+                modes = self._model.modes
+            await attempt_all(partial(self._release, p.HELD_RELEASE_MS, mode=mode) for mode in modes)
+            if self._session is not session:
+                raise BedNotConnectedError  # A release after the lost link was left out.
 
     @property
     def _massage_timer_values(self) -> dict[int, int | str]:

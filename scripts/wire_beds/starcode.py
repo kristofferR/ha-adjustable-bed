@@ -228,12 +228,9 @@ class Starcode:
         if self._timer:
             frame[7] = self._levels[1] << 4 | self._levels[0]
         if not self.abm:
-            # The sonic mode/type fields also trade places between apps.
             frame[6] |= 0x30
             frame[8:13] = bytes.fromhex("0101234209")
-        frame[14] = self._color
-        # The two CB25 parsers swap the mode and brightness nibbles.
-        frame[15 if self.m1 else 14] |= self._brightness << 4
+        frame[14] = self._brightness << 4 | self._color
         return bytes(frame)
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:

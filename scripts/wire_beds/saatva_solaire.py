@@ -1,4 +1,7 @@
-"""Solaire 2.0.0 TX01–18, RX01/06. Synthetic pressure steps and memory effects."""
+"""Solaire 2.0.0 TX01–18, RX01/06 and Digital Sleep 2.0.0 V01–18, R1/R4/R5.
+
+Synthetic pressure steps and memory effects.
+"""
 
 import re
 
@@ -11,8 +14,9 @@ _IO = "0000ffe1-0000-1000-8000-00805f9b34fb"
 
 
 class Solaire:
-    def __init__(self, dual: bool) -> None:
+    def __init__(self, dual: bool, four_channels: bool) -> None:
         self.dual = dual
+        self.four_channels = four_channels  # Pump 2618BD answers with RBD.
         self.subscribed = False
         self.auto_fill = False
         self.pressure = [33, 16]
@@ -42,7 +46,14 @@ class Solaire:
         if data in (b"R>SP2\n", b"R>SP\n"):
             flags = 128 if self.auto_fill else 0
             common = bytes([66, *self.pressure, *self.memory[0]])
-            if data == b"R>SP\n":
+            if self.four_channels:
+                # The app reads no field from the extended reply.
+                body = b"RBD>SP2>" + b"00" * 27 if data == b"R>SP2\n" else b"RBD>SP>" + bytes(
+                    [0, flags, 66, *self.pressure, 0, 0, *self.memory[0], 0, 0]
+                ).hex().upper().encode()
+                for offset in range(0, len(body) + 1, 20):
+                    notify(_IO, (body + b"\n")[offset:offset + 20])
+            elif data == b"R>SP\n":
                 body = bytes([0, flags]) + common
                 notify(_IO, b"RET>SP>" + body.hex().upper().encode() + b"\n")
             else:
@@ -85,15 +96,15 @@ class Solaire:
 
 def build(route: Route) -> Recipe | None:
     size = route.entry_data.get("product_type")
-    if size not in ("single_queen", "dual_queen") or route.variant not in (None, "auto"):
+    if size not in ("single_queen", "dual_queen", "dual_king") or route.variant not in (None, "auto"):
         return None
-    dual = size == "dual_queen"
+    dual = size != "single_queen"
     side = "side_1" if dual else "single"
     increase = press(f"solaire_increase_{side}")
     recall = press(f"solaire_recall_2_{side}")
     poll = method("async_refresh_diagnostics")
     return Recipe(
-        Solaire(dual),
+        Solaire(dual, bool(route.receiver_options.get("four_channels"))),
         finite=FiniteProbe(increase, 5, 3, cancel_only=True),
         extra={
             "auto_fill:readback": steps(set_value("switch", "solaire_auto_fill", True), recall, poll, poll),

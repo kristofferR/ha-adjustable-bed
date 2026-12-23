@@ -1,12 +1,17 @@
-"""ZLEEP AI products, messages and properties."""
+"""ZLEEP AI, SLEEPONE AI and SE SLEEP products, messages and properties."""
 
-from collections.abc import Iterable
+import json
+from collections.abc import Callable, Iterable
+from pathlib import Path
 
+from custom_components.adjustable_bed.beds.zleep import state
 from custom_components.adjustable_bed.codec import zleep as wire
+from custom_components.adjustable_bed.codec import zleep_sleep as sleep_wire
 from custom_components.adjustable_bed.profiles import zleep as app
 from scripts.codec_docs._common import Block, _block, _table
 
 GUIDE = "docs/beds/zleep.md"
+STRINGS = Path("custom_components/adjustable_bed/strings.json")
 type _Row = tuple[str, str, str]
 
 
@@ -74,9 +79,60 @@ def transports() -> str:
                 ("Between messages", f"{app.WRITE_GAP_S:g} s"),
                 ("Between clock messages", f"{app.CLOCK_GAP_S:g} s"),
                 ("Wait for a reply", f"{app.REPLY_TIMEOUT_S:g} s"),
-                ("Live readings", f"every {app.REFRESH_S:g} s"),
             ),
         ),
+    )
+
+
+def apps() -> str:
+    def presets(source: app.App, later: bool) -> str:
+        found = sorted(
+            (value, name) for name, value in source.presets.items()
+            if (name in source.later_presets) is later
+        )
+        return ", ".join(f"{value} {name}" for value, name in found) or "–"
+
+    def row(name: str, fn: Callable[[app.App], str]) -> tuple[str, ...]:
+        return (name, *(fn(source) for source in app.APPS.values()))
+
+    return _block(
+        _table(
+            ("", *(source.name for source in app.APPS.values())),
+            (
+                row("Handshake", lambda a: "Opened by the app" if a.handshake else "Only answered"),
+                row("Bed presets", lambda a: presets(a, False)),
+                row(
+                    f"Bed presets from firmware revision {app.LATER_PRESETS_REVISION}",
+                    lambda a: presets(a, True),
+                ),
+                row(
+                    "Night light",
+                    lambda a: "On, off and duration" if a.switches_light else "Duration",
+                ),
+                row("Pillow alarm action", lambda a: ", or ".join(map(str, a.pillow_wakes))),
+                row(
+                    "Stop",
+                    lambda a: "At once" if a.stops_at_once
+                    else f"{app.WRITE_GAP_S:g} s after the last message",
+                ),
+                row(
+                    "Reads",
+                    lambda a: "One at a time, each answered first" if a.one_at_a_time
+                    else f"{app.WRITE_GAP_S:g} s apart",
+                ),
+                row(
+                    "Time",
+                    lambda a: f"Offset and time twice, in {a.clock_passes} passes {a.poll_s:g} s apart"
+                    if a.clock_passes else f"Read back, up to {a.clock_tries} tries",
+                ),
+                row(
+                    "Live readings",
+                    lambda a: f"Every {a.poll_s:g} s" if a.stale_s is None
+                    else f"Reported; every {a.poll_s:g} s levels older than {a.stale_s:g} s and a "
+                    "sleep monitor that is not working",
+                ),
+            ),
+        )
     )
 
 
@@ -103,7 +159,7 @@ def bed() -> str:
                 (f"Position {axis}", _path(field.target), f"0 to {field.high}")
                 for axis, field in app.POSITION.items()
             ),
-            ("Preset", _path(app.PRESET.target), ", ".join(f"{v} {n}" for n, v in app.PRESETS.items())),
+            ("Preset", _path(app.PRESET.target), "[By app](#differences-between-the-apps)"),
             *(
                 (f"Save memory {slot}", _path(target), "1")
                 for slot, target in enumerate(app.MEMORY_SAVE, 1)
@@ -118,6 +174,7 @@ def bed() -> str:
                     (f"Massage {zone} intensity", _path(massage.intensity.target), "30 to 85"),
                 )
             ),
+            ("Night light (not ZLEEP AI)", _path(app.LIGHT_ON.target), "true, false"),
             ("Night light minutes", _path(app.LIGHT_MINUTES.target), f"0 to {app.LIGHT_MINUTES.high}"),
             ("Has a lumbar motor", _path(app.LUMBAR_FITTED.target), "Read only"),
             ("Has massage", _path(app.MASSAGE_FITTED.target), "Read only"),
@@ -153,6 +210,10 @@ def mattress() -> str:
         _properties([
             *rows,
             ("Large adjustments", _path(profile.large_adjustments.target), "true, false"),
+            *(
+                (f"Automatic adjustment {name.replace('_', ' ')} (not ZLEEP AI)", _path(field.target), "0 to 100")
+                for name, field in profile.tuning.items()
+            ),
             *_alarms(profile),
             *_clock(profile.clock),
         ])
@@ -175,6 +236,10 @@ def pillow() -> str:
             ("LED brightness", _path(app.LED.target), "0 to 100"),
             ("Save heights", f"{app.PILLOW_SAVE_SERVICE}, action 1", "–"),
             ("Large adjustments", _path(profile.large_adjustments.target), "true, false"),
+            *(
+                (f"Automatic adjustment {name.replace('_', ' ')} (not ZLEEP AI)", _path(field.target), "0 to 100")
+                for name, field in profile.tuning.items()
+            ),
             *_alarms(profile),
             *_clock(profile.clock),
         ])
@@ -200,7 +265,51 @@ def sleep() -> str:
     )
 
 
+def nights() -> str:
+    names = json.loads(STRINGS.read_text())["entity"]["sensor"]
+    percents = {"percent": "%", "per_hour": "per hour", "pnn50": "PNN50, %"}
+
+    def name(figure: state.Figure) -> str:
+        return names["sleep_score" if figure.kind == "score" else figure.kind]["name"]
+
+    return _block(
+        _table(
+            ("Sensor", "Report key", "Attributes", "Enabled"),
+            (
+                (
+                    name(figure), f"`{figure.source}`",
+                    ", ".join(
+                        f"{percents.get(label, label)} (`{source}`)"
+                        for label, source in figure.beside.items()
+                    ) or "–",
+                    "Yes" if figure.enabled else "No",
+                )
+                for figure in state.NIGHT
+            ),
+        )
+    )
+
+
+def report_requests() -> str:
+    def text(*args: int, **kwargs: int) -> str:
+        return f"`{sleep_wire.Request(ask, *args, **kwargs).encode()}`"
+
+    rows = []
+    for ask, what in (
+        (sleep_wire.Ask.COUNT, "How many reports a side has"),
+        (sleep_wire.Ask.SIZE, "How long report 2 is"),
+    ):
+        rows.append((what, text(0) if ask is sleep_wire.Ask.COUNT else text(0, 2)))
+    ask = sleep_wire.Ask.DATA
+    rows += [
+        ("Its first part", text(0, 2, 0)),
+        ("Its first part, SLEEPONE AI and SE SLEEP", text(0, 2, 0, size=5200)),
+        ("The part after 400 characters", text(0, 2, 400)),
+    ]
+    return _block(_table(("Request", "Value"), rows))
+
+
 BLOCKS: list[Block] = [
     (GUIDE, f"zleep-{fn.__name__}", fn)
-    for fn in (profiles, transports, messages, bed, mattress, pillow, sleep)
+    for fn in (profiles, apps, transports, messages, bed, mattress, pillow, sleep, nights, report_requests)
 ]

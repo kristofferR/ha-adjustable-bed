@@ -259,6 +259,7 @@ These steps serve every bed type or route, so no profile owns them.
 | `leggett_lp_legacy` | Model code, protocol mode and the confirmed write and notification characteristics (free text). Its `normalize` cleans the code and UUIDs before they are checked. |
 | `vibradorm_app@werkmeister` | Remote (control type). |
 | `vibradorm_app@vmat` | VMAT remote; `normalize` derives its control type and features. |
+| `vibradorm_app@riposa` | One of two remote choices; `normalize` derives its control type and light. |
 | `vibradorm_app@caresse` | Restored setup; when restored, its control type, floor light, RGB, massage, light extension and floor default. `normalize` clears retained settings an answer no longer allows. |
 | `vmatbasic` | Product; for CBI and XT-Box, the floor light level and timer (the exact ranges are checked on save). |
 | `sleepys_elite_app` | Control box selector; the BOX25 selectors derive massage and position feedback. |

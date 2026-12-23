@@ -265,6 +265,8 @@ class PV20Controller(BedController):
                     self._publish_status(reply.ordinary, sender.uuid)
                 elif isinstance(reply, codec.PressureStatus):
                     self._publish_status(reply, sender.uuid)
+                elif isinstance(reply, codec.UnreadableStatus):
+                    self._on_unreadable_status()
                 elif isinstance(reply, codec.PumpId):
                     self.forward_controller_state_updates(PUMP_ID(reply.value))
                 elif isinstance(reply, codec.MovementCount):
@@ -285,6 +287,9 @@ class PV20Controller(BedController):
     @abstractmethod
     def _publish_pressure_state(self, status: codec.PressureStatus | None) -> None:
         """Publish this app's readings, or clear them on link loss and expiry."""
+
+    def _on_unreadable_status(self) -> None:
+        """The pump answered the pressure query in a form the app cannot read."""
 
     def _clear_status_timer(self) -> None:
         if self._status_expiry is not None:

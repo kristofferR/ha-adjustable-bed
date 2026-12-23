@@ -122,15 +122,17 @@ class MassageStatus:
 
 def split_massage_status(data: bytes) -> tuple[MassageStatus, MassageStatus] | None:
     if (
-        len(data) < 14 or data[:2] != b"\x2a\x00" or data[3:5] != b"\x02\x81" or data[6] != 3
+        len(data) < 13 or data[:2] != b"\x2a\x00" or data[3:5] != b"\x02\x81" or data[6] != 3
     ):
         return None
 
     def decode(offset: int) -> MassageStatus:
-        ticks = int.from_bytes(data[offset + 1:offset + 3], "little")
-        return MassageStatus(data[offset] >> 4, data[offset] & 0x0F, ticks // 600 + 1 if ticks else 0)
+        # The app shows the first, second and third ten minutes as 10, 20 and 30 Min.
+        seconds = int.from_bytes(data[offset + 1:offset + 3], "little")
+        minutes = (seconds // 600 + 1) * 10 if seconds else 0
+        return MassageStatus(data[offset] >> 4, data[offset] & 0x0F, minutes)
 
-    return decode(8), decode(11)
+    return decode(7), decode(10)
 
 
 @dataclass(frozen=True, slots=True)

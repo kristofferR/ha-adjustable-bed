@@ -25,19 +25,21 @@ from scripts import wire_contract, wire_store
 from scripts.wire_beds.sensai import MODELS, SLOTS, Mattress
 from scripts.wire_beds.stareep import _mi_items, _mi_report
 from tests.entity_sends import scenario
-from tests.sensai_vectors import VECTORS
+from tests.sensai_vectors import VECTORS, WHOLE
 from tests.test_config_flow import _advance_progress, _fresh_gate, _settings_input
 from tests.test_detection import _make_service_info
 from tests.test_setup_routes import ADDRESS, _typed
 
 
 def test_all_frozen_records_use_the_mi_carrier():
+    """Home Assistant sends the app's frames, except the four that the app gets wrong."""
     assert len(VECTORS) == 234
     assert {row for row, _, _ in VECTORS} == set(range(1, 130))
     for row, plain, wire in VECTORS:
         packet = bytes.fromhex(plain)
         assert packet[0] == len(packet) == packet[1] + 1
-        assert stareep_mi.frame(packet[2:]).hex() == wire, row
+        assert stareep_mi.frame(packet[2:]).hex() == WHOLE.get(wire, wire), row
+    assert WHOLE.keys() <= {wire for _, _, wire in VECTORS}
 
 
 def test_notification_dispatch_and_malformed_record_boundary():

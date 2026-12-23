@@ -10,7 +10,11 @@ from typing import TYPE_CHECKING, Final
 
 from ...card import CARD_LIGHT_TOGGLE, CARD_PRESET_SAVE, CARD_UTILITY
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, failed, invalid
 from ...profiles.comfort_bed import (
@@ -219,6 +223,8 @@ class ComfortBedController(AtlasLiftController):
                 await link.client.write_gatt_char(link.tx, command, response=response)
                 if track_command_write:
                     note_frame_written(cancel)
+                else:
+                    note_write_not_counted()
 
         await settled(write(), eager_start=True)
 

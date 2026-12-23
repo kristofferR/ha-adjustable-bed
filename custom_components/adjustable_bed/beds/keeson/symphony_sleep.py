@@ -17,7 +17,7 @@ from ...app_session import app_session
 from ...card import CARD_MASSAGE_TIMER, CARD_UTILITY
 from ...codec import keeson as codec
 from ...codec import okin_nframe
-from ...command_scheduler import current_command_context
+from ...command_scheduler import current_command_context, recheck_next_frame
 from ...const import CONF_PRODUCT_TYPE, CONF_PROTOCOL_VARIANT
 from ...controller_state import StateKey
 from ...profiles import symphony_sleep as app
@@ -433,6 +433,7 @@ class SymphonySleepController(KeesonController):
         await _wait_unless_cancelled(event, rtc_started + 0.3 - asyncio.get_running_loop().time())
         if event.is_set():
             return
+        recheck_next_frame()
         alarm_started = asyncio.get_running_loop().time()
         await self._send(link, packet, event)
         if self.route == "box2":

@@ -64,8 +64,14 @@ ahead of it, and what happens when the bed cannot be reached.
   that connect. Nothing moves meanwhile, and the STOP then uses the new link.
 - An admitted STOP outlives its caller: cancelling the action does not cancel
   it, and unloading the entry waits for it.
-- Movement helpers report a failed STOP or release, keeping the movement's own
-  error as its context.
+- A STOP or release of several writes, one per motor or side or the same frame
+  repeated, attempts every one of them. The first failure is reported after
+  the last attempt. Only a lost link ends it early.
+- A movement fails when its STOP or release could not be sent, also when the
+  link dropped before it went out. A movement that failed by itself reports its
+  own error instead. Letting go of a hold sends no STOP of its own, so a lost
+  release is reported there too. After a pressed STOP, that STOP reports whether
+  its own frames went out.
 
 ## Renewable hold leases
 

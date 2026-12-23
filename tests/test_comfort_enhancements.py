@@ -14,6 +14,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed.alarm import day_bit
 from custom_components.adjustable_bed.app_profiles import hidden_generic_fields, per_side_profile
 from custom_components.adjustable_bed.beds.comfort_enhancements.controller import (
     ComfortEnhancementsController,
@@ -186,7 +187,8 @@ def test_all_static_and_dynamic_builder_vectors() -> None:
     for now, enabled, hour, minute, massage, memory, expected in cases:
         assert (
             alarm_frame(
-                now, enabled=enabled, hour=hour, minute=minute, massage=massage, memory=memory
+                now, enabled=enabled, hour=hour, minute=minute, days=day_bit(now), massage=massage,
+                memory=memory,
             ).hex()
             == expected
         )
@@ -406,10 +408,11 @@ async def test_ha_entities_and_alarm_service(
         {"device_id": dev, "enabled": True, "time": "06:45:00", "wake_action": "memory_1", "massage": True},
         blocking=True,
     )
+    # Tuesday evening, so 06:45 is Wednesday (08); the clock's own weekday stays Tuesday (02).
     expected = (
-        "ebfe161e0f142d0602041133f84a"
+        "ebfe161e0f142d0602081133f846"
         if layout in ("mc2", "mc3")
-        else "ebfe161e0f142d0602041133f34f"
+        else "ebfe161e0f142d0602081133f34b"
     )
     assert written(mock_bleak_client) == [expected]
     await hass.services.async_call(DOMAIN, "sync_clock", {"device_id": dev}, blocking=True)

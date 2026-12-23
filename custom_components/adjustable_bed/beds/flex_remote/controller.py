@@ -374,7 +374,9 @@ class FlexRemoteController(BedController):
         validate_press: Callable[[], None] | None = None,
     ) -> None:
         self._check_link(link)
-        if link.uncertain_key_reply:
+        # An unanswered write bars new keys, never a release or Stop.
+        release = writer is link.writer and frame == app.key_frame(0, k1=link.k1)
+        if link.uncertain_key_reply and not release:
             raise BedNotConnectedError("bed_stop_unconfirmed")
         context = current_command_context()
         caller_is_cancelling = capture_caller_cancellation()
@@ -420,7 +422,7 @@ class FlexRemoteController(BedController):
             await write_proxy_response(
                 link.client, proxy, writer.characteristic, payload,
                 lock=address_lock, caller=caller, submit=submit,
-                check_link=lambda: self._check_link(link), ambiguous=ambiguous,
+                check_link=lambda: self._check_link(link), ambiguous=ambiguous, release=release,
             )
 
         write_operation = write_native if backend is not None else write_proxy if proxy is not None else None
@@ -457,7 +459,9 @@ class FlexRemoteController(BedController):
         # refresh never dispatched, the timer still had its original count of ten.
         tail = app.RELEASE_TICKS if next_tick is not None else app.RELEASE_TICKS + 1
         first_tick = next_tick
+        end = loop.time() + (tail + 1) * _INTERVAL + PROXY_WRITE_TIMEOUT
         failure: BleakError | ConnectionError | TimeoutError | None = None
+        unanswered: BleakError | ConnectionError | TimeoutError | None = None
         sent = False
         for tick in range(tail + 1):
             if tick and next_tick is not None:
@@ -471,10 +475,13 @@ class FlexRemoteController(BedController):
                     isinstance(err, TimeoutError) and link.writer.response
                     and native_bluez_backend(link.client) is None
                 ):
-                    if sent:
-                        raise
-                    break
+                    # The rest still goes out, but the next answer may be this frame's.
+                    unanswered = unanswered or err
+                    if not self._is_current(link) or loop.time() >= end:
+                        break
             else:
+                if unanswered is not None:
+                    continue
                 sent = True
                 link.pending_release = False
                 if context is not None:
@@ -483,6 +490,8 @@ class FlexRemoteController(BedController):
                 # The first idle timer tick follows the previous refresh's clock.
                 next_tick = first_tick
 
+        if sent and unanswered is not None:
+            raise unanswered
         if not sent:
             error = BedNotConnectedError("bed_stop_unconfirmed")
             if context is not None and context.hold_owns_release:

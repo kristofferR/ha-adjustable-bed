@@ -12,10 +12,16 @@ from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
 
-from ...alarm import AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest, day_bit
 from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER, CARD_UTILITY
 from ...codec import keeson as codec
-from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    admit_frame,
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+    recheck_next_frame,
+)
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import konfurt as app
@@ -133,7 +139,6 @@ class KonfurtController(KeesonController):
 
     @property
     def alarm_capability(self) -> AlarmCapability:
-        # Source always selects today's weekday, even if its time has passed.
         return AlarmCapability(wake_actions=tuple(app.ALARM_TYPES), cancel_running=True)
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
@@ -217,6 +222,7 @@ class KonfurtController(KeesonController):
                 if cancel.is_set():
                     note_frame_skipped()
                     return
+                admit_frame(cancel)
                 self._record_command_trace(link.write.uuid, frame, response=link.response,
                                            characteristic=link.write)
                 await link.client.write_gatt_char(link.write, frame, response=link.response)
@@ -366,7 +372,8 @@ class KonfurtController(KeesonController):
             started = asyncio.get_running_loop().time()
             await self._write(link, codec.clock(now), cancel)
             await cancellable(asyncio.sleep(max(0, started + app.ALARM_DELAY_MS / 1000 - asyncio.get_running_loop().time())), cancel)
-            frame = app.alarm(alarm.hour, alarm.minute, 1 << ((now.weekday() + 1) % 7),
+            recheck_next_frame()
+            frame = app.alarm(alarm.hour, alarm.minute, day_bit(alarm.occurrence()),
                               app.ALARM_TYPES[alarm.wake_action])
         else:
             frame = app.alarm(0, 0, 0, 0)

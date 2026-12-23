@@ -19,7 +19,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, const
 from custom_components.adjustable_bed import position_estimate as pe
-from custom_components.adjustable_bed.beds import stareep as runtime
+from custom_components.adjustable_bed.beds.stareep import controller as runtime
 from custom_components.adjustable_bed.bluetooth_freshness import (
     AdvertisementEvidence,
     FreshnessStatus,
@@ -36,6 +36,7 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.errors import BedCommandFailedError, BedNotConnectedError
 from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedOnOffLight
+from custom_components.adjustable_bed.profile_id import with_profile_ids
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import stareep as app
 from custom_components.adjustable_bed.profiles import stareep_106 as app106
@@ -50,6 +51,7 @@ from custom_components.adjustable_bed.state_keys import (
     massage_active,
     massage_intensity,
 )
+from scripts.wire_beds.stareep import _mi_report
 from tests import stareep_vectors as vectors
 from tests.alarm_helpers import call_set_alarm
 from tests.app_state_helpers import stored_app_state, write_app_state
@@ -242,8 +244,45 @@ def test_mi_frozen_frames():
     assert codec.thermal_power(codec.ThermalSide.RIGHT, False).hex() == vectors.MI70_RIGHT_OFF
     assert codec.thermal_target(codec.ThermalSide.LEFT, 16).hex() == vectors.MI70_LEFT_16
     assert codec.thermal_target(codec.ThermalSide.RIGHT, 32.9).hex() == vectors.MI70_RIGHT_32_9
-    for plain, frame in vectors.MI_SHORT_FORMAT:
-        assert codec.frame(bytes.fromhex(plain)).hex() == frame
+
+
+def _app_gets_wrong(sent: bytes) -> bool:
+    """The app's sender drops a zero byte at the start or writes checksums 0001 to 00FF wrong."""
+    return not sent[3] or 0 < int.from_bytes(sent[-2:], "little") < 0x100
+
+
+def test_night_light_and_temperature_frames_are_whole():
+    """Only the ten settings that the app's sender shortens differ from the app."""
+    for plain, wire in vectors.MI_SHORT_FORMAT:
+        sent = codec.frame(bytes.fromhex(plain))
+        assert (sent.hex() != wire) is _app_gets_wrong(sent)
+    lights = {
+        (level, name): (
+            codec.night_light(True, level, minutes),
+            b"\xac\x01" + bytes((level,)) + minutes.to_bytes(2, "big"),
+        )
+        for level in range(1, 101)
+        for name, minutes in app.MI_LIGHT_TIMERS.items()
+    }
+    targets = {
+        (side, tenths / 10): (
+            codec.thermal_target(side, tenths / 10),
+            bytes((0xE1, side)) + tenths.to_bytes(2, "big"),
+        )
+        for side in codec.ThermalSide
+        for tenths in range(160, 401)
+    }
+    assert (len(lights), len(targets)) == (700, 482)
+    for sent, record in (*lights.values(), *targets.values()):
+        assert sent == _mi_report(record)
+    assert {
+        key: sent.hex() for key, (sent, _) in lights.items() if _app_gets_wrong(sent)
+    } == {(level, name): wire for level, name, wire in vectors.MI_WHOLE_NIGHT_LIGHT}
+    assert {
+        key: sent.hex() for key, (sent, _) in targets.items() if _app_gets_wrong(sent)
+    } == {
+        (codec.ThermalSide.RIGHT, celsius): wire for celsius, wire in vectors.MI_WHOLE_RIGHT_TARGET
+    }
 
 
 def test_mi_stream_accepts_complete_reports_only():
@@ -461,6 +500,22 @@ async def test_registered_mi_stop_after_preset(hass, mi_stop_target, key, preset
     ]
 
 
+async def test_mi_stop_goes_out_even_when_the_motor_base_reads_missing(mi_stop_target):
+    client, _coordinator, controller, stop = mi_stop_target
+    with virtual_clock():
+        await controller.start_notify()
+        await controller.preset_zero_g()
+        _notify(client, bytes.fromhex(vectors.MI_BASE_ABSENT))
+        client.write_gatt_char.reset_mock()
+        with pytest.raises(BedNotConnectedError):
+            await controller.preset_flat()
+        assert not _writes(client)
+        await stop()
+        await controller.move_back_stop()
+    back, legs = vectors.MI_MOTION[0][0], vectors.MI_MOTION[1][0]
+    assert _writes(client) == [back, legs, back]
+
+
 @pytest.mark.parametrize("replace_link", [False, True])
 async def test_registered_mi_stop_reuses_only_current_hold_cleanup(mi_stop_target, replace_link):
     client, coordinator, controller, stop = mi_stop_target
@@ -501,14 +556,13 @@ async def test_registered_mi_stop_reuses_only_current_hold_cleanup(mi_stop_targe
 
 
 @pytest.mark.parametrize("replace_link", [False, True])
-async def test_registered_mi_stop_attempts_both_slots_after_failed_hold_release(
+async def test_registered_mi_stop_reports_a_hold_release_no_link_takes(
     mi_stop_target, replace_link
 ):
     client, coordinator, controller, stop = mi_stop_target
     replacement = _client()
     started = asyncio.Event()
     back_stop, back_raise, _ = vectors.MI_MOTION[0]
-    leg_stop = vectors.MI_MOTION[1][0]
     rejected = BleakError("Back release rejected")
 
     async def write(_char, data, *, response):
@@ -531,15 +585,13 @@ async def test_registered_mi_stop_attempts_both_slots_after_failed_hold_release(
         )
         await started.wait()
         try:
-            with pytest.raises(BedCommandFailedError, match="Back release rejected") as error:
+            # Without a link that takes the release, the user hears that STOP was not sent.
+            with pytest.raises(BedNotConnectedError):
                 await stop()
-            assert error.value.__cause__ is rejected
         finally:
             await asyncio.gather(hold, return_exceptions=True)
 
     expected = [vectors.MI_PRESETS[3], back_raise, back_stop]
-    if not replace_link:
-        expected.extend((back_stop, leg_stop))
     assert _writes(client) == expected
     replacement.write_gatt_char.assert_not_awaited()
 
@@ -669,7 +721,8 @@ async def test_mi_requires_current_positive_report(hass, problem):
             char, bytearray.fromhex(vectors.MI_BASE_PRESENT)
         )
 
-    _, controller = await _controller(hass, "mi20", client)
+    # The S3 Pro+ is offered with its motor base only.
+    _, controller = await _controller(hass, "mi21", client)
     with virtual_clock(), pytest.raises(BedNotConnectedError) as raised:
         await controller.start_notify()
     assert raised.value.translation_key == "stareep_motor_base"
@@ -788,14 +841,11 @@ async def test_mi_explicit_leg_stop_reports_failed_back_release(hass, replace_li
             )
         )
         await started.wait()
-        with pytest.raises(BedCommandFailedError, match="Back release rejected") as error:
+        with pytest.raises(BedNotConnectedError):
             await coordinator.async_stop_motor(lambda ctrl: ctrl.move_legs_stop(), "motor:legs")
-        assert error.value.__cause__ is rejection
         await asyncio.gather(hold, return_exceptions=True)
 
     expected = [vectors.MI_MOTION[0][1], vectors.MI_MOTION[0][0]]
-    if not replace_link:
-        expected.append(vectors.MI_MOTION[1][0])
     assert _writes(client) == expected
     replacement.write_gatt_char.assert_not_awaited()
 
@@ -1132,7 +1182,7 @@ async def test_mi30_lullaby_wire_and_report_guard(hass):
     client = _client()
     coordinator, controller = await _controller(hass, "mi30", client)
     numbers = {spec.key.removeprefix("stareep_lullaby_"): spec for spec in controller.controller_number_specs}
-    sync, = controller.controller_switch_specs
+    sync = next(spec for spec in controller.controller_switch_specs if spec.key == "stareep_lullaby_sync")
     standard = next(spec for spec in controller.controller_button_specs if spec.key == "stareep_lullaby_standard")
     standard_values = codec.frame(bytes.fromhex("a9010c0a6419010c04"))
 
@@ -1450,6 +1500,35 @@ async def test_mi30_ac_light_state_and_selected_duration(hass):
     ]
 
 
+async def test_mi30_sends_the_light_settings_that_the_app_shortens(hass):
+    client = _client()
+    coordinator, controller = await _controller(hass, "mi30", client)
+    with virtual_clock():
+        await controller.start_notify()
+        for level, timer, wire in vectors.MI_WHOLE_NIGHT_LIGHT:
+            await coordinator.async_execute_controller_command(lambda ctrl: ctrl.lights_off())
+            await coordinator.async_execute_controller_command(
+                lambda ctrl, timer=timer: ctrl.set_light_timer(timer)
+            )
+            client.write_gatt_char.reset_mock()
+            await coordinator.async_execute_controller_command(
+                lambda ctrl, level=level: ctrl.set_light_level(level)
+            )
+            assert _writes(client) == [wire]
+
+
+async def test_mi70_sends_the_targets_that_the_app_shortens(hass):
+    client = _client(response=vectors.MI70_REPORT, query=codec.THERMAL_QUERY)
+    coordinator, controller = await _controller(hass, "mi70", client)
+    with virtual_clock():
+        await controller.start_notify()
+        _, right = _climate_entities_for(hass, coordinator)
+        for celsius, wire in vectors.MI_WHOLE_RIGHT_TARGET:
+            client.write_gatt_char.reset_mock()
+            await right.async_set_temperature(temperature=celsius)
+            assert _writes(client) == [wire, vectors.MI70_QUERY]
+
+
 async def test_fi_massage_state_and_start_sequence(hass):
     client = _client()
     coordinator, controller = await _controller(hass, "fi21", client)
@@ -1660,15 +1739,19 @@ async def test_flow_probe_releases_client_after_real_qualification(
     assert _writes(client) == [query]
 
 
-@pytest.mark.parametrize(("reconfigure", "variant"), [(False, "fi21"), (True, "mi20")])
+@pytest.mark.parametrize(
+    ("reconfigure", "variant", "base"),
+    [(False, "fi21", True), (True, "mi20", True), (True, "mi20", False), (False, "mi30", False)],
+)
 async def test_stareep_model_selection_runs_the_probe_before_saving(
     hass,
     enable_custom_integrations,
     monkeypatch,
     reconfigure,
     variant,
+    base,
 ):
-    client = _client()
+    client = _client(response=vectors.MI_BASE_PRESENT if base else vectors.MI_BASE_ABSENT)
     evidence, device = _fresh_gate("hci0", -55)
     device.name = "Stareep"
     gate = AsyncMock(return_value=(evidence, device))
@@ -1731,7 +1814,7 @@ async def test_stareep_model_selection_runs_the_probe_before_saving(
         assert review["selection"] == f"Stareep app (older), {app.CHOICES[variant]}"
         # Both app versions ship the same MI and FI modules: nothing changes.
         assert "**Added:**\nNone" in review["summary"]
-        assert "**Removed:**\nNone" in review["summary"]
+        assert ("**Removed:**\nNone" in review["summary"]) is base
         result = await manager.async_configure(result["flow_id"], {"action": "apply"})
         assert result["reason"] == "migration_applied"
         assert result["description_placeholders"]["current"] == review["current"]
@@ -1739,10 +1822,62 @@ async def test_stareep_model_selection_runs_the_probe_before_saving(
         assert entry.data[const.CONF_PROTOCOL_VARIANT] == variant
         assert entry.data[const.CONF_STAREEP_APP_PROFILE] == app106.VERSION_106
         assert entry.data[const.CONF_PROFILE_ID] == f"stareep:{variant}@v106"
+        saved = entry.data
     else:
         assert result["step_id"] == "verify_connection"
         result = await manager.async_configure(result["flow_id"], {})
         assert result["type"] is FlowResultType.CREATE_ENTRY
         assert result["data"][const.CONF_PROTOCOL_VARIANT] == variant
-        assert result["data"][const.CONF_MOTOR_COUNT] == 4
+        assert result["data"][const.CONF_MOTOR_COUNT] == (4 if variant == "fi21" else 2)
         assert result["data"][const.CONF_STAREEP_APP_PROFILE] == app106.VERSION_106
+        saved = result["data"]
+    # Only a mattress without a motor base gets a note, so other entries stay as they were.
+    assert saved.get("capabilities") == (None if base else {"stareep": {"base": False}})
+
+
+@pytest.mark.parametrize("base", [True, False])
+async def test_reconfigure_to_the_same_s3_finds_a_removed_motor_base(
+    hass, enable_custom_integrations, monkeypatch, base
+):
+    client = _client(response=vectors.MI_BASE_PRESENT if base else vectors.MI_BASE_ABSENT)
+    evidence, device = _fresh_gate("hci0", -55)
+    device.name = "Stareep"
+    monkeypatch.setattr(
+        config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device))
+    )
+    monkeypatch.setattr(config_flow, "get_discovered_service_info", lambda *args, **kwargs: [])
+    monkeypatch.setattr(
+        "bleak_retry_connector.establish_connection", AsyncMock(return_value=client)
+    )
+    monkeypatch.setattr(config_flow, "discover_services", AsyncMock(return_value=True))
+    monkeypatch.setattr(config_flow, "async_prepare_fresh_proxy_gatt", AsyncMock(return_value=None))
+    monkeypatch.setattr(runtime.app, "NOTIFY_SETTLE_MS", 0)
+    saved = {**_entry("mi20"), CONF_NAME: "Existing bed"}
+    profile = setup_profile_for(saved)
+    assert profile is not None
+    entry = MockConfigEntry(
+        domain=const.DOMAIN, title="Existing bed", unique_id=ADDRESS,
+        data=with_profile_ids({**saved, **profile.settled(saved)}, {}),
+    )
+    entry.add_to_hass(hass)
+    manager = hass.config_entries.flow
+    result = await manager.async_init(const.DOMAIN, context=reconfigure_context(entry))
+    result = await manager.async_configure(
+        result["flow_id"], {const.CONF_BED_TYPE: const.BED_TYPE_STAREEP}
+    )
+    result = await manager.async_configure(result["flow_id"], {
+        const.CONF_PROTOCOL_VARIANT: "mi20",
+        const.CONF_STAREEP_APP_PROFILE: app106.GLOBAL,
+        const.CONF_STAREEP_RECEIVER: ADDRESS,
+    })
+    result = await _advance_progress(hass, result)
+    assert _writes(client) == [vectors.MI_QUERY]
+    if base:
+        assert result["reason"] == "migration_unchanged"
+        assert "capabilities" not in entry.data
+        return
+    assert result["step_id"] == "migration_confirm"
+    assert "**Removed:**\nNone" not in result["description_placeholders"]["summary"]
+    result = await manager.async_configure(result["flow_id"], {"action": "apply"})
+    assert result["reason"] == "migration_applied"
+    assert entry.data["capabilities"] == {"stareep": {"base": False}}

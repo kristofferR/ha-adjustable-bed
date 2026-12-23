@@ -206,6 +206,29 @@ class TestOkinCB35Controller:
         payloads = [call.args[1] for call in mock_cb35_client.write_gatt_char.call_args_list]
         assert payloads == [_cmd(0x00)] + [_cmd(0x0F)] * 3
 
+    @pytest.mark.parametrize("motor", ["head", "feet", "lumbar", "neck", "tilt"])
+    async def test_the_stop_of_every_cover_ends_a_running_preset(
+        self,
+        hass: HomeAssistant,
+        mock_okin_cb35_config_entry: MockConfigEntry,
+        mock_cb35_client: AsyncMock,
+        motor: str,
+    ) -> None:
+        """The bed ignores a plain STOP while a preset moves it."""
+        coordinator = AdjustableBedCoordinator(hass, mock_okin_cb35_config_entry)
+        coordinator._client = mock_cb35_client
+        controller = OkinCB35Controller(coordinator)
+        controller._initialized = True
+        spec = next(spec for spec in controller.motor_control_specs if spec.key == motor)
+
+        with patch("asyncio.sleep", new=AsyncMock()):
+            await controller.preset_flat()
+            mock_cb35_client.write_gatt_char.reset_mock()
+            await spec.stop_fn(controller)
+
+        payloads = [call.args[1] for call in mock_cb35_client.write_gatt_char.call_args_list]
+        assert payloads == [_cmd(0x00)] + [_cmd(0x0F)] * 3
+
     async def test_stop_all_retains_preset_and_releases_when_interrupt_fails(
         self,
         hass: HomeAssistant,

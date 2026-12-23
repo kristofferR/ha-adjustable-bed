@@ -1,7 +1,9 @@
-"""Richmat's remote app under other brands: SleepMor and 朗乐福 (Longlife).
+"""Richmat's remote apps under other brands.
 
-Every app is the same remote with its own list of product codes. The products,
-their buttons and key codes are in ``richmat_remote_catalog.py``. Another app of
+SleepMor, 朗乐福 (Longlife) and Position Beds are the same remote with their own
+list of product codes. The products, their buttons and key codes are in
+``richmat_remote_catalog.py``. Nisco Base, Velocity Sleep and 普托米亚 sell their
+products by name, so ``richmat_brand_catalog.py`` lists them. Another app of
 this family is one more ``APPS`` row.
 """
 
@@ -14,12 +16,17 @@ from typing import Any, Final
 
 from ..const import (
     BED_TYPE_LONGLIFE,
+    BED_TYPE_NISCO_BASE,
+    BED_TYPE_PERDORMIRE,
+    BED_TYPE_POSITION_BEDS,
     BED_TYPE_SLEEPMOR,
+    BED_TYPE_VELOCITY_SLEEP,
     CONF_BED_TYPE,
     CONF_PROTOCOL_VARIANT,
 )
 from ..execution import STREAM_HOLD
 from .richmat import RichmatProfile
+from .richmat_brand_catalog import NISCO, PERDORMIRE, VELOCITY, Pages, Product
 from .richmat_remote_catalog import ALARM_CODES, CONTROLS, REMOTES, Control, Remote
 
 
@@ -37,6 +44,16 @@ class App:
     without: frozenset[str] = frozenset()
     # Products this app shows without their alarm page.
     without_alarms: frozenset[str] = frozenset()
+    # The only products of the shared table this build accepts.
+    only: frozenset[str] = frozenset()
+    # Products of an app that does not use the shared table, by the name it sells.
+    own: Mapping[str, Product] | None = None
+    # What the app looks for in a Bluetooth name, when not every brand's words.
+    keywords: tuple[str, ...] = ()
+
+
+# The two newer code bases look for fewer names.
+_BRAND_KEYWORDS: Final = ("QRRM", "COOL", "MPE_", "209A", "BED-")
 
 
 def _wire(key: str) -> RichmatProfile:
@@ -68,6 +85,30 @@ APPS: Final[Mapping[str, App]] = {
             BED_TYPE_LONGLIFE, "朗乐福智能床 (Longlife)", "com.richmat.longlife", "2.0.5", 20500,
             _wire(BED_TYPE_LONGLIFE),
         ),
+        App(
+            BED_TYPE_POSITION_BEDS, "Position Beds", "com.richmat.positionbeds", "1.0.0", 10001,
+            _wire(BED_TYPE_POSITION_BEDS),
+            only=frozenset({"IPRM", "IQRM"}),
+            keywords=(
+                "QRRM", "MlRM", "COOL", "Cool", "MPE_", "209A05", "208A14", "200U", "FC200",
+                "200I", "400I", "800I", "L&P-", "L&P ", "BED-",
+            ),
+        ),
+        App(
+            BED_TYPE_NISCO_BASE, "Nisco Base", "com.richmat.niscobase", "1.1.2", 11204,
+            _wire(BED_TYPE_NISCO_BASE),
+            own=NISCO, keywords=_BRAND_KEYWORDS,
+        ),
+        App(
+            BED_TYPE_VELOCITY_SLEEP, "Velocity Sleep", "com.richmat.velocity", "1.0.1", 10100,
+            _wire(BED_TYPE_VELOCITY_SLEEP),
+            own=VELOCITY, keywords=_BRAND_KEYWORDS,
+        ),
+        App(
+            BED_TYPE_PERDORMIRE, "普托米亚 (Perdormire)", "com.richmat.perdormire", "1.0.2", 10200,
+            _wire(BED_TYPE_PERDORMIRE),
+            own=PERDORMIRE, keywords=_BRAND_KEYWORDS,
+        ),
     )
 }
 
@@ -94,7 +135,9 @@ SPLIT: Final = "/split"
 # The control box, the hand remote and the Bluetooth module are paired once by hand.
 HARDWARE_PAIRING: Final = frozenset({"UARM", "MLRM"})
 # These show their alarm page without waiting for the bed's clock reply.
-ALARM_WITHOUT_REPLY: Final = frozenset({"PNRN", "BCRM", "O0RM", "OTRM", "P1RM"})
+ALARM_WITHOUT_REPLY: Final = frozenset(
+    {"PNRN", "BCRM", "O0RM", "OTRM", "P1RM", "ICARE_MASSAGE", "ICARE_MASSAGE_BELT"}
+)
 # Its alarms can also set position, vibration, light and sound one by one.
 SPECIAL_ALARM: Final = "QKRN"
 SPECIAL_ALARM_CODE: Final = 0xFF
@@ -109,7 +152,16 @@ LIGHT_SECONDS: Final[Mapping[str, tuple[int, ...]]] = {
     "timer": tuple(range(0, 901, 60)),
     "eight": (0, 300, 600, 900),
     "long": (0, 1800, 3600, 14400, 28800),
+    "steps": (
+        300, 450, 600, 750, 900, 1080, 1260, 1440, 1620, 1800, 7200, 12600, 18000, 23400, 28800,
+    ),
+    # The light strip takes whole minutes.
+    "strip": tuple(
+        60 * minutes
+        for minutes in (5, 8, 10, 13, 15, 18, 21, 24, 27, 30, 120, 210, 300, 390, 480)
+    ),
 }
+_NO_PAGES: Final = Pages()
 
 
 @cache
@@ -121,18 +173,34 @@ def _table() -> Mapping[str, Remote]:
 def products(app: str) -> Mapping[str, Remote]:
     """The app's remotes by product code."""
     selected = APPS[app]
+    if selected.own is not None:
+        return {code: product.remote for code, product in selected.own.items()}
     return {
         code: remote._replace(alarms="", repeat_alarm=False)
         if code in selected.without_alarms
         else remote
         for code, remote in sorted(_table().items())
-        if code not in selected.without
+        if code not in selected.without and (not selected.only or code in selected.only)
     }
+
+
+def pages(app: str, code: str) -> Pages:
+    """What this product has beyond its buttons, light and alarms."""
+    own = APPS[app].own
+    return own[code].pages if own is not None and code in own else _NO_PAGES
 
 
 def controls(remote: Remote) -> dict[str, Control]:
     """The remote's buttons by item."""
-    return {control.item: control for control in (CONTROLS[index] for index in remote.controls)}
+    listed = (key if isinstance(key, Control) else CONTROLS[key] for key in remote.controls)
+    return {control.item: control for control in listed}
+
+
+def reset_code(code: str) -> int | None:
+    """The key this remote draws as "Factory Reset", whichever Richmat app shows the remote."""
+    remote = _table().get(code)
+    reset = controls(remote).get("FactoryReset") if remote is not None else None
+    return reset.code if reset is not None else None
 
 
 def alarm_codes(code: str, remote: Remote) -> dict[str, int]:
@@ -157,6 +225,8 @@ def _label(code: str) -> str:
 @cache
 def choices(app: str) -> dict[str, str]:
     """Setup's product choices with the label the user searches."""
+    if (own := APPS[app].own) is not None:
+        return {code: product.label for code, product in own.items()}
     return {code: _label(code) for code in products(app)}
 
 

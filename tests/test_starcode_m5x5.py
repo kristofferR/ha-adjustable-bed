@@ -349,7 +349,7 @@ async def test_init_tick_cannot_write_through_replacement_client(hass: HomeAssis
         await entered.wait()
         c._coordinator.client = replacement
         resume.set()
-        with pytest.raises(asyncio.CancelledError):
+        with pytest.raises(ConnectionError):
             await starting
     owned.write_gatt_char.assert_not_awaited()
     replacement.write_gatt_char.assert_not_awaited()
@@ -376,7 +376,7 @@ async def test_queued_ble_lane_rechecks_owned_writer_session(
         else:
             c._generation += 1
         c.ble_lock.release()
-        with pytest.raises(asyncio.CancelledError):
+        with pytest.raises(ConnectionError):
             await writing
     owned.write_gatt_char.assert_not_awaited()
     replacement.write_gatt_char.assert_not_awaited()

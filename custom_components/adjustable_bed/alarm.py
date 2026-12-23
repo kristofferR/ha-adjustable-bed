@@ -14,7 +14,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Final
 
-# A service's synchronous selection check for the controller's first setting write.
+# The selection check of a running ``set_alarm`` call. The write path runs it
+# before the first alarm frame; a controller only reads it here to hold back an
+# uncounted frame it sends before the alarm, such as a clock or a side selection.
 ALARM_WRITE_ADMISSION: Final[ContextVar[Callable[[], None] | None]] = ContextVar(
     "adjustable_bed_alarm_write_admission", default=None
 )
@@ -65,6 +67,7 @@ WAKE_ACTIONS: Final = (
     "wake_mode_2",
     "last_saved",
     "leisure",
+    "gaming",
     # What an air mattress does to wake its sleeper.
     "wave",
     "breath",
@@ -274,6 +277,26 @@ class AlarmRequest:
         """
         start = (now or self.reference_time).replace(second=0, microsecond=0).timestamp()
         return max(1, round((self.occurrence().timestamp() - start) / 60))
+
+
+def countdown_minutes(when: datetime, now: datetime) -> int:
+    """Return whole minutes from ``now`` to ``when``, never zero.
+
+    A time that has passed means the next time the local clock shows it, so a
+    clock change overnight does not move the alarm.
+    """
+    minutes = int(when.timestamp() // 60 - now.timestamp() // 60)
+    if minutes > 0:
+        return minutes
+    local = when.astimezone(now.tzinfo)
+    return AlarmRequest(
+        enabled=True, hour=local.hour, minute=local.minute, reference_time=now
+    ).minutes_until()
+
+
+def day_bit(day: datetime) -> int:
+    """Return the weekday's bit in a day mask that starts with Sunday as bit 0."""
+    return 1 << (day.isoweekday() % 7)
 
 
 class AlarmError(ValueError):

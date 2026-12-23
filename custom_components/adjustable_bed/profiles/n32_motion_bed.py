@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from types import MappingProxyType
 from typing import Final
 
+from ..alarm import day_bit
 from ..codec import okin_nframe as codec
 from ..execution import STREAM_HOLD
 from .okin_nframe import Hold, OkinNFrameProfile, Tap
@@ -73,13 +74,13 @@ def alarm_week(weekdays: Sequence[int]) -> int:
 
 
 def effective_week(week: int, hour: int, minute: int, now: datetime) -> int:
-    """setAlarm's separate once-date transform, including Sunday -> 128."""
+    """Name the day of a one-time alarm; the app overflows Sunday into the repeat bit."""
     if week not in (0, 128):
         return week
     target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
     if target < now:
         target += timedelta(days=1)
-    return 1 << target.isoweekday()
+    return day_bit(target)
 
 
 def alarm_frame(slot: int, hour: int, minute: int, week: int, mode: int, enabled: int) -> bytes:

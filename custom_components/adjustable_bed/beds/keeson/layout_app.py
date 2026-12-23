@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Mapping
-from dataclasses import replace
 from datetime import date
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
@@ -26,13 +25,19 @@ from ...alarm_table import (
     one_time_pending,
 )
 from ...app_session import app_session
-from ...card import CARD_MASSAGE_TIMER, CARD_PRESETS
+from ...card import CARD_MASSAGE_TIMER
 from ...codec import keeson as codec
-from ...command_scheduler import Delivery, delivered, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    Delivery,
+    admit_frame,
+    delivered,
+    note_frame_skipped,
+    note_frame_written,
+)
 from ...controller_state import StateKey
 from ...profiles.keeson import AppAction, AppProfile
 from ..base import BedController, ProfileExecution
-from ..catalog_buttons import PRESET_KEY, Kind, catalog_button, classify, unique_buttons
+from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -91,34 +96,53 @@ def app_timer_minutes(index: int) -> int | None:
     return index * 10 if index in (1, 2, 3) else None
 
 
-# What each app key is, in plain words: the profile keeps the app's own labels.
-# Memory-labelled keys are opaque app presets, not memory slots.
-_APP_CONTROLS: Final[dict[str, tuple[str, Kind | None]]] = {
+type _Shown = tuple[str, Kind | None]
+_POSITION_I: Final[_Shown] = ("Position I", Kind.PRESET)
+_POSITION_II: Final[_Shown] = ("Position II", Kind.PRESET)
+_POSITION_III: Final[_Shown] = ("Position III", Kind.PRESET)
+_HEAD_TILT: Final[dict[str, _Shown]] = {"tilt_up": ("Head tilt up", None), "tilt_down": ("Head tilt down", None)}
+_MASSAGE_OFF: Final[_Shown] = ("Massage off", Kind.MASSAGE)
+
+# What each app key is, as the remotes show it: the profile keeps the app's own
+# labels. The apps have no save key, so a printed M, MI, M1 or M2 is a preset of
+# unverified effect, not a memory slot.
+_APP_CONTROLS: Final[dict[str, _Shown]] = {
     "zg": ("Zero G", None),
     "zero_g": ("Zero G", None),
     "zero_gravity": ("Zero G", None),
     "tv": ("TV", None),
-    "TV": ("TV", None),
-    "tv_III": ("TV", None),
     "read": ("Reading", None),
     "lounge": ("Lounge", None),
-    "lounge_II": ("Lounge", None),
     "anti_snore": ("Anti-snore", None),
-    "anti_snore_I": ("Anti-snore", None),
-    "anti_snooze": ("Anti-snooze", Kind.PRESET),
     "m4": ("M4", Kind.PRESET),
     "mx_memory1": ("Memory 1", Kind.PRESET),
-    # Lotus Slimflex III prints I, II, III and M on its keys and has no save command.
-    "position_i": ("Position I", Kind.PRESET),
-    "position_ii": ("Position II", Kind.PRESET),
-    "position_iii": ("Position III", Kind.PRESET),
+    # Lotus Slimflex III.
+    "position_i": _POSITION_I,
+    "position_ii": _POSITION_II,
+    "position_iii": _POSITION_III,
     "memory": ("Memory", Kind.PRESET),
-    "memory_2": ("Memory 2", Kind.PRESET),
-    "memory_3": ("Memory 3", Kind.PRESET),
-    "memory_4": ("Memory 4", Kind.PRESET),
-    "memory_level_1": ("Memory 1", Kind.PRESET),
-    "memory_level_2": ("Memory 2", Kind.PRESET),
-    "memory_level_3": ("Memory 3", Kind.PRESET),
+    "music": ("Memory", Kind.PRESET),
+    # Tempur Curve.
+    "anti_snore_I": _POSITION_I,
+    "lounge_II": _POSITION_II,
+    "tv_III": _POSITION_III,
+    # Ergo Slim C.
+    "memory_4": _POSITION_I,
+    "memory_2": _POSITION_II,
+    "memory_3": _POSITION_III,
+    "m3_out": _HEAD_TILT["tilt_up"],
+    "m3_in": _HEAD_TILT["tilt_down"],
+    # Omazz.
+    "TV": _POSITION_II,
+    # TEMPUR AU E1.
+    "anti_snooze": _POSITION_II,
+    # One, two and three waves among the massage keys of the two B2 remotes.
+    "memory_level_1": ("Massage level 1", Kind.MASSAGE),
+    "memory_level_2": ("Massage level 2", Kind.MASSAGE),
+    "memory_level_3": ("Massage level 3", Kind.MASSAGE),
+    "level1": ("Massage level 1", Kind.MASSAGE),
+    "level2": ("Massage level 2", Kind.MASSAGE),
+    "level3": ("Massage level 3", Kind.MASSAGE),
     "masheadadd": ("Increase head massage", None),
     "massage_head": ("Increase head massage", None),
     "massage_head_add": ("Increase head massage", None),
@@ -132,8 +156,9 @@ _APP_CONTROLS: Final[dict[str, tuple[str, Kind | None]]] = {
     "massage_foot_min": ("Decrease foot massage", None),
     "massage_foot_decrease": ("Decrease foot massage", None),
     "massage_all": ("Massage all", Kind.MASSAGE),
+    # Massage waves over the whole bed.
+    "level": ("Massage all", Kind.MASSAGE),
     "lumbar_massage": ("Lumbar massage", Kind.MASSAGE),
-    "level": ("Massage level", Kind.MASSAGE),
     "timer": ("Massage timer", None),
     "massage_timer": ("Massage timer", None),
     "ubb": ("Under-bed light", Kind.LIGHT),
@@ -146,10 +171,54 @@ _APP_CONTROLS: Final[dict[str, tuple[str, Kind | None]]] = {
     "lumbardown": ("Lumbar down", None),
     "lumbar_up": ("Lumbar up", None),
     "lumbar_down": ("Lumbar down", None),
-    "level1": ("Level 1", None),
-    "level2": ("Level 2", None),
-    "level3": ("Level 3", None),
 }
+_POSITIONS: Final[dict[str, _Shown]] = {
+    "anti_snore": _POSITION_I,
+    "lounge": _POSITION_II,
+    "tv": _POSITION_III,
+}
+# The same code name is another key on another remote, by (app, layout).
+_REMOTE_CONTROLS: Final[dict[tuple[str, str], dict[str, _Shown]]] = {
+    ("omazz_adjusto_iii", "RemoteB"): {"lounge": _POSITION_I},
+    ("ergo_slim", "A"): {"lounge": _POSITION_I, "tv": _POSITION_II, "level": _MASSAGE_OFF},
+    ("ergo_slim", "B"): _POSITIONS,
+    ("tempur_au", "E1"): {"lounge": _POSITION_I, "tv": _POSITION_III},
+    ("serta_mp_remote", "standard"): {"level": ("Massage pattern", Kind.MASSAGE)},
+    ("row_control", "Elevate"): _POSITIONS,
+    ("row_control", "Lifestyle"): _POSITIONS,
+    ("row_control", "Curve"): _POSITIONS,
+    ("row_control", "Lifestyle Plus"): {"lounge": _POSITION_I, "tv": _POSITION_II},
+    # A tilting bed on the keys the code calls massage.
+    ("row_control", "Zero-G Box"): {
+        "lounge": _POSITION_I,
+        "massage_head": ("Whole bed tilt up", None),
+        "massage_foot": ("Whole bed tilt down", None),
+    },
+    ("qplus_app", "H"): {
+        "tv": _POSITION_I,
+        "read": _POSITION_II,
+        "music": _POSITION_III,
+        "level": _MASSAGE_OFF,
+        **_HEAD_TILT,
+    },
+    ("qplus_app", "M1"): {
+        "tv": _POSITION_I,
+        "read": _POSITION_II,
+        "music": _POSITION_III,
+        "level": _MASSAGE_OFF,
+    },
+    # Printed M1 and M2.
+    ("qplus_app", "M2"): {
+        "tv": ("Memory 1", Kind.PRESET),
+        "read": ("Memory 2", Kind.PRESET),
+        **_HEAD_TILT,
+    },
+    ("qplus_app", "M3"): {"read": ("Memory", Kind.PRESET)},
+    # A TV on the key the code calls light: it moves the bed.
+    ("qplus_app", "MX"): {"light": ("TV", None), **_HEAD_TILT},
+}
+# Extras earlier releases created disabled, now the presets, motors and massage they are.
+_NOW_ENABLED: Final = frozenset({"music", "level1", "level2", "level3", "m3_out", "m3_in"})
 
 
 class AppController(ProfileExecution[AppProfile], BedController):
@@ -230,6 +299,11 @@ class AppController(ProfileExecution[AppProfile], BedController):
             f"This bed model has no '{key}' control"
         )
 
+    def _shown(self, action: AppAction) -> _Shown:
+        """The name and kind of a key as this layout's remote shows it."""
+        remote = _REMOTE_CONTROLS.get((self.profile.key, self.profile.layout), {})
+        return remote.get(action.key) or _APP_CONTROLS.get(action.key, (action.name, None))
+
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         def press(key: str):
@@ -241,9 +315,9 @@ class AppController(ProfileExecution[AppProfile], BedController):
         specs = [
             catalog_button(
                 a.key,
-                _APP_CONTROLS.get(a.key, (a.name, None))[0],
+                self._shown(a)[0],
                 press(a.key),
-                kind=_APP_CONTROLS.get(a.key, (a.name, None))[1],
+                kind=self._shown(a)[1],
                 hold=ControllerHoldSpec(a.key, 0, _CARD_RELEASE_DELAY_MS)
                 if a.mode in ("held", "held_zeros")
                 else None,
@@ -251,21 +325,6 @@ class AppController(ProfileExecution[AppProfile], BedController):
             for a in self.profile.actions
             # The covers move head and foot; the shared Flat button sends flat.
             if a.key not in {"head_up", "head_down", "foot_up", "foot_down", "flat"}
-        ]
-        # The apps' Music key recalls a stored position, held like TV and Lounge
-        # (Omazz RemoteBFragment btn_music, bit 0x10000; Q-Plus sends TV's 0x4000).
-        # It plays nothing, so it is a preset, not an audio extra.
-        specs = [
-            replace(
-                spec,
-                translation_key=PRESET_KEY,
-                translation_placeholders={"action": "Music"},
-                card=CARD_PRESETS,
-                entity_registry_enabled_default=True,
-            )
-            if spec is not None and spec.key == "music"
-            else spec
-            for spec in specs
         ]
         if self.profile.shutdown_count:
 
@@ -286,10 +345,11 @@ class AppController(ProfileExecution[AppProfile], BedController):
 
     @property
     def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
-        # Music was a disabled extra before it became the preset it is.
-        if any(action.key == "music" for action in self.profile.actions):
-            return frozenset({("button", "music")})
-        return frozenset()
+        return frozenset(
+            ("button", action.key)
+            for action in self.profile.actions
+            if action.key in _NOW_ENABLED
+        )
 
     def controller_button_available(self, key: str) -> bool:
         """Old layout entities cannot keep a control admitted after reload."""
@@ -379,6 +439,7 @@ class AppController(ProfileExecution[AppProfile], BedController):
                 if event.is_set():
                     note_frame_skipped()
                     return
+                admit_frame(event)
                 assert self._tx is not None and self.client is not None
                 response = "write" in self._tx.properties
                 payload = self._format_command_trace_payload(command)
@@ -578,7 +639,7 @@ class AppController(ProfileExecution[AppProfile], BedController):
             await self.write_command(self._frame(action.mask))
             if self._mx:
                 await self._queries((500, 800))
-            name, kind = _APP_CONTROLS.get(key, (action.name, None))
+            name, kind = self._shown(action)
             control = classify(name, kind=kind)
             if control is not None and control.kind is Kind.PRESET:
                 # One frame starts a move the bed finishes alone. Staying on the

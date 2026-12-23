@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING, Final, cast
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, WEEKDAYS, AlarmCapability, AlarmRequest
+from ...alarm import WEEKDAYS, AlarmCapability, AlarmRequest
 from ...codec import keeson as codec
-from ...command_scheduler import note_frame_skipped
+from ...command_scheduler import note_frame_skipped, recheck_next_frame
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
@@ -185,13 +185,13 @@ class OkinCowayController(QualifiedKeesonController):
         except asyncio.CancelledError:
             note_frame_skipped()
             raise
+        recheck_next_frame()
         await self._write_alarm(link, frame, wake=wake, source=source)
 
     async def _write_alarm(
         self, link: _Link, frame: bytes, *, wake: str | None = None, source: app.Alarm | None = None,
     ) -> None:
         previous: app.Alarm | None = None
-        admission = ALARM_WRITE_ADMISSION.get()
         submitted = False
 
         def admit() -> None:
@@ -202,8 +202,6 @@ class OkinCowayController(QualifiedKeesonController):
                 raise invalid("okin_coway_alarm_missing")
             if submitted:
                 return
-            if admission is not None:
-                admission()
             # Only reports preceding the first submission become stale. Later
             # feedback owns both the repeat days and the remembered wake action.
             previous = self._weekly

@@ -15,12 +15,13 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.const import STATE_UNKNOWN
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...app_session import app_session
 from ...card import CARD_HIDDEN, CARD_LIGHTING
 from ...codec import richmat as codec
 from ...command_scheduler import (
     Delivery,
+    admit_frame,
     current_command_context,
     delivered,
     note_frame_skipped,
@@ -70,7 +71,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
-from ..richmat.alarms import next_repeat_alarm_slot
+from ..richmat.alarms import alarm_list_settled, next_repeat_alarm_slot
 from . import protocol as p
 from .receive import Alarm, Receive
 from .transport import ROUTES, GattRoute, Session, select
@@ -372,6 +373,8 @@ class DreamSenseController(BedController):
                     return False
                 if validate is not None:
                     validate()
+                if own:
+                    admit_frame(cancel)
                 frame = packet if isinstance(packet, bytes) else packet()
                 self._last_write = monotonic()
                 self._record_command_trace(
@@ -1200,6 +1203,15 @@ class DreamSenseController(BedController):
         if self.profile.repeat:
             if self._allocates_repeat_alarms and not alarm.slot_provided:
                 session = self._live()
+                if not self._receive.alarm_list_read:
+                    # The app adds from its alarm page, which has read the list.
+                    with self._transaction():
+                        await self._request_alarm_list(own=False)
+                        await alarm_list_settled(
+                            lambda: self._receive.alarm_revision, self._coordinator.cancel_command
+                        )
+                        self._live()
+                    self._receive.alarm_list_read = True
                 number = next_repeat_alarm_slot(self._receive.occupied_alarm_slots)
                 if number is None:
                     raise invalid("richmat_repeat_alarm_full")
@@ -1258,14 +1270,14 @@ class DreamSenseController(BedController):
 
     def _repeat_alarm_add(self, alarm: AlarmRequest, number: int) -> bytes:
         mask = 1 | sum(1 << (7 - day) for day in set(alarm.weekdays))
-        return p.alarm_add(number, mask, self._alarm_code(alarm), alarm.hour, alarm.minute)
+        return p.alarm_add(number, alarm.hour, alarm.minute, self._alarm_code(alarm), mask)
 
     def _repeat_alarm_update(self, alarm: AlarmRequest, previous: Alarm) -> bytes:
         if alarm.enabled:
             return self._repeat_alarm_add(alarm, previous.number)
         return p.alarm_add(
-            previous.number, previous.repeat & 0xFE, previous.mode,
-            previous.hour, previous.minute, previous.second,
+            previous.number, previous.hour, previous.minute, previous.mode,
+            previous.repeat & 0xFE, previous.reserved,
         )
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
@@ -1281,10 +1293,7 @@ class DreamSenseController(BedController):
                 self._alarm_code(alarm) if alarm.enabled else 0,
             )
             for i, frame in enumerate(frames):
-                await self._send(
-                    frame, self._coordinator.cancel_command,
-                    validate=ALARM_WRITE_ADMISSION.get() if i == 0 else None,
-                )
+                await self._send(frame, self._coordinator.cancel_command)
                 if i + 1 < len(frames):
                     try:
                         await self._wait(self._tick_ms, self._coordinator.cancel_command)
@@ -1300,8 +1309,6 @@ class DreamSenseController(BedController):
         adding = self._allocates_repeat_alarms and not alarm.slot_provided
 
         def admit() -> None:
-            if (check_selection := ALARM_WRITE_ADMISSION.get()) is not None:
-                check_selection()
             if self.alarm_record_identity(alarm) != identity:
                 raise invalid("dreamsense_alarm_record")
 

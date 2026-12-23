@@ -190,6 +190,18 @@ async def test_product_layouts_and_rejected_controls_write_nothing(product):
     assert not client.write_gatt_char.called
 
 
+async def test_a_preset_is_saved_after_a_voice_key():
+    c, _, client = bed("remedy_iii")
+    with virtual_clock():
+        await c.async_discover_capabilities()
+        await c.action("voice_zero_g")
+        client.write_gatt_char.reset_mock()
+        await c.program_preset("zero_g")
+    sent = [call.args[1] for call in client.write_gatt_char.await_args_list]
+    # Saving holds the recall for six seconds; the voice source sends it three times.
+    assert sent.count(p.FRAMES["zero_g"]) == 30
+
+
 @pytest.mark.parametrize("task_cancel", [False, True])
 async def test_cancelled_movement_releases_with_captured_source_and_fresh_event(task_cancel):
     c, coord, client = bed()
@@ -428,9 +440,10 @@ async def test_real_coordinator_startup_reconnect_entity_and_service_callers(
         assert source.current_option == "speak"
         writes = mock_bleak_client.write_gatt_char.await_args_list
         assert all(call.args[0] is new_write for call in writes)
+        # A save holds its recall whichever source was used last.
         assert [call.args[1] for call in writes] == [p.FRAMES["query"]] * 3 + [
             p.FRAMES["zero_g"]
-        ] * 3 + [p.FRAMES["voice_stop"]] * 3
+        ] * 30 + [p.FRAMES["voice_stop"]] * 3
         old_callback(notify, bytearray.fromhex("a5 0b 0e 00 00 01 00 02 08"))
         assert coord.controller_state.get(rize.ACTIVE) is None
         mock_bleak_client.write_gatt_char.reset_mock()

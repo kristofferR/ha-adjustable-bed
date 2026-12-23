@@ -45,6 +45,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+from ..richmat.fans import FanRemote, fan_remote
 from ..richmat.transport import AppLink
 from . import controls
 from .receive import Alarm, Status, Stream, decode
@@ -120,6 +121,10 @@ class DorsalController(BedController):
         self._massage_reports = 0
         self._alarms: dict[int, Alarm] = {}
         self._alarm_updated = asyncio.Event()
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.code)
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -268,6 +273,7 @@ class DorsalController(BedController):
                 name.startswith("MemoryPosition")
                 and name[-1].isdigit()
                 and (item.short or item.sustain)
+                and not controls.tap_saves(item)
             ):
                 result.setdefault(int(name[-1]), item)
         return result
@@ -277,7 +283,11 @@ class DorsalController(BedController):
         result: dict[int, app.Control] = {}
         for item in self.controls:
             name = controls.action_name(item.action)
-            if name.startswith("MemoryPosition") and name[-1].isdigit() and item.long:
+            if (
+                name.startswith("MemoryPosition")
+                and name[-1].isdigit()
+                and (item.long or controls.tap_saves(item))
+            ):
                 result.setdefault(int(name[-1]), item)
         return result
 
@@ -316,7 +326,7 @@ class DorsalController(BedController):
     async def program_memory(self, memory_num: int) -> None:
         if (item := self._saves.get(memory_num)) is None:
             raise invalid("dorsal_control_unavailable")
-        await self.run_control(item.key, save=True)
+        await self.run_control(item.key, save=item.long is not None)
 
     @property
     def supports_lights(self) -> bool:
@@ -469,13 +479,21 @@ class DorsalController(BedController):
             name = controls.label(item)
             action = controls.action_name(item.action)
             shape = classify(name, kind=controls.kind(item))
-            if item.key not in represented and (item.short or item.sustain):
+            # Where a tap saves and a long press recalls, each button does what it says.
+            swapped = controls.tap_saves(item) and item.long is not None
+            if controls.tap_saves(item) and not swapped:
+                result.append(
+                    save_button(
+                        item.key, f"Save {name.lower()}", _call(item), requires_confirmation=True
+                    )
+                )
+            elif item.key not in represented and (item.short or item.sustain):
                 if action != "BedLightClose" or not self.supports_lights:
                     result.append(
                         catalog_button(
                             item.key,
                             name,
-                            _call(item),
+                            _call(item, save=swapped),
                             kind=controls.kind(item),
                             hold=ControllerHoldSpec(item.key) if self._held(item) else None,
                             invalidates_position=bool(
@@ -497,7 +515,7 @@ class DorsalController(BedController):
                         save_button(
                             item.key + "_save",
                             f"Save {name.lower()}",
-                            _call(item, save=True),
+                            _call(item, save=not swapped),
                             requires_confirmation=True,
                         )
                     )

@@ -33,6 +33,7 @@ from .const import (
     BED_TYPE_AEROFLEX,
     BED_TYPE_AI_MATTRESS,
     BED_TYPE_AIRELOOM_ADAPT,
+    BED_TYPE_AIRWAVY,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
     BED_TYPE_AUPING,
@@ -41,6 +42,7 @@ from .const import (
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
+    BED_TYPE_BTVIBRO,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_COMFORTBASE,
@@ -49,6 +51,7 @@ from .const import (
     BED_TYPE_COSYWORLD,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_DUROFLEX_WAVE,
+    BED_TYPE_EMMA_MOTION,
     BED_TYPE_EMONS,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ESHINE_OKIN,
@@ -56,6 +59,7 @@ from .const import (
     BED_TYPE_FITBED,
     BED_TYPE_FROLI_REMOTE,
     BED_TYPE_GARDAFLEX,
+    BED_TYPE_GHOSTBED_TOPPER,
     BED_TYPE_GLAMOUR_SMART_BED,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
@@ -65,6 +69,7 @@ from .const import (
     BED_TYPE_HJBED,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
+    BED_TYPE_IBEDFLEX,
     BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
     BED_TYPE_JD_JINGZAO,
@@ -74,6 +79,7 @@ from .const import (
     BED_TYPE_KING_CARE,
     BED_TYPE_KOMFYD,
     BED_TYPE_LATTOFLEX,
+    BED_TYPE_LEISI,
     BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIMOSS_REMOTE,
@@ -102,10 +108,12 @@ from .const import (
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_SLEEPYQ,
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_SMARTREST,
+    BED_TYPE_SOFASIS_HOME,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
@@ -178,6 +186,7 @@ from .profiles.fitbed import TYPES as FITBED_TYPES
 from .profiles.glamour import APPS as GLAMOUR_APPS
 from .profiles.kingsdown import BASES as KINGSDOWN_BASES
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
+from .profiles.mianchong import BASE as MIANCHONG_BASE
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.myisense import LAYOUTS as MYISENSE_LAYOUTS
@@ -191,6 +200,7 @@ from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFIL
 MATCHED_BASES: Final[dict[str, frozenset[str]]] = {
     "air_pedic": AIR_PEDIC_BASES,
     "kingsdown": KINGSDOWN_BASES,
+    "mianchong_sleep": frozenset({MIANCHONG_BASE}),
 }
 
 # Explicit protocol variants whose entity-gating capabilities depend only on stored
@@ -303,6 +313,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_ORTHO_WELL: "Ortho-Well mattress",
     BED_TYPE_ORTHOWELL_SMART: "OrthoWell Smart mattress",
     "neuma": "Neuma By Duroflex",
+    BED_TYPE_EMMA_MOTION: "Emma Remote Control",
     "teralife": "Teralife",
     BED_TYPE_ORMATEK_SMARTBED: "OrmatekSmartBed",
     "taly": "Taly Sleep",
@@ -315,6 +326,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_DANDY_HOME: "DANDY HOME",
     BED_TYPE_HOMELINK: "HomeLink",
     BED_TYPE_EMONS: "Emons Motion Bed",
+    BED_TYPE_SOFASIS_HOME: "Sofasis Home",
     BED_TYPE_JD_JINGZAO: "JD Jingzao",
     BED_TYPE_LATTOFLEX: "Lattoflex",
     BED_TYPE_FROLI_REMOTE: "Froli remote",
@@ -334,13 +346,17 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_SLEEP_ASSISTANT: "Sleep Assist",
     BED_TYPE_SMARTLIFE: "KingKoil Smartlife",
     BED_TYPE_KING_CARE: "KINGKOIL King Care",
+    BED_TYPE_GHOSTBED_TOPPER: "GhostBed Massage Topper",
+    BED_TYPE_SLEEPYQ: "SleepyQ (星港智能)",
     BED_TYPE_FANGCHUIBO: "纺锤波 (Fangchuibo)",
     BED_TYPE_AUTO_PILOT_2: "Auto Pilot 2.0 (Diamond Mattress)",
     BED_TYPE_AIRELOOM_ADAPT: "Aireloom Adapt / React",
+    BED_TYPE_IBEDFLEX: "iBedFLEX, BlueTec, Rezet and NGmatt",
+    BED_TYPE_AIRWAVY: "AirWavy",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     BED_TYPE_SMART_AIR_BED: "Smart Air Bed",
     BED_TYPE_SMART_ZONE_BED: "Smart Zone Bed",
-    BED_TYPE_SAATVA_SOLAIRE: "Saatva Solaire",
+    BED_TYPE_SAATVA_SOLAIRE: "Saatva Solaire / Digital Sleep",
     BED_TYPE_SOFTIDE_335: "Softide (舒福德)",
     BED_TYPE_TSI_RFP: "TSI RFP",
     BED_TYPE_MORPHEUS: "Morpheus Bed",
@@ -348,12 +364,14 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_BEYOND_SLEEP: "Beyond Sleep",
     BED_TYPE_VIBRA_SONIC: "Vibra Sonic",
     BED_TYPE_VIBRASONIC: "vibrasonic",
+    BED_TYPE_BTVIBRO: "BTvibro",
     BED_TYPE_LENART_WALL_BED: "Lenart Electric Bed Concept",
 }
 SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ALYA,
         BED_TYPE_AUPING,
+        BED_TYPE_LEISI,
         "cheerssleep",
         "ultramatic_smart_bed",
         "bobpowerbase",
@@ -432,6 +450,11 @@ def supports_single_address_pairing(
         layout = stored_layout(
             capabilities.get(BED_TYPE_AUPING) if isinstance(capabilities, Mapping) else None
         )
+        return layout is not None and layout.two_sided
+    if bed_type == BED_TYPE_LEISI:
+        from .profiles.leisi import LAYOUTS
+
+        layout = LAYOUTS.get(product_type or "")
         return layout is not None and layout.two_sided
     if bed_type == BED_TYPE_FITBED:
         return protocol_variant == "double"

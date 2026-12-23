@@ -4,12 +4,13 @@ import asyncio
 import json
 from contextlib import ExitStack
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 
 from custom_components.adjustable_bed import button, const
@@ -311,7 +312,7 @@ async def test_public_scoped_stop_joins_expired_lease_cleanup(hass, acknowledged
 
     async def write(_char, data, **_kwargs):
         frames.append(data)
-        if data == PLAIN_NEUTRAL and not release_started.is_set():
+        if data == PLAIN_NEUTRAL:
             release_started.set()
             await finish_release.wait()
             if not acknowledged:
@@ -336,7 +337,7 @@ async def test_public_scoped_stop_joins_expired_lease_cleanup(hass, acknowledged
             for error in outcomes:
                 assert isinstance(error, BedNotConnectedError)
                 assert error.translation_key == "bed_stop_unconfirmed"
-        assert frames == [PLAIN_UP] * 9 + [PLAIN_NEUTRAL] * (11 if acknowledged else 1)
+        assert frames == [PLAIN_UP] * 9 + [PLAIN_NEUTRAL] * 11
     finally:
         finish_release.set()
         await coordinator.async_shutdown()
@@ -362,14 +363,14 @@ async def test_public_idle_stop_retries_on_the_same_link(hass, route):
     try:
         device_id = await register_service_target(hass, entry)
         with virtual_time(FakeClock()):
-            if route == "recovers":
+            if route != "all_time_out":
                 await hass.services.async_call(const.DOMAIN, "stop_all", {"device_id": device_id}, blocking=True)
                 assert attempts == 2
             else:
                 with pytest.raises(BedNotConnectedError) as error:
                     await hass.services.async_call(const.DOMAIN, "stop_all", {"device_id": device_id}, blocking=True)
                 assert error.value.translation_key == "bed_stop_unconfirmed"
-                assert attempts == (1 if plain else 11)
+                assert attempts == 11
     finally:
         await coordinator.async_shutdown()
 
@@ -400,14 +401,14 @@ async def test_public_hold_propagates_a_write_timeout_after_deadline(hass, monke
 @pytest.mark.parametrize(
     "route", ["command", "bluez", "uncorrelated_response", "all_time_out", "link_lost"],
 )
-async def test_public_hold_retries_neutral_timeouts_only_on_safe_writers(hass, monkeypatch, bluez_transport, route):
+async def test_public_hold_retries_neutral_timeouts(hass, monkeypatch, bluez_transport, route):
     plain = route in ("bluez", "uncorrelated_response")
     client = client_for(plain=plain, css=False)
     entry, coordinator, controller = await bind(hass, client)
     outcomes = observe_hold_delivery(monkeypatch, controller)
     motion, neutral = (PLAIN_UP, PLAIN_NEUTRAL) if plain else (GATEWAY_UP, GATEWAY_NEUTRAL)
     frames = []
-    unconfirmed = route in ("uncorrelated_response", "all_time_out", "link_lost")
+    unconfirmed = route in ("all_time_out", "link_lost")
 
     async def write(data):
         frames.append(data)
@@ -438,15 +439,80 @@ async def test_public_hold_retries_neutral_timeouts_only_on_safe_writers(hass, m
             else:
                 await hold_back_up(hass, device_id)
             assert outcomes == [Delivery.PARTIAL if unconfirmed else Delivery.SENT]
-            attempts = 1 if route in ("uncorrelated_response", "link_lost") else 11
-            assert frames == [motion] * 2 + [neutral] * attempts
-            if route == "uncorrelated_response":
-                with pytest.raises(BedNotConnectedError) as stop_error:
-                    await hass.services.async_call(const.DOMAIN, "stop_all", {
-                        "device_id": device_id,
-                    }, blocking=True)
-                assert stop_error.value.translation_key == "bed_stop_unconfirmed"
-                assert frames == [motion, motion, neutral]
+            assert frames == [motion] * 2 + [neutral] * (1 if route == "link_lost" else 11)
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_an_unanswered_key_never_holds_back_stop(hass):
+    client = client_for(plain=True, css=False)
+    entry, coordinator, controller = await bind(hass, client)
+    frames = []
+    silent = {PLAIN_UP}
+
+    async def write(_char, data, **_kwargs):
+        frames.append(data)
+        if data in silent:
+            await asyncio.Event().wait()
+
+    async def stop():
+        frames.clear()
+        await hass.services.async_call(const.DOMAIN, "stop_all", {"device_id": device_id}, blocking=True)
+
+    client.write_gatt_char.side_effect = write
+    try:
+        device_id = await register_service_target(hass, entry)
+        with virtual_time(FakeClock()):
+            with pytest.raises(BedCommandTimedOutError):
+                await hold_back_up(hass, device_id)
+            assert frames == [PLAIN_UP] + [PLAIN_NEUTRAL] * 11
+            # The proxy may pass off the key's late answer as the first neutral's.
+            await stop()
+            assert frames == [PLAIN_NEUTRAL] * 2
+            silent.add(PLAIN_NEUTRAL)
+            with pytest.raises(BedNotConnectedError) as error:
+                await stop()
+            assert error.value.translation_key == "bed_stop_unconfirmed"
+            assert frames == [PLAIN_NEUTRAL] * 11
+        # Moving again takes a new link, where every answer is the right one.
+        assert controller.requires_connection_reset
+        frames.clear()
+        coordinator.cancel_command.clear()
+        with pytest.raises(BedNotConnectedError):
+            await controller.hold_control("back_up", 500)
+        assert PLAIN_UP not in frames
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("proxy_error", [False, True])
+async def test_a_late_answer_to_the_key_confirms_no_release(hass, proxy_error):
+    from aioesphomeapi.core import TimeoutAPIError
+    from bleak.exc import BleakError
+    from bleak_esphome.backend.client import ESPHomeClient
+
+    client = client_for(plain=True, css=False)
+    entry, coordinator, controller = await bind(hass, client)
+    if proxy_error:
+        client._backend = MagicMock(spec=ESPHomeClient)
+    neutrals = 0
+
+    async def write(_char, data, **_kwargs):
+        nonlocal neutrals
+        neutrals += data == PLAIN_NEUTRAL
+        if data == PLAIN_UP and proxy_error:
+            raise BleakError("no answer") from TimeoutAPIError()
+        if data == PLAIN_UP or neutrals > 1:
+            await asyncio.Event().wait()
+
+    client.write_gatt_char.side_effect = write
+    try:
+        device_id = await register_service_target(hass, entry)
+        with virtual_time(FakeClock()), pytest.raises(HomeAssistantError):
+            await hold_back_up(hass, device_id)
+        assert neutrals == 11
+        # One answer came, and it was the key's. The release is still owed.
+        assert controller._link.release_pending
     finally:
         await coordinator.async_shutdown()
 

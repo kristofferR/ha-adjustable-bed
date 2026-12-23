@@ -12,7 +12,13 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.exc import BleakError
 
 from ..codec import cheerssleep as codec
-from ..command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
+from ..command_scheduler import (
+    Delivery,
+    current_command_context,
+    delivered,
+    note_frame_skipped,
+    note_release_failed,
+)
 from ..controller_state import StateUpdate
 from .base import BedController
 from .cancellation import cancellable, settled
@@ -221,4 +227,6 @@ class SynDataController(BedController):
             if primary_error is None:
                 raise
             primary_error.add_note(f"STOP cleanup also failed: {error!r}")
+            if isinstance(error, Exception):
+                note_release_failed(error)
         return sent

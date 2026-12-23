@@ -13,6 +13,7 @@ from ...card import memory_card
 from ...codec import jiecang as codec
 from ...command_scheduler import (
     CommandOutcome,
+    admit_frame,
     capture_caller_cancellation,
     command_frames_counted,
     current_command_context,
@@ -429,6 +430,8 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                     "write-without-response" not in char.properties
                     if self.use_android_write_type else "write" in char.properties
                 )
+                if command_frame:
+                    admit_frame(cancel)
                 self._record_command_trace(char.uuid, frame, response=response, characteristic=char)
                 if on_submit is not None:
                     on_submit()

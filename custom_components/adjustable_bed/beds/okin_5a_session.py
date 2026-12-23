@@ -22,6 +22,7 @@ from ..command_scheduler import (
 from ..errors import BedNotConnectedError
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .okin_7byte import Okin7ByteController
+from .proxy_write import proxy_link, write_proxy_response
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -80,11 +81,12 @@ class Okin5ASessionController(Okin7ByteController):
     def _qualify_link(self, session: ControllerSession, client: BleakClient) -> NusLink:
         raise NotImplementedError
 
-    def _live(self, expected: NusLink | None = None) -> NusLink:
+    def _live(self, expected: NusLink | None = None, *, release: bool = False) -> NusLink:
         link = self._link
         if (
             link is None
-            or link is self._unconfirmed_response_link
+            # An unanswered write bars new keys, never a release or Stop.
+            or (link is self._unconfirmed_response_link and not release)
             or (expected is not None and link is not expected)
             or self._coordinator.controller is not self
             or not link.is_current()
@@ -147,6 +149,7 @@ class Okin5ASessionController(Okin7ByteController):
         on_write: Callable[[], None] | None = None,
         session_frame: bool = False,
         cleanup_frame: bool = False,
+        release: bool = False,
     ) -> None:
         context = current_command_context()
         if context is not None and context.cancel_event is not cancel:
@@ -158,7 +161,7 @@ class Okin5ASessionController(Okin7ByteController):
         def admit() -> None:
             if session_frame and caller_is_cancelling():
                 raise asyncio.CancelledError
-            self._live(link)
+            self._live(link, release=release)
             if not session_frame and not self._active:
                 raise BedNotConnectedError()
             now = asyncio.get_running_loop().time()
@@ -218,6 +221,13 @@ class Okin5ASessionController(Okin7ByteController):
             api, address, source = proxy._client, proxy._address_as_int, proxy._source
             handle = link.write.handle
             disconnect_lock = async_get_connect_lock(self._coordinator.hass, self._coordinator.address)
+            if release and link is self._unconfirmed_response_link:
+                await write_proxy_response(
+                    link.client, proxy, disconnect_lock, link.write, outbound,
+                    asyncio.get_running_loop().time() + _WRITE_TIMEOUT,
+                    admit=admit, on_submit=on_submit, owner=None, release=True,
+                )
+                return
 
             def same_proxy() -> bool:
                 return (
@@ -271,7 +281,10 @@ class Okin5ASessionController(Okin7ByteController):
             if (
                 not source or write_source not in (None, source)
                 or esphome_backend(link.client) is not proxy
-                or not disconnect_lock.reserve_proxy_write(confirm_disconnect, caller=session_caller)
+                or not disconnect_lock.reserve_proxy_write(
+                    confirm_disconnect, caller=session_caller,
+                    link=proxy_link(link.client, proxy, link.write),
+                )
             ):
                 raise BedNotConnectedError()
             replied = True

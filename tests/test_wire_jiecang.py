@@ -164,7 +164,7 @@ def test_dream_reports_keys_and_timing(snapshot, instant, app, selection) -> Non
     if g3 and app == "dreamask":
         x.drop(350, 450, "ConnectionError", [(i * 100, _UP) for i in range(4)])
         subs += [(_RECONNECT, 0, link[1]), (_RECONNECT, 4000, link[2])]
-        later = ("f1f150073801020503042ecc7e", "f1f1500738071004021425e57e")[instant]
+        later = ("f1f150073801020503042dcb7e", "f1f1500738071004021424e47e")[instant]
         assert x.writes[_RECONNECT] == [*boot[:-2], (2707, later), *boot[-2:]]
         assert ("light_timer_option", "1800") in x.feedback(
             _RECONNECT, _LIGHT, "f2f252070080ff640708004b7e"
@@ -218,20 +218,20 @@ def test_dream_reports_keys_and_timing(snapshot, instant, app, selection) -> Non
 
     if hd:
         tail = [(907, _UP), (1014, _SHORT)]
-        x.lease(_DOWN, [(2100, _SHORT)], [(1450, _SHORT), (1457, _SHORT)])
+        x.lease(_DOWN, [(2100, _SHORT)], [(1350, _SHORT), (1357, _SHORT)])
     elif app == "dreamotion":
         tail = [(907, _UP), (1014, _SHORT), (1714, _LONG)]
         x.lease(
             _DOWN,
             [(2100, _SHORT), (2800, _LONG)],
-            [(1450, _SHORT), (2150, _LONG), (2157, _SHORT), (2857, _LONG)],
+            [(1350, _SHORT), (1357, _LONG), (1364, _SHORT), (2064, _LONG)],
         )
     else:
         tail = [(957, _LONG), (1057, _LONG)]
         x.lease(
             _DOWN,
             [(2050, _LONG), (2150, _LONG)],
-            [(1400, _LONG), (1500, _LONG), (1507, _LONG), (1607, _LONG)],
+            [(1350, _LONG), (1357, _LONG), (1364, _LONG), (1464, _LONG)],
         )
     assert x.writes["back_up"] == [(i * 100, _UP) for i in range(10)] + tail
     if selection.startswith("standard_2"):
@@ -264,7 +264,7 @@ def test_dreamask_divided_sides_and_silent_settings(snapshot, instant) -> None:
     x.lease(
         _DIVIDED_DOWN,
         [(2050, _LONG), (2150, _LONG)],
-        [(1400, _LONG), (1500, _LONG), (1507, _LONG), (1607, _LONG)],
+        [(1350, _LONG), (1357, _LONG), (1364, _LONG), (1464, _LONG)],
     )
     assert x.writes["massage_right_3"] == [(0, "f1f122020004287e"), (807, _LONG)]
     assert ("massage_right_intensity", 3) in x.feedback(
@@ -540,7 +540,7 @@ def test_smart_settings_and_bed_audio_survive_link_loss(snapshot, instant) -> No
     x = Exchange(snapshot, "dreamotion_smart", instant, _SMART)
     assert x.subscriptions == [("connect", 0, _SMART[1]), (_RECONNECT, 0, _SMART[1])]
     x.lease(
-        _DIVIDED_DOWN, [(2300, _LONG)], [(1650, _LONG), (1657, _LONG)], interval=307, counts=(7, 5)
+        _DIVIDED_DOWN, [(2300, _LONG)], [(1350, _LONG), (1357, _LONG)], interval=307, counts=(7, 5)
     )
     x.drop(150, 307, "BedNotConnectedError", [(0, "f1f101020000037e")])
     for name in ("connect", "button:dreamotion_smart_refresh", "audio:readback", _RECONNECT):
@@ -882,6 +882,70 @@ def test_dream_motion_2_sessions(snapshot, instant, sid):
     assert (report["avanti_alarm_time"], report["wake_action"]) == ("07:30", "yoga" if fitted else "anti_snore")
     side = "first" if layout == "standard_3_split_upper" else "head"
     assert report[f"{side}_massage_level"] == (1 if fitted else 2)
+
+
+_DREAM_COMFORT_SESSIONS = {
+    "dream_comfort": ("standard_4_legacy", _G3),
+    "dream_comfort:plain": ("standard_2", _G1),
+    "dream_comfort:standard_2": ("standard_2", _G1),
+    "dream_comfort:standard_3_hi_low": ("standard_3_hi_low", _G2),
+    "dream_comfort:standard_3_lumbar": ("standard_3_lumbar", _G1),
+    "dream_comfort:standard_3_neck": ("standard_3_neck", _G3),
+    "dream_comfort:standard_3_split_upper": ("standard_3_split_upper", _G1),
+    "dream_comfort:standard_4_bilateral": ("standard_4_bilateral", _G3),
+}
+
+
+@pytest.mark.parametrize("sid", _DREAM_COMFORT_SESSIONS)
+def test_dream_comfort_sessions(snapshot, instant, sid):
+    layout, link = _DREAM_COMFORT_SESSIONS[sid]
+    fitted, divided = sid != "dream_comfort:plain", layout == "standard_4_bilateral"
+    # Beds that advertise both write types get the Android default, without a response.
+    x = Exchange(
+        snapshot, sid, instant, link, subscribe_ms=1000,
+        response=sid not in ("dream_comfort:standard_2", "dream_comfort:standard_3_neck"),
+    )
+    assert x.subscriptions == [("connect", 1000, link[1])] + ([("connect", 4000, link[2])] if link == _G3 else [])
+    if link == _G2:
+        clock = ("f1f1500738010205030406a47e", "f1f1500738071004021339f87e")[instant]
+        assert x.writes["connect"] == [(1000, clock)]
+        assert not x.writes["rename_device"]
+    else:
+        assert x.writes["connect"][:-1] == _pairs(_PHONE, 1000)
+        x.feedback("connect", _HARDWARE, "f2f20f0100107e")
+        name = "01fc0703426564" if link == _G3 else "426564"
+        assert x.writes["rename_device"] == [(0, name), (500, name)]
+    x.lease(
+        _DIVIDED_DOWN if divided else _DOWN,
+        [(2100, _SHORT), (2800, _LONG)], [(1450, _SHORT), (2150, _LONG)], counts=(21, 14),
+    )
+    # One press holds a preset for 30 seconds. The app releases it as the finger lifts.
+    flat = "f1f1080200000a7e" if divided else "f1f10801010a7e"
+    for key, frame in (
+        ("preset_flat", flat), ("memory_recall_1", "f1f10b0200000d7e"), ("memory_recall_2", "f1f10d0200000f7e"),
+    ):
+        assert x.writes[key] == [*((at, frame) for at in range(0, 30000, 200)), (30000, _LONG)]
+    assert x.writes["hold_flat"] == [*((at, flat) for at in range(0, 1000, 200)), (1000, _LONG)]
+    assert bool(x.writes["preset_yoga"]) is fitted  # Only the plain bed reports no Yoga.
+    assert x.writes["memory_program_1"] == [(i * 30, "f1f10a0200000c7e") for i in range(3)]
+    if fitted:
+        assert [frame for _, frame in x.writes["lights_toggle"]][1:] == [_RELAY, _SHORT, _LONG]
+        # The app writes both releases at 80 ms; a write takes 7 ms here.
+        assert [at for at, _ in x.writes["lights_toggle"]] == [0, 150, 230, 237]
+        assert x.writes["massage_left_1" if divided else "massage_mode_step"] == (
+            [(0, "f1f112020002167e"), (800, _LONG)] if divided else [(0, "f1f116010a217e"), (1000, _LONG)]
+        )
+    color = sid in ("dream_comfort", "dream_comfort:standard_2", "dream_comfort:standard_3_hi_low", "dream_comfort:standard_3_split_upper")
+    assert bool(x.writes["light_color"]) is color
+    if color:
+        assert [at for at, _ in x.writes["light_level_50"]] == [0, 100]
+    # Without massage the bed's own levels, 2 and 1, go back unchanged.
+    alarm = "f1f1510801018a071e060103147e" if fitted else "f1f1510801018a071e0102010e7e"
+    assert x.writes["alarm:enabled"] == [(0, alarm)]
+    report = dict(x.feedback("alarm:enabled", alarm, "f2f2" + alarm[4:]))
+    assert (report["avanti_alarm_time"], report["wake_action"]) == ("07:30", "yoga" if fitted else "anti_snore")
+    side = "second" if divided or layout == "standard_3_split_upper" else "foot"
+    assert report[f"{side}_massage_level"] == (3 if fitted else 1)
 
 
 @pytest.mark.parametrize(("model", "link", "massage", "light"), [

@@ -1,4 +1,8 @@
-"""Okin CB37 commands and queries shared by Calma and Easy Rest."""
+"""Okin CB37 commands and queries shared by Calma, Easy Rest and the Nowsleep remotes.
+
+Commands start with ``AA`` and queries with ``2A``. The Nowsleep remotes also
+send their keys and presets, but not a save, behind the query header.
+"""
 
 from typing import Final
 
@@ -24,6 +28,33 @@ QUERY_SOFTWARE: Final = _query(5, 0x82, 0)
 
 def motion(mask: int) -> bytes:
     return _command(1, 1, *mask.to_bytes(4, "little"))
+
+
+def remote_key(mask: int) -> bytes:
+    return _query(1, 1, 4, *mask.to_bytes(4, "little"))
+
+
+def remote_preset(position: int) -> bytes:
+    return _query(1, 3, 1, position)
+
+
+def save_position(position: int) -> bytes:
+    """Store the current position. Its number is the recall number plus 0x20."""
+    return _command(1, 5, position + 0x20)
+
+
+def parse_save_reply(data: bytes, position: int) -> bool | None:
+    """Whether the bed stored ``position``, or None when this answers something else.
+
+    The bed answers with a status, where zero means saved, or echoes the command.
+    """
+    if data == save_position(position):
+        return True
+    if len(data) not in (6, 7) or data[0] != 0x2A or data[2:5] != b"\x00\x01\x05":
+        return None
+    if data[5] != len(data) - 6 or data[6:] not in (b"", bytes((position + 0x20,))):
+        return None
+    return data[1] == 0
 
 
 def clock(fields: tuple[int, int, int, int, int, int, int], timezone_hours: int) -> bytes:

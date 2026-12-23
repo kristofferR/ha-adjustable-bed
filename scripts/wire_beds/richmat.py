@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from scripts.wire_beds import FiniteProbe, Notify, Recipe, Route
+from scripts.wire_beds import FiniteProbe, Notify, Recipe, Route, _diamond_mattress
 from scripts.wire_beds._richmat_layouts import Link, Remote, endpoint, handset
 from scripts.wire_beds._richmat_rejections import rejection
 from scripts.wire_calls import Description, method, press, set_value
@@ -41,6 +41,7 @@ _JEROME = "jerome_adjustable_base"
 _PURELY = "purely_sleep"
 BED_TYPES = _CLASSIC | {
     "richmat",
+    "diamond_mattress",
     "aeroflex",
     "aeroflex_bed",
     "aminach_control",
@@ -504,6 +505,8 @@ def _alarm(wake: str, *, repeat: bool, enabled: bool, reuse: bool = False, overw
 
 
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "diamond_mattress":
+        return _diamond_mattress.build(route)
     if route.entry_data.get("rmcontrol_product"):
         return None
     if route.bed_type not in BED_TYPES or (link := endpoint(route)) is None:

@@ -860,7 +860,7 @@ async def test_proxy_cache_features_and_fresh_receiver_qualification(
     refreshed.clear_cache.assert_not_awaited()
 
 
-async def test_stalled_write_retires_its_link_before_stop_can_reuse_it(hass):
+async def test_stalled_write_retires_its_link_for_everything_but_stop(hass):
     from unittest.mock import MagicMock
 
     original, replacement = client(W), client(W)
@@ -896,15 +896,23 @@ async def test_stalled_write_retires_its_link_before_stop_can_reuse_it(hass):
         await asyncio.sleep(0.05)
         moving.cancel()
         try:
-            await asyncio.wait((moving,), timeout=0.20)
+            # The write's own wait, the pause before STOP and STOP's wait.
+            await asyncio.wait((moving,), timeout=0.60)
             assert moving.done()
             with pytest.raises(BedNotConnectedError) as failed:
                 await moving
             assert failed.value.translation_key == "aeroflex_write_unconfirmed"
             assert controller.requires_connection_reset
             assert not finished.is_set()
-            with pytest.raises(BedNotConnectedError):
+            stop = (W[1], "6e01006edd", False)
+            assert writes(original) == [(W[1], "6e01002493", False), stop]
+            original.write_gatt_char.side_effect = None
+            with pytest.raises(BedNotConnectedError) as unconfirmed:
                 await controller.stop_all()
+            assert unconfirmed.value.translation_key == "aeroflex_write_unconfirmed"
+            with pytest.raises(BedNotConnectedError):
+                await controller.hold_control("back_up", 50)
+            assert writes(original) == [(W[1], "6e01002493", False), stop, stop]
             await controller.stop_notify()
             with pytest.raises(BedNotConnectedError):
                 await controller.start_notify()
@@ -919,7 +927,7 @@ async def test_stalled_write_retires_its_link_before_stop_can_reuse_it(hass):
             allow_reply.set()
             await asyncio.gather(moving, return_exceptions=True)
         await finished.wait()
-        assert writes(original) == [(W[1], "6e01002493", False)]
+        assert len(writes(original)) == 3
 
     assert writes(replacement) == [(W[1], "6e02010071", False)]
 
@@ -1076,8 +1084,14 @@ async def test_app_buttons_the_catalog_had_dropped():
     assert [frame for _, frame, _ in writes(target)] == ["38", "6e"]
     target = client(N)
     gvrm = model_controller(target, "GVRM", "n1")
-    names = {spec.name for spec in gvrm.controller_button_specs}
-    assert {"Program", "Massage 1 off"} <= names
+    listed = {spec.key: spec for spec in gvrm.controller_button_specs}
+    # Named after what the app draws; 43 and 45 are other remotes' memory saves.
+    assert {key: listed[f"aeroflex_catalog_{key}"].name for key in (2, 3, 4, 5, 6, 7, 8, 9, 10, 12)} == {
+        2: "Massage 1 intensity up", 3: "TV", 4: "Motor 1 up", 5: "Massage 1 on/off", 6: "Lounge",
+        7: "Zero Gravity", 8: "Motor 1 down", 9: "Massage 1 intensity down", 10: "Flat",
+        12: "Underbed light on/off",
+    }
+    assert all(listed[f"aeroflex_catalog_{key}"].hold is not None for key in (6, 10))
     with patch.object(aeroflex, "async_last_advertised_local_name", return_value="GVRM-bed"), virtual_clock():
         await gvrm.start_notify()
         off = next(spec for spec in gvrm.controller_button_specs if spec.name == "Massage 1 off")

@@ -165,7 +165,13 @@ async def test_repeating_alarm_uses_the_slot_days_and_catalog_action(hass: HomeA
     controller.rmcontrol_delete_alarm.assert_awaited_once_with(2)
     with pytest.raises(ServiceValidationError, match="at least one day"):
         await call_set_alarm(
-            hass, controller, {"enabled": True, "time": "07:35:00", "wake_action": "tv"}
+            hass, controller, {"enabled": True, "time": "07:35:00", "slot": 2, "wake_action": "tv"}
+        )
+    # Slot 1 by default would replace an alarm the owner did not name.
+    with raises_key("alarm_slot_required"):
+        await call_set_alarm(
+            hass, controller,
+            {"enabled": True, "time": "07:35:00", "weekdays": ["monday"], "wake_action": "tv"},
         )
 
 

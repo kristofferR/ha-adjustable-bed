@@ -238,7 +238,7 @@ async def test_toggle_reads_record_after_reconnect(hass, runtime, live_pair, pro
         finally:
             for timer in timers:
                 timer.cancel()
-        assert written(target)[-1] == "6e0d200501010163162dfa82c5"
+        assert written(target)[-1] == "6e200d0501010163162dfa82c5"
         assert bed.LIST_ALARMS.hex() in written(target)
     else:
         runtime[2].side_effect = resolve_native_targets
@@ -259,7 +259,7 @@ async def test_toggle_reads_record_after_reconnect(hass, runtime, live_pair, pro
         )
         sides = {"left", "right"} if destination == "parent" else {"left"}
         assert sorted(mutations(live.events)) == sorted(
-            (side, "6e0d200501010163162dfa82c5") for side in sides
+            (side, "6e200d0501010163162dfa82c5") for side in sides
         )
         assert {side for side, packet in live.events if packet == bed.LIST_ALARMS} == sides
 
@@ -680,7 +680,7 @@ async def test_preflight_retains_links_until_all_targets_finish(
                 await call
                 for side in targets:
                     assert [packet for owner, packet in live.events if owner == side][-1] == (
-                        bytes.fromhex("6e0820050201019f")
+                        bytes.fromhex("6e2008050201019f")
                     )
         assert live.connections == {"left": 1, "right": 1}
         for child in targets.values():
@@ -710,10 +710,10 @@ async def test_registered_actions_rebuild_on_actual_pair_links(
     await hass.services.async_call(const.DOMAIN, "majestichome", fields, blocking=True)
     sides = {"left", "right"} if target == "parent" else {"left"}
     expected = {
-        "new": "6e0d200501010100071e2e00f6",
-        "set": "6e0d200501010100071e2e00f6",
-        "toggle": "6e0d200501010100071e2ef8ee",
-        "delete": "6e0820050201019f",
+        "new": "6e200d0501010100071e2e00f6",
+        "set": "6e200d0501010100071e2e00f6",
+        "toggle": "6e200d0501010100071e2ef8ee",
+        "delete": "6e2008050201019f",
     }
     if operation in expected:
         assert sorted(mutations(live.events)) == sorted(
@@ -721,7 +721,7 @@ async def test_registered_actions_rebuild_on_actual_pair_links(
         )
     elif operation == "list":
         assert sorted((side, packet.hex()) for side, packet in live.events) == sorted(
-            (side, "6e0820050100009c") for side in sides
+            (side, "6e2008050100009c") for side in sides
         )
     else:
         for side in sides:
@@ -883,7 +883,7 @@ async def test_new_requires_explicit_id_before_import_even_with_partial_records(
     importing.assert_not_awaited()
     assert written(target) == []
     await settings(hass, "new", alarm_id=2)
-    assert written(target) == ["6e0d200501010200071e2e01f8"]
+    assert written(target) == ["6e200d0501010200071e2e01f8"]
 
 
 @pytest.mark.parametrize("mode", ("concurrent", "sequential"))
@@ -931,7 +931,7 @@ async def test_fresh_settings_after_native_cover_stop(
         assert response["targets"][0]["alarms"][0]["number"] == 1
     else:
         assert response == {}
-        assert mutations(live.events) == [("left", "6e0d200501010100071e2ef8ee")]
+        assert mutations(live.events) == [("left", "6e200d0501010100071e2ef8ee")]
 
 
 @pytest.mark.parametrize("race", ("session", "records"))
@@ -1195,10 +1195,10 @@ async def test_non_list_optional_response_is_an_empty_mapping(
         )
         assert response == {}
         expected = {
-            "new": "6e0d200501010100071e2e00f6",
-            "set": "6e0d200501010100071e2e00f6",
-            "toggle": "6e0d200501010163162dfa82c5",
-            "delete": "6e0820050201019f",
+            "new": "6e200d0501010100071e2e00f6",
+            "set": "6e200d0501010100071e2e00f6",
+            "toggle": "6e200d0501010163162dfa82c5",
+            "delete": "6e2008050201019f",
         }
         assert written(target)[-1] == expected[operation]
     finally:

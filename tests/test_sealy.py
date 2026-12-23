@@ -50,11 +50,11 @@ def test_literal_fit(key, literal):
     [
         ("a50b", None),
         ("a50b00", (0, 0, 0, 0)),
-        ("a50b000002580321", (1, 3, 1, 2)),
-        ("a50b000002590fff", (2, 15, 15, 15)),
-        ("a50b000001", (1, 0, 0, 0)),
-        ("a50b000000010100", (1, 1, 0, 0)),
-        ("a50b0000ffff12a3ff", (110, 2, 3, 10)),
+        ("a50b000002580321", (10, 3, 1, 2)),
+        ("a50b000002590fff", (20, 15, 15, 15)),
+        ("a50b000001", (10, 0, 0, 0)),
+        ("a50b000000010100", (10, 1, 0, 0)),
+        ("a50b0000ffff12a3ff", (1100, 2, 3, 10)),
         ("ed80000000000000", None),
     ],
 )
@@ -266,7 +266,7 @@ async def test_notify_state_and_stale_callback():
     receive = client.start_notify.call_args.args[1]
     notify = c._link.notify
     receive(notify, bytearray.fromhex("a50b000002580321"))
-    assert state.get(MASSAGE_TIMER_MINUTES) == 1
+    assert state.get(MASSAGE_TIMER_MINUTES) == 10
     assert state.get(massage_intensity("head")) == 1
     client.write_gatt_char.reset_mock()
     with virtual_clock():

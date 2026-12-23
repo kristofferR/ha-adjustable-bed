@@ -1043,10 +1043,18 @@ async def test_verified_proxy_recovery_uses_clean_session_and_fresh_request(
         cause = asyncio.CancelledError if bounded else TimeoutAPIError
         assert isinstance(failure.value.__cause__.__cause__, cause)
         assert counts == [0]
+        # Aviada's own release and every STOP still go out on this link. The iFlex
+        # hold ends without a frame.
+        sent = [FRAMES["session_open"], wire.timeout_frame]
         if stop is not None:
-            with pytest.raises(BedNotConnectedError):
-                await stop
-        assert wire.frames == [FRAMES["session_open"], wire.timeout_frame]
+            for stopping in (stop, coordinator.async_stop_command()):
+                with pytest.raises(BedNotConnectedError) as unconfirmed:
+                    await stopping
+                assert unconfirmed.value.translation_key == "bed_stop_unconfirmed"
+            sent += [FRAMES["stop"]] * 3
+        with pytest.raises(BedNotConnectedError):
+            await original.hold_control("head_up", 900)
+        assert wire.frames == sent
         assert wire.disconnect_requests == 0 and coordinator.connection_history["success_count"] == 1
         if bed == BED:
             async def recall(controller):
@@ -1057,14 +1065,17 @@ async def test_verified_proxy_recovery_uses_clean_session_and_fresh_request(
             await coordinator.async_execute_controller_command(recall)
             expected = FRAMES["flat"]
         else:
-            await coordinator.async_stop_command()
+            # STOP goes out at once, and again on the connection that can confirm it.
+            if bed == const.BED_TYPE_RIZE_CLARITY_II:
+                await coordinator.async_stop_motor(lambda c: c.move_head_stop(), "motor:head")
+            else:
+                await coordinator.async_stop_command()
+            sent.append(FRAMES["stop"])
             expected = FRAMES["stop"]
         assert wire.disconnect_requests == 1
         assert [had_live_slot for had_live_slot, _ in wire.clients] == [False, False]
         assert coordinator.controller is not original and coordinator.connection_history["success_count"] == 2
-        assert wire.frames == [
-            FRAMES["session_open"], wire.timeout_frame, FRAMES["session_open"], expected,
-        ]
+        assert wire.frames == [*sent, FRAMES["session_open"], expected]
     finally:
         await coordinator.async_shutdown()
 

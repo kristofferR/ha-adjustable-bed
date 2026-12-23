@@ -110,17 +110,17 @@ class MajesticHome:
             self.phase = "epoch" if self.product in _CLOCK else "query"
             return
         if self.held is None and self.product in _CLOCK:
-            if self.phase == "epoch" or data.startswith(bytes.fromhex("6e0c20080201")):
+            if self.phase == "epoch" or data.startswith(bytes.fromhex("6e200c080201")):
                 if (
                     self.phase not in ("epoch", "ready")
                     or len(data) != 12
-                    or data[1:6] != bytes.fromhex("0c20080201")
+                    or data[1:6] != bytes.fromhex("200c080201")
                 ):
                     raise ValueError("Expected clock epoch and offset")
                 self.phase = "boot_calendar" if self.phase == "epoch" else "calendar"
                 return
             if self.phase in ("boot_calendar", "calendar"):
-                if len(data) != 13 or data[1:6] != bytes.fromhex("0d20080301"):
+                if len(data) != 13 or data[1:6] != bytes.fromhex("200d080301"):
                     raise ValueError("Expected calendar after epoch")
                 self.phase = "query" if self.phase == "boot_calendar" else "ready"
                 return
@@ -133,7 +133,7 @@ class MajesticHome:
             if self.clock:
                 notify(self.link.rx, bytes.fromhex("6e09010078"))
             return
-        if self.held is None and self.clock and data[2:4] == b"\x20\x05":
+        if self.held is None and self.clock and data[1:2] == b"\x20" and data[3] == 5:
             self._alarm(data, notify)
         elif nordic and len(data) == 1:
             self._key(data[0], now_ms, notify)
@@ -143,11 +143,10 @@ class MajesticHome:
             raise ValueError("Unexpected Majestic Home packet or side")
 
     def _alarm(self, data: bytes, notify: Notify) -> None:
-        if data.hex() == "6e0820050100009c":
+        if data.hex() == "6e2008050100009c":
             for fields in self.alarms.values():
-                # Requests put length before 20. List reports put it after 20.
                 notify(self.link.rx, _seal(bytes.fromhex("6e200d050102") + fields))
-        elif len(data) == 13 and data[1:6] == bytes.fromhex("0d20050101"):
+        elif len(data) == 13 and data[1:6] == bytes.fromhex("200d050101"):
             number, reserved, hour, minute, preset, _ = data[6:-1]
             if not (
                 1 <= number <= 7
@@ -158,7 +157,7 @@ class MajesticHome:
             ):
                 raise ValueError("Invalid Majestic Home alarm fields")
             self.alarms[number] = data[6:-1]
-        elif len(data) == 8 and data[1:6] == bytes.fromhex("0820050201") and data[6] in self.alarms:
+        elif len(data) == 8 and data[1:6] == bytes.fromhex("2008050201") and data[6] in self.alarms:
             del self.alarms[data[6]]
         else:
             raise ValueError("Invalid Majestic Home alarm request")

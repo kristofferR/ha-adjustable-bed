@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from ..const import AUTOMATIC_LABEL
-from . import doctor_sleep, rmbed
+from . import doctor_sleep, fafacasa, rmbed
 from .bedtech_classic import SURFACE_IDS as BEDTECH_MODELS
 from .posh_lavish import APP as POSH_LAVISH
 from .posh_lavish import LAYOUTS as POSH_LAVISH_LAYOUTS
@@ -61,6 +61,10 @@ APPS: Final = {
     rmbed.RM_SMART_BED: AppProfile(
         rmbed.RM_SMART_BED, "RMSmart Bed", "com.richmat.smartbed", "1.0.2", 3,
         RICHMAT_MH[rmbed.RM_SMART_BED], True, True, False, False, (14, 18, 19), 0,
+    ),
+    fafacasa.APP: AppProfile(
+        fafacasa.APP, "花花卡莎 (Fafacasa)", "com.richmat.fafacasa", "1.0", 1,
+        RICHMAT_MH[fafacasa.APP], False, False, False, False, (14, 18, 19), 0,
     ),
 }
 
@@ -115,6 +119,8 @@ def models(app: str) -> tuple[str, ...]:
         return rmbed.models(app)
     if app == "bedtech_classic":
         return BEDTECH_MODELS
+    if app == fafacasa.APP:
+        return tuple(model for model in SURFACE_IDS if model not in fafacasa.LACKS)
     return tuple(
         model for model in SURFACE_IDS
         if model != "qrrm" and (profile.manual_short_models or model not in SHORT_IDS)
@@ -126,7 +132,7 @@ def variants(app: str) -> dict[str, str]:
 
     if app == POSH_LAVISH:
         return {f"model_{model}": layout.name for model, layout in POSH_LAVISH_LAYOUTS.items()}
-    if app == doctor_sleep.APP or app in rmbed.BUILDS:
+    if app in (doctor_sleep.APP, fafacasa.APP, *rmbed.BUILDS):
         return {
             "auto": AUTOMATIC_LABEL,
             **{

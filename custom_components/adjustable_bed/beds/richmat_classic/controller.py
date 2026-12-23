@@ -19,7 +19,12 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_HIDDEN, CARD_UTILITY
-from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    admit_frame,
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+)
 from ...const import (
     CONF_MOTOR_PULSE_COUNT,
     CONF_PRODUCT_TYPE,
@@ -43,6 +48,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
+from ..richmat.fans import FanRemote, fan_remote
 from ..richmat.labels import remote_music_name, resource_label
 from . import rise
 from .caller import RETAIN, Selection, effective_status, nordic_label, transition
@@ -121,6 +127,13 @@ REJECTION: Final = StateKey[str | None]("richmat_classic_rejection")
 LAMP_SECONDS: Final = StateKey[int | None]("richmat_rise_lamp_seconds")
 
 
+# Ends a held key; the card's hold gesture presses it.
+RELEASE_BUTTON: Final = ControllerButtonSpec(
+    "richmat_classic_release", "Release", lambda c: c.stop_all(),
+    translation_key="richmat_classic_release", release_only=True, card=CARD_HIDDEN,
+)
+
+
 def _selection_key(kind: str) -> StateKey[str | None]:
     return StateKey[str | None]("richmat_classic_" + kind)
 
@@ -159,6 +172,10 @@ class RichmatClassicController(BedController):
         self._pending_alarm: str | None = None
         self._unit_switch = False
         self._lamp_seconds: int | None = None
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.layout)
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -244,7 +261,7 @@ class RichmatClassicController(BedController):
             and button.label.startswith("Control ")
             and (old := button.resource_keys.get("press_short_old"))
         ):
-            # GVRM's buttons send only a legacy operand: the app names them by that resource.
+            # GVRM's buttons send only a legacy operand, whose resource names them.
             return resource_label(old.removeprefix("@string/"))
         return None
 
@@ -494,6 +511,7 @@ class RichmatClassicController(BedController):
                 if (cancel is not None and cancel.is_set()) or not before_write():
                     note_frame_skipped()
                     return
+            admit_frame(cancel)
             await session.client.write_gatt_char(session.write, packet, response=session.response)
         note_frame_written(cancel)
 
@@ -764,16 +782,10 @@ class RichmatClassicController(BedController):
             label = self._control_label(button)
             press = partial(_press, node=button.node, raw=legacy is not None)
             control = classify(label)
-            # GVRM's legacy saves overwrite a memory: confirm them, as AxisDrive does.
-            legacy_save = self.layout == "GVRM" and control is not None and control.kind is Kind.SAVE
             if not button.excluded_short:
                 result.append(catalog_button(
                 key, label, press,
-                requires_confirmation=legacy_save,
-                enforce_confirmation=legacy_save,
-                # The Set key only arms programming: it is a tap, as the saves it arms are.
-                # A motor key that saves on a Nordic bed is a tap too.
-                hold=ControllerHoldSpec(key, release_button_key="richmat_classic_release") if (button.status == 1 or button.mem_special and not self._selection.armed) and label != "Program" and not (control and control.kind is Kind.SAVE) else None,
+                hold=ControllerHoldSpec(key, release_button_key="richmat_classic_release") if button.status == 1 or button.mem_special and not self._selection.armed else None,
                 ))
             if button.hold_affected and not button.view_id.endswith("Long"):
                 held_key = key + "_hold"
@@ -793,10 +805,7 @@ class RichmatClassicController(BedController):
                 elif button.long != button.short:
                     # Another long operand's effect is unnamed: there to enable.
                     result.append(catalog_button(key + "_long", self._long_press_label(button, label), long, enabled=False))
-        result.append(ControllerButtonSpec(
-            "richmat_classic_release", "Release", lambda c: c.stop_all(),
-            translation_key="richmat_classic_release", release_only=True, card=CARD_HIDDEN,
-        ))
+        result.append(RELEASE_BUTTON)
         return unique_buttons(result)
 
     def _select(self, kind: str, value: str) -> None:
@@ -1125,6 +1134,7 @@ async def build_controller(ctx: BuildContext) -> BedController:
     """Build the controller after loading the app's gzip catalog off the event loop."""
     from ...profiles import axisdrive
     from ...profiles.richmat_early import APPS as EARLY_APPS
+    from ...profiles.richmat_page_apps import APPS as PAGE_APPS
     from ...profiles.svenson import APP as SVENSON
     from .profiles import load_catalog
 
@@ -1151,6 +1161,11 @@ async def build_controller(ctx: BuildContext) -> BedController:
             app=axisdrive.APP,
             device_name=ctx.advertisement_local_name or ctx.live_device_name,
         )
+    if (page_app := PAGE_APPS.get(ctx.variant or "")) is not None:
+        await ctx.preload("richmat_classic.page_app")
+        from .page_app import PageAppController
+
+        return PageAppController(ctx.coordinator, app=page_app.key, device_name=ctx.device_name)
     if ctx.variant == "innova2":
         await ctx.preload("richmat_classic.innova_control")
         from .innova_control import InnovaControlController

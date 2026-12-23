@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 
+from ...alarm import countdown_minutes
 from ...codec import richmat as codec
 from ...const import CONF_PRODUCT_TYPE, CONF_PROFILE_ID, CONF_PROTOCOL_VARIANT, DOMAIN
 from ...entity_runtime import controller_side_scope
@@ -216,7 +217,7 @@ class Request:
         if any(day not in range(7) for day in self.weekdays or ()):
             raise ValueError("Invalid weekday")
         if self.operation == "repeat" and self.record is not None and self.action is None:
-            if not any(controller.catalog.actions[key].short == self.record[4] for key in product.alarms):
+            if not any(controller.actions[key].short == self.record[4] for key in product.alarms):
                 raise ValueError("The alarm record has an unknown alarm action. Choose an action")
         if self.operation in ("snore_switch", "snore_count", "snore_time", "snore_query") and (
             not controller.snore_available
@@ -317,22 +318,16 @@ class Request:
         if op == "cancel_single":
             return p.clock(0, 0)
         if self.action is None and self.record is not None and controller.product is not None:
-            action = next(controller.catalog.actions[key] for key in reversed(controller.product.alarms)
-                          if controller.catalog.actions[key].short == self.record[4])
+            action = next(controller.actions[key] for key in reversed(controller.product.alarms)
+                          if controller.actions[key].short == self.record[4])
             code = action.recovered_short if action.recovered_short is not None else action.short
         else:
             assert self.action is not None
-            code = controller.catalog.actions[self.action].short
+            code = controller.actions[self.action].short
         if op == "single":
             assert self.when is not None
-            now = dt_util.now().replace(second=0, microsecond=0)
-            minutes = int(
-                (self.when.replace(second=0, microsecond=0).timestamp() - now.timestamp()) / 60
-            )
-            if minutes <= 0:
-                minutes += 1440
             controller._pending_single = {"time": self.when.isoformat(), "action": self.action}
-            return p.clock(minutes, code)
+            return p.clock(countdown_minutes(self.when, dt_util.now()), code)
         mask = (self.record[5] & 0xFE) if self.weekdays is None and self.record else sum(1 << (7 - day) for day in set(self.weekdays or ()))
         mask |= (self.record[5] & 1) if self.enabled is None and self.record else int(self.enabled is not False)
         number = self.repeat_slot(controller)

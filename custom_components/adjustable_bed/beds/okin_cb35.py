@@ -123,6 +123,13 @@ class OkinCB35Controller(Okin7ByteController):
                 if interrupt_succeeded:
                     raise
 
+    # A running preset moves every motor, and a cover's Stop has to end it as well.
+    move_head_stop = stop_all
+    move_feet_stop = stop_all
+    move_lumbar_stop = stop_all
+    move_neck_stop = stop_all
+    move_tilt_stop = stop_all
+
     # ─── Extra capability properties ──────────────────────────────────
 
     @property
@@ -190,9 +197,6 @@ class OkinCB35Controller(Okin7ByteController):
     async def move_neck_down(self) -> None:
         await self._move("neck_down")
 
-    async def move_neck_stop(self) -> None:
-        await self._send_stop()
-
     # ─── Hips motor via tilt surface ───────────────────────────────────
 
     async def move_tilt_up(self) -> None:
@@ -200,9 +204,6 @@ class OkinCB35Controller(Okin7ByteController):
 
     async def move_tilt_down(self) -> None:
         await self._move("hips_down")
-
-    async def move_tilt_stop(self) -> None:
-        await self._send_stop()
 
     # ─── Light brightness / color ─────────────────────────────────────
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import TYPE_CHECKING, ClassVar, Final, cast
 
 from bleak import BleakClient
@@ -22,6 +23,7 @@ from ...errors import invalid as command_error
 from ...profiles import flexispot as app
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController, ProfileExecution
+from ..cancellation import attempt_all
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -495,8 +497,10 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
     async def stop_all(self) -> None:
         # Fan out the proven per-motor stops, never invent a global stop key.
         link = self._live()
-        for _, motor in self.profile.motors:
-            await self._send(link, codec.frame(3, motor), asyncio.Event(), cleanup=True)
+        await attempt_all(
+            partial(self._send, link, codec.frame(3, motor), asyncio.Event(), cleanup=True)
+            for _, motor in self.profile.motors
+        )
 
     async def move_head_up(self) -> None:
         await self.move_axis(
@@ -790,24 +794,22 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
     async def set_snore(self, side: str, kind: str, value: str | bool) -> None:
         s = self._snore_status()
         assert s.snore_mask is not None and s.angles is not None and s.sensitivities is not None
-        sensitivities = codec.unpair(s.sensitivities)
-        assert sensitivities is not None
         index = 0 if side == "left" else 1
         mask, angles, sensitivity = s.snore_mask, s.angles, s.sensitivities
         if kind == "enabled":
             mask = (mask | 1 << index) if value else (mask & ~(1 << index))
         else:
             values = ("low", "medium", "high") if kind == "sensitivity" else ("8", "12", "15")
-            selected = values.index(str(value))
-            pair = (
-                codec.pair(selected, sensitivities[1])
-                if index == 0
-                else codec.pair(sensitivities[0], selected)
-            )
+            both = codec.unpair(sensitivity if kind == "sensitivity" else angles)
+            assert both is not None
+            selected = list(both)
+            selected[index] = values.index(str(value))
+            # The app's angle setter overwrites the other side's angle with its sensitivity.
+            # That side keeps its own angle here.
             if kind == "sensitivity":
-                sensitivity = pair
+                sensitivity = codec.pair(*selected)
             else:
-                angles = pair  # Shipped angle setter uses the OTHER side's sensitivity.
+                angles = codec.pair(*selected)
         link = self._live()
         await self._send(
             link,

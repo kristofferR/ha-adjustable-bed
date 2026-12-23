@@ -102,11 +102,11 @@ def test_frozen_feedback(action, data_hex, expected):
             feedback = sleep_assist_pro.base_feedback(data)
             assert feedback is not None
             assert feedback.lamp == expected["lamp"]
-            assert feedback.timer_minutes == {1: 20, 2: 30}[expected["led"]]
+            assert feedback.timer_minutes == expected["led"] * 10
         case "parse_base_long":
             feedback = sleep_assist_pro.base_feedback(data)
             assert feedback == sleep_assist_pro.Feedback(
-                lamp=bool(expected["lamp_level"]), timer_minutes=20
+                lamp=bool(expected["lamp_level"]), timer_minutes=10
             )
             assert sleep_assist_pro.base_feedback(data[:-1]) is None
         case "split_dd_ee":
@@ -511,6 +511,15 @@ async def test_incomplete_alarm_read_cannot_be_completed_by_late_notifications(i
         client.write_gatt_char.side_effect = new_batch
         await controller.refresh_bed_information()
         assert controller.protocol_diagnostics["legacy_alarm_records"] == [None] * 6
+
+
+@pytest.mark.parametrize(
+    ("seconds", "minutes"), ((0, 0), (1, 10), (600, 10), (601, 20), (1200, 20), (1800, 30))
+)
+def test_reported_seconds_show_the_timer_they_belong_to(seconds, minutes):
+    frame = b"\xa5\x0b\x0f" + seconds.to_bytes(2, "big") + bytes(13)
+    feedback = sleep_assist_pro.base_feedback(frame)
+    assert feedback is not None and feedback.timer_minutes == minutes
 
 
 async def test_dawn_house_p5_exposes_in_out_only():

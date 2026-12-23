@@ -343,7 +343,7 @@ async def test_alarm_off_keeps_the_reported_time(runtime, clock):
     hass, co = runtime
     bed = await install(co, name(mode="E"))
     tokens = ["00000"] * 75
-    tokens[11:13], tokens[14] = ["00007", "00030"], "2"
+    tokens[8:10], tokens[11] = ["00007", "00030"], "2"
     notification(bed, tokens)
     await hass.services.async_call(
         const.DOMAIN, "set_alarm", {"device_id": ["bed"], "enabled": False}, blocking=True

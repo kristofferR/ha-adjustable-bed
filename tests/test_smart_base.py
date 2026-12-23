@@ -473,16 +473,56 @@ async def test_framed_mode_values_and_labels(panel, choice, motion, stop):
     assert [packet.hex() for packet in frames(client)] == ["6e02010071", motion, motion, motion, stop]
 
 
-async def test_gvrm_old_only_memory_is_raw_and_foot_zone_sends_nothing():
+def test_gvrm_massage_and_light_buttons_are_named_after_what_the_app_draws():
+    c, _ = controller(product="GVRM")
+    names = {spec.key.removeprefix("smart_base_"): spec.name for spec in c.controller_button_specs}
+    assert {key: names[key] for key in ("motor_2_up", "motor_1_2_up", "massage_head_off", "massage_pulse")} == {
+        "motor_2_up": "Massage head up", "motor_1_2_up": "Massage head down",
+        "massage_head_off": "Toggle head massage", "massage_pulse": "Toggle bed light",
+    }
+
+
+async def test_gvrm_presets_are_raw_and_foot_zone_moves_nothing():
     c, client = controller(client_on(route_service("n1")), product="GVRM")
     with virtual_clock():
         await c.async_on_connect(session_for(c, client))
         (spec,) = c.controller_select_specs
         await spec.select_fn(c, "foot")
-        await c.preset_flat()
+        await c.motor_control_specs[0].open_fn(c)
         assert not frames(client)
-        await c.preset_memory(1)
-    assert [packet.hex() for packet in frames(client)] == ["42", "42", "42", "6e"]
+        await c.preset_flat()
+    assert [packet.hex() for packet in frames(client)] == ["45", "45", "45", "6e"]
+
+
+@pytest.mark.parametrize(("product", "press", "code"), [
+    ("GVRM", lambda c: c.preset_flat(), "45"),
+    ("GVRM", lambda c: c.preset_lounge(), "43"),
+    ("GVRM", lambda c: c.preset_tv(), "42"),
+    ("GVRM", lambda c: c.preset_zero_g(), "44"),
+    ("GVRM", lambda c: c.motor_control_specs[0].open_fn(c), "31"),
+    ("GVRM", lambda c: c.motor_control_specs[0].close_fn(c), "32"),
+    ("BERM", lambda c: c.motor_control_specs[3].open_fn(c), "44"),
+    ("BERM", lambda c: c.motor_control_specs[3].close_fn(c), "45"),
+])
+async def test_reused_codes_do_what_the_app_draws(product, press, code):
+    c, client = controller(client_on(route_service("n1")), product=product)
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        await press(c)
+    assert frames(client)[0].hex() == code
+    assert not c.is_memory_slot_recallable(2) and not c.is_memory_slot_programmable(2)
+
+
+async def test_a_repeating_layout_key_can_be_held():
+    c, client = controller(client_on(route_service("n1")), product="GVRM")
+    held = {spec.key for spec in c.controller_button_specs if spec.hold is not None}
+    assert held == set(c.held_control_options) and "smart_base_motor_2_up" in held
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        await c.hold_control("smart_base_motor_2_up", 600)
+    assert [packet.hex() for packet in frames(client)] == ["37"] * 4 + ["6e"]
+    with raises_key("option_unavailable"):
+        await c.hold_control("smart_base_query", 600)
 
 
 @pytest.mark.parametrize("panel", ["APRM", "AQRM", "BRRM", "YFRM", "YGRM"])

@@ -72,7 +72,7 @@ class RepeatAlarm:
         _integer(self.repeat_mask, "repeat_mask")
 
 
-def build_repeat_alarm(alarm: RepeatAlarm, *, build: codec.Record = codec.record) -> bytes:
+def build_repeat_alarm(alarm: RepeatAlarm, *, build: codec.Record = codec.record_20_len) -> bytes:
     """Create/update an alarm; the app writes zero in the second bean field.
 
     Later apps keep a 1 the bed stored there.
@@ -95,18 +95,18 @@ def build_repeat_alarm(alarm: RepeatAlarm, *, build: codec.Record = codec.record
     )
 
 
-def delete_repeat_alarm(alarm_id: int, *, build: codec.Record = codec.record) -> bytes:
+def delete_repeat_alarm(alarm_id: int, *, build: codec.Record = codec.record_20_len) -> bytes:
     """Delete the selected device alarm slot."""
     return build(5, 2, 1, bytes((_integer(alarm_id, "alarm_id", 7, 1),)))
 
 
-def query_repeat_alarms(*, build: codec.Record = codec.record) -> bytes:
+def query_repeat_alarms(*, build: codec.Record = codec.record_20_len) -> bytes:
     """Request device alarm records."""
     return build(5, 1, 0, b"\x00")
 
 
 def build_alarm_time_sync(
-    now: datetime, *, build: codec.Record = codec.record
+    now: datetime, *, build: codec.Record = codec.record_20_len
 ) -> tuple[bytes, bytes]:
     """Build Unix time/zone then local calendar frames in the app's order.
 
@@ -121,7 +121,7 @@ def build_alarm_time_sync(
 
 
 def build_anti_snore_config(
-    mode: Literal["count", "time"], value: int, *, build: codec.Record = codec.record
+    mode: Literal["count", "time"], value: int, *, build: codec.Record = codec.record_20_len
 ) -> bytes:
     """Set intervention count or duration value; this is not an enable switch."""
     if mode not in ("count", "time"):
@@ -129,24 +129,24 @@ def build_anti_snore_config(
     return build(6, 5, 1, bytes((1 if mode == "count" else 2, 0, _integer(value, "value"))))
 
 
-def build_anti_snore_switch(enabled: bool, *, build: codec.Record = codec.record) -> bytes:
+def build_anti_snore_switch(enabled: bool, *, build: codec.Record = codec.record_20_len) -> bytes:
     """Enable/disable snore detection."""
     if not isinstance(enabled, bool):
         raise ValueError("enabled must be a boolean")
     return build(6, 1, 1, bytes((0, int(enabled))))
 
 
-def query_anti_snore_config(*, build: codec.Record = codec.record) -> bytes:
+def query_anti_snore_config(*, build: codec.Record = codec.record_20_len) -> bytes:
     """Request intervention configuration."""
     return build(6, 5, 0, b"\x00\x00")
 
 
-def query_anti_snore_switch(*, build: codec.Record = codec.record) -> bytes:
+def query_anti_snore_switch(*, build: codec.Record = codec.record_20_len) -> bytes:
     """Request snore detection state."""
     return build(6, 1, 0, b"\x00")
 
 
-def query_sleep_advertisement(*, build: codec.Record = codec.record) -> bytes:
+def query_sleep_advertisement(*, build: codec.Record = codec.record_20_len) -> bytes:
     """Request the sleep device name, only for a proven BLE-sleep product."""
     return build(6, 3, 0, b"\x00")
 
@@ -382,6 +382,10 @@ class NotificationBuffer:
         self._buffer = bytearray()
         self._last_data_at = 0.0
 
+    def decode(self, frame: bytes) -> Notification | None:
+        """Read one complete frame; an app with its own meaning for one overrides this."""
+        return decode_notification(frame)
+
     def clear(self) -> None:
         """Discard an incomplete previous connection's frame."""
         self._buffer.clear()
@@ -412,6 +416,6 @@ class NotificationBuffer:
                 del self._buffer[0]
                 continue
             del self._buffer[:length]
-            if notification := decode_notification(frame):
+            if notification := self.decode(frame):
                 result.append(notification)
         return tuple(result)

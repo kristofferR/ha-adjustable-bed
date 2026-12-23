@@ -46,12 +46,13 @@ class AppState:
     child: bool = False
 
 
-# Shared wake actions, mapped to the newer format's app keys. Zero gravity is
-# reachable only through the app's own label ordinal.
+# Shared wake actions, mapped to the newer format's alarm codes. Zero gravity is
+# 1 on both formats. The newer app page sends its label's position in the list
+# instead, 0, which wraps to 9: Flat.
 _P2_WAKE: Final = {
     "memory_1": "memory_1",
     "memory_2": "memory_2",
-    "zero_g": "app_zero_g",
+    "zero_g": "initial",
     "flat": "flat",
     "lounge": "lounge",
     "tv": "tv",
@@ -766,14 +767,13 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
 
     @property
     def alarm_capability(self) -> AlarmCapability:
-        # Legacy weekly schedules need a raw app mask, so only the newer format repeats.
         return AlarmCapability(
             wake_actions=tuple(
                 name
                 for name in _ALARM_WAKE_ACTIONS
                 if name in (app.LEGACY_ALARM_ACTIONS if self.profile.key == "p1" else _P2_WAKE)
             ),
-            weekdays=self.profile.key == "p2",
+            weekdays=True,
             # The app's flexible-wake toggle exists only on legacy model 67.
             gentle_wake=self.profile.key == "p1" and self.model == 67,
             cancel_running=True,
@@ -791,7 +791,7 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
             minute=alarm.minute,
             preset=self._alarm_preset(alarm.wake_action),
             flexible=alarm.gentle_wake,
-            now=alarm.reference_time,
+            occurrence=alarm.occurrence(),
         )
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
@@ -802,6 +802,7 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
             minute=alarm.minute,
             preset=self._alarm_preset(alarm.wake_action),
             flexible=alarm.gentle_wake,
+            occurrence=alarm.occurrence(),
         )
 
     def alarm_frame(
@@ -813,7 +814,7 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
         minute: int,
         preset: str,
         flexible: bool = False,
-        now: datetime | None = None,
+        occurrence: datetime | None = None,
         week_mask: int | None = None,
     ) -> bytes:
         self._admit()
@@ -825,15 +826,11 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
             set(weekdays)
         ) != len(weekdays):
             raise ValueError("Choose unique weekdays Monday 0 through Sunday 6")
-        now = now or dt_util.now()
-        scheduled = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        week = sum(1 << ((day + 2) % 7) for day in weekdays) if weekdays else 128
-        if self.profile.key == "p2":
-            week = codec.gain_week(week, scheduled, now)
-        elif weekdays and week_mask is None:
-            raise ValueError("Legacy Smart Sleep weekday schedules require the exact app week_mask")
-        if week_mask is not None:
-            week = week_mask
+        if occurrence is None:
+            occurrence = AlarmRequest(
+                enabled=True, hour=hour, minute=minute, reference_time=dt_util.now()
+            ).occurrence()
+        week = codec.alarm_week(weekdays, occurrence) if week_mask is None else week_mask
         action = (
             app.LEGACY_ALARM_ACTIONS[preset]
             if self.profile.key == "p1"
@@ -860,6 +857,7 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
         head_level: int = 0,
         foot_level: int = 0,
         flexible: bool = False,
+        occurrence: datetime | None = None,
         week_mask: int | None = None,
     ) -> None:
         frame = self.alarm_frame(
@@ -869,6 +867,7 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
             minute=minute,
             preset=preset,
             flexible=flexible,
+            occurrence=occurrence,
             week_mask=week_mask,
         )
         session, client = self._session, self.client

@@ -212,7 +212,8 @@ def test_renewal_stop_and_local_child_gate(snapshot: dict, sid: str, instant: in
     rows, stream = _run(snapshot, sid, instant)
     writes = _writes(stream)
     move, release, lag = _MOTION[sid]
-    stop = [*release, *(_P2_STOP if sid == "symphony:13:4" else ())]
+    # The elevation's own zero frames are due at once, the page's STOP after its delay.
+    stop = [*(_P2_STOP if sid == "symphony:13:4" else ()), *release]
     for name, ended in (("lease:expire", 2000), ("lease:stop", 1375)):
         lease = rows[name]
         assert (lease["status"], lease["ended_ms"], lease["before_release"]) == ("ok", ended, 1)
@@ -343,7 +344,10 @@ def test_soundwave_fixed_pages_and_cached_light_companion(snapshot: dict, instan
         assert writes["memory_recall_1"] == ["aa000001030105"]
         assert writes["memory_program_1"] == ["aa000001050125"]
         if sid != "symphony:12:9":
-            assert writes["cover:elevation_open"] == ["aa000001010400010000", *_P2_STOP]
+            page_stop = _P1[1] if sid == "symphony:13:4" else ()
+            assert writes["cover:elevation_open"] == [
+                "aa000001010400010000", *_P2_STOP, *page_stop
+            ]
             assert writes["hold_neck_up"] == (
                 ["e6fe161000000000f5", "e6fe16000000000005"]
                 if sid == "symphony:13:4"
@@ -458,6 +462,8 @@ def test_fifth_motor_drops_with_the_session_and_uses_fresh_handles(
     writes = _writes(stream)
     reconnect = "reconnect:fault:link_loss"
     assert writes["fault:link_loss"] == ["aa000001010400010000"]
+    fault = rows["fault:link_loss"]
+    assert fault["intended"] and fault["error"] == "BedNotConnectedError"
     lost = rows["fault:link_loss"]["at_ms"] + 155
     assert [lost, "before:fault:link_loss", "disconnect", "-", "", "link_loss"] in stream.device
     assert rows[reconnect]["at_ms"] > lost and [263, _FFE9] in rows[reconnect]["handles"]

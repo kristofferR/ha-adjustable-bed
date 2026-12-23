@@ -92,7 +92,12 @@ def test_every_exposed_layout_reproduces_the_frozen_gesture_phases():
                     writes += tick
                 writes += phase.release(count)
         actual = [packet(value).hex().upper() for value in writes]
-        assert actual == vector["expected_attempts"], vector["id"]
+        expected = vector["expected_attempts"]
+        if command == "TL:iv_post8":
+            # The press sends an older remote's light code; its repeat timer has 3C.
+            assert expected == ["32", "6E"]
+            expected = ["3C", "6E"]
+        assert actual == expected, vector["id"]
 
 
 @pytest.mark.parametrize(
@@ -115,15 +120,47 @@ async def test_button_press_sends_one_control_event(clock, code, key, expected):
 @pytest.mark.parametrize("code", ["T2", "T3"])
 @pytest.mark.parametrize(
     ("key", "name", "tick"),
-    [("h26_tiltup", "Head section", "3f"), ("h26_mhinc", "Foot section", "3c"), ("h26_moff", "Flashlight", "5f")],
+    [
+        ("h26_mhinc", "Toggle Light", "3c"),
+        ("h26_moff", "Massage: Timer / Off", "5f"),
+        ("h26_mfinc", "Massage: Head Up", "4c"),
+        ("h26_mode", "Massage mode", "48"),
+        ("h26_mfdec", "Massage: Foot Up", "4e"),
+    ],
 )
-async def test_touch_icons_are_buttons_named_after_their_pictures(clock, code, key, name, tick):
+async def test_touch_keys_are_named_after_the_picture_shown_once_touched(clock, code, key, name, tick):
     controller, coordinator = make("zero_g", code)
     await controller.start_notify()
     spec = next(s for s in controller.controller_button_specs if s.key == f"richmat_legacy_{key}")
     assert spec.name == name and spec.hold is None
     await spec.press_fn(controller)
     assert frames(coordinator) == ["6d", tick, "6e"]
+
+
+@pytest.mark.parametrize("code", ["T2", "T3", "T4", "ON", "TH", "01"])
+async def test_covers_move_the_section_they_name(clock, code):
+    controller, coordinator = make("zero_g", code)
+    await controller.start_notify()
+    covers = {spec.key: spec.hold for spec in controller.motor_control_specs}
+    for control, command in (
+        (covers["back"].up_control, "24"), (covers["back"].down_control, "25"),
+        (covers["legs"].up_control, "26"), (covers["legs"].down_control, "27"),
+    ):
+        coordinator.client.write_gatt_char.reset_mock()
+        await controller.hold_control(control, 1000)
+        assert set(frames(coordinator)) == {"6d", command, "6e"}
+
+
+async def test_on_flat_and_p_recall_positions(clock):
+    controller, coordinator = make("zero_g", "ON")
+    await controller.start_notify()
+    specs = {spec.key: spec for spec in controller.controller_button_specs}
+    for key, name, code in (("up_btn", "Flat", "31"), ("down_btn", "Position P", "2e")):
+        spec = specs[f"richmat_legacy_{key}"]
+        assert spec.name == name and spec.invalidates_position
+        coordinator.client.write_gatt_char.reset_mock()
+        await controller.hold_control(spec.hold.control, 400)
+        assert set(frames(coordinator)) == {"6d", code, "6e"}
 
 
 @pytest.mark.parametrize(

@@ -194,7 +194,9 @@ async def test_registered_source_specific_release_policy_probe(hass, monkeypatch
             assert frames[1:] and all(frame == b"\x00\xb0" for frame in frames[1:])
             assert cleanup_delays == [300] * 6  # command-finally and explicit Stop each query only
         else:
-            assert frames == [codec.position_target(HEAD_TABLE[1], 0x8000)]
+            assert frames == [
+                codec.position_target(HEAD_TABLE[1], 0x8000), bytes.fromhex("e5fe160000000006")
+            ]
     finally:
         held.cancel()
         await asyncio.gather(held, return_exceptions=True)

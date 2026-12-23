@@ -32,6 +32,7 @@ if TYPE_CHECKING:
 
     from ..command_scheduler import StreamMember
     from ..coordinator import AdjustableBedCoordinator
+    from .richmat.fans import FanRemote
 
 from ..alarm import AlarmCapability, AlarmRequest
 from ..alarm_table import (
@@ -44,17 +45,19 @@ from ..bed_traits import BedTraits
 from ..codec import cheerssleep as cheerssleep_codec
 from ..codec import relax_remote as relax_remote_codec
 from ..command_scheduler import (
+    CommandOutcome,
     Delivery,
     command_frames_not_counted,
     current_command_context,
     delivered,
+    note_release_failed,
     sequence_continues,
 )
 from ..controller_state import (
     StateKey,
     StateUpdate,
 )
-from ..errors import invalid
+from ..errors import BedNotConnectedError, invalid
 from ..execution import (
     HOLD_CEILING_MS,
     NO_EXECUTION_CAPABILITIES,
@@ -710,17 +713,19 @@ class BedController(GattWriter):
         """Run the movement in the block, then always ``release`` it.
 
         A failed release raises, unless the movement already failed: its own
-        error then wins and the release failure is logged. Either way the
-        position estimate stops trusting the movement. The release finishes
-        even when the caller is cancelled again meanwhile.
+        error then wins and the release failure is logged. A cancelled movement
+        stays cancelled, and the coordinator reports the release failure. Either
+        way the position estimate stops trusting the movement. The release
+        finishes even when the caller is cancelled again meanwhile.
         """
         try:
             yield
         except BaseException:
             try:
                 await settled(release())
-            except Exception:
+            except Exception as err:
                 notify_release_failed(self._coordinator)
+                note_release_failed(err)
                 _LOGGER.warning("Could not stop the bed after a failed movement", exc_info=True)
             raise
         try:
@@ -728,6 +733,22 @@ class BedController(GattWriter):
         except Exception:
             notify_release_failed(self._coordinator)
             raise
+
+    def _hold_interrupted(self) -> asyncio.Event:
+        """Return the event that ends the app's pause before a release.
+
+        It is set when Stop, a new command or a let-go button ends the hold. A lease
+        that runs out also sets the cancel event, but keeps the pause.
+        """
+        cancel = self._coordinator.cancel_command
+        context = current_command_context()
+        if (
+            context is not None
+            and context.cancel_event is cancel
+            and context.cancel_reason in (CommandOutcome.RELEASED, CommandOutcome.EXPIRED)
+        ):
+            return context.cancel_event_after(context.cancel_generation)
+        return cancel
 
     async def _move_with_stop(self, command: bytes) -> None:
         """Execute a movement command with guaranteed STOP at end.
@@ -1753,6 +1774,11 @@ class BedController(GattWriter):
         return False
 
     @property
+    def always_offers_massage_intensity(self) -> bool:
+        """Whether the strength sliders exist without "Has massage", as released ones did."""
+        return False
+
+    @property
     def auto_enable_massage(self) -> bool:
         """Return True if massage entities should be created without user opt-in.
 
@@ -2591,13 +2617,6 @@ class BedController(GattWriter):
         """Bind a live slot to its reported receiver for subsequent dispatch."""
         return None
 
-    async def configure_checked_alarm(
-        self, alarm: AlarmRequest, check_admission: Callable[[], None]
-    ) -> None:
-        """Check the batch before writing a live-validated alarm."""
-        check_admission()
-        await self.configure_alarm(alarm)
-
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         """Write one alarm. The default suits beds built on ``configure_clock_alarm``."""
         await self.configure_clock_alarm(
@@ -3134,6 +3153,14 @@ class BedController(GattWriter):
         return await self.read_bed_presence()
 
     @property
+    def fan_remote(self) -> FanRemote | None:
+        """The fans a Richmat remote runs with massage codes, or None.
+
+        They decide only how the massage buttons and timer of this bed read.
+        """
+        return None
+
+    @property
     def supports_fan_control(self) -> bool:
         """Return True if bed supports fan commands."""
         return False
@@ -3278,6 +3305,22 @@ class BedController(GattWriter):
 
     async def async_prepare_disconnect(self, client: BleakClient) -> None:
         """Run protocol teardown before intentionally closing this live client."""
+
+    async def reconnect_to_stop(self, client: BleakClient | None) -> BedController:
+        """Return a new link's controller after STOP failed on this client.
+
+        A stalled link still says it is connected and would only be reused, so drop it.
+        """
+        if client is not None and client.is_connected:
+            await self._coordinator.async_disconnect(
+                "stop_unconfirmed", expected_session=lambda: self.client is client
+            )
+        if not await self._coordinator.async_ensure_connected(reset_timer=False):
+            raise BedNotConnectedError
+        controller = self._coordinator.controller
+        if controller is None:
+            raise BedNotConnectedError
+        return controller
 
     async def stop_keepalive(self) -> None:
         """Stop session-owned keepalive work before the link is released."""

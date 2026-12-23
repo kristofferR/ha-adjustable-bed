@@ -15,14 +15,14 @@ from scripts.wire_beds.majestichome import build
 _TX = "d44bc439-abfd-45a2-b575-925416129600"
 _RX = "d44bc439-abfd-45a2-b575-925416129601"
 _CLOCK = (
-    ("6e0c20080201695735a5003f", "6e0d20080301380102030405ee"),
-    ("6e0c200802016a57eef00549", "6e0d2008030138071002133843"),
+    ("6e200c080201695735a5003f", "6e200d080301380102030405ee"),
+    ("6e200c0802016a57eef00549", "6e200d08030138071002133843"),
 )
 _SYNC = (
-    ("6e0c20080201695735c0005a", "6e0d2008030138010203042009"),
-    ("6e0c200802016a57ef0b0565", "6e0d2008030138071002141723"),
+    ("6e200c080201695735c0005a", "6e200d08030138010203042009"),
+    ("6e200c0802016a57ef0b0565", "6e200d08030138071002141723"),
 )
-_LIST = "6e0820050100009c"
+_LIST = "6e2008050100009c"
 _ENABLED = "6e200d0501020100071e2ef9f0"
 
 
@@ -61,10 +61,10 @@ def test_receiver_rejects_wrong_order_side_frame_and_missing_release() -> None:
     with pytest.raises(ValueError, match="ExitLimit"):
         send("6e08010178", 100)
     send("6e02010071", 100)
-    send("6e0c200802016553f100014f", 200)
+    send("6e200c0802016553f100014f", 200)
     with pytest.raises(ValueError, match="calendar"):
         send("6e08010178", 300)
-    send("6e0d20080301360102030405ec", 300)
+    send("6e200d080301360102030405ec", 300)
     send("6e08010178", 600)
     assert replies == [(_RX, "6e09010078")]
     with pytest.raises(ValueError, match="checksum"):
@@ -186,10 +186,10 @@ def test_alarms_require_the_live_menu_and_preserve_readback_fields(instant: int)
         "majestichome_observations",
         {"clock_available": True},
     ] in stream.published
-    assert _writes(stream, "alarm:new") == ["6e0d200501010100071e2ef9ef"]
-    assert _writes(stream, "alarm:disable") == [_LIST, "6e0d200501010100071e2ef8ee"]
+    assert _writes(stream, "alarm:new") == ["6e200d0501010100071e2ef9ef"]
+    assert _writes(stream, "alarm:disable") == [_LIST, "6e200d0501010100071e2ef8ee"]
     assert _writes(stream, "alarm:read") == _writes(stream, "alarm:empty") == [_LIST]
-    assert _writes(stream, "alarm:delete") == ["6e0820050201019f"]
+    assert _writes(stream, "alarm:delete") == ["6e2008050201019f"]
     replies = [
         (i, event) for i, event in enumerate(stream.device, 1) if event[4].startswith("6e200d05")
     ]
@@ -225,7 +225,7 @@ def test_zone_off_is_specific_to_farm(instant: int) -> None:
     assert _writes(lumbar, "button:majestichome_massage_off") == ["6e01005ecd"]
     assert _writes(lumbar, "cover:lumbar_open") == ["6e01003fae"] * 9 + ["6e01006edd"]
     assert _writes(farm, "button:majestichome_memory_2_save") == ["2c"]
-    assert _writes(farm, "alarm:new") == ["6e0d200501010100071e2ef9ef"]
+    assert _writes(farm, "alarm:new") == ["6e200d0501010100071e2ef9ef"]
 
 
 @pytest.mark.parametrize("instant", [0, 1])

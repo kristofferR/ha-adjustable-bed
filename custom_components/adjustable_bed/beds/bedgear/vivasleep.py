@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from ...app_session import app_session
 from ...codec import motomotion as codec
-from ...command_scheduler import Delivery, delivered, note_frame_skipped
+from ...command_scheduler import Delivery, delivered, note_frame_skipped, recheck_next_frame
 from ...const import CONF_BLE_DEVICE_NAME
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid, setup_stopped
@@ -335,6 +335,7 @@ class VivaSleepController(BedgearController):
     async def _settings_frame(self, frame: bytes, link: Link, cancel: asyncio.Event) -> None:
         await self._send(self._letter("z"), link, cancel)
         if await self._wait(app.SETTINGS_DELAY_MS / 1000, cancel):
+            recheck_next_frame()
             await self._send(frame, link, cancel)
         else:
             note_frame_skipped()
@@ -412,10 +413,7 @@ class VivaSleepController(BedgearController):
         await self.set_light_color_with_level((0, 0, 0), 255)
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
-        await self.set_light_color_with_level(
-            rgb_color,
-            self._light_selection.level if self._light_selection.level is not None else 255,
-        )
+        await self.set_light_color_with_level(rgb_color, self._light_selection.level or 255)
 
     async def set_light_level(self, level: int) -> None:
         if not self.profile.brightness:

@@ -1,7 +1,8 @@
-"""ZLEEP AI property messages, link handshake and advertisement record.
+"""ZLEEP AI, SLEEPONE AI and SE SLEEP messages, link handshake and advertisement record.
 
-After a six-byte XOR handshake the app and the device exchange compact JSON
-messages that end in CR LF. Every value is a property: a service number
+The app and the device exchange compact JSON messages that end in CR LF. ZLEEP AI
+opens the link with a six-byte XOR handshake; SLEEPONE AI and SE SLEEP only
+answer one. Every value is a property: a service number
 (``siid``) and a property number (``piid``). The Sino codec addresses the same
 kind of property, but its messages carry no device id, order their fields
 differently, number the properties of a read and have no action message, so its
@@ -11,6 +12,7 @@ bytes differ from this app's.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final, NamedTuple
@@ -193,6 +195,46 @@ class Replies:
         elif byte in b"}]":
             return self._closers.pop() == byte
         return True
+
+
+def whole_message(data: bytes) -> tuple[bytes, dict[str, Any]] | None:
+    """Read a notification that holds one whole message, or return None.
+
+    SLEEPONE AI mends a comma left before the closing brackets.
+    """
+    raw = data.strip()
+    for text in (raw, raw.replace(b",]}", b"]}")):
+        try:
+            message = json.loads(text)
+        except ValueError:
+            continue
+        return (raw, message) if isinstance(message, dict) else None
+    return None
+
+
+def addressed(message: Mapping[str, Any]) -> list[Property]:
+    """Every property a message names, whether or not it reports a value."""
+    params = message.get("params")
+    found = []
+    for item in params if isinstance(params, list) else [params]:
+        if isinstance(item, dict):
+            siid, piid = _integer(item.get("siid")), _integer(item.get("piid"))
+            if siid is not None and piid is not None:
+                found.append(Property(siid, piid))
+    return found
+
+
+def is_answer(message: Mapping[str, Any]) -> bool:
+    """Whether a message answers a read, as opposed to a write or an action."""
+    method = str(message.get("method"))
+    return "reply" in method and method not in ("control_reply", "action_reply")
+
+
+def firmware_revision(text: str) -> int | None:
+    """The number after an R, or else the largest number in a firmware version."""
+    if (named := re.search(r"[rR]\s*(\d+)", text)) is not None:
+        return int(named[1])
+    return max(map(int, re.findall(r"\d+", text)), default=None)
 
 
 def reports(message: Mapping[str, Any]) -> list[Report]:

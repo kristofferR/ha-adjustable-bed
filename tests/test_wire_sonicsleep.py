@@ -40,19 +40,19 @@ _ENDPOINTS = {
         "00000003-3c17-d293-8e48-14fe2e4da212",
     ),
 }
-_LINK = "6e0820060300009f"
-_LIST = "6e0820050100009c"
+_LINK = "6e2008060300009f"
+_LIST = "6e2008050100009c"
 _BOOT = (
-    ("6e0c20080201695735a5003f", "6e0d20080301380102030405ee"),
-    ("6e0c200802016a57eef00549", "6e0d2008030138071002133843"),
+    ("6e200c080201695735a5003f", "6e200d080301380102030405ee"),
+    ("6e200c0802016a57eef00549", "6e200d08030138071002133843"),
 )
 _SYNC = (
-    ("6e0c20080201695735be0058", "6e0d2008030138010203041e07"),
-    ("6e0c200802016a57ef090563", "6e0d2008030138071002141521"),
+    ("6e200c080201695735be0058", "6e200d08030138010203041e07"),
+    ("6e200c0802016a57ef090563", "6e200d08030138071002141521"),
 )
 _RESYNC = (
-    ("6e0c20080201695735c80062", "6e0d2008030138010203042811"),
-    ("6e0c200802016a57ef13056d", "6e0d2008030138071002141f2b"),
+    ("6e200c080201695735c80062", "6e200d08030138010203042811"),
+    ("6e200c0802016a57ef13056d", "6e200d08030138071002141f2b"),
 )
 
 
@@ -145,11 +145,11 @@ def test_startup_clock_pairs_and_cached_alarm_domains() -> None:
         with pytest.raises(ValueError, match="function"):
             write(wrong)
     with pytest.raises(ValueError, match="extended"):
-        write("6e0820050100009d")
+        write("6e2008050100009d")
     with pytest.raises(ValueError, match="new alarm ID"):
-        write("6e0d200501010200061e458390")
+        write("6e200d0501010200061e458390")
     with pytest.raises(ValueError, match="altered cached fields"):
-        write("6e0d200501010988fafba75625")
+        write("6e200d0501010988fafba75625")
     write("6e01002493")
     with pytest.raises(ValueError, match="direction"):
         write("6e01002594")
@@ -286,21 +286,21 @@ def test_alarm_toggles_keep_received_fields_and_edits_clear_them(sid: str, insta
         {"id": 3, "opaque": 7, "hour": 6, "minute": 30, "mode": 69, "repeat": 131},
         {"id": 9, "opaque": 136, "hour": 250, "minute": 251, "mode": 167, "repeat": 85},
     ]
-    assert _writes(rows, stream, "alarm:toggle_off") == _ticks("6e0d200501010307061e458297")
+    assert _writes(rows, stream, "alarm:toggle_off") == _ticks("6e200d0501010307061e458297")
     assert (
         _state(stream, "alarm:toggle_off", 1, "6e07010177")["sonicsleep_observations"][
             "alarm_add_success"
         ]
         is True
     )
-    assert _writes(rows, stream, "alarm:toggle_on") == _ticks(_LIST, "6e0d200501010307061e458398")
+    assert _writes(rows, stream, "alarm:toggle_on") == _ticks(_LIST, "6e200d0501010307061e458398")
     refreshed = _state(stream, "alarm:toggle_on", 1, "6e200d0501020307061e458298")
     assert refreshed["sonicsleep_observations"]["alarm"]["repeat"] == 130
-    assert _writes(rows, stream, "alarm:new") == [(100, _LIST), (407, "6e0d2005010101000625458396")]
+    assert _writes(rows, stream, "alarm:new") == [(100, _LIST), (407, "6e200d05010101000625458396")]
     new = _state(stream, "alarm:readback", 1, "6e200d05010201000625458397")["sonicsleep_alarms"][0]
     assert new == {"id": 1, "opaque": 0, "hour": 6, "minute": 37, "mode": 69, "repeat": 131}
-    assert _writes(rows, stream, "alarm:toggle_raw") == _ticks("6e0d200501010988fafba75423")
-    assert _writes(rows, stream, "alarm:edit") == _ticks(_LIST, "6e0d200501010900061e458296")
+    assert _writes(rows, stream, "alarm:toggle_raw") == _ticks("6e200d0501010988fafba75423")
+    assert _writes(rows, stream, "alarm:edit") == _ticks(_LIST, "6e200d0501010900061e458296")
     before = _state(stream, "alarm:edit", 1, "6e200d0501020988fafba75424")[
         "sonicsleep_observations"
     ]["alarm"]
@@ -313,7 +313,7 @@ def test_alarm_toggles_keep_received_fields_and_edits_clear_them(sid: str, insta
         "mode": 167,
         "repeat": 84,
     }
-    assert _writes(rows, stream, "alarm:delete") == _ticks(_LIST, "6e082005020109a7")
+    assert _writes(rows, stream, "alarm:delete") == _ticks(_LIST, "6e200805020109a7")
     edited = _state(stream, "alarm:delete", 1, "6e200d0501020900061e458297")
     assert edited["sonicsleep_observations"]["alarm"] == {
         "event": "list",
@@ -339,11 +339,11 @@ def test_alarm_toggles_keep_received_fields_and_edits_clear_them(sid: str, insta
 @pytest.mark.parametrize("instant", [0, 1])
 def test_form_allocates_first_free_slot_then_explicitly_enables_the_edit(instant: int) -> None:
     rows, stream = _capture(_WRITE, instant)
-    assert _writes(rows, stream, "alarm:new") == [(100, _LIST), (407, "6e0d200501010300061e458290")]
+    assert _writes(rows, stream, "alarm:new") == [(100, _LIST), (407, "6e200d0501010300061e458290")]
     before = _state(stream, "alarm:new", 1, "6e200d0501020700071e450115")
     assert [item["id"] for item in before["sonicsleep_alarms"]] == [7, 2, 1, 9]
-    assert _writes(rows, stream, "alarm:edit") == _ticks("6e0d200501010300061e458391")
-    assert _writes(rows, stream, "alarm:delete") == _ticks("6e082005020107a5")
+    assert _writes(rows, stream, "alarm:edit") == _ticks("6e200d0501010300061e458391")
+    assert _writes(rows, stream, "alarm:delete") == _ticks("6e200805020107a5")
     after = _state(stream, "alarm:after_delete", 1, "6e200d0501020300061e458392")
     assert [item["id"] for item in after["sonicsleep_alarms"]] == [3, 2, 1, 9]
     assert after["sonicsleep_alarms"][0] == {
@@ -431,4 +431,4 @@ def test_changed_opaque_byte_changes_the_replayed_toggle() -> None:
         )
         problem = runner.run(wire_snapshot.replay(snapshot, [_W1], require_full=True))[_W1]
     assert "alarm:toggle_off write 0" in problem
-    assert "6e0d200501010300061e458290" in problem and "6e0d200501010307061e458297" in problem
+    assert "6e200d0501010300061e458290" in problem and "6e200d0501010307061e458297" in problem

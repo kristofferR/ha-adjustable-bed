@@ -71,18 +71,25 @@ _STATE: Final = (
 
 
 def _receiver(client: BleakClient) -> BleakGATTCharacteristic:
-    """The app needs exactly one AE02 in service AE01, for writing and reports."""
-    chars = [
-        char for service in client.services if service.uuid.lower() == wire.SERVICE
-        for char in service.characteristics if char.uuid.lower() == wire.CHARACTERISTIC
-    ]
+    """The one channel for writing and reports.
+
+    Teralife looks for service AE01 and characteristic AE02. Controle Bioquântico
+    also takes longer UUIDs that contain those digits, and the first match.
+    """
+    char = next(
+        (
+            char for service in client.services if "ae01" in service.uuid.lower()
+            for char in service.characteristics if "ae02" in char.uuid.lower()
+        ),
+        None,
+    )
     if (
-        len(chars) != 1
-        or "write-without-response" not in chars[0].properties
-        or not {"notify", "indicate"}.intersection(chars[0].properties)
+        char is None
+        or "write-without-response" not in char.properties
+        or not {"notify", "indicate"}.intersection(char.properties)
     ):
         raise BedNotConnectedError("teralife_receiver")
-    return chars[0]
+    return char
 
 
 def _zone_updates(keys: dict[tuple[Side, int], StateKey[bool | None]], mask: int) -> list[StateUpdate]:
@@ -133,7 +140,7 @@ class TeralifeController(BedController):
 
     @property
     def control_characteristic_uuid(self) -> str:
-        return wire.CHARACTERISTIC
+        return wire.CHARACTERISTIC if self._char is None else self._char.uuid
 
     @property
     def requires_notification_channel(self) -> bool:
@@ -267,7 +274,7 @@ class TeralifeController(BedController):
             *updates, is_current=lambda: self._client is client and self._status_count == count
         ):
             await self._write_gatt_with_retry(
-                wire.CHARACTERISTIC, frame, response=False, characteristic=char,
+                char.uuid, frame, response=False, characteristic=char,
                 expected_client=client, settle_write=True, on_write=written,
             )
 

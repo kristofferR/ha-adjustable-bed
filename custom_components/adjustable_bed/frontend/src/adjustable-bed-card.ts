@@ -1821,9 +1821,16 @@ export class AdjustableBedCard extends LitElement {
   private _climate(bed: BedEntities): typeof nothing | TemplateResult {
     const items = climateEntities(bed);
     if (items.length === 0) return nothing;
+    // A fan or cooling key is pressed, not looked at.
+    const buttons = items.filter((id) => id.startsWith("button."));
     return html`
       ${this._heading("section.climate")}
-      ${items.map((id) => this._moreInfoRow(id))}
+      ${buttons.length
+        ? html`<div class="tiles">
+            ${buttons.map((id) => this._actionTile(id, bed.stop))}
+          </div>`
+        : nothing}
+      ${items.filter((id) => !buttons.includes(id)).map((id) => this._moreInfoRow(id))}
     `;
   }
 
@@ -2217,9 +2224,14 @@ export class AdjustableBedCard extends LitElement {
   private _confirmDialog(entityId: string): TemplateResult {
     const action = entityLabel(this.hass, entityId);
     // Only a save replaces something; a reset or clear says what it sends.
-    const save = this.hass?.states[entityId]?.attributes.card_role === "save";
+    const attributes = this.hass?.states[entityId]?.attributes;
+    const save = attributes?.card_role === "save";
+    // An action with more to know before confirming names its own text.
+    const question = attributes?.confirmation_key
+      ? `confirm.${attributes.confirmation_key}`
+      : save ? "action.confirm" : "action.confirm_send";
     return html`
-      <p>${this._t(save ? "action.confirm" : "action.confirm_send", { action })}</p>
+      <p>${this._t(question, { action })}</p>
       <div class="dialog-actions">
         <button class="dialog-btn" @click=${this._closeEstimateDialog}>${this._t("memory.cancel")}</button>
         <button class="dialog-btn primary" @click=${() => {

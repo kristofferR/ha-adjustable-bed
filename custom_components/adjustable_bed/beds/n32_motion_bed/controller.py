@@ -20,7 +20,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_PRESETS, CARD_UTILITY
 from ...codec import okin_nframe as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...const import (
     NORDIC_UART_READ_CHAR_UUID,
     NORDIC_UART_SERVICE_UUID,
@@ -365,6 +365,7 @@ class N32MotionBedController(Okin64BitController):
                 return False
             if revision and self._revisions[revision[0]] != revision[1]:
                 raise ValueError("N32 alarm changed while waiting to write; refresh and retry")
+            admit_frame(cancel)
             if on_dispatch is not None:
                 on_dispatch()
             frame = frame if isinstance(frame, bytes) else frame()

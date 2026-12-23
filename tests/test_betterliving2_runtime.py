@@ -162,6 +162,52 @@ async def test_all_six_live_routes_startup_and_stale_notify_fence(hass, wire, la
         await coordinator.async_shutdown()
 
 
+@pytest.mark.parametrize("between", ("save", "stop_button"))
+async def test_p1_recalls_a_preset_again_after_a_save_or_preset_stop(hass, between):
+    coordinator, controller, client, _ = await bed(hass)
+    try:
+        with virtual_clock():
+            await controller.preset_memory(1)
+            if between == "save":
+                await controller.program_memory(1)
+            else:
+                spec = next(
+                    spec
+                    for spec in controller.controller_button_specs
+                    if spec.key == "betterliving2_stop_preset"
+                )
+                await spec.press_fn(controller)
+            client.write_gatt_char.reset_mock()
+            await controller.preset_memory(1)
+        assert writes(client)[0] == app.command("P1", app.PRESETS["P1"]["memory_1"])
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_p1_stop_during_a_recall_sends_the_preset_stop(hass):
+    coordinator, controller, client, _ = await bed(hass)
+    try:
+        with virtual_clock():
+            recalled = asyncio.Event()
+            client.write_gatt_char.side_effect = lambda *_args, **_kwargs: recalled.set()
+            recall = asyncio.create_task(
+                coordinator.async_execute_controller_command(lambda c: c.preset_flat())
+            )
+            await recalled.wait()
+            await coordinator.async_stop_command()
+            await recall
+        stop = app.command("P1", 0)
+        assert writes(client) == [
+            app.command("P1", app.PRESETS["P1"]["flat"]),
+            stop,
+            app.command("P1", app.P1_PRESET_STOP),
+            stop,
+            stop,
+        ]
+    finally:
+        await coordinator.async_shutdown()
+
+
 @pytest.mark.parametrize("ack", (0, 0.04, 0.4))
 async def test_strict_elapsed_hold_and_drained_release(hass, ack):
     coordinator, controller, client, _ = await bed(hass)
@@ -321,7 +367,9 @@ async def test_all_83_callers_reach_actual_production_actions(hass, row):
                 await button.press_fn(controller)
         assert writes(client), action
         if all(char in "0123456789abcdef" for char in row["bytes"]):
-            assert writes(client)[0] == bytes.fromhex(row["bytes"])
+            # P1's Stop sends the preset stop before the movement release.
+            index = -1 if action == "movement STOP/release" else 0
+            assert writes(client)[index] == bytes.fromhex(row["bytes"])
     finally:
         await coordinator.async_shutdown()
 
@@ -407,7 +455,7 @@ async def test_explicit_stop_uses_fresh_event_even_without_active_motion(hass):
     try:
         with virtual_clock():
             await controller.stop_all()
-        assert writes(client) == [app.command("P1", 0)] * 2
+        assert writes(client) == [app.command("P1", w) for w in (app.P1_PRESET_STOP, 0, 0)]
     finally:
         await coordinator.async_shutdown()
 

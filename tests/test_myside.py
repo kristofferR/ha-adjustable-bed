@@ -232,7 +232,7 @@ async def test_alarm_projection_parser_state_and_product_gates(hass, clock):
     await ctrl.operation(
         "edit", alarm_id=1, hour=6, minute=30, mode="zero_gravity", weekdays=(0, 2, 4)
     )
-    assert writes(c) == ["6e0d200501010137061e45a8eb", "6e0d200501010100061e45a9b5"]
+    assert writes(c) == ["6e200d0501010137061e45a8eb", "6e200d0501010100061e45a9b5"]
     ctrl._notification(link, link.rx, bytearray(reply))
     await ctrl.operation("delete", alarm_id=1)
     assert ctrl.alarms == []

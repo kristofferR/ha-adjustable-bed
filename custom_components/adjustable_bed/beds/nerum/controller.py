@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
@@ -13,13 +14,19 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...card import CARD_HIDDEN, CARD_LIGHTING
-from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    admit_frame,
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+    recheck_next_frame,
+)
 from ...const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE, CONF_PROTOCOL_VARIANT
 from ...profiles import nerum as app
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
-from ..cancellation import settled
+from ..cancellation import attempt_all, settled
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -128,10 +135,14 @@ class NerumController(ProfileExecution[app.NerumProfile], BedController):
             ):
                 note_frame_skipped()
                 return
+            admit_frame(cancel)
             self._record_command_trace(
                 link.write.uuid, command, response=link.response, characteristic=link.write
             )
-            await settled(link.client.write_gatt_char(link.write, command, response=link.response))
+            await settled(
+                link.client.write_gatt_char(link.write, command, response=link.response),
+                eager_start=True,
+            )
             note_frame_written(cancel)
             self._live(link)
 
@@ -163,18 +174,26 @@ class NerumController(ProfileExecution[app.NerumProfile], BedController):
         async def release() -> None:
             loop = asyncio.get_running_loop()
             started = loop.time()
-            # One motorStop on Nerum; the generic 2/3/4 pages dispatch it twice.
-            for offset in self.profile.release_ms:
-                await asyncio.sleep(max(0, started + offset / 1000 - loop.time()))
-                if (
-                    self._link is not link
-                    or self.client is not link.client
-                    or not link.client.is_connected
-                ):
-                    return
-                for _ in range(2 if motor and self.layout != "nerum" else 1):
+            current = True
+
+            async def stop(offset: int) -> None:
+                nonlocal current
+                if current:
+                    await asyncio.sleep(max(0, started + offset / 1000 - loop.time()))
+                    current = (
+                        self._link is link
+                        and self.client is link.client
+                        and link.client.is_connected
+                    )
+                if current:
                     await self._write(link, app.build(self.profile.key, 6), asyncio.Event())
-            if (context := current_command_context()) is not None:
+
+            # One motorStop on Nerum; the generic 2/3/4 pages dispatch it twice.
+            twice = 2 if motor and self.layout != "nerum" else 1
+            await attempt_all(
+                partial(stop, offset) for offset in self.profile.release_ms for _ in range(twice)
+            )
+            if current and (context := current_command_context()) is not None:
                 context.cleanup_stop_sent = True
 
         await settled(release())
@@ -409,6 +428,7 @@ class NerumController(ProfileExecution[app.NerumProfile], BedController):
         loop = asyncio.get_running_loop()
         started = loop.time()
         await self._write(link, app.clock(self.profile.key, dt_util.now()), cancel)
+        recheck_next_frame()
         frames = app.alarms(self.profile.key, bank)
         for index, frame in enumerate(frames, 1):
             offset = 0.3 if self.profile.key == "p2" else index * 0.1

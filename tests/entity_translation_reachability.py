@@ -126,12 +126,15 @@ async def factory_controllers() -> list[BedController]:
     coordinator.entry.data[CONF_PRODUCT_TYPE] = "GVRM"
     controllers.append(SvenSonController(coordinator, device_name="GVRM"))
     controllers.extend(ComfortEnhancement3Controller(_FactoryCoordinator(), i) for i in range(len(REMOTES)))
-    from custom_components.adjustable_bed.beds.stareep import StareepController
+    from custom_components.adjustable_bed.beds.stareep.controller import StareepController
+    from custom_components.adjustable_bed.beds.stareep.mattress import MattressController
+    from custom_components.adjustable_bed.profiles.stareep_s3 import MODELS as S3_MODELS
 
     controllers.extend(
         StareepController(_FactoryCoordinator(), variant, version_106=True)
-        for variant in ("fi10", "fi12", "fi21", "mi30")
+        for variant in ("fi10", "fi12", "fi21")
     )
+    controllers.extend(MattressController(_FactoryCoordinator(), variant) for variant in S3_MODELS)
     from custom_components.adjustable_bed.beds.symphony.controller import SymphonyController
     from custom_components.adjustable_bed.profiles.symphony import PRODUCTS, SymphonyProfile
 
@@ -213,6 +216,7 @@ async def factory_controllers() -> list[BedController]:
         if bed_type in RICHMAT_REMOTE_APPS:
             from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
                 controls,
+                pages,
                 products,
             )
 
@@ -221,7 +225,7 @@ async def factory_controllers() -> list[BedController]:
             for product, remote in products(bed_type).items():
                 shown = {
                     *((item, c.gesture, bool(c.save)) for item, c in controls(remote).items()),
-                    remote.light, remote.sides, remote.repeat_alarm,
+                    remote.light, remote.sides, remote.repeat_alarm, pages(bed_type, product),
                 }
                 if not shown <= seen:
                     seen |= shown
@@ -297,6 +301,30 @@ async def factory_controllers() -> list[BedController]:
     controllers.extend(
         KingCareController(_FactoryCoordinator(), model, None)
         for model in KING_CARE_MODELS.values()
+    )
+
+    from custom_components.adjustable_bed.beds.sofasis import SofasisController
+    from custom_components.adjustable_bed.profiles.sofasis import CONF_UNITS
+
+    # A main unit that has listed additional units.
+    controllers.append(SofasisController(
+        _FactoryCoordinator(), {CONF_UNITS: ["AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:03"]}
+    ))
+
+    from custom_components.adjustable_bed.beds.smartlife.berex import BerexController
+    from custom_components.adjustable_bed.profiles.berex import MODELS as BEREX_MODELS
+
+    controllers.extend(
+        BerexController(_FactoryCoordinator(), model, None) for model in BEREX_MODELS.values()
+    )
+
+    from custom_components.adjustable_bed.beds.sleepyq.controller import SleepyQController
+    from custom_components.adjustable_bed.profiles.sleepyq import Lift
+
+    controllers.extend(
+        SleepyQController(_FactoryCoordinator(), lift, None, None, plain=plain)
+        for lift in Lift
+        for plain in (False, True)
     )
 
     from custom_components.adjustable_bed.beds.cnzxa.controller import Controller as ZxaController
@@ -447,6 +475,13 @@ async def factory_controllers() -> list[BedController]:
         coordinator = _FactoryCoordinator()
         coordinator.entry.data["product_type"] = layout
         controllers.append(BevmarksController(coordinator))
+    from custom_components.adjustable_bed.beds.leisi.controller import LeisiController
+    from custom_components.adjustable_bed.profiles.leisi import LAYOUTS as LEISI_LAYOUTS
+    for layout in LEISI_LAYOUTS:
+        coordinator = _FactoryCoordinator()
+        coordinator.has_massage = True
+        coordinator.entry.data["product_type"] = layout
+        controllers.append(LeisiController(coordinator))
     return controllers
 
 

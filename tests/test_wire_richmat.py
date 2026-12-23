@@ -222,6 +222,9 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
 
     # Aeroflex 1.1.0 ends refresh. Aeroflex Bed 1.0.7 uses a timed release.
     check("aeroflex", (_N1[0], ""), False, "37", "", (70, 70, 28, 19, 0, 0))
+    # Diamond Mattress 17 has no release key either.
+    for sid, response in (("diamond_mattress", False), ("diamond_mattress:af_dm06", True)):
+        check(sid, (_W1[0], ""), response, "6e01002594", "", (0, 150, 14, 10, 0, 0))
     aero = (0, 107, 19, 13, 2083, 1441)
     check(
         "aeroflex_bed aeroflex_bed:OTRM:w1 aeroflex_bed:U3RM:w1 aeroflex_bed:W3RM:w1",
@@ -244,7 +247,7 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
     classic = (150, 150, 13, 9, 2050, 1425)
     check(
         "bedtech_bed_control bedtech_bed_control:led richmat_easy_rest richmat_easy_rest:d1rm "
-        "richmat_easy_rest:led smart_base smart_base:alarm smart_base:d9rm smart_base:e3rm "
+        "richmat_easy_rest:led smart_base smart_base:alarm smart_base:d9rm "
         "smart_base:led smart_base:y6rm svenson:a8rm-w1 svenson:bnrm svenson:d7rm svenson:e3rm",
         _W1,
         True,
@@ -269,14 +272,11 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
         "6e",
         classic,
     )
-    check(
-        "smart_base:6brm-nordic svenson:6brm-raw",
-        _N1,
-        False,
-        "37",
-        "6e",
-        (170, 170, 11, 8, 2050, 1425),
-    )
+    slower = (170, 170, 11, 8, 2050, 1425)
+    check("svenson:6brm-raw", _N1, False, "37", "6e", slower)
+    # Smart Base holds its layout's own keys too: here, both motors down.
+    check("smart_base:6brm-nordic", _N1, False, "39", "6e", slower)
+    check("smart_base:e3rm", _W1, True, "6e01002a99", _STOP, classic)
     check("smart_base:gvrm-nordic", _N1, False, "38", "6e", (150, 150, 8, 2, 1257, 450))
     check("smart_base:j7rm", _W1, True, "6e01012595", "6e01016ede", classic)
     check("svenson:btrm", _W1, True, "6e01022596", "6e01026edf", classic)
@@ -365,10 +365,10 @@ def test_handset_labels_change_which_keys_reach_the_wire(
         key = f"button:svenson_gvrm_{name}"
         rejected("svenson:gvrm-w1", key)
         assert frames("svenson:gvrm-raw", key) == [f"{code:02x}"] * 10 + ["6e"]
-    assert frames("smart_base:gvrm-nordic", "memory_recall_1") == ["42"] * 10 + ["6e"]
+    for key, code in (("tv", "42"), ("lounge", "43"), ("zero_g", "44"), ("flat", "45")):
+        assert frames("smart_base:gvrm-nordic", f"preset_{key}") == [code] * 10 + ["6e"]
     gv = _timeline(snapshot, "smart_base:gvrm-nordic", instant)
     assert _published(gv, "smart_base_head_or_foot")[-2:] == ["foot", "head"]
-    assert not _frames(gv, "preset_lounge")  # No legacy long operand on Foot.
     assert _frames(gv, "lease:stop") == ["38", "38", "6e"]
     assert frames("smart_base:j7rm", "preset_lounge") == ["6e010159c9", "6e01016ede"]
     rejected("svenson:bnrm", "memory_recall_2")
@@ -413,11 +413,17 @@ async def test_generic_richmat_keeps_nordic_and_single_characteristic_detection(
     layout["properties"][_W4[0]] = ["read"]
     client = Mock(services=FakeServices(layout))
     assert await detect_richmat_variant(client) == (False, _N1[0], True)
+    layout["properties"][_N1[0]] = ["write-without-response"]
+    client.services = FakeServices(layout)
+    assert await detect_richmat_variant(client) == (False, _N1[0], False)
 
     layout["services"] = {"0000fff0" + _SIG: [_W4[1]]}
-    layout["properties"] = {_W4[1]: ["notify", "read", "write"]}
-    client.services = FakeServices(layout)
-    assert await detect_richmat_variant(client) == (True, _W4[1], False)
+    for writes, response in (
+        (["write", "write-without-response"], False), (["write"], True), (["write-without-response"], False),
+    ):
+        layout["properties"] = {_W4[1]: ["notify", "read", *writes]}
+        client.services = FakeServices(layout)
+        assert await detect_richmat_variant(client) == (True, _W4[1], response)
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -624,6 +630,30 @@ def test_purely_sleep_detection_motion_and_new_connection(
     assert _published(t, "purely_sleep_detection_available") == [True, None, True]
     assert _frames(t, "after_reconnect:back_up") == ["6e01002493"] * 10 + [_STOP]
     assert all(e[5] == 1 for e in t.device[-4:])
+
+
+def test_diamond_mattress_receiver_accepts_only_its_layouts_keys() -> None:
+    from tests.diamond_mattress_vectors import FRAMES
+
+    for sid, layout in (("diamond_mattress", "af_dm05"), ("diamond_mattress:af_dm06", "af_dm06")):
+        for frame in FRAMES["af_dm05"].values():
+            recipe = build(_route(sid))
+            assert recipe is not None
+            if frame in FRAMES[layout].values():
+                recipe.bed.respond("write", _W1[0], frame, 0, Mock())
+            else:
+                with pytest.raises(ValueError, match="No button"):
+                    recipe.bed.respond("write", _W1[0], frame, 0, Mock())
+        recipe = build(_route(sid))
+        assert recipe is not None
+        # A stop key other Richmat remotes use, a bad sum and an early refresh.
+        for frame, error in (("6e01006edd", "No button"), ("6e01002492", "Invalid")):
+            with pytest.raises(ValueError, match=error):
+                recipe.bed.respond("write", _W1[0], bytes.fromhex(frame), 0, Mock())
+        head_up = FRAMES[layout]["head_up"]
+        recipe.bed.respond("write", _W1[0], head_up, 0, Mock())
+        with pytest.raises(ValueError, match="150 ms"):
+            recipe.bed.respond("write", _W1[0], head_up, 100, Mock())
 
 
 async def test_replay_rejects_a_valid_but_disabled_wave_alarm_report() -> None:

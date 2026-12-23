@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -679,7 +680,14 @@ async def test_platform_write_failure_keeps_exact_ticks_and_release_without_retr
 
     c.client.write_gatt_char.side_effect = write
     loop = asyncio.get_running_loop()
-    with patch.object(loop, "time", lambda: now), patch.object(c, "_wait", wait):
+    release_failed = failed_tick == 3
+    # A missed refresh is not an error, but the caller must hear that the bed
+    # never got its release. The next teardown then sends it again.
+    with (
+        patch.object(loop, "time", lambda: now),
+        patch.object(c, "_wait", wait),
+        pytest.raises(BleakError) if release_failed else nullcontext(),
+    ):
         await c._stream("headUp", 250)
     assert attempts == [
         (0.0, build_frame("BOX25", "headUp")),
@@ -687,8 +695,8 @@ async def test_platform_write_failure_keeps_exact_ticks_and_release_without_retr
         (0.2, build_frame("BOX25", "headUp")),
         (0.25, build_frame("BOX25", "stop")),
     ]
-    assert "without acknowledgement" in caplog.text
-    assert c._active_release is None
+    assert ("without acknowledgement" in caplog.text) is not release_failed
+    assert (c._active_release is not None) is release_failed
 
 
 async def test_failed_massage_release_still_issues_delayed_query_without_retry():
@@ -716,6 +724,7 @@ async def test_failed_massage_release_still_issues_delayed_query_without_retry()
         patch.object(loop, "time", lambda: now),
         patch.object(c, "_wait", wait),
         patch("custom_components.adjustable_bed.beds.starcode.abm5_4.asyncio.sleep", sleep),
+        pytest.raises(BleakError, match="release transport failure"),
     ):
         await c._stream("headStrengthAdd", 0, release="massage")
     assert attempts == [

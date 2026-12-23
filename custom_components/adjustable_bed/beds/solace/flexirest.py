@@ -18,6 +18,7 @@ from ...card import CARD_PRESETS
 from ...codec import ff_frame as codec
 from ...command_scheduler import (
     CommandKind,
+    admit_frame,
     capture_caller_cancellation,
     command_frames_counted,
     copy_context_without_command,
@@ -282,6 +283,7 @@ class FlexirestController(SophieController):
         response = "write" in char.properties
 
         async def write() -> None:
+            admit_frame(event)
             if before_write is not None:
                 before_write()
             self._record_command_trace(char.uuid, command, response=response, characteristic=char)

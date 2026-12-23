@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Final
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability
+from ...alarm import AlarmCapability
 from ...codec import richmat
 from ...command_scheduler import note_frame_skipped
 from ...controller_state import StateKey
@@ -291,8 +291,6 @@ class Receiver(BedController):
         def admit() -> None:
             if self._subscription is not subscription or self._status != 5:
                 raise failed("gmmotors_302_alarm_unavailable")
-            if check := ALARM_WRITE_ADMISSION.get():
-                check()
 
         # Compute the pair once, after waiting for the BLE lane. The app uses
         # local wall minutes, even across a daylight-saving transition.

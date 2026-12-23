@@ -1,4 +1,4 @@
-"""ZLEEP AI 1.4.0 (89), com.zleep.smart.ai: motor bed, air mattresses and pillows.
+"""ZLEEP AI 1.4.0 (89), com.zleep.smart.ai, SLEEPONE AI and SE SLEEP: bed, air mattresses and pillows.
 
 The frozen report fixes the handshake, the message formats, every writable
 property with its range, and the spacing between writes. Reply texts, travel,
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Collection
 from typing import Any
 
 from scripts.wire_calls import (
@@ -35,7 +36,37 @@ _PROGRAMS = {
     "p1": "10220002", "p2": "10220006",
 }
 _ALARM = "02be071e01"
+# Both later apps ask again for a report smaller than 1000 characters.
+_PART = 400
 type _Property = tuple[int, int]
+BED_TYPES = ("zleep", "sleepone")
+
+
+def night(bed: int, in_bed: int, score: int) -> str:
+    """One stored report with all 53 keys the apps read. The values are synthetic."""
+    minutes = 24
+    curve = [in_bed, *[1200] * (minutes - 1)]
+    report: dict[str, Any] = {
+        "device_id": "synthetic", "type": bed, "bed": bed, "AlgorithmVersion": "1.0",
+        "everFellAsleep": 1, "sleepQualityScore": score, "sleepLevel": "B",
+        "arrayScoreAssigned": [20, 20, 20], "arrayScore": [18, 17, 19],
+        "inbedTime": in_bed, "asleepTime": in_bed + 900, "awakeTime": in_bed + 27900,
+        "outbedTime": in_bed + 28800, "sleepOnsetLatency": 900, "sleepDuration": 25200,
+        "inbedDuration": 28800, "sleepEfficiency": 88, "soberDuration": 1800,
+        "dreamDuration": 5400, "lightSleepDuration": 7200, "moderateSleepDuration": 7800,
+        "deepSleepDuration": 4800, "soberPercent": 7, "dreamPercent": 20, "lightSleepPercent": 27,
+        "moderateSleepPercent": 28, "deepSleepPercent": 18, "dreamLatency": 5400,
+        "awake_in_sleep_number": 3, "awake_in_sleep_duration": 900,
+        "sleepStage": [5, 3, 2, 1, 1, 2, 4, 3] * (minutes // 8), "outbedCounts": 1,
+        "outbedEvents": [{"outTime": in_bed + 14400, "backTime": in_bed + 14700, "outDuration": 300}],
+        "outbedDuration": 300, "outbedPercent": 1, "arrayHR": [58, 57, 56, 55] * (minutes // 4),
+        "standardHR": 58, "avgHR": 57, "maxHR": 74, "minHR": 49, "SDNN": 42, "PNN50": 12,
+        "fatigue": 35, "arrayBR": [15, 14, 14, 13] * (minutes // 4), "standardBR": 15,
+        "avgBR": 14, "maxBR": 19, "minBR": 11, "arrayMov": [4, 0, 0, 2] * (minutes // 4),
+        "movCounts": 36, "movFrequency": 5, "arrayBodyState": [1, 0] * (minutes // 2),
+        "timeAxis": curve,
+    }
+    return json.dumps(report, separators=(",", ":"))
 
 
 def _span(siid: int, first: int, last: int, low: int, high: int) -> dict[_Property, range]:
@@ -110,13 +141,23 @@ class Zleep:
 
     # The hold still runs its time after the link drops.
     loss_deadline_ms = 1500
+    # The clock messages may follow each other sooner than the rest.
+    min_spacing = 200
+    repeats_size = False
 
     def __init__(self, model: str, io: str) -> None:
         self.model, self.io = model, io
-        self.numbers, self.switches, self.alarms = _writable(model)
+        numbers, self.switches, self.alarms = _writable(model)
+        self.numbers: dict[_Property, Collection[int]] = {**numbers}
         self.clock = (9 if model.startswith("a") else 8 if model == "k1" else 7,
                       3 if model == "k1" else 2)
         self.state = _initial(model)
+        self.reports_at = {"k": None, "a": (9, 1), "p": (7, 1)}[model[0]]
+        # Two finished nights for every sleeper, the later one last.
+        self.nights = {
+            bed: [night(bed, 1_766_958_000 + 600 * bed, 71), night(bed, 1_767_044_400 + 600 * bed, 84)]
+            for bed in range(2 if model in ("a12", "a8") else 1)
+        }
         self.phase = "offline"
         self.last_write: int | None = None
         # The app waits before its hello, then spaces its messages.
@@ -140,7 +181,7 @@ class Zleep:
                 raise ValueError("messages closer than the app sends them")
             self.last_write = now_ms
             if self.phase == "ready":
-                self.spacing = 200
+                self.spacing = self.min_spacing
                 self._message(data, notify)
             else:
                 self._authenticate(data, notify)
@@ -208,7 +249,40 @@ class Zleep:
             })
         self._send(notify, "get_status_reply", reply)
 
+    def _stored_night(self, key: _Property, value: Any, notify: Notify) -> None:
+        """Answer a report request. Only the reads exist: a delete is an error."""
+        request = json.loads(value)
+        names = {
+            "count": ["cmd", "bed"], "size": ["cmd", "bed", "rpt"],
+            "data": ["cmd", "bed", "rpt", "offset"],
+        }.get(request["cmd"])
+        repeats = self.repeats_size and request.get("offset") == 0
+        if names is None or list(request) != [*names, *(["size"] if repeats else [])]:
+            raise ValueError(f"unexpected report request {value}")
+        if json.dumps(request, separators=(",", ":")) != value:
+            raise ValueError("report request is not compact")
+        nights = self.nights[request["bed"]]
+        if request["cmd"] == "count":
+            reply = json.dumps({**request, "count": len(nights)}, separators=(",", ":"))
+        else:
+            if not 1 <= request["rpt"] <= len(nights):
+                raise ValueError("report number outside the count")
+            text = nights[request["rpt"] - 1]
+            if repeats and request.pop("size") != len(text):
+                raise ValueError("wrong report size")
+            if request["cmd"] == "size":
+                reply = json.dumps({**request, "size": len(text)}, separators=(",", ":"))
+            else:
+                part = text[request["offset"]:request["offset"] + _PART]
+                # The apps cut the part out of the reply, where it is not escaped.
+                reply = json.dumps(request, separators=(",", ":"))[:-1] + f',"data":"{part}"}}'
+        self.spacing = 200
+        self._send(notify, "properties_changed", [{"siid": key[0], "piid": key[1], "value": reply}])
+
     def _control(self, key: _Property, value: Any, notify: Notify) -> None:
+        if key == self.reports_at:
+            self._stored_night(key, value, notify)
+            return
         if key == self.clock:
             valid = type(value) is int and value > 1_700_000_000
         elif key in self.switches:
@@ -281,6 +355,51 @@ class Zleep:
         ):
             return "This model has no motors or saved positions."
         return None
+
+
+_SLEEPONE_PRESETS = (1, 2, 3, 4, 5, 6, 7, 10, 11, 14, 15, 17, 18)
+
+
+class Sleepone(Zleep):
+    """The same receiver as SLEEPONE AI 1.3.5 (57), com.sleepone.smart, and SE SLEEP
+    1.3.4 (48), com.zhoujinyan.sleepone, use it.
+
+    Their reports fix the property ranges, the 0.5 s after each write that a stop
+    does not wait for, and the time sent twice in two passes. The apps send no
+    handshake, so this receiver asks for none.
+    """
+
+    min_spacing = 500
+    repeats_size = True
+
+    def __init__(self, model: str, io: str) -> None:
+        super().__init__(model, io)
+        if model == "k1":
+            self.numbers[2, 2] = _SLEEPONE_PRESETS
+            self.switches.add((3, 1))
+            self.state[1, 4] = "V1.0R14"
+            return
+        siid = 7 if model.startswith("p") else 9
+        self.numbers |= _span(siid, 5, 7, 0, 100)
+        self.state |= {(siid, 5): 10, (siid, 6): 20, (siid, 7): 30}
+        if model.startswith("p"):
+            self.state[6, 1] = "02be071e02"
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "write" and self.phase == "ready" and self._is_stop(data):
+            self.last_write = now_ms - self.spacing
+        result = super().respond(action, uuid, data, now_ms, notify)
+        if action == "subscribe":
+            self.phase, self.spacing = "ready", 0
+        return result
+
+    @staticmethod
+    def _is_stop(data: bytes) -> bool:
+        message = json.loads(data)
+        if message["method"] != "control":
+            return False
+        (item,) = message["params"]
+        return item["siid"] == 11 and item["value"] == 0
 
 
 def _alarm(**kwargs: Any) -> Description:
@@ -358,7 +477,7 @@ def _pillow_actions() -> dict[str, Description]:
 
 
 def build(route: Route) -> Recipe | None:
-    if route.bed_type != "zleep" or route.variant not in _PROGRAMS:
+    if route.variant not in _PROGRAMS:
         return None
     model = route.variant
     services = route.layout.get("services", {})
@@ -371,8 +490,13 @@ def build(route: Route) -> Recipe | None:
         else _pillow_actions() if model.startswith("p")
         else _mattress_actions(model)
     )
+    if route.bed_type == "sleepone" and model == "k1":
+        actions |= {
+            f"preset:{name}": press(f"zleep_preset_{name}")
+            for name in ("get_up", "gaming", "sleep_aid", "yoga")
+        }
     return Recipe(
-        Zleep(model, io),
+        (Sleepone if route.bed_type == "sleepone" else Zleep)(model, io),
         connect=("async_on_connect", "async_after_connect", "async_refresh_diagnostics"),
         scanner={
             "backend": "service_info", "source": "AA:BB:CC:DD:EE:01", "connectable": True,

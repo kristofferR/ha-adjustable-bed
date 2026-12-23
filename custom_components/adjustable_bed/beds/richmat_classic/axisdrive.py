@@ -29,6 +29,7 @@ from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..cancellation import cancellable, settled
 from ..catalog_buttons import massage_button
 from ..entity_specs import ControllerButtonSpec, ControllerSelectSpec
+from ..richmat.labels import resource_label
 from . import protocol as p
 from . import rise
 from .caller import Selection, effective_status, nordic_label, transition
@@ -45,7 +46,8 @@ _LIGHT_RESOURCE: Final = "@string/com_ubl_on_off"
 _AXIS: Final = StateKey[str | None]("axisdrive_selected_motor")
 _TIMER_NODES: Final = {"A3RM": {10: 23, 20: 24, 30: 25}, "YGRM": {15: 29, 30: 30}}
 _SLIDER: Final = {0: 0x5E, 120: 0x5F, 180: 0x63, 300: 0x61}
-_GVRM_NORDIC_SAVES: Final = {9: "Save memory 1", 13: "Save memory 2"}
+# GVRM's Lounge and Flat, released as Nordic-only entities with the ``_raw`` key.
+_GVRM_NORDIC_NODES: Final = frozenset({9, 13})
 
 
 def select_axisdrive(client: BleakClient, *, address: str, third_service: bool) -> Transport:
@@ -295,8 +297,8 @@ class AxisDriveController(SessionController):
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
 
     def _nordic_label(self, button: Control) -> str | None:
-        if self.layout == "GVRM" and self._resolved_wire == "RAW" and button.node in _GVRM_NORDIC_SAVES:
-            return _GVRM_NORDIC_SAVES[button.node]
+        if self.layout == "GVRM" and self._resolved_wire == "RAW" and button.node in _GVRM_NORDIC_NODES:
+            return resource_label(button.resource_keys["press_short_old"].removeprefix("@string/"))
         return super()._nordic_label(button)
 
     def _control_label(self, button: Control) -> str:
@@ -304,9 +306,6 @@ class AxisDriveController(SessionController):
             return "Sync bed movement"
         if self.layout == "U3RM" and button.tag in ("51", "52"):
             return "Selected motor up" if button.tag == "51" else "Selected motor down"
-        if self.layout == "GVRM":
-            if label := {5: "Selected motor up", 7: "Flat", 8: "Off", 11: "Lounge", 12: "Selected motor down"}.get(button.node):
-                return label
         if self.layout == "YGRM" and button.node in (29, 30):
             return f"Massage timer {15 if button.node == 29 else 30} minutes"
         label = super()._control_label(button)
@@ -325,8 +324,8 @@ class AxisDriveController(SessionController):
                 button
                 for button in self._controls
                 if button.resource_keys.get("press_short") == _LIGHT_RESOURCE
-                # On Nordic UART the legacy operand is still the light unless the
-                # layout gives it another function (A3RM, BERM, MMRM, R2RM).
+                # On Nordic UART the legacy operand is still the light, unless the layout gives
+                # it another function (BERM, MMRM) or a button of its own (A3RM, R2RM).
                 and (
                     button.short_old is None
                     or self._resolved_wire == "FRAMED"
@@ -426,15 +425,10 @@ class AxisDriveController(SessionController):
             or button.resource_keys.get("press_short") == _LIGHT_RESOURCE
             and not self._nordic_label(button)
         }
-        confirmed = {c.node for c in self._controls if c.resource_keys.get("press_short") == "@string/com_reset"}
-        if self.layout == "GVRM":
-            if self._resolved_wire == "RAW":
-                confirmed.update(_GVRM_NORDIC_SAVES)
-            else:
-                excluded.update(map(str, _GVRM_NORDIC_SAVES))
+        if self.layout == "GVRM" and self._resolved_wire != "RAW":
+            excluded.update(map(str, _GVRM_NORDIC_NODES))
         controls = [
-            replace(spec, requires_confirmation=True, enforce_confirmation=True, hold=None)
-            if spec.key != "richmat_classic_release" and control_node(spec.key) in confirmed else spec
+            spec
             for spec in super().controller_button_specs
             if spec.key.removeprefix("richmat_classic_") not in excluded
         ]
@@ -460,7 +454,7 @@ class AxisDriveController(SessionController):
             button = self._button(control_node(key))
         except ValueError:
             return False
-        if self.layout == "GVRM" and button.node in _GVRM_NORDIC_SAVES:
+        if self.layout == "GVRM" and button.node in _GVRM_NORDIC_NODES:
             return self._resolved_wire == "RAW" and key == f"richmat_classic_{button.node}_raw"
         if self.layout == "GVRM" and self._resolved_wire:
             if transition(button, self.layout, self._resolved_wire, self._selection, "DOWN", app=self.app).payload is None:

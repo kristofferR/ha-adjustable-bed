@@ -338,3 +338,23 @@ async def test_zero_g_service_requires_confirmation_before_any_save(
             DOMAIN, "richmat_legacy", {**data, "confirmed": True}, blocking=True,
         )
     assert frames(owner) == expected
+
+
+@pytest.mark.parametrize("app", ["sleep_evolution", "wsilver_legacy"])
+async def test_a_factory_reset_needs_the_confirmation(clock, hass, app):
+    await async_register_services(hass)
+    coordinator, controller, owner = target(app, "M9")
+    await controller.start_notify()
+    data = {"device_id": "bed", "control": "h26_moff"}
+    with patch(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        return_value=([(coordinator, SIDE_BOTH)], []),
+    ):
+        with pytest.raises(ServiceValidationError) as error:
+            await hass.services.async_call(DOMAIN, "richmat_legacy", data, blocking=True)
+        assert error.value.translation_key == "confirmation_required"
+        assert frames(owner) == []
+        await hass.services.async_call(
+            DOMAIN, "richmat_legacy", {**data, "confirmed": True}, blocking=True,
+        )
+    assert "62" in frames(owner)

@@ -92,7 +92,7 @@
     "action": "repeat-query",
     "kind": "repeat_query",
     "inputs": {},
-    "expected_bytes": "6e0820050100009c"
+    "expected_bytes": "6e2008050100009c"
   },
   {
     "id": "repeat-delete7",
@@ -102,7 +102,7 @@
     "inputs": {
       "alarm_id": 7
     },
-    "expected_bytes": "6e082005020107a5"
+    "expected_bytes": "6e200805020107a5"
   },
   {
     "id": "repeat-mon-fri",
@@ -116,7 +116,7 @@
       "opcode": 89,
       "mask": 137
     },
-    "expected_bytes": "6e0d200501010100071e5989aa"
+    "expected_bytes": "6e200d0501010100071e5989aa"
   },
   {
     "id": "repeat-everyday-memory2",
@@ -130,7 +130,7 @@
       "opcode": 47,
       "mask": 255
     },
-    "expected_bytes": "6e0d200501010700173b2fff29"
+    "expected_bytes": "6e200d0501010700173b2fff29"
   },
   {
     "id": "epoch-negative-zone",
@@ -141,7 +141,7 @@
       "epoch_seconds": 16909060,
       "timezone_minutes": -300
     },
-    "expected_bytes": "6e0c2008020101020304fbaa"
+    "expected_bytes": "6e200c08020101020304fbaa"
   },
   {
     "id": "calendar-2026",
@@ -156,7 +156,7 @@
       "minute": 30,
       "second": 45
     },
-    "expected_bytes": "6e0d20080301380b11101e2d56"
+    "expected_bytes": "6e200d080301380b11101e2d56"
   },
   {
     "id": "calendar-1970",
@@ -171,7 +171,7 @@
       "minute": 0,
       "second": 0
     },
-    "expected_bytes": "6e0d20080301000101000000a9"
+    "expected_bytes": "6e200d080301000101000000a9"
   },
   {
     "id": "ack-add",
@@ -223,7 +223,7 @@
       "epoch_seconds": 16909060,
       "timezone_minutes": 330
     },
-    "expected_bytes": "6e0c200802010102030405b4"
+    "expected_bytes": "6e200c0802010102030405b4"
   },
   {
     "id": "repeat-delete1",
@@ -233,7 +233,7 @@
     "inputs": {
       "alarm_id": 1
     },
-    "expected_bytes": "6e0820050201019f"
+    "expected_bytes": "6e2008050201019f"
   },
   {
     "id": "query-clock-framed",
@@ -331,6 +331,6 @@
       "opcode": 89,
       "mask": 137
     },
-    "expected_bytes": "6e0d20050101ff00071e5989a8"
+    "expected_bytes": "6e200d050101ff00071e5989a8"
   }
 ]

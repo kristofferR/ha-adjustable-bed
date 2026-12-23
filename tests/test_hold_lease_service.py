@@ -20,7 +20,12 @@ from custom_components.adjustable_bed.beds.entity_specs import (
     ControllerMotorHoldSpec,
     MotorControlSpec,
 )
-from custom_components.adjustable_bed.command_scheduler import CommandKind, CommandOutcome
+from custom_components.adjustable_bed.command_scheduler import (
+    CommandKind,
+    CommandOutcome,
+    note_frame_written,
+    note_write_not_counted,
+)
 from custom_components.adjustable_bed.const import (
     BED_TYPE_OKIN_HANDLE,
     CONF_BED_TYPE,
@@ -78,11 +83,13 @@ class StreamController(_ContractController):
                 if cancel.is_set():
                     return
                 self.frames.append(command.decode())
+                note_frame_written(cancel)
                 if index < repeat_count - 1:
                     await asyncio.sleep(repeat_delay_ms / 1000)
         finally:
             if command == b"up" and cancel_event is None:
                 self.frames.append("stop")
+                note_write_not_counted()
 
     async def move_back_up(self) -> None:
         pulse_count, pulse_delay = self.motor_pulse_settings()

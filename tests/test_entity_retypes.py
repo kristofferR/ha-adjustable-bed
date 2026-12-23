@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -16,7 +16,12 @@ from homeassistant.helpers import label_registry as lr
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed.const import BED_TYPE_OCTO, DOMAIN
+from custom_components.adjustable_bed.const import (
+    BED_TYPE_KAIDI,
+    BED_TYPE_OCTO,
+    BED_TYPE_RICHMAT_CLASSIC_APPS,
+    DOMAIN,
+)
 from custom_components.adjustable_bed.entity_retypes import (
     ISSUE_PREFIX,
     async_carry_over_retyped_entities,
@@ -24,6 +29,7 @@ from custom_components.adjustable_bed.entity_retypes import (
 )
 from custom_components.adjustable_bed.entity_sweep import EntityLedger
 from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+from custom_components.adjustable_bed.state_keys import massage_intensity
 
 ADDRESS = "AA:BB:CC:DD:EE:01"
 # What the platforms build: the light and the shared massage timer.
@@ -102,6 +108,66 @@ async def test_light_takes_over_the_switch_with_the_users_settings(hass: HomeAss
     assert [e.entity_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)] == [
         "light.bed_under_bed_lights"
     ]
+
+
+@pytest.mark.parametrize(
+    ("product", "old", "new"),
+    [
+        ("GVRM", "button.preset_memory_1", "button.preset_tv"),
+        ("GVRM", "button.preset_memory_2", "button.preset_zero_g"),
+        ("BERM", "button.smart_base_motor_4_down", "cover.motor_4"),
+        ("R2RM", "button.preset_memory_1", "button.preset_memory_1"),
+    ],
+)
+async def test_smart_base_buttons_follow_what_the_app_draws(
+    hass: HomeAssistant, product: str, old: str, new: str
+) -> None:
+    from tests.test_smart_base import controller
+
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    domain, key = old.split(".")
+    _row(registry, entry, domain, key, "bed_old")
+    runtime = _runtime("smart_base")
+    runtime.capability_controller, _ = controller(product=product)
+    async_carry_over_retyped_entities(hass, entry, runtime)
+    (row,) = er.async_entries_for_config_entry(registry, entry.entry_id)
+    assert f"{row.domain}.{row.unique_id.removeprefix(f'{ADDRESS}_')}" == new
+    assert row.entity_id.endswith(".bed_old")
+
+
+@pytest.mark.parametrize("layout", ["ONRM", "THRM"])
+@pytest.mark.parametrize("color", [False, True])
+async def test_maxprime_light_button_becomes_the_light_control_the_bed_gets(
+    hass: HomeAssistant, layout: str, color: bool
+) -> None:
+    from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS, _should_add_button
+    from custom_components.adjustable_bed.light import _light_entities_for
+    from tests.test_maxprime import controller
+
+    ctrl, coordinator = controller(layout, wire="RAW")
+    ctrl.restore_persisted_app_state({"wire": "RAW", "known_light": color})
+    coordinator.capability_controller = ctrl
+    coordinator.entity_unique_id = lambda key: f"{ADDRESS}_{key}"
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    old = f"maxprime_{layout.lower()}_11_raw"
+    _row(registry, entry, "button", old, "bed_underbed_light_on_off")
+    runtime = _runtime(BED_TYPE_RICHMAT_CLASSIC_APPS)
+    runtime.capability_controller = ctrl
+    async_carry_over_retyped_entities(hass, entry, runtime)
+
+    (row,) = er.async_entries_for_config_entry(registry, entry.entry_id)
+    assert row.entity_id.split(".")[1] == "bed_underbed_light_on_off"
+    if color:
+        ctrl._receive.menu.add("light")  # The first report of the new connection.
+        built = {light.unique_id for light in _light_entities_for(hass, coordinator)}
+    else:
+        built = {
+            f"{ADDRESS}_{description.key}" for description in BUTTON_DESCRIPTIONS
+            if _should_add_button(description, ctrl, False)
+        }
+    assert (row.domain, row.unique_id in built) == ("light" if color else "button", True)
 
 
 async def test_octo_keeps_its_switch(hass: HomeAssistant) -> None:
@@ -223,6 +289,56 @@ async def test_a_pairs_combined_bluetooth_button_becomes_its_combined_switch(
     assert new is not None and new.name == "Bedroom speaker"
     assert new.unique_id == f"{ADDRESS}_controller_switch_casper_music_bluetooth_both"
     assert registry.async_get(old.entity_id) is None
+
+
+@pytest.mark.parametrize(
+    ("bed_type", "domain", "old", "new"),
+    [
+        (BED_TYPE_KAIDI, "number", "back_position", "massage_head_intensity"),
+        ("linak", "number", "back_position", "back_position"),
+        ("ortho_falcon", "button", "massage_wave_previous", "massage_wave"),
+        ("keeson", "button", "massage_wave_previous", "massage_wave_previous"),
+    ],
+)
+async def test_a_pairs_shared_entity_moves_only_on_its_own_bed_type(
+    hass: HomeAssistant, bed_type: str, domain: str, old: str, new: str
+) -> None:
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    _row(registry, entry, domain, f"{old}_both", "bed_shared")
+    pair = MagicMock(spec=PairedBedCoordinator)
+    pair.entity_unique_id.side_effect = lambda key: f"{ADDRESS}_{key}"
+    sides = (_runtime(bed_type, "_left"), _runtime(bed_type, "_right"))
+    with patch(
+        "custom_components.adjustable_bed.entity_retypes.entity_runtimes", return_value=sides
+    ):
+        async_carry_over_retyped_entities(hass, entry, pair)
+    row = registry.async_get(f"{domain}.bed_shared")
+    assert row is not None
+    assert row.unique_id == f"{ADDRESS}_{new}_both"
+
+
+@pytest.mark.parametrize(("bed_type", "key"), [("rondure", "preset_anti_snore"), ("keeson", "preset_tv")])
+async def test_only_rondures_tv_button_becomes_anti_snore(
+    hass: HomeAssistant, bed_type: str, key: str
+) -> None:
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    rows = {
+        suffix: _row(registry, entry, "button", f"preset_tv{suffix}", f"bed_tv{suffix}")
+        for suffix in ("_left", "_right", "_both")
+    }
+    pair = MagicMock(spec=PairedBedCoordinator)
+    pair.entity_unique_id.side_effect = lambda name: f"{ADDRESS}_{name}"
+    sides = (_runtime(bed_type, "_left"), _runtime(bed_type, "_right"))
+    with patch(
+        "custom_components.adjustable_bed.entity_retypes.entity_runtimes", return_value=sides
+    ):
+        async_carry_over_retyped_entities(hass, entry, pair)
+    for suffix, old in rows.items():
+        row = registry.async_get(old.entity_id)
+        assert row is not None
+        assert (row.id, row.unique_id) == (old.id, f"{ADDRESS}_{key}{suffix}")
 
 
 async def test_text_sleep_sensor_becomes_a_binary_sensor(hass: HomeAssistant) -> None:
@@ -350,6 +466,74 @@ async def test_a_new_unique_id_on_the_same_platform_keeps_the_row(hass: HomeAssi
     row = registry.async_get("select.bed_timer")
     assert row is not None
     assert (row.id, row.name, row.unique_id) == (old.id, "Timer", f"{ADDRESS}_massage_timer")
+
+
+async def test_kaidi_position_sliders_become_the_massage_strengths_they_set(
+    hass: HomeAssistant,
+) -> None:
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    old = _row(registry, entry, "number", "legs_position", "bed_legs_position")
+    async_carry_over_retyped_entities(hass, entry, _runtime("kaidi"))
+    row = registry.async_get("number.bed_legs_position")
+    assert row is not None
+    assert (row.id, row.unique_id) == (old.id, f"{ADDRESS}_massage_foot_intensity")
+
+
+@pytest.mark.parametrize("bed_type", ["ortho_falcon", "ortho_falcon_102"])
+async def test_the_wave_button_that_worked_becomes_the_only_one(
+    hass: HomeAssistant, bed_type: str
+) -> None:
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    old = _row(registry, entry, "button", "massage_wave_previous", "bed_previous_wave")
+    async_carry_over_retyped_entities(hass, entry, _runtime(bed_type))
+    row = registry.async_get("button.bed_previous_wave")
+    assert row is not None
+    assert (row.id, row.unique_id) == (old.id, f"{ADDRESS}_massage_wave")
+
+
+@pytest.mark.parametrize("has_massage", [False, True])
+async def test_kaidi_offers_the_same_sliders_as_before(
+    hass: HomeAssistant, has_massage: bool
+) -> None:
+    from custom_components.adjustable_bed.beds.kaidi.controller import KaidiController
+    from custom_components.adjustable_bed.const import KAIDI_VARIANT_SEAT_1
+    from custom_components.adjustable_bed.number import (
+        _combined_massage_entities_for,
+        _number_entities_for,
+    )
+
+    def side(name: str) -> MagicMock:
+        runtime = MagicMock(disable_angle_sensing=False, entity_side=name, controller_side=None)
+        runtime.bed_type, runtime.controller_state = BED_TYPE_KAIDI, {}
+        runtime.entry.data = {"has_massage": has_massage}
+        runtime.entity_unique_id = lambda key: f"{name}_{key}"
+        runtime.capability_controller = KaidiController(runtime, variant=KAIDI_VARIANT_SEAT_1)
+        return runtime
+
+    left, right = side("left"), side("right")
+    keys = ["massage_head_intensity", "massage_foot_intensity"]
+    assert [n.unique_id for n in _number_entities_for(hass, left)] == [f"left_{key}" for key in keys]
+    pair = MagicMock(spec=PairedBedCoordinator, device_info={}, name="Pair")
+    pair.entity_unique_id = lambda key: f"pair_{key}"
+    pair.children = {"left": left, "right": right}
+    pair.async_execute_controller_command = AsyncMock()
+    combined = _combined_massage_entities_for(pair)
+    assert [n.unique_id for n in combined] == [f"pair_{key}_both" for key in keys]
+    left.controller_state[massage_intensity("head")] = 20
+    right.controller_state[massage_intensity("head")] = 40
+    assert combined[0].native_value == 30
+    await combined[0].async_set_native_value(50)
+    call = pair.async_execute_controller_command.await_args
+    controller = MagicMock(set_massage_intensity=AsyncMock())
+    await call.args[0](controller)
+    controller.set_massage_intensity.assert_awaited_once_with("head", 50)
+    assert call.kwargs == {"side": "both"}
+    # Without position reading there were no sliders either.
+    left.disable_angle_sensing = True
+    assert _combined_massage_entities_for(pair) == []
+    assert bool(_number_entities_for(hass, left)) is has_massage
 
 
 async def test_repair_finds_automations_by_registry_id_and_changed_options(

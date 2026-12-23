@@ -27,6 +27,7 @@ from ...card import (
 )
 from ...command_scheduler import (
     Delivery,
+    admit_frame,
     delivered,
     note_frame_skipped,
     note_frame_written,
@@ -936,6 +937,7 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
             if cancel.is_set():
                 note_frame_skipped()
                 return
+            admit_frame(cancel)
             response = "write" in characteristic.properties
             self._coordinator.record_command_trace(
                 payload={"hex": command.hex()},

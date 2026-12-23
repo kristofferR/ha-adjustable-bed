@@ -4,6 +4,7 @@ from datetime import time
 
 from custom_components.adjustable_bed.beds.ai_mattress import protocol
 from custom_components.adjustable_bed.beds.sensai import protocol as common
+from custom_components.adjustable_bed.codec.stareep_mi import frame
 from custom_components.adjustable_bed.profiles import ai_mattress as app
 from custom_components.adjustable_bed.profiles import sensai as shared
 
@@ -72,23 +73,23 @@ def commands() -> str:
         ("Left calming massage", common.knead("left", 0, 1)),
         (
             "Right foot level 10 with three motors",
-            protocol.message(protocol.motor("right", "foot", 10, 3)),
+            frame(protocol.motor("right", "foot", 10, 3)),
         ),
         (
             "Right foot level 10 with four motors",
-            protocol.message(protocol.motor("right", "foot", 10, 4)),
+            frame(protocol.motor("right", "foot", 10, 4)),
         ),
-        ("Left flat timer, 30 minutes", protocol.message(protocol.partial(128, 6, 0, 30))),
-        ("Left tile 1 at 32 °C", protocol.message(protocol.manual_heat(16, 32))),
-        ("Left tile 1 for 30 minutes", protocol.message(protocol.manual_heat(16, minutes=30))),
+        ("Left flat timer, 30 minutes", frame(protocol.partial(128, 6, 0, 30))),
+        ("Left tile 1 at 32 °C", frame(protocol.manual_heat(16, 32))),
+        ("Left tile 1 for 30 minutes", frame(protocol.manual_heat(16, minutes=30))),
         (
             "Left tile 1 schedule, daily 22:00 to 07:00",
-            protocol.message(protocol.schedule(16, True, time(22), time(7), 127, 33, 32)),
+            frame(protocol.schedule(16, True, time(22), time(7), 127, 33, 32)),
         ),
-        ("Left L22 at 50", protocol.message(protocol.pressure(98, 1, {0: 50}))),
+        ("Left L22 at 50", frame(protocol.pressure(98, 1, {0: 50}))),
         (
             "Left pad curve, first slot",
-            protocol.message(b"\xf0" + protocol.curve(1, [22, 25.3, 24])),
+            frame(b"\xf0" + protocol.curve(1, [22, 25.3, 24])),
         ),
     ]
     rows.extend(
@@ -100,7 +101,7 @@ def commands() -> str:
             rows.append(
                 (
                     f"Sofa {group} {mode.replace('_', ' ')}",
-                    protocol.message(protocol.partial(243, 2, index, code)),
+                    frame(protocol.partial(243, 2, index, code)),
                 )
             )
     return _block(
@@ -114,7 +115,7 @@ def commands() -> str:
                 (
                     f"`{op:02X}`",
                     str(count),
-                    _hex(protocol.message(protocol.pressure(op, count, {index: 50}))),
+                    _hex(frame(protocol.pressure(op, count, {index: 50}))),
                 )
                 for op in (98, 139)
                 for count, index in ((3, 1), (6, 2))

@@ -41,8 +41,8 @@ def test_two_way_layout(number: int, instant: int, app: str) -> None:
 
     response = number != 20 and not held_home
     assert timeline.operations[:2] == [
+        (0, "connect", _NOTIFY, "notify", b""),
         (0, "connect", _WRITE, response, bytes.fromhex(QUERY)),
-        (7, "connect", _NOTIFY, "notify", b""),
     ]
     assert all(op.characteristic == _WRITE and op.kind is response for op in timeline.operations[2:])
     assert all(row[2:4] == ["notify", _NOTIFY] for row in timeline.device)

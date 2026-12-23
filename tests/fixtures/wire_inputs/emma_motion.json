@@ -1,0 +1,30 @@
+{
+  "layouts": {
+    "emma_motion_v2": {
+      "services": {
+        "00002000-5571-cc8e-f24f-eb3c1a014cfa": ["00002001-5571-cc8e-f24f-eb3c1a014cfa", "00002100-5571-cc8e-f24f-eb3c1a014cfa", "00002010-5571-cc8e-f24f-eb3c1a014cfa", "00002006-5571-cc8e-f24f-eb3c1a014cfa"]
+      },
+      "properties": {
+        "00002001-5571-cc8e-f24f-eb3c1a014cfa": ["notify"],
+        "00002100-5571-cc8e-f24f-eb3c1a014cfa": ["notify"],
+        "00002010-5571-cc8e-f24f-eb3c1a014cfa": ["write", "indicate"],
+        "00002006-5571-cc8e-f24f-eb3c1a014cfa": ["write"]
+      }
+    },
+    "emma_motion_v1": {
+      "services": {
+        "00002000-5571-cc8e-f24f-eb3c1a014cfa": ["00002001-5571-cc8e-f24f-eb3c1a014cfa", "00002100-5571-cc8e-f24f-eb3c1a014cfa", "00002010-5571-cc8e-f24f-eb3c1a014cfa", "00002006-5571-cc8e-f24f-eb3c1a014cfa", "00002005-5571-cc8e-f24f-eb3c1a014cfa", "00002003-5571-cc8e-f24f-eb3c1a014cfa", "00002007-5571-cc8e-f24f-eb3c1a014cfa"]
+      },
+      "properties": {
+        "00002001-5571-cc8e-f24f-eb3c1a014cfa": ["notify"],
+        "00002100-5571-cc8e-f24f-eb3c1a014cfa": ["notify"],
+        "00002010-5571-cc8e-f24f-eb3c1a014cfa": ["write", "indicate"],
+        "*": ["write"]
+      }
+    }
+  },
+  "scenarios": {
+    "emma_motion": {"bed_type": "emma_motion", "layout_id": "emma_motion_v2", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "emma_motion:v1": {"bed_type": "emma_motion", "layout_id": "emma_motion_v1", "startup": ["async_discover_capabilities", "async_on_connect"]}
+  }
+}

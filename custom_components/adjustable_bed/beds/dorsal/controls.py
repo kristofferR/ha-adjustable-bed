@@ -5,6 +5,7 @@ import re
 from ...alarm import WAKE_ACTIONS
 from ...profiles.dorsal import Control
 from ..catalog_buttons import Kind, classify
+from ..richmat import labels
 from ..richmat.labels import function_label
 
 _LABELS = {
@@ -20,8 +21,6 @@ _LABELS = {
     "MassageSwitch": "Massage on/off",
     "MotorReset": "Flat",
     "MotorReset2": "Flat position 2",
-    "RelieveSnoreSetting": "Anti-snore setting",
-    "RelieveZeroGravitySetting": "Zero gravity setting",
     "WakeUp": "Wake up",
     "ZeroGravity2": "Zero gravity 2",
 }
@@ -72,6 +71,12 @@ def kind(control: Control) -> Kind | None:
     if name.startswith("BedLight"):
         return Kind.LIGHT
     return None
+
+
+def tap_saves(control: Control) -> bool:
+    """Whether the control's own tap stores its position."""
+    opcode = control.short or control.sustain
+    return opcode is not None and labels.tap_saves(control.action, opcode[1])
 
 
 def is_directional(control: Control) -> bool:

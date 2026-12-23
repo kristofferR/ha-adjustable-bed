@@ -132,11 +132,7 @@ class SingleAlarmController(DreamSenseController):
             def first_frame() -> bytes:
                 nonlocal high
                 minutes = (
-                    profile.remaining_alarm_minutes(
-                        alarm.reference_time, dt_util.now(), alarm.hour, alarm.minute
-                    )
-                    if alarm.enabled
-                    else 0
+                    profile.remaining_alarm_minutes(alarm, dt_util.now()) if alarm.enabled else 0
                 )
                 if minutes is None:
                     raise invalid("nordic_ergo_alarm_time")

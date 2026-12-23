@@ -9,7 +9,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import config_validation as cv
 
-from ...command_scheduler import PreparedCommandInvalidated
+from ...command_scheduler import PreparedCommandInvalidated, check_first_frame
 from ...const import DOMAIN, PAIR_CONNECTION_MODE_SEQUENTIAL, SIDE_BOTH
 from ...errors import rejected
 from ...import_executor import async_import_modules
@@ -49,13 +49,14 @@ async def _dispatch(
         controller_side_scope,
     )
 
-    await async_import_modules(call.hass, "beds.symphony.controller")
-    from .controller import SymphonyController
-
+    # Captured before the first await, so a STOP during the import counts too.
     targets = _call_targets(call)
     admissions = [
         _capture_command_admission(coordinator, side) for coordinator, side in targets
     ]
+    await async_import_modules(call.hass, "beds.symphony.controller")
+    from .controller import SymphonyController
+
     opened = []
     physical = [
         target
@@ -131,9 +132,12 @@ async def _dispatch(
                 await controller.prepare_alarm()
             admit_all(check_pair=False)
             validate(controller)
-        await execute(controller)
-        if alarm:
+            # A STOP can also arrive while the first frame waits for its write slot.
+            with check_first_frame(lambda: admit_all(check_pair=False)):
+                await execute(controller)
             completed.add(address)
+            return
+        await execute(controller)
 
     try:
         # Offline factory instances carry static models, not current alarm

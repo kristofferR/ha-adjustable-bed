@@ -346,6 +346,11 @@ A new app is normally a profile plus its vectors, not a new controller.
     - Every `write_gatt_char` call declares whether its write is one of the
       command's own frames, and a frame held back is marked skipped
       (`tests/test_frame_delivery_guard.py`).
+    - The shared writer checks a `set_alarm` call right before the bed's first
+      alarm frame, so a stop on another bed of the call holds it back. A
+      controller with its own write loop calls `admit_frame()` there, and one
+      that sends a clock or wake frame first calls `recheck_next_frame()` before
+      the alarm (`tests/test_alarm_write_admission.py`).
     - Entities show commanded values through `_async_send`; controllers publish
       them with `sent_state()` around the write. Only `delivered()` reads
       delivery.

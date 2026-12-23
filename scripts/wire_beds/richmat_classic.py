@@ -26,7 +26,7 @@ from typing import NamedTuple
 
 from scripts.wire_calls import Description, method, press, set_value
 
-from . import Notify, Recipe, Route
+from . import Notify, Recipe, Route, _richmat_page_apps
 
 BED_TYPES = ("richmat_classic_apps",)
 
@@ -459,6 +459,8 @@ def build(route: Route) -> Recipe | None:
     product = route.entry_data.get("product_type")
     if route.bed_type not in BED_TYPES or not product:
         return None
+    if app in _richmat_page_apps.APPS:
+        return _richmat_page_apps.build(route)
     services = route.layout.get("services", {})
     for service, link in _LINKS.items():
         if service not in services or (service == _LP and app != "lp2"):

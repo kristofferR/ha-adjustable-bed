@@ -1,0 +1,14 @@
+{
+  "layouts": {
+    "lacloud_pharaoh": {
+      "services": {
+        "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}
+    }
+  },
+  "scenarios": {
+    "lacloud_pharaoh": {"bed_type": "lacloud_pharaoh", "entry_data": {"motor_count": 3, "disable_angle_sensing": true}, "environment": {"motor_count": 3, "queue_empty": true}, "startup": ["async_on_connect"]}
+  }
+}

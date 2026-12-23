@@ -37,17 +37,19 @@ class ICtrl:
         if action == "before":
             if self.held or self.stops:
                 raise ValueError("incomplete iCtrl release")
-        elif action == "subscribe" and uuid == _NOTIFY and self.queried and not self.subscribed:
+        elif action == "subscribe" and uuid == _NOTIFY and not self.subscribed:
             self.subscribed = True
+        elif action != "write" or uuid != _WRITE:
+            raise ValueError("unexpected iCtrl GATT operation")
+        elif not self.subscribed:
+            raise ValueError("a reply without a listener is lost")
+        elif not self.queried:
+            if data != _QUERY:
+                raise ValueError("missing iCtrl entry query")
+            self.queried = True
             notify(_NOTIFY, self.entry)
             if self.entry == bytes.fromhex("000e00ffffffffff00"):
                 notify(_NOTIFY, b"\x00\x01")  # Same entry callback, still layout 30.
-        elif action != "write" or uuid != _WRITE:
-            raise ValueError("unexpected iCtrl GATT operation")
-        elif not self.queried and data == _QUERY:
-            self.queried = True
-        elif not self.subscribed:
-            raise ValueError("missing iCtrl entry query or subscription")
         elif data == _STOP:
             self.held = None
             self.stops = (self.stops + 1) % 5

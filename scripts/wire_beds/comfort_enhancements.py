@@ -154,7 +154,7 @@ class ComfortEnhancements:
             elif (
                 wake_minute > 59
                 or wake_hour > 23
-                or day_mask != 1 << day
+                or day_mask not in (1 << day, 1 << (day + 1) % 7)
                 or (massage_a, massage_b) not in ((0, 0), (0x11, 0x33))
                 or (memory != 0xFF and memory - 0xF0 not in self.slots)
             ):
@@ -259,7 +259,7 @@ def build(route: Route) -> Recipe | None:
         "preset:repeat_flat": steps(method("preset_flat"), method("preset_flat")),
     }
     if variant in ("mc2", "mc3"):
-        # Midnight has passed in both captures. The app still sends today's bit.
+        # Midnight has passed in both captures, so it names tomorrow.
         extra["alarm:memory_b"] = _alarm(True, hour=0, minute=0, wake_action="memory_2")
     extra["alarm:no_wake_action"] = _alarm(True, hour=6, minute=9)
     extra["alarm:disable"] = _alarm(False)

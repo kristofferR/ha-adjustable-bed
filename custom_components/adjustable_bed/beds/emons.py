@@ -13,7 +13,7 @@ from bluetooth_data_tools import parse_advertisement_data
 from homeassistant.components import bluetooth
 from homeassistant.util import dt as dt_util
 
-from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ..alarm import AlarmCapability, AlarmRequest
 from ..app_session import app_session
 from ..bluetooth_freshness import (
     MAX_ADVERTISEMENT_AGE_SECONDS,
@@ -28,6 +28,7 @@ from ..command_scheduler import (
     current_command_context,
     delivered,
     note_frame_skipped,
+    recheck_next_frame,
 )
 from ..controller_state import StateKey, StateUpdate
 from ..errors import BedNotConnectedError, EmonsManagementBackendError, invalid
@@ -201,7 +202,6 @@ class EmonsController(BedController):
         on_submit: Callable[[], None] | None = None,
         on_rejected: Callable[[], None] | None = None,
         cleanup: bool = False,
-        admission: Callable[[], None] | None = None,
     ) -> None:
         self._require_current(link)
         context = current_command_context() if not cleanup else None
@@ -214,12 +214,6 @@ class EmonsController(BedController):
             if caller_cancelling():
                 note_frame_skipped()
                 raise asyncio.CancelledError
-            if admission is not None:
-                try:
-                    admission()
-                except BaseException:
-                    note_frame_skipped()
-                    raise
             now = asyncio.get_running_loop().time()
             if (
                 cancel.is_set()
@@ -340,22 +334,17 @@ class EmonsController(BedController):
         except _CommandEnded:
             return
 
-    async def _write(
-        self, frames: tuple[bytes, ...], *, admit_last: Callable[[], None] | None = None
-    ) -> None:
-        """Send an app sequence in order, as one command.
-
-        ``admit_last`` also admits the final frame, just before it is written.
-        """
+    async def _write(self, frames: tuple[bytes, ...]) -> None:
+        """Send an app sequence in order, as one command."""
         link = self._connection()
         try:
             for index, frame in enumerate(frames):
                 last = index == len(frames) - 1
+                if last:
+                    # The alarm is the last frame, after its clock.
+                    recheck_next_frame()
                 try:
-                    await self._send(
-                        link, frame, self._coordinator.cancel_command,
-                        admission=admit_last if last else None,
-                    )
+                    await self._send(link, frame, self._coordinator.cancel_command)
                 except asyncio.CancelledError:
                     if not last:
                         note_frame_skipped()  # The rest of the sequence never goes out.
@@ -495,7 +484,6 @@ class EmonsController(BedController):
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         self.validate_alarm(alarm)
         mode, position = _ALARM_MODES[alarm.wake_action]
-        # A STOP on another selected bed after the clock still keeps this alarm unset.
         await self._write((
             codec.clock_at(dt_util.now()),
             codec.alarm(
@@ -506,7 +494,7 @@ class EmonsController(BedController):
                 alarm.massage_intensity - 1,
                 alarm.hour * 3600 + alarm.minute * 60,
             ),
-        ), admit_last=ALARM_WRITE_ADMISSION.get())
+        ))
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:

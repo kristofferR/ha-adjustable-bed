@@ -1,4 +1,4 @@
-"""PV20 pressure commands and notifications for Smart Zone Bed and Saatva Solaire."""
+"""PV20 pressure commands and notifications for Smart Zone Bed, Saatva Solaire and Digital Sleep."""
 
 import re
 from dataclasses import dataclass
@@ -64,6 +64,11 @@ class ExtendedRbdStatus:
     ordinary: PressureStatus
     raw_pressures: tuple[int, ...]
     adc: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class UnreadableStatus:
+    """An extended RBD reply. The app accepts its header and reads no field from it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,20 +186,18 @@ class SolaireStream:
     def __init__(self) -> None:
         self._partial = b""
 
-    def feed(self, chunk: bytes) -> Reply | ExtendedRbdStatus | None:
+    def feed(self, chunk: bytes) -> Reply | ExtendedRbdStatus | UnreadableStatus | None:
         if not chunk:
             return None
         text = chunk.partition(b"\0")[0]
-        if text.startswith((b"RET>", b"RBD>")):
-            self._partial = b""
+        # A new header drops an unfinished reply. The app keeps only the latest
+        # unfinished chunk and so loses a reply split into three or more.
+        if not text.startswith((b"RET>", b"RBD>")):
+            text = self._partial + text
         if not chunk.endswith(b"\n"):
-            # The app replaces unfinished chunks. Once an extended pressure
-            # header is complete, also support links that need 20 + 20 + 1 bytes.
-            if self._partial.startswith((b"RET>SP2>", b"RBD>SP2>")):
-                text = self._partial + text
             self._partial = text if len(text) <= _MAX_FRAME else b""
             return None
-        frame, self._partial = self._partial + text, b""
+        frame, self._partial = text, b""
         if len(frame) > _MAX_FRAME or not frame.startswith((b"RET>", b"RBD>")):
             return None
         prefix = frame[:4]
@@ -206,7 +209,7 @@ class SolaireStream:
             return parse_status(prefix + b"SP>" + body[:size])
         if style.endswith(b"SP2"):
             if prefix == b"RBD>":
-                return _solaire_rbd(body)
+                return _solaire_rbd(body) or UnreadableStatus()
             if len(body) == 28 and body[26] == 10:
                 body = body[:27]
             return parse_extended_ret(prefix + b"SP2>" + body)

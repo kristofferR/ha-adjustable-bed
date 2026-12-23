@@ -40,6 +40,8 @@
     "plenosono:dual": {"bed_type":"plenosono", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
     "seven_connect": {"bed_type":"seven_connect", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "startup":["async_discover_capabilities","async_on_connect"]},
     "seven_connect:dual": {"bed_type":"seven_connect", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "baroni": {"bed_type":"baroni", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "baroni:dual": {"bed_type":"baroni", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
     "ativita_lite": {"bed_type":"ativita_lite", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "startup":["async_discover_capabilities","async_on_connect"]},
     "ativita_lite:partial": {"bed_type":"ativita_lite", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "receiver_options":{"partial":true}, "startup":["async_discover_capabilities","async_on_connect"]}
   }

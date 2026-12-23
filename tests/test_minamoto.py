@@ -1,9 +1,10 @@
 """Frozen Minamoto Bed 1.1.4 vectors and explicit HA route admission."""
 
 import asyncio
+from dataclasses import replace
 from datetime import datetime
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.exceptions import ServiceValidationError
@@ -349,6 +350,7 @@ async def test_ended_hold_never_writes_after_waiting_for_gatt(monkeypatch, calle
 async def test_both_button_taps_without_requiring_timed_movement(mode):
     controller = MinamotoController(make_controller()._coordinator, "p1")
     spec = next(control for control in controller.motor_control_specs if control.key == "back")
+    spec = replace(spec, open_fn=AsyncMock())
     coordinator = MagicMock(
         pair_id="pair", device_info={}, connection_mode=mode,
         async_execute_controller_command=AsyncMock(),
@@ -366,9 +368,10 @@ async def test_both_button_taps_without_requiring_timed_movement(mode):
     else:
         assert "held_control" not in attributes
     await button.async_press()
-    coordinator.async_execute_controller_command.assert_awaited_once_with(
-        spec.open_fn, side=SIDE_BOTH, cancel_running=True, resource="*",
-    )
+    execute = coordinator.async_execute_controller_command
+    execute.assert_awaited_once_with(ANY, side=SIDE_BOTH, cancel_running=True, resource="*")
+    await execute.await_args.args[0](controller)
+    spec.open_fn.assert_awaited_once_with(controller)
 
 
 @pytest.mark.parametrize("cancel_task", [False, True])

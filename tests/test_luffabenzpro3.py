@@ -216,7 +216,7 @@ def test_reject_backends_that_cannot_fence_queued_motion(mock_bleak_client, monk
     assert raised.value.translation_key == key
 
 
-async def test_response_only_proxy_fences_release_after_uncertain_write(runtime, monkeypatch):
+async def test_response_only_proxy_sends_stop_but_no_key_after_uncertain_write(runtime, monkeypatch):
     target, client = runtime
     writer = _gatt(client)
     client._backend = Mock(
@@ -230,10 +230,19 @@ async def test_response_only_proxy_fences_release_after_uncertain_write(runtime,
     client.write_gatt_char.side_effect = TimeoutError
     with pytest.raises(BedNotConnectedError):
         await controller.hold_control("back_up", 100)
-    client.write_gatt_char.assert_awaited_once_with(writer, FRAMES["head-up"], response=True)
+    release = [FRAMES["driver-stop"]] * 2
+    assert written(client) == [FRAMES["head-up"], *release]
+    # Even an answered STOP stays unconfirmed: the reply may be the key's.
+    client.write_gatt_char.side_effect = None
+    with pytest.raises(BedNotConnectedError) as unconfirmed:
+        await target.async_stop_command()
+    assert unconfirmed.value.translation_key == "bed_stop_unconfirmed"
+    target.cancel_command.clear()
     with pytest.raises(BedNotConnectedError):
-        await controller.stop_all()
-    assert client.write_gatt_char.await_count == 1
+        await controller.hold_control("back_up", 100)
+    assert written(client) == [FRAMES["head-up"], *release, FRAMES["position-stop"], *release]
+    assert all(call.args[0] is writer and call.kwargs == {"response": True}
+               for call in client.write_gatt_char.await_args_list)
     target._cancel_disconnect_timer()
 
 
@@ -311,6 +320,23 @@ async def test_cover_stop_stops_a_pending_preset(runtime):
     assert written(client) == [FRAMES["flat"], FRAMES["position-stop"]]
 
 
+@pytest.mark.parametrize("moved", [False, True])
+async def test_stop_after_a_reconnect_also_stops_a_preset(runtime, moved):
+    target, client = runtime
+    _gatt(client)
+    await target.async_execute_controller_command(lambda ctrl: ctrl.preset_flat())
+    await target.async_disconnect()
+    _gatt(client)
+    client.is_connected = True
+    assert await target.async_connect()
+    with virtual_clock():
+        if moved:  # Proves nothing about the preset.
+            await target.async_execute_controller_command(lambda ctrl: ctrl.move_head_up())
+        await target.async_stop_command()
+    assert written(client)[0] == FRAMES["flat"]
+    assert written(client)[-3:] == [FRAMES[k] for k in ("position-stop", "driver-stop", "driver-stop")]
+
+
 async def test_save_preserves_repeat_recall_stop(runtime):
     target, client = runtime
     _gatt(client)
@@ -366,7 +392,8 @@ async def test_stop_settles_the_move_and_never_writes_on_a_new_link(runtime, rep
             await stopped
             await movement
     assert written(client) == [
-        FRAMES["head-up"], *([] if replace_link else [FRAMES["driver-stop"]] * 2),
+        FRAMES["head-up"],
+        *([] if replace_link else map(FRAMES.get, ("driver-stop", "driver-stop", "position-stop"))),
     ]
     replacement.write_gatt_char.assert_not_awaited()
 

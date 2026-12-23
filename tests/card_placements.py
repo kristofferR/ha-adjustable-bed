@@ -21,7 +21,7 @@ from dataclasses import fields, replace
 from itertools import chain
 from pathlib import Path
 from typing import NamedTuple, cast
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from homeassistant.helpers.entity import Entity
 
@@ -87,6 +87,7 @@ from custom_components.adjustable_bed.number import (
     AdjustableBedPositionNumber,
     AdjustableBedSideStateNumber,
     AdjustableBedSleepNumberSettingNumber,
+    PairedBedCombinedMassageNumber,
     PairedBedCombinedPositionNumber,
     _build_position_description,
 )
@@ -250,6 +251,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.harlequin import HarlequinController
     from custom_components.adjustable_bed.beds.ictrl_x1 import ICtrlX1Controller
     from custom_components.adjustable_bed.beds.jiecang.avanti import AvantiController
+    from custom_components.adjustable_bed.beds.jiecang.dream_comfort import DreamComfortController
     from custom_components.adjustable_bed.beds.jiecang.dream_motion import DreamMotionController
     from custom_components.adjustable_bed.beds.jiecang.dream_relax import DreamRelaxController
     from custom_components.adjustable_bed.beds.jiecang.lea import LeaController
@@ -276,6 +278,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.richmat_classic.jerome import JeromeController
     from custom_components.adjustable_bed.beds.richmat_classic.lp2 import Lp2Controller
     from custom_components.adjustable_bed.beds.richmat_classic.maxprime import MaxprimeController
+    from custom_components.adjustable_bed.beds.richmat_classic.page_app import PageAppController
     from custom_components.adjustable_bed.beds.richmat_classic.profiles import load_catalog
     from custom_components.adjustable_bed.beds.richmat_classic.receive import ReceiveState
     from custom_components.adjustable_bed.beds.richmat_classic.resource_controller import (
@@ -365,6 +368,10 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             yield variant(
                 controller, _layout_verified=True, _alarm_visible=True, _human_visible=True,
                 _has_light=True, _has_massage=True,
+            )
+        if isinstance(controller, DreamComfortController):
+            yield variant(
+                controller, _layout_verified=True, _alarm_visible=True, _yoga=True, _has_light=True, _has_massage=True,
             )
         if isinstance(controller, (DreamRelaxController, LeaController)):
             yield variant(controller, _layout_verified=True)
@@ -556,6 +563,16 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
                 model=load_catalog("sleepfunction").models[layout]
                 yield variant(controller,layout=layout,_model=model,_controls=model.controls,
                               _receive=SleepFunctionReceive(light_capable=True))
+        elif isinstance(controller, PageAppController):
+            # Its keys are named as it is built, so each remote is a controller of its own.
+            data = controller._coordinator.entry.data
+            for layout in ("D1RM", "D9RM", "Y6RM", "UBRM", "P2RM", "BTRM", "DHRM", "YGRM", "DXRM", "W9RM"):
+                if layout not in controller.page_app.layouts:
+                    continue
+                with patch.dict(data, product_type=layout):
+                    page = PageAppController(controller._coordinator, app=controller.app)
+                page._receive.light_capable = page._receive.aroma_capable = True
+                yield page
         elif isinstance(controller, InnovaControlController):
             from custom_components.adjustable_bed.beds.richmat_classic.homezone import (
                 HomeZoneReceive,
@@ -623,9 +640,13 @@ def sample_entities(declared: Iterable[Placed]) -> list[Entity]:
     for placed in declared:
         entity = placed.build(runtime)
         assert isinstance(entity, PlacedInCard), placed.cls.__name__
-        assert (entity.translation_key, entity._card) == (placed.translation_key, placed.card), (
+        card = placed.card
+        if isinstance(entity, AdjustableBedCover) and entity.entity_description.name_placeholders:
+            # Units that share a name each move a motor of their own.
+            card = motor_card(entity.entity_description.key)
+        assert (entity.translation_key, entity._card) == (placed.translation_key, card), (
             f"{placed.cls.__name__} builds {entity.translation_key} {entity._card}, "
-            f"not {placed.translation_key} {placed.card}"
+            f"not {placed.translation_key} {card}"
         )
         entities.append(entity)
     return entities
@@ -664,6 +685,7 @@ def description_entities() -> list[Entity]:
         *(AdjustableBedPositionNumber(runtime, d) for d in NUMBER_DESCRIPTIONS),
         *(PairedBedCombinedPositionNumber(runtime, d) for d in NUMBER_DESCRIPTIONS),
         *(AdjustableBedMassageNumber(runtime, d) for d in MASSAGE_NUMBER_DESCRIPTIONS),
+        *(PairedBedCombinedMassageNumber(runtime, d) for d in MASSAGE_NUMBER_DESCRIPTIONS),
         *(AdjustableBedLevelNumber(runtime, d) for d in (LIGHT_LEVEL_DESCRIPTION, FAN_LEVEL_DESCRIPTION)),
         AdjustableBedSleepNumberSettingNumber(runtime, SLEEP_NUMBER_SETTING_DESCRIPTION),
         *(

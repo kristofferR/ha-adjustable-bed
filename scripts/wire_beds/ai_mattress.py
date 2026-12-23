@@ -267,7 +267,7 @@ class Mattress:
         elif action == "disconnect":
             self.subscribed = self.ready = False
         elif action == "write" and uuid == WRITE and self.subscribed:
-            for item in _mi_items(data, full_crc=True):
+            for item in _mi_items(data):
                 for reply in self.replies(item):
                     packet = _mi_report(reply)
                     for offset in range(0, len(packet), 20):

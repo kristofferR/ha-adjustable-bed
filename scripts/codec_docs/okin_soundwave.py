@@ -1,6 +1,7 @@
 """App command tables built through the Okin SoundWave codec."""
 
 from custom_components.adjustable_bed.codec import okin_nframe, okin_soundwave
+from custom_components.adjustable_bed.profiles import mobe_motionbed as mobe
 from custom_components.adjustable_bed.profiles import secret_motionbed as secret
 from custom_components.adjustable_bed.profiles import symphony as app
 
@@ -133,6 +134,36 @@ def secret_timing() -> str:
     )))
 
 
+def mobe_commands() -> str:
+    names = {"back_up": "Raise back", "back_down": "Lower back", "legs_up": "Raise legs",
+             "legs_down": "Lower legs", "flat": "Flat", "zero_g": "Zero gravity", "memory_1": "Memory 1",
+             "tv": "TV", "anti_snore": "Anti-snore", "wake_up": "Wake up"}
+    return _block(
+        _table(("Action", "Frame"), ((name, _hex(frame)) for name, frame in (
+            ("Start the session", mobe.INIT),
+            *((names[key], frame) for key, frame in mobe.MOVES.items()),
+            ("Release the motors", mobe.RELEASE), ("Stop", mobe.STOP),
+        ))),
+        _table(("Position", "Recall", "Save"), (
+            (names[key], _hex(frame), _hex(mobe.SAVES[key]) if key in mobe.SAVES else "None")
+            for key, frame in mobe.PRESETS.items()
+        )),
+    )
+
+
+def mobe_timing() -> str:
+    return _block(_table(("Operation", "Timing"), (
+        ("First start message after subscribing", f"{mobe.INIT_DELAY_S * 1000:g} ms"),
+        ("Start messages without an answer", f"{mobe.INIT_WRITES}, {mobe.INIT_WAIT_S:g} seconds apart"),
+        ("Held movement refresh", f"{mobe.REFRESH_MS} ms"),
+        ("Maximum hold", f"{mobe.MAX_HOLD_MS / 1000:g} seconds"),
+        ("STOP after the release", f"{mobe.RELEASE_TO_STOP_S * 1000:g} ms"),
+        ("STOP repeats until the bed echoes it", f"Every {mobe.STOP_WAIT_S * 1000:g} ms, {mobe.STOP_WRITES} at most"),
+        ("Second try of a refused preset", f"{mobe.BUSY_RETRY_S * 1000:g} ms after the refusal"),
+        ("A preset without an arrival report counts as over", f"{mobe.PRESET_MAX_S:g} seconds"),
+    )))
+
+
 BLOCKS: list[Block] = [
     (GUIDE, "symphony-products", products),
     (GUIDE, "symphony-selectors", selectors),
@@ -140,4 +171,6 @@ BLOCKS: list[Block] = [
     (GUIDE, "symphony-alarm-modes", modes),
     (GUIDE, "secret-motionbed-commands", secret_commands),
     (GUIDE, "secret-motionbed-timing", secret_timing),
+    (GUIDE, "mobe-motionbed-commands", mobe_commands),
+    (GUIDE, "mobe-motionbed-timing", mobe_timing),
 ]

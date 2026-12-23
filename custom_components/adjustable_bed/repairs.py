@@ -1395,6 +1395,13 @@ async def async_create_fix_flow(
     if issue_id.startswith(RECOMMENDATION_ISSUE_PREFIX):
         return ProfileRecommendationRepairFlow(issue_id, payload.get("rule", ""))
 
+    from .beds.ibedflex.code import ISSUE_PREFIX as IBEDFLEX_ISSUE_PREFIX
+
+    if issue_id.startswith(IBEDFLEX_ISSUE_PREFIX):
+        from .beds.ibedflex.repair import UserCodeRepairFlow
+
+        return UserCodeRepairFlow(payload.get("entry_id", ""))
+
     from .beds.furnimove.repair import ISSUE_PREFIX, FurniMoveLayoutRepairFlow
 
     if issue_id.startswith(ISSUE_PREFIX):

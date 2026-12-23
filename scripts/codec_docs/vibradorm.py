@@ -24,6 +24,7 @@ _SECTIONS = {
     "werkmeister": "[Caresse and Werkmeister](#caresse-and-werkmeister)",
     "vmat": "[VMAT](#vmat)",
     "froli": "[Froli Control](#froli-control)",
+    "riposa": "[riposa remote](#riposa-remote)",
     **dict.fromkeys(VMATBASIC_PROFILES, "[V-MAT Basic](#v-mat-basic)"),
 }
 
@@ -304,6 +305,50 @@ def render_vibradorm_froli() -> str:
     )
 
 
+def render_vibradorm_riposa() -> str:
+    layouts = {
+        ordinal: profiles.validate_vibradorm_app_profile(
+            "riposa", remote.control_type, remote=ordinal, floor_light=remote.floor_light
+        )
+        for ordinal, remote in profiles.RIPOSA_REMOTES.items()
+    }
+    remotes = _table(
+        ("Choice", "App picture", "Movement groups", "Memories with save", "Light levels"),
+        (
+            (profiles.RIPOSA_REMOTES[ordinal].title(ordinal),
+             ", ".join(f"`{asset}`" for asset in profiles.RIPOSA_REMOTES[ordinal].asset.split(", ")),
+             ", ".join(p.groups), str(p.memory_slots), f"1–{p.floor_max}" if p.floor_light else "None")
+            for ordinal, p in layouts.items()
+        ),
+    )
+    saved = layouts["2"].memory_slots
+    word, status = profiles.SYNC_REQUEST
+    held = [
+        *profiles.MOTORS.items(),
+        *((f"memory_{slot}", code) for slot, code in enumerate(profiles.MEMORY[:saved], 1)),
+        *profiles.RIPOSA_PRESETS.items(),
+    ]
+    rows = [(f"Hold `{control}`", codec.command(code)) for control, code in held]
+    rows += [
+        ("Save, four times", codec.command(profiles.STORE)),
+        ("Sync: ask for the status", codec.command(word, status)),
+        ("Sync: hold when it is off", codec.command(profiles.SYNC_INACTIVE)),
+        ("Sync: hold when it is on", codec.command(profiles.SYNC_ACTIVE)),
+        ("Light brightness 1", codec.command(profiles.FLOOR, bytes((32, 0)))),
+        ("Light brightness 8, 30 minutes", codec.command(
+            profiles.FLOOR, bytes((layouts["2"].floor_overflow, 30))
+        )),
+        ("Light off", codec.command(profiles.FLOOR, bytes(2))),
+        ("Release", codec.command(codec.STOP)),
+    ]
+    return _block(
+        remotes,
+        _table(("Command", "CBI frame, T = 0"), ((name, _hex(frame)) for name, frame in rows)),
+        "A save sends the save word four times with alternating T, the memory's word "
+        "without T and four releases.",
+    )
+
+
 def render_vibradorm_vmatbasic_commands() -> str:
     motors = _table(
         ("Command", "`hold_control`", "Motor frame"),
@@ -371,6 +416,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "vibradorm-vmat-remotes", render_vibradorm_vmat_remotes),
     (GUIDE, "vibradorm-vmat-stages", render_vibradorm_vmat_stages),
     (GUIDE, "vibradorm-froli", render_vibradorm_froli),
+    (GUIDE, "vibradorm-riposa", render_vibradorm_riposa),
     (GUIDE, "vibradorm-lattoflex-commands", render_lattoflex_commands),
     (GUIDE, "vibradorm-vmatbasic-commands", render_vibradorm_vmatbasic_commands),
 ]
