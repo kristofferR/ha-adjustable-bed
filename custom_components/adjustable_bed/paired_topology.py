@@ -1760,7 +1760,8 @@ class SequentialTwoLinkTopology(PairTopology):
     ) -> dict[str, BaseException]:
         """Deliver explicit STOPs without assuming a released link halted motion."""
         errors: dict[str, BaseException] = {}
-        for side, child in targets:
+        # A link that is still open takes its STOP before another side needs the lane.
+        for side, child in sorted(targets, key=lambda target: not target[1].is_connected):
             reconnect = self._reconnects_for_stop(child)
             if not (reconnect or can_stop_without_reconnect(child)):
                 continue
