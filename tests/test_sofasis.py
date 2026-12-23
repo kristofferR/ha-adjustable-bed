@@ -595,6 +595,52 @@ async def test_a_late_report_of_the_previous_movement_does_not_end_this_one(home
     assert home.frames == [FWD]
 
 
+@pytest.mark.parametrize(("reason", "message"), [("END_REACHED", None), ("JAM", "sofasis_jam")])
+async def test_a_late_acknowledgement_does_not_make_the_own_stop_report_look_old(
+    home, monkeypatch, reason, message
+):
+    monkeypatch.setattr(app, "RUN_TOLERANCE_MS", 20)
+    monkeypatch.setattr(app, "MAX_RUN_MS", 3000)
+    await home.setup()
+    home.furniture.motors[MAIN].travel_ms = 60_000
+    home.furniture.event = lambda *_args, **_fields: None  # The test sends the replies itself.
+    loop = asyncio.get_running_loop()
+    move = await home.start(home.act("open"), FWD)
+    began = loop.time()
+    await asyncio.sleep(0.1)
+    home.event("ACK", MAIN, status="ACCEPTED", relay="FWD")
+    end = {} if message else {"end": "FWD"}
+    home.event(
+        "MOTOR_DONE", MAIN, relay="IDLE", reason=reason, run=round((loop.time() - began) * 1000), **end
+    )
+    async with asyncio.timeout(0.5):
+        if message is None:
+            await move
+        else:
+            with pytest.raises(HomeAssistantError) as error:
+                await move
+            assert error.value.translation_key == message
+    assert home.frames == [FWD]
+
+
+@pytest.mark.parametrize("acknowledged", [False, True])
+@pytest.mark.parametrize("end", [None, "FWD", "REV"])
+async def test_an_old_report_just_after_a_new_start_does_not_end_it(home, acknowledged, end):
+    await home.setup()
+    home.furniture.motors[MAIN].travel_ms = 60_000
+    if not acknowledged:
+        home.furniture.event = lambda *_args, **_fields: None
+    move = await home.start(home.act("open"), FWD)
+    home.event("MOTOR_DONE", MAIN, relay="IDLE", reason="JAM", run=900, **({"end": end} if end else {}))
+    await asyncio.sleep(0.02)
+    assert not move.done()
+    await home.act("stop")
+    await asyncio.wait((move,))
+    # Neither the fault nor the end of the old movement counts, so this one still gets its STOP.
+    assert move.exception() is None
+    assert home.frames[:2] == [FWD, STOP]
+
+
 async def test_the_handset_moves_the_state_too(home):
     await home.setup(*motors("group"))
     home.event("ACK", SECOND, status="ACCEPTED", relay="FWD")

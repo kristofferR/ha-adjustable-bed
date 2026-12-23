@@ -101,12 +101,16 @@ class _Run:
         )
 
     def is_stale(self, reply: codec.Status, now: float) -> bool:
-        """Whether a stop report belongs to the movement before this one."""
-        if self.awaits_reply(now):
-            return reply.end != self.direction
+        """Whether a stop report belongs to the movement before this one.
+
+        No motor ran longer than since its start was sent. The apps count from the
+        acknowledgement, which can arrive late and make a movement's own report look old.
+        """
+        if self.started is None or (self.awaits_reply(now) and reply.end != self.direction):
+            return True
         return (
-            self.acknowledged is not None and reply.run_ms is not None
-            and reply.run_ms > (now - self.acknowledged) * 1000 + app.RUN_TOLERANCE_MS
+            reply.run_ms is not None
+            and reply.run_ms > (now - self.started) * 1000 + app.RUN_TOLERANCE_MS
         )
 
 

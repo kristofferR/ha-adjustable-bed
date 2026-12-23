@@ -26,7 +26,7 @@ STOP_MARGIN_MS: Final = 1_000
 # A start frame's acknowledgement is expected within this time. Until then a
 # reply can still belong to the movement before it.
 ACK_WINDOW_S: Final = 1.5
-# How much longer than the current movement a reported run may be.
+# How much longer than the time since its start frame a reported run may be.
 RUN_TOLERANCE_MS: Final = 500
 RETRY_S: Final = 0.15
 LIST_REPLY_S: Final = 2.0
