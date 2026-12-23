@@ -421,10 +421,13 @@ async def test_a_write_without_an_answer_is_repeated_once(home, monkeypatch):
     assert home.frames == [STOP]
 
 
-async def test_a_start_that_arrived_without_an_answer_is_not_repeated(home, monkeypatch):
+@pytest.mark.parametrize("window", [1.5, 0.0])
+async def test_a_start_that_arrived_without_an_answer_is_not_repeated(home, monkeypatch, window):
+    """The reply counts even when it comes after the time an acknowledgement is expected in."""
     monkeypatch.setattr(sofasis, "_WRITE_TIMEOUT", 0.02)
+    monkeypatch.setattr(app, "ACK_WINDOW_S", window)
     await home.setup()
-    home.furniture.motors[MAIN].travel_ms = 10
+    home.furniture.motors[MAIN].travel_ms = 60
     assert home.link is not None
     write = home.link.write_gatt_char
 
@@ -454,6 +457,32 @@ async def test_a_stop_that_also_fails_on_the_new_link_is_sent_before_its_disconn
         "button", "press", {"entity_id": home.entity("button", "disconnect")}, blocking=True
     )
     assert home.frames == [FWD, LIST, STOP]
+    assert home.furniture.motors[MAIN].direction is None
+
+
+async def test_an_unconfirmed_stop_outlives_a_second_lost_link(hass, home):
+    await home.setup()
+    home.furniture.motors[MAIN].travel_ms = 60_000
+    home.furniture.runs_without_link = True
+    move = await home.start(home.act("open"), FWD)
+
+    def drop(frame):
+        if frame.get("act") != "STOP":
+            return None
+        home.link.drop()
+        return "Not connected"
+
+    home.refuse = drop
+    home.link.drop()
+    with pytest.raises(HomeAssistantError):
+        await move
+    home.refuse = lambda _frame: None
+    await home.runtime.async_ensure_connected()
+    assert home.furniture.motors[MAIN].direction == "FWD"
+    await hass.services.async_call(
+        "button", "press", {"entity_id": home.entity("button", "disconnect")}, blocking=True
+    )
+    assert home.frames[-1] == STOP
     assert home.furniture.motors[MAIN].direction is None
 
 

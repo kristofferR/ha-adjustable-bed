@@ -71,6 +71,16 @@ def _is_closed(end: codec.Direction | None) -> bool | None:
 
 
 @dataclass(slots=True)
+class _Shared:
+    """What outlives one connection and its controller."""
+
+    # The apps count up for as long as they run, across connections.
+    numbers: count[int] = field(default_factory=lambda: count(1))
+    # Units started here whose stop is not confirmed. None is the main unit.
+    running: set[str | None] = field(default_factory=set)
+
+
+@dataclass(slots=True)
 class _Run:
     """The movement this controller is making."""
 
@@ -78,15 +88,12 @@ class _Run:
     direction: codec.Direction
     started: float | None = None
     acknowledged: float | None = None
+    # A reply shows that the start reached the unit, however late it came.
+    arrived: bool = False
     ended: asyncio.Event = field(default_factory=asyncio.Event)
     # The motor itself reported that it stopped.
     stopped: bool = False
     error: HomeAssistantError | None = None
-
-    @property
-    def arrived(self) -> bool:
-        """Whether a reply shows that the start reached the unit."""
-        return self.acknowledged is not None or self.ended.is_set()
 
     def awaits_reply(self, now: float) -> bool:
         return self.acknowledged is None and (
@@ -122,12 +129,8 @@ class SofasisController(BedController):
         self._session: ControllerSession | None = None
         self._subscribed: list[BleakGATTCharacteristic] = []
         self._run: _Run | None = None
-        # Units started on this link whose stop is not confirmed. None is the main unit.
-        self._running: set[str | None] = set()
-        # The apps count up for as long as they run, across connections.
-        self._numbers = app_session(
-            coordinator.hass, coordinator.address, BED_TYPE_SOFASIS_HOME, lambda: count(1)
-        )
+        shared = app_session(coordinator.hass, coordinator.address, BED_TYPE_SOFASIS_HOME, _Shared)
+        self._numbers, self._running = shared.numbers, shared.running
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -295,11 +298,13 @@ class SofasisController(BedController):
                     else "sofasis_handset" if reply.busy in _BUSY_HANDSET
                     else "sofasis_busy"
                 )
+                run.arrived = True
                 run.ended.set()
             return
         if run is not None:
             if reply.relay not in (None, run.direction):
                 return  # The late answer to the STOP before this start.
+            run.arrived = run.arrived or reply.relay == run.direction or run.awaits_reply(now)
             if run.awaits_reply(now):
                 run.acknowledged = now
         if reply.relay is not None:
@@ -315,10 +320,11 @@ class SofasisController(BedController):
                 return
             if (fault := _FAULTS.get(reply.reason or "")) is not None:
                 run.error = failed(fault)
-            run.stopped = True
+            run.stopped = run.arrived = True
             run.ended.set()
         elif reply.end is None and self._coordinator.controller_state.get(_motion(key)) == "stopped":
             return  # A repeated report says nothing new about where the motor rests.
+        self._running.discard(None if key == app.MAIN else reply.mac)
         self.forward_controller_state_updates(
             _motion(key)("stopped"), _closed(key)(_is_closed(reply.end))
         )
@@ -418,9 +424,7 @@ class SofasisController(BedController):
             controller = self._coordinator.controller
             if controller is None:
                 raise BedNotConnectedError
-            replacement = require_controller(controller, SofasisController)
-            replacement._running.add(mac)
-            await replacement._stop_units((mac,), track=False)
+            await require_controller(controller, SofasisController)._stop_units((mac,), track=False)
         except (BleakError, OSError) as err:
             raise BedNotConnectedError("bed_stop_unconfirmed") from err
 
@@ -476,9 +480,7 @@ class SofasisController(BedController):
 
         async def release() -> None:
             self._run = None
-            if run.stopped and not held:
-                self._running.discard(mac)
-            elif run.started is not None:
+            if run.started is not None and (held or not run.stopped):
                 await self._release(mac)
 
         self._run = run
