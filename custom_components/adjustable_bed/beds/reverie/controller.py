@@ -836,22 +836,12 @@ class ReverieController(BedController, ReverieComfortActions):
             "legs_up": ReverieCommands.FOOT_UP,
             "legs_down": ReverieCommands.FOOT_DOWN,
         }[control]
-        try:
+        async with self.releasing(self._send_stop):
             await self._move_linear(command)
-            # STOP, a replacement or a renewable hold's expiry ends the wait.
+            # STOP, a replacement or a renewable hold's expiry ends the wait,
+            # so a failed release still raises.
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._coordinator.cancel_command.wait(), duration_ms / 1000)
-        except BaseException as operation_error:
-            try:
-                await self._send_stop()
-            except BaseException as release_error:
-                raise BaseExceptionGroup(
-                    "Reverie hold and STOP both failed",
-                    [operation_error, release_error],
-                ) from operation_error
-            raise
-        else:
-            await self._send_stop()
 
     # Motor control methods - uses linear commands (ref: Service108.java)
     async def move_head_up(self) -> None:

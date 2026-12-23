@@ -473,17 +473,18 @@ async def test_held_release_uses_current_auth_for_the_same_physical_peer(
     await hass.async_block_till_done()
     _drain_socket(sock)
     started, proceed = asyncio.Event(), asyncio.Event()
-    original_sleep = asyncio.sleep
+    original_wait_for = asyncio.wait_for
 
-    async def hold_clock(delay):
-        if delay == 0.1:
-            started.set()
-            await proceed.wait()
-        else:
-            await original_sleep(0)
+    async def hold_clock(waiter, timeout):
+        if timeout != 0.1:
+            return await original_wait_for(waiter, timeout)
+        waiter.close()
+        started.set()
+        await proceed.wait()
+        raise TimeoutError
 
     with monkeypatch.context() as context:
-        context.setattr(asyncio, "sleep", hold_clock)
+        context.setattr(asyncio, "wait_for", hold_clock)
         task = asyncio.create_task(coordinator.async_execute_controller_command(
             lambda current: current.hold_control("back_up", 100),
             read_positions_after_operation=False,

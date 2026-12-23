@@ -105,7 +105,7 @@ def test_expiry_and_stop_cleanup(
     for instant in (0, 1):
         trace = wire_contract.timeline(case, snapshot["chars"], instant)
         for end, release_ms in (
-            ("expire", 2000 if renewable else 207),
+            ("expire", 2000 if renewable else 150),
             ("stop", 1375 if renewable else 100),
         ):
             name = f"lease:{end}"
@@ -114,10 +114,8 @@ def test_expiry_and_stop_cleanup(
             assert row["call"].get("renew_after_ms") == (800 if renewable else None)
             assert row["before_release"] == 1
             if not renewable:
-                # Expiry sets the signal at 150 ms, but the timed action finishes
-                # its 200 ms sleep after the write. Explicit STOP interrupts it.
-                assert row["ended_ms"] == (150 if end == "expire" else 100)
-                assert release_ms - row["ended_ms"] == (57 if end == "expire" else 0)
+                # Expiry and STOP both end the 200 ms hold early.
+                assert row["ended_ms"] == release_ms
             writes = [
                 op
                 for op in trace.operations
