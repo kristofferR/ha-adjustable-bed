@@ -1243,9 +1243,11 @@ envelopes to the same channels, so it is a profile on this codec. All of its
 firmness, clock, body data and session frames match byte for byte. The codec gains
 the user code and leak test opcodes and the 28-byte stored firmness read. Its
 [profile](../../custom_components/adjustable_bed/profiles/ibedflex.py) owns the
-three tube types, the sleeping arrangements, both pressure tables and the refill
+mattress types, the sleeping arrangements, both pressure tables and the refill
 limits. Its status frame names the sides in the opposite order from Adapt, and the
-progress formula is the one Auto Pilot 2.0 already uses.
+progress formula is the one Auto Pilot 2.0 already uses. BlueTec shares iBedFLEX's
+code base and sends identical frames, so it adds only names and two types to this
+profile. Its `WTC-X` names use Auto Pilot 2.0's sensor status.
 
 ## AirWavy text codec
 

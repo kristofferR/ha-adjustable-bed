@@ -1,4 +1,4 @@
-"""Zone firmness, side copy and the user code of one iBedFLEX mattress."""
+"""Zone firmness, side copy and the user code of one iBedFLEX or BlueTec mattress."""
 
 from __future__ import annotations
 
@@ -78,6 +78,8 @@ async def handle(call: ServiceCall) -> None:
 
     def validate(bed: IBedFlex) -> None:
         if operation == "set_zones":
+            if not bed.profile.model.firmness:
+                raise invalid("ibedflex_no_firmness")
             side(bed)
             if len(options["levels"]) != bed.profile.model.zones:
                 raise invalid("ibedflex_zones", count=bed.profile.model.zones)

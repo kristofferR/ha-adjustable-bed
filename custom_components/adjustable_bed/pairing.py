@@ -336,7 +336,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_KING_CARE: "KINGKOIL King Care",
     BED_TYPE_AUTO_PILOT_2: "Auto Pilot 2.0 (Diamond Mattress)",
     BED_TYPE_AIRELOOM_ADAPT: "Aireloom Adapt / React",
-    BED_TYPE_IBEDFLEX: "iBedFLEX",
+    BED_TYPE_IBEDFLEX: "iBedFLEX and BlueTec",
     BED_TYPE_AIRWAVY: "AirWavy",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     BED_TYPE_SMART_AIR_BED: "Smart Air Bed",

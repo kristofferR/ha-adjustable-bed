@@ -1337,7 +1337,11 @@
       "ibedflex:own_code",
       "ibedflex:right",
       "ibedflex:single",
-      "ibedflex:wifi"
+      "ibedflex:wifi",
+      "ibedflex:wtc_x",
+      "ibedflex:wtc_x_one_sleeper",
+      "ibedflex:wtc_x_readings",
+      "ibedflex:wtc_x_readings_one_sleeper"
     ],
     "ictrl_x1": [
       "ictrl_x1",

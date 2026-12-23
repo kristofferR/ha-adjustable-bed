@@ -47,6 +47,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | BetterLiving | [Keeson](beds/keeson.md#betterliving2) |
 | Bevmarks | [Bevmarks](beds/flexispot.md#bevmarks) |
 | Beyond Sleep | [Beyond Sleep](beds/beyond-sleep.md) |
+| BlueTec | [BlueTec](beds/aireloom-adapt.md#ibedflex) |
 | Bob Mills Furniture | [MoodBase](beds/motomotion.md#moodbase) |
 | Bryte | [Bryte Balance](beds/bryte.md) |
 | Caresse | [Vibradorm](beds/vibradorm.md) |
