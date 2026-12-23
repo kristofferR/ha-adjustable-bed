@@ -34,7 +34,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
-from ..richmat.fans import FanRemote, fan_remote
+from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import PRESS_SETTING, function_label, tap_saves
 from .catalog_types import Phase
 from .notifications import Event, Value, common, desk21, extra
@@ -169,8 +169,8 @@ class GmmotorController(BedController, GmmotorActions):
         )
 
     @property
-    def fan_remote(self) -> FanRemote | None:
-        return fan_remote(self.profile.key)
+    def key_names(self) -> KeyNames | None:
+        return key_names(self.profile.key)
 
     @property
     def control_characteristic_uuid(self) -> str:
