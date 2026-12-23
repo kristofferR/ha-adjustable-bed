@@ -1766,6 +1766,20 @@ def fitbed_cases() -> Iterator[Case]:
         yield Case("fitbed", setup.protocol_variant, setup, rows, family_actions=_fitbed_actions)
 
 
+def emma_motion_cases() -> Iterator[Case]:
+    """Both hardware versions, whose receivers take different bytes for three actions."""
+    from tests.emma_motion_vectors import COMMANDS, INVENTORY_REQUEST, SIDE_SLEEPER, STEPS
+
+    for version, sid in (("v1", "emma_motion:v1"), ("v2", "emma_motion")):
+        rows = {**STEPS, "inventory": INVENTORY_REQUEST}
+        rows.update({action: frame for action, (_, frame) in COMMANDS[version].items()})
+        yield Case(
+            "emma_motion", version, scenario(sid),
+            {label: bytes.fromhex(frame) for label, frame in rows.items()},
+            before=(bytes.fromhex(SIDE_SLEEPER),),
+        )
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     richmat_early_cases,
     richmat_ascii_cases,
@@ -1780,6 +1794,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     myisense_cases,
     ahb_mybed_cases,
     neuma_cases,
+    emma_motion_cases,
     solaire_cases,
     bedtech_cases,
     doctor_sleep_cases,

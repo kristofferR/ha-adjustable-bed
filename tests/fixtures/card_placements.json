@@ -290,6 +290,9 @@
  "binary_sensor:luna_light_state": {
   "card_section": "hidden"
  },
+ "binary_sensor:mattress_calibrating": {
+  "card_section": "firmness"
+ },
  "binary_sensor:mattresspoint_alarm": {
   "card_section": "utility"
  },
@@ -1854,6 +1857,21 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "elevate_both"
+ },
+ "button:emma_motion_hip_firmer": {
+  "card_section": "firmness"
+ },
+ "button:emma_motion_hip_softer": {
+  "card_section": "firmness"
+ },
+ "button:emma_motion_remove_devices": {
+  "card_section": "utility"
+ },
+ "button:emma_motion_shoulder_firmer": {
+  "card_section": "firmness"
+ },
+ "button:emma_motion_shoulder_softer": {
+  "card_section": "firmness"
  },
  "button:emons_cancel_preset": {
   "card_section": "utility"
@@ -4506,6 +4524,9 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "smartrest_all_sections"
+ },
+ "button:smatic_recalibrate": {
+  "card_section": "utility"
  },
  "button:softide_section_a_down": {
   "card_section": "motors",
@@ -7207,6 +7228,12 @@
  "number:smartlife_right_waist_firmness": {
   "card_section": "firmness"
  },
+ "number:smatic_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smatic_shoulder_firmness": {
+  "card_section": "firmness"
+ },
  "number:starcode_abm5_4_light_level": {
   "card_section": "lighting",
   "card_role": "level"
@@ -8663,6 +8690,27 @@
   "card_section": "hidden"
  },
  "sensor:electrobed_head_level": {
+  "card_section": "hidden"
+ },
+ "sensor:emma_motion_fault": {
+  "card_section": "hidden"
+ },
+ "sensor:emma_motion_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:emma_motion_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "sensor:emma_motion_hip_target": {
+  "card_section": "hidden"
+ },
+ "sensor:emma_motion_posture": {
+  "card_section": "firmness"
+ },
+ "sensor:emma_motion_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "sensor:emma_motion_shoulder_target": {
   "card_section": "hidden"
  },
  "sensor:enso2_alarm_status": {

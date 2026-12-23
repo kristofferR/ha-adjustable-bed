@@ -93,6 +93,14 @@ Star2 keeps its own field-tested tap timing.
 through `codec/motomotion.py`'s binary command with a zero parameter. The
 [profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
 
+[Emma Motion](../beds/emma-motion.md) and [S-Matic](../beds/smatic.md) are
+unrelated mattresses with a codec each. Emma Motion writes one or two raw bytes,
+such as zone and direction, to a characteristic chosen by the action, so no
+framing encoder fits. S-Matic's seven bytes have neither a checksum nor a key,
+and its reads use another scale than its writes. No existing encoder produces the
+[Emma Motion](../../tests/emma_motion_vectors.py) or
+[S-Matic](../../tests/smatic_vectors.py) vectors.
+
 ## Codec families
 
 Each codec module's docstring describes its frame; each profile module's
@@ -115,6 +123,8 @@ docstring names its routes and their evidence.
 | HEKA | `codec/aidi.py`, `codec/heka.py`, `codec/heka_report.py` | `profiles/heka.py` | [HEKA](../beds/heka.md) | `tests/heka_vectors.py` |
 | Glamour: Smart Bed, MLS Sleep and 瑞梦思Sleep | `codec/glamour.py` on `codec/heka.py` | `profiles/glamour.py` | [Glamour air mattresses](../beds/glamour.md) | `tests/glamour_vectors.py` |
 | FitBed | `codec/fitbed.py` | `profiles/fitbed.py` | [FitBed](../beds/fitbed.md) | `tests/fitbed_vectors.py` |
+| Emma Motion | `codec/emma_motion.py` | `profiles/emma_motion.py` | [Emma Motion](../beds/emma-motion.md) | `tests/emma_motion_vectors.py` |
+| S-Matic | `codec/smatic.py` | `profiles/smatic.py` | [S-Matic](../beds/smatic.md) | `tests/smatic_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |

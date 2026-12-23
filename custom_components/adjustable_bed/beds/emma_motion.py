@@ -409,6 +409,7 @@ class EmmaMotionController(MattressController):
                 "mattress_calibrating",
                 CALIBRATING,
                 None,
+                card=CARD_FIRMNESS,
                 device_class=BinarySensorDeviceClass.RUNNING,
             ),
         )
