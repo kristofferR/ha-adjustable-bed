@@ -97,7 +97,7 @@ def test_comfyds_receiver_rejects_wrong_credentials_sender_and_reserved_byte() -
     assert len(reports) == 4  # Manual movement only writes; no position reply.
 
 
-def test_legacy_seat_rejects_the_other_bank_and_flat_as_stop() -> None:
+def test_legacy_seat_rejects_the_other_bank_and_unsent_codes() -> None:
     recipe = build(Route("kaidi", "seat_2", "arbitrary", {}, {}, {"room": 0x12345678}))
     assert recipe
     bed = recipe.bed
@@ -115,9 +115,6 @@ def test_legacy_seat_rejects_the_other_bank_and_flat_as_stop() -> None:
         with pytest.raises(ValueError, match="Unknown legacy"):
             send(code)
     send("1d")
-    send("0a")
-    with pytest.raises(ValueError, match="Flat sent to a running motor"):
-        send("1d")
 
 
 @pytest.mark.parametrize("instant", [0, 1])

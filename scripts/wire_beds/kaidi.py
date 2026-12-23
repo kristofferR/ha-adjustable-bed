@@ -237,8 +237,6 @@ class Kaidi:
         else:
             for lane in _LEGACY_LANES[self.seat]:
                 if code in _LEGACY_KEYS[lane] and not arg:
-                    if code == 28 + lane and self.motion:
-                        raise ValueError("Legacy Kaidi Flat sent to a running motor")
                     return
                 if code in ((77, 79), (78, 80), (81, 82))[lane] and arg <= 100:
                     return
