@@ -573,6 +573,24 @@ def rmbed_cases() -> Iterator[Case]:
             )
 
 
+def fafacasa_cases() -> Iterator[Case]:
+    """The keys the report lists for every different layout of 花花卡莎."""
+    from custom_components.adjustable_bed.codec.richmat import command
+    from tests.fafacasa_vectors import LAYOUTS
+
+    seen = set()
+    for layout, (keys, _alarms) in LAYOUTS.items():
+        codes = frozenset(key[:2] for key in keys.split())
+        if codes in seen:
+            continue
+        seen.add(codes)
+        yield Case(
+            "fafacasa", layout,
+            scenario("fafacasa", id="fafacasa:routes", protocol_variant=f"model_{layout}"),
+            {code: command(int(code, 16)) for code in codes},
+        )
+
+
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
     from tests.bedtech_vectors import ROUTES, VECTORS
@@ -935,6 +953,67 @@ def richmat_early_cases() -> Iterator[Case]:
                     for name, code in commands.items() if code is not None
                 },
             )
+
+
+def richmat_page_app_cases() -> Iterator[Case]:
+    """Each different page of the eight download-page remotes, and its older codes alone."""
+    from custom_components.adjustable_bed.codec import richmat as codec
+    from custom_components.adjustable_bed.profiles.richmat_page_apps import APPS
+
+    frozen = json.loads(gzip.decompress((FIXTURES / "richmat_page_apps/keys.json.gz").read_bytes()))
+    light = bytes.fromhex("6e0e00037f")
+    seen = set()
+    for app in reversed(list(APPS)):
+        for layout in APPS[app].layouts:
+            # GVRM's keys follow its Head and Foot choice, and three locks are hidden or need a
+            # press the app never makes: test_richmat_page_apps presses those remotes.
+            keys = [key for key in frozen[app][layout]["keys"] if key[1] not in ("84", "D9")]
+            for sid, raw in (("", False), (":nordic", True)):
+                codes = {(key[2] or key[1]) if raw else key[1] for key in keys} | {
+                    key[3] for key in keys if key[0] == "long" and key[3] != "84"
+                }
+                rows = frozenset(codes - {""})
+                if layout in ("GVRM", "E3RM") or raw and not any(key[2] for key in keys) or (raw, rows) in seen:
+                    continue
+                seen.add((raw, rows))
+                yield Case(
+                    "richmat_page_apps", f"{app}:{layout}{sid}",
+                    scenario(
+                        "richmat_classic_apps:" + ("ilift:A3RM:nordic" if raw else "ilift:W0RM"),
+                        protocol_variant=app,
+                        entry_data={"product_type": layout, "ble_device_name": layout + "0001"},
+                    ),
+                    {code: codec.encode("nordic", int(code, 16)) if raw else codec.command(int(code, 16))
+                     for code in rows},
+                    before=(light,),
+                )
+
+
+def idealbed_1_cases() -> Iterator[Case]:
+    """The five models RM Bed Control 1.0 offers, on the shipped Idealbed app's pages."""
+    from custom_components.adjustable_bed.codec import richmat as codec
+
+    motors, presets = "24 25 26 27", "2B 2C 2E 2F 31 45 66"
+    more = "3C 46 48 4C 4E 58 5E 5F 61 63 64 69"
+    for model, codes in {
+        "3i": f"{motors} {presets}",
+        "4i": f"{motors} {presets} {more} 29 2A 2D 30",
+        "5i": f"{motors} {presets} {more} 29 2D 30",
+        "6i": f"{motors} {presets} {more} 3F 40",
+        "7i": f"{motors} {presets} {more} 3F 40 41 42",
+    }.items():
+        yield Case(
+            "idealbed_1", model,
+            scenario("richmat_idealbed:model_3i", protocol_variant=f"model_{model}", receiver_options={}),
+            {
+                **{code: codec.command(int(code, 16)) for code in (*codes.split(), "6E")},
+                # What it asks once connected.
+                **{x: bytes.fromhex(x) for x in (
+                    "6e02010071", "6e08010178", "6e0a000179", "6e1a000088", "5e1a000179",
+                    "6e2100008f", "6e22000090",
+                )},
+            },
+        )
 
 
 def richmat_remote_app_cases() -> Iterator[Case]:
@@ -2871,6 +2950,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     bedtech_cases,
     doctor_sleep_cases,
     rmbed_cases,
+    fafacasa_cases,
     homelink_cases,
     keeson_layout_app_cases,
     gmcontrol_cases,
@@ -2909,6 +2989,8 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     dream_relax_cases,
     avocado_2_cases,
     avocado_plus_cases,
+    richmat_page_app_cases,
+    idealbed_1_cases,
     richmat_remote_app_cases,
     richmat_brand_app_cases,
     dock_86_cases,

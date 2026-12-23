@@ -8742,6 +8742,9 @@
  "select:richmat_classic_program": {
   "card_section": "utility"
  },
+ "select:richmat_classic_side": {
+  "card_section": "utility"
+ },
  "select:richmat_easy_rest_timer": {
   "card_section": "utility"
  },

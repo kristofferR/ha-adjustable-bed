@@ -25,6 +25,7 @@ _AUTO = ("revive", "idealbed", "best_mattress", "blvd_home", "harmony")
 _CATALOG = ("mlily_supreme", "nisco")
 BED_TYPES = (
     "doctor_sleep",
+    "fafacasa",
     "posh_lavish",
     "rmbed",
     "rm_smart_bed",
@@ -881,6 +882,10 @@ def build(route: Route) -> Recipe | None:
         from . import _doctor_sleep
 
         return _doctor_sleep.build(route)
+    if route.bed_type == "fafacasa":
+        from . import _fafacasa
+
+        return _fafacasa.build(route)
     if route.bed_type in ("rmbed", "rm_smart_bed"):
         from . import _rmbed
 

@@ -134,8 +134,8 @@ CALENDAR_ALARMS: Final = StateKey[dict[int, dict[str, int]]]("ruf_richmat_calend
 CALENDAR_ALARM_COUNT: Final = StateKey[int]("ruf_richmat_calendar_alarm_count")
 
 
-def _mattress_alarm_key(side: str) -> StateKey[str]:
-    return StateKey[str](f"ruf_richmat_mattress_{side}_alarm")
+def _mattress_alarm_key(side: str) -> StateKey[str | None]:
+    return StateKey[str | None](f"ruf_richmat_mattress_{side}_alarm")
 
 
 def _mattress_setting_key(side: str, setting: str) -> StateKey[str | None]:

@@ -208,7 +208,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`flexx_motion_delete_alarm`](#flexx_motion_delete_alarm) | Flexx Motion: delete alarm | Delete a reported repeating alarm on a Flexx Motion bed. |
 | [`flexx_motion_enable_alarm`](#flexx_motion_enable_alarm) | Flexx Motion: enable alarm | Enable or disable a reported repeating alarm while preserving its other fields. |
 | [`homezone`](#homezone) | Home Zone Adjustable: settings | Refresh accessories or set light color, lamp timeout, aroma schedule or massage timer. |
-| [`innova_control`](#innova_control) | Innova Control: settings | Refresh accessories, set light, aroma or massage timer, or join/leave a receiver group. |
+| [`innova_control`](#innova_control) | Innova Control and Richmat's download-page apps: settings | Refresh accessories, set light, aroma or massage timer, or join/leave a receiver group. |
 | [`linak_move_sections`](#linak_move_sections) | Linak: move selected sections | Move selected sections of a Carpe Diem or Tempur Relax Control bed for a bounded duration. |
 | [`myside`](#myside) | My Side: alarms and sleep name | Manage Coaxing repeat alarms or query the Sleep linkage name. |
 | [`thrivesleep`](#thrivesleep) | Thrive Sleep: settings | Set RGB light color, query or delete alarms, or query snore settings on a Thrive Sleep bed. |
@@ -2301,12 +2301,14 @@ automations calling this service should account for the movement.
 
 <a id="innova_control"></a>
 `adjustable_bed.innova_control` accepts `device_id` and paired `side`, with
-`operation`: `query`, `rgb` (`rgb_color`), `lamp_timeout` (`seconds`, 0–300),
-`aroma` (`aroma_times`, startup 2/startup 3 minutes and pause 3 hours),
+`operation`: `query`, `rgb` (`rgb_color`), `lamp_timeout` (`seconds`, 0–300, or whole
+minutes up to 900 in OHKAWA), `aroma` (`aroma_times`, startup 2/startup 3 minutes and pause 3 hours),
 `massage_timer` (`progress`, exact slider position 0–5), `massage_popup`
 (`popup`, widget ID `15`, `30`, `45` or `toggle`), `join_group` (`group`, four
 printable ASCII characters, requires `confirmed: true`) or `leave_group` (requires `confirmed: true`). Grouping disconnects each receiver
 after writing. Physical timer durations and group synchronization are unverified.
+It also works for [Richmat's download-page apps](beds/richmat.md#richmat-download-page-apps);
+Dezzen, MIKA and OHKAWA have no groups.
 Use Set alarm for the selected layout’s preset/massage alarm combinations.
 
 ## Instant Comfort

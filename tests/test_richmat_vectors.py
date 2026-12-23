@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.beds.richmat_classic import protocol as cl
 from custom_components.adjustable_bed.beds.richmat_mh import controller as mh_bed
 from custom_components.adjustable_bed.beds.richmat_mh import protocol as mh
 from custom_components.adjustable_bed.beds.richmat_mh import thomas as thomas_bed
+from custom_components.adjustable_bed.beds.richmat_mh.app_catalog import catalog
 from custom_components.adjustable_bed.beds.ruf_richmat import controller as ruf_richmat
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles import lp_control, majestichome
@@ -30,6 +31,8 @@ from custom_components.adjustable_bed.profiles.bobpowerbase import WIRE as BOB_W
 from custom_components.adjustable_bed.profiles.okimiki import CATALOG as OKIMIKI_CATALOG
 from custom_components.adjustable_bed.profiles.okimiki import CONTROLS as OKIMIKI_CONTROLS
 from custom_components.adjustable_bed.profiles.okimiki import WIRE as OKIMIKI_WIRE
+from custom_components.adjustable_bed.profiles.richmat_page_apps import APPS as PAGE_APPS
+from custom_components.adjustable_bed.profiles.richmat_page_apps import FAN_TIMER_LAYOUTS
 from custom_components.adjustable_bed.profiles.richmat_remote_apps import APPS as REMOTE_APPS
 from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
     controls as remote_controls,
@@ -202,6 +205,19 @@ def _mh_census(app: str) -> set[str]:
                 if (model := thomas_bed.load_model(key)) is not None
                 for control in model.controls
             ),
+        }
+    if app == "fafacasa":
+        return {
+            frame.hex()
+            for frame in (
+                mh.stop_frame(), mh.TX_EXIT_ONE_MIN, mh.TX_ALARM, mh.TX_LED, mh.TX_AROMA,
+                mh.TX_MATTRESS, *mh.TX_ALARM_CANCEL,
+                *(
+                    mh.control_frame(control.code)
+                    for model in catalog(app).values()
+                    for control in model.controls
+                ),
+            )
         }
     queries = {*mh.INIT_VER0, *mh.INIT_VER1, mh.TX_VERSION, mh.TX_SPEECH, *mh.TX_ALARM_CANCEL}
     if app in {"nisco", "mlily_supreme"}:
@@ -496,6 +512,17 @@ def _census(key: str) -> set[str]:
             *(classic.massage_popup(choice) for choice in classic.MASSAGE_POPUP),
             *(classic.massage_timer(layout, progress)
               for layout in ("D1RM", "D9RM") for progress in range(6)),
+        )}
+    if (page_app := PAGE_APPS.get(key.removeprefix("richmat_classic_"))) is not None:
+        # Every page's keys are pressed in test_richmat_page_apps.
+        modes = (0, 1, 2) if "BTRM" in page_app.layouts else (0,)
+        return {frame.hex() for frame in (
+            classic.release("RAW"), *(classic.release("FRAMED", mode) for mode in modes),
+            classic.INITIALIZE, classic.ALARM_QUERY, classic.LAMP_QUERY, classic.AROMA_QUERY,
+            *classic.alarm(0, 0),
+            *(classic.massage_popup(choice) for choice in classic.MASSAGE_POPUP),
+            *(classic.massage_timer(layout, progress)
+              for layout in FAN_TIMER_LAYOUTS & set(page_app.layouts) for progress in (0, 2, 3, 5)),
         )}
     if key in ("richmat_classic_maxprime", "richmat_classic_dreamlab2"):
         return {frame.hex() for frame in (

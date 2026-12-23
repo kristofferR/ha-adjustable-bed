@@ -87,6 +87,9 @@ class HomeZoneReceive(ResourceReceiveState):
 class HomeZoneController(ResourceBedController):
     """App-specific startup, parser and utilities; shared resource gestures."""
 
+    # The longest light timer the app offers.
+    lamp_max_s = 300
+
     def __init__(
         self, coordinator: AdjustableBedCoordinator, *, device_name: str | None = None
     ) -> None:
@@ -127,7 +130,9 @@ class HomeZoneController(ResourceBedController):
         self._selection = Selection()
         timeout = state.get("lamp_timeout")
         self._preferences = (
-            {"lamp_timeout": timeout} if type(timeout) is int and 0 <= timeout <= 300 else {}
+            {"lamp_timeout": timeout}
+            if type(timeout) is int and 0 <= timeout <= self.lamp_max_s
+            else {}
         )
 
     def _publish(self) -> None:
@@ -147,9 +152,7 @@ class HomeZoneController(ResourceBedController):
             PREFERENCES(dict(self._preferences)),
             REJECTION(self._rejection),
             LAMP_TIMEOUT(self._lamp_timeout),
-            MASSAGE_TIMER_MINUTES(
-                next((m for m, stop in SLIDER_MINUTES.items() if stop == self._massage_timer), None)
-            ),
+            MASSAGE_TIMER_MINUTES(self._sent_timer_minutes),
             *(
                 _selection_key(k)(v)
                 for k, v in {
@@ -160,6 +163,11 @@ class HomeZoneController(ResourceBedController):
                 }.items()
             ),
         )
+
+    @property
+    def _sent_timer_minutes(self) -> int | None:
+        """The massage timer this connection last set."""
+        return next((m for m, stop in SLIDER_MINUTES.items() if stop == self._massage_timer), None)
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -201,9 +209,13 @@ class HomeZoneController(ResourceBedController):
     def on_disconnect(self) -> None:
         super().on_disconnect()
         self._receive = HomeZoneReceive()
+        self._forget_choices()
+        self._publish()
+
+    def _forget_choices(self) -> None:
+        """Drop the choices that end with the connection."""
         self._selection = Selection()
         self._mode = 0
-        self._publish()
 
     async def stop_all(self) -> None:
         self._worker.cancel()
@@ -294,8 +306,8 @@ class HomeZoneController(ResourceBedController):
             if request.when and (request.when.second or request.when.microsecond):
                 raise invalid("alarm_time_whole_minutes")
         elif op == "lamp_timeout":
-            if type(request.seconds) is not int or not 0 <= request.seconds <= 300:
-                raise invalid("value_out_of_range", min=0, max=300, step=1)
+            if type(request.seconds) is not int or not 0 <= request.seconds <= self.lamp_max_s:
+                raise invalid("value_out_of_range", min=0, max=self.lamp_max_s, step=1)
             if live and (self.settings_transport is None or not self._receive.light_capable):
                 raise invalid("homezone_light_unavailable")
         elif op == "aroma":
@@ -335,6 +347,9 @@ class HomeZoneController(ResourceBedController):
         elif op not in ("query", "cancel_alarm"):
             raise invalid("homezone_control")
 
+    def _lamp_frame(self, seconds: int) -> bytes:
+        return codec.light_timer(seconds >> 8, seconds)
+
     async def _set_lamp_timeout(self, seconds: int) -> None:
         with self._transaction() as session:
 
@@ -363,7 +378,7 @@ class HomeZoneController(ResourceBedController):
                 ),
                 delivered(remember),
             ):
-                await self.write_command(codec.light_timer(seconds >> 8, seconds))
+                await self.write_command(self._lamp_frame(seconds))
 
     async def execute_request(self, request: p.Request) -> None:
         self.validate_request(request)

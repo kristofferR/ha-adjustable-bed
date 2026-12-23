@@ -649,7 +649,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "smart_comfort_synergy": _PERCENT_FEEDBACK_SCOPED,
     **dict.fromkeys(RICHMAT_MH_BED_TYPES, _NO_ANGLES),
     # Each connection asks for the bed's version, features and angles for 3 to 7 seconds.
-    **dict.fromkeys(("rmbed", "rm_smart_bed"), _NO_ANGLES_SCOPED),
+    **dict.fromkeys(("rmbed", "rm_smart_bed", "fafacasa"), _NO_ANGLES_SCOPED),
     "richmat_thomas": replace(
         _NO_ANGLES_SCOPED, cancellation_only_stop=True, single_address_native_both=False,
     ),

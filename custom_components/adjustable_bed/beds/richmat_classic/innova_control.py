@@ -18,13 +18,14 @@ from ...const import CONF_RICHMAT_CLASSIC_THIRD_SERVICE
 from ...controller_state import StateKey
 from ...errors import invalid
 from ...profiles import innova_control as profile
+from ...profiles.richmat_resource_apps import AppProfile
 from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import BedController
 from ..cancellation import settled
 from ..entity_specs import ControllerNumberSpec, ControllerSelectSpec
 from .controller import BEFORE_SETTINGS_WRITE, RichmatClassicController
 from .homezone import HomeZoneController, HomeZoneReceive
-from .protocol import INITIALIZE, SETTINGS_SPACING_MS, STARTUP_MS, aroma, worker_interval
+from .protocol import INITIALIZE, SETTINGS_SPACING_MS, STARTUP_MS, Wire, aroma, worker_interval
 from .resource_protocol import Request
 from .transport import ROUTES, Transport, group_lane, select
 
@@ -51,23 +52,32 @@ class InnovaControlController(HomeZoneController):
     the active refresh and pending save before releasing the captured link.
     """
 
+    # Wait before the start-up frame.
+    startup_ms = STARTUP_MS
+
     def __init__(
-        self, coordinator: AdjustableBedCoordinator, *, device_name: str | None = None
+        self,
+        coordinator: AdjustableBedCoordinator,
+        *,
+        app: str = profile.APP,
+        app_profile: AppProfile = profile.PROFILE,
+        device_name: str | None = None,
     ) -> None:
         if (
             str(coordinator.entry.data.get("product_type", "")).strip().upper()
             in profile.EXCLUDED_LAYOUTS
         ):
             raise invalid("richmat_classic_control")
-        RichmatClassicController.__init__(
-            self, coordinator, app=profile.APP, device_name=device_name
-        )
-        self.app_profile = profile.PROFILE
+        RichmatClassicController.__init__(self, coordinator, app=app, device_name=device_name)
+        self.app_profile = app_profile
         self._receive = HomeZoneReceive()
         self._group_only = False
         self._preferences = {}
         self._deadline = None
         self._lamp_timeout = self._massage_timer = None
+
+    def _tick_ms(self, name: str | None, wire: Wire) -> int:
+        return worker_interval(name, wire, rise=True)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         client = self.client
@@ -93,7 +103,7 @@ class InnovaControlController(HomeZoneController):
             self._group_only = True
         self._worker.cancel()
         name = self._device_name or self._coordinator.entry.data.get("ble_device_name")
-        self._worker.set_interval(worker_interval(name, session.wire, rise=True))
+        self._worker.set_interval(self._tick_ms(name, session.wire))
         self._session, self._wire = session, session.wire
         self._receive = HomeZoneReceive()
         self._notifications_started = False
@@ -111,7 +121,7 @@ class InnovaControlController(HomeZoneController):
                 if self._group_only:
                     return
                 if session.wire == "FRAMED" and self._notifications_started:
-                    if not await self._wait(STARTUP_MS, self._coordinator.cancel_command):
+                    if not await self._wait(self.startup_ms, self._coordinator.cancel_command):
                         return
                     await self.write_command(INITIALIZE)
                 # Opening Settings becomes capability preparation in HA. No

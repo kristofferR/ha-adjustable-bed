@@ -90,6 +90,8 @@ from scripts.codec_docs import (
     _richmat_mh_apps,
     _richmat_brand_apps,
     _richmat_remote_apps,
+    _fafacasa,
+    _richmat_page_apps,
     _rmbed,
     _sleepfunction,
     _tss_remote,
@@ -157,6 +159,7 @@ _RICHMAT_NAMES = {
                 *("Revive Control", "Best Mattress", "Blvd Home", "HARMONY", "Posh+ Lavish", "Idealbed", "Thomas Cole Sleep"),
                 *("RUF Betten", "W.Silver", "AMERICANSTAR", "Bailey", "TX"),
                 *("Nisco", "MLILY Supreme", "Bed Tech", "DoctorSleep", "RMBed", "RMSmart Bed"),
+                "花花卡莎",
             ),
             strict=True,
         )
@@ -2101,6 +2104,8 @@ BLOCKS += _sleepfunction.BLOCKS
 
 BLOCKS += _bedtech_classic.BLOCKS
 BLOCKS += _rmbed.BLOCKS
+BLOCKS += _fafacasa.BLOCKS
+BLOCKS += _richmat_page_apps.BLOCKS
 BLOCKS += _dreamlab.BLOCKS
 BLOCKS += _tss_remote.BLOCKS
 BLOCKS += _richmat_early.BLOCKS

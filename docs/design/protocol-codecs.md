@@ -1115,6 +1115,21 @@ value. A malformed saved quad selector has codec proof only and no user control.
 See [Cosyworld Smart Control](../beds/octo.md#cosyworld-smart-control).
 
 
+## Richmat download-page apps
+
+[Richmat's eight download-page apps](../beds/richmat.md#richmat-download-page-apps)
+use the Richmat codec: it reproduces the frozen frames of all eight. They are
+builds of one program, and each later one has the pages of those before it. So
+`profiles/richmat_page_apps.py` lists what each build added and the few keys it
+draws differently, and the pages themselves come from the Innova Control and
+Milemont catalogs that already hold them. `profiles/richmat_drawn_names.py` names
+every key after its picture, because the remotes reuse codes. Another build is one
+more `APPS` row.
+
+[花花卡莎](../beds/richmat.md#fafacasa) takes MLILY Supreme's layout table with its own
+differences (`profiles/fafacasa.py`) and extends the RMBed controller, which has the
+same air mattress page.
+
 ## Early Richmat remote apps
 
 AppRMControl 18.2.5, Bailey's Bed Control 2.1.2, INNOVA 1.0.0, LP 2.0.0 and

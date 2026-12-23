@@ -6,6 +6,7 @@ from ...profiles.lp2 import scan_matches as lp2_matches
 from ...profiles.richmat import CLASSIC_TRANSPORTS
 from ...profiles.richmat_early import APPS as EARLY_APPS
 from ...profiles.richmat_early import layouts_for_name
+from ...profiles.richmat_page_apps import APPS as PAGE_APPS
 from ...profiles.richmat_resource_apps import APPS, scan_matches
 from .models import MODEL_CHOICES
 
@@ -27,6 +28,7 @@ def matching_apps(name: str | None, service_uuids: tuple[str, ...] = ()) -> tupl
             else homezone.scan_matches(name) if app == homezone.APP
             else lp2_matches(name) if app == "lp2"
             else scan_matches(name) if app in APPS
+            else PAGE_APPS[app].scan_matches(name) if app in PAGE_APPS
             else upper.startswith(_PREFIXES) or upper[:4] in layouts
         )
     )

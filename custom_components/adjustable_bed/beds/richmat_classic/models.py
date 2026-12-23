@@ -21,6 +21,7 @@ from ...profiles.jerome2 import EXCLUDED_LAYOUTS as JEROME_EXCLUDED
 from ...profiles.jerome2 import LAYOUTS as JEROME_LAYOUTS
 from ...profiles.lp2 import ALIASES as LP2_ALIASES
 from ...profiles.lp2 import LAYOUTS as LP2_LAYOUTS
+from ...profiles.richmat_page_apps import APPS as PAGE_APPS
 from ...profiles.richmat_resource_apps import ALIASES, APPS, LAYOUTS
 from ...profiles.sleepfunction import ALIASES as SLEEPFUNCTION_ALIASES
 from ...profiles.sleepfunction import LAYOUTS as SLEEPFUNCTION_LAYOUTS
@@ -538,3 +539,13 @@ MODEL_CHOICES[axisdrive.APP] = axisdrive.LAYOUTS
 MANUAL_ALIASES[axisdrive.APP] = axisdrive.MANUAL_ALIASES
 MANUAL_ALIASES[tss_remote.APP] = {k: v for k, v in tss_remote.ALIASES.items() if len(k) == 4}
 LAYOUT_PICKER_CHOICES[tss_remote.APP] = {f"{menu}:{layout}": layout for menu, layouts in tss_remote.NAVIGATION.items() for layout in layouts}
+
+for _app in PAGE_APPS.values():
+    MODEL_CHOICES[_app.key] = _app.layouts
+    MANUAL_ALIASES[_app.key] = {k: v for k, v in _app.aliases.items() if len(k) == 4}
+    LAYOUT_PICKER_CHOICES[_app.key] = {
+        f"{menu}:{layout}": layout
+        for menu, layouts in innova_control.NAVIGATION.items()
+        if set(layouts) <= set(_app.layouts)
+        for layout in layouts
+    }
