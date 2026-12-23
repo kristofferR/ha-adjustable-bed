@@ -270,7 +270,10 @@ class IfitController(Okin7ByteController):
         return True
 
     async def perform_action(self, action: Action, *, fresh: bool = False) -> None:
-        """Direct voice forwarding: first write at 250 ms, one toggle or three others."""
+        """Direct voice forwarding: first write at 250 ms, one toggle or three others.
+
+        ``fresh`` is Stop, whose first write does not wait for the voice timer.
+        """
         frame = IFIT.frame(action)
         link, epoch = self._live(), self._epoch
         cancel = asyncio.Event() if fresh else self._coordinator.cancel_command
@@ -283,11 +286,10 @@ class IfitController(Okin7ByteController):
             await self._frame(link, frame, cancel, epoch)
             return True
 
-        ticks = range(1, (1 if action == "light_toggle" else IFIT.voice_repeats) + 1)
         if fresh:
-            await attempt_all(partial(send, tick) for tick in ticks)
+            await attempt_all(partial(send, tick) for tick in range(IFIT.voice_repeats))
             return
-        for tick in ticks:
+        for tick in range(1, (1 if action == "light_toggle" else IFIT.voice_repeats) + 1):
             if not await send(tick):
                 return
 
