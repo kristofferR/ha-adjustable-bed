@@ -201,6 +201,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Smart Comfort | [Smart Comfort seats](beds/smart-comfort.md) |
 | Smart Zone Bed | [Smart Zone Bed](beds/smart-zone-bed.md) (2ZONE, iZONE, 6ZONE), [Smart Air Bed](beds/smart-zone-bed.md#smart-air-bed) (single and dual pumps) |
 | Smartbed | [SmartBed app](beds/smartbed.md) |
+| Sofasis | [Sofasis](beds/sofasis.md) sofa beds, recliners and bars |
 | Solace | [Solace](beds/ff_frame.md) |
 | Sono Quality | [Sono Quality](beds/ativita.md#sono-quality) |
 | Spirit | [Spirit Adaptix and Swiss Sense](beds/octo-star2.md#spirit-adaptix-and-swiss-sense) |
