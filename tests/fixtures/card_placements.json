@@ -7303,6 +7303,9 @@
  "select:bedsmart_side": {
   "card_section": "motors"
  },
+ "select:bevmarks_massage_mode": {
+  "card_section": "massage"
+ },
  "select:bryte_left_offset": {
   "card_section": "utility"
  },
@@ -8289,6 +8292,12 @@
  },
  "sensor:betterliving2_massage_wave": {
   "card_section": "hidden"
+ },
+ "sensor:bevmarks_foot_massage_level": {
+  "card_section": "massage"
+ },
+ "sensor:bevmarks_head_massage_level": {
+  "card_section": "massage"
  },
  "sensor:bf_cherish_alarm": {
   "card_section": "hidden"

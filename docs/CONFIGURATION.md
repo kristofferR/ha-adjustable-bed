@@ -452,6 +452,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | AVEK Ergo System | `avek` | 10 | 90 ms |
 | BANVILLE SMART CONTROL app | `banville` | 1 | 200 ms |
 | Bell’Arte app | `bell_arte` | 1 | 300 ms |
+| Bevmarks app | `bevmarks` | 5 | 200 ms |
 | BicoFlex (OKIN smart remote) | `bicoflex` | 4 | 90 ms |
 | BLE Adapter (MOTECK) | `moteck_tba3` | 1 | 80 ms |
 | Calma / 까르마 app | `calma` | 4 | 100 ms |
@@ -763,6 +764,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | BedTech | [The exact model, or **Older BedTech controls, without a model**](beds/richmat.md#bedtech). Existing entries keep the legacy controls until you choose a model. |
 | Bedtech Bed Control | Choose Bedtech Bed Control, then the layout matching the receiver or the layout selected in the app. Setup verifies the receiver's name and GATT routes. Refresh bed settings to enable RGB and timeout when the bed responds. See the [Bedtech Bed Control guide](beds/richmat.md#bedtech-bed-control). |
 | Bell’Arte | Choose the [Bell’Arte app](beds/ativita.md#bellarte) and Bluetooth address. The bed reports the available controls. |
+| Bevmarks | Choose **Bevmarks app**, then the S5-V1 or S5-V2 layout you pick in the app. Use **Reconfigure** to change it later. See [Bevmarks](beds/flexispot.md#bevmarks). |
 | Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one receiver. Enter the address from the stock app and choose its receiver service and motor layout. |
 | BF / Cherish | [The exact app](beds/keeson.md#bf-and-cherish); it sets the layout. |
 | Bryte Balance | [Existing local authorization input](beds/bryte.md#setup) for software 4.0 and later, registered mattress, development controls and environment. |

@@ -45,6 +45,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEVMARKS,
     BED_TYPE_BF,
     BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
@@ -438,6 +439,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_OKIN_REMOTE_BTS: SideProfile(
         "OKIN smart remote (DewertOkin)", frozenset({CONF_MOTOR_COUNT}), variant_owned=True,
     ),
+    BED_TYPE_BEVMARKS: SideProfile("Bevmarks", frozenset({CONF_HAS_MASSAGE})),
     BED_TYPE_GHOSTBED: SideProfile("GhostBed", frozenset({CONF_HAS_LIGHT})),
     BED_TYPE_FLEXISPOT: SideProfile("Flexispot", frozenset({CONF_HAS_LIGHT})),
     BED_TYPE_LINX: SideProfile("Linx", variant_owned=True),
