@@ -23677,7 +23677,7 @@
       "message": "The mattress did not report that calibration started. Restart the mattress and try again."
     },
     "smatic_confirm_recalibrate": {
-      "message": "Confirm the recalibration. It moves the mattress and resets both zones to firmness 1. You cannot change the firmness until it has finished."
+      "message": "Confirm the recalibration. It moves the mattress, and the firmness of both zones may change. You cannot change the firmness until it has finished."
     },
     "smartlife_receiver": {
       "message": "Check the mattress receiver and its Bluetooth connection. Wake the mattress, close the app and try again."

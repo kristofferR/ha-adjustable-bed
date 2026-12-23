@@ -253,13 +253,21 @@ async def test_a_silent_mattress_reports_a_problem_and_stays_blocked():
         bed.owner.resume_disconnect_timer.assert_called_once()
 
 
-@pytest.mark.parametrize(("error", "blocked"), [(BleakError, False), (TimeoutError, True)])
-async def test_only_a_refused_recalibration_leaves_firmness_free(error, blocked):
+@pytest.mark.parametrize("error", [BleakError, TimeoutError])
+async def test_a_failed_recalibration_blocks_until_the_link_ends_and_keeps_the_levels(error):
     bed = await connected()
-    bed.client.write_gatt_char.side_effect = error("write")
+    await bed.number(SHOULDER).async_set_native_value(20)
+    bed.client.write_gatt_char.side_effect = error("NoReply")
     with pytest.raises(error):
         await bed.button(RECALIBRATE_BUTTON).async_press_confirmed(True)
-    assert bed.flag(CALIBRATING).is_on is blocked
+    # It may have arrived all the same.
+    with pytest.raises(ServiceValidationError) as busy:
+        await bed.number(HIP).async_set_native_value(5)
+    assert busy.value.translation_key == "smatic_calibrating"
+    bed.lose_link()
+    await link(bed, "01011300020f00")
+    await bed.number(HIP).async_set_native_value(5)
+    assert bed.writes == [(CHANNEL, "01011300020400")]
 
 
 async def test_only_an_s_matic_receiver_is_accepted():

@@ -265,22 +265,18 @@ class SmaticController(MattressController):
             raise invalid("smatic_calibrating")
 
         def submitted() -> None:
-            # Set before the write, so a report that arrives during it counts.
+            # Set before the write, so a report that arrives during it counts. A failed
+            # write may still have arrived, so only its end or a lost link lifts this.
             link.heard.clear()
             link.last = None
             link.calibrating = True
-            self._sent = None
-            self._coordinator.save_app_state(self)
             self.forward_controller_state_updates(CALIBRATING(True))
 
-        try:
-            await self._write(link, wire.RECALIBRATE, on_submit=submitted)
-        except BleakError:
-            # Refused. After a timeout it may still have arrived, so that stays blocked.
-            if not link.heard.is_set():
-                link.calibrating = False
-                self.forward_controller_state_updates(CALIBRATING(False))
-            raise
+        def written() -> None:
+            self._sent = None
+            self._coordinator.save_app_state(self)
+
+        await self._write(link, wire.RECALIBRATE, on_submit=submitted, on_write=written)
         try:
             async with asyncio.timeout(app.CALIBRATION_REPLY):
                 await cancellable(link.heard.wait(), self._coordinator.cancel_command)
