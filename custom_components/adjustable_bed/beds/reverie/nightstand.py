@@ -1104,7 +1104,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
 
     def _require_third_motor(self, motor: str) -> None:
         if motor != self.model.third_motor:
-            raise ValueError(f"Model {self.model_id} has no {motor} actuator")
+            raise NotImplementedError(f"Model {self.model_id} has no {motor} motor")
 
     async def move_lumbar_up(self) -> None:
         await self._move_third_motor("lumbar", ReverieNightstandCommands.MOTOR_UP)

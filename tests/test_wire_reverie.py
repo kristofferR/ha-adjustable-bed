@@ -302,7 +302,9 @@ def test_pairlink_attributes_same_tick_positions_to_each_axis(instant: int) -> N
     for (source, frame), key in zip(
         reports, ("back_position", "legs_position", "lumbar_position"), strict=True
     ):
-        assert [trace.device[source - 1][0], source, "state", key, frame[-1]] in trace.published
+        # The bed counts lumbar down from 100.
+        shown = 100 - frame[-1] if key == "lumbar_position" else frame[-1]
+        assert [trace.device[source - 1][0], source, "state", key, shown] in trace.published
     for probe in ("neck_up", "preset_tv", "massage_toggle"):
         row = case["commands"][probe]
         assert row["status"] == "unsupported" and row["intended"] and not row.get("inputs")
