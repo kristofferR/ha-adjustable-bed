@@ -211,7 +211,7 @@ class BedgearProfile:
         if self.panel in ("PanelA", "PanelEight", "PanelFour", "PanelThree", "WR1140"):
             return (("flat", "O"), ("anti_snore", "R"), ("tv", "S"), ("zero_g", "T"))
         if self.panel == "PanelE":
-            return (("anti_snore", "R"),)
+            return (("flat", "O"), ("anti_snore", "R"))
         if self.panel == "PanelSixZG":
             return (("zero_g", "T"),)
         return (("flat", "O"),)
@@ -240,7 +240,13 @@ class BedgearProfile:
             "PanelZero",
         )
         controls.extend(
-            Control("preset_" + key, letter, "fallback" if fallback else "none")
+            # PanelE's Flat is the plain button of the panels above, its
+            # Anti-snore has a release handler of its own that sends nothing.
+            Control(
+                "preset_" + key,
+                letter,
+                "fallback" if fallback or (self.panel == "PanelE" and key == "flat") else "none",
+            )
             for key, letter in self.presets
         )
         controls.extend(

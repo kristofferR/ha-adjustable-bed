@@ -367,6 +367,14 @@ async def test_m_wrapping_and_suppressed_query_through_real_service(runtime, clo
     assert writes(co)[3:] == [b"$#$KR\r"] * 2 + [b"$#$bR\r"] * 5
 
 
+async def test_remote_e_has_the_flat_button_its_app_draws_as_a_constant(runtime, clock):
+    _, co = runtime
+    bed = await install(co, name("E1"))
+    assert bed.supports_preset_flat
+    await co.async_execute_controller_command(lambda c: c.preset_flat())
+    assert set(writes(co)) == {b"$O"}
+
+
 async def test_short_up_fallback_and_zero_q_asymmetry(runtime, clock):
     hass, co = runtime
     from custom_components.adjustable_bed.button import ControllerActionButton

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+# The report missed the Flat and Zero G buttons of Five, Six, SixZG and E: the app
+# builds them as constants (``ImageButton`` with ``$O`` or ``$T`` in the object pool).
 EVIDENCE = "A439 clean-room report, 2026-12-23"
 
 
@@ -59,13 +61,13 @@ PANELS = (
     Panel("30", "0", "Three", "head=KL foot=MN", "", "ORSTUV", "ZaA"),
     Panel("65", "0", "Three", "head=KL lumbar=PQ foot=MN", "", "ORSTUV", "ZaA"),
     Panel("75", "0", "Three", "neck=PQ head=KL lumbar=pq foot=MN", "", "ORSTUV", "ZaA"),
-    Panel("50", "0", "Five", "head=KL", "", "", ""),
-    Panel("60", "0", "Six", "head=KL foot=MN", "", "", ""),
+    Panel("50", "0", "Five", "head=KL", "O", "", ""),
+    Panel("60", "0", "Six", "head=KL foot=MN", "O", "", ""),
     Panel("70", "0", "Seven", "head=KL foot=MN", "O", "UV", "ZaACDB"),
     Panel("80", "0", "Eight", "head=KL foot=MN", "ORST", "UV", "ZaA"),
     Panel("90", "0", "Nine", "head=KL foot=MN", "", "O", ""),
-    Panel("D0", "0", "SixZG", "head=KL foot=MN", "", "", ""),
-    Panel("E0", "0", "E", "head=KL", "", "R", "WA"),
+    Panel("D0", "0", "SixZG", "head=KL foot=MN", "T", "", ""),
+    Panel("E0", "0", "E", "head=KL", "O", "R", "WA"),
 )
 # fmt: on
 
