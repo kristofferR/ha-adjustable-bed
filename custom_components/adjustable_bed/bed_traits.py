@@ -69,6 +69,7 @@ from .const import (
     BED_TYPE_DANDY_HOME,
     BED_TYPE_DAUPHIN,
     BED_TYPE_DEWERT_SMART_REMOTE,
+    BED_TYPE_DIAMOND_MATTRESS,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAM_RELAX,
@@ -728,6 +729,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
     ),
     BED_TYPE_BEVMARKS: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
+    BED_TYPE_DIAMOND_MATTRESS: replace(
+        _NO_ANGLES, cancellation_only_stop=True, single_address_native_both=False,
+    ),
     BED_TYPE_GHOSTBED: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
     BED_TYPE_FLEXISPOT: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
     BED_TYPE_JALON_BED: _NO_ANGLES_SCOPED,

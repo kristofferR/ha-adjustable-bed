@@ -101,6 +101,7 @@ from .const import (
     BED_TYPE_DANDY_HOME,
     BED_TYPE_DAUPHIN,
     BED_TYPE_DEWERT_SMART_REMOTE,
+    BED_TYPE_DIAMOND_MATTRESS,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAM_RELAX,
@@ -567,6 +568,8 @@ from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.comfort_enhancement3 import CHOICES_WITH_CODE, REMOTE_CODE, REMOTES
 from .profiles.comfort_enhancement3 import resolve as resolve_apex
 from .profiles.cosyworld import PROFILE as COSYWORLD_PROFILE
+from .profiles.diamond_mattress import AF_DM05
+from .profiles.diamond_mattress import LAYOUTS as DIAMOND_MATTRESS_LAYOUTS
 from .profiles.dreamsense import CHOICES as DREAMSENSE_CHOICES
 from .profiles.dreamsense import PROFILES as DREAMSENSE_PROFILES
 from .profiles.flexx_link import CHOICES as FLEXX_LINK_CHOICES
@@ -7704,6 +7707,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=lambda data: {} if data.get(CONF_PRODUCT_TYPE) in _bevmarks_layouts(data) else {CONF_PRODUCT_TYPE: "invalid_product_type"},
         derive=_bevmarks_settings, title=lambda _data: "Bevmarks",
         imports=("profiles.bevmarks",),
+    ),
+    BED_TYPE_DIAMOND_MATTRESS: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 150},
+        questions=(Question(CONF_PRODUCT_TYPE, DIAMOND_MATTRESS_LAYOUTS, REQUIRED),),
+        validate=lambda data: {} if data.get(CONF_PRODUCT_TYPE) in DIAMOND_MATTRESS_LAYOUTS else {CONF_PRODUCT_TYPE: "invalid_product_type"},
+        derive=lambda data: {CONF_HAS_MASSAGE: data.get(CONF_PRODUCT_TYPE) == AF_DM05},
+        title=lambda _data: "Diamond Mattress",
     ),
     BED_TYPE_GHOSTBED: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,

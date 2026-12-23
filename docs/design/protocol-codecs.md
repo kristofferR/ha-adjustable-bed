@@ -1062,6 +1062,15 @@ newer apps' profiles: those always frame, hold at other intervals and find the
 service by UUID. See
 [Early Richmat remote apps](../beds/richmat.md#early-richmat-remote-apps).
 
+## Diamond Mattress
+
+Diamond Mattress 17 needs no codec: the Richmat command encoder reproduces all 17
+of its frames. It is a profile of its own (`profiles/diamond_mattress.py`) because
+no other Richmat or L&P choice for a `QRRM` receiver gives its controls. Those
+with TV, Lounge and a light send a stop on release. Those that only end the refresh
+lack Lounge or the light, and repeat at another interval. See
+[Diamond Mattress](../beds/richmat.md#diamond-mattress).
+
 ## TSS Remote
 
 TSS Remote 1.0.4 uses the unchanged Richmat raw-command, additive function,
