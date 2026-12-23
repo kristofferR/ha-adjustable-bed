@@ -456,6 +456,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | AVEK Ergo System | `avek` | 10 | 90 ms |
 | BANVILLE SMART CONTROL app | `banville` | 1 | 200 ms |
 | Bell’Arte app | `bell_arte` | 1 | 300 ms |
+| Bevmarks app | `bevmarks` | 5 | 200 ms |
 | BicoFlex (OKIN smart remote) | `bicoflex` | 4 | 90 ms |
 | BLE Adapter (MOTECK) | `moteck_tba3` | 1 | 80 ms |
 | Calma / 까르마 app | `calma` | 4 | 100 ms |
@@ -469,6 +470,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Customatic Remedy app (Rize Remedy) | `customatic_remedy` | 8 | 120 ms |
 | DANDY HOME app | `dandy_home` | 1 | 300 ms |
 | DAUPHIN SMART CONTROL app (FJORA) | `dauphin` | 1 | 200 ms |
+| Dream Motion app (version 2) | `dream_motion` | 1 | 100 ms |
 | Dreamotion Smart (DreamMotion Pro app) | `dreamotion_smart` | 4 | 300 ms |
 | Duroflex Wave app | `duroflex_wave` | 1 | 100 ms |
 | Easy Rest app (OKIN) | `easy_rest` | 2 | 100 ms |
@@ -768,6 +770,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | BedTech | [The exact model, or **Older BedTech controls, without a model**](beds/richmat.md#bedtech). Existing entries keep the legacy controls until you choose a model. |
 | Bedtech Bed Control | Choose Bedtech Bed Control, then the layout matching the receiver or the layout selected in the app. Setup verifies the receiver's name and GATT routes. Refresh bed settings to enable RGB and timeout when the bed responds. See the [Bedtech Bed Control guide](beds/richmat.md#bedtech-bed-control). |
 | Bell’Arte | Choose the [Bell’Arte app](beds/ativita.md#bellarte) and Bluetooth address. The bed reports the available controls. |
+| Bevmarks | Choose **Bevmarks app**, then the S5-V1 or S5-V2 layout you pick in the app. Use **Reconfigure** to change it later. See [Bevmarks](beds/flexispot.md#bevmarks). |
 | Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one receiver. Enter the address from the stock app and choose its receiver service and motor layout. |
 | BF / Cherish | [The exact app](beds/keeson.md#bf-and-cherish); it sets the layout. |
 | Bryte Balance | [Existing local authorization input](beds/bryte.md#setup) for software 4.0 and later, registered mattress, development controls and environment. |
@@ -784,6 +787,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Customatic / Jordan's | One question per brand: [Clarity / Jerome's / Remedy](beds/okin-nframe.md#customatic-family), [Independence](beds/okin-nframe.md#independence-customatic-demo) or [Z-Series](beds/okin-nframe.md#customatic-z-series) with its model; [Serenity](beds/okin-nframe.md#jordans-serenity), [Tranquil](beds/okin-nframe.md#jordans-tranquil) or [Restful](beds/okin-nframe.md#jordans-restful). Change an existing bed's app with **Reconfigure**. |
 | DoctorSleep | [Choose the model code](beds/richmat.md#doctorsleep) or use Automatic for a named receiver. QRRM and Cool Touch need a model. Use the unsaved layout for a receiver without a saved number. |
 | Dorsal app / Roomi | Choose CPRN, CORN, a saved Dorsal project, or Roomi controls. Enter the exact case-sensitive code for a saved project. Roomi needs a receiver with QRRM in its Bluetooth name and accepts an optional saved code. See the [Dorsal guide](beds/richmat.md#dorsal--roomi). |
+| Dream Motion (version 2) | [Choose the motor layout you picked in the app](beds/jiecang.md#dream-motion-2), then whether the bed has massage and a light. |
 | Dunlopillo | Choose **Dunlopillo app** and select the bed's receiver. Home Assistant uses the app's [two-motor offline layout](beds/furnimove.md#dunlopillo-offline-controls). |
 | Easy Rest (Richmat) | Choose **Easy Rest app · Richmat**, then confirm A8RM, A0RM or A1RM. Setup checks the complete Bluetooth name and the current connection's GATT roles. See the [Richmat Easy Rest guide](beds/richmat.md#richmat-easy-rest). |
 | ENSO Sleep Control (Enso 2) | Choose the layout shown in the app. The Bluetooth name suggests a layout when it has a recognized prefix. For a generic name, Cool Touch or 209A05, choose the app’s manual layout code. Enable **Property-based Bluetooth receiver** only for receivers that use the third-service fallback. See the [Enso 2 profile](beds/richmat.md#enso-sleep-control). |

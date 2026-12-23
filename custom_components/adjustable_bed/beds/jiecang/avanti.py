@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from ...codec import jiecang as codec
@@ -15,11 +14,8 @@ from ...profiles.jiecang import (
     AVANTI_MOTION,
     AVANTI_PICKER_DELAY_MS,
     AVANTI_RESUME,
-    AVANTI_TOGGLE,
-    MOTION_LIGHT_DEFAULT,
     QUERY_LIGHT,
     AvantiModel,
-    Tap,
     wake_schedule,
 )
 from ...state_keys import (
@@ -30,7 +26,7 @@ from ...state_keys import (
     UNDER_BED_LIGHTS_RGB,
 )
 from ..entity_specs import ControllerButtonSpec
-from .motion_app import MotionAppController, select_last_receiver, snap_timer
+from .motion_app import ToggleLightController, select_last_receiver, snap_timer
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -46,7 +42,7 @@ def select_avanti_receiver(client: BleakClient, address: str) -> Receiver:
     )
 
 
-class AvantiController(MotionAppController):
+class AvantiController(ToggleLightController):
     app_profile = AVANTI_MOTION
     address_error = "avanti_address"
     gatt_error = "avanti_gatt"
@@ -65,14 +61,6 @@ class AvantiController(MotionAppController):
     def _reset_reports(self) -> None:
         super()._reset_reports()
         self._picker_suppressed = False
-
-    def _massage_tap(self, *, divided: bool) -> Tap:
-        return Tap()
-
-    async def massage_mode_step(self) -> None:
-        if not self.supports_massage:
-            raise self.not_supported("massage")
-        await self.write_command(codec.massage_mode(bilateral=self._divided))
 
     @property
     def supports_wake_routine(self) -> bool:
@@ -139,49 +127,9 @@ class AvantiController(MotionAppController):
     def supports_light_color_control(self) -> bool:
         return self.supports_lights and self._color_visible
 
-    async def _set_light_power(self, on: bool | None) -> None:
+    async def _write_picker(self, rgb: codec.RGBState, *, repeats: int = 0) -> None:
         session = self._live()
-        if not self.supports_lights:
-            raise self.not_supported("changing the under-bed light")
-        cancel = self._coordinator.cancel_command
-        if self._light_on is None:
-            # Recover a partial power sequence on the next request, never after STOP.
-            known = await self.await_report(
-                lambda: self._light_on is not None or not self._current(session),
-                lambda: self._write(session, QUERY_LIGHT, cancel, command_frame=False),
-            )
-            if cancel.is_set():
-                note_frame_skipped()
-                return
-            if not self._current(session):
-                raise BedNotConnectedError()
-            if not known:
-                raise invalid("neomotion_light_state")
-        if on is not None and on == self._light_on:
-            return
-        state = replace(self._rgb or MOTION_LIGHT_DEFAULT, on=not self._light_on)
-        delay, toggle = AVANTI_TOGGLE
-        loop = asyncio.get_running_loop()
-        start = loop.time()
-
-        def invalidate_power() -> None:
-            self._light_on = None
-            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
-
-        assumed = False
-        with self.sent_state(UNDER_BED_LIGHTS_ON(state.on), is_current=lambda: assumed):
-            if not await self._write(session, self._rgb_frame(state), cancel, on_submit=invalidate_power):
-                return
-            if await self._pause(delay - (loop.time() - start) * 1000, cancel):
-                note_frame_skipped()
-                return
-            if await self._write(session, toggle, cancel) and self._current(session) and self._light_on is None:
-                self._light_on = state.on
-                assumed = True
-
-    async def _write_picker(self, rgb: codec.RGBState, *, repeat: bool = False) -> None:
-        session = self._live()
-        if repeat and await self._pause(AVANTI_PICKER_DELAY_MS, self._coordinator.cancel_command):
+        if repeats and await self._pause(AVANTI_PICKER_DELAY_MS, self._coordinator.cancel_command):
             note_frame_skipped()
             return
         if not self._current(session) or not self.supports_light_color_control:

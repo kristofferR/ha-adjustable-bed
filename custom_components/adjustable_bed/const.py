@@ -188,7 +188,7 @@ CONF_BEYOSA_CONFIRMED_ADDRESS: Final = "beyosa_confirmed_address"
 CONF_BEYOSA_RECEIVER: Final = "beyosa_receiver"
 JIECANG_APP_PROFILES: Final = {
     "dreamask": "ERGOBALANCE (Dreamask)",
-    "dreamotion": "Dream Motion",
+    "dreamotion": "Dream Motion (version 1)",
     "dreamhd": "Dream Motion HD",
     "comfort_motion": "Comfort Motion",
 }
@@ -590,6 +590,7 @@ BED_TYPE_AVANTI_MOTION: Final = "avanti_motion"
 BED_TYPE_NEOMOTION: Final = "neomotion"
 BED_TYPE_VITAPUR_RISEPRO: Final = "vitapur_risepro"
 BED_TYPE_SMART_BED_LEA: Final = "smart_bed_lea"
+BED_TYPE_DREAM_MOTION: Final = "dream_motion"
 # Apps on one verified Jiecang receiver: their module in beds/jiecang, which is
 # also the prefix of their receiver errors.
 JIECANG_MOTION_APPS: Final = {
@@ -597,6 +598,7 @@ JIECANG_MOTION_APPS: Final = {
     BED_TYPE_NEOMOTION: "neomotion",
     BED_TYPE_VITAPUR_RISEPRO: "vitapur",
     BED_TYPE_SMART_BED_LEA: "lea",
+    BED_TYPE_DREAM_MOTION: "dream_motion",
 }
 BED_TYPE_DUROFLEX_WAVE: Final = "duroflex_wave"
 BED_TYPE_ALYA: Final = "alya"
@@ -802,6 +804,7 @@ CONF_HASTENS_RECEIVER_ADDRESS: Final = "hastens_receiver_address"
 BED_TYPE_LANGJUE: Final = "langjue"
 BED_TYPE_LINX: Final = "linx"
 BED_TYPE_TALY: Final = "taly"
+BED_TYPE_BEVMARKS: Final = "bevmarks"
 BED_TYPE_GHOSTBED: Final = "ghostbed"
 BED_TYPE_FLEXISPOT: Final = "flexispot"
 BED_TYPE_COMFORT_ENHANCEMENTS: Final = "comfort_enhancements"
@@ -1331,6 +1334,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_LANGJUE,
     BED_TYPE_LINX,
     BED_TYPE_TALY,
+    BED_TYPE_BEVMARKS,
     BED_TYPE_GHOSTBED,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_SYMPHONY_SLEEP,
@@ -1396,6 +1400,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AVANTI_MOTION,
     BED_TYPE_VITAPUR_RISEPRO,
     BED_TYPE_SMART_BED_LEA,
+    BED_TYPE_DREAM_MOTION,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_RICHMAT,
     BED_TYPE_SOLACE,
@@ -3782,6 +3787,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_SEALY_SMART_LIFE: (2, 400),
     BED_TYPE_VISPRING: (2, 90),
     BED_TYPE_LANGJUE: (2, 500),  # HA tap at the app's refresh rate.
+    BED_TYPE_BEVMARKS: (5, 200),  # Finite HA tap; the app refreshes every 200 ms.
     BED_TYPE_GHOSTBED: (5, 200),
     BED_TYPE_GMMOTORS_302: (10, 100),
     BED_TYPE_FLEXISPOT: (5, 200),
@@ -3865,6 +3871,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_NEOMOTION: (1, 100),
     BED_TYPE_VITAPUR_RISEPRO: (1, 100),
     BED_TYPE_SMART_BED_LEA: (1, 200),
+    BED_TYPE_DREAM_MOTION: (1, 100),
     BED_TYPE_DUROFLEX_WAVE: (1, 100),
     BED_TYPE_PROGRESSIVE_SLEEP: (4, 200),
     BED_TYPE_DREAMOTION_SMART: (4, 300),  # Bounded HA press; app refreshes every 300 ms.
