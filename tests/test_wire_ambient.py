@@ -97,8 +97,13 @@ def test_timer_requires_the_correct_power_transition_and_delayed_confirmation() 
     write(_HEAT, 7_207_300)
     bed.respond("disconnect", "-", b"", 7_207_500, notify)
     bed.respond("subscribe", _NOTIFY, b"", 7_208_000, notify)
-    with pytest.raises(ValueError, match="power transition"):
+    # The new link has to report the heat before the timer it still needs.
+    with pytest.raises(ValueError, match="confirmed heat"):
         write(_TWELVE_HOURS, 7_210_300)
+    write(_HEAT, 7_210_400)
+    write(_TWELVE_HOURS, 7_213_400)
+    write(_HEAT, 7_213_400 + 43_200_000)
+    assert replies[-1] == _COLD
 
 
 @pytest.mark.parametrize(
@@ -341,7 +346,9 @@ async def test_old_fixed_or_mismatched_heat_never_confirms(
 
     def altered(bed: AmbientBed, data: bytes, now_ms: int, notify: Notify) -> None:
         def reply(char: str, frame: bytes) -> None:
-            if data.hex() == _HEAT and (replacement == _COLD or frame.hex() == _HOT):
+            # Only settled levels are misread, so a later change is still confirmed for real.
+            hot = frame.hex() == _HOT and bed.pending_heat is None
+            if data.hex() == _HEAT and (replacement == _COLD or hot):
                 frame = bytes.fromhex(replacement)
             notify(char, frame)
 

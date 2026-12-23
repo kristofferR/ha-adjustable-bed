@@ -3,18 +3,26 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Final, cast
 
 from bleak.exc import BleakError
+from homeassistant.exceptions import HomeAssistantError
 
+from ...app_session import app_session
 from ...card import CARD_CLIMATE, CARD_MASSAGE, CARD_PRESETS, CARD_UTILITY, CardPlacement
 from ...codec import ambient as p1
 from ...codec import ambient_climate as p2
 from ...codec.ambient import Coordinates, MassageZone, Side
-from ...command_scheduler import current_command_context, note_frame_skipped
+from ...command_scheduler import (
+    CommandKind,
+    copy_context_without_command,
+    current_command_context,
+    note_frame_skipped,
+)
 from ...errors import BedNotConnectedError, failed, invalid
 from ...profiles import ambient as app
 from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB, StateKey
@@ -35,6 +43,8 @@ if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
     from ...coordinator import AdjustableBedCoordinator
+
+_LOGGER = logging.getLogger(__name__)
 
 _POWER_SUPPLY: Final = StateKey[str | None]("ambient_power_supply")
 _FIRMWARE: Final = StateKey[str | None]("ambient_firmware")
@@ -77,6 +87,41 @@ class _Link:
     next_write: float = 0
 
 
+@dataclass(slots=True)
+class _HeatTimer:
+    """Heat the pad may have on without a shut-off timer. It outlives a connection."""
+
+    # Levels sent without their timer yet, and the hours each needs.
+    owed: dict[p2.Zones, int] = field(default_factory=dict)
+    # The levels before them, which had their timer or were off.
+    covered: p2.Zones | None = None
+    submitted_at: float = 0
+    task: asyncio.Task[None] | None = None
+
+    def due(self, zones: p2.Zones) -> int | None:
+        """The hours these reported levels still need, or None if they need no timer."""
+        if zones in self.owed:
+            return self.owed[zones]
+        if not self.owed or zones == self.covered:
+            return None
+        return app.heat_timer_hours(zones)
+
+    def submit(self, previous: p2.Zones, requested: p2.Zones, hours: int | None) -> None:
+        """Note a change as it is sent: the pad can have taken it even if the write fails.
+
+        An earlier change stays owed: the pad may still report the levels from before it.
+        """
+        if not self.owed:
+            self.covered = previous
+        self.submitted_at = asyncio.get_running_loop().time()
+        if hours is not None and any(requested):
+            self.owed[requested] = hours
+
+    def settle(self) -> None:
+        self.owed.clear()
+        self.covered = None
+
+
 def _integer(value: float, maximum: int) -> int:
     if not 0 <= value <= maximum or value != int(value):
         raise invalid("value_out_of_range", min=0, max=maximum, step=1)
@@ -93,6 +138,9 @@ class AmbientController(BedController):
         self.split = layout == app.SPLIT
         self._link: _Link | None = None
         self._send_lock = asyncio.Lock()
+        self._heat_timer = app_session(
+            coordinator.hass, coordinator.address, ("ambient_heat_timer",), _HeatTimer
+        )
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -221,6 +269,7 @@ class AmbientController(BedController):
     async def async_after_connect(self, session: ControllerSession) -> None:
         if session.is_current():
             await self.refresh_state(startup=True)
+            self._finish_heat_timer()
 
     async def _write(
         self,
@@ -230,6 +279,8 @@ class AmbientController(BedController):
         query: bool = False,
         startup: bool = False,
         deadline: float | None = None,
+        on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
     ) -> None:
         # Leave the cancellation gate and characteristic identity checks at the
         # actual send boundary, including when pacing delayed an admitted action.
@@ -272,6 +323,9 @@ class AmbientController(BedController):
                     command_factory=None if isinstance(frame, bytes) else frame,
                     track_command_write=not query,
                     settle_write=True,
+                    write_timeout=app.WRITE_TIMEOUT,
+                    on_submit=on_submit,
+                    on_write=on_write,
                 )
             except ConnectionError as err:
                 if not self._current(link):
@@ -551,9 +605,25 @@ class AmbientController(BedController):
             accepted = current
             if timer_hours is None:
                 timer_to_send = app.heat_transition_timer(current.zones, expected)
+                if timer_to_send is None and any(expected):
+                    timer_to_send = self._heat_timer.due(current.zones)
             return p2.heat(expected)
 
-        await self._write(link, target)
+        def submitted() -> None:
+            assert expected is not None and accepted is not None
+            self._heat_timer.submit(accepted.zones, expected, timer_to_send)
+
+        try:
+            await self._write(link, target, on_submit=submitted)
+            await self._confirm_heat(link, expected, accepted, timer_to_send)
+        finally:
+            self._finish_heat_timer()
+
+    async def _confirm_heat(
+        self, link: _Link, expected: p2.Zones | None, accepted: p2.Heat | None, hours: int | None
+    ) -> None:
+        """Wait for a report of these levels after ``accepted``, then start the shut-off timer."""
+        loop = asyncio.get_running_loop()
 
         def confirmation() -> p2.Heat | None:
             sample = link.heat
@@ -576,7 +646,12 @@ class AmbientController(BedController):
                         raise TimeoutError
         except TimeoutError as err:
             raise failed("ambient_heat_unconfirmed") from err
-        if (hours := timer_to_send) is not None:
+        if hours is None:
+            # Off, or covered by the timer that already runs. The levels from before the
+            # change prove nothing: an earlier one can still be on its way to the pad.
+            if accepted is not None and expected != accepted.zones:
+                self._heat_timer.settle()
+        else:
             try:
                 await cancellable(asyncio.sleep(app.HEAT_TIMER_DELAY), self._coordinator.cancel_command)
             except asyncio.CancelledError:
@@ -588,7 +663,68 @@ class AmbientController(BedController):
                     raise failed("ambient_heat_unconfirmed")
                 return p2.heat_timer(hours)
 
-            await self._write(link, timer)
+            await self._write(link, timer, on_write=self._heat_timer.settle)
+
+    def _finish_heat_timer(self) -> None:
+        """Start the shut-off timer later if something ended a heat change before it.
+
+        The bed has no other limit that we know of, so the heat could stay on.
+        """
+        pending, coordinator = self._heat_timer, self._coordinator
+        if not pending.owed or pending.task is not None and not pending.task.done():
+            return
+
+        async def start(controller: BedController) -> None:
+            await require_controller(controller, AmbientController)._start_owed_heat_timer()
+
+        async def finish() -> None:
+            try:
+                for delay in app.HEAT_TIMER_RETRIES_S:
+                    await asyncio.sleep(delay)
+                    if not pending.owed:
+                        return
+                    try:
+                        await coordinator.async_execute_controller_command(
+                            start, cancel_running=False, kind=CommandKind.SAFETY,
+                            admit_if=lambda: bool(pending.owed),
+                        )
+                    except (HomeAssistantError, BleakError, OSError, TimeoutError) as err:
+                        _LOGGER.debug("Ambient's heat timer could not be started: %s", err)
+                    if not pending.owed:
+                        return
+            finally:
+                # Also when Home Assistant unloads the bed before it could.
+                if pending.owed:
+                    _LOGGER.warning(
+                        "%s may be heating without its shut-off timer. Turn the heat off by hand",
+                        coordinator.name,
+                    )
+
+        def launch() -> asyncio.Task[None]:
+            return coordinator.entry.async_create_background_task(
+                coordinator.hass, finish(), "Ambient heat timer"
+            )
+
+        pending.task = copy_context_without_command().run(launch)
+
+    async def _start_owed_heat_timer(self) -> None:
+        link = self._live()
+        previous = link.heat
+        await self._write(link, p2.query(p2.Query.HEAT_ZONES), query=True)
+        sample = await self._sample(
+            link, lambda: link.heat if link.heat is not previous else None, app.SAMPLE_TIMEOUT
+        )
+        if sample is None:
+            raise failed("ambient_heat_unknown")
+        hours = self._heat_timer.due(sample.zones)
+        if hours is None:
+            # Off, or still at the levels from before the change. That is final once the
+            # pad has had its time to take the last one. Until then, the next try decides.
+            now = asyncio.get_running_loop().time()
+            if now - self._heat_timer.submitted_at >= app.HEAT_TIMEOUT:
+                self._heat_timer.settle()
+            return
+        await self._confirm_heat(link, sample.zones, sample, hours)
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
@@ -617,6 +753,8 @@ class AmbientController(BedController):
                     app.HEAT_LEVEL_MAX,
                     partial(_heat_number, side, index),
                     card=CARD_CLIMATE,
+                    # Moving the next slider must not end the change before it.
+                    cancel_running=False,
                 )
                 for side, keys in ((Side.RIGHT, _HEAT[:3]), (Side.LEFT, _HEAT[3:]))
                 for index, key in enumerate(keys)
@@ -688,8 +826,11 @@ def _number(
     setter: Callable[[BedController, float], Awaitable[None]],
     *,
     card: CardPlacement = CARD_UTILITY,
+    cancel_running: bool = True,
 ) -> ControllerNumberSpec:
-    return ControllerNumberSpec(key, key, key, 0, maximum, 1, setter, card=card)
+    return ControllerNumberSpec(
+        key, key, key, 0, maximum, 1, setter, card=card, cancel_running=cancel_running
+    )
 
 
 async def build_controller(ctx: BuildContext) -> AmbientController:
