@@ -31,6 +31,8 @@ APPS = [
     "richmat_easy_rest",
     "jerome_adjustable_base",
     "rmcontrol",
+    "sleepmor",
+    "longlife",
     "luuna",
     "luniosmart",
     "sleep_evolution",

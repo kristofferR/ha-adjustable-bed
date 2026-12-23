@@ -107,6 +107,7 @@ from .const import (
     OCTO_VARIANT_STAR2,
     ORTHO_APP_BED_TYPES,
     RETIRED_BED_TYPES,
+    RICHMAT_REMOTE_APPS,
     RICHMAT_REMOTE_AUTO,
     RICHMAT_REMOTE_BT6500,
     RICHMAT_REMOTE_GGRM,
@@ -414,7 +415,7 @@ def recommend_profile(
     receiver_ambiguities = set(detected.ambiguous_types or ()) - {
         BED_TYPE_BEDTECH_BED_CONTROL,
         BED_TYPE_RICHMAT_EASY_REST,
-        BED_TYPE_MLILY, BED_TYPE_HJBED, BED_TYPE_GOODVIBE, BED_TYPE_GALAXY, "bobpowerbase",
+        BED_TYPE_MLILY, BED_TYPE_HJBED, BED_TYPE_GOODVIBE, BED_TYPE_GALAXY, *RICHMAT_REMOTE_APPS, "bobpowerbase",
         BED_TYPE_ESHINE_OKIN, BED_TYPE_RICHMAT_CLASSIC_APPS,
         BED_TYPE_RESIDENT, BED_TYPE_MLINE, BED_TYPE_YAMADA, BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED,
         BED_TYPE_N32_MOTION_BED, BED_TYPE_BETTERLIVING2, BED_TYPE_OKIMIKI,
@@ -428,6 +429,7 @@ def recommend_profile(
         signal.startswith(("name:", "manufacturer", "mac:"))
         and signal not in (
             "name:mlily_app_candidate", "name:hjbed_app_candidate", "name:goodvibe_app_candidate", "name:galaxy_app_candidate",
+            *(f"name:{app}_app_candidate" for app in RICHMAT_REMOTE_APPS),
             "name:bobpowerbase_app_candidate", "name:flexx_motion_app_candidate", "name:dreamsense_app_candidate", "name:likimio_app_candidate", "name:muuegm_app_candidate", "name:super_colchones_app_candidate", "name:thrivesleep_app_candidate",
             "name:nordic_ergo_app_candidate", "name:xpbase_app_candidate", "name:gmmotors_302_app_candidate",
             "name:eshine_okin_app_candidate", "name:richmat_classic_app_candidate",

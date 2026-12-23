@@ -101,6 +101,7 @@ async def factory_controllers() -> list[BedController]:
         BED_TYPE_LP_COMFORT,
         BED_TYPE_TALY,
         OKIN_GATEWAY_APP_TYPES,
+        RICHMAT_REMOTE_APPS,
     )
     from custom_components.adjustable_bed.controller_factory import create_controller
     from custom_components.adjustable_bed.profiles import dauphin
@@ -204,6 +205,23 @@ async def factory_controllers() -> list[BedController]:
                 coordinator = _FactoryCoordinator()
                 coordinator.entry.data = {CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant}
                 controllers.append(await create_controller(coordinator, bed_type, variant, client=None))
+            continue
+        if bed_type in RICHMAT_REMOTE_APPS:
+            from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
+                controls,
+                products,
+            )
+
+            # Hundreds of products share these buttons: each product that adds one.
+            seen: set[object] = set()
+            for product, remote in products(bed_type).items():
+                shown = {
+                    *((item, c.gesture, bool(c.save)) for item, c in controls(remote).items()),
+                    remote.light, remote.sides, remote.repeat_alarm,
+                }
+                if not shown <= seen:
+                    seen |= shown
+                    controllers.append(await _create_controller_for_bed_type(bed_type, product))
             continue
         if bed_type == "zero_g":
             from custom_components.adjustable_bed.profiles.zero_g import PREFIXES

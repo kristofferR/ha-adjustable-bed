@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import gzip
 import json
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -664,6 +665,52 @@ def _richmat_product_rows(
                     codec.function(code, action=action, single=single) for single in encodings
                 )
     return rows
+
+
+def richmat_remote_app_cases() -> Iterator[Case]:
+    """Every different remote of SleepMor and 朗乐福, framed and with its own Nordic keys."""
+    from custom_components.adjustable_bed.codec import richmat as codec
+    from tests.richmat_remote_apps_vectors import FROZEN, frozen_keys
+
+    light, clock = bytes.fromhex("6e0e00037f"), bytes.fromhex("6e09010078")
+    seen = set()
+    for app in ("longlife", "sleepmor"):
+        for code, product in FROZEN["products"][app].items():
+            keys = frozen_keys(code, product)
+            for sid, single in ((app, False), ("sleepmor:MMRM:n1", True)):
+                frames = frozenset(codec.function(key[1 + single], single=single) for key in keys)
+                if single and all(key == nordic for _, key, nordic in keys) or (single, frames) in seen:
+                    continue
+                seen.add((single, frames))
+                yield Case(
+                    app, f"{code}:{'n1' if single else 'w1'}",
+                    scenario(sid, bed_type=app, protocol_variant=code),
+                    {frame.hex(): frame for frame in frames}, before=(clock, light),
+                )
+
+
+def dock_86_cases() -> Iterator[Case]:
+    """DOCK 86 on the Richmat app's controller: each product that adds a button."""
+    from custom_components.adjustable_bed.codec import richmat as codec
+
+    frozen = json.loads(gzip.decompress((FIXTURES / "richmat_app/dock86.json.gz").read_bytes()))
+    support = (bytes.fromhex("6e09010078"), bytes.fromhex("6e0e00037f"))
+    for route, keys, lists, version in (
+        ("other", "keys", ("motorList", "memoryList", "massageList"), ()),
+        ("one", "v1Keys", ("versionOneMotorList", "versionOneMemoryList"), (bytes.fromhex("6e900001ff"),)),
+    ):
+        seen: set[int] = set()
+        for code, product in frozen["products"].items():
+            items = {item for name in lists for item in product.get(name, ())}
+            if items <= seen:
+                continue
+            seen |= items
+            yield Case(
+                "dock_86", f"{code}:{route}", scenario("richmat_app", protocol_variant=code),
+                # The music lock tap is refused for every Richmat speaker.
+                {f"{key:02x}": codec.function(key) for key in product[keys] if key != 0xD9},
+                before=(*version, *support),
+            )
 
 
 def avocado_2_cases() -> Iterator[Case]:
@@ -1658,6 +1705,8 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     smart_bed_lea_cases,
     avocado_2_cases,
     avocado_plus_cases,
+    richmat_remote_app_cases,
+    dock_86_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,
     serta_motion_signature_cases,

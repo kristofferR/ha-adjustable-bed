@@ -444,6 +444,7 @@ from .const import (
     PRODUCT_TYPES,
     RICHMAT_MH_APPS,
     RICHMAT_MH_BED_TYPES,
+    RICHMAT_REMOTE_APPS,
     RICHMAT_REMOTE_AUTO,
     RICHMAT_REMOTES,
     RICHMAT_VARIANT_NORDIC,
@@ -569,6 +570,7 @@ from .profiles.richmat import (
     GARVEE_LABEL,
     GARVEE_VARIANT,
 )
+from .profiles.richmat_remote_apps import choices as remote_app_choices
 from .profiles.saatva import CHOICES as SAATVA_CHOICES
 from .profiles.saatva import LAYOUTS as SAATVA_LAYOUTS
 from .profiles.smart_base import BEDTECH as BEDTECH_A8RM
@@ -700,6 +702,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "motionflex": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ESHINE: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_GALAXY: GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT},
+    **dict.fromkeys(RICHMAT_REMOTE_APPS, _APP_DEFINED - {CONF_PROTOCOL_VARIANT}),
     BED_TYPE_GOODVIBE: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_MLILY: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "majestichome": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -1976,6 +1979,25 @@ def _galaxy_seed(
         return dict(data)
     profile = suggested_profile(discovered.name)
     return {**data, CONF_PROTOCOL_VARIANT: profile} if profile is not None else dict(data)
+
+
+def _remote_app_default(data: Mapping[str, Any]) -> Any:
+    """No product is a safe guess, so the form starts empty unless one is staged."""
+    product = data.get(CONF_PROTOCOL_VARIANT)
+    return product if product in remote_app_choices(str(data.get(CONF_BED_TYPE))) else REQUIRED
+
+
+def _remote_app_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    """The product the app picks from the Bluetooth name, never over a chosen one."""
+    from .beds.rmcontrol.discovery import suggested_product
+
+    app = str(data.get(CONF_BED_TYPE))
+    if data.get(CONF_PROTOCOL_VARIANT) in remote_app_choices(app) or discovered is None:
+        return dict(data)
+    product = suggested_product(app, discovered.name, russian=hass.config.language == "ru")
+    return {**data, CONF_PROTOCOL_VARIANT: product} if product is not None else dict(data)
 
 
 def _goodvibe_seed(
@@ -6129,6 +6151,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_galaxy_errors,
         seed=_galaxy_seed,
     ),
+    **{
+        app: _asking(
+            app,
+            questions=(
+                Question(
+                    CONF_PROTOCOL_VARIANT, remote_app_choices(app), _remote_app_default, searchable=True
+                ),
+            ),
+            seed=_remote_app_seed,
+        )
+        for app in RICHMAT_REMOTE_APPS
+    },
     **{
         f"{BED_TYPE_CHEERS_SMART_BED}:{variant}": _asking(
             BED_TYPE_CHEERS_SMART_BED,

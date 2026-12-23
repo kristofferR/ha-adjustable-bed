@@ -59,7 +59,8 @@
           "report_misidentified": "Report a misidentified device",
           "read_positions": "Read bed position",
           "connection_mode": "Bluetooth connection",
-          "idle_disconnect_seconds": "Seconds to stay connected"
+          "idle_disconnect_seconds": "Seconds to stay connected",
+          "richmat_hardware_pairing": "Hardware pairing"
         },
         "data_description": {
           "motor_count": "How many motors the bed has. If the app has 2M, 3M and 4M screens, choose the screen you use.",
@@ -85,7 +86,8 @@
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
           "connection_mode": "How long Home Assistant keeps the Bluetooth link after a command. Most beds accept one connection at a time, so releasing it lets the remote and the bed's app connect again.",
           "idle_disconnect_seconds": "How long the link stays open after the last command, from 1 to 300 seconds.",
-          "has_massage": "Show the massage controls."
+          "has_massage": "Show the massage controls.",
+          "richmat_hardware_pairing": "This bed needs a pairing step on the hardware before it answers an app. Hold Head Down and Foot Up on the remote, press the Pair button on the control box, then press the button on the C8 Bluetooth module. You only do this once."
         },
         "sections": {
           "advanced": {
@@ -5176,11 +5178,71 @@
       "richmat_app_lumbar2_down": {
         "name": "Lumbar 2 down"
       },
-      "richmat_app_tilt1_up": {
-        "name": "Tilt 1 up"
+      "richmat_remote_leg_rest_up": {
+        "name": "Leg rest up"
       },
-      "richmat_app_tilt1_down": {
-        "name": "Tilt 1 down"
+      "richmat_remote_leg_rest_down": {
+        "name": "Leg rest down"
+      },
+      "richmat_remote_seat_tilt_up": {
+        "name": "Seat tilt up"
+      },
+      "richmat_remote_seat_tilt_down": {
+        "name": "Seat tilt down"
+      },
+      "richmat_remote_cradle_up": {
+        "name": "Cradle up"
+      },
+      "richmat_remote_cradle_down": {
+        "name": "Cradle down"
+      },
+      "richmat_remote_monitor_up": {
+        "name": "Monitor up"
+      },
+      "richmat_remote_monitor_down": {
+        "name": "Monitor down"
+      },
+      "richmat_remote_monitor_lift_up": {
+        "name": "Monitor lift up"
+      },
+      "richmat_remote_monitor_lift_down": {
+        "name": "Monitor lift down"
+      },
+      "richmat_remote_upper_arm_up": {
+        "name": "Upper arm up"
+      },
+      "richmat_remote_upper_arm_down": {
+        "name": "Upper arm down"
+      },
+      "richmat_remote_lower_arm_up": {
+        "name": "Lower arm up"
+      },
+      "richmat_remote_lower_arm_down": {
+        "name": "Lower arm down"
+      },
+      "richmat_remote_firmness_1_up": {
+        "name": "Firmness 1 up"
+      },
+      "richmat_remote_firmness_1_down": {
+        "name": "Firmness 1 down"
+      },
+      "richmat_remote_firmness_2_up": {
+        "name": "Firmness 2 up"
+      },
+      "richmat_remote_firmness_2_down": {
+        "name": "Firmness 2 down"
+      },
+      "richmat_remote_firmness_3_up": {
+        "name": "Firmness 3 up"
+      },
+      "richmat_remote_firmness_3_down": {
+        "name": "Firmness 3 down"
+      },
+      "richmat_remote_firmness_4_up": {
+        "name": "Firmness 4 up"
+      },
+      "richmat_remote_firmness_4_down": {
+        "name": "Firmness 4 down"
       },
       "richmat_app_tilt2_up": {
         "name": "Tilt 2 up"
@@ -6963,9 +7025,6 @@
       "richmat_app_lumbar2": {
         "name": "Lumbar 2"
       },
-      "richmat_app_tilt1": {
-        "name": "Tilt 1"
-      },
       "richmat_app_tilt2": {
         "name": "Tilt 2"
       },
@@ -7217,6 +7276,39 @@
       },
       "lumbar_lower": {
         "name": "Lower lumbar"
+      },
+      "richmat_remote_leg_rest": {
+        "name": "Leg rest"
+      },
+      "richmat_remote_seat_tilt": {
+        "name": "Seat tilt"
+      },
+      "richmat_remote_cradle": {
+        "name": "Cradle"
+      },
+      "richmat_remote_monitor": {
+        "name": "Monitor"
+      },
+      "richmat_remote_monitor_lift": {
+        "name": "Monitor lift"
+      },
+      "richmat_remote_upper_arm": {
+        "name": "Upper arm"
+      },
+      "richmat_remote_lower_arm": {
+        "name": "Lower arm"
+      },
+      "richmat_remote_firmness_1": {
+        "name": "Firmness 1"
+      },
+      "richmat_remote_firmness_2": {
+        "name": "Firmness 2"
+      },
+      "richmat_remote_firmness_3": {
+        "name": "Firmness 3"
+      },
+      "richmat_remote_firmness_4": {
+        "name": "Firmness 4"
       }
     },
     "sensor": {
@@ -8786,6 +8878,13 @@
       },
       "richmat_app_status": {
         "name": "Status"
+      },
+      "richmat_remote_alarm_result": {
+        "name": "Last alarm reply",
+        "state": {
+          "added": "Alarm set",
+          "cancelled": "Alarm cancelled"
+        }
       },
       "garvee_alarms": {
         "name": "Alarms",
@@ -23529,6 +23628,24 @@
     },
     "ai_mattress_fields": {
       "message": "Check the settings for the selected AI MATTRESS action. Use whole minutes and the fields listed in Actions and Automations."
+    },
+    "richmat_remote_gatt": {
+      "message": "This Bluetooth device lacks the channel the app writes to. Check that you chose the right device and app."
+    },
+    "richmat_remote_control": {
+      "message": "This bed model does not have that control."
+    },
+    "richmat_remote_side": {
+      "message": "This bed model cannot be controlled for that side."
+    },
+    "richmat_remote_alarm_action": {
+      "message": "Choose a wake action this bed model offers."
+    },
+    "richmat_remote_alarm_extras": {
+      "message": "Massage, light and sound work only with the wake_up and none wake actions on this bed."
+    },
+    "richmat_remote_anti_snore": {
+      "message": "Choose 1 to 30 interventions, or 5 to 30 minutes in steps of 5."
     }
   },
   "issues": {
@@ -24360,7 +24477,7 @@
         "remote": "No app: Richmat remote",
         "another": "Another app or remote: search every app",
         "luuna": "Luuna + app",
-        "richmat_420": "Richmat app",
+        "richmat_420": "Richmat app or DOCK 86 app",
         "sonicsleep": "SonicSleep / 소닉슬립 app",
         "mlily": "MLILY Control app",
         "luunarise2": "Luuna Rise app",
@@ -24396,7 +24513,9 @@
         "axisdrive": "AxisDrive Bed Control app",
         "sleepfunction": "SleepFunction Bed Control app",
         "super_colchones": "Super Colchones app",
-        "dynasty": "Dynasty DM9000 app"
+        "dynasty": "Dynasty DM9000 app",
+        "sleepmor": "SleepMor app",
+        "longlife": "朗乐福智能床 (Longlife) app"
       }
     },
     "setup_start": {

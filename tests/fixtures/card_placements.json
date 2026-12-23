@@ -392,6 +392,9 @@
  "binary_sensor:rize_home_active": {
   "card_section": "massage"
  },
+ "binary_sensor:rmcontrol_lock": {
+  "card_section": "hidden"
+ },
  "binary_sensor:roewa_memory_store": {
   "card_section": "hidden"
  },
@@ -2035,6 +2038,16 @@
   "card_role": "up",
   "card_motor": "flexispot_left_back"
  },
+ "button:foot_end_tilt_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "foot_end_tilt"
+ },
+ "button:foot_end_tilt_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "foot_end_tilt"
+ },
  "button:foot_tilt_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2463,6 +2476,16 @@
  },
  "button:lea_massage_timer": {
   "card_section": "massage"
+ },
+ "button:left_feet_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "left_feet"
+ },
+ "button:left_feet_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "left_feet"
  },
  "button:left_head_down": {
   "card_section": "motors",
@@ -3611,16 +3634,6 @@
  "button:richmat_app_release": {
   "card_section": "hidden"
  },
- "button:richmat_app_tilt1_down": {
-  "card_section": "motors",
-  "card_role": "down",
-  "card_motor": "richmat_app_tilt1"
- },
- "button:richmat_app_tilt1_up": {
-  "card_section": "motors",
-  "card_role": "up",
-  "card_motor": "richmat_app_tilt1"
- },
  "button:richmat_app_tilt2_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -3686,6 +3699,116 @@
  "button:richmat_mh_toggle_smart_set_lock": {
   "card_section": "utility"
  },
+ "button:richmat_remote_cradle_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_cradle"
+ },
+ "button:richmat_remote_cradle_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_cradle"
+ },
+ "button:richmat_remote_firmness_1_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_firmness_1"
+ },
+ "button:richmat_remote_firmness_1_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_firmness_1"
+ },
+ "button:richmat_remote_firmness_2_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_firmness_2"
+ },
+ "button:richmat_remote_firmness_2_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_firmness_2"
+ },
+ "button:richmat_remote_firmness_3_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_firmness_3"
+ },
+ "button:richmat_remote_firmness_3_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_firmness_3"
+ },
+ "button:richmat_remote_firmness_4_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_firmness_4"
+ },
+ "button:richmat_remote_firmness_4_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_firmness_4"
+ },
+ "button:richmat_remote_leg_rest_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_leg_rest"
+ },
+ "button:richmat_remote_leg_rest_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_leg_rest"
+ },
+ "button:richmat_remote_lower_arm_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_lower_arm"
+ },
+ "button:richmat_remote_lower_arm_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_lower_arm"
+ },
+ "button:richmat_remote_monitor_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_monitor"
+ },
+ "button:richmat_remote_monitor_lift_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_monitor_lift"
+ },
+ "button:richmat_remote_monitor_lift_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_monitor_lift"
+ },
+ "button:richmat_remote_monitor_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_monitor"
+ },
+ "button:richmat_remote_seat_tilt_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_seat_tilt"
+ },
+ "button:richmat_remote_seat_tilt_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_seat_tilt"
+ },
+ "button:richmat_remote_upper_arm_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_upper_arm"
+ },
+ "button:richmat_remote_upper_arm_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_upper_arm"
+ },
  "button:richmat_thomas_child_lock": {
   "card_section": "utility"
  },
@@ -3707,6 +3830,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "right_back"
+ },
+ "button:right_feet_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "right_feet"
+ },
+ "button:right_feet_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "right_feet"
  },
  "button:right_head_down": {
   "card_section": "motors",
@@ -5458,6 +5591,10 @@
   "card_section": "motors",
   "card_motor": "langjue_head_tilt"
  },
+ "cover:left_feet": {
+  "card_section": "motors",
+  "card_motor": "left_feet"
+ },
  "cover:left_head": {
   "card_section": "motors",
   "card_motor": "left_head"
@@ -5686,10 +5823,6 @@
   "card_section": "motors",
   "card_motor": "richmat_app_lumbar2"
  },
- "cover:richmat_app_tilt1": {
-  "card_section": "motors",
-  "card_motor": "richmat_app_tilt1"
- },
  "cover:richmat_app_tilt2": {
   "card_section": "motors",
   "card_motor": "richmat_app_tilt2"
@@ -5710,9 +5843,57 @@
   "card_section": "motors",
   "card_motor": "richmat_mh_pillow_lumbar"
  },
+ "cover:richmat_remote_cradle": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_cradle"
+ },
+ "cover:richmat_remote_firmness_1": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_firmness_1"
+ },
+ "cover:richmat_remote_firmness_2": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_firmness_2"
+ },
+ "cover:richmat_remote_firmness_3": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_firmness_3"
+ },
+ "cover:richmat_remote_firmness_4": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_firmness_4"
+ },
+ "cover:richmat_remote_leg_rest": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_leg_rest"
+ },
+ "cover:richmat_remote_lower_arm": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_lower_arm"
+ },
+ "cover:richmat_remote_monitor": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_monitor"
+ },
+ "cover:richmat_remote_monitor_lift": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_monitor_lift"
+ },
+ "cover:richmat_remote_seat_tilt": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_seat_tilt"
+ },
+ "cover:richmat_remote_upper_arm": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_upper_arm"
+ },
  "cover:right_back": {
   "card_section": "motors",
   "card_motor": "right_back"
+ },
+ "cover:right_feet": {
+  "card_section": "motors",
+  "card_motor": "right_feet"
  },
  "cover:right_head": {
   "card_section": "motors",
@@ -9286,6 +9467,9 @@
   "card_section": "hidden"
  },
  "sensor:richmat_mh_waist_right_alarm": {
+  "card_section": "hidden"
+ },
+ "sensor:richmat_remote_alarm_result": {
   "card_section": "hidden"
  },
  "sensor:rize_home_combined_intensity": {
