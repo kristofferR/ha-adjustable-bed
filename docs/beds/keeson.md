@@ -9093,9 +9093,9 @@ A one-shot uses today's bit when its local time is still ahead and tomorrow's
 bit otherwise.
 
 Massage replies use `A5 0B 0E`, `ED FE 16` or `F4 FE 16`. The app
-interprets A5 header bytes as values, which yields inactive massage without a
-recognized intensity or mode. ED packs the mode and timer into the high and low
-nibbles of byte 14. F4 reads the little-endian timer counter at bytes 14–17 and
+reads the A5 report's header bytes as its values, which always looks like
+massage off. Home Assistant leaves that report out instead.
+ED packs the mode and timer into the high and low nibbles of byte 14. F4 reads the little-endian timer counter at bytes 14–17 and
 mode at byte 21. FFE4 carries both alarm and massage reports.
 
 #### Evidence
