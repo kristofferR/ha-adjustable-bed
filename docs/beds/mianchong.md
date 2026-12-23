@@ -202,7 +202,7 @@ Assistant sends it when you let go, press **Stop**, or reach the time limit, and
 before it disconnects. It then checks that the bed reports the stop. **Stop** first asks
 the bed what is running, since the remote or a phone can have started it. If the bed
 does not answer, it gets the stop of every motor and the brake at once. If Bluetooth
-drops during a movement, Home Assistant reconnects to send the stop first.
+drops or stalls during a movement, Home Assistant reconnects to send the stop first.
 
 ### Vectors
 
