@@ -35,6 +35,9 @@ from tests.test_vmatbasic_public import close
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 BED = const.BED_TYPE_TERALIFE
 AE02 = "0000ae02-0000-1000-8000-00805f9b34fb"
+LONGER_UUIDS = {"services": {"12345678-ae01-4a5b-8c6d-00805f9b34fb": [
+    "12345678-ae02-4a5b-8c6d-00805f9b34fb", "12345679-ae02-4a5b-8c6d-00805f9b34fb",
+]}}
 
 
 def _client():
@@ -282,14 +285,12 @@ async def test_a_status_during_the_write_wins_over_the_request(bed):
     assert bed.value("a_power") is False and bed.value("b_power") is True
 
 
-@pytest.mark.parametrize("change", ["service", "write", "notify", "duplicate"])
+@pytest.mark.parametrize("change", ["service", "write", "notify"])
 async def test_a_receiver_without_the_channel_is_refused(bed, change):
     client = _client()
     char = client.services.get_characteristic(AE02)
     if change == "service":
         client.services = FakeServices({"services": {"0000fff0-0000-1000-8000-00805f9b34fb": [AE02]}})
-    elif change == "duplicate":
-        next(iter(client.services)).characteristics.append(char)
     else:
         char.properties = ["notify"] if change == "write" else ["write-without-response"]
     bed.coordinator._client = client
@@ -299,8 +300,61 @@ async def test_a_receiver_without_the_channel_is_refused(bed, change):
     client.start_notify.assert_not_awaited()
 
 
-async def test_discovery_sets_up_one_mattress_without_writing(hass, enable_custom_integrations):
+@pytest.mark.parametrize("zones,tab", v.BIO_ZONES)
+async def test_bioquantico_zone_taps_send_its_frames(bed, zones, tab):
+    """Home Assistant switches one side at a time, so the Both tab takes two commands."""
+    status = bytearray(v.BIO_STATUS)
+    status[4] = zones
+    sides = ("a", "b") if tab == "both" else (tab,)
+    shown = "a" if tab == "a" else "b"  # The Both tab shows side B.
+    with virtual_clock():
+        for zone, mask in enumerate(v.BIO_ZONES[zones, tab], 1):
+            bed.report(status)
+            on = not bed.value(f"{shown}_zone_{zone}")
+            for side in sides:
+                switch = bed.entities[f"{side}_zone_{zone}"]
+                await (switch.async_turn_on() if on else switch.async_turn_off())
+            assert bed.writes()[-1] == f"020a{mask:02x}000000000000"
+            await asyncio.sleep(1.1)  # The next tap starts from the report again.
+
+
+async def test_bioquantico_levels_and_reports(bed):
+    for (setting, side, value), frame in v.BIO_LEVELS.items():
+        await bed.entities[f"{side}_{setting}"].async_set_native_value(value)
+        assert bed.writes()[-1] == frame
+    bed.report(v.BIO_STATUS)
+    bed.report(v.BIO_CONTINUATION)
+    assert {key: bed.value(key) for key in bed.entities} == {
+        "a_power": False, "b_power": True, "both_power": False,
+        "a_speed": 6, "a_intensity": 7, "a_program": 14,
+        "b_speed": 5, "b_intensity": 4, "b_program": 10,
+        **{f"a_zone_{n}": n < 4 for n in range(1, 5)},
+        **{f"b_zone_{n}": n < 3 for n in range(1, 5)},
+        **{f"a_zone_{n}_active": n == 2 for n in range(1, 5)},
+        **{f"b_zone_{n}_active": n == 1 for n in range(1, 5)},
+        "a_remaining": None, "b_remaining": 15, "quantilife": True, "quantilife_frequency": 7.3,
+    }
+
+
+async def test_a_longer_uuid_works_and_the_first_channel_is_used(bed):
+    first = LONGER_UUIDS["services"]["12345678-ae01-4a5b-8c6d-00805f9b34fb"][0]
     client = _client()
+    client.services = FakeServices(LONGER_UUIDS)
+    bed.coordinator._client = client
+    await bed.ctrl.start_notify()
+    assert client.start_notify.await_args.args[0].uuid == first
+    assert bed.ctrl.control_characteristic_uuid == first  # What diagnostics report.
+    await bed.entities["a_power"].async_turn_on()
+    assert client.write_gatt_char.await_args.args[0].uuid == first
+
+
+@pytest.mark.parametrize("longer_uuids", [False, True])
+async def test_discovery_sets_up_one_mattress_without_writing(
+    hass, enable_custom_integrations, longer_uuids
+):
+    client = _client()
+    if longer_uuids:
+        client.services = FakeServices(LONGER_UUIDS)
     info = _make_service_info("Bioquantico", ADDRESS)
     manager = hass.config_entries.flow
     with (

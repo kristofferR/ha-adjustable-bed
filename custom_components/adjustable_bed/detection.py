@@ -1275,7 +1275,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_NEUMA: "Neuma By Duroflex",
     BED_TYPE_EMMA_MOTION: "Emma Remote Control app (Emma Motion mattress)",
     BED_TYPE_SMATIC: "S-Matic 2.0 app (Starsprings mattress)",
-    BED_TYPE_TERALIFE: "Teralife app (Bioquantico massage mattress)",
+    BED_TYPE_TERALIFE: "Teralife and Controle Bioquântico apps (Bioquantico massage mattress)",
     BED_TYPE_TEC_MOON: "TEC MOON / Shindo",
     BED_TYPE_PROGRESSIVE_SLEEP: "Progressive Sleep app",
     BED_TYPE_DREAMOTION_SMART: "Dreamotion Smart (DreamMotion Pro app)",
