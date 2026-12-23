@@ -23,7 +23,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Final, cast
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
@@ -34,6 +34,7 @@ from ..const import (
     KEESON_VARIANT_AMERICANSTAR,
     KEESON_VARIANT_AVANTI_BASES,
     KEESON_VARIANT_BEDSENSE_BASES,
+    KEESON_VARIANT_CHEERS_REMOTE,
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_DYNASTY_BASES,
     KEESON_VARIANT_LEVA_SLEEP,
@@ -44,6 +45,7 @@ from ..const import (
 )
 from ..controller_state import StateKey
 from ..errors import failed
+from ..profiles import cheers_remote
 from ..profiles import keeson as profiles
 from ..profiles.keeson import KeesonProfile
 from ..state_keys import MASSAGE_TIMER_MINUTES
@@ -95,6 +97,9 @@ ORE_COMFORT_BED_APPS: Final[dict[str, OreComfortBedApp]] = {
         "Bedsense Bases", "com.ore.sfmc2bedsence", "1.1 (3)"
     ),
     KEESON_VARIANT_SIALIY: OreComfortBedApp("SIALIY", "com.ore.sialiy", "1.0 (1)"),
+    KEESON_VARIANT_CHEERS_REMOTE: OreComfortBedApp(
+        cheers_remote.APP_NAME, "com.ore.jalon.cheersandroid", "1.0 (1)"
+    ),
 }
 
 # Action words (MainActivity key codes); frames and timing are the profiles.
@@ -121,6 +126,7 @@ MASSAGE_LEVEL_MAX: Final = 3
 # Fresh install restores slider progress 10, i.e. level 1.
 MASSAGE_DEFAULT_LEVEL: Final = 1
 MASSAGE_TIMER: Final = {"10": 0x10000030, "20": 0x10000031, "30": 0x10000032}
+START_MASSAGE: Final = "ore_comfort_massage_start"
 
 STATE_LEVEL: Final = {
     zone: StateKey[int | None](f"ore_comfort_massage_{zone}_level") for zone in MASSAGE_BASE
@@ -163,6 +169,8 @@ def resolve_roles(
 class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
     """Controller for the artifact-verified ORE comfort-bed app profiles."""
 
+    default_massage_level: ClassVar[int] = MASSAGE_DEFAULT_LEVEL
+
     def __init__(self, coordinator: AdjustableBedCoordinator, *, app: str) -> None:
         super().__init__(coordinator)
         self._app = ORE_COMFORT_BED_APPS[app]
@@ -170,7 +178,7 @@ class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
         motor_count = coordinator.motor_count
         self._motor_count = motor_count if motor_count in LAYOUTS else 2
         self._axes = {key: (up, down) for key, _tk, up, down in LAYOUTS[self._motor_count]}
-        self._levels = dict.fromkeys(MASSAGE_BASE, MASSAGE_DEFAULT_LEVEL)
+        self._levels = dict.fromkeys(MASSAGE_BASE, self.default_massage_level)
         self._write_char: BleakGATTCharacteristic | None = None
         self._write_with_response = True
 
@@ -416,13 +424,16 @@ class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
         """Every app screen includes the massage page."""
         return True
 
-    async def set_massage_level(self, zone: str, level: int) -> None:
-        """A slider change: send the zone's level word and keep it for Start."""
+    def keep_massage_level(self, zone: str, level: int) -> None:
+        """Keep a slider for Start, like the app's preference, even if its write fails."""
         if zone not in MASSAGE_BASE or not 0 <= level <= MASSAGE_LEVEL_MAX:
             raise ValueError(f"Invalid massage level {zone}={level}")
-        # Like the app's preference, the level is kept even if the write fails.
         self._levels[zone] = level
         self.forward_controller_state_updates(STATE_LEVEL[zone](level))
+
+    async def set_massage_level(self, zone: str, level: int) -> None:
+        """A slider change: send the zone's level word and keep it for Start."""
+        self.keep_massage_level(zone, level)
         await self._send_single(MASSAGE_BASE[zone] + level)
 
     async def massage_start(self) -> None:
@@ -466,7 +477,7 @@ class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
     def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
         if set(state) - set(MASSAGE_BASE):
             raise ValueError("Unknown massage preference")
-        levels = {zone: state.get(zone, MASSAGE_DEFAULT_LEVEL) for zone in MASSAGE_BASE}
+        levels = {zone: state.get(zone, self.default_massage_level) for zone in MASSAGE_BASE}
         if any(type(v) is not int or not 0 <= v <= MASSAGE_LEVEL_MAX for v in levels.values()):
             raise ValueError("Invalid massage level preference")
         self._levels = levels
@@ -502,7 +513,7 @@ class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
                 # Saving overwrites the stored preset, so the card asks first.
                 requires_confirmation=key.startswith("ore_comfort_program_"),
                 card=CARD_MASSAGE
-                if key == "ore_comfort_massage_start"
+                if key == START_MASSAGE
                 else CARD_PRESET_SAVE
                 if key.startswith("ore_comfort_program_")
                 else CARD_UTILITY,
@@ -523,7 +534,7 @@ class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
                 lambda c: c.program_zero_g(),
             ),
             spec(
-                "ore_comfort_massage_start",
+                START_MASSAGE,
                 "Start massage",
                 "mdi:play",
                 lambda c: c.massage_start(),

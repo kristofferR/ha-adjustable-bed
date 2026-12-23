@@ -5,6 +5,7 @@ from typing import Any
 
 from ...command_scheduler import note_frame_skipped
 from ..base import BedController
+from ..entity_specs import MotorControlSpec
 
 
 class MattressController(BedController):
@@ -32,7 +33,7 @@ class MattressController(BedController):
         return False
 
     @property
-    def motor_control_specs(self) -> tuple[()]:
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         return ()
 
     async def stop_all(self) -> None:

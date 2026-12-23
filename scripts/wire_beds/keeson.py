@@ -14,6 +14,7 @@ App evidence comes from these frozen reports and their corrections:
   Ormatek TechnoSmart 1.2.0, PowersBedding 1.1.0, Sherwood Bedding 1.0,
   Sleep Assist Pro 1.1.3, Smartrest 1.1.3, Soflier 1.2.3, SomosBeds 1.0.0,
   Symphony Sleep 1.1.0, Tempur China 2.0.3, Titan by Enso 2.0, Yamada 1.0.1.
+- 芝华仕 (CHEERS Bluetooth Bed Remote) 1.0 has its own ``_cheers_remote``.
 
 The generic Base, Ergomotion, JSON/A00A, KSBT, OKIN FFE, Sino, Purple and
 Sleep Harmony routes use their sections of docs/beds/keeson.md. The Hugel
@@ -31,7 +32,7 @@ import json
 
 from scripts.wire_calls import cover, method, press, set_value, steps
 
-from . import FiniteProbe, Notify, Recipe, Route
+from . import FiniteProbe, Notify, Recipe, Route, _cheers_remote
 from ._keeson_coway import CowayBed
 from ._keeson_frames import (
     KEESON_VARIANTS,
@@ -351,6 +352,8 @@ class Keeson:
 
 
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "keeson" and route.variant == "cheers_remote":
+        return _cheers_remote.recipe(route)
     if route.bed_type not in BED_TYPES or (
         route.bed_type == "keeson" and (route.variant or "auto") not in KEESON_VARIANTS
     ):

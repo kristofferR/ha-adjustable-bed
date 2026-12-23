@@ -126,6 +126,7 @@ from .bed_traits import (
     supports_passive_position_reconciliation,
 )
 from .beds.homelink import setup as homelink
+from .beds.ibedflex.code import CodeStatus, async_check_code
 from .beds.kaidi.metadata import add_kaidi_entry_metadata, resolve_kaidi_advertisement
 from .beds.octo.auth import OctoPinStatus, async_verify_octo_pin
 from .beds.remacro.discovery import remacro_entry_problem, remacro_manufacturer_data
@@ -157,6 +158,7 @@ from .bluetooth_transport import (
     async_describe_actual,
     async_describe_prediction,
     async_last_advertised_local_name,
+    async_last_advertised_name,
     async_path_for_source,
     async_predict_path,
     async_prepare_fresh_proxy_gatt,
@@ -190,12 +192,14 @@ from .const import (
     BED_TYPE_AI_MATTRESS,
     BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AIRELOOM_REMOTE,
+    BED_TYPE_AIRWAVY,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH,
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AUPING,
     BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_AVANTI_MOTION,
     BED_TYPE_AVOCADO_2,
@@ -206,7 +210,6 @@ from .const import (
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
-    BED_TYPE_BICOFLEX,
     BED_TYPE_BOBPOWERBASE,
     BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
@@ -228,6 +231,7 @@ from .const import (
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_MOTION,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
@@ -250,7 +254,9 @@ from .const import (
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
+    BED_TYPE_HOLLYWOOD_DREAMS,
     BED_TYPE_HOMELINK,
+    BED_TYPE_IBEDFLEX,
     BED_TYPE_ICTRL_B1,
     BED_TYPE_IFIT,
     BED_TYPE_IFIT_TRANSFORMER,
@@ -263,6 +269,7 @@ from .const import (
     BED_TYPE_JEROME_C3,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
+    BED_TYPE_KING_CARE,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
     BED_TYPE_LANGJUE,
@@ -272,6 +279,7 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS_REMOTE,
@@ -367,6 +375,7 @@ from .const import (
     BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUTA,
     BED_TYPE_SVANE,
+    BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TRUEMOTION,
@@ -480,8 +489,8 @@ from .const import (
     IFLEX_RECEIVER_KEYS,
     JIECANG_MOTION_APPS,
     KEESON_LAYOUT_APP_BED_TYPES,
+    KEESON_VARIANT_CHEERS_REMOTE,
     KEESON_VARIANT_OKIN,
-    KEESON_VARIANT_SIALIY,
     LEGGETT_APP_MOTOR_COUNTS,
     LEGGETT_APP_PROFILES,
     LOWRIDER_CODEC_BED_TYPES,
@@ -496,6 +505,7 @@ from .const import (
     OKIN_KEY_REMOTE_BED_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
     OKIN_RECEIVER_PULSE_DEFAULTS,
+    ORE_CHECKED_VARIANTS,
     ORTHO_APP_BED_TYPES,
     PAIR_MODE_SEPARATE_ADDRESS,
     PAIR_MODE_SINGLE_ADDRESS,
@@ -557,6 +567,7 @@ from .detection import (
     is_mac_like_name,
     resolve_bed_type_choice,
 )
+from .discovery_hints import started_by_foreign_service_data
 from .discovery_log import async_get_discovery_log
 from .discovery_settings import (
     async_is_discovery_disabled,
@@ -625,16 +636,19 @@ from .profile_migration import (
 from .profiles import aeroflex as aeroflex_profile
 from .profiles import cheers_smart_bed as cheers
 from .profiles import ergoguest as ergoguest_app
-from .profiles import gmmotors_302, lp_control, sealy_smart_life, svenson
+from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, svenson
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
+from .profiles.ibedflex import CONF_USER_CODE as CONF_IBEDFLEX_USER_CODE
+from .profiles.ibedflex import valid_code as valid_ibedflex_code
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.luna import Route as LunaRoute
 from .profiles.okin_nframe import hilding_anders_confirms_address
 from .profiles.richmat import GARVEE_VARIANT
 from .profiles.richmat_remote_apps import needs_hardware_pairing
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
+from .profiles.tec_moon import CONF_TEC_MOON_UNIT_ID, TEC_MOON
 from .runtime_data import loaded_runtime
 from .setup_operation import (
     BluetoothOperationMixin,
@@ -679,7 +693,7 @@ _LOGGER = logging.getLogger(__name__)
 CONFIGURED_RETRY_PREFIX = "configured_retry::"
 
 _MYISENSE_TYPES: Final = (BED_TYPE_MYISENSE, BED_TYPE_MYISENSE_PUMP)
-_ROLE_CHECK_TYPES: Final = (BED_TYPE_NEUMA, BED_TYPE_VISPRING, *_MYISENSE_TYPES)
+_ROLE_CHECK_TYPES: Final = (BED_TYPE_NEUMA, BED_TYPE_TEC_MOON, BED_TYPE_VISPRING, *_MYISENSE_TYPES)
 _OKIN_5A_RECEIVER_KEYS: Final = {
     BED_TYPE_RIZE_AVIADA: CONF_RIZE_AVIADA_RECEIVER,
     **IFLEX_RECEIVER_KEYS,
@@ -696,7 +710,10 @@ _EXPLICIT_APP_HINTS = frozenset(
     {
         "ahb_mybed",
         "ahb_mybed_pump",
+        "ortho_well",
+        "orthowell_smart",
         "air_pedic",
+        "kingsdown",
         "ar_connect",
         "bryte",
         BED_TYPE_AMINACH_BASIC,
@@ -722,7 +739,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS,
         BED_TYPE_DUROFLEX_WAVE,
         *JIECANG_MOTION_APPS,
-        BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, *RICHMAT_REMOTE_APPS, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
+        BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, BED_TYPE_HOLLYWOOD_DREAMS, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, *RICHMAT_REMOTE_APPS, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
         BED_TYPE_GMCONTROL,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
@@ -1419,6 +1436,7 @@ _RECEIVER_OWN_KEYS: Final = frozenset(
         *SPLIT_RETAINED_KEYS,
         CONF_OCTO_PIN,
         CONF_JENSEN_PIN,
+        CONF_TEC_MOON_UNIT_ID,
         CONF_KAIDI_RESOLVED_VARIANT,
         CONF_LIMOSS_REMOTE_STATE,
         "capabilities",
@@ -1752,10 +1770,13 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_MATTRESS1ST,
         BED_TYPE_LATTOFLEX,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_IBEDFLEX,
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_CNZXA,
         BED_TYPE_INTEX,
+        BED_TYPE_KING_CARE,
         BED_TYPE_NEUMA,
+        BED_TYPE_TEC_MOON,
         BED_TYPE_SMART_AIR_BED,
         *PV20_BED_TYPES,
         BED_TYPE_TSI_RFP,
@@ -1817,6 +1838,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_ERGOBED,
         BED_TYPE_MOODBASE,
         BED_TYPE_VIVASLEEP,
+        BED_TYPE_HOLLYWOOD_DREAMS,
         "suta",
         BED_TYPE_TRUEMOTION,
         "hush_base",
@@ -1850,7 +1872,7 @@ def _name_rule_setup_name(bed_type: str | None, name: str | None) -> dict[str, s
         bed_type not in NAME_RULE_VARIANTS_BY_BED_TYPE
         and bed_type not in (
             BED_TYPE_GMCONTROL, BED_TYPE_GMMOTOR, BED_TYPE_MOTOMOTION, "bedgear", "l2motion", BED_TYPE_MOODBASE,
-            BED_TYPE_VIVASLEEP, "suta", BED_TYPE_TRUEMOTION, *RICHMAT_LEGACY_BED_TYPES,
+            BED_TYPE_VIVASLEEP, BED_TYPE_HOLLYWOOD_DREAMS, "suta", BED_TYPE_TRUEMOTION, *RICHMAT_LEGACY_BED_TYPES,
             BED_TYPE_RICHMAT_THOMAS, BED_TYPE_ERGOGUEST,
         )
     ) or name is None or is_mac_like_name(name):
@@ -1922,7 +1944,10 @@ def _motor_count_options(
         return [2]
     if bed_type == "ultramatic_smart_bed":
         return [2]  # Compatibility field; the app controls are declared explicitly.
-    if bed_type in {BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_ICTRL_B1}:
+    if bed_type in {
+        BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_ICTRL_B1,
+        BED_TYPE_LENART_WALL_BED,
+    }:
         return [1]
     if bed_type == BED_TYPE_FURNIMOVE:
         return [1, 2, 3, 4]
@@ -1944,10 +1969,15 @@ def _motor_count_options(
         BED_TYPE_POWER_BOB_PLUS,
         BED_TYPE_CUSTOMATIC_CLARITY,
         BED_TYPE_CUSTOMATIC_JEROMES,
+        # The bed reports its motors. The stored count is fixed and unused.
+        BED_TYPE_AUPING,
         # These air mattresses have no motors. Keep the stored count fixed and unused.
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_IBEDFLEX,
+        BED_TYPE_AIRWAVY,
         BED_TYPE_AUTO_PILOT_2,
+        BED_TYPE_KING_CARE,
         BED_TYPE_LOGICDATA_AIR_PUMP,
     }:
         return [2]
@@ -2622,10 +2652,14 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_DEWERT_SMART_REMOTE,
         BED_TYPE_HASTENS,
         BED_TYPE_HILDING_ANDERS,
+        BED_TYPE_AUPING,
         BED_TYPE_EMONS,
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_IBEDFLEX,
+        BED_TYPE_AIRWAVY,
         BED_TYPE_AUTO_PILOT_2,
+        BED_TYPE_KING_CARE,
         "paramount",
         BED_TYPE_GOODVIBE,
         BED_TYPE_GALAXY,
@@ -2930,10 +2964,10 @@ def _is_garvee(data: Mapping[str, Any]) -> bool:
     )
 
 
-def _is_sialiy(data: Mapping[str, Any]) -> bool:
+def _is_checked_ore(data: Mapping[str, Any]) -> bool:
     return (
         data.get(CONF_BED_TYPE) == BED_TYPE_KEESON
-        and data.get(CONF_PROTOCOL_VARIANT) == KEESON_VARIANT_SIALIY
+        and data.get(CONF_PROTOCOL_VARIANT) in ORE_CHECKED_VARIANTS
     )
 
 
@@ -2968,6 +3002,7 @@ class CapabilityReport:
     # pairing window does to an adapter it has not paired with.
     connection_aborted: bool = False
     octo_pin_status: OctoPinStatus | None = None
+    ibedflex_code_status: CodeStatus | None = None
     leva_receiver_valid: bool | None = None
     hastens_receiver_valid: bool | None = None
     aeroflex_receiver_valid: bool = False
@@ -3627,7 +3662,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             staged.get(CONF_BED_TYPE), staged.get(CONF_PROTOCOL_VARIANT)
         ):
             return True
-        if staged is not None and _is_sialiy(staged):
+        if staged is not None and _is_checked_ore(staged):
             return True
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, BED_TYPE_BANVILLE, *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES,
@@ -3677,8 +3712,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 third_service=data.get(CONF_RICHMAT_CLASSIC_THIRD_SERVICE) is True,
             )
             return
-        if _is_sialiy(data):
-            from .beds.keeson.sialiy import select_writer
+        if _is_checked_ore(data):
+            if data[CONF_PROTOCOL_VARIANT] == KEESON_VARIANT_CHEERS_REMOTE:
+                from .beds.keeson.cheers_remote import select_writer
+            else:
+                from .beds.keeson.sialiy import select_writer
 
             select_writer(client, data[CONF_ADDRESS])
             return
@@ -3693,6 +3731,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             address = data[CONF_ADDRESS]
             info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
             verify_receiver(client, address, info)
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_TEC_MOON:
+            from .beds.tec_moon import select_link
+
+            select_link(client, data[CONF_ADDRESS])
             return
         if data.get(CONF_BED_TYPE) in _MYISENSE_TYPES:
             from .beds.myisense.session import validate_roles
@@ -3823,14 +3866,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if is_axisdrive(data):
             await async_import_modules(self.hass, "beds.richmat_classic.axisdrive")
             return
-        if _is_sialiy(data):
-            await async_import_modules(self.hass, "beds.keeson.sialiy")
+        if _is_checked_ore(data):
+            # Imports the SIALIY module it extends as well.
+            await async_import_modules(self.hass, "beds.keeson.cheers_remote")
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_ZINUS:
             await async_import_modules(self.hass, "beds.zinus")
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_NEUMA:
             await async_import_modules(self.hass, "beds.neuma")
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_TEC_MOON:
+            await async_import_modules(self.hass, "beds.tec_moon")
             return
         if data.get(CONF_BED_TYPE) in _MYISENSE_TYPES:
             await async_import_modules(self.hass, "beds.myisense.session")
@@ -3892,7 +3939,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             and not _is_dr_oz(self._pending_entry)
             and not is_axisdrive(self._pending_entry)
-            and not _is_sialiy(self._pending_entry)
+            and not _is_checked_ore(self._pending_entry)
         ):
             return None
         data = self._pending_entry
@@ -3998,6 +4045,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGOGUEST:
             summary += "\n\n" + await self._ergoguest_receiver_note()
+        if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AUPING:
+            summary += "\n\n" + await self._auping_note()
         if needs_hardware_pairing(self._pending_entry):
             summary += "\n\n" + await self._richmat_pairing_note()
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST:
@@ -4208,7 +4257,27 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     right[key] = copy.deepcopy(left[key])
         if left.get(CONF_BED_TYPE) == BED_TYPE_LANGJUE:
             self._stage_langjue_right_layout(right, saved_right)
+        if left.get(CONF_BED_TYPE) in relax_remote.MODELS:
+            self._stage_relax_remote_right_model(right, saved_right)
         return right
+
+    def _stage_relax_remote_right_model(
+        self, right: dict[str, Any], saved: Mapping[str, Any]
+    ) -> None:
+        """Use the right receiver's saved or advertised model, never the left one's."""
+        bed_type = right[CONF_BED_TYPE]
+        variant = saved.get(CONF_PROTOCOL_VARIANT) if saved.get(CONF_BED_TYPE) == bed_type else None
+        if relax_remote.model(bed_type, variant) is None:
+            info = bluetooth.async_last_service_info(
+                self.hass, saved[CONF_ADDRESS], connectable=False
+            )
+            variant = str(relax_remote.advertised(info.manufacturer_data)) if info else None
+        right.pop(CONF_PROTOCOL_VARIANT, None)
+        if relax_remote.model(bed_type, variant) is not None:
+            right[CONF_PROTOCOL_VARIANT] = variant
+            profile = setup_profile(bed_type)
+            assert profile is not None
+            right.update(profile.settled(right))
 
     def _stage_langjue_right_layout(
         self, right: dict[str, Any], saved: Mapping[str, Any],
@@ -4289,6 +4358,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and self._switch_back_right is None
             and right.get(CONF_PRODUCT_TYPE) is None
         ):
+            return "each_receiver", names
+        if bed_type in relax_remote.MODELS and CONF_PROTOCOL_VARIANT not in right:
             return "each_receiver", names
         setups = {SIDE_LEFT: left, SIDE_RIGHT: right}
         addresses = {str(setup.get(CONF_ADDRESS, "")).upper() for setup in setups.values()}
@@ -4376,7 +4447,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._migration_preview = {}
         self._migration_failed_from = None
         self._verify_form_shown = False
-        self._octo_pin_form_shown = False
+        self._pin_form_shown = False
         self._recheck_answers = False
         self._asking = None
         self._narrowing = None
@@ -5031,7 +5102,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._easyctrl_disproved_addresses: set[str] = set()
         self._gmcontrol_disproved_addresses: set[str] = set()
         self._ortho_falcon_disproved_addresses: set[str] = set()
-        self._octo_pin_form_shown: bool = False
+        self._pin_form_shown: bool = False
         # The result step whose guided-change check failed; the failure form
         # hands its Try again or Keep back to it.
         self._migration_failed_from: Literal["verify_connection", "pairing_result"] | None = None
@@ -5509,7 +5580,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         _LOGGER.debug("  Name: %s", discovery_info.name)
         _LOGGER.debug("  Service UUIDs: %s", discovery_info.service_uuids)
         _LOGGER.debug("  Manufacturer IDs: %s", list(discovery_info.manufacturer_data or {}))
-        _LOGGER.debug("  Service data: %s", discovery_info.service_data)
+        _LOGGER.debug("  Service data UUIDs: %s", list(discovery_info.service_data or {}))
 
         # Normalize address to uppercase to prevent duplicates from case mismatches
         # between Bluetooth discovery (may be lowercase) and manual entry (normalized)
@@ -5525,6 +5596,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # Use detailed detection to get confidence and ambiguity info
         detection_result = detect_new_bed(discovery_info)
         bed_type = detection_result.bed_type
+        if bed_type is not None and started_by_foreign_service_data(discovery_info, bed_type):
+            # Any maker's record passes that matcher, so it offers only its own app.
+            bed_type = None
 
         if bed_type is None:
             # Devices that match our broad Bluetooth manifest matchers but aren't
@@ -6127,6 +6201,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             "Continue only if you already know this receiver works with ErgoGuest and you have permission to control it.",
         )
 
+    async def _auping_note(self) -> str:
+        return await self._get_config_translation(
+            "step.finish_settings.data_description.auping_smart_base",
+            "Choose this only for Auping's **Smart Base** remote. The Regular and Royal remotes use Wi-Fi and do not work here. If the bed does not connect, press the connect button on the back of the remote for one second and try again.",
+        )
+
     async def _richmat_pairing_note(self) -> str:
         return await self._get_config_translation(
             "step.finish_settings.data_description.richmat_hardware_pairing",
@@ -6165,6 +6245,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             notes["setup_note"] = f"\n\n{octo_split_note}"
         if bed_type == BED_TYPE_ERGOGUEST:
             notes["setup_note"] = "\n\n" + await self._ergoguest_receiver_note()
+        if bed_type == BED_TYPE_AUPING:
+            notes["setup_note"] = "\n\n" + await self._auping_note()
         if needs_hardware_pairing(data):
             notes["setup_note"] = "\n\n" + await self._richmat_pairing_note()
         if info is not None and self._new_bed_origin == "discovered":
@@ -8424,7 +8506,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or not result.succeeded
         ):
             return self.async_abort(reason="dr_oz_verification_required")
-        if data.get(CONF_BED_TYPE) in (BED_TYPE_VISPRING, BED_TYPE_NEUMA) and (
+        if data.get(CONF_BED_TYPE) in (BED_TYPE_VISPRING, BED_TYPE_NEUMA, BED_TYPE_TEC_MOON) and (
             data is not self._pending_entry or self._operation is None
             or self._operation.address != data.get(CONF_ADDRESS)
             or self._operation.result is None or not self._operation.result.succeeded
@@ -8756,7 +8838,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_five_star = cheers.is_five_star(bed_type, entry_data.get(CONF_PROTOCOL_VARIANT))
         needs_live_check = (
             is_svenson or is_five_star or dandy_home or okin_gateway or hastens or emons or iflex
-            or _is_dr_oz(entry_data) or _is_garvee(entry_data) or _is_sialiy(entry_data)
+            or _is_dr_oz(entry_data) or _is_garvee(entry_data) or _is_checked_ore(entry_data)
         ) or (
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_OCTO
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
@@ -8833,7 +8915,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._operation = None
         self._pending_entry = entry_data
         self._pending_title = title
-        self._octo_pin_form_shown = False
+        self._pin_form_shown = False
         if entry_data.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST:
             self._async_start_probe_operation()
         return await self.async_step_setup_progress()
@@ -9076,6 +9158,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE else {}
             ),
             octo_pin=self._pending_entry.get(CONF_OCTO_PIN, ""),
+            **(
+                {"ibedflex_code": self._pending_entry.get(CONF_IBEDFLEX_USER_CODE)}
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_IBEDFLEX else {}
+            ),
             starcode_transport_selector=starcode_transport,
             neomotion_transport=(
                 self._pending_entry.get(CONF_JIECANG_APP_TRANSPORT, "auto")
@@ -9370,7 +9456,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             outcome = OperationOutcome.CONNECTION_FAILED
         elif report.octo_pin_status is OctoPinStatus.INCONCLUSIVE:
             outcome = OperationOutcome.PIN_VERIFICATION_INCONCLUSIVE
-        elif report.octo_pin_status in (OctoPinStatus.REQUIRED, OctoPinStatus.REJECTED):
+        elif (
+            report.octo_pin_status in (OctoPinStatus.REQUIRED, OctoPinStatus.REJECTED)
+            or report.ibedflex_code_status is CodeStatus.REFUSED
+        ):
             outcome = OperationOutcome.AUTHENTICATION_FAILED
         else:
             outcome = OperationOutcome.SUCCESS
@@ -9401,6 +9490,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 "verify_octo_pin"
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_OCTO
                 and self._pending_entry.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
+                else "verify_ibedflex_code"
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_IBEDFLEX
                 else "verify_connection"
             ),
             description_placeholders=self._migration_check_placeholders(self._pending_entry),
@@ -9568,6 +9659,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         path_reporter: Callable[[ConnectionPath | None], None] | None = None,
         client_tracker: Callable[[BleakClient | None], None] | None = None,
         octo_pin: str = "",
+        ibedflex_code: str | None = None,
         starcode_transport_selector: str | None = None,
         leva_profile: LevaProfile | None = None,
         ergo_wellness_bed_id: str | None = None,
@@ -9665,8 +9757,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_morpheus = bed_type == BED_TYPE_MORPHEUS
         is_stareep = bed_type == BED_TYPE_STAREEP
         is_zinus = bed_type == BED_TYPE_ZINUS
-        is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
-        require_fresh_gatt = require_fresh_gatt or is_sialiy or is_luna or bed_type in (
+        is_checked_ore = bed_type == BED_TYPE_KEESON and protocol_variant in ORE_CHECKED_VARIANTS
+        require_fresh_gatt = require_fresh_gatt or is_checked_ore or is_luna or bed_type in (
             BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS, *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI,
         )
         is_moteck_adapter = bed_type in MOTECK_ADAPTER_BED_TYPES
@@ -9979,6 +10071,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return report
         if is_smartlife and device.address.casefold() != address.casefold():
             return report
+        if bed_type == BED_TYPE_TEC_MOON:
+            if (error := TEC_MOON.refusal(async_last_advertised_name(self.hass, address))) is not None:
+                report.error = await _async_translation(
+                    self.hass, "exceptions", f"{error}.message", str(BedNotConnectedError(error)),
+                )
+                return report
         if bed_type == BED_TYPE_GMMOTORS_302:
             if device.address.casefold() != address.casefold():
                 report.gmmotors_302_mismatch = ""
@@ -10662,6 +10760,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             )
 
                             select_vitapur_receiver(client, address)
+                        elif bed_type == BED_TYPE_DREAM_MOTION:
+                            from .beds.jiecang.dream_motion import (
+                                select_receiver as select_dream_motion_receiver,
+                            )
+
+                            select_dream_motion_receiver(client, address)
                         elif bed_type == BED_TYPE_SMART_BED_LEA:
                             from .beds.jiecang.lea import select_receiver as select_lea_receiver
 
@@ -11050,7 +11154,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.service_count = len(list(client.services))
                             report.writable_count = 1
                             return report
-                        if is_sialiy:
+                        if bed_type == BED_TYPE_TEC_MOON:
+                            from .beds.tec_moon import claim_unit
+
+                            assert self._pending_entry is not None
+                            _report(SetupAction.READING_CAPABILITIES)
+                            self._pending_entry[CONF_TEC_MOON_UNIT_ID] = await claim_unit(
+                                client, address, self._pending_entry.get(CONF_TEC_MOON_UNIT_ID)
+                            )
+                        if is_checked_ore:
                             report.writable_count = 1
                             return report
                         if bed_type == BED_TYPE_MLILY_CLASSIC:
@@ -11123,8 +11235,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     if is_okin_gateway:
                         await async_import_modules(self.hass, "beds.okin_gateway_apps")
                         from .beds.okin_gateway_apps import select_roles as select_gateway_roles
+                        from .profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
 
-                        select_gateway_roles(client, address, bicoflex=bed_type == BED_TYPE_BICOFLEX)
+                        select_gateway_roles(client, address, GATEWAY_APPS[bed_type])
                         report.okin_gateway_receiver_valid = True
                         report.writable_count = 1
                         return report
@@ -11458,6 +11571,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.octo_pin_status = await async_verify_octo_pin(
                             client, octo_pin, protocol_variant
                         )
+                    if bed_type == BED_TYPE_IBEDFLEX:
+                        _report(SetupAction.VERIFYING_PIN)
+                        report.ibedflex_code_status = await async_check_code(
+                            client, address, ibedflex_code
+                        )
                 except SmartrestManagementBackendError as err:
                     report.smartrest_backend_error = err
                     raise
@@ -11595,7 +11713,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.error = "setup_connection_still_connected"
             if (
                 (
-                    is_sialiy
+                    is_checked_ore
                     or is_aeroflex
                     or is_lattoflex
                     or is_stareep
@@ -11611,6 +11729,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         BED_TYPE_MLILY_CLASSIC,
                         BED_TYPE_OKIN_REMOTE_BTS,
                         BED_TYPE_SHERWOOD,
+                        BED_TYPE_TEC_MOON,
                         *OKIN_LEGACY_REMOTE_BED_TYPES,
                     )
                 )
@@ -12318,7 +12437,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and (not report.connected or not report.okin_gateway_receiver_valid)
         )
         dr_oz_unverified = _is_dr_oz(self._pending_entry) and (result is None or not result.succeeded)
-        sialiy_unverified = _is_sialiy(self._pending_entry) and (result is None or not result.succeeded)
+        checked_ore_unverified = _is_checked_ore(self._pending_entry) and (result is None or not result.succeeded)
         aminach_control_unverified = bed_type == BED_TYPE_AMINACH_CONTROL and (
             result is None or not result.succeeded or not report.aminach_control_route_valid
         )
@@ -12333,7 +12452,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or (bed_type == BED_TYPE_DUNLOPILLO_OFFLINE and report.writable_count != 1)
             or aeroflex_bed_unverified or aminach_control_unverified or axis_unverified or qms_trimix_unverified or mattress1st_unverified or okin_gateway_unverified
             or iflex_unverified or emons_unverified or softide_335_unverified
-            or dr_oz_unverified or sialiy_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
+            or dr_oz_unverified or checked_ore_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
             or comfortbase_ore_unverified or dandy_home_unverified or lattoflex_unverified
             or legacy_remote_unverified or roles_unverified
             or duroflex_unverified
@@ -12531,7 +12650,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
         elif dr_oz_unverified and report.error and report.freshness is FreshnessStatus.FRESH:
             capabilities = await self._dr_oz_probe_error(report)
-        elif sialiy_unverified and report.error:
+        elif checked_ore_unverified and report.error:
             capabilities = report.error
         elif report.smartrest_backend_error is not None:
             capabilities = await self._smartrest_backend_failure(report.smartrest_backend_error)
@@ -12763,7 +12882,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             else OctoPinStatus.INCONCLUSIVE
         )
         errors: dict[str, str] = {}
-        if user_input is not None and self._octo_pin_form_shown:
+        if user_input is not None and self._pin_form_shown:
             title = self._pending_title or self._pending_entry.get(CONF_NAME, "Adjustable Bed")
             if status.allows_setup:
                 if self._migration is not None:
@@ -12787,7 +12906,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return self.async_create_entry(title=title, data=self._pending_entry)
             else:
                 self._pending_entry[CONF_OCTO_PIN] = pin
-                self._octo_pin_form_shown = False
+                self._pin_form_shown = False
                 self._async_start_probe_operation()
                 return await self.async_step_setup_progress()
 
@@ -12809,7 +12928,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     translation_key="verify_action",
                 )
             )
-        self._octo_pin_form_shown = True
+        self._pin_form_shown = True
         return self.async_show_form(
             step_id="verify_octo_pin",
             data_schema=vol.Schema(schema),
@@ -12822,6 +12941,44 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     f"step.verify_octo_pin.data_description.outcome_{status.value}",
                     _OCTO_PIN_MESSAGES[status],
                 ),
+            },
+        )
+
+    async def async_step_verify_ibedflex_code(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the user code only when the mattress refuses the default one."""
+        assert self._pending_entry is not None
+        result = self.operation.result
+        report = result.payload if result is not None else None
+        if (
+            not isinstance(report, CapabilityReport)
+            or report.ibedflex_code_status is not CodeStatus.REFUSED
+        ):
+            return await self.async_step_verify_connection()
+        # A code of the user's own was refused, not just the default.
+        errors = {"base": "ibedflex_code"} if CONF_IBEDFLEX_USER_CODE in self._pending_entry else {}
+        if user_input is not None and self._pin_form_shown:
+            code = user_input.get(CONF_IBEDFLEX_USER_CODE)
+            if valid_ibedflex_code(code):
+                self._pending_entry[CONF_IBEDFLEX_USER_CODE] = code
+                self._pin_form_shown = False
+                self._async_start_probe_operation()
+                return await self.async_step_setup_progress()
+            errors = {CONF_IBEDFLEX_USER_CODE: "invalid_pin"}
+        self._pin_form_shown = True
+        return self.async_show_form(
+            step_id="verify_ibedflex_code",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_IBEDFLEX_USER_CODE): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    )
+                }
+            ),
+            errors=errors,
+            description_placeholders={
+                "name": self._pending_title or self._pending_entry.get(CONF_NAME, "Adjustable Bed"),
             },
         )
 

@@ -188,7 +188,7 @@ CONF_BEYOSA_CONFIRMED_ADDRESS: Final = "beyosa_confirmed_address"
 CONF_BEYOSA_RECEIVER: Final = "beyosa_receiver"
 JIECANG_APP_PROFILES: Final = {
     "dreamask": "ERGOBALANCE (Dreamask)",
-    "dreamotion": "Dream Motion",
+    "dreamotion": "Dream Motion (version 1)",
     "dreamhd": "Dream Motion HD",
     "comfort_motion": "Comfort Motion",
 }
@@ -497,12 +497,16 @@ BED_TYPE_EASYCTRL: Final = "easyctrl"
 BED_TYPE_EASY_REST: Final = "easy_rest"
 BED_TYPE_HOMELINK: Final = "homelink"
 BED_TYPE_EMONS: Final = "emons"
+BED_TYPE_AUPING: Final = "auping"  # Auping Connect with the Smart Base remote
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
 BED_TYPE_CHEERS_SMART_BUTLER: Final = "cheers_smart_butler"
 BED_TYPE_CHEERS_Z_SERIES: Final = "cheers_z_series"
 BED_TYPE_INNOVA_SLEEP: Final = "innova_sleep"  # INNOVA Sleep System (com.innova.bedding.bt)
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
+BED_TYPE_RMT_RELAX: Final = "rmt_relax"
+BED_TYPE_CHEERS_RELAX: Final = "cheers_relax"
+BED_TYPE_GERBRSI: Final = "gerbrsi"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_AXIS: Final = "axis"
 BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
@@ -515,9 +519,12 @@ BED_TYPE_ONLYSNORE: Final = "onlysnore"
 BED_TYPE_AEROFLEX: Final = "aeroflex"
 CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMARTLIFE: Final = "smartlife"
+BED_TYPE_KING_CARE: Final = "king_care"
 BED_TYPE_AUTO_PILOT_2: Final = "auto_pilot_2"
 CONF_AUTO_PILOT_LAYOUT: Final = "auto_pilot_layout"
 BED_TYPE_AIRELOOM_ADAPT: Final = "aireloom_adapt"
+BED_TYPE_IBEDFLEX: Final = "ibedflex"
+BED_TYPE_AIRWAVY: Final = "airwavy"
 BED_TYPE_CNZXA: Final = "cnzxa"
 BED_TYPE_INTEX: Final = "intex"
 BED_TYPE_SMART_AIR_BED: Final = "smart_air_bed"
@@ -535,6 +542,7 @@ CONF_ZINUS_RECEIVER: Final = "zinus_receiver"
 BED_TYPE_BEYOND_SLEEP: Final = "beyond_sleep"
 BED_TYPE_VIBRA_SONIC: Final = "vibra_sonic"
 BED_TYPE_VIBRASONIC: Final = "vibrasonic"
+BED_TYPE_BTVIBRO: Final = "btvibro"
 BEYOND_SLEEP_BED_TYPES: Final = frozenset({BED_TYPE_BEYOND_SLEEP, BED_TYPE_VIBRA_SONIC})
 SONIC_RECEIVER_TYPES: Final = BEYOND_SLEEP_BED_TYPES | {BED_TYPE_VIBRASONIC}
 CONF_BEYOND_SLEEP_RECEIVER: Final = "beyond_sleep_receiver"
@@ -552,7 +560,10 @@ BED_TYPE_MYISENSE: Final = "myisense"
 BED_TYPE_MYISENSE_PUMP: Final = "myisense_pump"
 BED_TYPE_AHB_MYBED: Final = "ahb_mybed"
 BED_TYPE_AHB_MYBED_PUMP: Final = "ahb_mybed_pump"
+BED_TYPE_ORTHO_WELL: Final = "ortho_well"
+BED_TYPE_ORTHOWELL_SMART: Final = "orthowell_smart"
 BED_TYPE_NEUMA: Final = "neuma"
+BED_TYPE_TEC_MOON: Final = "tec_moon"
 BED_TYPE_ORMATEK: Final = "ormatek"
 CONF_SYMPHONY_SIDE: Final = "symphony_side"
 BED_TYPE_BF: Final = "bf"
@@ -587,6 +598,7 @@ BED_TYPE_AVANTI_MOTION: Final = "avanti_motion"
 BED_TYPE_NEOMOTION: Final = "neomotion"
 BED_TYPE_VITAPUR_RISEPRO: Final = "vitapur_risepro"
 BED_TYPE_SMART_BED_LEA: Final = "smart_bed_lea"
+BED_TYPE_DREAM_MOTION: Final = "dream_motion"
 # Apps on one verified Jiecang receiver: their module in beds/jiecang, which is
 # also the prefix of their receiver errors.
 JIECANG_MOTION_APPS: Final = {
@@ -594,6 +606,7 @@ JIECANG_MOTION_APPS: Final = {
     BED_TYPE_NEOMOTION: "neomotion",
     BED_TYPE_VITAPUR_RISEPRO: "vitapur",
     BED_TYPE_SMART_BED_LEA: "lea",
+    BED_TYPE_DREAM_MOTION: "dream_motion",
 }
 BED_TYPE_DUROFLEX_WAVE: Final = "duroflex_wave"
 BED_TYPE_ALYA: Final = "alya"
@@ -647,6 +660,7 @@ BED_TYPE_BEYOSA: Final = "beyosa"
 BED_TYPE_OCTO: Final = "octo"
 BED_TYPE_COSYWORLD: Final = "cosyworld"
 BED_TYPE_SWISS_SENSE: Final = "swiss_sense"
+BED_TYPE_OCTO_INTELLIGENT_HOME: Final = "octo_intelligent_home"
 BED_TYPE_PMT: Final = "pmt"
 BED_TYPE_MALOUF_NEW_OKIN: Final = "malouf_new_okin"
 BED_TYPE_MALOUF_LEGACY_OKIN: Final = "malouf_legacy_okin"
@@ -698,6 +712,7 @@ BED_TYPE_ADJUSTABLE_LIFT_BED: Final = "adjustable_lift_bed"
 CONF_ADJUSTABLE_LIFT_BED_RECEIVER: Final = "adjustable_lift_bed_receiver"
 BED_TYPE_MOODBASE: Final = "moodbase"
 BED_TYPE_VIVASLEEP: Final = "vivasleep"
+BED_TYPE_HOLLYWOOD_DREAMS: Final = "hollywood_dreams"
 BED_TYPE_MOTOMOTION: Final = "motomotion"
 BED_TYPE_HJBED: Final = "hjbed"
 BED_TYPE_JEROME_ADJUSTABLE_BASE: Final = "jerome_adjustable_base"
@@ -782,7 +797,10 @@ CONF_HILDING_ANDERS_RECEIVER_ADDRESS: Final = "hilding_anders_receiver_address"
 BED_TYPE_SWISSFLEX: Final = "swissflex"
 BED_TYPE_RUMMEL_REMOTE: Final = "rummel_remote"
 BED_TYPE_BICOFLEX: Final = "bicoflex"
-OKIN_GATEWAY_APP_TYPES: Final = (BED_TYPE_SWISSFLEX, BED_TYPE_RUMMEL_REMOTE, BED_TYPE_BICOFLEX)
+BED_TYPE_RUF_BETTEN_MOTOR: Final = "ruf_betten_motor"
+OKIN_GATEWAY_APP_TYPES: Final = (
+    BED_TYPE_SWISSFLEX, BED_TYPE_RUMMEL_REMOTE, BED_TYPE_BICOFLEX, BED_TYPE_RUF_BETTEN_MOTOR,
+)
 CONF_OKIN_GATEWAY_RECEIVER: Final = "okin_gateway_receiver"
 CONF_M_FIRM_900_RECEIVER: Final = "m_firm_900_receiver"
 CONF_RIZE_AVIADA_RECEIVER: Final = "rize_aviada_receiver"
@@ -795,6 +813,7 @@ CONF_HASTENS_RECEIVER_ADDRESS: Final = "hastens_receiver_address"
 BED_TYPE_LANGJUE: Final = "langjue"
 BED_TYPE_LINX: Final = "linx"
 BED_TYPE_TALY: Final = "taly"
+BED_TYPE_BEVMARKS: Final = "bevmarks"
 BED_TYPE_GHOSTBED: Final = "ghostbed"
 BED_TYPE_FLEXISPOT: Final = "flexispot"
 BED_TYPE_COMFORT_ENHANCEMENTS: Final = "comfort_enhancements"
@@ -834,10 +853,13 @@ BED_TYPE_POSH_LAVISH: Final = "posh_lavish"  # com.richmat.posh_lavish
 BED_TYPE_LOWRIDER: Final = "lowrider"
 BED_TYPE_KINGTRONIC: Final = "kingtronic"  # iFLEX Remote (com.reidea.kingtronic)
 BED_TYPE_POWER_BOB_PLUS: Final = "power_bob_plus"
+BED_TYPE_SLEEP_SMARTER: Final = "sleep_smarter"  # Ormatek (com.reidea.ormatek)
+BED_TYPE_LENART_WALL_BED: Final = "lenart_wall_bed"
 # The apps that send LowRider's key frame on service FF02.
 LOWRIDER_CODEC_BED_TYPES: Final = (BED_TYPE_LOWRIDER, BED_TYPE_KINGTRONIC, BED_TYPE_POWER_BOB_PLUS)
 BED_TYPE_LUNA: Final = "yuanfang_luna"
 BED_TYPE_HEKA: Final = "heka"
+BED_TYPE_ZLEEP: Final = "zleep"
 BED_TYPE_FITBED: Final = "fitbed"
 BED_TYPE_GLAMOUR_SMART_BED: Final = "glamour_smart_bed"
 BED_TYPE_MLS_SLEEP: Final = "mls_sleep"
@@ -848,15 +870,21 @@ GLAMOUR_BED_TYPES: Final = (
 # The app's account marks mattresses with adjustment speed and sleep records.
 CONF_FITBED_EXTRAS: Final = "fitbed_extras"
 BED_TYPE_AIR_PEDIC: Final = "air_pedic"
+BED_TYPE_KINGSDOWN: Final = "kingsdown"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_GMCONTROL,
         BED_TYPE_MYISENSE,
         BED_TYPE_ZINUS,
+        BED_TYPE_RMT_RELAX,
+        BED_TYPE_CHEERS_RELAX,
+        BED_TYPE_GERBRSI,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_LUNA,
         BED_TYPE_HEKA,
+        BED_TYPE_ZLEEP,
         BED_TYPE_FITBED,
+        BED_TYPE_ORTHOWELL_SMART,
         *GLAMOUR_BED_TYPES,
         BED_TYPE_RICHMAT_THOMAS,
         BED_TYPE_POSH_LAVISH,
@@ -878,6 +906,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_SOFTIDE_335,
         BED_TYPE_STAREEP,
         BED_TYPE_AIR_PEDIC,
+        BED_TYPE_KINGSDOWN,
         BED_TYPE_ERGOSPORTIVE, BED_TYPE_KONFURT, BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_RESTONIC, BED_TYPE_KINGKOIL, BED_TYPE_FLEXX_LINK, BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE, BED_TYPE_MUUEGM, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, BED_TYPE_SAATVA, BED_TYPE_MAJESTICHOME, BED_TYPE_LEVA, BED_TYPE_LINX, BED_TYPE_JUNASLEEP, BED_TYPE_SOMOS, BED_TYPE_BOBPOWERBASE, "sleep_evolution", "wsilver_legacy", "zero_g", "mlily_legacy", "rmcontrol_legacy", BED_TYPE_SYMPHONY_SLEEP, "comfort_enhancement3", BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_YAMADA, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_ENSO2, "luuna", "personal_comfort", "instant_comfort", "richmat_sleep_receiver", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_GALAXY, *RICHMAT_REMOTE_APPS, BED_TYPE_OKIMIKI, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ALYA, BED_TYPE_ESHINE_OKIN, BED_TYPE_ZSERIES, BED_TYPE_GLIDEAWAY_MOTION, BED_TYPE_COMFORT_ENHANCEMENTS, BED_TYPE_COMFORTBASE, "casper_base", BED_TYPE_RICHMAT_CLASSIC_APPS}
 ).union({"sven", "roewa", BED_TYPE_DYNASTY_BASE_A, BED_TYPE_MOVITA, "ai_bed", BED_TYPE_PURELY_SLEEP, BED_TYPE_AVOCADO_2, BED_TYPE_MOTIONFLEX, BED_TYPE_ASKONA, BED_TYPE_BETTERLIVING2, BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_SLEEPTIME, BED_TYPE_SLEEPTONE, "mattresspoint"})
 # Aging in Place / Dawn House has one fixed profile; these filter observations.
@@ -1228,6 +1257,9 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_CHEERS_Z_SERIES,
     BED_TYPE_INNOVA_SLEEP,
     BED_TYPE_CHEERSSLEEP,
+    BED_TYPE_RMT_RELAX,
+    BED_TYPE_CHEERS_RELAX,
+    BED_TYPE_GERBRSI,
     BED_TYPE_AGINGPLACE,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_SMART_SLEEP,
@@ -1243,7 +1275,10 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ONLYSNORE,
     BED_TYPE_AEROFLEX,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_KING_CARE,
     BED_TYPE_AIRELOOM_ADAPT,
+    BED_TYPE_IBEDFLEX,
+    BED_TYPE_AIRWAVY,
     BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_CNZXA,
     BED_TYPE_INTEX,
@@ -1255,6 +1290,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRASONIC,
+    BED_TYPE_BTVIBRO,
     BED_TYPE_ASKONA,
     BED_TYPE_ENSO,
     BED_TYPE_TITAN_ENSO,
@@ -1269,6 +1305,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_MOODBASE,
     BED_TYPE_SVEN,
     BED_TYPE_VIVASLEEP,
+    BED_TYPE_HOLLYWOOD_DREAMS,
     BED_TYPE_ROEWA,
     BED_TYPE_AVEK,
     BED_TYPE_BRYTE,
@@ -1316,6 +1353,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_LANGJUE,
     BED_TYPE_LINX,
     BED_TYPE_TALY,
+    BED_TYPE_BEVMARKS,
     BED_TYPE_GHOSTBED,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_SYMPHONY_SLEEP,
@@ -1324,7 +1362,10 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_MYISENSE_PUMP,
     BED_TYPE_AHB_MYBED,
     BED_TYPE_AHB_MYBED_PUMP,
+    BED_TYPE_ORTHO_WELL,
+    BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_NEUMA,
+    BED_TYPE_TEC_MOON,
     BED_TYPE_ORMATEK,
     BED_TYPE_CHERISH,
     "casper_remote",
@@ -1333,6 +1374,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_LUUNA,
     BED_TYPE_PERSONAL_COMFORT,
     BED_TYPE_AIR_PEDIC,
+    BED_TYPE_KINGSDOWN,
     BED_TYPE_INSTANT_COMFORT,
     BED_TYPE_MLINE,
     BED_TYPE_MEISE_MOTION,
@@ -1355,6 +1397,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SONICSLEEP,
     BED_TYPE_ERGOBQ,
     *LOWRIDER_CODEC_BED_TYPES,
+    BED_TYPE_SLEEP_SMARTER,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LUNIOSMART,
     BED_TYPE_SILKSNOW, BED_TYPE_HUSH_BASE, BED_TYPE_HUSH_SLEEP_MM, BED_TYPE_HUSH_SLEEP_SXB,
     # Protocol-based types (new naming)
@@ -1381,6 +1425,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AVANTI_MOTION,
     BED_TYPE_VITAPUR_RISEPRO,
     BED_TYPE_SMART_BED_LEA,
+    BED_TYPE_DREAM_MOTION,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_RICHMAT,
     BED_TYPE_SOLACE,
@@ -1396,6 +1441,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_OCTO,
     BED_TYPE_COSYWORLD,
     BED_TYPE_SWISS_SENSE,
+    BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_PMT,
     # Saved by 4.x; the connected bed picks the Gen2 or MlRM route.
     BED_TYPE_LEGGETT_PLATT,
@@ -1430,6 +1476,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_CALMA,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_EASY_REST,
+    BED_TYPE_AUPING,
     BED_TYPE_EMONS,
     BED_TYPE_ULTRAMATIC_SMART_BED,
     *OKIN_KEY_REMOTE_BED_TYPES,
@@ -1443,6 +1490,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_SHUDA,
     BED_TYPE_HEKA,
+    BED_TYPE_ZLEEP,
     BED_TYPE_FITBED,
     *GLAMOUR_BED_TYPES,
     BED_TYPE_SHUS,
@@ -1611,7 +1659,9 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_MYISENSE_PUMP,
         BED_TYPE_AHB_MYBED,
         BED_TYPE_AHB_MYBED_PUMP,
+        BED_TYPE_ORTHO_WELL,
         BED_TYPE_NEUMA,
+        BED_TYPE_TEC_MOON,
         BED_TYPE_PERSONAL_COMFORT,
         BED_TYPE_BEDGEAR,
         BED_TYPE_L2MOTION,
@@ -1619,6 +1669,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_ADJUSTABLE_LIFT_BED,
         BED_TYPE_MOODBASE,
         BED_TYPE_VIVASLEEP,
+        BED_TYPE_HOLLYWOOD_DREAMS,
         BED_TYPE_SLEEP_EVOLUTION,
         BED_TYPE_WSILVER_LEGACY,
         BED_TYPE_GMCONTROL,
@@ -1635,6 +1686,8 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_SONICSLEEP,
         BED_TYPE_ERGOBQ,
         *LOWRIDER_CODEC_BED_TYPES,
+        BED_TYPE_SLEEP_SMARTER,
+        BED_TYPE_LENART_WALL_BED,
         BED_TYPE_LUNIOSMART,
         BED_TYPE_MOTOMOTION,
         BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -1695,6 +1748,8 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         # Fixed pump controls; pressure is live-link state only.
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_IBEDFLEX,
+        BED_TYPE_AIRWAVY,
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_LOGICDATA_AIR_PUMP,
         # The constructor refuses offline UART catalogs whose nonpositive C
@@ -2681,6 +2736,10 @@ KEESON_VARIANT_AMERICANSTAR: Final = "americanstar"
 KEESON_VARIANT_MAXCOIL_UNA: Final = "maxcoil_una"
 KEESON_VARIANT_DYNASTY_BASES: Final = "dynasty_bases"
 KEESON_VARIANT_SIALIY: Final = "sialiy"
+# com.ore.jalon.cheersandroid: the two-motor ORE words with its own stops and reset.
+KEESON_VARIANT_CHEERS_REMOTE: Final = "cheers_remote"
+# Setup and every connection check these apps' writer on the live receiver.
+ORE_CHECKED_VARIANTS: Final = (KEESON_VARIANT_SIALIY, KEESON_VARIANT_CHEERS_REMOTE)
 ORE_COMFORT_BED_VARIANTS: Final = frozenset(
     {
         KEESON_VARIANT_MAXCOIL_UNA,
@@ -2692,6 +2751,7 @@ ORE_COMFORT_BED_VARIANTS: Final = frozenset(
         *ORE_GATT_ROUTED_VARIANTS,
         KEESON_VARIANT_AMERICANSTAR,
         KEESON_VARIANT_SIALIY,
+        KEESON_VARIANT_CHEERS_REMOTE,
     }
 )
 # Keeson's share of ``pairing.OFFLINE_CAPABILITY_SAFE_VARIANTS``: variants whose
@@ -2728,6 +2788,7 @@ KEESON_VARIANTS: Final = {
     KEESON_VARIANT_MAXCOIL_UNA: "MaxCoil Una app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_DYNASTY_BASES: "Dynasty Bases app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_SIALIY: "SIALIY app (2M / 3M / 4M motor count)",
+    KEESON_VARIANT_CHEERS_REMOTE: "芝华仕 app (CHEERS Bluetooth Bed Remote)",
     KEESON_VARIANT_RESTONIC_A: "Restonic BT app, remote A (6 buttons)",
     KEESON_VARIANT_RESTONIC_B: "Restonic BT app, remote B (10 buttons)",
     KEESON_VARIANT_ERGOMOTION: "Ergomotion base (reports positions)",
@@ -3760,6 +3821,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_SEALY_SMART_LIFE: (2, 400),
     BED_TYPE_VISPRING: (2, 90),
     BED_TYPE_LANGJUE: (2, 500),  # HA tap at the app's refresh rate.
+    BED_TYPE_BEVMARKS: (5, 200),  # Finite HA tap; the app refreshes every 200 ms.
     BED_TYPE_GHOSTBED: (5, 200),
     BED_TYPE_GMMOTORS_302: (10, 100),
     BED_TYPE_FLEXISPOT: (5, 200),
@@ -3824,6 +3886,8 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_COSYWORLD: (3, 350),
     # The apps refresh every 60 ms for as long as a key is held.
     BED_TYPE_SWISS_SENSE: (17, 60),
+    # OCTO-Intelligent Home refreshes every 100 ms while a motor key is held.
+    BED_TYPE_OCTO_INTELLIGENT_HOME: (10, 100),
     BED_TYPE_PMT: (17, 60),
     # Jiecang: 100ms delay → 10 repeats = 1.0s total
     # Source: com.jiecang.app.android.jiecangbed ANALYSIS.md
@@ -3841,6 +3905,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_NEOMOTION: (1, 100),
     BED_TYPE_VITAPUR_RISEPRO: (1, 100),
     BED_TYPE_SMART_BED_LEA: (1, 200),
+    BED_TYPE_DREAM_MOTION: (1, 100),
     BED_TYPE_DUROFLEX_WAVE: (1, 100),
     BED_TYPE_PROGRESSIVE_SLEEP: (4, 200),
     BED_TYPE_DREAMOTION_SMART: (4, 300),  # Bounded HA press; app refreshes every 300 ms.

@@ -261,6 +261,30 @@ def ativita_cases() -> Iterator[Case]:
             yield Case("ativita", name, scenario(name), rows)
 
 
+def auping_cases() -> Iterator[Case]:
+    """The bed information picks the motors, and whether each side has its own controls."""
+    from scripts.wire_beds.auping import record
+    from tests.auping_vectors import VECTORS
+
+    for sid in scenario_ids("auping"):
+        setup = scenario(sid)
+        counts = setup.receiver_options["bed"]
+        bed_type, left, right = record(*counts)[90:93]
+        double = bed_type == 1 or counts == [0, 0, 0]
+        motors = 3 if counts == [0, 0, 0] else max(n if n in (2, 3) else 1 for n in (left, right))
+        shown = {None, "BACK", *(("LEGS",) if motors > 1 else ()), *(("HEAD",) if motors > 2 else ())}
+        rows = {
+            f"{action} {uuid}": bytes.fromhex(frame)
+            for action, inputs, frames in VECTORS
+            # The alarm needs a time, which the generic operations do not set.
+            if not str(inputs["kind"]).startswith("alarm")
+            and inputs.get("motor") in shown
+            and (double or inputs["side"] != "AB" or inputs["kind"] in ("move", "snore"))
+            for uuid, frame in frames
+        }
+        yield Case("auping", sid, setup, rows)
+
+
 def ictrl_x1_cases() -> Iterator[Case]:
     """The entry reply picks the controls. Stored local slots supply the recall targets."""
     from dataclasses import replace
@@ -347,14 +371,43 @@ def vitapur_cases() -> Iterator[Case]:
         )
 
 
+def dream_motion_cases() -> Iterator[Case]:
+    """Dream Motion 2.4.3: every live command on the layouts whose screen offers it, by report action."""
+    from tests.jiecang_vectors import DREAM_MOTION, DREAM_MOTION_VECTORS
+
+    scenarios = {
+        "2": "standard_2", "3-neck": "standard_3_neck", "3-lumber": "standard_3_lumbar",
+        "3-hilow": "standard_3_hi_low", "3-topsplit": "standard_3_split_upper", "4": "standard_4_legacy",
+    }
+    everywhere = (
+        "zero_gravity", "flat", "anti_snore", "yoga", "memory1_save", "memory1_recall", "memory2_save",
+        "memory2_recall", "light_toggle", "massage_stop", "massage_mode", "human_sensor_toggle", "release",
+    )
+    for key, layout in scenarios.items():
+        labels = list(everywhere)
+        for action, inputs, _ in DREAM_MOTION_VECTORS:
+            if action.startswith(f"layout {key} / massage "):
+                labels += (f"massage_{action.rpartition(' ')[2]}_{level}" for level in (0, 2, 3, 4))
+            elif action.startswith(f"layout {key} / "):
+                labels += (str(inputs["up"]), str(inputs["down"]))
+        sid = "dream_motion" if layout == "standard_4_legacy" else f"dream_motion:{layout}"
+        # A bed that never reports its sensor setting keeps the toggle button.
+        yield Case(
+            "dream_motion", layout, scenario(sid, receiver_options={"sensor_report": False}),
+            {label: bytes.fromhex(DREAM_MOTION[label]) for label in labels},
+        )
+
+
 def smart_bed_lea_cases() -> Iterator[Case]:
-    """Smart Bed LEA 1.2: every live frame on both bed types; only Ecstasy shows the light button."""
+    """Smart Bed LEA 1.2 and Smart Bed 1.2: every live frame the app shows for each bed type."""
+    from scripts.wire_beds.jiecang import LEA_TYPES
     from tests.jiecang_vectors import LEA_VECTORS
 
-    for model, sid in (("ecstasy", "smart_bed_lea"), ("opulence", "smart_bed_lea:opulence")):
+    for model, (massage, light) in LEA_TYPES.items():
+        sid = "smart_bed_lea" if model == "ecstasy" else f"smart_bed_lea:{model}"
         yield Case("smart_bed_lea", model, scenario(sid), {
             key: bytes.fromhex(frame) for key, frame in LEA_VECTORS.items()
-            if model == "ecstasy" or key != "light_toggle"
+            if (massage or "massage" not in key) and (light or key != "light_toggle")
         })
 
 
@@ -504,6 +557,19 @@ def flexispot_cases() -> Iterator[Case]:
             ),
             {name: vectors[name] for name in ids},
             before=(report,),
+        )
+
+
+def bevmarks_cases() -> Iterator[Case]:
+    """Bevmarks: every frozen frame of the layout, from its own buttons, covers and massage page."""
+    rows = json.loads((FIXTURES / "bevmarks_vectors.json").read_text())
+    for layout, sid in (("s5_v1", "bevmarks:s5_v1"), ("s5_v2", "bevmarks")):
+        yield Case(
+            "bevmarks", layout, scenario(sid),
+            {
+                row["id"]: bytes.fromhex(row["expected_bytes"])
+                for row in rows if layout in row["layouts"]
+            },
         )
 
 
@@ -1299,6 +1365,63 @@ def cheers_z_series_cases() -> Iterator[Case]:
         )
 
 
+def _hollywood_dreams_alarms(controller: Any) -> Iterator[Operation]:
+    from datetime import UTC, datetime
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    for hour, minute, strength in ((7, 30, 0), (7, 30, 1), (22, 5, 2)):
+        alarm = AlarmRequest(
+            enabled=strength > 0, hour=hour, minute=minute, massage_intensity=strength or 1,
+            time_provided=True, reference_time=datetime(2026, 1, 1, tzinfo=UTC),
+        )
+        yield f"action:set_alarm={strength}", lambda a=alarm: controller.configure_alarm(a)
+
+
+def hollywood_dreams_cases() -> Iterator[Case]:
+    """Every button of the app's 44 names, and every setting of its three extra pages."""
+    from tests import hollywood_dreams_vectors as v
+
+    def case(model: str, name: str, rows: dict[str, bytes], **kwargs: Any) -> Case:
+        return Case(
+            "hollywood_dreams", model,
+            scenario("hollywood_dreams", entry_data={"ble_device_name": name}), rows, **kwargs,
+        )
+
+    def buttons(panel: v.Panel, *, wrapped: bool = False) -> dict[str, bytes]:
+        axes = "".join(axis.split("=")[1] for axis in panel.axes.split())
+        return {
+            f"${key}": v.letter(key, wrapped=wrapped)
+            for key in "b" + axes + panel.fallback + panel.held + panel.tap
+        }
+
+    for panel in v.PANELS:
+        yield case(
+            panel.selector + panel.flag, v.name(panel.selector, light="B", flag=panel.flag),
+            buttons(panel),
+        )
+    colors = {f"color {i}": frame for i, frame in enumerate((*v.RED, *v.WHITE))}
+    yield case(
+        "settings", v.name(page="E", flag="X"),
+        {
+            **colors,
+            "wake": b"$z",
+            "timer 10": v.LIGHT_10_MINUTES, "timer 90": v.LIGHT_90_MINUTES, "timer off": v.LIGHT_OFF,
+            "sync on": v.SYNC_ON, "sync off": v.SYNC_OFF,
+            "wireless": v.SYNC_WIRELESS, "wired": v.SYNC_WIRED,
+            "alarm off": v.ALARM_OFF_0730, "alarm 1": v.ALARM_1_0730, "alarm 2": v.ALARM_2_2205,
+        },
+        family_actions=_hollywood_dreams_alarms,
+    )
+    yield case(
+        "music", v.name(page="M"),
+        {
+            **buttons(v.PANELS[0], wrapped=True), **colors,
+            **{f"{c} {n}": f"$#{c}{n:02d}\rR\r".encode() for c in "MTBV" for n in (0, 11, 22)},
+        },
+    )
+
+
 def pmt_cases() -> Iterator[Case]:
     """Each PMT button-count layout sends only its own motors plus light."""
     from custom_components.adjustable_bed.codec.octo_star2 import Key, key_frame
@@ -1346,6 +1469,90 @@ def cnzxa_cases() -> Iterator[Case]:
         if profile.reports:
             rows.update(single=bytes.fromhex("02830001"), double=bytes.fromhex("02830002"))
         yield Case("cnzxa", sid, setup, rows)
+
+
+def relax_remote_cases() -> Iterator[Case]:
+    """Each distinct motor and page layout of the three reports' model tables."""
+
+    def frame(code: int, value: int = 0, kind: int = 1) -> bytes:
+        return bytes((kind,)) + code.to_bytes(2, "little") + value.to_bytes(4, "little")
+
+    for bed_type, report in json.loads((FIXTURES / "relax_remote.json").read_text()).items():
+        seen: set[str] = set()
+        for number, row in report["models"].items():
+            layout = json.dumps({key: value for key, value in row.items() if key != "name"})
+            if layout in seen:
+                continue
+            seen.add(layout)
+            rows: dict[str, Frames] = {"stop": frame(1)}
+            for up, down, stop in row["axes"]:
+                rows |= {f"{code:04x}": frame(code) for code in (up, down)}
+                if bed_type != "cheers_relax" or row["screen"] == "Four":
+                    rows[f"{stop:04x}"] = frame(stop)
+            for code in row["codes"]:
+                command, value = code if isinstance(code, list) else (code, 0)
+                rows[f"{command:04x}:{value}"] = frame(command, value)
+            if row.get("led"):
+                rows |= {"level": frame(0x501, 0xFFFFFF7F), "save": frame(0x50F, 0xFFFFFFFF)}
+            if row.get("led") or [0x501, 0xFFFFFF80] in row["codes"]:
+                rows |= {"light time": frame(0x1101, 10, 3)}
+            if row.get("clocks"):
+                rows |= {f"clock {code:04x}": frame(code) for code in (0x412, 0x415)}
+                rows |= {
+                    "wake clock": frame(0x411, 0x0104),
+                    "sleep clock": frame(0x414, 0x0103),
+                }
+            if row.get("password"):
+                rows |= {
+                    "enter password": frame(0xF000, 123456, 3),
+                    "change password": frame(0xF002, 123456, 3),
+                }
+            yield Case(
+                "relax_remote",
+                f"{bed_type}:{number}",
+                scenario(bed_type, protocol_variant=number, receiver_options={}),
+                rows,
+                family_actions=_relax_remote_actions,
+            )
+
+
+def _relax_remote_actions(controller: Any) -> Iterator[Operation]:
+    """Massage settings together, ``set_alarm``'s clocks and the password action."""
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    if controller.supports_massage_timer:
+        # The mode, timer and strength entities, in every combination.
+        for zone, modes in controller.profile.page.massage.items():
+            for mode in range(1, len(modes) + 1):
+                yield f"{zone} mode {mode}", functools.partial(controller.massage_mode, zone, mode)
+                for minutes in controller.massage_timer_options:
+                    yield f"{minutes} min", functools.partial(controller.set_massage_timer, minutes)
+            for force in (1, 2, 3):
+                yield f"{zone} {force}", functools.partial(controller.massage_force, zone, force)
+    if controller.profile.clocks:
+        now = dt_util.now()
+        ring = now + timedelta(hours=1)
+        for slot in (1, 2):
+            for enabled in (True, False):
+                request = AlarmRequest(
+                    enabled=enabled, hour=ring.hour, minute=ring.minute,
+                    weekdays=(ring.weekday(),), slot=slot, reference_time=now,
+                    wake_action="backrest" if slot == 1 else "none", massage=slot == 1,
+                )
+                yield (
+                    f"clock {slot} {enabled}",
+                    functools.partial(controller.configure_alarm, request),
+                )
+    if controller.profile.password:
+        for change in (False, True):
+            yield (
+                f"password change={change}",
+                functools.partial(controller.send_password, "123456", change=change),
+            )
 
 
 def smart_air_bed_cases() -> Iterator[Case]:
@@ -1417,6 +1624,51 @@ def smartlife_cases() -> Iterator[Case]:
         if route != "smartlife":
             rows.update(combine=b"<OMEN>", split=b"<OMDS>", fast=b"<RXLSP>", slow=b"<RXRSC>")
         yield Case("smartlife", route.split(":")[-1], scenario(route), rows)
+
+
+def king_care_cases() -> Iterator[Case]:
+    """The model sets the functions, the mode sets the sides and the name sets the wrapping."""
+    from custom_components.adjustable_bed.codec.king_care import wrap
+    from custom_components.adjustable_bed.profiles.king_care import MODELS
+
+    for sid in scenario_ids("king_care"):
+        setup = scenario(sid)
+        model = MODELS[setup.entry_data["product_type"]]
+        combined = ":combined" in sid
+        rows = ["INST", "TTA", "AE", "SG", "AG"]
+        rows += [] if model.single else ["OMEN", "OMDS"]
+        for s in "C" if combined else model.sleepers:
+            rows += [f"C{z}{s}{level}" for z in "TSWHC" for level in (1, 9)]
+            rows += [f"U{z}{s}{level}" for z in "MSWHC" for level in ("", 5)]
+            rows += [f"RX{s}{op}" for op in ("ST", "ED")]
+            rows += [f"RT{s}{op}" for op in ("05", "10", "15")]
+            rows += [f"BP{s}{op}" for op in ("EN", "DS", "OT")]
+            if not combined:
+                rows += [f"LG{s}{op}" for op in "ED"]
+                rows += [] if model.single else [f"RX{s}SP", f"RX{s}SC"]
+        if model.posture and not combined:
+            # tests/test_king_care.py starts every part with 3, 4 and 5 rounds.
+            for s in model.sleepers:
+                rows += [f"S{p}{s}{op}" for p in "HWL" for op in "UDP"]
+                rows += [f"W{p}{s}{op}5" for p in "CAB" for op in "CP"]
+                rows += [f"SF{s}P"]
+        yield Case(
+            "king_care",
+            sid,
+            setup,
+            {
+                row: wrap(f"<{row}>".encode()) if ":wrapped" in sid else f"<{row}>".encode()
+                for row in rows
+            },
+            family_actions=None if model.single else _king_care_modes,
+        )
+
+
+def _king_care_modes(controller: Any) -> Iterator[Operation]:
+    """The side switch refuses while the massage runs that an earlier tap left on."""
+    yield "stop", controller.stop_all
+    for on in (True, False):
+        yield f"combine:{on}", functools.partial(controller.combine, on)
 
 
 def stawett_cases() -> Iterator[Case]:
@@ -1523,6 +1775,60 @@ def heka_cases() -> Iterator[Case]:
         )
 
 
+def _zleep_actions(controller: Any) -> Iterator[Operation]:
+    """Position targets, alarms and the live-link reads, which no entity operation runs here."""
+    from datetime import UTC, datetime
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    yield "read settings", controller.async_refresh_diagnostics
+    yield "refresh", controller.async_refresh_diagnostics
+    if controller.supports_motor_control:
+        for axis in ("back", "legs", "lumbar"):
+            yield f"position:{axis}", lambda a=axis: controller.set_motor_position(a, 30)
+    capability = controller.alarm_capability
+
+    async def alarm(day: int, hour: int, **fields: Any) -> None:
+        await controller.configure_alarm(AlarmRequest(
+            hour=7, minute=30, reference_time=datetime(2026, 1, 4 + day, hour, tzinfo=UTC), **fields,
+        ))
+
+    for side in capability.mattress_sides or (None,):
+        weekly = {"enabled": True, "weekdays": (0, 1, 2, 3, 4), "mattress_side": side}
+        for slot in range(1, 6):
+            action = {"zero_g": "zero_g", "wave": "breath"}.get(next(iter(capability.wake_actions), ""), "none")
+            yield f"alarm:{side}:{slot}", lambda w=weekly, s=slot, a=action: alarm(2, 20, slot=s, wake_action=a, **w)
+        yield f"alarm off:{side}", lambda s=side: alarm(2, 20, enabled=False, slot=1, mattress_side=s)
+        for action in capability.wake_actions:
+            yield f"alarm:{side}:{action}", lambda w=weekly, a=action: alarm(2, 20, slot=1, wake_action=a, **w)
+        # Bed: Tuesday evening. Mattress: Tuesday morning. Pillow: Saturday evening.
+        for day, hour, action in ((2, 20, "zero_g"), (2, 6, "wave"), (6, 20, "none")):
+            if action in (*capability.wake_actions, "none"):
+                yield f"alarm once:{side}:{action}", lambda d=day, h=hour, a=action, s=side: alarm(
+                    d, h, enabled=True, slot=1, wake_action=a, mattress_side=s
+                )
+
+
+def zleep_cases() -> Iterator[Case]:
+    """Every message each product's pages send, except one-sided refreshes and serial numbers."""
+    from custom_components.adjustable_bed.profiles.zleep import PROFILES
+    from tests.zleep_vectors import FRAMES
+
+    for sid in scenario_ids("zleep"):
+        setup = scenario(sid)
+        profile = PROFILES[setup.protocol_variant]
+        rows = {
+            label: frame.encode() + b"\r\n"
+            for label, (models, frame) in FRAMES.items()
+            if profile.key in models.split(",")
+            # A frozen instant; tests/test_zleep.py sets the clock.
+            and not label.endswith(("_time", "_timezone_utc2"))
+            # The app reads one side while its page shows one. Home Assistant shows both.
+            and not (len(profile.sides) == 2 and label.startswith(("mat_left_refresh", "mat_right_refresh")))
+        }
+        yield Case("zleep", profile.key, setup, rows, family_actions=_zleep_actions)
+
+
 def ormatek_smartbed_cases() -> Iterator[Case]:
     """Touch the immediate entity routes using the frozen layout's literal controls."""
     from scripts.wire_beds.ormatek_smartbed import layouts, vectors
@@ -1594,6 +1900,42 @@ def neuma_cases() -> Iterator[Case]:
         yield Case("neuma", size, scenario("neuma" if size == "queen" else "neuma:king"), rows, family_actions=adjustments)
 
 
+def _tec_moon_actions(controller: Any) -> Iterator[Operation]:
+    """The entities' own setters, with each kind of program running first."""
+    selects = {s.key: s.select_fn for s in controller.controller_select_specs}
+    program = selects["tec_moon_program"]
+    programs = ("detox", "relax", "pain_relief", "lymphatic", "muscle_release")
+    for name in programs:
+        yield f"start:{name}:off", lambda: program(controller, "off")
+        yield f"start:{name}", lambda n=name: program(controller, n)
+    for name in programs:
+        yield f"switch:{name}", lambda n=name: program(controller, n)
+        for number in controller.controller_number_specs:
+            for value in (number.native_max_value, number.native_min_value + 1):
+                yield (
+                    f"{name}:{number.key}:{value}",
+                    lambda n=number, v=value: n.set_fn(controller, v),
+                )
+        for switch in controller.controller_switch_specs[1:]:
+            for on in (False, True):
+                yield f"{name}:{switch.key}:{on}", lambda s=switch, v=on: s.set_fn(controller, v)
+        for button in controller.controller_button_specs:
+            yield f"{name}:{button.key}", lambda b=button: b.press_fn(controller)
+    for level in ("high", "off"):
+        yield f"heat:{level}", lambda v=level: selects["heat_level"](controller, v)
+
+
+def tec_moon_cases() -> Iterator[Case]:
+    from tests import tec_moon_vectors as v
+
+    # Setup sends GETID; tests/test_tec_moon.py covers it.
+    texts = {"CHKID": v.CHKID["001122AABBCC"], "VERS": v.VERS, "STATUS": v.STATUS, **v.KEYS}
+    rows = {name: v.frame(text) for name, text in texts.items()}
+    yield Case(
+        "tec_moon", "tec_moon", scenario("tec_moon"), rows, family_actions=_tec_moon_actions
+    )
+
+
 def solaire_cases() -> Iterator[Case]:
     """All seven size choices, including both single and dual Queen."""
     from custom_components.adjustable_bed.profiles.smart_zone_bed import SOLAIRE_LAYOUTS
@@ -1627,6 +1969,21 @@ def ahb_mybed_cases() -> Iterator[Case]:
         **{f"{side}:{i * 2}": frame + b"\n"
            for side, frames in PUMP_FIRMNESS.items() for i, frame in enumerate(frames)},
     })
+
+
+def orthowell_cases() -> Iterator[Case]:
+    """Every pressure and query on both apps, and on both pumps of OrthoWell Smart."""
+    from tests.orthowell_vectors import ORTHO_WELL, SMART_QUERIES
+
+    letters = {f"{z}:{v}": f"S{z}b{v:03d}\n".encode() for z in "LR" for v in range(61)}
+    channels = {f"{c}:{v}": f"C>SETP>{c}>{v}\n".encode() for c in (0, 1) for v in range(61)}
+    yield Case("orthowell", "ortho_well", scenario("ortho_well"), {**ORTHO_WELL, **letters})
+    for dialect, sid, targets in (
+        ("dg_plus", "orthowell_smart", channels),
+        ("dg_minus", "orthowell_smart:dg_minus", letters),
+    ):
+        queries = {f"query:{i}": line for i, line in enumerate(SMART_QUERIES[dialect])}
+        yield Case("orthowell", dialect, scenario(sid), {**queries, **targets})
 
 
 def xpbase_cases() -> Iterator[Case]:
@@ -1786,7 +2143,91 @@ def fitbed_cases() -> Iterator[Case]:
         yield Case("fitbed", setup.protocol_variant, setup, rows, family_actions=_fitbed_actions)
 
 
+def _ibedflex_actions(controller: Any) -> Iterator[Operation]:
+    # The action's own operations, after the entities. The code comes last.
+    if controller.copies_sides:
+        for side in ("left", "right"):
+            yield f"copy:{side}", lambda s=side: controller.copy_side(s)
+    yield "set code", lambda: controller.set_code("1234")
+    yield "reset code", controller.reset_code
+
+
+def ibedflex_cases() -> Iterator[Case]:
+    """Each tube type and sleeping arrangement against the frames its app sends for it."""
+    from tests import ibedflex_vectors as v
+
+    for sid in scenario_ids("ibedflex"):
+        setup = scenario(sid)
+        model, layout = setup.entry_data["product_type"], setup.entry_data["ibedflex_layout"]
+        sides, sessions, mode = {
+            "one_sleeper": (("both",), ("both",), v.ONE_SLEEPER),
+            "left": (("left",), ("left",), v.TWO_SLEEPERS),
+            "right": (("right",), ("right",), v.TWO_SLEEPERS),
+            "two_sleepers": (tuple(v.SESSIONS), tuple(v.SESSIONS), v.TWO_SLEEPERS),
+            "single": (("left",), ("both",), v.TWO_SLEEPERS),
+        }[layout]
+        rows = {
+            f"{side} {level}": bytes.fromhex(mode[:4] + frame[4:])
+            for side in sides
+            for level, frame in enumerate(v.MATRIX[model, side])
+        }
+        rows |= {f"end {side}": bytes.fromhex(v.SESSIONS[side]) for side in sessions}
+        rows |= {
+            "arrangement": bytes.fromhex(mode),
+            "leak test": bytes.fromhex(v.LEAK_SINGLE if layout == "single" else v.LEAK_TWO_SIDES),
+            "set code": bytes.fromhex(v.SET_1234),
+            "reset code": bytes.fromhex(v.RESET),
+        }
+        yield Case("ibedflex", sid, setup, rows, family_actions=_ibedflex_actions)
+
+
+def _btvibro_actions(controller: Any) -> Iterator[Operation]:
+    """The shared frames of both sides and both motor pairs, through their switches."""
+    from tests.btvibro_vectors import MOTORS, SHARED, SIDES
+
+    switches = {spec.key: spec.set_fn for spec in controller.controller_switch_specs}
+    numbers = {spec.key: spec.set_fn for spec in controller.controller_number_specs}
+
+    async def use(key: str, on: bool) -> None:
+        await switches[f"btvibro_{key}"](controller, on)
+
+    yield "sleep off", functools.partial(use, "sleep", False)
+    yield "massage on", functools.partial(use, "massage", True)
+    for minutes in controller.massage_timer_options:
+        # What the massage timer select calls. It needs a running massage.
+        yield f"timer={minutes}", functools.partial(controller.set_massage_timer, minutes)
+    for key in ("automatic", "turbo"):
+        for on in (True, False):
+            yield f"{key}={on}", functools.partial(use, key, on)
+    for table, first, second in (
+        (SIDES, "left_side", "right_side"),
+        (MOTORS, "upper_massage", "lower_massage"),
+    ):
+        for values in table:
+            for key, on in zip((first, second), values, strict=True):
+                yield f"{key}={on}", functools.partial(use, key, on)
+    for value in SHARED["program"]:
+        yield (
+            f"program={value}",
+            functools.partial(numbers["btvibro_program"], controller, float(value)),
+        )
+    # Sleep mode needs the massage off.
+    yield "massage off", functools.partial(use, "massage", False)
+    yield "sleep on", functools.partial(use, "sleep", True)
+
+
+def btvibro_cases() -> Iterator[Case]:
+    """Each massage app against the frozen lines of the controls it shows."""
+    from tests.btvibro_vectors import APPS, lines
+
+    for app in APPS:
+        setup = scenario("btvibro" if app == "auto" else f"btvibro:{app}")
+        yield Case("btvibro", app, setup, lines(app), family_actions=_btvibro_actions)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    ibedflex_cases,
+    btvibro_cases,
     richmat_early_cases,
     richmat_ascii_cases,
     glamour_cases,
@@ -1794,12 +2235,15 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ai_mattress_cases,
     xpbase_cases,
     sensai_cases,
+    auping_cases,
     ictrl_x1_cases,
     stawett_cases,
     ativita_cases,
     myisense_cases,
     ahb_mybed_cases,
+    orthowell_cases,
     neuma_cases,
+    tec_moon_cases,
     solaire_cases,
     bedtech_cases,
     doctor_sleep_cases,
@@ -1808,21 +2252,27 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     keeson_layout_app_cases,
     gmcontrol_cases,
     flexispot_cases,
+    bevmarks_cases,
     gmmotors_302_cases,
     cheers_z_series_cases,
     innova_sleep_cases,
+    hollywood_dreams_cases,
     pmt_cases,
     cnzxa_cases,
+    relax_remote_cases,
     smart_air_bed_cases,
     intex_cases,
     smartlife_cases,
+    king_care_cases,
     alya_cases,
     heka_cases,
+    zleep_cases,
     axisdrive_cases,
     sleeptone_cases,
     mlily_remote_cases,
     avanti_cases,
     vitapur_cases,
+    dream_motion_cases,
     smart_bed_lea_cases,
     avocado_2_cases,
     avocado_plus_cases,
@@ -1853,6 +2303,8 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
     if case.family == "cnzxa":
         # Remove only the changing sequence/checksum header, retaining option and body.
         sent = {packet[7:] for packet in sent}
+    if case.family == "relax_remote":
+        sent = {packet[1:] for packet in sent}  # The serial counts on.
     if case.family == "homelink":
         from scripts.wire_beds.homelink import command
 
@@ -1935,3 +2387,34 @@ def test_air_pedic_mattress_routes(variant: str) -> None:
         assert {payload[2] for _,payload in reached if payload[7] == wire.SIDES[side]} >= (
             {1, 2} if ports == 2 else {3}
         )
+
+
+@pytest.mark.parametrize("variant", ["reverie", "epitome", "body_motion", "lifted"])
+def test_kingsdown_base_routes(variant: str) -> None:
+    from tests import kingsdown_vectors as vectors
+
+    drive = asyncio.run(entity_sends(scenario(f"kingsdown:{variant}")))
+    frames = set(vectors.BASES[variant].values())
+    if variant == "reverie":
+        frames.update(vectors.HEAD_MASSAGE, vectors.FOOT_MASSAGE)
+    assert {(s.char, s.payload) for s in drive.sends} == {
+        (vectors.WRITE[variant], bytes.fromhex(frame)) for frame in frames
+    }
+
+
+def test_kingsdown_pump_routes() -> None:
+    from tests import kingsdown_vectors as vectors
+
+    def firmness_action(controller: Any) -> Iterator[Operation]:
+        # The kingsdown_firmness action sets both zones of a side together.
+        for side, target, _frame in vectors.PUMP:
+            if isinstance(target, tuple):
+                yield f"action:{side}={target}", functools.partial(controller.set_pressures, side, *target)
+
+    drive = asyncio.run(entity_sends(scenario("kingsdown"), family_actions=firmness_action))
+    assert not drive.failures
+    reached = {s.payload for s in drive.sends if s.char == vectors.WRITE["pump"]}
+    assert not {bytes.fromhex(frame) for *_, frame in vectors.PUMP} - reached
+    # The four presets are entities of their own.
+    presets = {s.payload[3] for s in drive.sends if s.source.startswith("select:") and s.payload[2] == 3}
+    assert presets == {10, 24, 37, 50}
