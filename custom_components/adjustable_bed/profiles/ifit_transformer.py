@@ -1,4 +1,8 @@
-"""iFit Transformer 1.0 (4), com.customatic.beddingworld.iFit, over Okin 5A."""
+"""iFit Transformer over Okin 5A.
+
+One app under two package IDs: com.customatic.beddingworld.iFit 1.0 (4) and the
+older com.rle.beddingworld.iFit 1.0 (2).
+"""
 
 from typing import Final
 
