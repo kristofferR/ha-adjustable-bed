@@ -35,6 +35,7 @@ from .state_keys import (
 
 if TYPE_CHECKING:
     from .beds.base import BedController
+    from .beds.richmat.fans import FanRemote
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,6 +66,11 @@ MASSAGE_TIMER_DESCRIPTION = SelectEntityDescription(
     key="massage_timer",
     translation_key="massage_timer",
     icon="mdi:timer",
+)
+
+# The same select on a remote whose timer keys run its fans.
+FAN_TIMER_DESCRIPTION = replace(
+    MASSAGE_TIMER_DESCRIPTION, translation_key="fan_timer", icon="mdi:fan-clock"
 )
 
 LIGHT_TIMER_DESCRIPTION = AdjustableBedControllerStateSelectDescription(
@@ -184,6 +190,7 @@ def _select_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
     # Set up massage timer select (only for beds with massage and timer support)
     if has_massage and controller is not None and controller.supports_massage_timer:
         timer_options = controller.massage_timer_options
+        fans = controller.fan_remote
         if timer_options:
             _LOGGER.debug(
                 "Setting up massage timer select for %s (options: %s)",
@@ -193,9 +200,10 @@ def _select_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
             entities.append(
                 AdjustableBedMassageTimerSelect(
                     coordinator,
-                    MASSAGE_TIMER_DESCRIPTION,
+                    MASSAGE_TIMER_DESCRIPTION if fans is None else FAN_TIMER_DESCRIPTION,
                     timer_options,
                     has_off=controller.massage_timer_can_turn_off,
+                    fans=fans,
                 )
             )
 
@@ -432,19 +440,26 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
         timer_options: list[int],
         *,
         has_off: bool = True,
+        fans: FanRemote | None = None,
     ) -> None:
-        """Initialize the massage timer select entity."""
-        super().__init__(coordinator, CARD_MASSAGE_TIMER)
+        """Initialize the massage timer select entity.
+
+        ``fans`` is the remote whose timer keys run fans: the options then say the
+        time the remote prints, where the app gives the keys other minutes.
+        """
+        super().__init__(coordinator, CARD_MASSAGE_TIMER if fans is None else CARD_CLIMATE)
         self.entity_description = description
         self._attr_translation_key = description.translation_key or description.key
         self._attr_unique_id = coordinator.entity_unique_id(description.key)
         controller = coordinator.capability_controller
         self._attr_assumed_state = bool(controller and controller.massage_timer_is_assumed)
-        self._timer_options = timer_options
         self._has_off = has_off
+        self._timers = {
+            f"{m if fans is None else fans.printed_minutes(m)} min": m for m in timer_options
+        }
 
         # The durations, after "Off" when the bed has an off command.
-        self._attr_options = (["Off"] if has_off else []) + [f"{m} min" for m in timer_options]
+        self._attr_options = [*(["Off"] if has_off else []), *self._timers]
         self._unregister_callback: Callable[[], None] | None = None
 
     async def async_added_to_hass(self) -> None:
@@ -487,9 +502,9 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
             # Nothing sent or reported yet.
             return None
         minutes = state[key]
-        formatted = f"{minutes} min"
-        if formatted in self._attr_options:
-            return formatted
+        option = next((o for o, timer in self._timers.items() if str(timer) == str(minutes)), None)
+        if option is not None:
+            return option
         return "Off" if self._has_off and minutes in (None, 0) else None
 
     async def async_select_option(self, option: str) -> None:
@@ -503,12 +518,7 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
             self._coordinator.name,
         )
 
-        # Parse the option to get minutes
-        if option == "Off":
-            minutes = 0
-        else:
-            # Extract number from "10 min", "20 min", etc.
-            minutes = int(option.split()[0])
+        minutes = self._timers.get(option, 0)
 
         async def _set_timer(ctrl: BedController) -> None:
             await ctrl.set_massage_timer(minutes)

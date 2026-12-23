@@ -43,6 +43,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat.controller import RichmatController
+from ..richmat.fans import FanRemote, fan_remote
 from ..richmat.labels import function_label, tap_saves
 from .profiles import RichmatAction, RichmatProductProfile, get_product_profile
 from .protocol import (
@@ -258,6 +259,10 @@ class RmcontrolController(RichmatController):
         self._forwarded_state_keys: set[str] = set()
         self._notification_buffer = NotificationBuffer()
         self._notify_uuid: str | None = None
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.product_profile.code)
 
     @property
     def rmcontrol_product(self) -> str:

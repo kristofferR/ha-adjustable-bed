@@ -40,6 +40,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
+from ..richmat.fans import FanRemote, fan_remote
 from ..richmat.labels import (
     SHARED_PRESETS,
     function_label,
@@ -175,6 +176,10 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
         self._rejection: str | None = None
         self._usb_at = float("-inf")
         self._locked: bool | None = None
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.product_key)
 
     @property
     def control_characteristic_uuid(self) -> str:

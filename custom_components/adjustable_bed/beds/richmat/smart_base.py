@@ -20,7 +20,7 @@ from ...bluetooth_freshness import (
     advertisement_time_marker,
     has_fresh_complete_local_name_matching,
 )
-from ...card import CARD_LIGHT_TOGGLE, CARD_LIGHTING, CARD_PRESET_SAVE
+from ...card import CARD_CLIMATE, CARD_LIGHT_TOGGLE, CARD_LIGHTING, CARD_PRESET_SAVE
 from ...codec import richmat as codec
 from ...codec.smart_base_reports import ReportBuffer
 from ...command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
@@ -47,6 +47,7 @@ from ..entity_specs import (
 )
 from ..richmat_classic.protocol import aroma as aroma_frame
 from .atlas_lift import AtlasLiftController
+from .fans import FanRemote, fan_remote
 from .fixed import _Link
 
 if TYPE_CHECKING:
@@ -225,6 +226,10 @@ class SmartBaseController(AtlasLiftController):
         self._seconds: int | None = None
         self._fan_hours: int | None = None
         self._led_revision = 0
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.product)
 
     @property
     def persisted_app_state_key(self) -> str:
@@ -612,7 +617,7 @@ class SmartBaseController(AtlasLiftController):
         if self._has_easy_rest_timer:
             return (ControllerSelectSpec(
                 "richmat_easy_rest_timer", "richmat_easy_rest_timer", EASY_REST_TIMER,
-                p.EASY_REST_TIMER_OPTIONS, self._set_easy_rest_timer,
+                p.EASY_REST_TIMER_OPTIONS, self._set_easy_rest_timer, card=CARD_CLIMATE,
             ),)
         if styles := self._press_styles:
             return (ControllerSelectSpec(
@@ -1085,7 +1090,7 @@ class SmartBaseController(AtlasLiftController):
             specs.append(ControllerNumberSpec(
                 "smart_base_fan_timer", "smart_base_fan_timer", FAN_TIMER, 0, 5, 1,
                 lambda c, value: require_controller(c, SmartBaseController)._set_fan_hours(value),
-                "h", assumed_state=True,
+                "h", assumed_state=True, card=CARD_CLIMATE,
             ))
         return tuple(specs)
 
