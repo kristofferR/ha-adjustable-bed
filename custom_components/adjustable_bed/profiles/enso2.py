@@ -9,8 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, NamedTuple
 
+from ..beds.richmat.labels import drawn_label
 from ..codec import richmat
 from ..execution import STREAM_HOLD
+from ..labels import display_label
 
 TRANSPORTS: Final = tuple(richmat.TRANSPORTS[key] for key in ("w1", "w2", "n1", "w4"))
 EXCLUDED_CODES: Final = frozenset({"WFRM", "FWRM", "RMCS", "TEST"})
@@ -102,7 +104,7 @@ class Layout:
 
 
 def _controls(
-    rows: list[int], all_controls: list[Control], *, raw: bool = False
+    code: str, rows: list[int], all_controls: list[Control], *, raw: bool = False
 ) -> dict[str, Control]:
     controls: dict[str, Control] = {}
     for index in rows:
@@ -112,6 +114,11 @@ def _controls(
         name = control.name
         if name in controls:
             name = f"{name}_{index}"
+        # A reused single-byte key keeps its released key under its drawn name. GVRM's
+        # head and foot keys (tag 63) are already named after their pictures.
+        if control.tag != "63" and (raw or control.framed in (None, control.raw)):
+            if drawn := drawn_label(code, control.raw):
+                control = control._replace(label=display_label(drawn))
         controls[name] = control
     return controls
 
@@ -125,8 +132,8 @@ LAYOUTS: Final = {
         code,
         modes,
         frozenset(int(tag, 16) for tag in tags),
-        _controls(rows, _CONTROLS),
-        _controls(rows, _CONTROLS, raw=True),
+        _controls(code, rows, _CONTROLS),
+        _controls(code, rows, _CONTROLS, raw=True),
         tuple(pages),
         direct,
     )

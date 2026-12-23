@@ -653,8 +653,7 @@ def parse_flex_status(data: bytes, mask: int, *, k1: bool) -> FlexStatus | None:
         )
         if size % 2:
             status = body[-1]
-        if half:
-            determined = 0xFFFFFFFFFFFFFFFF
+        determined = 0xFFFFFFFFFFFFFFFF
     return FlexStatus(mask, status, determined, toggled)
 
 

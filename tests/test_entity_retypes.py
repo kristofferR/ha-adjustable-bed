@@ -16,7 +16,12 @@ from homeassistant.helpers import label_registry as lr
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed.const import BED_TYPE_KAIDI, BED_TYPE_OCTO, DOMAIN
+from custom_components.adjustable_bed.const import (
+    BED_TYPE_KAIDI,
+    BED_TYPE_OCTO,
+    BED_TYPE_RICHMAT_CLASSIC_APPS,
+    DOMAIN,
+)
 from custom_components.adjustable_bed.entity_retypes import (
     ISSUE_PREFIX,
     async_carry_over_retyped_entities,
@@ -103,6 +108,66 @@ async def test_light_takes_over_the_switch_with_the_users_settings(hass: HomeAss
     assert [e.entity_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)] == [
         "light.bed_under_bed_lights"
     ]
+
+
+@pytest.mark.parametrize(
+    ("product", "old", "new"),
+    [
+        ("GVRM", "button.preset_memory_1", "button.preset_tv"),
+        ("GVRM", "button.preset_memory_2", "button.preset_zero_g"),
+        ("BERM", "button.smart_base_motor_4_down", "cover.motor_4"),
+        ("R2RM", "button.preset_memory_1", "button.preset_memory_1"),
+    ],
+)
+async def test_smart_base_buttons_follow_what_the_app_draws(
+    hass: HomeAssistant, product: str, old: str, new: str
+) -> None:
+    from tests.test_smart_base import controller
+
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    domain, key = old.split(".")
+    _row(registry, entry, domain, key, "bed_old")
+    runtime = _runtime("smart_base")
+    runtime.capability_controller, _ = controller(product=product)
+    async_carry_over_retyped_entities(hass, entry, runtime)
+    (row,) = er.async_entries_for_config_entry(registry, entry.entry_id)
+    assert f"{row.domain}.{row.unique_id.removeprefix(f'{ADDRESS}_')}" == new
+    assert row.entity_id.endswith(".bed_old")
+
+
+@pytest.mark.parametrize("layout", ["ONRM", "THRM"])
+@pytest.mark.parametrize("color", [False, True])
+async def test_maxprime_light_button_becomes_the_light_control_the_bed_gets(
+    hass: HomeAssistant, layout: str, color: bool
+) -> None:
+    from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS, _should_add_button
+    from custom_components.adjustable_bed.light import _light_entities_for
+    from tests.test_maxprime import controller
+
+    ctrl, coordinator = controller(layout, wire="RAW")
+    ctrl.restore_persisted_app_state({"wire": "RAW", "known_light": color})
+    coordinator.capability_controller = ctrl
+    coordinator.entity_unique_id = lambda key: f"{ADDRESS}_{key}"
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    old = f"maxprime_{layout.lower()}_11_raw"
+    _row(registry, entry, "button", old, "bed_underbed_light_on_off")
+    runtime = _runtime(BED_TYPE_RICHMAT_CLASSIC_APPS)
+    runtime.capability_controller = ctrl
+    async_carry_over_retyped_entities(hass, entry, runtime)
+
+    (row,) = er.async_entries_for_config_entry(registry, entry.entry_id)
+    assert row.entity_id.split(".")[1] == "bed_underbed_light_on_off"
+    if color:
+        ctrl._receive.menu.add("light")  # The first report of the new connection.
+        built = {light.unique_id for light in _light_entities_for(hass, coordinator)}
+    else:
+        built = {
+            f"{ADDRESS}_{description.key}" for description in BUTTON_DESCRIPTIONS
+            if _should_add_button(description, ctrl, False)
+        }
+    assert (row.domain, row.unique_id in built) == ("light" if color else "button", True)
 
 
 async def test_octo_keeps_its_switch(hass: HomeAssistant) -> None:

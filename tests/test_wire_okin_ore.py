@@ -19,10 +19,10 @@ SAVE_ERROR = "Contract Test Bed does not support saving memory presets."
 # okin_ore before the codec split (v5.0.0b5), plus Lounge in b6.
 STOP = "a55adf00002000"
 PRESS = {
-    "head_up": "a55ade00002001",
-    "head_down": "a55add00002002",
-    "back_up": "a55ada00002005",
-    "back_down": "a55ad900002006",
+    "back_up": "a55ade00002001",
+    "back_down": "a55add00002002",
+    "head_up": "a55ada00002005",
+    "head_down": "a55ad900002006",
     "legs_up": "a55adc00002003",
     "legs_down": "a55adb00002004",
     "lumbar_up": "a55ad800002007",

@@ -164,6 +164,12 @@ matching all six bytes confirms the change. A change into an active heat
 power state starts a 2-hour timer for high heat (any zone at level 24 or above)
 or a 12-hour timer for low heat (every zone below 24). The automatic
 timer waits for confirmation on the same connection and applies to both sides.
+If anything ends the change before the timer went out, such as Stop, another
+control or a lost connection, Home Assistant starts the timer a few seconds
+later, when the bed reconnects, or with the next heat change. After five failed
+tries the log asks you to turn the heat off by hand. Home Assistant does not
+remember an owed timer when it restarts: if it stops within seconds of a heat
+change, set the heat again or turn it off by hand. Heat sliders moved one after the other all take effect.
 The heat action also accepts an explicit duration. Turning off both
 massage zones sends shoulder off first, then feet off after that write succeeds.
 Each position command is a single target. There is no protocol STOP or held

@@ -23,6 +23,7 @@ from .beds.kaidi.protocol import extract_kaidi_advertisement, is_floyd_advertise
 from .beds.mlily import scan_matches as mlily_scan_matches
 from .beds.mlily import suggested_profile as mlily_suggested_profile
 from .beds.motion_bed.models import accepts_motion_bed_name
+from .beds.reverie.pairlink_profile import parse_pairlink_manufacturer_data
 from .beds.richmat_app.catalog import ALL_CHOICES as RICHMAT_APP_PRODUCTS
 from .beds.richmat_app.sleep_profiles import CHOICES as RICHMAT_SLEEP_CHOICES
 from .beds.richmat_classic.discovery import matching_apps as richmat_classic_matching_apps
@@ -4172,6 +4173,19 @@ def _detect_bed_type_detailed(
             "no Kaidi name, UUID, or MAC OUI to corroborate",
             service_info.address,
             service_info.name,
+        )
+    elif kaidi_adv and (reverie_adv := parse_pairlink_manufacturer_data(service_info.manufacturer_data)):
+        # Reverie uses the same mesh service and record. Its two product numbers
+        # are its own: every Kaidi app refuses them.
+        signals.append(f"product:reverie_{reverie_adv.bed_type}")
+        _LOGGER.info(
+            "Detected Reverie Pairlink bed at %s (name: %s) by product number %s",
+            service_info.address,
+            service_info.name,
+            reverie_adv.bed_type,
+        )
+        return DetectionResult(
+            bed_type=BED_TYPE_REVERIE_PAIRLINK, confidence=1.0, signals=signals
         )
     elif kaidi_adv:
         if has_floyd_product:

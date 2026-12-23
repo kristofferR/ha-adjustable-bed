@@ -249,7 +249,7 @@ class RichmatClassicController(BedController):
             and button.label.startswith("Control ")
             and (old := button.resource_keys.get("press_short_old"))
         ):
-            # GVRM's buttons send only a legacy operand: the app names them by that resource.
+            # GVRM's buttons send only a legacy operand, whose resource names them.
             return resource_label(old.removeprefix("@string/"))
         return None
 
@@ -770,16 +770,10 @@ class RichmatClassicController(BedController):
             label = self._control_label(button)
             press = partial(_press, node=button.node, raw=legacy is not None)
             control = classify(label)
-            # GVRM's legacy saves overwrite a memory: confirm them, as AxisDrive does.
-            legacy_save = self.layout == "GVRM" and control is not None and control.kind is Kind.SAVE
             if not button.excluded_short:
                 result.append(catalog_button(
                 key, label, press,
-                requires_confirmation=legacy_save,
-                enforce_confirmation=legacy_save,
-                # The Set key only arms programming: it is a tap, as the saves it arms are.
-                # A motor key that saves on a Nordic bed is a tap too.
-                hold=ControllerHoldSpec(key, release_button_key="richmat_classic_release") if (button.status == 1 or button.mem_special and not self._selection.armed) and label != "Program" and not (control and control.kind is Kind.SAVE) else None,
+                hold=ControllerHoldSpec(key, release_button_key="richmat_classic_release") if button.status == 1 or button.mem_special and not self._selection.armed else None,
                 ))
             if button.hold_affected and not button.view_id.endswith("Long"):
                 held_key = key + "_hold"
