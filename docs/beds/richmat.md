@@ -7594,7 +7594,8 @@ For MS600 alarms, set `hour` (0–23), `minute` (0–59) and `mode`: `zero_g`,
 announcement is required. The low countdown half precedes the high/action half;
 cancellation sends both halves as zero. The countdown runs to the next time the
 local clock shows the chosen hour and minute, also across a daylight saving
-change; the current minute means tomorrow.
+change. The current minute means tomorrow, except in the first of the two hours
+the clock repeats in autumn: then it means an hour later.
 
 `anti_snore` is restricted to MS300-SH and exposes the direct BED consequence of the app's excluded phone
 microphone algorithm: one normal anti-snore command on the default left side.

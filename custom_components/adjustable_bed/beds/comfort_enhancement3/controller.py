@@ -13,6 +13,7 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE, CARD_PRESETS
 from ...codec import okin_nframe as codec
 from ...controller_state import StateKey
+from ...errors import invalid
 from ...profiles.comfort_enhancement3 import (
     GROUP_NAMES,
     MASSAGE_KEYS,
@@ -443,6 +444,8 @@ class ComfortEnhancement3Controller(OkinWakeController):
                 action for action, preset in _WAKE_PRESETS.items() if preset in remote.wake_presets
             ),
             slots=WAKE_SLOTS,
+            # Only to clear a wake-up an earlier version put there; see validate_alarm.
+            first_slot=0,
             massage=remote.wake_massage,
             massage_intensities=3 if remote.wake_massage else 0,
             massage_durations=(10, 20, 30) if remote.wake_massage else (),
@@ -468,6 +471,12 @@ class ComfortEnhancement3Controller(OkinWakeController):
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         if alarm.enabled:
+            if alarm.slot == 0:
+                # Every massage stop overwrites program 0, so a wake-up there would not go off.
+                raise invalid(
+                    "alarm_value_out_of_range",
+                    device_name=self._coordinator.name, option="slot", min="1", max=str(WAKE_SLOTS),
+                )
             self.validate_wakeup(alarm.slot, self._wake_target(alarm), **self._wake_effects(alarm))
         else:
             codec.schedule_step(alarm.slot, 0, 0, 0, 0)

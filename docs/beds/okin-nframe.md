@@ -7801,7 +7801,9 @@ and ACKs carry no actuator, light or massage telemetry.
 optional massage/light and an exact supported preset. It removes the old slot
 before rebuilding. `set_alarm` removes one slot.
 There is no known read/list operation or physical slot maximum. The app numbers
-wake-ups from 1, and stopping a massage writes slot 0, so slots start at 1.
+wake-ups from 1, and stopping a massage writes slot 0, so a wake-up needs slot 1
+or higher. Slot 0 can still be cleared, for a wake-up an older version of the
+integration put there.
 
 The schedule encoder concatenates `0B0D`, decimal slot/step text padded to two
 characters, eight hexadecimal delay characters, eight command characters and

@@ -286,6 +286,12 @@ class DandyHomeController(BedController):
         if self._alarm_reader(link) is not reader or not agreed:
             raise self.not_supported("alarm status for this receiver")
 
+    def _note_alarm(self, current: profile.Version6AlarmStatus) -> None:
+        """Record what the bed holds; another alarm than the reviewed one ends that review."""
+        self._alarm_status = current
+        if _REVIEWED_ALARM.get(self._coordinator) != current:
+            _REVIEWED_ALARM.pop(self._coordinator, None)
+
     async def refresh_alarm_status(self) -> None:
         link, reader = self._alarm_link()
         self._alarm_status = None
@@ -415,7 +421,7 @@ class DandyHomeController(BedController):
         link, reader = self._alarm_link()
         cancel = self._coordinator.cancel_command
         dialect, current, admit = await self._find_alarm(link, reader, cancel)
-        self._alarm_status = current
+        self._note_alarm(current)
         target = profile.alarm_target(dialect, alarm)
         if current.secondary_data_present:
             raise invalid("dandy_home_alarm_conflict")
@@ -471,7 +477,7 @@ class DandyHomeController(BedController):
             await self._write_alarm(link, frame, admit, cancel, track=True)
         await self._wait_until(asyncio.get_running_loop().time() + profile.ALARM_SETTLE_S[dialect], cancel)
         confirmed = await self._query_alarm(link, reader, dialect, admit, cancel)
-        self._alarm_status = confirmed
+        self._note_alarm(confirmed)
         if confirmed != target:
             raise failed("dandy_home_alarm_unconfirmed")
         self._alarm_dialect = dialect
@@ -517,7 +523,7 @@ class DandyHomeController(BedController):
             link, profile.alarm_clock(dialect, now), partial(self._check_clock_write, current, admit),
             cancel, track=True,
         )
-        self._alarm_status = current
+        self._note_alarm(current)
         self._alarm_dialect = dialect
         self._coordinator.save_app_state(self)
 
@@ -539,7 +545,7 @@ class DandyHomeController(BedController):
         with suppress(BleakError, ConnectionError, TimeoutError, HomeAssistantError):
             current = await self._query_alarm(link, reader, dialect, admit, cancel)
             now = dt_util.now()
-            self._alarm_status = current
+            self._note_alarm(current)
             await self._write_alarm(
                 link, profile.alarm_clock(dialect, now), partial(self._check_clock_write, current, admit),
                 cancel, track=False,

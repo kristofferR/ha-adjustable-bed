@@ -112,8 +112,8 @@ def open_single(model: AlarmModel, now: datetime) -> tuple[bytes, int]:
     return single_alarm(model.week, model.type_index, model.hour, model.minute), model.week
 
 
-def set_triple(model: AlarmModel, now: datetime, weekday_now: datetime) -> tuple[bytes, int]:
-    """A001: independent weekday clock, zero seconds, local mask, no mutation.
+def set_triple(model: AlarmModel, now: datetime) -> tuple[bytes, int]:
+    """A001: zero seconds, local mask, no mutation.
 
     The app overflows its Sunday here, into the repeat bit or out of the byte. Its
     single alarm has Sunday as bit 0, like the repeat days of both.
@@ -121,7 +121,7 @@ def set_triple(model: AlarmModel, now: datetime, weekday_now: datetime) -> tuple
     week = model.week
     if week in (0, 128):
         target = now.replace(hour=model.hour, minute=model.minute, second=0, microsecond=0)
-        week = 1 << ((weekday_now.isoweekday() + (target < now)) % 7)
+        week = 1 << ((now.isoweekday() + (target < now)) % 7)
     action = ACTION_CODES[model.type_index] if 0 <= model.type_index < 5 else 1
     return triple_alarm(
         model.index, week, action, model.hour, model.minute, model.opened, model.soft

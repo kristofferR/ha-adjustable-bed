@@ -451,7 +451,13 @@ async def test_only_the_owners_own_refresh_lets_a_foreign_alarm_be_cleared(recei
         assert stored == foreign
         await controller.refresh_alarm_status()
         await controller.configure_alarm(clear)
-    assert stored == empty
+        assert stored == empty
+        # The same alarm set again later is a new one the owner has not looked at.
+        stored = foreign
+        with pytest.raises(ServiceValidationError) as error:
+            await controller.configure_alarm(clear)
+        assert error.value.translation_key == "dandy_home_alarm_conflict"
+    assert stored == foreign
 
 
 @pytest.mark.parametrize("case", ["legacy", "owned_near", "foreign_matching", "invalid_batch"])
