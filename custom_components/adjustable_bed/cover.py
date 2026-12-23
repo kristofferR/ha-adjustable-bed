@@ -59,6 +59,7 @@ class AdjustableBedCoverEntityDescription(CoverEntityDescription):
     requires_live_connection: bool = False
     reconnect_direction_state: StateKey[bool] | None = None
     stop_only_state: AnyStateKey | None = None
+    opens_only: bool = False
 
 
 # Note: For Linak beds:
@@ -310,6 +311,7 @@ def _build_cover_description(
         requires_live_connection=spec.requires_live_connection,
         reconnect_direction_state=spec.reconnect_direction_state,
         stop_only_state=spec.stop_only_state,
+        opens_only=spec.opens_only,
     )
 
 
@@ -399,6 +401,8 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
         """Turn off direction features when only STOP is usable."""
         if self.entity_description.stop_only_state is not None and not self._directions_available:
             return CoverEntityFeature.STOP
+        if self.entity_description.opens_only:
+            return CoverEntityFeature.OPEN | CoverEntityFeature.STOP
         return self._attr_supported_features
 
     @property

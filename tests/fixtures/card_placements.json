@@ -392,6 +392,9 @@
  "binary_sensor:rize_home_active": {
   "card_section": "massage"
  },
+ "binary_sensor:rmcontrol_lock": {
+  "card_section": "hidden"
+ },
  "binary_sensor:roewa_memory_store": {
   "card_section": "hidden"
  },
@@ -1971,6 +1974,30 @@
   "card_role": "up",
   "card_motor": "feet"
  },
+ "button:fitbed_back_down": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_back_up": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_head_down": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_head_up": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_legs_down": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_legs_up": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_recommend": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_save_posture": {
+  "card_section": "firmness"
+ },
  "button:flex_light": {
   "card_section": "lighting"
  },
@@ -2010,6 +2037,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "flexispot_left_back"
+ },
+ "button:foot_end_tilt_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "foot_end_tilt"
+ },
+ "button:foot_end_tilt_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "foot_end_tilt"
  },
  "button:foot_tilt_down": {
   "card_section": "motors",
@@ -2440,6 +2477,16 @@
  "button:lea_massage_timer": {
   "card_section": "massage"
  },
+ "button:left_feet_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "left_feet"
+ },
+ "button:left_feet_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "left_feet"
+ },
  "button:left_head_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2715,6 +2762,15 @@
  },
  "button:massage_wave_previous": {
   "card_section": "massage"
+ },
+ "button:mattress_activate": {
+  "card_section": "utility"
+ },
+ "button:mattress_calibrate": {
+  "card_section": "utility"
+ },
+ "button:mattress_refresh": {
+  "card_section": "hidden"
  },
  "button:mattresspoint_disable_alarm": {
   "card_section": "utility"
@@ -3578,16 +3634,6 @@
  "button:richmat_app_release": {
   "card_section": "hidden"
  },
- "button:richmat_app_tilt1_down": {
-  "card_section": "motors",
-  "card_role": "down",
-  "card_motor": "richmat_app_tilt1"
- },
- "button:richmat_app_tilt1_up": {
-  "card_section": "motors",
-  "card_role": "up",
-  "card_motor": "richmat_app_tilt1"
- },
  "button:richmat_app_tilt2_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -3653,6 +3699,116 @@
  "button:richmat_mh_toggle_smart_set_lock": {
   "card_section": "utility"
  },
+ "button:richmat_remote_cradle_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_cradle"
+ },
+ "button:richmat_remote_cradle_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_cradle"
+ },
+ "button:richmat_remote_firmness_1_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_firmness_1"
+ },
+ "button:richmat_remote_firmness_1_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_firmness_1"
+ },
+ "button:richmat_remote_firmness_2_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_firmness_2"
+ },
+ "button:richmat_remote_firmness_2_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_firmness_2"
+ },
+ "button:richmat_remote_firmness_3_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_firmness_3"
+ },
+ "button:richmat_remote_firmness_3_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_firmness_3"
+ },
+ "button:richmat_remote_firmness_4_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_firmness_4"
+ },
+ "button:richmat_remote_firmness_4_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_firmness_4"
+ },
+ "button:richmat_remote_leg_rest_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_leg_rest"
+ },
+ "button:richmat_remote_leg_rest_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_leg_rest"
+ },
+ "button:richmat_remote_lower_arm_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_lower_arm"
+ },
+ "button:richmat_remote_lower_arm_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_lower_arm"
+ },
+ "button:richmat_remote_monitor_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_monitor"
+ },
+ "button:richmat_remote_monitor_lift_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_monitor_lift"
+ },
+ "button:richmat_remote_monitor_lift_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_monitor_lift"
+ },
+ "button:richmat_remote_monitor_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_monitor"
+ },
+ "button:richmat_remote_seat_tilt_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_seat_tilt"
+ },
+ "button:richmat_remote_seat_tilt_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_seat_tilt"
+ },
+ "button:richmat_remote_upper_arm_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_upper_arm"
+ },
+ "button:richmat_remote_upper_arm_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_upper_arm"
+ },
  "button:richmat_thomas_child_lock": {
   "card_section": "utility"
  },
@@ -3674,6 +3830,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "right_back"
+ },
+ "button:right_feet_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "right_feet"
+ },
+ "button:right_feet_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "right_feet"
  },
  "button:right_head_down": {
   "card_section": "motors",
@@ -5425,6 +5591,10 @@
   "card_section": "motors",
   "card_motor": "langjue_head_tilt"
  },
+ "cover:left_feet": {
+  "card_section": "motors",
+  "card_motor": "left_feet"
+ },
  "cover:left_head": {
   "card_section": "motors",
   "card_motor": "left_head"
@@ -5653,10 +5823,6 @@
   "card_section": "motors",
   "card_motor": "richmat_app_lumbar2"
  },
- "cover:richmat_app_tilt1": {
-  "card_section": "motors",
-  "card_motor": "richmat_app_tilt1"
- },
  "cover:richmat_app_tilt2": {
   "card_section": "motors",
   "card_motor": "richmat_app_tilt2"
@@ -5677,9 +5843,57 @@
   "card_section": "motors",
   "card_motor": "richmat_mh_pillow_lumbar"
  },
+ "cover:richmat_remote_cradle": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_cradle"
+ },
+ "cover:richmat_remote_firmness_1": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_firmness_1"
+ },
+ "cover:richmat_remote_firmness_2": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_firmness_2"
+ },
+ "cover:richmat_remote_firmness_3": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_firmness_3"
+ },
+ "cover:richmat_remote_firmness_4": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_firmness_4"
+ },
+ "cover:richmat_remote_leg_rest": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_leg_rest"
+ },
+ "cover:richmat_remote_lower_arm": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_lower_arm"
+ },
+ "cover:richmat_remote_monitor": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_monitor"
+ },
+ "cover:richmat_remote_monitor_lift": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_monitor_lift"
+ },
+ "cover:richmat_remote_seat_tilt": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_seat_tilt"
+ },
+ "cover:richmat_remote_upper_arm": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_upper_arm"
+ },
  "cover:right_back": {
   "card_section": "motors",
   "card_motor": "right_back"
+ },
+ "cover:right_feet": {
+  "card_section": "motors",
+  "card_motor": "right_feet"
  },
  "cover:right_head": {
   "card_section": "motors",
@@ -7215,6 +7429,15 @@
  "select:ergobq_side": {
   "card_section": "utility"
  },
+ "select:fitbed_mode": {
+  "card_section": "firmness"
+ },
+ "select:fitbed_posture": {
+  "card_section": "firmness"
+ },
+ "select:fitbed_speed": {
+  "card_section": "firmness"
+ },
  "select:flexispot_left_angle": {
   "card_section": "utility"
  },
@@ -7368,6 +7591,15 @@
  "select:massage_timer": {
   "card_section": "massage",
   "card_role": "timer"
+ },
+ "select:mattress_feel": {
+  "card_section": "firmness"
+ },
+ "select:mattress_range": {
+  "card_section": "firmness"
+ },
+ "select:mattress_speed": {
+  "card_section": "firmness"
  },
  "select:maxprime_axis": {
   "card_section": "utility"
@@ -8241,6 +8473,12 @@
  "sensor:dauphin_alarm_time": {
   "card_section": "hidden"
  },
+ "sensor:deep_sleep_left": {
+  "card_section": "utility"
+ },
+ "sensor:deep_sleep_right": {
+  "card_section": "utility"
+ },
  "sensor:desk_height": {
   "card_section": "utility"
  },
@@ -8482,6 +8720,12 @@
   "card_section": "motors",
   "card_motor": "feet"
  },
+ "sensor:fitbed_activity": {
+  "card_section": "firmness"
+ },
+ "sensor:fitbed_firmware": {
+  "card_section": "hidden"
+ },
  "sensor:flexirest_fault": {
   "card_section": "hidden"
  },
@@ -8701,6 +8945,12 @@
   "card_section": "motors",
   "card_motor": "legs"
  },
+ "sensor:light_sleep_left": {
+  "card_section": "utility"
+ },
+ "sensor:light_sleep_right": {
+  "card_section": "utility"
+ },
  "sensor:limoss_remote_hardware_version": {
   "card_section": "hidden"
  },
@@ -8866,6 +9116,12 @@
   "card_role": "timer"
  },
  "sensor:massage_timer_mode": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_activation": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_firmware": {
   "card_section": "hidden"
  },
  "sensor:mattress_left_1_schedule": {
@@ -9216,6 +9472,9 @@
  "sensor:richmat_mh_waist_right_alarm": {
   "card_section": "hidden"
  },
+ "sensor:richmat_remote_alarm_result": {
+  "card_section": "hidden"
+ },
  "sensor:rize_home_combined_intensity": {
   "card_section": "massage"
  },
@@ -9427,6 +9686,12 @@
  "sensor:sleep_assistant_massage_timer": {
   "card_section": "massage",
   "card_role": "timer"
+ },
+ "sensor:sleep_score_left": {
+  "card_section": "utility"
+ },
+ "sensor:sleep_score_right": {
+  "card_section": "utility"
  },
  "sensor:sleeptime_alarm_status": {
   "card_section": "hidden"
@@ -9912,6 +10177,12 @@
  "sensor:timotion_ahf_status": {
   "card_section": "hidden"
  },
+ "sensor:tossing_left": {
+  "card_section": "utility"
+ },
+ "sensor:tossing_right": {
+  "card_section": "utility"
+ },
  "sensor:truemotion_firmware": {
   "card_section": "hidden"
  },
@@ -10248,6 +10519,12 @@
  "switch:ergobq_massage_sync": {
   "card_section": "massage"
  },
+ "switch:fitbed_deep": {
+  "card_section": "utility"
+ },
+ "switch:fitbed_power": {
+  "card_section": "firmness"
+ },
  "switch:flexispot_left_snore": {
   "card_section": "utility"
  },
@@ -10355,6 +10632,15 @@
  },
  "switch:massage": {
   "card_section": "massage"
+ },
+ "switch:mattress_smart_mode": {
+  "card_section": "firmness"
+ },
+ "switch:mattress_smart_mode_left": {
+  "card_section": "firmness"
+ },
+ "switch:mattress_smart_mode_right": {
+  "card_section": "firmness"
  },
  "switch:mattresspoint_massage": {
   "card_section": "massage"

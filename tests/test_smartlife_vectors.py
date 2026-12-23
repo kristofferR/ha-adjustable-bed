@@ -5,11 +5,11 @@ from datetime import date, datetime, time
 import pytest
 
 from custom_components.adjustable_bed.codec import smartlife as codec
-from tests.smartlife_vectors import MOBILE_RX, MOBILE_TX, MONTHS, TX
+from tests.smartlife_vectors import IOBED_RX, IOBED_TX, MOBILE_RX, MOBILE_TX, MONTHS, TX
 
 
 def test_requests():
-    for name, request, expected in (*TX, *MOBILE_TX):
+    for name, request, expected in (*TX, *MOBILE_TX, *IOBED_TX):
         assert request.data == expected, name
 
 
@@ -71,6 +71,30 @@ def test_mobile_notifications_at_every_split():
                 raw
             )
             assert stream.buffer == b"<CP"
+
+
+def test_iobed_replies_at_every_split():
+    for raw, expected in IOBED_RX:
+        for i in range(len(raw) + 1):
+            stream = codec.Stream(preserve_spaces=True)
+            frames = [*stream.feed(raw[:i]), *stream.feed(raw[i:])]
+            assert [codec.parse_mobile(f, date(2026, 12, 22)) for f in frames] == expected, raw
+
+
+def test_iobed_requests_wait_for_the_signal_their_reply_carries():
+    signals = {codec.mobile_signal(request) for _, request, _ in IOBED_TX}
+    assert signals == {"FVVER", "RR", "AK", "CP", "RS", "BS", "LT", "IN", "AR", "QR"}
+
+
+def test_private_text_survives_fragments():
+    for raw in (b"<QRL80,10,30,60>", b"<ARL01107301111111>", b"<LTR1405>", b"<SSC,Home>"):
+        for i in range(1, len(raw)):
+            text = codec.PrivateText()
+            text.feed(b"<AK>" + raw[:i])
+            # The part that completes the frame is private however the start was cut.
+            assert text.feed(raw[i:]), (raw, i)
+    text = codec.PrivateText()
+    assert not any(map(text.feed, (b"<CPL51>", b"<RRLAC>", b"<", b"INCM>", bytes(range(20)))))
 
 
 def test_mobile_descriptor_and_unsafe_alarm_literals_are_not_commands():

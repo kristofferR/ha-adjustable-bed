@@ -86,6 +86,7 @@ from scripts.codec_docs import (
     _okimiki,
     _richmat_legacy,
     _richmat_mh_apps,
+    _richmat_remote_apps,
     _rmbed,
     _sleepfunction,
     _tss_remote,
@@ -1683,6 +1684,7 @@ BLOCKS += THRIVESLEEP_BLOCKS
 BLOCKS += _galaxy.BLOCKS
 BLOCKS += _okimiki.BLOCKS
 BLOCKS += _richmat_mh_apps.BLOCKS
+BLOCKS += _richmat_remote_apps.BLOCKS
 
 
 def render_ruf_richmat_legacy_command_modes() -> str:

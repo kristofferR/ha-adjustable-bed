@@ -114,38 +114,6 @@ class Mattress(Receiver):
         if not link.replies.full():
             link.replies.put_nowait(data)
 
-    async def wait(
-        self,
-        link: Link,
-        match: Callable[[bytes], bool],
-        timeout: float,
-        *,
-        cleanup: bool = False,
-    ) -> bytes:
-        """Filter in the receiving session, under the original deadline."""
-
-        async def receive_matching() -> bytes:
-            while True:
-                data = await link.replies.get()
-                self.check(link)
-                if match(data):
-                    return data
-
-        async with asyncio.timeout(timeout):
-            if cleanup:
-                return await receive_matching()
-            self.check_cancel(link)
-            reply = asyncio.create_task(receive_matching())
-            cancel = asyncio.create_task(self._coordinator.cancel_command.wait())
-            try:
-                await asyncio.wait((reply, cancel), return_when=asyncio.FIRST_COMPLETED)
-            finally:
-                for task in (reply, cancel):
-                    task.cancel()
-                await asyncio.gather(reply, cancel, return_exceptions=True)
-            self.check_cancel(link)
-            return reply.result()
-
     async def request(
         self,
         link: Link,

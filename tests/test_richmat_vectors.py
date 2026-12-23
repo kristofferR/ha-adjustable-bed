@@ -30,6 +30,13 @@ from custom_components.adjustable_bed.profiles.bobpowerbase import WIRE as BOB_W
 from custom_components.adjustable_bed.profiles.okimiki import CATALOG as OKIMIKI_CATALOG
 from custom_components.adjustable_bed.profiles.okimiki import CONTROLS as OKIMIKI_CONTROLS
 from custom_components.adjustable_bed.profiles.okimiki import WIRE as OKIMIKI_WIRE
+from custom_components.adjustable_bed.profiles.richmat_remote_apps import APPS as REMOTE_APPS
+from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
+    controls as remote_controls,
+)
+from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
+    products as remote_products,
+)
 from custom_components.adjustable_bed.profiles.richmat_resource_apps import APPS as RESOURCE_APPS
 from tests.richmat_vectors import FROZEN_FRAMES
 
@@ -67,6 +74,7 @@ PROFILES = {
     "majestichome": majestichome.catalog("FARM").wire,
     "bobpowerbase": BOB_WIRE,
     "galaxy": profiles.GALAXY,
+    **{app.key: app.wire for app in REMOTE_APPS.values()},
     "okimiki": OKIMIKI_WIRE,
     "leggett_lp_legacy": profiles.LP_LEGACY,
     # Every motor, the massage page and the light: the broadest choice.
@@ -297,6 +305,24 @@ def _galaxy_census() -> set[str]:
     }
 
 
+def _remote_app_census(app: str) -> set[str]:
+    """Every button on both framings and all three sides, STOP and the startup queries."""
+    single = {codec.STOP, 0x75, 0, 1}
+    framed = {codec.STOP}
+    for remote in remote_products(app).values():
+        for control in remote_controls(remote).values():
+            framed |= {control.code, control.save}
+            single.add(control.code if control.nordic is None else control.nordic)
+            if control.save:
+                single.add(control.save if control.nordic_save is None else control.nordic_save)
+    queries = {"ExitLimit": 0, "CheckClock": 1, "CheckLight": 1}
+    return {
+        *(codec.function(code, single=True).hex() for code in single),
+        *(codec.function(code, side).hex() for code in framed for side in (0, 1, 2)),
+        *(codec.function(code, action=f"deviceFunctionItem{name}").hex() for name, code in queries.items()),
+    }
+
+
 def _classic_census() -> set[str]:
     """The classic apps' fixed frames, in mode 0.
 
@@ -427,6 +453,8 @@ def _census(key: str) -> set[str]:
         return _goodvibe_census()
     if key == "galaxy":
         return _galaxy_census()
+    if key in REMOTE_APPS:
+        return _remote_app_census(key)
     if key == "leggett_lp_legacy":
         return _lp_legacy_census()
     if key == "richmat_classic_jerome2":

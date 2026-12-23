@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+from bisect import bisect
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
+from uuid import UUID
 
 from bleak.exc import BleakError
 
@@ -20,6 +22,7 @@ from . import state
 if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
+    from bleak.backends.service import BleakGATTService
 
     from ...coordinator import AdjustableBedCoordinator
 
@@ -49,11 +52,70 @@ def channel(client: BleakClient, address: str, *, mobile: bool = False) -> Bleak
     return char
 
 
+class Endpoints(NamedTuple):
+    """Every frame goes to all writers. Replies from all readers form one stream."""
+
+    writers: tuple[BleakGATTCharacteristic, ...]
+    readers: tuple[BleakGATTCharacteristic, ...]
+
+
+def endpoints(client: BleakClient, address: str, variant: str | None) -> Endpoints:
+    if variant == app.IOBED:
+        return _first_unnamed_service(client, address)
+    char = channel(client, address, mobile=variant in app.MOBILE_APPS)
+    return Endpoints((char,), (char,))
+
+
+def _candidate(uuid: str) -> bool:
+    short, _, base = uuid.lower().partition("-")
+    if base != "0000-1000-8000-00805f9b34fb" or not short.startswith("0000"):
+        return True
+    return not any(int(short, 16) in skipped for skipped in app.IOBED_SKIPPED)
+
+
+def _qt_order(service: BleakGATTService) -> tuple[int, bytes]:
+    """The app walks Qt's sorted map: UUID variant first, then the fields."""
+    uuid = UUID(service.uuid).bytes
+    return bisect((0x80, 0xC0, 0xE0), uuid[8]), uuid
+
+
+def _first_unnamed_service(client: BleakClient, address: str) -> Endpoints:
+    """iOBED has no UUID of its own. Repeat its choice, or refuse the receiver."""
+    if not client.is_connected or client.address.casefold() != address.casefold():
+        raise BedNotConnectedError("smartlife_receiver")
+    services = sorted((s for s in client.services if _candidate(s.uuid)), key=_qt_order)
+    for service in services:
+        chars = sorted(service.characteristics, key=lambda c: c.handle)
+        writers = [
+            c for c in chars if {"write", "write-without-response"}.intersection(c.properties)
+        ]
+        replies = [
+            c
+            for c in chars
+            if {"read", "notify", "indicate"}.intersection(c.properties)
+            and any(d.uuid == app.CCCD for d in c.descriptors)
+        ]
+        if not writers or not replies:
+            continue
+        readers = [c for c in replies if {"notify", "indicate"}.intersection(c.properties)]
+        if (
+            not readers
+            # Qt keeps one service per UUID, so a repeated one has no known winner.
+            or sum(s.uuid == service.uuid for s in services) != 1
+            or any(
+                client.services.get_characteristic(c.handle) is not c for c in (*writers, *readers)
+            )
+        ):
+            break
+        return Endpoints(tuple(writers), tuple(readers))
+    raise BedNotConnectedError("smartlife_receiver")
+
+
 @dataclass(slots=True)
 class Link:
     client: BleakClient
     generation: int
-    char: BleakGATTCharacteristic
+    endpoints: Endpoints
     stream: wire.Stream = field(default_factory=wire.Stream)
     pending: dict[str, asyncio.Future[wire.Reading | None]] = field(default_factory=dict)
     failures: int = 0
@@ -122,7 +184,9 @@ class SmartlifeLink(BedController):
 
     @property
     def control_characteristic_uuid(self) -> str:
-        return app.CHANNEL
+        if self.profile.variant != app.IOBED:
+            return app.CHANNEL
+        return self._link.endpoints.writers[0].uuid if self._link else ""
 
     @property
     def requires_notification_channel(self) -> bool:
@@ -164,7 +228,7 @@ class SmartlifeLink(BedController):
             link = Link(
                 client,
                 self._coordinator.connection_generation,
-                channel(client, self._coordinator.address, mobile=self.profile.mobile),
+                endpoints(client, self._coordinator.address, self.profile.variant),
                 stream=wire.Stream(preserve_spaces=self.profile.mobile),
             )
             if not self.profile.cow:
@@ -175,11 +239,13 @@ class SmartlifeLink(BedController):
                 if (
                     not self.current(link)
                     or link.retiring
-                    or sender.handle != link.char.handle
-                    or sender.uuid != app.CHANNEL
+                    or not any(
+                        sender.handle == c.handle and sender.uuid == c.uuid
+                        for c in link.endpoints.readers
+                    )
                 ):
                     return
-                self.forward_raw_notification(app.CHANNEL, bytes(chunk), log_payload=False)
+                self.forward_raw_notification(sender.uuid, bytes(chunk), log_payload=False)
                 for frame in link.stream.feed(bytes(chunk)):
                     try:
                         self._receive(link, frame)
@@ -188,8 +254,9 @@ class SmartlifeLink(BedController):
                         continue
 
             try:
-                await client.start_notify(link.char, receive)
-                self._check(link)
+                for char in link.endpoints.readers:
+                    await client.start_notify(char, receive)
+                    self._check(link)
             except BaseException:
                 if self._link is link:
                     self.on_disconnect()
@@ -212,7 +279,8 @@ class SmartlifeLink(BedController):
             link = self._link
             self.on_disconnect()
             if link is not None and link.client.is_connected:
-                await link.client.stop_notify(link.char)
+                for char in link.endpoints.readers:
+                    await link.client.stop_notify(char)
 
     def _receive(self, link: Link, frame: str) -> None:
         if frame.startswith("<AR"):
@@ -278,17 +346,18 @@ class SmartlifeLink(BedController):
                 link.pending[prefix] = future
             try:
                 try:
-                    await self._write_gatt_with_retry(
-                        app.CHANNEL,
-                        request.data,
-                        response=mobile and "write-without-response" not in link.char.properties,
-                        characteristic=link.char,
-                        expected_client=link.client,
-                        before_write=check,
-                        track_command_write=track,
-                        settle_write=True,
-                        write_timeout=app.MOBILE_IO if mobile else app.REPLY_SECONDS,
-                    )
+                    for char in link.endpoints.writers:
+                        await self._write_gatt_with_retry(
+                            char.uuid,
+                            request.data,
+                            response=mobile and "write-without-response" not in char.properties,
+                            characteristic=char,
+                            expected_client=link.client,
+                            before_write=check,
+                            track_command_write=track,
+                            settle_write=True,
+                            write_timeout=app.MOBILE_IO if mobile else app.REPLY_SECONDS,
+                        )
                 except BleakError, TimeoutError:
                     if mobile:
                         link.service_errors += 1

@@ -24,6 +24,8 @@ Brands using Richmat actuators:
 - [Comfort Bed](#comfort-bed)
 - [Aminach Control SJRN](#aminach-control)
 - [Garvee CNRN](#garvee)
+- [DOCK 86](#richmat-420), on the Richmat app's profile
+- [SleepMor](#sleepmor) and [朗乐福 (Longlife)](#longlife) beds, recliners and chairs
 - [GM Bed Control](#gm-bed-control)
 - L&P Adjustable Base (Leggett & Platt), including MlRM bases and the legacy
   app's [122 remote layouts](#lp-legacy-app)
@@ -111,6 +113,9 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | Partial | AxisDrive Bed Control 3.3.6 (8) | `com.hettich.hettich` | [AxisDrive Bed Control](#axisdrive-bed-control) |
 | ✅ | [BedSmart / X-Series](https://play.google.com/store/apps/details?id=com.richmat.bedsmart) 1.0.7 (8) | `com.richmat.bedsmart` | [BedSmart / X-Series](#bedsmart--x-series) |
 | ✅ | [Richmat](https://play.google.com/store/apps/details?id=com.richmat.richmat) 4.2.0 (42006) | `com.richmat.richmat` | [Richmat 4.2.0](#richmat-420) |
+| ✅ | DOCK 86 1.0.3 | `com.richmat.dock86` | [Richmat 4.2.0](#richmat-420) |
+| ✅ | SleepMor 1.0.3 (10300) | `com.richmat.SleepMor` | [SleepMor](#sleepmor) |
+| ✅ | 朗乐福智能床 2.0.5 (20500) | `com.richmat.longlife` | [Longlife](#longlife) |
 | Partial | [Germany Motions GM Bed Control](https://play.google.com/store/apps/details?id=com.desarketing.gmcontrol) 3.0.0 (3) | `com.desarketing.gmcontrol` | [GM Bed Control](#gm-bed-control) |
 | 🧪 | [Garvee](https://play.google.com/store/apps/details?id=com.richmat.garvee) 1.0.2 (10200) | `com.richmat.garvee` | [Garvee (CNRN)](#garvee) |
 | ✅ | [RMControl](https://play.google.com/store/apps/details?id=com.richmat.rmcontrol2) 21.3.7 | `com.richmat.rmcontrol2` | [RMControl](#rmcontrol); the [Richmat remotes](#richmat-remotes) cover the same beds |
@@ -194,6 +199,9 @@ its product, a classic app with its layout, the Eshine app, or the
 own: choose the app's row in the bed-type list, then its product.
 
 Choose [Aeroflex](#aeroflex) for beds that use that app.
+
+Choose [SleepMor](#sleepmor) or [Longlife](#longlife) for a bed that uses one of
+those apps, and the [Richmat app](#richmat-420) for a bed that uses DOCK 86.
 
 ### Home Assistant setup
 
@@ -2412,6 +2420,790 @@ RMControl sends the frames of the selected product's catalog, source-verified
 against RMControl 21.3.7 and hardware unverified. The service list is not a
 promise that every product supports those features; a rejected operation must not
 be worked around by choosing an unrelated product.
+
+### Richmat remote apps family
+
+SleepMor and Longlife (朗乐福智能床) are Richmat's own remote app under two brands.
+They share one table of products, and each profile below names what differs.
+
+**Status:** Not yet tested
+
+#### Setup
+
+1. In the bed-type list, choose **SleepMor app · Richmat** or **朗乐福智能床
+   (Longlife) app · Richmat**: the app your phone uses.
+2. Choose the product. The app reads it from the first four characters of the
+   Bluetooth name, so setup fills it in when the name says it. Some names only
+   open a choice, and then you make the same choice here:
+   - **MHRN** asks for the base and whether it has massage. H158B with massage is
+     `HQRN`, without is `HNRN`. H109 with massage is `MJRN`, without is `M7RN`.
+   - **V9RM** and **RNRN** ask for the base: choose the standard base or the
+     split head base.
+   - Names starting with **ZRS0** to **ZRS6**, **MZRN** and **NTRN** show pictures
+     of remotes. The product list names the picture list each code belongs to.
+   - A name starting with **BED-** or **QRRM** says nothing about the product. Use
+     the four-character code on the label of the control box or the remote.
+3. **UARM and MLRM only:** pair the remote, the control box and the C8 Bluetooth
+   module once before you add the bed. Without it the app may not control the bed
+   properly:
+   1. Hold **Head Down** and **Foot Up** on the remote.
+   2. Press the **Pair** button on the control box.
+   3. Press the button on the C8 module.
+
+   No Bluetooth command does this step, so Home Assistant cannot do it for you.
+   Setup shows the same steps when you choose one of these products.
+
+Detection: none of these apps is chosen automatically. A bed whose name one of
+them recognizes offers the app as a choice, and a bed you already set up keeps its
+app. Chairs, recliners and the basketball stand on the same modules get their own
+device type.
+
+The app connects without a PIN or bonding. It takes the first of its six
+services the bed has (Nordic and the five framed ones), subscribes when there is a
+notify characteristic, and also works without one.
+
+#### Controls
+
+Each product gets exactly the buttons its page draws.
+
+- A motor is named after its picture, because one key moves another part on
+  another product. A motor with one direction is a button instead of a cover.
+- **Hold** buttons repeat while pressed. A preset the app repeats (such as Flat on
+  `HQRN`) runs for one second per press; use the
+  [`hold_control`](../SERVICES.md#hold_control) action for longer.
+- A save button overwrites a stored position and asks first. So do factory reset,
+  child lock and the control box lock.
+- Speaker, fan, heat and similar extras start disabled.
+- **Bed side** appears on products with a side choice. The bed remembers nothing:
+  Home Assistant sends the chosen side with every button. Nordic keys carry no side,
+  so the choice is missing there.
+- The light page appears after the bed reports light support. What it offers
+  depends on the product.
+- Zero gravity on `A6RM` and `ACRN` and the light button on `MMRM` are missing when
+  the bed uses the Nordic service: the app sends a motor's key for them there, which
+  would move the bed.
+
+<!-- generated:richmat-remote-apps-capabilities -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| What | Products |
+|---|---|
+| Offered by Longlife | 865 |
+| Offered by SleepMor | 848 |
+| Longlife only | `PSRN`, `TDRN`, `TWRN`, `TXRN`, `U2RN`, `U3RN`, `U6RN`, `UCRN`, `UDRN`, `UNRN`, `URRN`, `USRN`, `UTRN`, `UXRN`, `VARN`, `W3RN`, `W8RN` |
+| Alarms in Longlife, none in SleepMor | `CORN`, `CPRN` |
+| Left and right | `ACRN`, `D8RN`, `DHRM`, `DIRM`, `DQRM`, `DWRM`, `ECRM`, `EPRM`, `EURN`, `F5RM`, `FNRM`, `G4RM`, `GHRM`, `GSRM`, `HKRM`, `J7RM`, `JMRM`, `JPRN`, `JQRM`, `KARM`, `KBRN`, `KURM`, `L9RN`, `LERN`, `LKRN`, `N7RN`, `P9RN`, `PARN`, `RNRN/split`, `UNRN`, `V9RM/split` |
+| Left, right and both | `BTRM`, `BURM`, `BVRM`, `BWRM`, `DRRM`, `EKRM`, `GORM`, `L5RM` |
+| Up to seven weekly alarms | `CORN`, `CPRN`, `FNRN`, `FTRN`, `G2RN`, `HNRN`, `HQRN`, `HSRN`, `HURN`, `KBRN`, `KCRN`, `KGRN`, `KPRN`, `KQRN`, `KRRN`, `KSRN`, `KWRN`, `L9RN`, `LARN`, `LBRN`, `LCRN`, `LDRN`, `LERN`, `LKRN`, `LLRN`, `M7RN`, `MDRN`, `MJRN`, `MVRN`, `MXRN`, `N4RN`, `N6RN`, `N7RN`, `P9RN`, `QHRN`, `QKRN`, `R7RN`, `RHRN`, `RLRN`, `RMRN`, `RSRN`, `RURN`, `RXRN`, `SMRN`, `SNRN`, `SSRN`, `SZRN`, `T2RN`, `TDRN`, `TJRN`, `TKRN`, `TLRN`, `TWRN`, `TXRN`, `U2RN`, `U3RN`, `U6RN`, `UNRN`, `UTRN`, `VARN`, `W3RN`, `W8RN` |
+| One countdown alarm | `A0RN`, `A4RN`, `A9RM`, `ABRM`, `ABRN`, `ACRM`, `ADRM`, `AERM`, `AFRM`, `AGRM`, `AHRM`, `AIRM`, `AJRM`, `AJRN`, `ALRM`, `AMRM`, `ANRM`, `AURM`, `AURN`, `AYRM`, `AYRN`, `B4RM`, `B5RM`, `B5RN`, `B9RM`, `BCRM`, `BDRM`, `BJRM`, `BRRM`, `BURM`, `BWRM`, `BWRN`, `BXRN`, `C0RM`, `C1RN`, `C9RN`, `CARN`, `CBRM`, `CBRN`, `CERM`, `CMRM`, `CVRN`, `CWRM`, `D3RM`, `D7RM`, `DARM`, `DBRM`, `DDRM`, `DFRM`, `DGRM`, `DPRM`, `DZRM`, `E5RM`, `EKRN`, `ERRM`, `ESRN`, `ETRM`, `EURN`, `EXRN`, `EYRN`, `F4RN`, `F8RM`, `FARM`, `FDRM`, `FERM`, `FFRM`, `FHRM`, `FNRM`, `FPRN`, `FSRM`, `FURM`, `FURN`, `FVRM`, `FXRM`, `FYRM`, `FZRM`, `G1RN`, `G2RM`, `G3RM`, `G5RN`, `G6RN`, `G7RN`, `G9RM`, `G9RN`, `GARN`, `GERN`, `GFRN`, `GHRM`, `GJRM`, `GLRN`, `GSRM`, `GTRM`, `H5RM`, `H8RM`, `HRRM`, `HTRM`, `HZRM`, `I1RM`, `IBRM`, `IQRM`, `JCRN`, `JDRN`, `JQRM`, `JRRM`, `JWRM`, `K6RM`, `KERM`, `KFRM`, `KKRM`, `KPRM`, `KQRM`, `KRRM`, `L3RM`, `LCRM`, `LFRM`, `LGRM`, `LJRM`, `LQRM`, `LRRM`, `LSRM`, `LVRM`, `LYRM`, `M4RN`, `M5RN`, `M6RN`, `M8RM`, `MBRN`, `O0RM`, `O7RM`, `O9RM`, `OARM`, `OTRM`, `OYRM`, `P1RM`, `P4RM`, `PLRN`, `PNRN`, `QARN`, `QGRN`, `RARN`, `RRRN`, `T5RM`, `T7RM`, `T9RM`, `TBRM`, `TERN`, `U6RM`, `UDRN`, `UFRM`, `URRM`, `URRN`, `USRN`, `V1RM`, `V4RM`, `VJRM`, `VORM`, `WJRM`, `WKRM`, `WLRM`, `WMRM`, `WNRM`, `WRRM`, `WURM`, `WWRM`, `WXRM`, `X1RM`, `X2RM`, `X7RM`, `XARM`, `XCRM`, `XERM`, `XFRM`, `XGRM`, `XHRM`, `XJRM`, `XKRM`, `XLRM`, `XPRM`, `XVRM`, `XYRM`, `XZRM`, `Y1RM`, `Y6RM`, `Y7RM`, `Y8RM`, `Y9RM`, `YERM`, `YGRM`, `YIRM`, `YMRM`, `YORM`, `YPRM`, `YQRM`, `YRRM`, `YSRM`, `YTRM`, `YURM`, `YVRM`, `YXRM`, `YYRM`, `Z2RM`, `Z4RM`, `Z5RM`, `Z6RM`, `Z8RM`, `Z9RM`, `ZARM`, `ZDRM`, `ZFRM`, `ZGRM`, `ZHRM`, `ZIRM`, `ZSRM`, `ZTRM`, `ZURM` |
+| Alarms without the bed's reply | `BCRM`, `O0RM`, `OTRM`, `P1RM`, `PNRN` |
+| Sleep sensor name query | `ETRN`, `G1RN`, `G2RN`, `HNRN`, `HQRN`, `HSRN`, `HURN`, `M7RN`, `MJRN` |
+| Light page: no light page | `FCRN`, `G6RN`, `G7RN`, `G9RN`, `GARN`, `GBRN`, `GCRN`, `GERN`, `GFRN`, `GNRN`, `GRRN`, `GXRN`, `GZRN`, `J2RN`, `L7RN`, `M9RN`, `TLRN`, `W3RN` |
+| Light page: on for up to 15 minutes or always, off; no color | `VARN` |
+| Light page: eight colors, on for 5, 10 or 15 minutes or always | `FNRN`, `LCRN`, `PARN`, `V9RM/split` |
+| Light page: eight colors, on for 30 minutes, 1, 4 or 8 hours or always | `RNRN`, `RNRN/split` |
+| Light page: any color, on for up to 15 minutes or always, off | all others |
+| Pairing step on the hardware first | `MLRM`, `UARM` |
+| Chair or recliner | `APRN`, `BBRM`, `GXRN`, `J2RN`, `LNRM`, `OVRM`, `R5RN`, `W8RM` |
+| Basketball stand | `BSRM`, `E2RM` |
+<!-- /generated -->
+
+<!-- generated:richmat-remote-apps-controls -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Button | Gesture | Framed (left) | Nordic | Products |
+|---|---|---|---|---|
+| Airbag all on/off | tap | `6E 01 00 CB 3A` | `CB` | `MXRN` |
+| Airbag back on/off | tap | `6E 01 00 CC 3B` | `CC` | `MXRN` |
+| Airbag foot on/off | tap | `6E 01 00 CD 3C` | `CD` | `MXRN` |
+| Airbag lumbar on/off | tap | `6E 01 00 CE 3D` | `CE` | `MXRN` |
+| Airbag pillow on/off | tap | `6E 01 00 CF 3E` | `CF` | `MXRN` |
+| All motor down | held | `6E 01 00 57 C6` | `57` | `MDRN` |
+| All motor down | tap | `6E 01 00 57 C6` | `57` | `FTRN`, `N4RN` |
+| All motor up | held | `6E 01 00 56 C5` | `56` | `MDRN` |
+| All motor up | tap | `6E 01 00 56 C5` | `56` | `FTRN`, `N4RN` |
+| Anti-snore | sent once | `6E 01 00 30 9F` | `30` | `UZRM` |
+| Anti-snore | sent once | `6E 01 00 46 B5` | `46` | 493 products |
+| Anti-snore | tap | `6E 01 00 46 B5` | `46` | 7 products |
+| Anti-snore | tap | `6E 01 00 46 B5` | `46` | `PYRN` |
+| Anti-snore 2 | sent once | `6E 01 00 45 B4` | `45` | `CDRN` |
+| Aromatherapy | sent once | `6E 01 00 3B AA` | `3B` | `UYRM`, `VYRM` |
+| Back down | held | `6E 01 00 42 B1` | `42` | `I5RM` |
+| Back down | held | `6E 01 00 42 B1` | `45` | `BERM` |
+| Back up | held | `6E 01 00 41 B0` | `41` | `I5RM` |
+| Back up | held | `6E 01 00 44 B3` | `44` | `BERM` |
+| Backrest down | held | `6E 01 00 25 94` | `25` | `J2RN`, `R5RN` |
+| Backrest up | held | `6E 01 00 24 93` | `24` | `J2RN`, `R5RN` |
+| Bed height down | held | `6E 01 00 2A 99` | `2A` | `SKRN` |
+| Bed height down | held | `6E 01 00 40 AF` | `40` | 12 products |
+| Bed height down | held | `6E 01 00 42 B1` | `42` | `E7RM`, `UNRN` |
+| Bed height down | held | `6E 01 00 44 B3` | `44` | 29 products |
+| Bed height down | held | `6E 01 00 5C CB` | `5C` | `KBRN` |
+| Bed height down | held | `6E 01 00 74 E3` | `74` | `RURN` |
+| Bed height down | held | `6E 01 00 97 06` | `97` | `ZORM` |
+| Bed height up | held | `6E 01 00 29 98` | `29` | `SKRN` |
+| Bed height up | held | `6E 01 00 3F AE` | `3F` | 12 products |
+| Bed height up | held | `6E 01 00 41 B0` | `41` | `E7RM`, `UNRN` |
+| Bed height up | held | `6E 01 00 43 B2` | `43` | 29 products |
+| Bed height up | held | `6E 01 00 5B CA` | `5B` | `KBRN` |
+| Bed height up | held | `6E 01 00 73 E2` | `73` | `RURN` |
+| Bed height up | held | `6E 01 00 96 05` | `96` | `ZORM` |
+| Bed light | tap | `6E 01 00 3C AB` | `36` | `BERM`, `MMRM` |
+| Bed light | tap | `6E 01 00 3C AB` | `3C` | 515 products |
+| Bed light | tap | `6E 01 00 3C AB` | `43` | `ONRM`, `THRM` |
+| Bed light | tap | `6E 01 00 3C AB` | `46` | `A3RM`, `R2RM` |
+| Bed light off | tap | `6E 01 00 75 E4` | `75` | `HERM`, `P2RM`, `ZRA0` |
+| Bluetooth music on/off | tap | `6E 01 00 D8 47` | `D8` | 21 products |
+| Both backs down | held | `6E 01 00 5C CB` | `5C` | `TERN` |
+| Both backs up | held | `6E 01 00 5B CA` | `5B` | `TERN` |
+| Both heads down | held | `6E 01 00 5C CB` | `5C` | `JCRN`, `JDRN` |
+| Both heads up | held | `6E 01 00 5B CA` | `5B` | `JCRN`, `JDRN` |
+| Child lock | tap | `6E 01 00 62 D1` | `62` | `UZRM` |
+| Control box lock | sent once | `6E 01 00 84 F3` | `84` | 14 products |
+| Control box lock | tap | `6E 01 00 84 F3` | `84` | `DSRM` |
+| Cradle down | held | `6E 01 00 72 E1` | `72` | `J2RN` |
+| Cradle up | held | `6E 01 00 71 E0` | `71` | `J2RN` |
+| Cycle music track | tap | `6E 01 00 B8 27` | `B8` | `CWRM` |
+| Cycle music volume | tap | `6E 01 00 B7 26` | `B7` | `CWRM` |
+| Deep sleep position | sent once | `6E 01 00 2F 9E` | `2F` | `OARM` |
+| Deep sleep position | sent once | `6E 01 00 46 B5` | `46` | `AURN`, `JRRM`, `ZDRM`, `ZRA2` |
+| Deep sleep position | sent once | `6E 01 00 F6 65` | `F6` | `FERM`, `FFRM` |
+| Entertainment position | sent once | `6E 01 00 58 C7` | `58` | `OARM` |
+| Factory reset | held | `6E 01 00 BE 2D` | `BE` | `GXRM` |
+| Factory reset | tap | `6E 01 00 22 91` | `22` | `T4RN`, `T5RN` |
+| Factory reset | tap | `6E 01 00 62 D1` | `62` | 48 products |
+| Factory reset | tap | `6E 01 00 CB 3A` | `CB` | `EQRM` |
+| Fan all off | tap | `6E 01 00 5E CD` | `5E` | `J2RM`, `J3RM`, `J7RM` |
+| Fan all off | tap | `6E 01 00 A1 10` | `A1` | `PSRN`, `RLRN`, `RMRN` |
+| Fan backward change | tap | `6E 01 00 FA 69` | `FA` | `PSRN` |
+| Fan change mode | tap | `6E 01 00 48 B7` | `48` | `J2RM`, `J3RM`, `J7RM`, `ZERM`, `ZWRM` |
+| Fan change mode | tap | `6E 01 00 A2 11` | `A2` | `PSRN`, `RLRN`, `RMRN` |
+| Fan forward | tap | `6E 01 00 49 B8` | `49` | `J2RM`, `J3RM`, `J7RM` |
+| Fan forward change | tap | `6E 01 00 F9 68` | `F9` | `PSRN` |
+| Fan reverse | tap | `6E 01 00 4A B9` | `4A` | `J2RM`, `J3RM`, `J7RM` |
+| Fan timer 2 hours | tap | `6E 01 00 5F CE` | `5F` | `J2RM`, `J3RM`, `J7RM`, `ZWRM` |
+| Fan timer 2 hours | tap | `6E 01 00 A6 15` | `A6` | `PSRN`, `RLRN`, `RMRN` |
+| Fan timer 3 hours | tap | `6E 01 00 63 D2` | `63` | `J2RM`, `J3RM`, `J7RM`, `ZWRM` |
+| Fan timer 3 hours | tap | `6E 01 00 A7 16` | `A7` | `PSRN`, `RLRN`, `RMRN` |
+| Fan timer 5 hours | tap | `6E 01 00 61 D0` | `61` | `J2RM`, `J3RM`, `J7RM`, `ZWRM` |
+| Fan timer 5 hours | tap | `6E 01 00 A8 17` | `A8` | `PSRN`, `RLRN`, `RMRN` |
+| Firmness 1 down | held | `6E 01 00 40 AF` | `40` | `E6RM` |
+| Firmness 1 up | held | `6E 01 00 3F AE` | `3F` | `E6RM` |
+| Firmness 2 down | held | `6E 01 00 42 B1` | `42` | `E6RM` |
+| Firmness 2 up | held | `6E 01 00 41 B0` | `41` | `E6RM` |
+| Firmness 3 down | held | `6E 01 00 72 E1` | `72` | `E6RM` |
+| Firmness 3 up | held | `6E 01 00 71 E0` | `71` | `E6RM` |
+| Firmness 4 down | held | `6E 01 00 74 E3` | `74` | `E6RM` |
+| Firmness 4 up | held | `6E 01 00 73 E2` | `73` | `E6RM` |
+| Flat 2 | tap | `6E 01 00 6C DB` | `6C` | `C6RM`, `C7RM`, `VRRM`, `ZNRM`, `ZRRM` |
+| Flat position | sent once | `6E 01 00 2F 9E` | `2F` | `BLRM`, `BNRM`, `KGRN` |
+| Foot down | held | `6E 01 00 27 96` | `27` | 771 products |
+| Foot down | held | `6E 01 00 27 96` | `41` | 18 products |
+| Foot down | held | `6E 01 00 40 AF` | `40` | `A9RM`, `DARM`, `WXRM`, `Z6RM`, `ZRRM`, `ZSRM` |
+| Foot down | tap | `6E 01 00 21 90` | `21` | `OWRM` |
+| Foot down | tap | `6E 01 00 27 96` | `27` | `FTRN`, `N4RN` |
+| Foot end tilt down | held | `6E 01 00 27 96` | `27` | `SKRN` |
+| Foot end tilt down | held | `6E 01 00 42 B1` | `42` | `LYRM`, `VRRM`, `XWRM` |
+| Foot end tilt down | held | `6E 01 00 D1 40` | `D1` | `U6RN` |
+| Foot end tilt up | held | `6E 01 00 26 95` | `26` | `SKRN` |
+| Foot end tilt up | held | `6E 01 00 41 B0` | `41` | `LYRM`, `VRRM`, `XWRM` |
+| Foot end tilt up | held | `6E 01 00 D0 3F` | `D0` | `U6RN` |
+| Foot fan intensity up | tap | `6E 01 00 4E BD` | `4E` | 7 products |
+| Foot fan intensity up | tap | `6E 01 00 8B FA` | `8B` | `PSRN`, `RLRN`, `RMRN` |
+| Foot massage off | tap | `6E 01 00 9C 0B` | `9C` | `RNRN`, `RNRN/split` |
+| Foot massage on/off | tap | `6E 01 00 33 A2` | `33` | `B1RM`, `HCRM`, `O6RM`, `OMRM`, `OORM`, `R6RM` |
+| Foot up | held | `6E 01 00 26 95` | `26` | 772 products |
+| Foot up | held | `6E 01 00 26 95` | `36` | 14 products |
+| Foot up | held | `6E 01 00 26 95` | `37` | `A3RM`, `BERM`, `MMRM`, `R2RM` |
+| Foot up | held | `6E 01 00 3F AE` | `3F` | `A9RM`, `DARM`, `WXRM`, `Z6RM`, `ZRRM`, `ZSRM` |
+| Foot up | tap | `6E 01 00 26 95` | `26` | `FTRN`, `N4RN`, `TEST` |
+| Foot up | tap | `6E 01 00 3E AD` | `3E` | `OWRM` |
+| Foot up and head down | tap | `6E 01 00 22 91` | `22` | `OURM` |
+| Function sleep position | sent once | `6E 01 00 58 C7` | `58` | `AYRM` |
+| Get-up assist | tap | `6E 01 00 30 9F` | `30` | `LQRM` |
+| Get-up assist | tap | `6E 01 00 3D AC` | `3D` | 15 products |
+| Get-up assist position | sent once | `6E 01 00 3D AC` | `3D` | `G2RN`, `W3RN` |
+| Get-up assist position | tap | `6E 01 00 3D AC` | `3D` | `MXRN` |
+| Head 2 down | held | `6E 01 00 27 96` | `27` | `EZRM`, `ZR00`, `ZRRM` |
+| Head 2 down | held | `6E 01 00 40 AF` | `40` | `C6RM`, `C7RM`, `G9RN`, `ZNRM` |
+| Head 2 down | held | `6E 01 00 D1 40` | `D1` | `EURM` |
+| Head 2 up | held | `6E 01 00 26 95` | `26` | `EZRM`, `ZR00`, `ZRRM` |
+| Head 2 up | held | `6E 01 00 3F AE` | `3F` | `C6RM`, `C7RM`, `G9RN`, `ZNRM` |
+| Head 2 up | held | `6E 01 00 D0 3F` | `D0` | `EURM` |
+| Head and foot all up | tap | `6E 01 00 23 92` | `23` | 8 products |
+| Head and foot down | held | `6E 01 00 2A 99` | `2A` | 242 products |
+| Head and foot down | held | `6E 01 00 2A 99` | `39` | 13 products |
+| Head and foot down | held | `6E 01 00 57 C6` | `57` | 7 products |
+| Head and foot down | tap | `6E 01 00 2A 99` | `2A` | `ENRM`, `K6RN` |
+| Head and foot up | held | `6E 01 00 29 98` | `29` | 264 products |
+| Head and foot up | held | `6E 01 00 29 98` | `36` | `A3RM`, `MMRM`, `R2RM` |
+| Head and foot up | held | `6E 01 00 29 98` | `38` | 8 products |
+| Head and foot up | held | `6E 01 00 56 C5` | `56` | 7 products |
+| Head and foot up | tap | `6E 01 00 29 98` | `29` | `K6RN` |
+| Head and lumbar position | sent once | `6E 01 00 6B DA` | `6B` | `U3RM` |
+| Head down | held | `6E 01 00 25 94` | `25` | 801 products |
+| Head down | held | `6E 01 00 25 94` | `37` | 14 products |
+| Head down | held | `6E 01 00 25 94` | `38` | `A3RM`, `BERM`, `MMRM`, `R2RM` |
+| Head down | sent once | `6E 01 00 25 94` | `25` | `OVRM` |
+| Head down | tap | `6E 01 00 22 91` | `22` | `OWRM` |
+| Head down | tap | `6E 01 00 25 94` | `25` | `FTRN`, `KLRN`, `KMRN`, `N4RN` |
+| Head down | tap | `6E 01 00 31 A0` | `31` | `LMRM` |
+| Head end tilt down | held | `6E 01 00 25 94` | `25` | `SKRN` |
+| Head end tilt down | held | `6E 01 00 40 AF` | `40` | 12 products |
+| Head end tilt down | held | `6E 01 00 42 B1` | `42` | `LZRM`, `O5RM` |
+| Head end tilt down | held | `6E 01 00 44 B3` | `44` | `AARM` |
+| Head end tilt down | held | `6E 01 00 72 E1` | `72` | `EVRN` |
+| Head end tilt down | held | `6E 01 00 74 E3` | `74` | `U6RN` |
+| Head end tilt up | held | `6E 01 00 24 93` | `24` | `SKRN` |
+| Head end tilt up | held | `6E 01 00 3F AE` | `3F` | 12 products |
+| Head end tilt up | held | `6E 01 00 41 B0` | `41` | `LZRM`, `O5RM` |
+| Head end tilt up | held | `6E 01 00 43 B2` | `43` | `AARM` |
+| Head end tilt up | held | `6E 01 00 71 E0` | `71` | `EVRN` |
+| Head end tilt up | held | `6E 01 00 73 E2` | `73` | `U6RN` |
+| Head fan intensity up | tap | `6E 01 00 4C BB` | `4C` | 7 products |
+| Head fan intensity up | tap | `6E 01 00 8A F9` | `8A` | `PSRN`, `RLRN`, `RMRN` |
+| Head massage off | tap | `6E 01 00 98 07` | `98` | `RNRN`, `RNRN/split` |
+| Head massage on/off | tap | `6E 01 00 32 A1` | `32` | 11 products |
+| Head up | held | `6E 01 00 23 92` | `23` | `LMRM` |
+| Head up | held | `6E 01 00 24 93` | `24` | 802 products |
+| Head up | held | `6E 01 00 24 93` | `34` | 14 products |
+| Head up | held | `6E 01 00 24 93` | `35` | `A3RM`, `BERM`, `MMRM`, `R2RM` |
+| Head up | sent once | `6E 01 00 24 93` | `24` | `OVRM` |
+| Head up | tap | `6E 01 00 24 93` | `24` | `FTRN`, `KLRN`, `KMRN`, `N4RN` |
+| Head up | tap | `6E 01 00 3D AC` | `3D` | `OWRM` |
+| Head up and foot down | tap | `6E 01 00 21 90` | `21` | `OURM`, `WYRM` |
+| Head up and foot stop | tap | `6E 01 00 3D AC` | `3D` | `XFRM`, `XGRM`, `XLRM`, `YIRM`, `YORM` |
+| Headache relief position | tap | `6E 01 00 30 9F` | `30` | `PYRN` |
+| Headrest down | held | `6E 01 00 40 AF` | `40` | `T2RM` |
+| Headrest down | held | `6E 01 00 42 B1` | `42` | `J2RN` |
+| Headrest down | held | `6E 01 00 74 E3` | `74` | `M5RM` |
+| Headrest up | held | `6E 01 00 3F AE` | `3F` | `T2RM` |
+| Headrest up | held | `6E 01 00 41 B0` | `41` | `J2RN` |
+| Headrest up | held | `6E 01 00 73 E2` | `73` | `M5RM` |
+| Hip down | held | `6E 01 00 42 B1` | `42` | `C2RM`, `U9RM` |
+| Hip up | held | `6E 01 00 41 B0` | `41` | `C2RM`, `U9RM` |
+| Home position | held | `6E 01 00 31 A0` | `31` | `R5RN` |
+| Home position | held | `6E 01 00 E5 54` | `E5` | `J2RN` |
+| Left back down | held | `6E 01 00 25 94` | `25` | `TERN` |
+| Left back up | held | `6E 01 00 24 93` | `24` | `TERN` |
+| Left foot down | held | `6E 01 00 27 96` | `27` | `AHRM` |
+| Left foot down | held | `6E 01 00 40 AF` | `40` | `ZTRM` |
+| Left foot up | held | `6E 01 00 26 95` | `26` | `AHRM` |
+| Left foot up | held | `6E 01 00 3F AE` | `3F` | `ZTRM` |
+| Left head down | held | `6E 01 00 25 94` | `25` | 19 products |
+| Left head down | held | `6E 01 00 27 96` | `27` | `UGRM` |
+| Left head up | held | `6E 01 00 24 93` | `24` | 19 products |
+| Left head up | held | `6E 01 00 26 95` | `26` | `UGRM` |
+| Left tilt down | held | `6E 01 00 40 AF` | `40` | 7 products |
+| Left tilt up | held | `6E 01 00 3F AE` | `3F` | 7 products |
+| Leg rest down | held | `6E 01 00 27 96` | `27` | `R5RN` |
+| Leg rest up | held | `6E 01 00 26 95` | `26` | `R5RN` |
+| Legs up position | sent once | `6E 01 00 59 C8` | `59` | `ACRM`, `ADRM` |
+| Leisure position | sent once | `6E 01 00 58 C7` | `58` | `BLRM`, `BNRM`, `KGRN` |
+| Lift down | held | `6E 01 00 25 94` | `25` | `BSRM`, `E2RM` |
+| Lift up | held | `6E 01 00 24 93` | `24` | `BSRM`, `E2RM` |
+| Lounge position | held | `6E 01 00 59 C8` | `59` | `P1RM` |
+| Lounge position | sent once | `6E 01 00 59 C8` | `32` | `BERM` |
+| Lounge position | sent once | `6E 01 00 59 C8` | `59` | 178 products |
+| Lounge position | tap | `6E 01 00 59 C8` | `32` | `A3RM`, `MMRM`, `R2RM` |
+| Lounge position | tap | `6E 01 00 59 C8` | `59` | `MXRN` |
+| Lounge position 2 | sent once | `6E 01 00 46 B5` | `46` | `DMRM` |
+| Lower arm down | held | `6E 01 00 42 B1` | `42` | `R5RN` |
+| Lower arm up | held | `6E 01 00 41 B0` | `41` | `R5RN` |
+| Lower leg down | held | `6E 01 00 40 AF` | `40` | `ETRN` |
+| Lower leg down | held | `6E 01 00 42 B1` | `42` | 7 products |
+| Lower leg up | held | `6E 01 00 3F AE` | `3F` | `ETRN` |
+| Lower leg up | held | `6E 01 00 41 B0` | `41` | 7 products |
+| Lumbar 1 down | held | `6E 01 00 40 AF` | `40` | `A5RN`, `GARM` |
+| Lumbar 1 up | held | `6E 01 00 3F AE` | `3F` | `A5RN`, `GARM` |
+| Lumbar 2 down | held | `6E 01 00 42 B1` | `42` | `BDRM`, `UHRM` |
+| Lumbar 2 down | held | `6E 01 00 72 E1` | `72` | `A5RN`, `CARM`, `GARM` |
+| Lumbar 2 up | held | `6E 01 00 41 B0` | `41` | `BDRM`, `UHRM` |
+| Lumbar 2 up | held | `6E 01 00 71 E0` | `71` | `A5RN`, `CARM`, `GARM` |
+| Lumbar down | held | `6E 01 00 40 AF` | `40` | 76 products |
+| Lumbar down | held | `6E 01 00 42 B1` | `42` | 53 products |
+| Lumbar down | held | `6E 01 00 72 E1` | `72` | `M5RM` |
+| Lumbar down | tap | `6E 01 00 40 AF` | `40` | `HDRM` |
+| Lumbar memory position | sent once | `6E 01 00 91 00` | `91` | `AERM`, `ALRM` |
+| Lumbar up | held | `6E 01 00 3F AE` | `3F` | 77 products |
+| Lumbar up | held | `6E 01 00 41 B0` | `41` | 53 products |
+| Lumbar up | held | `6E 01 00 71 E0` | `71` | `M5RM` |
+| Lying flat position | sent once | `6E 01 00 2F 9E` | `2F` | `WPRM` |
+| Lying flat position | sent once | `6E 01 00 45 B4` | `45` | `WQRM` |
+| Massage 1 intensity | tap | `6E 01 00 A4 13` | `A4` | `BGRM` |
+| Massage 10 minute timer | sent once | `6E 01 00 5F CE` | `5F` | `D1RM`, `D9RM` |
+| Massage 10 minute timer | tap | `6E 01 00 5F CE` | `5F` | 347 products |
+| Massage 10 minute timer | tap | `6E 01 00 A1 10` | `A1` | `BGRM` |
+| Massage 15 minute spine guard | tap | `6E 01 00 76 E5` | `76` | `E5RM`, `JWRM` |
+| Massage 15 minute timer | tap | `6E 01 00 5F CE` | `5F` | 13 products |
+| Massage 15 minute up and down | tap | `6E 01 00 76 E5` | `76` | `AURM` |
+| Massage 2 intensity | tap | `6E 01 00 A5 14` | `A5` | `BGRM` |
+| Massage 20 minute timer | sent once | `6E 01 00 63 D2` | `63` | `D1RM`, `D9RM` |
+| Massage 20 minute timer | tap | `6E 01 00 63 D2` | `63` | 348 products |
+| Massage 20 minute timer | tap | `6E 01 00 A2 11` | `A2` | `BGRM` |
+| Massage 30 minute timer | sent once | `6E 01 00 61 D0` | `61` | `D1RM`, `D9RM` |
+| Massage 30 minute timer | tap | `6E 01 00 61 D0` | `61` | 351 products |
+| Massage 30 minute timer | tap | `6E 01 00 63 D2` | `63` | 9 products |
+| Massage 30 minute timer | tap | `6E 01 00 90 FF` | `90` | `ILRM` |
+| Massage 30 minute timer | tap | `6E 01 00 A3 12` | `A3` | `BGRM` |
+| Massage 30 minute up and down | tap | `6E 01 00 90 FF` | `90` | `AURM` |
+| Massage 60 minute timer | tap | `6E 01 00 61 D0` | `61` | `RNRN`, `RNRN/split` |
+| Massage foot intensity down | tap | `6E 01 00 4F BE` | `4B` | `BERM`, `R2RM` |
+| Massage foot intensity down | tap | `6E 01 00 4F BE` | `4F` | 35 products |
+| Massage foot intensity mode 1 | tap | `6E 01 00 9D 0C` | `9D` | `RNRN`, `RNRN/split` |
+| Massage foot intensity mode 2 | tap | `6E 01 00 9E 0D` | `9E` | `RNRN`, `RNRN/split` |
+| Massage foot intensity mode 3 | tap | `6E 01 00 9F 0E` | `9F` | `RNRN`, `RNRN/split` |
+| Massage foot intensity up | tap | `6E 01 00 4E BD` | `44` | `ONRM`, `THRM` |
+| Massage foot intensity up | tap | `6E 01 00 4E BD` | `48` | `BERM`, `R2RM` |
+| Massage foot intensity up | tap | `6E 01 00 4E BD` | `4E` | 432 products |
+| Massage head intensity down | tap | `6E 01 00 4D BC` | `49` | `BERM` |
+| Massage head intensity down | tap | `6E 01 00 4D BC` | `4A` | `R2RM` |
+| Massage head intensity down | tap | `6E 01 00 4D BC` | `4D` | 40 products |
+| Massage head intensity mode 1 | tap | `6E 01 00 99 08` | `99` | `RNRN`, `RNRN/split` |
+| Massage head intensity mode 2 | tap | `6E 01 00 9A 09` | `9A` | `RNRN`, `RNRN/split` |
+| Massage head intensity mode 3 | tap | `6E 01 00 9B 0A` | `9B` | `RNRN`, `RNRN/split` |
+| Massage head intensity up | tap | `6E 01 00 4C BB` | `42` | `ONRM`, `THRM` |
+| Massage head intensity up | tap | `6E 01 00 4C BB` | `46` | `BERM` |
+| Massage head intensity up | tap | `6E 01 00 4C BB` | `49` | `R2RM` |
+| Massage head intensity up | tap | `6E 01 00 4C BB` | `4C` | 433 products |
+| Massage intensity down | tap | `6E 01 00 35 A4` | `35` | 15 products |
+| Massage intensity down | tap | `6E 01 00 35 A4` | `4B` | `A3RM`, `MMRM`, `ONRM`, `THRM` |
+| Massage intensity level 1 | tap | `6E 01 00 67 D6` | `4C` | `R2RM` |
+| Massage intensity level 1 | tap | `6E 01 00 67 D6` | `67` | `B1RM` |
+| Massage intensity level 2 | tap | `6E 01 00 4D BC` | `4D` | `R2RM` |
+| Massage intensity level 3 | tap | `6E 01 00 68 D7` | `4E` | `R2RM` |
+| Massage intensity level 3 | tap | `6E 01 00 68 D7` | `68` | `B1RM` |
+| Massage intensity up | tap | `6E 01 00 34 A3` | `34` | 19 products |
+| Massage intensity up | tap | `6E 01 00 34 A3` | `48` | `A3RM`, `MMRM` |
+| Massage intensity up | tap | `6E 01 00 34 A3` | `4A` | `ONRM`, `THRM` |
+| Massage intensity up | tap | `6E 01 00 48 B7` | `48` | `L3RM`, `LCRM` |
+| Massage left intensity up | tap | `6E 01 00 4C BB` | `4C` | `IIRM`, `JDRN` |
+| Massage lumbar intensity up | tap | `6E 01 00 4C BB` | `4C` | `EVRM` |
+| Massage lumbar intensity up | tap | `6E 01 00 E0 4F` | `E0` | `ANRN` |
+| Massage minus | tap | `6E 01 00 4B BA` | `4B` | `B8RM` |
+| Massage mode all off | held | `6E 01 00 5E CD` | `5E` | `ZVRM` |
+| Massage mode all off | sent once | `6E 01 00 5E CD` | `5E` | `T5RN` |
+| Massage mode all off | tap | `6E 01 00 47 B6` | `47` | `CPRM`, `E9RM`, `HLRM`, `O4RM` |
+| Massage mode all off | tap | `6E 01 00 48 B7` | `48` | `C7RM`, `CVRM`, `DSRM` |
+| Massage mode all off | tap | `6E 01 00 5D CC` | `5D` | `CORM`, `U6RN`, `VNRM` |
+| Massage mode all off | tap | `6E 01 00 5E CD` | `5E` | 286 products |
+| Massage mode all off | tap | `6E 01 00 5F CE` | `39` | `ONRM` |
+| Massage mode all off | tap | `6E 01 00 5F CE` | `47` | `BERM` |
+| Massage mode all off | tap | `6E 01 00 5F CE` | `49` | `MMRM` |
+| Massage mode all off | tap | `6E 01 00 5F CE` | `4C` | `A3RM` |
+| Massage mode all off | tap | `6E 01 00 5F CE` | `50` | `R2RM` |
+| Massage mode all off | tap | `6E 01 00 5F CE` | `5F` | 97 products |
+| Massage mode all off | tap | `6E 01 00 61 D0` | `61` | `FCRM` |
+| Massage mode all on | tap | `6E 01 00 5D CC` | `5D` | `FCRM` |
+| Massage mode change | tap | `6E 01 00 39 A8` | `39` | `ZHRM`, `ZIRM`, `ZKRM` |
+| Massage mode change | tap | `6E 01 00 47 B6` | `47` | `D7RM` |
+| Massage mode change | tap | `6E 01 00 48 B7` | `48` | 418 products |
+| Massage mode change | tap | `6E 01 00 48 B7` | `4A` | `A3RM`, `BERM`, `MMRM` |
+| Massage mode constant | tap | `6E 01 00 3A A9` | `3A` | `A2RM`, `HCRM`, `O6RM`, `OMRM`, `OORM`, `R6RM` |
+| Massage mode constant | tap | `6E 01 00 3A A9` | `47` | `ONRM`, `THRM` |
+| Massage mode off and motor reset | tap | `6E 01 00 5A C9` | `5A` | `B1RM` |
+| Massage mode pulse | tap | `6E 01 00 38 A7` | `38` | `A2RM`, `HCRM`, `O6RM`, `OMRM`, `OORM`, `R6RM` |
+| Massage mode pulse | tap | `6E 01 00 38 A7` | `46` | `ONRM`, `THRM` |
+| Massage mode wave | sent once | `6E 01 00 48 B7` | `48` | `APRM`, `C9RM` |
+| Massage mode wave | tap | `6E 01 00 39 A8` | `39` | 21 products |
+| Massage mode wave | tap | `6E 01 00 39 A8` | `45` | `ONRM`, `THRM` |
+| Massage mode wave | tap | `6E 01 00 48 B7` | `48` | `C2RM`, `WDRM`, `WERM`, `YGRM` |
+| Massage on/off | sent once | `6E 01 00 4C BB` | `4C` | `X2RM` |
+| Massage on/off | tap | `6E 01 00 34 A3` | `34` | `FJRM` |
+| Massage on/off | tap | `6E 01 00 5D CC` | `5D` | 25 products |
+| Massage on/off | tap | `6E 01 00 5E CD` | `5E` | `AIRN`, `VXRM`, `X7RM` |
+| Massage on/off | tap | `6E 01 00 6F DE` | `6F` | `HARM`, `HBRM`, `HYRM`, `JMRM`, `Y2RM` |
+| Massage plus | tap | `6E 01 00 48 B7` | `48` | `B8RM` |
+| Massage right intensity up | tap | `6E 01 00 4E BD` | `4E` | `IIRM`, `JDRN` |
+| Massage speed down | tap | `6E 01 00 37 A6` | `37` | 7 products |
+| Massage speed down | tap | `6E 01 00 37 A6` | `49` | `ONRM`, `THRM` |
+| Massage speed up | tap | `6E 01 00 36 A5` | `36` | 7 products |
+| Massage speed up | tap | `6E 01 00 36 A5` | `48` | `ONRM`, `THRM` |
+| Massage timer | tap | `6E 01 00 5F CE` | `5F` | 7 products |
+| Massage timer off | sent once | `6E 01 00 8B FA` | `8B` | `D9RM` |
+| Media position | sent once | `6E 01 00 58 C7` | `58` | `UMRM` |
+| Memory position 1 | held | `6E 01 00 2E 9D` | `2E` | `E3RM`, `EORN`, `GXRM`, `JGRM` |
+| Memory position 1 | held | `6E 01 00 2E 9D` | `2E` | `H6RM` |
+| Memory position 1 | held | `6E 01 00 2E 9D` | `2E` | `R5RN` |
+| Memory position 1 | sent once | `6E 01 00 2E 9D` | `2E` | 592 products |
+| Memory position 1 | sent once | `6E 01 00 2E 9D` | `42` | `A3RM` |
+| Memory position 1 | tap | `6E 01 00 2E 9D` | `2E` | 12 products |
+| Memory position 1 | tap | `6E 01 00 2E 9D` | `42` | `MMRM`, `R2RM` |
+| Memory position 2 | held | `6E 01 00 2F 9E` | `2F` | `E3RM`, `EORN`, `GXRM`, `JGRM` |
+| Memory position 2 | held | `6E 01 00 2F 9E` | `2F` | `H6RM` |
+| Memory position 2 | held | `6E 01 00 2F 9E` | `2F` | `R5RN` |
+| Memory position 2 | sent once | `6E 01 00 2F 9E` | `2F` | 361 products |
+| Memory position 2 | sent once | `6E 01 00 2F 9E` | `44` | `A3RM` |
+| Memory position 2 | tap | `6E 01 00 2F 9E` | `2F` | 10 products |
+| Memory position 2 | tap | `6E 01 00 2F 9E` | `44` | `MMRM`, `R2RM` |
+| Memory position 3 | held | `6E 01 00 30 9F` | `30` | `E3RM`, `GXRM` |
+| Memory position 3 | sent once | `6E 01 00 30 9F` | `30` | 56 products |
+| Memory position 3 | tap | `6E 01 00 30 9F` | `30` | `JDRM`, `VXRM` |
+| Memory position 4 | held | `6E 01 00 B2 21` | `B2` | `E3RM` |
+| Memory position 4 | sent once | `6E 01 00 B2 21` | `B2` | 8 products |
+| Memory position 4 | tap | `6E 01 00 B2 21` | `B2` | `JDRM` |
+| Monitor down | held | `6E 01 00 7B EA` | `7B` | `R5RN` |
+| Monitor lift down | held | `6E 01 00 72 E1` | `72` | `R5RN` |
+| Monitor lift up | held | `6E 01 00 71 E0` | `71` | `R5RN` |
+| Monitor up | held | `6E 01 00 7A E9` | `7A` | `R5RN` |
+| Motor 3 down | held | `6E 01 00 40 AF` | `40` | 12 products |
+| Motor 3 down | tap | `6E 01 00 42 B1` | `42` | `FTRN` |
+| Motor 3 up | held | `6E 01 00 3F AE` | `3F` | 12 products |
+| Motor 3 up | tap | `6E 01 00 41 B0` | `41` | `FTRN` |
+| Motor 4 down | held | `6E 01 00 42 B1` | `42` | 7 products |
+| Motor 4 up | held | `6E 01 00 41 B0` | `41` | 7 products |
+| Motor 5 down | held | `6E 01 00 72 E1` | `72` | `U3RM` |
+| Motor 5 up | held | `6E 01 00 71 E0` | `71` | `U3RM` |
+| Motor and massage off | sent once | `6E 01 00 47 B6` | `47` | `APRM`, `C9RM` |
+| Motor and massage off | tap | `6E 01 00 47 B6` | `47` | 9 products |
+| Motor reset | held | `6E 01 00 31 A0` | `31` | 29 products |
+| Motor reset | tap | `6E 01 00 30 9F` | `30` | `X0RM` |
+| Motor reset | tap | `6E 01 00 31 A0` | `31` | 738 products |
+| Motor reset | tap | `6E 01 00 31 A0` | `32` | `TWRM`, `TZRM` |
+| Motor reset | tap | `6E 01 00 31 A0` | `38` | `A6RM`, `ACRN`, `ONRM` |
+| Motor reset | tap | `6E 01 00 47 B6` | `47` | `K6RN` |
+| Movie position | sent once | `6E 01 00 2E 9D` | `2E` | `UZRM` |
+| Music massage level 1 | tap | `6E 01 00 DD 4C` | `DD` | `RNRN`, `RNRN/split` |
+| Music massage level 2 | tap | `6E 01 00 DE 4D` | `DE` | `RNRN`, `RNRN/split` |
+| Music massage level 3 | tap | `6E 01 00 DF 4E` | `DF` | `RNRN`, `RNRN/split` |
+| Music massage mode | tap | `6E 01 00 D6 45` | `D6` | 17 products |
+| Music massage off | tap | `6E 01 00 DC 4B` | `DC` | `RNRN`, `RNRN/split` |
+| Music off | tap | `6E 01 00 B9 28` | `B9` | `CWRM` |
+| Music volume down | tap | `6E 01 00 D5 44` | `D5` | 19 products |
+| Music volume up | tap | `6E 01 00 D4 43` | `D4` | 19 products |
+| Neck down | held | `6E 01 00 40 AF` | `40` | `YPRM`, `YSRM`, `YURM` |
+| Neck up | held | `6E 01 00 3F AE` | `3F` | `YPRM`, `YSRM`, `YURM` |
+| Next music track | tap | `6E 01 00 D3 42` | `D3` | 10 products |
+| Nursing position | sent once | `6E 01 00 2F 9E` | `2F` | `H9RM`, `UZRM` |
+| Nursing position | sent once | `6E 01 00 F4 63` | `F4` | `G5RM`, `G6RM`, `HNRM` |
+| PT position | sent once | `6E 01 00 46 B5` | `46` | `HERM`, `P2RM` |
+| Pillow 2 down | held | `6E 01 00 40 AF` | `40` | `BIRM` |
+| Pillow 2 up | held | `6E 01 00 3F AE` | `3F` | `BIRM` |
+| Pillow down | held | `6E 01 00 40 AF` | `40` | 99 products |
+| Pillow down | held | `6E 01 00 40 AF` | `43` | `BERM` |
+| Pillow down | held | `6E 01 00 42 B1` | `42` | 35 products |
+| Pillow up | held | `6E 01 00 3F AE` | `3F` | 99 products |
+| Pillow up | held | `6E 01 00 3F AE` | `42` | `BERM` |
+| Pillow up | held | `6E 01 00 41 B0` | `41` | 35 products |
+| Play or pause music | tap | `6E 01 00 D7 46` | `D7` | 13 products |
+| Position 1 | sent once | `6E 01 00 2E 9D` | `2E` | `R6RM` |
+| Position 1 | sent once | `6E 01 00 58 C7` | `58` | `O6RM`, `OMRM` |
+| Position 1 | tap | `6E 01 00 21 90` | `21` | `HCRM`, `OORM` |
+| Position 1 | tap | `6E 01 00 31 A0` | `31` | `ONRM`, `THRM` |
+| Position 2 | sent once | `6E 01 00 2F 9E` | `2F` | `R6RM` |
+| Position 2 | sent once | `6E 01 00 59 C8` | `59` | `O6RM`, `OMRM` |
+| Position 2 | tap | `6E 01 00 22 91` | `22` | `OORM` |
+| Position 2 | tap | `6E 01 00 23 92` | `23` | `HCRM` |
+| Position 2 | tap | `6E 01 00 59 C8` | `32` | `ONRM`, `THRM` |
+| Position 3 | sent once | `6E 01 00 30 9F` | `30` | `R6RM` |
+| Position 3 | sent once | `6E 01 00 45 B4` | `45` | `O6RM`, `OMRM` |
+| Position 3 | tap | `6E 01 00 22 91` | `22` | `HCRM` |
+| Position 3 | tap | `6E 01 00 23 92` | `23` | `OORM` |
+| Position 3 | tap | `6E 01 00 58 C7` | `33` | `ONRM`, `THRM` |
+| Pre sleep position | sent once | `6E 01 00 46 B5` | `46` | `XMRM` |
+| Press and hold mode | tap | `6E 01 00 22 91` | `22` | 7 products |
+| Press and release mode | tap | `6E 01 00 21 90` | `21` | 7 products |
+| Pressure relief position | sent once | `6E 01 00 45 B4` | `45` | `AURN`, `JRRM` |
+| Pressure relief position | sent once | `6E 01 00 46 B5` | `46` | `BNRM` |
+| Previous music track | tap | `6E 01 00 D2 41` | `D2` | 10 products |
+| Reading position | sent once | `6E 01 00 58 C7` | `58` | 13 products |
+| Reading position | sent once | `6E 01 00 59 C8` | `59` | `AORM`, `F9RM`, `YXRM`, `Z2RM` |
+| Reading position | sent once | `6E 01 00 F2 61` | `F2` | 11 products |
+| Reading position | sent once | `6E 01 00 F3 62` | `F3` | `FIRM`, `FRRM` |
+| Reading position | tap | `6E 01 00 F2 61` | `F2` | `MXRN` |
+| Recline down | held | `6E 01 00 5C CB` | `5C` | `GXRN` |
+| Recline position | held | `6E 01 00 76 E5` | `76` | `J2RN` |
+| Recline position | sent once | `6E 01 00 F7 66` | `F7` | `FIRM` |
+| Recline up | held | `6E 01 00 5B CA` | `5B` | `GXRN` |
+| Recliner position | sent once | `6E 01 00 59 C8` | `59` | `G5RM`, `G6RM` |
+| Rejuvenate position | held | `6E 01 00 59 C8` | `59` | `J2RN` |
+| Relax position | sent once | `6E 01 00 45 B4` | `45` | `BLRM`, `BNRM`, `KGRN`, `M5RM`, `ZRA2` |
+| Relax position | sent once | `6E 01 00 58 C7` | `58` | `AURN`, `JRRM` |
+| Relax position | sent once | `6E 01 00 70 DF` | `70` | `BZRM`, `ZHRM`, `ZIRM` |
+| Relax position | sent once | `6E 01 00 F7 66` | `F7` | `FRRM` |
+| Rest position | sent once | `6E 01 00 59 C8` | `59` | `UIRM` |
+| Right back down | held | `6E 01 00 40 AF` | `40` | `TERN` |
+| Right back up | held | `6E 01 00 3F AE` | `3F` | `TERN` |
+| Right foot down | held | `6E 01 00 42 B1` | `42` | `AHRM`, `ZTRM` |
+| Right foot up | held | `6E 01 00 41 B0` | `41` | `AHRM`, `ZTRM` |
+| Right head down | held | `6E 01 00 25 94` | `25` | `UGRM` |
+| Right head down | held | `6E 01 00 27 96` | `27` | 7 products |
+| Right head down | held | `6E 01 00 40 AF` | `40` | 12 products |
+| Right head up | held | `6E 01 00 24 93` | `24` | `UGRM` |
+| Right head up | held | `6E 01 00 26 95` | `26` | 7 products |
+| Right head up | held | `6E 01 00 3F AE` | `3F` | 12 products |
+| Right tilt down | held | `6E 01 00 42 B1` | `42` | 7 products |
+| Right tilt up | held | `6E 01 00 41 B0` | `41` | 7 products |
+| Rise position | held | `6E 01 00 B2 21` | `B2` | `J2RN` |
+| S-shape sleep position | sent once | `6E 01 00 45 B4` | `45` | `AYRM` |
+| Save Anti-snore | sent once | `6E 01 00 2D 9C` | `2D` | `UZRM` |
+| Save Anti-snore | sent once | `6E 01 00 69 D8` | `69` | 493 products |
+| Save Anti-snore | tap | `6E 01 00 69 D8` | `69` | 7 products |
+| Save Anti-snore 2 | sent once | `6E 01 00 66 D5` | `66` | `CDRN` |
+| Save Deep sleep position | sent once | `6E 01 00 2C 9B` | `2C` | `OARM` |
+| Save Deep sleep position | sent once | `6E 01 00 69 D8` | `69` | `AURN`, `JRRM`, `ZDRM`, `ZRA2` |
+| Save Deep sleep position | sent once | `6E 01 00 F7 66` | `F7` | `FERM`, `FFRM` |
+| Save Entertainment position | sent once | `6E 01 00 64 D3` | `64` | `OARM` |
+| Save Flat position | sent once | `6E 01 00 2C 9B` | `2C` | `BLRM`, `BNRM`, `KGRN` |
+| Save Function sleep position | sent once | `6E 01 00 64 D3` | `64` | `AYRM` |
+| Save Get-up assist position | sent once | `6E 01 00 F8 67` | `F8` | `G2RN`, `W3RN` |
+| Save Head and lumbar position | sent once | `6E 01 00 6A D9` | `6A` | `U3RM` |
+| Save Legs up position | sent once | `6E 01 00 65 D4` | `65` | `ACRM`, `ADRM` |
+| Save Leisure position | sent once | `6E 01 00 64 D3` | `64` | `BLRM`, `BNRM`, `KGRN` |
+| Save Lounge position | sent once | `6E 01 00 65 D4` | `65` | 178 products |
+| Save Lounge position | sent once | `6E 01 00 65 D4` | `65` | `BERM` |
+| Save Lounge position 2 | sent once | `6E 01 00 69 D8` | `69` | `DMRM` |
+| Save Lumbar memory position | sent once | `6E 01 00 92 01` | `92` | `AERM`, `ALRM` |
+| Save Lying flat position | sent once | `6E 01 00 2C 9B` | `2C` | `WPRM` |
+| Save Lying flat position | sent once | `6E 01 00 66 D5` | `66` | `WQRM` |
+| Save Media position | sent once | `6E 01 00 64 D3` | `64` | `UMRM` |
+| Save Memory position 1 | held | `6E 01 00 2B 9A` | `2B` | `R5RN` |
+| Save Memory position 1 | sent once | `6E 01 00 2B 9A` | `2B` | 592 products |
+| Save Memory position 1 | sent once | `6E 01 00 2B 9A` | `2B` | `A3RM` |
+| Save Memory position 1 | sent once | `6E 01 00 2B 9A` | `2B` | `H6RM` |
+| Save Memory position 1 | tap | `6E 01 00 2B 9A` | `2B` | 12 products |
+| Save Memory position 1 | tap | `6E 01 00 2B 9A` | `2B` | `E3RM`, `EORN`, `GXRM`, `JGRM` |
+| Save Memory position 1 | tap | `6E 01 00 2B 9A` | `43` | `MMRM`, `R2RM` |
+| Save Memory position 2 | held | `6E 01 00 2C 9B` | `2C` | `R5RN` |
+| Save Memory position 2 | sent once | `6E 01 00 2C 9B` | `2C` | 361 products |
+| Save Memory position 2 | sent once | `6E 01 00 2C 9B` | `2C` | `A3RM` |
+| Save Memory position 2 | sent once | `6E 01 00 2C 9B` | `2C` | `H6RM` |
+| Save Memory position 2 | tap | `6E 01 00 2C 9B` | `2C` | 10 products |
+| Save Memory position 2 | tap | `6E 01 00 2C 9B` | `2C` | `E3RM`, `EORN`, `GXRM`, `JGRM` |
+| Save Memory position 2 | tap | `6E 01 00 2C 9B` | `45` | `MMRM`, `R2RM` |
+| Save Memory position 3 | sent once | `6E 01 00 2D 9C` | `2D` | 56 products |
+| Save Memory position 3 | tap | `6E 01 00 2D 9C` | `2D` | `E3RM`, `GXRM` |
+| Save Memory position 3 | tap | `6E 01 00 2D 9C` | `2D` | `JDRM`, `VXRM` |
+| Save Memory position 4 | sent once | `6E 01 00 B3 22` | `B3` | 8 products |
+| Save Memory position 4 | tap | `6E 01 00 B3 22` | `B3` | `E3RM` |
+| Save Memory position 4 | tap | `6E 01 00 B3 22` | `B3` | `JDRM` |
+| Save Movie position | sent once | `6E 01 00 2B 9A` | `2B` | `UZRM` |
+| Save Nursing position | sent once | `6E 01 00 2C 9B` | `2C` | `H9RM`, `UZRM` |
+| Save Nursing position | sent once | `6E 01 00 F5 64` | `F5` | `G5RM`, `G6RM`, `HNRM` |
+| Save PT position | sent once | `6E 01 00 69 D8` | `69` | `HERM`, `P2RM` |
+| Save Position 1 | sent once | `6E 01 00 2B 9A` | `2B` | `R6RM` |
+| Save Position 1 | sent once | `6E 01 00 64 D3` | `64` | `O6RM`, `OMRM` |
+| Save Position 2 | sent once | `6E 01 00 2C 9B` | `2C` | `R6RM` |
+| Save Position 2 | sent once | `6E 01 00 65 D4` | `65` | `O6RM`, `OMRM` |
+| Save Position 3 | sent once | `6E 01 00 2D 9C` | `2D` | `R6RM` |
+| Save Position 3 | sent once | `6E 01 00 66 D5` | `66` | `O6RM`, `OMRM` |
+| Save Pre sleep position | sent once | `6E 01 00 69 D8` | `69` | `XMRM` |
+| Save Pressure relief position | sent once | `6E 01 00 66 D5` | `66` | `AURN`, `JRRM` |
+| Save Pressure relief position | sent once | `6E 01 00 69 D8` | `69` | `BNRM` |
+| Save Reading position | sent once | `6E 01 00 64 D3` | `64` | 13 products |
+| Save Reading position | sent once | `6E 01 00 65 D4` | `65` | `AORM`, `F9RM`, `YXRM`, `Z2RM` |
+| Save Reading position | sent once | `6E 01 00 F2 61` | `F2` | `FIRM`, `FRRM` |
+| Save Reading position | sent once | `6E 01 00 F3 62` | `F3` | 11 products |
+| Save Recline position | sent once | `6E 01 00 F6 65` | `F6` | `FIRM` |
+| Save Recliner position | sent once | `6E 01 00 65 D4` | `65` | `G5RM`, `G6RM` |
+| Save Relax position | sent once | `6E 01 00 64 D3` | `64` | `AURN`, `JRRM` |
+| Save Relax position | sent once | `6E 01 00 66 D5` | `66` | `BLRM`, `BNRM`, `KGRN`, `M5RM`, `ZRA2` |
+| Save Relax position | sent once | `6E 01 00 95 04` | `95` | `BZRM`, `ZHRM`, `ZIRM` |
+| Save Relax position | sent once | `6E 01 00 F6 65` | `F6` | `FRRM` |
+| Save Rest position | sent once | `6E 01 00 65 D4` | `65` | `UIRM` |
+| Save S-shape sleep position | sent once | `6E 01 00 66 D5` | `66` | `AYRM` |
+| Save Side sleep position | sent once | `6E 01 00 66 D5` | `66` | `GCRM` |
+| Save Side sleep position | sent once | `6E 01 00 69 D8` | `69` | `JHRM` |
+| Save Side sleep position | sent once | `6E 01 00 BB 2A` | `BB` | `DMRM`, `DPRM` |
+| Save Side sleep position | sent once | `6E 01 00 F5 64` | `F5` | `H2RM` |
+| Save Side sleep position | tap | `6E 01 00 69 D8` | `69` | `JGRM` |
+| Save Sleep aid | sent once | `6E 01 00 2B 9A` | `2B` | `AURN`, `JRRM` |
+| Save Sleep aid | sent once | `6E 01 00 89 F8` | `89` | `TDRN`, `VARN` |
+| Save Sleep aid | sent once | `6E 01 00 F5 64` | `F5` | `LQRM` |
+| Save Sleep position | sent once | `6E 01 00 65 D4` | `65` | `TARM`, `WCRM` |
+| Save Sleep position | sent once | `6E 01 00 8F FE` | `8F` | `ZHRM`, `ZIRM` |
+| Save Sofa position | sent once | `6E 01 00 2B 9A` | `2B` | `WPRM` |
+| Save Sofa position | sent once | `6E 01 00 65 D4` | `65` | `WQRM` |
+| Save Soothing position | sent once | `6E 01 00 64 D3` | `64` | `E5RM`, `JWRM` |
+| Save Spine relief position | sent once | `6E 01 00 66 D5` | `66` | `BGRM`, `BHRM`, `BIRM`, `KNRM` |
+| Save TV position | sent once | `6E 01 00 64 D3` | `64` | 377 products |
+| Save TV position | tap | `6E 01 00 64 D3` | `64` | `APRM`, `BRRM`, `C2RM`, `C9RM`, `YGRM` |
+| Save TV position | tap | `6E 01 00 64 D3` | `64` | `JGRM` |
+| Save Tilt position | sent once | `6E 01 00 64 D3` | `64` | `U3RM` |
+| Save Unwind position | sent once | `6E 01 00 8D FC` | `8D` | `ZHRM`, `ZIRM` |
+| Save Wake up position | sent once | `6E 01 00 94 03` | `94` | `ZHRM`, `ZIRM` |
+| Save Yoga position | sent once | `6E 01 00 2C 9B` | `2C` | `A4RN`, `F8RM`, `LQRM`, `LRRM` |
+| Save Yoga position | sent once | `6E 01 00 2D 9C` | `2D` | `DFRM`, `DGRM` |
+| Save Yoga position | sent once | `6E 01 00 65 D4` | `65` | `BLRM`, `KGRN`, `U0RM`, `UZRM`, `X5RM` |
+| Save Yoga position | sent once | `6E 01 00 6A D9` | `6A` | `CDRN`, `CLRN`, `JSRM`, `W3RN` |
+| Save Yoga position | sent once | `6E 01 00 F1 60` | `F1` | `DNRM`, `G5RM`, `G6RM`, `HNRM`, `Y4RM` |
+| Save Zero gravity | sent once | `6E 01 00 66 D5` | `66` | 617 products |
+| Save Zero gravity | sent once | `6E 01 00 66 D5` | `66` | `A6RM`, `ACRN` |
+| Save Zero gravity | tap | `6E 01 00 66 D5` | `66` | 7 products |
+| Save Zero gravity | tap | `6E 01 00 66 D5` | `66` | `JGRM` |
+| Save Zero gravity 2 | sent once | `6E 01 00 6A D9` | `6A` | 14 products |
+| Seat tilt down | held | `6E 01 00 40 AF` | `40` | `R5RN` |
+| Seat tilt up | held | `6E 01 00 3F AE` | `3F` | `R5RN` |
+| Set position | tap | `6E 01 00 45 B4` | `35` | `ONRM`, `THRM` |
+| Side sleep position | held | `6E 01 00 46 B5` | `46` | `JGRM` |
+| Side sleep position | sent once | `6E 01 00 45 B4` | `45` | `GCRM` |
+| Side sleep position | sent once | `6E 01 00 46 B5` | `46` | `JHRM` |
+| Side sleep position | sent once | `6E 01 00 BA 29` | `BA` | `DMRM`, `DPRM` |
+| Side sleep position | sent once | `6E 01 00 F4 63` | `F4` | `H2RM` |
+| Sleep aid | sent once | `6E 01 00 2E 9D` | `2E` | `AURN`, `JRRM` |
+| Sleep aid | sent once | `6E 01 00 86 F5` | `86` | `TDRN`, `VARN` |
+| Sleep aid | sent once | `6E 01 00 F4 63` | `F4` | `LQRM` |
+| Sleep aid | tap | `6E 01 00 86 F5` | `86` | `EKRN`, `ESRN`, `G1RN`, `G2RN`, `GFRN`, `QKRN` |
+| Sleep aid 1 | sent once | `6E 01 00 86 F5` | `86` | `HNRM`, `L8RM` |
+| Sleep aid 2 | tap | `6E 01 00 87 F6` | `87` | `G1RN` |
+| Sleep aid 3 | tap | `6E 01 00 88 F7` | `88` | `G1RN` |
+| Sleep position | sent once | `6E 01 00 59 C8` | `59` | `TARM`, `WCRM` |
+| Sleep position | sent once | `6E 01 00 8E FD` | `8E` | `ZHRM`, `ZIRM` |
+| Sofa position | sent once | `6E 01 00 2E 9D` | `2E` | `WPRM` |
+| Sofa position | sent once | `6E 01 00 59 C8` | `59` | `WQRM` |
+| Soothing position | sent once | `6E 01 00 58 C7` | `58` | `E5RM`, `JWRM` |
+| Spine relief position | sent once | `6E 01 00 45 B4` | `45` | `BGRM`, `BHRM`, `BIRM`, `KNRM` |
+| Stomach relief position | tap | `6E 01 00 2F 9E` | `2F` | `PYRN` |
+| Stretch position | tap | `6E 01 00 31 A0` | `31` | `BLRM`, `KGRN` |
+| Stretch position | tap | `6E 01 00 6B DA` | `6B` | `G2RN` |
+| Sync off | sent once | `6E 01 00 BD 2C` | `BD` | 7 products |
+| Sync off | tap | `6E 01 00 BD 2C` | `BD` | 10 products |
+| Sync on | sent once | `6E 01 00 BC 2B` | `BC` | 7 products |
+| Sync on | tap | `6E 01 00 BC 2B` | `BC` | 18 products |
+| Synced bed operation | tap | `6E 01 00 23 92` | `23` | 7 products |
+| TV position | held | `6E 01 00 58 C7` | `58` | `J2RN` |
+| TV position | held | `6E 01 00 58 C7` | `58` | `JGRM` |
+| TV position | sent once | `6E 01 00 58 C7` | `58` | 377 products |
+| TV position | tap | `6E 01 00 58 C7` | `33` | `A3RM`, `BERM`, `MMRM`, `R2RM` |
+| TV position | tap | `6E 01 00 58 C7` | `58` | `APRM`, `BRRM`, `C2RM`, `C9RM`, `YGRM` |
+| TV position | tap | `6E 01 00 58 C7` | `58` | `GXRM`, `MXRN` |
+| Thigh 2 down | held | `6E 01 00 42 B1` | `42` | `JFRM` |
+| Thigh 2 up | held | `6E 01 00 41 B0` | `41` | `JFRM` |
+| Thigh down | held | `6E 01 00 27 96` | `27` | 18 products |
+| Thigh down | held | `6E 01 00 40 AF` | `40` | `CBRM` |
+| Thigh up | held | `6E 01 00 26 95` | `26` | 18 products |
+| Thigh up | held | `6E 01 00 3F AE` | `3F` | `CBRM` |
+| Tilt down | held | `6E 01 00 22 91` | `22` | `APRN`, `BORM`, `DYRM` |
+| Tilt down | held | `6E 01 00 2A 99` | `2A` | `CMRN` |
+| Tilt down | held | `6E 01 00 40 AF` | `40` | 25 products |
+| Tilt down | held | `6E 01 00 42 B1` | `42` | 7 products |
+| Tilt down | held | `6E 01 00 5C CB` | `5C` | 11 products |
+| Tilt down | held | `6E 01 00 72 E1` | `72` | `C2RM` |
+| Tilt position | sent once | `6E 01 00 58 C7` | `58` | `U3RM` |
+| Tilt up | held | `6E 01 00 21 90` | `21` | `APRN`, `BORM`, `DYRM` |
+| Tilt up | held | `6E 01 00 29 98` | `29` | `CMRN` |
+| Tilt up | held | `6E 01 00 3F AE` | `3F` | 25 products |
+| Tilt up | held | `6E 01 00 41 B0` | `41` | 7 products |
+| Tilt up | held | `6E 01 00 5B CA` | `5B` | 11 products |
+| Tilt up | held | `6E 01 00 71 E0` | `71` | `C2RM` |
+| USB music on/off | tap | `6E 01 00 C4 33` | `C4` | `FNRM`, `RNRN`, `RNRN/split` |
+| Unwind position | sent once | `6E 01 00 8C FB` | `8C` | `ZHRM`, `ZIRM` |
+| Upper arm down | held | `6E 01 00 74 E3` | `74` | `R5RN` |
+| Upper arm up | held | `6E 01 00 73 E2` | `73` | `R5RN` |
+| Wake up | sent once | `6E 01 00 85 F4` | `85` | `LQRM` |
+| Wake up position | sent once | `6E 01 00 93 02` | `93` | `ZHRM`, `ZIRM` |
+| Yoga position | sent once | `6E 01 00 2F 9E` | `2F` | `A4RN`, `F8RM`, `LQRM`, `LRRM` |
+| Yoga position | sent once | `6E 01 00 30 9F` | `30` | `DFRM`, `DGRM` |
+| Yoga position | sent once | `6E 01 00 59 C8` | `59` | `BLRM`, `KGRN`, `U0RM`, `UZRM`, `X5RM` |
+| Yoga position | sent once | `6E 01 00 6B DA` | `6B` | `CDRN`, `CLRN`, `JSRM`, `W3RN` |
+| Yoga position | sent once | `6E 01 00 F0 5F` | `F0` | `DNRM`, `G5RM`, `G6RM`, `HNRM`, `Y4RM` |
+| Yoga position | tap | `6E 01 00 6B DA` | `6B` | `GFRN`, `MXRN` |
+| Zero gravity | held | `6E 01 00 45 B4` | `45` | `J2RN`, `T4RM` |
+| Zero gravity | held | `6E 01 00 45 B4` | `45` | `JGRM` |
+| Zero gravity | sent once | `6E 01 00 45 B4` | `34` | `A6RM`, `ACRN` |
+| Zero gravity | sent once | `6E 01 00 45 B4` | `45` | 617 products |
+| Zero gravity | tap | `6E 01 00 45 B4` | `34` | `A3RM`, `BERM`, `MMRM`, `R2RM` |
+| Zero gravity | tap | `6E 01 00 45 B4` | `45` | 7 products |
+| Zero gravity | tap | `6E 01 00 45 B4` | `45` | `MXRN`, `UXRN` |
+| Zero gravity 2 | sent once | `6E 01 00 6B DA` | `6B` | 14 products |
+| Zero gravity motor down | held | `6E 01 00 40 AF` | `40` | `M5RM`, `T0RM`, `U2RM` |
+| Zero gravity motor down | held | `6E 01 00 40 AF` | `43` | `TZRM` |
+| Zero gravity motor up | held | `6E 01 00 3F AE` | `3F` | `M5RM`, `T0RM`, `U2RM` |
+| Zero gravity motor up | held | `6E 01 00 3F AE` | `42` | `TZRM` |
+<!-- /generated -->
+
+#### Timing
+
+- A held button sends its first frame 100 ms after the press and repeats it every
+  100 ms. STOP follows on release. A press shorter than 100 ms sends nothing.
+- A tap sends one frame, then STOP. A motor whose button is a tap runs until STOP.
+- A preset with a save, and every save, is sent once without STOP.
+- Frames are at least 100 ms apart.
+
+#### Notifications
+
+The frames are those of [RMControl](#rmcontrol). The clock reply opens the alarm
+and the light reply the light page. The sleep sensor name makes the anti-snore
+settings available. The app shows no motor positions, so there are none here.
+
+#### Services
+
+- [`set_alarm`](../SERVICES.md#set_alarm) with a wake action from the product's
+  list. Products with weekly alarms need `slot` 1 to 7, and setting a slot replaces
+  it. Turning an alarm off with its time keeps it stored; without a time it is
+  deleted. An alarm that another remote stored keeps its own settings when you turn
+  it off. The **Alarms** sensor and **Refresh alarms** show what the bed stores.
+  Other products run one countdown alarm; the **Last alarm reply** sensor shows the
+  bed's answer.
+- `QKRN` can also wake with `wake_up` (move to the wake position) or `none`
+  (stay), each with massage, light and one of three sounds.
+- [`rmcontrol_anti_snore`](../SERVICES.md#rmcontrol_anti_snore) on HNRN, HQRN, HSRN,
+  HURN, M7RN and MJRN: 1 to 30 interventions, or 5 to 30 minutes in steps of 5
+  until the bed goes flat.
+- [`sync_clock`](../SERVICES.md#sync_clock) on products with an alarm. It also runs
+  on every connection.
+
+Long frames put `20` before their length, unlike RMControl's own:
+
+<!-- generated:richmat-remote-apps-settings -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Setting | Write |
+|---|---|
+| Greeting | `6E 02 01 00 71` |
+| Time zone, 2026-12-22 21:30:45 at UTC+1 | `6E 20 0C 08 02 01 6B 2A DD F5 01 0D` |
+| Calendar, the same moment | `6E 20 0D 08 03 01 38 0C 16 15 1E 2D 61` |
+| Sleep sensor name | `6E 20 08 06 03 00 00 9F` |
+| Clock support | `6E 08 01 01 78` |
+| Light support | `6E 0A 00 01 79` |
+| Read the weekly alarms | `6E 20 08 05 01 00 00 9C` |
+| Weekly alarm 1, 07:30, anti-snore, Monday to Friday | `6E 20 0D 05 01 01 01 00 07 1E 46 F9 07` |
+| The same alarm turned off | `6E 20 0D 05 01 01 01 00 07 1E 46 F8 06` |
+| QKRN special alarm: position on, vibration off, light off, sound 2 | `6E 20 11 05 01 01 01 00 07 1E FF 81 01 00 00 02 4F` |
+| Delete weekly alarm 3 | `6E 20 08 05 02 01 03 A1` |
+| Countdown alarm in 300 minutes, first frame | `6E 05 2C 00 9F` |
+| Countdown alarm, second frame with its key | `6E 06 01 46 BB` |
+| Light color red | `6E 0C FF FF 78 6E 0D 00 00 7B` |
+| Light on for 5 minutes | `6E 0B 01 2C A6` |
+| Light always on | `6E 0B FF FF 77` |
+| Light off | `6E 01 00 75 E4` |
+| Read anti-snore switch | `6E 20 08 06 01 00 00 9D` |
+| Read anti-snore settings | `6E 20 09 06 05 00 00 00 A2` |
+| Anti-snore on | `6E 20 09 06 01 01 00 01 A0` |
+| Anti-snore, 10 interventions | `6E 20 0A 06 05 01 01 00 0A AF` |
+| Anti-snore, 15 minutes until flat | `6E 20 0A 06 05 01 02 00 0F B5` |
+<!-- /generated -->
+
+#### Evidence
+
+Based on SleepMor 1.0.3 and 朗乐福智能床 2.0.5. The motor names come from the
+pictures in the apps. A motor whose picture is unclear is numbered.
+
+### SleepMor
+
+**App:** SleepMor 1.0.3 (10300), `com.richmat.SleepMor`
+
+**Status:** Not yet tested
+
+Behaves as the [Richmat remote apps family](#richmat-remote-apps-family), except as below.
+
+#### Setup
+
+Choose **SleepMor app · Richmat**. Its product list lacks the codes listed as
+"Longlife only", and `CORN` and `CPRN` have no alarms.
+
+### Longlife
+
+**App:** 朗乐福智能床 2.0.5 (20500), `com.richmat.longlife`
+
+**Status:** Not yet tested
+
+Behaves as the [Richmat remote apps family](#richmat-remote-apps-family), except as below.
+
+#### Setup
+
+Choose **朗乐福智能床 (Longlife) app · Richmat**. `VARN` has a light timer and a
+light off button without colors, and shows them without waiting for the bed.
 
 ### Richmat MH apps
 
@@ -7445,13 +8237,15 @@ were exercised against offline Bluetooth mocks.
 
 ### Richmat 4.2.0
 
-**App:** [Richmat](https://play.google.com/store/apps/details?id=com.richmat.richmat) 4.2.0 (42006), `com.richmat.richmat`
+**App:** [Richmat](https://play.google.com/store/apps/details?id=com.richmat.richmat) 4.2.0 (42006), `com.richmat.richmat`; DOCK 86 1.0.3, `com.richmat.dock86`
 
 **Status:** Not yet tested
 
 #### Setup
 
-1. Choose **Richmat app · Richmat**, then search for the product code the app shows.
+1. Choose **Richmat or DOCK 86 app · Richmat**, then search for the product code the
+   app shows. DOCK 86 has you type or scan the code; it is on the bed's label. Its
+   733 products have the same buttons as in the Richmat app.
    Codes marked "restored product" are ones the app only reaches from a saved
    setup; choose one only when it is your bed's code.
 2. If your bed has a separate sleep sensor, add it as its own device with
@@ -7460,7 +8254,7 @@ were exercised against offline Bluetooth mocks.
 The product sets the motors, massage and timing. On a bed with two receivers,
 add each one and combine them; each side keeps its own product.
 
-Choose **Richmat app · Richmat** (version 4.2.0) and the exact product code. The searchable product
+Choose **Richmat or DOCK 86 app · Richmat** and the exact product code. The searchable product
 question lists the app's manual products first and labels the additional restored
 products explicitly. QR text is a product code, not a Bluetooth address. Product
 identity, protocol version and selected physical side remain independent.
@@ -7494,6 +8288,14 @@ with heat off, low, medium and high the **Heat level** select. The relieve
 zero-gravity and relieve snore setting actions reset a stored position: they
 ask first and start disabled. Motor reset, light, synchronization and box-lock
 controls keep their own product gates. Catalog declarations without a live control binding do not create bed entities.
+
+A motor is named after its picture, because one key moves another part on another
+product: the same key is a second lumbar on one product and tilts the whole bed on
+another. On 21 products the combined head and foot motor has no Down button. Its
+cover opens and stops, and does not close.
+
+The control box lock is one key that toggles, and its **Control box lock** button
+asks first. `A5RN`, `AFRN` and `CFRM` also report the lock in the **Bed lock** sensor.
 
 <!-- generated:richmat-app-commands -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->

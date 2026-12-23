@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import gzip
 import json
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -694,6 +695,52 @@ def _richmat_product_rows(
     return rows
 
 
+def richmat_remote_app_cases() -> Iterator[Case]:
+    """Every different remote of SleepMor and 朗乐福, framed and with its own Nordic keys."""
+    from custom_components.adjustable_bed.codec import richmat as codec
+    from tests.richmat_remote_apps_vectors import FROZEN, frozen_keys
+
+    light, clock = bytes.fromhex("6e0e00037f"), bytes.fromhex("6e09010078")
+    seen = set()
+    for app in ("longlife", "sleepmor"):
+        for code, product in FROZEN["products"][app].items():
+            keys = frozen_keys(code, product)
+            for sid, single in ((app, False), ("sleepmor:MMRM:n1", True)):
+                frames = frozenset(codec.function(key[1 + single], single=single) for key in keys)
+                if single and all(key == nordic for _, key, nordic in keys) or (single, frames) in seen:
+                    continue
+                seen.add((single, frames))
+                yield Case(
+                    app, f"{code}:{'n1' if single else 'w1'}",
+                    scenario(sid, bed_type=app, protocol_variant=code),
+                    {frame.hex(): frame for frame in frames}, before=(clock, light),
+                )
+
+
+def dock_86_cases() -> Iterator[Case]:
+    """DOCK 86 on the Richmat app's controller: each product that adds a button."""
+    from custom_components.adjustable_bed.codec import richmat as codec
+
+    frozen = json.loads(gzip.decompress((FIXTURES / "richmat_app/dock86.json.gz").read_bytes()))
+    support = (bytes.fromhex("6e09010078"), bytes.fromhex("6e0e00037f"))
+    for route, keys, lists, version in (
+        ("other", "keys", ("motorList", "memoryList", "massageList"), ()),
+        ("one", "v1Keys", ("versionOneMotorList", "versionOneMemoryList"), (bytes.fromhex("6e900001ff"),)),
+    ):
+        seen: set[int] = set()
+        for code, product in frozen["products"].items():
+            items = {item for name in lists for item in product.get(name, ())}
+            if items <= seen:
+                continue
+            seen |= items
+            yield Case(
+                "dock_86", f"{code}:{route}", scenario("richmat_app", protocol_variant=code),
+                # The music lock tap is refused for every Richmat speaker.
+                {f"{key:02x}": codec.function(key) for key in product[keys] if key != 0xD9},
+                before=(*version, *support),
+            )
+
+
 def avocado_2_cases() -> Iterator[Case]:
     """Every normal key and confirmed save for each picker on each encoding."""
     vectors = json.loads((FIXTURES / "avocado_2.json").read_text())
@@ -1198,6 +1245,23 @@ def cheers_z_series_cases() -> Iterator[Case]:
         )
 
 
+def pmt_cases() -> Iterator[Case]:
+    """Each PMT button-count layout sends only its own motors plus light."""
+    from custom_components.adjustable_bed.codec.octo_star2 import Key, key_frame
+    from custom_components.adjustable_bed.profiles import pmt as app
+
+    for key, layout in app.LAYOUTS.items():
+        codes = {"light": Key.LIGHT}
+        for axis, (up, down) in layout.motors.items():
+            codes[f"{axis}_open"] = up
+            codes[f"{axis}_close"] = down
+        sid = "pmt" if key == app.DEFAULT_LAYOUT else f"pmt:{key}"
+        yield Case(
+            "pmt", key, scenario(sid),
+            {name: key_frame(code) for name, code in codes.items()},
+        )
+
+
 def cnzxa_cases() -> Iterator[Case]:
     """Check real entities against the side, scene and timer tables on every layout."""
     from custom_components.adjustable_bed.profiles.cnzxa import PROFILES, SCENES
@@ -1269,11 +1333,15 @@ def intex_cases() -> Iterator[Case]:
 
 def smartlife_cases() -> Iterator[Case]:
     """The registration chooses the settings. The receiver chooses the firmness sides."""
-    for variant in ("iobed_remote", "adaptive_sleep", "auto_pilot"):
+    for variant in ("iobed_remote", "adaptive_sleep", "auto_pilot", "iobed"):
         for layout, sides in (("single", "L"), ("dual", "LR")):
             rows = {"calibrate": b"<INST>", "right relief query": b"<BRR>"}
+            reads = ()
+            if variant == "iobed":
+                rows |= {"calibration query": b"<ING0>", "firmware": b"<VG>", "alarms": b"<AG>"}
+                reads = ("RX{}G0", "BR{}", "CT{}0", "RT{}G0", "QG{}")
             for side in sides:
-                for op in ("RX{}ST", "RX{}ED", "BP{}EN", "BP{}DS", "LG{}"):
+                for op in ("RX{}ST", "RX{}ED", "BP{}EN", "BP{}DS", "LG{}", *reads):
                     key = op.format(side)
                     rows[key] = f"<{key}>".encode()
                 for command, values in (("CT", range(1, 10)), ("RT", (5, 10, 20, 30))):
@@ -1522,7 +1590,116 @@ def xpbase_cases() -> Iterator[Case]:
             yield Case("xpbase", model, scenario("xpbase:" + model), rows)
 
 
+def _glamour_actions(controller: Any) -> Iterator[Operation]:
+    yield "check", lambda: controller.self_check(load=False, proceed=True)
+    if controller.app.feel:
+        # The selects end on strong, so soft is a change again.
+        yield "soft", lambda: controller.set_feel("soft")
+
+
+def glamour_cases() -> Iterator[Case]:
+    """Each receiver of the three Glamour mattress apps against its own app's literals.
+
+    An interrupted check and a failed activation send one more frame each, which
+    ``tests/test_glamour.py`` covers.
+    """
+    from custom_components.adjustable_bed.profiles.glamour import APPS
+    from tests.glamour_vectors import CONTROL, SHORT
+
+    failure_only = {("8e5a60", (0,)), ("8e5a45", (2,))}
+    mode_pushes = ("8e5a38", "8e5a39", "8e5a3a", "8e5a3d")
+    for sid in (sid for bed_type in APPS for sid in scenario_ids(bed_type)):
+        setup = scenario(sid)
+        role = APPS[setup.bed_type].receivers[setup.protocol_variant]
+        rows = {}
+        for apps, head, fields, frame in (*CONTROL, *SHORT):
+            sides = {
+                "8e5a31": role.modes,
+                "8e5a30": (*role.modes, role.side),
+                "8e5a32": (role.side,),
+                "a5a50d": (role.side,),
+            }
+            if (
+                setup.bed_type not in apps
+                or (head, fields) in failure_only
+                or (head in sides and fields[0] not in sides[head])
+                # The fake bed pushes these after a mode change on the same link.
+                or (head in mode_pushes and not role.modes)
+            ):
+                continue
+            rows[f"{head} {fields}"] = bytes.fromhex(frame)
+        yield Case(
+            setup.bed_type, setup.protocol_variant, setup, rows, family_actions=_glamour_actions
+        )
+
+
+def _fitbed_actions(controller: Any) -> Iterator[Operation]:
+    from custom_components.adjustable_bed.profiles import fitbed as app
+
+    def steps(label: str) -> Iterator[Operation]:
+        for key, *_ in app.STEPS:
+            yield f"{label}:{key}", lambda k=key: controller.step(k)
+        yield f"{label}:recommend", controller.recommend
+
+    yield "on", lambda: controller.set_power(True)
+    yield "manual", lambda: controller.set_mode("manual")
+    yield from steps("manual")
+    for posture in app.POSTURES:
+        yield f"custom:{posture}", lambda: controller.set_mode("custom")
+
+        async def choose(value: str = posture) -> None:
+            controller.choose_posture(value)
+
+        yield f"choose:{posture}", choose
+        yield from steps(posture)
+        yield f"save:{posture}", controller.save_posture
+        yield (
+            f"capture:{posture}",
+            lambda p=posture: controller.operation("capture_pressure", {"posture": p}),
+        )
+    yield "level", lambda: controller.operation("level", {})
+    for load in (False, True):
+        yield f"check:{load}", lambda value=load: controller.self_check(load=value, proceed=True)
+    if controller.extras:
+        for value in app.SPEEDS:
+            yield f"speed:{value}", lambda v=value: controller.set_speed(v)
+        yield "read", lambda: controller.operation("read_records", {})
+        yield "erase", lambda: controller.operation("erase_records", {})
+
+
+def fitbed_cases() -> Iterator[Case]:
+    """Every fixed FitBed frame on every side its mattress type has.
+
+    Frames that carry a user's value or a record number are in ``tests/test_fitbed.py``.
+    """
+    from tests.fitbed_vectors import VECTORS
+
+    valued = {
+        "inputSHWToDevice", "inputInformationToDevice", "inputChiMaToDevice", "setRtcTimeToDev",
+        "sendCustomInfoToDevice", "sendCustomInfoToDevice2", "sendCustomInfozishiToDevice",
+        "getBedNumData", "getBedMoveUpData", "getBedTiyaData",
+    }  # fmt: skip
+    # Only mattresses the app's account marks as having them.
+    extras = {
+        "getAdjustValueToDevice", "setAdjustValueToDevice", "getBedDataAddress", "getBedMacId",
+        "getBedRtcTime", "stopGetReportData", "clearBedData",
+    }  # fmt: skip
+    for sid in scenario_ids("fitbed"):
+        setup = scenario(sid)
+        double = setup.protocol_variant == "double"
+        rows = {}
+        for name, args, frame in VECTORS:
+            data = bytes.fromhex(frame)
+            sided = data[:2] in (b"\x1e\x30", b"\x1e\x31") or "AdjustValue" in name
+            if name in valued or (not double and (name in extras or (sided and data[6]))):
+                continue
+            rows[f"{name}{args}"] = data
+        yield Case("fitbed", setup.protocol_variant, setup, rows, family_actions=_fitbed_actions)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    glamour_cases,
+    fitbed_cases,
     ai_mattress_cases,
     xpbase_cases,
     sensai_cases,
@@ -1542,6 +1719,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     flexispot_cases,
     gmmotors_302_cases,
     cheers_z_series_cases,
+    pmt_cases,
     cnzxa_cases,
     smart_air_bed_cases,
     intex_cases,
@@ -1556,6 +1734,8 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     smart_bed_lea_cases,
     avocado_2_cases,
     avocado_plus_cases,
+    richmat_remote_app_cases,
+    dock_86_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,
     serta_motion_signature_cases,

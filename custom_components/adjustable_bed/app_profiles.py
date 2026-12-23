@@ -74,6 +74,7 @@ from .const import (
     BED_TYPE_ERGOGUEST,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FITBED,
     BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_FLEXX_LINK,
@@ -82,6 +83,7 @@ from .const import (
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
     BED_TYPE_GHOSTBED,
+    BED_TYPE_GLAMOUR_SMART_BED,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
@@ -127,6 +129,7 @@ from .const import (
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
+    BED_TYPE_MLS_SLEEP,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
     BED_TYPE_MOTECK_TBA3,
@@ -149,6 +152,7 @@ from .const import (
     BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_PMT,
     BED_TYPE_POWER_BOB_PLUS,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PURELY_SLEEP,
@@ -172,6 +176,7 @@ from .const import (
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_ROEWA_LEGACY,
+    BED_TYPE_RUIMENGSI_SLEEP,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SENSAI,
@@ -268,6 +273,7 @@ from .const import (
     OKIN_CST_VARIANT_NECTAR_MOVE,
     OKIN_GATEWAY_APP_TYPES,
     RICHMAT_MH_BED_TYPES,
+    RICHMAT_REMOTE_APPS,
     SOFTIDE_EEBB_BED_TYPES,
     SOLACE_VARIANT_FLEXIREST,
     SOLACE_VARIANT_HOMEKOBO,
@@ -279,6 +285,7 @@ from .const import (
 from .profiles import moteck_tba3
 from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
+from .profiles.richmat_remote_apps import APPS as REMOTE_APPS
 
 
 def hidden_generic_fields(bed_type: str | None, variant: str | None) -> frozenset[str]:
@@ -498,6 +505,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         "Comfort Enhancements", frozenset({CONF_HAS_MASSAGE}), variant_owned=True
     ),
     BED_TYPE_GALAXY: SideProfile("Galaxy Bed Control", variant_owned=True),
+    **{app: SideProfile(REMOTE_APPS[app].name, variant_owned=True) for app in RICHMAT_REMOTE_APPS},
     BED_TYPE_GOODVIBE: SideProfile("Good Vibe Sleep", variant_owned=True),
     BED_TYPE_MLILY: SideProfile("MLILY Control", variant_owned=True),
     "majestichome": SideProfile("Majestic Home", variant_owned=True),
@@ -647,6 +655,10 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_AMADA: SideProfile("Amada Smart"),
     BED_TYPE_N32_MOTION_BED: SideProfile("N32 Motion Bed"),
     BED_TYPE_SHUDA: SideProfile("Shuda"),
+    BED_TYPE_FITBED: SideProfile("FitBed", variant_owned=True),
+    BED_TYPE_GLAMOUR_SMART_BED: SideProfile("Smart Bed (Glamour)", variant_owned=True),
+    BED_TYPE_MLS_SLEEP: SideProfile("MLS Sleep", variant_owned=True),
+    BED_TYPE_RUIMENGSI_SLEEP: SideProfile("瑞梦思Sleep", variant_owned=True),
     BED_TYPE_HEKA: SideProfile("HEKA", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     BED_TYPE_SHUS: SideProfile("SHUS"),
     BED_TYPE_RESIDENT: SideProfile("Resident Adjustable Base"),
@@ -686,6 +698,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_SVANE: SideProfile("Svane Remote", variant_owned=True),
     BED_TYPE_SWISS_SENSE: SideProfile("Spirit Adaptix / Swiss Sense"),
+    BED_TYPE_PMT: SideProfile("PMT", frozenset({CONF_MOTOR_COUNT})),
 }
 _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "innova2"): SideProfile("Innova Control", variant_owned=True),

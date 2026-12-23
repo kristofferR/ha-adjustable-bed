@@ -165,7 +165,8 @@ one address the side is in the frames, in the side's unique IDs and in the
 descriptors' selectors, so a swap would have to remap every protocol's selector
 or break the entity identities. Aeroflex, TrueMotion and the ordered Linak apps
 (`SideProfile.ordered_pair`) tie models, controls or saved favorites to the left
-receiver, so a swap would change what each bed offers. An app that only orders
+receiver, so a swap would change what each bed offers. A Glamour mattress
+receiver is built, and named, as the left or the right one. An app that only orders
 its frames by side, such as Secret Motion Bed, runs a swapped pair exactly like
 one combined in that order.
 

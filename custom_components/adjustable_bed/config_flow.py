@@ -318,6 +318,7 @@ from .const import (
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_PMT,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_PLUS,
     BED_TYPE_POWER_BOB_ULTRA,
@@ -504,6 +505,7 @@ from .const import (
     PV20_BED_TYPES,
     RICHMAT_MH_APPS,
     RICHMAT_MH_BED_TYPES,
+    RICHMAT_REMOTE_APPS,
     RICHMAT_VARIANT_NORDIC,
     RICHMAT_VARIANT_WILINKE,
     RUNTIME_BOND_KEYS,
@@ -629,6 +631,7 @@ from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.luna import Route as LunaRoute
 from .profiles.okin_nframe import hilding_anders_confirms_address
 from .profiles.richmat import GARVEE_VARIANT
+from .profiles.richmat_remote_apps import needs_hardware_pairing
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
 from .runtime_data import loaded_runtime
 from .setup_operation import (
@@ -717,7 +720,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS,
         BED_TYPE_DUROFLEX_WAVE,
         *JIECANG_MOTION_APPS,
-        BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
+        BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, *RICHMAT_REMOTE_APPS, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
         BED_TYPE_GMCONTROL,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
@@ -1275,6 +1278,7 @@ def _bed_type_selector(
             "wsilver_legacy",
             "zero_g",
             BED_TYPE_MLILY,
+            *RICHMAT_REMOTE_APPS,
             BED_TYPE_OKIMIKI,
             BED_TYPE_MLILY_REMOTE,
             BED_TYPE_JENSEN,
@@ -1787,6 +1791,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_LANGJUE,
         BED_TYPE_CHEERS_SMART_BUTLER,
         BED_TYPE_CHEERS_Z_SERIES,
+        BED_TYPE_PMT,
         BED_TYPE_SECRET_MOTIONBED,
         BED_TYPE_SEALY_SMART_LIFE,
         BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -1898,7 +1903,7 @@ def _motor_count_options(
         return [MOTOR_COUNTS.get(protocol_variant, DEFAULT_MOTOR_COUNT)]
     if bed_type in MOTECK_TBA3_BED_TYPES:
         return [2, 3]
-    if bed_type == BED_TYPE_MOTECK_TBA5:
+    if bed_type in {BED_TYPE_MOTECK_TBA5, BED_TYPE_PMT}:
         return [1, 2]
     if bed_type == BED_TYPE_ZINUS:
         from .profiles.zinus import B800
@@ -2404,7 +2409,7 @@ def _configure_questions(
         BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED,
         BED_TYPE_JD_JINGZAO, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_LATTOFLEX,
         BED_TYPE_LUFFABENZPRO3, BED_TYPE_OKIN_COWAY, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE,
-        BED_TYPE_AEROFLEX_BED, BED_TYPE_TEMPUR_CHINA,
+        BED_TYPE_AEROFLEX_BED, BED_TYPE_TEMPUR_CHINA, BED_TYPE_PMT,
         # Setup and Reconfigure check the status channel an ErgoGuest sleep page needs.
         BED_TYPE_ERGOGUEST,
     ):
@@ -2623,6 +2628,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         "paramount",
         BED_TYPE_GOODVIBE,
         BED_TYPE_GALAXY,
+        *RICHMAT_REMOTE_APPS,
         BED_TYPE_MLILY,
         BED_TYPE_BOBPOWERBASE,
         BED_TYPE_MOTOMOTION,
@@ -3991,6 +3997,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGOGUEST:
             summary += "\n\n" + await self._ergoguest_receiver_note()
+        if needs_hardware_pairing(self._pending_entry):
+            summary += "\n\n" + await self._richmat_pairing_note()
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST:
             result = self.operation.result
             report = result.payload if result is not None else None
@@ -6118,6 +6126,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             "Continue only if you already know this receiver works with ErgoGuest and you have permission to control it.",
         )
 
+    async def _richmat_pairing_note(self) -> str:
+        return await self._get_config_translation(
+            "step.finish_settings.data_description.richmat_hardware_pairing",
+            "Pair this bed's remote, control box and Bluetooth module with each other first.",
+        )
+
     async def _new_bed_settings_notes(
         self, user_input: Mapping[str, Any] | None
     ) -> dict[str, str]:
@@ -6150,6 +6164,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             notes["setup_note"] = f"\n\n{octo_split_note}"
         if bed_type == BED_TYPE_ERGOGUEST:
             notes["setup_note"] = "\n\n" + await self._ergoguest_receiver_note()
+        if needs_hardware_pairing(data):
+            notes["setup_note"] = "\n\n" + await self._richmat_pairing_note()
         if info is not None and self._new_bed_origin == "discovered":
             # A one-click "this isn't my bed" report. The issue is public, so
             # build_misidentified_issue_url keeps only the address prefix.
@@ -10553,10 +10569,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.writable_count = 1
                         return report
                     if is_smartlife:
-                        from .beds.smartlife.link import channel
-                        from .profiles.smartlife import MOBILE_APPS
+                        from .beds.smartlife.link import endpoints
 
-                        channel(client, address, mobile=protocol_variant in MOBILE_APPS)
+                        endpoints(client, address, protocol_variant)
                         report.smartlife_verified = True
                         report.writable_count = 1
                         return report

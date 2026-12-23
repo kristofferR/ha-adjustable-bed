@@ -28,6 +28,7 @@ from custom_components.adjustable_bed.climate import (
     _build_side_thermal_climate_description,
 )
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_FITBED,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_JD_JINGZAO,
     BED_TYPE_MEISE_MOTION,
@@ -35,6 +36,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     CONF_BED_TYPE,
     CONF_BLE_DEVICE_NAME,
+    CONF_FITBED_EXTRAS,
     CONF_JD_JINGZAO_RECEIVER,
     CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
@@ -99,6 +101,7 @@ async def factory_controllers() -> list[BedController]:
         BED_TYPE_LP_COMFORT,
         BED_TYPE_TALY,
         OKIN_GATEWAY_APP_TYPES,
+        RICHMAT_REMOTE_APPS,
     )
     from custom_components.adjustable_bed.controller_factory import create_controller
     from custom_components.adjustable_bed.profiles import dauphin
@@ -203,6 +206,23 @@ async def factory_controllers() -> list[BedController]:
                 coordinator.entry.data = {CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant}
                 controllers.append(await create_controller(coordinator, bed_type, variant, client=None))
             continue
+        if bed_type in RICHMAT_REMOTE_APPS:
+            from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
+                controls,
+                products,
+            )
+
+            # Hundreds of products share these buttons: each product that adds one.
+            seen: set[object] = set()
+            for product, remote in products(bed_type).items():
+                shown = {
+                    *((item, c.gesture, bool(c.save)) for item, c in controls(remote).items()),
+                    remote.light, remote.sides, remote.repeat_alarm,
+                }
+                if not shown <= seen:
+                    seen |= shown
+                    controllers.append(await _create_controller_for_bed_type(bed_type, product))
+            continue
         if bed_type == "zero_g":
             from custom_components.adjustable_bed.profiles.zero_g import PREFIXES
 
@@ -231,6 +251,8 @@ async def factory_controllers() -> list[BedController]:
                 if bed_type == "dorsal":
                     coordinator.entry.data["product_type"] = "A3RM" if variant == "restored" else ""
                     coordinator.entry.data[CONF_BLE_DEVICE_NAME] = "QRRM0001"
+                if bed_type == BED_TYPE_FITBED:
+                    coordinator.entry.data[CONF_FITBED_EXTRAS] = True
                 if bed_type == "instant_comfort":
                     coordinator.entry.data["product_type"] = "two" if variant == "anm5" else "pf4"
                 coordinator.entry.options = {}

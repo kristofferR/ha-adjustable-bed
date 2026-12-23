@@ -86,6 +86,13 @@ def _galaxy() -> frozenset[str]:
     return frozenset(frames)
 
 
+def _richmat_remote_apps() -> dict[str, frozenset[str]]:
+    """SleepMor 1.0.3 and 朗乐福 2.0.5: every fixed write their accepted reports list."""
+    fixture = Path(__file__).parent / "fixtures/richmat_remote_apps_frames.json.gz"
+    frames = json.loads(gzip.decompress(fixture.read_bytes()))
+    return {app: frozenset(rows) for app, rows in frames.items()}
+
+
 def _goodvibe() -> frozenset[str]:
     """Good Vibe Sleep 2.0.1: the accepted report's vectors in ``fixtures/goodvibe``.
 
@@ -2233,6 +2240,7 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
     ) | frozenset({"6e02010071", "6e08010178", "6e0a000179", "6e1a000088",
                    "6e05000073", "6e06000074", "6e0b000079", "6e0b012ca6", "6e", "6e01006edd"}),
     "goodvibe": _goodvibe(),
+    **_richmat_remote_apps(),
     "mlily": _mlily(),
     "leggett_lp_legacy": _LP_LEGACY,
 }

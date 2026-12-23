@@ -6,8 +6,8 @@
 
 ## Known Models
 
-Air mattresses controlled by KingKoil Smartlife, iOBED Remote, Adaptive Sleep
-or Auto Pilot by Diamond Mattress. One receiver serves one or two sleepers. For an adjustable base with the King Koil Bed
+Air mattresses controlled by KingKoil Smartlife, iOBED, iOBED Remote, Adaptive
+Sleep or Auto Pilot by Diamond Mattress. One receiver serves one or two sleepers. For an adjustable base with the King Koil Bed
 app, see [King Koil Bed](keeson.md#king-koil-bed).
 
 ## Apps
@@ -16,25 +16,27 @@ app, see [King Koil Bed](keeson.md#king-koil-bed).
 |---|---|---|---|
 | ✅ | [KingKoil Smartlife 1.1.1 (11)](https://play.google.com/store/apps/details?id=com.kingkoil.smartlife) | `com.kingkoil.smartlife` | [Standard](#standard), [COW](#cow) |
 | ✅ | [iOBED Remote 1.0.3 (9)](https://play.google.com/store/apps/details?id=kr.co.iobed.iobed2) | `kr.co.iobed.iobed2` | [iOBED Remote](#iobed-remote) |
+| ✅ | [iOBED 2.2.2 (23)](https://apkpure.net/iobed/kr.co.iobed.iobed) | `kr.co.iobed.iobed` | [iOBED](#iobed) |
 | ✅ | [Adaptive Sleep 1.0.0 (5)](https://play.google.com/store/apps/details?id=com.adaptive.mobile) | `com.adaptive.mobile` | [Adaptive Sleep](#adaptive-sleep) |
 | ✅ | [Auto Pilot 1.0.0 (5)](https://play.google.com/store/apps/details?id=com.autopilot.mobile) | `com.autopilot.mobile` | [Auto Pilot](#auto-pilot) |
 
 ## Features
 
-| Feature | Standard | COW | iOBED Remote | Adaptive Sleep | Auto Pilot |
-|---|---|---| --- | --- | --- |
-| Firmness, levels 1 to 9 | Left and right | Left and right or combined | Left or both sides separately | Left or both sides separately | Left or both sides separately |
-| Shoulder, waist, hip and leg | Set, save and recall each zone | Set, save and recall each zone | No | No | No |
-| Whole-side favorite | No | Yes | No | No | No |
-| Body pressure and calibration | Both sleepers | Both sleepers | Calibration | Calibration | Calibration |
-| Pressure relief | On or off | Off, once or automatic | On or off | On or off | On or off |
-| Self-check | Choose a time | On or off | Choose a time | Choose a time | Choose a time |
-| Relaxation | Start, stop and minutes | Start, stop, minutes and speed | Start, stop and minutes | Start, stop and minutes | Start, stop and minutes |
-| Clock and smart alarms | Yes | Yes | Yes | Yes | Yes |
-| History | Daily and monthly sleep summaries | Hourly turns | Day, month and year | Day, month and year | Day, month and year |
+| Feature | Standard | COW | iOBED Remote | iOBED | Adaptive Sleep | Auto Pilot |
+|---|---|---| --- | --- | --- | --- |
+| Firmness, levels 1 to 9 | Left and right | Left and right or combined | Left or both sides separately | Left or both sides separately | Left or both sides separately | Left or both sides separately |
+| Shoulder, waist, hip and leg | Set, save and recall each zone | Set, save and recall each zone | No | No | No | No |
+| Whole-side favorite | No | Yes | No | No | No | No |
+| Body pressure and calibration | Both sleepers | Both sleepers | Calibration | Calibration | Calibration | Calibration |
+| Pressure relief | On or off | Off, once or automatic | On or off | On or off | On or off | On or off |
+| Self-check | Choose a time | On or off | Choose a time | Choose a time | Choose a time | Choose a time |
+| Relaxation | Start, stop and minutes | Start, stop, minutes and speed | Start, stop and minutes | Start, stop and minutes | Start, stop and minutes | Start, stop and minutes |
+| Clock and smart alarms | Yes | Yes | Yes | Yes | Yes | Yes |
+| Sleep | Daily and monthly summaries | Hourly turns | Day, month and year | Today, as sensors | Day, month and year | Day, month and year |
 
 Enable the optional sensors to see firmware and alarm count. KingKoil also
-offers pressure in psi and saved firmness. Sleep history and alarm times are available
+offers pressure in psi and saved firmness. iOBED has sensors for today's sleep
+score, deep sleep, light sleep and tossing. Sleep history and alarm times are available
 through [actions](../SERVICES.md#kingkoil-smartlife). Keep their responses private.
 
 ## Choosing a profile
@@ -55,6 +57,8 @@ Setup chooses the controls automatically and discards the code.
 | Adaptive Sleep | `adaptive_sleep_dual` | left, right |
 | Auto Pilot | `auto_pilot_single` | left |
 | Auto Pilot | `auto_pilot_dual` | left, right |
+| iOBED | `iobed_single` | left |
+| iOBED | `iobed_dual` | left, right |
 <!-- /generated -->
 
 ## Wire codec
@@ -70,15 +74,16 @@ Setup chooses the controls automatically and discards the code.
 | Service | `4880c12c-fdcb-4077-8920-a450d7f9b907` |
 | Write and receive | `fec26ec4-6d71-4442-9f81-55bc21d658d6` |
 | Mobile notification descriptor | `00002902-0000-1000-8000-00805f9b34fb` |
+| iOBED service and characteristics | Chosen from the live services |
 | Registration prefix for the extended controls | `COW` (case-sensitive) |
 | Side letters | `L` left, `R` right, `C` combined |
 | Zone letters | `S` shoulder, `W` waist, `H` hip, `C` leg |
 <!-- /generated -->
 
-The connection needs one matching service with one matching characteristic.
+Every app except [iOBED](#iobed) needs one matching service with one matching characteristic.
 Subscribe on that same characteristic before sending requests. KingKoil
-uses notifications or indications and writes without response. The other
-three apps require notifications and a single matching descriptor. Prefer
+uses notifications or indications and writes without response. iOBED Remote,
+Adaptive Sleep and Auto Pilot require notifications and a single matching descriptor. Prefer
 writes without response when supported, otherwise use acknowledged writes.
 
 ### Framing and checksum
@@ -159,7 +164,7 @@ first. Alarm records carry the side, two-digit index, write and enabled flags,
 hour and minute and seven flags from Monday through Sunday. Deletion echoes
 the previous fields with the write flag cleared.
 
-#### iOBED Remote, Adaptive Sleep and Auto Pilot
+#### iOBED, iOBED Remote, Adaptive Sleep and Auto Pilot
 
 <!-- generated:smartlife-mobile-commands -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -188,6 +193,7 @@ the previous fields with the write flag cleared.
 | List alarms | `<AG>` | `AR` |
 | Add, edit or toggle | `<ASR011107051111100>` | `AK` |
 | Delete either side | `<ASL010001010001000>` | `AK` |
+| Today's sleep (iOBED only) | `<QGR>` | `QR` |
 | D coverage | `<DCRD>` | `DS` |
 | M coverage | `<DCRM>` | `DS` |
 | Y coverage | `<DCRY>` | `DS` |
@@ -230,7 +236,7 @@ favorite require confirmation.
 ### Vectors
 
 [Request vectors](../../tests/smartlife_vectors.py) and [codec tests](../../tests/test_smartlife_vectors.py)
-cover all four apps. [Session tests](../../tests/test_wire_smartlife.py) exercise
+cover all five apps. [Session tests](../../tests/test_wire_smartlife.py) exercise
 single, separate and combined control at two local times.
 
 ## Profiles
@@ -330,8 +336,8 @@ duplicate parts and keep at most 24 samples. Incomplete days have no total.
 
 #### Setup
 
-Choose iOBED Remote, Adaptive Sleep or Auto Pilot explicitly. The shared
-service alone cannot identify the app. The last five characters of the
+Choose iOBED, iOBED Remote, Adaptive Sleep or Auto Pilot explicitly. The
+shared service alone cannot identify the app. The last five characters of the
 18-character registration code must match the end of the Bluetooth name,
 ignoring case. An uppercase C in the fifth position selects left only.
 Other codes expose left and right on one address. There is no app PIN.
@@ -412,6 +418,88 @@ no data. Deep sleep, light sleep and tossing are percentages.
 
 Older rows with saved readings are complete once the current local period
 has advanced past their date. The newest row is always refreshed.
+
+### iOBED
+
+**App:** [iOBED](https://apkpure.net/iobed/kr.co.iobed.iobed) 2.2.2 (23), `kr.co.iobed.iobed`
+
+**Status:** Not yet tested
+
+Behaves as the [mobile family](#mobile-family), except as below.
+
+#### Setup
+
+Detection: none. Choose iOBED by name. The code is the text in the mattress QR
+code, which any phone camera can read. The Bluetooth name must end with the
+code's fifth character, a hyphen and the last five characters, ignoring case.
+
+The app names no service, so Home Assistant repeats its choice from the live
+services. It skips the 16-bit services below and sorts the rest by UUID,
+variant first. The first service with a writable characteristic and a
+readable, notifying or indicating one with a client configuration descriptor
+is the mattress. Setup stops if no service fits, if the fitting one cannot
+send replies or if its UUID appears twice.
+
+<!-- generated:smartlife-iobed-services -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| First | Last |
+|---|---|
+| `0x1000` | `0x1002` |
+| `0x1101` | `0x1108` |
+| `0x110a` | `0x110f` |
+| `0x1112` | `0x1112` |
+| `0x1115` | `0x1127` |
+| `0x112d` | `0x113b` |
+| `0x1200` | `0x1204` |
+| `0x1303` | `0x1305` |
+| `0x1400` | `0x1402` |
+| `0x1800` | `0x180a` |
+| `0x180d` | `0x1814` |
+| `0x1816` | `0x1816` |
+| `0x1818` | `0x181f` |
+<!-- /generated -->
+
+If the service has several writable characteristics, each gets every frame.
+Replies from all its notifying characteristics form one stream.
+
+#### Controls
+
+A firmness change is a single write. Its reply carries the level and whether
+the mattress is still adjusting, and the next poll follows it. Relaxation is
+read back at once after a stop. Calibration resets the air pressure on both
+sides and takes about five minutes. Leave the mattress first, and stay off
+until the **Calibrating pressure** sensor turns off. It cannot be stopped.
+
+#### Timing
+
+<!-- generated:smartlife-iobed-timing -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Operation | Seconds |
+|---|---|
+| Status steps on connection and side change | 0.2 |
+| Before today's sleep, alarms and the minutes readback | 0.2 |
+| Status steps while polling | 0.3 |
+| Between left and right pressure relief | 0.5 |
+| Before today's sleep is read again | 3600 |
+<!-- /generated -->
+
+On connection, read the firmware without waiting, then the left status. Set
+the clock, read today's sleep for the left side and list the alarms. The first
+poll reads the other sleeper's status and both sleepers' settings. Later polls
+read the status of the selected side. The settings are self-check time,
+pressure relief, relaxation minutes and today's sleep.
+
+#### Notifications
+
+A sleep report has a score, tossing, light sleep and deep sleep in percent. A
+score of 60 or more is rated good, and the rating is an attribute of the
+score sensor. Zeros or a negative score mean no data. The figures belong to
+the current day: they stay after the mattress disconnects and clear at local
+midnight. Reconnect or press **Refresh mattress settings** to read them again.
+Older nights are only in
+the vendor's web service, so `day`, `month` and `year` are not available.
 
 ### Adaptive Sleep
 
