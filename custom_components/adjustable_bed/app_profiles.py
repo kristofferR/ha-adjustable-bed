@@ -316,6 +316,7 @@ from .profiles import moteck_tba3
 from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
 from .profiles.richmat_early import APPS as RICHMAT_EARLY_APPS
+from .profiles.richmat_page_apps import APPS as RICHMAT_PAGE_APPS
 from .profiles.richmat_remote_apps import APPS as REMOTE_APPS
 from .profiles.tec_moon import CONF_TEC_MOON_UNIT_ID
 
@@ -806,6 +807,10 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
         variant_owned=True, ordered_pair=True,
         primary_features=frozenset({"favorites", "massage", "alarm", "automatic_drive", "reset"}),
     ),
+    **{
+        (BED_TYPE_RICHMAT_CLASSIC_APPS, app): SideProfile(profile.name, variant_owned=True)
+        for app, profile in RICHMAT_PAGE_APPS.items()
+    },
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "maxprime"): SideProfile(
         "Maxprime layout", variant_owned=True
     ),

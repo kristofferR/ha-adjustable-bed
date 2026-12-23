@@ -5736,7 +5736,7 @@ innova_control:
       selector:
         number:
           min: 0
-          max: 300
+          max: 900
           mode: box
           unit_of_measurement: s
     aroma_times:

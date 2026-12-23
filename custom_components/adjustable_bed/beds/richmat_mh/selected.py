@@ -186,6 +186,10 @@ class SelectedSurfaceController(RichmatMHAppController):
     button_prefix = "bedtech"
     calendar_models = CALENDAR_MODELS
     init_delay_s = 0.3
+    # The release after a held key.
+    hold_release_s = RELEASE_S
+    # Whether the app asks the bed for its version first.
+    asks_version = True
     # A version answer that arrives after the no-answer queries started gets its own list.
     lists_late_version = False
 
@@ -467,7 +471,7 @@ class SelectedSurfaceController(RichmatMHAppController):
                         max(0, min(interval - (loop.time() - started), limit - loop.time())), cancel
                     )
             finally:
-                await self._release()
+                await self._release(self.hold_release_s)
 
     async def tap(self, code: int) -> None:
         self.validate_control(code)
@@ -953,8 +957,9 @@ class SelectedSurfaceController(RichmatMHAppController):
         try:
             with self._operation():
                 await asyncio.sleep(self.init_delay_s)
-                await self._write_query(p.TX_VERSION)
-                await asyncio.sleep(0.3)
+                if self.asks_version:
+                    await self._write_query(p.TX_VERSION)
+                    await asyncio.sleep(0.3)
                 listed = None
                 while listed is None or self.lists_late_version and listed != pending.version:
                     listed = pending.version

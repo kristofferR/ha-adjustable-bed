@@ -44,7 +44,7 @@ from ...const import (
 from ...controller_state import StateKey, StateUpdate
 from ...detection import is_mac_like_name
 from ...errors import invalid
-from ...profiles import doctor_sleep, rmbed
+from ...profiles import doctor_sleep, fafacasa, rmbed
 from ...profiles.posh_lavish import APP as POSH_LAVISH
 from ...profiles.richmat import RICHMAT_MH, RichmatProfile
 from ...profiles.richmat_thomas import APP as THOMAS_APP
@@ -316,7 +316,7 @@ def resolve_model(
     sentinel (Idealbed also asks for names starting with ``Cool Touch``), and a
     prefix without a live model is reported as invalid.
     """
-    if app in (doctor_sleep.APP, *rmbed.BUILDS) and protocol_variant not in (None, VARIANT_AUTO) and not protocol_variant.startswith(MODEL_VARIANT_PREFIX):
+    if app in (doctor_sleep.APP, fafacasa.APP, *rmbed.BUILDS) and protocol_variant not in (None, VARIANT_AUTO) and not protocol_variant.startswith(MODEL_VARIANT_PREFIX):
         return None, "unknown_model"
     if app in RICHMAT_MH_APP_CATALOGS.values() and protocol_variant == "sleep":
         return "sleep", None
@@ -338,6 +338,9 @@ def resolve_model(
         return rmbed.model_for_name(app, name)
     prefix = name[:4].lower()
     if prefix == "qrrm":
+        if app == fafacasa.APP:
+            # Its product dialog has one layout, whatever the choice.
+            return fafacasa.AIR_MATTRESS, None
         return None, "choose_model"
     if not _model_is_known(app, prefix):
         return None, "unknown_model"

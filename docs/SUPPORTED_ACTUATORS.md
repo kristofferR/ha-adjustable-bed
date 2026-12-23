@@ -53,6 +53,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | BlueTec | [BlueTec](beds/aireloom-adapt.md#ibedflex) |
 | Bob Mills Furniture | [MoodBase](beds/motomotion.md#moodbase) |
 | BODYFRIEND | [LACLOUD Pharaoh](beds/keeson.md#lacloud-pharaoh) |
+| Brentwood | [Brentwood Base app](beds/richmat.md#richmat-download-page-apps) |
 | Bryte | [Bryte Balance and BRYTE Bed & Sleep Service](beds/bryte.md) |
 | Caresse | [Vibradorm](beds/vibradorm.md) |
 | Carpe Diem Beds | [Linak](beds/linak.md), [Vindö](beds/vindo.md) |
@@ -70,6 +71,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Dawn House | [Aging in Place / Dawn House](beds/keeson.md#aging-in-place--dawn-house) |
 | Dewert | [DEWERT smart remote](beds/okin-nframe.md#dewert-smart-remote) |
 | DewertOkin | [DewertOkin ELEVATE](beds/okin-5a.md#dewertokin-elevate), [Okin](beds/okin-nframe.md) |
+| Dezzen | [Dezzen app](beds/richmat.md#richmat-download-page-apps) |
 | Diamond Mattress | [AF-DM05 and AF-DM06 adjustable bases](beds/richmat.md#diamond-mattress), [Auto Pilot](beds/smartlife.md#auto-pilot) and [Auto Pilot 2.0](beds/auto-pilot-2.md) mattresses |
 | Digital Sleep | [Air mattresses](beds/smart-zone-bed.md#saatva-solaire) |
 | DOCK 86 | [Richmat](beds/richmat.md#richmat-420) |
@@ -92,12 +94,14 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Ergomotion | [Keeson](beds/keeson.md) |
 | ErgoSportive | [Keeson](beds/keeson.md) |
 | eShine | [eShine E2000 to E5000](beds/okin-nframe.md#eshine), [eShine E6000](beds/richmat.md#eshine) |
+| Fafacasa (花花卡莎) | [花花卡莎 app](beds/richmat.md#fafacasa) |
 | Fangchuibo (纺锤波) | [Fangchuibo](beds/fangchuibo.md) |
 | Fisiosonno | [Fisiosonno](beds/ativita.md#fisiosonno) |
 | FitBed | [FitBed](beds/fitbed.md) |
 | Flex | [iBedFLEX](beds/aireloom-adapt.md#ibedflex) |
 | Flexispot | [Flexispot](beds/flexispot.md) |
 | Floyd | [Kaidi](beds/kaidi.md) |
+| Fule (福乐) | [福乐智能 app](beds/richmat.md#richmat-download-page-apps) |
 | GERBRSI | [GERBRSI](beds/cheerssleep.md#gerbrsi-and-sofaland) |
 | Germany Motions | [GM Bed Control](beds/richmat.md#gm-bed-control) |
 | GhostBed | [Keeson](beds/keeson.md), [GhostBed app](beds/flexispot.md#ghostbed), [Massage Topper](beds/ghostbed-topper.md) |
@@ -117,6 +121,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Hush | [Hush Base](beds/hush-base.md) (L200 to L500, S175 to S575 and SH split-head models) |
 | iCtrl B1, iCtrl X1, iCtrlK1 | [iCtrl](beds/ictrl-x1.md) |
 | iFlex | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex) |
+| iLift | [iLift Bed Control app](beds/richmat.md#richmat-download-page-apps) |
 | INNOVA | [INNOVA app](beds/keeson.md#innova-profile), [Innova Control](beds/richmat.md#innova-control), [INNOVA Sleep System](beds/innova-sleep-system.md) (M5W to M9RB) |
 | Instant Comfort | [Personal Comfort / Instant Comfort](beds/personal-comfort.md#instant-comfort), [version 1.6 of the app](beds/air-pedic.md#instant-comfort-16) |
 | Intellibed | [Intellibed Sleep Genius OLD](beds/keeson.md#intellibed-sleep-genius-old), [Intellibed Sleep Genius HHC](beds/motomotion.md#intellibed-sleep-genius-hhc) |
@@ -159,6 +164,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Mattress Firm 900-O | [Okin CST](beds/okin-nframe.md#okin-cst) |
 | meise.motion | [meise.motion](beds/mline.md#meisemotion) |
 | Member's Mark | [Keeson](beds/keeson.md) |
+| MIKA | [MIKA control app](beds/richmat.md#richmat-download-page-apps) |
 | Mills | [mills power](beds/btvibro.md#massage-mattress-apps) |
 | MLILY | [MLILY 1.0.3](beds/richmat.md#mlily-103), [MLILY 3.1.1](beds/richmat.md#mlily-311), [MLILY Control](beds/richmat.md#mlily-control), [MLILY Remote](beds/richmat.md#mlily-remote), [MLILY Supreme](beds/richmat.md#mlily-supreme), [Richmat](beds/richmat.md) |
 | MLS | [MLS Sleep](beds/glamour.md#mls-sleep) |
@@ -184,6 +190,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Nowsleep | [Nowsleep and whaleSLEEP](beds/nowsleep.md) |
 | OCTO | [OCTO Smart Control](beds/octo.md), [OCTO-Intelligent Home](beds/octo-star2.md#octo-intelligent-home) |
 | Ogawa | [Mianchong Sleep](beds/mianchong.md) |
+| OHKAWA | [OHKAWA app](beds/richmat.md#richmat-download-page-apps) |
 | Okimat | [Okin](beds/okin-nframe.md) |
 | Okimiki | [Okimiki](beds/richmat.md#okimiki) |
 | OKIN | [M Line](beds/mline.md), [OKIN Smart Sleep](beds/smart-sleep.md), [Snore Monitor](beds/onlysnore.md), [BERUN](beds/berun.md) |
@@ -295,6 +302,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Werkmeister | [Vibradorm](beds/vibradorm.md) |
 | whaleSLEEP | [Nowsleep and whaleSLEEP](beds/nowsleep.md) |
 | Woosa | [Solace](beds/ff_frame.md) |
+| ZaoZuo (造作) | [造作新家智能床 app](beds/richmat.md#richmat-download-page-apps) |
 | Zhong Xin An | [ZXA](beds/cnzxa.md) |
 | Zinus | [Zinus智能](beds/zinus.md), [Zinus智能 M666](beds/suta.md#zinus-m666) |
 | ZLEEP | [ZLEEP AI](beds/zleep.md) |

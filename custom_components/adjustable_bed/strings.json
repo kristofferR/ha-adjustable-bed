@@ -15854,6 +15854,13 @@
           "armed": "Save"
         }
       },
+      "richmat_classic_side": {
+        "name": "Controlled side",
+        "state": {
+          "0": "Left",
+          "1": "Right"
+        }
+      },
       "richmat_classic_hold": {
         "name": "Button press mode",
         "state": {
@@ -18063,7 +18070,7 @@
         },
         "seconds": {
           "name": "Light duration",
-          "description": "0 keeps the light on. Otherwise choose 1 to 300 seconds."
+          "description": "0 keeps the light on. Otherwise choose 1 to 300 seconds, or whole minutes up to 900 seconds with the OHKAWA app."
         },
         "aroma_times": {
           "name": "Aromatherapy times",
@@ -28369,7 +28376,16 @@
         "nisco_base": "Nisco Base app",
         "position_beds": "Position Beds app",
         "velocity_sleep": "Velocity Sleep app",
-        "perdormire": "普托米亚 (Perdormire) app"
+        "perdormire": "普托米亚 (Perdormire) app",
+        "ilift": "iLift Bed Control app",
+        "zaozuo": "造作新家智能床 app (ZaoZuo)",
+        "fule": "福乐智能 app (Fule)",
+        "brentwood": "Brentwood Base app",
+        "platinum": "Platinum by MLILY app",
+        "dezzen": "Dezzen app",
+        "mika": "MIKA control app",
+        "ohkawa": "OHKAWA app",
+        "fafacasa": "花花卡莎 app (Fafacasa)"
       }
     },
     "setup_start": {

@@ -126,6 +126,13 @@ REJECTION: Final = StateKey[str | None]("richmat_classic_rejection")
 LAMP_SECONDS: Final = StateKey[int | None]("richmat_rise_lamp_seconds")
 
 
+# Ends a held key; the card's hold gesture presses it.
+RELEASE_BUTTON: Final = ControllerButtonSpec(
+    "richmat_classic_release", "Release", lambda c: c.stop_all(),
+    translation_key="richmat_classic_release", release_only=True, card=CARD_HIDDEN,
+)
+
+
 def _selection_key(kind: str) -> StateKey[str | None]:
     return StateKey[str | None]("richmat_classic_" + kind)
 
@@ -793,10 +800,7 @@ class RichmatClassicController(BedController):
                 elif button.long != button.short:
                     # Another long operand's effect is unnamed: there to enable.
                     result.append(catalog_button(key + "_long", self._long_press_label(button, label), long, enabled=False))
-        result.append(ControllerButtonSpec(
-            "richmat_classic_release", "Release", lambda c: c.stop_all(),
-            translation_key="richmat_classic_release", release_only=True, card=CARD_HIDDEN,
-        ))
+        result.append(RELEASE_BUTTON)
         return unique_buttons(result)
 
     def _select(self, kind: str, value: str) -> None:
@@ -1125,6 +1129,7 @@ async def build_controller(ctx: BuildContext) -> BedController:
     """Build the controller after loading the app's gzip catalog off the event loop."""
     from ...profiles import axisdrive
     from ...profiles.richmat_early import APPS as EARLY_APPS
+    from ...profiles.richmat_page_apps import APPS as PAGE_APPS
     from ...profiles.svenson import APP as SVENSON
     from .profiles import load_catalog
 
@@ -1151,6 +1156,11 @@ async def build_controller(ctx: BuildContext) -> BedController:
             app=axisdrive.APP,
             device_name=ctx.advertisement_local_name or ctx.live_device_name,
         )
+    if (page_app := PAGE_APPS.get(ctx.variant or "")) is not None:
+        await ctx.preload("richmat_classic.page_app")
+        from .page_app import PageAppController
+
+        return PageAppController(ctx.coordinator, app=page_app.key, device_name=ctx.device_name)
     if ctx.variant == "innova2":
         await ctx.preload("richmat_classic.innova_control")
         from .innova_control import InnovaControlController

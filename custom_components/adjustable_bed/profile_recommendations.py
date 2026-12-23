@@ -45,6 +45,7 @@ from .const import (
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FAFACASA,
     BED_TYPE_GALAXY,
     BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
@@ -487,6 +488,7 @@ def recommend_profile(
         BED_TYPE_POSH_LAVISH,
         BED_TYPE_RMBED,
         BED_TYPE_RM_SMART_BED,
+        BED_TYPE_FAFACASA,
     }
     if current in apps or (current != bed_type and bed_type in matches):
         # An explicitly selected app already resolves this generic identity.
