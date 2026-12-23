@@ -112,6 +112,7 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FANGCHUIBO,
     BED_TYPE_FITBED,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_FLEXX_LINK,
@@ -5940,6 +5941,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     # The one-use registration is checked against the selected address by the flow.
     BED_TYPE_SMARTLIFE: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
+    BED_TYPE_FANGCHUIBO: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
     ),

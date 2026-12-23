@@ -239,6 +239,7 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOGUEST,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FANGCHUIBO,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
@@ -557,6 +558,7 @@ from .detection import (
     get_bed_type_options,
     is_mac_like_name,
     resolve_bed_type_choice,
+    suggested_app,
 )
 from .discovery_hints import started_by_foreign_service_data
 from .discovery_log import async_get_discovery_log
@@ -1950,6 +1952,7 @@ def _motor_count_options(
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
         BED_TYPE_AUTO_PILOT_2,
+        BED_TYPE_FANGCHUIBO,
         BED_TYPE_KING_CARE,
         BED_TYPE_LOGICDATA_AIR_PUMP,
     }:
@@ -2629,6 +2632,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
         BED_TYPE_AUTO_PILOT_2,
+        BED_TYPE_FANGCHUIBO,
         BED_TYPE_KING_CARE,
         "paramount",
         BED_TYPE_GOODVIBE,
@@ -6493,10 +6497,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._selected_bed_type = bed_type
             self._selected_protocol_variant = variant or self._detected_variant(bed_type)
             return await self._async_after_app_choice()
+        picked = self._discovery_info if self._app_after_device == "device" else None
+        suggested = suggested_app(picked) if picked is not None else None
         marker = (
             vol.Required(CONF_BED_TYPE, default=picker.shown(detected))
             if detected is not None
-            else vol.Required(CONF_BED_TYPE)
+            else vol.Required(
+                CONF_BED_TYPE,
+                description={"suggested_value": picker.shown(suggested)} if suggested else None,
+            )
         )
         return self.async_show_form(
             step_id="select_app",

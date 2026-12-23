@@ -1525,6 +1525,34 @@ def smartlife_cases() -> Iterator[Case]:
         yield Case("smartlife", route.split(":")[-1], scenario(route), rows)
 
 
+def fangchuibo_cases() -> Iterator[Case]:
+    """The layout chooses the firmness frames. Steps depend on the reported set-point,
+    so tests/test_fangchuibo.py presses them from every frozen starting point."""
+    from custom_components.adjustable_bed.codec.fangchuibo import set_points
+    from custom_components.adjustable_bed.profiles.fangchuibo import set_point
+    from tests.fangchuibo_vectors import FIRMNESS, MODES
+
+    fixed = {"softest", "middle", "firmest"}
+    for sid in scenario_ids("fangchuibo"):
+        sides = ("left", "right") if sid == "fangchuibo" else ("both",)
+        rows = {
+            f"{side}:{button}": bytes.fromhex(frame)
+            for side, button, *_, frame in FIRMNESS if side in sides and button in fixed
+        }
+        rows |= {
+            f"{control}:{option}": bytes.fromhex(frame)
+            for register, control, option, frame in MODES
+            if register == 0x1001 and (control == "mode" or not sid.endswith(":fixed"))
+        }
+        if not sid.endswith(":single"):
+            # The last select tap leaves the switchable mattress with two sleepers.
+            rows |= {
+                f"{side}:{level}": set_points(side, set_point(level), set_point(level))
+                for side in sides for level in range(-9, 6)
+            }
+        yield Case("fangchuibo", sid, scenario(sid), rows)
+
+
 def king_care_cases() -> Iterator[Case]:
     """The model sets the functions, the mode sets the sides and the name sets the wrapping."""
     from custom_components.adjustable_bed.codec.king_care import wrap
@@ -2022,6 +2050,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     smart_air_bed_cases,
     intex_cases,
     smartlife_cases,
+    fangchuibo_cases,
     king_care_cases,
     alya_cases,
     heka_cases,

@@ -6681,6 +6681,54 @@
       "king_care_refresh": {
         "name": "Refresh mattress settings"
       },
+      "fangchuibo_left_softest": {
+        "name": "Left softest"
+      },
+      "fangchuibo_left_middle": {
+        "name": "Left medium firmness"
+      },
+      "fangchuibo_left_firmest": {
+        "name": "Left firmest"
+      },
+      "fangchuibo_left_firmer": {
+        "name": "Left firmer"
+      },
+      "fangchuibo_left_softer": {
+        "name": "Left softer"
+      },
+      "fangchuibo_right_softest": {
+        "name": "Right softest"
+      },
+      "fangchuibo_right_middle": {
+        "name": "Right medium firmness"
+      },
+      "fangchuibo_right_firmest": {
+        "name": "Right firmest"
+      },
+      "fangchuibo_right_firmer": {
+        "name": "Right firmer"
+      },
+      "fangchuibo_right_softer": {
+        "name": "Right softer"
+      },
+      "fangchuibo_softest": {
+        "name": "Softest"
+      },
+      "fangchuibo_middle": {
+        "name": "Medium firmness"
+      },
+      "fangchuibo_firmest": {
+        "name": "Firmest"
+      },
+      "fangchuibo_firmer": {
+        "name": "Firmer"
+      },
+      "fangchuibo_softer": {
+        "name": "Softer"
+      },
+      "fangchuibo_refresh": {
+        "name": "Refresh mattress state"
+      },
       "zleep_pillow_height_low": {
         "name": "Low pillow height"
       },
@@ -10506,6 +10554,21 @@
       "king_care_alarm_count": {
         "name": "Saved alarms"
       },
+      "fangchuibo_left_current_firmness": {
+        "name": "Left current firmness"
+      },
+      "fangchuibo_right_current_firmness": {
+        "name": "Right current firmness"
+      },
+      "fangchuibo_current_firmness": {
+        "name": "Current firmness"
+      },
+      "fangchuibo_hardware_version": {
+        "name": "Hardware version"
+      },
+      "fangchuibo_firmware_version": {
+        "name": "Firmware version"
+      },
       "zleep_left_shoulder_current_firmness": {
         "name": "Left shoulder current firmness"
       },
@@ -13293,6 +13356,15 @@
       "king_care_leg_firmness": {
         "name": "Leg firmness"
       },
+      "fangchuibo_left_firmness": {
+        "name": "Left firmness"
+      },
+      "fangchuibo_right_firmness": {
+        "name": "Right firmness"
+      },
+      "fangchuibo_firmness": {
+        "name": "Firmness"
+      },
       "zleep_left_shoulder_firmness": {
         "name": "Left shoulder firmness"
       },
@@ -15453,6 +15525,20 @@
           "3": "3 rounds",
           "4": "4 rounds",
           "5": "5 rounds"
+        }
+      },
+      "fangchuibo_mode": {
+        "name": "Mattress mode",
+        "state": {
+          "sleep": "Sleep",
+          "wake": "Wake up"
+        }
+      },
+      "fangchuibo_layout": {
+        "name": "Mattress layout",
+        "state": {
+          "single": "One sleeper",
+          "double": "Two sleepers"
         }
       },
       "zleep_left_mode": {
@@ -24787,6 +24873,18 @@
     },
     "king_care_running": {
       "message": "Stop the running massage, care program or lift before you switch between one side and both."
+    },
+    "fangchuibo_receiver": {
+      "message": "This Bluetooth device does not offer the Fangchuibo mattress controls. Close the app and check that you chose the right device."
+    },
+    "fangchuibo_layout": {
+      "message": "This control does not match the mattress layout. Use the left and right controls with two sleepers, and the controls without a side with one sleeper."
+    },
+    "fangchuibo_wake": {
+      "message": "The mattress cannot be made softer in wake up mode. Change “Mattress mode” to sleep first."
+    },
+    "fangchuibo_fixed_layout": {
+      "message": "This mattress has only the layout for one sleeper."
     },
     "zleep_receiver": {
       "message": "This device does not have the Bluetooth connection the ZLEEP AI app uses."
