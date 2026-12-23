@@ -207,6 +207,7 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SLEEP_ASSIST_PRO,
+    BED_TYPE_SLEEP_AZ,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEP_SMARTER,
@@ -428,6 +429,11 @@ _ICTRL: Final = replace(
     _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
     session_bound_stop=True, scoped_hold_release=True, single_command_target=True,
 )
+_ATIVITA: Final = replace(
+    _NO_ANGLES_SCOPED, session_bound_stop=True, scoped_hold_release=True,
+    single_command_target=True, owns_device_info_reads=True,
+    single_address_native_both=False, connection_timeout=10,
+)
 _NO_ANGLES_PERSISTENT: Final = BedTraits(no_angle_feedback=True, persistent_connection=True)
 _PERCENT_FEEDBACK_SCOPED: Final = BedTraits(
     position_feedback=True, percentage_positions=True, connection_scoped_state=True
@@ -596,11 +602,8 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_address_native_both=False, single_command_target=True, allow_position_estimates=False,
         scoped_hold_release=True,
     )),
-    **dict.fromkeys(ATIVITA_BED_TYPES, replace(
-        _NO_ANGLES_SCOPED, session_bound_stop=True, scoped_hold_release=True,
-        single_command_target=True, owns_device_info_reads=True,
-        single_address_native_both=False, connection_timeout=10,
-    )),
+    **dict.fromkeys(ATIVITA_BED_TYPES, _ATIVITA),
+    BED_TYPE_SLEEP_AZ: replace(_ATIVITA, allow_position_estimates=False),
     BED_TYPE_OKIN_MOTIONBED: replace(_NO_ANGLES, owns_device_info_reads=True),
     BED_TYPE_OKIMATTMOTION: replace(_NO_ANGLES, owns_device_info_reads=True),
     BED_TYPE_COMFORT_ENHANCEMENT3: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
@@ -1246,6 +1249,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     BED_TYPE_ORTHO_WELL: DeviceKind.MATTRESS,
     BED_TYPE_ORTHOWELL_SMART: DeviceKind.MATTRESS,
     BED_TYPE_FITBED: DeviceKind.MATTRESS,
+    BED_TYPE_SLEEP_AZ: DeviceKind.MATTRESS,
     **dict.fromkeys(GLAMOUR_BED_TYPES, DeviceKind.MATTRESS),
     "aireloom_adapt": DeviceKind.MATTRESS,
     "auto_pilot_2": DeviceKind.MATTRESS,

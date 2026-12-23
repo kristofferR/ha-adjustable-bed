@@ -894,6 +894,15 @@ Kenko Patto Relax can report light settings even though only its built-in
 routines write them. The manual gate stays separate from the receiver flags
 that filter routine writes.
 
+Vida Mais, Haiflex, Damie, Trinomio, Plenosono, 7Connect and Sleep AZ ship the
+same protocol code. Their profiles add the body picture's point names, the
+sections a build switches off and Sleep AZ's day codes. Ativitá Lite sends the
+same records from older code. It reproduces through the same encoders, so it is a
+profile too, with its own status reader: every `N` hides a row, nothing shows
+before its report, and `Z` ends the status. Home Assistant adds two safeguards to
+these eight profiles. It stops a running motor before another direction and sends
+a stop first when the link was lost during a movement.
+
 ## AMINACH Basic and Platinum
 
 AMINACH Platinum 1.36 adds `codec/aminach.py`. None of the existing codecs
