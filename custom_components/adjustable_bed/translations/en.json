@@ -5082,6 +5082,18 @@
       "right_back_up": {
         "name": "Right back up"
       },
+      "left_back_up": {
+        "name": "Left back up"
+      },
+      "left_back_down": {
+        "name": "Left back down"
+      },
+      "left_legs_up": {
+        "name": "Left legs up"
+      },
+      "left_legs_down": {
+        "name": "Left legs down"
+      },
       "set_tv_lift_reference": {
         "name": "Set TV lift reference"
       },
@@ -6651,6 +6663,18 @@
       "ormatek_smartbed_step_intensity": {
         "name": "Step massage intensity"
       },
+      "king_care_dismiss_alarm": {
+        "name": "Dismiss alarm"
+      },
+      "king_care_reset_cells": {
+        "name": "Reset air cells"
+      },
+      "king_care_delete_sleep_data": {
+        "name": "Delete stored sleep data"
+      },
+      "king_care_refresh": {
+        "name": "Refresh mattress settings"
+      },
       "zleep_pillow_height_low": {
         "name": "Low pillow height"
       },
@@ -6925,6 +6949,12 @@
       },
       "right_legs": {
         "name": "Right legs"
+      },
+      "left_back": {
+        "name": "Left back"
+      },
+      "left_legs": {
+        "name": "Left legs"
       },
       "both_legs": {
         "name": "Both legs"
@@ -10197,6 +10227,270 @@
       "mattress_reservation": {
         "name": "Anti-mite schedule"
       },
+      "king_care_left_firmness_saved": {
+        "name": "Left saved firmness"
+      },
+      "king_care_left_shoulder_firmness_saved": {
+        "name": "Left saved shoulder firmness"
+      },
+      "king_care_left_waist_firmness_saved": {
+        "name": "Left saved waist firmness"
+      },
+      "king_care_left_hip_firmness_saved": {
+        "name": "Left saved hip firmness"
+      },
+      "king_care_left_leg_firmness_saved": {
+        "name": "Left saved leg firmness"
+      },
+      "king_care_left_relax": {
+        "name": "Left relax massage status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "busy": "Busy"
+        }
+      },
+      "king_care_left_flat_progress": {
+        "name": "Left flattening progress"
+      },
+      "king_care_left_flat_remaining": {
+        "name": "Left flat time remaining"
+      },
+      "king_care_left_head_care": {
+        "name": "Left head care status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "paused": "Paused"
+        }
+      },
+      "king_care_left_head_level": {
+        "name": "Left head posture level"
+      },
+      "king_care_left_back_care": {
+        "name": "Left back care status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "paused": "Paused"
+        }
+      },
+      "king_care_left_back_level": {
+        "name": "Left back posture level"
+      },
+      "king_care_left_legs_care": {
+        "name": "Left legs care status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "paused": "Paused"
+        }
+      },
+      "king_care_left_legs_level": {
+        "name": "Left legs posture level"
+      },
+      "king_care_left_shoulder_pressure": {
+        "name": "Left shoulder body pressure"
+      },
+      "king_care_left_waist_pressure": {
+        "name": "Left waist body pressure"
+      },
+      "king_care_left_hip_pressure": {
+        "name": "Left hip body pressure"
+      },
+      "king_care_left_leg_pressure": {
+        "name": "Left leg body pressure"
+      },
+      "king_care_right_firmness_saved": {
+        "name": "Right saved firmness"
+      },
+      "king_care_right_shoulder_firmness_saved": {
+        "name": "Right saved shoulder firmness"
+      },
+      "king_care_right_waist_firmness_saved": {
+        "name": "Right saved waist firmness"
+      },
+      "king_care_right_hip_firmness_saved": {
+        "name": "Right saved hip firmness"
+      },
+      "king_care_right_leg_firmness_saved": {
+        "name": "Right saved leg firmness"
+      },
+      "king_care_right_relax": {
+        "name": "Right relax massage status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "busy": "Busy"
+        }
+      },
+      "king_care_right_flat_progress": {
+        "name": "Right flattening progress"
+      },
+      "king_care_right_flat_remaining": {
+        "name": "Right flat time remaining"
+      },
+      "king_care_right_head_care": {
+        "name": "Right head care status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "paused": "Paused"
+        }
+      },
+      "king_care_right_head_level": {
+        "name": "Right head posture level"
+      },
+      "king_care_right_back_care": {
+        "name": "Right back care status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "paused": "Paused"
+        }
+      },
+      "king_care_right_back_level": {
+        "name": "Right back posture level"
+      },
+      "king_care_right_legs_care": {
+        "name": "Right legs care status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "paused": "Paused"
+        }
+      },
+      "king_care_right_legs_level": {
+        "name": "Right legs posture level"
+      },
+      "king_care_right_shoulder_pressure": {
+        "name": "Right shoulder body pressure"
+      },
+      "king_care_right_waist_pressure": {
+        "name": "Right waist body pressure"
+      },
+      "king_care_right_hip_pressure": {
+        "name": "Right hip body pressure"
+      },
+      "king_care_right_leg_pressure": {
+        "name": "Right leg body pressure"
+      },
+      "king_care_combined_firmness_saved": {
+        "name": "Combined saved firmness"
+      },
+      "king_care_combined_shoulder_firmness_saved": {
+        "name": "Combined saved shoulder firmness"
+      },
+      "king_care_combined_waist_firmness_saved": {
+        "name": "Combined saved waist firmness"
+      },
+      "king_care_combined_hip_firmness_saved": {
+        "name": "Combined saved hip firmness"
+      },
+      "king_care_combined_leg_firmness_saved": {
+        "name": "Combined saved leg firmness"
+      },
+      "king_care_combined_relax": {
+        "name": "Combined relax massage status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "busy": "Busy"
+        }
+      },
+      "king_care_firmness_saved": {
+        "name": "Saved firmness"
+      },
+      "king_care_shoulder_firmness_saved": {
+        "name": "Saved shoulder firmness"
+      },
+      "king_care_waist_firmness_saved": {
+        "name": "Saved waist firmness"
+      },
+      "king_care_hip_firmness_saved": {
+        "name": "Saved hip firmness"
+      },
+      "king_care_leg_firmness_saved": {
+        "name": "Saved leg firmness"
+      },
+      "king_care_relax": {
+        "name": "Relax massage status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "busy": "Busy"
+        }
+      },
+      "king_care_flat_progress": {
+        "name": "Flattening progress"
+      },
+      "king_care_flat_remaining": {
+        "name": "Flat time remaining"
+      },
+      "king_care_head_care": {
+        "name": "Head care status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "paused": "Paused"
+        }
+      },
+      "king_care_head_level": {
+        "name": "Head posture level"
+      },
+      "king_care_back_care": {
+        "name": "Back care status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "paused": "Paused"
+        }
+      },
+      "king_care_back_level": {
+        "name": "Back posture level"
+      },
+      "king_care_legs_care": {
+        "name": "Legs care status",
+        "state": {
+          "idle": "Off",
+          "running": "Running",
+          "finishing": "Finishing",
+          "paused": "Paused"
+        }
+      },
+      "king_care_legs_level": {
+        "name": "Legs posture level"
+      },
+      "king_care_shoulder_pressure": {
+        "name": "Shoulder body pressure"
+      },
+      "king_care_waist_pressure": {
+        "name": "Waist body pressure"
+      },
+      "king_care_hip_pressure": {
+        "name": "Hip body pressure"
+      },
+      "king_care_leg_pressure": {
+        "name": "Leg body pressure"
+      },
+      "king_care_version": {
+        "name": "Firmware version"
+      },
+      "king_care_alarm_count": {
+        "name": "Saved alarms"
+      },
       "zleep_left_shoulder_current_firmness": {
         "name": "Left shoulder current firmness"
       },
@@ -11093,6 +11387,72 @@
       "mattress_buzzer": {
         "name": "Pad buzzer"
       },
+      "king_care_left_relax": {
+        "name": "Left relax massage"
+      },
+      "king_care_left_relax_fast": {
+        "name": "Left fast relax massage"
+      },
+      "king_care_left_check": {
+        "name": "Left self-diagnosis"
+      },
+      "king_care_left_flat": {
+        "name": "Left flattening"
+      },
+      "king_care_left_head_care": {
+        "name": "Left head care"
+      },
+      "king_care_left_back_care": {
+        "name": "Left back care"
+      },
+      "king_care_left_legs_care": {
+        "name": "Left legs care"
+      },
+      "king_care_right_relax": {
+        "name": "Right relax massage"
+      },
+      "king_care_right_relax_fast": {
+        "name": "Right fast relax massage"
+      },
+      "king_care_right_check": {
+        "name": "Right self-diagnosis"
+      },
+      "king_care_right_flat": {
+        "name": "Right flattening"
+      },
+      "king_care_right_head_care": {
+        "name": "Right head care"
+      },
+      "king_care_right_back_care": {
+        "name": "Right back care"
+      },
+      "king_care_right_legs_care": {
+        "name": "Right legs care"
+      },
+      "king_care_combined_relax": {
+        "name": "Combined relax massage"
+      },
+      "king_care_relax": {
+        "name": "Relax massage"
+      },
+      "king_care_check": {
+        "name": "Self-diagnosis"
+      },
+      "king_care_flat": {
+        "name": "Flattening"
+      },
+      "king_care_head_care": {
+        "name": "Head care"
+      },
+      "king_care_back_care": {
+        "name": "Back care"
+      },
+      "king_care_legs_care": {
+        "name": "Legs care"
+      },
+      "king_care_combined": {
+        "name": "Control both sides together"
+      },
       "zleep_left_snore_intervention": {
         "name": "Left snore intervention"
       },
@@ -11709,6 +12069,30 @@
       },
       "mattress_dual": {
         "name": "Separate pad zones"
+      },
+      "king_care_left_adjusting": {
+        "name": "Left firmness adjusting"
+      },
+      "king_care_left_waking": {
+        "name": "Left alarm active"
+      },
+      "king_care_right_adjusting": {
+        "name": "Right firmness adjusting"
+      },
+      "king_care_right_waking": {
+        "name": "Right alarm active"
+      },
+      "king_care_combined_adjusting": {
+        "name": "Combined firmness adjusting"
+      },
+      "king_care_adjusting": {
+        "name": "Firmness adjusting"
+      },
+      "king_care_waking": {
+        "name": "Alarm active"
+      },
+      "king_care_resetting": {
+        "name": "Air cells resetting"
       },
       "zleep_night_light": {
         "name": "Night light"
@@ -12833,6 +13217,66 @@
       },
       "mattress_electric": {
         "name": "Electric level"
+      },
+      "king_care_left_firmness": {
+        "name": "Left firmness"
+      },
+      "king_care_left_shoulder_firmness": {
+        "name": "Left shoulder firmness"
+      },
+      "king_care_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "king_care_left_hip_firmness": {
+        "name": "Left hip firmness"
+      },
+      "king_care_left_leg_firmness": {
+        "name": "Left leg firmness"
+      },
+      "king_care_right_firmness": {
+        "name": "Right firmness"
+      },
+      "king_care_right_shoulder_firmness": {
+        "name": "Right shoulder firmness"
+      },
+      "king_care_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
+      "king_care_right_hip_firmness": {
+        "name": "Right hip firmness"
+      },
+      "king_care_right_leg_firmness": {
+        "name": "Right leg firmness"
+      },
+      "king_care_combined_firmness": {
+        "name": "Combined firmness"
+      },
+      "king_care_combined_shoulder_firmness": {
+        "name": "Combined shoulder firmness"
+      },
+      "king_care_combined_waist_firmness": {
+        "name": "Combined waist firmness"
+      },
+      "king_care_combined_hip_firmness": {
+        "name": "Combined hip firmness"
+      },
+      "king_care_combined_leg_firmness": {
+        "name": "Combined leg firmness"
+      },
+      "king_care_firmness": {
+        "name": "Firmness"
+      },
+      "king_care_shoulder_firmness": {
+        "name": "Shoulder firmness"
+      },
+      "king_care_waist_firmness": {
+        "name": "Waist firmness"
+      },
+      "king_care_hip_firmness": {
+        "name": "Hip firmness"
+      },
+      "king_care_leg_firmness": {
+        "name": "Leg firmness"
       },
       "zleep_left_shoulder_firmness": {
         "name": "Left shoulder firmness"
@@ -14897,6 +15341,94 @@
           "off": "Off",
           "four_hours": "Four hours",
           "two_hours": "Two hours"
+        }
+      },
+      "king_care_left_relax_time": {
+        "name": "Left relax time",
+        "state": {
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "15": "15 minutes"
+        }
+      },
+      "king_care_left_relief": {
+        "name": "Left pressure relief",
+        "state": {
+          "off": "Off",
+          "once": "Once",
+          "automatic": "Automatic"
+        }
+      },
+      "king_care_left_care_rounds": {
+        "name": "Left care rounds",
+        "state": {
+          "3": "3 rounds",
+          "4": "4 rounds",
+          "5": "5 rounds"
+        }
+      },
+      "king_care_right_relax_time": {
+        "name": "Right relax time",
+        "state": {
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "15": "15 minutes"
+        }
+      },
+      "king_care_right_relief": {
+        "name": "Right pressure relief",
+        "state": {
+          "off": "Off",
+          "once": "Once",
+          "automatic": "Automatic"
+        }
+      },
+      "king_care_right_care_rounds": {
+        "name": "Right care rounds",
+        "state": {
+          "3": "3 rounds",
+          "4": "4 rounds",
+          "5": "5 rounds"
+        }
+      },
+      "king_care_combined_relax_time": {
+        "name": "Combined relax time",
+        "state": {
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "15": "15 minutes"
+        }
+      },
+      "king_care_combined_relief": {
+        "name": "Combined pressure relief",
+        "state": {
+          "off": "Off",
+          "once": "Once",
+          "automatic": "Automatic"
+        }
+      },
+      "king_care_relax_time": {
+        "name": "Relax time",
+        "state": {
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "15": "15 minutes"
+        }
+      },
+      "king_care_relief": {
+        "name": "Pressure relief",
+        "state": {
+          "off": "Off",
+          "once": "Once",
+          "automatic": "Automatic"
+        }
+      },
+      "king_care_care_rounds": {
+        "name": "Care rounds",
+        "state": {
+          "3": "3 rounds",
+          "4": "4 rounds",
+          "5": "5 rounds"
         }
       },
       "zleep_left_mode": {
@@ -20764,6 +21296,48 @@
           "name": "Confirm schedule or plan changes"
         }
       }
+    },
+    "king_care": {
+      "name": "King Care mattress",
+      "description": "Read or change the mattress's alarms, or read the tossing and turning it has stored. Keep the response private.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Choose one mattress."
+        },
+        "action": {
+          "name": "Action",
+          "description": "Use Set alarm to add an alarm."
+        },
+        "slot": {
+          "name": "Alarm number",
+          "description": "A number from Read alarms."
+        },
+        "enabled": {
+          "name": "Alarm enabled",
+          "description": "Whether the alarm is on."
+        },
+        "time": {
+          "name": "Time",
+          "description": "New local time, in steps of 10 minutes."
+        },
+        "weekdays": {
+          "name": "Repeat on",
+          "description": "New alarm days."
+        },
+        "date": {
+          "name": "First date",
+          "description": "First day of history to read. Leave empty for the oldest."
+        },
+        "end_date": {
+          "name": "Last date",
+          "description": "Last day of history to read. Leave empty for the newest."
+        },
+        "confirmed": {
+          "name": "Confirm change",
+          "description": "Required to change or delete an alarm. The mattress keeps no copy."
+        }
+      }
     }
   },
   "exceptions": {
@@ -24103,6 +24677,72 @@
     "ai_mattress_fields": {
       "message": "Check the settings for the selected AI MATTRESS action. Use whole minutes and the fields listed in Actions and Automations."
     },
+    "king_care_receiver": {
+      "message": "This Bluetooth device does not offer the King Care controls. Wake the mattress, close the app and check that you chose the right device."
+    },
+    "king_care_model": {
+      "message": "Choose the King Care mattress model in Reconfigure."
+    },
+    "king_care_busy": {
+      "message": "The mattress is busy. Wait for it to finish and try again."
+    },
+    "king_care_side": {
+      "message": "This control is not available for that side now. Turn “Control both sides together” on for both sides, or off for one side."
+    },
+    "king_care_zones": {
+      "message": "Set the shoulder, waist, hip and leg zones of this side to the same firmness first."
+    },
+    "king_care_already_flat": {
+      "message": "The head, back and legs of this side are already flat."
+    },
+    "king_care_firmness_changing": {
+      "message": "The mattress is still changing its firmness. Wait for it to finish and save again."
+    },
+    "king_care_nothing_saved": {
+      "message": "The mattress did not report a saved firmness. Save one first."
+    },
+    "king_care_resetting": {
+      "message": "The air cells are already resetting."
+    },
+    "king_care_alarm_list": {
+      "message": "The mattress did not send a complete alarm list. Try again."
+    },
+    "king_care_alarm_add": {
+      "message": "Set alarm adds a new alarm and needs a time. Use the King Care mattress action to change, turn off or delete an alarm."
+    },
+    "king_care_alarm_side": {
+      "message": "Choose the mattress side for this alarm: left, right or both."
+    },
+    "king_care_alarm_schedule": {
+      "message": "Choose at least one weekday and a time in steps of {step} minutes."
+    },
+    "king_care_alarm_overlap": {
+      "message": "This side already has an alarm at that time on one of those days."
+    },
+    "king_care_alarm_full": {
+      "message": "The mattress already has {slots} alarms. Delete one first."
+    },
+    "king_care_alarm_missing": {
+      "message": "The mattress has no alarm number {slot}. Read the alarms again."
+    },
+    "king_care_alarm_enabled": {
+      "message": "Turning an alarm on or off takes only the alarm number and whether it is enabled. Use the change action for its time and weekdays."
+    },
+    "king_care_alarm_nothing": {
+      "message": "Choose a new time, new weekdays or whether the alarm is on."
+    },
+    "king_care_history_empty": {
+      "message": "The mattress reports no stored sleep history."
+    },
+    "king_care_history_range": {
+      "message": "The mattress has history from {first} to {last}. Choose dates in that range."
+    },
+    "king_care_alarm_slot": {
+      "message": "Choose the alarm number from Read alarms."
+    },
+    "king_care_running": {
+      "message": "Stop the running massage, care program or lift before you switch between one side and both."
+    },
     "zleep_receiver": {
       "message": "This device does not have the Bluetooth connection the ZLEEP AI app uses."
     },
@@ -26772,6 +27412,15 @@
         "toggle_plan": "Toggle plan",
         "delete_plan": "Delete plan",
         "upload_curve": "Upload curve"
+      }
+    },
+    "king_care_action": {
+      "options": {
+        "alarms": "Read alarms",
+        "edit": "Change an alarm",
+        "toggle": "Turn an alarm on or off",
+        "delete": "Delete an alarm",
+        "history": "Read tossing and turning"
       }
     }
   }

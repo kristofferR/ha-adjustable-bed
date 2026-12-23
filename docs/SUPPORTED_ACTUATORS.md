@@ -107,7 +107,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Jordan's | [Jordan's](beds/okin-nframe.md#jordans-serenity) |
 | Kenko Light | [Kenko Light](beds/ativita.md#kenko-light) |
 | Kenko Patto Relax | [Kenko Patto Relax](beds/ativita.md#kenko-patto-relax) |
-| King Koil | [Keeson](beds/keeson.md), [King Koil (SUTA)](beds/suta.md#king-koil-suta), [KingKoil Smartlife](beds/smartlife.md) |
+| King Koil | [Keeson](beds/keeson.md), [King Koil (SUTA)](beds/suta.md#king-koil-suta), [King Care](beds/king-care.md), [KingKoil Smartlife](beds/smartlife.md) |
 | Kingtronic | [iFLEX Remote](beds/lowrider.md#iflex-remote) |
 | KONFURT | [Keeson](beds/keeson.md#konfurt) (select the app layout manually) |
 | Langjue | [Langjue](beds/langjue.md) |

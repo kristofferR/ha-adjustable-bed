@@ -1098,6 +1098,19 @@ iOBED has 42 command vectors on the same codec. Only the query for today's
 sleep is new. It is a mobile profile with its own pacing, a choice of
 service at run time instead of a fixed UUID and no history over Bluetooth.
 
+## King Care
+
+[King Care](../beds/king-care.md) sends the same bracketed text as
+[Smartlife](#kingkoil-smartlife). `codec/smartlife.py` reproduces 39 of its 58
+S5 and S7 commands: firmness, saving, relax, relief, self-diagnosis, alarms and
+history. The rest have no Smartlife encoder: the clock counts from Monday and adds
+seconds, and care, posture, flat and the saved-firmness reads are new. Some
+receivers also need the text inside an `FE 32` wrapper. `codec/king_care.py`
+imports the shared builders and adds those, with its own reply patterns. No
+existing codec has that wrapper. The routes, models and limits are in
+`profiles/king_care.py`. The Smartlife COW profile stays a separate app, although
+it registers some of the same names.
+
 ## Smart Air Bed
 
 [Smart Air Bed](../beds/smart-zone-bed.md#smart-air-bed) shares Smart Zone
