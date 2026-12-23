@@ -743,6 +743,38 @@ async def _recall(coordinator, monkeypatch, refused):
         await coordinator.async_shutdown()
 
 
+@pytest.mark.parametrize("lost", [False, True])
+async def test_a_holds_release_is_no_stop_for_a_position_its_key_never_ended(runtime, lost):
+    coordinator, client = runtime
+    writing, settle = asyncio.Event(), asyncio.Event()
+
+    async def write(_char, frame, *, response):
+        if frame == FRAMES["head_up"] and not settle.is_set():
+            writing.set()
+            await settle.wait()
+            if lost:
+                raise BleakError("refused")
+
+    client.write_gatt_char.side_effect = write
+    assert await coordinator.async_connect()
+    try:
+        await coordinator.async_execute_controller_command(lambda c: c.preset_flat())
+        before = len(written(client))
+        hold = asyncio.create_task(coordinator.async_execute_controller_command(
+            lambda c: c.hold_control("head_up", 1000)
+        ))
+        await writing.wait()
+        stop = coordinator.admit_stop_command()
+        settle.set()
+        await asyncio.gather(hold, stop, return_exceptions=True)
+        assert stop.exception() is None
+        tap = [FRAMES["head_up"], FRAMES["stop"]] if lost else []
+        assert written(client)[before:] == [FRAMES["head_up"], FRAMES["stop"], *tap]
+    finally:
+        settle.set()
+        await coordinator.async_shutdown()
+
+
 @pytest.mark.parametrize("native", [False, True])
 @pytest.mark.parametrize("refused", [False, True])
 async def test_only_a_submitted_recall_counts_as_running(runtime, monkeypatch, native, refused):

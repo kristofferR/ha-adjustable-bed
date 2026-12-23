@@ -385,6 +385,11 @@ class EasyRestController(PeriodicOkinUartController):
         return True
 
     @property
+    def sequential_stop_on_current_link(self) -> bool:
+        # A pair must not close the link under a Stop that still has a position to end.
+        return True
+
+    @property
     def execution(self) -> ExecutionCapabilities:
         if self._receiver == Receiver.CB37:
             return ExecutionCapabilities(hold="latched")
