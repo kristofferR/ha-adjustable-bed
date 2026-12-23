@@ -83,6 +83,11 @@ class _Run:
     stopped: bool = False
     error: HomeAssistantError | None = None
 
+    @property
+    def arrived(self) -> bool:
+        """Whether a reply shows that the start reached the unit."""
+        return self.acknowledged is not None or self.ended.is_set()
+
     def awaits_reply(self, now: float) -> bool:
         return self.acknowledged is None and (
             self.started is None or now - self.started < app.ACK_WINDOW_S
@@ -338,9 +343,12 @@ class SofasisController(BedController):
 
     async def _write(
         self, frame: bytes, cancel: asyncio.Event, *,
-        track: bool = True, on_submit: Callable[[], None] | None = None,
+        track: bool = True, on_submit: Callable[[], None] | None = None, run: _Run | None = None,
     ) -> None:
-        """Write one frame on the present link. One failed write is repeated once, as the apps do."""
+        """Write one frame on the present link. One failed write is repeated once, as the apps do.
+
+        A start that ``run`` shows arrived is not repeated: it would move the motor again.
+        """
         client = self.client
         if (char := self._characteristic(codec.COMMAND)) is None:
             raise BedNotConnectedError
@@ -354,9 +362,14 @@ class SofasisController(BedController):
                 )
                 return
             except (BleakError, TimeoutError) as err:
-                if last or is_ble_authentication_error(err) or self._link_lost.is_set():
+                if is_ble_authentication_error(err) or self._link_lost.is_set():
                     raise
-            await asyncio.sleep(app.RETRY_S)
+                if not last:
+                    await asyncio.sleep(app.RETRY_S)
+                if run is not None and run.arrived:
+                    return
+                if last:
+                    raise
 
     async def write_command(
         self,
@@ -405,7 +418,9 @@ class SofasisController(BedController):
             controller = self._coordinator.controller
             if controller is None:
                 raise BedNotConnectedError
-            await require_controller(controller, SofasisController)._stop_units((mac,), track=False)
+            replacement = require_controller(controller, SofasisController)
+            replacement._running.add(mac)
+            await replacement._stop_units((mac,), track=False)
         except (BleakError, OSError) as err:
             raise BedNotConnectedError("bed_stop_unconfirmed") from err
 
@@ -470,7 +485,7 @@ class SofasisController(BedController):
         async with self.releasing(release):
             await self._write(
                 codec.movement(next(self._numbers), direction, mac, run_ms), cancel,
-                on_submit=submitted,
+                on_submit=submitted, run=run,
             )
             if run.started is not None:
                 await self._wait(

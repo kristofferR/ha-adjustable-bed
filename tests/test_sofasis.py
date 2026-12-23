@@ -421,6 +421,42 @@ async def test_a_write_without_an_answer_is_repeated_once(home, monkeypatch):
     assert home.frames == [STOP]
 
 
+async def test_a_start_that_arrived_without_an_answer_is_not_repeated(home, monkeypatch):
+    monkeypatch.setattr(sofasis, "_WRITE_TIMEOUT", 0.02)
+    await home.setup()
+    home.furniture.motors[MAIN].travel_ms = 10
+    assert home.link is not None
+    write = home.link.write_gatt_char
+
+    async def silent(char, data, response):
+        await write(char, data, response)
+        await asyncio.Event().wait()
+
+    home.link.write_gatt_char = silent
+    await home.act("open")
+    assert home.frames == [FWD]
+    assert home.state(app.MAIN) == "open"
+
+
+async def test_a_stop_that_also_fails_on_the_new_link_is_sent_before_its_disconnect(hass, home):
+    await home.setup()
+    home.furniture.motors[MAIN].travel_ms = 60_000
+    home.furniture.runs_without_link = True
+    move = await home.start(home.act("open"), FWD)
+    home.refuse = lambda frame: "GATT error 133" if frame.get("act") == "STOP" else None
+    assert home.link is not None
+    home.link.drop()
+    with pytest.raises(HomeAssistantError):
+        await move
+    assert home.furniture.motors[MAIN].direction == "FWD"
+    home.refuse = lambda _frame: None
+    await hass.services.async_call(
+        "button", "press", {"entity_id": home.entity("button", "disconnect")}, blocking=True
+    )
+    assert home.frames == [FWD, LIST, STOP]
+    assert home.furniture.motors[MAIN].direction is None
+
+
 async def test_a_hold_that_reaches_the_end_still_gets_its_release(home):
     await home.setup()
     await home.runtime.async_execute_controller_command(lambda c: c.hold_control("main_open", MAX_MS))
