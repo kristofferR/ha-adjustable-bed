@@ -20932,7 +20932,7 @@
         },
         "sleeper": {
           "name": "Sleeper",
-          "description": "Side as seen from the foot of the bed."
+          "description": "Side as your app shows it. The Air-Pedic app views the bed from its foot."
         },
         "middle": {
           "name": "Middle firmness",

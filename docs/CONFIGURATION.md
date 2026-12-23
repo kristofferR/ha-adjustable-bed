@@ -770,7 +770,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | AdjustaMattress | [Choose the app, BLE model and product layout](beds/keeson.md#adjustamattress). Four models and seven layouts; the layout sets the controls. Each bed of a combined pair keeps its own. |
 | AHB MyBed | Add the [base](beds/keeson.md#ahb-mybed-base) and the [mattress pump](beds/ahb-mybed.md) as separate devices. A split king has two bases to combine. |
 | AI MATTRESS | Select the app and exact Bluetooth name. The live name and the [model table](beds/stareep.md#ai-mattress-models) determine the available controls. The scanner must pass through the raw advertisement. |
-| Air-Pedic Adjustable Air Bed | Select the [mattress or base receiver](beds/air-pedic.md). ANM detects the port count. For REV choose whether the base has lumbar controls. |
+| Air-Pedic, Instant Comfort 1.6 and Personal Comfort 1.6 | Select the [mattress or base receiver](beds/air-pedic.md) for your app. ANM detects the port count. For REV choose whether the base has lumbar controls, and for Instant Comfort 1.6 whether it has an adjustable pillow. |
 | Aireloom Adapt / React | Select the [mattress layout](beds/aireloom-adapt.md#choosing-a-profile) by width and sleeper arrangement. Use [Aireloom Remote](beds/okin-nframe.md#aireloom-remote) for a motorized base. |
 | AR Connect | Choose Adjustable bed or Headboard, then the bed's actual sections. Native beds require a bond on the active Bluetooth route; headboards have their own light/routine capability read. See [AR Connect setup](beds/linak.md#ar-connect). |
 | Ativitá | Choose the [Ativitá app](beds/ativita.md#ativitá) and Bluetooth address. The bed reports the available controls. |

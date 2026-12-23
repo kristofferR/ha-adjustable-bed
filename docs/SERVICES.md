@@ -979,10 +979,11 @@ points separately.
 <a id="air_pedic_firmness"></a>
 **`air_pedic_firmness`** sets one sleeper's firmness in one adjustment.
 Supply at least one zone. The mattress is read first to preserve an omitted zone.
+It also works with the air units of the Instant Comfort 1.6 and Personal Comfort 1.6 apps.
 
 | Field | Name | Meaning |
 |-------|------|---------|
-| `sleeper` | Sleeper | `left` or `right` viewed from the foot of the bed. |
+| `sleeper` | Sleeper | `left` or `right` as the app shows it. Air-Pedic views the bed from its foot. |
 | `middle` | Middle firmness | A whole number from 10 to 50 for ANM or 10 to 99 for RAS. |
 | `head_foot` | Head and foot firmness | The same range, applied to both ends. Omit on two-port ANM. |
 
