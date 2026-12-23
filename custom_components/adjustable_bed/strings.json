@@ -6474,6 +6474,36 @@
       "easyctrl_seat_4_down": {
         "name": "Seat 4 down"
       },
+      "relax_remote_back_middle_feet_up": {
+        "name": "Back, middle and feet up"
+      },
+      "relax_remote_back_middle_feet_down": {
+        "name": "Back, middle and feet down"
+      },
+      "relax_remote_head_back_middle_up": {
+        "name": "Head, back and middle up"
+      },
+      "relax_remote_head_back_middle_down": {
+        "name": "Head, back and middle down"
+      },
+      "relax_remote_head_back_feet_up": {
+        "name": "Head, back and feet up"
+      },
+      "relax_remote_head_back_feet_down": {
+        "name": "Head, back and feet down"
+      },
+      "relax_remote_back_feet_up": {
+        "name": "Back and feet up"
+      },
+      "relax_remote_back_feet_down": {
+        "name": "Back and feet down"
+      },
+      "relax_remote_back_middle_up": {
+        "name": "Back and middle up"
+      },
+      "relax_remote_back_middle_down": {
+        "name": "Back and middle down"
+      },
       "easyctrl_save_light": {
         "name": "Save light settings"
       },
@@ -7300,6 +7330,21 @@
       },
       "easyctrl_seat_4": {
         "name": "Seat 4"
+      },
+      "relax_remote_back_middle_feet": {
+        "name": "Back, middle and feet"
+      },
+      "relax_remote_head_back_middle": {
+        "name": "Head, back and middle"
+      },
+      "relax_remote_head_back_feet": {
+        "name": "Head, back and feet"
+      },
+      "relax_remote_back_feet": {
+        "name": "Back and feet"
+      },
+      "relax_remote_back_middle": {
+        "name": "Back and middle"
       },
       "langjue_foot": {
         "name": "Foot"
@@ -12591,6 +12636,12 @@
       "easyctrl_foot_power": {
         "name": "Foot massage strength"
       },
+      "relax_remote_massage_strength": {
+        "name": "Massage strength"
+      },
+      "relax_remote_light_time": {
+        "name": "Light time"
+      },
       "easyctrl_sleep_minutes": {
         "name": "Sleep countdown"
       },
@@ -14524,6 +14575,23 @@
           "mode_1": "Mode 1",
           "mode_2": "Mode 2",
           "mode_3": "Mode 3"
+        }
+      },
+      "relax_remote_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "off": "Off",
+          "mode_1": "Mode 1",
+          "mode_2": "Mode 2",
+          "mode_3": "Mode 3"
+        }
+      },
+      "relax_remote_heat": {
+        "name": "Heat level",
+        "state": {
+          "off": "Off",
+          "level_1": "Level 1",
+          "level_2": "Level 2"
         }
       },
       "easyctrl_swing_timer": {
@@ -19199,6 +19267,32 @@
         }
       }
     },
+    "rmt_relax_password": {
+      "name": "RMT-Relax storage bed password",
+      "description": "Enter or change the password of an RMT-Relax storage bed (model 16). The action fails when the bed refuses it.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The storage bed."
+        },
+        "password": {
+          "name": "Password",
+          "description": "Six digits. Leave it empty for a bed without a password."
+        },
+        "change": {
+          "name": "Change password",
+          "description": "Save this as the bed's new password. Do this within five minutes after turning on the bed's power."
+        },
+        "password_confirmation": {
+          "name": "Confirm new password",
+          "description": "Enter the same password again when you change it."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which bed of a combined pair to use."
+        }
+      }
+    },
     "okimiki": {
       "name": "Okimiki: settings",
       "description": "Press or save a control, set the light, or read and set the alarms of the selected Okimiki product. Set the clock with Set bed clock.",
@@ -23681,6 +23775,36 @@
     },
     "easyctrl_alarm_repeat": {
       "message": "Choose at least one repeat day for the EasyCtrl wake alarm."
+    },
+    "relax_remote_gatt": {
+      "message": "This Bluetooth device lacks the control channels this app needs. Check the device and app selection."
+    },
+    "relax_remote_control": {
+      "message": "Choose a control, value and duration this model supports."
+    },
+    "relax_remote_model": {
+      "message": "Choose the model in Reconfigure before connecting."
+    },
+    "relax_remote_clock_repeat": {
+      "message": "Choose at least one weekday for this alarm."
+    },
+    "relax_remote_sleep_clock": {
+      "message": "Alarm 2 is the sleep clock. It takes a time and weekdays, but no wake action or massage."
+    },
+    "relax_remote_password_format": {
+      "message": "The password must be six digits, or empty."
+    },
+    "relax_remote_password_confirmation": {
+      "message": "Enter the same password twice to change it."
+    },
+    "relax_remote_password_no_answer": {
+      "message": "The storage bed did not answer the password. Try again."
+    },
+    "relax_remote_password_refused": {
+      "message": "The storage bed refused the password."
+    },
+    "relax_remote_password_timeout": {
+      "message": "The storage bed did not change its password. Turn its power off and on, then try again within five minutes."
     },
     "mpe_adaptive_checksum": {
       "message": "The mattress protocol cannot encode these settings. Choose a different firmness level or time."

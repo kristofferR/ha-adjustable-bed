@@ -80,6 +80,7 @@ from .const import (
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CASPER_SLEEP_MM,
     BED_TYPE_CASPER_SLEEP_SXB,
+    BED_TYPE_CHEERS_RELAX,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHEERS_Z_SERIES,
@@ -126,6 +127,7 @@ from .const import (
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
     BED_TYPE_GARDAFLEX,
+    BED_TYPE_GERBRSI,
     BED_TYPE_GHOSTBED,
     BED_TYPE_GLAMOUR_SMART_BED,
     BED_TYPE_GLIDEAWAY_MOTION,
@@ -265,6 +267,7 @@ from .const import (
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
+    BED_TYPE_RMT_RELAX,
     BED_TYPE_ROEWA_LEGACY,
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_RONDURE,
@@ -503,7 +506,15 @@ from .discovery_hints import (
 from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
 from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, PURELY_SLEEP_NAME_HINT, TOPCARE_NAME_HINT
-from .profiles import aeroflex_bed, ahb_mybed, cheers_z_series, pmt, reverie_remote, swiss_sense
+from .profiles import (
+    aeroflex_bed,
+    ahb_mybed,
+    cheers_z_series,
+    pmt,
+    relax_remote,
+    reverie_remote,
+    swiss_sense,
+)
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.ai_bed import ADAPTIVE_MODELS as AI_BED_ADAPTIVE_MODELS
@@ -873,6 +884,9 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "relax_motion": "Relax Motion app",
     "easyctrl": "EasyCtrl app",
     "cheerssleep": "CheersSleep app",
+    BED_TYPE_RMT_RELAX: "RMT-Relax app",
+    BED_TYPE_CHEERS_RELAX: "CHEERS Z series, BG200 and BH200 models (芝华仕智能床-Z系) app",
+    BED_TYPE_GERBRSI: "GERBRSI (博蕊斯) app",
     "agingplace": "Aging in Place / Dawn House app",
     "ergo_wellness": "Ergo Wellness app",
     "smart_sleep": "OKIN Smart Sleep app",
@@ -1473,6 +1487,9 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         "myisense",
         BED_TYPE_HASTENS,
         BED_TYPE_ZINUS,
+        BED_TYPE_RMT_RELAX,
+        BED_TYPE_CHEERS_RELAX,
+        BED_TYPE_GERBRSI,
         BED_TYPE_DAUPHIN,
         BED_TYPE_RICHMAT_THOMAS,
         BED_TYPE_POSH_LAVISH,
@@ -2045,6 +2062,18 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
         result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "relax_motion"]))
         result.signals.append("service:relax_motion_app_candidate")
         result.confidence = min(result.confidence, 0.5)
+    if first.service(BED_TYPE_GERBRSI) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        # Several apps give the same company ID different models, so ask which one.
+        company = relax_remote.advertised(service_info.manufacturer_data)
+        if company in relax_remote.NOT_BEDS:
+            return DetectionResult(None, 0.0, ["excluded:gerbrsi_curtain_or_airer"])
+        apps = [app for app, models in relax_remote.MODELS.items() if company in models]
+        if apps:
+            result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), *apps]))
+            result.signals.append("manufacturer:relax_remote_app_candidate")
+            result.confidence = min(result.confidence, 0.5)
     if "app_hint:axis" in result.signals:
         # These names also fit Sleep Assist Pro P2 and generic KSBT.
         # Keep the receiver candidates but require a choice on a new entry.

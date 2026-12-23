@@ -502,6 +502,9 @@ BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
 BED_TYPE_CHEERS_SMART_BUTLER: Final = "cheers_smart_butler"
 BED_TYPE_CHEERS_Z_SERIES: Final = "cheers_z_series"
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
+BED_TYPE_RMT_RELAX: Final = "rmt_relax"
+BED_TYPE_CHEERS_RELAX: Final = "cheers_relax"
+BED_TYPE_GERBRSI: Final = "gerbrsi"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_AXIS: Final = "axis"
 BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
@@ -854,6 +857,9 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_GMCONTROL,
         BED_TYPE_MYISENSE,
         BED_TYPE_ZINUS,
+        BED_TYPE_RMT_RELAX,
+        BED_TYPE_CHEERS_RELAX,
+        BED_TYPE_GERBRSI,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_LUNA,
         BED_TYPE_HEKA,
@@ -1229,6 +1235,9 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_Z_SERIES,
     BED_TYPE_CHEERSSLEEP,
+    BED_TYPE_RMT_RELAX,
+    BED_TYPE_CHEERS_RELAX,
+    BED_TYPE_GERBRSI,
     BED_TYPE_AGINGPLACE,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_SMART_SLEEP,

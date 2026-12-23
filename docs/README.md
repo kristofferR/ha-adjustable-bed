@@ -51,7 +51,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Casper Base](beds/casper-base.md) | The Casper Base app, sleep sensors and remote finder | |
 | [CHEERS Smart Bed](beds/cheers-smart-bed.md) | CHEERS Smart Bed and 5-Star Mattress storage beds | Shared |
 | [CHEERS Smart Butler](beds/cheers-smart-butler.md) | Adjustable mattress and numbered motor receivers | |
-| [CheersSleep / EasyCtrl](beds/cheerssleep.md) | CheersSleep and EasyCtrl apps on the P1 carrier | |
+| [CheersSleep / EasyCtrl](beds/cheerssleep.md) | CheersSleep, EasyCtrl, RMT-Relax, CHEERS Z series (BG200 and BH200) and GERBRSI apps on the P1 carrier | |
 | [DAUPHIN SMART CONTROL](beds/dauphin.md) | FJORA, FJORA CONFORT, FJORA SIGNATURE, FJORA DUO | |
 | [Emons Motion Bed](beds/emons.md) | Emons Motion Bed app for M0, M1 and M2 E-motion mattresses | |
 | [ErgoBQ BED](beds/ergobq.md) | The ErgoBQ direct electric-bed route | |

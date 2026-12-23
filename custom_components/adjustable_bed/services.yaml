@@ -2511,6 +2511,32 @@ octo_enroll_pin:
           options: [both, left, right]
           translation_key: side
 
+rmt_relax_password:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    password:
+      required: true
+      selector:
+        text:
+          type: password
+    change:
+      default: false
+      selector:
+        boolean:
+    password_confirmation:
+      selector:
+        text:
+          type: password
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+
 octo_reset_defaults:
   fields:
     device_id:
