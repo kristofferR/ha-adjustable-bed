@@ -8295,10 +8295,10 @@ feedback. Timer indicators show 10, 20 or 30 minutes, rather than setting them.
 | B | head down | `E5 FE 16 02 00 00 00 04` | held, 80 ms |
 | B | feet up | `E5 FE 16 04 00 00 00 02` | held, 80 ms |
 | B | feet down | `E5 FE 16 08 00 00 00 FE` | held, 80 ms |
-| B | tilt up | `E5 FE 16 20 00 00 00 E6` | held, 80 ms |
-| B | tilt down | `E5 FE 16 10 00 00 00 F6` | held, 80 ms |
-| B | lumbar up | `E5 FE 16 80 00 00 00 86` | held, 80 ms |
-| B | lumbar down | `E5 FE 16 40 00 00 00 C6` | held, 80 ms |
+| B | tilt up | `E5 FE 16 10 00 00 00 F6` | held, 80 ms |
+| B | tilt down | `E5 FE 16 20 00 00 00 E6` | held, 80 ms |
+| B | lumbar up | `E5 FE 16 40 00 00 00 C6` | held, 80 ms |
+| B | lumbar down | `E5 FE 16 80 00 00 00 86` | held, 80 ms |
 | B | flat | `E5 FE 16 00 00 00 08 FE` | once |
 | B | zero_g | `E5 FE 16 00 10 00 00 F6` | once |
 | B | Position 1 | `E5 FE 16 00 20 00 00 E6` | once |

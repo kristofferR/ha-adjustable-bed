@@ -13,6 +13,7 @@ Reverie Nightstand uses direct writes to specific characteristics:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -1169,24 +1170,15 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             else:
                 await self.move_lumbar_stop()
 
-        try:
+        async with self.releasing(release):
             if stk_side is not None and stk_side != 1:
                 self._active_stk_motion_side = stk_side
                 await self._write_stk_command(0x01 if is_up else 0x03, side=stk_side)
             else:
                 await start()
-            await asyncio.sleep(duration_ms / 1000)
-        except BaseException as operation_error:
-            try:
-                await release()
-            except BaseException as release_error:
-                raise BaseExceptionGroup(
-                    "Reverie Nightstand hold and release both failed",
-                    [operation_error, release_error],
-                ) from operation_error
-            raise
-        else:
-            await release()
+            # STOP or a replacement ends the wait, so a failed release still raises.
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._coordinator.cancel_command.wait(), duration_ms / 1000)
 
     # Preset methods
     async def preset_flat(self) -> None:

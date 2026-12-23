@@ -1536,8 +1536,8 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "e6fe16020000000003",
             "e6fe16040000000001",
             "e6fe160800000000fd",
-            "e6fe161000000000f5",
-            "e6fe162000000000e5",
+            "e6fe164000000000c5",
+            "e6fe16800000000085",
         }
     ),
     # Scott Living 1.0.2 (25), all 26 builder cases, including uncalled values.

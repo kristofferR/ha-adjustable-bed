@@ -35,7 +35,7 @@ class _MotionWindowEnded(Exception):
 
 
 def select_fixed_link(
-    client: BleakClient, profile: RichmatProfile, *, error_key: str, invert_encoding: bool = False
+    client: BleakClient, profile: RichmatProfile, *, error_key: str
 ) -> _Link:
     """Identify the same supported service and TX in setup and at runtime."""
     routes = {
@@ -60,7 +60,7 @@ def select_fixed_link(
     if len(writes) != 1:
         raise failed(error_key)
     notify = next((char for char in service.characteristics if "notify" in char.properties), None)
-    return _Link(client, writes[0], notify, route.single != invert_encoding)
+    return _Link(client, writes[0], notify, route.single)
 
 
 class FixedRichmatAppController(RichmatProfileController):
@@ -77,13 +77,11 @@ class FixedRichmatAppController(RichmatProfileController):
         initialization: tuple[tuple[str, int], ...],
         *,
         gatt_error_key: str,
-        invert_encoding: bool = False,
         immediate_timed_pulse: bool = True,
     ) -> None:
         super().__init__(coordinator, profile, char_uuid="")
         self._initialization = initialization
         self._gatt_error_key = gatt_error_key
-        self._invert_encoding = invert_encoding
         self._immediate_timed_pulse = immediate_timed_pulse
         self._link: _Link | None = None
         self._notifying = False
@@ -127,7 +125,6 @@ class FixedRichmatAppController(RichmatProfileController):
             client,
             self.profile,
             error_key=self._gatt_error_key,
-            invert_encoding=self._invert_encoding,
         )
         await session.async_start_notify()
         cancel = asyncio.Event()

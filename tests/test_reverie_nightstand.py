@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from bleak.exc import BleakError
@@ -351,8 +351,7 @@ class TestReverieNightstandMovement:
         await coordinator.async_connect()
         mock_client = coordinator._client
 
-        with patch("custom_components.adjustable_bed.beds.reverie.nightstand.asyncio.sleep"):
-            await coordinator.controller.hold_control("back_up", 250)
+        await coordinator.controller.hold_control("back_up", 100)
 
         calls = mock_client.write_gatt_char.call_args_list
         assert [call.args[1] for call in calls] == [b"\x01", b"\x00"]
@@ -360,6 +359,67 @@ class TestReverieNightstandMovement:
             REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID,
             REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID,
         ]
+
+    @pytest.mark.parametrize(
+        ("model", "side", "control", "press", "release"),
+        [
+            (
+                "R510L", None, "legs_up",
+                (REVERIE_NIGHTSTAND_LINEAR_FOOT_UUID, b"\x01"),
+                (REVERIE_NIGHTSTAND_LINEAR_FOOT_UUID, b"\x00"),
+            ),
+            (
+                "STK", "1", "back_up",
+                (REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID, b"\x01"),
+                (REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID, b"\x00"),
+            ),
+            (
+                "STK", "2", "back_down",
+                (REVERIE_STK_SIDE_NO_DATA_UUID, b"\x02\x03"),
+                (REVERIE_STK_SIDE_NO_DATA_UUID, b"\x02\xff"),
+            ),
+        ],
+    )
+    async def test_cancel_event_alone_ends_a_hold_on_its_axis_and_side(
+        self,
+        hass: HomeAssistant,
+        mock_reverie_nightstand_config_entry,
+        mock_coordinator_connected,
+        model,
+        side,
+        control,
+        press,
+        release,
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_reverie_nightstand_config_entry)
+        await coordinator.async_connect()
+        controller = ReverieNightstandController(coordinator, model=model)
+        if side is not None:
+            controller._set_stk_side(side)
+        pressed = asyncio.Event()
+        writes = []
+
+        async def write(characteristic, payload, **_kwargs):
+            writes.append((characteristic, payload))
+            pressed.set()
+
+        coordinator._client.write_gatt_char.side_effect = write
+        hold = asyncio.create_task(controller.hold_control(control, 60_000))
+        try:
+            async with asyncio.timeout(2):
+                await pressed.wait()
+            if side is not None:
+                controller._set_stk_side("2" if side == "1" else "1")
+            coordinator.cancel_command.set()
+            # A timeout here must not cancel the hold itself.
+            await asyncio.wait({hold}, timeout=1)
+            assert hold.done()
+            await hold
+            assert writes == [press, release]
+        finally:
+            hold.cancel()
+            await asyncio.gather(hold, return_exceptions=True)
+            await coordinator.async_shutdown()
 
     async def test_stk_side_drift_releases_the_captured_p1_route(
         self,

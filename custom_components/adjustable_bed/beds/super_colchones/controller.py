@@ -231,13 +231,12 @@ class SuperColchonesController(ProfileExecution[SuperColchonesProfile], BedContr
             raise failed("super_colchones_session")
         write = notify = None
         raw = False
-        routes = {codec.TRANSPORTS[key].service_uuid.lower(): (key, codec.TRANSPORTS[key]) for key in ROUTES}
+        routes = {codec.TRANSPORTS[key].service_uuid.lower(): codec.TRANSPORTS[key] for key in ROUTES}
         for service in client.services:
-            match = routes.get(service.uuid.lower())
-            if match is None:
+            route = routes.get(service.uuid.lower())
+            if route is None:
                 continue
-            key, route = match
-            raw = key != "n1"
+            raw = route.single
             if write is None:
                 write = next((c for c in service.characteristics if c.uuid.lower() == route.write_uuid.lower() and "write" in c.properties), None)
             if notify is None:

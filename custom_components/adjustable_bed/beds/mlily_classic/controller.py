@@ -35,6 +35,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+from ..richmat.fans import FanRemote, fan_remote
 from ..richmat_classic import protocol, rise
 from ..richmat_classic.transport import Transport
 from .receive import SettingsReplies
@@ -79,6 +80,10 @@ class MlilyClassicController(BedController):
         self._side = next(iter(self._p1_choices))
         self._preset_gesture = "release"
         self._auxiliary = 0
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.faceplate)
 
     @property
     def _p1_choices(self) -> Mapping[str, int]:

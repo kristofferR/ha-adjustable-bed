@@ -6,7 +6,7 @@ import asyncio
 import socket
 from collections.abc import Callable, Mapping
 from types import SimpleNamespace
-from typing import Protocol, cast
+from typing import Any, Protocol, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -1090,12 +1090,17 @@ async def test_local_hold_release_stays_with_captured_peer_after_primary_drift(
     await _send_peer_write(bus, backup_path, b"\x01\x00" + bytes(4))
     assert _recv(backup_socket) == b"\x02\x00" + bytes(4) + _PASSWORD
 
-    release_sleep = asyncio.Event()
-    sleep_started = asyncio.Event()
+    end_hold = asyncio.Event()
+    hold_started = asyncio.Event()
+    original_wait_for = asyncio.wait_for
 
-    async def wait_for_release(_delay: float) -> None:
-        sleep_started.set()
-        await release_sleep.wait()
+    async def hold_clock(waiter: Any, timeout: float) -> Any:
+        if timeout != 0.1:
+            return await original_wait_for(waiter, timeout)
+        waiter.close()
+        hold_started.set()
+        await end_hold.wait()
+        raise TimeoutError
 
     def expected_frame(command: bytes) -> bytes:
         return encrypt_user_frame(
@@ -1110,7 +1115,7 @@ async def test_local_hold_release_stays_with_captured_peer_after_primary_drift(
         )
 
     with monkeypatch.context() as temporary_patch:
-        temporary_patch.setattr(asyncio, "sleep", wait_for_release)
+        temporary_patch.setattr(asyncio, "wait_for", hold_clock)
 
         async def hold(selected: object) -> None:
             assert selected is controller
@@ -1123,7 +1128,7 @@ async def test_local_hold_release_stays_with_captured_peer_after_primary_drift(
                 read_positions_after_operation=False,
             )
         )
-        await asyncio.wait_for(sleep_started.wait(), timeout=1)
+        await asyncio.wait_for(hold_started.wait(), timeout=1)
         press = expected_frame(dashboard_payload(1, 0xFF))
         assert _recv(primary_socket) == press
 
@@ -1131,7 +1136,7 @@ async def test_local_hold_release_stays_with_captured_peer_after_primary_drift(
         assert _recv(backup_socket) == b"\x01\x20"
         assert runtime.primary_mac == backup_address
 
-        release_sleep.set()
+        end_hold.set()
         await hold_task
 
     release = expected_frame(dashboard_payload(3, 0))

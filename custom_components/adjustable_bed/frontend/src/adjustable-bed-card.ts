@@ -1821,9 +1821,16 @@ export class AdjustableBedCard extends LitElement {
   private _climate(bed: BedEntities): typeof nothing | TemplateResult {
     const items = climateEntities(bed);
     if (items.length === 0) return nothing;
+    // A fan or cooling key is pressed, not looked at.
+    const buttons = items.filter((id) => id.startsWith("button."));
     return html`
       ${this._heading("section.climate")}
-      ${items.map((id) => this._moreInfoRow(id))}
+      ${buttons.length
+        ? html`<div class="tiles">
+            ${buttons.map((id) => this._actionTile(id, bed.stop))}
+          </div>`
+        : nothing}
+      ${items.filter((id) => !buttons.includes(id)).map((id) => this._moreInfoRow(id))}
     `;
   }
 

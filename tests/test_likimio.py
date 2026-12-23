@@ -18,7 +18,7 @@ from custom_components.adjustable_bed.beds.dreamsense.likimio import (
     LikimioController,
     LikimioReceive,
 )
-from custom_components.adjustable_bed.beds.dreamsense.transport import LIKIMIO_ROUTES
+from custom_components.adjustable_bed.beds.dreamsense.transport import ROUTES
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
@@ -131,7 +131,7 @@ def notify_reply(c, hex_string):
 
 
 def test_gatt_selection_uses_the_six_frozen_routes():
-    assert set(LIKIMIO_ROUTES) == {tuple(route) for route in GATT}
+    assert set(ROUTES) == {tuple(route) for route in GATT}
 
 
 @pytest.mark.parametrize("layout", range(6))

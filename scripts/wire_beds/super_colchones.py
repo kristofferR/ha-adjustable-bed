@@ -151,7 +151,7 @@ def build(route: Route) -> Recipe | None:
         if service not in _WRITERS:
             continue
         # The first two roles survive later services. Only framing changes.
-        framed = service == _NORDIC
+        framed = service != _NORDIC
         for char in chars:
             if tx is None and char == _WRITERS[service] and "write" in props.get(char, ()):
                 tx = char

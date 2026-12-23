@@ -327,26 +327,24 @@ async def test_qrrm_offers_every_hj001_preset_recall_and_save():
         await controller.stop_keepalive()
 
 
-async def test_limos_stock_app_has_its_own_trailer_and_save_gesture(monkeypatch):
+async def test_limos_frames_and_save_gesture(monkeypatch):
+    # The last byte sums DD and the eight encrypted bytes, as in the AI Bed app.
     expected = {
-        "head_up": "dd86655c88f60bb7347a",
-        "foot_up": "dd78a1aa601f8258189a",
-        "head_down": "dda4c8643981475fab7c",
-        "foot_down": "dde7738f1bacf3b3a09c",
-        "both_up": "dd1f05263a25cab1ecf6",
-        "both_down": "dd286dd2e942a64daaf8",
-        "sleep_recall": "dddba60a8fb9dd02b158",
-        "deep_program": "dd568df00f9cf143085a",
-        "deep_recall": "dd49f740ef79427f975c",
-        "leisure_recall": "dd4ac24a6b81229fec5e",
+        "head_up": "dd86655c88f60bb73498",
+        "foot_up": "dd78a1aa601f82581811",
+        "head_down": "dda4c8643981475fabb8",
+        "foot_down": "dde7738f1bacf3b3a0d3",
+        "both_up": "dd1f05263a25cab1eced",
+        "both_down": "dd286dd2e942a64daa0c",
+        "sleep_recall": "dddba60a8fb9dd02b140",
+        "deep_program": "dd568df00f9cf1430897",
+        "deep_recall": "dd49f740ef79427f971d",
+        "leisure_recall": "dd4ac24a6b81229feccc",
     }
     client, _ = receiver(name="limos", model="limos")
     _, controller = await live_controller(client, "limos", "limos")
     assert {key: controller.profile.encode(action).hex()
             for key, action in controller.profile.actions.items()} == expected
-    for key in expected:
-        ai_bed_profile = PROFILES["limos"]
-        assert ai_bed_profile.encode(ai_bed_profile.actions[key]).hex() != expected[key]
     try:
         with virtual_clock() as clock:
             monkeypatch.setattr(bed, "monotonic", clock.time)

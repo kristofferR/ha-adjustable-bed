@@ -2476,7 +2476,7 @@ TIMOTION_AHF_NAME_PATTERNS: Final = ("ahf",)
 LIMOSS_NAME_PATTERNS: Final = ("limoss", "stawett")
 # Sleepy's Elite BOX24 protocol UUIDs (OKIN 64-bit service)
 SLEEPYS_BOX24_SERVICE_UUID: Final = "62741523-52f9-8864-b1ab-3b3a8d65950b"
-SLEEPYS_BOX24_WRITE_CHAR_UUID: Final = "62741625-52f9-8864-b1ab-3b3a8d65950b"
+SLEEPYS_BOX24_WRITE_CHAR_UUID: Final = "62741525-52f9-8864-b1ab-3b3a8d65950b"
 
 # Jensen specific UUIDs (JMC400 / LinON Entry)
 # Protocol reverse-engineered from com.hilding.jbg_ble APK

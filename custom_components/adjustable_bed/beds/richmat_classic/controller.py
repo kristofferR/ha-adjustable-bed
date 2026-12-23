@@ -48,6 +48,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
+from ..richmat.fans import FanRemote, fan_remote
 from ..richmat.labels import remote_music_name, resource_label
 from . import rise
 from .caller import RETAIN, Selection, effective_status, nordic_label, transition
@@ -171,6 +172,10 @@ class RichmatClassicController(BedController):
         self._pending_alarm: str | None = None
         self._unit_switch = False
         self._lamp_seconds: int | None = None
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.layout)
 
     @property
     def control_characteristic_uuid(self) -> str:

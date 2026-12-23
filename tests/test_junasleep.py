@@ -167,10 +167,10 @@ async def test_native_entities_every_outgoing_vector(
                 control = {
                     "foot_up": "feet_up",
                     "foot_down": "feet_down",
-                    "neck_in": "tilt_up",
-                    "neck_out": "tilt_down",
-                    "lumbar_in": "lumbar_up",
-                    "lumbar_out": "lumbar_down",
+                    "neck_out": "tilt_up",
+                    "neck_in": "tilt_down",
+                    "lumbar_out": "lumbar_up",
+                    "lumbar_in": "lumbar_down",
                 }.get(action, action)
                 await hass.services.async_call(
                     const.DOMAIN,

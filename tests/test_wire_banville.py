@@ -125,8 +125,8 @@ def _movement(traffic: Traffic, p2: bool, model: str) -> None:
             "both_heads": 5,
             "right_tilt": 16,
             "left_tilt": 64,
-            "feet": 0x50,
-            "both_tilts": 0x100 if p2 else 0x40000000,
+            "feet": 0x100 if p2 else 0x40000000,
+            "both_tilts": 0x50,
         }
     for axis, up in axes.items():
         assert traffic[f"hold_{axis}_up"] == hold(key(up), 1000)
@@ -172,10 +172,10 @@ def _accessories(traffic: Traffic, p2: bool, model: str) -> None:
         assert traffic["lights_on"] == [(0, _LIGHT), (7, on), (14, _LIGHT)]
         assert traffic["underbed_lights_off"] == [(0, _LIGHT)]
     for name, word, step in (
-        ("timer", "05020000020000", "02"),
-        ("pattern", "05021000000000", "01"),
-        ("foot", "05020000040000", "03"),
-        ("head", "05020000080000", "00"),
+        ("timer", "05020000020000", "4a"),
+        ("pattern", "05021000000000", "42"),
+        ("foot", "05020000040000", "56"),
+        ("head", "05020000080000", "4f"),
     ):
         command = f"button:banville_massage_{name}"
         if model not in ("3", "4"):
@@ -185,7 +185,7 @@ def _accessories(traffic: Traffic, p2: bool, model: str) -> None:
         else:
             assert traffic[command] == [(0, word), (207, "00b0")]
     if p2 and model == "4":
-        assert traffic["massage:timer30"] == [(0, _MASSAGE), (7, "aa000002010103"), (214, _MASSAGE)]
+        assert traffic["massage:timer30"] == [(0, _MASSAGE), (7, "aa00000201014b"), (214, _MASSAGE)]
         assert traffic["massage:timer_off"] == [
             (0, _MASSAGE),
             (7, "aa000002010141"),
@@ -228,7 +228,7 @@ def _reports(trace: wire_contract.Timeline, p2: bool, model: str, lost: int) -> 
                 assert state["banville_alarm_enabled"] is True
                 if op.command == "alarm:enable":
                     assert frame == (
-                        "2a000003810001ff0616110101" if p2 else "a50c0000ff062a05000100"
+                        "2a000003810001ff0601161101" if p2 else "a50c0000ff05062a000100"
                     )
         elif q == _LIGHT:
             assert frame[:14] == "2a0000048106ff"

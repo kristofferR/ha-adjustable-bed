@@ -38,9 +38,7 @@ PRESETS: Final = {
 OKIN_MASSAGE: Final = {
     "toggle": 0x100, "timer": 0x200, "foot": 0x400, "head": 0x800, "mode": 0x10000000,
 }
-XIAOBAO_MASSAGE: Final = {
-    "on": 0x40, "off": 0x41, "timer": 1, "mode": 1, "head": 0, "foot": 0,
-}
+XIAOBAO_MASSAGE: Final = {"on": 0x40, "off": 0x41}
 XIAOBAO_SPLIT_MASSAGE_CYCLES: Final = {"intensity": 1, "timer": 2, "mode": 3}
 SAVE_SELECTORS: Final = {
     "zero_g": 0x21, "reading": 0x22, "tv": 0x23, "anti_snore": 0x24,
@@ -83,13 +81,20 @@ class HarlequinProfile:
     def stretch(self, side: int = 1) -> bytes:
         return xiaobao.stretch(side if self.split else 0) if self.sleep else self.position(0x80000000, side)
 
-    def massage(self, action: str, side: int = 1) -> bytes:
+    @property
+    def massage_needs_levels(self) -> bool:
+        """This receiver takes a new level, where the others take a key that steps it."""
+        return self.sleep and not self.split
+
+    def massage(
+        self, action: str, side: int = 1, levels: xiaobao.MassageLevels = xiaobao.MASSAGE_OFF,
+    ) -> bytes:
+        if self.sleep and action in XIAOBAO_MASSAGE:
+            return xiaobao.massage(XIAOBAO_MASSAGE[action], side if self.split else 0)
+        if self.massage_needs_levels:
+            return xiaobao.massage_step(action, levels)
         if self.split_sleep:
-            if action in ("on", "off"):
-                return xiaobao.massage(XIAOBAO_MASSAGE[action], side)
             return xiaobao.split_massage_cycle(side, XIAOBAO_SPLIT_MASSAGE_CYCLES[action])
-        if self.sleep:
-            return xiaobao.massage(XIAOBAO_MASSAGE[action])
         if self.split and action in ("head", "foot"):
             side = 1 if action == "head" else 2
         return self.position(OKIN_MASSAGE[action], side)

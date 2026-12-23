@@ -144,7 +144,7 @@ async def test_a_gm_control_save_that_sends_nothing_yet_is_unavailable(coordinat
         s for s in controller.controller_button_specs if s.name == "Save Memory position 1"
     )
     arm = next(
-        s for s in controller.controller_button_specs if s.name == "Foot up and head down"
+        s for s in controller.controller_button_specs if s.name == "Press and hold"
     )
     with virtual_clock():
         assert not controller.controller_button_available(save.key)

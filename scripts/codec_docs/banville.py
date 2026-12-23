@@ -75,7 +75,7 @@ def commands() -> str:
             *(
                 (f"Massage {action} (example with index 1)",
                  _hex(wire.massage("p1", action)), _hex(wire.massage("p2", action, 1)))
-                for action in wire.MASSAGE_KEYS
+                for action in ("timer", "pattern", "foot", "head")
             ),
             ("Close massage timer after index 3", "—", _hex(wire.massage("p2", "timer", 3))),
             ("Query massage", _hex(wire.check_massage("p1")), _hex(wire.check_massage("p2"))),

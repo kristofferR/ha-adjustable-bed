@@ -201,9 +201,10 @@ SEAT_3: Final = KaidiCommandProfile(
     memory_save={1: 0x35, 2: 0x36, 3: 0x37, 4: 0x38},
     memory_recall={1: 0x39, 2: 0x3A, 3: 0x3B, 4: 0x3C},
     # Seat 3 has limited extended commands
-    waist_up=0x19,  # SEAT_3_WAIST_UP = 25
-    waist_down=0x1A,  # SEAT_3_WAIST_DOWN = 26
-    waist_stop=0x1B,  # SEAT_3_WAIST_STOP = 27
+    # 25 to 27 are SEAT_1_2_ALL_* in the apps and move the whole bed.
+    waist_up=0x89,  # SEAT_1_2_WAIST_UP = 137
+    waist_down=0x8A,  # SEAT_1_2_WAIST_DOWN = 138
+    waist_stop=0x8B,  # SEAT_1_2_WAIST_STOP = 139
     neck_up=0x92,  # SEAT_3_NECK_UP = 146
     neck_down=0x93,  # SEAT_3_NECK_DOWN = 147
     neck_stop=0x94,  # SEAT_3_NECK_STOP = 148

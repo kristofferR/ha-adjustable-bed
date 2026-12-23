@@ -6376,16 +6376,16 @@
         "name": "Refresh bed status"
       },
       "junasleep_tilt_up": {
-        "name": "Auxiliary head in"
-      },
-      "junasleep_tilt_down": {
         "name": "Auxiliary head out"
       },
+      "junasleep_tilt_down": {
+        "name": "Auxiliary head in"
+      },
       "junasleep_lumbar_up": {
-        "name": "Waist in"
+        "name": "Waist out"
       },
       "junasleep_lumbar_down": {
-        "name": "Waist out"
+        "name": "Waist in"
       },
       "mattresspoint_on": {
         "name": "Start massage"
@@ -6955,9 +6955,6 @@
       },
       "head_legs": {
         "name": "Head + legs"
-      },
-      "lumbar_pillow": {
-        "name": "Lumbar and pillow"
       },
       "tilt": {
         "name": "Tilt"
@@ -14938,7 +14935,7 @@
         }
       },
       "richmat_easy_rest_timer": {
-        "name": "Timer",
+        "name": "Fan timer",
         "state": {
           "0": "Off",
           "2": "2 hours",
@@ -15324,14 +15321,14 @@
         }
       },
       "innova_control_timer_progress": {
-        "name": "Massage timer",
+        "name": "Fan timer",
         "state": {
-          "0": "0",
+          "0": "Off",
           "1": "1",
-          "2": "2",
-          "3": "3",
+          "2": "2 hours",
+          "3": "3 hours",
           "4": "4",
-          "5": "5"
+          "5": "5 hours"
         }
       },
       "suta_king_koil_massage_mode": {
@@ -15439,6 +15436,9 @@
       },
       "massage_timer": {
         "name": "Massage timer"
+      },
+      "fan_timer": {
+        "name": "Fan timer"
       },
       "massage_left_timer": {
         "name": "Left massage timer"

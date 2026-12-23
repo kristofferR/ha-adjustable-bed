@@ -67,7 +67,7 @@ def test_every_frozen_literal_reproduces_through_existing_codec_first():
         assert codec.function(
             v["inputs"]["enum_code"],
             action="deviceFunctionItemExitLimit" if v["action"] == "exit_limit" else "",
-            single=not v["inputs"]["nordic"],
+            single=v["inputs"]["nordic"],
         ) == bytes.fromhex(v["expected_bytes"])
     for key, route in zip(TOPCARE.transports, FROZEN["routes"], strict=True):
         actual = codec.TRANSPORTS[key]
@@ -155,6 +155,8 @@ async def test_searchable_setup_owns_capabilities(hass):
         "lumbar_pillow",
         "tilt",
     ]
+    # Its buttons show the flat bed rising and sinking.
+    assert ctrl.motor_control_specs[3].translation_key == "bed_height"
     assert (
         not ctrl.supports_preset_flat
         and not ctrl.supports_memory_presets
@@ -259,7 +261,7 @@ async def test_native_entities_card_and_public_combined_timed_service(hass, runt
         cover = AdjustableBedCover(coordinator, _build_cover_description(spec))
         attrs = cover.capability_attributes | cover.extra_state_attributes
         assert attrs["card_section"] == "motors"
-        assert attrs["card_motor"] == spec.key
+        assert attrs["card_motor"] == spec.translation_key
         assert attrs["held_control_up"] == spec.hold.up_control
     client.write_gatt_char.reset_mock()
     with virtual_clock():

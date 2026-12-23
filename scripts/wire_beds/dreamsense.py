@@ -250,7 +250,7 @@ class _Bed:
         self.tx, self.rx = _ENDPOINTS[service]
         # The later MUUEGM route correction (product startup tests) reverses
         # the partial report's service labels. Its literal frames still apply.
-        self.framed = (service == _NORDIC) == (app == "dreamsense")
+        self.framed = service != _NORDIC
         self.refusal = _REFUSED if product == "QSRN-SH" and not self.framed else None
         self.silent = silent
         self.lose_clock = lose_clock
