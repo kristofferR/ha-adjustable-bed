@@ -142,9 +142,12 @@ class BedgearProfile:
                 "7": ("neck", "head", "lumbar", "foot"),
                 "8": ("head", "lumbar", "foot"),
             }[b]
-        elif p in ("PanelOne", "PanelTwo", "PanelThree", "PanelFour"):
+        elif p == "PanelOne":
+            # It starts with all three. Only these two characters take some away.
+            zones = {"1": ("head",), "2": ("head", "foot")}.get(b, ("neck", "head", "foot"))
+        elif p in ("PanelTwo", "PanelThree", "PanelFour"):
             if (
-                p in ("PanelOne", "PanelTwo")
+                p == "PanelTwo"
                 or (p == "PanelThree" and a == "3")
                 or (p == "PanelFour" and a == "4")
             ):

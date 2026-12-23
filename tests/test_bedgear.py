@@ -806,3 +806,14 @@ def test_bedgear_utf16_discovery_without_an_existing_match():
     excluded = detect_bed_type_detailed(_make_service_info(name="HHCmouse01D00X"))
     assert excluded.bed_type is None and any(s.startswith("excluded:") for s in excluded.signals)
     assert "name:bedgear_app_candidate" not in excluded.signals
+
+
+@pytest.mark.parametrize(
+    ("pair", "zones"),
+    [("11", ["head"]), ("12", ["head", "foot"]), ("13", ["neck", "head", "foot"]),
+     ("14", ["neck", "head", "foot"]), ("19", ["neck", "head", "foot"])],
+)
+def test_remote_1_has_a_neck_unless_its_name_takes_it_away(pair: str, zones: list[str]) -> None:
+    profile = BedgearProfile(name(pair))
+    assert profile.panel == "PanelOne"
+    assert [axis for axis, _up, _down in profile.axes] == zones
