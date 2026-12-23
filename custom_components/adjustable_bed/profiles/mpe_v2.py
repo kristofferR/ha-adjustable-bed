@@ -35,7 +35,7 @@ MODEL_CHOICES: Final = {
     model: f"{model} ({', '.join(MODEL_SELECTORS[model])})"
     for model in sorted(MODEL_SELECTORS) if model.isdecimal()
 } | {
-    "limos": "Limos (MPE Smart Bedding only)",
+    "limos": "Limos",
     "hj001": "HJ001, HJ010 and HJ011",
     "qrrm": "QRRM",
 } | ADAPTIVE_MODELS
@@ -69,7 +69,7 @@ MODEL_PROFILES: Final = {
     "305": _V3,
     "307": _V3,
     "309": _V3,
-    "limos": replace(PROFILES["limos"], key="mpe_limos", codec="limoss-plaintext-sum"),
+    "limos": replace(PROFILES["limos"], key="mpe_limos"),
     "hj001": replace(PROFILES["hj001"], key="mpe_hj001"),
     # MPE builds the HJ001 screen for QRRM (A89 P2), unlike AI Bed's Sleep-only route.
     "qrrm": replace(PROFILES["hj001"], key="mpe_qrrm"),
