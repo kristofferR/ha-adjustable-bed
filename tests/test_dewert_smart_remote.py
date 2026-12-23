@@ -445,6 +445,22 @@ async def test_release_goes_on_after_one_failed_neutral(public_motion, failure):
     assert neutral_attempts == 11
 
 
+async def test_a_silent_bed_ends_release_and_stop_in_time_as_unconfirmed(public_motion):
+    coordinator, _, client, move, clock = public_motion
+
+    async def write(_char, frame, **_kwargs):
+        if frame == bytes.fromhex(VECTORS["release"]["P1B"]):
+            await asyncio.Event().wait()
+
+    client.write_gatt_char.side_effect = write
+    for command, seconds in ((coordinator.async_stop_command, 1.0), (coordinator.async_stop_command, 2.0)):
+        start = clock.now
+        with pytest.raises(BedNotConnectedError) as error:
+            await command()
+        assert error.value.translation_key == "bed_stop_unconfirmed"
+        assert clock.now - start == pytest.approx(seconds, abs=0.02)
+
+
 async def test_gesture_release_reports_unconfirmed_neutral(public_motion):
     coordinator, _, client, _, _ = public_motion
     motion_started = asyncio.Event()

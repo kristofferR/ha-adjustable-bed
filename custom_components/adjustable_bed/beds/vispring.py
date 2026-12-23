@@ -23,6 +23,7 @@ from .base import BedController, require_controller
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .catalog_buttons import catalog_button
 from .entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
+from .proxy_write import response_uncertain
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -351,11 +352,14 @@ class VispringController(BedController):
                         write_operation=guarded_write if backend is not None else None,
                         settle_write=True, write_timeout=_GATT_TIMEOUT,
                     )
-                except TimeoutError:
+                except (BleakError, TimeoutError) as error:
                     # A settled write can fail after the press deadline cancelled
                     # its caller. Preserve that failure through the outer timer.
-                    backend_timed_out = True
-                    if submitted_at is not None and writer is link.roles.key and writer.response and backend is None:
+                    backend_timed_out = isinstance(error, TimeoutError)
+                    if (
+                        submitted_at is not None and writer is link.roles.key and writer.response
+                        and backend is None and response_uncertain(error, link.client, writer.char)
+                    ):
                         link.unanswered += 1
                     raise
                 finally:

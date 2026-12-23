@@ -4,12 +4,13 @@ import asyncio
 import json
 from contextlib import ExitStack
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 
 from custom_components.adjustable_bed import button, const
@@ -484,21 +485,30 @@ async def test_an_unanswered_key_never_holds_back_stop(hass):
         await coordinator.async_shutdown()
 
 
-async def test_a_late_answer_to_the_key_confirms_no_release(hass):
+@pytest.mark.parametrize("proxy_error", [False, True])
+async def test_a_late_answer_to_the_key_confirms_no_release(hass, proxy_error):
+    from aioesphomeapi.core import TimeoutAPIError
+    from bleak.exc import BleakError
+    from bleak_esphome.backend.client import ESPHomeClient
+
     client = client_for(plain=True, css=False)
     entry, coordinator, controller = await bind(hass, client)
+    if proxy_error:
+        client._backend = MagicMock(spec=ESPHomeClient)
     neutrals = 0
 
     async def write(_char, data, **_kwargs):
         nonlocal neutrals
         neutrals += data == PLAIN_NEUTRAL
+        if data == PLAIN_UP and proxy_error:
+            raise BleakError("no answer") from TimeoutAPIError()
         if data == PLAIN_UP or neutrals > 1:
             await asyncio.Event().wait()
 
     client.write_gatt_char.side_effect = write
     try:
         device_id = await register_service_target(hass, entry)
-        with virtual_time(FakeClock()), pytest.raises(BedCommandTimedOutError):
+        with virtual_time(FakeClock()), pytest.raises(HomeAssistantError):
             await hold_back_up(hass, device_id)
         assert neutrals == 11
         # One answer came, and it was the key's. The release is still owed.

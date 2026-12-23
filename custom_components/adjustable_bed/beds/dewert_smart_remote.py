@@ -14,7 +14,6 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.service import BleakGATTService
 from bleak.exc import BleakError
 
-from ..bluetooth_transport import client_uses_esphome_proxy
 from ..codec import okin_nframe as codec
 from ..command_scheduler import (
     CommandContext,
@@ -44,6 +43,7 @@ from .entity_specs import (
     MotorControlSpec,
 )
 from .gatt_write import GattWriteDeadlineExpired
+from .proxy_write import response_uncertain
 
 if TYPE_CHECKING:
     from ..command_scheduler import StreamMember
@@ -105,26 +105,6 @@ def _characteristic(
 
 def _writable(char: BleakGATTCharacteristic) -> bool:
     return "write" in char.properties or "write-without-response" in char.properties
-
-
-def _response_uncertain(
-    error: BleakError | TimeoutError, client: BleakClient, char: BleakGATTCharacteristic,
-) -> bool:
-    if isinstance(error, TimeoutError):
-        return True
-    if error.__cause__ is None or not client_uses_esphome_proxy(client):
-        return False
-    from aioesphomeapi.core import APIConnectionError, BluetoothGATTAPIError
-
-    cause = error.__cause__
-    # The proxy identifies its GATT response by address and handle. A
-    # corresponding ATT rejection settles this write and permits another.
-    return isinstance(cause, APIConnectionError) and not (
-        isinstance(cause, BluetoothGATTAPIError)
-        and cause.error.error > 0
-        and cause.error.address == int(client.address.replace(":", ""), 16)
-        and cause.error.handle == char.handle
-    )
 
 
 def qualify_receiver(
@@ -420,7 +400,7 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
             # other backends can instead be matched to the next write.
             if (
                 submitted and char is link.tx and response and bluez is None
-                and _response_uncertain(err, link.client, char)
+                and response_uncertain(err, link.client, char)
             ):
                 link.unanswered += 1
             raise
@@ -534,6 +514,8 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
             async with timer:
                 for tick in range(link.release_count):
                     started = loop.time()
+                    if started >= deadline:
+                        break
                     try:
                         await self._write(link, neutral, cancel, deadline=deadline, track=False)
                     except (BleakError, TimeoutError) as err:
@@ -566,7 +548,12 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
                 link.release_count = self.profile.hold.releases
                 await self._release(link)
                 return
-            await self._write(link, link.frame(0), asyncio.Event())
+            try:
+                await self._write(link, link.frame(0), asyncio.Event())
+            except (BleakError, TimeoutError) as err:
+                if link.unanswered:
+                    raise BedNotConnectedError("bed_stop_unconfirmed") from err
+                raise
 
     async def write_command(
         self, command: bytes, repeat_count: int = 1, repeat_delay_ms: int = app.REFRESH_MS,
