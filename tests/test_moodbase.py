@@ -333,19 +333,19 @@ async def test_rgb_native_light_and_timer(runtime, clock):
     )
     await light.async_turn_on(rgb_color=(44, 128, 255), brightness=128)
     assert trace == [
-        (0, b"$#000100031500006R\r"),
-        (100, b"$#000300031600007R\r"),
-        (200, b"$#000600031700003R\r"),
+        (0, b"$#003150001000006R\r"),
+        (100, b"$#003160003000007R\r"),
+        (200, b"$#003170006000003R\r"),
     ]
     timer = next(s for s in bed.controller_number_specs if s.state_key is TIMER)
     await co.async_execute_controller_command(lambda ctrl: timer.set_fn(ctrl, 90))
-    assert trace[-1] == (350, b"$#000900031900002R\r")
+    assert trace[-1] == (350, b"$#003190009000002R\r")
     assert co.controller_state.get(TIMER) == 90
     await light.async_turn_off()
     assert writes(co)[-3:] == [
-        b"$#000000031500007R\r",
-        b"$#000000031600004R\r",
-        b"$#000000031700005R\r",
+        b"$#003150000000007R\r",
+        b"$#003160000000004R\r",
+        b"$#003170000000005R\r",
     ]
 
 
@@ -604,7 +604,7 @@ async def test_inflight_color_report_and_timer_cannot_restore_old_power(runtime,
 
     async def report_on_blue(_char, data, **_kwargs):
         nonlocal observed
-        if bytes(data) == b"$#000600031700003R\r":
+        if bytes(data) == b"$#003170006000003R\r":
             observed = True
             tokens = ["0"] * 39
             tokens[18:21] = ["60", "60", "60"]
@@ -637,7 +637,7 @@ async def test_late_light_completion_cannot_restore_state_after_disconnect(runti
     client = co.client
 
     async def disconnect_on_blue(_char, data, **_kwargs):
-        if bytes(data) == b"$#000600031700003R\r":
+        if bytes(data) == b"$#003170006000003R\r":
             co._on_disconnect(client)
 
     client.write_gatt_char.side_effect = disconnect_on_blue
