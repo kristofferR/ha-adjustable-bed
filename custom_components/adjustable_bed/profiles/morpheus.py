@@ -12,7 +12,8 @@ from ..codec import okin_nframe as codec
 from ..execution import ExecutionCapabilities
 
 PLATFORM_NAME_PREFIX: Final = "smartbed2"
-SELECTOR: Final = 1
+# The app starts at choice 2 of its map {1: 1, 2: 0, 3: 2} and has no control that changes it.
+SELECTOR: Final = 0
 REFRESH_MS: Final = 300
 RELEASE_MS: Final = 100
 MEMORY_TOAST_MS: Final = 6000

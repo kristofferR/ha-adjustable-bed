@@ -21,7 +21,7 @@ MASSAGE: Final = {
 }
 AXES: Final = {
     "a": (("head", 1, 2), ("feet", 4, 8)),
-    "b": (("head", 1, 2), ("feet", 4, 8), ("tilt", 32, 16), ("lumbar", 128, 64)),
+    "b": (("head", 1, 2), ("feet", 4, 8), ("tilt", 16, 32), ("lumbar", 64, 128)),
 }
 PROFILES: Final = {
     key: KeesonProfile(

@@ -49,13 +49,10 @@ class Catalog:
     # the app identifier is spelled out.
     labels: Mapping[str, str] = field(default_factory=dict)
     record: Record = record_20_len
-    # Galaxy's reconciled runtime state differs from Good Vibe's accepted route.
-    substitute_when_release: bool = False
     notification_menus: bool = False
     runtimes: Mapping[str, Runtime] = field(default_factory=dict)
     timer_codes: Mapping[str, Mapping[int, int]] = field(default_factory=dict)
     reply_gated_menus: bool = False
-    release_initially: bool = True
     startup: tuple[tuple[str, int], ...] = (
         ("deviceFunctionItemExitLimit", 0),
         ("deviceFunctionItemCheckClock", 1),

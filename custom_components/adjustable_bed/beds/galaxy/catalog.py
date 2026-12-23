@@ -86,7 +86,6 @@ CATALOG = Catalog(
     ACTIONS,
     PRODUCTS,
     {},
-    substitute_when_release=True,
     notification_menus=True,
     runtimes=RUNTIMES,
     timer_codes={
