@@ -1,10 +1,13 @@
 """The MotoSleep and Power Bob apps as profiles over ``codec/motomotion.py``.
 
-Each app is one profile key: ``power_bob`` (Power Bob 2.0.3, exact 14-character
-HHC names) and ``motosleep`` (MotoSleep 5.1.5, longer HHC names and binary MOTO
-names). ``legacy`` keeps manual entries without a usable name on two axes. The
-advertised local name selects the frame form, panel and controls, as each app
-routes it; never infer capabilities from another HHC model.
+Bed names have 14 characters. Both apps come from one code base and read the
+same positions of an HHC name: 8 and 9 are the model, 10 to 13 its options.
+MotoSleep (5.0.6 to 5.1.7) knows every model of Power Bob (2.0.3) and more, with
+the same keys, so its tables decide the panel. The profile key says how a bed is
+driven: ``power_bob`` for the models Power Bob knows, ``motosleep`` for the
+others, for names that want wrapped keys and for binary MOTO names. ``legacy``
+keeps manual entries without a usable name on two axes. Never infer capabilities
+from another HHC model.
 """
 
 from __future__ import annotations
@@ -24,6 +27,8 @@ Command = str | int
 MotorPair = tuple[Command, Command]
 StopAction = Command | tuple[int, int]
 ProfileKey = Literal["power_bob", "motosleep", "legacy"]
+
+NAME_LENGTH: Final = 14
 
 # Power Bob's Settings light page. RGB channels are scaled to 0..120; the motion
 # sensor timer takes 0..540 seconds, 0 being Off. The app writes $z before a
@@ -83,16 +88,21 @@ class MotoSleepProfile:
     transport: MotoSleepTransport
     motors: Mapping[str, MotorPair]
     presets: Mapping[str, Command]
+    # The app's name for a motor that was released under a neutral key.
+    motor_labels: Mapping[str, str] = MappingProxyType({})
+    # Motors that were released on this model although the app does not draw them.
+    spare_motors: Mapping[str, MotorPair] = MappingProxyType({})
     memory_recall: tuple[Command, ...] = ()
     memory_save: tuple[Command, ...] = ()
     light_toggle: Command | None = None
     rgb_light: bool = False
+    moto_rgb: bool = False  # MotoSleep's colour frames instead of Power Bob's.
     motion_timer: bool = False
     alarm: bool = False
     massage: Mapping[str, Command] = MappingProxyType({})
     stop: tuple[StopAction, int, int] | None = None
     write_with_response: bool = True
-    raw_hhc: bool = False
+    wrapped: bool = False
     swing: Command | None = None
     synchro: tuple[int, int] | None = None
     auxiliary_action: Command | None = None
@@ -109,9 +119,8 @@ def _profile(
     *,
     motors: Mapping[str, MotorPair],
     commands: str = "",
-    explicit_stop: bool = True,
     rgb_light: bool = False,
-    raw_hhc: bool = False,
+    wrapped: bool = False,
 ) -> MotoSleepProfile:
     """Build an ASCII profile from its APK-reachable literal inventory."""
     available = set(commands)
@@ -153,240 +162,228 @@ def _profile(
         light_toggle="A" if "A" in available else None,
         rgb_light=rgb_light,
         massage=_frozen(massage),
-        stop=("b", 5, 30) if explicit_stop else None,
+        stop=("b", 5, 30),
         write_with_response=transport is not MotoSleepTransport.POWER_BOB_ASCII,
-        raw_hhc=raw_hhc,
+        wrapped=wrapped,
         auxiliary_action="W" if "W" in available else None,
     )
 
 
-# Power Bob 2.0.3 accepts only 14-character HHC names.  Auxiliary axes whose
-# physical label is not statically unique intentionally keep neutral entity
-# names.  This preserves the app-proven callsites without claiming hardware
-# semantics that only real users can validate.
-_POWER_BOB_COMMANDS = {
-    "a15": "aAKLMNOPQRSTUVZ",
-    "d345": "aABCDKLMNOPQUVZ",
-    "four": "aABCDKLMNOpPqQRSTUVZ",
-    "wr1140": "aABCDKLMNOpPqQRSTUVZ",
-    "zero": "aAEFGHIJKLMNOPQpqUVZ",
-    "one": "KLO",
-    "two": "aABCDKLMNOpPqQUVZ",
-    "three": "aAKLMNORSTUVZ",
-    "five": "KL",
-    "six": "KLMN",
-    "seven": "aABCDKLMNOUVZ",
-    "eight": "aAKLMNRSTUVZ",
-    "nine": "KLMNO",
-    "six_zg": "KLMN",
-}
-
-
-def _power_bob_profile(profile_id: str) -> MotoSleepProfile:
-    motors: dict[str, MotorPair] = {"back": ("K", "L")}
-    if profile_id not in {"one", "five"}:
-        motors["legs"] = ("M", "N")
-    if profile_id == "a15":
-        # PanelA labels P/Q LUMBAR.  This is the issue #445 device branch.
-        motors["lumbar"] = ("P", "Q")
-    elif profile_id == "zero":
-        motors.update({"lumbar": ("p", "q"), "tilt": ("P", "Q")})
-    elif profile_id == "wr1140":
-        motors.update({"lumbar": ("p", "q"), "auxiliary": ("P", "Q")})
-    elif profile_id in {"four", "two"}:
-        motors.update({"auxiliary_1": ("p", "q"), "auxiliary_2": ("P", "Q")})
-    elif profile_id == "d345":
-        motors["auxiliary"] = ("P", "Q")
-
-    explicit_stop = profile_id in {"four", "wr1140", "one", "two", "three", "nine", "six_zg"}
-    profile = _profile(
-        "power_bob",
-        f"power_bob_{profile_id}",
-        MotoSleepTransport.POWER_BOB_ASCII,
-        motors=motors,
-        commands=_POWER_BOB_COMMANDS[profile_id],
-        explicit_stop=explicit_stop,
-        # The Mood light page offers colour on every panel (Night drops it; see
-        # _resolve_power_bob). Users reported single-colour lights that ignore
-        # it on PanelEight (issue #470), PanelSeven (issue #973) and PanelA15
-        # (Motomotion CB18B-CH13C, HHC4197815CDEF, PR #1318), so those keep only
-        # their root $A toggle.
-        rgb_light=profile_id not in {"seven", "eight", "a15"},
-    )
-    profile = replace(profile, motion_timer=True)
-    if profile_id == "eight":
-        # MotoSleep's PanelEight sends $O for Home, and issue #468 confirms it
-        # on a short-name HHC bed that otherwise follows Power Bob routing.
-        profile = replace(profile, presets=_frozen({**profile.presets, "flat": "O"}))
-    return profile
-
-
-POWER_BOB_PANELS: Final[Mapping[str, MotoSleepProfile]] = MappingProxyType(
-    {panel: _power_bob_profile(panel) for panel in _POWER_BOB_COMMANDS}
+# The keys of each section the apps draw. They call Back "Head" and Legs "Foot".
+_HEAD_KEYS: Final[MotorPair] = ("K", "L")
+_FOOT_KEYS: Final[MotorPair] = ("M", "N")
+_UPPER_KEYS: Final[MotorPair] = ("P", "Q")
+_LOWER_KEYS: Final[MotorPair] = ("p", "q")
+_SECTION_KEYS: Final[Mapping[str, MotorPair]] = MappingProxyType(
+    {
+        "back": _HEAD_KEYS,
+        "legs": _FOOT_KEYS,
+        "neck": _UPPER_KEYS,
+        "lumbar": _LOWER_KEYS,
+        "tilt": _UPPER_KEYS,
+        "head_feet": _LOWER_KEYS,  # Panel Zero's third pair moves both.
+    }
 )
-# The APK has no default root route for an unmatched selector, but its
-# Settings light page stays reachable.
-POWER_BOB_UNKNOWN: Final = MotoSleepProfile(
-    key="power_bob",
-    profile_id="power_bob_unknown",
-    transport=MotoSleepTransport.POWER_BOB_ASCII,
-    motors=_frozen(),
-    presets=_frozen(),
-    rgb_light=True,
-    motion_timer=True,
-    write_with_response=False,
+# Characters 8 and 9, or character 8 alone, to the sections the panel draws
+# besides Back. The apps' own model list confirms the motor counts.
+_MODEL_SECTIONS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
+    {
+        "0": ("legs", "head_feet", "tilt"),
+        "1": ("neck", "legs"),
+        "11": (),
+        "12": ("legs",),
+        "15": ("legs", "lumbar"),
+        "16": ("legs", "tilt"),
+        "21": (),
+        "23": ("neck", "legs"),
+        "25": ("lumbar", "legs"),
+        "31": (),
+        "33": ("neck", "legs"),
+        "34": ("neck", "lumbar", "legs"),
+        "35": ("legs", "neck"),
+        "36": ("legs", "tilt"),
+        "41": (),
+        "43": ("neck", "legs"),
+        "44": ("neck", "lumbar", "legs"),
+        "45": ("legs", "lumbar"),
+        "46": ("legs", "tilt"),
+        "5": (),
+        "55": ("neck", "legs", "tilt"),
+        "65": ("lumbar", "legs"),
+        "75": ("neck", "lumbar", "legs"),
+        "85": ("legs", "tilt"),
+        "95": ("legs", "tilt"),
+        "97": ("neck", "lumbar", "legs"),
+        "98": ("lumbar", "legs"),
+        "A": ("legs", "lumbar"),
+        "C": ("legs", "neck"),
+        "E": (),
+        "G": ("legs", "lumbar"),
+        "H": ("legs", "tilt"),
+        "I": (),
+    }
 )
+# Where a model's motor is on the other pair of keys. Panels A15 and D345 choose
+# the pair by name instead.
+_MODEL_KEYS: Final[Mapping[tuple[str, str], MotorPair]] = MappingProxyType(
+    {
+        ("25", "lumbar"): _UPPER_KEYS,
+        ("55", "tilt"): _LOWER_KEYS,
+        ("65", "lumbar"): _UPPER_KEYS,
+        ("H", "tilt"): _LOWER_KEYS,
+    }
+)
+# Each panel's other buttons. Where the apps differ, a button of either counts.
+_PANEL_COMMANDS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "zero": "aAEFGHIJOUVZ",
+        "one": "O",
+        "two": "aABCDOUVZ",
+        "three": "aAORSTUVZ",
+        "four": "aABCDORSTUVZ",
+        "five": "O",
+        "five_new": "O",
+        "six": "O",
+        "six_new": "OT",
+        "seven": "aABCDOUVZ",
+        "eight": "aAORSTUVZ",
+        "nine": "O",
+        "wr1140": "aABCDORSTUVZ",
+        "a15": "aAORSTUVZ",
+        "d345": "aABCDOUVZ",
+        "six_zg": "T",
+        "e": "AORW",
+        "f": "aABCDORSTUVZ",
+        "g": "aABCDORSTUVZ",
+        "h": "aABCDORSTUVZ",
+        "i": "",
+        "j": "",
+    }
+)
+# Models that Power Bob draws on another panel (Three and Four) keep its buttons too.
+_MODEL_COMMANDS: Final[Mapping[str, str]] = MappingProxyType(
+    {"36": "aABCDORSTUVZ", "46": "aABCDORSTUVZ"}
+)
+_SYNCHRO_PANELS: Final = frozenset({"f", "g", "h", "wr1140", "five_new", "six_new"})
+_POWER_BOB_MODELS: Final = frozenset("0123456789ABCD")
+# Single-colour lights on Power Bob's Mood page: PanelEight (issue #470), PanelSeven
+# (issue #973) and PanelA15 (Motomotion CB18B-CH13C, HHC4197815CDEF, PR #1318).
+_TOGGLE_LIGHT_PANELS: Final = frozenset({"seven", "eight", "a15"})
 
 
-def _resolve_power_bob(name: str) -> MotoSleepProfile:
-    c8, c9 = name[8].upper(), name[9].upper()
-    profile_id: str | None
-    if (c8, c9) == ("1", "5") or c8 == "A":
-        profile_id = "a15"
-    elif (c8 in "348" and c9 == "5") or c8 == "C":
-        profile_id = "d345"
-    elif c8 == "4" or (c8 in "25" and c9 == "5") or c8 == "B":
-        profile_id = "four"
-    elif c8 == "9" and c9 in "5678":
-        profile_id = "wr1140"
-    elif c8 in "67" and c9 == "5":
-        profile_id = "three"
+def _hhc_panel(model: str, option: str) -> str:
+    """The panel for characters 8 and 9. "I" as character 13 picks a newer drawing."""
+    first = model[0]
+    if first in "EFGHIJ":
+        return first.lower()
+    if model == "15" or first == "A":
+        return "a15"
+    if model in ("35", "36", "45", "85") or first == "C":
+        return "d345"
+    if model == "46":
+        return "one"
+    if first in "4B" or model in ("25", "55"):
+        return "four"
+    if model in ("95", "96", "97", "98"):
+        return "wr1140"
+    if first == "3" or model in ("65", "75"):
+        return "three"
+    if first in "56" and option == "I":
+        return "five_new" if first == "5" else "six_new"
+    return {
+        "0": "zero",
+        "2": "two",
+        "5": "five",
+        "6": "six",
+        "7": "seven",
+        "8": "eight",
+        "9": "nine",
+        "D": "six_zg",
+    }.get(first, "one")
+
+
+def _hhc_motors(panel: str, model: str, options: str) -> dict[str, MotorPair]:
+    """The sections a panel draws, each with the pair of keys it repeats."""
+    if panel == "j":  # Three bars with binary commands and no label.
+        return {}
+    if panel == "one":  # Also the panel of every unknown model.
+        row = {"1": "11", "2": "12", "6": "16"}.get(model[1], "1")
     else:
-        profile_id = {
-            "0": "zero",
-            "1": "one",
-            "2": "two",
-            "3": "three",
-            "5": "five",
-            "6": "six",
-            "7": "seven",
-            "8": "eight",
-            "9": "nine",
-            "D": "six_zg",
-        }.get(c8)
-    profile = POWER_BOB_PANELS[profile_id] if profile_id else POWER_BOB_UNKNOWN
-    # Settings shows one light page whatever the panel: Night (motion sensor
-    # timer only) for an uppercase D at index 10, otherwise Mood (colour and timer).
-    if name[10] == "D":
-        profile = replace(profile, rgb_light=False)
-    if name[11] == "E":
-        profile = replace(profile, alarm=True)
-    return profile
+        row = model if model in _MODEL_SECTIONS else model[0]
+    motors = {"back": _HEAD_KEYS}
+    for section in _MODEL_SECTIONS.get(row, ("legs",)):
+        motors[section] = _MODEL_KEYS.get((row, section), _SECTION_KEYS[section])
+    if panel in ("a15", "d345"):
+        lower = "H" in (options[3:] if panel == "a15" else options[2:])
+        motors[_third_motor(motors)] = _LOWER_KEYS if lower else _UPPER_KEYS
+    return motors
 
 
-_HHC_COMMANDS = {
-    "f": "aABCDKLMNORSTUVZ",
-    "g": "aABCDKLMNOpqRSTUVZ",
-    "h": "aABCDKLMNOpqRSTUVZ",
-    "a": "aAKLMNOPQRSTUVZ",
-    "one": "KLO",
-    "d": "aABCDKLMNOPQRSTUVZ",
-    "four": "aABCDKLMNOpPqQRSTUVZ",
-    "wr1140": "aABCDKLMNOpPqQRSTUVZ",
-    "zero": "aAEFGHIJKLMNOPQpqUVZ",
-    "two": "aABCDKLMNOpPqQUVZ",
-    "three": "aAKLORSTUVZ",
-    "five_new": "KLO",
-    "five": "KLO",
-    "six_new": "KLMNOT",
-    "six": "KLMNO",
-    "seven": "aABCDKLMNOUVZ",
-    "eight_new": "aAKLMNORSTUVZ",
-    "eight": "aAKLMNORSTUVZ",
-    "nine": "KLMNO",
-    "six_zg": "KLMNT",
-    "e": "AKLOWR",
-}
+def _third_motor(motors: Mapping[str, MotorPair]) -> str:
+    return next(section for section in motors if section not in ("back", "legs"))
+
+
+def _released_motors(
+    panel: str, model: str, sections: Mapping[str, MotorPair]
+) -> dict[str, MotorPair]:
+    """The motors earlier versions offered on a model, besides Back.
+
+    Their keys are entity and action identities, so a section that was released
+    under a neutral key keeps it and only gets the app's name.
+    """
+    if model[0] not in _POWER_BOB_MODELS:
+        return {}
+    if panel == "d345" and model != "36":
+        return {"legs": _FOOT_KEYS, "auxiliary": sections[_third_motor(sections)]}
+    released = {} if panel in ("one", "five", "five_new") else {"legs": _FOOT_KEYS}
+    if panel == "zero":
+        released["lumbar"] = _LOWER_KEYS
+    elif panel == "wr1140":
+        released |= {"lumbar": _LOWER_KEYS, "auxiliary": _UPPER_KEYS}
+    elif panel in ("two", "four") or model == "46":
+        released |= {"auxiliary_1": _LOWER_KEYS, "auxiliary_2": _UPPER_KEYS}
+    return released
 
 
 def _resolve_hhc(name: str) -> MotoSleepProfile:
-    # A missing character is a space, which no rule matches.
-    padded = name.ljust(19)
-    c16, c18 = padded[16], padded[18]
-    is_new = len(name) > 26 and name[26] == "I"
-
-    if c16 in "FGH":
-        profile_id = c16.lower()
-    elif (c16, c18) == ("1", "5") or c16 == "A":
-        profile_id = "a"
-    elif (c16 == "1" and c18 != "5") or (c16, c18) == ("4", "6"):
-        profile_id = "one"
-    elif (c16, c18) in {("3", "5"), ("3", "6"), ("4", "5"), ("8", "5")} or c16 == "C":
-        profile_id = "d"
-    elif c16 == "4" or (c16, c18) in {("2", "5"), ("5", "5")} or c16 == "B":
-        profile_id = "four"
-    elif c16 == "9" and c18 in "5678":
-        profile_id = "wr1140"
-    elif c16 == "0":
-        profile_id = "zero"
-    elif c16 == "2":
-        profile_id = "two"
-    elif c16 == "3" or (c16, c18) in {("6", "5"), ("7", "5")}:
-        profile_id = "three"
-    elif c16 == "5":
-        profile_id = "five_new" if is_new else "five"
-    elif c16 == "6":
-        profile_id = "six_new" if is_new else "six"
-    elif c16 == "7":
-        profile_id = "seven"
-    elif c16 == "8":
-        profile_id = "eight_new" if is_new else "eight"
-    elif c16 == "9":
-        profile_id = "nine"
-    elif c16 == "D":
-        profile_id = "six_zg"
-    elif c16 == "E":
-        profile_id = "e"
-    else:
-        profile_id = "one"
-
-    motors: dict[str, MotorPair] = {"back": ("K", "L")}
-    available = set(_HHC_COMMANDS[profile_id])
-    if {"M", "N"} <= available:
-        motors["legs"] = ("M", "N")
-    if profile_id == "g":
-        motors["lumbar"] = ("p", "q")
-    elif profile_id == "h":
-        motors["tilt"] = ("p", "q")
-    elif profile_id == "zero":
-        motors.update({"lumbar": ("p", "q"), "tilt": ("P", "Q")})
-    elif profile_id == "wr1140":
-        motors.update({"lumbar": ("p", "q"), "auxiliary": ("P", "Q")})
-    elif profile_id in {"four", "two"}:
-        motors.update({"auxiliary_1": ("p", "q"), "auxiliary_2": ("P", "Q")})
-    elif profile_id == "a":
-        # PanelA selects the rendered p/q versus P/Q axis from name[26].
-        if len(name) > 26 and name[26] == "H":
-            motors["lumbar"] = ("p", "q")
-        else:
-            motors["tilt"] = ("P", "Q")
-    elif profile_id == "d":
-        pair = ("p", "q") if len(name) > 26 and name[26] == "H" else ("P", "Q")
-        if c16 == "3":
-            motors["tilt" if c18 == "6" else "neck"] = pair
-        elif c16 == "4":
-            motors["lumbar"] = pair
-        elif c16 == "8":
-            motors["tilt"] = pair
-        else:
-            motors["auxiliary"] = pair
-
-    rgb = profile_id in {"zero", "five_new", "six_new", "eight_new", "wr1140"}
+    model, options = name[8:10].upper(), name[10:14].upper()
+    panel = _hhc_panel(model, options[3])
+    commands = _MODEL_COMMANDS.get(model, _PANEL_COMMANDS[panel])
+    if panel == "seven" and options[3] == "Z":
+        commands += "T"
+    if model == "36":  # Released without massage; "H" hides the row or its foot key.
+        hidden = "BCD" if options[3] == "H" else "B" if options[2] == "H" else ""
+        commands = "".join(command for command in commands if command not in hidden)
+    sections = _hhc_motors(panel, model, options)
+    released = _released_motors(panel, model, sections)
+    key_of = {keys: key for key, keys in released.items()}
+    motors = {key_of.get(keys, section): keys for section, keys in sections.items()}
+    wrapped = options[1] == "M"
+    power_bob = not wrapped and model[0] in _POWER_BOB_MODELS
     profile = _profile(
-        "motosleep",
-        f"motosleep_hhc_{profile_id}",
-        MotoSleepTransport.HHC_ASCII,
+        "power_bob" if power_bob else "motosleep",
+        f"power_bob_{panel}" if power_bob else f"motosleep_hhc_{panel}",
+        MotoSleepTransport.POWER_BOB_ASCII if power_bob else MotoSleepTransport.HHC_ASCII,
         motors=motors,
-        commands=_HHC_COMMANDS[profile_id],
-        explicit_stop=True,
-        rgb_light=rgb,
-        raw_hhc=not (len(name) > 22 and name[22] == "M"),
+        commands=commands,
+        # Power Bob's Settings has one light page whatever the model: Night (motion
+        # sensor timer only) for an uppercase D, otherwise Mood (colour and timer).
+        rgb_light=name[10] != "D" and panel not in _TOGGLE_LIGHT_PANELS,
+        wrapped=wrapped,
     )
-    if profile_id in {"f", "g", "h", "wr1140", "five_new", "six_new", "eight_new"}:
-        # MainPanel sends 00012 when the current bind state is false and 00015
-        # when it is true.  Store desired-state opcodes as (enable, disable).
-        profile = replace(profile, synchro=(12, 15))
-    return profile
+    return replace(
+        profile,
+        motor_labels=_frozen(dict(zip(motors, sections, strict=True))),
+        spare_motors=_frozen({k: keys for k, keys in released.items() if k not in motors}),
+        stop=None if panel == "j" else profile.stop,
+        # MotoSleep opens its colour page for "B" only.
+        moto_rgb=not power_bob and options[0] == "B",
+        motion_timer=True,
+        alarm=name[11] == "E",
+        # MainPanel sends 00012 when the current bind state is false and 00015 when
+        # it is true.  Store desired-state opcodes as (enable, disable).
+        synchro=(12, 15) if not power_bob and panel in _SYNCHRO_PANELS else None,
+    )
 
 
 _MOTO_RE = re.compile(r"^MOTO(B|S)(\d{2})(\w)([0-9])([BCD])([A-Za-f])(\w)(\w)(\w)")
@@ -445,7 +442,7 @@ _MOTO_MOTORS: dict[str, tuple[str, dict[str, MotorPair]]] = {
     ),
     "7": (
         "wrs27ms",
-        {"back": (0x0002, 0x0001), "legs": (0x0008, 0x0004), "lumbar": (0x0080, 0x0040)},
+        {"back": (0x000A, 0x0005), "legs": (0x00A0, 0x0050), "lumbar": (0x0200, 0x0100)},
     ),
     "8": (
         "wrs20ms_swing",
@@ -475,6 +472,7 @@ def _moto_page(page: str) -> MotoSleepProfile:
         presets = {"flat": 0x800E, "anti_snore": 0x8009, "tv": 0x800A, "zero_g": 0x800B}
         if page == "8":
             swing = 0x8014
+    slots = {"8": 1, "9": 0}.get(page, 2)  # Swing takes the place of memory 2.
 
     return MotoSleepProfile(
         key="motosleep",
@@ -482,8 +480,8 @@ def _moto_page(page: str) -> MotoSleepProfile:
         transport=MotoSleepTransport.MOTO_BINARY,
         motors=_frozen(motors),
         presets=_frozen(presets),
-        memory_recall=() if page == "9" else (0x800C, 0x800D),
-        memory_save=() if page == "9" else (0x811D, 0x811E),
+        memory_recall=(0x800C, 0x800D)[:slots],
+        memory_save=(0x811D, 0x811E)[:slots],
         # The app's remaining model flags select runtime massage/audio tables.
         # Do not infer bed capabilities or friendly labels without those tables.
         stop=((0x9088, 1), 6, 100) if page == "9" else ((0x0000, 0), 5, 100),
@@ -511,25 +509,23 @@ LEGACY: Final = _profile(
     "motosleep_unknown",
     MotoSleepTransport.HHC_ASCII,
     motors={"back": ("K", "L"), "legs": ("M", "N")},
-    commands="KLMNO",
-    explicit_stop=True,
+    commands="O",
+    wrapped=True,
 )
 
 
 def _resolve_moto(name: str) -> MotoSleepProfile:
-    if _MOTO_RE.match(name) is None or len(name) != 28:
+    if _MOTO_RE.match(name) is None or len(name) != NAME_LENGTH:
         return MOTO_UNKNOWN
     return MOTO_PAGES.get(name[7], MOTO_UNKNOWN)
 
 
 def resolve_motosleep_profile(device_name: str | None) -> MotoSleepProfile:
     """Resolve the exact OEM-app profile selected by an advertised local name."""
-    name = device_name or ""
+    name = (device_name or "").rstrip("\0")  # Some receivers pad it to 16 bytes.
     upper_name = name.upper()
     if upper_name.startswith("MOTO"):
         return _resolve_moto(upper_name)
-    if "HHC" in upper_name and len(name) == 14:
-        return _resolve_power_bob(name)
-    if "HHC" in upper_name and len(name) >= 14:
-        return _resolve_hhc(upper_name)
+    if "HHC" in upper_name and len(name) >= NAME_LENGTH:
+        return _resolve_hhc(name)
     return LEGACY

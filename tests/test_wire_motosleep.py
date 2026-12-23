@@ -13,10 +13,13 @@ from tests.motomotion_vectors import MOTOSLEEP_FRAMES
 
 _LEGACY = "motosleep"
 _WRAPPED = "motosleep:hhc_wr1140"
-_RAW = "motosleep:hhc_wr1140_raw"
+_RAW = "motosleep:hhc_g"
+_FOUR = "motosleep:power_bob_four"
+_MOTO = "motosleep:moto_wrs20ms_swing"
 _MOOD = "motosleep:power_bob_wr1140"
 _NIGHT = "motosleep:power_bob_a15"
 _CHANNEL = "0000ffe1-0000-1000-8000-00805f9b34fb"
+_REPORTS = "0000ffe2-0000-1000-8000-00805f9b34fb"
 _TIMER = "power_bob_motion_sensor_timer"
 _RECONNECT = "reconnect:fault:link_loss"
 
@@ -73,11 +76,11 @@ class _Trace:
         (_WRAPPED, 0, b"$#$KR\r", b"$#$bR\r", b"$#$pR\r"),
         (_RAW, 0, b"$K", b"$b", b"$p"),
         (_MOOD, 100, b"$K", b"$b", b"$p"),
-        (_NIGHT, 100, b"$K", None, b"$P"),
+        (_NIGHT, 100, b"$K", b"$b", b"$P"),
     ],
 )
 def test_pulses_and_both_finite_endings(
-    sid: str, first: int, move: bytes, release: bytes | None, lumbar: bytes | None
+    sid: str, first: int, move: bytes, release: bytes, lumbar: bytes | None
 ) -> None:
     for instant in (0, 1):
         trace = _Trace(sid, instant)
@@ -85,12 +88,14 @@ def test_pulses_and_both_finite_endings(
         assert trace.info["receiver"] == "model"
         assert trace.info["no_lease"] == "Controller declares no renewable hold"
         assert trace.info["time_controls"] == (["clock", "alarm"] if sid == _MOOD else [])
-        assert all(op.characteristic == _CHANNEL for op in trace.stream.operations)
+        assert {(op.kind == "notify", op.characteristic) for op in trace.stream.operations} == {
+            (False, _CHANNEL),
+            *([] if sid == _LEGACY else [(True, _CHANNEL if power_bob else _REPORTS)]),
+        }
         assert all(
-            op.kind is (not power_bob) or (power_bob and op.kind == "notify")
-            for op in trace.stream.operations
+            op.kind is (not power_bob) or op.kind == "notify" for op in trace.stream.operations
         )
-        subscriptions = [("connect", 0)] if power_bob else []
+        subscriptions = [] if sid == _LEGACY else [("connect", 0)]
         if sid == _MOOD:
             subscriptions.append((_RECONNECT, trace.rows[_RECONNECT]["at_ms"]))
         assert [
@@ -104,12 +109,13 @@ def test_pulses_and_both_finite_endings(
             assert setup["entry_data"]["ble_device_name"] == setup["factory_kwargs"]["device_name"]
 
         # A write takes 7 ms. The app intervals are 100 ms for a pulse and 30 ms for release.
-        back = [(first + i * 107, move) for i in range(10)]
-        if release:
-            back += [(first + 970 + i * 37, release) for i in range(5)]
-        assert trace.writes("cover:back_open") == back
+        assert trace.writes("cover:back_open") == [
+            *((first + i * 107, move) for i in range(10)),
+            *((first + 970 + i * 37, release) for i in range(5)),
+        ]
         if lumbar:
             assert trace.writes("cover:lumbar_open")[0] == (first, lumbar)
+        if sid != _LEGACY:
             for command, key in (
                 ("preset_flat", b"O"),
                 ("preset_anti_snore", b"R"),
@@ -131,18 +137,14 @@ def test_pulses_and_both_finite_endings(
             assert (row["ended_ms"], row["before_release"]) == (deadline, len(pulses))
             # STOP follows the motor's cleanup with an explicit stop_all on these controllers.
             batches = [deadline] if end == "expire" else [deadline, deadline + 155]
-            stops = [(t + i * 37, release) for t in batches for i in range(5)] if release else []
+            stops = [(t + i * 37, release) for t in batches for i in range(5)]
             assert trace.writes(name) == pulses + stops
 
 
 @pytest.mark.parametrize("sid", [_WRAPPED, _RAW])
-def test_motosleep_wr1140_color_and_sync(sid: str) -> None:
+def test_motosleep_color_and_sync(sid: str) -> None:
     for instant in (0, 1):
         trace = _Trace(sid, instant)
-        assert trace.writes("cover:auxiliary_open")[0] == (
-            0,
-            b"$#$PR\r" if sid == _WRAPPED else b"$P",
-        )
         assert trace.writes("light_color") == [
             (0, b"$#001200031500004R\r"),
             (27, b"$#000600031600002R\r"),
@@ -150,10 +152,17 @@ def test_motosleep_wr1140_color_and_sync(sid: str) -> None:
         ]
         assert trace.writes("set_synchro_on") == [(0, b"$#000120000000003R\r")]
         assert trace.writes("set_synchro_off") == [(0, b"$#000150000000004R\r")]
-        assert trace.stream.published[-1][2:] == ["state", "under_bed_lights_rgb", [255, 128, 0]]
-        # The frozen inventory covers white and off. Green at 60 comes from the guide.
-        frames = {op.payload.hex() for op in trace.stream.operations}
-        assert frames - MOTOSLEEP_FRAMES["motosleep"] == {b"$#000600031600002R\r".hex()}
+        light = trace.rows["light_color"]["at_ms"]
+        assert {k: v for t, _, _, k, v in trace.stream.published if t == light + 61} == {
+            "under_bed_lights_on": True,
+            "under_bed_lights_rgb": [255, 128, 0],
+            "light_level": 255,
+        }
+        # The frozen inventory covers white and off; the others are a colour or a level.
+        frames = {op.payload for op in trace.stream.operations if op.kind != "notify"}
+        other = {f for f in frames if f.hex() not in MOTOSLEEP_FRAMES["motosleep"]}
+        assert b"$#000600031600002R\r" in other
+        assert {f[7:12] for f in other} <= {b"00315", b"00316", b"00317"}
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -192,15 +201,33 @@ def test_power_bob_light_vectors_and_night_settings(instant: int) -> None:
         (108, b"$z"),
         (135, b"$#003170012000006R\r"),
     ]
-    assert mood.writes("cover:auxiliary_open")[0] == (100, b"$P")
-    assert not {"light_color", "sync_clock", "cover:auxiliary_open"} & night.rows.keys()
-    assert night.writes("stop_all") == []
+    assert not {"light_color", "sync_clock"} & night.rows.keys()
+    assert night.writes("stop_all") == [(i * 37, b"$b") for i in range(5)]
     assert {row[3] for row in night.stream.published} == {_TIMER}
     fields, published = night.report(f"number:{_TIMER}=0")
     assert len(fields) == 39 and fields[18:21] == ["120", "60", "0"]
     assert fields[30] == "540" and published == {_TIMER: 540}
     fields, published = night.report(f"number:{_TIMER}=540")
     assert fields[30] == "0" and published == {}
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_upper_motors_and_a_moto_page(instant: int) -> None:
+    # Released keys: the apps call P/Q Neck on models 43 and 97 and Tilt on 95.
+    for sid, motor, first, key in (
+        (_FOUR, "auxiliary_2", 100, b"$P"),
+        (_FOUR, "auxiliary_1", 100, b"$p"),
+        (_WRAPPED, "auxiliary", 0, b"$#$PR\r"),
+        (_MOOD, "auxiliary", 100, b"$P"),
+    ):
+        assert _Trace(sid, instant).writes(f"cover:{motor}_open")[0] == (first, key)
+    moto = _Trace(_MOTO, instant)
+    frames = {op.payload.hex() for op in moto.stream.operations}
+    assert frames < MOTOSLEEP_FRAMES["motosleep"]
+    assert moto.writes("cover:lumbar_open") == [
+        *((i * 107, bytes.fromhex("24230080000080410d")) for i in range(10)),
+        *((970 + i * 107, bytes.fromhex("24230000000000410d")) for i in range(5)),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -308,7 +335,10 @@ def test_power_bob_light_and_alarm_flags_are_independent_of_the_panel() -> None:
 def test_remote_rejects_mixed_transport_incomplete_stop_and_bad_settings() -> None:
     notify = Mock()
     hhc, mood, night = _receiver(_WRAPPED), _receiver(_MOOD), _receiver(_NIGHT)
-    with pytest.raises(ValueError, match="Unexpected MotoSleep"):
+    with pytest.raises(ValueError, match="Unexpected MotoSleep write"):
+        hhc.respond("write", _CHANNEL, b"$#$KR\r", 0, notify)
+    hhc.respond("subscribe", _REPORTS, b"", 0, notify)
+    with pytest.raises(ValueError, match="Unexpected MotoSleep frame"):
         hhc.respond("write", _CHANNEL, b"$K", 0, notify)
     hhc.respond("write", _CHANNEL, b"$#$KR\r", 0, notify)
     for i in range(4):
@@ -329,7 +359,7 @@ def test_remote_rejects_mixed_transport_incomplete_stop_and_bad_settings() -> No
         mood.respond("write", _CHANNEL, b"$#001200031500004R\r", 7, notify)
     with pytest.raises(ValueError, match="RGB registers in order"):
         mood.respond("write", _CHANNEL, b"$#003160006000002R\r", 7, notify)
-    for invalid in (b"$b", b"$p", b"$#003150012000004R\r", b"$#063000021900015R\r"):
+    for invalid in (b"$p", b"$#003150012000004R\r", b"$#063000021900015R\r"):
         with pytest.raises(ValueError, match="Unavailable"):
             night.respond("write", _CHANNEL, invalid, 7, notify)
     notify.assert_not_called()

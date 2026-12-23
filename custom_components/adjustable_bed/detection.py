@@ -651,12 +651,13 @@ _LOGGER = logging.getLogger(__name__)
 
 def _is_motosleep_local_name(device_name: str) -> bool:
     """Return whether the normalized name is an HHC or exact MOTO bed name."""
+    device_name = device_name.rstrip("\0")  # Some receivers pad it to 16 bytes.
     return (
         device_name.startswith("hhc")
         or (len(device_name) >= 14 and "hhc" in device_name)
         or (
-            len(device_name) == 28
-            and re.match(r"^moto[bs]\d{2}\w[0-9][bcd][a-z]\w\w\w", device_name) is not None
+            len(device_name) == 14
+            and re.match(r"^moto[bs]\d\d[0-9][0-9][bcd][a-z]\w\w\w", device_name) is not None
         )
     )
 
@@ -5110,7 +5111,7 @@ def _detect_bed_type_detailed(
             )
 
         # MotoSleep and Power Bob use HHC names; the current MotoSleep app also
-        # routes exact 28-character MOTO model names to its binary bed protocol.
+        # routes exact 14-character MOTO model names to its binary bed protocol.
         # AUDIO and MotoAMP are intentionally not bed controllers.
         if _is_motosleep_local_name(device_name):
             signals.append("name:motosleep")

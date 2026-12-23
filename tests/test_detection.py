@@ -731,9 +731,9 @@ class TestDetectBedTypeByNamePattern:
 
     @pytest.mark.parametrize("prefix", ["MOTOB", "MOTOS"])
     def test_detect_binary_motosleep_by_exact_model_name(self, prefix: str):
-        """Exact 28-character MOTO bed names select the bed integration."""
-        service_info = _make_service_info(name=prefix + "0044DQNX" + "0" * 15)
-        assert len(service_info.name) == 28
+        """Exact 14-character MOTO bed names select the bed integration."""
+        service_info = _make_service_info(name=prefix + "0044DQNX0")
+        assert len(service_info.name) == 14
         assert detect_bed_type(service_info) == BED_TYPE_MOTOSLEEP
 
     @pytest.mark.parametrize(
@@ -742,7 +742,11 @@ class TestDetectBedTypeByNamePattern:
             "MOTOAMP",
             "AUDIO",
             "MOTOB004DQNX",
-            "MOTOB004DQNX" + "0" * 16,
+            "MOTOB0044DQNX" + "0" * 15,
+            # The app's headboards and lift table.
+            "MOTOB00A4DQNX0",
+            "MOTOB00B4DQNX0",
+            "MOTOB00T4DQNX0",
         ],
     )
     def test_motosleep_discovery_rejects_audio_and_incomplete_names(self, name: str):

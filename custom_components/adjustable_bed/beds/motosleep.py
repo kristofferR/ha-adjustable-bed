@@ -141,28 +141,30 @@ class MotoSleepController(BedController):
         return MOTOSLEEP_CHAR_UUID
 
     @property
-    def _power_bob(self) -> bool:
-        return self.profile.transport is MotoSleepTransport.POWER_BOB_ASCII
-
-    @property
     def requires_notification_channel(self) -> bool:
-        # Power Bob subscribes to its status reports once the receiver is found.
-        return self._power_bob
+        # The apps subscribe to an HHC receiver's status reports once it is found.
+        return self.profile.motion_timer
 
     def _report_characteristic(self) -> BleakGATTCharacteristic | None:
-        """The app's report channel: the first FFE1 under a service matching FFE0."""
+        """The receiver's report channel: the one that can notify, or else FFE1.
+
+        Power Bob uses FFE1 itself, MotoSleep FFE2 or, under FFF0, FFF2.
+        """
         client = self.client
-        if not self._power_bob or client is None or not client.is_connected:
+        if not self.requires_notification_channel or client is None or not client.is_connected:
             return None
-        for service in client.services or ():
-            if "FFE0" in str(service.uuid).upper():
-                for characteristic in service.characteristics:
-                    if "FFE1" in str(characteristic.uuid).upper():
-                        return characteristic
-        return None
+        roles = [
+            characteristic
+            for role in ("FFE0", "FFF0")
+            for service in client.services or ()
+            if role in str(service.uuid).upper()
+            for characteristic in service.characteristics
+        ]
+        ffe1 = (char for char in roles if "FFE1" in str(char.uuid).upper())
+        return next((char for char in roles if "notify" in char.properties), next(ffe1, None))
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
-        if not self._power_bob:
+        if not self.requires_notification_channel:
             await super().start_notify(callback)
             return
         self._notify_callback = callback
@@ -174,7 +176,7 @@ class MotoSleepController(BedController):
             async with self._ble_lock:
                 await client.start_notify(characteristic, self._on_notification)
         except BleakError as error:
-            _LOGGER.debug("Power Bob status reports are unavailable: %s", error)
+            _LOGGER.debug("Status reports are unavailable: %s", error)
 
     async def stop_notify(self) -> None:
         await super().stop_notify()
@@ -236,10 +238,15 @@ class MotoSleepController(BedController):
     def supports_clock_sync(self) -> bool:
         return self.profile.alarm
 
+    async def _write_setting_prefix(self) -> None:
+        """Send Power Bob's ``$z``, which MotoSleep's writer drops for wrapped names."""
+        if not self.profile.wrapped:
+            await self.write_command(TIMER_PREFIX)
+
     async def sync_clock(self) -> None:
         if not self.profile.alarm:
             raise NotImplementedError("Clock synchronization is not present on this model")
-        await self.write_command(TIMER_PREFIX)
+        await self._write_setting_prefix()
         await self.write_command(clock_frame(dt_util.now()))
 
     async def async_after_connect(self, session: ControllerSession) -> None:
@@ -320,7 +327,7 @@ class MotoSleepController(BedController):
             # Off carries the time the app shows: the last known, else 00:00.
             hour, minute = self._known_alarm_time() or (0, 0)
         strength = alarm.massage_intensity if alarm.enabled else 0
-        await self.write_command(TIMER_PREFIX)
+        await self._write_setting_prefix()
         await asyncio.sleep(SETTING_DELAY_MS / 1000)
         recheck_next_frame()
         with self.sent_state(ALARM_TIME(f"{hour:02d}:{minute:02d}"), ALARM_STRENGTH(strength)):
@@ -403,7 +410,7 @@ class MotoSleepController(BedController):
     @property
     def supports_light_level_control(self) -> bool:
         # Power Bob's brightness is the colour's HSV value: it scales the channels.
-        return self.profile.rgb_light and self.profile.transport is MotoSleepTransport.POWER_BOB_ASCII
+        return self.profile.rgb_light
 
     @property
     def light_level_max(self) -> int:
@@ -415,8 +422,8 @@ class MotoSleepController(BedController):
 
     @property
     def exposes_light_toggle_beside_light(self) -> bool:
-        # Power Bob shows its remote light button beside the Settings RGB page.
-        return self.profile.transport is MotoSleepTransport.POWER_BOB_ASCII
+        # The apps show the remote's light button beside their colour page.
+        return True
 
     @property
     def supported_color_mode(self) -> str | None:
@@ -490,7 +497,7 @@ class MotoSleepController(BedController):
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        """Expose exactly the actuators rendered by the resolved app page."""
+        """The motors the app draws for this model, then those kept from earlier versions."""
 
         def _open(key: str) -> MotorCommandCallable:
             async def command(controller: BedController) -> None:
@@ -507,16 +514,18 @@ class MotoSleepController(BedController):
         async def _stop(controller: BedController) -> None:
             await cast(MotoSleepController, controller)._send_stop()
 
+        labels = self.profile.motor_labels
         return tuple(
             MotorControlSpec(
                 key=key,
-                translation_key=key,
+                translation_key=labels.get(key, key),
                 open_fn=_open(key),
                 close_fn=_close(key),
                 stop_fn=_stop,
-                max_angle=45 if key in {"legs", "feet", "tilt"} else 68,
+                max_angle=45 if labels.get(key, key) in {"legs", "feet", "tilt"} else 68,
+                entity_registry_enabled_default=key in self.profile.motors,
             )
-            for key in self.profile.motors
+            for key in (*self.profile.motors, *self.profile.spare_motors)
         )
 
     def _encode_action(self, action: Command, data: int = 0) -> bytes:
@@ -529,10 +538,7 @@ class MotoSleepController(BedController):
             raise TypeError("HHC actions must be one ASCII character")
         # The APK's wrapped path also drops the special $z query.  The
         # integration does not send that initialization-only action.
-        wrapped = (
-            self.profile.transport is MotoSleepTransport.HHC_ASCII and not self.profile.raw_hhc
-        )
-        return letter_command(action, wrapped=wrapped)
+        return letter_command(action, wrapped=self.profile.wrapped)
 
     async def _send_action(
         self,
@@ -567,7 +573,7 @@ class MotoSleepController(BedController):
         )
 
     async def _move_motor(self, key: str, upward: bool) -> None:
-        pair = self.profile.motors.get(key)
+        pair = self.profile.motors.get(key) or self.profile.spare_motors.get(key)
         if pair is None:
             raise NotImplementedError(f"{key} motor is not present on {self.profile.profile_id}")
         try:
@@ -678,9 +684,9 @@ class MotoSleepController(BedController):
         await self.write_command(ascii_command(self.profile.synchro[0 if enabled else 1]))
 
     async def auxiliary_action(self) -> None:
-        """Send a profile-specific action whose physical label is not proven."""
+        """Store the position for Anti-snore: the app's snore key in its save mode."""
         if self.profile.auxiliary_action is None:
-            raise NotImplementedError("Auxiliary action is not present on this model")
+            raise NotImplementedError("Saving Anti-snore is not present on this model")
         await self._send_action(self.profile.auxiliary_action)
 
     async def preset_memory(self, memory_num: int) -> None:
@@ -757,13 +763,13 @@ class MotoSleepController(BedController):
         if on and shown is not None:
             updates = (UNDER_BED_LIGHTS_RGB(shown), *updates)
         # Power Bob sends the channel selector before its level; MotoSleep after.
-        power_bob = self.profile.transport is MotoSleepTransport.POWER_BOB_ASCII
+        moto = self.profile.moto_rgb
         frames = [
-            ascii_command(selector, level) if power_bob else ascii_command(level, selector)
+            ascii_command(level, selector) if moto else ascii_command(selector, level)
             for selector, level in zip(RGB_REGISTERS, levels, strict=True)
         ]
-        if power_bob:
-            # A single colour change in the app writes $z before each channel.
+        if not moto and not self.profile.wrapped:
+            # A single colour change in Power Bob writes $z before each channel.
             frames = [frame for channel in frames for frame in (TIMER_PREFIX, channel)]
         with self.sent_state(UNDER_BED_LIGHTS_ON(on), *updates):
             for index, frame in enumerate(frames):
@@ -799,7 +805,7 @@ class MotoSleepController(BedController):
         if not 0 <= seconds <= MOTION_TIMER_MAX_SECONDS:
             raise invalid("value_out_of_range", min=0, max=MOTION_TIMER_MAX_SECONDS, step=1)
         value = floor(seconds + 0.5)
-        await self.write_command(TIMER_PREFIX)
+        await self._write_setting_prefix()
         await asyncio.sleep(SETTING_DELAY_MS / 1000)
         with self.sent_state(MOTION_TIMER(value)):
             await self.write_command(ascii_command(MOTION_TIMER_REGISTER, value))

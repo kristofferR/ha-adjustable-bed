@@ -2486,8 +2486,8 @@
     ],
     "motosleep": [
       "motosleep",
+      "motosleep:hhc_g",
       "motosleep:hhc_wr1140",
-      "motosleep:hhc_wr1140_raw",
       "motosleep:power_bob_a15",
       "motosleep:power_bob_wr1140"
     ],

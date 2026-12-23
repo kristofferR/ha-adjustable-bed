@@ -369,6 +369,8 @@ class MotorControlSpec:
     combined_only: bool = field(default=False, kw_only=True)
     # Logical sides drive the same physical actuator on a single receiver.
     shared_across_sides: bool = field(default=False, kw_only=True)
+    # False for a motor the app does not draw on this model: new setups start without it.
+    entity_registry_enabled_default: bool = field(default=True, kw_only=True)
     # Timed move (up, duration in ms) when the motor owns timing and release.
     timed_move_fn: Callable[[BedController, bool, int], Coroutine[Any, Any, None]] | None = field(
         default=None, kw_only=True
