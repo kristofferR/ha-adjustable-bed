@@ -38,6 +38,7 @@ from ...codec.okin_nframe import (
     parse_receipt,
     parse_status,
 )
+from ...command_scheduler import note_release_failed
 from ...const import CONF_LEGGETT_APP_PROFILE, DEVICE_INFO_READ_TIMEOUT, LEGGETT_APP_DEFAULT_PROFILE
 from ...controller_state import StateKey
 from ...errors import failed
@@ -813,8 +814,11 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
             while not release.done():
                 with contextlib.suppress(asyncio.CancelledError, BleakError, ConnectionError):
                     await asyncio.shield(release)
+            if not release.cancelled() and isinstance(err := release.exception(), Exception):
+                note_release_failed(err)
             raise
-        except BleakError, ConnectionError:
+        except (BleakError, ConnectionError) as err:
+            note_release_failed(err)
             # Losing release can leave a held command active.
             _LOGGER.warning(
                 "Failed to send release frames after %s; the bed may still be moving",

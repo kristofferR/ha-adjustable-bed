@@ -260,6 +260,31 @@ async def test_single_address_stop_all_stops_both_captured_sides(hass, monkeypat
         await pair.async_shutdown()
 
 
+@pytest.mark.parametrize(
+    "product,selector,axis,zero,page_stop",
+    [
+        ("20", 4, "head_foot_lift", ("05020000000000",), "e6fe16000000000005"),
+        ("13", 4, "elevation", ("aa000001010400000000", "aa0000010200"), "e6fe16000000000005"),
+        ("13", 3, "elevation", ("aa000001010400000000", "aa0000010200"), "05020000000000"),
+    ],
+)
+async def test_an_axis_moved_in_another_format_still_gets_the_page_stop(
+    hass, monkeypatch, product, selector, axis, zero, page_stop
+):
+    """The app ends every motor on the page, these two included, with the page's STOP."""
+    coordinator, _, client, _, _ = await target(
+        hass, monkeypatch, product=product, selector=selector
+    )
+    with virtual_clock():
+        await coordinator.async_execute_controller_command(
+            lambda ctrl: ctrl.hold_control(f"{axis}_up", 100)
+        )
+        release = packets(client)[1:]
+        client.write_gatt_char.reset_mock()
+        await coordinator.async_stop_command()
+    assert release == packets(client) == [*zero, page_stop]
+
+
 async def test_real_platform_builders_retire_product_specific_controls(hass, monkeypatch):
     from custom_components.adjustable_bed.cover import AdjustableBedCover
     from custom_components.adjustable_bed.number import AdjustableBedControllerNumber

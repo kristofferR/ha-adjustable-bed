@@ -24,6 +24,7 @@ from ...profiles.majestichome import LAYOUTS, STOP, TICK_MS, catalog, resolve_la
 from ...state_keys import MASSAGE_TIMER_MINUTES, massage_intensity
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
 from ..builder import BuildContext
+from ..cancellation import settled
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -184,20 +185,7 @@ class MajesticHomeController(GoodVibeController):
                     dispatch=dispatch,
                 )
 
-        task = asyncio.create_task(write())
-        cancelled = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                cancelled = True
-            except Exception:
-                break
-        if cancelled:
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
-        return task.result()
+        return await settled(write())
 
     def _notification(self, link: Link, sender: BleakGATTCharacteristic, data: bytearray) -> None:
         try:

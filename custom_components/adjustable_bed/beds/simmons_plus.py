@@ -1,4 +1,4 @@
-"""SIMMONS+: Keeson keys on the FFE5 service, three stored alarms and a polled status."""
+"""SIMMONS+ and SIMMONS HK: Keeson keys on FFE5, three stored alarms and a polled status."""
 
 from __future__ import annotations
 
@@ -143,7 +143,7 @@ async def _tap(word: int, controller: BedController) -> None:
 
 
 class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
-    """The app's basic or full remote on one checked FFE5 link."""
+    """One of the apps' remotes on one checked FFE5 link."""
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, remote: app.Remote, *, reports_status: bool
@@ -152,8 +152,11 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
         self.profile = remote
         # The basic remote ignores status, and so does the full one on other names.
         self._reports_status = remote.full and reports_status
+        self._subscribes = self._reports_status or remote.polls_every_name
         self._link: _Link | None = None
         self._notify_char: BleakGATTCharacteristic | None = None
+        # When the app's write queue lets the next frame out.
+        self._next_write_at = 0.0
         self._stream_link: _Link | None = None
         self._stream_submitted = False
         # When each held motor's next refresh is due, and the last tick's start.
@@ -170,7 +173,7 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
 
     @property
     def requires_notification_channel(self) -> bool:
-        return self._reports_status
+        return self._subscribes
 
     # Session: the app writes the clock on every connection, then subscribes.
     async def async_on_connect(self, session: ControllerSession) -> None:
@@ -184,6 +187,7 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
         ):
             raise BedNotConnectedError("bed_missing_service")
         self._link = link = _Link(client, writer)
+        self._next_write_at = 0.0
         try:
             await self._send(link, codec.clock(dt_util.now()), asyncio.Event(), tracked=False)
         except (BleakError, TimeoutError):
@@ -192,7 +196,7 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
         await session.async_start_notify()
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
-        if not self._reports_status or self._notify_char is not None:
+        if not self._subscribes or self._notify_char is not None:
             return
         link = self._live()
 
@@ -235,11 +239,22 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
         cancel: asyncio.Event,
         *,
         repeat_count: int = 1,
-        repeat_delay_ms: int = app.REFRESH_MS,
+        repeat_delay_ms: int = 100,
         tracked: bool = True,
         skip_if_busy: bool = False,
         on_submit: Callable[[], None] | None = None,
     ) -> None:
+        loop = asyncio.get_running_loop()
+        if (gap := self._next_write_at - loop.time()) > 0:
+            with suppress(TimeoutError):
+                await asyncio.wait_for(cancel.wait(), gap)
+
+        def submitted() -> None:
+            if self.profile.write_gap_ms:
+                self._next_write_at = loop.time() + self.profile.write_gap_ms / 1000
+            if on_submit is not None:
+                on_submit()
+
         await self._write_gatt_with_retry(
             link.writer.uuid,
             frame,
@@ -254,14 +269,14 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
             settle_write=True,
             track_command_write=tracked,
             skip_if_busy=skip_if_busy,
-            on_submit=on_submit,
+            on_submit=submitted,
         )
 
     async def write_command(
         self,
         command: bytes,
         repeat_count: int = 1,
-        repeat_delay_ms: int = app.REFRESH_MS,
+        repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
     ) -> None:
         await self._send(
@@ -272,10 +287,10 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
             repeat_delay_ms=repeat_delay_ms,
         )
 
-    # Status, polled every second while connected.
+    # Status. The query goes out every second while connected.
     @property
     def diagnostic_poll_interval(self) -> float | None:
-        return app.STATUS_POLL_S if self._reports_status else None
+        return app.STATUS_POLL_S if self._subscribes else None
 
     async def async_refresh_diagnostics(self) -> None:
         if self._notify_char is not None:
@@ -286,7 +301,7 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
 
     def _receive(self, data: bytes) -> None:
         self.forward_raw_notification(app.TRANSPORT.notify_uuid, data)
-        if (status := codec.parse_simmons_plus_status(data)) is None:
+        if not self._reports_status or (status := codec.parse_simmons_plus_status(data)) is None:
             return
         program = app.PROGRAM_CODES.get(status.program)
         phase, minutes = None, 0
@@ -314,15 +329,15 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
 
     # Movement
     def motor_pulse_settings(self) -> tuple[int, int]:
-        return super().motor_pulse_settings()[0], app.REFRESH_MS
+        return super().motor_pulse_settings()[0], self.profile.refresh_ms
 
     async def _release(
-        self, link: _Link, count: int = app.MOTOR_RELEASES, *, final: bool = True
+        self, link: _Link, count: int | None = None, *, final: bool = True
     ) -> None:
         """Send the zero key on a fresh event, so the STOP that ended a hold cannot stop it."""
         await self._send(
             link, _frame(codec.RELEASE), asyncio.Event(),
-            repeat_count=count, repeat_delay_ms=0, tracked=False,
+            repeat_count=count or self.profile.motor_releases, repeat_delay_ms=0, tracked=False,
         )
         if final and (context := current_command_context()) is not None:
             context.cleanup_stop_sent = True
@@ -332,11 +347,12 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
 
     async def move(self, motor: str, up: bool) -> None:
         link = self._live()
-        refreshes = self.leased_hold_refreshes(app.REFRESH_MS) or self.motor_pulse_settings()[0]
+        interval_ms = self.profile.refresh_ms
+        refreshes = self.leased_hold_refreshes(interval_ms) or self.motor_pulse_settings()[0]
         async with self.releasing(lambda: self._release(link)):
             await self._send(
                 link, _frame(app.MOTORS[motor][0 if up else 1]), self._coordinator.cancel_command,
-                repeat_count=refreshes,
+                repeat_count=refreshes, repeat_delay_ms=interval_ms,
             )
 
     @property
@@ -350,6 +366,8 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
                 lambda ctrl: ctrl.stop_all(),
                 max_angle=45 if motor == "legs" else 68,
                 stop_scope="side",
+                # Where the app holds one motor at a time, the next press takes over.
+                scheduler_resource=None if self.execution.concurrent else "motor:*",
             )
             for motor in app.MOTORS
         )
@@ -370,7 +388,7 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
     move_feet_up, move_feet_down = move_legs_up, move_legs_down
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
 
-    # Two motors at once: the app runs a 100 ms timer per held button, so their
+    # Two motors at once: SIMMONS+ runs a 100 ms timer per held button, so their
     # single-key frames interleave.
     @property
     def stream_press_ms(self) -> int:
@@ -407,7 +425,7 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
             now = loop.time()
             if self._stream_due[member] - now > 0.001:
                 continue
-            self._stream_due[member] = now + app.REFRESH_MS / 1000
+            self._stream_due[member] = now + self.profile.refresh_ms / 1000
             await self._send(
                 link, _frame(app.MOTORS[member.motor][0 if member.action == "up" else 1]),
                 self._coordinator.cancel_command, on_submit=submitted,
@@ -628,7 +646,7 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
 
 async def build_controller(ctx: BuildContext) -> SimmonsPlusController:
     name = ctx.data.get(CONF_BLE_DEVICE_NAME) or ctx.live_device_name
-    remote = app.REMOTES.get(ctx.data.get(CONF_PRODUCT_TYPE) or app.remote_for_name(name))
+    remote = app.selected_remote(ctx.variant, ctx.data.get(CONF_PRODUCT_TYPE), name)
     if remote is None:
         raise invalid("option_unavailable")
     return SimmonsPlusController(

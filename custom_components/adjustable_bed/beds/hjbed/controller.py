@@ -21,6 +21,7 @@ from ...profiles.richmat import HJBED, RichmatProfile
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import (
     Kind,
     catalog_button,
@@ -586,19 +587,22 @@ class HJBedController(ProfileExecution[RichmatProfile], BedController):
         finally:
             if fired and action.release and not save:
                 # Cleanup belongs to the captured physical session and selected side.
-                failure: BaseException | None = None
-                for side in sides:
-                    if side in fired:
-                        try:
-                            await self._send(
-                                function("deviceFunctionItemStop", 110, side, session.single),
-                                session,
-                                asyncio.Event(),
-                            )
-                        except BaseException as err:
-                            failure = failure or err
-                if failure is not None:
-                    raise failure
+                async def release() -> None:
+                    failure: Exception | None = None
+                    for side in sides:
+                        if side in fired:
+                            try:
+                                await self._send(
+                                    function("deviceFunctionItemStop", 110, side, session.single),
+                                    session,
+                                    asyncio.Event(),
+                                )
+                            except Exception as err:
+                                failure = failure or err
+                    if failure is not None:
+                        raise failure
+
+                await settled(release())
 
     async def _delay(self, seconds: float, cancel: asyncio.Event) -> bool:
         try:
@@ -772,18 +776,18 @@ class HJBedController(ProfileExecution[RichmatProfile], BedController):
         if CONTROLLER_GESTURE_RELEASE.get():
             return
         session = self._current_session()
-        if self.command_side == "both":
-            for side in (0,) if session.single else (0, 1):
-                await self._send(
-                    function("deviceFunctionItemStop", 110, side, session.single),
-                    session,
-                    asyncio.Event(),
-                )
-            return
-        await self._send(
-            function("deviceFunctionItemStop", 110, self._side(), session.single),
-            session,
-            asyncio.Event(),
+        if self.command_side != "both":
+            sides = (self._side(),)
+        else:
+            sides = (0,) if session.single else (0, 1)
+        await attempt_all(
+            partial(
+                self._send,
+                function("deviceFunctionItemStop", 110, side, session.single),
+                session,
+                asyncio.Event(),
+            )
+            for side in sides
         )
 
     async def preset_flat(self) -> None:

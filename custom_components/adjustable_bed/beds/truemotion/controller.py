@@ -410,6 +410,7 @@ class TrueMotionController(ProfileExecution[app.Profile], BedController):
                     ),
                 ),
                 asyncio.Event(),
+                complete_release=True,
             )
         )
         self._state.level = "00"

@@ -10,6 +10,7 @@ from bleak.exc import BleakDBusError, BleakError, BleakGATTProtocolError
 from ...bluetooth_transport import client_source, esphome_backend
 from ...command_scheduler import note_write_not_counted
 from ...errors import BedNotConnectedError
+from .. import proxy_write
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -54,8 +55,16 @@ async def write_proxy_response(
     client: BleakClient, proxy: ESPHomeClient, characteristic: BleakGATTCharacteristic,
     payload: bytes, *, lock: ReentrantAddressLock, caller: asyncio.Task[object] | None,
     submit: Callable[[], None], check_link: Callable[[], None], ambiguous: Callable[[], None],
+    release: bool = False,
 ) -> None:
     """Own one reply subscription, quarantining the link if settlement fails."""
+    if release and lock.proxy_disconnect_pending:
+        await proxy_write.write_proxy_response(
+            client, proxy, lock, characteristic, payload,
+            asyncio.get_running_loop().time() + PROXY_WRITE_TIMEOUT,
+            admit=check_link, on_submit=submit, owner=caller, release=True,
+        )
+        return
     api, address, source = proxy._client, proxy._address_as_int, proxy._source
     wrapper_source = client_source(client)
 
@@ -91,7 +100,9 @@ async def write_proxy_response(
             untrack()
 
     check_route()
-    if not lock.reserve_proxy_write(confirm_disconnect, caller=caller):
+    if not lock.reserve_proxy_write(
+        confirm_disconnect, caller=caller, link=proxy_write.proxy_link(client, proxy, characteristic),
+    ):
         raise BedNotConnectedError("bed_stop_unconfirmed")
 
     replied = True

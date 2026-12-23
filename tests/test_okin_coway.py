@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from bleak.exc import BleakError
+from bleak_esphome.backend.client import ESPHomeClient
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
@@ -183,6 +184,38 @@ async def test_hold_release_and_save_confirmation(runtime, hass):
         client.write_gatt_char.reset_mock()
         await target.async_execute_controller_command(lambda ctrl: ctrl.hold_control("head_up", 240))
         assert written(client) == [bytes.fromhex(REMOTE["head_up"])] * 3 + [bytes.fromhex(REMOTE["stop"])] * 2
+
+
+async def test_release_and_stop_go_out_after_an_unanswered_proxy_write(runtime, monkeypatch):
+    target, client = runtime
+    client._backend = Mock(
+        spec=ESPHomeClient, address=ADDRESS, _address_as_int=int(ADDRESS.replace(":", ""), 16),
+        _source="AA:BB:CC:DD:EE:02", _client=object(),
+    )
+    client.services[0].characteristics[0].properties = ["write"]
+    client.start_notify = AsyncMock()
+    monkeypatch.setattr(target, "_async_refresh_proxy_gatt_client", AsyncMock())
+    assert await target.async_connect()
+    key, stop = bytes.fromhex(REMOTE["head_up"]), bytes.fromhex(REMOTE["stop"])
+
+    async def silent_key(_char, frame, *, response):
+        if frame == key:
+            await asyncio.Event().wait()
+
+    client.write_gatt_char.side_effect = silent_key
+    with virtual_clock():
+        with pytest.raises(BedNotConnectedError):
+            await target.async_execute_controller_command(lambda ctrl: ctrl.hold_control("head_up", 240))
+        assert written(client) == [key, stop, stop]
+        with pytest.raises(BedNotConnectedError) as unconfirmed:
+            await target.async_stop_command()
+        assert unconfirmed.value.translation_key == "bed_stop_unconfirmed"
+        assert written(client) == [key, stop, stop, stop, stop]
+        target.cancel_command.clear()
+        with pytest.raises(BedNotConnectedError):
+            await target.controller.hold_control("head_up", 240)
+        assert len(written(client)) == 5
+    target._cancel_disconnect_timer()
 
 
 async def test_cancel_confirmed_save_ends_preset_refresh_without_stop(runtime):

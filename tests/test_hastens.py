@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -150,6 +150,23 @@ async def test_he150_recall_and_save_use_isolated_app_keys(route):
         client.write_gatt_char.reset_mock()
         await save.press_fn(ctrl)
         assert written(client) == [PRESETS[route][-1]] * 2 + [FRAMES[route]["stop"]] * 11
+
+
+@pytest.mark.parametrize(("answer_s", "fails"), [(0.4, False), (None, True)])
+async def test_a_recall_nobody_answered_is_a_failure(answer_s, fails):
+    client = make_client()
+    ctrl = HastensController(MagicMock(client=client, cancel_command=asyncio.Event()), ADDRESS, "HE150")
+    await ctrl.async_on_connect(session(client))
+
+    async def write(_char, data, **_kwargs):
+        if data.hex() == PRESETS["p2"][0]:
+            await (asyncio.Event().wait() if answer_s is None else asyncio.sleep(answer_s))
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock(), pytest.raises(TimeoutError) if fails else nullcontext():
+        await ctrl.preset_memory(1)
+    # The release goes out either way.
+    assert written(client) == [PRESETS["p2"][0]] + [FRAMES["p2"]["stop"]] * 11
 
 
 async def test_rf_eco_rejects_he150_keys():

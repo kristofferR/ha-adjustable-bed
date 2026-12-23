@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
+from bleak_esphome.backend.client import ESPHomeClient
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
@@ -928,6 +929,72 @@ async def test_jerome_paired_massage_lost_completion_is_unknown(
         for client in (left, right):
             client.write_gatt_char.side_effect = None
         assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_one_link_pair_stops_the_side_with_an_open_link_first(
+    hass, monkeypatch, mock_coordinator_connected, mock_establish_connection,
+):
+    sent = []
+    keeps_link = [True]
+
+    def connect(_cls, device, *_a, **_kw):
+        address = device.address
+        client = receiver(address, ("write",))
+
+        async def disconnect():
+            if address == RIGHT and keeps_link:
+                keeps_link.pop()
+                raise BleakError("still connected")
+            sent.append((address, "disconnect"))
+            client.is_connected = client._backend.is_connected = False
+
+        async def write(_char, data, *, response):
+            sent.append((address, data))
+            if (address, data) == (RIGHT, FRAMES["head_up"]):
+                await asyncio.Event().wait()
+
+        client.write_gatt_char = write
+        client._backend = Mock(
+            spec=ESPHomeClient, address=address, _address_as_int=int(address.replace(":", ""), 16),
+            _source="proxy", _client=object(), is_connected=True,
+            disconnect=AsyncMock(side_effect=disconnect),
+        )
+        client.disconnect = AsyncMock(side_effect=disconnect)
+        return client
+
+    monkeypatch.setattr(bluetooth, "async_last_service_info", lambda _hass, address, **_kw: packet(address))
+    monkeypatch.setattr(AdjustableBedCoordinator, "_async_refresh_proxy_gatt_client", AsyncMock())
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.coordinator_connection.select_adapter",
+        AsyncMock(side_effect=lambda _hass, address, *_a, **_kw: AdapterSelectionResult(
+            device=BLEDevice(address, "Test", {}), source="proxy", rssi=-55, connectable=True,
+            available_sources=["proxy"],
+        )),
+    )
+    mock_establish_connection.side_effect = connect
+    entry = MockConfigEntry(
+        domain=const.DOMAIN, data=build_pair_entry_data(selection(), selection(RIGHT), name="Pair"),
+    )
+    entry.add_to_hass(hass)
+    pair = PairedBedCoordinator(
+        hass, entry, _build_paired_children(hass, entry), connection_mode="sequential",
+    )
+    try:
+        with virtual_clock():
+            # The key gets no answer, and then the link does not close either.
+            with pytest.raises(PairedSideError):
+                await pair.async_execute_controller_command(
+                    lambda c: c.hold_control("head_up", 900), side=const.SIDE_RIGHT,
+                )
+            assert pair.children[const.SIDE_RIGHT].is_connected
+            assert sent == [(RIGHT, FRAMES["activate"]), (RIGHT, FRAMES["head_up"])]
+            sent.clear()
+            await pair.async_stop_command()
+        # The open link takes Stop at once. The left side still gets its own.
+        assert sent[:2] == [(RIGHT, FRAMES["stop"]), (RIGHT, "disconnect")]
+        assert sent.count((ADDRESS, FRAMES["stop"])) == 1
+    finally:
+        await pair.async_shutdown()
 
 
 async def test_shared_movement_actions_use_native_hold_frames(iflex_runtime, monkeypatch):

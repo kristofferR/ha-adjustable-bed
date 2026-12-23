@@ -578,7 +578,9 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
                 await self.write_command(light_toggle_command(self.profile))
                 await self._pause(80, self._coordinator.cancel_command)
         finally:
-            await self._schedule(((0, codec.SHORT_RELEASE), (0, codec.LONG_RELEASE)), cleanup=True)
+            await self._send_releases(
+                ((0, codec.SHORT_RELEASE), (0, codec.LONG_RELEASE)), asyncio.Event()
+            )
 
     async def lights_on(self) -> None:
         if not self.supports_lights:

@@ -115,7 +115,10 @@ def merge_stop_errors(
     combined failure surfaces both — a dropped STOP can leave a side moving."""
     merged: dict[str, BaseException] = dict(errors)
     for side, err in stop_errors.items():
-        merged.setdefault(f"{side} (stop)", err)
+        reported = errors.get(side)
+        # A STOP can pass on the failed release that its movement reported, as is or translated.
+        if err is not reported and (reported is None or err is not reported.__cause__):
+            merged.setdefault(f"{side} (stop)", err)
     return merged
 
 
@@ -1757,7 +1760,8 @@ class SequentialTwoLinkTopology(PairTopology):
     ) -> dict[str, BaseException]:
         """Deliver explicit STOPs without assuming a released link halted motion."""
         errors: dict[str, BaseException] = {}
-        for side, child in targets:
+        # A link that is still open takes its STOP before another side needs the lane.
+        for side, child in sorted(targets, key=lambda target: not target[1].is_connected):
             reconnect = self._reconnects_for_stop(child)
             if not (reconnect or can_stop_without_reconnect(child)):
                 continue

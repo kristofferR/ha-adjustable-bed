@@ -415,6 +415,21 @@ async def test_stalled_demo_writes_are_bounded_and_cannot_start_flat(
     assert written(ctrl) == [FRAMES["auto_sit"]] * controls + STOP
 
 
+async def test_a_write_that_outlasts_the_hold_is_its_normal_end() -> None:
+    ctrl = await connected()
+
+    async def write(_char, _data, **_kwargs):
+        await asyncio.sleep(0.12)
+
+    ctrl.client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await ctrl.hold_control("back_up", 500)
+        assert written(ctrl) == [FRAMES["back_up"]] * 5 + STOP
+        ctrl.client.write_gatt_char.reset_mock()
+        await ctrl.run_demo()
+    assert FRAMES["auto_flat"] in written(ctrl)
+
+
 async def test_an_overrun_sit_phase_cannot_advance_to_flat(monkeypatch) -> None:
     ctrl = await connected()
     # The actual gap is two minutes. Move the deadline inside the neutral

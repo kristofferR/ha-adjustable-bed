@@ -18871,7 +18871,7 @@
         },
         "confirm_slot_overwrite": {
           "name": "Allow replacing an unreported alarm",
-          "description": "Select an Avocado Plus slot and allow replacing its schedule. Required for Avocado 2.0 schedule writes and for the first alarm change on a SIMMONS+ bed, which replaces all three of its alarms."
+          "description": "Select an Avocado Plus slot and allow replacing its schedule. Required for Avocado 2.0 schedule writes and for the first alarm change on a SIMMONS+ or SIMMONS HK bed, which replaces all three of its alarms."
         },
         "confirm_custom_position": {
           "name": "Confirm saved position",
@@ -25615,6 +25615,9 @@
     },
     "bed_gatt_access_denied": {
       "message": "The receiver denied access to its Bluetooth feedback channel."
+    },
+    "bed_lost_during_movement": {
+      "message": "The connection to the bed was lost during the movement. Check that the bed has stopped."
     },
     "bed_not_connected": {
       "message": "The bed is not connected. Check that it is powered on and in range, then try again."

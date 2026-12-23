@@ -100,7 +100,10 @@ Every SIMMONS+ 1.1.0 key, its clock, alarm table and status query reproduce with
 Keeson codec in `tests/simmons_plus_vectors.py`. The JD Jingzao app sends the same
 keys, but on the Nordic UART service and with another status decoder. SIMMONS+ uses
 FFE5 and FFE0 and adds one constant, its snore message, so it is a
-[profile of its own](../beds/keeson.md#simmons).
+[profile of its own](../beds/keeson.md#simmons). SIMMONS HK 1.1.1 reproduces the same
+way in `tests/simmons_hk_vectors.py`. It uses the same names, services and status, so
+it is a variant of `simmons_plus` that changes only the timing: a 200 ms refresh, one
+release, one motor at a time and a write queue.
 
 [Neuma By Duroflex](../beds/neuma.md) uses `codec/neuma.py`. The Jiecang
 frame used by Duroflex Wave adds a header and checksum to every opcode.

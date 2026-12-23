@@ -75,7 +75,8 @@ async def test_motion_cancel_stops_refresh_and_releases(coordinator, task_cancel
 
     async def hold(seconds, cancel_event=None):
         if cancel_event is not None:
-            assert not cancel_event.is_set()
+            # Stop does not wait out the pause before the release.
+            assert cancel_event.is_set() is not task_cancel
             return True
         entered.set()
         if task_cancel:
@@ -239,6 +240,22 @@ async def test_known_family_mismatch_rejects_motion_but_allows_cleanup(coordinat
     assert packets(coordinator) == [codec.SHORT_RELEASE]
 
 
+async def test_a_family_mismatch_reported_during_a_movement_ends_it(coordinator):
+    bed = controller(coordinator)
+    sender = MagicMock(uuid=profiles.TRANSPORTS["t1"].notify_uuid)
+
+    async def report_mismatch(*args, **kwargs):
+        bed._notification_handler(sender, bytearray.fromhex("f2f2110001"))
+
+    coordinator.client.write_gatt_char.side_effect = report_mismatch
+    with (
+        patch.object(bed, "_pause", new=AsyncMock(return_value=True)),
+        pytest.raises(ValueError, match="different packet family"),
+    ):
+        await bed.write_command(bytes.fromhex("f1f10100017e"), repeat_count=5)
+    assert len(packets(coordinator)) == 1
+
+
 async def test_layout_axes_and_massage_are_not_inferred_from_motor_count(coordinator):
     bed = controller(coordinator, layout="standard_3_hi_low")
     coordinator.motor_count = 4
@@ -394,7 +411,7 @@ async def test_cancel_p2_memory_hold_prevents_refresh_and_releases(coordinator):
         if cancel_event is None:
             coordinator.cancel_command.set()
             return False
-        assert not cancel_event.is_set()
+        assert cancel_event.is_set()
         return True
 
     with patch.object(bed, "_pause", side_effect=pause):

@@ -299,6 +299,17 @@ async def test_direct_voice_forwarding_burst(action, write_latency):
     assert set(written(c.client)) == {IFIT.frame(action)}
 
 
+async def test_stop_does_not_wait_for_the_voice_timer():
+    ctrl, c = await connected()
+    times = []
+    with virtual_clock() as clock:
+        c.client.write_gatt_char.side_effect = lambda *_args, **_kwargs: times.append(
+            round(clock.now * 1000)
+        )
+        await ctrl.stop_all()
+    assert times == [0, 250, 500]
+
+
 @pytest.mark.parametrize("replacement", ["disconnect", "client", "controller", "rediscover"])
 async def test_old_operation_never_writes_to_replacement_session(replacement):
     ctrl, c = await connected()

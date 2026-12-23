@@ -27,6 +27,7 @@ from ...profiles.sonicsleep import (
     SonicSleepProfile,
 )
 from ..base import BedController, ProfileExecution
+from ..cancellation import settled
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -306,20 +307,7 @@ class SonicSleepController(ProfileExecution[SonicSleepProfile], BedController):
 
         # A cancelled owner must settle the write already handed to BLE. There
         # is no pending FIFO and no retry/backfill after a slow radio write.
-        task = asyncio.create_task(write())
-        cancelled = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                cancelled = True
-            except Exception:
-                break
-        if cancelled:
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
-        task.result()
+        await settled(write())
 
     async def action(self, action: str, *, save: bool = False) -> None:
         if action in DIRECTIONS and not save:

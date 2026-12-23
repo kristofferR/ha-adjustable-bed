@@ -25,7 +25,7 @@ from ...card import (
     motor_card,
 )
 from ...codec import vibradorm as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import note_frame_skipped, note_frame_written, note_release_failed
 from ...const import (
     CONF_VMATBASIC_FLOOR_LEVEL,
     CONF_VMATBASIC_FLOOR_MINUTES,
@@ -379,9 +379,10 @@ class VMatBasicController(BedController):
                 original = sys.exception()
                 try:
                     await self._release()
-                except Exception:
+                except Exception as err:
                     if original is None:
                         raise
+                    note_release_failed(err)
                     _LOGGER.debug("STOP failed after earlier operation failure", exc_info=True)
 
     async def write_command(
@@ -416,9 +417,10 @@ class VMatBasicController(BedController):
             original = sys.exception()
             try:
                 await self._release()
-            except Exception:
+            except Exception as err:
                 if original is None:
                     raise
+                note_release_failed(err)
                 _LOGGER.debug("STOP failed after earlier operation failure", exc_info=True)
 
     async def move_head_up(self) -> None:

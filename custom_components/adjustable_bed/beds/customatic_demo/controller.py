@@ -296,18 +296,26 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
             loop = asyncio.get_running_loop()
             deadline = loop.time() + duration_ms / 1000
             count = (duration_ms + app.REFRESH_MS - 1) // app.REFRESH_MS
+            answered = False
             for _ in range(count):
                 started = loop.time()
                 if cancel.is_set() or (abort is not None and abort.is_set()) or started >= deadline:
                     break
-                await self._write(
-                    link,
-                    command,
-                    cancel,
-                    deadline=deadline,
-                    still_admitted=still_admitted,
-                    abort=abort,
-                )
+                try:
+                    await self._write(
+                        link,
+                        command,
+                        cancel,
+                        deadline=deadline,
+                        still_admitted=still_admitted,
+                        abort=abort,
+                    )
+                except TimeoutError:
+                    # A slow write may outlast the hold. Only silence is a failure.
+                    if not answered or loop.time() < deadline:
+                        raise
+                    break
+                answered = True
                 try:
                     async with asyncio.timeout_at(min(deadline, started + app.REFRESH_MS / 1000)):
                         # Scheduled STOP cancels the operation task. The demo's

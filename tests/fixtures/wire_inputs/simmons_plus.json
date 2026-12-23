@@ -11,6 +11,8 @@
   "scenarios": {
     "simmons_plus": {"bed_type": "simmons_plus", "entry_data": {"product_type": "basic", "ble_device_name": "KSBT01C000000", "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
     "simmons_plus:full": {"bed_type": "simmons_plus", "entry_data": {"product_type": "full", "ble_device_name": "KSBT05C000000", "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "simmons_plus"},
-    "simmons_plus:full:ksbt01c": {"bed_type": "simmons_plus", "entry_data": {"product_type": "full", "ble_device_name": "KSBT01C000000", "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "simmons_plus"}
+    "simmons_plus:full:ksbt01c": {"bed_type": "simmons_plus", "entry_data": {"product_type": "full", "ble_device_name": "KSBT01C000000", "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "simmons_plus"},
+    "simmons_plus:simmons_hk": {"bed_type": "simmons_plus", "protocol_variant": "simmons_hk", "entry_data": {"ble_device_name": "KSBT05C000000", "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "simmons_plus"},
+    "simmons_plus:simmons_hk:ksbt01c": {"bed_type": "simmons_plus", "protocol_variant": "simmons_hk", "entry_data": {"ble_device_name": "KSBT01C000000", "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "simmons_plus"}
   }
 }

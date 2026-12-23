@@ -280,7 +280,11 @@ class MlilyRemoteController(CasperBaseController):
             nonlocal attempted
             attempted = True
 
-        try:
+        async def release() -> None:
+            if attempted and self._can_release_link(link):
+                await self._release_link(link, side)
+
+        async with self.releasing(release):
             # First tick is delayed 100 ms. Drop missed ticks rather than backfilling.
             # A supported short hold gets its first tick even if scheduling was late;
             # once sent, its elapsed budget cannot be extended by slow writes.
@@ -295,9 +299,6 @@ class MlilyRemoteController(CasperBaseController):
                 due = max(
                     due + TICK_S, start + (math.floor((loop.time() - start) / TICK_S) + 1) * TICK_S
                 )
-        finally:
-            if attempted and self._can_release_link(link):
-                await self._release_link(link, side)
 
     def _can_release_link(self, link: Link) -> bool:
         return self._link is link and self.client is link.client and link.client.is_connected

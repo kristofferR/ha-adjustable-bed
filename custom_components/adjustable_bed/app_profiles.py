@@ -755,7 +755,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_SIMMONS: SideProfile("SIMMONS", variant_owned=True),
     BED_TYPE_SIMMONS_BLUE: SideProfile("Simmons Blue"),
     BED_TYPE_LACLOUD_PHARAOH: SideProfile("LACLOUD Pharaoh"),
-    BED_TYPE_SIMMONS_PLUS: SideProfile("SIMMONS+", frozenset({CONF_BLE_DEVICE_NAME})),
+    BED_TYPE_SIMMONS_PLUS: SideProfile(
+        "SIMMONS+ / SIMMONS HK", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True
+    ),
     **dict.fromkeys(RICHMAT_MH_BED_TYPES, SideProfile("Richmat app model", variant_owned=True)),
     "richmat_sleep_receiver": SideProfile("Richmat sleep receiver app", variant_owned=True),
     BED_TYPE_REMACRO: SideProfile("Remacro app", variant_owned=True),

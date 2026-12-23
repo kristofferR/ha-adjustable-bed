@@ -20,7 +20,12 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.exc import BleakError
 
 from ...codec import jmc
-from ...command_scheduler import current_command_context, note_frame_written, note_write_not_counted
+from ...command_scheduler import (
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ...const import SVANE_VARIANT_JENSEN_LINON, SVANE_VARIANT_JMC, SVANE_VARIANT_MULTI
 from ...controller_state import StateKey
 from ...execution import ExecutionCapabilities
@@ -362,8 +367,16 @@ class SvaneController(BedController):
         return matches[0] if matches else None
 
     async def _write(
-        self, service: str, char: str, data: bytes, *, cleanup: bool = False
-    ) -> None:
+        self,
+        service: str,
+        char: str,
+        data: bytes,
+        *,
+        cleanup: bool = False,
+        deadline: float | None = None,
+        axes: tuple[str, ...] = (),
+    ) -> bool:
+        """Write one frame; False if the hold, or an axis it moves, ended meanwhile."""
         role = self._role(service, char)
         if role is None:
             raise ValueError(f"Missing Svane role {service}/{char}")
@@ -378,12 +391,21 @@ class SvaneController(BedController):
         response = "write-without-response" not in properties
         self._record_command_trace(char, data, response=response, characteristic=role)
         async with self._ble_lock:
+            if not cleanup and (
+                self._coordinator.cancel_command.is_set()
+                or deadline is not None and asyncio.get_running_loop().time() >= deadline
+                or any(axis in self._pending_release for axis in axes)
+            ):
+                # A read had the link meanwhile.
+                note_frame_skipped()
+                return False
             await client.write_gatt_char(role, data, response=response)
             if cleanup:
                 # A release STOP is cleanup, not the command's frame.
                 note_write_not_counted()
             else:
                 note_frame_written(self._coordinator.cancel_command)
+            return True
 
     async def _wait(self, seconds: float) -> bool:
         cancel = self._coordinator.cancel_command
@@ -696,7 +718,7 @@ class SvaneController(BedController):
             if current > baseline
         }
         self._wake.clear()
-        feet_started = False
+        moved: set[str] = set()
         try:
             while not cancel.is_set() and asyncio.get_running_loop().time() < deadline:
                 await self._consume_release()
@@ -705,13 +727,19 @@ class SvaneController(BedController):
                     break
                 if self.profile == "jmc" and head is not None:
                     self._started[(OLD, OLD_CHAR)] = None
-                    await self._write(OLD, OLD_CHAR, jmc.motion(head, feet))
-                    if feet is not None:
-                        feet_started = True
+                    axes = ("head",) if feet is None else ("head", "feet")
+                    if await self._write(
+                        OLD, OLD_CHAR, jmc.motion(head, feet), deadline=deadline, axes=axes,
+                    ):
+                        moved.update(axes)
                 else:
                     if head is not None:
                         self._started[(HEAD, UP if head else DOWN)] = None
-                        await self._write(HEAD, UP if head else DOWN, SvaneCommands.MOTOR_MOVE)
+                        if await self._write(
+                            HEAD, UP if head else DOWN, SvaneCommands.MOTOR_MOVE,
+                            deadline=deadline, axes=("head",),
+                        ):
+                            moved.add("head")
                     if feet is not None:
                         await self._motor_wait(
                             min(0.1, max(0, deadline - asyncio.get_running_loop().time()))
@@ -721,8 +749,6 @@ class SvaneController(BedController):
                         if cancel.is_set() or feet is None:
                             continue
                         if asyncio.get_running_loop().time() >= deadline:
-                            if not feet_started:
-                                raise ValueError("Hold ended before the selected feet axis could start")
                             continue
                         role = (
                             (OLD, OLD_CHAR)
@@ -730,16 +756,23 @@ class SvaneController(BedController):
                             else (FEET, UP if feet else DOWN)
                         )
                         self._started[role] = None
-                        await self._write(
+                        if await self._write(
                             *role,
                             jmc.motion(None, feet)
                             if self.profile == "jmc"
                             else SvaneCommands.MOTOR_MOVE,
-                        )
-                        feet_started = True
+                            deadline=deadline,
+                            axes=("feet",),
+                        ):
+                            moved.add("feet")
                 await self._motor_wait(
                     min(0.1, max(0, deadline - asyncio.get_running_loop().time()))
                 )
+            await self._consume_release()
+            for axis, held in (("head", self._active_head), ("feet", self._active_feet)):
+                ended = cancel.is_set() or axis in self._pending_release
+                if held is not None and axis not in moved and not ended:
+                    raise ValueError(f"Hold ended before the selected {axis} axis could start")
         finally:
             self._active_head = self._active_feet = None
             await self._release(tuple(self._started))

@@ -500,6 +500,22 @@ async def test_registered_mi_stop_after_preset(hass, mi_stop_target, key, preset
     ]
 
 
+async def test_mi_stop_goes_out_even_when_the_motor_base_reads_missing(mi_stop_target):
+    client, _coordinator, controller, stop = mi_stop_target
+    with virtual_clock():
+        await controller.start_notify()
+        await controller.preset_zero_g()
+        _notify(client, bytes.fromhex(vectors.MI_BASE_ABSENT))
+        client.write_gatt_char.reset_mock()
+        with pytest.raises(BedNotConnectedError):
+            await controller.preset_flat()
+        assert not _writes(client)
+        await stop()
+        await controller.move_back_stop()
+    back, legs = vectors.MI_MOTION[0][0], vectors.MI_MOTION[1][0]
+    assert _writes(client) == [back, legs, back]
+
+
 @pytest.mark.parametrize("replace_link", [False, True])
 async def test_registered_mi_stop_reuses_only_current_hold_cleanup(mi_stop_target, replace_link):
     client, coordinator, controller, stop = mi_stop_target

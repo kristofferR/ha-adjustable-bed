@@ -135,6 +135,28 @@ async def test_missing_reply_never_replays_movement_and_always_releases(
     ]
 
 
+async def test_a_quick_second_press_waits_for_the_position_before_moving(
+    bed: ParamountController,
+) -> None:
+    """The first release is answered late, with a head already at its limit."""
+    bed.restore_persisted_app_state({"ranges": {"head": [0, 40]}, "range_enabled": {"head": True}})
+    sent: list[bytes] = []
+
+    async def write(uuid: str, command: bytes, *, response: bool) -> None:
+        sent.append(command)
+        moving = command != codec.control(0)
+        reply = bytes((0x40, 4, 7, 0, 39 if moving else 40, 0, 255, 0, 0, 0))
+        asyncio.get_running_loop().call_later(0 if moving else 0.005, bed._notification, reply)
+
+    bed.client.write_gatt_char = AsyncMock(side_effect=write)
+    await bed.hold_control("head_up", 1)
+    assert codec.control(2) in sent
+    sent.clear()
+    await bed.hold_control("head_up", 100)
+    await bed._drain_replies(asyncio.Event())
+    assert codec.control(2) not in sent
+
+
 async def test_stop_during_response_wait_releases_without_waiting_for_reply(
     bed: ParamountController,
 ) -> None:

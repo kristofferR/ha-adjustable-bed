@@ -143,12 +143,12 @@ def test_layout_queries_controls_and_finite_cleanup(instant: int, suffix: str, l
         (0, _UP),
         (107, _UP),
         (214, _UP),
-        (400, _STOP),
-        (407, _STOP),
+        (300, _STOP),
+        (307, _STOP),
     ]
     for name, end, count, release in (
         ("lease:expire", 260, 3, [(360, _STOP)]),
-        ("lease:stop", 160, 2, [(260, _STOP), (267, _STOP)]),
+        ("lease:stop", 160, 2, [(160, _STOP), (167, _STOP)]),
     ):
         assert rows[name]["call"]["mode"] == "finite_probe"
         assert (rows[name]["ended_ms"], rows[name]["before_release"]) == (end, count)

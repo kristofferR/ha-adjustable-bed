@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.exc import BleakError
 
+from ...command_scheduler import note_release_failed
 from ...const import (
     SVANE_CHAR_DOWN_UUID,
     SVANE_CHAR_MEMORY_UUID,
@@ -295,7 +296,8 @@ class JensenLinonController(BedController):
             # Release the bed, but let the original error or cancellation propagate.
             try:
                 await asyncio.shield(self._send_stop())
-            except BleakError, ConnectionError:
+            except (BleakError, ConnectionError) as err:
+                note_release_failed(err)
                 _LOGGER.debug("Failed to send Jensen LinOn STOP after an interrupted move")
             raise
         await self._send_stop()
@@ -387,7 +389,8 @@ class JensenLinonController(BedController):
         except BaseException:
             try:
                 await asyncio.shield(self._send_stop())
-            except BleakError, ConnectionError:
+            except (BleakError, ConnectionError) as err:
+                note_release_failed(err)
                 _LOGGER.debug("Failed to send Jensen LinOn STOP after an interrupted flat")
             raise
         if cancel_event.is_set():

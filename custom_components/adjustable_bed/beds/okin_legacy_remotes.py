@@ -6,6 +6,8 @@ import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final, Literal
 
+from bleak.exc import BleakError
+
 from ..address_lock import async_get_connect_lock
 from ..card import memory_card
 from ..codec import okin_nframe as codec
@@ -85,8 +87,9 @@ class _Link:
     def encode(self, mask: int) -> bytes:
         return codec.frame(mask) if self.revision_one else codec.gateway_frame(mask)
 
-    def check(self) -> None:
-        if self.unconfirmed is not None:
+    def check(self, *, release: bool = False) -> None:
+        # An unconfirmed write bars new keys, never a release or Stop.
+        if self.unconfirmed is not None and not release:
             raise self.unconfirmed
         if (
             not self.is_current()
@@ -242,10 +245,10 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
             details["auxiliary_range"] = link.auxiliary_range
         return details
 
-    def _check(self, link: _Link) -> None:
+    def _check(self, link: _Link, *, release: bool = False) -> None:
         if self._link is not link or self.client is not link.client:
             raise BedNotConnectedError()
-        link.check()
+        link.check(release=release)
 
     def _live(self) -> _Link:
         link = self._link
@@ -359,11 +362,12 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
         owner = asyncio.current_task()
         loop = asyncio.get_running_loop()
         wait_for_lane = asyncio.timeout_at(deadline)
+        release = roles is link.main and frame == link.encode(0)
 
         def admit() -> None:
-            self._check(link)
+            self._check(link, release=release)
             if (
-                (roles is link.main and not link.ready)
+                (roles is link.main and not link.ready and not release)
                 or link.services.get_characteristic(roles.writer.handle) is not roles.writer
             ):
                 raise BedNotConnectedError()
@@ -388,7 +392,7 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
                         await write_proxy_response(
                             link.client, proxy, lock, roles.writer, outbound,
                             loop.time() + _WRITE_SETTLEMENT_S, admit=admit, on_submit=on_submit,
-                            owner=owner, error_key="okin_legacy_write_unconfirmed",
+                            owner=owner, error_key="okin_legacy_write_unconfirmed", release=release,
                         )
                     except BedNotConnectedError:
                         if lock.proxy_disconnect_pending:
@@ -542,8 +546,8 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
         # Only a completed neutral burst resolves the admitted key. The
         # receiver's controller can disappear while this intent settles.
         self._coordinator.okin_legacy_stop_unconfirmed = True
+        await self._release(link, refreshed=submissions > 1)
         if link.unconfirmed is None:
-            await self._release(link, refreshed=submissions > 1)
             self._coordinator.okin_legacy_stop_unconfirmed = False
 
     async def _release(self, link: _Link, *, refreshed: bool) -> None:
@@ -553,21 +557,40 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
         loop = asyncio.get_running_loop()
         end = loop.time() + count * _REFRESH
         neutral = link.encode(0)
+        failure: Exception | None = None
         try:
             for index in range(count):
                 due = loop.time() + _REFRESH
-                await self._write(link, link.main, neutral, cancel, min(end, due), track=False)
+                try:
+                    await self._write(link, link.main, neutral, cancel, min(end, due), track=False)
+                except (BleakError, ConnectionError, GattWriteDeadlineExpired) as error:
+                    self._check(link, release=True)
+                    if failure is None:
+                        failure = error
+                        # Waiting for this answer can use up the time. The rest still gets its own.
+                        end = max(end, loop.time() + (count - index - 1) * _REFRESH)
+                    elif loop.time() >= end:
+                        break
                 if index + 1 < count:
                     await asyncio.sleep(max(0, due - loop.time()))
+            link.check()
+            if failure is not None:
+                raise failure
         except Exception as error:
             if context is not None:
-                context.hold_cleanup_error = error
+                context.hold_cleanup_error = link.unconfirmed or error
             raise
         if context is not None:
             context.cleanup_stop_sent = True
 
     async def stop_all(self) -> None:
-        """The coordinator fences movement and reports its neutral release outcome."""
+        """The coordinator fences movement and reports its neutral release outcome.
+
+        Only a release nobody confirmed is left to send, on its own link.
+        """
+        link = self._link
+        if link is not None and link.unconfirmed is not None:
+            await self._release(link, refreshed=True)
 
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
 

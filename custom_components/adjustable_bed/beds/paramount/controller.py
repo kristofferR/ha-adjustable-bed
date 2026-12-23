@@ -584,15 +584,21 @@ class ParamountController(ProfileExecution, BedController):
             cancelled.cancel()
             await asyncio.gather(cancelled, return_exceptions=True)
 
+    async def _drain_replies(self, event: asyncio.Event) -> None:
+        """Wait out abandoned requests and unawaited releases.
+
+        No sequence number tells an old reply from the next command's, and a
+        release's reply carries the position the movement ended in.
+        """
+        while self._replies:
+            await self._wait_for_reply(self._replies[0][1], event)
+
     async def _exchange(self, command: bytes, cancel: asyncio.Event | None = None) -> codec.Reply:
         """One matched reply, no replay on missing response, and prompt cancellation."""
         event = cancel if cancel is not None else self._coordinator.cancel_command
         if event.is_set():
             raise asyncio.CancelledError
-        # No sequence number distinguishes old replies. Drain abandoned requests
-        # and unawaited releases before sending anything they could acknowledge.
-        while self._replies:
-            await self._wait_for_reply(self._replies[0][1], event)
+        await self._drain_replies(event)
         delay = (
             self._last_reply
             + self.profile.response_delay_ms / 1000
@@ -735,6 +741,7 @@ class ParamountController(ProfileExecution, BedController):
             try:
                 async with timeout:
                     await asyncio.sleep(self.profile.press_delay_ms / 1000)
+                    await self._drain_replies(self._coordinator.cancel_command)
                     while not self._coordinator.cancel_command.is_set() and not self._at_limit(
                         control
                     ):

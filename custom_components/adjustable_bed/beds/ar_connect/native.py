@@ -55,6 +55,7 @@ class NativeController(ArSessionController):
         self._last_reference_at: float | None = None
         self._motion: object | None = None
         self._motion_link: Link | None = None
+        self._unreleased: Link | None = None
         self._gesture_ended = asyncio.Event()
         self._initialized = False
         self._admit_after = 0.0
@@ -243,9 +244,15 @@ class NativeController(ArSessionController):
         # Consume before awaiting, so queued explicit STOP does not duplicate it.
         self._motion = None
         self._motion_link = None
+        await self._send_release(link)
+
+    async def _send_release(self, link: Link) -> None:
+        # Kept until it went out, so the next STOP can send a release that failed.
+        self._unreleased = link
         await self.frame(
             link, "command", control_frame(app.AR_CONNECT.stop_bed_opcode), cancel=asyncio.Event()
         )
+        self._unreleased = None
 
     async def _held(
         self, frame: Callable[[], bytes | None], duration_ms: int, *, watchdog: bool = False
@@ -345,6 +352,8 @@ class NativeController(ArSessionController):
         owner, link = self._motion, self._motion_link
         if owner is not None and link is not None:
             await self._release(link, owner)
+        elif self._unreleased is not None and self._unreleased is self.link:
+            await self._send_release(self._unreleased)
 
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
 

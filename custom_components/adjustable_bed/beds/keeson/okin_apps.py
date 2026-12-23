@@ -25,7 +25,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable, Coroutine, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final, cast
 
@@ -47,6 +47,7 @@ from ...const import (
 from ...controller_state import StateKey, StateUpdate
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController
+from ..cancellation import settled
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerNumberSpec,
@@ -131,27 +132,6 @@ STATE_HEAL_MASSAGE: Final[dict[str, StateKey[int | None]]] = {
 
 def _setting_key(setting: str) -> StateKey[str | None]:
     return StateKey[str | None](f"{ACTION_NAMESPACE}{setting}")
-
-
-async def _run_to_completion(cleanup: Coroutine[Any, Any, None]) -> None:
-    """Run a cleanup sequence to its end even if the caller is cancelled.
-
-    The caller's cancellation is re-raised once the sequence has finished.
-    """
-    task = asyncio.ensure_future(cleanup)
-    cancelled = False
-    while not task.done():
-        try:
-            await asyncio.shield(task)
-        except asyncio.CancelledError:
-            cancelled = True
-        except Exception:
-            break
-    if cancelled:
-        if not task.cancelled():
-            task.exception()
-        raise asyncio.CancelledError
-    task.result()
 
 
 def heal_movement_key(
@@ -435,11 +415,9 @@ class OkinAppKeesonController(KeesonController):
                     task.cancel()
             except Exception:
                 break
-        if cancelled:
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
         task.result()
+        if cancelled:
+            raise asyncio.CancelledError
 
     async def release_now(self) -> None:
         """A motor stop: the app's movement release (zero key), written at once."""
@@ -466,7 +444,7 @@ class OkinAppKeesonController(KeesonController):
                     self._session.selected_preset = None
 
             try:
-                await _run_to_completion(preset_stop())
+                await settled(preset_stop())
             except BaseException as err:
                 errors.append(err)
         if errors:
@@ -935,7 +913,7 @@ class OkinAppKeesonController(KeesonController):
             if errors:
                 raise errors[0]
 
-        await _run_to_completion(zones_off())
+        await settled(zones_off())
 
     async def set_heal_massage_level(self, zone: str, level: int) -> None:
         """A slider: head and foot 0..3 (0 is off), wave 1..4."""

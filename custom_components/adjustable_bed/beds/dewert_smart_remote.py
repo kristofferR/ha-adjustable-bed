@@ -14,7 +14,6 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.service import BleakGATTService
 from bleak.exc import BleakError
 
-from ..bluetooth_transport import client_uses_esphome_proxy
 from ..codec import okin_nframe as codec
 from ..command_scheduler import (
     CommandContext,
@@ -44,6 +43,7 @@ from .entity_specs import (
     MotorControlSpec,
 )
 from .gatt_write import GattWriteDeadlineExpired
+from .proxy_write import response_uncertain
 
 if TYPE_CHECKING:
     from ..command_scheduler import StreamMember
@@ -75,7 +75,9 @@ class _Link:
     plain: bool
     is_current: Callable[[], bool]
     release_count: int = 0
-    unconfirmed_response: bool = False
+    # Command writes nobody answered in time. A backend that does not correlate
+    # replies may hand their late answers to the writes after them, in order.
+    unanswered: int = 0
     subscriptions: list[BleakGATTCharacteristic] = field(default_factory=list)
     notify_token: object | None = None
     mask: int = 0
@@ -103,26 +105,6 @@ def _characteristic(
 
 def _writable(char: BleakGATTCharacteristic) -> bool:
     return "write" in char.properties or "write-without-response" in char.properties
-
-
-def _response_uncertain(
-    error: BleakError | TimeoutError, client: BleakClient, char: BleakGATTCharacteristic,
-) -> bool:
-    if isinstance(error, TimeoutError):
-        return True
-    if error.__cause__ is None or not client_uses_esphome_proxy(client):
-        return False
-    from aioesphomeapi.core import APIConnectionError, BluetoothGATTAPIError
-
-    cause = error.__cause__
-    # The proxy identifies its GATT response by address and handle. A
-    # corresponding ATT rejection settles this write and permits another.
-    return isinstance(cause, APIConnectionError) and not (
-        isinstance(cause, BluetoothGATTAPIError)
-        and cause.error.error > 0
-        and cause.error.address == int(client.address.replace(":", ""), 16)
-        and cause.error.handle == char.handle
-    )
 
 
 def qualify_receiver(
@@ -339,7 +321,7 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
                 await asyncio.sleep(max(0, link.poll_due - loop.time()))
                 self._check_link(link)
                 if loop.time() >= link.poll_due:
-                    if not link.poll_lane.locked() and not link.release_count:
+                    if not (link.poll_lane.locked() or link.release_count or link.unanswered):
                         async with link.poll_lane:
                             await self._query(link, link.tx, app.FEEDBACK_REQUEST)
                     link.poll_due = max(link.poll_due, loop.time() + app.POLL_SECONDS)
@@ -380,7 +362,7 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
 
         def admit() -> None:
             self._check_link(link)
-            if link.unconfirmed_response:
+            if link.unanswered and frame != link.frame(0):
                 raise BedNotConnectedError("bed_stop_unconfirmed")
             if deadline is not None and asyncio.get_running_loop().time() >= deadline:
                 raise GattWriteDeadlineExpired()
@@ -416,9 +398,11 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
         except (BleakError, TimeoutError) as err:
             # BlueZ correlates replies to each D-Bus call. A late response on
             # other backends can instead be matched to the next write.
-            if submitted and response and bluez is None and _response_uncertain(err, link.client, char):
-                link.unconfirmed_response = True
-                raise BedNotConnectedError("bed_stop_unconfirmed") from err
+            if (
+                submitted and char is link.tx and response and bluez is None
+                and response_uncertain(err, link.client, char)
+            ):
+                link.unanswered += 1
             raise
         self._check_link(link)
 
@@ -522,26 +506,29 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
         loop = asyncio.get_running_loop()
         deadline = loop.time() + _RELEASE_TIMEOUT
         cancel, neutral = asyncio.Event(), link.frame(0)
-        delivered = False
+        # The answers to older frames come first and confirm nothing about these.
+        owed, answers = link.unanswered, 0
         failure: Exception | None = None
         timer = asyncio.timeout_at(deadline)
         try:
             async with timer:
                 for tick in range(link.release_count):
                     started = loop.time()
+                    if started >= deadline:
+                        break
                     try:
                         await self._write(link, neutral, cancel, deadline=deadline, track=False)
                     except (BleakError, TimeoutError) as err:
                         failure = err
                     else:
-                        delivered = True
+                        answers += 1
                     if tick + 1 < link.release_count:
                         await asyncio.sleep(max(0, started + app.REFRESH_MS / 1000 - loop.time()))
         except TimeoutError as err:
             if not timer.expired():
                 raise
             failure = err
-        if not delivered:
+        if answers <= owed:
             raise BedNotConnectedError("bed_stop_unconfirmed") from failure
         link.release_count = 0
         if (context := current_command_context()) is not None:
@@ -554,8 +541,19 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
                 await self._release(link)
                 return
             context = current_command_context()
-            if context is None or not any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
+            if context is not None and any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
+                return
+            if link.unanswered:
+                # One answer proves nothing here, so send a whole, bounded release.
+                link.release_count = self.profile.hold.releases
+                await self._release(link)
+                return
+            try:
                 await self._write(link, link.frame(0), asyncio.Event())
+            except (BleakError, TimeoutError) as err:
+                if link.unanswered:
+                    raise BedNotConnectedError("bed_stop_unconfirmed") from err
+                raise
 
     async def write_command(
         self, command: bytes, repeat_count: int = 1, repeat_delay_ms: int = app.REFRESH_MS,
@@ -588,6 +586,11 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
         )
 
     @property
+    def requires_connection_reset(self) -> bool:
+        # A new link has no old answers to mistake for the next frame's.
+        return self._link is not None and self._link.unanswered > 0
+
+    @property
     def stream_tick_s(self) -> float:
         return app.REFRESH_MS / 1000
 
@@ -596,7 +599,7 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
         link = self._live()
         async with link.poll_lane:
             self._check_link(link)
-            if link.unconfirmed_response:
+            if link.unanswered:
                 raise BedNotConnectedError("bed_stop_unconfirmed")
             if link.release_count:
                 await self._release(link)

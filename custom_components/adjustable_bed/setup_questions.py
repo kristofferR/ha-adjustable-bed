@@ -484,6 +484,7 @@ from .const import (
     RICHMAT_REMOTES,
     RICHMAT_VARIANT_NORDIC,
     RICHMAT_VARIANT_WILINKE,
+    SIMMONS_PLUS_VARIANT_HK,
     SLEEPYS_ELITE_SELECTORS,
     STAR_ELEVATE_VARIANT_M1X12,
     SVANE_VARIANT_JENSEN_LINON,
@@ -7504,6 +7505,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_COUNT: 2,
             CONF_HAS_MASSAGE: False,
             CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
             CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
         },
         questions=(
@@ -7514,6 +7516,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             ),
         ),
         seed=_simmons_plus_seed,
+    ),
+    f"{BED_TYPE_SIMMONS_PLUS}:{SIMMONS_PLUS_VARIANT_HK}": SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: SIMMONS_PLUS_VARIANT_HK,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        seed=_simmons_plus_seed,
+        title=lambda _data: "SIMMONS HK app",
     ),
     BED_TYPE_SIMMONS_BLUE: SetupProfile(
         owns={

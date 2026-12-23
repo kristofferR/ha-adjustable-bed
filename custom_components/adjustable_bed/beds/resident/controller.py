@@ -31,6 +31,7 @@ from ...profiles.okin_nframe import (
     RESIDENT_QUERY_DELAY_MS,
 )
 from ..base import BedController
+from ..cancellation import settled
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -361,20 +362,8 @@ class ResidentController(Okin64BitController):
             if failure:
                 raise failure
 
-        task = asyncio.create_task(send())
-        cancelled = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                cancelled = True
-            except Exception:
-                break
-        if cancelled:
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
-        task.result()
+        # A failed release outranks the hold's own deadline, which may pass meanwhile.
+        await settled(send())
 
     async def _send_stop(self) -> None:
         await self._release(self._live())

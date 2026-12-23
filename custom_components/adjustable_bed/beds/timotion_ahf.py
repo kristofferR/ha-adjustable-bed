@@ -13,6 +13,7 @@ import contextlib
 import logging
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Any, Final
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -27,6 +28,7 @@ from ..controller_state import StateKey
 from ..errors import failed
 from ..execution import ExecutionCapabilities
 from .base import BedController
+from .cancellation import attempt_all
 from .catalog_buttons import Kind, catalog_button
 from .entity_specs import ControllerButtonSpec, ControllerStateSensorSpec
 
@@ -329,12 +331,15 @@ class TiMOTIONAhfController(BedController):
 
     async def _send_stop(self) -> None:
         """Send three neutral frames with a fresh cancellation context."""
-        cleanup_cancel = asyncio.Event()
         neutral = build_timotion_ahf_command()
-        for index in range(3):
-            await self.write_command(neutral, cancel_event=cleanup_cancel)
-            if index < 2:
+        cleanup_cancel = asyncio.Event()
+
+        async def stop(index: int) -> None:
+            if index:
                 await self._sleep(_CONTROL_REPEAT_DELAY_SECONDS)
+            await self.write_command(neutral, cancel_event=cleanup_cancel)
+
+        await attempt_all(partial(stop, index) for index in range(3))
 
     async def _send_action(self, action: _ControlAction) -> None:
         """Run one configured finite button pulse and always release it."""

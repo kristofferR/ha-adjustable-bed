@@ -211,7 +211,7 @@ async def test_early_release_drains_delayed_work(clock, number):
     await ctrl.async_discover_capabilities()
     entered = asyncio.Event()
 
-    async def pause(seconds, epoch):
+    async def pause(seconds, link, epoch):
         entered.set()
         await c.cancel_command.wait()
         raise asyncio.CancelledError
@@ -495,10 +495,10 @@ async def test_pending_native_movement_cannot_escape_lifecycle(clock, ending):
     paused, resume = asyncio.Event(), asyncio.Event()
     original = ctrl._pause
 
-    async def pause(seconds, epoch):
+    async def pause(seconds, link, epoch):
         paused.set()
         await resume.wait()
-        await original(0, epoch)
+        await original(0, link, epoch)
 
     ctrl._pause = pause
     task = asyncio.create_task(ctrl.hold_control("back_up", 1000))
@@ -512,10 +512,12 @@ async def test_pending_native_movement_cannot_escape_lifecycle(clock, ending):
     else:
         await ctrl.stop_all()
     resume.set()
-    try:
-        await task
-    except asyncio.CancelledError, Exception:
-        pass
+    if ending == "local_stop":
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    else:
+        with raises_key("relax_motion_session"):
+            await task
     assert all(frame[4:8] == "0100" for frame in frames(c))
     assert not c.cancel_command.is_set()
 
@@ -576,12 +578,12 @@ async def test_running_movement_releases_original_link_during_reconfigure(clock,
     await ctrl.async_discover_capabilities()
     original = ctrl._pause
 
-    async def pause(seconds, epoch):
+    async def pause(seconds, link, epoch):
         if any(frame[4:8] == "0301" for frame in frames(c)):
             c.entry.data[field] = value
             c.cancel_command.set()
             raise asyncio.CancelledError
-        await original(seconds, epoch)
+        await original(seconds, link, epoch)
 
     ctrl._pause = pause
     with pytest.raises(asyncio.CancelledError):

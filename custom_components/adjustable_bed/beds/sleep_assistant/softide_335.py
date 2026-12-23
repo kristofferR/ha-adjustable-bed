@@ -43,6 +43,7 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
+from ..proxy_write import proxy_link, write_proxy_response
 from . import softide_335_heat as heat
 from . import softide_335_link as transport
 
@@ -247,8 +248,9 @@ class Softide335Controller(BedController):
                     keys.remaining(status.remaining_minutes),
                 )
 
-    def _require_current(self, link: transport.Link) -> None:
-        if link.fenced:
+    def _require_current(self, link: transport.Link, *, release: bool = False) -> None:
+        # An unanswered write bars new keys, never a release or Stop.
+        if link.fenced and not release:
             raise BedNotConnectedError(transport.UNCONFIRMED)
         if (
             self._link is not link
@@ -276,6 +278,9 @@ class Softide335Controller(BedController):
         link: transport.Link,
         frame: bytes,
         submit: Callable[[], None],
+        *,
+        release: bool = False,
+        release_follows: bool = False,
     ) -> None:
         """Keep the address fenced until this write replies or its original proxy closes."""
         from aioesphomeapi.core import BluetoothGATTAPIError
@@ -285,6 +290,13 @@ class Softide335Controller(BedController):
         address_lock = async_get_connect_lock(self._coordinator.hass, self._coordinator.address)
         if proxy is None or not peer.matches(proxy):
             raise BedNotConnectedError(transport.RECEIVER_ERROR)
+        if release and link.fenced:
+            await write_proxy_response(
+                link.client, proxy, address_lock, link.writer, frame,
+                asyncio.get_running_loop().time() + transport.IO_TIMEOUT,
+                admit=submit, on_submit=None, owner=None, release=True,
+            )
+            return
 
         async def confirm_disconnect() -> None:
             def original_route() -> bool:
@@ -306,7 +318,9 @@ class Softide335Controller(BedController):
                 if original_route() and (untrack := getattr(link.client, "_untrack_if_down", None)):
                     untrack()
 
-        if not address_lock.reserve_proxy_write(confirm_disconnect):
+        if not address_lock.reserve_proxy_write(
+            confirm_disconnect, link=proxy_link(link.client, proxy, link.writer),
+        ):
             note_frame_skipped()
             raise BedNotConnectedError(transport.UNCONFIRMED)
         replied = True
@@ -336,12 +350,18 @@ class Softide335Controller(BedController):
         except (Exception, asyncio.CancelledError) as err:
             if replied:
                 raise
-            try:
-                async with asyncio.timeout(transport.IO_TIMEOUT):
-                    await address_lock.async_confirm_proxy_disconnect()
-            except BleakError, OSError, TimeoutError:
-                _LOGGER.debug("Could not confirm closure of the Softide proxy link", exc_info=True)
+            if not release_follows:
+                await self._close_unanswered()
             raise BedNotConnectedError(transport.UNCONFIRMED) from err
+
+    async def _close_unanswered(self) -> None:
+        """Close the proxy link that still owes an answer."""
+        address_lock = async_get_connect_lock(self._coordinator.hass, self._coordinator.address)
+        try:
+            async with asyncio.timeout(transport.IO_TIMEOUT):
+                await address_lock.async_confirm_proxy_disconnect()
+        except BleakError, OSError, TimeoutError:
+            _LOGGER.debug("Could not confirm closure of the Softide proxy link", exc_info=True)
 
     async def _write(
         self,
@@ -360,7 +380,7 @@ class Softide335Controller(BedController):
             raise invalid("softide_335_frame_size")
 
         def admit() -> None:
-            self._require_current(link)
+            self._require_current(link, release=cleanup)
             if check_press is not None:
                 check_press()
 
@@ -386,7 +406,10 @@ class Softide335Controller(BedController):
             )
 
         async def proxy_write(outbound: bytes) -> None:
-            await self._proxy_response(link, outbound, submit)
+            await self._proxy_response(
+                link, outbound, submit, release=cleanup,
+                release_follows=cleanup or check_press is not None,
+            )
 
         write_operation = None
         if backend is not None:
@@ -428,11 +451,11 @@ class Softide335Controller(BedController):
         cancel = asyncio.Event()
         for offset in app.RELEASE_OFFSETS_MS:
             await asyncio.sleep(max(0, started + offset / 1000 - loop.time()))
-            self._require_current(link)
+            self._require_current(link, release=True)
             try:
                 await self._write(link, app.RELEASE, cancel, cleanup=True)
             except BleakError, OSError, TimeoutError:
-                if link.fenced or offset == app.RELEASE_OFFSETS_MS[-1]:
+                if offset == app.RELEASE_OFFSETS_MS[-1]:
                     raise
         self._require_current(link)
         if (context := current_command_context()) is not None:
@@ -499,6 +522,9 @@ class Softide335Controller(BedController):
                 if error is err:
                     raise
                 raise error from err
+            finally:
+                if link.fenced:
+                    await self._close_unanswered()
 
         async def refresh() -> None:
             repeats = (duration_ms + app.REFRESH_MS - 1) // app.REFRESH_MS if duration_ms else 1
@@ -555,7 +581,12 @@ class Softide335Controller(BedController):
         await self._tap("legs_down")
 
     async def stop_all(self) -> None:
-        """STOP cancels the active press; its release owns the original link."""
+        """STOP cancels the active press; its release owns the original link.
+
+        Only a release nobody confirmed is left to send, while that link is open.
+        """
+        if (link := self._link) is not None and link.fenced:
+            await self._release(link)
 
     move_back_up = move_head_up
     move_back_down = move_head_down

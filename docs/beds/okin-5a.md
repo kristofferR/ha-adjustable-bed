@@ -487,8 +487,8 @@ move:
 
 A preset that is already driving **ignores STOP** (three STOP x3 bursts during a
 Flat had no effect). Any motor key interrupts it, the same as pressing a button
-on the handset, so `stop_all` sends one motor-key packet (Head up) before STOP
-while a preset may still be in flight. Motor holds stop with STOP alone.
+on the handset, so Stop, also a single cover's, sends one motor-key packet (Head
+up) before STOP while a preset may still be in flight. Motor holds stop with STOP alone.
 
 The interrupt window:
 
@@ -745,6 +745,7 @@ trailing STOP. Physical stopping behavior remains unverified.
 
 Native preset taps, MAX, explicit STOP and discrete light on/off use the direct
 voice forwarding route: first write after 250 ms, three writes 250 ms apart.
+Home Assistant sends the first STOP at once.
 Light toggle uses one write after 250 ms. Speech recognition is not required.
 The STOP action is distinct from releasing a held screen control.
 

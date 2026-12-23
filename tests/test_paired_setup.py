@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from copy import copy
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import ANY, AsyncMock, patch
 
 import pytest
 import voluptuous as vol
@@ -3781,7 +3781,7 @@ class TestSideServiceRouting:
             _combined_motor_buttons_for,
         )
 
-        motor3_up = MagicMock(name="motor3_up")
+        motor3_up = AsyncMock(name="motor3_up")
         head_spec = MotorControlSpec(
             key="head",
             translation_key="head",
@@ -3815,11 +3815,14 @@ class TestSideServiceRouting:
         coord.async_execute_controller_command = AsyncMock()
         await btn.async_press()
         coord.async_execute_controller_command.assert_awaited_once_with(
-            motor3_up,
+            ANY,
             side="both",
             cancel_running=True,
             resource=scheduler_resource or "motor:back",
         )
+        side = SimpleNamespace()
+        await coord.async_execute_controller_command.await_args.args[0](side)
+        motor3_up.assert_awaited_once_with(side)
         assert btn._attr_unique_id == "pair_x_head_up_both"
 
         # The builder intersects each side's specs and builds from THEM, not from

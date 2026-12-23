@@ -11026,7 +11026,9 @@ and extra controls. Saves use the card's save controls; long-press saves do not
 become renewable holds. On/off pairs use switches. Fixed massage durations
 use the **Massage timer** select. APRM has conflicting duration labels and retains
 its individual timer controls. There are no app screen, arming or side pickers:
-every command uses the first mode.
+every command uses the first mode unless the `lp2` action's `mode` names
+another. Stop releases every mode of the layout. Raw commands carry no mode: there
+`mode` changes nothing, and Stop is one release.
 
 A bed takes either raw or framed commands, depending on its Bluetooth service.
 A control whose command differs between the two is listed only for the bed's own
@@ -21787,8 +21789,8 @@ substitute for that name.
 Use native combined-bed Left and Right targets for the seven layouts that
 label those sides, on a framed connection. The parent’s Both target sends each
 side’s command in turn. Other layouts with three modes
-accept `mode: 0`, `1` or `2` on the `jerome_bed` action. The raw connection does
-not encode a side or a nonzero mode. Direct alarm, RGB, aroma and duration
+accept `mode: 0`, `1` or `2` on the `jerome_bed` action, and Stop releases all
+three. The raw connection does not encode a side or a nonzero mode. Direct alarm, RGB, aroma and duration
 frames have no side field, so whole-bed settings require a standalone physical
 bed entry. They are not offered on one-address combined-bed children. Two-address
 combined beds retain each physical bed’s settings.
