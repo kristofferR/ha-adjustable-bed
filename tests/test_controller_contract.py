@@ -406,6 +406,8 @@ async def _create_controller_for_bed_type(
         from custom_components.adjustable_bed.profiles import smartlife
 
         profile = smartlife.MOBILE.get((variant or "auto", False), smartlife.COW)
+        if variant == "berex":
+            profile = smartlife.BEREX["berex_deluxe_plus_double"]
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = profile.key
     if bed_type == const.BED_TYPE_AUTO_PILOT_2:
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "WTC-X3", const.CONF_AUTO_PILOT_LAYOUT: "shared"})

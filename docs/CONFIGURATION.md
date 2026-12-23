@@ -766,6 +766,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | BedTech | [The exact model, or **Older BedTech controls, without a model**](beds/richmat.md#bedtech). Existing entries keep the legacy controls until you choose a model. |
 | Bedtech Bed Control | Choose Bedtech Bed Control, then the layout matching the receiver or the layout selected in the app. Setup verifies the receiver's name and GATT routes. Refresh bed settings to enable RGB and timeout when the bed responds. See the [Bedtech Bed Control guide](beds/richmat.md#bedtech-bed-control). |
 | Bell’Arte | Choose the [Bell’Arte app](beds/ativita.md#bellarte) and Bluetooth address. The bed reports the available controls. |
+| BEREX Smart Mattress | Select the mattress address and enter the [18-character product ID](beds/smartlife.md#berex) from its label once. It selects the model, for one or two sleepers. Setup discards the ID. One receiver serves both sides. |
 | Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one receiver. Enter the address from the stock app and choose its receiver service and motor layout. |
 | BF / Cherish | [The exact app](beds/keeson.md#bf-and-cherish); it sets the layout. |
 | Bryte Balance | [Existing local authorization input](beds/bryte.md#setup) for software 4.0 and later, registered mattress, development controls and environment. |

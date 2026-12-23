@@ -166,7 +166,8 @@ def updates(reply: wire.Reply, model: app.Model) -> list[StateUpdate]:
             ]
         case "SH" | "SW" | "SL", (motion, level):
             part = side, _POSTURE_PARTS[op]
-            found = [LEVEL[part](_int(level))]
+            # BEREX leaves the level out while the part moves.
+            found = [] if level is None else [LEVEL[part](_int(level))]
             if isinstance(motion, str):
                 found.append(MOTION[part](motion))
             return found
@@ -178,11 +179,10 @@ def updates(reply: wire.Reply, model: app.Model) -> list[StateUpdate]:
 
 
 def sensors(model: app.Model) -> tuple[ControllerStateSensorSpec, ...]:
-    specs = [
-        ControllerStateSensorSpec(VERSION, VERSION, VERSION, "mdi:chip"),
-        ControllerStateSensorSpec(ALARMS, ALARMS, ALARMS, "mdi:alarm"),
-    ]
-    for side in model.sleepers:
+    specs = [ControllerStateSensorSpec(VERSION, VERSION, VERSION, "mdi:chip")]
+    if model.comfort:
+        specs.append(ControllerStateSensorSpec(ALARMS, ALARMS, ALARMS, "mdi:alarm"))
+    for side in model.sleepers if model.comfort else "":
         # The app shows these columns without a unit.
         specs.extend(
             ControllerStateSensorSpec(
@@ -196,21 +196,22 @@ def sensors(model: app.Model) -> tuple[ControllerStateSensorSpec, ...]:
         )
     for side in model.sides:
         relax = RELAX[side]
-        specs.append(
-            ControllerStateSensorSpec(
-                relax,
-                relax,
-                relax,
-                "mdi:spa",
-                entity_registry_enabled_default=True,
-                entity_category=None,
+        if model.comfort:
+            specs.append(
+                ControllerStateSensorSpec(
+                    relax,
+                    relax,
+                    relax,
+                    "mdi:spa",
+                    entity_registry_enabled_default=True,
+                    entity_category=None,
+                )
             )
-        )
         specs.extend(
             ControllerStateSensorSpec(
                 SAVED[side, zone], SAVED[side, zone], SAVED[side, zone], "mdi:bookmark"
             )
-            for zone in ZONES
+            for zone in model.zones
         )
     if model.posture:
         for side in model.sleepers:

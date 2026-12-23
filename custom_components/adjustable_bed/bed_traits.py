@@ -1321,8 +1321,11 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
         return replace(traits, no_angle_feedback=False, position_feedback=True,
                        percentage_positions=True, cancellation_only_stop=False)
     if resolved == "smartlife":
+        from .profiles.berex import APP as BEREX
         from .profiles.smartlife import MOBILE_APPS
 
+        if protocol_variant == BEREX:
+            return replace(traits, cancellation_only_stop=False)
         if protocol_variant in MOBILE_APPS:
             return replace(
                 traits, connection_timeout=5, reconnect_delay=5, queue_conflicting_commands=True

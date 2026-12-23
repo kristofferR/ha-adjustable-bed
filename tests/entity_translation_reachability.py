@@ -295,6 +295,13 @@ async def factory_controllers() -> list[BedController]:
         for model in KING_CARE_MODELS.values()
     )
 
+    from custom_components.adjustable_bed.beds.smartlife.berex import BerexController
+    from custom_components.adjustable_bed.profiles.berex import MODELS as BEREX_MODELS
+
+    controllers.extend(
+        BerexController(_FactoryCoordinator(), model, None) for model in BEREX_MODELS.values()
+    )
+
     from custom_components.adjustable_bed.beds.cnzxa.controller import Controller as ZxaController
     from custom_components.adjustable_bed.profiles.cnzxa import PROFILES as ZXA_PROFILES
 

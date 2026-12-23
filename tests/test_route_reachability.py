@@ -1485,6 +1485,56 @@ def smartlife_cases() -> Iterator[Case]:
         yield Case("smartlife", route.split(":")[-1], scenario(route), rows)
 
 
+    yield from _berex_cases()
+
+
+def _berex_cases() -> Iterator[Case]:
+    """The product ID sets the model, and the mode sets the sides."""
+    from custom_components.adjustable_bed.profiles.berex import MODELS
+
+    for sid in scenario_ids("smartlife"):
+        if ":berex:" not in sid:
+            continue
+        setup = scenario(sid)
+        model = MODELS[setup.entry_data["product_type"]]
+        combined = sid.endswith(":combined")
+        both = model.comfort and not model.single
+        saves: dict[str, tuple[bytes, ...]] = {}
+        # tests/test_berex.py reads the body pressure, which only the status poll asks for.
+        rows = ["INST", "ING0", "VG"]
+        rows += ["AG", "CZ", "UZ"] if model.comfort else []
+        rows += ["OMEN", "OMDS"] if both else []
+        for s in "C" if combined else model.sleepers:
+            zones = "TSWHC" if model.comfort else "T"
+            rows += [f"C{z}{s}{level}" for z in zones for level in range(1, 10)]
+            rows += [f"UM{s}", f"CT{s}0", f"RX{s}G0"]
+            saves |= {
+                f"save {z}{s}": tuple(f"<U{z}{s}{level}>".encode() for level in range(1, 10))
+                for z in ("MSWHC" if model.comfort else "M")
+            }
+            if model.comfort:
+                rows += [f"RX{s}{op}" for op in ("ST", "ED")]
+                rows += [f"RT{s}{op}" for op in ("05", "10", "15", "G0")]
+                rows += [f"BP{'C' if model.single else s}{op}" for op in ("EN", "DS", "OT")]
+                rows += [f"BR{q}" for q in ("LR" if model.single else s)]
+                rows += [f"RX{s}SP", f"RX{s}SC"] if both and not combined else []
+        for s in model.sleepers if model.comfort else "L":
+            rows += [f"LG{s}{op}" for op in ("", "E", "D")]
+        if model.posture and not combined:
+            # tests/test_berex.py starts every part with 3, 4 and 5 rounds.
+            for s in model.sleepers:
+                rows += [f"S{p}{s}{op}" for p in "HWL" for op in "UDPS"]
+                rows += [f"W{p}{s}{op}" for p in "CAB" for op in ("C5", "P", "S")]
+                rows += [f"SF{s}{op}" for op in "CPS"]
+        yield Case(
+            "smartlife",
+            sid.removeprefix("smartlife:"),
+            setup,
+            saves | {row: f"<{row}>".encode() for row in rows},
+            family_actions=_king_care_modes if both else None,
+        )
+
+
 def king_care_cases() -> Iterator[Case]:
     """The model sets the functions, the mode sets the sides and the name sets the wrapping."""
     from custom_components.adjustable_bed.codec.king_care import wrap

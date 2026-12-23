@@ -226,7 +226,7 @@ from .profiles.silksnow import CHOICES as SILKSNOW_CHOICES
 from .profiles.sinca_comfort import PROTOCOL_LABELS as SINCA_RECEIVERS
 from .profiles.sleeptime import SELECTORS as SLEEPTIME_SELECTORS
 from .profiles.sleeptone import CHOICES as SLEEPTONE_CHOICES
-from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
+from .profiles.smartlife import APPS as SMARTLIFE_APPS
 from .profiles.softide import MODELS as SOFTIDE_CHOICES
 from .profiles.softide_335 import CHOICES as SOFTIDE_335_CHOICES
 from .profiles.somos import CHOICES as SOMOS_CHOICES
