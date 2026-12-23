@@ -89,9 +89,9 @@ def frames(client: MagicMock) -> list[str]:
     [
         ("", {}, "sleep"),
         ("a sleep", {}, "sleep"),
-        ("SLEEP SmartBed", {89: b"\0\0\0\0\5"}, "smart"),
-        ("SmartBed", {89: b"\5\0\0\0\0"}, "smartsainuo"),
-        ("SmartBed OKIN", {89: b"\5\0\0\0\0"}, "okin"),
+        ("SLEEP SmartBed", {89: b"\5\0\0\0\0"}, "smart"),
+        ("SmartBed", {89: b"\0\0\0\0\5"}, "smartsainuo"),
+        ("SmartBed OKIN", {89: b"\0\0\0\0\5"}, "okin"),
         ("other", {}, "unknown"),
     ],
 )
@@ -103,7 +103,7 @@ async def test_setup_selects_layout_and_profile_without_granting_single_address_
     discovered = SimpleNamespace(
         name="Wrong name",
         device=SimpleNamespace(name="MySmartBed"),
-        manufacturer_data={89: b"\5\0\0\0\0"},
+        manufacturer_data={89: b"\0\0\0\0\5"},
     )
     for layout, axes in app.LAYOUTS.items():
         data = {
