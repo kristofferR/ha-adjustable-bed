@@ -2217,9 +2217,14 @@ export class AdjustableBedCard extends LitElement {
   private _confirmDialog(entityId: string): TemplateResult {
     const action = entityLabel(this.hass, entityId);
     // Only a save replaces something; a reset or clear says what it sends.
-    const save = this.hass?.states[entityId]?.attributes.card_role === "save";
+    const attributes = this.hass?.states[entityId]?.attributes;
+    const save = attributes?.card_role === "save";
+    // An action with more to know before confirming names its own text.
+    const question = attributes?.confirmation_key
+      ? `confirm.${attributes.confirmation_key}`
+      : save ? "action.confirm" : "action.confirm_send";
     return html`
-      <p>${this._t(save ? "action.confirm" : "action.confirm_send", { action })}</p>
+      <p>${this._t(question, { action })}</p>
       <div class="dialog-actions">
         <button class="dialog-btn" @click=${this._closeEstimateDialog}>${this._t("memory.cancel")}</button>
         <button class="dialog-btn primary" @click=${() => {

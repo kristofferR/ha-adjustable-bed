@@ -1,4 +1,4 @@
-"""ZLEEP AI's air mattresses and air pillows."""
+"""The apps' air mattresses and air pillows."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from homeassistant.const import EntityCategory
 
 from ...card import CARD_FIRMNESS, CARD_LIGHT_LEVEL, CARD_PRESETS, CARD_UTILITY
 from ...codec import zleep as codec
+from ...codec.zleep import Property
 from ...errors import invalid
 from ...profiles import zleep as app
 from ...profiles.zleep import Feature, Side
@@ -48,6 +49,47 @@ def _pillow(controller: BedController) -> ZleepPillowController:
 class ZleepComfortController(ZleepController):
     """What mattresses and pillows share."""
 
+    def __init__(
+        self,
+        coordinator: AdjustableBedCoordinator,
+        source: app.App,
+        profile: app.Profile,
+        stored: Mapping[str, Any] | None,
+    ) -> None:
+        super().__init__(coordinator, source, profile, stored)
+        if source.tunes:
+            for name, field in profile.tuning.items():
+                self._on(field, lambda value, n=name: self._show_tuning(n, value))
+
+    @property
+    def _gates(self) -> tuple[Property, ...]:
+        if not self.app.tunes:
+            return super()._gates
+        return (*super()._gates, *(field.target for field in self.profile.tuning.values()))
+
+    def _show_tuning(self, name: str, value: int) -> None:
+        self._fits(Feature.TUNING, True)
+        self.forward_controller_state_updates(state.TUNING[name](value))
+
+    async def set_tuning(self, name: str, value: int) -> None:
+        with self.sent_state(state.TUNING[name](value)):
+            await self.set_property(self.profile.tuning[name].target, value)
+
+    @property
+    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        if Feature.TUNING not in self.features:
+            return ()
+        return tuple(
+            ControllerNumberSpec(
+                key, key, key, 0, 100, 1,
+                lambda c, value, n=name: _comfort(c).set_tuning(n, round(value)),
+                cancel_running=False, entity_category=EntityCategory.CONFIG,
+                # The app keeps these on a service page and gives no unit.
+                entity_registry_enabled_default=False,
+            )
+            for name, key in state.TUNING.items()
+        )
+
     async def set_large_adjustments(self, on: bool) -> None:
         field = self.profile.large_adjustments
         assert field is not None
@@ -77,10 +119,11 @@ class ZleepMattressController(ZleepComfortController):
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
+        source: app.App,
         profile: app.Profile,
         stored: Mapping[str, Any] | None,
     ) -> None:
-        super().__init__(coordinator, profile, stored)
+        super().__init__(coordinator, source, profile, stored)
         for side in profile.sides:
             parts = app.MATTRESS[side]
             for zone, level, target in zip(app.ZONES, parts.firmness, parts.target, strict=True):
@@ -143,6 +186,8 @@ class ZleepMattressController(ZleepComfortController):
 
     def _queue_refresh(self, link: Link) -> None:
         super()._queue_refresh(link)
+        if self.app.stale_s is not None:
+            return
         for side in self.profile.sides:
             if _HEAT[side] in self.features:
                 parts = app.MATTRESS[side]
@@ -213,7 +258,7 @@ class ZleepMattressController(ZleepComfortController):
             for side in self.profile.sides
             for zone in self.profile.zones
             if (key := state.TARGET[side, zone])
-        )
+        ) + super().controller_number_specs
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
@@ -293,10 +338,11 @@ class ZleepPillowController(ZleepComfortController):
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
+        source: app.App,
         profile: app.Profile,
         stored: Mapping[str, Any] | None,
     ) -> None:
-        super().__init__(coordinator, profile, stored)
+        super().__init__(coordinator, source, profile, stored)
         for bag in app.BAGS:
             self._show(app.BAG_LEVEL[bag], state.BAG_LEVEL[bag])
             self._show(app.BAG_TARGET[bag], state.BAG_TARGET[bag])
@@ -333,7 +379,10 @@ class ZleepPillowController(ZleepComfortController):
         await self.set_mode("ai")
 
     async def set_snore(self, on: bool) -> None:
-        if await self._current(self.profile.sleep[None].monitor) != 1:
+        if (
+            self.app.snore_needs_monitor
+            and await self._current(self.profile.sleep[None].monitor) != 1
+        ):
             raise invalid("zleep_no_sleep_monitor")
         with self.sent_state(state.PILLOW_SNORE(on)):
             await self.set_property(app.PILLOW_SNORE.target, on)
@@ -344,7 +393,7 @@ class ZleepPillowController(ZleepComfortController):
 
     def _monitor_missing(self) -> bool:
         monitor = self._last(self.profile.sleep[None].monitor)
-        return monitor is not None and monitor != 1
+        return self.app.snore_needs_monitor and monitor is not None and monitor != 1
 
     # --- Entities --------------------------------------------------------------
 
@@ -357,7 +406,7 @@ class ZleepPillowController(ZleepComfortController):
                 cancel_running=False, card=CARD_FIRMNESS,
             )
             for bag, key in state.BAG_TARGET.items()
-        )
+        ) + super().controller_number_specs
         if Feature.LED not in self.features:
             return bags
         return (*bags, ControllerNumberSpec(
@@ -382,7 +431,7 @@ class ZleepPillowController(ZleepComfortController):
         return (
             ControllerSwitchSpec(
                 key, key, lambda c, on: _pillow(c).set_snore(on), key, icon="mdi:sleep",
-                # The app offers this only while the pillow's sleep monitor works.
+                # ZLEEP AI offers this only while the pillow's sleep monitor works.
                 available_fn=lambda c: not _pillow(c)._monitor_missing(), cancel_running=False,
                 card=CARD_UTILITY,
             ),

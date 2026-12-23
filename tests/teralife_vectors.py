@@ -47,3 +47,28 @@ HELLO = "1000"
 
 STATUS = bytes((0, 0, 0, 0x21, 0xF3, 0x30, 4, 9, 2, 7, 0, 19, 1, 0, 7, 8, 0, 0, 14, 59))
 CONTINUATION = bytes((12, 5, 0, 0, 0, 0x0B, 0, 0, 0, 0, 0, 0, 0))
+
+# Controle Bioquântico 1.5.0 (35): the level and zone frames beyond those above,
+# and its two report cases. Every other frame of the app is one of the above.
+BIO_LEVELS = {
+    ("intensity", "a", 7): "030f01060000000000",
+    ("intensity", "b", 7): "030f00060000000000",
+    ("speed", "a", 7): "031001060000000000",
+    ("speed", "b", 7): "031000060000000000",
+    ("program", "a", 7): "031101060000000000",
+    ("program", "b", 7): "031100060000000000",
+}
+# (reported zones, tab): the zone byte after tapping zone 1, 2, 3 and 4.
+BIO_ZONES = {
+    (0x00, "a"): (0x10, 0x20, 0x40, 0x80),
+    (0x00, "b"): (0x01, 0x02, 0x04, 0x08),
+    (0x00, "both"): (0x11, 0x22, 0x44, 0x88),
+    (0x21, "a"): (0x31, 0x01, 0x61, 0xA1),
+    (0x21, "b"): (0x20, 0x23, 0x25, 0x29),
+    (0x21, "both"): (0x20, 0x23, 0x65, 0xA9),
+    (0x10, "a"): (0x00, 0x30, 0x50, 0x90),
+    (0x01, "b"): (0x00, 0x03, 0x05, 0x09),
+    (0x11, "both"): (0x00, 0x33, 0x55, 0x99),
+}
+BIO_STATUS = bytes.fromhex("00 00 00 21 73 10 84 05 83 06 09 0D 01 00 07 08 00 00 0E 1E")
+BIO_CONTINUATION = bytes.fromhex("0C 2D 00 00 00 0B 00 00 00 00 00 00 00")

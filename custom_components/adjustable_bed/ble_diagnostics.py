@@ -41,6 +41,7 @@ from .codec import richmat as richmat_codec
 from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
 from .codec import smartlife as smartlife_codec
+from .codec import sofasis as sofasis_codec
 from .codec import tec_moon as tec_moon_codec
 from .codec import zleep as zleep_codec
 from .codec.keeson import parse_json_indication
@@ -96,6 +97,7 @@ from .profiles import (
     heka,
     king_care,
     sensai,
+    sleepyq,
     smart_zone_bed,
     smartlife,
 )
@@ -121,6 +123,7 @@ _PRIVATE_CHARACTERISTICS = {
     *aireloom_adapt.PRIVATE,
     *auping.PRIVATE,
     *auto_pilot_2.PRIVATE,
+    *sofasis_codec.PRIVATE,
     # King Care's wrapped alarms and sleep records. Its plain route is Smartlife's channel.
     king_care.WRAPPED.notify,
     king_care.WRAPPED.write,
@@ -310,7 +313,9 @@ class BLEDiagnosticRunner:
         self.coordinator = coordinator
 
         self._client: BleakClient | None = None
-        self._aireloom_capture = coordinator is not None and coordinator.bed_type in {"aireloom_adapt", "auto_pilot_2"}
+        self._aireloom_capture = coordinator is not None and coordinator.bed_type in {
+            "aireloom_adapt", "auto_pilot_2", "ibedflex"
+        }
         self._adaptiq_capture = coordinator is not None and coordinator.bed_type == "adaptiq"
         self._iobed_capture = (
             coordinator is not None
@@ -392,6 +397,17 @@ class BLEDiagnosticRunner:
             and self.coordinator.address.upper() == self.address
             and self.coordinator.bed_type in (BED_TYPE_AI_BED, BED_TYPE_MPE_V2)
             and self.coordinator.entry.data.get(CONF_PROTOCOL_VARIANT) in ai_bed.ADAPTIVE_MODELS
+        )
+
+    def _private_sleepyq_channel(self, uuid: str) -> bool:
+        """SleepyQ encrypts both sleepers' rates with a public key, on a shared channel."""
+        if uuid not in (sleepyq.codec.NOTIFY_UUID, sleepyq.codec.WRITE_UUID):
+            return False
+        seen = (self._selected_ble_device, *(snapshot for snapshot, _ in self._advertisement_snapshots))
+        return self.coordinator is not None and self.coordinator.bed_type == "sleepyq" or any(
+            isinstance(name := getattr(device, "name", None), str)
+            and name.startswith((sleepyq.PREFIX, *sleepyq.OTHER_NAMES))
+            for device in seen
         )
 
     @functools.cached_property
@@ -934,6 +950,7 @@ class BLEDiagnosticRunner:
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
             if (
                 self._private_sensai_channel(uuid)
+                or self._private_sleepyq_channel(uuid)
                 # Track private fragments even when the shared channel already hides them.
                 or self._private_richmat_value(uuid, bytes(value), self._richmat_reads)
                 or (avocado is not None and avocado.privacy_revision != revision)
@@ -1342,6 +1359,7 @@ class BLEDiagnosticRunner:
             # SHUS and SensAI can carry both sleepers' rates across multiple notifications.
             or self._private_zxa_channel(uuid, payload)
             or uuid == shus_codec.NOTIFY_UUID.lower() or self._private_sensai_channel(uuid)
+            or self._private_sleepyq_channel(uuid)
             # Both capture modes: a raw-address capture bypasses the controller.
             or CREDENTIAL_PAYLOAD.search(payload) is not None
             # The JSON channel can carry private identifiers and provisioning fragments.

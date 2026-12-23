@@ -45,7 +45,8 @@ from .const import (
     IFLEX_RECEIVER_KEYS,
     SLEEP_NUMBER_AUTH_CHAR_UUID,
 )
-from .profiles import aireloom_adapt, bryte
+from .profiles import aireloom_adapt, bryte, leisi
+from .profiles.sofasis import CONF_UNITS as CONF_SOFASIS_UNITS
 from .profiles.tec_moon import CONF_TEC_MOON_UNIT_ID
 
 if TYPE_CHECKING:
@@ -73,6 +74,8 @@ _CREDENTIAL_KEYS = {
     "ergobq_stamp",
     "ergobq_serial",
     "taly_pin",
+    "sleepyq_account",
+    "ibedflex_user_code",
     "octo_pin_confirmation",
     "authcode",
     "authtoken",
@@ -103,6 +106,7 @@ _USER_TEXT_KEYS = {
     CONF_BLE_DEVICE_NAME,
     CONF_ERGO_WELLNESS_BED_ID,
     CONF_FSM_RELAX_MEMORY_NAMES,
+    CONF_SOFASIS_UNITS,
 }
 KEYS_TO_REDACT = {
     CONF_NAME,
@@ -126,7 +130,7 @@ _HEALTH_KEY = re.compile(
     r"_(?:heart|heartbeat|breath|breathing|respiration|respiratory|apnea|hrv|occupancy"
     r"|occupied|presence|inbed|onbed|outbed|awake|awakening|snoring|in_bed|on_bed|out_bed"
     r"|bed_exit|leave_bed|body_move|body_movements?|body_revolve|snore_duration|snore_count"
-    r"|movement_samples|motion_window|smartlife|king_care_[a-z_]+_pressure|aireloom_adapt|auto_pilot_2|homelink_(?:weight|sleep_depth|sleep_state)"
+    r"|movement_samples|motion_window|smartlife|(?:king_care|sleepyq)_[a-z_]+_pressure|aireloom_adapt|ibedflex|auto_pilot_2|homelink_(?:weight|sleep_depth|sleep_state)"
     r"|sleep_(?:report|data|stage|score|history|status|quality)|report_cache)_"
 )
 
@@ -146,8 +150,12 @@ _MATTRESS_ID = re.compile(re.escape(aireloom_adapt.PREFIX) + r"[0-9a-f]{12}", re
 
 
 def redact_text(text: str) -> str:
-    """Keep only the manufacturer prefix of every Bluetooth address in ``text``."""
+    """Keep only the manufacturer prefix of every Bluetooth address in ``text``.
+
+    A Bluetooth name that is a serial number keeps only the parts that tell the model.
+    """
     text = _MATTRESS_ID.sub(aireloom_adapt.PREFIX + REDACTED, text)
+    text = leisi.SERIAL.sub(rf"\1***\2{REDACTED}", text)
     return MAC_ADDRESS_PATTERN.sub(_mask_match, text)
 
 

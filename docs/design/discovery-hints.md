@@ -104,6 +104,8 @@ mattress services alone do not select this app.
 
 ZLEEP AI scans for service data under `FEC5` and takes the product from the
 program number in it. The UUID belongs to a chip maker, so only the app's own
-program numbers count. Luna reads the product ID in the same record, so a new
-device with a known number is offered both apps. A bed already set up with Luna
+program numbers count. SLEEPONE AI and SE SLEEP have the same products and
+numbers, and Luna reads the product ID in the same record, so a new device with a
+known number is offered all of them. SLEEPONE AI / SE SLEEP is left out when the
+device also sends manufacturer data, because those apps then do not find it. A bed already set up
 is reviewed as before.

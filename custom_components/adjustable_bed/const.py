@@ -499,11 +499,15 @@ BED_TYPE_EASYCTRL: Final = "easyctrl"
 BED_TYPE_EASY_REST: Final = "easy_rest"
 BED_TYPE_HOMELINK: Final = "homelink"
 BED_TYPE_EMONS: Final = "emons"
+BED_TYPE_SOFASIS_HOME: Final = "sofasis_home"  # Sofasis Home and Sofasis Home Bluetooth
 BED_TYPE_AUPING: Final = "auping"  # Auping Connect with the Smart Base remote
+BED_TYPE_MOK_PLANET: Final = "mok_planet"  # 莫克星球, SDC100 anti-snoring bed
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
 BED_TYPE_CHEERS_SMART_BUTLER: Final = "cheers_smart_butler"
 BED_TYPE_CHEERS_Z_SERIES: Final = "cheers_z_series"
+BED_TYPE_SS_SLEEP: Final = "ss_sleep"
+BED_TYPE_INNOVA_SLEEP: Final = "innova_sleep"  # INNOVA Sleep System (com.innova.bedding.bt)
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_RMT_RELAX: Final = "rmt_relax"
 BED_TYPE_CHEERS_RELAX: Final = "cheers_relax"
@@ -522,10 +526,14 @@ BED_TYPE_AEROFLEX: Final = "aeroflex"
 CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMARTLIFE: Final = "smartlife"
 BED_TYPE_KING_CARE: Final = "king_care"
+BED_TYPE_GHOSTBED_TOPPER: Final = "ghostbed_topper"
+BED_TYPE_SLEEPYQ: Final = "sleepyq"
 BED_TYPE_FANGCHUIBO: Final = "fangchuibo"
 BED_TYPE_AUTO_PILOT_2: Final = "auto_pilot_2"
 CONF_AUTO_PILOT_LAYOUT: Final = "auto_pilot_layout"
 BED_TYPE_AIRELOOM_ADAPT: Final = "aireloom_adapt"
+BED_TYPE_IBEDFLEX: Final = "ibedflex"
+BED_TYPE_AIRWAVY: Final = "airwavy"
 BED_TYPE_CNZXA: Final = "cnzxa"
 BED_TYPE_INTEX: Final = "intex"
 BED_TYPE_SMART_AIR_BED: Final = "smart_air_bed"
@@ -543,6 +551,7 @@ CONF_ZINUS_RECEIVER: Final = "zinus_receiver"
 BED_TYPE_BEYOND_SLEEP: Final = "beyond_sleep"
 BED_TYPE_VIBRA_SONIC: Final = "vibra_sonic"
 BED_TYPE_VIBRASONIC: Final = "vibrasonic"
+BED_TYPE_BTVIBRO: Final = "btvibro"
 BEYOND_SLEEP_BED_TYPES: Final = frozenset({BED_TYPE_BEYOND_SLEEP, BED_TYPE_VIBRA_SONIC})
 SONIC_RECEIVER_TYPES: Final = BEYOND_SLEEP_BED_TYPES | {BED_TYPE_VIBRASONIC}
 CONF_BEYOND_SLEEP_RECEIVER: Final = "beyond_sleep_receiver"
@@ -563,6 +572,8 @@ BED_TYPE_AHB_MYBED_PUMP: Final = "ahb_mybed_pump"
 BED_TYPE_ORTHO_WELL: Final = "ortho_well"
 BED_TYPE_ORTHOWELL_SMART: Final = "orthowell_smart"
 BED_TYPE_NEUMA: Final = "neuma"
+BED_TYPE_EMMA_MOTION: Final = "emma_motion"
+BED_TYPE_SMATIC: Final = "smatic"
 BED_TYPE_TERALIFE: Final = "teralife"
 BED_TYPE_TEC_MOON: Final = "tec_moon"
 BED_TYPE_ORMATEK: Final = "ormatek"
@@ -682,8 +693,15 @@ BED_TYPE_TRANQUIL: Final = "tranquil"  # Explicit Jordan's Tranquil app profile
 BED_TYPE_GALAXY: Final = "galaxy"
 BED_TYPE_SLEEPMOR: Final = "sleepmor"
 BED_TYPE_LONGLIFE: Final = "longlife"
+BED_TYPE_NISCO_BASE: Final = "nisco_base"
+BED_TYPE_POSITION_BEDS: Final = "position_beds"
+BED_TYPE_VELOCITY_SLEEP: Final = "velocity_sleep"
+BED_TYPE_PERDORMIRE: Final = "perdormire"
 # Brands of one Richmat remote app: profiles/richmat_remote_apps.py.
-RICHMAT_REMOTE_APPS: Final = (BED_TYPE_SLEEPMOR, BED_TYPE_LONGLIFE)
+RICHMAT_REMOTE_APPS: Final = (
+    BED_TYPE_SLEEPMOR, BED_TYPE_LONGLIFE, BED_TYPE_NISCO_BASE, BED_TYPE_POSITION_BEDS,
+    BED_TYPE_VELOCITY_SLEEP, BED_TYPE_PERDORMIRE,
+)
 BED_TYPE_GOODVIBE: Final = "goodvibe"
 BED_TYPE_MLILY: Final = "mlily"
 BED_TYPE_MAJESTICHOME: Final = "majestichome"
@@ -814,9 +832,11 @@ CONF_POWER_BOB_ULTRA_RECEIVER: Final = "power_bob_ultra_receiver"
 CONF_IFIT_TRANSFORMER_RECEIVER: Final = "ifit_transformer_receiver"
 CONF_HASTENS_RECEIVER_ADDRESS: Final = "hastens_receiver_address"
 BED_TYPE_LANGJUE: Final = "langjue"
+BED_TYPE_LEISI: Final = "leisi"  # 蕾丝智慧睡眠V8, Restonic China
 BED_TYPE_LINX: Final = "linx"
 BED_TYPE_TALY: Final = "taly"
 BED_TYPE_BEVMARKS: Final = "bevmarks"
+BED_TYPE_DIAMOND_MATTRESS: Final = "diamond_mattress"
 BED_TYPE_GHOSTBED: Final = "ghostbed"
 BED_TYPE_FLEXISPOT: Final = "flexispot"
 BED_TYPE_COMFORT_ENHANCEMENTS: Final = "comfort_enhancements"
@@ -863,6 +883,9 @@ LOWRIDER_CODEC_BED_TYPES: Final = (BED_TYPE_LOWRIDER, BED_TYPE_KINGTRONIC, BED_T
 BED_TYPE_LUNA: Final = "yuanfang_luna"
 BED_TYPE_HEKA: Final = "heka"
 BED_TYPE_ZLEEP: Final = "zleep"
+BED_TYPE_SLEEPONE: Final = "sleepone"
+# The apps for one maker's products, over one codec. SE SLEEP shares SLEEPONE AI's type.
+ZLEEP_BED_TYPES: Final = (BED_TYPE_ZLEEP, BED_TYPE_SLEEPONE)
 BED_TYPE_FITBED: Final = "fitbed"
 BED_TYPE_GLAMOUR_SMART_BED: Final = "glamour_smart_bed"
 BED_TYPE_MLS_SLEEP: Final = "mls_sleep"
@@ -874,6 +897,7 @@ GLAMOUR_BED_TYPES: Final = (
 CONF_FITBED_EXTRAS: Final = "fitbed_extras"
 BED_TYPE_AIR_PEDIC: Final = "air_pedic"
 BED_TYPE_KINGSDOWN: Final = "kingsdown"
+BED_TYPE_MIANCHONG_SLEEP: Final = "mianchong_sleep"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_GMCONTROL,
@@ -886,7 +910,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_LUNA,
         BED_TYPE_HEKA,
-        BED_TYPE_ZLEEP,
+        *ZLEEP_BED_TYPES,
         BED_TYPE_FITBED,
         BED_TYPE_ORTHOWELL_SMART,
         *GLAMOUR_BED_TYPES,
@@ -911,6 +935,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_STAREEP,
         BED_TYPE_AIR_PEDIC,
         BED_TYPE_KINGSDOWN,
+        BED_TYPE_MIANCHONG_SLEEP,
         BED_TYPE_ERGOSPORTIVE, BED_TYPE_KONFURT, BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_RESTONIC, BED_TYPE_KINGKOIL, BED_TYPE_FLEXX_LINK, BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE, BED_TYPE_MUUEGM, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, BED_TYPE_SAATVA, BED_TYPE_MAJESTICHOME, BED_TYPE_LEVA, BED_TYPE_LINX, BED_TYPE_JUNASLEEP, BED_TYPE_SOMOS, BED_TYPE_BOBPOWERBASE, "sleep_evolution", "wsilver_legacy", "zero_g", "mlily_legacy", "rmcontrol_legacy", BED_TYPE_SYMPHONY_SLEEP, "comfort_enhancement3", BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_YAMADA, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_ENSO2, "luuna", "personal_comfort", "instant_comfort", "richmat_sleep_receiver", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_GALAXY, *RICHMAT_REMOTE_APPS, BED_TYPE_OKIMIKI, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ALYA, BED_TYPE_ESHINE_OKIN, BED_TYPE_ZSERIES, BED_TYPE_GLIDEAWAY_MOTION, BED_TYPE_COMFORT_ENHANCEMENTS, BED_TYPE_COMFORTBASE, "casper_base", BED_TYPE_RICHMAT_CLASSIC_APPS}
 ).union({"sven", "roewa", BED_TYPE_DYNASTY_BASE_A, BED_TYPE_MOVITA, "ai_bed", BED_TYPE_PURELY_SLEEP, BED_TYPE_AVOCADO_2, BED_TYPE_MOTIONFLEX, BED_TYPE_ASKONA, BED_TYPE_BETTERLIVING2, BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_SLEEPTIME, BED_TYPE_SLEEPTONE, "mattresspoint"})
 # Aging in Place / Dawn House has one fixed profile; these filter observations.
@@ -931,6 +956,7 @@ ZSERIES_PULSE_COUNT_RANGE: Final = (1, 600)
 BED_TYPE_MEISEMOBELL: Final = "meisemobell"
 BED_TYPE_SIMMONS: Final = "simmons"  # Explicit SIMMONS app profile (com.okin.simmons)
 BED_TYPE_SIMMONS_BLUE: Final = "simmons_blue"
+BED_TYPE_SIMMONS_PLUS: Final = "simmons_plus"  # SIMMONS+ (com.keeson.ximengsi)
 # Explicit Adjustable bed (Lumbar) app profile (com.okin.bedding.adjustablelumbar)
 BED_TYPE_ADJUSTAMATTRESS: Final = "adjustamattress"
 BED_TYPE_ADJUSTABLE_BED: Final = "adjustable_bed"
@@ -1276,6 +1302,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_HOMELINK,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_Z_SERIES,
+    BED_TYPE_SS_SLEEP,
+    BED_TYPE_INNOVA_SLEEP,
     BED_TYPE_CHEERSSLEEP,
     BED_TYPE_RMT_RELAX,
     BED_TYPE_CHEERS_RELAX,
@@ -1297,8 +1325,12 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AEROFLEX,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_KING_CARE,
+    BED_TYPE_GHOSTBED_TOPPER,
+    BED_TYPE_SLEEPYQ,
     BED_TYPE_FANGCHUIBO,
     BED_TYPE_AIRELOOM_ADAPT,
+    BED_TYPE_IBEDFLEX,
+    BED_TYPE_AIRWAVY,
     BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_CNZXA,
     BED_TYPE_INTEX,
@@ -1310,6 +1342,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRASONIC,
+    BED_TYPE_BTVIBRO,
     BED_TYPE_ASKONA,
     BED_TYPE_ENSO,
     BED_TYPE_TITAN_ENSO,
@@ -1370,9 +1403,11 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_HILDING_ANDERS,
     *OKIN_GATEWAY_APP_TYPES,
     BED_TYPE_LANGJUE,
+    BED_TYPE_LEISI,
     BED_TYPE_LINX,
     BED_TYPE_TALY,
     BED_TYPE_BEVMARKS,
+    BED_TYPE_DIAMOND_MATTRESS,
     BED_TYPE_GHOSTBED,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_SYMPHONY_SLEEP,
@@ -1384,6 +1419,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ORTHO_WELL,
     BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_NEUMA,
+    BED_TYPE_EMMA_MOTION,
+    BED_TYPE_SMATIC,
     BED_TYPE_TERALIFE,
     BED_TYPE_TEC_MOON,
     BED_TYPE_ORMATEK,
@@ -1395,6 +1432,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_PERSONAL_COMFORT,
     BED_TYPE_AIR_PEDIC,
     BED_TYPE_KINGSDOWN,
+    BED_TYPE_MIANCHONG_SLEEP,
     BED_TYPE_INSTANT_COMFORT,
     BED_TYPE_MLINE,
     BED_TYPE_MEISE_MOTION,
@@ -1478,6 +1516,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_MINAMOTO,
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
+    BED_TYPE_SIMMONS_PLUS,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -1497,7 +1536,9 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_CALMA,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_EASY_REST,
+    BED_TYPE_SOFASIS_HOME,
     BED_TYPE_AUPING,
+    BED_TYPE_MOK_PLANET,
     BED_TYPE_EMONS,
     BED_TYPE_ULTRAMATIC_SMART_BED,
     *OKIN_KEY_REMOTE_BED_TYPES,
@@ -1511,7 +1552,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_SHUDA,
     BED_TYPE_HEKA,
-    BED_TYPE_ZLEEP,
+    *ZLEEP_BED_TYPES,
     BED_TYPE_FITBED,
     *GLAMOUR_BED_TYPES,
     BED_TYPE_SHUS,
@@ -1682,6 +1723,8 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_AHB_MYBED_PUMP,
         BED_TYPE_ORTHO_WELL,
         BED_TYPE_NEUMA,
+        BED_TYPE_EMMA_MOTION,
+        BED_TYPE_SMATIC,
         BED_TYPE_TERALIFE,
         BED_TYPE_TEC_MOON,
         BED_TYPE_PERSONAL_COMFORT,
@@ -1752,6 +1795,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         # chooses a protocol when the variant leaves it on auto.
         BED_TYPE_SIMMONS,
         BED_TYPE_SIMMONS_BLUE,
+        BED_TYPE_SIMMONS_PLUS,
         # Controls are identical for all three tables; only the live link picks one.
         BED_TYPE_ADJUSTABLE_BED,
         BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -1770,6 +1814,8 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         # Fixed pump controls; pressure is live-link state only.
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_IBEDFLEX,
+        BED_TYPE_AIRWAVY,
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_LOGICDATA_AIR_PUMP,
         # The constructor refuses offline UART catalogs whose nonpositive C
@@ -3633,9 +3679,10 @@ def supports_runtime_authentication_recovery(
     bed_type: str, protocol_variant: str | None = None
 ) -> bool:
     """Return whether an observed GATT auth failure should offer bond repair."""
-    # SILVERmotion's app requests a bond, but only an observed auth failure
-    # warrants repair here; it does not opt into unconditional setup pairing.
-    return bed_type == BED_TYPE_SILVERMOTION or requires_pairing(bed_type, protocol_variant) or (
+    # SILVERmotion's app requests a bond, and Emma's leaves pairing to the phone.
+    # Only an observed auth failure warrants repair here; neither opts into
+    # unconditional setup pairing.
+    return bed_type in (BED_TYPE_SILVERMOTION, BED_TYPE_EMMA_MOTION) or requires_pairing(bed_type, protocol_variant) or (
         bed_type == BED_TYPE_OKIN_CST and protocol_variant == OKIN_CST_VARIANT_NECTAR_MOVE
     )
 
@@ -3655,6 +3702,7 @@ def requires_pairing_after_service_discovery(
         BED_TYPE_SLEEP_NUMBER,
         BED_TYPE_VIBRADORM_APP,
         BED_TYPE_SILVERMOTION,
+        BED_TYPE_EMMA_MOTION,
     )
 
 
@@ -3785,6 +3833,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # 100 ms is the app refresh; the count also bounds a Z-Series button press.
     BED_TYPE_ZSERIES: (10, 100),
     BED_TYPE_SIMMONS_BLUE: (5, 200),  # Finite HA press at the app's hold cadence.
+    BED_TYPE_SIMMONS_PLUS: (10, 100),  # The app refreshes a held key every 100 ms.
     BED_TYPE_SIMMONS: (4, 300),  # APK 300 ms hold refresh; ~1.2 s HA movement
     BED_TYPE_RESTONIC: (10, 200),
     BED_TYPE_SOFTIDE: (3, 300),  # Finite HA tap policy, independent source cadence.
@@ -3833,6 +3882,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_COMFORT_ENHANCEMENT3: (10, 100),
     BED_TYPE_ORMATEK_SMARTBED: (1, 100),
     BED_TYPE_AMADA: (10, 100),
+    BED_TYPE_INNOVA_SLEEP: (10, 100),  # The app refreshes a held key every 100 ms.
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
     BED_TYPE_SECRET_MOTIONBED: (2, 300),
@@ -3841,6 +3891,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_VISPRING: (2, 90),
     BED_TYPE_LANGJUE: (2, 500),  # HA tap at the app's refresh rate.
     BED_TYPE_BEVMARKS: (5, 200),  # Finite HA tap; the app refreshes every 200 ms.
+    BED_TYPE_DIAMOND_MATTRESS: (7, 150),  # Finite HA tap; the app refreshes every 150 ms.
     BED_TYPE_GHOSTBED: (5, 200),
     BED_TYPE_GMMOTORS_302: (10, 100),
     BED_TYPE_FLEXISPOT: (5, 200),

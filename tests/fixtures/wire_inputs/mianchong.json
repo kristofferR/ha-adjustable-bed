@@ -1,0 +1,35 @@
+{
+  "layouts": {
+    "mianchong": {
+      "services": {
+        "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000fff1-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000fff2-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"]
+      }
+    }
+  },
+  "scenarios": {
+    "mianchong_sleep": {
+      "bed_type": "mianchong_sleep", "protocol_variant": "bed_base", "layout_id": "mianchong",
+      "entry_data": {"protocol_variant": "bed_base"},
+      "factory_kwargs": {"device_name": "Bedstead_L"},
+      "environment": {"queue_empty": true, "preserve_hass_data": true},
+      "receiver_options": {"direction": 82}
+    },
+    "mianchong_sleep:mb_650": {
+      "bed_type": "mianchong_sleep", "protocol_variant": "bed_base", "layout_id": "mianchong",
+      "entry_data": {"protocol_variant": "bed_base"},
+      "factory_kwargs": {"device_name": "MB-650"},
+      "environment": {"queue_empty": true, "preserve_hass_data": true},
+      "receiver_options": {"direction": 0}
+    },
+    "mianchong_sleep:air_mattress": {
+      "bed_type": "mianchong_sleep", "protocol_variant": "air_mattress", "layout_id": "mianchong",
+      "entry_data": {"protocol_variant": "air_mattress"},
+      "factory_kwargs": {"device_name": "MB-650"},
+      "environment": {"queue_empty": true}
+    }
+  }
+}

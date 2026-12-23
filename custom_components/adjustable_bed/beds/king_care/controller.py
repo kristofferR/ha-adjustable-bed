@@ -96,32 +96,20 @@ def _confirmed(key: str, name: str, press: MotorCommandCallable) -> ControllerBu
 
 
 @cache
-def _buttons(model: app.Model) -> tuple[ControllerButtonSpec, ...]:
+def shared_buttons(model: app.Model) -> tuple[ControllerButtonSpec, ...]:
     """Built once a model: every button reads this list on every state change."""
     return unique_buttons(
         (
             *(
                 _memory(model, side, zone, save)
                 for side in model.sides
-                for zone in state.ZONES
+                for zone in model.zones
                 for save in (True, False)
-            ),
-            ControllerButtonSpec(
-                "king_care_dismiss_alarm",
-                "Dismiss alarm",
-                lambda ctrl: _live(ctrl).dismiss_alarm(),
-                translation_key="king_care_dismiss_alarm",
-                cancel_movement=False,
             ),
             _confirmed(
                 "king_care_reset_cells",
                 "Reset air cells",
                 lambda ctrl: _live(ctrl).reset_cells(),
-            ),
-            _confirmed(
-                "king_care_delete_sleep_data",
-                "Delete stored sleep data",
-                lambda ctrl: _live(ctrl).delete_sleep_data(),
             ),
             ControllerButtonSpec(
                 "king_care_refresh",
@@ -136,13 +124,39 @@ def _buttons(model: app.Model) -> tuple[ControllerButtonSpec, ...]:
     )
 
 
+@cache
+def _buttons(model: app.Model) -> tuple[ControllerButtonSpec, ...]:
+    *memories, reset, refresh = shared_buttons(model)
+    return unique_buttons(
+        (
+            *memories,
+            ControllerButtonSpec(
+                "king_care_dismiss_alarm",
+                "Dismiss alarm",
+                lambda ctrl: _live(ctrl).dismiss_alarm(),
+                translation_key="king_care_dismiss_alarm",
+                cancel_movement=False,
+            ),
+            reset,
+            _confirmed(
+                "king_care_delete_sleep_data",
+                "Delete stored sleep data",
+                lambda ctrl: _live(ctrl).delete_sleep_data(),
+            ),
+            refresh,
+        )
+    )
+
+
 class KingCareController(KingCareRecords):
     # --- Session ----------------------------------------------------------
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         await session.async_start_notify()
         await asyncio.sleep(app.START_DELAY)
-        link = self.link
+        await self._start(self.link)
+
+    async def _start(self, link: Link) -> None:
         await self.send(link, wire.clock(dt_util.now()), track=False)
         if not self.model.single:
             await self.ask(link, wire.MODE, "OS")
@@ -237,13 +251,21 @@ class KingCareController(KingCareRecords):
         await self._apply_firmness(link, side, zone, level)
 
     async def _apply_firmness(self, link: Link, side: str, zone: str, level: int) -> None:
-        await self.send(link, wire.firmness(side, level, zone=zone))
+        await self.send(
+            link, wire.firmness(side, level, zone=zone), changes=state.ADJUSTING[side]
+        )
         await self._read_firmness(link, side, zone)
 
     async def _read_firmness(self, link: Link, side: str, zone: str) -> wire.Reading:
         if zone:
-            return await self.ask(link, wire.zone_firmness(side, zone), "C" + zone, side)
+            return await self.ask(link, self._zone_query(side, zone), "C" + zone, side)
         return await self.ask(link, wire.firmness(side), "CP", side)
+
+    def _zone_query(self, side: str, zone: str) -> wire.Request:
+        return wire.zone_firmness(side, zone)
+
+    def _saved_query(self, side: str, zone: str) -> wire.Request:
+        return wire.saved_firmness(side, zone)
 
     async def save_firmness(self, side: str, zone: str) -> None:
         """Overwrite My Firmness with the level the bed reports now."""
@@ -253,14 +275,14 @@ class KingCareController(KingCareRecords):
         if type(level) is not int or level not in range(1, 10) or changing:
             raise invalid("king_care_firmness_changing")
         await self.send(link, wire.firmness(side, level, zone=zone, save=True))
-        await self.ask(link, wire.saved_firmness(side, zone), "U" + (zone or "M"), side)
+        await self.ask(link, self._saved_query(side, zone), "U" + (zone or "M"), side)
 
     async def recall_firmness(self, side: str, zone: str) -> None:
         """The app has no recall frame: it reads the saved level and sets it."""
         link = await self.target(side)
         level = await self.ask(
             link,
-            wire.saved_firmness(side, zone),
+            self._saved_query(side, zone),
             "U" + (zone or "M"),
             side,
             attempts=app.REPLY_ATTEMPTS,
@@ -326,6 +348,10 @@ class KingCareController(KingCareRecords):
         link = await self.target(side)
         await self.send(link, wire.relief(side, app.RELIEF.index(setting)))
         await self.ask(link, wire.relief(side), "BS", side)
+
+    def check_available(self, side: str) -> bool:
+        # With both sides together the app addresses the left side.
+        return side == "L" or self.available(side)
 
     async def self_check(self, side: str, on: bool) -> None:
         # With both sides together the app addresses the left side.
@@ -541,7 +567,7 @@ class KingCareController(KingCareRecords):
                 card=CARD_FIRMNESS,
             )
 
-        return tuple(spec(side, zone) for side in self.model.sides for zone in state.ZONES)
+        return tuple(spec(side, zone) for side in self.model.sides for zone in self.model.zones)
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
@@ -583,7 +609,8 @@ class KingCareController(KingCareRecords):
                 local_select_fn=lambda value: self.choose_rounds(side, value),
             )
 
-        specs = [build(side) for side in self.model.sides for build in (minutes, relief)]
+        sides = self.model.sides if self.model.comfort else ""
+        specs = [build(side) for side in sides for build in (minutes, relief)]
         if self.model.posture:
             specs.extend(rounds(side) for side in self.model.sleepers)
         return tuple(specs)
@@ -620,8 +647,7 @@ class KingCareController(KingCareRecords):
                 state.name(key, self.model),
                 lambda ctrl, on: _live(ctrl).self_check(side, on),
                 key,
-                # With both sides together the app addresses the left side.
-                available_fn=lambda ctrl: side == "L" or _live(ctrl).available(side),
+                available_fn=lambda ctrl: _live(ctrl).check_available(side),
             )
 
         def care(side: str, part: str) -> ControllerSwitchSpec:
@@ -646,15 +672,17 @@ class KingCareController(KingCareRecords):
                 available_fn=lambda ctrl: _live(ctrl).available(side),
             )
 
-        specs = [relax(side) for side in self.model.sides]
-        specs.extend(check(side) for side in self.model.sleepers)
-        if not self.model.single:
+        both = self.model.comfort and not self.model.single
+        specs = [relax(side) for side in self.model.sides if self.model.comfort]
+        # A BEREX Standard mattress has one switch, also with two sleepers.
+        specs.extend(check(side) for side in self.model.sleepers if side == "L" or both)
+        if both:
             specs.extend(fast(side) for side in self.model.sleepers)
         if self.model.posture:
             for side in self.model.sleepers:
                 specs.extend(care(side, part) for part in app.PARTS)
                 specs.append(flat(side))
-        if not self.model.single:
+        if both:
             specs.append(
                 ControllerSwitchSpec(
                     state.COMBINED,
