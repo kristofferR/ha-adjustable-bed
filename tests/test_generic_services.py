@@ -45,6 +45,7 @@ def target(
     actions find their interface.
     """
     members: dict[str, object] = {
+        "controller_button_specs": (),
         "held_control_options": (),
         "held_control_options_require_live": False,
         "validate_hold_control": MagicMock(),
@@ -141,6 +142,7 @@ async def test_hold_control_admission_survives_stop_during_live_preflight(
 
     scheduler = DeviceCommandScheduler("pairlink-admission")
     controller = SimpleNamespace(
+        controller_button_specs=(),
         held_control_options=("back_up",),
         validate_hold_control=MagicMock(),
         hold_control=AsyncMock(),
@@ -267,6 +269,7 @@ async def test_ahf_hold_control_preflights_status_and_lock_before_writes(
     runtime = SimpleNamespace(
         client=SimpleNamespace(is_connected=True),
         address="AA:BB:CC:DD:EE:39",
+        motor_count=2,
         motor_pulse_count=10,
         motor_pulse_delay_ms=100,
         _cancel_command=asyncio.Event(),

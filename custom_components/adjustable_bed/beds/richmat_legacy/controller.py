@@ -155,6 +155,10 @@ def _button_name(action: Action, variant: int | None = None) -> str:
     return action.label
 
 
+def _resets(action: Action) -> bool:
+    return action.label.lower() == "factory reset"
+
+
 def _variants(action: Action) -> tuple[int | None, ...]:
     return action.choices or (None,)
 
@@ -522,7 +526,7 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
                         kind = Kind.LIGHT
                     else:
                         kind = None
-                    confirm = action.destructive or self.profile.strict and program
+                    confirm = action.destructive or _resets(action) or self.profile.strict and program
                     press = partial(_press, control=control, program=program)
                     specs.append(
                         catalog_button(
@@ -534,7 +538,7 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
                             confirmed_press_fn=partial(press, confirmed=True) if confirm else None,
                             kind=kind,
                             hold=ControllerHoldSpec(control) if action.motion else None,
-                            requires_confirmation=label == "Factory Reset" or confirm,
+                            requires_confirmation=confirm,
                             enforce_confirmation=confirm,
                             invalidates_position=action.motion or (action.repositions and not program),
                             scheduler_resource="*",
@@ -602,14 +606,14 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
         context = current_command_context()
         if context is not None and context.lease is not None and (program or not action.motion):
             raise ValueError("Only movement controls can be held until released")
-        if self.profile.strict and not confirmed:
+        if not confirmed and (self.profile.strict or _resets(action)):
             self._require_save_confirmation(action, duration_ms, program=program, press=press)
         return action
 
     def _require_save_confirmation(
         self, action: Action, duration_ms: int, *, program: bool, press: bool
     ) -> None:
-        if action.label.lower() == "factory reset":
+        if _resets(action):
             raise invalid("confirmation_required", action="reset the bed")
         if program or action.destructive:
             raise invalid("confirmation_required", action="save the bed position")

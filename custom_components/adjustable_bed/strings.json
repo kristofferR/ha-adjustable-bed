@@ -21552,7 +21552,7 @@
         },
         "confirmed": {
           "name": "Confirm save",
-          "description": "Required for ZERO G, MLILY 3.3.5, RMControl 5 and W.Silver Products 3.5.6 controls that can overwrite a position or reset the bed, including presses long enough to save."
+          "description": "Required for ZERO G, MLILY 3.3.5, RMControl 5 and W.Silver Products 3.5.6 controls that can overwrite a position, including presses long enough to save, and for every app's Factory reset."
         },
         "side": {
           "name": "Side",
@@ -21575,6 +21575,10 @@
         "control": {
           "name": "Control",
           "description": "The control's name, as its button or the app shows it, such as Flat, Memory 1, Save M1 or Massage: Mode. Add up or down for a motor, such as Back up."
+        },
+        "confirmed": {
+          "name": "Confirm reset",
+          "description": "Required to run Factory reset."
         },
         "query": {
           "name": "Setting to read",
@@ -22199,8 +22203,8 @@
           "description": "For Set fan: duration choice 0 to 6, required for either fan. Only the head fan uses it."
         },
         "confirm": {
-          "name": "Confirm programming or saving",
-          "description": "Required for a control's long press or save."
+          "name": "Confirm programming, saving or reset",
+          "description": "Required for a control's long press, save or factory reset."
         },
         "control": {
           "name": "Control",
@@ -22324,7 +22328,7 @@
     },
     "jerome_bed": {
       "name": "Jerome’s power base: control bed",
-      "description": "Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls and group changes require confirmation.",
+      "description": "Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls, Factory reset and group changes require confirmation.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -22348,7 +22352,7 @@
         },
         "confirm": {
           "name": "Confirm action",
-          "description": "Required for preset saves, long-press actions and group changes."
+          "description": "Required for preset saves, long-press actions, Factory reset and group changes."
         },
         "duration_ms": {
           "name": "Movement duration",

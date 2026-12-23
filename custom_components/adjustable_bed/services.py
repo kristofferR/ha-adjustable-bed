@@ -2687,6 +2687,12 @@ def _require_held_control(
     options = controller.held_control_options
     if not options:
         raise invalid("held_controls_not_supported", device_name=target.name)
+    if any(
+        spec.key == control and spec.enforce_confirmation
+        for spec in controller.controller_button_specs
+    ):
+        # A hold carries no confirmation.
+        raise invalid("button_confirmation_required")
     if control not in options:
         raise invalid("held_control_not_supported", device_name=target.name, control=control, valid_controls=", ".join(options))
 

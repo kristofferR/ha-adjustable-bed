@@ -425,12 +425,10 @@ class AxisDriveController(SessionController):
             or button.resource_keys.get("press_short") == _LIGHT_RESOURCE
             and not self._nordic_label(button)
         }
-        confirmed = {c.node for c in self._controls if c.resource_keys.get("press_short") == "@string/com_reset"}
         if self.layout == "GVRM" and self._resolved_wire != "RAW":
             excluded.update(map(str, _GVRM_NORDIC_NODES))
         controls = [
-            replace(spec, requires_confirmation=True, enforce_confirmation=True, hold=None)
-            if spec.key != "richmat_classic_release" and control_node(spec.key) in confirmed else spec
+            spec
             for spec in super().controller_button_specs
             if spec.key.removeprefix("richmat_classic_") not in excluded
         ]

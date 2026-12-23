@@ -1075,9 +1075,8 @@ def _combined_spec(
             candidate
             for candidate in controller.controller_button_specs
             if candidate.combine_sides
-            and not (
-                candidate.diagnostic or candidate.release_only or candidate.requires_confirmation
-            )
+            and not (candidate.diagnostic or candidate.release_only)
+            and (candidate.combine_confirmed or not candidate.requires_confirmation)
             and candidate.key == common.key
             and candidate.card == common.card
             and candidate.translation_key == common.translation_key
@@ -1120,7 +1119,7 @@ def _combined_controller_buttons_for(
             current = _combined_spec(ctrl, common)
             if current is None or not ctrl.controller_button_available(common.key):
                 raise invalid("not_supported_by_bed", feature=common.name)
-            await current.press_fn(ctrl)
+            await (current.confirmed_press_fn or current.press_fn)(ctrl)
 
         shown = spec if fans is None else fans.button(spec)
         yield PairedBedCombinedButton(
@@ -1535,7 +1534,7 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
 
 
 async def _press_confirmed_button(entity: ButtonEntity, call: ServiceCall) -> None:
-    if not isinstance(entity, ControllerActionButton):
+    if not isinstance(entity, ControllerActionButton | PairedBedCombinedButton):
         raise invalid("button_confirmation_required")
     await entity.async_press_confirmed(call.data["confirmed"])
 
@@ -1877,8 +1876,19 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
             self._coordinator
         )
 
+    async def async_press_confirmed(self, confirmed: bool) -> None:
+        """Run an action that asks first on both sides, once the caller acknowledges it."""
+        if confirmed is not True or self._spec is None or not self._spec.requires_confirmation:
+            raise invalid("button_confirmation_required")
+        await self._async_press()
+
     async def async_press(self) -> None:
         """Run the action on both sides."""
+        if self._spec is not None and self._spec.enforce_confirmation:
+            raise invalid("button_confirmation_required")
+        await self._async_press()
+
+    async def _async_press(self) -> None:
         description = self.entity_description
         if description.press_fn is None:
             return
@@ -1932,6 +1942,8 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         """Expose a bounded Both timed move when both sides own that motor."""
         attributes = dict(getattr(self, "_attr_extra_state_attributes", None) or {})
         if self._spec is not None:
+            if self._spec.requires_confirmation:
+                attributes["requires_confirmation"] = True
             if self._spec.card.role in (CardRole.UP, CardRole.DOWN):
                 attributes["timed_move"] = False
             if (hold := self._spec.hold) is not None and self.available:
