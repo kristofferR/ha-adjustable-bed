@@ -124,13 +124,13 @@ def test_pro_rejects_wrong_side_missing_release_and_max_keys() -> None:
 def test_repeat_record_keeps_arbitrary_weekday_mask_and_requires_its_own_query() -> None:
     bed, notify = _receiver(_NXC), Mock()
     bed.respond("subscribe", _W1_RX, b"", 0, notify)
-    for at, frame in _queue(*_SETUP, "6e0d20080301380102030405ee"):
+    for at, frame in _queue(*_SETUP, "6e200d080301380102030405ee"):
         bed.respond("write", _W1_TX, bytes.fromhex(frame), at, notify)
     notify.reset_mock()
     # The frozen repeat-add example supplies mask 82 literally. Monday enabled is 81.
-    bed.respond("write", _W1_TX, bytes.fromhex("6e0d200501010100071e45828f"), 635, notify)
+    bed.respond("write", _W1_TX, bytes.fromhex("6e200d0501010100071e45828f"), 635, notify)
     notify.assert_not_called()
-    bed.respond("write", _W1_TX, bytes.fromhex("6e0820050100009c"), 742, notify)
+    bed.respond("write", _W1_TX, bytes.fromhex("6e2008050100009c"), 742, notify)
     notify.assert_called_once_with(_W1_RX, bytes.fromhex("6e200d0501020100071e458290"))
 
 
@@ -167,7 +167,7 @@ def test_link_startup_finite_pulses_and_position(
     assert subscriptions == [*expected, ("session:unsubscribe", "unnotify")]
     startup = _queue("00", "01", "01", "01") if nordic else _queue(*_SETUP)
     if sid == _NXC:
-        startup.append((528, ("6e0d20080301380102030405ee", "6e0d2008030138071002133843")[instant]))
+        startup.append((528, ("6e200d080301380102030405ee", "6e200d08030138071002133843")[instant]))
     assert stream.operations[0].at_ms == 0
     assert _writes(rows, stream, "connect") == startup
     up, stop = ("24", "6e") if nordic else ("6e01002493", _STOP)
@@ -405,29 +405,29 @@ def test_saved_hush_countdown_acknowledgment_restores_position_then_cancels(inst
 def test_saved_nxc_clock_rgb_and_repeat_alarm_round_trip(instant: int) -> None:
     rows, stream = _capture(_NXC, instant)
     assert _writes(rows, stream, "sync_clock") == _queue(
-        ("6e0d20080301380102030415fe", "6e0d2008030138071002140c18")[instant]
+        ("6e200d080301380102030415fe", "6e200d08030138071002140c18")[instant]
     )
-    assert _writes(rows, stream, "light:color") == _queue("6e0b20040101001234563b")
-    assert _reply(stream, "light:color", "6e0b20040101001234563b", "6e200b040102001234563c")[
+    assert _writes(rows, stream, "light:color") == _queue("6e200b040101001234563b")
+    assert _reply(stream, "light:color", "6e200b040101001234563b", "6e200b040102001234563c")[
         "under_bed_lights_rgb"
     ] == [18, 52, 86]
-    assert _writes(rows, stream, "light_timer_300 min") == _queue("6e0a2004020100012ccc")
+    assert _writes(rows, stream, "light_timer_300 min") == _queue("6e200a04020100012ccc")
     assert (
-        _reply(stream, "light_timer_300 min", "6e0a2004020100012ccc", "6e200a040202000500a5")[
+        _reply(stream, "light_timer_300 min", "6e200a04020100012ccc", "6e200a040202000500a5")[
             "light_timer_option"
         ]
         == "300 min"
     )
     alarm = rows["alarm:set"]["call"]["args"][0]["alarm"]
     assert alarm["enabled"] is True and alarm["weekdays"] == [0]
-    assert _writes(rows, stream, "alarm:set") == _queue("6e0d200501010100071e45818e")
-    assert _writes(rows, stream, "alarm:read") == _queue("6e0820050100009c")
-    reply = _reply(stream, "alarm:read", "6e0820050100009c", "6e200d0501020100071e45818f")
+    assert _writes(rows, stream, "alarm:set") == _queue("6e200d0501010100071e45818e")
+    assert _writes(rows, stream, "alarm:read") == _queue("6e2008050100009c")
+    reply = _reply(stream, "alarm:read", "6e2008050100009c", "6e200d0501020100071e45818f")
     assert reply["casper_base_alarms"] == [
         {"hour": 7, "id": 1, "mask": 129, "minute": 30, "mode": 69, "reserved": 0}
     ]
-    assert _writes(rows, stream, "alarm:delete") == _queue("6e0820050201019f")
-    assert _writes(rows, stream, "alarm:empty") == _queue("6e0820050100009c")
+    assert _writes(rows, stream, "alarm:delete") == _queue("6e2008050201019f")
+    assert _writes(rows, stream, "alarm:empty") == _queue("6e2008050100009c")
     assert [
         v
         for at, _, _, key, v in stream.published

@@ -48,8 +48,8 @@ def test_special_prefix_is_independent_of_side() -> None:
 def test_calendar_and_timezone_order() -> None:
     local = datetime(2023, 11, 14, 12, 34, 56, tzinfo=timezone(timedelta(hours=5, minutes=30)))
     epoch, calendar = clock_frames(local)
-    assert epoch == codec.frame(110, 12, 32, 8, 2, 1, *int(local.timestamp()).to_bytes(4, "big"), 5)
-    assert calendar == bytes.fromhex("6e0d20080301350b0e0c22385b")
+    assert epoch == codec.frame(110, 32, 12, 8, 2, 1, *int(local.timestamp()).to_bytes(4, "big"), 5)
+    assert calendar == bytes.fromhex("6e200d080301350b0e0c22385b")
     negative = local.replace(tzinfo=timezone(timedelta(hours=-9, minutes=-30)))
     assert clock_frames(negative)[0][-2] == 247
     assert clock_frames(datetime(2023, 1, 1, tzinfo=UTC))[0][-2] == 0
@@ -62,13 +62,13 @@ def test_specialized_command_vectors() -> None:
     assert countdown_frames(0, 0) == (bytes.fromhex("6e05000073"), bytes.fromhex("6e06000074"))
     assert light_timeout(0) == bytes.fromhex("6e0bffff77")
     assert light_color((64, 128, 191)) == bytes.fromhex("6e0cff40b96e0d80bfba")
-    assert query_sleep_name() == bytes.fromhex("6e0820060300009f")
-    assert query_alarm() == bytes.fromhex("6e0820050100009c")
-    assert delete_alarm(5) == bytes.fromhex("6e082005020105a3")
-    assert repeating_alarm((3, 127, 6, 45, 2, 1)) == bytes.fromhex("6e0d20050101037f062d02015a")
-    assert snore_enabled(True) == bytes.fromhex("6e09200601010001a0")
-    assert snore_config("time", 7) == bytes.fromhex("6e0a20060501020007ad")
-    assert query_snore(configuration=True) == bytes.fromhex("6e09200605000000a2")
+    assert query_sleep_name() == bytes.fromhex("6e2008060300009f")
+    assert query_alarm() == bytes.fromhex("6e2008050100009c")
+    assert delete_alarm(5) == bytes.fromhex("6e200805020105a3")
+    assert repeating_alarm((3, 127, 6, 45, 2, 1)) == bytes.fromhex("6e200d050101037f062d02015a")
+    assert snore_enabled(True) == bytes.fromhex("6e20090601010001a0")
+    assert snore_config("time", 7) == bytes.fromhex("6e200a060501020007ad")
+    assert query_snore(configuration=True) == bytes.fromhex("6e20090605000000a2")
 
 
 def test_desk_is_a_distinct_builder() -> None:

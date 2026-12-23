@@ -25,9 +25,9 @@ _WRITERS = {
 }
 _HELD = {0x24, 0x25, 0x26, 0x27, 0x29, 0x2A}
 _PRESETS = {0x2B, 0x2C, 0x2E, 0x2F, 0x45, 0x59, 0x65, 0x66}
-_EPOCH = bytes.fromhex("6e0c20080201")
-_CALENDAR = bytes.fromhex("6e0d20080301")
-_QUERY = bytes.fromhex("6e0820050100009c")
+_EPOCH = bytes.fromhex("6e200c080201")
+_CALENDAR = bytes.fromhex("6e200d080301")
+_QUERY = bytes.fromhex("6e2008050100009c")
 _CLOCK = bytes.fromhex("6e09010078")
 _LIGHT = bytes.fromhex("6e0e00037f")
 _NO_LIGHT = "The bed has not reported light settings. Reconnect the bed and try again"
@@ -170,10 +170,10 @@ class Okimiki:
             for record in self.records.values():
                 report(2, record)
         elif (
-            len(data) == 8 and data[:6] == bytes.fromhex("6e0820050201") and data[6] in self.records
+            len(data) == 8 and data[:6] == bytes.fromhex("6e2008050201") and data[6] in self.records
         ):
             del self.records[data[6]]
-        elif len(data) == 13 and data[:6] == bytes.fromhex("6e0d20050101"):
+        elif len(data) == 13 and data[:6] == bytes.fromhex("6e200d050101"):
             slot, reserved, hour, minute, key, _ = data[6:12]
             old = self.records.get(slot)
             if not (

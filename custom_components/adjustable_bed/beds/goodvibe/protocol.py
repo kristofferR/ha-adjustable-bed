@@ -1,8 +1,7 @@
 """Good Vibe Sleep 2.0.1/code20103 frames over the Richmat 6E codec.
 
-Commands and STOP are ``codec.function``, colour is ``codec.rgb``. Settings
-records put ``len`` after ``20`` (``codec.record_20_len``). The sleep sensors'
-JSON envelope is in ``sleep.py``.
+Commands and STOP are ``codec.function``, colour is ``codec.rgb`` and settings
+are ``codec.record_20_len``. The sleep sensors' JSON envelope is in ``sleep.py``.
 """
 
 from __future__ import annotations

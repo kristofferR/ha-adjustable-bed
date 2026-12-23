@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 
 from ...codec import richmat as codec
 
-LIST_ALARMS = codec.record(5, 1, 0, (0,))
+LIST_ALARMS = codec.record_20_len(5, 1, 0, (0,))
 LITERALS = {
     "6e09010078": "clock_available",
     "6e0e00037f": "light_available",
@@ -31,7 +31,7 @@ class Alarm:
     repeat: int
 
     def packet(self) -> bytes:
-        return codec.record(
+        return codec.record_20_len(
             5, 1, 1, (self.number, self.reserved, self.hour, self.minute, self.preset, self.repeat)
         )
 

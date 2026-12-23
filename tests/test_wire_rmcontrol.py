@@ -23,15 +23,15 @@ _N1_RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 _START = (
     [
         "6e02010071",
-        "6e0c20080201695735a5003f",
-        "6e0d20080301380102030405ee",
+        "6e200c080201695735a5003f",
+        "6e200d080301380102030405ee",
         "6e08010178",
         "6e0a000179",
     ],
     [
         "6e02010071",
-        "6e0c200802016a57eef00549",
-        "6e0d2008030138071002133843",
+        "6e200c0802016a57eef00549",
+        "6e200d08030138071002133843",
         "6e08010178",
         "6e0a000179",
     ],
@@ -143,10 +143,10 @@ def test_receiver_checks_side_release_and_countdown_order() -> None:
         write(800, "6e0602f268")  # Reading is available on MXRN only in this sample.
     write(800, "6e060259cf")
     notify.assert_called_with(_W1_RX, bytes.fromhex("6e07010177"))
-    write(900, "6e0c200802016a57eef00549")
+    write(900, "6e200c0802016a57eef00549")
     with pytest.raises(ValueError, match="calendar disagrees"):
-        write(1000, "6e0d2008030138071003133844")  # One local hour too late.
-    write(1000, "6e0d2008030138071002133843")
+        write(1000, "6e200d08030138071003133844")  # One local hour too late.
+    write(1000, "6e200d08030138071002133843")
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -239,8 +239,8 @@ def test_adrm_right_clock_light_and_countdown(instant: int) -> None:
     assert (
         _frames(stream, "sync_clock")
         == [
-            ["6e0c20080201695735b5004f", "6e0d20080301380102030415fe"],
-            ["6e0c200802016a57ef00055a", "6e0d2008030138071002140c18"],
+            ["6e200c080201695735b5004f", "6e200d080301380102030415fe"],
+            ["6e200c0802016a57ef00055a", "6e200d08030138071002140c18"],
         ][instant]
     )
     assert commands["rmcontrol_sync_alarm_time"]["call"]["args"] == [{"time": "local_wall"}]
@@ -273,18 +273,18 @@ def test_mxrn_repeat_records_survive_loss_and_selective_delete(instant: int) -> 
     assert (
         _frames(stream, "sync_clock")
         == [
-            ["6e0c20080201695735b4004e", "6e0d20080301380102030414fd"],
-            ["6e0c200802016a57eeff0558", "6e0d2008030138071002140b17"],
+            ["6e200c080201695735b4004e", "6e200d080301380102030414fd"],
+            ["6e200c0802016a57eeff0558", "6e200d08030138071002140b17"],
         ][instant]
     )
     assert _frames(stream, "lumbar_up") == ["6e01003fae"] * 7 + ["6e01006edd"]
     assert _frames(stream, "preset_lounge") == ["6e010059c8"]  # Packet appendix V1.
     _rejected(commands, "alarm:30", "pillow_up", "preset_anti_snore", "lights_toggle")
-    query = "6e0820050100009c"
+    query = "6e2008050100009c"
     assert _frames(stream, "rmcontrol_query_alarms") == [query]
     assert not _replies(stream, "rmcontrol_query_alarms")
-    assert _frames(stream, "alarm:repeat") == ["6e0d20050101030007235983ab"]
-    assert _frames(stream, "alarm:reading") == ["6e0d2005010101000723f25110"]
+    assert _frames(stream, "alarm:repeat") == ["6e200d050101030007235983ab"]
+    assert _frames(stream, "alarm:reading") == ["6e200d05010101000723f25110"]
     lounge = {
         "alarm_id": 3,
         "record_flag": 0,
@@ -312,13 +312,13 @@ def test_mxrn_repeat_records_survive_loss_and_selective_delete(instant: int) -> 
     assert commands[reconnect]["handles"] == [[258, _W1_TX], [259, _W1_RX]]
     assert _frames(stream, reconnect) == [
         "6e02010071",
-        ("6e0c20080201695735c2005c", "6e0c200802016a57ef0d0567")[instant],
-        ("6e0d200803013801020304220b", "6e0d2008030138071002141925")[instant],
+        ("6e200c080201695735c2005c", "6e200c0802016a57ef0d0567")[instant],
+        ("6e200d0803013801020304220b", "6e200d08030138071002141925")[instant],
         "6e08010178",
         "6e0a000179",
     ]
     assert _replies(stream, reconnect) == _replies(stream, "connect")
-    assert _frames(stream, "alarm:delete") == ["6e082005020103a1"]
+    assert _frames(stream, "alarm:delete") == ["6e200805020103a1"]
     assert _replies(stream, "alarm:remaining") == expected[1:]
     assert [row[5] for row in stream.device[-3:]] == [1, 1, 1]
     assert [row[4] for row in stream.published if row[3] == "last_received_alarm_records"] == [
@@ -332,10 +332,10 @@ def test_hnrn_advertisement_unlocks_snore_but_clock_cannot_supply_an_alarm_list(
     instant: int,
 ) -> None:
     commands, stream = _capture(_HNRN, instant)
-    assert _frames(stream, "connect") == ["00", "6e0820060300009f", "01", "01"]
+    assert _frames(stream, "connect") == ["00", "6e2008060300009f", "01", "01"]
     assert _replies(stream, "connect") == [
         (
-            "6e0820060300009f",
+            "6e2008060300009f",
             "6e200a0603030041ffe4",
             {"rmcontrol_anti_snore_sleep_advertisement": [65, 255]},
         ),
@@ -354,17 +354,17 @@ def test_hnrn_advertisement_unlocks_snore_but_clock_cannot_supply_an_alarm_list(
     buttons = "button:product_action_rmcontrol_detailspagedisplaylist_"
     assert _frames(stream, buttons + "itemsyncon_9_long") == ["bc"]
     assert _frames(stream, buttons + "itemsyncoff_10_long") == ["bd"]
-    switch, config = "6e0820060100009d", "6e09200605000000a2"
+    switch, config = "6e2008060100009d", "6e20090605000000a2"
     assert _replies(stream, "rmcontrol_query_anti_snore") == [
         (switch, "6e20090601030001a2", {"rmcontrol_anti_snore_enabled": True}),
         (config, "6e200a060502000214bb", {"rmcontrol_anti_snore_intervention_time": 20}),
     ]
-    assert _frames(stream, "rmcontrol_anti_snore_switch_on") == ["6e09200601010001a0"]
-    assert _frames(stream, "rmcontrol_anti_snore_switch_off") == ["6e092006010100009f"]
-    assert _frames(stream, "anti_snore_count") == ["6e0a20060501010003a8"]
+    assert _frames(stream, "rmcontrol_anti_snore_switch_on") == ["6e20090601010001a0"]
+    assert _frames(stream, "rmcontrol_anti_snore_switch_off") == ["6e200906010100009f"]
+    assert _frames(stream, "anti_snore_count") == ["6e200a060501010003a8"]
     # The specialized review varies only mode, keeping the value at nine.
-    assert _frames(stream, "snore:count") == ["6e0a20060501010009ae"]
-    assert _frames(stream, "snore:time") == ["6e0a20060501020009af"]
+    assert _frames(stream, "snore:count") == ["6e200a060501010009ae"]
+    assert _frames(stream, "snore:time") == ["6e200a060501020009af"]
     off = (switch, "6e20090601030000a1", {"rmcontrol_anti_snore_enabled": False})
     assert _replies(stream, "snore:count_readback") == [
         off,

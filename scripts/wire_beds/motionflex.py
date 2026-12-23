@@ -34,7 +34,7 @@ _BOOT: Final = ("6e02010071", "6e08010178", "6e0a000179", "6e15010185")
 _CLOCK_CAP = bytes.fromhex("6e09010078")
 _LIGHT_CAP = bytes.fromhex("6e0e00037f")
 _MUSIC_CAP = bytes.fromhex("6e16010186")
-_ALARMS = bytes.fromhex("6e200501000094")
+_ALARMS = bytes.fromhex("6e2008050100009c")
 _STOP = 0x6E
 _MASSAGE = {0x48, 0x4C, 0x4E, 0x5E, 0x5F, 0x61, 0x63}
 _LEGACY = {"sn300", "sn500", "hc800"}
@@ -161,7 +161,7 @@ class _Bed:
             raise ValueError("MotionFlex countdown missing high frame")
         if data == _ALARMS and self.model == "series_3" and self.alarm_reported:
             return b"".join(_report(5, 1, row) for row in self.repeat.values())
-        if data[:2] == b"\xdc\x20" and self.model == "series_3" and self.alarm_reported:
+        if data[1:2] == b"\x20" and data[3] == 5 and self.model == "series_3" and self.alarm_reported:
             self._repeat_alarm(data)
         elif data[:2] == b"\x6e\x20":
             self._clock(data)
@@ -248,7 +248,7 @@ class _Bed:
 
     def _repeat_alarm(self, data: bytes) -> None:
         self._valid(data)
-        if data[:6] == bytes.fromhex("dc200d050101") and len(data) == 13:
+        if data[:6] == bytes.fromhex("6e200d050101") and len(data) == 13:
             slot, auxiliary, hour, minute, mode, mask = data[6:-1]
             if (
                 (slot not in self.repeat and slot not in range(1, 8))
@@ -259,7 +259,7 @@ class _Bed:
                 raise ValueError("invalid MotionFlex repeat alarm fields")
             self.repeat[slot] = bytes((slot, auxiliary, hour, minute, mask, mode))
         elif (
-            data[:6] == bytes.fromhex("dc2008050201") and len(data) == 8 and data[6] in self.repeat
+            data[:6] == bytes.fromhex("6e2008050201") and len(data) == 8 and data[6] in self.repeat
         ):
             del self.repeat[data[6]]
         else:

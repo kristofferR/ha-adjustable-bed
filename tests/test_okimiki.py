@@ -172,11 +172,11 @@ async def test_startup_exact_order_query_headers_and_gatt_properties(
         codec.function(1, action="deviceFunctionItemCheckLight", single=legacy),
     ]
     assert len(packets) == 5
-    assert packets[1][1:6] == bytes((12, 32, 8, 2, 1))
+    assert packets[1][1:6] == bytes((32, 12, 8, 2, 1))
     assert all(
         call.kwargs["response"] for call in coordinator.client.write_gatt_char.await_args_list
     )
-    assert all(packet != codec.record(6, 3, 0, (0,)) for packet in packets)
+    assert all(packet != codec.record_20_len(6, 3, 0, (0,)) for packet in packets)
 
 
 async def test_mixed_services_first_handles_but_last_service_selects_framing(
@@ -363,7 +363,7 @@ async def test_alarm_records_modes_reserved_byte_and_enable(obj, hass):
     assert Request("enable", alarm_id=1, enabled=False).plan(obj).frames(obj) == (
         replace(row, mask=136).frame(),
     )
-    assert Request("delete", alarm_id=1).plan(obj).frames(obj) == (codec.record(5, 2, 1, (1,)),)
+    assert Request("delete", alarm_id=1).plan(obj).frames(obj) == (codec.record_20_len(5, 2, 1, (1,)),)
     changed = replace(row, reserved=7, minute=31)
     obj._event("alarm_update", changed)
     assert obj._alarms == [changed]
@@ -372,7 +372,7 @@ async def test_alarm_records_modes_reserved_byte_and_enable(obj, hass):
     when = datetime(2026, 11, 17, 7, 30, tzinfo=ZoneInfo("Europe/Oslo"))
     assert (
         p.Alarm(-1, 0, 7, 30, 89, p.repeat_mask((0, 4), True)).frame().hex()
-        == "6e0d20050101ff00071e5989a8"
+        == "6e200d050101ff00071e5989a8"
     )
     for mode in ("lounge", "zero_gravity", "memory_1", "memory_2"):
         assert Request("repeat", alarm_id=1, mode=mode, when=when).frames(obj)[0][-3] == CONTROLS[mode].opcode
@@ -522,7 +522,7 @@ async def test_failed_fifo_head_drops_without_retry_then_drains_next_item(
 
 def test_clock_first_digits():
     now = datetime.fromtimestamp(0x123456789, UTC)
-    assert p.sync_time(now, now)[0] == codec.record(8, 2, 1, (0x12, 0x34, 0x56, 0x78, 0))
+    assert p.sync_time(now, now)[0] == codec.record_20_len(8, 2, 1, (0x12, 0x34, 0x56, 0x78, 0))
 
 
 @pytest.mark.parametrize("code", PRODUCTS)

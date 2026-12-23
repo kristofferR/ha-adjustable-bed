@@ -228,7 +228,7 @@ async def test_series_model_and_session_gates(model, axes, slots, massage):
         await controller.set_light_timer("5 min")
         await buttons["motionflex_refresh_alarms"].press_fn(controller)
         assert frames(c)[-4:] == [
-            "6e010075e4", "6e0cff128b6e0d345605", "6e0b012ca6", "6e200501000094",
+            "6e010075e4", "6e0cff128b6e0d345605", "6e0b012ca6", "6e2008050100009c",
         ]
         await controller.stop_notify()
         with pytest.raises(ServiceValidationError):
@@ -518,7 +518,7 @@ async def test_series_3_requires_exact_live_replies_for_rgb_and_alarm_query():
     notify(c, "6e090100786e0e00037f")
     await controller.refresh_alarms()
     await controller.lights_off()
-    assert frames(c) == ["6e200501000094", "75"]
+    assert frames(c) == ["6e2008050100009c", "75"]
 
 
 async def test_repeat_alarm_refresh_replaces_rows_and_updates_only_known_ids():
@@ -536,7 +536,7 @@ async def test_repeat_alarm_refresh_replaces_rows_and_updates_only_known_ids():
 
     c.client.write_gatt_char.side_effect = query_reply
     await controller.refresh_alarms()
-    assert frames(c) == ["6e200501000094"]
+    assert frames(c) == ["6e2008050100009c"]
     row = {
         "id": 3, "auxiliary": 0, "hour": 7, "minute": 30, "enabled": True,
         "weekdays": ["monday"], "preset_code": 1,
@@ -580,7 +580,7 @@ async def test_repeat_alarm_allocation_reuses_a_gap_and_rejects_a_full_list(ids)
         with pytest.raises(ServiceValidationError) as error:
             await controller.check_alarm(alarm)
         assert error.value.translation_key == "motionflex_alarm_full"
-        assert frames(c) == ["6e200501000094"]
+        assert frames(c) == ["6e2008050100009c"]
     else:
         await controller.check_alarm(alarm)
         assert (identity := controller.alarm_record_identity(alarm)) is not None
@@ -607,7 +607,7 @@ async def test_repeat_alarm_changed_before_dispatch_is_never_overwritten():
     with pytest.raises(ServiceValidationError) as error:
         await apply
     assert error.value.translation_key == "motionflex_alarm_record"
-    assert frames(c) == ["6e200501000094"]
+    assert frames(c) == ["6e2008050100009c"]
 
 
 async def test_series_box_mode_reply_does_not_change_side_or_movement():
@@ -1131,11 +1131,11 @@ async def test_native_repeat_alarm_add_edit_disable_and_delete(hass, native_sess
     finally:
         coordinator.resume_disconnect_timer()
     notify(coordinator, "6e09010078")
-    query = "6e200501000094"
-    adds = "dc200d0501010100061e45f973"
-    edits = "dc200d0501010100072d460792"
-    disables = "dc200d0501010199072d46062a"
-    deletes = "dc2008050201010d"
+    query = "6e2008050100009c"
+    adds = "6e200d0501010100061e45f905"
+    edits = "6e200d0501010100072d460724"
+    disables = "6e200d0501010199072d4606bc"
+    deletes = "6e2008050201019f"
     rows = {
         adds: "6e200d0501020100061ef94506",
         edits: "6e200d0501020199072d0746be",

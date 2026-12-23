@@ -110,7 +110,7 @@ async def test_real_factory_native_entities_services_and_timed_move(hass, runtim
 
     client.write_gatt_char.side_effect = alarm_write
     await settings(hass, "toggle", alarm_id=1, enabled=False)
-    assert written(target) == [bed.LIST_ALARMS.hex(), "6e0d200501010100071e2ef8ee"]
+    assert written(target) == [bed.LIST_ALARMS.hex(), "6e200d0501010100071e2ef8ee"]
     client.write_gatt_char.side_effect = None
     client.write_gatt_char.reset_mock()
     await hass.services.async_call(
@@ -304,7 +304,7 @@ async def test_real_native_pair_parent_and_child_devices_route_settings(
         {"device_id": parent.id, "operation": "set", "alarm_id": 1},
         blocking=True,
     )
-    assert all(written(child) == ["6e0d200501010100071e2e01f7"] for child in children.values())
+    assert all(written(child) == ["6e200d0501010100071e2e01f7"] for child in children.values())
     for child in children.values():
         child.client.write_gatt_char.reset_mock()
     left_device = next(d for d in native if "Left" in d.name)
@@ -314,11 +314,11 @@ async def test_real_native_pair_parent_and_child_devices_route_settings(
         {"device_id": left_device.id, "operation": "delete", "alarm_id": 1},
         blocking=True,
     )
-    assert written(children["left"]) == ["6e0820050201019f"]
+    assert written(children["left"]) == ["6e2008050201019f"]
     assert written(children["right"]) == []
     await hass.services.async_call(
         const.DOMAIN, "stop_all", {"device_id": left_device.id}, blocking=True
     )
-    assert written(children["left"]) == ["6e0820050201019f", "6e01006edd"]
+    assert written(children["left"]) == ["6e2008050201019f", "6e01006edd"]
     assert written(children["right"]) == []
     await pair.async_shutdown()

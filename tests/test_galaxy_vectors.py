@@ -113,21 +113,21 @@ def test_frozen_normal_advanced_builders():
             actual = codec.rgb(*(math.floor(v * 255 + 0.5) for v in i["rgb"]))
         elif kind == "zone_epoch":
             now = datetime.fromtimestamp(i["epoch"], timezone(timedelta(hours=i["zone"])))
-            actual = p.sync_time(now, build=codec.record)[0]
+            actual = p.sync_time(now, build=codec.record_20_len)[0]
         elif kind == "zone_calendar":
             actual = codec.calendar(datetime(**i, tzinfo=UTC))
         elif kind == "snore_config":
-            actual = p.snore_config(i["count"], i["value"], build=codec.record)
+            actual = p.snore_config(i["count"], i["value"], build=codec.record_20_len)
         elif kind == "snore_switch":
-            actual = p.snore_switch(i["on"], build=codec.record)
+            actual = p.snore_switch(i["on"], build=codec.record_20_len)
         elif kind == "alarm_add":
             actual = p.repeat_alarm(
-                i["slot"], i["hour"], i["minute"], i["mode"], i["repeat"], build=codec.record
+                i["slot"], i["hour"], i["minute"], i["mode"], i["repeat"], build=codec.record_20_len
             )
         elif kind == "alarm_delete":
-            actual = p.delete_alarm(i["slot"], build=codec.record)
+            actual = p.delete_alarm(i["slot"], build=codec.record_20_len)
         else:
-            actual = p.queries(codec.record)[
+            actual = p.queries(codec.record_20_len)[
                 {
                     "sleep_advert": "sleep_name",
                     "snore_config_query": "snore_config",

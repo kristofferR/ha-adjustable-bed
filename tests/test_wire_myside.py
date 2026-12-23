@@ -21,14 +21,14 @@ _PORTS = {
 _AGAIN = "reconnect:fault:link_loss"
 _MIXED = "myside:79:n1-w1"
 _START = ["6e02010071", "6e08010178", "6e0a000179", "6e15010185"]
-_NAME = "6e0820060300009f"
+_NAME = "6e2008060300009f"
 _ALARM = {
-    "alarm:list": "6e0820050100009c",
-    "alarm:disable": "6e0d200501010137061e45a8eb",
-    "alarm:edit": "6e0d200501010100061e45a9b5",
-    "alarm:add": "6e0d200501010200071e2e8178",
-    "alarm:delete": "6e082005020103a1",
-    "alarm:refresh": "6e0820050100009c",
+    "alarm:list": "6e2008050100009c",
+    "alarm:disable": "6e200d0501010137061e45a8eb",
+    "alarm:edit": "6e200d0501010100061e45a9b5",
+    "alarm:add": "6e200d0501010200071e2e8178",
+    "alarm:delete": "6e200805020103a1",
+    "alarm:refresh": "6e2008050100009c",
 }
 
 
@@ -62,7 +62,7 @@ def test_picker_routes_use_selected_handles_fifo_and_release(instant: int) -> No
                 assert op.characteristic == tx and op.kind is (port != "n1")
         startup = ["00", "01", "01", "01"] if single else _START.copy()
         if coaxing:
-            startup.append(("6e0d20080301380102030406ef", "6e0d2008030138071002133944")[instant])
+            startup.append(("6e200d080301380102030406ef", "6e200d08030138071002133944")[instant])
         if sleep:
             startup.append(_NAME)
         assert _writes(trace, "connect") == startup
@@ -100,7 +100,7 @@ def test_picker_routes_use_selected_handles_fifo_and_release(instant: int) -> No
                 stop,
             ]
             assert _writes(trace, "sync_clock") == [
-                ("6e0d20080301380102030415fe", "6e0d2008030138071002140c18")[instant]
+                ("6e200d080301380102030415fe", "6e200d08030138071002140c18")[instant]
             ]
             assert [
                 (op.command, op.payload.hex())
@@ -130,7 +130,7 @@ def test_picker_routes_use_selected_handles_fifo_and_release(instant: int) -> No
                 "link_loss",
             ] in trace.device
             assert rows[_AGAIN]["handles"][:2] == [[258, tx], [259, rx]]
-            startup[4] = ("6e0d2008030138010203043a23", "6e0d200803013807100214313d")[instant]
+            startup[4] = ("6e200d08030138010203043a23", "6e200d0803013807100214313d")[instant]
             assert _writes(trace, _AGAIN) == startup
             assert _writes(trace, "after_reconnect:foot_down") == [
                 "27" if single else "6e01002796"

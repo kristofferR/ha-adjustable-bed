@@ -1015,7 +1015,7 @@ class MotionFlexController(RichmatProfileController):
         if not self._supports_alarm_list:
             raise invalid("alarm_not_supported", device_name=self._coordinator.name)
         await self._write(
-            self._current(), codec.fixed_length_repeat_alarm_list(), own=own,
+            self._current(), codec.record_20_len(5, 1, 0, (0,)), own=own,
             dispatch=self._clear_repeat_alarms,
         )
 
@@ -1175,14 +1175,14 @@ class MotionFlexController(RichmatProfileController):
         number = identity[0]
         if alarm.enabled:
             mask = 1 | sum(0x80 >> day for day in set(alarm.weekdays))
-            packet = codec.motionflex_repeat_alarm(
+            packet = codec.record_20_len(5, 1, 1, (
                 number, 0, alarm.hour, alarm.minute, REPEAT_ALARM_PRESETS[alarm.wake_action], mask,
-            )
+            ))
         else:
             row = self._repeat_alarms[number]
-            packet = codec.motionflex_repeat_alarm(
+            packet = codec.record_20_len(5, 1, 1, (
                 number, row.auxiliary, row.hour, row.minute, row.preset_code, row.mask & 0xFE,
-            )
+            ))
         await self._write_repeat_alarm(packet, partial(self.alarm_record_identity, alarm), identity)
 
     async def delete_repeat_alarm(self, number: int) -> None:
@@ -1193,7 +1193,7 @@ class MotionFlexController(RichmatProfileController):
         identity = self._record_identity(number)
         if identity is None:
             raise invalid("motionflex_alarm_record")
-        await self._write_repeat_alarm(codec.motionflex_delete_alarm(number), partial(self._record_identity, number), identity)
+        await self._write_repeat_alarm(codec.record_20_len(5, 2, 1, (number,)), partial(self._record_identity, number), identity)
 
     def _alarm_packets(self, alarm: AlarmRequest) -> tuple[bytes, bytes]:
         if not alarm.enabled:

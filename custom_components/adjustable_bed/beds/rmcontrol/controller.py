@@ -208,7 +208,7 @@ class RmcontrolController(RichmatController):
     """Artifact-derived opt-in app profile without changing legacy controllers."""
 
     # How the app orders the header of its long frames.
-    _record: codec.Record = staticmethod(codec.record)
+    _record: codec.Record = staticmethod(codec.record_20_len)
 
     def __init__(
         self,

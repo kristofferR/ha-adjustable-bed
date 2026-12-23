@@ -149,10 +149,7 @@ class GoodVibeBed:
                 raise ValueError("invalid alarm countdown")
             emit(_ALARM_ACK if minutes else _ALARM_CANCELLED)
         elif data[1] == 0x20 or data[2] == 0x20:
-            # Galaxy's frozen COMMON builders use LEN before 20. MLILY's
-            # reconciliation CF003 instead puts the length after 20.
-            header = bytes((len(data), 0x20)) if self.app == "galaxy" else bytes((0x20, len(data)))
-            if data[1:3] != header:
+            if data[1:3] != bytes((0x20, len(data))):
                 raise ValueError(f"wrong {self.app} extended header {data.hex()}")
             self._extended(data, emit)
 

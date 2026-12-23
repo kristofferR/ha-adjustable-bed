@@ -26,11 +26,11 @@ _WRITE = "00000002-3c17-d293-8e48-14fe2e4da212"
 _NOTIFY = "00000003-3c17-d293-8e48-14fe2e4da212"
 
 _EXIT = bytes.fromhex("6e02010071")
-_EPOCH = bytes.fromhex("6e0c20080201")
-_CALENDAR = bytes.fromhex("6e0d20080301")
+_EPOCH = bytes.fromhex("6e200c080201")
+_CALENDAR = bytes.fromhex("6e200d080301")
 _CLOCK = bytes.fromhex("6e08010178")
 _LIGHT = bytes.fromhex("6e0a000179")
-_LIST = bytes.fromhex("6e0820050100009c")
+_LIST = bytes.fromhex("6e2008050100009c")
 # KBRN detailsPageDisplayList, grouped by gesture. Only sustained keys repeat.
 _MOTION = {0x24: (1, 1), 0x25: (1, -1), 0x5B: (2, 1), 0x5C: (2, -1), 0x26: (3, 1), 0x27: (3, -1)}
 _SHORT = {0x31, 0x00, 0x4C, 0x3C, 0x4E, 0x5E, 0x48, 0x5F, 0x63, 0x61}
@@ -126,7 +126,7 @@ class GMControl:
             if not 1 <= seconds <= 900:
                 raise ValueError("expected a finite GM light timer")
             notify(_NOTIFY, _report(4, 2, bytes((0, *divmod(seconds, 60)))))
-        elif self.kbrn and self.clock_ready and data[2:4] == b"\x20\x05":
+        elif self.kbrn and self.clock_ready and data[1:2] == b"\x20" and data[3] == 5:
             self._alarm(data, notify)
         else:
             raise ValueError(f"unexpected GM Control write {data.hex()}")
@@ -156,9 +156,9 @@ class GMControl:
         if data == _LIST:
             for record in self.alarms.values():
                 notify(_NOTIFY, _report(5, 1, record))
-        elif data.startswith(bytes.fromhex("6e0820050201")) and len(data) == 8:
+        elif data.startswith(bytes.fromhex("6e2008050201")) and len(data) == 8:
             self.alarms.pop(data[6], None)
-        elif data.startswith(bytes.fromhex("6e0d20050101")) and len(data) == 13:
+        elif data.startswith(bytes.fromhex("6e200d050101")) and len(data) == 13:
             slot, repeat, hour, minute, mode, status = data[6:12]
             if repeat or hour >= 24 or minute >= 60 or mode not in _ALARM_MODES or status != 1:
                 raise ValueError("invalid KBRN repeating alarm")

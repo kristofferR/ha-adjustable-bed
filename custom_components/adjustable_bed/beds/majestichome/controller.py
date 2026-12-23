@@ -544,7 +544,7 @@ class MajesticHomeController(GoodVibeController):
             else:
                 assert request.number is not None
                 if request.operation == "delete":
-                    packets = (codec.record(5, 2, 1, (request.number,)),)
+                    packets = (codec.record_20_len(5, 2, 1, (request.number,)),)
                 else:
                     alarm = self.alarms.get(request.number)
                     if alarm is None or request.number in self._stale:
