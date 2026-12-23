@@ -190,6 +190,7 @@ from .const import (
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
+    BED_TYPE_MOBE_MOTIONBED,
     BED_TYPE_MOK_PLANET,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
@@ -516,6 +517,7 @@ from .profiles import (
     lowrider,
     lp_control,
     luna,
+    mobe_motionbed,
     moteck_tba3,
     moteck_tba5,
     nowsleep,
@@ -7687,6 +7689,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             )
             else {CONF_SECRET_MOTIONBED_RECEIVER: "secret_motionbed_confirm_receiver"}
         ),
+    ),
+    BED_TYPE_MOBE_MOTIONBED: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: mobe_motionbed.REFRESH_MS,
+        },
     ),
     BED_TYPE_MOK_PLANET: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,

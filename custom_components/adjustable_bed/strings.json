@@ -12997,6 +12997,9 @@
       "ergobq_fault_foot_motor": {
         "name": "Foot motor fault"
       },
+      "mobe_motionbed_preset_running": {
+        "name": "Preset in progress"
+      },
       "ictrl_preset_pending": {
         "name": "Preset in progress"
       },
@@ -24044,6 +24047,18 @@
     },
     "roewa_setup_required": {
       "message": "The bed must provide model, firmware, movement and feedback characteristics before RÖWA setup can finish."
+    },
+    "mobe_motionbed_receiver": {
+      "message": "This device does not have the Bluetooth controls of a MOBE motion bed. Check that you chose the right device and app."
+    },
+    "mobe_motionbed_no_answer": {
+      "message": "The bed connected but did not answer the MOBE app's start message, so it takes no commands. Close the MOBE app on every phone and check that this bed uses that app."
+    },
+    "mobe_motionbed_busy": {
+      "message": "The bed was busy and refused the preset twice. Try again in a moment."
+    },
+    "mobe_motionbed_moving": {
+      "message": "Wait until the bed has stopped before you save its position."
     },
     "mok_planet_receiver": {
       "message": "This device does not have the Bluetooth controls of the Mok Planet SDC100 bed. Check that you chose the right device and app."

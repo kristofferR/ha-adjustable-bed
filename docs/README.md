@@ -106,7 +106,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Okin and DewertOkin](beds/okin-nframe.md) | Flex Remote, DANDY HOME, HILDING ANDERS, Easy Rest ER-800, BicoFlex, OKIN smart remote 2.1, swissflex, Grand Luxe, rummel remote, RUF Betten Motor, RÖWA Fernbedienung, Okimat, DewertOkin, DEWERT smart remote, Okin CST and DOT, Leggett & Platt Okin, Customatic, Jordan's, SIMMONS, Simmons Blue, SleepEase, Harlequin adjustable mattress, StarCode AdjustableM5X4, Shuda, Okin 64-Bit, eShine E2000 to E5000, Superior sleep, Leva Bed Remote and other Okin apps | Shared |
 | [Okin CB37](beds/okin-cb37.md) | CB37 receivers selected by the Calma app | |
 | [OKIN Smart Sleep](beds/smart-sleep.md) | The OKIN Smart Sleep app | |
-| [Okin SoundWave](beds/okin-soundwave.md) | Symphony Sleep Sense and Secret Motion Bed | Shared |
+| [Okin SoundWave](beds/okin-soundwave.md) | Symphony Sleep Sense, Secret Motion Bed and MOBE Motion Bed | Shared |
 | [Ortho-Well air mattresses](beds/orthowell.md) | Shoulder and pelvic zones, or a left and a right side | Shared |
 | [Paramount](beds/paramount.md) | The Paramount bed operation app | |
 | [Personal Comfort / Instant Comfort](beds/personal-comfort.md) | Personal Comfort and Instant Comfort ANM and RA air units, Malouf and Reverie bases | |

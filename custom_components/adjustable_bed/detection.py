@@ -218,6 +218,7 @@ from .const import (
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MLINE,
     BED_TYPE_MLS_SLEEP,
+    BED_TYPE_MOBE_MOTIONBED,
     BED_TYPE_MOK_PLANET,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
@@ -1127,6 +1128,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_HOMELINK: "HomeLink app (LinkJapan electric bed)",
     BED_TYPE_AUPING: "Auping Connect app (Smart Base remote)",
     BED_TYPE_SOFASIS_HOME: "Sofasis Home app (also Sofasis Home Bluetooth)",
+    BED_TYPE_MOBE_MOTIONBED: "MOBE Motion Bed (MOBE 모션베드) app",
     BED_TYPE_MOK_PLANET: "Mok Planet app (莫克星球, SDC100 bed)",
     BED_TYPE_EMONS: "Emons Motion Bed app",
     BED_TYPE_LANGJUE: "Comfort Smart Bed app",
@@ -2274,6 +2276,13 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
         _offer_orthowell(service_info, first, result)
         if first.name(BED_TYPE_MIANCHONG_SLEEP):
             _offer_mianchong(service_info, result)
+        if "hint:secret_motionbed_app_candidate" in result.signals:
+            # The MOBE app accepts the same shared name and service. Only a new
+            # setup is offered it, so a configured bed is not questioned.
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_MOBE_MOTIONBED,
+            ]))
+            result.signals.append("hint:mobe_motionbed_app_candidate")
         _offer_nowsleep(service_info, result)
     return result
 

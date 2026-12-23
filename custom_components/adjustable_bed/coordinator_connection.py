@@ -105,6 +105,7 @@ from .const import (
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
+    BED_TYPE_MOBE_MOTIONBED,
     BED_TYPE_MORPHEUS,
     BED_TYPE_MPE_V2,
     BED_TYPE_NEUMA,
@@ -2759,6 +2760,7 @@ class CoordinatorConnectionMixin:
                     BED_TYPE_TEMPUR_CHINA,
                     BED_TYPE_EMMA_MOTION,
                     BED_TYPE_SMATIC,
+                    BED_TYPE_MOBE_MOTIONBED,
                 ) and isinstance(err, BedNotConnectedError)):
                     self._last_bed_admission_error = err
                 self._last_connection_error = str(err)

@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed, detect_new_bed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.profile_recommendations import recommend_profile
 from custom_components.adjustable_bed.profiles import nowsleep as app
 from custom_components.adjustable_bed.setup_questions import _nowsleep_seed
 from scripts import wire_inputs, wire_store
@@ -128,6 +129,29 @@ def test_the_apps_only_join_an_open_question(sighting, name, uuids, lead, apps):
     # A bed that is already set up is never asked about them.
     configured = detect_bed_type_detailed(info)
     assert not {configured.bed_type, *(configured.ambiguous_types or ())} & {NOWSLEEP, WHALE}
+
+
+# Secret Motion Bed and MOBE read "Smartbed" with this case, or the Nordic service.
+@pytest.mark.parametrize(
+    ("name", "uuids"), [("Smartbed0123456789", []), ("smartbed0123456789", [NUS])]
+)
+def test_an_18_character_smartbed_name_is_offered_every_app_that_lists_it(sighting, name, uuids):
+    info = sighting(name, *uuids)
+    configured = detect_bed_type_detailed(info)
+    found = detect_new_bed(info)
+    others = found.ambiguous_types or []
+    # The detected type still leads, and MOBE follows the app it shares its hint with.
+    assert found.bed_type == configured.bed_type and found.confidence < 0.7
+    ours = [const.BED_TYPE_SECRET_MOTIONBED, const.BED_TYPE_MOBE_MOTIONBED, NOWSLEEP, WHALE]
+    assert [app_type for app_type in others if app_type in ours] == ours
+    assert len(others) == len(set(others))
+    # A bed that is already set up is offered none of the new ones.
+    assert not set(ours[1:]) & {configured.bed_type, *(configured.ambiguous_types or ())}
+    for bed_type, data in (
+        (const.BED_TYPE_SECRET_MOTIONBED, {}), (const.BED_TYPE_MOBE_MOTIONBED, {}),
+        (NOWSLEEP, {const.CONF_PRODUCT_TYPE: "okin"}), (WHALE, {const.CONF_PRODUCT_TYPE: "smartbed_18"}),
+    ):
+        assert recommend_profile({const.CONF_BED_TYPE: bed_type, **data}, info, {}) is None
 
 
 def _client(layout="nowsleep:n1", properties=None):
