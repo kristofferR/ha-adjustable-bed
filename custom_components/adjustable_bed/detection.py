@@ -181,6 +181,7 @@ from .const import (
     BED_TYPE_KINGSDOWN,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
     BED_TYPE_LEGGETT_GEN2,
@@ -547,6 +548,7 @@ from .profiles import (
     ahb_mybed,
     btvibro,
     cheers_z_series,
+    lacloud_pharaoh,
     leisi,
     lenart_wall_bed,
     pmt,
@@ -1095,6 +1097,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SHUS: "SHUS app (mattress comfort)",
     BED_TYPE_SIMMONS_BLUE: "Simmons Blue app",
     BED_TYPE_SIMMONS_PLUS: "SIMMONS+ app",
+    BED_TYPE_LACLOUD_PHARAOH: "라클라우드 파라오 모션케어 app (BODYFRIEND LACLOUD Pharaoh)",
     BED_TYPE_RESIDENT: "Resident Adjustable Base app",
     BED_TYPE_SLEEPTIME: "Sleeptime Australia app",
     BED_TYPE_SLEEPTONE: "Sleeptone app (S5000)",
@@ -2203,6 +2206,23 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
         result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SIMMONS_PLUS]
         result.signals.append("name:simmons_plus_app_candidate")
         result.confidence = min(result.confidence, 0.5)
+    if (
+        lacloud_pharaoh.matches_name(service_info.name)
+        and (
+            result.confidence < 0.7
+            # The app's own service. Another one that settled the bed keeps its answer.
+            or result.bed_type == BED_TYPE_KEESON and KEESON_BASE_SERVICE_UUID in service_uuids
+        )
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        # Many OKIN beds match the app's loose rule, so a new entry asks which app it uses.
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_LACLOUD_PHARAOH, 0.3
+        else:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_LACLOUD_PHARAOH]
+            if result.confidence >= 0.7:
+                result.confidence = 0.5
+        result.signals.append("name:lacloud_pharaoh_app_candidate")
     if result.bed_type == BED_TYPE_OKIN_NORDIC and "name:ifit_app_candidate" in result.signals:
         result.confidence = min(result.confidence, 0.5)
     platform_name = getattr(getattr(service_info, "device", None), "name", None)

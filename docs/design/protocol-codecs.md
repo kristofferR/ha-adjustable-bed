@@ -90,6 +90,12 @@ The [mattress pump](../beds/ahb-mybed.md) needs `codec/ahb_mybed.py`. It writes
 `C>SETP>` lines, and CHEERS sends unterminated `AT` commands. Neither builds
 the [pump vectors](../../tests/ahb_mybed_vectors.py) or reads their reports.
 
+Every 라클라우드 파라오 모션케어 1.10 frame in `tests/lacloud_pharaoh_vectors.py`
+reproduces with the same E6 encoder, clock, alarm table and checksum. Its keys carry
+the trailing zero and its release does not, its clock counts months from one, and its
+position words are its own, so it is a
+[profile](../beds/keeson.md#lacloud-pharaoh) and not another name for a shipped app.
+
 Every SIMMONS+ 1.1.0 key, its clock, alarm table and status query reproduce with the
 Keeson codec in `tests/simmons_plus_vectors.py`. The JD Jingzao app sends the same
 keys, but on the Nordic UART service and with another status decoder. SIMMONS+ uses

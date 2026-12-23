@@ -51,6 +51,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Beyond Sleep | [Beyond Sleep](beds/beyond-sleep.md) |
 | BlueTec | [BlueTec](beds/aireloom-adapt.md#ibedflex) |
 | Bob Mills Furniture | [MoodBase](beds/motomotion.md#moodbase) |
+| BODYFRIEND | [LACLOUD Pharaoh](beds/keeson.md#lacloud-pharaoh) |
 | Bryte | [Bryte Balance and BRYTE Bed & Sleep Service](beds/bryte.md) |
 | Caresse | [Vibradorm](beds/vibradorm.md) |
 | Carpe Diem Beds | [Linak](beds/linak.md), [Vindö](beds/vindo.md) |

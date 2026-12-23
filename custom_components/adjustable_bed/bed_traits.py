@@ -130,6 +130,7 @@ from .const import (
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
     BED_TYPE_KOMFYD,
+    BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
     BED_TYPE_LEGGETT_GEN2,
@@ -1259,6 +1260,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_MINAMOTO: _NO_ANGLES_SCOPED,
     BED_TYPE_SIMMONS: _NO_ANGLES,
     BED_TYPE_SIMMONS_BLUE: replace(_NO_ANGLES, connection_timeout=5.0),
+    BED_TYPE_LACLOUD_PHARAOH: replace(_NO_ANGLES_SCOPED, single_address_native_both=False),
     BED_TYPE_SIMMONS_PLUS: replace(
         _NO_ANGLES_SCOPED, connection_timeout=10.0, single_address_native_both=False,
     ),
