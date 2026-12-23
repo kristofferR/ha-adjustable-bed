@@ -406,6 +406,9 @@ bound to one seat).
   row as the back.
 - On products 135 to 138 and 142 **Back** sends the back row and **Head** the
   head row. On every other product, and on Seat 3, both send the head row.
+- **Head** is unavailable on Seat 3 on products 131 to 134. The apps never control
+  both sides of those beds through one box, so no app sends a key for both pillow
+  ends.
 - **Waist** needs a waist product; Seat 3 always has it.
 - **Head and foot massage strength** carry 0-100 in the parameter byte.
 - **Book** and **Leisure** need a Book or Leisure product, and **lights** a

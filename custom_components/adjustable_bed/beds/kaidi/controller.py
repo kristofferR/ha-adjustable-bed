@@ -16,8 +16,9 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from functools import partial
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, cast
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
@@ -52,7 +53,7 @@ from ...profiles.kaidi import (
 from ...state_keys import MASSAGE_TIMER_MINUTES, massage_intensity
 from ..base import BedController
 from ..builder import BuildContext
-from ..entity_specs import PositionNumberSpec
+from ..entity_specs import MotorControlSpec, PositionNumberSpec
 from .protocol import extract_kaidi_advertisement
 
 if TYPE_CHECKING:
@@ -738,8 +739,34 @@ class KaidiController(BedController):
     # Core motor methods (all beds)
     # ------------------------------------------------------------------
 
+    @property
+    def _can_move_head(self) -> bool:
+        """No app moves both sides' pillow ends, so Seat 3 has no key for them."""
+        return (
+            self._command_profile.back_up is not None
+            or not self._product_family.back_keys_tilt_head
+        )
+
+    @property
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        specs = super().motor_control_specs
+        if self._variant != KAIDI_VARIANT_SEAT_3:
+            return specs
+        return tuple(
+            replace(spec, available_fn=lambda c: cast(KaidiController, c)._can_move_head)
+            if spec.key == "head"
+            else spec
+            for spec in specs
+        )
+
+    def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
+        if motor == "head" and not self._can_move_head:
+            raise self.not_supported("moving the head on its own")
+
     def _upper_keys(self, section: Literal["back", "head"]) -> tuple[int, int, int]:
         """Up, down and stop for the back or the pillow end."""
+        if section == "head" and not self._can_move_head:
+            raise self.not_supported("moving the head on its own")
         profile, family = self._command_profile, self._product_family
         head = profile.head_up, profile.head_down, profile.head_stop
         up, down, stop = profile.back_up, profile.back_down, profile.back_stop

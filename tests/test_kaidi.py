@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from bleak.exc import BleakError
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.beds.kaidi.controller import KaidiController
 from custom_components.adjustable_bed.beds.kaidi.protocol import (
@@ -862,6 +863,40 @@ async def test_back_and_head_send_the_keys_the_apps_draw_for_them(
     await getattr(controller, method)()
     assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
         controller._build_control_packet(code) for code in codes
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("variant", "product", "available"),
+    [
+        *((KAIDI_VARIANT_SEAT_3, product, False) for product in (131, 132, 133, 134)),
+        (KAIDI_VARIANT_SEAT_3, 130, True),
+        (KAIDI_VARIANT_SEAT_1, 132, True),
+    ],
+)
+async def test_seat_3_head_never_moves_the_back_instead(
+    mock_bleak_client: MagicMock, variant: str, product: int, available: bool
+) -> None:
+    """No app has a key for both pillow ends, so the control stays but is unavailable."""
+    controller = await _prepare_controller(mock_bleak_client, variant=variant)
+    controller._product_id = product
+    controller._coordinator.motor_count = 3
+    (head,) = [spec for spec in controller.motor_control_specs if spec.key == "head"]
+    assert (head.available_fn is None or head.available_fn(controller)) is available
+    if available:
+        await controller.move_head_up()
+        controller.validate_timed_movement("head", "up", 1000)
+        return
+    for call in (controller.move_head_up, controller.move_head_down, controller.move_head_stop):
+        with pytest.raises(ServiceValidationError):
+            await call()
+    with pytest.raises(ServiceValidationError):
+        controller.validate_timed_movement("head", "up", 1000)
+    mock_bleak_client.write_gatt_char.assert_not_awaited()
+    await controller.move_back_up()
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        controller._build_control_packet(code) for code in (19, 21)
     ]
 
 
