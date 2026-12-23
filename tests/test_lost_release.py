@@ -31,6 +31,7 @@ from custom_components.adjustable_bed.position_estimate import (
     track_motor_command,
 )
 from scripts import wire_inputs, wire_snapshot
+from tests.error_helpers import raises_key
 
 # Their controllers skip the release once the link it belongs to is gone.
 SKIP_ON_LOST_LINK = ("alya", "banville", "cheerssleep", "enso2", "posh_lavish")
@@ -167,6 +168,30 @@ async def test_a_link_lost_before_the_first_movement_frame_is_reported() -> None
 async def test_every_way_to_hold_reports_it(wrap) -> None:
     _sent, error = await hold("cheerssleep", wrap, drop=await movement_frames("cheerssleep"))
     assert isinstance(error, BedNotConnectedError)
+
+
+@pytest.mark.parametrize("frames", [1, 2])
+async def test_relax_motion_reports_a_link_lost_before_or_during_a_movement(frames: int) -> None:
+    """Its first frame ends the previous movement; the second one starts this one."""
+    async with connected_bed("relax_motion") as (controller, client, scheduler):
+        sent: list[bytes] = []
+
+        def drop() -> None:
+            client.is_connected = False
+            controller.on_disconnect()
+
+        def record(frame: bytes) -> None:
+            sent.append(frame)
+            if len(sent) == frames:
+                asyncio.get_running_loop().call_later(0.01, drop)
+
+        on_write(client, record)
+        movement = track_motor_command(None, "back", "up", controller.motor_control_specs[0].open_fn)
+        handle = await scheduler.enqueue(CommandIntent(runs(controller, scheduler, movement)))
+        await asyncio.wait((handle.future,))
+        assert len(sent) == frames
+        with raises_key("relax_motion_session"):
+            handle.future.result()
 
 
 # One per way a controller accounts for its release frame.
