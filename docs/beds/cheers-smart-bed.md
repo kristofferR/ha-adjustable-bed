@@ -75,6 +75,7 @@ Each movement command is eight ASCII bytes. It sets one output low on press and 
 
 | App and route | Before connecting | Before writing | Startup frame |
 |---|---|---|---|
+| Smart Bed 1.3.0 | – | 1200 ms | `41 54 2B 41 55 54 48 3D 31 32 33 34 35 36` |
 | Smart Bed 1.0.1 | – | 1000 ms | `41 54 2B 41 55 54 48 3D 31 32 33 34 35 36` |
 | 5-Star Mattress, first Add | 500 ms | 1400 ms | `41 54 2B 41 55 54 48 3D 31 32 33 34 35 36` |
 | 5-Star Mattress, Add with saved beds | 500 ms | 1300 ms | `41 54 2B 41 55 54 48 3D 31 32 33 34 35 36` |

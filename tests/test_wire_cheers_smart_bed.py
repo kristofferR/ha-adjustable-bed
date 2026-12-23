@@ -24,7 +24,7 @@ _UNCONFIRMED = "Home Assistant could not confirm that the bed received Stop on t
 
 
 def test_only_the_matched_output_can_release_a_press() -> None:
-    bed = StorageBed(initialize=True, drop=True)
+    bed = StorageBed(drop=True)
     notify = Mock()
 
     def send(frame: str) -> None:
@@ -81,7 +81,8 @@ def test_exact_service_and_writer_properties() -> None:
     ):
         candidate = replace(route, layout={**layout, "properties": props})
         assert (build(candidate) is not None) is available
-    bed = StorageBed(initialize=False, drop=False)
+    bed = StorageBed(drop=False)
+    bed.respond("write", _TX, bytes.fromhex(_INIT), 0, Mock())
     with pytest.raises(ValueError, match="service"):
         bed.respond_gatt("write", _TX, _TX, bytes.fromhex(_UP), 0, Mock())
     with pytest.raises(ValueError, match="operation"):
@@ -149,7 +150,7 @@ def test_storage_gestures_and_latched_lease(sid: str, instant: int) -> None:
         assert op.characteristic == _TX and op.kind is response
         writes[op.command].append((op.at_ms - rows[op.command]["at_ms"], op.payload.hex()))
     delay = 0 if variant == "storage_101" else 100
-    startup = 1200 if variant == "five_star" else 1000
+    startup = 1000 if variant == "storage_101" else 1200
     expected = {
         "cover:lift_open": [(delay, _UP), (delay + 357, _UP_RELEASE)],
         "cover:lift_close": [(0, _DOWN), (357, _DOWN_RELEASE)],
@@ -161,8 +162,7 @@ def test_storage_gestures_and_latched_lease(sid: str, instant: int) -> None:
     if sid in (_APP, _FIVE_ACK):
         assert rows["stop:before_press"]["status"] == "no_writes"
         assert rows["stop:before_press"]["call"]["stop_after_ms"] == 50
-    if variant is not None:
-        expected["connect"] = [(startup, _INIT)]
+    expected["connect"] = [(startup, _INIT)]
     for end, deadline in (("expire", 2000), ("stop", 1375)):
         key = f"lease:{end}"
         row = rows[key]
