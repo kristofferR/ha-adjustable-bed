@@ -32,6 +32,7 @@ BED_TYPES = (
     "trinomio",
     "plenosono",
     "seven_connect",
+    "baroni",
     "ativita_lite",
 )
 # Builds whose reports count a motor as running until its stop, link or no link.

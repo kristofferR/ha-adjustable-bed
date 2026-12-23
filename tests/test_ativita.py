@@ -48,6 +48,7 @@ DRAWN_APPS = {
     "damie": "Damie",
     "plenosono": "Plenosono",
     "seven_connect": "7Connect",
+    "baroni": "Baroni",
 }
 INDEPENDENT_MODE_APPS = {
     "fisiosonno": "Fisiosonno",

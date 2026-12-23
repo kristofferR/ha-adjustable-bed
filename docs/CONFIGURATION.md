@@ -457,6 +457,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Avanti Motion app | `avanti_motion` | 1 | 100 ms |
 | AVEK Ergo System | `avek` | 10 | 90 ms |
 | BANVILLE SMART CONTROL app | `banville` | 1 | 200 ms |
+| Baroni app | `baroni` | 1 | 300 ms |
 | Bell’Arte app | `bell_arte` | 1 | 300 ms |
 | Bevmarks app | `bevmarks` | 5 | 200 ms |
 | BicoFlex (OKIN smart remote) | `bicoflex` | 4 | 90 ms |
@@ -779,6 +780,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Auping | Choose **Auping Connect app (Smart Base remote)**. The bed [reports its motors and sides](beds/auping.md#choosing-a-profile). Double beds offer Left and Right controls on one address. The Regular and Royal remotes use Wi-Fi and do not work. |
 | Auto Pilot 2.0 | Select the exact [Diamond Mattress model](beds/auto-pilot-2.md#choosing-a-profile), sleeper arrangement and available sides. |
 | Avanti Motion | [Choose the model shown in the app](beds/jiecang.md#avanti-motion). The model sets the motors, massage and lighting. Choose direct entry only for the address-only screen with four motors and massage. |
+| Baroni | Choose the [Baroni app](beds/ativita.md#baroni) and Bluetooth address. The bed reports the available controls. |
 | BedSense | [Layout, or the Bluetooth-name layout rule](beds/ff_frame.md#bedsense). |
 | BedTech | [The exact model, or **Older BedTech controls, without a model**](beds/richmat.md#bedtech). Existing entries keep the legacy controls until you choose a model. |
 | Bedtech Bed Control | Choose Bedtech Bed Control, then the layout matching the receiver or the layout selected in the app. Setup verifies the receiver's name and GATT routes. Refresh bed settings to enable RGB and timeout when the bed responds. See the [Bedtech Bed Control guide](beds/richmat.md#bedtech-bed-control). |

@@ -29,6 +29,7 @@ COUNTS = {
     "trinomio": (244, 87),
     "plenosono": (119, 106),
     "seven_connect": (59, 24),
+    "baroni": (84, 70),
     "ativita_lite": (52, 34),
 }
 VECTORS = {

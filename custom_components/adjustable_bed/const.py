@@ -1008,6 +1008,7 @@ BED_TYPE_DAMIE: Final = "damie"
 BED_TYPE_TRINOMIO: Final = "trinomio"
 BED_TYPE_PLENOSONO: Final = "plenosono"
 BED_TYPE_SEVEN_CONNECT: Final = "seven_connect"
+BED_TYPE_BARONI: Final = "baroni"
 BED_TYPE_ATIVITA_LITE: Final = "ativita_lite"
 ATIVITA_BED_TYPES: Final = (
     BED_TYPE_ATIVITA,
@@ -1027,6 +1028,7 @@ ATIVITA_BED_TYPES: Final = (
     BED_TYPE_TRINOMIO,
     BED_TYPE_PLENOSONO,
     BED_TYPE_SEVEN_CONNECT,
+    BED_TYPE_BARONI,
     BED_TYPE_ATIVITA_LITE,
 )
 BED_TYPE_OKIN_MOTIONBED: Final = "okin_motionbed"
