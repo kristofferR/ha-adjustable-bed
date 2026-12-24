@@ -1654,6 +1654,44 @@ async def test_pairing_mode_prewatcher_and_parsed_ambiguity_requires_confirmatio
             assert ctrl_s3_raw.protocol_diagnostics["pairing_mode"] == "pairing_active"
         finally:
             unwatch_s3_raw()
+
+        # Restored MGMT PAIRING_ACTIVE snapshot followed by Bleak fallback LOCKED on the same
+        # HaScanner (strictly newer parsed service-info report) must return LOCKED, not bond.
+        addr_s3_fallback = "AA:BB:CC:DD:EE:52"
+        host_s3._async_on_raw_advertisement(
+            addr_s3_fallback,
+            -70,
+            bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]),
+            {},
+            t0 - 10.0,
+        )
+        fb_dev = BLEDevice(addr_s3_fallback, "Ceily-Fallback", {"source": "hci0"})
+        fb_adv = AdvertisementData(
+            local_name="Ceily-Fallback",
+            manufacturer_data={wire.MANUFACTURER_ID: b"\x00"},
+            service_data={},
+            service_uuids=[wire.LED_SERVICE],
+            rssi=-70,
+            tx_power=None,
+            platform_data=(),
+        )
+        host_s3.scanner = SimpleNamespace(  # type: ignore[assignment]
+            discovered_devices_and_advertisement_data={addr_s3_fallback: (fb_dev, fb_adv)}
+        )
+        host_s3._async_detection_callback(fb_dev, fb_adv)
+        unwatch_s3_fb = _watch_address(addr_s3_fallback)
+        try:
+            client_s3_fb = _make_p2_client()
+            coord_s3_fb, _st, pos_s3_fb, _tr = _make_coordinator(
+                client_s3_fb, variant=app.MODEL_CEILY, address=addr_s3_fallback, hass=hass
+            )
+            await stagehands_pairing.async_confirm_pairing_mode(hass, coord_s3_fb)  # type: ignore[arg-type]
+            ctrl_s3_fb = StagehandsController(coord_s3_fb, app.CEILY)
+            session_s3_fb = await _connect(ctrl_s3_fb, client_s3_fb, pos_s3_fb)
+            session_s3_fb.async_require_native_bond.assert_not_awaited()
+            assert ctrl_s3_fb.protocol_diagnostics["pairing_mode"] == "locked"
+        finally:
+            unwatch_s3_fb()
     finally:
         if unwatch_s3_bluez is not None:
             unwatch_s3_bluez()

@@ -493,7 +493,7 @@ def _collect_cache_observations(
 ) -> bool:
     """Fold HA's per-scanner and merged caches into ``by_source``."""
     saw_live_info = False
-    snapshot_sources: set[str] = set()
+    snapshot_timestamps: dict[str, float | None] = {}
 
     # Pass 1: Read raw bytes, timestamp, and manufacturer data coherently from
     # each registered scanner's own serialized snapshot (including local
@@ -504,8 +504,8 @@ def _collect_cache_observations(
             if entry is None:
                 continue
             source = _source_key(getattr(scanner, "source", None))
-            snapshot_sources.add(source)
             adv, raw_bytes, seen_at = entry
+            snapshot_timestamps[source] = seen_at
             if adv is not None and _is_invalidated_rssi(getattr(adv, "rssi", None)):
                 continue
             saw_live_info = True
@@ -530,14 +530,14 @@ def _collect_cache_observations(
         for sighting in sightings:
             scanner = getattr(sighting, "scanner", None)
             source = _source_key(getattr(scanner, "source", None))
-            if source in snapshot_sources:
+            if source in snapshot_timestamps:
                 continue
             ble_dev = getattr(sighting, "ble_device", None)
             ble_addr = getattr(ble_dev, "address", None)
             entry = _scanner_snapshot_entry(scanner, address, ble_addr)
             if entry is not None:
-                snapshot_sources.add(source)
                 adv, raw_bytes, seen_at = entry
+                snapshot_timestamps[source] = seen_at
                 if adv is not None and _is_invalidated_rssi(getattr(adv, "rssi", None)):
                     continue
                 saw_live_info = True
@@ -567,8 +567,10 @@ def _collect_cache_observations(
                 now=now,
             )
 
-    # Pass 3: Fold HA's merged service-info caches for any source without a
-    # richer scanner snapshot (or carrying raw packet bytes).
+    # Pass 3: Fold HA's merged service-info caches. For sources already read
+    # from a scanner snapshot, accept a parsed (raw=None) service-info report
+    # only when its timestamp is strictly newer than the snapshot (for example
+    # a restored MGMT snapshot followed by Bleak fallback on the same adapter).
     with suppress(Exception):
         for connectable in (True, False):
             info = bluetooth.async_last_service_info(
@@ -579,15 +581,18 @@ def _collect_cache_observations(
             source = _source_key(getattr(info, "source", None))
             raw_attr = getattr(info, "raw", None)
             raw_bytes = bytes(raw_attr) if isinstance(raw_attr, (bytes, bytearray)) else None
-            if raw_bytes is None and source in snapshot_sources:
-                continue
+            info_ts = _coerce_timestamp(getattr(info, "time", None))
+            if raw_bytes is None and source in snapshot_timestamps:
+                snap_ts = snapshot_timestamps[source]
+                if info_ts is None or snap_ts is None or info_ts <= snap_ts:
+                    continue
             saw_live_info = True
             _record_observation(
                 by_source,
                 source=source,
                 raw=raw_bytes,
                 mfg_data=getattr(info, "manufacturer_data", None),
-                seen_at=_coerce_timestamp(getattr(info, "time", None)),
+                seen_at=info_ts,
                 connectable=connectable,
                 live=False,
                 now=now,
