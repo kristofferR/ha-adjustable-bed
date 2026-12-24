@@ -162,12 +162,17 @@ class _Link:
     unsub_task: asyncio.Task[None] | None = None
 
 
+def _service_info_time(info: Any) -> float:
+    raw = getattr(info, "time", None)
+    return float(raw) if isinstance(raw, (int, float)) and not isinstance(raw, bool) else float("-inf")
+
+
 def _read_pairing_mode(
     coordinator: AdjustableBedCoordinator,
     fallback_manufacturer_data: Mapping[int, bytes] | None = None,
 ) -> PairingMode:
-    """Read 0xFFFF pairing mode from the latest cached Bluetooth advertisement."""
-    saw_live_info = False
+    """Read 0xFFFF pairing mode from the newest cached Bluetooth advertisement."""
+    observations: list[Any] = []
     try:
         from homeassistant.components import bluetooth
 
@@ -175,15 +180,24 @@ def _read_pairing_mode(
             info = bluetooth.async_last_service_info(
                 coordinator.hass, coordinator.address, connectable=connectable
             )
-            if info is None:
-                continue
-            saw_live_info = True
-            mfg = info.manufacturer_data.get(codec.MANUFACTURER_ID)
-            if mfg is not None:
-                return codec.parse_pairing_mode(bytes(mfg))
+            if info is not None:
+                observations.append(info)
     except Exception:
-        saw_live_info = False
-    if not saw_live_info and fallback_manufacturer_data is not None:
+        observations.clear()
+
+    if observations:
+        with_mfg = [
+            info
+            for info in observations
+            if codec.MANUFACTURER_ID in info.manufacturer_data
+        ]
+        if with_mfg:
+            # Prefer the newest advertisement carrying 0xFFFF; ties keep connectable first.
+            newest = max(with_mfg, key=_service_info_time)
+            return codec.parse_pairing_mode(bytes(newest.manufacturer_data[codec.MANUFACTURER_ID]))
+        return PairingMode.LEGACY
+
+    if fallback_manufacturer_data is not None:
         raw = fallback_manufacturer_data.get(codec.MANUFACTURER_ID)
         if raw is not None:
             return codec.parse_pairing_mode(bytes(raw))

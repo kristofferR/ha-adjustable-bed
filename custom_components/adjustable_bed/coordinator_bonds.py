@@ -41,6 +41,7 @@ from .const import (
     BED_TYPE_FURNIMOVE,
     BED_TYPE_OKIN_CST,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_STAGEHANDS,
     BED_TYPE_VIBRADORM_APP,
     CONF_BLE_BOND_ATTEMPTED_SOURCE,
     CONF_BLE_BOND_ESTABLISHED,
@@ -334,6 +335,11 @@ class CoordinatorBondsMixin:
             and self._bed_type == BED_TYPE_OKIN_CST
             and self._protocol_variant == OKIN_CST_VARIANT_NECTAR_MOVE
         ) or requires_pairing(self._bed_type, self._protocol_variant):
+            return
+        if self._bed_type == BED_TYPE_STAGEHANDS:
+            # Stagehands bonds only when its advertisement reports pairing active
+            # (0xFFFF == 0x01); preserve proxy-scoped bond records across reconnects.
+            await delete_pairing_required_issue(self.hass, self._address)
             return
         controller = self.capability_controller
         if not control_access_verified and (

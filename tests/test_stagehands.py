@@ -46,6 +46,8 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_LINAK,
     BED_TYPE_STAGEHANDS,
     CONF_BED_TYPE,
+    CONF_BLE_BOND_ATTEMPTED_SOURCE,
+    CONF_BLE_BOND_ESTABLISHED,
     CONF_BLE_DEVICE_NAME,
     CONF_PROTOCOL_VARIANT,
     CONNECTION_MODE_IDLE,
@@ -72,6 +74,7 @@ class _FakeChar:
     uuid: str
     properties: list[str]
     handle: int = 1
+    descriptors: list[Any] = field(default_factory=list)
 
 
 @dataclass
@@ -101,10 +104,12 @@ class _FakeClient:
     services: _FakeServices
     reads: dict[str, bytes] = field(default_factory=dict)
     is_connected: bool = True
+    address: str = "AA:BB:CC:DD:EE:01"
     writes: list[tuple[str, bytes, bool]] = field(default_factory=list)
     notify_callbacks: dict[str, Any] = field(default_factory=dict)
     stopped_notifies: list[str] = field(default_factory=list)
     notify_on_subscribe: dict[str, bytes] = field(default_factory=dict)
+    pair: AsyncMock = field(default_factory=lambda: AsyncMock(return_value=True))
 
     async def read_gatt_char(self, char: _FakeChar | str) -> bytes:
         uuid = char.uuid.lower() if isinstance(char, _FakeChar) else char.lower()
@@ -385,12 +390,14 @@ def _service_info(
     service_uuids: list[str] | None = None,
     manufacturer_data: dict[int, bytes] | None = None,
     address: str = "AA:BB:CC:DD:EE:01",
+    time: float = 0.0,
 ) -> Any:
     mfg = manufacturer_data or {}
     return SimpleNamespace(
         name=name,
         address=address,
         rssi=-55,
+        time=time,
         manufacturer_data=mfg,
         service_data={},
         service_uuids=service_uuids or [],
@@ -1012,6 +1019,158 @@ async def test_pairing_active_requests_native_bond_before_subscriptions() -> Non
         with patch.object(bluetooth, "async_last_service_info", return_value=info):
             normal_session = await _connect(normal_ctrl, normal_client, normal_pos)
         normal_session.async_require_native_bond.assert_not_awaited()
+
+    # Newer all-scanner PAIRING_ACTIVE beats an older connectable LOCKED cache entry.
+    newer_client = _make_p2_client()
+    newer_coord, _st3, newer_pos, _tr3 = _make_coordinator(newer_client, variant=app.MODEL_CEILY)
+    newer_ctrl = StagehandsController(newer_coord, app.CEILY)
+    older_locked = _service_info(
+        name="Ceily-01", manufacturer_data={wire.MANUFACTURER_ID: b"\x00"}, time=10.0
+    )
+    newer_pairing = _service_info(
+        name="Ceily-01", manufacturer_data={wire.MANUFACTURER_ID: b"\x01"}, time=25.0
+    )
+    with patch.object(
+        bluetooth,
+        "async_last_service_info",
+        side_effect=lambda _hass, _addr, connectable=True: (
+            older_locked if connectable else newer_pairing
+        ),
+    ):
+        newer_session = await _connect(newer_ctrl, newer_client, newer_pos)
+    newer_session.async_require_native_bond.assert_awaited_once()
+    assert newer_ctrl.protocol_diagnostics["pairing_mode"] == "pairing_active"
+
+    # Conversely, a newer connectable LOCKED entry beats an older all-scanner PAIRING_ACTIVE entry.
+    locked_client = _make_p2_client()
+    locked_coord, _st4, locked_pos, _tr4 = _make_coordinator(locked_client, variant=app.MODEL_CEILY)
+    locked_ctrl = StagehandsController(locked_coord, app.CEILY)
+    newer_locked = _service_info(
+        name="Ceily-01", manufacturer_data={wire.MANUFACTURER_ID: b"\x00"}, time=35.0
+    )
+    with patch.object(
+        bluetooth,
+        "async_last_service_info",
+        side_effect=lambda _hass, _addr, connectable=True: (
+            newer_locked if connectable else newer_pairing
+        ),
+    ):
+        locked_session = await _connect(locked_ctrl, locked_client, locked_pos)
+    locked_session.async_require_native_bond.assert_not_awaited()
+    assert locked_ctrl.protocol_diagnostics["pairing_mode"] == "locked"
+
+
+async def test_proxy_bond_record_survives_startup_and_skips_same_proxy_repair(
+    hass: HomeAssistant,
+) -> None:
+    from custom_components.adjustable_bed.bluetooth_transport import (
+        ConnectionPath,
+        TransportClass,
+    )
+
+    address = "AA:BB:CC:DD:EE:33"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Ceily-Proxy",
+        data={
+            CONF_ADDRESS: address,
+            CONF_NAME: "Ceily-Proxy",
+            CONF_BED_TYPE: BED_TYPE_STAGEHANDS,
+            CONF_PROTOCOL_VARIANT: app.MODEL_CEILY,
+            CONF_BLE_DEVICE_NAME: "Ceily-Proxy",
+        },
+        unique_id=address,
+    )
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+
+    active_source = "proxy-1"
+    clients: list[_FakeClient] = []
+
+    def _adapter_result() -> Any:
+        res = MagicMock()
+        res.device = MagicMock()
+        res.device.address = address
+        res.device.name = "Ceily-Proxy"
+        res.device.details = {"source": active_source}
+        res.source = active_source
+        res.rssi = -58
+        res.connectable = True
+        res.available_sources = [active_source]
+        return res
+
+    async def _establish(*_args: Any, **_kwargs: Any) -> _FakeClient:
+        client = _make_p2_client()
+        client.address = address
+        clients.append(client)
+        return client
+
+    pairing_info = _service_info(
+        name="Ceily-Proxy",
+        address=address,
+        manufacturer_data={wire.MANUFACTURER_ID: b"\x01"},
+        time=50.0,
+    )
+
+    with (
+        patch(
+            "custom_components.adjustable_bed.coordinator_connection.select_adapter",
+            new_callable=AsyncMock,
+            side_effect=lambda *_a, **_kw: _adapter_result(),
+        ),
+        patch(
+            "custom_components.adjustable_bed.coordinator_connection.establish_connection",
+            side_effect=_establish,
+        ),
+        patch(
+            "custom_components.adjustable_bed.coordinator_connection.client_source",
+            side_effect=lambda _client: active_source,
+        ),
+        patch(
+            "custom_components.adjustable_bed.coordinator_connection.async_path_for_source",
+            side_effect=lambda _hass, source, **_kw: ConnectionPath(
+                source, TransportClass.PROXY
+            ),
+        ),
+        patch.object(
+            bluetooth,
+            "async_last_service_info",
+            return_value=pairing_info,
+        ),
+        patch.object(
+            AdjustableBedCoordinator,
+            "_async_observe_native_bond",
+            new_callable=AsyncMock,
+            return_value=False,
+        ),
+    ):
+        # First connect via proxy-1 pairs once and preserves the proxy-scoped bond record.
+        assert await coordinator.async_connect() is True
+        await hass.async_block_till_done()
+        assert len(clients) == 1
+        assert clients[0].pair.await_count == 1
+        assert entry.data.get(CONF_BLE_BOND_ESTABLISHED) is True
+        assert entry.data.get(CONF_BLE_BOND_ATTEMPTED_SOURCE) == "proxy-1"
+
+        # Same-proxy reconnect while PAIRING_ACTIVE stays advertised skips calling pair() again.
+        await coordinator.async_disconnect()
+        assert await coordinator.async_connect() is True
+        await hass.async_block_till_done()
+        assert len(clients) == 2
+        assert clients[1].pair.await_count == 0
+        assert entry.data.get(CONF_BLE_BOND_ESTABLISHED) is True
+        assert entry.data.get(CONF_BLE_BOND_ATTEMPTED_SOURCE) == "proxy-1"
+
+        # Switching to a different proxy while PAIRING_ACTIVE pairs on that new proxy.
+        await coordinator.async_disconnect()
+        active_source = "proxy-2"
+        assert await coordinator.async_connect() is True
+        await hass.async_block_till_done()
+        assert len(clients) == 3
+        assert clients[2].pair.await_count == 1
+        assert entry.data.get(CONF_BLE_BOND_ATTEMPTED_SOURCE) == "proxy-2"
+
+    await coordinator.async_shutdown()
 
 
 async def test_write_type_follows_advertised_characteristic_properties() -> None:
