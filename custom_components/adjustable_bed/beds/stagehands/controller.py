@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import math
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -16,7 +15,6 @@ from homeassistant.const import PERCENTAGE
 
 from ...app_session import app_session
 from ...ble_auth import is_ble_authentication_error
-from ...bluetooth_freshness import RSSI_INVALIDATED
 from ...card import CARD_LIGHT_MOOD, CARD_LIGHTING, CARD_UTILITY
 from ...codec import stagehands as codec
 from ...codec.stagehands import (
@@ -46,6 +44,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+from .pairing import read_pairing_mode
 
 if TYPE_CHECKING:
     from bleak import BleakClient, BleakGATTCharacteristic
@@ -163,183 +162,6 @@ class _Link:
     registered_user_count: int | None = None
     status_generation: int = 0
     unsub_task: asyncio.Task[None] | None = None
-
-
-def _coerce_timestamp(raw: Any) -> float | None:
-    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
-        val = float(raw)
-        if math.isfinite(val):
-            return val
-    return None
-
-
-def _raw_manufacturer_data(raw: bytes, company_id: int) -> bytes | None:
-    """Return manufacturer payload for ``company_id`` from one raw BLE AD packet."""
-    offset = 0
-    total = len(raw)
-    matched: bytes | None = None
-    while offset < total:
-        length = raw[offset]
-        if length == 0:
-            break
-        end = offset + 1 + length
-        if end > total:
-            return None
-        if raw[offset + 1] == 0xFF and length >= 3:
-            cid = int.from_bytes(raw[offset + 2 : offset + 4], "little")
-            if cid == company_id:
-                matched = raw[offset + 4 : end]
-        offset = end
-    return matched
-
-
-def _scanner_raw_and_timestamp(
-    scanner: Any, address: str, ble_address: str | None
-) -> tuple[bytes | None, float | None]:
-    raw_map: Any = None
-    timestamps = getattr(scanner, "discovered_device_timestamps", None)
-    serializer = getattr(scanner, "serialize_discovered_devices", None)
-    if callable(serializer):
-        with suppress(Exception):
-            snapshot = serializer()
-            raw_map = getattr(snapshot, "discovered_device_raw", None)
-            if not isinstance(timestamps, Mapping):
-                timestamps = getattr(snapshot, "discovered_device_timestamps", None)
-    keys = (address, address.upper(), ble_address)
-    raw_bytes: bytes | None = None
-    if isinstance(raw_map, Mapping):
-        for key in keys:
-            if key and key in raw_map:
-                candidate = raw_map[key]
-                if isinstance(candidate, (bytes, bytearray)):
-                    raw_bytes = bytes(candidate)
-                break
-    seen_at: float | None = None
-    if isinstance(timestamps, Mapping):
-        for key in keys:
-            if key and key in timestamps:
-                seen_at = _coerce_timestamp(timestamps[key])
-                break
-    return raw_bytes, seen_at
-
-
-def _record_pairing_candidate(
-    *,
-    raw: bytes | None,
-    mfg_data: Any,
-    seen_at: float | None,
-    connectable: bool,
-    timed: list[tuple[float, bool, bytes]],
-    untimed: list[tuple[bool, bytes]],
-) -> None:
-    """Add one sighting's 0xFFFF payload, rejecting carried-forward raw packets from timing."""
-    if raw is not None:
-        raw_payload = _raw_manufacturer_data(raw, codec.MANUFACTURER_ID)
-        if raw_payload is not None:
-            if seen_at is not None:
-                timed.append((seen_at, connectable, raw_payload))
-            else:
-                untimed.append((connectable, raw_payload))
-            return
-        if isinstance(mfg_data, Mapping) and codec.MANUFACTURER_ID in mfg_data:
-            untimed.append((connectable, bytes(mfg_data[codec.MANUFACTURER_ID])))
-        return
-
-    if isinstance(mfg_data, Mapping) and codec.MANUFACTURER_ID in mfg_data:
-        payload = bytes(mfg_data[codec.MANUFACTURER_ID])
-        if seen_at is not None:
-            timed.append((seen_at, connectable, payload))
-        else:
-            untimed.append((connectable, payload))
-
-
-def _read_pairing_mode(
-    coordinator: AdjustableBedCoordinator,
-    fallback_manufacturer_data: Mapping[int, bytes] | None = None,
-) -> PairingMode:
-    """Read 0xFFFF pairing mode from the newest verified per-scanner or merged advertisement."""
-    address = coordinator.address.upper()
-    timed_candidates: list[tuple[float, bool, bytes]] = []
-    untimed_candidates: list[tuple[bool, bytes]] = []
-    saw_live_info = False
-
-    try:
-        from homeassistant.components import bluetooth
-
-        sightings = bluetooth.async_scanner_devices_by_address(
-            coordinator.hass, address, connectable=False
-        )
-        for sighting in sightings:
-            adv = getattr(sighting, "advertisement", None)
-            if adv is None:
-                continue
-            rssi = getattr(adv, "rssi", None)
-            if (
-                isinstance(rssi, (int, float))
-                and not isinstance(rssi, bool)
-                and rssi <= RSSI_INVALIDATED
-            ):
-                continue
-            saw_live_info = True
-            scanner = getattr(sighting, "scanner", None)
-            ble_dev = getattr(sighting, "ble_device", None)
-            raw_bytes, seen_at = _scanner_raw_and_timestamp(
-                scanner, address, getattr(ble_dev, "address", None)
-            )
-            _record_pairing_candidate(
-                raw=raw_bytes,
-                mfg_data=getattr(adv, "manufacturer_data", None),
-                seen_at=seen_at,
-                connectable=bool(getattr(scanner, "connectable", False)),
-                timed=timed_candidates,
-                untimed=untimed_candidates,
-            )
-    except Exception:
-        pass
-
-    try:
-        from homeassistant.components import bluetooth
-
-        for connectable in (True, False):
-            info = bluetooth.async_last_service_info(
-                coordinator.hass, coordinator.address, connectable=connectable
-            )
-            if info is None:
-                continue
-            rssi = getattr(info, "rssi", None)
-            if (
-                isinstance(rssi, (int, float))
-                and not isinstance(rssi, bool)
-                and rssi <= RSSI_INVALIDATED
-            ):
-                continue
-            saw_live_info = True
-            raw_attr = getattr(info, "raw", None)
-            raw_bytes = bytes(raw_attr) if isinstance(raw_attr, (bytes, bytearray)) else None
-            _record_pairing_candidate(
-                raw=raw_bytes,
-                mfg_data=getattr(info, "manufacturer_data", None),
-                seen_at=_coerce_timestamp(getattr(info, "time", None)),
-                connectable=connectable,
-                timed=timed_candidates,
-                untimed=untimed_candidates,
-            )
-    except Exception:
-        pass
-
-    if timed_candidates:
-        newest = max(timed_candidates, key=lambda item: (item[0], item[1]))
-        return codec.parse_pairing_mode(newest[2])
-
-    if untimed_candidates:
-        best = max(untimed_candidates, key=lambda item: item[0])
-        return codec.parse_pairing_mode(best[1])
-
-    if not saw_live_info and fallback_manufacturer_data is not None:
-        raw = fallback_manufacturer_data.get(codec.MANUFACTURER_ID)
-        if raw is not None:
-            return codec.parse_pairing_mode(bytes(raw))
-    return PairingMode.LEGACY
 
 
 class StagehandsController(BedController):
@@ -540,7 +362,7 @@ class StagehandsController(BedController):
             auth_status_char=_find_char(client, codec.AUTH_USER_SERVICE, codec.AUTH_STATUS_READ),
             dis_serial_char=_find_char(client, codec.DIS_SERVICE, codec.DIS_SERIAL),
             dis_fw_char=_find_char(client, codec.DIS_SERVICE, codec.DIS_FW_REV),
-            pairing_mode=_read_pairing_mode(
+            pairing_mode=read_pairing_mode(
                 self._coordinator, self._initial_manufacturer_data
             ),
         )
