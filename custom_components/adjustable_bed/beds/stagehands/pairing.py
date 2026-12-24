@@ -42,16 +42,16 @@ _MAX_FUTURE_SKEW_S: float = 5.0
 
 @dataclass(slots=True)
 class _SourceObservation:
-    """Latest 0xFFFF pairing-mode knowledge for one Bluetooth scanner source."""
+    """Latest 0xFFFF pairing-mode knowledge for one scanner channel."""
 
     payload: bytes
     connectable: bool
     # Per-packet verified timestamp when 0xFFFF was definitely transmitted:
     # - a raw BLE AD packet containing AD type 0xFF for company ID 0xFFFF, or
     # - a live watcher callback where 0xFFFF appeared for the first time on this
-    #   source (absent from pre-watcher cache) or changed from its prior payload.
+    #   channel (absent from pre-watcher cache) or changed from its prior payload.
     exact_seen_at: float | None
-    # Latest packet timestamp when this source reported ``payload`` (recency
+    # Latest packet timestamp when this channel reported ``payload`` (recency
     # only; may be None for untimed caches such as Bleak HaScanner or
     # pre-watcher raw name-only packets).
     last_seen_at: float | None
@@ -61,7 +61,11 @@ class _SourceObservation:
     # True when exact_seen_at came from a live advertisement callback rather
     # than a pre-watcher cache/snapshot seed.
     live_exact: bool = False
-    # True once this source reported RSSI_INVALIDATED. Kept in history so a
+    # True when a pre-watcher Bleak cache observation on an adapter has been
+    # superseded by a live raw MGMT observation on that same adapter; payload
+    # history is still retained so subsequent Bleak callbacks compare honestly.
+    superseded: bool = False
+    # True once this channel reported RSSI_INVALIDATED. Kept in history so a
     # carried-forward parsed packet cannot later masquerade as a first sighting.
     invalidated: bool = False
 
@@ -74,7 +78,7 @@ class _Assessment:
 
 @dataclass(slots=True)
 class PairingTracker:
-    """Tracks per-source 0xFFFF pairing payloads before Home Assistant arbitration."""
+    """Tracks per-channel 0xFFFF pairing payloads before Home Assistant arbitration."""
 
     address: str
     by_source: dict[str, _SourceObservation] = field(default_factory=dict)
@@ -93,16 +97,17 @@ class PairingTracker:
         if info.address.upper() != self.address:
             return
         source = _source_key(getattr(info, "source", None))
-        now = _monotonic()
-        if _is_invalidated_rssi(getattr(info, "rssi", None)):
-            if (prev := self.by_source.get(source)) is not None:
-                prev.invalidated = True
-            return
         raw_attr = getattr(info, "raw", None)
         raw_bytes = bytes(raw_attr) if isinstance(raw_attr, (bytes, bytearray)) else None
+        channel = _channel_key(source, raw_bytes)
+        now = _monotonic()
+        if _is_invalidated_rssi(getattr(info, "rssi", None)):
+            if (prev := self.by_source.get(channel)) is not None:
+                prev.invalidated = True
+            return
         obs = _record_observation(
             self.by_source,
-            source=source,
+            source=channel,
             raw=raw_bytes,
             mfg_data=getattr(info, "manufacturer_data", None),
             seen_at=_coerce_timestamp(getattr(info, "time", None)),
@@ -112,8 +117,15 @@ class PairingTracker:
         )
         if obs is None:
             return
-        if obs.live_exact:
-            self.by_source.pop(_bleak_conflict_key(source), None)
+        if raw_bytes is not None and obs.live_exact and obs.exact_seen_at is not None:
+            # A live raw MGMT packet supersedes an older/untimed Bleak cache on
+            # the same adapter while keeping Bleak's payload history intact.
+            parsed_obs = self.by_source.get(_parsed_key(source))
+            if parsed_obs is not None and (
+                parsed_obs.last_seen_at is None
+                or parsed_obs.last_seen_at <= obs.exact_seen_at
+            ):
+                parsed_obs.superseded = True
         mode = codec.parse_pairing_mode(obs.payload)
         if self.resolved_mode is not None and mode is not self.resolved_mode and (
             (
@@ -122,19 +134,20 @@ class PairingTracker:
             )
             or (
                 self.resolved_mode is PairingMode.PAIRING_ACTIVE
+                and not obs.superseded
                 and obs.last_seen_at is not None
                 and self.resolved_at is not None
                 and obs.last_seen_at > self.resolved_at
             )
         ):
             self.set_resolved_mode(None, None)
-        if obs.exact_seen_at is not None and self._waiters:
+        if obs.exact_seen_at is not None and not obs.superseded and self._waiters:
             for confirm_since, future in list(self._waiters):
                 if not future.done() and obs.exact_seen_at >= confirm_since:
-                    future.set_result((mode, source, obs.exact_seen_at))
+                    future.set_result((mode, channel, obs.exact_seen_at))
 
     def seed_from_cache(self, hass: HomeAssistant) -> None:
-        """Seed per-source observations from HA's current scanner and merged caches."""
+        """Seed per-channel observations from HA's current scanner and merged caches."""
         _collect_cache_observations(hass, self.address, self.by_source, now=_monotonic())
 
     def set_resolved_mode(
@@ -185,8 +198,12 @@ def _source_key(source: Any) -> str:
     return text or "__anonymous__"
 
 
-def _bleak_conflict_key(source: str) -> str:
-    return f"\x00bleak:{source}"
+def _parsed_key(source: str) -> str:
+    return f"\x00parsed:{source}"
+
+
+def _channel_key(source: str, raw: bytes | None) -> str:
+    return source if raw is not None else _parsed_key(source)
 
 
 def _coerce_timestamp(raw: Any) -> float | None:
@@ -214,6 +231,7 @@ def _has_fresh_mode_evidence(obs: _SourceObservation, now: float) -> bool:
     """Return True when packet-level pairing-mode evidence is within the TTL."""
     return (
         not obs.invalidated
+        and not obs.superseded
         and obs.exact_seen_at is not None
         and _within_ttl(obs.exact_seen_at, now)
     )
@@ -221,7 +239,7 @@ def _has_fresh_mode_evidence(obs: _SourceObservation, now: float) -> bool:
 
 def _is_recently_heard(obs: _SourceObservation, now: float) -> bool:
     """Return True when either exact mode evidence or latest sighting is within TTL."""
-    if obs.invalidated:
+    if obs.invalidated or obs.superseded:
         return False
     if _has_fresh_mode_evidence(obs, now):
         return True
@@ -316,7 +334,7 @@ def _record_observation(
     live: bool,
     now: float,
 ) -> _SourceObservation | None:
-    """Merge one sighting into per-source state with honest per-packet provenance."""
+    """Merge one sighting into per-channel state with honest per-packet provenance."""
     prev = by_source.get(source)
 
     if raw is not None:
@@ -412,8 +430,9 @@ def _record_observation(
 
     if live:
         if prev is None or prev.payload != payload:
-            # First live sighting on a source absent from pre-watcher cache, or
-            # a value change on an existing source: cannot be carry-forward.
+            # First live sighting on a parsed/Bleak channel absent from
+            # pre-watcher cache, or a genuine payload change on that channel:
+            # cannot be carry-forward.
             obs = _SourceObservation(
                 payload=payload,
                 connectable=connectable,
@@ -421,15 +440,16 @@ def _record_observation(
                 last_seen_at=seen_at,
                 recorded_at=now,
                 live_exact=seen_at is not None,
+                superseded=False,
                 invalidated=False,
             )
             by_source[source] = obs
             return obs
 
-        # Same payload on a parsed or Bleak (raw=None) source: may be a genuine
+        # Same payload on a parsed or Bleak (raw=None) channel: may be a genuine
         # repeat or a name-only / BlueZ PropertiesChanged carry-forward. Keep
-        # exact_seen_at and recorded_at unchanged while updating last_seen_at so
-        # live LOCKED conflicts stay visible without forging confirmation.
+        # exact_seen_at, recorded_at, and superseded unchanged while advancing
+        # last_seen_at so live LOCKED conflicts stay visible without forging confirmation.
         new_last = prev.last_seen_at
         if seen_at is not None and (new_last is None or seen_at > new_last):
             new_last = seen_at
@@ -440,14 +460,15 @@ def _record_observation(
             last_seen_at=new_last,
             recorded_at=prev.recorded_at,
             live_exact=prev.live_exact,
+            superseded=prev.superseded,
             invalidated=False,
         )
         by_source[source] = obs
         return obs
 
-    # Cache seed / cache fold for a merged (raw=None) source. Keep exact_seen_at
-    # as None on new or changed values so merged-cache timestamps only convey
-    # source recency and never fabricate packet-level 0xFFFF freshness.
+    # Cache seed / cache fold for a merged (raw=None) channel. Keep
+    # exact_seen_at as None on new or changed values so merged-cache timestamps
+    # only convey source recency and never fabricate packet-level freshness.
     if prev is None or prev.invalidated:
         obs = _SourceObservation(
             payload=payload,
@@ -471,6 +492,7 @@ def _record_observation(
             last_seen_at=new_last,
             recorded_at=prev.recorded_at,
             live_exact=prev.live_exact,
+            superseded=prev.superseded,
             invalidated=False,
         )
         by_source[source] = obs
@@ -490,6 +512,7 @@ def _record_observation(
             exact_seen_at=None,
             last_seen_at=seen_at,
             recorded_at=now,
+            superseded=False,
             invalidated=False,
         )
         by_source[source] = obs
@@ -497,7 +520,7 @@ def _record_observation(
     return prev
 
 
-def _record_bleak_disagreement(
+def _record_local_bleak_cache(
     by_source: dict[str, _SourceObservation],
     *,
     source: str,
@@ -505,19 +528,16 @@ def _record_bleak_disagreement(
     connectable: bool,
     now: float,
 ) -> bool:
-    """Record a disagreeing per-scanner Bleak cache entry separately from a pre-watcher snapshot."""
+    """Seed a local HaScanner's separate Bleak cache under ``_parsed_key(source)``."""
     if sighting_adv is None or _is_invalidated_rssi(getattr(sighting_adv, "rssi", None)):
         return False
     mfg_data = getattr(sighting_adv, "manufacturer_data", None)
     if not isinstance(mfg_data, Mapping) or codec.MANUFACTURER_ID not in mfg_data:
         return False
-    bleak_payload = bytes(mfg_data[codec.MANUFACTURER_ID])
-    existing = by_source.get(source)
-    if existing is None or existing.live_exact or existing.payload == bleak_payload:
-        return False
-    _record_observation(
+    parsed_channel = _parsed_key(source)
+    obs = _record_observation(
         by_source,
-        source=_bleak_conflict_key(source),
+        source=parsed_channel,
         raw=None,
         mfg_data=mfg_data,
         seen_at=None,
@@ -525,6 +545,18 @@ def _record_bleak_disagreement(
         live=False,
         now=now,
     )
+    if obs is None:
+        return False
+    raw_obs = by_source.get(source)
+    if (
+        raw_obs is not None
+        and raw_obs.live_exact
+        and obs.exact_seen_at is None
+        and obs.last_seen_at is None
+    ):
+        # Live MGMT raw evidence on this adapter supersedes its untimed Bleak
+        # cache while retaining the Bleak payload for future Bleak comparisons.
+        obs.superseded = True
     return True
 
 
@@ -535,13 +567,14 @@ def _collect_cache_observations(
     *,
     now: float,
 ) -> bool:
-    """Fold HA's per-scanner and merged caches into ``by_source``."""
+    """Fold HA's per-scanner and merged caches into per-channel ``by_source`` state."""
     saw_live_info = False
-    snapshot_timestamps: dict[str, float | None] = {}
+    raw_snapshot_timestamps: dict[str, float | None] = {}
+    parsed_snapshot_sources: set[str] = set()
 
     # Pass 1: Read raw bytes, timestamp, and manufacturer data coherently from
-    # each registered scanner's own serialized snapshot (including local
-    # HaScanner MGMT side-channel records in _previous_service_info).
+    # each registered scanner's serialized snapshot (including local HaScanner
+    # MGMT side-channel records in _previous_service_info).
     with suppress(Exception):
         for scanner in bluetooth.async_current_scanners(hass):
             entry = _scanner_snapshot_entry(scanner, address, None)
@@ -549,13 +582,16 @@ def _collect_cache_observations(
                 continue
             source = _source_key(getattr(scanner, "source", None))
             adv, raw_bytes, seen_at = entry
-            snapshot_timestamps[source] = seen_at
+            if raw_bytes is not None:
+                raw_snapshot_timestamps[source] = seen_at
+            else:
+                parsed_snapshot_sources.add(source)
             if adv is not None and _is_invalidated_rssi(getattr(adv, "rssi", None)):
                 continue
             saw_live_info = True
             _record_observation(
                 by_source,
-                source=source,
+                source=_channel_key(source, raw_bytes),
                 raw=raw_bytes,
                 mfg_data=getattr(adv, "manufacturer_data", None) if adv is not None else None,
                 seen_at=seen_at,
@@ -564,9 +600,9 @@ def _collect_cache_observations(
                 now=now,
             )
 
-    # Pass 2: Fall back to per-scanner Bleak/device caches only when a scanner
-    # had no serialized snapshot entry for ``address`` (never mix Bleak
-    # manufacturer_data with a separate MGMT raw snapshot for the same source).
+    # Pass 2: Inspect per-scanner caches. For local HaScanner instances with a
+    # separate Bleak cache alongside an MGMT raw snapshot, record the Bleak
+    # cache under its own parsed channel so Bleak and MGMT histories never mix.
     with suppress(Exception):
         sightings = bluetooth.async_scanner_devices_by_address(
             hass, address, connectable=False
@@ -576,14 +612,9 @@ def _collect_cache_observations(
             source = _source_key(getattr(scanner, "source", None))
             sighting_adv = getattr(sighting, "advertisement", None)
             connectable = bool(getattr(scanner, "connectable", False))
-            if source in snapshot_timestamps:
-                # If a pre-watcher MGMT snapshot disagrees with the same
-                # adapter's per-scanner Bleak cache (order unknown, e.g.
-                # restored MGMT snapshot followed by Bleak fallback while a
-                # stronger proxy owns HA's merged caches), record the Bleak
-                # disagreement separately so confirmation is required before
-                # bonding. Never demote an already live-verified observation.
-                if _record_bleak_disagreement(
+            has_bleak_cache = getattr(scanner, "scanner", None) is not None
+            if source in raw_snapshot_timestamps:
+                if has_bleak_cache and _record_local_bleak_cache(
                     by_source,
                     source=source,
                     sighting_adv=sighting_adv,
@@ -592,18 +623,23 @@ def _collect_cache_observations(
                 ):
                     saw_live_info = True
                 continue
+            if source in parsed_snapshot_sources:
+                continue
             ble_dev = getattr(sighting, "ble_device", None)
             ble_addr = getattr(ble_dev, "address", None)
             entry = _scanner_snapshot_entry(scanner, address, ble_addr)
             if entry is not None:
                 adv, raw_bytes, seen_at = entry
-                snapshot_timestamps[source] = seen_at
+                if raw_bytes is not None:
+                    raw_snapshot_timestamps[source] = seen_at
+                else:
+                    parsed_snapshot_sources.add(source)
                 if adv is not None and _is_invalidated_rssi(getattr(adv, "rssi", None)):
                     continue
                 saw_live_info = True
                 _record_observation(
                     by_source,
-                    source=source,
+                    source=_channel_key(source, raw_bytes),
                     raw=raw_bytes,
                     mfg_data=getattr(adv, "manufacturer_data", None) if adv is not None else None,
                     seen_at=seen_at,
@@ -611,20 +647,21 @@ def _collect_cache_observations(
                     live=False,
                     now=now,
                 )
-                _record_bleak_disagreement(
-                    by_source,
-                    source=source,
-                    sighting_adv=sighting_adv,
-                    connectable=connectable,
-                    now=now,
-                )
+                if raw_bytes is not None and has_bleak_cache:
+                    _record_local_bleak_cache(
+                        by_source,
+                        source=source,
+                        sighting_adv=sighting_adv,
+                        connectable=connectable,
+                        now=now,
+                    )
                 continue
             if sighting_adv is None or _is_invalidated_rssi(getattr(sighting_adv, "rssi", None)):
                 continue
             saw_live_info = True
             _record_observation(
                 by_source,
-                source=source,
+                source=_parsed_key(source),
                 raw=None,
                 mfg_data=getattr(sighting_adv, "manufacturer_data", None),
                 seen_at=_scanner_fallback_timestamp(scanner, address, ble_addr),
@@ -633,10 +670,10 @@ def _collect_cache_observations(
                 now=now,
             )
 
-    # Pass 3: Fold HA's merged service-info caches. For sources already read
-    # from a scanner snapshot, accept a parsed (raw=None) service-info report
-    # only when its timestamp is strictly newer than the snapshot (for example
-    # a restored MGMT snapshot followed by Bleak fallback on the same adapter).
+    # Pass 3: Fold HA's merged service-info caches. For sources with an MGMT raw
+    # snapshot, accept a parsed (raw=None) service-info report under the parsed
+    # channel only when strictly newer than the snapshot (for example a restored
+    # MGMT snapshot followed by Bleak fallback on the same adapter).
     with suppress(Exception):
         for connectable in (True, False):
             info = bluetooth.async_last_service_info(
@@ -648,14 +685,18 @@ def _collect_cache_observations(
             raw_attr = getattr(info, "raw", None)
             raw_bytes = bytes(raw_attr) if isinstance(raw_attr, (bytes, bytearray)) else None
             info_ts = _coerce_timestamp(getattr(info, "time", None))
-            if raw_bytes is None and source in snapshot_timestamps:
-                snap_ts = snapshot_timestamps[source]
+            if raw_bytes is None and source in parsed_snapshot_sources:
+                continue
+            strictly_newer_parsed_fallback = False
+            if raw_bytes is None and source in raw_snapshot_timestamps:
+                snap_ts = raw_snapshot_timestamps[source]
                 if info_ts is None or snap_ts is None or info_ts <= snap_ts:
                     continue
+                strictly_newer_parsed_fallback = True
             saw_live_info = True
-            _record_observation(
+            obs = _record_observation(
                 by_source,
-                source=source,
+                source=_channel_key(source, raw_bytes),
                 raw=raw_bytes,
                 mfg_data=getattr(info, "manufacturer_data", None),
                 seen_at=info_ts,
@@ -663,6 +704,8 @@ def _collect_cache_observations(
                 live=False,
                 now=now,
             )
+            if obs is not None and strictly_newer_parsed_fallback:
+                obs.superseded = False
 
     return saw_live_info
 
@@ -688,10 +731,6 @@ def _evaluate(by_source: Mapping[str, _SourceObservation], now: float) -> _Asses
 
     if not verified_active:
         if unverified_active and not non_active:
-            # Merged-cache PAIRING_ACTIVE (exact_seen_at is None) has unknown
-            # age and must be confirmed by fresh packet-level evidence before
-            # bonding; expired PAIRING_ACTIVE revived only by a name-only update
-            # (exact_seen_at is old) fails safe to LOCKED immediately.
             if any(obs.exact_seen_at is None for obs in unverified_active):
                 return _Assessment(mode=None, ambiguous=True)
             return _Assessment(mode=PairingMode.LOCKED, ambiguous=False)

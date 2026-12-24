@@ -1772,6 +1772,119 @@ async def test_pairing_mode_prewatcher_and_parsed_ambiguity_requires_confirmatio
             assert ctrl_own_yes.protocol_diagnostics["pairing_mode"] == "pairing_active"
         finally:
             unwatch_s3_own()
+
+        # Round 12 case A: Both MGMT and Bleak caches present on host_s3 — MGMT holds LOCKED,
+        # Bleak cache already holds PAIRING_ACTIVE. A BlueZ name-only PropertiesChanged replays
+        # Bleak's cached PAIRING_ACTIVE and must compare against the previous Bleak payload
+        # (not MGMT's LOCKED), staying LOCKED instead of falsely confirming PAIRING_ACTIVE.
+        addr_r12_a = "AA:BB:CC:DD:EE:54"
+        host_s3._async_on_raw_advertisement(
+            addr_r12_a, -75, bytes([0x04, 0xFF, 0xFF, 0xFF, 0x00]), {}, t0 - 10.0
+        )
+        r12a_cache: dict[str, tuple[BLEDevice, AdvertisementData]] = {}
+        host_s3.scanner = SimpleNamespace(  # type: ignore[assignment]
+            discovered_devices_and_advertisement_data=r12a_cache
+        )
+
+        def _deliver_r12a(dev: BLEDevice, adv: AdvertisementData) -> None:
+            r12a_cache[dev.address] = (dev, adv)
+            host_s3._async_detection_callback(dev, adv)
+
+        backend_r12a = BleakScannerBlueZDBus(_deliver_r12a, None, "active", bluez={})
+        bluez_r12a = BlueZManager()
+        r12a_path = f"{adapter_path}/dev_{addr_r12_a.replace(':', '_')}"
+        bluez_r12a._advertisement_callbacks[adapter_path].append(
+            backend_r12a._handle_advertising_data
+        )
+        bluez_r12a._properties[r12a_path] = {
+            dev_iface: {
+                "Address": addr_r12_a,
+                "Adapter": adapter_path,
+                "Alias": "Ceily-R12A",
+                "RSSI": -75,
+                "ManufacturerData": {wire.MANUFACTURER_ID: b"\x01"},
+            }
+        }
+        bluez_r12a._run_advertisement_callbacks(r12a_path, bluez_r12a._properties[r12a_path][dev_iface])
+        unwatch_r12_a = _watch_address(addr_r12_a)
+        try:
+            bluez_r12a._parse_msg(
+                Message.new_signal(
+                    r12a_path,
+                    "org.freedesktop.DBus.Properties",
+                    "PropertiesChanged",
+                    "sa{sv}as",
+                    [dev_iface, {"Name": Variant("s", "Ceily-R12A-LateName")}, []],
+                )
+            )
+            client_r12a = _make_p2_client()
+            coord_r12a, _st, pos_r12a, _tr = _make_coordinator(
+                client_r12a, variant=app.MODEL_CEILY, address=addr_r12_a, hass=hass
+            )
+            await stagehands_pairing.async_confirm_pairing_mode(hass, coord_r12a)  # type: ignore[arg-type]
+            ctrl_r12a = StagehandsController(coord_r12a, app.CEILY)
+            session_r12a = await _connect(ctrl_r12a, client_r12a, pos_r12a)
+            session_r12a.async_require_native_bond.assert_not_awaited()
+            assert ctrl_r12a.protocol_diagnostics["pairing_mode"] == "locked"
+        finally:
+            unwatch_r12_a()
+
+        # Round 12 case B: Both MGMT and Bleak caches present on host_s3 — MGMT holds
+        # PAIRING_ACTIVE while Bleak cache holds LOCKED. A genuine Bleak transition from LOCKED
+        # to PAIRING_ACTIVE compares against Bleak's prior LOCKED payload (not MGMT's
+        # PAIRING_ACTIVE), confirming PAIRING_ACTIVE and bonding.
+        addr_r12_b = "AA:BB:CC:DD:EE:55"
+        host_s3._async_on_raw_advertisement(
+            addr_r12_b, -75, bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]), {}, t0 - 10.0
+        )
+        r12b_dev = BLEDevice(addr_r12_b, "Ceily-R12B", {"source": "hci0"})
+        r12b_locked_adv = AdvertisementData(
+            local_name="Ceily-R12B",
+            manufacturer_data={wire.MANUFACTURER_ID: b"\x00"},
+            service_data={},
+            service_uuids=[wire.LED_SERVICE],
+            rssi=-75,
+            tx_power=None,
+            platform_data=(),
+        )
+        r12b_active_adv = AdvertisementData(
+            local_name="Ceily-R12B",
+            manufacturer_data={wire.MANUFACTURER_ID: b"\x01"},
+            service_data={},
+            service_uuids=[wire.LED_SERVICE],
+            rssi=-75,
+            tx_power=None,
+            platform_data=(),
+        )
+        host_s3.scanner = SimpleNamespace(  # type: ignore[assignment]
+            discovered_devices_and_advertisement_data={addr_r12_b: (r12b_dev, r12b_locked_adv)}
+        )
+        unwatch_r12_b = _watch_address(addr_r12_b)
+        try:
+            client_r12b = _make_p2_client()
+            coord_r12b, _st, pos_r12b, _tr = _make_coordinator(
+                client_r12b, variant=app.MODEL_CEILY, address=addr_r12_b, hass=hass
+            )
+
+            async def _emit_bleak_transition() -> None:
+                await asyncio.sleep(0.01)
+                host_s3.scanner = SimpleNamespace(  # type: ignore[assignment]
+                    discovered_devices_and_advertisement_data={
+                        addr_r12_b: (r12b_dev, r12b_active_adv)
+                    }
+                )
+                host_s3._async_detection_callback(r12b_dev, r12b_active_adv)
+
+            trans_task = asyncio.create_task(_emit_bleak_transition())
+            await stagehands_pairing.async_confirm_pairing_mode(hass, coord_r12b)  # type: ignore[arg-type]
+            await trans_task
+
+            ctrl_r12b = StagehandsController(coord_r12b, app.CEILY)
+            session_r12b = await _connect(ctrl_r12b, client_r12b, pos_r12b)
+            session_r12b.async_require_native_bond.assert_awaited_once()
+            assert ctrl_r12b.protocol_diagnostics["pairing_mode"] == "pairing_active"
+        finally:
+            unwatch_r12_b()
     finally:
         if unwatch_s3_bluez is not None:
             unwatch_s3_bluez()
@@ -2154,10 +2267,11 @@ async def test_pairing_mode_prewatcher_and_parsed_ambiguity_requires_confirmatio
         p_reg_parsed._async_on_advertisement(
             addr_s8_reg, -55, "Ceily-Reg", [wire.LED_SERVICE], {}, {wire.MANUFACTURER_ID: b"\x00"}, None, {}, t0 - 30.0
         )
+        parsed_reg_key = stagehands_pairing._parsed_key("p-reg-parsed")
         by_source_reg: dict[str, Any] = {}
         stagehands_pairing._record_observation(
             by_source_reg,
-            source="p-reg-parsed",
+            source=parsed_reg_key,
             raw=None,
             mfg_data={wire.MANUFACTURER_ID: b"\x00"},
             seen_at=t0 - 30.0,
@@ -2177,7 +2291,7 @@ async def test_pairing_mode_prewatcher_and_parsed_ambiguity_requires_confirmatio
             addr_s8_reg, -55, "Ceily-Reg-Named", [], {}, {}, None, {}, t0 - 2.0
         )
         stagehands_pairing._collect_cache_observations(hass, addr_s8_reg, by_source_reg, now=t0)
-        assert by_source_reg["p-reg-parsed"].exact_seen_at is None
+        assert by_source_reg[parsed_reg_key].exact_seen_at is None
         assessment_reg = stagehands_pairing._evaluate(by_source_reg, t0)
         assert assessment_reg.mode is not wire.PairingMode.PAIRING_ACTIVE
     finally:
