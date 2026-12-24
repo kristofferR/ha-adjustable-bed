@@ -1584,6 +1584,53 @@ async def test_pairing_mode_prewatcher_and_parsed_ambiguity_requires_confirmatio
         session_s3_live.async_require_native_bond.assert_awaited_once()
         assert ctrl_s3_live.protocol_diagnostics["pairing_mode"] == "pairing_active"
 
+        # Also verify that if host_s3 receives raw PAIRING_ACTIVE followed by a raw name-only
+        # packet while host_s3.scanner's Bleak cache still holds stale LOCKED, cache folding uses
+        # the coherent MGMT snapshot instead of mixing stale Bleak LOCKED with the raw scan-rsp.
+        addr_s3_mgmt_mix = "AA:BB:CC:DD:EE:46"
+        stale_bleak_dev = BLEDevice(addr_s3_mgmt_mix, "Ceily-Mix", {"source": "hci0"})
+        stale_bleak_adv = AdvertisementData(
+            local_name="Ceily-Mix",
+            manufacturer_data={wire.MANUFACTURER_ID: b"\x00"},
+            service_data={},
+            service_uuids=[wire.LED_SERVICE],
+            rssi=-85,
+            tx_power=None,
+            platform_data=(),
+        )
+        host_s3.scanner = SimpleNamespace(  # type: ignore[assignment]
+            discovered_devices_and_advertisement_data={
+                addr_s3_mgmt_mix: (stale_bleak_dev, stale_bleak_adv)
+            }
+        )
+        unwatch_s3_mix = _watch_address(addr_s3_mgmt_mix)
+        try:
+            host_s3._async_on_raw_advertisement(
+                addr_s3_mgmt_mix,
+                -85,
+                bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]),
+                {},
+                advertisement_time_marker(),
+            )
+            host_s3._async_on_raw_advertisement(
+                addr_s3_mgmt_mix,
+                -85,
+                bytes([0x09, 0x09]) + b"Ceily-Mix",
+                {},
+                advertisement_time_marker() + 0.01,
+            )
+            client_s3_mix = _make_p2_client()
+            coord_s3_mix, _st, pos_s3_mix, _tr = _make_coordinator(
+                client_s3_mix, variant=app.MODEL_CEILY, address=addr_s3_mgmt_mix, hass=hass
+            )
+            await stagehands_pairing.async_confirm_pairing_mode(hass, coord_s3_mix)  # type: ignore[arg-type]
+            ctrl_s3_mix = StagehandsController(coord_s3_mix, app.CEILY)
+            session_s3_mix = await _connect(ctrl_s3_mix, client_s3_mix, pos_s3_mix)
+            session_s3_mix.async_require_native_bond.assert_awaited_once()
+            assert ctrl_s3_mix.protocol_diagnostics["pairing_mode"] == "pairing_active"
+        finally:
+            unwatch_s3_mix()
+
         # Pre-watcher weaker local HaScanner with packet-level raw PAIRING_ACTIVE (MGMT side
         # channel) beats stronger proxy's older raw LOCKED immediately, even without Bleak cache.
         addr_s3_raw = "AA:BB:CC:DD:EE:47"

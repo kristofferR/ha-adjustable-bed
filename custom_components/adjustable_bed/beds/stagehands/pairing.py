@@ -241,19 +241,30 @@ def raw_manufacturer_data(raw: bytes, company_id: int) -> bytes | None:
     return matched
 
 
-def _scanner_raw_and_timestamp(
+def _scanner_snapshot_entry(
     scanner: Any, address: str, ble_address: str | None
-) -> tuple[bytes | None, float | None]:
-    raw_map: Any = None
-    timestamps = getattr(scanner, "discovered_device_timestamps", None)
+) -> tuple[Any, bytes | None, float | None] | None:
+    """Return ``(adv, raw, seen_at)`` from one coherent scanner snapshot if present."""
     serializer = getattr(scanner, "serialize_discovered_devices", None)
-    if callable(serializer):
-        with suppress(Exception):
-            snapshot = serializer()
-            raw_map = getattr(snapshot, "discovered_device_raw", None)
-            if not isinstance(timestamps, Mapping):
-                timestamps = getattr(snapshot, "discovered_device_timestamps", None)
+    if not callable(serializer):
+        return None
+    snapshot: Any = None
+    with suppress(Exception):
+        snapshot = serializer()
+    if snapshot is None:
+        return None
+    adv_map = getattr(snapshot, "discovered_device_advertisement_datas", None)
+    raw_map = getattr(snapshot, "discovered_device_raw", None)
+    ts_map = getattr(snapshot, "discovered_device_timestamps", None)
     keys = (address, address.upper(), ble_address)
+    adv: Any = None
+    if isinstance(adv_map, Mapping):
+        for key in keys:
+            if key and key in adv_map:
+                entry_pair = adv_map[key]
+                if isinstance(entry_pair, tuple) and len(entry_pair) == 2:
+                    adv = entry_pair[1]
+                break
     raw_bytes: bytes | None = None
     if isinstance(raw_map, Mapping):
         for key in keys:
@@ -262,13 +273,27 @@ def _scanner_raw_and_timestamp(
                 if isinstance(candidate, (bytes, bytearray)):
                     raw_bytes = bytes(candidate)
                 break
+    if adv is None and raw_bytes is None:
+        return None
     seen_at: float | None = None
-    if isinstance(timestamps, Mapping):
+    if isinstance(ts_map, Mapping):
         for key in keys:
-            if key and key in timestamps:
-                seen_at = _coerce_timestamp(timestamps[key])
+            if key and key in ts_map:
+                seen_at = _coerce_timestamp(ts_map[key])
                 break
-    return raw_bytes, seen_at
+    return adv, raw_bytes, seen_at
+
+
+def _scanner_fallback_timestamp(
+    scanner: Any, address: str, ble_address: str | None
+) -> float | None:
+    timestamps = getattr(scanner, "discovered_device_timestamps", None)
+    if not isinstance(timestamps, Mapping):
+        return None
+    for key in (address, address.upper(), ble_address):
+        if key and key in timestamps:
+            return _coerce_timestamp(timestamps[key])
+    return None
 
 
 def _record_observation(
@@ -468,74 +493,25 @@ def _collect_cache_observations(
 ) -> bool:
     """Fold HA's per-scanner and merged caches into ``by_source``."""
     saw_live_info = False
-    with suppress(Exception):
-        sightings = bluetooth.async_scanner_devices_by_address(
-            hass, address, connectable=False
-        )
-        for sighting in sightings:
-            adv = getattr(sighting, "advertisement", None)
-            if adv is None or _is_invalidated_rssi(getattr(adv, "rssi", None)):
-                continue
-            saw_live_info = True
-            scanner = getattr(sighting, "scanner", None)
-            ble_dev = getattr(sighting, "ble_device", None)
-            raw_bytes, seen_at = _scanner_raw_and_timestamp(
-                scanner, address, getattr(ble_dev, "address", None)
-            )
-            _record_observation(
-                by_source,
-                source=_source_key(getattr(scanner, "source", None)),
-                raw=raw_bytes,
-                mfg_data=getattr(adv, "manufacturer_data", None),
-                seen_at=seen_at,
-                connectable=bool(getattr(scanner, "connectable", False)),
-                live=False,
-                now=now,
-            )
+    snapshot_sources: set[str] = set()
 
-    # Also inspect raw/timestamp snapshots directly from registered scanners
-    # (for example local HaScanner instances fed by Linux's MGMT side channel,
-    # whose raw records live in _previous_service_info even without Bleak cache).
+    # Pass 1: Read raw bytes, timestamp, and manufacturer data coherently from
+    # each registered scanner's own serialized snapshot (including local
+    # HaScanner MGMT side-channel records in _previous_service_info).
     with suppress(Exception):
         for scanner in bluetooth.async_current_scanners(hass):
-            serializer = getattr(scanner, "serialize_discovered_devices", None)
-            if not callable(serializer):
+            entry = _scanner_snapshot_entry(scanner, address, None)
+            if entry is None:
                 continue
-            snapshot = serializer()
-            adv_map = getattr(snapshot, "discovered_device_advertisement_datas", None)
-            raw_map = getattr(snapshot, "discovered_device_raw", None)
-            ts_map = getattr(snapshot, "discovered_device_timestamps", None)
-            keys = (address, address.upper())
-            adv: Any = None
-            if isinstance(adv_map, Mapping):
-                for key in keys:
-                    if key in adv_map:
-                        entry_pair = adv_map[key]
-                        if isinstance(entry_pair, tuple) and len(entry_pair) == 2:
-                            adv = entry_pair[1]
-                        break
-            raw_bytes: bytes | None = None
-            if isinstance(raw_map, Mapping):
-                for key in keys:
-                    if key in raw_map:
-                        candidate = raw_map[key]
-                        if isinstance(candidate, (bytes, bytearray)):
-                            raw_bytes = bytes(candidate)
-                        break
-            if adv is None and raw_bytes is None:
-                continue
+            source = _source_key(getattr(scanner, "source", None))
+            snapshot_sources.add(source)
+            adv, raw_bytes, seen_at = entry
             if adv is not None and _is_invalidated_rssi(getattr(adv, "rssi", None)):
                 continue
-            seen_at: float | None = None
-            if isinstance(ts_map, Mapping):
-                for key in keys:
-                    if key in ts_map:
-                        seen_at = _coerce_timestamp(ts_map[key])
-                        break
             saw_live_info = True
             _record_observation(
                 by_source,
-                source=_source_key(getattr(scanner, "source", None)),
+                source=source,
                 raw=raw_bytes,
                 mfg_data=getattr(adv, "manufacturer_data", None) if adv is not None else None,
                 seen_at=seen_at,
@@ -544,6 +520,55 @@ def _collect_cache_observations(
                 now=now,
             )
 
+    # Pass 2: Fall back to per-scanner Bleak/device caches only when a scanner
+    # had no serialized snapshot entry for ``address`` (never mix Bleak
+    # manufacturer_data with a separate MGMT raw snapshot for the same source).
+    with suppress(Exception):
+        sightings = bluetooth.async_scanner_devices_by_address(
+            hass, address, connectable=False
+        )
+        for sighting in sightings:
+            scanner = getattr(sighting, "scanner", None)
+            source = _source_key(getattr(scanner, "source", None))
+            if source in snapshot_sources:
+                continue
+            ble_dev = getattr(sighting, "ble_device", None)
+            ble_addr = getattr(ble_dev, "address", None)
+            entry = _scanner_snapshot_entry(scanner, address, ble_addr)
+            if entry is not None:
+                snapshot_sources.add(source)
+                adv, raw_bytes, seen_at = entry
+                if adv is not None and _is_invalidated_rssi(getattr(adv, "rssi", None)):
+                    continue
+                saw_live_info = True
+                _record_observation(
+                    by_source,
+                    source=source,
+                    raw=raw_bytes,
+                    mfg_data=getattr(adv, "manufacturer_data", None) if adv is not None else None,
+                    seen_at=seen_at,
+                    connectable=bool(getattr(scanner, "connectable", False)),
+                    live=False,
+                    now=now,
+                )
+                continue
+            adv = getattr(sighting, "advertisement", None)
+            if adv is None or _is_invalidated_rssi(getattr(adv, "rssi", None)):
+                continue
+            saw_live_info = True
+            _record_observation(
+                by_source,
+                source=source,
+                raw=None,
+                mfg_data=getattr(adv, "manufacturer_data", None),
+                seen_at=_scanner_fallback_timestamp(scanner, address, ble_addr),
+                connectable=bool(getattr(scanner, "connectable", False)),
+                live=False,
+                now=now,
+            )
+
+    # Pass 3: Fold HA's merged service-info caches for any source without a
+    # richer scanner snapshot (or carrying raw packet bytes).
     with suppress(Exception):
         for connectable in (True, False):
             info = bluetooth.async_last_service_info(
@@ -551,12 +576,15 @@ def _collect_cache_observations(
             )
             if info is None or _is_invalidated_rssi(getattr(info, "rssi", None)):
                 continue
-            saw_live_info = True
+            source = _source_key(getattr(info, "source", None))
             raw_attr = getattr(info, "raw", None)
             raw_bytes = bytes(raw_attr) if isinstance(raw_attr, (bytes, bytearray)) else None
+            if raw_bytes is None and source in snapshot_sources:
+                continue
+            saw_live_info = True
             _record_observation(
                 by_source,
-                source=_source_key(getattr(info, "source", None)),
+                source=source,
                 raw=raw_bytes,
                 mfg_data=getattr(info, "manufacturer_data", None),
                 seen_at=_coerce_timestamp(getattr(info, "time", None)),
