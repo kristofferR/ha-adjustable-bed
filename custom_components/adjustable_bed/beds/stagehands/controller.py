@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -14,6 +15,8 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.const import PERCENTAGE
 
 from ...app_session import app_session
+from ...ble_auth import is_ble_authentication_error
+from ...bluetooth_freshness import RSSI_INVALIDATED
 from ...card import CARD_LIGHT_MOOD, CARD_LIGHTING, CARD_UTILITY
 from ...codec import stagehands as codec
 from ...codec.stagehands import (
@@ -162,17 +165,74 @@ class _Link:
     unsub_task: asyncio.Task[None] | None = None
 
 
-def _service_info_time(info: Any) -> float:
-    raw = getattr(info, "time", None)
-    return float(raw) if isinstance(raw, (int, float)) and not isinstance(raw, bool) else float("-inf")
+def _coerce_timestamp(raw: Any) -> float | None:
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        val = float(raw)
+        if math.isfinite(val):
+            return val
+    return None
+
+
+def _scanner_timestamp(scanner: Any, address: str, ble_address: str | None) -> float | None:
+    timestamps = getattr(scanner, "discovered_device_timestamps", None)
+    if not isinstance(timestamps, dict):
+        serializer = getattr(scanner, "serialize_discovered_devices", None)
+        if callable(serializer):
+            snapshot = serializer()
+            timestamps = getattr(snapshot, "discovered_device_timestamps", None)
+    if not isinstance(timestamps, dict):
+        return None
+    for key in (address, address.upper(), ble_address):
+        if key and key in timestamps:
+            return _coerce_timestamp(timestamps[key])
+    return None
 
 
 def _read_pairing_mode(
     coordinator: AdjustableBedCoordinator,
     fallback_manufacturer_data: Mapping[int, bytes] | None = None,
 ) -> PairingMode:
-    """Read 0xFFFF pairing mode from the newest cached Bluetooth advertisement."""
-    observations: list[Any] = []
+    """Read 0xFFFF pairing mode from the newest per-scanner or merged advertisement."""
+    address = coordinator.address.upper()
+    timed_candidates: list[tuple[float, bool, bytes]] = []
+    saw_live_info = False
+
+    try:
+        from homeassistant.components import bluetooth
+
+        sightings = bluetooth.async_scanner_devices_by_address(
+            coordinator.hass, address, connectable=False
+        )
+        for sighting in sightings:
+            adv = getattr(sighting, "advertisement", None)
+            if adv is None:
+                continue
+            rssi = getattr(adv, "rssi", None)
+            if isinstance(rssi, (int, float)) and not isinstance(rssi, bool) and rssi <= RSSI_INVALIDATED:
+                continue
+            saw_live_info = True
+            mfg_data = getattr(adv, "manufacturer_data", None)
+            if not isinstance(mfg_data, Mapping) or codec.MANUFACTURER_ID not in mfg_data:
+                continue
+            scanner = getattr(sighting, "scanner", None)
+            ble_dev = getattr(sighting, "ble_device", None)
+            seen_at = _scanner_timestamp(scanner, address, getattr(ble_dev, "address", None))
+            if seen_at is not None:
+                timed_candidates.append(
+                    (
+                        seen_at,
+                        bool(getattr(scanner, "connectable", False)),
+                        bytes(mfg_data[codec.MANUFACTURER_ID]),
+                    )
+                )
+    except Exception:
+        pass
+
+    if timed_candidates:
+        newest = max(timed_candidates, key=lambda item: (item[0], item[1]))
+        return codec.parse_pairing_mode(newest[2])
+
+    merged_observations: list[tuple[bool, Any]] = []
     try:
         from homeassistant.components import bluetooth
 
@@ -181,23 +241,32 @@ def _read_pairing_mode(
                 coordinator.hass, coordinator.address, connectable=connectable
             )
             if info is not None:
-                observations.append(info)
+                saw_live_info = True
+                merged_observations.append((connectable, info))
     except Exception:
-        observations.clear()
+        merged_observations.clear()
 
-    if observations:
+    if merged_observations:
         with_mfg = [
-            info
-            for info in observations
+            (connectable, info)
+            for connectable, info in merged_observations
             if codec.MANUFACTURER_ID in info.manufacturer_data
         ]
         if with_mfg:
             # Prefer the newest advertisement carrying 0xFFFF; ties keep connectable first.
-            newest = max(with_mfg, key=_service_info_time)
-            return codec.parse_pairing_mode(bytes(newest.manufacturer_data[codec.MANUFACTURER_ID]))
+            _, newest_info = max(
+                with_mfg,
+                key=lambda item: (
+                    ts if (ts := _coerce_timestamp(getattr(item[1], "time", None))) is not None else float("-inf"),
+                    item[0],
+                ),
+            )
+            return codec.parse_pairing_mode(
+                bytes(newest_info.manufacturer_data[codec.MANUFACTURER_ID])
+            )
         return PairingMode.LEGACY
 
-    if fallback_manufacturer_data is not None:
+    if not saw_live_info and fallback_manufacturer_data is not None:
         raw = fallback_manufacturer_data.get(codec.MANUFACTURER_ID)
         if raw is not None:
             return codec.parse_pairing_mode(bytes(raw))
@@ -471,6 +540,8 @@ class StagehandsController(BedController):
             except (BleakError, TimeoutError) as err:
                 if is_status:
                     link.device_status_subscribed = False
+                if isinstance(err, BleakError) and is_ble_authentication_error(err):
+                    raise
                 raise BedNotConnectedError("stagehands_notify_failed") from err
 
         # Non-essential CCCD subscriptions: User List TLV (0402) and optional 0401 notify.
@@ -575,7 +646,9 @@ class StagehandsController(BedController):
         assert link.dis_fw_char is not None
         try:
             raw = await self._read_char(link, link.dis_fw_char, timeout_s=app.STATUS_READ_TIMEOUT_S)
-        except (BleakError, TimeoutError):
+        except (BleakError, TimeoutError) as err:
+            if isinstance(err, BleakError) and is_ble_authentication_error(err):
+                raise
             _LOGGER.debug("Could not read Stagehands firmware revision", exc_info=True)
             return
         info = codec.parse_firmware_revision(raw)
@@ -629,6 +702,8 @@ class StagehandsController(BedController):
         except BedNotConnectedError:
             raise
         except (BleakError, TimeoutError, ValueError) as err:
+            if isinstance(err, BleakError) and is_ble_authentication_error(err):
+                raise
             raise BedNotConnectedError("stagehands_auth_failed") from err
         link.authenticated = True
 
@@ -640,7 +715,9 @@ class StagehandsController(BedController):
             data = await self._read_char(
                 link, link.led_status_char, timeout_s=app.STATUS_READ_TIMEOUT_S
             )
-        except (BleakError, TimeoutError):
+        except (BleakError, TimeoutError) as err:
+            if isinstance(err, BleakError) and is_ble_authentication_error(err):
+                raise
             _LOGGER.debug("Could not read initial Stagehands LED status", exc_info=True)
             return
         self._apply_led_status(link, data)
@@ -653,7 +730,9 @@ class StagehandsController(BedController):
             data = await self._read_char(
                 link, link.device_status_char, timeout_s=app.STATUS_READ_TIMEOUT_S
             )
-        except (BleakError, TimeoutError):
+        except (BleakError, TimeoutError) as err:
+            if isinstance(err, BleakError) and is_ble_authentication_error(err):
+                raise
             _LOGGER.debug("Could not read initial Stagehands device status", exc_info=True)
             return
         self._apply_device_status(link, data)

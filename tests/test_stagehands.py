@@ -10,6 +10,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_DEVICE_ID, CONF_NAME
@@ -110,6 +111,7 @@ class _FakeClient:
     stopped_notifies: list[str] = field(default_factory=list)
     notify_on_subscribe: dict[str, bytes] = field(default_factory=dict)
     pair: AsyncMock = field(default_factory=lambda: AsyncMock(return_value=True))
+    require_pair_for_notify: bool = False
 
     async def read_gatt_char(self, char: _FakeChar | str) -> bytes:
         uuid = char.uuid.lower() if isinstance(char, _FakeChar) else char.lower()
@@ -122,6 +124,8 @@ class _FakeClient:
         self.writes.append((uuid, bytes(data), response))
 
     async def start_notify(self, char: _FakeChar | str, callback: Any) -> None:
+        if self.require_pair_for_notify and self.pair.await_count == 0:
+            raise BleakError("Insufficient authentication")
         uuid = char.uuid.lower() if isinstance(char, _FakeChar) else char.lower()
         self.notify_callbacks[uuid] = callback
         if uuid in self.notify_on_subscribe:
@@ -1169,6 +1173,203 @@ async def test_proxy_bond_record_survives_startup_and_skips_same_proxy_repair(
         assert len(clients) == 3
         assert clients[2].pair.await_count == 1
         assert entry.data.get(CONF_BLE_BOND_ATTEMPTED_SOURCE) == "proxy-2"
+
+    await coordinator.async_shutdown()
+
+
+async def test_pairing_mode_uses_newest_per_scanner_advertisement(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A weaker scanner's newer PAIRING_ACTIVE beats a stronger scanner's older LOCKED."""
+    from habluetooth import (
+        BaseHaRemoteScanner,
+        BluetoothManager,
+        HaBluetoothConnector,
+    )
+    from habluetooth.central_manager import CentralBluetoothManager
+    from homeassistant.components.bluetooth import api as bluetooth_api
+    from homeassistant.components.bluetooth.const import DATA_MANAGER
+
+    address = "AA:BB:CC:DD:EE:44"
+    manager = BluetoothManager()
+    monkeypatch.setattr(CentralBluetoothManager, "manager", manager)
+    monkeypatch.setitem(hass.data, DATA_MANAGER, manager)
+    for api_name in ("async_last_service_info", "async_scanner_devices_by_address"):
+        monkeypatch.setattr(bluetooth, api_name, getattr(bluetooth_api, api_name))
+
+    strong = BaseHaRemoteScanner(
+        "strong-proxy",
+        "strong-proxy",
+        HaBluetoothConnector(Mock(), "strong-proxy", lambda: True),
+        connectable=True,
+    )
+    weak = BaseHaRemoteScanner(
+        "weak-proxy",
+        "weak-proxy",
+        HaBluetoothConnector(Mock(), "weak-proxy", lambda: True),
+        connectable=True,
+    )
+    remove_strong = manager.async_register_scanner(strong)
+    remove_weak = manager.async_register_scanner(weak)
+    try:
+        # Stronger scanner sees older LOCKED; weaker scanner sees newer PAIRING_ACTIVE.
+        strong._async_on_advertisement(
+            address,
+            -45,
+            "Ceily-01",
+            [wire.LED_SERVICE],
+            {},
+            {wire.MANUFACTURER_ID: b"\x00"},
+            None,
+            {},
+            10.0,
+        )
+        weak._async_on_advertisement(
+            address,
+            -82,
+            "Ceily-01",
+            [wire.LED_SERVICE],
+            {},
+            {wire.MANUFACTURER_ID: b"\x01"},
+            None,
+            {},
+            25.0,
+        )
+        # Confirm HA's merged caches both still serve the stronger scanner's older LOCKED advert.
+        merged_conn = bluetooth.async_last_service_info(hass, address, connectable=True)
+        merged_all = bluetooth.async_last_service_info(hass, address, connectable=False)
+        assert merged_conn is not None and merged_conn.manufacturer_data[wire.MANUFACTURER_ID] == b"\x00"
+        assert merged_all is not None and merged_all.manufacturer_data[wire.MANUFACTURER_ID] == b"\x00"
+
+        client = _make_p2_client()
+        coord, _state, positions, _traces = _make_coordinator(
+            client, variant=app.MODEL_CEILY, address=address, hass=hass
+        )
+        ctrl = StagehandsController(coord, app.CEILY)
+        session = await _connect(ctrl, client, positions)
+        session.async_require_native_bond.assert_awaited_once()
+        assert ctrl.protocol_diagnostics["pairing_mode"] == "pairing_active"
+
+        # Once the stronger scanner hears a newer LOCKED advert, pairing is skipped again.
+        strong._async_on_advertisement(
+            address,
+            -45,
+            "Ceily-01",
+            [wire.LED_SERVICE],
+            {},
+            {wire.MANUFACTURER_ID: b"\x00"},
+            None,
+            {},
+            40.0,
+        )
+        client2 = _make_p2_client()
+        coord2, _st2, pos2, _tr2 = _make_coordinator(
+            client2, variant=app.MODEL_CEILY, address=address, hass=hass
+        )
+        ctrl2 = StagehandsController(coord2, app.CEILY)
+        session2 = await _connect(ctrl2, client2, pos2)
+        session2.async_require_native_bond.assert_not_awaited()
+        assert ctrl2.protocol_diagnostics["pairing_mode"] == "locked"
+    finally:
+        remove_weak()
+        remove_strong()
+
+
+async def test_proxy_auth_failure_invalidates_marker_and_repairs_on_retry(
+    hass: HomeAssistant,
+) -> None:
+    """Lost proxy bond fails subscription with auth error, clears marker, and re-pairs on retry."""
+    from custom_components.adjustable_bed.bluetooth_transport import (
+        ConnectionPath,
+        TransportClass,
+    )
+
+    address = "AA:BB:CC:DD:EE:55"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Ceily-LostBond",
+        data={
+            CONF_ADDRESS: address,
+            CONF_NAME: "Ceily-LostBond",
+            CONF_BED_TYPE: BED_TYPE_STAGEHANDS,
+            CONF_PROTOCOL_VARIANT: app.MODEL_CEILY,
+            CONF_BLE_DEVICE_NAME: "Ceily-LostBond",
+            CONF_BLE_BOND_ESTABLISHED: True,
+            CONF_BLE_BOND_ATTEMPTED_SOURCE: "proxy-1",
+        },
+        unique_id=address,
+    )
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+
+    clients: list[_FakeClient] = []
+
+    def _adapter_result() -> Any:
+        res = MagicMock()
+        res.device = MagicMock()
+        res.device.address = address
+        res.device.name = "Ceily-LostBond"
+        res.device.details = {"source": "proxy-1"}
+        res.source = "proxy-1"
+        res.rssi = -60
+        res.connectable = True
+        res.available_sources = ["proxy-1"]
+        return res
+
+    async def _establish(*_args: Any, **_kwargs: Any) -> _FakeClient:
+        client = _make_p2_client()
+        client.address = address
+        client.require_pair_for_notify = True
+        clients.append(client)
+        return client
+
+    pairing_info = _service_info(
+        name="Ceily-LostBond",
+        address=address,
+        manufacturer_data={wire.MANUFACTURER_ID: b"\x01"},
+        time=60.0,
+    )
+
+    with (
+        patch(
+            "custom_components.adjustable_bed.coordinator_connection.select_adapter",
+            new_callable=AsyncMock,
+            side_effect=lambda *_a, **_kw: _adapter_result(),
+        ),
+        patch(
+            "custom_components.adjustable_bed.coordinator_connection.establish_connection",
+            side_effect=_establish,
+        ),
+        patch(
+            "custom_components.adjustable_bed.coordinator_connection.client_source",
+            return_value="proxy-1",
+        ),
+        patch(
+            "custom_components.adjustable_bed.coordinator_connection.async_path_for_source",
+            return_value=ConnectionPath("proxy-1", TransportClass.PROXY),
+        ),
+        patch.object(
+            bluetooth,
+            "async_last_service_info",
+            return_value=pairing_info,
+        ),
+        patch.object(
+            AdjustableBedCoordinator,
+            "_async_observe_native_bond",
+            new_callable=AsyncMock,
+            return_value=False,
+        ),
+    ):
+        assert await coordinator.async_connect() is True
+        await hass.async_block_till_done()
+
+    # Attempt 1 trusted the stale marker and hit Insufficient authentication;
+    # Attempt 2 saw the invalidated marker, paired on proxy-1, and succeeded.
+    assert len(clients) == 2
+    assert clients[0].pair.await_count == 0
+    assert clients[1].pair.await_count == 1
+    assert entry.data.get(CONF_BLE_BOND_ESTABLISHED) is True
+    assert entry.data.get(CONF_BLE_BOND_ATTEMPTED_SOURCE) == "proxy-1"
 
     await coordinator.async_shutdown()
 

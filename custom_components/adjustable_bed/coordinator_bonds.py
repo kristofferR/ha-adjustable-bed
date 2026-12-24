@@ -404,6 +404,30 @@ class CoordinatorBondsMixin:
         Connection retries defer the repair until their final outcome; runtime
         command failures still report it immediately.
         """
+        if self._bed_type == BED_TYPE_STAGEHANDS:
+            source = self._connection_path.source if self._connection_path is not None else None
+            attempted = self.entry.data.get(CONF_BLE_BOND_ATTEMPTED_SOURCE)
+            if (
+                self._connection_path is not None
+                and self._connection_path.transport is TransportClass.PROXY
+                and source
+                and source == attempted
+            ):
+                _LOGGER.warning(
+                    "BLE link on %s via %s is not authenticated (%s); "
+                    "clearing the proxy bond marker so the next connection can pair.",
+                    self._address,
+                    source,
+                    err,
+                )
+                self._discard_bond_tracking()
+            if self._client is not None and self._client.is_connected:
+                if holding_lock:
+                    await self._async_disconnect_locked(reason="authentication_failed")
+                else:
+                    await self.async_disconnect(reason="authentication_failed")
+            return
+
         if not supports_runtime_authentication_recovery(self._bed_type, self._protocol_variant):
             return
 
