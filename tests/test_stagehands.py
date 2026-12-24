@@ -2267,11 +2267,10 @@ async def test_pairing_mode_prewatcher_and_parsed_ambiguity_requires_confirmatio
         p_reg_parsed._async_on_advertisement(
             addr_s8_reg, -55, "Ceily-Reg", [wire.LED_SERVICE], {}, {wire.MANUFACTURER_ID: b"\x00"}, None, {}, t0 - 30.0
         )
-        parsed_reg_key = stagehands_pairing._parsed_key("p-reg-parsed")
         by_source_reg: dict[str, Any] = {}
         stagehands_pairing._record_observation(
             by_source_reg,
-            source=parsed_reg_key,
+            source="p-reg-parsed",
             raw=None,
             mfg_data={wire.MANUFACTURER_ID: b"\x00"},
             seen_at=t0 - 30.0,
@@ -2291,7 +2290,7 @@ async def test_pairing_mode_prewatcher_and_parsed_ambiguity_requires_confirmatio
             addr_s8_reg, -55, "Ceily-Reg-Named", [], {}, {}, None, {}, t0 - 2.0
         )
         stagehands_pairing._collect_cache_observations(hass, addr_s8_reg, by_source_reg, now=t0)
-        assert by_source_reg[parsed_reg_key].exact_seen_at is None
+        assert by_source_reg["p-reg-parsed"].exact_seen_at is None
         assessment_reg = stagehands_pairing._evaluate(by_source_reg, t0)
         assert assessment_reg.mode is not wire.PairingMode.PAIRING_ACTIVE
     finally:
@@ -2383,6 +2382,41 @@ async def test_pairing_mode_prewatcher_and_parsed_ambiguity_requires_confirmatio
         session_13_pre = await _connect(ctrl_13_pre, client_13_pre, pos_13_pre)
         session_13_pre.async_require_native_bond.assert_not_awaited()
         assert ctrl_13_pre.protocol_diagnostics["pairing_mode"] == "locked"
+
+        # Round 13: Remote proxy restoring expired raw PAIRING_ACTIVE (120s old) and then
+        # receiving a parsed name-only update shares one remote history and must stay LOCKED.
+        addr_r13 = "AA:BB:CC:DD:EE:56"
+        p_s13._async_on_raw_advertisement(
+            addr_r13,
+            -55,
+            bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]),
+            {},
+            t0 - 120.0,
+        )
+        unwatch_r13 = _watch_address(addr_r13)
+        try:
+            p_s13._async_on_advertisement(
+                addr_r13,
+                -55,
+                "Ceily-R13-Named",
+                [],
+                {},
+                {},
+                None,
+                {},
+                t0 - 2.0,
+            )
+            client_r13 = _make_p2_client()
+            coord_r13, _st, pos_r13, _tr = _make_coordinator(
+                client_r13, variant=app.MODEL_CEILY, address=addr_r13, hass=hass
+            )
+            await stagehands_pairing.async_confirm_pairing_mode(hass, coord_r13)  # type: ignore[arg-type]
+            ctrl_r13 = StagehandsController(coord_r13, app.CEILY)
+            session_r13 = await _connect(ctrl_r13, client_r13, pos_r13)
+            session_r13.async_require_native_bond.assert_not_awaited()
+            assert ctrl_r13.protocol_diagnostics["pairing_mode"] == "locked"
+        finally:
+            unwatch_r13()
 
         # Fresh mode transition (LOCKED -> PAIRING_ACTIVE) restores fresh evidence and bonds.
         p_s13._async_on_advertisement(

@@ -81,6 +81,7 @@ class PairingTracker:
     """Tracks per-channel 0xFFFF pairing payloads before Home Assistant arbitration."""
 
     address: str
+    hass: HomeAssistant | None = None
     by_source: dict[str, _SourceObservation] = field(default_factory=dict)
     resolved_mode: PairingMode | None = None
     resolved_at: float | None = None
@@ -99,7 +100,7 @@ class PairingTracker:
         source = _source_key(getattr(info, "source", None))
         raw_attr = getattr(info, "raw", None)
         raw_bytes = bytes(raw_attr) if isinstance(raw_attr, (bytes, bytearray)) else None
-        channel = _channel_key(source, raw_bytes)
+        channel = _channel_key(self.hass, source, raw_bytes)
         now = _monotonic()
         if _is_invalidated_rssi(getattr(info, "rssi", None)):
             if (prev := self.by_source.get(channel)) is not None:
@@ -117,7 +118,12 @@ class PairingTracker:
         )
         if obs is None:
             return
-        if raw_bytes is not None and obs.live_exact and obs.exact_seen_at is not None:
+        if (
+            raw_bytes is not None
+            and obs.live_exact
+            and obs.exact_seen_at is not None
+            and _has_separate_bleak_channel(self.hass, source)
+        ):
             # A live raw MGMT packet supersedes an older/untimed Bleak cache on
             # the same adapter while keeping Bleak's payload history intact.
             parsed_obs = self.by_source.get(_parsed_key(source))
@@ -202,8 +208,24 @@ def _parsed_key(source: str) -> str:
     return f"\x00parsed:{source}"
 
 
-def _channel_key(source: str, raw: bytes | None) -> str:
-    return source if raw is not None else _parsed_key(source)
+def _has_separate_bleak_channel(hass: HomeAssistant | None, source: str) -> bool:
+    """Return True only for local HaScanner adapters with separate MGMT and Bleak paths."""
+    if hass is None:
+        return False
+    with suppress(Exception):
+        scanner = bluetooth.async_scanner_by_source(hass, source)
+        if scanner is not None:
+            from habluetooth import HaScanner
+
+            return isinstance(scanner, HaScanner)
+    return False
+
+
+def _channel_key(hass: HomeAssistant | None, source: str, raw: bytes | None) -> str:
+    """Keep one history for remote scanners; split only local HaScanner MGMT vs Bleak."""
+    if raw is None and _has_separate_bleak_channel(hass, source):
+        return _parsed_key(source)
+    return source
 
 
 def _coerce_timestamp(raw: Any) -> float | None:
@@ -591,7 +613,7 @@ def _collect_cache_observations(
             saw_live_info = True
             _record_observation(
                 by_source,
-                source=_channel_key(source, raw_bytes),
+                source=_channel_key(hass, source, raw_bytes),
                 raw=raw_bytes,
                 mfg_data=getattr(adv, "manufacturer_data", None) if adv is not None else None,
                 seen_at=seen_at,
@@ -639,7 +661,7 @@ def _collect_cache_observations(
                 saw_live_info = True
                 _record_observation(
                     by_source,
-                    source=_channel_key(source, raw_bytes),
+                    source=_channel_key(hass, source, raw_bytes),
                     raw=raw_bytes,
                     mfg_data=getattr(adv, "manufacturer_data", None) if adv is not None else None,
                     seen_at=seen_at,
@@ -661,7 +683,7 @@ def _collect_cache_observations(
             saw_live_info = True
             _record_observation(
                 by_source,
-                source=_parsed_key(source),
+                source=_channel_key(hass, source, None),
                 raw=None,
                 mfg_data=getattr(sighting_adv, "manufacturer_data", None),
                 seen_at=_scanner_fallback_timestamp(scanner, address, ble_addr),
@@ -696,7 +718,7 @@ def _collect_cache_observations(
             saw_live_info = True
             obs = _record_observation(
                 by_source,
-                source=_channel_key(source, raw_bytes),
+                source=_channel_key(hass, source, raw_bytes),
                 raw=raw_bytes,
                 mfg_data=getattr(info, "manufacturer_data", None),
                 seen_at=info_ts,
@@ -841,7 +863,7 @@ def watch_pairing_mode(
     trackers = domain_registry(hass, _PAIRING_TRACKERS, dict)
     if (existing := trackers.get(address)) is not None and existing.temporary:
         existing.close(hass)
-    tracker = PairingTracker(address)
+    tracker = PairingTracker(address, hass=hass)
     trackers[address] = tracker
     tracker.seed_from_cache(hass)
 
@@ -882,7 +904,7 @@ async def async_confirm_pairing_mode(
     if tracker is None or tracker.temporary:
         if tracker is not None:
             tracker.close(hass)
-        tracker = PairingTracker(address, temporary=True)
+        tracker = PairingTracker(address, hass=hass, temporary=True)
         tracker.seed_from_cache(hass)
         trackers[address] = tracker
         temporary_tracker = True
