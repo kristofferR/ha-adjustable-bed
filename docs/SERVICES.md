@@ -4221,7 +4221,7 @@ bed to report its alarm list first. See the [SonicSleep guide](beds/richmat.md#s
 | Field | Required | Meaning |
 |---|---|---|
 | `device_id` | Yes | A configured Stagehands unit |
-| `side` | No | Side of a paired entry (`both`, `left`, or `right`) |
+| `side` | No | Side of a paired entry (`left` or `right`). This action targets one receiver at a time: on a two-receiver paired entry, select `left` or `right` or target one child device; omitting `side` on the combined device or selecting `both` is rejected. |
 | `name` | Yes | Non-empty user name (at most 32 UTF-8 bytes) |
 
 ## Starcode

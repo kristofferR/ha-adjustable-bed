@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Mapping
-from contextlib import suppress
+from contextlib import AbstractContextManager, suppress
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
 
@@ -28,9 +28,9 @@ from ...codec.stagehands import (
     MotorCommand,
     PairingMode,
 )
-from ...command_scheduler import note_frame_skipped
+from ...command_scheduler import Delivery, delivered, note_frame_skipped
 from ...const import CONF_BLE_DEVICE_NAME
-from ...controller_state import StateKey, StateUpdate
+from ...controller_state import AnyStateKey, StateKey, StateUpdate
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import stagehands as app
 from ...state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
@@ -288,13 +288,16 @@ class StagehandsController(BedController):
 
     @property
     def diagnostic_read_exclusions(self) -> frozenset[str]:
-        """Keep auth, serial, dormant 2201 log read, and Wi-Fi out of diagnostic reads."""
+        """Keep auth, serial, user data, dormant 2201 log read, and Wi-Fi out of diagnostic reads."""
         return frozenset(
             {
                 codec.AUTH_NONCE_READ,
+                codec.AUTH_HMAC_WRITE,
                 codec.AUTH_STATUS_READ,
                 codec.DIS_SERIAL,
                 codec.EVENT_LOG_NOTIFY,
+                codec.USER_NAME_WRITE,
+                codec.USER_LIST_NOTIFY,
                 codec.WIFI_CHAR,
             }
         )
@@ -909,6 +912,135 @@ class StagehandsController(BedController):
             raise invalid("stagehands_invalid_rgb")
         return (int(r), int(g), int(b))
 
+    def _apply_led_frame(
+        self,
+        link: _Link,
+        frame: bytes,
+        *,
+        explicit: bool,
+        gen: int,
+        record_brightness: bool = False,
+    ) -> None:
+        """Apply one delivered compact LED frame to ``link.channel_state``."""
+        if self._link is not link or link.status_generation != gen:
+            return
+        payload = frame[4:] if link.v2 else frame
+        if len(payload) != 3:
+            return
+        opcode, ch_byte, value = payload[0], payload[1], payload[2]
+        channels = (
+            self.model.restore_channels
+            if ch_byte == int(LightChannel.ALL)
+            else (LightChannel(ch_byte),)
+        )
+        if opcode == 0x01:
+            is_on = value != 0
+            for ch in channels:
+                prior = link.channel_state.get(ch)
+                if not is_on:
+                    br = prior[1] if prior is not None else 0
+                    link.channel_state[ch] = (False, br)
+                elif ch_byte == int(LightChannel.ALL):
+                    br = prior[1] if prior is not None and prior[1] > 0 else 100
+                    link.channel_state[ch] = (True, br)
+                else:
+                    br = prior[1] if prior is not None else 100
+                    link.channel_state[ch] = (True, br)
+        elif opcode == 0x02:
+            level = value
+            for ch in channels:
+                prior = link.channel_state.get(ch)
+                if level == 0:
+                    is_on = False if not explicit else (prior[0] if prior is not None else False)
+                    link.channel_state[ch] = (is_on, 0)
+                else:
+                    is_on = True if not explicit else (prior[0] if prior is not None else False)
+                    link.channel_state[ch] = (is_on, level)
+                    if record_brightness:
+                        self._session.brightness_before_off[ch] = level
+
+    def _led_updates_for(
+        self, link: _Link, affected_channels: tuple[LightChannel, ...]
+    ) -> list[StateUpdate]:
+        """Build state updates for ``affected_channels`` using current position and cache."""
+        affected = set(affected_channels)
+        updates: list[StateUpdate] = []
+        main_ch = app.resolve_main_light_channels(self.model, link.device_position)[0]
+        if main_ch in affected:
+            main_info = link.channel_state.get(main_ch)
+            updates.extend(
+                (
+                    MAIN_LIGHT_ON(main_info[0] if main_info is not None else None),
+                    MAIN_LIGHT_BRIGHTNESS(main_info[1] if main_info is not None else None),
+                )
+            )
+        if LightChannel.MOOD in affected:
+            mood_info = link.channel_state.get(LightChannel.MOOD)
+            updates.extend(
+                (
+                    MOOD_LIGHT_ON(mood_info[0] if mood_info is not None else None),
+                    MOOD_LIGHT_BRIGHTNESS(mood_info[1] if mood_info is not None else None),
+                )
+            )
+        if self.model.has_head_light and LightChannel.HEAD in affected:
+            head_info = link.channel_state.get(LightChannel.HEAD)
+            updates.extend(
+                (
+                    HEAD_LIGHT_ON(head_info[0] if head_info is not None else None),
+                    HEAD_LIGHT_BRIGHTNESS(head_info[1] if head_info is not None else None),
+                )
+            )
+        known = [
+            link.channel_state[ch]
+            for ch in self.model.restore_channels
+            if ch in link.channel_state
+        ]
+        if known:
+            any_on = any(is_on for is_on, _ in known)
+            on_levels = [br for is_on, br in known if is_on]
+            level = round(sum(on_levels) / len(on_levels)) if on_levels else 0
+            updates.extend((UNDER_BED_LIGHTS_ON(any_on), LIGHT_LEVEL(level)))
+        return updates
+
+    def _led_keys_for(
+        self, link: _Link, affected_channels: tuple[LightChannel, ...]
+    ) -> list[AnyStateKey]:
+        """Return the state keys affected by ``affected_channels`` at current position."""
+        affected = set(affected_channels)
+        keys: list[AnyStateKey] = [UNDER_BED_LIGHTS_ON, LIGHT_LEVEL]
+        main_ch = app.resolve_main_light_channels(self.model, link.device_position)[0]
+        if main_ch in affected:
+            keys.extend((MAIN_LIGHT_ON, MAIN_LIGHT_BRIGHTNESS))
+        if LightChannel.MOOD in affected:
+            keys.extend((MOOD_LIGHT_ON, MOOD_LIGHT_BRIGHTNESS))
+        if self.model.has_head_light and LightChannel.HEAD in affected:
+            keys.extend((HEAD_LIGHT_ON, HEAD_LIGHT_BRIGHTNESS))
+        return keys
+
+    def _sent_led_state(
+        self,
+        link: _Link,
+        gen: int,
+        affected_channels: tuple[LightChannel, ...],
+    ) -> AbstractContextManager[None]:
+        """Publish LED updates resolved against current position when delivery settles."""
+
+        def show(delivery: Delivery) -> None:
+            if self._link is not link or link.status_generation != gen:
+                return
+            if delivery is Delivery.SENT:
+                updates = self._led_updates_for(link, affected_channels)
+                if updates:
+                    self.forward_controller_state_updates(*updates)
+            elif delivery is Delivery.PARTIAL:
+                keys = self._led_keys_for(link, affected_channels)
+                if keys:
+                    self.forward_controller_state_updates(
+                        *(StateUpdate(key, None) for key in keys)
+                    )
+
+        return delivered(show)
+
     async def _send_all_lights_power(self, is_on: bool) -> None:
         """All-lights power and ``NONE``-firmware brightness restore (``A0.U``)."""
         link = self._live()
@@ -929,46 +1061,15 @@ class StagehandsController(BedController):
         )
         gen = link.status_generation
 
-        def apply_optimistic() -> None:
-            if self._link is not link or link.status_generation != gen:
-                return
-            for ch in self.model.restore_channels:
-                prior = link.channel_state.get(ch)
-                if not is_on:
-                    br = 0 if not explicit else (prior[1] if prior is not None else 0)
-                    link.channel_state[ch] = (False, br)
-                elif not explicit:
-                    saved = saved_levels.get(ch, 0)
-                    restored = saved if saved > 0 else 100
-                    link.channel_state[ch] = (True, restored)
-                else:
-                    br = prior[1] if prior is not None and prior[1] > 0 else 100
-                    link.channel_state[ch] = (True, br)
-
-        projected_state = dict(link.channel_state)
-        for ch in self.model.restore_channels:
-            prior = projected_state.get(ch)
-            if not is_on:
-                br = 0 if not explicit else (prior[1] if prior is not None else 0)
-                projected_state[ch] = (False, br)
-            elif not explicit:
-                saved = saved_levels.get(ch, 0)
-                projected_state[ch] = (True, saved if saved > 0 else 100)
-            else:
-                br = prior[1] if prior is not None and prior[1] > 0 else 100
-                projected_state[ch] = (True, br)
-        updates = self._projected_updates(link, projected_state)
-
-        with self.sent_state(
-            *updates,
-            is_current=lambda: self._link is link and link.status_generation == gen,
-        ):
-            for idx, frame in enumerate(frames):
+        with self._sent_led_state(link, gen, self.model.restore_channels):
+            for frame in frames:
                 await self._write_to(
                     link,
                     led_char,
                     frame,
-                    on_write=apply_optimistic if idx == len(frames) - 1 else None,
+                    on_write=lambda f=frame: self._apply_led_frame(
+                        link, f, explicit=explicit, gen=gen
+                    ),
                 )
 
     async def lights_on(self) -> None:
@@ -1024,38 +1125,15 @@ class StagehandsController(BedController):
         )
         gen = link.status_generation
 
-        def apply_optimistic() -> None:
-            if self._link is not link or link.status_generation != gen:
-                return
-            for ch in self.model.restore_channels:
-                if level == 0:
-                    prior = link.channel_state.get(ch)
-                    br = 0 if not explicit else (prior[1] if prior is not None else 0)
-                    link.channel_state[ch] = (False, br)
-                else:
-                    link.channel_state[ch] = (True, level)
-                    self._session.brightness_before_off[ch] = level
-
-        projected_state = dict(link.channel_state)
-        for ch in self.model.restore_channels:
-            if level == 0:
-                prior = projected_state.get(ch)
-                br = 0 if not explicit else (prior[1] if prior is not None else 0)
-                projected_state[ch] = (False, br)
-            else:
-                projected_state[ch] = (True, level)
-        updates = self._projected_updates(link, projected_state)
-
-        with self.sent_state(
-            *updates,
-            is_current=lambda: self._link is link and link.status_generation == gen,
-        ):
-            for idx, frame in enumerate(frames):
+        with self._sent_led_state(link, gen, self.model.restore_channels):
+            for frame in frames:
                 await self._write_to(
                     link,
                     led_char,
                     frame,
-                    on_write=apply_optimistic if idx == len(frames) - 1 else None,
+                    on_write=lambda f=frame: self._apply_led_frame(
+                        link, f, explicit=explicit, gen=gen, record_brightness=True
+                    ),
                 )
 
     def _resolve_role_targets(self, link: _Link, role: str) -> tuple[LightChannel, ...]:
@@ -1071,35 +1149,20 @@ class StagehandsController(BedController):
         """Individual channel toggle (``r5/i3``): plain ``01 ch st`` even on ``NONE`` FW."""
         link = self._live()
         led_char = self._require_led_char(link)
+        explicit = link.encoding.supports_explicit_on_off
         targets = self._resolve_role_targets(link, role)
         frames = tuple(codec.led_power(ch, is_on, v2=link.v2) for ch in targets)
         gen = link.status_generation
 
-        def apply_optimistic() -> None:
-            if self._link is not link or link.status_generation != gen:
-                return
-            for ch in targets:
-                prior = link.channel_state.get(ch)
-                br = prior[1] if prior is not None else (100 if is_on else 0)
-                link.channel_state[ch] = (is_on, br)
-
-        projected_state = dict(link.channel_state)
-        for ch in targets:
-            prior = projected_state.get(ch)
-            br = prior[1] if prior is not None else (100 if is_on else 0)
-            projected_state[ch] = (is_on, br)
-        updates = self._projected_updates(link, projected_state)
-
-        with self.sent_state(
-            *updates,
-            is_current=lambda: self._link is link and link.status_generation == gen,
-        ):
-            for idx, frame in enumerate(frames):
+        with self._sent_led_state(link, gen, targets):
+            for frame in frames:
                 await self._write_to(
                     link,
                     led_char,
                     frame,
-                    on_write=apply_optimistic if idx == len(frames) - 1 else None,
+                    on_write=lambda f=frame: self._apply_led_frame(
+                        link, f, explicit=explicit, gen=gen
+                    ),
                 )
 
     async def set_channel_brightness(self, role: str, pct: int) -> None:
@@ -1119,38 +1182,15 @@ class StagehandsController(BedController):
         )
         gen = link.status_generation
 
-        def apply_optimistic() -> None:
-            if self._link is not link or link.status_generation != gen:
-                return
-            for ch in targets:
-                if pct == 0:
-                    prior = link.channel_state.get(ch)
-                    br = 0 if not explicit else (prior[1] if prior is not None else 0)
-                    link.channel_state[ch] = (False, br)
-                else:
-                    link.channel_state[ch] = (True, pct)
-                    self._session.brightness_before_off[ch] = pct
-
-        projected_state = dict(link.channel_state)
-        for ch in targets:
-            if pct == 0:
-                prior = projected_state.get(ch)
-                br = 0 if not explicit else (prior[1] if prior is not None else 0)
-                projected_state[ch] = (False, br)
-            else:
-                projected_state[ch] = (True, pct)
-        updates = self._projected_updates(link, projected_state)
-
-        with self.sent_state(
-            *updates,
-            is_current=lambda: self._link is link and link.status_generation == gen,
-        ):
-            for idx, frame in enumerate(frames):
+        with self._sent_led_state(link, gen, targets):
+            for frame in frames:
                 await self._write_to(
                     link,
                     led_char,
                     frame,
-                    on_write=apply_optimistic if idx == len(frames) - 1 else None,
+                    on_write=lambda f=frame: self._apply_led_frame(
+                        link, f, explicit=explicit, gen=gen, record_brightness=True
+                    ),
                 )
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
@@ -1212,38 +1252,6 @@ class StagehandsController(BedController):
                 codec.led_mood_preset(preset, v2=link.v2),
                 on_write=apply_optimistic,
             )
-
-    def _projected_updates(
-        self, link: _Link, projected_channels: dict[LightChannel, tuple[bool, int]]
-    ) -> list[StateUpdate]:
-        main_ch = app.resolve_main_light_channels(self.model, link.device_position)[0]
-        main_info = projected_channels.get(main_ch)
-        mood_info = projected_channels.get(LightChannel.MOOD)
-        updates: list[StateUpdate] = [
-            MAIN_LIGHT_ON(main_info[0] if main_info is not None else None),
-            MAIN_LIGHT_BRIGHTNESS(main_info[1] if main_info is not None else None),
-            MOOD_LIGHT_ON(mood_info[0] if mood_info is not None else None),
-            MOOD_LIGHT_BRIGHTNESS(mood_info[1] if mood_info is not None else None),
-        ]
-        if self.model.has_head_light:
-            head_info = projected_channels.get(LightChannel.HEAD)
-            updates.extend(
-                (
-                    HEAD_LIGHT_ON(head_info[0] if head_info is not None else None),
-                    HEAD_LIGHT_BRIGHTNESS(head_info[1] if head_info is not None else None),
-                )
-            )
-        known = [
-            projected_channels[ch]
-            for ch in self.model.restore_channels
-            if ch in projected_channels
-        ]
-        if known:
-            any_on = any(is_on for is_on, _ in known)
-            on_levels = [br for is_on, br in known if is_on]
-            level = round(sum(on_levels) / len(on_levels)) if on_levels else 0
-            updates.extend((UNDER_BED_LIGHTS_ON(any_on), LIGHT_LEVEL(level)))
-        return updates
 
     # ---- Registration Username & Diagnostic Refresh ----
 

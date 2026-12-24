@@ -30,6 +30,7 @@ from custom_components.adjustable_bed.beds.stagehands.controller import (
     MAIN_LIGHT_BRIGHTNESS,
     MAIN_LIGHT_ON,
     MOOD_LIGHT_BRIGHTNESS,
+    MOOD_LIGHT_ON,
     MOOD_PRESET,
     MOTION_STATE,
     REGISTERED_USERS,
@@ -42,8 +43,14 @@ from custom_components.adjustable_bed.beds.stagehands.services import (
 from custom_components.adjustable_bed.beds.stagehands.services import (
     register_services as register_stagehands_services,
 )
+from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
 from custom_components.adjustable_bed.codec import stagehands as wire
+from custom_components.adjustable_bed.command_scheduler import (
+    _CURRENT_COMMAND_CONTEXT,
+    CommandContext,
+    CommandKind,
+)
 from custom_components.adjustable_bed.const import (
     BED_TYPE_LINAK,
     BED_TYPE_STAGEHANDS,
@@ -54,10 +61,14 @@ from custom_components.adjustable_bed.const import (
     CONF_PROTOCOL_VARIANT,
     CONNECTION_MODE_IDLE,
     DOMAIN,
+    LINAK_CONTROL_SERVICE_UUID,
     OFFLINE_CAPABILITY_SAFE_BED_TYPES,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
-from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.detection import (
+    PRODUCT_QUESTION_BED_TYPES,
+    detect_bed_type_detailed,
+)
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedLight
 from custom_components.adjustable_bed.pairing import standalone_only_app
@@ -83,6 +94,7 @@ class _FakeChar:
 class _FakeService:
     uuid: str
     characteristics: list[_FakeChar]
+    handle: int = 1
 
     def get_characteristic(self, uuid: str) -> _FakeChar | None:
         target = uuid.lower()
@@ -447,6 +459,18 @@ def test_detection_traits_and_setup_profile() -> None:
     assert res_custom.confidence == 1.0
     assert res_custom.variant is None
 
+    # Service-based bed named like Wally keeps its service detection and offers Stagehands as candidate.
+    res_linak_named_wally = detect_bed_type_detailed(
+        _service_info(name="Wally's bed", service_uuids=[LINAK_CONTROL_SERVICE_UUID])
+    )
+    assert res_linak_named_wally.bed_type == BED_TYPE_LINAK
+    assert res_linak_named_wally.confidence == 1.0
+    assert res_linak_named_wally.variant is None
+    assert BED_TYPE_STAGEHANDS in (res_linak_named_wally.ambiguous_types or ())
+
+    # Stagehands is listed as a product-question app in setup.
+    assert BED_TYPE_STAGEHANDS in PRODUCT_QUESTION_BED_TYPES
+
     # Traits and device kinds
     ceily_traits = bed_traits(BED_TYPE_STAGEHANDS, app.MODEL_CEILY)
     wally_traits = bed_traits(BED_TYPE_STAGEHANDS, app.MODEL_WALLY)
@@ -459,7 +483,7 @@ def test_detection_traits_and_setup_profile() -> None:
     assert BED_TYPE_STAGEHANDS in OFFLINE_CAPABILITY_SAFE_BED_TYPES
     assert standalone_only_app(BED_TYPE_STAGEHANDS) == "Stagehands"
 
-    # Setup profile seed pre-fills wally from BLE name
+    # Setup profile seed pre-fills wally from BLE name, but does not guess for an unknown name.
     profile = setup_profile(BED_TYPE_STAGEHANDS)
     assert profile is not None and profile.seed is not None
     seeded = profile.seed(
@@ -469,6 +493,12 @@ def test_detection_traits_and_setup_profile() -> None:
     )
     assert seeded[CONF_PROTOCOL_VARIANT] == app.MODEL_WALLY
     assert seeded[CONF_BLE_DEVICE_NAME] == "Wally-07"
+    seeded_unknown = profile.seed(
+        MagicMock(),
+        {CONF_BED_TYPE: BED_TYPE_STAGEHANDS},
+        _service_info(name="CustomUnit"),  # type: ignore[arg-type]
+    )
+    assert CONF_PROTOCOL_VARIANT not in seeded_unknown
 
 
 async def test_p2_auth_success_and_failures() -> None:
@@ -750,9 +780,12 @@ def test_stagehands_privacy_redaction_and_exclusions() -> None:
     assert ctrl.diagnostic_read_exclusions == frozenset(
         {
             wire.AUTH_NONCE_READ,
+            wire.AUTH_HMAC_WRITE,
             wire.AUTH_STATUS_READ,
             wire.DIS_SERIAL,
             wire.EVENT_LOG_NOTIFY,
+            wire.USER_NAME_WRITE,
+            wire.USER_LIST_NOTIFY,
             wire.WIFI_CHAR,
         }
     )
@@ -2586,3 +2619,273 @@ async def test_write_type_follows_advertised_characteristic_properties() -> None
         (wire.MOTOR_V1_WRITE, b"\x01", False),
         (wire.LED_WRITE, bytes.fromhex("0301"), True),
     ]
+
+
+async def test_ceily_main_light_position_change_mid_write_not_overwritten() -> None:
+    """Position changes during a lighting write must not be overwritten with stale Main light."""
+    # Start Ceily open (raw 100 -> app position 0.0 -> Main = DIRECT).
+    # DIRECT is ON at 80%, CEILING is OFF at 20%, MOOD is OFF at 40%, HEAD is OFF at 50%.
+    led_13 = bytes([0, 40, 0, 1, 80, 1, 2, 20, 0, 3, 50, 0, 0])
+    dev_open = bytes([0x01, 0x01, 0x01, 0x03, wire.MotionCode.OPEN, 0x00, 100])
+    client = _make_p2_client(led_status=led_13, device_status=dev_open)
+    coord, states, positions, _tr = _make_coordinator(client, variant=app.MODEL_CEILY)
+    ctrl = StagehandsController(coord, app.CEILY)
+    await _connect(ctrl, client, positions)
+    assert states[MAIN_LIGHT_ON] is True
+    assert states[MAIN_LIGHT_BRIGHTNESS] == 80
+    assert states[MOOD_LIGHT_ON] is False
+
+    # During Mood light turn-on write, deliver a closing event (raw 0 -> app position 1.0 -> Main = CEILING).
+    closed_event = struct.pack(">IHB", 100, 2, 4) + bytes([0, wire.MotionCode.CLOSED, 0, 0]) + bytes(4)
+    orig_write = client.write_gatt_char
+
+    async def write_with_mid_position_switch(
+        char: _FakeChar | str, data: bytes, response: bool = False
+    ) -> None:
+        client.push_notify(wire.EVENT_LOG_NOTIFY, closed_event)
+        await orig_write(char, data, response)
+
+    client.write_gatt_char = write_with_mid_position_switch  # type: ignore[method-assign]
+    await ctrl.set_channel_power("mood", True)
+    assert states[MOOD_LIGHT_ON] is True
+    # Main light must remain Ceiling's OFF/20% state published by _apply_motion_and_position.
+    assert states[MAIN_LIGHT_ON] is False
+    assert states[MAIN_LIGHT_BRIGHTNESS] == 20
+
+    # Now reopen (Main = DIRECT, ON 80%) and trigger all-lights off while position switches back to Closed (CEILING, 20%).
+    open_event = struct.pack(">IHB", 101, 2, 4) + bytes([0, wire.MotionCode.OPEN, 0, 100]) + bytes(4)
+    client.push_notify(wire.EVENT_LOG_NOTIFY, open_event)
+    assert states[MAIN_LIGHT_ON] is True
+    assert states[MAIN_LIGHT_BRIGHTNESS] == 80
+
+    await ctrl.lights_off()
+    # Delivery settled while Closed (Main = CEILING): brightness reflects CEILING (20%), not DIRECT (80%).
+    assert states[MAIN_LIGHT_ON] is False
+    assert states[MAIN_LIGHT_BRIGHTNESS] == 20
+
+    # Turn Main light on while Open (targets DIRECT only), but position switches to Closed (CEILING still OFF) mid-write.
+    client.push_notify(wire.EVENT_LOG_NOTIFY, open_event)
+    assert states[MAIN_LIGHT_ON] is False
+    assert states[MAIN_LIGHT_BRIGHTNESS] == 80
+    await ctrl.set_channel_power("main", True)
+    # Only DIRECT was commanded; Main light is now CEILING which stayed OFF at 20%.
+    assert states[MAIN_LIGHT_ON] is False
+    assert states[MAIN_LIGHT_BRIGHTNESS] == 20
+    assert states[UNDER_BED_LIGHTS_ON] is True
+
+
+async def test_partial_led_delivery_updates_channel_cache_per_frame() -> None:
+    """When STOP cancels after frame 1, link.channel_state keeps the delivered frame's effect."""
+    # Mid-travel Ceily (raw 50 -> app position 0.5 -> Main targets DIRECT + CEILING).
+    # Both DIRECT (60%) and CEILING (80%) start ON.
+    led_13 = bytes([0, 40, 0, 1, 60, 1, 2, 80, 1, 3, 50, 0, 0])
+    dev_mid = bytes([0x01, 0x01, 0x01, 0x03, wire.MotionCode.OPENING, 0x00, 50])
+    client = _make_p2_client(led_status=led_13, device_status=dev_mid)
+    coord, states, positions, _tr = _make_coordinator(client, variant=app.MODEL_CEILY)
+    ctrl = StagehandsController(coord, app.CEILY)
+    await _connect(ctrl, client, positions)
+    client.writes.clear()
+
+    orig_write = client.write_gatt_char
+
+    async def cancel_after_first_write(
+        char: _FakeChar | str, data: bytes, response: bool = False
+    ) -> None:
+        await orig_write(char, data, response)
+        coord.cancel_command.set()
+
+    client.write_gatt_char = cancel_after_first_write  # type: ignore[method-assign]
+    ctx_token = _CURRENT_COMMAND_CONTEXT.set(
+        CommandContext(
+            scheduler_token=object(),
+            cancel_event=coord.cancel_command,
+            admitted_stop_epoch=0,
+            intent_id="stagehands_light",
+            kind=CommandKind.COMMAND,
+            group_id=None,
+            resources=frozenset({"lighting"}),
+        )
+    )
+    try:
+        await ctrl.set_channel_power("main", False)
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(ctx_token)
+
+    # Frame 1 (DIRECT off) delivered; frame 2 (CEILING off) skipped due to cancel.
+    assert len(client.writes) == 1
+    assert ctrl._link is not None
+    assert ctrl._link.channel_state[wire.LightChannel.DIRECT] == (False, 60)
+    assert ctrl._link.channel_state[wire.LightChannel.CEILING] == (True, 80)
+    # Public Main light state became unknown on partial delivery, while Mood stayed intact.
+    assert states[MAIN_LIGHT_ON] is None
+    assert states[MOOD_LIGHT_ON] is False
+
+    # Subsequent brightness write sees DIRECT is OFF and emits power-on for DIRECT, not CEILING.
+    coord.cancel_command.clear()
+    client.write_gatt_char = orig_write  # type: ignore[method-assign]
+    client.writes.clear()
+    await ctrl.set_channel_brightness("main", 50)
+    sent_payloads = [data for _, data, _ in client.writes]
+    assert sent_payloads == [
+        wire.led_brightness(wire.LightChannel.DIRECT, 50, v2=True),
+        wire.led_power(wire.LightChannel.DIRECT, True, v2=True),
+        wire.led_brightness(wire.LightChannel.CEILING, 50, v2=True),
+    ]
+
+    # Explicit FW set_light_level(60) from OFF cancelled after frame 1 (brightness) keeps is_on=False.
+    await ctrl.lights_off()
+    client.writes.clear()
+    client.write_gatt_char = cancel_after_first_write  # type: ignore[method-assign]
+    await ctrl.set_light_level(60)
+    assert len(client.writes) == 1
+    assert ctrl._link.channel_state[wire.LightChannel.DIRECT] == (False, 60)
+
+    coord.cancel_command.clear()
+    client.write_gatt_char = orig_write  # type: ignore[method-assign]
+    client.writes.clear()
+    await ctrl.set_light_level(70)
+    assert [data for _, data, _ in client.writes] == [
+        wire.led_brightness(wire.LightChannel.ALL, 70, v2=True),
+        wire.led_power(wire.LightChannel.ALL, True, v2=True),
+    ]
+
+
+async def test_diagnostic_runner_skips_stagehands_reads_in_both_modes(
+    hass: HomeAssistant,
+) -> None:
+    """BLEDiagnosticRunner never reads Stagehands secret/excluded chars or DIS serial."""
+    read_uuids: list[str] = []
+
+    def _make_diag_client(*, stagehands: bool) -> _FakeClient:
+        if stagehands:
+            services = _FakeServices(
+                [
+                    _FakeService(
+                        wire.AUTH_USER_SERVICE,
+                        [
+                            _FakeChar(wire.USER_NAME_WRITE, ["read", "write"], 1),
+                            _FakeChar(wire.USER_LIST_NOTIFY, ["read", "notify"], 2),
+                            _FakeChar(wire.AUTH_NONCE_READ, ["read"], 3),
+                            _FakeChar(wire.AUTH_HMAC_WRITE, ["read", "write"], 4),
+                            _FakeChar(wire.AUTH_STATUS_READ, ["read"], 5),
+                        ],
+                        handle=1,
+                    ),
+                    _FakeService(
+                        wire.EVENT_LOG_SERVICE,
+                        [_FakeChar(wire.EVENT_LOG_NOTIFY, ["read", "notify"], 6)],
+                        handle=2,
+                    ),
+                    _FakeService(
+                        wire.WIFI_SERVICE,
+                        [_FakeChar(wire.WIFI_CHAR, ["read", "write"], 7)],
+                        handle=3,
+                    ),
+                    _FakeService(
+                        wire.DIS_SERVICE,
+                        [
+                            _FakeChar(wire.DIS_SERIAL, ["read"], 8),
+                            _FakeChar(wire.DIS_FW_REV, ["read"], 9),
+                        ],
+                        handle=4,
+                    ),
+                ]
+            )
+            reads = {
+                wire.USER_NAME_WRITE: b"Alice",
+                wire.USER_LIST_NOTIFY: b"\x01\x03Bob",
+                wire.AUTH_NONCE_READ: b"\x11" * 16,
+                wire.AUTH_HMAC_WRITE: b"\x22" * 32,
+                wire.AUTH_STATUS_READ: b"\x01",
+                wire.EVENT_LOG_NOTIFY: b"\x00" * 15,
+                wire.WIFI_CHAR: b"MySSID",
+                wire.DIS_SERIAL: b"CEILY-SECRET-99",
+                wire.DIS_FW_REV: b"v2.1.0",
+            }
+        else:
+            services = _FakeServices(
+                [
+                    _FakeService(
+                        LINAK_CONTROL_SERVICE_UUID,
+                        [],
+                        handle=1,
+                    ),
+                    _FakeService(
+                        wire.DIS_SERVICE,
+                        [
+                            _FakeChar(wire.DIS_SERIAL, ["read"], 2),
+                            _FakeChar(wire.DIS_FW_REV, ["read"], 3),
+                        ],
+                        handle=2,
+                    ),
+                ]
+            )
+            reads = {
+                wire.DIS_SERIAL: b"LINAK-123",
+                wire.DIS_FW_REV: b"1.0.0",
+            }
+        client = _FakeClient(services=services, reads=reads)
+        orig_read = client.read_gatt_char
+
+        async def tracking_read(char: _FakeChar | str) -> bytes:
+            uuid = char.uuid.lower() if isinstance(char, _FakeChar) else char.lower()
+            read_uuids.append(uuid)
+            return await orig_read(char)
+
+        client.read_gatt_char = tracking_read  # type: ignore[method-assign]
+        return client
+
+    excluded = {
+        wire.USER_NAME_WRITE,
+        wire.USER_LIST_NOTIFY,
+        wire.AUTH_NONCE_READ,
+        wire.AUTH_HMAC_WRITE,
+        wire.AUTH_STATUS_READ,
+        wire.EVENT_LOG_NOTIFY,
+        wire.WIFI_CHAR,
+        wire.DIS_SERIAL,
+    }
+
+    # 1. Configured Stagehands unit (reusing coordinator connection)
+    read_uuids.clear()
+    cfg_client = _make_diag_client(stagehands=True)
+    cfg_coord, _st, _pos, _tr = _make_coordinator(cfg_client, variant=app.MODEL_CEILY, hass=hass)
+    cfg_coord._controller = StagehandsController(cfg_coord, app.CEILY)
+    cfg_coord.controller = cfg_coord._controller
+    cfg_runner = BLEDiagnosticRunner(
+        hass, "AA:BB:CC:DD:EE:01", capture_duration=0, coordinator=cfg_coord  # type: ignore[arg-type]
+    )
+    cfg_runner._client = cfg_client  # type: ignore[assignment]
+    cfg_runner._using_coordinator_connection = True
+    await cfg_runner._enumerate_services()
+    cfg_dev_info = await cfg_runner._read_device_information()
+    assert wire.DIS_FW_REV in read_uuids
+    assert excluded.isdisjoint(read_uuids)
+    assert cfg_dev_info["serial_number"] == REDACTED
+    assert cfg_dev_info["firmware_revision"] == "v2.1.0"
+
+    # 2. Address-only capture of an unconfigured Stagehands unit
+    read_uuids.clear()
+    addr_client = _make_diag_client(stagehands=True)
+    addr_runner = BLEDiagnosticRunner(
+        hass, "AA:BB:CC:DD:EE:02", capture_duration=0, coordinator=None
+    )
+    addr_runner._client = addr_client  # type: ignore[assignment]
+    await addr_runner._enumerate_services()
+    addr_dev_info = await addr_runner._read_device_information()
+    assert wire.DIS_FW_REV in read_uuids
+    assert excluded.isdisjoint(read_uuids)
+    assert addr_dev_info["serial_number"] == REDACTED
+    assert addr_dev_info["firmware_revision"] == "v2.1.0"
+
+    # 3. Non-Stagehands address-only capture still reads DIS serial normally.
+    read_uuids.clear()
+    linak_client = _make_diag_client(stagehands=False)
+    linak_runner = BLEDiagnosticRunner(
+        hass, "AA:BB:CC:DD:EE:03", capture_duration=0, coordinator=None
+    )
+    linak_runner._client = linak_client  # type: ignore[assignment]
+    await linak_runner._enumerate_services()
+    linak_dev_info = await linak_runner._read_device_information()
+    assert wire.DIS_SERIAL in read_uuids
+    assert linak_dev_info["serial_number"] == "LINAK-123"

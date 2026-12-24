@@ -243,9 +243,26 @@ def _led_commands() -> str:
     return _block(_table(("Command", "P1 (`07ecc81b...0001`)", "P2 (`c09827c2`)"), rows))
 
 
+def _timing() -> str:
+    return _block(
+        _table(
+            ("Operation", "Timeout"),
+            (
+                ("Control writes (motor and lighting)", f"{app.CONTROL_WRITE_TIMEOUT_S:g} s"),
+                (
+                    "Status reads, DIS firmware read, and CCCD subscriptions",
+                    f"{app.STATUS_READ_TIMEOUT_S:g} s",
+                ),
+                ("V2 authentication and user registration I/O", f"{app.AUTH_IO_TIMEOUT_S:g} s"),
+            ),
+        )
+    )
+
+
 BLOCKS: list[Block] = [
     (_GUIDE, "stagehands-profiles", _profiles),
     (_GUIDE, "stagehands-transports", _transports),
     (_GUIDE, "stagehands-motor", _motor_commands),
     (_GUIDE, "stagehands-led", _led_commands),
+    (_GUIDE, "stagehands-timing", _timing),
 ]

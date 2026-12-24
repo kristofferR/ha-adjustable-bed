@@ -359,7 +359,7 @@ def redact_pairlink_frames(report: dict[str, Any]) -> None:
 # Stagehands V2 authentication hashes DIS serial number + 16-byte nonce with a
 # fixed app key, while 0401/0402 carry user names/MACs and 0caaae86 carries Wi-Fi
 # credentials. Keep lengths and notification counts without publishing bytes.
-_STAGEHANDS_SECRET_CHARACTERISTICS = frozenset(
+STAGEHANDS_SECRET_CHARACTERISTICS = frozenset(
     {
         stagehands_codec.USER_NAME_WRITE,
         stagehands_codec.USER_LIST_NOTIFY,
@@ -369,7 +369,7 @@ _STAGEHANDS_SECRET_CHARACTERISTICS = frozenset(
         stagehands_codec.WIFI_CHAR,
     }
 )
-_STAGEHANDS_UNIQUE_SERVICES = frozenset(
+STAGEHANDS_UNIQUE_SERVICES = frozenset(
     {
         stagehands_codec.LED_SERVICE,
         stagehands_codec.UNIFIED_V2_SERVICE,
@@ -382,12 +382,12 @@ _STAGEHANDS_UNIQUE_SERVICES = frozenset(
 
 def redact_stagehands_secrets(report: dict[str, Any]) -> None:
     """Redact Stagehands auth material, DIS serial, registered users, and Wi-Fi payloads."""
-    secret = set(_STAGEHANDS_SECRET_CHARACTERISTICS)
+    secret = set(STAGEHANDS_SECRET_CHARACTERISTICS)
     is_stagehands = BED_TYPE_STAGEHANDS in (
         report.get("detection", {}).get("bed_type"),
         report.get("integration", {}).get("bed_type"),
     ) or any(
-        str(service.get("uuid", "")).lower() in _STAGEHANDS_UNIQUE_SERVICES
+        str(service.get("uuid", "")).lower() in STAGEHANDS_UNIQUE_SERVICES
         for service in report.get("gatt_services", [])
     )
     if is_stagehands:

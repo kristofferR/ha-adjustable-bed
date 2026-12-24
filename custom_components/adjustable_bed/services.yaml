@@ -8046,7 +8046,7 @@ suta_intretech_alarm:
 
 stagehands_register_user:
   name: "Stagehands: register user"
-  description: Send a registration user name (up to 32 UTF-8 bytes) to a Stagehands unit.
+  description: Send a registration user name (up to 32 UTF-8 bytes) to one Stagehands unit.
   fields:
     device_id:
       name: Unit
@@ -8056,9 +8056,10 @@ stagehands_register_user:
           integration: adjustable_bed
     side:
       name: Side
+      description: Side of a paired entry. On a two-receiver paired entry, choose left or right (or target one child device); calls selecting both receivers are rejected.
       selector:
         select:
-          options: [both, left, right]
+          options: [left, right]
           translation_key: side
     name:
       name: User name

@@ -43,6 +43,7 @@ from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
 from .codec import smartlife as smartlife_codec
 from .codec import sofasis as sofasis_codec
+from .codec import stagehands as stagehands_codec
 from .codec import stareep_mi as stareep_codec
 from .codec import tec_moon as tec_moon_codec
 from .codec import zleep as zleep_codec
@@ -63,6 +64,7 @@ from .const import (
     BED_TYPE_OKIN_UUID,
     BED_TYPE_SINCA_COMFORT,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_STAGEHANDS,
     BED_TYPE_STAREEP,
     COMFORT_MOTION_BTNAME_CHAR_UUID,
     COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
@@ -109,6 +111,8 @@ from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
     SLEEPTRACKER_SECRET_CHARACTERISTICS,
+    STAGEHANDS_SECRET_CHARACTERISTICS,
+    STAGEHANDS_UNIQUE_SERVICES,
     configured_ergo_wellness_ids,
 )
 
@@ -123,6 +127,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 _PRIVATE_CHARACTERISTICS = {
     *SLEEPTRACKER_SECRET_CHARACTERISTICS,
+    *STAGEHANDS_SECRET_CHARACTERISTICS,
     *aireloom_adapt.PRIVATE,
     *auping.PRIVATE,
     *auto_pilot_2.PRIVATE,
@@ -933,16 +938,19 @@ class BLEDiagnosticRunner:
                 return True
 
         controller = self.coordinator.controller if self.coordinator is not None else None
+        uuid = char_info.uuid.lower()
         if (
             self._using_coordinator_connection
             and controller is not None
-            and char_info.uuid.lower() in controller.diagnostic_read_exclusions
+            and uuid in controller.diagnostic_read_exclusions
         ):
             char_info.read_error = "Skipped: reads are owned by the active controller"
             return True
+        if self._stagehands_excluded_read(uuid):
+            char_info.read_error = "Skipped: excluded sensitive characteristic"
+            return True
 
         try:
-            uuid = char_info.uuid.lower()
             # An entire private record can arrive while this read is in flight.
             avocado = self._avocado_controller() if uuid == cnzxa.NOTIFY else None
             revision = avocado.privacy_revision if avocado is not None else None
@@ -1144,8 +1152,20 @@ class BLEDiagnosticRunner:
             _LOGGER.debug("Device Information Service not found")
             return info
 
+        controller = self.coordinator.controller if self.coordinator is not None else None
+        controller_exclusions = (
+            controller.diagnostic_read_exclusions
+            if self._using_coordinator_connection and controller is not None
+            else frozenset()
+        )
         for name, uuid in DEVICE_INFO_CHARS.items():
-            if self._private_mattress_value(uuid) or self._private_bryte_channel(uuid):
+            lower_uuid = uuid.lower()
+            if (
+                self._private_mattress_value(uuid)
+                or self._private_bryte_channel(uuid)
+                or lower_uuid in controller_exclusions
+                or self._stagehands_excluded_read(lower_uuid)
+            ):
                 info[name] = REDACTED
                 continue
             try:
@@ -1330,6 +1350,26 @@ class BLEDiagnosticRunner:
         if self._aireloom_capture and (uuid in aireloom_adapt.SERVICES or uuid in auto_pilot_2.PRIVATE or uuid in DEVICE_INFO_CHARS.values()):
             return True
         return uuid in adaptiq.PRIVATE and (uuid != adaptiq.SERIAL or self._adaptiq_capture)
+
+    def _is_stagehands_capture(self) -> bool:
+        """Return True when capturing a configured or GATT/advertised Stagehands unit."""
+        if self.coordinator is not None and self.coordinator.bed_type == BED_TYPE_STAGEHANDS:
+            return True
+        if (services := self._safe_services()) is not None and any(
+            service.uuid.lower() in STAGEHANDS_UNIQUE_SERVICES for service in services
+        ):
+            return True
+        return any(
+            str(uuid).lower() in STAGEHANDS_UNIQUE_SERVICES
+            for snapshot, _ in self._advertisement_snapshots
+            for uuid in getattr(snapshot, "service_uuids", ()) or ()
+        )
+
+    def _stagehands_excluded_read(self, uuid: str) -> bool:
+        """Return True for Stagehands characteristics that diagnostics must never read."""
+        if uuid in STAGEHANDS_SECRET_CHARACTERISTICS or uuid == stagehands_codec.EVENT_LOG_NOTIFY:
+            return True
+        return uuid == stagehands_codec.DIS_SERIAL and self._is_stagehands_capture()
 
     def _private_keeson_indication(self, payload: bytes) -> bool:
         """Apply the shared JSON privacy policy and the scoped Wellness allowlist."""

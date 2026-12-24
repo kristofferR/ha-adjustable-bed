@@ -3020,7 +3020,9 @@ def _stagehands_seed(
     if seeded.get(CONF_PROTOCOL_VARIANT) in (None, "", VARIANT_AUTO):
         ble_name = seeded.get(CONF_BLE_DEVICE_NAME) or (discovered.name if discovered else None)
         if isinstance(ble_name, str) and ble_name:
-            seeded[CONF_PROTOCOL_VARIANT] = stagehands_app.classify_ble_name(ble_name)
+            detected = stagehands_app.classify_domain_name(ble_name)
+            if detected is not None:
+                seeded[CONF_PROTOCOL_VARIANT] = detected
     return seeded
 
 
@@ -6318,7 +6320,6 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             Question(
                 CONF_PROTOCOL_VARIANT,
                 stagehands_app.MODEL_CHOICES,
-                stagehands_app.MODEL_CEILY,
             ),
         ),
         owns={
