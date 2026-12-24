@@ -112,6 +112,7 @@ class _FakeClient:
     notify_on_subscribe: dict[str, bytes] = field(default_factory=dict)
     pair: AsyncMock = field(default_factory=lambda: AsyncMock(return_value=True))
     require_pair_for_notify: bool = False
+    on_disconnect_cb: Any = None
 
     async def read_gatt_char(self, char: _FakeChar | str) -> bytes:
         uuid = char.uuid.lower() if isinstance(char, _FakeChar) else char.lower()
@@ -137,6 +138,8 @@ class _FakeClient:
         self.notify_callbacks.pop(uuid, None)
 
     async def disconnect(self) -> None:
+        if self.on_disconnect_cb is not None:
+            self.on_disconnect_cb()
         self.is_connected = False
 
     def push_notify(self, uuid: str, payload: bytes) -> None:
@@ -1275,10 +1278,109 @@ async def test_pairing_mode_uses_newest_per_scanner_advertisement(
         remove_strong()
 
 
+async def test_pairing_mode_local_scanner_and_raw_carry_forward(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Newer local Bleak advert beats older proxy; name-only carry-forward cannot outrank raw 0xFFFF."""
+    from bleak.backends.device import BLEDevice
+    from bleak.backends.scanner import AdvertisementData
+    from habluetooth import (
+        BaseHaRemoteScanner,
+        BluetoothManager,
+        BluetoothScanningMode,
+        HaBluetoothConnector,
+        HaScanner,
+    )
+    from habluetooth.central_manager import CentralBluetoothManager
+    from homeassistant.components.bluetooth import api as bluetooth_api
+    from homeassistant.components.bluetooth.const import DATA_MANAGER
+
+    # Part 1 (S3): Older timed proxy LOCKED must not mask newer local Bleak PAIRING_ACTIVE.
+    addr_local = "AA:BB:CC:DD:EE:45"
+    manager = BluetoothManager()
+    monkeypatch.setattr(CentralBluetoothManager, "manager", manager)
+    monkeypatch.setitem(hass.data, DATA_MANAGER, manager)
+    for api_name in ("async_last_service_info", "async_scanner_devices_by_address"):
+        monkeypatch.setattr(bluetooth, api_name, getattr(bluetooth_api, api_name))
+
+    host = HaScanner(BluetoothScanningMode.ACTIVE, "hci0", "hci0")
+    proxy = BaseHaRemoteScanner(
+        "p1", "p1", HaBluetoothConnector(Mock(), "p1", lambda: True), connectable=True
+    )
+    remove_host = manager.async_register_scanner(host)
+    remove_proxy = manager.async_register_scanner(proxy)
+    try:
+        proxy._async_on_raw_advertisement(
+            addr_local, -60, bytes([0x04, 0xFF, 0xFF, 0xFF, 0x00]), {}, 10.0
+        )
+        host._async_detection_callback(
+            BLEDevice(addr_local, "Ceily-01", {"source": "hci0"}),
+            AdvertisementData(
+                local_name="Ceily-01",
+                manufacturer_data={wire.MANUFACTURER_ID: b"\x01"},
+                service_data={},
+                service_uuids=[wire.LED_SERVICE],
+                rssi=-50,
+                tx_power=None,
+                platform_data=(),
+            ),
+        )
+        # Local HaScanner has no per-device timestamps, while merged cache has its newer time.
+        assert host.discovered_device_timestamps == {}
+        client = _make_p2_client()
+        coord, _st, positions, _tr = _make_coordinator(
+            client, variant=app.MODEL_CEILY, address=addr_local, hass=hass
+        )
+        ctrl = StagehandsController(coord, app.CEILY)
+        session = await _connect(ctrl, client, positions)
+        session.async_require_native_bond.assert_awaited_once()
+        assert ctrl.protocol_diagnostics["pairing_mode"] == "pairing_active"
+    finally:
+        remove_proxy()
+        remove_host()
+
+    # Part 2 (S8): Name-only packet carrying forward stale PAIRING_ACTIVE cannot beat newer LOCKED.
+    addr_carry = "AA:BB:CC:DD:EE:46"
+    p1 = BaseHaRemoteScanner(
+        "p1", "p1", HaBluetoothConnector(Mock(), "p1", lambda: True), connectable=True
+    )
+    p2 = BaseHaRemoteScanner(
+        "p2", "p2", HaBluetoothConnector(Mock(), "p2", lambda: True), connectable=True
+    )
+    remove_p1 = manager.async_register_scanner(p1)
+    remove_p2 = manager.async_register_scanner(p2)
+    try:
+        p2._async_on_raw_advertisement(
+            addr_carry, -50, bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]), {}, 10.0
+        )
+        p1._async_on_raw_advertisement(
+            addr_carry, -70, bytes([0x04, 0xFF, 0xFF, 0xFF, 0x00]), {}, 20.0
+        )
+        # Stronger p2 receives a name-only packet at t=30 carrying forward stale 0xFFFF=0x01.
+        p2._async_on_raw_advertisement(
+            addr_carry, -50, bytes([0x09, 0x09]) + b"Ceily-01", {}, 30.0
+        )
+        merged = bluetooth.async_last_service_info(hass, addr_carry, connectable=True)
+        assert merged is not None and merged.manufacturer_data[wire.MANUFACTURER_ID] == b"\x01"
+
+        client2 = _make_p2_client()
+        coord2, _st2, pos2, _tr2 = _make_coordinator(
+            client2, variant=app.MODEL_CEILY, address=addr_carry, hass=hass
+        )
+        ctrl2 = StagehandsController(coord2, app.CEILY)
+        session2 = await _connect(ctrl2, client2, pos2)
+        session2.async_require_native_bond.assert_not_awaited()
+        assert ctrl2.protocol_diagnostics["pairing_mode"] == "locked"
+    finally:
+        remove_p2()
+        remove_p1()
+
+
 async def test_proxy_auth_failure_invalidates_marker_and_repairs_on_retry(
     hass: HomeAssistant,
 ) -> None:
     """Lost proxy bond fails subscription with auth error, clears marker, and re-pairs on retry."""
+    from custom_components.adjustable_bed.address_lock import async_get_connect_lock
     from custom_components.adjustable_bed.bluetooth_transport import (
         ConnectionPath,
         TransportClass,
@@ -1303,6 +1405,8 @@ async def test_proxy_auth_failure_invalidates_marker_and_repairs_on_retry(
     coordinator = AdjustableBedCoordinator(hass, entry)
 
     clients: list[_FakeClient] = []
+    connect_lock = async_get_connect_lock(hass, address)
+    disconnect_lock_states: list[bool] = []
 
     def _adapter_result() -> Any:
         res = MagicMock()
@@ -1320,6 +1424,7 @@ async def test_proxy_auth_failure_invalidates_marker_and_repairs_on_retry(
         client = _make_p2_client()
         client.address = address
         client.require_pair_for_notify = True
+        client.on_disconnect_cb = lambda: disconnect_lock_states.append(connect_lock.locked())
         clients.append(client)
         return client
 
@@ -1363,11 +1468,13 @@ async def test_proxy_auth_failure_invalidates_marker_and_repairs_on_retry(
         assert await coordinator.async_connect() is True
         await hass.async_block_till_done()
 
-    # Attempt 1 trusted the stale marker and hit Insufficient authentication;
+    # Attempt 1 trusted the stale marker, hit Insufficient authentication, cleared the marker,
+    # and disconnected under the per-address connect lock via failed-startup cleanup.
     # Attempt 2 saw the invalidated marker, paired on proxy-1, and succeeded.
     assert len(clients) == 2
     assert clients[0].pair.await_count == 0
     assert clients[1].pair.await_count == 1
+    assert disconnect_lock_states == [True]
     assert entry.data.get(CONF_BLE_BOND_ESTABLISHED) is True
     assert entry.data.get(CONF_BLE_BOND_ATTEMPTED_SOURCE) == "proxy-1"
 

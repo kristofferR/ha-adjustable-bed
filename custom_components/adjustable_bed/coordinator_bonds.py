@@ -421,11 +421,10 @@ class CoordinatorBondsMixin:
                     err,
                 )
                 self._discard_bond_tracking()
-            if self._client is not None and self._client.is_connected:
-                if holding_lock:
-                    await self._async_disconnect_locked(reason="authentication_failed")
-                else:
-                    await self.async_disconnect(reason="authentication_failed")
+            # During failed startup (holding_lock=True), leave disconnect to
+            # _async_cleanup_failed_connection() so teardown holds the per-address lock.
+            if not holding_lock and self._client is not None and self._client.is_connected:
+                await self.async_disconnect(reason="authentication_failed")
             return
 
         if not supports_runtime_authentication_recovery(self._bed_type, self._protocol_variant):

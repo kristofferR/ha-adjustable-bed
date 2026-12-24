@@ -173,28 +173,94 @@ def _coerce_timestamp(raw: Any) -> float | None:
     return None
 
 
-def _scanner_timestamp(scanner: Any, address: str, ble_address: str | None) -> float | None:
+def _raw_manufacturer_data(raw: bytes, company_id: int) -> bytes | None:
+    """Return manufacturer payload for ``company_id`` from one raw BLE AD packet."""
+    offset = 0
+    total = len(raw)
+    matched: bytes | None = None
+    while offset < total:
+        length = raw[offset]
+        if length == 0:
+            break
+        end = offset + 1 + length
+        if end > total:
+            return None
+        if raw[offset + 1] == 0xFF and length >= 3:
+            cid = int.from_bytes(raw[offset + 2 : offset + 4], "little")
+            if cid == company_id:
+                matched = raw[offset + 4 : end]
+        offset = end
+    return matched
+
+
+def _scanner_raw_and_timestamp(
+    scanner: Any, address: str, ble_address: str | None
+) -> tuple[bytes | None, float | None]:
+    raw_map: Any = None
     timestamps = getattr(scanner, "discovered_device_timestamps", None)
-    if not isinstance(timestamps, dict):
-        serializer = getattr(scanner, "serialize_discovered_devices", None)
-        if callable(serializer):
+    serializer = getattr(scanner, "serialize_discovered_devices", None)
+    if callable(serializer):
+        with suppress(Exception):
             snapshot = serializer()
-            timestamps = getattr(snapshot, "discovered_device_timestamps", None)
-    if not isinstance(timestamps, dict):
-        return None
-    for key in (address, address.upper(), ble_address):
-        if key and key in timestamps:
-            return _coerce_timestamp(timestamps[key])
-    return None
+            raw_map = getattr(snapshot, "discovered_device_raw", None)
+            if not isinstance(timestamps, Mapping):
+                timestamps = getattr(snapshot, "discovered_device_timestamps", None)
+    keys = (address, address.upper(), ble_address)
+    raw_bytes: bytes | None = None
+    if isinstance(raw_map, Mapping):
+        for key in keys:
+            if key and key in raw_map:
+                candidate = raw_map[key]
+                if isinstance(candidate, (bytes, bytearray)):
+                    raw_bytes = bytes(candidate)
+                break
+    seen_at: float | None = None
+    if isinstance(timestamps, Mapping):
+        for key in keys:
+            if key and key in timestamps:
+                seen_at = _coerce_timestamp(timestamps[key])
+                break
+    return raw_bytes, seen_at
+
+
+def _record_pairing_candidate(
+    *,
+    raw: bytes | None,
+    mfg_data: Any,
+    seen_at: float | None,
+    connectable: bool,
+    timed: list[tuple[float, bool, bytes]],
+    untimed: list[tuple[bool, bytes]],
+) -> None:
+    """Add one sighting's 0xFFFF payload, rejecting carried-forward raw packets from timing."""
+    if raw is not None:
+        raw_payload = _raw_manufacturer_data(raw, codec.MANUFACTURER_ID)
+        if raw_payload is not None:
+            if seen_at is not None:
+                timed.append((seen_at, connectable, raw_payload))
+            else:
+                untimed.append((connectable, raw_payload))
+            return
+        if isinstance(mfg_data, Mapping) and codec.MANUFACTURER_ID in mfg_data:
+            untimed.append((connectable, bytes(mfg_data[codec.MANUFACTURER_ID])))
+        return
+
+    if isinstance(mfg_data, Mapping) and codec.MANUFACTURER_ID in mfg_data:
+        payload = bytes(mfg_data[codec.MANUFACTURER_ID])
+        if seen_at is not None:
+            timed.append((seen_at, connectable, payload))
+        else:
+            untimed.append((connectable, payload))
 
 
 def _read_pairing_mode(
     coordinator: AdjustableBedCoordinator,
     fallback_manufacturer_data: Mapping[int, bytes] | None = None,
 ) -> PairingMode:
-    """Read 0xFFFF pairing mode from the newest per-scanner or merged advertisement."""
+    """Read 0xFFFF pairing mode from the newest verified per-scanner or merged advertisement."""
     address = coordinator.address.upper()
     timed_candidates: list[tuple[float, bool, bytes]] = []
+    untimed_candidates: list[tuple[bool, bytes]] = []
     saw_live_info = False
 
     try:
@@ -208,31 +274,29 @@ def _read_pairing_mode(
             if adv is None:
                 continue
             rssi = getattr(adv, "rssi", None)
-            if isinstance(rssi, (int, float)) and not isinstance(rssi, bool) and rssi <= RSSI_INVALIDATED:
+            if (
+                isinstance(rssi, (int, float))
+                and not isinstance(rssi, bool)
+                and rssi <= RSSI_INVALIDATED
+            ):
                 continue
             saw_live_info = True
-            mfg_data = getattr(adv, "manufacturer_data", None)
-            if not isinstance(mfg_data, Mapping) or codec.MANUFACTURER_ID not in mfg_data:
-                continue
             scanner = getattr(sighting, "scanner", None)
             ble_dev = getattr(sighting, "ble_device", None)
-            seen_at = _scanner_timestamp(scanner, address, getattr(ble_dev, "address", None))
-            if seen_at is not None:
-                timed_candidates.append(
-                    (
-                        seen_at,
-                        bool(getattr(scanner, "connectable", False)),
-                        bytes(mfg_data[codec.MANUFACTURER_ID]),
-                    )
-                )
+            raw_bytes, seen_at = _scanner_raw_and_timestamp(
+                scanner, address, getattr(ble_dev, "address", None)
+            )
+            _record_pairing_candidate(
+                raw=raw_bytes,
+                mfg_data=getattr(adv, "manufacturer_data", None),
+                seen_at=seen_at,
+                connectable=bool(getattr(scanner, "connectable", False)),
+                timed=timed_candidates,
+                untimed=untimed_candidates,
+            )
     except Exception:
         pass
 
-    if timed_candidates:
-        newest = max(timed_candidates, key=lambda item: (item[0], item[1]))
-        return codec.parse_pairing_mode(newest[2])
-
-    merged_observations: list[tuple[bool, Any]] = []
     try:
         from homeassistant.components import bluetooth
 
@@ -240,31 +304,36 @@ def _read_pairing_mode(
             info = bluetooth.async_last_service_info(
                 coordinator.hass, coordinator.address, connectable=connectable
             )
-            if info is not None:
-                saw_live_info = True
-                merged_observations.append((connectable, info))
+            if info is None:
+                continue
+            rssi = getattr(info, "rssi", None)
+            if (
+                isinstance(rssi, (int, float))
+                and not isinstance(rssi, bool)
+                and rssi <= RSSI_INVALIDATED
+            ):
+                continue
+            saw_live_info = True
+            raw_attr = getattr(info, "raw", None)
+            raw_bytes = bytes(raw_attr) if isinstance(raw_attr, (bytes, bytearray)) else None
+            _record_pairing_candidate(
+                raw=raw_bytes,
+                mfg_data=getattr(info, "manufacturer_data", None),
+                seen_at=_coerce_timestamp(getattr(info, "time", None)),
+                connectable=connectable,
+                timed=timed_candidates,
+                untimed=untimed_candidates,
+            )
     except Exception:
-        merged_observations.clear()
+        pass
 
-    if merged_observations:
-        with_mfg = [
-            (connectable, info)
-            for connectable, info in merged_observations
-            if codec.MANUFACTURER_ID in info.manufacturer_data
-        ]
-        if with_mfg:
-            # Prefer the newest advertisement carrying 0xFFFF; ties keep connectable first.
-            _, newest_info = max(
-                with_mfg,
-                key=lambda item: (
-                    ts if (ts := _coerce_timestamp(getattr(item[1], "time", None))) is not None else float("-inf"),
-                    item[0],
-                ),
-            )
-            return codec.parse_pairing_mode(
-                bytes(newest_info.manufacturer_data[codec.MANUFACTURER_ID])
-            )
-        return PairingMode.LEGACY
+    if timed_candidates:
+        newest = max(timed_candidates, key=lambda item: (item[0], item[1]))
+        return codec.parse_pairing_mode(newest[2])
+
+    if untimed_candidates:
+        best = max(untimed_candidates, key=lambda item: item[0])
+        return codec.parse_pairing_mode(best[1])
 
     if not saw_live_info and fallback_manufacturer_data is not None:
         raw = fallback_manufacturer_data.get(codec.MANUFACTURER_ID)
