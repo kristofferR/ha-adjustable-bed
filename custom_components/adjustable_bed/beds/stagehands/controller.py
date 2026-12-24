@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Mapping
-from contextlib import AbstractContextManager, suppress
+from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
 
@@ -828,11 +828,14 @@ class StagehandsController(BedController):
         track_command_write: bool = True,
         write_timeout: float = app.CONTROL_WRITE_TIMEOUT_S,
         private: bool = False,
+        before_write: Callable[[], None] | None = None,
         on_write: Callable[[], None] | None = None,
     ) -> None:
         def check_link() -> None:
             if self._live(require_auth=track_command_write) is not link:
                 raise BedNotConnectedError
+            if before_write is not None:
+                before_write()
 
         previous_private = self._private_write
         self._private_write = private
@@ -920,13 +923,13 @@ class StagehandsController(BedController):
         explicit: bool,
         gen: int,
         record_brightness: bool = False,
-    ) -> None:
+    ) -> bool:
         """Apply one delivered compact LED frame to ``link.channel_state``."""
         if self._link is not link or link.status_generation != gen:
-            return
+            return False
         payload = frame[4:] if link.v2 else frame
         if len(payload) != 3:
-            return
+            return False
         opcode, ch_byte, value = payload[0], payload[1], payload[2]
         channels = (
             self.model.restore_channels
@@ -946,7 +949,8 @@ class StagehandsController(BedController):
                 else:
                     br = prior[1] if prior is not None else 100
                     link.channel_state[ch] = (True, br)
-        elif opcode == 0x02:
+            return True
+        if opcode == 0x02:
             level = value
             for ch in channels:
                 prior = link.channel_state.get(ch)
@@ -958,6 +962,8 @@ class StagehandsController(BedController):
                     link.channel_state[ch] = (is_on, level)
                     if record_brightness:
                         self._session.brightness_before_off[ch] = level
+            return True
+        return False
 
     def _led_updates_for(
         self, link: _Link, affected_channels: tuple[LightChannel, ...]
@@ -1017,16 +1023,41 @@ class StagehandsController(BedController):
             keys.extend((HEAD_LIGHT_ON, HEAD_LIGHT_BRIGHTNESS))
         return keys
 
-    def _sent_led_state(
+    async def _write_led_frames(
         self,
         link: _Link,
-        gen: int,
+        led_char: BleakGATTCharacteristic,
+        frames: tuple[bytes, ...],
+        *,
         affected_channels: tuple[LightChannel, ...],
-    ) -> AbstractContextManager[None]:
-        """Publish LED updates resolved against current position when delivery settles."""
+        explicit: bool,
+        record_brightness: bool = False,
+    ) -> None:
+        """Write compact LED frames, scoping status-generation checks to each frame."""
+        last_applied_gen: int | None = None
+        frame_gen = link.status_generation
+
+        def capture_gen() -> None:
+            nonlocal frame_gen
+            frame_gen = link.status_generation
+
+        def apply_frame(frame: bytes) -> None:
+            nonlocal last_applied_gen
+            if self._apply_led_frame(
+                link,
+                frame,
+                explicit=explicit,
+                gen=frame_gen,
+                record_brightness=record_brightness,
+            ):
+                last_applied_gen = frame_gen
 
         def show(delivery: Delivery) -> None:
-            if self._link is not link or link.status_generation != gen:
+            if (
+                self._link is not link
+                or last_applied_gen is None
+                or link.status_generation != last_applied_gen
+            ):
                 return
             if delivery is Delivery.SENT:
                 updates = self._led_updates_for(link, affected_channels)
@@ -1039,7 +1070,15 @@ class StagehandsController(BedController):
                         *(StateUpdate(key, None) for key in keys)
                     )
 
-        return delivered(show)
+        with delivered(show):
+            for frame in frames:
+                await self._write_to(
+                    link,
+                    led_char,
+                    frame,
+                    before_write=capture_gen,
+                    on_write=lambda f=frame: apply_frame(f),
+                )
 
     async def _send_all_lights_power(self, is_on: bool) -> None:
         """All-lights power and ``NONE``-firmware brightness restore (``A0.U``)."""
@@ -1059,18 +1098,13 @@ class StagehandsController(BedController):
             brightness_before_off=saved_levels,
             v2=link.v2,
         )
-        gen = link.status_generation
-
-        with self._sent_led_state(link, gen, self.model.restore_channels):
-            for frame in frames:
-                await self._write_to(
-                    link,
-                    led_char,
-                    frame,
-                    on_write=lambda f=frame: self._apply_led_frame(
-                        link, f, explicit=explicit, gen=gen
-                    ),
-                )
+        await self._write_led_frames(
+            link,
+            led_char,
+            frames,
+            affected_channels=self.model.restore_channels,
+            explicit=explicit,
+        )
 
     async def lights_on(self) -> None:
         await self._send_all_lights_power(True)
@@ -1123,18 +1157,14 @@ class StagehandsController(BedController):
             explicit_on_off=explicit,
             v2=link.v2,
         )
-        gen = link.status_generation
-
-        with self._sent_led_state(link, gen, self.model.restore_channels):
-            for frame in frames:
-                await self._write_to(
-                    link,
-                    led_char,
-                    frame,
-                    on_write=lambda f=frame: self._apply_led_frame(
-                        link, f, explicit=explicit, gen=gen, record_brightness=True
-                    ),
-                )
+        await self._write_led_frames(
+            link,
+            led_char,
+            frames,
+            affected_channels=self.model.restore_channels,
+            explicit=explicit,
+            record_brightness=True,
+        )
 
     def _resolve_role_targets(self, link: _Link, role: str) -> tuple[LightChannel, ...]:
         if role == "main":
@@ -1152,18 +1182,13 @@ class StagehandsController(BedController):
         explicit = link.encoding.supports_explicit_on_off
         targets = self._resolve_role_targets(link, role)
         frames = tuple(codec.led_power(ch, is_on, v2=link.v2) for ch in targets)
-        gen = link.status_generation
-
-        with self._sent_led_state(link, gen, targets):
-            for frame in frames:
-                await self._write_to(
-                    link,
-                    led_char,
-                    frame,
-                    on_write=lambda f=frame: self._apply_led_frame(
-                        link, f, explicit=explicit, gen=gen
-                    ),
-                )
+        await self._write_led_frames(
+            link,
+            led_char,
+            frames,
+            affected_channels=targets,
+            explicit=explicit,
+        )
 
     async def set_channel_brightness(self, role: str, pct: int) -> None:
         """Individual channel brightness (``r5/Y2 -> r5/X2``)."""
@@ -1180,18 +1205,14 @@ class StagehandsController(BedController):
             explicit_on_off=explicit,
             v2=link.v2,
         )
-        gen = link.status_generation
-
-        with self._sent_led_state(link, gen, targets):
-            for frame in frames:
-                await self._write_to(
-                    link,
-                    led_char,
-                    frame,
-                    on_write=lambda f=frame: self._apply_led_frame(
-                        link, f, explicit=explicit, gen=gen, record_brightness=True
-                    ),
-                )
+        await self._write_led_frames(
+            link,
+            led_char,
+            frames,
+            affected_channels=targets,
+            explicit=explicit,
+            record_brightness=True,
+        )
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
         """Set custom mood RGB color (``A0.W``: ``04 02 R G B``)."""

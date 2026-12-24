@@ -459,7 +459,9 @@ def test_detection_traits_and_setup_profile() -> None:
     assert res_custom.confidence == 1.0
     assert res_custom.variant is None
 
-    # Service-based bed named like Wally keeps its service detection and offers Stagehands as candidate.
+    # Service-based bed named like Wally keeps its confident service detection and offers Stagehands as an explicit hint.
+    from custom_components.adjustable_bed.config_flow import _confident_auto_detect
+
     res_linak_named_wally = detect_bed_type_detailed(
         _service_info(name="Wally's bed", service_uuids=[LINAK_CONTROL_SERVICE_UUID])
     )
@@ -467,6 +469,7 @@ def test_detection_traits_and_setup_profile() -> None:
     assert res_linak_named_wally.confidence == 1.0
     assert res_linak_named_wally.variant is None
     assert BED_TYPE_STAGEHANDS in (res_linak_named_wally.ambiguous_types or ())
+    assert _confident_auto_detect(res_linak_named_wally) == BED_TYPE_LINAK
 
     # Stagehands is listed as a product-question app in setup.
     assert BED_TYPE_STAGEHANDS in PRODUCT_QUESTION_BED_TYPES
@@ -2889,3 +2892,59 @@ async def test_diagnostic_runner_skips_stagehands_reads_in_both_modes(
     linak_dev_info = await linak_runner._read_device_information()
     assert wire.DIS_SERIAL in read_uuids
     assert linak_dev_info["serial_number"] == "LINAK-123"
+
+
+async def test_status_notification_between_led_frames_still_applies_later_frame() -> None:
+    """An LED status notification after frame 1 must not block frame 2 from updating cache/state."""
+    # Mid-travel Ceily: DIRECT (60%) and CEILING (80%) start ON; MOOD and HEAD OFF.
+    led_initial = bytes([0, 40, 0, 1, 60, 1, 2, 80, 1, 3, 50, 0, 0])
+    dev_mid = bytes([0x01, 0x01, 0x01, 0x03, wire.MotionCode.OPENING, 0x00, 50])
+    client = _make_p2_client(led_status=led_initial, device_status=dev_mid)
+    coord, states, positions, _tr = _make_coordinator(client, variant=app.MODEL_CEILY)
+    ctrl = StagehandsController(coord, app.CEILY)
+    await _connect(ctrl, client, positions)
+    client.writes.clear()
+
+    # Bed pushes LED status after frame 1 (DIRECT off) showing DIRECT=OFF, CEILING=ON 80%.
+    led_after_first = bytes([0, 40, 0, 1, 60, 0, 2, 80, 1, 3, 50, 0, 0])
+    orig_write = client.write_gatt_char
+    write_idx = 0
+
+    async def notify_after_first_frame(
+        char: _FakeChar | str, data: bytes, response: bool = False
+    ) -> None:
+        nonlocal write_idx
+        await orig_write(char, data, response)
+        write_idx += 1
+        if write_idx == 1:
+            client.push_notify(wire.LED_STATUS, led_after_first)
+
+    client.write_gatt_char = notify_after_first_frame  # type: ignore[method-assign]
+    await ctrl.set_channel_power("main", False)
+
+    assert len(client.writes) == 2
+    assert ctrl._link is not None
+    assert ctrl._link.channel_state[wire.LightChannel.DIRECT] == (False, 60)
+    assert ctrl._link.channel_state[wire.LightChannel.CEILING] == (False, 80)
+    assert states[MAIN_LIGHT_ON] is False
+    assert states[UNDER_BED_LIGHTS_ON] is False
+    assert states[LIGHT_LEVEL] == 0
+
+    # A notification arriving DURING frame 2's write still supersedes frame 2's optimistic state.
+    led_during_second = bytes([0, 40, 0, 1, 60, 1, 2, 75, 1, 3, 50, 0, 0])
+    write_idx = 0
+
+    async def notify_during_second_frame(
+        char: _FakeChar | str, data: bytes, response: bool = False
+    ) -> None:
+        nonlocal write_idx
+        write_idx += 1
+        if write_idx == 2:
+            client.push_notify(wire.LED_STATUS, led_during_second)
+        await orig_write(char, data, response)
+
+    client.write_gatt_char = notify_during_second_frame  # type: ignore[method-assign]
+    await ctrl.set_channel_power("main", True)
+    assert ctrl._link.channel_state[wire.LightChannel.CEILING] == (True, 75)
+    assert states[UNDER_BED_LIGHTS_ON] is True
+    assert states[LIGHT_LEVEL] == 68
