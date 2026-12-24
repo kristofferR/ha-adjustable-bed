@@ -1692,6 +1692,86 @@ async def test_pairing_mode_prewatcher_and_parsed_ambiguity_requires_confirmatio
             assert ctrl_s3_fb.protocol_diagnostics["pairing_mode"] == "locked"
         finally:
             unwatch_s3_fb()
+
+        # Restored MGMT PAIRING_ACTIVE snapshot + Bleak fallback LOCKED on the weaker local
+        # HaScanner while a stronger connectable proxy owns BOTH HA merged caches with older
+        # PAIRING_ACTIVE: order is unknown, so startup requires fresh packet-level confirmation
+        # (failing safe to LOCKED without it, and bonding once a fresh raw PAIRING_ACTIVE arrives).
+        addr_s3_proxy_own = "AA:BB:CC:DD:EE:53"
+        proxy_s3._async_on_raw_advertisement(
+            addr_s3_proxy_own,
+            -45,
+            bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]),
+            {},
+            t0 - 20.0,
+        )
+        host_s3._async_on_raw_advertisement(
+            addr_s3_proxy_own,
+            -85,
+            bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]),
+            {},
+            t0 - 10.0,
+        )
+        fb_own_dev = BLEDevice(addr_s3_proxy_own, "Ceily-ProxyOwn", {"source": "hci0"})
+        fb_own_adv = AdvertisementData(
+            local_name="Ceily-ProxyOwn",
+            manufacturer_data={wire.MANUFACTURER_ID: b"\x00"},
+            service_data={},
+            service_uuids=[wire.LED_SERVICE],
+            rssi=-85,
+            tx_power=None,
+            platform_data=(),
+        )
+        host_s3.scanner = SimpleNamespace(  # type: ignore[assignment]
+            discovered_devices_and_advertisement_data={
+                addr_s3_proxy_own: (fb_own_dev, fb_own_adv)
+            }
+        )
+        host_s3._async_detection_callback(fb_own_dev, fb_own_adv)
+        # Confirm stronger proxy owns both HA merged caches with PAIRING_ACTIVE.
+        merged_own_conn = bluetooth.async_last_service_info(hass, addr_s3_proxy_own, connectable=True)
+        merged_own_all = bluetooth.async_last_service_info(hass, addr_s3_proxy_own, connectable=False)
+        assert merged_own_conn is not None and merged_own_conn.source == "p-s3"
+        assert merged_own_all is not None and merged_own_all.source == "p-s3"
+
+        unwatch_s3_own = _watch_address(addr_s3_proxy_own)
+        try:
+            # Without fresh packet-level confirmation, Bleak/MGMT disagreement fails safe to LOCKED.
+            client_own_no = _make_p2_client()
+            coord_own_no, _st, pos_own_no, _tr = _make_coordinator(
+                client_own_no, variant=app.MODEL_CEILY, address=addr_s3_proxy_own, hass=hass
+            )
+            await stagehands_pairing.async_confirm_pairing_mode(hass, coord_own_no)  # type: ignore[arg-type]
+            ctrl_own_no = StagehandsController(coord_own_no, app.CEILY)
+            session_own_no = await _connect(ctrl_own_no, client_own_no, pos_own_no)
+            session_own_no.async_require_native_bond.assert_not_awaited()
+            assert ctrl_own_no.protocol_diagnostics["pairing_mode"] == "locked"
+
+            # Once a fresh raw PAIRING_ACTIVE packet arrives during confirmation, bonding succeeds.
+            client_own_yes = _make_p2_client()
+            coord_own_yes, _st, pos_own_yes, _tr = _make_coordinator(
+                client_own_yes, variant=app.MODEL_CEILY, address=addr_s3_proxy_own, hass=hass
+            )
+
+            async def _emit_fresh_raw_active() -> None:
+                await asyncio.sleep(0.01)
+                host_s3._async_on_raw_advertisement(
+                    addr_s3_proxy_own,
+                    -85,
+                    bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]),
+                    {},
+                    advertisement_time_marker(),
+                )
+
+            confirm_own = asyncio.create_task(_emit_fresh_raw_active())
+            await stagehands_pairing.async_confirm_pairing_mode(hass, coord_own_yes)  # type: ignore[arg-type]
+            await confirm_own
+            ctrl_own_yes = StagehandsController(coord_own_yes, app.CEILY)
+            session_own_yes = await _connect(ctrl_own_yes, client_own_yes, pos_own_yes)
+            session_own_yes.async_require_native_bond.assert_awaited_once()
+            assert ctrl_own_yes.protocol_diagnostics["pairing_mode"] == "pairing_active"
+        finally:
+            unwatch_s3_own()
     finally:
         if unwatch_s3_bluez is not None:
             unwatch_s3_bluez()

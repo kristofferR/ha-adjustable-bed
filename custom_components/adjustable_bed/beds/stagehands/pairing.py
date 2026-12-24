@@ -58,6 +58,9 @@ class _SourceObservation:
     # Local monotonic timestamp when this observation was recorded. Fallback
     # TTL anchor ONLY for untimed recency; never proves fresh PAIRING_ACTIVE.
     recorded_at: float
+    # True when exact_seen_at came from a live advertisement callback rather
+    # than a pre-watcher cache/snapshot seed.
+    live_exact: bool = False
     # True once this source reported RSSI_INVALIDATED. Kept in history so a
     # carried-forward parsed packet cannot later masquerade as a first sighting.
     invalidated: bool = False
@@ -109,6 +112,8 @@ class PairingTracker:
         )
         if obs is None:
             return
+        if obs.live_exact:
+            self.by_source.pop(_bleak_conflict_key(source), None)
         mode = codec.parse_pairing_mode(obs.payload)
         if self.resolved_mode is not None and mode is not self.resolved_mode and (
             (
@@ -178,6 +183,10 @@ _PAIRING_TRACKERS: DomainKey[dict[str, PairingTracker]] = DomainKey("stagehands_
 def _source_key(source: Any) -> str:
     text = str(source or "")
     return text or "__anonymous__"
+
+
+def _bleak_conflict_key(source: str) -> str:
+    return f"\x00bleak:{source}"
 
 
 def _coerce_timestamp(raw: Any) -> float | None:
@@ -390,6 +399,7 @@ def _record_observation(
                 exact_seen_at=seen_at,
                 last_seen_at=new_last,
                 recorded_at=now,
+                live_exact=live or (prev is not None and prev.live_exact and prev.payload == raw_payload),
                 invalidated=False,
             )
             by_source[source] = obs
@@ -410,6 +420,7 @@ def _record_observation(
                 exact_seen_at=seen_at,
                 last_seen_at=seen_at,
                 recorded_at=now,
+                live_exact=seen_at is not None,
                 invalidated=False,
             )
             by_source[source] = obs
@@ -428,6 +439,7 @@ def _record_observation(
             exact_seen_at=prev.exact_seen_at,
             last_seen_at=new_last,
             recorded_at=prev.recorded_at,
+            live_exact=prev.live_exact,
             invalidated=False,
         )
         by_source[source] = obs
@@ -458,6 +470,7 @@ def _record_observation(
             exact_seen_at=prev.exact_seen_at,
             last_seen_at=new_last,
             recorded_at=prev.recorded_at,
+            live_exact=prev.live_exact,
             invalidated=False,
         )
         by_source[source] = obs
@@ -482,6 +495,37 @@ def _record_observation(
         by_source[source] = obs
         return obs
     return prev
+
+
+def _record_bleak_disagreement(
+    by_source: dict[str, _SourceObservation],
+    *,
+    source: str,
+    sighting_adv: Any,
+    connectable: bool,
+    now: float,
+) -> bool:
+    """Record a disagreeing per-scanner Bleak cache entry separately from a pre-watcher snapshot."""
+    if sighting_adv is None or _is_invalidated_rssi(getattr(sighting_adv, "rssi", None)):
+        return False
+    mfg_data = getattr(sighting_adv, "manufacturer_data", None)
+    if not isinstance(mfg_data, Mapping) or codec.MANUFACTURER_ID not in mfg_data:
+        return False
+    bleak_payload = bytes(mfg_data[codec.MANUFACTURER_ID])
+    existing = by_source.get(source)
+    if existing is None or existing.live_exact or existing.payload == bleak_payload:
+        return False
+    _record_observation(
+        by_source,
+        source=_bleak_conflict_key(source),
+        raw=None,
+        mfg_data=mfg_data,
+        seen_at=None,
+        connectable=connectable,
+        live=False,
+        now=now,
+    )
+    return True
 
 
 def _collect_cache_observations(
@@ -530,7 +574,23 @@ def _collect_cache_observations(
         for sighting in sightings:
             scanner = getattr(sighting, "scanner", None)
             source = _source_key(getattr(scanner, "source", None))
+            sighting_adv = getattr(sighting, "advertisement", None)
+            connectable = bool(getattr(scanner, "connectable", False))
             if source in snapshot_timestamps:
+                # If a pre-watcher MGMT snapshot disagrees with the same
+                # adapter's per-scanner Bleak cache (order unknown, e.g.
+                # restored MGMT snapshot followed by Bleak fallback while a
+                # stronger proxy owns HA's merged caches), record the Bleak
+                # disagreement separately so confirmation is required before
+                # bonding. Never demote an already live-verified observation.
+                if _record_bleak_disagreement(
+                    by_source,
+                    source=source,
+                    sighting_adv=sighting_adv,
+                    connectable=connectable,
+                    now=now,
+                ):
+                    saw_live_info = True
                 continue
             ble_dev = getattr(sighting, "ble_device", None)
             ble_addr = getattr(ble_dev, "address", None)
@@ -547,22 +607,28 @@ def _collect_cache_observations(
                     raw=raw_bytes,
                     mfg_data=getattr(adv, "manufacturer_data", None) if adv is not None else None,
                     seen_at=seen_at,
-                    connectable=bool(getattr(scanner, "connectable", False)),
+                    connectable=connectable,
                     live=False,
                     now=now,
                 )
+                _record_bleak_disagreement(
+                    by_source,
+                    source=source,
+                    sighting_adv=sighting_adv,
+                    connectable=connectable,
+                    now=now,
+                )
                 continue
-            adv = getattr(sighting, "advertisement", None)
-            if adv is None or _is_invalidated_rssi(getattr(adv, "rssi", None)):
+            if sighting_adv is None or _is_invalidated_rssi(getattr(sighting_adv, "rssi", None)):
                 continue
             saw_live_info = True
             _record_observation(
                 by_source,
                 source=source,
                 raw=None,
-                mfg_data=getattr(adv, "manufacturer_data", None),
+                mfg_data=getattr(sighting_adv, "manufacturer_data", None),
                 seen_at=_scanner_fallback_timestamp(scanner, address, ble_addr),
-                connectable=bool(getattr(scanner, "connectable", False)),
+                connectable=connectable,
                 live=False,
                 now=now,
             )
