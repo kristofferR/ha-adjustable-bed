@@ -1352,6 +1352,27 @@ class BLEDiagnosticRunner:
             return True
         return uuid in adaptiq.PRIVATE and (uuid != adaptiq.SERIAL or self._adaptiq_capture)
 
+    def _snapshot_with_services(self, snapshot: Any, extra_uuids: Iterable[str]) -> Any:
+        """Clone an advertisement snapshot with connected GATT service UUIDs merged in."""
+        snapshot_uuids = [
+            str(uuid).lower() for uuid in (getattr(snapshot, "service_uuids", ()) or ())
+        ]
+        merged_uuids = list(
+            dict.fromkeys([*snapshot_uuids, *(str(uuid).lower() for uuid in extra_uuids)])
+        )
+        return SimpleNamespace(
+            name=getattr(snapshot, "name", None),
+            address=getattr(snapshot, "address", self.address),
+            rssi=getattr(snapshot, "rssi", -127),
+            manufacturer_data=getattr(snapshot, "manufacturer_data", None) or {},
+            service_data=getattr(snapshot, "service_data", None) or {},
+            service_uuids=merged_uuids,
+            source=getattr(snapshot, "source", ""),
+            device=getattr(snapshot, "device", None),
+            advertisement=getattr(snapshot, "advertisement", None),
+            raw=getattr(snapshot, "raw", None),
+        )
+
     def _is_stagehands_capture(self) -> bool:
         """Return True when capturing a configured or GATT/advertised Stagehands unit."""
         if self.coordinator is not None and self.coordinator.bed_type == BED_TYPE_STAGEHANDS:
@@ -1361,30 +1382,21 @@ class BLEDiagnosticRunner:
             live_service_uuids = tuple(service.uuid.lower() for service in services)
             if any(uuid in STAGEHANDS_UNIQUE_SERVICES for uuid in live_service_uuids):
                 return True
+        if any(
+            str(uuid).lower() in STAGEHANDS_UNIQUE_SERVICES
+            for snapshot, _ in self._advertisement_snapshots
+            for uuid in (getattr(snapshot, "service_uuids", ()) or ())
+        ):
+            return True
         if self.coordinator is not None and self.coordinator.bed_type != BED_TYPE_DIAGNOSTIC:
             return False
         for snapshot, _ in self._advertisement_snapshots:
-            snapshot_uuids = tuple(
-                str(uuid).lower() for uuid in (getattr(snapshot, "service_uuids", ()) or ())
+            candidate = (
+                self._snapshot_with_services(snapshot, live_service_uuids)
+                if live_service_uuids
+                else snapshot
             )
-            if any(uuid in STAGEHANDS_UNIQUE_SERVICES for uuid in snapshot_uuids):
-                return True
-            if live_service_uuids:
-                candidate: Any = SimpleNamespace(
-                    name=getattr(snapshot, "name", None),
-                    address=getattr(snapshot, "address", self.address),
-                    rssi=getattr(snapshot, "rssi", -127),
-                    manufacturer_data=getattr(snapshot, "manufacturer_data", None) or {},
-                    service_data=getattr(snapshot, "service_data", None) or {},
-                    service_uuids=list(dict.fromkeys([*snapshot_uuids, *live_service_uuids])),
-                    source=getattr(snapshot, "source", ""),
-                    device=getattr(snapshot, "device", None),
-                    advertisement=getattr(snapshot, "advertisement", None),
-                    raw=getattr(snapshot, "raw", None),
-                )
-                if detect_bed_type_detailed(candidate).bed_type == BED_TYPE_STAGEHANDS:
-                    return True
-            elif detect_bed_type_detailed(snapshot).bed_type == BED_TYPE_STAGEHANDS:
+            if detect_bed_type_detailed(candidate).bed_type == BED_TYPE_STAGEHANDS:
                 return True
         return False
 
@@ -1699,6 +1711,18 @@ class BLEDiagnosticRunner:
             }
 
         detection = detect_bed_type_detailed(service_info)
+        if (
+            detection.bed_type == BED_TYPE_STAGEHANDS
+            and "service:stagehands" not in detection.signals
+            and gatt_services
+        ):
+            gatt_uuids = tuple(service.uuid.lower() for service in gatt_services)
+            if not any(uuid in STAGEHANDS_UNIQUE_SERVICES for uuid in gatt_uuids):
+                merged_detection = detect_bed_type_detailed(
+                    self._snapshot_with_services(service_info, gatt_uuids)
+                )
+                if merged_detection.bed_type not in (None, BED_TYPE_STAGEHANDS):
+                    detection = merged_detection
         return {
             "bed_type": detection.bed_type,
             "confidence": detection.confidence,

@@ -2923,20 +2923,52 @@ async def test_diagnostic_runner_skips_stagehands_reads_in_both_modes(
     assert legacy_dev_info["firmware_revision"] == "1.0.7"
 
     # 4. Non-Stagehands address-only capture (even named like Wally advertising only its name,
-    # with Linak control service present in the connected GATT table) still reads DIS serial.
+    # with Linak control service present in the connected GATT table) still reads DIS serial
+    # and reports Linak (not Stagehands) in the support bundle detection section.
     read_uuids.clear()
     linak_client = _make_diag_client(stagehands=False)
     linak_runner = BLEDiagnosticRunner(
         hass, "AA:BB:CC:DD:EE:03", capture_duration=0, coordinator=None
     )
     linak_runner._client = linak_client  # type: ignore[assignment]
-    linak_runner._advertisement_snapshots = [
-        (_service_info(name="Wally's bed", service_uuids=[]), True)
-    ]
-    await linak_runner._enumerate_services()
+    linak_snapshot = _service_info(name="Wally's bed", service_uuids=[])
+    linak_runner._advertisement_snapshots = [(linak_snapshot, True)]
+    linak_services = await linak_runner._enumerate_services()
     linak_dev_info = await linak_runner._read_device_information()
     assert wire.DIS_SERIAL in read_uuids
     assert linak_dev_info["serial_number"] == "LINAK-123"
+    linak_detection = linak_runner._build_detection_section(
+        linak_snapshot, linak_services, linak_dev_info
+    )
+    assert linak_detection["bed_type"] == BED_TYPE_LINAK
+    linak_report: dict[str, Any] = {
+        "detection": linak_detection,
+        "integration": {},
+        "device_information": dict(linak_dev_info),
+        "gatt_services": [svc.to_dict() for svc in linak_services],
+        "notifications": [],
+        "notification_summary": {"by_characteristic": {}},
+    }
+    redact_stagehands_secrets(linak_report)
+    assert linak_report["device_information"]["serial_number"] == "LINAK-123"
+
+    # 5. Misconfigured non-Stagehands coordinator whose advertisement carries a unique Stagehands
+    # service still skips DIS serial even if the connected GATT table omits that service.
+    read_uuids.clear()
+    mis_client = _make_diag_client(stagehands=False)
+    mis_coord, _mst, _mpos, _mtr = _make_coordinator(mis_client, variant=app.MODEL_CEILY, hass=hass)
+    mis_coord.bed_type = BED_TYPE_LINAK
+    mis_runner = BLEDiagnosticRunner(
+        hass, "AA:BB:CC:DD:EE:05", capture_duration=0, coordinator=mis_coord  # type: ignore[arg-type]
+    )
+    mis_runner._client = mis_client  # type: ignore[assignment]
+    mis_runner._advertisement_snapshots = [
+        (_service_info(name="CustomUnit", service_uuids=[wire.LED_SERVICE]), True)
+    ]
+    await mis_runner._enumerate_services()
+    mis_dev_info = await mis_runner._read_device_information()
+    assert wire.DIS_SERIAL not in read_uuids
+    assert mis_dev_info["serial_number"] == REDACTED
 
 
 async def test_status_notification_between_led_frames_still_applies_later_frame() -> None:
