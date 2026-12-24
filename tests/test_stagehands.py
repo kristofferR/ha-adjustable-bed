@@ -2881,13 +2881,57 @@ async def test_diagnostic_runner_skips_stagehands_reads_in_both_modes(
     assert addr_dev_info["serial_number"] == REDACTED
     assert addr_dev_info["firmware_revision"] == "v2.1.0"
 
-    # 3. Non-Stagehands address-only capture still reads DIS serial normally.
+    # 3. Legacy P1 Stagehands unit detected by name (no 128-bit Stagehands GATT services) still skips DIS serial.
+    read_uuids.clear()
+    legacy_services = _FakeServices(
+        [
+            _FakeService(wire.MOTOR_V1_SERVICE, [_FakeChar(wire.MOTOR_V1_WRITE, ["write"], 1)], handle=1),
+            _FakeService(
+                wire.DIS_SERVICE,
+                [
+                    _FakeChar(wire.DIS_SERIAL, ["read"], 2),
+                    _FakeChar(wire.DIS_FW_REV, ["read"], 3),
+                ],
+                handle=2,
+            ),
+        ]
+    )
+    legacy_client = _FakeClient(
+        services=legacy_services,
+        reads={wire.DIS_SERIAL: b"WALLY-LEGACY-7", wire.DIS_FW_REV: b"1.0.7"},
+    )
+    orig_legacy_read = legacy_client.read_gatt_char
+
+    async def track_legacy_read(char: _FakeChar | str) -> bytes:
+        uuid = char.uuid.lower() if isinstance(char, _FakeChar) else char.lower()
+        read_uuids.append(uuid)
+        return await orig_legacy_read(char)
+
+    legacy_client.read_gatt_char = track_legacy_read  # type: ignore[method-assign]
+    legacy_runner = BLEDiagnosticRunner(
+        hass, "AA:BB:CC:DD:EE:04", capture_duration=0, coordinator=None
+    )
+    legacy_runner._client = legacy_client  # type: ignore[assignment]
+    legacy_runner._advertisement_snapshots = [
+        (_service_info(name="Wally-Living", service_uuids=[wire.MOTOR_V1_SERVICE]), True)
+    ]
+    await legacy_runner._enumerate_services()
+    legacy_dev_info = await legacy_runner._read_device_information()
+    assert wire.DIS_FW_REV in read_uuids
+    assert wire.DIS_SERIAL not in read_uuids
+    assert legacy_dev_info["serial_number"] == REDACTED
+    assert legacy_dev_info["firmware_revision"] == "1.0.7"
+
+    # 4. Non-Stagehands address-only capture (even named like Wally with Linak service) still reads DIS serial.
     read_uuids.clear()
     linak_client = _make_diag_client(stagehands=False)
     linak_runner = BLEDiagnosticRunner(
         hass, "AA:BB:CC:DD:EE:03", capture_duration=0, coordinator=None
     )
     linak_runner._client = linak_client  # type: ignore[assignment]
+    linak_runner._advertisement_snapshots = [
+        (_service_info(name="Wally's bed", service_uuids=[LINAK_CONTROL_SERVICE_UUID]), True)
+    ]
     await linak_runner._enumerate_services()
     linak_dev_info = await linak_runner._read_device_information()
     assert wire.DIS_SERIAL in read_uuids
@@ -2930,8 +2974,9 @@ async def test_status_notification_between_led_frames_still_applies_later_frame(
     assert states[UNDER_BED_LIGHTS_ON] is False
     assert states[LIGHT_LEVEL] == 0
 
-    # A notification arriving DURING frame 2's write still supersedes frame 2's optimistic state.
-    led_during_second = bytes([0, 40, 0, 1, 60, 1, 2, 75, 1, 3, 50, 0, 0])
+    # A notification arriving DURING frame 2's write still supersedes frame 2's optimistic state
+    # (notification reports Ceiling OFF at 75% while frame 2 is trying to turn Ceiling ON).
+    led_during_second = bytes([0, 40, 0, 1, 60, 1, 2, 75, 0, 3, 50, 0, 0])
     write_idx = 0
 
     async def notify_during_second_frame(
@@ -2945,6 +2990,6 @@ async def test_status_notification_between_led_frames_still_applies_later_frame(
 
     client.write_gatt_char = notify_during_second_frame  # type: ignore[method-assign]
     await ctrl.set_channel_power("main", True)
-    assert ctrl._link.channel_state[wire.LightChannel.CEILING] == (True, 75)
+    assert ctrl._link.channel_state[wire.LightChannel.CEILING] == (False, 75)
     assert states[UNDER_BED_LIGHTS_ON] is True
-    assert states[LIGHT_LEVEL] == 68
+    assert states[LIGHT_LEVEL] == 60

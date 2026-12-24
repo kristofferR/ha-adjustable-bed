@@ -1360,9 +1360,12 @@ class BLEDiagnosticRunner:
         ):
             return True
         return any(
-            str(uuid).lower() in STAGEHANDS_UNIQUE_SERVICES
+            detect_bed_type_detailed(snapshot).bed_type == BED_TYPE_STAGEHANDS
+            or any(
+                str(uuid).lower() in STAGEHANDS_UNIQUE_SERVICES
+                for uuid in getattr(snapshot, "service_uuids", ()) or ()
+            )
             for snapshot, _ in self._advertisement_snapshots
-            for uuid in getattr(snapshot, "service_uuids", ()) or ()
         )
 
     def _stagehands_excluded_read(self, uuid: str) -> bool:
