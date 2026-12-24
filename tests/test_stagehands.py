@@ -2922,7 +2922,8 @@ async def test_diagnostic_runner_skips_stagehands_reads_in_both_modes(
     assert legacy_dev_info["serial_number"] == REDACTED
     assert legacy_dev_info["firmware_revision"] == "1.0.7"
 
-    # 4. Non-Stagehands address-only capture (even named like Wally with Linak service) still reads DIS serial.
+    # 4. Non-Stagehands address-only capture (even named like Wally advertising only its name,
+    # with Linak control service present in the connected GATT table) still reads DIS serial.
     read_uuids.clear()
     linak_client = _make_diag_client(stagehands=False)
     linak_runner = BLEDiagnosticRunner(
@@ -2930,7 +2931,7 @@ async def test_diagnostic_runner_skips_stagehands_reads_in_both_modes(
     )
     linak_runner._client = linak_client  # type: ignore[assignment]
     linak_runner._advertisement_snapshots = [
-        (_service_info(name="Wally's bed", service_uuids=[LINAK_CONTROL_SERVICE_UUID]), True)
+        (_service_info(name="Wally's bed", service_uuids=[]), True)
     ]
     await linak_runner._enumerate_services()
     linak_dev_info = await linak_runner._read_device_information()

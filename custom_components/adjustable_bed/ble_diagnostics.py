@@ -12,6 +12,7 @@ from collections import deque
 from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient
@@ -1355,18 +1356,37 @@ class BLEDiagnosticRunner:
         """Return True when capturing a configured or GATT/advertised Stagehands unit."""
         if self.coordinator is not None and self.coordinator.bed_type == BED_TYPE_STAGEHANDS:
             return True
-        if (services := self._safe_services()) is not None and any(
-            service.uuid.lower() in STAGEHANDS_UNIQUE_SERVICES for service in services
-        ):
-            return True
-        return any(
-            detect_bed_type_detailed(snapshot).bed_type == BED_TYPE_STAGEHANDS
-            or any(
-                str(uuid).lower() in STAGEHANDS_UNIQUE_SERVICES
-                for uuid in getattr(snapshot, "service_uuids", ()) or ()
+        live_service_uuids: tuple[str, ...] = ()
+        if (services := self._safe_services()) is not None:
+            live_service_uuids = tuple(service.uuid.lower() for service in services)
+            if any(uuid in STAGEHANDS_UNIQUE_SERVICES for uuid in live_service_uuids):
+                return True
+        if self.coordinator is not None and self.coordinator.bed_type != BED_TYPE_DIAGNOSTIC:
+            return False
+        for snapshot, _ in self._advertisement_snapshots:
+            snapshot_uuids = tuple(
+                str(uuid).lower() for uuid in (getattr(snapshot, "service_uuids", ()) or ())
             )
-            for snapshot, _ in self._advertisement_snapshots
-        )
+            if any(uuid in STAGEHANDS_UNIQUE_SERVICES for uuid in snapshot_uuids):
+                return True
+            if live_service_uuids:
+                candidate: Any = SimpleNamespace(
+                    name=getattr(snapshot, "name", None),
+                    address=getattr(snapshot, "address", self.address),
+                    rssi=getattr(snapshot, "rssi", -127),
+                    manufacturer_data=getattr(snapshot, "manufacturer_data", None) or {},
+                    service_data=getattr(snapshot, "service_data", None) or {},
+                    service_uuids=list(dict.fromkeys([*snapshot_uuids, *live_service_uuids])),
+                    source=getattr(snapshot, "source", ""),
+                    device=getattr(snapshot, "device", None),
+                    advertisement=getattr(snapshot, "advertisement", None),
+                    raw=getattr(snapshot, "raw", None),
+                )
+                if detect_bed_type_detailed(candidate).bed_type == BED_TYPE_STAGEHANDS:
+                    return True
+            elif detect_bed_type_detailed(snapshot).bed_type == BED_TYPE_STAGEHANDS:
+                return True
+        return False
 
     def _stagehands_excluded_read(self, uuid: str) -> bool:
         """Return True for Stagehands characteristics that diagnostics must never read."""
