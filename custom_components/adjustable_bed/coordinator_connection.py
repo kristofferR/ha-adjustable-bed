@@ -1715,6 +1715,11 @@ class CoordinatorConnectionMixin:
                 # the connect itself: that cleanup disconnects the address, so
                 # running it outside the lock would tear down a client another
                 # caller is holding under lock protection.
+                from .entry_hooks import entry_hooks
+
+                hooks = entry_hooks(self._bed_type)
+                if hooks.before_connect is not None:
+                    await hooks.before_connect(self.hass, self)
                 await connect_lock.acquire()
                 try:
                     # Best-effort BlueZ cleanup. Some failed attempts leave stale

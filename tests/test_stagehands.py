@@ -42,6 +42,7 @@ from custom_components.adjustable_bed.beds.stagehands.services import (
 from custom_components.adjustable_bed.beds.stagehands.services import (
     register_services as register_stagehands_services,
 )
+from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
 from custom_components.adjustable_bed.codec import stagehands as wire
 from custom_components.adjustable_bed.const import (
     BED_TYPE_LINAK,
@@ -397,14 +398,17 @@ def _service_info(
     service_uuids: list[str] | None = None,
     manufacturer_data: dict[int, bytes] | None = None,
     address: str = "AA:BB:CC:DD:EE:01",
-    time: float = 0.0,
+    time: float | None = None,
+    raw: bytes | None = None,
 ) -> Any:
     mfg = manufacturer_data or {}
+    seen_at = advertisement_time_marker() if time is None else time
     return SimpleNamespace(
         name=name,
         address=address,
         rssi=-55,
-        time=time,
+        time=seen_at,
+        raw=raw,
         manufacturer_data=mfg,
         service_data={},
         service_uuids=service_uuids or [],
@@ -1028,14 +1032,21 @@ async def test_pairing_active_requests_native_bond_before_subscriptions() -> Non
         normal_session.async_require_native_bond.assert_not_awaited()
 
     # Newer all-scanner PAIRING_ACTIVE beats an older connectable LOCKED cache entry.
+    now = advertisement_time_marker()
     newer_client = _make_p2_client()
     newer_coord, _st3, newer_pos, _tr3 = _make_coordinator(newer_client, variant=app.MODEL_CEILY)
     newer_ctrl = StagehandsController(newer_coord, app.CEILY)
     older_locked = _service_info(
-        name="Ceily-01", manufacturer_data={wire.MANUFACTURER_ID: b"\x00"}, time=10.0
+        name="Ceily-01",
+        manufacturer_data={wire.MANUFACTURER_ID: b"\x00"},
+        time=now - 30.0,
+        raw=bytes([0x04, 0xFF, 0xFF, 0xFF, 0x00]),
     )
     newer_pairing = _service_info(
-        name="Ceily-01", manufacturer_data={wire.MANUFACTURER_ID: b"\x01"}, time=25.0
+        name="Ceily-01",
+        manufacturer_data={wire.MANUFACTURER_ID: b"\x01"},
+        time=now - 15.0,
+        raw=bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]),
     )
     with patch.object(
         bluetooth,
@@ -1053,7 +1064,10 @@ async def test_pairing_active_requests_native_bond_before_subscriptions() -> Non
     locked_coord, _st4, locked_pos, _tr4 = _make_coordinator(locked_client, variant=app.MODEL_CEILY)
     locked_ctrl = StagehandsController(locked_coord, app.CEILY)
     newer_locked = _service_info(
-        name="Ceily-01", manufacturer_data={wire.MANUFACTURER_ID: b"\x00"}, time=35.0
+        name="Ceily-01",
+        manufacturer_data={wire.MANUFACTURER_ID: b"\x00"},
+        time=now - 5.0,
+        raw=bytes([0x04, 0xFF, 0xFF, 0xFF, 0x00]),
     )
     with patch.object(
         bluetooth,
@@ -1116,7 +1130,6 @@ async def test_proxy_bond_record_survives_startup_and_skips_same_proxy_repair(
         name="Ceily-Proxy",
         address=address,
         manufacturer_data={wire.MANUFACTURER_ID: b"\x01"},
-        time=50.0,
     )
 
     with (
@@ -1215,28 +1228,21 @@ async def test_pairing_mode_uses_newest_per_scanner_advertisement(
     remove_strong = manager.async_register_scanner(strong)
     remove_weak = manager.async_register_scanner(weak)
     try:
-        # Stronger scanner sees older LOCKED; weaker scanner sees newer PAIRING_ACTIVE.
-        strong._async_on_advertisement(
+        # Stronger scanner sees older raw LOCKED; weaker scanner sees newer raw PAIRING_ACTIVE.
+        now = advertisement_time_marker()
+        strong._async_on_raw_advertisement(
             address,
             -45,
-            "Ceily-01",
-            [wire.LED_SERVICE],
+            bytes([0x04, 0xFF, 0xFF, 0xFF, 0x00]),
             {},
-            {wire.MANUFACTURER_ID: b"\x00"},
-            None,
-            {},
-            10.0,
+            now - 30.0,
         )
-        weak._async_on_advertisement(
+        weak._async_on_raw_advertisement(
             address,
             -82,
-            "Ceily-01",
-            [wire.LED_SERVICE],
+            bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]),
             {},
-            {wire.MANUFACTURER_ID: b"\x01"},
-            None,
-            {},
-            25.0,
+            now - 15.0,
         )
         # Confirm HA's merged caches both still serve the stronger scanner's older LOCKED advert.
         merged_conn = bluetooth.async_last_service_info(hass, address, connectable=True)
@@ -1253,17 +1259,13 @@ async def test_pairing_mode_uses_newest_per_scanner_advertisement(
         session.async_require_native_bond.assert_awaited_once()
         assert ctrl.protocol_diagnostics["pairing_mode"] == "pairing_active"
 
-        # Once the stronger scanner hears a newer LOCKED advert, pairing is skipped again.
-        strong._async_on_advertisement(
+        # Once the stronger scanner hears a newer raw LOCKED advert, pairing is skipped again.
+        strong._async_on_raw_advertisement(
             address,
             -45,
-            "Ceily-01",
-            [wire.LED_SERVICE],
+            bytes([0x04, 0xFF, 0xFF, 0xFF, 0x00]),
             {},
-            {wire.MANUFACTURER_ID: b"\x00"},
-            None,
-            {},
-            40.0,
+            now - 5.0,
         )
         client2 = _make_p2_client()
         coord2, _st2, pos2, _tr2 = _make_coordinator(
@@ -1443,6 +1445,298 @@ async def test_pairing_mode_local_scanner_and_raw_carry_forward(
         remove_r1()
 
 
+async def test_pairing_mode_prewatcher_and_parsed_ambiguity_requires_confirmation(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ambiguous pre-watcher caches and parsed repeats expire stale data and require confirmation."""
+    from bleak.backends.device import BLEDevice
+    from bleak.backends.scanner import AdvertisementData
+    from habluetooth import (
+        BaseHaRemoteScanner,
+        BluetoothManager,
+        BluetoothScanningMode,
+        HaBluetoothConnector,
+        HaScanner,
+    )
+    from habluetooth.central_manager import CentralBluetoothManager
+    from homeassistant.components.bluetooth import api as bluetooth_api
+    from homeassistant.components.bluetooth.const import DATA_MANAGER
+
+    from custom_components.adjustable_bed.beds.stagehands import pairing as stagehands_pairing
+    from custom_components.adjustable_bed.entry_hooks import entry_hooks
+
+    assert entry_hooks(BED_TYPE_STAGEHANDS).before_connect is (
+        stagehands_pairing.async_confirm_pairing_mode
+    )
+    monkeypatch.setattr(stagehands_pairing, "PAIRING_CONFIRM_TIMEOUT_S", 0.05)
+
+    manager = BluetoothManager()
+    monkeypatch.setattr(CentralBluetoothManager, "manager", manager)
+    monkeypatch.setitem(hass.data, DATA_MANAGER, manager)
+    for api_name in (
+        "async_last_service_info",
+        "async_scanner_devices_by_address",
+        "async_register_advertisement_callback",
+    ):
+        monkeypatch.setattr(bluetooth, api_name, getattr(bluetooth_api, api_name))
+
+    def _watch_address(addr: str) -> Any:
+        unloads: list[Any] = []
+        fake_entry = SimpleNamespace(async_on_unload=unloads.append)
+        coord = SimpleNamespace(hass=hass, address=addr)
+        stagehands_pairing.watch_pairing_mode(hass, fake_entry, coord)  # type: ignore[arg-type]
+        return lambda: [cb() for cb in unloads]
+
+    # Case 1 (Pre-watcher S3): Weaker local HaScanner saw PAIRING_ACTIVE BEFORE watch_pairing_mode
+    # started while stronger proxy held older LOCKED. Pre-connect confirmation waits for a live
+    # confirming packet and bonds once confirmed.
+    addr_s3 = "AA:BB:CC:DD:EE:48"
+    host_s3 = HaScanner(BluetoothScanningMode.ACTIVE, "hci0", "hci0")
+    proxy_s3 = BaseHaRemoteScanner(
+        "p-s3", "p-s3", HaBluetoothConnector(Mock(), "p-s3", lambda: True), connectable=True
+    )
+    remove_host_s3 = manager.async_register_scanner(host_s3)
+    remove_proxy_s3 = manager.async_register_scanner(proxy_s3)
+    unwatch_s3 = None
+    try:
+        t0 = advertisement_time_marker()
+        proxy_s3._async_on_raw_advertisement(
+            addr_s3, -45, bytes([0x04, 0xFF, 0xFF, 0xFF, 0x00]), {}, t0 - 10.0
+        )
+        dev_s3 = BLEDevice(addr_s3, "Ceily-S3", {"source": "hci0"})
+        adv_s3 = AdvertisementData(
+            local_name="Ceily-S3",
+            manufacturer_data={wire.MANUFACTURER_ID: b"\x01"},
+            service_data={},
+            service_uuids=[wire.LED_SERVICE],
+            rssi=-85,
+            tx_power=None,
+            platform_data=(),
+        )
+        # Real BleakScanner keeps the per-adapter cache behind HaScanner.
+        host_s3.scanner = SimpleNamespace(  # type: ignore[assignment]
+            discovered_devices_and_advertisement_data={addr_s3: (dev_s3, adv_s3)}
+        )
+        host_s3._async_detection_callback(dev_s3, adv_s3)
+        # Watcher starts AFTER both pre-setup advertisements already landed in HA caches.
+        unwatch_s3 = _watch_address(addr_s3)
+        client_s3 = _make_p2_client()
+        coord_s3, _st, pos_s3, _tr = _make_coordinator(
+            client_s3, variant=app.MODEL_CEILY, address=addr_s3, hass=hass
+        )
+
+        # While before_connect waits for confirmation, the bed's next live advertisement confirms
+        # PAIRING_ACTIVE (either raw 0xFFFF=0x01 or a transition from LOCKED -> PAIRING_ACTIVE).
+        async def _emit_live_pairing() -> None:
+            await asyncio.sleep(0.01)
+            proxy_s3._async_on_raw_advertisement(
+                addr_s3,
+                -45,
+                bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]),
+                {},
+                advertisement_time_marker(),
+            )
+
+        emit_task = asyncio.create_task(_emit_live_pairing())
+        await stagehands_pairing.async_confirm_pairing_mode(hass, coord_s3)  # type: ignore[arg-type]
+        await emit_task
+
+        ctrl_s3 = StagehandsController(coord_s3, app.CEILY)
+        session_s3 = await _connect(ctrl_s3, client_s3, pos_s3)
+        session_s3.async_require_native_bond.assert_awaited_once()
+        assert ctrl_s3.protocol_diagnostics["pairing_mode"] == "pairing_active"
+    finally:
+        if unwatch_s3 is not None:
+            unwatch_s3()
+        remove_proxy_s3()
+        remove_host_s3()
+
+    # Case 2 (Pre-watcher S8): Parsed proxy carried forward stale PAIRING_ACTIVE on a name-only
+    # update BEFORE watcher started while raw proxy held newer LOCKED. Without live confirmation,
+    # startup refuses to bond (even if another parsed carry-forward arrives during confirmation).
+    addr_s8 = "AA:BB:CC:DD:EE:49"
+    p_parsed = BaseHaRemoteScanner(
+        "p-parsed", "p-parsed", HaBluetoothConnector(Mock(), "p-parsed", lambda: True), connectable=True
+    )
+    p_raw = BaseHaRemoteScanner(
+        "p-raw", "p-raw", HaBluetoothConnector(Mock(), "p-raw", lambda: True), connectable=True
+    )
+    remove_parsed = manager.async_register_scanner(p_parsed)
+    remove_raw = manager.async_register_scanner(p_raw)
+    unwatch_s8 = None
+    try:
+        t0 = advertisement_time_marker()
+        p_parsed._async_on_advertisement(
+            addr_s8, -50, "Ceily-S8", [wire.LED_SERVICE], {}, {wire.MANUFACTURER_ID: b"\x01"}, None, {}, t0 - 30.0
+        )
+        p_raw._async_on_raw_advertisement(
+            addr_s8, -70, bytes([0x04, 0xFF, 0xFF, 0xFF, 0x00]), {}, t0 - 20.0
+        )
+        # Name-only carry-forward before watcher starts bumps parsed proxy's timestamp to t0 - 5.
+        p_parsed._async_on_advertisement(
+            addr_s8, -50, "Ceily-S8", [wire.LED_SERVICE], {}, {wire.MANUFACTURER_ID: b"\x01"}, None, {}, t0 - 5.0
+        )
+        unwatch_s8 = _watch_address(addr_s8)
+
+        client_s8 = _make_p2_client()
+        coord_s8, _st, pos_s8, _tr = _make_coordinator(
+            client_s8, variant=app.MODEL_CEILY, address=addr_s8, hass=hass
+        )
+
+        # Even if parsed proxy sends another carry-forward during confirmation, it cannot confirm.
+        async def _emit_carry_forward() -> None:
+            await asyncio.sleep(0.01)
+            p_parsed._async_on_advertisement(
+                addr_s8,
+                -50,
+                "Ceily-S8",
+                [wire.LED_SERVICE],
+                {},
+                {wire.MANUFACTURER_ID: b"\x01"},
+                None,
+                {},
+                advertisement_time_marker(),
+            )
+
+        emit_cf = asyncio.create_task(_emit_carry_forward())
+        await stagehands_pairing.async_confirm_pairing_mode(hass, coord_s8)  # type: ignore[arg-type]
+        await emit_cf
+
+        ctrl_s8 = StagehandsController(coord_s8, app.CEILY)
+        session_s8 = await _connect(ctrl_s8, client_s8, pos_s8)
+        session_s8.async_require_native_bond.assert_not_awaited()
+        assert ctrl_s8.protocol_diagnostics["pairing_mode"] == "locked"
+    finally:
+        if unwatch_s8 is not None:
+            unwatch_s8()
+        remove_raw()
+        remove_parsed()
+
+    # Case 3 (Pre-watcher S10): Raw proxy received LOCKED then raw name-only BEFORE watcher started
+    # while another raw proxy held older PAIRING_ACTIVE. Ambiguous without confirmation -> no bond.
+    addr_s10 = "AA:BB:CC:DD:EE:4A"
+    r1 = BaseHaRemoteScanner(
+        "r1-s10", "r1-s10", HaBluetoothConnector(Mock(), "r1-s10", lambda: True), connectable=True
+    )
+    r2 = BaseHaRemoteScanner(
+        "r2-s10", "r2-s10", HaBluetoothConnector(Mock(), "r2-s10", lambda: True), connectable=True
+    )
+    remove_r1 = manager.async_register_scanner(r1)
+    remove_r2 = manager.async_register_scanner(r2)
+    unwatch_s10 = None
+    try:
+        t0 = advertisement_time_marker()
+        r2._async_on_raw_advertisement(
+            addr_s10, -70, bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]), {}, t0 - 30.0
+        )
+        r1._async_on_raw_advertisement(
+            addr_s10, -50, bytes([0x04, 0xFF, 0xFF, 0xFF, 0x00]), {}, t0 - 20.0
+        )
+        r1._async_on_raw_advertisement(
+            addr_s10, -50, bytes([0x09, 0x09]) + b"Ceily-10", {}, t0 - 5.0
+        )
+        unwatch_s10 = _watch_address(addr_s10)
+
+        client_s10 = _make_p2_client()
+        coord_s10, _st, pos_s10, _tr = _make_coordinator(
+            client_s10, variant=app.MODEL_CEILY, address=addr_s10, hass=hass
+        )
+        await stagehands_pairing.async_confirm_pairing_mode(hass, coord_s10)  # type: ignore[arg-type]
+        ctrl_s10 = StagehandsController(coord_s10, app.CEILY)
+        session_s10 = await _connect(ctrl_s10, client_s10, pos_s10)
+        session_s10.async_require_native_bond.assert_not_awaited()
+        assert ctrl_s10.protocol_diagnostics["pairing_mode"] == "locked"
+    finally:
+        if unwatch_s10 is not None:
+            unwatch_s10()
+        remove_r2()
+        remove_r1()
+
+    # Case 4 (Live S11 + TTL expiry): Watcher is running. Parsed proxy A sees LOCKED, proxy B sees
+    # PAIRING_ACTIVE, then parsed proxy A receives a fresh LOCKED. Ambiguity prevents bonding
+    # unless PAIRING_ACTIVE is freshly confirmed. Also verify stale observations expire past TTL
+    # without letting a later carried-forward parsed packet masquerade as a first sighting.
+    addr_s11 = "AA:BB:CC:DD:EE:4B"
+    unwatch_s11 = _watch_address(addr_s11)
+    p_a = BaseHaRemoteScanner(
+        "pA-s11", "pA-s11", HaBluetoothConnector(Mock(), "pA-s11", lambda: True), connectable=True
+    )
+    p_b = BaseHaRemoteScanner(
+        "pB-s11", "pB-s11", HaBluetoothConnector(Mock(), "pB-s11", lambda: True), connectable=True
+    )
+    remove_pa = manager.async_register_scanner(p_a)
+    remove_pb = manager.async_register_scanner(p_b)
+    try:
+        t0 = advertisement_time_marker()
+        p_a._async_on_advertisement(
+            addr_s11, -55, "Ceily-11", [wire.LED_SERVICE], {}, {wire.MANUFACTURER_ID: b"\x00"}, None, {}, t0 - 30.0
+        )
+        p_b._async_on_raw_advertisement(
+            addr_s11, -60, bytes([0x04, 0xFF, 0xFF, 0xFF, 0x01]), {}, t0 - 20.0
+        )
+        p_a._async_on_advertisement(
+            addr_s11, -55, "Ceily-11", [wire.LED_SERVICE], {}, {wire.MANUFACTURER_ID: b"\x00"}, None, {}, t0 - 5.0
+        )
+
+        client_s11 = _make_p2_client()
+        coord_s11, _st, pos_s11, _tr = _make_coordinator(
+            client_s11, variant=app.MODEL_CEILY, address=addr_s11, hass=hass
+        )
+        await stagehands_pairing.async_confirm_pairing_mode(hass, coord_s11)  # type: ignore[arg-type]
+        ctrl_s11 = StagehandsController(coord_s11, app.CEILY)
+        session_s11 = await _connect(ctrl_s11, client_s11, pos_s11)
+        session_s11.async_require_native_bond.assert_not_awaited()
+        assert ctrl_s11.protocol_diagnostics["pairing_mode"] == "locked"
+
+        # If pB's old PAIRING_ACTIVE is expired (> TTL), pA's fresh LOCKED stands unambiguously.
+        # And if pA had an expired PAIRING_ACTIVE, a later carried-forward parsed packet keeps
+        # its original exact_seen_at rather than pretending to be a brand-new live sighting.
+        addr_ttl = "AA:BB:CC:DD:EE:4C"
+        unwatch_ttl = _watch_address(addr_ttl)
+        try:
+            p_a._async_on_advertisement(
+                addr_ttl,
+                -55,
+                "Ceily-TTL",
+                [wire.LED_SERVICE],
+                {},
+                {wire.MANUFACTURER_ID: b"\x01"},
+                None,
+                {},
+                t0 - 120.0,
+            )
+            p_b._async_on_raw_advertisement(
+                addr_ttl, -60, bytes([0x04, 0xFF, 0xFF, 0xFF, 0x00]), {}, t0 - 10.0
+            )
+            # Carried-forward parsed repeat from p_a at t0 - 2 does NOT promote to exact_seen_at.
+            p_a._async_on_advertisement(
+                addr_ttl,
+                -55,
+                "Ceily-TTL",
+                [wire.LED_SERVICE],
+                {},
+                {wire.MANUFACTURER_ID: b"\x01"},
+                None,
+                {},
+                t0 - 2.0,
+            )
+            client_ttl = _make_p2_client()
+            coord_ttl, _st2, pos_ttl, _tr2 = _make_coordinator(
+                client_ttl, variant=app.MODEL_CEILY, address=addr_ttl, hass=hass
+            )
+            await stagehands_pairing.async_confirm_pairing_mode(hass, coord_ttl)  # type: ignore[arg-type]
+            ctrl_ttl = StagehandsController(coord_ttl, app.CEILY)
+            session_ttl = await _connect(ctrl_ttl, client_ttl, pos_ttl)
+            session_ttl.async_require_native_bond.assert_not_awaited()
+            assert ctrl_ttl.protocol_diagnostics["pairing_mode"] == "locked"
+        finally:
+            unwatch_ttl()
+    finally:
+        unwatch_s11()
+        remove_pb()
+        remove_pa()
+
+
 async def test_proxy_auth_failure_invalidates_marker_and_repairs_on_retry(
     hass: HomeAssistant,
 ) -> None:
@@ -1499,7 +1793,6 @@ async def test_proxy_auth_failure_invalidates_marker_and_repairs_on_retry(
         name="Ceily-LostBond",
         address=address,
         manufacturer_data={wire.MANUFACTURER_ID: b"\x01"},
-        time=60.0,
     )
 
     with (
