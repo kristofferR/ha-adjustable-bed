@@ -2654,6 +2654,9 @@
           "legs": "Legs",
           "head": "Head",
           "feet": "Feet",
+          "left_head": "Left head",
+          "right_head": "Right head",
+          "lp_control_second_head": "Second head",
           "measure": "Measure travel times now",
           "acknowledge": "I understand that positions are estimated",
           "tv_lift": "TV lift",
@@ -2673,6 +2676,9 @@
           "legs": "Legs",
           "head": "Head",
           "feet": "Feet",
+          "left_head": "Left head",
+          "right_head": "Right head",
+          "lp_control_second_head": "Second head",
           "measure": "Measure travel times now",
           "acknowledge": "I understand that positions are estimated",
           "tv_lift": "TV lift"
@@ -2690,6 +2696,9 @@
           "legs": "Legs",
           "head": "Head",
           "feet": "Feet",
+          "left_head": "Left head",
+          "right_head": "Right head",
+          "lp_control_second_head": "Second head",
           "measure": "Measure travel times now",
           "acknowledge": "I understand that positions are estimated",
           "tv_lift": "TV lift"
@@ -2752,6 +2761,12 @@
           "head_down": "Head, full travel down",
           "feet_up": "Feet, full travel up",
           "feet_down": "Feet, full travel down",
+          "left_head_up": "Left head, full travel up",
+          "left_head_down": "Left head, full travel down",
+          "right_head_up": "Right head, full travel up",
+          "right_head_down": "Right head, full travel down",
+          "lp_control_second_head_up": "Second head, full travel up",
+          "lp_control_second_head_down": "Second head, full travel down",
           "tv_lift_up": "TV lift, full travel up",
           "tv_lift_down": "TV lift, full travel down"
         }
@@ -3849,6 +3864,12 @@
       "feet_down": {
         "name": "Feet down"
       },
+      "feet_2_up": {
+        "name": "Feet 2 up"
+      },
+      "feet_2_down": {
+        "name": "Feet 2 down"
+      },
       "lumbar_up": {
         "name": "Lumbar up"
       },
@@ -4661,6 +4682,15 @@
       },
       "set_feet_reference": {
         "name": "Set feet reference"
+      },
+      "set_left_head_reference": {
+        "name": "Set left head reference"
+      },
+      "set_right_head_reference": {
+        "name": "Set right head reference"
+      },
+      "set_lp_control_second_head_reference": {
+        "name": "Set second head reference"
       },
       "estimate_remote_used": {
         "name": "I used the remote"
@@ -7072,6 +7102,9 @@
       },
       "feet": {
         "name": "Feet"
+      },
+      "feet_2": {
+        "name": "Feet 2"
       },
       "lp_control_second_head": {
         "name": "Second head"
@@ -13862,6 +13895,15 @@
       },
       "feet_position_estimated": {
         "name": "Feet position (estimated)"
+      },
+      "left_head_position_estimated": {
+        "name": "Left head position (estimated)"
+      },
+      "right_head_position_estimated": {
+        "name": "Right head position (estimated)"
+      },
+      "lp_control_second_head_position_estimated": {
+        "name": "Second head position (estimated)"
       },
       "goodvibe_snore_count": {
         "name": "Snore intervention count"

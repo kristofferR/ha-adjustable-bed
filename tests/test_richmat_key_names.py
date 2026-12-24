@@ -10,16 +10,28 @@ import asyncio
 import gzip
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
 from custom_components.adjustable_bed.beds.richmat.key_names import key_names
+from custom_components.adjustable_bed.button import (
+    BUTTON_DESCRIPTIONS,
+    _combined_motor_buttons_for,
+    _shown_description,
+)
+from custom_components.adjustable_bed.position_estimate import shown_motor
+from custom_components.adjustable_bed.position_estimate_entities import (
+    EstimatedPositionNumber,
+    SetReferenceButton,
+)
 from custom_components.adjustable_bed.profiles import richmat_page_apps
-from custom_components.adjustable_bed.profiles.richmat_drawn_names import CORRECTED
+from custom_components.adjustable_bed.profiles.richmat_drawn_names import CORRECTED, corrected_names
 from tests.entity_sends import entity_sends
+from tests.test_paired_coordinator import _pair
 from tests.test_richmat_fans import APPS, _code, _name, _section
 
 DRAWN = defaultdict(set)
@@ -41,12 +53,36 @@ PICTURE_APPS = [
 ]
 
 
+# The apps that list the same remotes in words of their own. SleepMor and Longlife are left out:
+# they lay each remote out by itself, so their words stay.
+WORD_APPS = [
+    name for name in APPS
+    if name not in (*PICTURE_APPS, *richmat_page_apps.APPS, "sleepmor", "longlife")
+    and any(corrected_names(remote, words=True) for remote in APPS[name].remotes)
+]
+# What some of them call the thing on the picture.
+SAME_THING = {
+    "press and release": "release mode", "press and hold": "hold mode",
+    "relieving stress": "soothing", "stress relief": "soothing",
+    "massage 30 minute timer": "massage timer 30 minutes",
+    "head lumbar position": "head and lumbar", "synchronize bed movement": "synced bed operation",
+    "select release mode": "release mode", "select hold mode": "hold mode",
+}
+# The picture apps with covers or shared preset buttons.
+SHARED_APPS = [
+    "baseremote", "bedtech_bed_control", "enso2", "mlily_classic", "richmat_easy_rest",
+    "smart_base", "svenson",
+]
+PARTS = ("head", "left head", "right head", "foot", "left foot", "right foot", "motor 3", "whole bed")
+
+
 def _words(name: str) -> str:
     """A name in the words of the shared entity names, without the number of a second key."""
     name = re.sub(r" 2$", "", re.sub(r" \((?:hold|long press)\)$", "", name.lower()))
     name = re.sub(r"^massage (head|foot) up$", r"\1 massage intensity up", name)
     name = name.replace("feet ", "foot ").replace("all motors", "whole bed").replace("-", " ")
-    return re.sub(r"(?<=zero) g$", " gravity", name)
+    name = name.replace("second head", "head").replace("legs ", "foot ")
+    return SAME_THING.get(name, re.sub(r"(?<=zero) g$", " gravity", name))
 
 
 @pytest.mark.parametrize("name", PICTURE_APPS)
@@ -78,13 +114,67 @@ def test_a_corrected_key_reads_as_its_picture(name: str) -> None:
     assert checked
 
 
+@pytest.mark.parametrize("name", [*SHARED_APPS, *WORD_APPS])
+def test_no_cover_or_button_contradicts_the_picture(name: str) -> None:
+    """Whatever sends a corrected key, a cover and a shared button too, shows its picture."""
+    app, checked = APPS[name], 0
+    for remote in sorted(KEYS.keys() & set(app.remotes)):
+        codes = set(corrected_names(remote, words=name in WORD_APPS))
+        if not codes:
+            continue
+        drive = asyncio.run(entity_sends(
+            app.setup(remote, 0), only=lambda domain, _entity: domain in ("button", "cover"),
+        ))
+        first = {}
+        for send in drive.sends:
+            first.setdefault(send.source, _code(send.payload))
+        rows = []
+        for domain, entity in drive.entities:
+            shown = _name(domain, entity)
+            key = getattr(entity, "entity_description", None) or entity._spec
+            rows.append((domain, key.key, shown))
+            if domain == "button":
+                pressed = {"": first.get(f"button:{key.key}:press")}
+            else:
+                pressed = {
+                    f" {way}": first.get(f"cover:{key.key}:{op}")
+                    for way, op in (("up", "open"), ("down", "close"))
+                }
+                if not set(pressed.values()) <= codes:
+                    continue  # Only one of its two keys is corrected.
+            for way, code in pressed.items():
+                wanted = {_words(label) for label in DRAWN[remote, f"{code or 0:02X}"]}
+                if code not in codes or domain == "cover" and wanted.isdisjoint(
+                    f"{part}{way}" for part in PARTS
+                ):
+                    continue
+                if " off" in shown.lower() and remote == "BERM":
+                    continue  # Its off key sends the code of its 15 minutes.
+                label = _words(re.sub(r" 2$", "", shown) + way)
+                # The app has "Head down" and "Foot down" for the keys that do that in one touch.
+                assert any(
+                    text in label or text == f"{label}, one touch" for text in wanted
+                ), (name, remote, domain, shown, way, f"{code:02X}", wanted)
+                checked += 1
+        # One control, one name. A drive lists each side of a split bed again.
+        names = Counter((domain, shown) for domain, _key, shown in dict.fromkeys(rows))
+        if (name, remote) == ("dorsal", "ONRM"):
+            names["button", "Flat"] -= 1  # Its position 1 sends the flat code, and is Flat too.
+        assert max(names.values()) == 1, (name, remote, names.most_common(3))
+    assert checked
+
+
 @pytest.mark.parametrize(
     ("app", "remote", "names"),
     [
         # The save of a renamed position, and a key that saves on a tap.
         ("enso2", "O6RM", {0x58: "Position 1", 0x64: "Save position 1"}),
+        ("goodvibe", "WQRM", {0x45: "Flat", 0x66: "Save flat"}),
+        ("goodvibe", "FIRM", {0xF7: "Save recline", 0xF6: "Recline"}),
         ("enso2", "FIRM", {0xF7: "Save recline", 0xF6: "Recline"}),
         ("homezone", "FIRM", {0xF7: "Save recline", 0xF6: "Recline"}),
+        # The name that the pictures give a key replaces a like one only in an app of pictures.
+        ("enso2", "APRM", {0x21: "Release mode", 0x22: "Hold mode"}),
         ("lp2", "AERM", {0x91: "Lumbar memory", 0x92: "Save lumbar memory"}),
         ("homezone", "ALRM", {0x91: "Lumbar memory", 0x92: "Save lumbar memory"}),
         # Two keys with one code.
@@ -129,10 +219,143 @@ def test_both_heads_have_a_name_and_a_row(remote: str, motors: dict[str, int]) -
 
 
 def test_the_timer_choices_say_what_the_remote_prints() -> None:
-    for remote, printed in (("O0RM", [15, 20, 30]), ("OYRM", [15, 30, 30]), ("D0RM", [120, 180, 300])):
+    for remote, printed in (("O0RM", [15, 20, 30]), ("D0RM", [120, 180, 300])):
         names = key_names(remote, drawn=True)
         assert names is not None
-        assert [names.printed_minutes(minutes) for minutes in (10, 20, 30)] == printed
+        assert [*names.printed_minutes((10, 20, 30)).values()] == printed
+
+
+@pytest.mark.parametrize(
+    ("app", "remote", "buttons"),
+    [
+        ("svenson", "WPRM", {
+            "preset_zero_g": "Flat", "svenson_save_zero_g": "Save flat",
+            "preset_memory_1": "Memory", "program_memory_1": "Save memory",
+        }),
+        ("smart_base", "O6RM", {"preset_tv": "Position 1", "smart_base_save_tv": "Save position 1"}),
+        ("richmat", "BNRM", {
+            "preset_flat": "Flat", "preset_memory_2": "Flat 2", "program_memory_2": "Save flat 2",
+        }),
+        # GVRM's Flat key has another code: its 31 raises the head. Smart Base has it on Nordic only.
+        ("smart_base", "GVRM", {"preset_flat": "Flat"}),
+        ("mlily_classic", "GVRM", {"preset_flat": "Flat"}),
+        ("mlily_classic", "CERM", {"preset_memory_1": "Listening", "program_memory_1": "Save listening"}),
+        # A pair has "Legs up" as the button of its legs motor.
+        ("svenson", "ACRM", {"preset_lounge": "Legs up position"}),
+        # RMControl has the SET key of these two as its first memory.
+        ("rmcontrol", "ONRM", {"preset_memory_1": "Program", "preset_tv": "Position 3"}),
+        # What SleepMor and Longlife call otherwise stays.
+        ("rmcontrol", "CERM", {"preset_flat": "Flat", "preset_memory_1": "Memory 1"}),
+        ("richmat", "O6RM", {"preset_tv": "Position 1", "preset_lounge": "Lounge"}),
+    ],
+)
+def test_a_shared_button_and_its_save_read_alike(
+    app: str, remote: str, buttons: dict[str, str]
+) -> None:
+    def key(entity: Any) -> str:
+        return (getattr(entity, "entity_description", None) or entity._spec).key
+
+    link = int((app, remote) == ("smart_base", "GVRM"))
+    drive = asyncio.run(entity_sends(APPS[app].setup(remote, link), only=lambda domain, entity: (
+        domain == "button" and key(entity) in buttons
+    )))
+    assert {key(entity): _name(domain, entity) for domain, entity in drive.entities} == buttons
+
+
+@pytest.mark.parametrize(
+    ("app", "remote", "covers"),
+    [
+        ("svenson", "DARM", {
+            "back": ("Left head", "mdi:head"), "legs": ("Right head", "mdi:head"),
+            "motor_3": ("Feet", "mdi:foot-print"),
+        }),
+        ("baseremote", "UGRM", {
+            "head": ("Right head", "mdi:head"), "feet": ("Left head", "mdi:head"),
+        }),
+        ("mlily_classic", "EZRM", {
+            "back": ("Head", "mdi:head"), "legs": ("Second head", "mdi:head"),
+        }),
+        # The app lists the feet of this remote twice.
+        ("rmcontrol", "WXRM", {
+            "head": ("Left head", "mdi:head"), "feet": ("Right head", "mdi:head"),
+            "pillow": ("Feet", "mdi:foot-print"), "lumbar": ("Feet 2", "mdi:foot-print"),
+        }),
+        ("richmat_nisco", "O7RM", {
+            "head": ("Left head", "mdi:head"), "feet": ("Right head", "mdi:head"),
+            "pillow": ("Motor 3", "mdi:bed-outline"),
+        }),
+    ],
+)
+def test_a_cover_and_what_hangs_on_it_name_the_part_that_moves(
+    app: str, remote: str, covers: dict[str, tuple[str, str]]
+) -> None:
+    drive = asyncio.run(entity_sends(
+        APPS[app].setup(remote, 0), only=lambda domain, _entity: domain == "cover",
+    ))
+    shown = {entity.entity_description.key: entity for _domain, entity in drive.entities}
+    assert {key: (_name("cover", entity), entity.icon) for key, entity in shown.items()} == covers
+    rows = [entity.capability_attributes["card_motor"] for entity in shown.values()]
+    assert rows == [entity.translation_key for entity in shown.values()]
+
+    # A pair's buttons for both sides.
+    pair, left, right = _pair([])
+    left.capability_controller = right.capability_controller = drive.controller
+    both = {
+        button.unique_id: _name("button", button)
+        for button in _combined_motor_buttons_for(pair, [left, right])
+    }
+    assert both == {
+        f"pair_abc123_{key}_{way}_both": f"{name} {way}"
+        for key, (name, _icon) in covers.items() for way in ("up", "down")
+    }
+
+
+def test_two_different_remotes_share_a_name_only_when_they_agree() -> None:
+    def names_of(*remotes: str) -> list[str | None]:
+        names = [key_names(remote, words=True) for remote in remotes]
+        return [
+            _shown_description(next(d for d in BUTTON_DESCRIPTIONS if d.key == key), names).translation_key
+            for key in ("preset_tv", "preset_lounge")
+        ]
+
+    # The TV key recalls position 1 on O6RM and OMRM and position 3 on ONRM.
+    assert names_of("O6RM", "ONRM") == ["preset_tv", "preset_lounge"]
+    assert names_of("OMRM", "ONRM") == ["preset_tv", "catalog_preset"]
+    assert names_of("ONRM", "THRM") == ["catalog_preset", "catalog_preset"]
+
+
+def test_a_slot_name_from_the_catalog_does_not_hide_the_key() -> None:
+    drive = asyncio.run(entity_sends(
+        APPS["bedtech_classic"].setup("WPRM", 0), only=lambda domain, _entity: domain == "button",
+    ))
+    memory = [
+        entity for _domain, entity in drive.entities
+        if getattr(getattr(entity, "entity_description", None), "memory_slot", None) == 2
+    ]
+    assert len(memory) == 2
+    assert [getattr(entity, "_attr_name", None) for entity in memory] == [None, None]
+
+
+def test_the_estimated_position_of_a_right_head_is_not_the_feet() -> None:
+    drive = asyncio.run(entity_sends(APPS["richmat"].setup("DARM", 0), only=lambda *_: False))
+    bed = drive.controller
+    assert [shown_motor(bed, motor) for motor in ("head", "feet")] == ["left_head", "right_head"]
+    runtime = MagicMock(capability_controller=bed, entity_unique_id=lambda key: f"bed_{key}")
+    number: Any = EstimatedPositionNumber(runtime, MagicMock(), MagicMock(), "feet")
+    button: Any = SetReferenceButton(runtime, MagicMock(), MagicMock(), "feet")
+    assert _name("number", number) == "Right head position (estimated)"
+    assert _name("button", button) == "Set right head reference"
+    assert (number.unique_id, button.unique_id) == ("bed_feet_position_estimated", "bed_set_feet_reference")
+    assert number.icon == "mdi:head"
+    assert "max_angle" not in number.extra_state_attributes
+
+
+def test_two_timer_choices_never_read_the_same() -> None:
+    names = key_names("OYRM", words=True)
+    assert names is not None
+    assert names.printed_minutes((10, 20)) == {10: 15, 20: 30}
+    # An app that also offers the usual 30 minute key keeps its own time for the other one.
+    assert names.printed_minutes((10, 20, 30)) == {10: 15, 20: 20, 30: 30}
 
 
 def test_other_apps_keep_their_own_words() -> None:

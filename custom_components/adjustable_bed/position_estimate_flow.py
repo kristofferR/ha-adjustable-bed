@@ -35,6 +35,7 @@ from .position_estimate import (
     async_measure_move,
     async_stop_bed,
     position_estimates,
+    shown_motor,
 )
 from .runtime_data import loaded_runtime
 
@@ -72,6 +73,8 @@ def not_offered_motors(controller: BedController | None) -> list[str]:
 def _label(key: str) -> str:
     if key == "tv_lift":
         return "TV lift"
+    if key == "lp_control_second_head":
+        return "Second head"
     return key.replace("_", " ").capitalize()
 
 
@@ -176,15 +179,16 @@ class EstimatedPositionsFlowMixin:
         calibrated = bool(bed.motors) and all(
             estimate.calibrated for estimate in bed.motors.values()
         )
+        fields = {motor: shown_motor(controller, motor) for motor in offered}
         schema: dict[vol.Marker, Any] = {
-            vol.Optional(motor, default=motor in bed.motors or not bed.motors): bool
-            for motor in offered
+            vol.Optional(field, default=motor in bed.motors or not bed.motors): bool
+            for motor, field in fields.items()
         }
         schema[vol.Optional(CONF_MEASURE, default=not calibrated)] = bool
         schema[vol.Optional(CONF_ACKNOWLEDGE, default=False)] = bool
         errors: dict[str, str] = {}
         if user_input is not None:
-            chosen = [motor for motor in offered if user_input.get(motor)]
+            chosen = [motor for motor, field in fields.items() if user_input.get(field)]
             if chosen and not user_input.get(CONF_ACKNOWLEDGE):
                 errors[CONF_ACKNOWLEDGE] = "estimate_acknowledge_required"
             else:
@@ -217,7 +221,7 @@ class EstimatedPositionsFlowMixin:
                 bed.invalidate(EstimateReason.NOT_REFERENCED, self._est_queue)
                 self._est_steps = 2 + 3 * len(self._est_queue)
                 return await self._async_estimate_next_motor()
-        not_offered = ", ".join(_label(key) for key in not_offered_motors(controller))
+        not_offered = ", ".join(_label(shown_motor(controller, key)) for key in not_offered_motors(controller))
         if not_offered:
             translations = await async_get_translations(
                 self.hass, self.hass.config.language, "options", {DOMAIN}
@@ -245,9 +249,14 @@ class EstimatedPositionsFlowMixin:
         self._est_step = 2 + 3 * len(self._est_measured)
         return await self.async_step_estimate_flat()
 
+    def _estimate_field(self, motor: str) -> str:
+        """The motor's form field and label, named as this bed's remote names it."""
+        runtime = None if self._est_bed is None else self._estimate_runtime(self._est_bed.side)
+        return shown_motor(getattr(runtime, "capability_controller", None), motor)
+
     def _estimate_placeholders(self) -> dict[str, str]:
         return {
-            "motor": _label(self._est_motor or ""),
+            "motor": _label(self._estimate_field(self._est_motor or "")),
             "step": str(self._est_step),
             "steps": str(self._est_steps),
             "max_s": str(int(MAX_TRAVEL_S)),
@@ -437,15 +446,17 @@ class EstimatedPositionsFlowMixin:
             )
         )
         schema: dict[vol.Marker, Any] = {}
+        fields = {motor: self._estimate_field(motor) for motor in self._est_times}
         for motor, (up_s, down_s) in self._est_times.items():
-            for key, value in ((f"{motor}_up", up_s), (f"{motor}_down", down_s)):
+            field = fields[motor]
+            for key, value in ((f"{field}_up", up_s), (f"{field}_down", down_s)):
                 marker = vol.Required(key) if value is None else vol.Required(key, default=value)
                 schema[marker] = seconds
         if user_input is not None:
             bed.configure(
                 {
-                    motor: (float(user_input[f"{motor}_up"]), float(user_input[f"{motor}_down"]))
-                    for motor in self._est_times
+                    motor: (float(user_input[f"{field}_up"]), float(user_input[f"{field}_down"]))
+                    for motor, field in fields.items()
                 }
             )
             # A measured motor ended its lowering at the bottom: flat, unless
