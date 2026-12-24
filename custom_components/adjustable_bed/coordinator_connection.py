@@ -1310,6 +1310,7 @@ class CoordinatorConnectionMixin:
                 )
                 await asyncio.sleep(pre_retry_delay)
 
+            before_connect_cleanup: Callable[[], None] | None = None
             try:
                 # A connection path belongs only to the link that established
                 # it. If this attempt fails before establish_connection()
@@ -1719,7 +1720,7 @@ class CoordinatorConnectionMixin:
 
                 hooks = entry_hooks(self._bed_type)
                 if hooks.before_connect is not None:
-                    await hooks.before_connect(self.hass, self)
+                    before_connect_cleanup = await hooks.before_connect(self.hass, self)
                 await connect_lock.acquire()
                 try:
                     # Best-effort BlueZ cleanup. Some failed attempts leave stale
@@ -2823,6 +2824,9 @@ class CoordinatorConnectionMixin:
                 self._connection_attempt_details.append(attempt_details)
                 # Delay is handled at the start of the next iteration with progressive backoff
             finally:
+                if before_connect_cleanup is not None:
+                    with contextlib.suppress(Exception):
+                        before_connect_cleanup()
                 self._finish_hold_preparation_attempt(failed=not self._link_ready)
 
         if (

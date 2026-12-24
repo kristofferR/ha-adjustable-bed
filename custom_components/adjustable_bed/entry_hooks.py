@@ -89,8 +89,12 @@ class EntryHooks:
     setup_local: SetupLocal | None = None
     # Registers timers that live as long as the loaded entry, whatever connects.
     watch: Callable[[HomeAssistant, ConfigEntry, AdjustableBedCoordinator], None] | None = None
-    # Runs before each BLE connect attempt while the bed is still advertising.
-    before_connect: Callable[[HomeAssistant, AdjustableBedCoordinator], Awaitable[None]] | None = None
+    # Runs before each BLE connect attempt while the bed is still advertising;
+    # may return a cleanup callback invoked when the attempt ends or fails.
+    before_connect: (
+        Callable[[HomeAssistant, AdjustableBedCoordinator], Awaitable[Callable[[], None] | None]]
+        | None
+    ) = None
 
 
 # Run on every standalone entry, in order, before its coordinator exists. Each

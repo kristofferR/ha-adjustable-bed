@@ -33,8 +33,8 @@ except ImportError:  # pragma: no cover
 # blocking or forcing bonding indefinitely.
 PAIRING_OBSERVATION_TTL_S: float = 60.0
 
-# Bounded pre-connect wait used ONLY when conflicting scanners leave the current
-# pairing mode ambiguous (for example pre-watcher caches or parsed proxies).
+# Bounded pre-connect wait used when conflicting or unverified merged-cache
+# advertisements leave the current pairing mode unconfirmed.
 PAIRING_CONFIRM_TIMEOUT_S: float = 2.0
 
 _MAX_FUTURE_SKEW_S: float = 5.0
@@ -47,20 +47,17 @@ class _SourceObservation:
     payload: bytes
     connectable: bool
     # Per-packet verified timestamp when 0xFFFF was definitely transmitted:
-    # - a raw BLE AD packet containing AD type 0xFF for company ID 0xFFFF,
-    # - a live callback from a local Bleak HaScanner carrying 0xFFFF, or
-    # - a live watcher callback on a parsed remote scanner where 0xFFFF
-    #   appeared for the first time (absent from cache) or changed payload.
+    # - a raw BLE AD packet containing AD type 0xFF for company ID 0xFFFF, or
+    # - a live watcher callback where 0xFFFF appeared for the first time on this
+    #   source (absent from pre-watcher cache) or changed from its prior payload.
     exact_seen_at: float | None
-    # Timestamp of the pairing-mode evidence itself (used to expire
-    # PAIRING_ACTIVE). Never bumped by same-payload parsed remote repeats.
-    mode_seen_at: float | None
-    # Local monotonic timestamp when mode evidence was recorded/changed
-    # (fallback TTL anchor only when mode_seen_at is None).
-    mode_recorded_at: float
-    # Latest packet timestamp when this source reported ``payload`` (may be None
-    # for untimed caches such as Bleak HaScanner or pre-watcher raw name-only).
+    # Latest packet timestamp when this source reported ``payload`` (recency
+    # only; may be None for untimed caches such as Bleak HaScanner or
+    # pre-watcher raw name-only packets).
     last_seen_at: float | None
+    # Local monotonic timestamp when this observation was recorded. Fallback
+    # TTL anchor ONLY for untimed recency; never proves fresh PAIRING_ACTIVE.
+    recorded_at: float
     # True once this source reported RSSI_INVALIDATED. Kept in history so a
     # carried-forward parsed packet cannot later masquerade as a first sighting.
     invalidated: bool = False
@@ -77,12 +74,12 @@ class PairingTracker:
     """Tracks per-source 0xFFFF pairing payloads before Home Assistant arbitration."""
 
     address: str
-    hass: HomeAssistant | None = None
     by_source: dict[str, _SourceObservation] = field(default_factory=dict)
     resolved_mode: PairingMode | None = None
     resolved_at: float | None = None
     resolved_source: str | None = None
     temporary: bool = False
+    unsubscribe: Callable[[], None] | None = None
     _waiters: list[tuple[float, asyncio.Future[tuple[PairingMode, str, float]]]] = field(
         default_factory=list
     )
@@ -100,7 +97,6 @@ class PairingTracker:
             return
         raw_attr = getattr(info, "raw", None)
         raw_bytes = bytes(raw_attr) if isinstance(raw_attr, (bytes, bytearray)) else None
-        local_bleak = raw_bytes is None and _is_local_bleak_source(self.hass, source)
         obs = _record_observation(
             self.by_source,
             source=source,
@@ -109,17 +105,22 @@ class PairingTracker:
             seen_at=_coerce_timestamp(getattr(info, "time", None)),
             connectable=bool(getattr(info, "connectable", False)),
             live=True,
-            local_bleak=local_bleak,
             now=now,
         )
         if obs is None:
             return
         mode = codec.parse_pairing_mode(obs.payload)
-        if (
-            self.resolved_mode is not None
-            and obs.exact_seen_at is not None
-            and mode is not self.resolved_mode
-            and (self.resolved_at is None or obs.exact_seen_at >= self.resolved_at)
+        if self.resolved_mode is not None and mode is not self.resolved_mode and (
+            (
+                obs.exact_seen_at is not None
+                and (self.resolved_at is None or obs.exact_seen_at >= self.resolved_at)
+            )
+            or (
+                self.resolved_mode is PairingMode.PAIRING_ACTIVE
+                and obs.last_seen_at is not None
+                and self.resolved_at is not None
+                and obs.last_seen_at > self.resolved_at
+            )
         ):
             self.set_resolved_mode(None, None)
         if obs.exact_seen_at is not None and self._waiters:
@@ -158,6 +159,18 @@ class PairingTracker:
             return (mode, resolved_at, resolved_source)
         return None
 
+    def close(self, hass: HomeAssistant) -> None:
+        """Unsubscribe this tracker and remove it if it is still registered."""
+        unsub = self.unsubscribe
+        self.unsubscribe = None
+        if unsub is not None:
+            with suppress(Exception):
+                unsub()
+        if self.temporary:
+            current = domain_value(hass, _PAIRING_TRACKERS)
+            if current is not None and current.get(self.address) is self:
+                current.pop(self.address, None)
+
 
 _PAIRING_TRACKERS: DomainKey[dict[str, PairingTracker]] = DomainKey("stagehands_pairing_trackers")
 
@@ -183,41 +196,29 @@ def _is_invalidated_rssi(rssi: Any) -> bool:
     )
 
 
-def _is_local_bleak_source(hass: HomeAssistant | None, source: str) -> bool:
-    """Return True when ``source`` is a local Bleak HaScanner (no habluetooth merge)."""
-    if hass is None:
-        return False
-    with suppress(Exception):
-        scanner = bluetooth.async_scanner_by_source(hass, source)
-        if scanner is not None:
-            from habluetooth import HaScanner
-
-            return isinstance(scanner, HaScanner)
-    return False
-
-
 def _within_ttl(ts: float, now: float) -> bool:
     age = now - ts
     return -_MAX_FUTURE_SKEW_S <= age <= PAIRING_OBSERVATION_TTL_S
 
 
 def _has_fresh_mode_evidence(obs: _SourceObservation, now: float) -> bool:
-    """Return True when pairing-mode evidence itself is within the TTL."""
-    if obs.invalidated:
-        return False
-    ref_ts = obs.exact_seen_at if obs.exact_seen_at is not None else obs.mode_seen_at
-    if ref_ts is not None:
-        return _within_ttl(ref_ts, now)
-    return _within_ttl(obs.mode_recorded_at, now)
+    """Return True when packet-level pairing-mode evidence is within the TTL."""
+    return (
+        not obs.invalidated
+        and obs.exact_seen_at is not None
+        and _within_ttl(obs.exact_seen_at, now)
+    )
 
 
 def _is_recently_heard(obs: _SourceObservation, now: float) -> bool:
-    """Return True when either mode evidence or latest packet from ``obs`` is within TTL."""
+    """Return True when either exact mode evidence or latest sighting is within TTL."""
     if obs.invalidated:
         return False
     if _has_fresh_mode_evidence(obs, now):
         return True
-    return obs.last_seen_at is not None and _within_ttl(obs.last_seen_at, now)
+    if obs.last_seen_at is not None:
+        return _within_ttl(obs.last_seen_at, now)
+    return _within_ttl(obs.recorded_at, now)
 
 
 def raw_manufacturer_data(raw: bytes, company_id: int) -> bytes | None:
@@ -279,7 +280,6 @@ def _record_observation(
     seen_at: float | None,
     connectable: bool,
     live: bool,
-    local_bleak: bool = False,
     now: float,
 ) -> _SourceObservation | None:
     """Merge one sighting into per-source state with honest per-packet provenance."""
@@ -289,9 +289,27 @@ def _record_observation(
         raw_payload = raw_manufacturer_data(raw, codec.MANUFACTURER_ID)
         if raw_payload is None:
             # Packet omitted 0xFFFF (for example a name-only scan response).
-            # Retain any prior active observation for this source; on a
-            # pre-watcher cache seed, record carried-forward 0xFFFF as untimed.
+            # Retain any prior active observation when its payload still matches
+            # cached manufacturer_data; if a cache fold shows the merged 0xFFFF
+            # value changed while unwatched, record the new value as inexact.
             if prev is not None and not prev.invalidated:
+                if (
+                    not live
+                    and isinstance(mfg_data, Mapping)
+                    and codec.MANUFACTURER_ID in mfg_data
+                ):
+                    carried = bytes(mfg_data[codec.MANUFACTURER_ID])
+                    if carried != prev.payload:
+                        obs = _SourceObservation(
+                            payload=carried,
+                            connectable=connectable,
+                            exact_seen_at=None,
+                            last_seen_at=None,
+                            recorded_at=now,
+                            invalidated=False,
+                        )
+                        by_source[source] = obs
+                        return obs
                 return prev
             if (
                 not live
@@ -303,9 +321,8 @@ def _record_observation(
                     payload=bytes(mfg_data[codec.MANUFACTURER_ID]),
                     connectable=connectable,
                     exact_seen_at=None,
-                    mode_seen_at=None,
-                    mode_recorded_at=now,
                     last_seen_at=None,
+                    recorded_at=now,
                     invalidated=False,
                 )
                 by_source[source] = obs
@@ -318,9 +335,8 @@ def _record_observation(
                     payload=raw_payload,
                     connectable=connectable,
                     exact_seen_at=None,
-                    mode_seen_at=None,
-                    mode_recorded_at=now,
                     last_seen_at=None,
+                    recorded_at=now,
                     invalidated=False,
                 )
                 by_source[source] = obs
@@ -347,9 +363,8 @@ def _record_observation(
                 payload=raw_payload,
                 connectable=connectable,
                 exact_seen_at=seen_at,
-                mode_seen_at=seen_at,
-                mode_recorded_at=now,
                 last_seen_at=new_last,
+                recorded_at=now,
                 invalidated=False,
             )
             by_source[source] = obs
@@ -361,60 +376,24 @@ def _record_observation(
     payload = bytes(mfg_data[codec.MANUFACTURER_ID])
 
     if live:
-        if local_bleak:
-            # Local Bleak HaScanner passes AdvertisementData directly without
-            # habluetooth's BaseHaRemoteScanner dict carry-forward and never
-            # supplies raw AD bytes or cache timestamps.
-            ts = seen_at if seen_at is not None else now
-            if (
-                prev is None
-                or prev.invalidated
-                or prev.exact_seen_at is None
-                or (ts, connectable) >= (prev.exact_seen_at, prev.connectable)
-            ):
-                new_last = (
-                    ts
-                    if (
-                        prev is None
-                        or prev.invalidated
-                        or prev.payload != payload
-                        or prev.last_seen_at is None
-                    )
-                    else max(ts, prev.last_seen_at)
-                )
-                obs = _SourceObservation(
-                    payload=payload,
-                    connectable=connectable,
-                    exact_seen_at=ts,
-                    mode_seen_at=ts,
-                    mode_recorded_at=now,
-                    last_seen_at=new_last,
-                    invalidated=False,
-                )
-                by_source[source] = obs
-                return obs
-            return prev
-
         if prev is None or prev.payload != payload:
-            # First live sighting on a parsed source absent from pre-watcher
-            # cache, or a value change on an existing source: cannot be carry-forward.
+            # First live sighting on a source absent from pre-watcher cache, or
+            # a value change on an existing source: cannot be carry-forward.
             obs = _SourceObservation(
                 payload=payload,
                 connectable=connectable,
                 exact_seen_at=seen_at,
-                mode_seen_at=seen_at,
-                mode_recorded_at=now,
                 last_seen_at=seen_at,
+                recorded_at=now,
                 invalidated=False,
             )
             by_source[source] = obs
             return obs
 
-        # Same payload on a parsed remote (raw=None) source: may be a genuine
-        # repeat or a name-only carry-forward. Keep exact_seen_at, mode_seen_at,
-        # and mode_recorded_at unchanged (so expired PAIRING_ACTIVE cannot be
-        # revived by a name-only update) while advancing last_seen_at so live
-        # LOCKED repeats stay visible against conflicting scanners.
+        # Same payload on a parsed or Bleak (raw=None) source: may be a genuine
+        # repeat or a name-only / BlueZ PropertiesChanged carry-forward. Keep
+        # exact_seen_at and recorded_at unchanged while updating last_seen_at so
+        # live LOCKED conflicts stay visible without forging confirmation.
         new_last = prev.last_seen_at
         if seen_at is not None and (new_last is None or seen_at > new_last):
             new_last = seen_at
@@ -422,23 +401,23 @@ def _record_observation(
             payload=payload,
             connectable=connectable or prev.connectable,
             exact_seen_at=prev.exact_seen_at,
-            mode_seen_at=prev.mode_seen_at,
-            mode_recorded_at=prev.mode_recorded_at,
             last_seen_at=new_last,
+            recorded_at=prev.recorded_at,
             invalidated=False,
         )
         by_source[source] = obs
         return obs
 
-    # Cache seed / cache fold for a parsed or local (raw=None) source.
+    # Cache seed / cache fold for a merged (raw=None) source. Keep exact_seen_at
+    # as None on new or changed values so merged-cache timestamps only convey
+    # source recency and never fabricate packet-level 0xFFFF freshness.
     if prev is None or prev.invalidated:
         obs = _SourceObservation(
             payload=payload,
             connectable=connectable,
             exact_seen_at=None,
-            mode_seen_at=seen_at,
-            mode_recorded_at=now,
             last_seen_at=seen_at,
+            recorded_at=now,
             invalidated=False,
         )
         by_source[source] = obs
@@ -452,40 +431,27 @@ def _record_observation(
             payload=payload,
             connectable=connectable or prev.connectable,
             exact_seen_at=prev.exact_seen_at,
-            mode_seen_at=prev.mode_seen_at,
-            mode_recorded_at=prev.mode_recorded_at,
             last_seen_at=new_last,
+            recorded_at=prev.recorded_at,
             invalidated=False,
         )
         by_source[source] = obs
         return obs
 
-    if prev.exact_seen_at is not None:
-        if seen_at is not None and seen_at > prev.exact_seen_at:
-            obs = _SourceObservation(
-                payload=payload,
-                connectable=connectable,
-                exact_seen_at=seen_at,
-                mode_seen_at=seen_at,
-                mode_recorded_at=now,
-                last_seen_at=seen_at,
-                invalidated=False,
-            )
-            by_source[source] = obs
-            return obs
-        return prev
-
-    if seen_at is not None and (
-        prev.last_seen_at is None
-        or (seen_at, connectable) > (prev.last_seen_at, prev.connectable)
+    if (
+        seen_at is not None
+        and (
+            prev.last_seen_at is None
+            or (seen_at, connectable) > (prev.last_seen_at, prev.connectable)
+        )
+        and (prev.exact_seen_at is None or seen_at > prev.exact_seen_at)
     ):
         obs = _SourceObservation(
             payload=payload,
             connectable=connectable,
             exact_seen_at=None,
-            mode_seen_at=seen_at,
-            mode_recorded_at=now,
             last_seen_at=seen_at,
+            recorded_at=now,
             invalidated=False,
         )
         by_source[source] = obs
@@ -527,6 +493,57 @@ def _collect_cache_observations(
                 now=now,
             )
 
+    # Also inspect raw/timestamp snapshots directly from registered scanners
+    # (for example local HaScanner instances fed by Linux's MGMT side channel,
+    # whose raw records live in _previous_service_info even without Bleak cache).
+    with suppress(Exception):
+        for scanner in bluetooth.async_current_scanners(hass):
+            serializer = getattr(scanner, "serialize_discovered_devices", None)
+            if not callable(serializer):
+                continue
+            snapshot = serializer()
+            adv_map = getattr(snapshot, "discovered_device_advertisement_datas", None)
+            raw_map = getattr(snapshot, "discovered_device_raw", None)
+            ts_map = getattr(snapshot, "discovered_device_timestamps", None)
+            keys = (address, address.upper())
+            adv: Any = None
+            if isinstance(adv_map, Mapping):
+                for key in keys:
+                    if key in adv_map:
+                        entry_pair = adv_map[key]
+                        if isinstance(entry_pair, tuple) and len(entry_pair) == 2:
+                            adv = entry_pair[1]
+                        break
+            raw_bytes: bytes | None = None
+            if isinstance(raw_map, Mapping):
+                for key in keys:
+                    if key in raw_map:
+                        candidate = raw_map[key]
+                        if isinstance(candidate, (bytes, bytearray)):
+                            raw_bytes = bytes(candidate)
+                        break
+            if adv is None and raw_bytes is None:
+                continue
+            if adv is not None and _is_invalidated_rssi(getattr(adv, "rssi", None)):
+                continue
+            seen_at: float | None = None
+            if isinstance(ts_map, Mapping):
+                for key in keys:
+                    if key in ts_map:
+                        seen_at = _coerce_timestamp(ts_map[key])
+                        break
+            saw_live_info = True
+            _record_observation(
+                by_source,
+                source=_source_key(getattr(scanner, "source", None)),
+                raw=raw_bytes,
+                mfg_data=getattr(adv, "manufacturer_data", None) if adv is not None else None,
+                seen_at=seen_at,
+                connectable=bool(getattr(scanner, "connectable", False)),
+                live=False,
+                now=now,
+            )
+
     with suppress(Exception):
         for connectable in (True, False):
             info = bluetooth.async_last_service_info(
@@ -552,52 +569,91 @@ def _collect_cache_observations(
 
 
 def _evaluate(by_source: Mapping[str, _SourceObservation], now: float) -> _Assessment:
-    """Return a decided pairing mode, or mark conflicting unverified sources ambiguous."""
+    """Return a decided pairing mode, or mark unverified/conflicting state ambiguous."""
     recent = [obs for obs in by_source.values() if _is_recently_heard(obs, now)]
     if not recent:
         return _Assessment(mode=None, ambiguous=False)
 
-    # PAIRING_ACTIVE requires fresh mode evidence; a name-only carry-forward on a
-    # parsed scanner cannot revive expired PAIRING_ACTIVE to trigger bonding.
-    effective = [
-        obs
-        for obs in recent
-        if codec.parse_pairing_mode(obs.payload) is not PairingMode.PAIRING_ACTIVE
-        or _has_fresh_mode_evidence(obs, now)
-    ]
-    if not effective:
+    verified_active: list[_SourceObservation] = []
+    unverified_active: list[_SourceObservation] = []
+    non_active: list[_SourceObservation] = []
+    for obs in recent:
+        mode = codec.parse_pairing_mode(obs.payload)
+        if mode is PairingMode.PAIRING_ACTIVE:
+            if _has_fresh_mode_evidence(obs, now):
+                verified_active.append(obs)
+            else:
+                unverified_active.append(obs)
+        else:
+            non_active.append(obs)
+
+    if not verified_active:
+        if unverified_active and not non_active:
+            # Merged-cache PAIRING_ACTIVE (exact_seen_at is None) has unknown
+            # age and must be confirmed by fresh packet-level evidence before
+            # bonding; expired PAIRING_ACTIVE revived only by a name-only update
+            # (exact_seen_at is old) fails safe to LOCKED immediately.
+            if any(obs.exact_seen_at is None for obs in unverified_active):
+                return _Assessment(mode=None, ambiguous=True)
+            return _Assessment(mode=PairingMode.LOCKED, ambiguous=False)
+        if unverified_active and non_active:
+            if all(obs.exact_seen_at is not None for obs in unverified_active):
+                modes = {codec.parse_pairing_mode(obs.payload) for obs in non_active}
+                if len(modes) == 1:
+                    return _Assessment(mode=next(iter(modes)), ambiguous=False)
+            exact_non = [obs for obs in non_active if _has_fresh_mode_evidence(obs, now)]
+            if exact_non:
+                best_time = max(
+                    obs.exact_seen_at for obs in exact_non if obs.exact_seen_at is not None
+                )
+                if all(
+                    other.last_seen_at is not None and other.last_seen_at < best_time
+                    for other in unverified_active
+                ):
+                    modes = {
+                        codec.parse_pairing_mode(obs.payload)
+                        for obs in exact_non
+                        if obs.exact_seen_at == best_time
+                    }
+                    if len(modes) == 1:
+                        return _Assessment(mode=next(iter(modes)), ambiguous=False)
+            return _Assessment(mode=None, ambiguous=True)
+        modes = {codec.parse_pairing_mode(obs.payload) for obs in non_active}
+        if len(modes) == 1:
+            return _Assessment(mode=next(iter(modes)), ambiguous=False)
         return _Assessment(mode=PairingMode.LOCKED, ambiguous=False)
 
-    modes = {codec.parse_pairing_mode(obs.payload) for obs in effective}
-    if len(modes) == 1:
-        return _Assessment(mode=next(iter(modes)), ambiguous=False)
+    if not non_active:
+        return _Assessment(mode=PairingMode.PAIRING_ACTIVE, ambiguous=False)
 
     exact_fresh = [
-        obs
-        for obs in effective
-        if obs.exact_seen_at is not None and _has_fresh_mode_evidence(obs, now)
+        obs for obs in (*verified_active, *non_active) if _has_fresh_mode_evidence(obs, now)
     ]
-    if exact_fresh:
-        best_time = max(
-            obs.exact_seen_at for obs in exact_fresh if obs.exact_seen_at is not None
-        )
-        best_modes = {
-            codec.parse_pairing_mode(obs.payload)
-            for obs in exact_fresh
-            if obs.exact_seen_at == best_time
-        }
-        if len(best_modes) == 1:
-            best_mode = next(iter(best_modes))
-            disagreeing = [
-                obs
-                for obs in effective
-                if codec.parse_pairing_mode(obs.payload) is not best_mode
-            ]
-            if all(
-                other.last_seen_at is not None and other.last_seen_at < best_time
-                for other in disagreeing
-            ):
-                return _Assessment(mode=best_mode, ambiguous=False)
+    best_time = max(
+        obs.exact_seen_at for obs in exact_fresh if obs.exact_seen_at is not None
+    )
+    best_modes = {
+        codec.parse_pairing_mode(obs.payload)
+        for obs in exact_fresh
+        if obs.exact_seen_at == best_time
+    }
+    if len(best_modes) == 1:
+        best_mode = next(iter(best_modes))
+        disagreeing = [
+            obs
+            for obs in (*verified_active, *unverified_active, *non_active)
+            if codec.parse_pairing_mode(obs.payload) is not best_mode
+            and not (
+                codec.parse_pairing_mode(obs.payload) is PairingMode.PAIRING_ACTIVE
+                and obs.exact_seen_at is not None
+                and not _has_fresh_mode_evidence(obs, now)
+            )
+        ]
+        if all(
+            other.last_seen_at is not None and other.last_seen_at < best_time
+            for other in disagreeing
+        ):
+            return _Assessment(mode=best_mode, ambiguous=False)
 
     return _Assessment(mode=None, ambiguous=True)
 
@@ -645,19 +701,23 @@ def watch_pairing_mode(
     """Subscribe to per-packet advertisements for one Stagehands entry."""
     address = coordinator.address.upper()
     trackers = domain_registry(hass, _PAIRING_TRACKERS, dict)
-    tracker = PairingTracker(address, hass=hass)
+    if (existing := trackers.get(address)) is not None and existing.temporary:
+        existing.close(hass)
+    tracker = PairingTracker(address)
     trackers[address] = tracker
     tracker.seed_from_cache(hass)
 
-    unsubscribe: Callable[[], None] | None = None
     with suppress(Exception):
-        unsubscribe = bluetooth.async_register_advertisement_callback(
+        tracker.unsubscribe = bluetooth.async_register_advertisement_callback(
             hass, tracker.observe_service_info, address
         )
 
     def _cleanup() -> None:
-        if unsubscribe is not None:
-            unsubscribe()
+        unsub = tracker.unsubscribe
+        tracker.unsubscribe = None
+        if unsub is not None:
+            with suppress(Exception):
+                unsub()
         current = domain_value(hass, _PAIRING_TRACKERS)
         if current is not None and current.get(address) is tracker:
             current.pop(address, None)
@@ -667,62 +727,69 @@ def watch_pairing_mode(
 
 async def async_confirm_pairing_mode(
     hass: HomeAssistant, coordinator: AdjustableBedCoordinator
-) -> None:
-    """Resolve pairing mode before connecting, waiting only when sources conflict."""
+) -> Callable[[], None] | None:
+    """Resolve pairing mode before connecting, waiting only when unconfirmed.
+
+    When no persistent ``watch_pairing_mode`` subscription is active, installs a
+    temporary watcher that stays active until ``read_pairing_mode`` consumes it
+    at controller startup (or the returned cleanup runs on connect failure or
+    cancellation).
+    """
     address = coordinator.address.upper()
     trackers = domain_registry(hass, _PAIRING_TRACKERS, dict)
     tracker = trackers.get(address)
-    temporary_unsub: Callable[[], None] | None = None
     temporary_tracker = False
     now = _monotonic()
 
     if tracker is None or tracker.temporary:
-        tracker = PairingTracker(address, hass=hass, temporary=True)
+        if tracker is not None:
+            tracker.close(hass)
+        tracker = PairingTracker(address, temporary=True)
         tracker.seed_from_cache(hass)
         trackers[address] = tracker
         temporary_tracker = True
-
-    tracker.set_resolved_mode(None, None)
-    working = dict(tracker.by_source)
-    _collect_cache_observations(hass, address, working, now=now)
-
-    assessment = _evaluate(working, now)
-    if not assessment.ambiguous:
-        if temporary_tracker and trackers.get(address) is tracker:
-            trackers.pop(address, None)
-        return
-
-    # Scanners disagree without verified per-packet ordering: wait briefly for a
-    # fresh raw 0xFFFF packet, live local HaScanner packet, or live transition
-    # before deciding to bond.
-    if temporary_tracker:
         with suppress(Exception):
-            temporary_unsub = bluetooth.async_register_advertisement_callback(
+            tracker.unsubscribe = bluetooth.async_register_advertisement_callback(
                 hass, tracker.observe_service_info, address
             )
-    loop = asyncio.get_running_loop()
-    future: asyncio.Future[tuple[PairingMode, str, float]] = loop.create_future()
-    waiter = (now, future)
-    tracker._waiters.append(waiter)
+
+    cleanup: Callable[[], None] | None = (
+        (lambda: tracker.close(hass)) if temporary_tracker else None
+    )
+
     try:
-        async with asyncio.timeout(PAIRING_CONFIRM_TIMEOUT_S):
-            confirmed_mode, confirmed_source, confirmed_at = await future
-        tracker.set_resolved_mode(
-            confirmed_mode,
-            confirmed_at,
-            source=confirmed_source,
-        )
-    except TimeoutError:
-        # Leave unconfirmed ambiguous state unresolved; read_pairing_mode
-        # fail-safes to LOCKED unless fresher unambiguous evidence arrives.
         tracker.set_resolved_mode(None, None)
-    finally:
-        with suppress(ValueError):
-            tracker._waiters.remove(waiter)
-        if temporary_unsub is not None:
-            temporary_unsub()
-        if temporary_tracker and trackers.get(address) is tracker and tracker.resolved_mode is None:
-            trackers.pop(address, None)
+        working = dict(tracker.by_source)
+        _collect_cache_observations(hass, address, working, now=now)
+
+        assessment = _evaluate(working, now)
+        if not assessment.ambiguous:
+            return cleanup
+
+        # Wait briefly for packet-level evidence (a raw 0xFFFF packet or a live
+        # payload transition) before deciding to bond.
+        loop = asyncio.get_running_loop()
+        future: asyncio.Future[tuple[PairingMode, str, float]] = loop.create_future()
+        waiter = (now, future)
+        tracker._waiters.append(waiter)
+        try:
+            async with asyncio.timeout(PAIRING_CONFIRM_TIMEOUT_S):
+                confirmed_mode, confirmed_source, confirmed_at = await future
+            tracker.set_resolved_mode(
+                confirmed_mode,
+                confirmed_at,
+                source=confirmed_source,
+            )
+        except TimeoutError:
+            tracker.set_resolved_mode(None, None)
+        finally:
+            with suppress(ValueError):
+                tracker._waiters.remove(waiter)
+        return cleanup
+    except BaseException:
+        if cleanup is not None:
+            cleanup()
+        raise
 
 
 def read_pairing_mode(
@@ -742,7 +809,7 @@ def read_pairing_mode(
         by_source.update(tracker.by_source)
         saw_live_info = bool(by_source)
         if tracker.temporary:
-            trackers.pop(address, None)
+            tracker.close(coordinator.hass)
 
     if _collect_cache_observations(coordinator.hass, address, by_source, now=now):
         saw_live_info = True
