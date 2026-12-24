@@ -139,7 +139,7 @@ Frozen command, authentication, and notification vectors live in `tests/stagehan
 #### Controls
 
 - **Cover (`Lift` on Ceily, `Wall bed` on Wally):** Single-shot Open, Close, and Stop with live 0-100% position, opening/closing motion state, and closed state.
-- **Light (`Under-bed lights`) and `Light level` number:** All-lights power (with brightness restore on `NONE` firmware), all-lights brightness (0-100%), and custom Mood RGB color (`04 02 R G B`).
+- **Light (`Under-bed lights`) and `Light level` number:** All-lights power (with per-device brightness restore across idle disconnects on `NONE` firmware), all-lights brightness (0-100%), and custom Mood RGB color (`04 02 R G B`, turning lights on first if currently off).
 - **Zone switches and brightness sliders:** `Main light` and `Mood light` on both models, plus `Head light` on Ceily. On Ceily, `Main light` couples `DIRECT` (when open, app position `<= 0.01`), `CEILING` (when closed, app position `>= 0.99`), or both `DIRECT` and `CEILING` during mid-travel.
 - **Mood preset select:** `White` (`03 00`), `Warm` (`03 01`), or `Custom` (sends the last custom RGB or `#FF804D`).
 - **Refresh status button (diagnostic, disabled by default):** Re-reads LED status (`0002`) and performs the conditional initial Device Status read when not yet synced.
@@ -147,7 +147,7 @@ Frozen command, authentication, and notification vectors live in `tests/stagehan
 #### Timing
 
 - Control writes use a 3 second timeout, status/firmware reads and CCCD subscriptions use a 4 second timeout, and V2 auth/registration I/O uses a 5 second timeout.
-- Connect sequence: discover GATT services and select P1/P2 -> subscribe essential (`2201`, `0002`, and notify-only `501a8cf5`) and optional (`0402`, `0401`) notifications -> read DIS firmware revision (`2a26`) -> authenticate over `2a25`/`0403`/`0404`/`0405` when present -> read initial LED status (`0002`) -> read initial Device Status (`501a8cf5`) when readable.
+- Connect sequence: discover GATT services and select P1/P2 -> request BLE bond when `0xFFFF` advertisement reports pairing active -> subscribe essential (`2201`, `0002`, and notify-only `501a8cf5`) and optional (`0402`, `0401`) notifications -> read DIS firmware revision (`2a26`) -> authenticate over `2a25`/`0403`/`0404`/`0405` when present -> read initial LED status (`0002`) -> read initial Device Status (`501a8cf5`) when readable.
 
 #### Notifications
 

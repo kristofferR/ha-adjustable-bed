@@ -7,9 +7,10 @@ import struct
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
+from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_DEVICE_ID, CONF_NAME
 from homeassistant.core import HomeAssistant
@@ -54,6 +55,7 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedLight
 from custom_components.adjustable_bed.pairing import standalone_only_app
 from custom_components.adjustable_bed.profiles import stagehands as app
 from custom_components.adjustable_bed.redaction import REDACTED, redact_stagehands_secrets
@@ -125,6 +127,9 @@ class _FakeClient:
         self.stopped_notifies.append(uuid)
         self.notify_callbacks.pop(uuid, None)
 
+    async def disconnect(self) -> None:
+        self.is_connected = False
+
     def push_notify(self, uuid: str, payload: bytes) -> None:
         cb = self.notify_callbacks[uuid.lower()]
         cb(_FakeChar(uuid.lower(), ["notify"]), bytearray(payload))
@@ -138,6 +143,7 @@ def _make_p2_client(
     auth_status: bytes = b"\x01",
     led_status: bytes | None = None,
     device_status: bytes | None = None,
+    v2_write_props: list[str] | None = None,
 ) -> _FakeClient:
     if led_status is None:
         led_status = bytes(
@@ -149,7 +155,15 @@ def _make_p2_client(
         [
             _FakeService(
                 wire.UNIFIED_V2_SERVICE,
-                [_FakeChar(wire.UNIFIED_V2_WRITE, ["write", "write-without-response"], 1)],
+                [
+                    _FakeChar(
+                        wire.UNIFIED_V2_WRITE,
+                        list(v2_write_props)
+                        if v2_write_props is not None
+                        else ["write", "write-without-response"],
+                        1,
+                    )
+                ],
             ),
             _FakeService(
                 wire.LED_SERVICE,
@@ -204,6 +218,8 @@ def _make_p1_client(
     led_status: bytes | None = None,
     device_status: bytes | None = None,
     notify_only_status: bool = False,
+    motor_write_props: list[str] | None = None,
+    led_write_props: list[str] | None = None,
 ) -> _FakeClient:
     if led_status is None:
         led_status = bytes([0, 40, 0, 1, 80, 0, 2, 60, 0, 3, 0, 0, 0])
@@ -214,12 +230,22 @@ def _make_p1_client(
         [
             _FakeService(
                 wire.MOTOR_V1_SERVICE,
-                [_FakeChar(wire.MOTOR_V1_WRITE, ["write"], 1)],
+                [
+                    _FakeChar(
+                        wire.MOTOR_V1_WRITE,
+                        list(motor_write_props) if motor_write_props is not None else ["write"],
+                        1,
+                    )
+                ],
             ),
             _FakeService(
                 wire.LED_SERVICE,
                 [
-                    _FakeChar(wire.LED_WRITE, ["write"], 2),
+                    _FakeChar(
+                        wire.LED_WRITE,
+                        list(led_write_props) if led_write_props is not None else ["write"],
+                        2,
+                    ),
                     _FakeChar(wire.LED_STATUS, ["read", "notify"], 3),
                 ],
             ),
@@ -260,13 +286,15 @@ def _make_coordinator(
     *,
     variant: str = app.MODEL_CEILY,
     ble_name: str = "Ceily-01",
+    address: str = "AA:BB:CC:DD:EE:01",
+    hass: Any | None = None,
 ) -> tuple[Any, dict[str, Any], dict[str, float], list[tuple[str, bytes, bool]]]:
     state: dict[str, Any] = {}
     positions: dict[str, float] = {}
     traces: list[tuple[str, bytes, bool]] = []
     coord = MagicMock()
-    coord.hass = SimpleNamespace(data={})
-    coord.address = "AA:BB:CC:DD:EE:01"
+    coord.hass = SimpleNamespace(data={}) if hass is None else hass
+    coord.address = address
     coord.name = "Stagehands Test"
     coord.bed_type = BED_TYPE_STAGEHANDS
     coord.client = client
@@ -316,9 +344,23 @@ async def _connect(
     ctrl: StagehandsController,
     client: _FakeClient,
     positions: dict[str, float],
+    *,
+    require_native_bond: AsyncMock | None = None,
+    events: list[str] | None = None,
 ) -> Any:
     async def start_notify() -> None:
+        if events is not None:
+            events.append("notify")
         await ctrl.start_notify(lambda key, val: positions.__setitem__(key, val))
+
+    if require_native_bond is None:
+        async def _bond() -> None:
+            if events is not None:
+                events.append("bond")
+
+        bond_mock = AsyncMock(side_effect=_bond)
+    else:
+        bond_mock = require_native_bond
 
     session = SimpleNamespace(
         coordinator=ctrl._coordinator,
@@ -327,6 +369,7 @@ async def _connect(
         generation=1,
         is_current=lambda: True,
         async_start_notify=start_notify,
+        async_require_native_bond=bond_mock,
         async_read_positions=ctrl.read_positions,
         async_update_stored_capabilities=AsyncMock(),
         async_update_entry_data=AsyncMock(),
@@ -340,20 +383,22 @@ def _service_info(
     *,
     name: str | None,
     service_uuids: list[str] | None = None,
+    manufacturer_data: dict[int, bytes] | None = None,
     address: str = "AA:BB:CC:DD:EE:01",
 ) -> Any:
+    mfg = manufacturer_data or {}
     return SimpleNamespace(
         name=name,
         address=address,
         rssi=-55,
-        manufacturer_data={},
+        manufacturer_data=mfg,
         service_data={},
         service_uuids=service_uuids or [],
         source="local",
         device=SimpleNamespace(name=name, address=address),
         advertisement=SimpleNamespace(
             local_name=name,
-            manufacturer_data={},
+            manufacturer_data=mfg,
             service_data={},
             service_uuids=service_uuids or [],
             rssi=-55,
@@ -510,14 +555,19 @@ async def test_p1_none_fw_restore_and_ceily_main_light_coupling() -> None:
     assert [data.hex() for _, data, _ in client.writes] == ["020200"]
 
 
-async def test_notify_only_status_unsubscribe_events_and_zero_rgb_guard() -> None:
-    # 23B LED status with all-zero palette RGB (0, 0, 0) should NOT clobber reported_mood_rgb.
-    zero_rgb_23b = bytes(
+async def test_notify_only_status_unsubscribe_events_and_black_rgb_telemetry() -> None:
+    # 23B LED status with non-black RGB (10, 20, 30) on index 0, followed by black (0, 0, 0),
+    # followed by 13B status with no RGB bytes (which preserves the prior color).
+    initial_23b = bytes(
+        [0, 128, 0x80, 1, 255, 0x80, 2, 0, 0, 3, 0, 0, 0, 10, 20, 30, 0, 0, 0, 0, 0, 0, 0]
+    )
+    black_23b = bytes(
         [0, 128, 0x80, 1, 255, 0x80, 2, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     )
+    no_rgb_13b = bytes([0, 50, 0x80, 1, 100, 0x80, 2, 0, 0, 3, 0, 0, 0])
     client = _make_p1_client(
         fw_rev=b"1.0.8-def456-p1",
-        led_status=zero_rgb_23b,
+        led_status=initial_23b,
         device_status=bytes([0x01, 0x01, 0x01, 0x03, wire.MotionCode.OPEN, 0x00, 100]),
         notify_only_status=True,
     )
@@ -529,16 +579,34 @@ async def test_notify_only_status_unsubscribe_events_and_zero_rgb_guard() -> Non
     # Notify-only Device Status unsubscribed automatically after the first valid frame.
     assert wire.DEVICE_STATUS in client.stopped_notifies
     assert positions["wall_bed"] == 100.0
-    assert UNDER_BED_LIGHTS_RGB not in state
+    assert state[UNDER_BED_LIGHTS_RGB] == (10, 20, 30)
     assert state[UNDER_BED_LIGHTS_ON] is True
     assert state[LIGHT_LEVEL] == 75
 
-    # Mood preset custom falls back to #FF804D (0xFFFF804D).
+    # Valid black (0, 0, 0) telemetry updates reported_mood_rgb instead of keeping stale RGB.
+    client.push_notify(wire.LED_STATUS, black_23b)
+    assert state[UNDER_BED_LIGHTS_RGB] == (0, 0, 0)
+
+    # 13B status omits RGB bytes and preserves the previously reported color.
+    client.push_notify(wire.LED_STATUS, no_rgb_13b)
+    assert state[UNDER_BED_LIGHTS_RGB] == (0, 0, 0)
+
+    # Mood preset custom still falls back to #FF804D (0xFFFF804D) since color_index was 0.
     client.writes.clear()
     await ctrl.set_mood_preset(app.MOOD_PRESET_CUSTOM)
     assert client.writes[-1] == (wire.LED_WRITE, bytes.fromhex("0402ff804d"), True)
     assert state[MOOD_PRESET] == app.MOOD_PRESET_CUSTOM
     assert state[UNDER_BED_LIGHTS_RGB] == (255, 128, 77)
+
+    # Black custom slot (color_index=2, RGB=(0, 0, 0)) is remembered as custom_mood_rgb.
+    custom_black_23b = bytes(
+        [0, 128, 0x80, 1, 255, 0x80, 2, 0, 0, 3, 0, 0, 2, 255, 255, 255, 255, 220, 180, 0, 0, 0, 0]
+    )
+    client.push_notify(wire.LED_STATUS, custom_black_23b)
+    assert state[UNDER_BED_LIGHTS_RGB] == (0, 0, 0)
+    client.writes.clear()
+    await ctrl.set_mood_preset(app.MOOD_PRESET_CUSTOM)
+    assert client.writes[-1] == (wire.LED_WRITE, bytes.fromhex("0402000000"), True)
 
     # Event Log Type 2 unclamped position (120) -> cover clamped to 100, fault updated.
     evt_err = struct.pack(">IHB", 1_700_000_010, 2, 8) + bytes(
@@ -743,3 +811,246 @@ def test_stagehands_privacy_redaction_and_exclusions() -> None:
     redact_stagehands_secrets(other_report)
     assert other_report["device_information"]["serial_number"] == "LINAK-123"
     assert other_report["gatt_services"][0]["characteristics"][0]["read_result"]["hex"] == "4c494e"
+
+
+async def test_light_turn_on_rgb_powers_on_when_off(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # P2 explicit FW starting with all channels off (mode=0).
+    off_led_23b = bytes(
+        [0, 102, 0, 1, 204, 0, 2, 153, 0, 3, 255, 0, 0, 255, 255, 255, 255, 220, 180, 255, 128, 77, 0]
+    )
+    client = _make_p2_client(led_status=off_led_23b)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Ceily-RGB",
+        data={
+            CONF_ADDRESS: "AA:BB:CC:DD:EE:11",
+            CONF_NAME: "Ceily-RGB",
+            CONF_BED_TYPE: BED_TYPE_STAGEHANDS,
+            CONF_PROTOCOL_VARIANT: app.MODEL_CEILY,
+            CONF_BLE_DEVICE_NAME: "Ceily-RGB",
+        },
+        unique_id="AA:BB:CC:DD:EE:11",
+    )
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    ctrl = StagehandsController(coordinator, app.CEILY)
+    coordinator._client = client  # type: ignore[assignment]
+    coordinator._controller = ctrl
+    positions: dict[str, float] = {}
+    await _connect(ctrl, client, positions)
+
+    light = AdjustableBedLight(coordinator, LIGHT_DESCRIPTION)
+    monkeypatch.setattr(light, "async_write_ha_state", Mock())
+    unsub = coordinator.register_controller_state_callback(light._handle_light_state)
+    light._handle_light_state(coordinator.controller_state)
+    assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+
+    # RGB-only turn_on from off sends power-on first, then custom RGB, and reports power on.
+    client.writes.clear()
+    await light.async_turn_on(rgb_color=(17, 34, 51))
+    assert [(uuid, data.hex()) for uuid, data, _ in client.writes] == [
+        (wire.UNIFIED_V2_WRITE, "0200000001ff01"),
+        (wire.UNIFIED_V2_WRITE, "020000000402112233"),
+    ]
+    assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+    assert coordinator.controller_state[UNDER_BED_LIGHTS_RGB] == (17, 34, 51)
+    assert light.is_on is True
+    assert light.rgb_color == (17, 34, 51)
+
+    # RGB-only turn_on while already on sends only the color frame.
+    client.writes.clear()
+    await light.async_turn_on(rgb_color=(40, 50, 60))
+    assert [(uuid, data.hex()) for uuid, data, _ in client.writes] == [
+        (wire.UNIFIED_V2_WRITE, "02000000040228323c"),
+    ]
+
+    # Direct mood preset selection does NOT power lights on when off.
+    await ctrl.lights_off()
+    client.writes.clear()
+    await ctrl.set_mood_preset(app.MOOD_PRESET_CUSTOM)
+    assert [(uuid, data.hex()) for uuid, data, _ in client.writes] == [
+        (wire.UNIFIED_V2_WRITE, "02000000040228323c"),
+    ]
+    assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+
+    # Turn on with no args after black (0, 0, 0) telemetry while off still powers on first.
+    black_off_23b = bytes(
+        [0, 102, 0, 1, 204, 0, 2, 153, 0, 3, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    )
+    client.push_notify(wire.LED_STATUS, black_off_23b)
+    assert light.is_on is False
+    assert light.rgb_color == (0, 0, 0)
+    client.writes.clear()
+    await light.async_turn_on()
+    assert [(uuid, data.hex()) for uuid, data, _ in client.writes] == [
+        (wire.UNIFIED_V2_WRITE, "0200000001ff01"),
+        (wire.UNIFIED_V2_WRITE, "020000000402ff804d"),
+    ]
+    assert light.is_on is True
+    assert light.rgb_color == (255, 128, 77)
+
+    # Invalid RGB raises before writing any power-on frame.
+    client.writes.clear()
+    with pytest.raises(ServiceValidationError):
+        await ctrl.lights_on_rgb((256, 0, 0), None)
+    assert client.writes == []
+
+    unsub()
+    await coordinator.async_shutdown()
+
+
+async def test_none_fw_restore_persists_across_idle_disconnect_and_reconnect() -> None:
+    # Shared hass holds the process-local app_session across controller recreations.
+    shared_hass = SimpleNamespace(data={})
+    addr = "AA:BB:CC:DD:EE:22"
+    first_client = _make_p1_client(
+        fw_rev=b"1.0.7-def456-p1",
+        led_status=bytes([0, 40, 0, 1, 80, 0, 2, 60, 0, 3, 25, 0, 0]),
+    )
+    coord1, _st1, pos1, _tr1 = _make_coordinator(
+        first_client, variant=app.MODEL_CEILY, address=addr, hass=shared_hass
+    )
+    ctrl1 = StagehandsController(coord1, app.CEILY)
+    await _connect(ctrl1, first_client, pos1)
+
+    # Turn off on NONE FW (sends 02 ff 00) and simulate default idle disconnect.
+    await ctrl1.lights_off()
+    assert first_client.writes[-1] == (wire.LED_WRITE, bytes.fromhex("02ff00"), True)
+    ctrl1.on_disconnect()
+
+    # Reconnect with a fresh controller instance; device reports all channels at 0 (off).
+    second_client = _make_p1_client(
+        fw_rev=b"1.0.7-def456-p1",
+        led_status=bytes([0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0, 0]),
+    )
+    coord2, st2, pos2, _tr2 = _make_coordinator(
+        second_client, variant=app.MODEL_CEILY, address=addr, hass=shared_hass
+    )
+    ctrl2 = StagehandsController(coord2, app.CEILY)
+    await _connect(ctrl2, second_client, pos2)
+    assert st2[UNDER_BED_LIGHTS_ON] is False
+
+    # Turning back on restores each zone's saved level (not 100%) then sends 01 ff 01.
+    second_client.writes.clear()
+    await ctrl2.lights_on()
+    assert [data.hex() for _, data, _ in second_client.writes] == [
+        "020150",
+        "02023c",
+        "020319",
+        "020028",
+        "01ff01",
+    ]
+
+    # RGB-only turn_on from off after reconnect also restores NONE-FW levels before RGB.
+    await ctrl2.lights_off()
+    second_client.writes.clear()
+    await ctrl2.lights_on_rgb((17, 34, 51), None)
+    assert [data.hex() for _, data, _ in second_client.writes] == [
+        "020150",
+        "02023c",
+        "020319",
+        "020028",
+        "01ff01",
+        "0402112233",
+    ]
+    assert st2[UNDER_BED_LIGHTS_ON] is True
+    assert st2[UNDER_BED_LIGHTS_RGB] == (17, 34, 51)
+
+
+async def test_pairing_active_requests_native_bond_before_subscriptions() -> None:
+    # PAIRING_ACTIVE (0xFFFF: 01) triggers session.async_require_native_bond() before subscribe.
+    client = _make_p2_client()
+    coord, _state, positions, _traces = _make_coordinator(client, variant=app.MODEL_CEILY)
+    ctrl = StagehandsController(coord, app.CEILY)
+    events: list[str] = []
+    pairing_info = _service_info(
+        name="Ceily-01",
+        manufacturer_data={wire.MANUFACTURER_ID: b"\x01"},
+    )
+    with patch.object(bluetooth, "async_last_service_info", return_value=pairing_info):
+        session = await _connect(ctrl, client, positions, events=events)
+    session.async_require_native_bond.assert_awaited_once()
+    assert events == ["bond", "notify"]
+    assert ctrl.protocol_diagnostics["pairing_mode"] == "pairing_active"
+
+    # Bond failure aborts connect before subscriptions and cleans up link state.
+    fail_client = _make_p2_client()
+    fail_coord, _st, fail_pos, _tr = _make_coordinator(fail_client, variant=app.MODEL_CEILY)
+    fail_ctrl = await build_controller(
+        BuildContext(
+            coordinator=fail_coord,
+            bed_type=BED_TYPE_STAGEHANDS,
+            variant=app.MODEL_CEILY,
+            client=fail_client,  # type: ignore[arg-type]
+            manufacturer_data={wire.MANUFACTURER_ID: b"\x01"},
+        )
+    )
+    with (
+        patch.object(bluetooth, "async_last_service_info", return_value=None),
+        pytest.raises(ServiceValidationError),
+    ):
+        await _connect(
+            fail_ctrl,
+            fail_client,
+            fail_pos,
+            require_native_bond=AsyncMock(side_effect=ServiceValidationError("bond failed")),
+        )
+    assert fail_client.notify_callbacks == {}
+    with pytest.raises(BedNotConnectedError):
+        await fail_ctrl.send_motor(wire.MotorCommand.OPEN)
+
+    # LOCKED (0xFFFF: 00) and LEGACY (absent) do NOT invoke native bonding.
+    for mfg in ({wire.MANUFACTURER_ID: b"\x00"}, {}):
+        normal_client = _make_p1_client()
+        normal_coord, _st2, normal_pos, _tr2 = _make_coordinator(
+            normal_client, variant=app.MODEL_WALLY
+        )
+        normal_ctrl = StagehandsController(normal_coord, app.WALLY)
+        info = _service_info(name="Wally-01", manufacturer_data=mfg)
+        with patch.object(bluetooth, "async_last_service_info", return_value=info):
+            normal_session = await _connect(normal_ctrl, normal_client, normal_pos)
+        normal_session.async_require_native_bond.assert_not_awaited()
+
+
+async def test_write_type_follows_advertised_characteristic_properties() -> None:
+    # Write-without-response-only P2 endpoint uses response=False.
+    no_resp_client = _make_p2_client(v2_write_props=["write-without-response"])
+    coord1, _st1, pos1, _tr1 = _make_coordinator(no_resp_client, variant=app.MODEL_CEILY)
+    ctrl1 = StagehandsController(coord1, app.CEILY)
+    await _connect(ctrl1, no_resp_client, pos1)
+    # Auth HMAC char advertises ["write"] -> response=True; V2 control char -> response=False.
+    assert no_resp_client.writes[0][0] == wire.AUTH_HMAC_WRITE
+    assert no_resp_client.writes[0][2] is True
+    no_resp_client.writes.clear()
+    await ctrl1.send_motor(wire.MotorCommand.OPEN)
+    await ctrl1.lights_off()
+    assert no_resp_client.writes == [
+        (wire.UNIFIED_V2_WRITE, bytes.fromhex("0100000001"), False),
+        (wire.UNIFIED_V2_WRITE, bytes.fromhex("0200000001ff00"), False),
+    ]
+
+    # Characteristic advertising both write and write-without-response prefers response=True.
+    both_client = _make_p2_client(v2_write_props=["write", "write-without-response"])
+    coord2, _st2, pos2, _tr2 = _make_coordinator(both_client, variant=app.MODEL_CEILY)
+    ctrl2 = StagehandsController(coord2, app.CEILY)
+    await _connect(ctrl2, both_client, pos2)
+    both_client.writes.clear()
+    await ctrl2.send_motor(wire.MotorCommand.OPEN)
+    assert both_client.writes == [(wire.UNIFIED_V2_WRITE, bytes.fromhex("0100000001"), True)]
+
+    # P1 mixed properties: motor write-without-response only, LED write-with-response.
+    p1_client = _make_p1_client(
+        motor_write_props=["write-without-response"],
+        led_write_props=["write"],
+    )
+    coord3, _st3, pos3, _tr3 = _make_coordinator(p1_client, variant=app.MODEL_WALLY)
+    ctrl3 = StagehandsController(coord3, app.WALLY)
+    await _connect(ctrl3, p1_client, pos3)
+    await ctrl3.send_motor(wire.MotorCommand.OPEN)
+    await ctrl3.set_mood_preset(app.MOOD_PRESET_WARM)
+    assert p1_client.writes == [
+        (wire.MOTOR_V1_WRITE, b"\x01", False),
+        (wire.LED_WRITE, bytes.fromhex("0301"), True),
+    ]

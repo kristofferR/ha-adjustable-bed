@@ -3582,4 +3582,3 @@ def test_stagehands_routes_reach_every_model_command(model_key: str, v2: bool) -
             )
         )
     assert expected_frames <= set(sent), f"Missing frames: {expected_frames - set(sent)}"
-

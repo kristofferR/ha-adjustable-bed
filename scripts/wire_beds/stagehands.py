@@ -332,6 +332,9 @@ def build(route: Route) -> Recipe | None:
     cover_key = "lift" if route.variant == "ceily" else "wall_bed"
     extra: dict[str, Description] = {
         "lights:off_then_on": steps(method("lights_off"), method("lights_on")),
+        "lights:off_then_rgb": steps(
+            method("lights_off"), method("lights_on_rgb", (17, 34, 51), None)
+        ),
         "lights:level_zero": method("set_light_level", 0),
         "lights:level_75": method("set_light_level", 75),
         "lights:custom_rgb": method("set_light_color", (17, 34, 51)),

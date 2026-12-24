@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
@@ -13,6 +13,7 @@ from bleak.exc import BleakError
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.const import PERCENTAGE
 
+from ...app_session import app_session
 from ...card import CARD_LIGHT_MOOD, CARD_LIGHTING, CARD_UTILITY
 from ...codec import stagehands as codec
 from ...codec.stagehands import (
@@ -26,6 +27,7 @@ from ...codec.stagehands import (
     MotorCommand,
     PairingMode,
 )
+from ...command_scheduler import note_frame_skipped
 from ...const import CONF_BLE_DEVICE_NAME
 from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, invalid
@@ -111,6 +113,14 @@ def _is_notifiable(char: BleakGATTCharacteristic | None) -> bool:
 
 
 @dataclass(slots=True)
+class _StagehandsSession:
+    """Process-local lighting intent kept across idle disconnects for one unit."""
+
+    brightness_before_off: dict[LightChannel, int] = field(default_factory=dict)
+    custom_mood_rgb: tuple[int, int, int] | None = None
+
+
+@dataclass(slots=True)
 class _Link:
     """State scoped to one active BLE connection."""
 
@@ -139,8 +149,6 @@ class _Link:
     raw_led_status: bytes | None = None
     led_status: LedStatus | None = None
     channel_state: dict[LightChannel, tuple[bool, int]] = field(default_factory=dict)
-    brightness_before_off: dict[LightChannel, int] = field(default_factory=dict)
-    custom_mood_rgb: tuple[int, int, int] | None = None
     reported_mood_rgb: tuple[int, int, int] | None = None
     mood_preset: str | None = None
     device_position: float = 0.0
@@ -154,24 +162,32 @@ class _Link:
     unsub_task: asyncio.Task[None] | None = None
 
 
-def _read_pairing_mode(coordinator: AdjustableBedCoordinator) -> PairingMode:
+def _read_pairing_mode(
+    coordinator: AdjustableBedCoordinator,
+    fallback_manufacturer_data: Mapping[int, bytes] | None = None,
+) -> PairingMode:
     """Read 0xFFFF pairing mode from the latest cached Bluetooth advertisement."""
+    saw_live_info = False
     try:
         from homeassistant.components import bluetooth
 
-        info = bluetooth.async_last_service_info(
-            coordinator.hass, coordinator.address, connectable=True
-        )
-        if info is None:
+        for connectable in (True, False):
             info = bluetooth.async_last_service_info(
-                coordinator.hass, coordinator.address, connectable=False
+                coordinator.hass, coordinator.address, connectable=connectable
             )
+            if info is None:
+                continue
+            saw_live_info = True
+            mfg = info.manufacturer_data.get(codec.MANUFACTURER_ID)
+            if mfg is not None:
+                return codec.parse_pairing_mode(bytes(mfg))
     except Exception:
-        return PairingMode.LEGACY
-    if info is None:
-        return PairingMode.LEGACY
-    mfg = info.manufacturer_data.get(codec.MANUFACTURER_ID)
-    return codec.parse_pairing_mode(bytes(mfg) if mfg is not None else None)
+        saw_live_info = False
+    if not saw_live_info and fallback_manufacturer_data is not None:
+        raw = fallback_manufacturer_data.get(codec.MANUFACTURER_ID)
+        if raw is not None:
+            return codec.parse_pairing_mode(bytes(raw))
+    return PairingMode.LEGACY
 
 
 class StagehandsController(BedController):
@@ -181,9 +197,20 @@ class StagehandsController(BedController):
         self,
         coordinator: AdjustableBedCoordinator,
         model: app.StagehandsModel,
+        *,
+        manufacturer_data: Mapping[int, bytes] | None = None,
     ) -> None:
         super().__init__(coordinator)
         self.model = model
+        self._session = app_session(
+            coordinator.hass,
+            coordinator.address,
+            ("stagehands", model.key),
+            _StagehandsSession,
+        )
+        self._initial_manufacturer_data = (
+            dict(manufacturer_data) if manufacturer_data is not None else None
+        )
         self._link: _Link | None = None
         self._private_write = False
 
@@ -253,7 +280,7 @@ class StagehandsController(BedController):
         return link.reported_mood_rgb if link is not None else None
 
     @property
-    def uses_native_rgb_power(self) -> bool:
+    def supports_rgb_turn_on(self) -> bool:
         return True
 
     @property
@@ -361,11 +388,15 @@ class StagehandsController(BedController):
             auth_status_char=_find_char(client, codec.AUTH_USER_SERVICE, codec.AUTH_STATUS_READ),
             dis_serial_char=_find_char(client, codec.DIS_SERVICE, codec.DIS_SERIAL),
             dis_fw_char=_find_char(client, codec.DIS_SERVICE, codec.DIS_FW_REV),
-            pairing_mode=_read_pairing_mode(self._coordinator),
+            pairing_mode=_read_pairing_mode(
+                self._coordinator, self._initial_manufacturer_data
+            ),
         )
         self._link = link
 
         try:
+            if link.pairing_mode is PairingMode.PAIRING_ACTIVE:
+                await session.async_require_native_bond()
             await session.async_start_notify()
             await self._read_firmware_revision(link)
             await self._authenticate_if_required(link)
@@ -545,7 +576,11 @@ class StagehandsController(BedController):
         if link.auth_nonce_char is None or link.auth_hmac_char is None:
             link.authenticated = True
             return
-        if not _is_readable(link.dis_serial_char) or not _is_readable(link.auth_nonce_char):
+        if (
+            not _is_readable(link.dis_serial_char)
+            or not _is_readable(link.auth_nonce_char)
+            or not _is_writable(link.auth_hmac_char)
+        ):
             raise BedNotConnectedError("stagehands_auth_failed")
         assert link.dis_serial_char is not None
         try:
@@ -627,14 +662,14 @@ class StagehandsController(BedController):
         for channel, status in parsed.channels.items():
             link.channel_state[channel] = (status.is_on, status.brightness)
             if status.brightness > 0:
-                link.brightness_before_off[channel] = status.brightness
+                self._session.brightness_before_off[channel] = status.brightness
         preset = _INDEX_TO_PRESET.get(parsed.color_index)
         if preset is not None:
             link.mood_preset = preset
-        if parsed.mood_rgb is not None and any(parsed.mood_rgb):
+        if parsed.mood_rgb is not None:
             link.reported_mood_rgb = parsed.mood_rgb
             if parsed.color_index == 2:
-                link.custom_mood_rgb = parsed.mood_rgb
+                self._session.custom_mood_rgb = parsed.mood_rgb
         self._publish_light_states(link)
 
     def _on_device_status_notify(self, link: _Link, data: bytes) -> None:
@@ -819,7 +854,7 @@ class StagehandsController(BedController):
                 char.uuid,
                 data,
                 cancel_event=self._coordinator.cancel_command if cancel is None else cancel,
-                response=True,
+                response="write" in char.properties,
                 characteristic=char,
                 expected_client=link.client,
                 before_write=check_link,
@@ -876,21 +911,36 @@ class StagehandsController(BedController):
             raise BedNotConnectedError("stagehands_gatt_missing")
         return link.led_char
 
+    def _any_light_on(self, link: _Link) -> bool:
+        return any(
+            link.channel_state[ch][0]
+            for ch in self.model.restore_channels
+            if ch in link.channel_state
+        )
+
+    @staticmethod
+    def _validate_rgb(rgb_color: tuple[int, int, int]) -> tuple[int, int, int]:
+        r, g, b = rgb_color
+        if any(isinstance(c, bool) or not 0 <= c <= 255 for c in (r, g, b)):
+            raise invalid("stagehands_invalid_rgb")
+        return (int(r), int(g), int(b))
+
     async def _send_all_lights_power(self, is_on: bool) -> None:
         """All-lights power and ``NONE``-firmware brightness restore (``A0.U``)."""
         link = self._live()
         led_char = self._require_led_char(link)
         explicit = link.encoding.supports_explicit_on_off
+        saved_levels = self._session.brightness_before_off
         if not is_on and not explicit:
             for ch in self.model.restore_channels:
                 info = link.channel_state.get(ch)
                 if info is not None and info[1] > 0:
-                    link.brightness_before_off[ch] = info[1]
+                    saved_levels[ch] = info[1]
         frames = codec.all_lights_power_frames(
             self.model.restore_channels,
             is_on,
             explicit_on_off=explicit,
-            brightness_before_off=link.brightness_before_off,
+            brightness_before_off=saved_levels,
             v2=link.v2,
         )
         gen = link.status_generation
@@ -904,7 +954,7 @@ class StagehandsController(BedController):
                     br = 0 if not explicit else (prior[1] if prior is not None else 0)
                     link.channel_state[ch] = (False, br)
                 elif not explicit:
-                    saved = link.brightness_before_off.get(ch, 0)
+                    saved = saved_levels.get(ch, 0)
                     restored = saved if saved > 0 else 100
                     link.channel_state[ch] = (True, restored)
                 else:
@@ -918,7 +968,7 @@ class StagehandsController(BedController):
                 br = 0 if not explicit else (prior[1] if prior is not None else 0)
                 projected_state[ch] = (False, br)
             elif not explicit:
-                saved = link.brightness_before_off.get(ch, 0)
+                saved = saved_levels.get(ch, 0)
                 projected_state[ch] = (True, saved if saved > 0 else 100)
             else:
                 br = prior[1] if prior is not None and prior[1] > 0 else 100
@@ -942,6 +992,37 @@ class StagehandsController(BedController):
 
     async def lights_off(self) -> None:
         await self._send_all_lights_power(False)
+
+    async def lights_on_rgb(
+        self, rgb_color: tuple[int, int, int] | None, level: int | None
+    ) -> None:
+        """Apply an HA ``light.turn_on`` request (power, optional RGB, optional level)."""
+        rgb = self._validate_rgb(rgb_color) if rgb_color is not None else None
+        if level is not None and (isinstance(level, bool) or not 0 <= level <= 100):
+            raise invalid("stagehands_invalid_brightness")
+        link = self._live()
+        if level is not None:
+            if rgb is not None:
+                await self.set_light_color(rgb)
+                if self._coordinator.cancel_command.is_set():
+                    note_frame_skipped()
+                    return
+            await self.set_light_level(level)
+            return
+        if rgb is not None:
+            if not self._any_light_on(link):
+                await self._send_all_lights_power(True)
+                if self._coordinator.cancel_command.is_set():
+                    note_frame_skipped()
+                    return
+            await self.set_light_color(rgb)
+            return
+        await self._send_all_lights_power(True)
+
+    async def set_light_color_with_level(
+        self, rgb_color: tuple[int, int, int], level: int
+    ) -> None:
+        await self.lights_on_rgb(rgb_color, level)
 
     async def set_light_level(self, level: int) -> None:
         """All-lights brightness (``DeviceControlViewModel.w``)."""
@@ -969,7 +1050,7 @@ class StagehandsController(BedController):
                     link.channel_state[ch] = (False, br)
                 else:
                     link.channel_state[ch] = (True, level)
-                    link.brightness_before_off[ch] = level
+                    self._session.brightness_before_off[ch] = level
 
         projected_state = dict(link.channel_state)
         for ch in self.model.restore_channels:
@@ -1064,7 +1145,7 @@ class StagehandsController(BedController):
                     link.channel_state[ch] = (False, br)
                 else:
                     link.channel_state[ch] = (True, pct)
-                    link.brightness_before_off[ch] = pct
+                    self._session.brightness_before_off[ch] = pct
 
         projected_state = dict(link.channel_state)
         for ch in targets:
@@ -1090,18 +1171,15 @@ class StagehandsController(BedController):
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
         """Set custom mood RGB color (``A0.W``: ``04 02 R G B``)."""
-        r, g, b = rgb_color
-        if any(isinstance(c, bool) or not 0 <= c <= 255 for c in (r, g, b)):
-            raise invalid("stagehands_invalid_rgb")
+        rgb = self._validate_rgb(rgb_color)
         link = self._live()
         led_char = self._require_led_char(link)
-        rgb = (int(r), int(g), int(b))
         gen = link.status_generation
 
         def apply_optimistic() -> None:
             if self._link is not link or link.status_generation != gen:
                 return
-            link.custom_mood_rgb = rgb
+            self._session.custom_mood_rgb = rgb
             link.reported_mood_rgb = rgb
             link.mood_preset = app.MOOD_PRESET_CUSTOM
 
@@ -1125,7 +1203,11 @@ class StagehandsController(BedController):
         led_char = self._require_led_char(link)
         gen = link.status_generation
         if option == app.MOOD_PRESET_CUSTOM:
-            rgb = link.custom_mood_rgb or codec.DEFAULT_CUSTOM_MOOD_RGB
+            rgb = (
+                self._session.custom_mood_rgb
+                if self._session.custom_mood_rgb is not None
+                else codec.DEFAULT_CUSTOM_MOOD_RGB
+            )
             await self.set_light_color(rgb)
             return
 
@@ -1425,4 +1507,6 @@ async def build_controller(ctx: BuildContext) -> StagehandsController:
         ctx.variant,
         ble_name if isinstance(ble_name, str) else None,
     )
-    return StagehandsController(ctx.coordinator, model)
+    return StagehandsController(
+        ctx.coordinator, model, manufacturer_data=ctx.manufacturer_data
+    )

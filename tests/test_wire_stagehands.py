@@ -96,10 +96,15 @@ def test_ceily_p2_full_wire_transcript(instant: int) -> None:
     assert writes["cover:lift_close"] == [(wire.UNIFIED_V2_WRITE, bytes.fromhex("0100000002"))]
     assert writes["cover:lift_stop"] == [(wire.UNIFIED_V2_WRITE, bytes.fromhex("0100000000"))]
 
-    # Explicit FW all-lights power, custom RGB, mood presets, head zone, user registration.
+    # Explicit FW all-lights power, RGB-from-off turn-on, custom RGB, mood presets, head zone, user registration.
     assert writes["lights:off_then_on"] == [
         (wire.UNIFIED_V2_WRITE, bytes.fromhex("0200000001ff00")),
         (wire.UNIFIED_V2_WRITE, bytes.fromhex("0200000001ff01")),
+    ]
+    assert writes["lights:off_then_rgb"] == [
+        (wire.UNIFIED_V2_WRITE, bytes.fromhex("0200000001ff00")),
+        (wire.UNIFIED_V2_WRITE, bytes.fromhex("0200000001ff01")),
+        (wire.UNIFIED_V2_WRITE, bytes.fromhex("020000000402112233")),
     ]
     assert writes["lights:custom_rgb"] == [
         (wire.UNIFIED_V2_WRITE, bytes.fromhex("020000000402112233")),
@@ -125,6 +130,11 @@ def test_ceily_p1_none_fw_restore_and_ceiling_coupling(instant: int) -> None:
     assert writes["lights:off_then_on"][0] == (wire.LED_WRITE, bytes.fromhex("02ff00"))
     assert writes["lights:off_then_on"][-1] == (wire.LED_WRITE, bytes.fromhex("01ff01"))
     assert len(writes["lights:off_then_on"]) >= 3
+    assert writes["lights:off_then_rgb"][0] == (wire.LED_WRITE, bytes.fromhex("02ff00"))
+    assert writes["lights:off_then_rgb"][-2:] == [
+        (wire.LED_WRITE, bytes.fromhex("01ff01")),
+        (wire.LED_WRITE, bytes.fromhex("0402112233")),
+    ]
 
     # NONE firmware: set_light_level(0) sends 02 ff 00.
     assert writes["lights:level_zero"] == [(wire.LED_WRITE, bytes.fromhex("02ff00"))]
