@@ -6965,6 +6965,9 @@
       },
       "suta_intretech_refresh_diagnostics": {
         "name": "Refresh electronic diagnostics"
+      },
+      "stagehands_refresh_status": {
+        "name": "Refresh status"
       }
     },
     "cover": {
@@ -11536,6 +11539,27 @@
       },
       "suta_intretech_massage_timer": {
         "name": "Massage timer"
+      },
+      "stagehands_fault": {
+        "name": "Fault",
+        "state": {
+          "none": "None",
+          "not_initialized": "Not initialized",
+          "device_error": "Device error",
+          "torque_outlier": "Torque anomaly",
+          "object_detected": "Object detected",
+          "estop_activated": "Emergency stop active",
+          "max_torque_exceeded": "Maximum torque exceeded",
+          "start_env_error": "Start environment error",
+          "slip_detected": "Slip detected",
+          "angle_sensor_error": "Angle sensor error"
+        }
+      },
+      "stagehands_firmware": {
+        "name": "Firmware version"
+      },
+      "stagehands_registered_users": {
+        "name": "Registered users"
       }
     },
     "light": {
@@ -12574,6 +12598,15 @@
       },
       "stareep_key_tone": {
         "name": "Remote button sound"
+      },
+      "stagehands_main_light": {
+        "name": "Main light"
+      },
+      "stagehands_mood_light": {
+        "name": "Mood light"
+      },
+      "stagehands_head_light": {
+        "name": "Head light"
       }
     },
     "binary_sensor": {
@@ -13299,6 +13332,9 @@
       },
       "suta_intretech_right_foot_actuator": {
         "name": "Right foot actuator"
+      },
+      "stagehands_emergency_stop": {
+        "name": "Emergency stop"
       }
     },
     "number": {
@@ -14792,6 +14828,15 @@
       },
       "stareep_breathing_interval": {
         "name": "Breathing light interval"
+      },
+      "stagehands_main_light_brightness": {
+        "name": "Main light brightness"
+      },
+      "stagehands_mood_light_brightness": {
+        "name": "Mood light brightness"
+      },
+      "stagehands_head_light_brightness": {
+        "name": "Head light brightness"
       }
     },
     "select": {
@@ -17533,6 +17578,14 @@
           "both": "Both",
           "left": "Left",
           "right": "Right"
+        }
+      },
+      "stagehands_mood_preset": {
+        "name": "Mood preset",
+        "state": {
+          "white": "White",
+          "warm": "Warm",
+          "custom": "Custom"
         }
       }
     },
@@ -23718,6 +23771,24 @@
           "description": "Required when deleting a stored alarm."
         }
       }
+    },
+    "stagehands_register_user": {
+      "name": "Stagehands: register user",
+      "description": "Send a registration user name (up to 32 UTF-8 bytes) to one Stagehands unit.",
+      "fields": {
+        "device_id": {
+          "name": "Unit",
+          "description": "The Stagehands unit to register with."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Side of a paired entry. On a two-receiver paired entry, choose left or right (or target one child device); calls selecting both receivers are rejected."
+        },
+        "name": {
+          "name": "User name",
+          "description": "User name to write during registration (up to 32 UTF-8 bytes)."
+        }
+      }
     }
   },
   "exceptions": {
@@ -27671,6 +27742,24 @@
     },
     "suta_intretech_alarm_slot_invalid": {
       "message": "Alarm slot must be 1, 2 or 3."
+    },
+    "stagehands_gatt_missing": {
+      "message": "This Stagehands unit did not expose the required Bluetooth control characteristics."
+    },
+    "stagehands_notify_failed": {
+      "message": "Could not subscribe to required Stagehands Bluetooth notifications."
+    },
+    "stagehands_auth_failed": {
+      "message": "Stagehands Bluetooth authentication failed."
+    },
+    "stagehands_invalid_brightness": {
+      "message": "Brightness must be between 0 and 100."
+    },
+    "stagehands_invalid_rgb": {
+      "message": "RGB color values must each be between 0 and 255."
+    },
+    "stagehands_invalid_user_name": {
+      "message": "User name must be non-empty and at most 32 UTF-8 bytes."
     }
   },
   "issues": {
