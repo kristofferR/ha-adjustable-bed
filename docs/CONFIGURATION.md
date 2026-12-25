@@ -576,6 +576,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Somos / SomosBeds app | `somos` | 10 | 300 ms |
 | Sono Quality app | `sono_quality` | 1 | 300 ms |
 | Spirit Adaptix / Swiss Sense app | `swiss_sense` | 17 | 60 ms |
+| Stagehands app (Ceily / Wally) | `stagehands` | 1 | 0 ms |
 | stawett Remote and PM Control apps | `stawett_remote` | 10 | 60 ms |
 | SUTA (Intretech) app | `suta_intretech` | 1 | 300 ms |
 | SUTA Smart Home app | `suta` | 7 | 150 ms |

@@ -68,6 +68,12 @@ FAN_TIMER: Final = StateKey[int | None]("smart_base_fan_timer")
 EASY_REST_TIMER: Final = StateKey[str | None]("richmat_easy_rest_timer")
 
 _PRESETS: Final = ("flat", "zero_g", "anti_snore", "tv", "lounge")
+# The shared buttons that send these actions.
+_SHARED_KEYS: Final = {
+    **{action: f"preset_{action}" for action in _PRESETS},
+    **{f"memory_{slot}": f"preset_memory_{slot}" for slot in range(1, 6)},
+    **{f"save_memory_{slot}": f"program_memory_{slot}" for slot in range(1, 6)},
+}
 _BUTTON_LABELS: Final = {
     "flat_2": "Second flat position",
     "zero_g_2": "Second zero gravity position",
@@ -230,7 +236,12 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.product, drawn=True)
+        bindings = self._layout.bindings if self._layout else {}
+        return key_names(self.product, drawn=True, presets=tuple(
+            (key, binding.framed)
+            for action, binding in bindings.items()
+            if (key := _SHARED_KEYS.get(action)) is not None
+        ))
 
     @property
     def persisted_app_state_key(self) -> str:
@@ -398,6 +409,10 @@ class SmartBaseController(AtlasLiftController):
                     partial(self._layout_button, action=f"motor_{index}_up"),
                     partial(self._layout_button, action=f"motor_{index}_down"),
                     lambda c: c.stop_all(), stop_scope="side",
+                    key_codes=(
+                        self._layout.bindings[f"motor_{index}_up"].framed,
+                        self._layout.bindings[f"motor_{index}_down"].framed,
+                    ),
                 )
                 for index in self._layout.motors
             )
@@ -772,8 +787,7 @@ class SmartBaseController(AtlasLiftController):
                     enforce_confirmation=action == "reset",
                     hold=ControllerHoldSpec(key) if binding.held else None,
                     invalidates_position=binding.held,
-                    # The save of a shared preset goes by that preset's name.
-                    key_code=None if action.removeprefix("save_") in _PRESETS else binding.framed,
+                    key_code=binding.framed,
                 ):
                     specs.append(spec)
         if self.supports_child_lock:

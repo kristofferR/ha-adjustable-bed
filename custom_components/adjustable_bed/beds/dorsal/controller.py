@@ -99,6 +99,11 @@ async def _stop(controller: BedController) -> None:
     await controller.stop_all()
 
 
+def _framed(opcode: app.Opcode | None) -> int | None:
+    """The framed code of a key, which names it on either connection."""
+    return None if opcode is None else opcode[1]
+
+
 class DorsalController(RichmatStop):
     """Use only the controls declared for the selected product or Roomi page."""
 
@@ -126,7 +131,7 @@ class DorsalController(RichmatStop):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.code)
+        return key_names(self.code, words=True)
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -261,6 +266,7 @@ class DorsalController(RichmatStop):
                 )
                 if self._held(up) and self._held(down)
                 else None,
+                key_codes=(_framed(up.sustain or up.short), _framed(down.sustain or down.short)),
             )
             for axis, directions in self._motors.items()
             for up, down in [(directions["up"], directions["down"])]
@@ -486,7 +492,8 @@ class DorsalController(RichmatStop):
             if controls.tap_saves(item) and not swapped:
                 result.append(
                     save_button(
-                        item.key, f"Save {name.lower()}", _call(item), requires_confirmation=True
+                        item.key, f"Save {name.lower()}", _call(item), requires_confirmation=True,
+                        key_code=_framed(item.short or item.sustain),
                     )
                 )
             elif item.key not in represented and (item.short or item.sustain):
@@ -497,6 +504,7 @@ class DorsalController(RichmatStop):
                             name,
                             _call(item, save=swapped),
                             kind=controls.kind(item),
+                            key_code=_framed(item.long if swapped else item.short or item.sustain),
                             hold=ControllerHoldSpec(item.key) if self._held(item) else None,
                             invalidates_position=bool(
                                 item.sustain
@@ -519,6 +527,7 @@ class DorsalController(RichmatStop):
                             f"Save {name.lower()}",
                             _call(item, save=not swapped),
                             requires_confirmation=True,
+                            key_code=_framed(item.short if swapped else item.long),
                         )
                     )
                 elif item.key not in represented or item.short is not None:
@@ -529,6 +538,7 @@ class DorsalController(RichmatStop):
                             _call(item, save=True),
                             kind=controls.kind(item),
                             requires_confirmation=True,
+                            key_code=_framed(item.long),
                         )
                     )
         return unique_buttons(result)

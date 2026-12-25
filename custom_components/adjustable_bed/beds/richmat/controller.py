@@ -484,7 +484,7 @@ class RichmatController(RichmatProfileController):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self._remote_code)
+        return key_names(self._remote_code, words=True, flat=self.supports_preset_flat)
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -591,6 +591,7 @@ class RichmatController(RichmatProfileController):
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         """Expose the native Richmat layout without back/legs alias duplicates."""
+        codes = self.profile.codes or {}
         specs = [
             MotorControlSpec(
                 key="head",
@@ -598,6 +599,7 @@ class RichmatController(RichmatProfileController):
                 open_fn=lambda ctrl: ctrl.move_head_up(),
                 close_fn=lambda ctrl: ctrl.move_head_down(),
                 stop_fn=lambda ctrl: ctrl.move_head_stop(),
+                key_codes=(codes.get("head_up"), codes.get("head_down")),
             ),
             MotorControlSpec(
                 key="feet",
@@ -605,6 +607,7 @@ class RichmatController(RichmatProfileController):
                 open_fn=lambda ctrl: ctrl.move_feet_up(),
                 close_fn=lambda ctrl: ctrl.move_feet_down(),
                 stop_fn=lambda ctrl: ctrl.move_feet_stop(),
+                key_codes=(codes.get("feet_up"), codes.get("feet_down")),
                 max_angle=45,
             ),
         ]
@@ -620,6 +623,7 @@ class RichmatController(RichmatProfileController):
                     open_fn=lambda ctrl: cast(RichmatController, ctrl).move_head_feet_up(),
                     close_fn=lambda ctrl: cast(RichmatController, ctrl).move_head_feet_down(),
                     stop_fn=lambda ctrl: cast(RichmatController, ctrl).move_head_feet_stop(),
+                    key_codes=(codes.get("head_feet_up"), codes.get("head_feet_down")),
                 )
             )
 
@@ -631,6 +635,7 @@ class RichmatController(RichmatProfileController):
                     open_fn=lambda ctrl: ctrl.move_pillow_up(),
                     close_fn=lambda ctrl: ctrl.move_pillow_down(),
                     stop_fn=lambda ctrl: ctrl.move_pillow_stop(),
+                    key_codes=(codes.get("pillow_up"), codes.get("pillow_down")),
                 )
             )
 
@@ -642,6 +647,7 @@ class RichmatController(RichmatProfileController):
                     open_fn=lambda ctrl: ctrl.move_lumbar_up(),
                     close_fn=lambda ctrl: ctrl.move_lumbar_down(),
                     stop_fn=lambda ctrl: ctrl.move_lumbar_stop(),
+                    key_codes=(codes.get("lumbar_up"), codes.get("lumbar_down")),
                     max_angle=30,
                 )
             )

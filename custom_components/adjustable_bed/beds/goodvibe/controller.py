@@ -342,7 +342,7 @@ class GoodVibeController(RichmatStop):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.product.label if self.product else None)
+        return key_names(self.product.label if self.product else None, words=True)
 
     @property
     def snore_available(self) -> bool:
@@ -1191,6 +1191,7 @@ class GoodVibeController(RichmatStop):
                         hold=(ControllerHoldSpec(key, 0, 0, "goodvibe_release")
                               if (not power_bob or action.gesture != "shortPress")
                               and not saves else None),
+                        key_code=action.long if swapped or action.force_long else action.short,
                     )
                 )
             # A forced long press already sends its long operand from the button itself.
@@ -1210,6 +1211,7 @@ class GoodVibeController(RichmatStop):
                         kind=Kind.SAVE if power_bob or saves else None,
                         # Another long operand's effect is unnamed: there to enable.
                         enabled=power_bob or saves or long_only,
+                        key_code=action.short if swapped else action.long,
                     )
                 )
         buttons.append(

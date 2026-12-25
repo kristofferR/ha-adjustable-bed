@@ -91,7 +91,14 @@ class MlilyClassicController(RichmatStop):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.faceplate, drawn=True)
+        saves = {
+            f"program_memory_{slot}": preset.save
+            for slot, preset in enumerate(self.profile.memories, 1) if preset is not None
+        }
+        actions = {f"preset_{key}": action for key, action in self._preset_actions().items()} | saves
+        return key_names(self.faceplate, drawn=True, presets=tuple(
+            (key, action.opcode) for key, action in actions.items() if action is not None
+        ))
 
     @property
     def _p1_choices(self) -> Mapping[str, int]:
@@ -441,16 +448,18 @@ class MlilyClassicController(RichmatStop):
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         # A numbered motor only gets a cover when the faceplate names its role.
         axes = [
-            replace(axis, stop_scope="side")
-            for axis, actions in zip(super().motor_control_specs[:2], (self.profile.back, self.profile.legs), strict=True)
-            if None not in actions
+            replace(axis, stop_scope="side", key_codes=(up.opcode, down.opcode))
+            for axis, (up, down) in zip(super().motor_control_specs[:2], (self.profile.back, self.profile.legs), strict=True)
+            if up is not None and down is not None
         ]
-        if self.profile.both is not None and None not in self.profile.both:
+        up, down = self.profile.both or (None, None)
+        if up is not None and down is not None:
             axes.append(MotorControlSpec(
                 key="back_legs", translation_key="back_legs",
                 open_fn=lambda controller: require_controller(controller, MlilyClassicController)._move_both(True),
                 close_fn=lambda controller: require_controller(controller, MlilyClassicController)._move_both(False),
                 stop_fn=lambda controller: controller.stop_all(), scheduler_resource="motor:*", stop_scope="side",
+                key_codes=(up.opcode, down.opcode),
             ))
         extras = dict(self.profile.additional)
         for key in app.EXTRA_AXES:
@@ -460,6 +469,7 @@ class MlilyClassicController(RichmatStop):
                     partial(self._extra_press, key=f"{key}_up"),
                     partial(self._extra_press, key=f"{key}_down"),
                     lambda controller: controller.stop_all(), scheduler_resource="motor:*", stop_scope="side",
+                    key_codes=(extras[f"{key}_up"].opcode, extras[f"{key}_down"].opcode),
                 ))
         if self.faceplate == "U3RM":
             axes.append(MotorControlSpec(
@@ -836,7 +846,10 @@ class MlilyClassicController(RichmatStop):
             ("lounge", "Save lounge position", self.profile.lounge),
         ):
             if preset is not None and preset.save is not None:
-                specs.append(save_button(f"mlily_classic_save_{key}", label, partial(save, preset=preset, key=key)))
+                specs.append(save_button(
+                    f"mlily_classic_save_{key}", label, partial(save, preset=preset, key=key),
+                    key_code=preset.save.opcode,
+                ))
         if self.faceplate == "U3RM":
             async def head_lumbar(controller: BedController) -> None:
                 target = require_controller(controller, MlilyClassicController)

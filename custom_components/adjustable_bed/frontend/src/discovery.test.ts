@@ -251,6 +251,28 @@ test("standalone held motor metadata selects the bounded timed action", () => {
     .toEqual({ deviceId: "dev1", motor: "back" });
 });
 
+test("a cover's timed move follows its motor, not the row it sits in", () => {
+  const cover = (row: string, motor: string) => {
+    const hass = hassWith([entry("cover.motor", row)]);
+    hass.states["cover.motor"] = {
+      entity_id: "cover.motor", state: "unknown", last_changed: "", last_updated: "",
+      attributes: {
+        held_control_up: "up", held_control_down: "down", held_stop_scope: "side",
+        hold_start_delay_ms: 0, hold_release_delay_ms: 0,
+        hold_lease_mode: "stream", hold_lease_motor: motor,
+      },
+    };
+    return bedEntitiesForDevice(hass, "dev1").motors[0];
+  };
+  // On a Richmat DARM remote the lumbar motor moves the feet.
+  expect(cover("feet", "lumbar")).toMatchObject({
+    key: "feet", timedMove: { deviceId: "dev1", motor: "lumbar" },
+  });
+  // These beds have no motor called back or lumbar to move.
+  expect(cover("back", "head").timedMove).toBeUndefined();
+  expect(cover("lumbar", "richmat_app_lumbar").timedMove).toBeUndefined();
+});
+
 test("cover hold metadata stays attached to the selected raw Part motor", () => {
   const hass = hassWith([entry("cover.part_1", "starcode_m1x12_part_1", "m1x12")]);
   hass.states["cover.part_1"] = {

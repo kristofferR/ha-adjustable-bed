@@ -1,0 +1,207 @@
+{
+  "layouts": {
+    "stagehands_p2": {
+      "properties": {
+        "c09827c2-96ac-428d-a8b7-16a40c531f19": ["write", "write-without-response"],
+        "07ecc81b-b952-47e6-a1f1-0999577f0001": ["write"],
+        "07ecc81b-b952-47e6-a1f1-0999577f0002": ["read", "notify"],
+        "501a8cf5-98a7-4370-bb97-632c84910001": ["read", "notify"],
+        "cc9762a6-bbb7-4b21-b2e2-153059032201": ["notify"],
+        "cc9762a6-bbb7-4b21-b2e2-153059030401": ["write"],
+        "cc9762a6-bbb7-4b21-b2e2-153059030402": ["notify"],
+        "cc9762a6-bbb7-4b21-b2e2-153059030403": ["read"],
+        "cc9762a6-bbb7-4b21-b2e2-153059030404": ["write"],
+        "cc9762a6-bbb7-4b21-b2e2-153059030405": ["read"],
+        "00002a25-0000-1000-8000-00805f9b34fb": ["read"],
+        "00002a26-0000-1000-8000-00805f9b34fb": ["read"]
+      },
+      "services": {
+        "1444862b-b565-4e67-bea3-ca66bfb0f22c": [
+          "c09827c2-96ac-428d-a8b7-16a40c531f19"
+        ],
+        "07ecc81b-b952-47e6-a1f1-0999577f0000": [
+          "07ecc81b-b952-47e6-a1f1-0999577f0001",
+          "07ecc81b-b952-47e6-a1f1-0999577f0002"
+        ],
+        "501a8cf5-98a7-4370-bb97-632c84910000": [
+          "501a8cf5-98a7-4370-bb97-632c84910001"
+        ],
+        "cc9762a6-bbb7-4b21-b2e2-153059032200": [
+          "cc9762a6-bbb7-4b21-b2e2-153059032201"
+        ],
+        "cc9762a6-bbb7-4b21-b2e2-153059030400": [
+          "cc9762a6-bbb7-4b21-b2e2-153059030401",
+          "cc9762a6-bbb7-4b21-b2e2-153059030402",
+          "cc9762a6-bbb7-4b21-b2e2-153059030403",
+          "cc9762a6-bbb7-4b21-b2e2-153059030404",
+          "cc9762a6-bbb7-4b21-b2e2-153059030405"
+        ],
+        "0000180a-0000-1000-8000-00805f9b34fb": [
+          "00002a25-0000-1000-8000-00805f9b34fb",
+          "00002a26-0000-1000-8000-00805f9b34fb"
+        ]
+      }
+    },
+    "stagehands_p1": {
+      "properties": {
+        "0000ff21-0000-1000-8000-00805f9b34fb": ["write"],
+        "07ecc81b-b952-47e6-a1f1-0999577f0001": ["write"],
+        "07ecc81b-b952-47e6-a1f1-0999577f0002": ["read", "notify"],
+        "501a8cf5-98a7-4370-bb97-632c84910001": ["read", "notify"],
+        "cc9762a6-bbb7-4b21-b2e2-153059032201": ["notify"],
+        "cc9762a6-bbb7-4b21-b2e2-153059030401": ["write"],
+        "cc9762a6-bbb7-4b21-b2e2-153059030402": ["notify"],
+        "00002a26-0000-1000-8000-00805f9b34fb": ["read"]
+      },
+      "services": {
+        "0000ff20-0000-1000-8000-00805f9b34fb": [
+          "0000ff21-0000-1000-8000-00805f9b34fb"
+        ],
+        "07ecc81b-b952-47e6-a1f1-0999577f0000": [
+          "07ecc81b-b952-47e6-a1f1-0999577f0001",
+          "07ecc81b-b952-47e6-a1f1-0999577f0002"
+        ],
+        "501a8cf5-98a7-4370-bb97-632c84910000": [
+          "501a8cf5-98a7-4370-bb97-632c84910001"
+        ],
+        "cc9762a6-bbb7-4b21-b2e2-153059032200": [
+          "cc9762a6-bbb7-4b21-b2e2-153059032201"
+        ],
+        "cc9762a6-bbb7-4b21-b2e2-153059030400": [
+          "cc9762a6-bbb7-4b21-b2e2-153059030401",
+          "cc9762a6-bbb7-4b21-b2e2-153059030402"
+        ],
+        "0000180a-0000-1000-8000-00805f9b34fb": [
+          "00002a26-0000-1000-8000-00805f9b34fb"
+        ]
+      }
+    },
+    "stagehands_p1_notify_status": {
+      "properties": {
+        "0000ff21-0000-1000-8000-00805f9b34fb": ["write"],
+        "07ecc81b-b952-47e6-a1f1-0999577f0001": ["write"],
+        "07ecc81b-b952-47e6-a1f1-0999577f0002": ["read", "notify"],
+        "501a8cf5-98a7-4370-bb97-632c84910001": ["notify"],
+        "cc9762a6-bbb7-4b21-b2e2-153059032201": ["notify"],
+        "cc9762a6-bbb7-4b21-b2e2-153059030401": ["write"],
+        "cc9762a6-bbb7-4b21-b2e2-153059030402": ["notify"],
+        "00002a26-0000-1000-8000-00805f9b34fb": ["read"]
+      },
+      "services": {
+        "0000ff20-0000-1000-8000-00805f9b34fb": [
+          "0000ff21-0000-1000-8000-00805f9b34fb"
+        ],
+        "07ecc81b-b952-47e6-a1f1-0999577f0000": [
+          "07ecc81b-b952-47e6-a1f1-0999577f0001",
+          "07ecc81b-b952-47e6-a1f1-0999577f0002"
+        ],
+        "501a8cf5-98a7-4370-bb97-632c84910000": [
+          "501a8cf5-98a7-4370-bb97-632c84910001"
+        ],
+        "cc9762a6-bbb7-4b21-b2e2-153059032200": [
+          "cc9762a6-bbb7-4b21-b2e2-153059032201"
+        ],
+        "cc9762a6-bbb7-4b21-b2e2-153059030400": [
+          "cc9762a6-bbb7-4b21-b2e2-153059030401",
+          "cc9762a6-bbb7-4b21-b2e2-153059030402"
+        ],
+        "0000180a-0000-1000-8000-00805f9b34fb": [
+          "00002a26-0000-1000-8000-00805f9b34fb"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "stagehands": {
+      "bed_type": "stagehands",
+      "protocol_variant": "ceily",
+      "layout_id": "stagehands_p2",
+      "entry_data": {
+        "ble_device_name": "Ceily-01",
+        "motor_count": 1
+      },
+      "environment": {
+        "motor_count": 1,
+        "disable_angle_sensing": false,
+        "preserve_hass_data": true
+      },
+      "startup": ["async_on_connect"],
+      "cache_feedback": true,
+      "receiver_options": {
+        "v2": true,
+        "fw_rev": "v2.1.0-abc123-p2",
+        "serial": "CEILY-0001",
+        "led_23b": true,
+        "initial_pos_pct": 100
+      }
+    },
+    "stagehands:ceily_p1": {
+      "bed_type": "stagehands",
+      "protocol_variant": "ceily",
+      "layout_id": "stagehands_p1",
+      "entry_data": {
+        "ble_device_name": "Ceily-02",
+        "motor_count": 1
+      },
+      "environment": {
+        "motor_count": 1,
+        "disable_angle_sensing": false,
+        "preserve_hass_data": true
+      },
+      "startup": ["async_on_connect"],
+      "cache_feedback": true,
+      "receiver_options": {
+        "v2": false,
+        "fw_rev": "1.0.7-def456-p1",
+        "led_23b": false,
+        "initial_pos_pct": 0
+      }
+    },
+    "stagehands:wally_p2": {
+      "bed_type": "stagehands",
+      "protocol_variant": "wally",
+      "layout_id": "stagehands_p2",
+      "entry_data": {
+        "ble_device_name": "Wally-01",
+        "motor_count": 1
+      },
+      "environment": {
+        "motor_count": 1,
+        "disable_angle_sensing": false,
+        "preserve_hass_data": true
+      },
+      "startup": ["async_on_connect"],
+      "cache_feedback": true,
+      "receiver_options": {
+        "v2": true,
+        "fw_rev": "1.0.8-def456-p2",
+        "serial": "WALLY-0002",
+        "led_23b": true,
+        "initial_pos_pct": 50
+      }
+    },
+    "stagehands:wally_p1": {
+      "bed_type": "stagehands",
+      "protocol_variant": "wally",
+      "layout_id": "stagehands_p1_notify_status",
+      "entry_data": {
+        "ble_device_name": "Wally-02",
+        "motor_count": 1
+      },
+      "environment": {
+        "motor_count": 1,
+        "disable_angle_sensing": false,
+        "preserve_hass_data": true
+      },
+      "startup": ["async_on_connect"],
+      "cache_feedback": true,
+      "receiver_options": {
+        "v2": false,
+        "fw_rev": "v2.1.0-abc123-p1",
+        "led_23b": false,
+        "initial_pos_pct": 100,
+        "notify_only_status": true
+      }
+    }
+  }
+}

@@ -45,6 +45,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..goodvibe.controller import light_option
+from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import function_label, tap_saves
 from ..richmat.transport import AppLink, select_app_link
 from .controller import WRITE_SPACING_MS, RmcontrolController
@@ -574,6 +575,11 @@ class RemoteAppController(RmcontrolController):
     @property
     def memory_programming_requires_confirmation(self) -> bool:
         return True
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        """These apps lay each remote out by itself, so their own words stay."""
+        return key_names(self.product_profile.code)
 
     @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:

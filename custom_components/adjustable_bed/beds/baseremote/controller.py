@@ -126,6 +126,10 @@ _MOTORS: Final = {
     bytes((RICHMAT_CODES["feet_up"],)): ("feet", "up"),
     bytes((RICHMAT_CODES["feet_down"],)): ("feet", "down"),
 }
+_MOTOR_CODES: Final = {
+    "head": (RICHMAT_CODES["head_up"], RICHMAT_CODES["head_down"]),
+    "feet": (RICHMAT_CODES["feet_up"], RICHMAT_CODES["feet_down"]),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -606,6 +610,7 @@ class BaseRemoteController(SessionController):
                         stop_scope="side",
                         press_hold_ms=None,
                     ),
+                    key_codes=_MOTOR_CODES[motor],
                 )
             )
         return tuple(specs)

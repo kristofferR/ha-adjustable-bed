@@ -98,6 +98,7 @@ class App:
 
 
 def apps() -> Iterator[App]:
+    corrected = sorted({key[:4] for key in CORRECTED.split()})
     classic = scenario("richmat_classic_apps:baseremote:6BRM")
     for app in APP_NAMES:
         if app != svenson.APP and app not in richmat_early.APPS:
@@ -113,7 +114,7 @@ def apps() -> Iterator[App]:
         ("bedtech_bed_control", smart_base.BEDTECH),
         ("richmat_easy_rest", smart_base.EASY_REST),
     ):
-        remotes = {*FAN_KEYS, *MASSAGE_REMOTES, *(key[:4] for key in CORRECTED.split())}
+        remotes = {*FAN_KEYS, *MASSAGE_REMOTES, *corrected}
         layouts = [r for r in sorted(remotes) if smart_base.app_layout(app, r)]
         yield App(name, scenario(name), layouts, "product_type", ("smart_base", "dorsal:n1"))
     for name, base, remotes, field, links in (
@@ -133,7 +134,8 @@ def apps() -> Iterator[App]:
         yield App(name, scenario(name), selectors, "selector", (name, f"{name}_nordic"))
     generic = scenario("richmat:wilinke")
     generic = replace(generic, entry_data={**generic.entry_data, "has_massage": True})
-    yield App("richmat", generic, {"D3RM", "D9RM", "ZERM", "D0RM"}, "richmat_remote",
+    remotes = {"D3RM", "D9RM", "ZERM", "D0RM", *corrected}
+    yield App("richmat", generic, remotes, "richmat_remote",
               ("richmat", "richmat:nordic"))
     for name in ("sleepmor", "longlife"):
         yield App(
@@ -141,7 +143,10 @@ def apps() -> Iterator[App]:
             "variant", ("rmcontrol:w1", "rmcontrol:n1"),
         )
     for bed_type, app in const.RICHMAT_MH_APPS.items():
-        models = [r for r in (*FAN_KEYS, *MASSAGE_REMOTES) if load_model(app, r.lower())]
+        models = [
+            r for r in dict.fromkeys((*FAN_KEYS, *MASSAGE_REMOTES, *corrected))
+            if load_model(app, r.lower())
+        ]
         base = scenario(scenario_ids(bed_type)[0])
         yield App(bed_type, base, models, "model", (base.layout_id or base.id, "ruf_richmat:multi"))
 
@@ -259,10 +264,10 @@ def test_a_pair_shows_a_fan_when_both_remotes_run_it(right: str, names: tuple[st
     remotes = [key_names("D1RM"), key_names(right)]
     for key, name in zip(("massage_head_up", "massage_all_off"), names, strict=True):
         description = next(d for d in BUTTON_DESCRIPTIONS if d.key == key)
-        assert _shown_description(description, remotes).action == name
+        assert (_shown_description(description, remotes).placeholders or {}).get("action") == name
         spec = catalog_button("node", "Massage off" if key.endswith("off") else "Massage head up", AsyncMock())
         assert spec is not None and spec.translation_key == key
-        shown = _shown_spec(spec, remotes)
+        shown = _shown_spec((spec, names) for names in remotes)
         assert (shown.translation_placeholders or {}).get("action") == name
 
 

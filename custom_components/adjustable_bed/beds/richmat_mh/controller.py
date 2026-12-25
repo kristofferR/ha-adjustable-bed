@@ -573,7 +573,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self._model.model_id if self._model else None)
+        return key_names(self._model.model_id if self._model else None, words=True, flat=self._flat() is not None)
 
     @property
     def app(self) -> str:
@@ -959,6 +959,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
                 close_fn=lambda ctrl, k=axis.key: _invoke(ctrl, "move_axis", k, "down"),
                 stop_fn=lambda ctrl: _invoke(ctrl, "stop_all"),
                 scheduler_resource="*",
+                key_codes=(axis.up.code, axis.down.code),
             )
             for axis in self._axes()
         )
@@ -1058,6 +1059,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
                         _tap_action(save.code),
                         kind=Kind.SAVE,
                         icon="mdi:content-save",
+                        key_code=save.code,
                     )
                 )
         for tap in self._taps():
@@ -1069,6 +1071,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
                 icon="mdi:content-save" if tap.translation_key == "richmat_mh_save" else "mdi:gesture-tap",
                 # The speaker's keys start disabled, as they did under the app's labels.
                 enabled=tap.clear and tap.code not in MUSIC_KEYS,
+                key_code=tap.code,
             )
             # A control the catalogs do not explain keeps the app's words, never a shared name.
             specs.append(spec if tap.clear or spec is None else own_label(spec))

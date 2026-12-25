@@ -990,6 +990,16 @@ def track_stream_member(
     return StreamMoveTracker(bed, selected, direction) if selected else None
 
 
+def shown_motor(controller: BedController | None, motor: str) -> str:
+    """The name of a motor on this bed's remote, where that is not its usual one."""
+    if controller is None or controller.key_names is None:
+        return motor
+    return next(
+        (spec.translation_key for spec in controller.shown_motor_control_specs if spec.key == motor),
+        motor,
+    )
+
+
 def track_held_control(
     hass: HomeAssistant | None, control: str, command: MotorCommand
 ) -> MotorCommand:

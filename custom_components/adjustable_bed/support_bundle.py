@@ -56,6 +56,7 @@ from .redaction import (
     redact_pairlink_frames,
     redact_sleep_number_sessions,
     redact_sleeptracker_sessions,
+    redact_stagehands_secrets,
 )
 from .support_logs import async_setup_support_logs, known_bluetooth_addresses
 from .support_proxy_logs import DATA_PAIRING_PROXY_LOGS, capture_proxy_logs
@@ -242,6 +243,7 @@ async def generate_support_bundle(
     redact_sleep_number_sessions(report)
     redact_sleeptracker_sessions(report)
     redact_pairlink_frames(report)
+    redact_stagehands_secrets(report)
     # Log lines repeat the names users typed. A name a device advertises stays:
     # detection matches it, and the address policy already covers its suffix.
     typed = {other.title for other in hass.config_entries.async_entries(DOMAIN)}

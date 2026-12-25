@@ -106,6 +106,12 @@ def _music_lock_tap(action: Action) -> bool:
     return action.codes("normal") == {MUSIC_LOCK_CODE}
 
 
+def _key_code(action: Action, *, long: bool) -> int | None:
+    """The command byte of a tap or a long press, if it is one in every app mode."""
+    codes = action.codes("long" if long else "normal") - {0}
+    return next(iter(codes)) if len(codes) == 1 else None
+
+
 def _tap_saves(action: Action) -> bool:
     """Whether every tap of the control saves its position, in any app mode."""
     codes = action.codes("normal") - {0}
@@ -173,7 +179,7 @@ class GmmotorController(RichmatStop, GmmotorActions):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.profile.key)
+        return key_names(self.profile.key, words=True)
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -348,6 +354,7 @@ class GmmotorController(RichmatStop, GmmotorActions):
                         hold=ControllerHoldSpec(control, 100, 0)
                         if action.gesture == 1 and not saves
                         else None,
+                        key_code=_key_code(action, long=swapped or action.gesture == 2),
                     )
                 )
             if action.gesture in (3, 4) and (saves := _long_saves(action)) is not None:
@@ -359,6 +366,7 @@ class GmmotorController(RichmatStop, GmmotorActions):
                         kind=Kind.SAVE if saves else None,
                         # Another long operand's effect is unnamed: there to enable.
                         enabled=saves,
+                        key_code=_key_code(action, long=not swapped),
                     )
                 )
         return unique_buttons(specs)
