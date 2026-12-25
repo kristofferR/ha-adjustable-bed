@@ -33,8 +33,9 @@ from ...const import (
 )
 from ...profiles import keeson as keeson_profiles
 from ...profiles.malouf import NEW_OKIN, MaloufRouteProfile
-from ..base import BedController, ProfileExecution
+from ..base import ProfileExecution
 from ..entity_specs import MotorControlSpec
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -94,6 +95,32 @@ class MaloufCommands:
     # movement is both columns moving together.
     BED_HEIGHT_UP = HEAD_TILT_UP | LUMBAR_UP
     BED_HEIGHT_DOWN = HEAD_TILT_DOWN | LUMBAR_DOWN
+
+
+_POSITION_WORDS = (
+    MaloufCommands.ALL_FLAT,
+    MaloufCommands.ZERO_G,
+    MaloufCommands.LOUNGE,
+    MaloufCommands.ANTI_SNORE,
+    MaloufCommands.TV_READ,
+    MaloufCommands.MEMORY_1,
+    MaloufCommands.MEMORY_2,
+)
+_MOTOR_WORDS = (
+    MaloufCommands.HEAD_UP,
+    MaloufCommands.HEAD_DOWN,
+    MaloufCommands.FOOT_UP,
+    MaloufCommands.FOOT_DOWN,
+    MaloufCommands.DUAL_UP,
+    MaloufCommands.DUAL_DOWN,
+    MaloufCommands.HEAD_TILT_UP,
+    MaloufCommands.HEAD_TILT_DOWN,
+    MaloufCommands.LUMBAR_UP,
+    MaloufCommands.LUMBAR_DOWN,
+    MaloufCommands.BED_HEIGHT_UP,
+    MaloufCommands.BED_HEIGHT_DOWN,
+)
+_OKIN_DIRECTION_INTERVAL_S = 0.15
 
 
 def _malouf_motor_control_specs(layout: str) -> tuple[MotorControlSpec, ...]:
@@ -207,7 +234,7 @@ def _save_memory_command(memory_num: int, device_name: str | None) -> int | None
     return None
 
 
-class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], BedController):
+class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], RunningPosition):
     """Malouf NEW_OKIN route: ``05 02`` key-word frames over Nordic UART.
 
     The bed advertises service 01000001-0000-1000-8000-00805f9b34fb. Frames come
@@ -219,6 +246,12 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], BedControlle
         """Initialize the Malouf NEW_OKIN controller."""
         super().__init__(coordinator)
         self.profile = NEW_OKIN
+        self.position_frames = frozenset(
+            malouf_codec.command(self.profile.transport, word) for word in _POSITION_WORDS
+        )
+        self.motor_frames = frozenset(
+            malouf_codec.command(self.profile.transport, word) for word in _MOTOR_WORDS
+        )
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -377,7 +410,12 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], BedControlle
         await self._send_stop()
 
     async def stop_all(self) -> None:
-        await self._send_stop()
+        await self._press_then_stop(
+            lambda: self.write_command(self._frame("head_up"), cancel_event=asyncio.Event()),
+            self._send_stop,
+            repeat=True,
+            interval_s=_OKIN_DIRECTION_INTERVAL_S,
+        )
 
     # Preset methods
     async def _send_preset(self, action: str) -> None:
@@ -421,11 +459,12 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], BedControlle
         # "stopCommand" string is not recognized by the dispatcher, so no STOP
         # packet is actually emitted.
         await asyncio.sleep(save.interval_ms / 1000)
-        await self.write_command(
-            malouf_codec.command(self.profile.transport, word),
-            repeat_count=save.repeats,
-            repeat_delay_ms=save.interval_ms,
-        )
+        with self._no_recall():
+            await self.write_command(
+                malouf_codec.command(self.profile.transport, word),
+                repeat_count=save.repeats,
+                repeat_delay_ms=save.interval_ms,
+            )
 
     # Light control (toggle only)
     async def lights_toggle(self) -> None:
@@ -464,7 +503,7 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], BedControlle
         await self.write_command(self._frame("massage_timer_step"))
 
 
-class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile], BedController):
+class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile], RunningPosition):
     """Controller for Malouf beds using LEGACY_OKIN protocol.
 
     Protocol characteristics:
@@ -478,6 +517,8 @@ class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile]
         """Initialize the Malouf LEGACY_OKIN controller."""
         super().__init__(coordinator)
         self.profile = keeson_profiles.MALOUF_LEGACY_OKIN
+        self.position_frames = frozenset(self._build_command(word) for word in _POSITION_WORDS)
+        self.motor_frames = frozenset(self._build_command(word) for word in _MOTOR_WORDS)
         _LOGGER.debug("MaloufLegacyOkinController initialized")
 
     @property
@@ -672,9 +713,13 @@ class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile]
         )
 
     async def stop_all(self) -> None:
-        """Stop all movement."""
-        await self.write_command(
-            self._build_command(MaloufCommands.STOP), cancel_event=asyncio.Event()
+        """Stop all movement, including a recently sent preset."""
+        cancel = asyncio.Event()
+        await self._press_then_stop(
+            lambda: self.write_command(self._build_command(MaloufCommands.HEAD_UP), cancel_event=cancel),
+            lambda: self.write_command(self._build_command(MaloufCommands.STOP), cancel_event=cancel),
+            repeat=True,
+            interval_s=_OKIN_DIRECTION_INTERVAL_S,
         )
 
     # Preset methods
@@ -731,9 +776,10 @@ class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile]
         # Match the APK's delayed first write and exact repeat count. The APK's
         # trailing "stopCommand" is a dead string, not a STOP transmission.
         await asyncio.sleep(0.15)
-        await self.write_command(
-            self._build_command(command_value), repeat_count=85, repeat_delay_ms=150
-        )
+        with self._no_recall():
+            await self.write_command(
+                self._build_command(command_value), repeat_count=85, repeat_delay_ms=150
+            )
 
     # Light control
     async def lights_toggle(self) -> None:

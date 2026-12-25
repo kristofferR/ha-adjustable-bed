@@ -466,6 +466,25 @@ async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
         assert await made.sent(stop) == ordinary
 
 
+@pytest.mark.parametrize(("scenario", "head", "zero"), [
+    ("malouf_legacy_okin", "e6fe16010000000004", "e6fe16000000000005"),
+    ("malouf_new_okin", "0502000000010000", "0502000000000000"),
+])
+async def test_malouf_okin_stops_presets_and_ignores_memory_save(
+    scenario: str, head: str, zero: str,
+) -> None:
+    tap, ordinary = bytes.fromhex(head), bytes.fromhex(zero)
+    async with bed(scenario, model=True) as made:
+        await made.sent(lambda c: c.program_memory(1))
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.15)
+        await made.sent(head_up)
+        assert await made.sent(stop) == [ordinary]
+
+
 async def test_sleep_assist_pro_stops_p3_presets() -> None:
     tap = bytes.fromhex("aa03000a00040101000000f9f355")
     ordinary = bytes.fromhex("aa03000a00040100000000faf355")
