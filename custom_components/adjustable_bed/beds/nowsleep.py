@@ -22,6 +22,7 @@ from .cancellation import cancellable
 from .catalog_buttons import save_button
 from .entity_specs import ControllerButtonSpec, MotorControlSpec
 from .lifecycle import CapabilitySnapshotPolicy
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient, BleakGATTCharacteristic
@@ -69,7 +70,7 @@ async def _save_memory(slot: int, controller: BedController) -> None:
     await controller.program_memory_confirmed(slot)
 
 
-class NowsleepController(BedController):
+class NowsleepController(RunningPosition):
     """Drive one control box. The bed reports nothing but its answer to a save."""
 
     def __init__(
@@ -84,6 +85,15 @@ class NowsleepController(BedController):
         # Only a connection tells which of the box's routes this bed has.
         self._route = next((route for route in box.routes if route.key == saved), None)
         self._link: _Link | None = None
+        for route in box.routes:
+            if route.interrupt is not None:
+                self.position_frames = frozenset(
+                    frame for key, frame in route.frames.items()
+                    if key in ("flat", "zero_g", "lounge") or key.startswith("memory_")
+                )
+                self.motor_frames = frozenset(
+                    frame for key, frame in route.frames.items() if key.endswith(("_up", "_down"))
+                )
         self._save_reply: asyncio.Future[bool] | None = None
 
     @property
@@ -199,7 +209,14 @@ class NowsleepController(BedController):
             context.cleanup_stop_sent = True
 
     async def stop_all(self) -> None:
-        await self._release(self._live())
+        link = self._live()
+        if (interrupt := link.route.interrupt) is None:
+            await self._release(link)
+            return
+        await self._stop_then_interrupt(
+            lambda: self._release(link),
+            lambda: self._send(link, interrupt, asyncio.Event()),
+        )
 
     # Movement
 

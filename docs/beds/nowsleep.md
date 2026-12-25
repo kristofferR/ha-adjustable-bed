@@ -151,7 +151,7 @@ Nowsleep app does not read this answer, so no answer is expected there.
 
 ## Command Timing
 
-A held movement is sent at once and then every 150 ms. Letting go sends Stop once.
+A held movement is sent at once and then every 150 ms. Letting go sends the release once. Pressing Stop on the OKIN CB37 route sends that same release followed by the movement interrupt `AA 00 00 01 02 00`.
 The Nowsleep apps end a hold after 10 seconds, and so does Home Assistant. For
 whaleSLEEP, Home Assistant ends it after 30 seconds.
 Presets, recalls and saves are sent once, without a Stop after them.

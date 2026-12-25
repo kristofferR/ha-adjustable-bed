@@ -572,4 +572,4 @@ async def test_explicit_p2_stop_reconnects_after_public_recall_and_idle_handoff(
             "button", "press", {"entity_id": _button_id(hass, coordinator, "stop")}, blocking=True,
         )
     assert establish.await_count == 2
-    assert [call.args[1].hex() for call in second.write_gatt_char.await_args_list][-2:] == [STOP["p2"]] * 2
+    assert [call.args[1].hex() for call in second.write_gatt_char.await_args_list][-3:] == [STOP["p2"], STOP["p2"], "aa0000010200"]

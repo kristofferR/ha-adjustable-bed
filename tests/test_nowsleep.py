@@ -302,6 +302,8 @@ async def test_a_bed_only_gets_keys_its_format_has(sid):
         for way, key in (("open", "up"), ("close", "down")):
             expected[f"cover:{axis}:{way}"] = [frames[f"{axis}_{key}"]] * 10 + [frames["stop"]]
         expected[f"cover:{axis}:stop"] = [frames["stop"]]
+        if frames["stop"] == v.CB37["stop"]:
+            expected[f"cover:{axis}:stop"].append(v.CB37_INTERRUPT)
     for key in ("flat", "zero_g", "lounge", "memory_1", "memory_2"):
         if key in frames:
             expected[f"button:preset_{key}:press"] = [frames[key]]
@@ -500,7 +502,7 @@ async def test_stop_ends_the_wait_for_an_answer(connect):
         await bed.coordinator.async_stop_command()
         await asyncio.gather(task, return_exceptions=True)
         assert asyncio.get_running_loop().time() - started < 0.5
-    assert bed.sent == [v.CB37_CONFIG, SAVE, v.CB37["stop"]]
+    assert bed.sent == [v.CB37_CONFIG, SAVE, v.CB37["stop"], v.CB37_INTERRUPT]
 
 
 @pytest.mark.parametrize(

@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 from ..alarm import AlarmCapability, AlarmRequest
 from ..card import CARD_MASSAGE
 from ..codec import dauphin as codec
+from ..codec import xiaobao
 from ..const import CONF_PRODUCT_TYPE
 from ..controller_state import StateKey
 from ..errors import BedNotConnectedError, invalid
@@ -23,7 +24,7 @@ from ..state_keys import (
     UNDER_BED_LIGHTS_ON,
     massage_intensity,
 )
-from .base import CONTROLLER_GESTURE_RELEASE, require_controller
+from .base import require_controller
 from .cancellation import cancellable
 from .catalog_buttons import massage_button, save_button, save_name
 from .entity_specs import (
@@ -35,6 +36,7 @@ from .entity_specs import (
     MotorControlSpec,
 )
 from .okin_uart import Link, OkinUartController, _wait
+from .running_position import only_releases
 from .uart_roles import gatt_roles
 
 if TYPE_CHECKING:
@@ -119,6 +121,8 @@ class DauphinController(OkinUartController):
         self.route = route
         self.model = model
         self.stop_frame = app.stop(route)
+        if route == "p2":
+            self.interrupt_frame = xiaobao.STOP
         self._massage: codec.MassageState | None = None
         self._massage_received = asyncio.Event()
         self._light: codec.LightState | None = None
@@ -138,7 +142,7 @@ class DauphinController(OkinUartController):
 
     @property
     def reconnect_for_explicit_stop(self) -> bool:
-        return self.route == "p2" and not CONTROLLER_GESTURE_RELEASE.get()
+        return self.route == "p2" and not only_releases()
 
     async def async_discover_capabilities(self) -> None:
         self.on_disconnect()

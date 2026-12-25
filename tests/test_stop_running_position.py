@@ -127,6 +127,43 @@ async def head_up(controller: Any) -> None:
     await (specs[0].open_fn(controller) if specs else controller.move_back_up())
 
 
+CB37_RELEASE = bytes.fromhex("aa000001010400000000")
+CB37_STOP = bytes.fromhex("aa0000010200")
+CB37_QUERY_RELEASE = bytes.fromhex("2a000001010400000000")
+
+
+@pytest.mark.parametrize(("scenario", "ordinary"), [
+    ("doublesleep:p2", [CB37_RELEASE]),
+    ("dauphin:p2", [CB37_RELEASE] * 2),
+    ("dauphin:p2_duo", [CB37_RELEASE] * 2),
+    ("banville:p2_4", [CB37_RELEASE] * 2),
+    ("banville:p2_5", [CB37_RELEASE] * 2),
+    ("banville:p2_unknown", [CB37_RELEASE] * 2),
+    ("nowsleep:okin", [CB37_QUERY_RELEASE]),
+    ("whale_sleep:smartbed_18", [CB37_QUERY_RELEASE]),
+])
+async def test_cb37_interrupts_on_explicit_stop_only(scenario: str, ordinary: list[bytes]) -> None:
+    async with bed(scenario, model=True) as made:
+        assert await made.sent(stop) == [*ordinary, CB37_STOP]
+        release = CONTROLLER_GESTURE_RELEASE.set(True)
+        try:
+            assert await made.sent(stop) == []
+        finally:
+            CONTROLLER_GESTURE_RELEASE.reset(release)
+
+        recalled = await made.sent(flat)
+        assert CB37_STOP not in recalled
+        assert made.controller.reconnect_for_explicit_stop
+        spec = made.controller.motor_control_specs[0]
+        assert await made.sent(spec.stop_fn) == [*ordinary, CB37_STOP]
+        assert (await made.sent(head_up))[-len(ordinary):] == ordinary
+        # Even a failed neutral write leaves the interrupt attempt in place.
+        made.refused = {ordinary[0]}
+        with pytest.raises(BleakError):
+            await made.sent(stop)
+        assert made.recorder.events[-1][3] == CB37_STOP
+
+
 # Beds whose app has an interrupt command: scenario, its options, STOP, the interrupt, and
 # whether it also goes out while no position can be running.
 INTERRUPTED = [

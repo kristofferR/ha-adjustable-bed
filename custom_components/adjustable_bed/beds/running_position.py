@@ -133,7 +133,8 @@ class RunningPosition(BedController):
         interrupt has to follow.
         """
         if only_releases():
-            await stop()
+            if not self._interrupted:
+                await stop()
             return
         self._interrupted_client = None  # A pressed Stop always sends its STOP.
         if interrupt is None:

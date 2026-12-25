@@ -78,6 +78,7 @@ class OkinUartController(RunningPosition, OkinNFrameController):
     allow_failed_stop_repeat = False
     notify_retry_ms = 1000
     stop_frame = codec.frame40(0)
+    interrupt_frame: bytes | None = None
     tap_frame: bytes | None = None
     """The motor key Stop presses to end a position, where STOP only lets a key go."""
     gatt_error_key = "sleeptime_gatt"
@@ -362,6 +363,19 @@ class OkinUartController(RunningPosition, OkinNFrameController):
                 await self._stop_link(link, track=True)
 
     async def stop_all(self) -> None:
+        if (interrupt := self.interrupt_frame) is not None:
+            link = self._live()
+
+            async def send_interrupt() -> None:
+                with command_frames_counted():
+                    await self._write(link, interrupt, asyncio.Event())
+                if self._pending_stop is link:
+                    self._pending_stop = None
+                    self._pending_stop_frame = None
+
+            await self._stop_then_interrupt(self._send_stop, send_interrupt)
+            return
+
         tap = self.tap_frame
         if tap is None or not self._position_may_run:
             await self._send_stop()
