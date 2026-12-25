@@ -51,7 +51,6 @@ class Catalog:
     record: Record = record_20_len
     notification_menus: bool = False
     runtimes: Mapping[str, Runtime] = field(default_factory=dict)
-    timer_codes: Mapping[str, Mapping[int, int]] = field(default_factory=dict)
     reply_gated_menus: bool = False
     startup: tuple[tuple[str, int], ...] = (
         ("deviceFunctionItemExitLimit", 0),

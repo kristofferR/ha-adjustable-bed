@@ -188,10 +188,9 @@ async def test_product_startup_and_controls(hass, product, layout):
             await ctrl.press(action.action, save=True)
             assert written(coord) == [c.function(action.save, single=single).hex()]
             coord.client.write_gatt_char.reset_mock()
-    if product == "ABF07":
-        # Its all-off key is titled as the music Bluetooth switch: not offered.
-        with raises_key("dreamsense_action"):
-            await ctrl.press("MassageModeAllOff")
+    # ABF07's app labels this key ON/OFF; every product has it.
+    await ctrl.press("MassageModeAllOff")
+    assert written(coord)[0] == c.function(0x5E, single=single).hex()
 
 
 @pytest.mark.parametrize("order", [(1, 0), (0, 1)])

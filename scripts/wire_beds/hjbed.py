@@ -206,6 +206,8 @@ class HJBed:
         if self.startup == 0:
             if data.hex() != ("00" if self.compact else "6e02010071"):
                 raise ValueError("Expected HJBed ExitLimit after subscription")
+            if not self.repeat:
+                self.startup = 2  # Without alarms the app skips the two clock frames.
         elif self.startup < 3:
             self._clock(data)
         else:
