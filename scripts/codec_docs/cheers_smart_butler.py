@@ -54,9 +54,12 @@ def motor_commands() -> str:
         for slot, command in enumerate(commands, 1)
     )
     rows.extend(
-        ("P2", f"memory {slot} {kind}", _hex(normal(command)))
-        for kind, commands in (("recall", app.P2_RECALL), ("save", app.P2_SAVE))
-        for slot, command in enumerate(commands, 1)
+        ("P2", f"memory {slot} recall", _hex(normal(command)))
+        for slot, command in enumerate(app.P2_RECALL, 1)
+    )
+    rows.extend(
+        ("P2", f"memory {slot} save", _hex(relax_motion.extra(app.P2_SAVE_COMMAND, tag)))
+        for slot, tag in enumerate(app.P2_SAVE_TAGS, 1)
     )
     rows.extend(
         ("P1", f"{zone} massage mode {mode}", _hex(old(1, 1, command)))

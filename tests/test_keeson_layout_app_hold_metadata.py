@@ -140,6 +140,7 @@ def test_parent_hold_intersection_is_direction_specific_and_requires_all_sides()
                     supports_motor_control=True,
                     has_discrete_motor_control=False,
                     motor_control_specs=(spec,),
+                    shown_motor_control_specs=(spec,),
                 ),
                 bed_type="tempur_curve",
             )

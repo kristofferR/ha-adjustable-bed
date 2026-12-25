@@ -2,22 +2,24 @@
 
 The remote decides what its keys do, not the app or the code alone. Two tables hold the
 names: ``FAN_KEYS`` for the remotes that run fans with massage codes, in every app, and
-``CORRECTED`` for single keys, in the apps that draw their pages as pictures. Only what a
-person sees changes: the released entities keep their keys, types, defaults and frames.
+``CORRECTED`` for single keys, whole in the apps that draw their pages as pictures and less
+``PICTURES_ONLY`` in the apps that use words of their own. Only what a person sees changes:
+the released entities keep their keys, types, defaults and frames.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from functools import cache
 from typing import Any, Final, NamedTuple
 
 from ...card import CARD_CLIMATE, CardPlacement, CardRole, motor_card
-from ...profiles.richmat_drawn_names import corrected_names
+from ...profiles.richmat import RICHMAT_CODES, RICHMAT_MEMORY
+from ...profiles.richmat_drawn_names import CODE_NAMES, corrected_names
 from ..catalog_buttons import CLIMATE_KEY, EXTRA_KEY, Kind, classify
-from ..entity_specs import ControllerButtonSpec
+from ..entity_specs import ControllerButtonSpec, MotorControlSpec
 from .labels import FAN_KEYS
 
 # The code behind a massage control, by its shared description or the label its app gives it.
@@ -44,6 +46,14 @@ _CODES: Final[Mapping[str, int]] = {
     }.items()
     for control in controls
 }
+# The code a shared preset button sends, unless its controller names another.
+_PRESETS: Final[Mapping[str, int]] = {
+    "preset_flat": RICHMAT_CODES["flat"], "preset_zero_g": RICHMAT_CODES["zero_g"],
+    "preset_anti_snore": RICHMAT_CODES["anti_snore"], "preset_tv": RICHMAT_CODES["tv"],
+    "preset_lounge": RICHMAT_CODES["lounge"],
+    **{f"preset_memory_{slot}": recall for slot, (recall, _save) in enumerate(RICHMAT_MEMORY, 1)},
+    **{f"program_memory_{slot}": save for slot, (_recall, save) in enumerate(RICHMAT_MEMORY, 1)},
+}
 # The timer codes by the minutes most apps give them.
 _TIMERS: Final[Mapping[int, int]] = {10: 0x5F, 20: 0x63, 30: 0x61}
 _PRINTED: Final = re.compile(r"(?:Fan|Massage) timer (\d+) (minutes|hours)")
@@ -60,6 +70,19 @@ _EXTRAS: Final = frozenset({
 })
 # One motor. A sofa key that moves two parts in opposite directions stays a tile of its own.
 _MOTOR: Final = re.compile(r"(?P<part>(?!.* and ).+) (?P<way>up|down)(?P<second> 2)?")
+# The cover of each part. A lumbar motor reads "Motor 3" at worst, which is not wrong.
+_COVERS: Final[Mapping[str, str]] = {
+    "Head": "head", "Head 2": "lp_control_second_head", "Left head": "left_head",
+    "Right head": "right_head", "Foot": "feet", "Left foot": "left_feet",
+    "Right foot": "right_feet", "Motor 3": "motor_3", "Whole bed": "all_motors",
+}
+# The words some apps have for what the picture shows.
+_SAME: Final = frozenset({
+    ("press and release", "release mode"), ("press and hold", "hold mode"),
+    ("relieving stress", "soothing"), ("stress relief", "soothing"),
+    ("massage 30 minute timer", "massage timer 30 minutes"),
+    ("head down", "head down, one touch"), ("foot down", "foot down, one touch"),
+})
 _GESTURE: Final = re.compile(r" \((?:hold|short press)\)$")
 _SIDE: Final = re.compile(r"\b(?:left|right)\b", re.IGNORECASE)
 
@@ -117,10 +140,15 @@ class KeyNames:
 
     names: Mapping[int, str]
     fans: bool
+    # The shared preset buttons that send another code than usual.
+    presets: Mapping[str, int | None]
+    # Whether these name an app with words of its own.
+    words: bool = False
 
     def _shown(self, code: int) -> Look | None:
         name = self.names.get(code)
-        if name is None and (recall := self.names.get(_RECALLS.get(code, -1))) is not None:
+        recall = self.names.get(_RECALLS.get(code, -1))
+        if name is None and recall is not None and recall not in _EXTRAS:
             # The save of a renamed position.
             name = f"Save {recall if recall[:2].isupper() else recall[0].lower() + recall[1:]}"
         # FIRM and FRRM save on a tap and go to the position on a long press.
@@ -131,8 +159,34 @@ class KeyNames:
         return _fan(name) if self.fans else _look(code, name)
 
     def shared_button(self, key: str) -> Look | None:
-        """How a shared massage button reads that sends one of the corrected keys."""
-        return self._shown(_CODES.get(key, -1))
+        """How a shared button reads that sends one of the corrected keys."""
+        code = self.presets.get(key, _PRESETS.get(key, _CODES.get(key)))
+        return None if code is None else self._shown(code)
+
+    def motors(self, specs: tuple[MotorControlSpec, ...]) -> tuple[MotorControlSpec, ...]:
+        """Show each motor as the part its two keys move."""
+        shown: list[MotorControlSpec] = []
+        for spec in specs:
+            motor = self._motor(spec)
+            if motor.translation_key == "feet" and any(m.translation_key == "feet" for m in shown):
+                # RMControl lists WXRM's feet twice.
+                motor = replace(motor, translation_key="feet_2", icon="mdi:foot-print")
+            shown.append(motor)
+        return tuple(shown)
+
+    def _motor(self, spec: MotorControlSpec) -> MotorControlSpec:
+        if self.fans or spec.key_codes is None:
+            return spec
+        up, down = (_MOTOR.fullmatch(self.names.get(code, "")) for code in spec.key_codes)
+        if up is None or down is None or up["way"] == down["way"]:
+            return spec
+        part, other = (match["part"] + (match["second"] or "") for match in (up, down))
+        shown = _COVERS.get(part)
+        if part != other or shown is None or (spec.translation_key, shown) == ("legs", "feet"):
+            return spec
+        # A cover takes the icon of its part. These two name none.
+        icon = "mdi:bed-outline" if shown in ("motor_3", "all_motors") else None
+        return replace(spec, translation_key=shown, translation_placeholders=None, icon=icon)
 
     def button(self, spec: ControllerButtonSpec) -> ControllerButtonSpec:
         """Show an app's button as the key it presses; any other button is unchanged."""
@@ -142,15 +196,19 @@ class KeyNames:
             # Some apps call the off key "Start/Stop".
             off = spec.translation_key == "massage_all_toggle"
             code = 0x5E if off else _CODES.get(spec.translation_key or "", _CODES.get(label, -1))
-        look = self._shown(code)
-        if look is None and self.fans and "fan" in label.lower().split():
-            # The app itself calls this one a fan.
-            look = _fan(label)
+        # The app itself calls this one a fan.
+        named = self.fans and "fan" in label.lower().split()
+        look = _fan(label) if named else self._shown(code)
+        # A shared preset shows its usual name, whatever the app's label says.
+        usual = CODE_NAMES.get(_PRESETS.get(spec.translation_key or "", -1))
+        name = usual or spec.name
         if look is None or not self.fans and (
             # It says so already, for one side of the bed.
-            _SIDE.sub("", spec.name).strip().lower() == look.name.lower()
+            (said := _SIDE.sub("", name).strip().lower()) == (drawn := look.name.lower())
+            or said.startswith("save ") and said.removesuffix(" position") == drawn
+            or self.words and (said.removeprefix("save "), drawn.removeprefix("save ")) in _SAME
             # The timer's off key can send the code of its first time.
-            or "timer" in look.name and "off" in spec.name.lower()
+            or "timer" in look.name and "off" in said
         ):
             return spec
         if gesture := _GESTURE.search(spec.name):
@@ -168,23 +226,45 @@ class KeyNames:
             **changes,
         )
 
-    def printed_minutes(self, minutes: int) -> int:
-        """The time the remote prints on the timer key an app calls ``minutes``."""
-        printed = _PRINTED.fullmatch(self.names.get(_TIMERS.get(minutes, -1), ""))
-        if printed is None:
-            return minutes
-        return int(printed[1]) * (60 if printed[2] == "hours" else 1)
+    def printed_minutes(self, offered: Collection[int]) -> dict[int, int]:
+        """The time the remote prints on each timer key, by the minutes an app calls it.
+
+        An app can offer the usual 30 minute key on a remote that prints 30 on another
+        one. That other key then keeps the app's time, since two choices need two names.
+        """
+        times = dict.fromkeys(offered, 0)
+        for minutes in times:
+            printed = _PRINTED.fullmatch(self.names.get(_TIMERS.get(minutes, -1), ""))
+            times[minutes] = (
+                minutes if printed is None
+                else int(printed[1]) * (60 if printed[2] == "hours" else 1)
+            )
+        return {
+            minutes: minutes if time in offered and times[time] == time else time
+            for minutes, time in times.items()
+        }
 
 
 @cache
-def key_names(remote: str | None, *, drawn: bool = False) -> KeyNames | None:
+def key_names(
+    remote: str | None,
+    *,
+    drawn: bool = False,
+    words: bool = False,
+    flat: bool = False,
+    presets: tuple[tuple[str, int | None], ...] = (),
+) -> KeyNames | None:
     """The corrected names of a Richmat remote's keys, or None when it has none.
 
-    ``drawn`` is for the apps that draw their pages as pictures: the others name
-    their keys in words of their own.
+    ``drawn`` is for the apps that draw their pages as pictures, ``words`` for those that
+    list the same remotes in words of their own. ``flat`` says that the app also offers the
+    usual Flat key, so that another flat key gets a number. ``presets`` are the codes of the shared
+    preset buttons that send another key than usual.
     """
     code = remote.upper() if remote else ""
     if (fans := FAN_KEYS.get(code)) is not None:
-        return KeyNames(fans, fans=True)
-    names = corrected_names(code) if drawn else {}
-    return KeyNames(names, fans=False) if names else None
+        return KeyNames(fans, fans=True, presets={})
+    names = corrected_names(code, words=words) if drawn or words else {}
+    if flat and 0x31 not in names:
+        names = {key: "Flat 2" if name == "Flat" else name for key, name in names.items()}
+    return KeyNames(names, fans=False, presets=dict(presets), words=words) if names else None

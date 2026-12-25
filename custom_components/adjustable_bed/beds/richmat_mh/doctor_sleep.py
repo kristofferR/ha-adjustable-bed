@@ -379,6 +379,7 @@ class DoctorSleepController(SelectedSurfaceController):
                         requires_confirmation=True,
                         enforce_confirmation=True,
                         combine_sides=False,
+                        key_code=save.code,
                     )
                 )
         guarded = {

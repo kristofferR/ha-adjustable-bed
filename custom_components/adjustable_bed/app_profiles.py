@@ -220,6 +220,7 @@ from .const import (
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
     BED_TYPE_SS_SLEEP,
+    BED_TYPE_STAGEHANDS,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
@@ -548,6 +549,11 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "ai_bed": SideProfile("AI Bed", variant_owned=True),
     BED_TYPE_MPE_V2: SideProfile("MPE Smart Bedding", variant_owned=True),
     "suta": SideProfile("SUTA Smart Home name-selected layout"),
+    BED_TYPE_STAGEHANDS: SideProfile(
+        "Stagehands",
+        frozenset({CONF_BLE_DEVICE_NAME}),
+        variant_owned=True,
+    ),
     BED_TYPE_SUTA_INTRETECH: SideProfile(
         "SUTA (Intretech) app",
         frozenset({CONF_BLE_DEVICE_NAME}),

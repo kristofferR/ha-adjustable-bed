@@ -563,16 +563,17 @@ def render_richmat_fans() -> str:
 
 
 def render_richmat_corrected() -> str:
-    keys: dict[tuple[str, int], list[str]] = {}
+    keys: dict[tuple[str, int], tuple[list[str], list[str]]] = {}
     for remote in sorted({key[:4] for key in CORRECTED.split()}):
+        everywhere = corrected_names(remote, words=True)
         for code, name in corrected_names(remote).items():
-            keys.setdefault((name, code), []).append(remote)
+            keys.setdefault((name, code), ([], []))[code not in everywhere].append(remote)
     return _block(
         _table(
-            ("Key", "Code", "Remotes"),
+            ("Key", "Code", "All apps", "Pictures only"),
             (
-                (name, f"`{code:02X}`", ", ".join(remotes))
-                for (name, code), remotes in sorted(keys.items())
+                (name, f"`{code:02X}`", *(", ".join(remotes) or "-" for remotes in groups))
+                for (name, code), groups in sorted(keys.items())
             ),
         )
     )

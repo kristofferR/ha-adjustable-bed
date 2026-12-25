@@ -180,6 +180,32 @@ async def make_controller(
     return coordinator, controller, session
 
 
+async def connect(controller, session):
+    """Open the session and set its unlock frame aside; test_every_app_unlocks_the_bed has it."""
+    write = session.client.write_gatt_char
+    session.client.write_gatt_char = AsyncMock()
+    with virtual_clock():
+        await controller.async_on_connect(session)
+    session.client.write_gatt_char = write
+
+
+@pytest.mark.parametrize("variant", ["auto", app.STORAGE_101, app.FIVE_STAR])
+async def test_every_app_unlocks_the_bed_on_every_connection(hass, variant):
+    client, writer = make_client()
+    coordinator, controller, session = await make_controller(hass, client, variant=variant)
+    try:
+        for _ in range(2):
+            with virtual_clock():
+                started = asyncio.get_running_loop().time()
+                await controller.async_on_connect(session)
+                assert asyncio.get_running_loop().time() - started == pytest.approx(1.2)
+        assert client.write_gatt_char.await_args_list == [
+            call(writer, b"AT+AUTH=123456", response=False)
+        ] * 2
+    finally:
+        await coordinator.async_shutdown()
+
+
 @pytest.mark.parametrize(
     ("properties", "response"),
     [
@@ -195,7 +221,7 @@ async def test_tap_uses_scoped_writer_and_android_default(hass, properties, resp
     assert motor.translation_key == app.BED_MOVEMENT
     assert not controller.supports_position_feedback
     try:
-        await controller.async_on_connect(session)
+        await connect(controller, session)
         client.read_gatt_char.assert_not_awaited()
         client.start_notify.assert_not_awaited()
         with virtual_clock():
@@ -281,7 +307,7 @@ async def test_presubmit_cancel_sends_neither_edge(hass):
     client, _ = make_client()
     coordinator, controller, session = await make_controller(hass, client)
     try:
-        await controller.async_on_connect(session)
+        await connect(controller, session)
         with virtual_clock():
             async with controller.ble_lock:
                 movement = asyncio.create_task(controller.hold_control("lift_down", 1000))
@@ -306,7 +332,7 @@ async def test_replacement_link_never_receives_old_release(hass):
 
     client.write_gatt_char.side_effect = write
     try:
-        await controller.async_on_connect(session)
+        await connect(controller, session)
         with virtual_clock(), pytest.raises(ConnectionError):
             await controller.hold_control("lift_up", 5000)
         replacement.write_gatt_char.assert_not_awaited()
@@ -320,7 +346,7 @@ async def test_ambiguous_press_still_releases_and_failed_release_fences_motion(h
     coordinator, controller, session = await make_controller(hass, client)
     client.write_gatt_char.side_effect = [BleakError("press failed"), BleakError("release failed")]
     try:
-        await controller.async_on_connect(session)
+        await connect(controller, session)
         with virtual_clock():
             with pytest.raises(BleakError, match="press failed"):
                 await controller.hold_control("lift_up", 1000)
@@ -384,7 +410,7 @@ def register_sequential_pair(hass, left, right):
 async def registered_runtime(hass):
     client, writer = make_client()
     coordinator, controller, session = await make_controller(hass, client)
-    await controller.async_on_connect(session)
+    await connect(controller, session)
     await async_register_services(hass)
     invoke = register_target(hass, coordinator, ADDRESS)
 
@@ -484,7 +510,8 @@ async def test_registered_stop_reports_unconfirmed_after_original_link_is_lost(r
         controller = await create_controller(coordinator, BED_TYPE_CHEERS_SMART_BED, "auto", None)
         coordinator._client = replacement
         coordinator._controller = controller
-        await controller.async_on_connect(
+        await connect(
+    controller,
             SimpleNamespace(client=replacement, address=ADDRESS, is_current=lambda: True)
         )
         with pytest.raises(HomeAssistantError) as replacement_err:
@@ -524,7 +551,8 @@ async def test_registered_replacement_motion_cannot_supersede_original_unconfirm
         controller = await create_controller(coordinator, BED_TYPE_CHEERS_SMART_BED, "auto", None)
         coordinator._client = replacement
         coordinator._controller = controller
-        await controller.async_on_connect(
+        await connect(
+    controller,
             SimpleNamespace(client=replacement, address=ADDRESS, is_current=lambda: True)
         )
 
@@ -557,7 +585,7 @@ async def test_registered_sequential_pair_stop_reports_lost_side_and_retries_liv
         peer, peer_writer = make_client(address=address)
         right, ctrl, session = await make_controller(hass, peer, address=address)
         try:
-            await ctrl.async_on_connect(session)
+            await connect(ctrl, session)
             invoke_right = register_target(hass, right, address)
             peer.write_gatt_char.side_effect = [None, BleakError("right release failed"), None]
             with (
@@ -601,7 +629,7 @@ async def test_registered_sequential_stop_settles_submitted_directional_press(
     address = "AA:BB:CC:DD:EE:87"
     peer, _ = make_client(address=address)
     right, right_controller, session = await make_controller(hass, peer, address=address)
-    await right_controller.async_on_connect(session)
+    await connect(right_controller, session)
     peer.is_connected = False
     pair, invoke = register_sequential_pair(hass, left, right)
 
@@ -681,7 +709,8 @@ async def test_registered_sequential_stop_settles_submitted_directional_press(
                 )
                 left._client = new_client
                 left._controller = controller
-                await controller.async_on_connect(
+                await connect(
+    controller,
                     SimpleNamespace(client=new_client, address=ADDRESS, is_current=lambda: True)
                 )
                 await invoke("hold_control", side="left", control="lift_up", duration=0.25)
@@ -744,7 +773,7 @@ async def test_101_initializes_before_immediate_press_and_releases_on_the_same_l
             start = asyncio.get_running_loop().time()
             await controller.async_on_connect(session)
             await controller.hold_control("lift_up", 250)
-        assert [t - start for t in times] == pytest.approx([1, 1, 1.35])
+        assert [t - start for t in times] == pytest.approx([1.2, 1.2, 1.55])
         assert client.write_gatt_char.await_args_list == [
             call(writer, codec.initialize(), response=False),
             call(writer, WIRE["raise_press"], response=False),

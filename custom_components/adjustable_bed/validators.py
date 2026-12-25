@@ -108,6 +108,7 @@ from .const import (
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
+    BED_TYPE_STAGEHANDS,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STAREEP,
     BED_TYPE_SUTA_INTRETECH,
@@ -246,6 +247,7 @@ from .profiles.smartlife import APPS as SMARTLIFE_APPS
 from .profiles.softide import MODELS as SOFTIDE_CHOICES
 from .profiles.softide_335 import CHOICES as SOFTIDE_335_CHOICES
 from .profiles.somos import CHOICES as SOMOS_CHOICES
+from .profiles.stagehands import MODEL_CHOICES as STAGEHANDS_MODELS
 from .profiles.stareep import CHOICES as STAREEP_VARIANTS
 from .profiles.super_colchones import VARIANTS as SUPER_COLCHONES_VARIANTS
 from .profiles.suta_intretech import MODEL_CHOICES as SUTA_INTRETECH_MODELS
@@ -418,6 +420,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
         "auto": "Comfort Smart Bed", ALYA_VARIANT: ALYA_LABEL, REST_ASSIST_VARIANT: REST_ASSIST_LABEL,
     },
     BED_TYPE_ZINUS: ZINUS_MODELS,
+    BED_TYPE_STAGEHANDS: STAGEHANDS_MODELS,
     BED_TYPE_SUTA_INTRETECH: SUTA_INTRETECH_MODELS,
     **{bed_type: relax_remote.choices(bed_type) for bed_type in relax_remote.MODELS},
     BED_TYPE_SIMMONS: SIMMONS_VARIANTS,
