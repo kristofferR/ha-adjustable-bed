@@ -63,10 +63,17 @@ class BedTechController(RichmatProfileController):
             return replace(keys, tap=codec.COMPAT_STOP)
         return replace(keys, motors=keys.motors | {0x29, 0x2A})  # Both heads of a split bed.
 
+    @property
+    def _stopped_side(self) -> int | None:
+        # An action for one sleeper can move one head, also on an entry without sides.
+        both = self.command_side is None and self.supports_single_address_pairing
+        return 2 if both else super()._stopped_side
+
     def _frame_side(self, frame: bytes) -> int:
-        # Only these keys address one head. The rest go out as the left side's for both.
-        one_head = frame[3:4] in (b"\x24", b"\x25", b"\x31", b"\x45", b"\x46", b"\x58")
-        return super()._frame_side(frame) if one_head else 2
+        # Only the head keys, and BT3000FH's presets, address one head. The rest go out as
+        # the left side's for both.
+        one_head = {0x24, 0x25} | ({0x31, 0x45, 0x46, 0x58} if self.model == "bt3000fh" else set())
+        return super()._frame_side(frame) if len(frame) == 5 and frame[3] in one_head else 2
 
     def _build_command(self, command_byte: int) -> bytes:
         if not self.supports_single_address_pairing:

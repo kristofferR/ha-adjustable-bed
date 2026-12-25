@@ -333,14 +333,20 @@ async def test_a_refused_motor_key_is_pressed_again() -> None:
         assert _codes([event[3] for event in made.recorder.events]) == [0x24, 0x6E]
 
 
-async def test_a_refused_release_is_sent_again_on_the_same_link() -> None:
-    """The last frame that reached the bed must not be a pressed key."""
-    async with bed("hjbed") as made:
+@pytest.mark.parametrize(
+    "scenario", ["hjbed", "bedtech:btx4", "malouf_app:s755_secondary", "richmat_classic_apps:baseremote:BURM"]
+)
+async def test_a_refused_release_is_sent_again_on_the_same_link(scenario: str) -> None:
+    """No key may stay down, on any side that Stop pressed it."""
+    async with bed(scenario) as made:
         await _recall(made)
-        made.refused = _Once({(await made.sent(stop))[-1]})
-        with pytest.raises((BleakError, BedNotConnectedError)):
-            await made.sent(stop)
-        assert _codes([event[3] for event in made.recorder.events]) == [0x24, 0x24, 0x6E]
+        frames = await made.sent(stop)
+        releases = [frame for frame in frames if _codes([frame]) == [0x6E]]
+        assert releases
+        made.refused = _Once({releases[-1]})
+        again = await made.sent(stop)
+        assert set(again) == set(frames)
+        assert _codes(again[-1:]) == [0x6E]
 
 
 async def test_a_remote_chosen_without_an_app_keeps_the_ordinary_keys() -> None:
@@ -355,6 +361,9 @@ async def test_the_key_for_both_heads_ends_both_positions() -> None:
         controller = made.controller
         with controller.side_scope("right"):
             await made.sent(lambda c: c.preset_flat())
+        controller._coordinator.cancel_command.clear()
+        # The entry's own Stop moves only the head that runs.
+        assert [(frame[2], frame[3]) for frame in await made.sent(stop)][:2] == [(1, 0x24)] * 2
         controller._coordinator.cancel_command.clear()
         with controller.side_scope("both"):
             assert 0x29 in _codes(await made.sent(lambda c: c.move_head_up()))

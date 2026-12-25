@@ -5,22 +5,19 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine
 from functools import partial, wraps
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from ..codec.richmat import COMPAT_STOP, STOP
 from ..command_scheduler import current_command_context
+from ..errors import BedNotConnectedError
 from ..profiles.richmat_stop import ALL_OFF, PLAIN, StopKeys
 from ..state_keys import MASSAGE_TIMER_MINUTES
 from .base import BedController
 from .cancellation import settled
-from .running_position import (
-    BOTH_SIDES,
-    SIDES,
-    RunningPosition,
-    _send_both,
-    only_releases,
-    sides_of,
-)
+from .running_position import BOTH_SIDES, SIDES, RunningPosition, _send_both, only_releases
+
+if TYPE_CHECKING:
+    from bleak import BleakClient
 
 
 class RichmatStop(RunningPosition):
@@ -35,9 +32,9 @@ class RichmatStop(RunningPosition):
     # How often the app repeats a held motor key.
     tap_repeat_s: ClassVar[float] = 0.1
     _ending_position = False
-    # The key of the running Stop that needs a release, and the sides that still wait for it.
+    # The key of the running Stop that needs a release, and whether it still waits for one.
     _stop_key: int | None = None
-    _pressed_sides: frozenset[int] = frozenset()
+    _key_pressed = False
 
     @property
     def stop_keys(self) -> StopKeys | None:
@@ -78,12 +75,12 @@ class RichmatStop(RunningPosition):
     def _frame_submitted(self, frame: bytes) -> None:
         # Some apps press another key for it, such as the one for both heads.
         if self._stop_key is not None and _key(frame) not in (None, STOP):
-            self._pressed_sides |= {*sides_of(self._frame_side(frame))}
+            self._key_pressed = True
         super()._frame_submitted(frame)
 
     def _frame_written(self, frame: bytes) -> None:
         if _key(frame) == STOP:
-            self._pressed_sides -= {*sides_of(self._frame_side(frame))}
+            self._key_pressed = False
         super()._frame_written(frame)
 
     def _starts_position(self, frame: bytes) -> bool:
@@ -101,6 +98,9 @@ class RichmatStop(RunningPosition):
         if self._coordinator.controller_state.get(MASSAGE_TIMER_MINUTES):
             minutes = 0 if self.massage_timer_can_turn_off else None
             self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(minutes))
+
+    def _same_link(self, client: BleakClient | None) -> bool:
+        return client is not None and self.client is client and client.is_connected
 
     async def _stop_one_side(self, side: int, release: Callable[[], Awaitable[object]]) -> None:
         with self.side_scope(SIDES[side]):
@@ -136,13 +136,22 @@ class RichmatStop(RunningPosition):
             self._stop_key = None if key == COMPAT_STOP else key  # Which lets every key go itself.
             await self._write_stop_key(key)
 
+        async def release_key() -> None:
+            await release()
+            if self._key_pressed:  # Some apps send nothing for their own Stop.
+                await self._write_stop_key(STOP)
+
         async def let_go() -> None:
+            client = self.client
             try:
-                await release()
-            finally:
-                # Some apps send nothing for their own Stop, and a release can fail.
-                if self._pressed_sides:
-                    await self._write_stop_key(STOP)
+                await release_key()
+            except BedNotConnectedError:
+                raise
+            except Exception:
+                # No key may stay down on a link that is still up.
+                if self._stop_key is None or not self._same_link(client):
+                    raise
+                await release_key()
 
         async def all_off() -> None:
             await press()
@@ -170,7 +179,7 @@ class RichmatStop(RunningPosition):
                 await self._press_then_stop(tap, let_go)
         finally:
             self._ending_position = False
-            self._stop_key, self._pressed_sides = None, frozenset()
+            self._stop_key, self._key_pressed = None, False
 
 
 def ends_position[C: RichmatStop](
