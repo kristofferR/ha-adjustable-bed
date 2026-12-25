@@ -193,6 +193,32 @@ async def test_typed_times_without_measuring(
     assert manager.beds[ADDRESS].state("legs") is EstimateState.UNKNOWN
 
 
+async def test_the_form_names_a_motor_as_its_remote_does(
+    hass: HomeAssistant, entry: MockConfigEntry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On some Richmat remotes the feet key moves the right head."""
+    Bench(hass, monkeypatch)
+    monkeypatch.setattr(
+        flow_module, "shown_motor",
+        lambda _controller, motor: {"legs": "right_head"}.get(motor, motor),
+    )
+    options = hass.config_entries.options
+    result = await open_estimates(hass, entry)
+    result = await options.async_configure(
+        result["flow_id"], {"back": False, "right_head": True, "measure": False, "acknowledge": True}
+    )
+    assert result["step_id"] == "estimate_review"
+    result = await options.async_configure(
+        result["flow_id"], {"right_head_up": 11.2, "right_head_down": 10.8}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    manager = pe.position_estimates(hass, entry.entry_id)
+    assert manager is not None
+    motor = manager.beds[ADDRESS].motors["legs"]
+    assert (motor.up_s, motor.down_s) == (11.2, 10.8)
+
+
 async def test_cancel_and_safety_stop_save_no_times(
     hass: HomeAssistant, entry: MockConfigEntry, monkeypatch: pytest.MonkeyPatch
 ) -> None:

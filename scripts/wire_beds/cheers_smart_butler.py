@@ -25,6 +25,7 @@ _OUTPUT = "0000fff3-0000-1000-8000-00805f9b34fb"
 _QUERY = bytes.fromhex("0102011200000000")
 _SLEEP = bytes.fromhex("0782011202000000")
 _NO_SLEEP = bytes.fromhex("0782011204000000")
+_HIGH_SAVES = {bytes.fromhex(f"ee020506{slot}000000c0") for slot in ("05", "06")}
 _INITIALIZE = bytes.fromhex("41542b415554483d313233343536")
 _P1 = {"9", "15", "32", "33", "45"}
 _P2 = {"500", "725"}
@@ -146,6 +147,10 @@ class Receiver:
         return self.model == "32" and cid in (0x601, 0x230, 0x231, 0)
 
     def _high(self, data: bytes, now_ms: int) -> None:
+        if data in _HIGH_SAVES:
+            if self.held is not None:
+                raise ValueError("expected Butler P2 STOP before a save")
+            return
         if len(data) != 9 or data[:3] != b"\xee\x01\x05" or data[-2:] != b"\x00\xc0":
             raise ValueError("invalid Butler P2 envelope")
         mask = int.from_bytes(data[3:7], "big")
@@ -159,9 +164,7 @@ class Receiver:
         elif mask in (1, 2, 4, 8) or self.model == "725" and mask in (16, 32):
             self._prepare(now_ms, 200)
             self.held, self.last_refresh = mask, now_ms
-        elif mask in (6, 0x314, 0x316, 0x318):
-            return  # Both first and second memory saves use 6.
-        elif mask in (0x08000000, 0x10000, 0x40000, 0x315, 0x317, 0x319) or (
+        elif mask in (0x08000000, 0x10000, 0x40000) or (
             self.model == "725" and mask in (0x1000, 0x8000)
         ):
             self._prepare(now_ms, 1000)

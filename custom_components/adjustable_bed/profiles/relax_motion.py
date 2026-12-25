@@ -65,6 +65,19 @@ def axes(selected: Model) -> tuple[str, ...]:
     return ("back", "legs")
 
 
+def motor_name(selected: Model, axis: str) -> str:
+    """The section a motor moves. Both apps' screens say back, waist and legs for all.
+
+    The layout's own name says two backs or a head, and the maker's Z series app draws
+    and names the same models so. Only 9 and 31 have a waist there.
+    """
+    if selected.layout == "three_twoback_foot":
+        return {"back": "left_back", "lumbar": "right_back"}.get(axis, axis)
+    if axis == "lumbar" and selected.number not in (9, 31):
+        return "neck"
+    return axis
+
+
 def advertisement(manufacturer: dict[int, bytes], *, legacy: bool = False) -> int | None:
     """Rebuild Under21's company-prefixed, company-sorted manufacturer bytes."""
     raw = b"".join(

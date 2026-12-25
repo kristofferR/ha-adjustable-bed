@@ -218,7 +218,7 @@ def test_high_box_normal_packets_and_confirmed_saves(suffix: str, instant: int) 
                 (307, _ZERO),
             ]
     assert writes["preset_flat"] == [(0, _ZERO), (1007, _P2["Restore / flat"])]
-    for slot in range(1, 6):
+    for slot in (1, 2):
         key = f"memory_program_{slot}"
         assert rows[key]["call"]["method"] == "program_memory_confirmed"
         assert (
@@ -372,7 +372,7 @@ def test_high_box_rejects_wrong_box_or_changed_refresh() -> None:
     bed.respond("write", _TX, bytes.fromhex(_QUERY), 7, notify)
     for frame in (
         "0000000000",
-        "ee02050605000000c0",
+        "ee01050000000600c0",
         "ee01050000000101c0",
         _P2["Waist (third UI axis) up"],
     ):

@@ -339,6 +339,7 @@ def test_combined_motor_hold_intersection_checks_direction_and_timing(
             supports_motor_control=True,
             has_discrete_motor_control=False,
             motor_control_specs=specs,
+            shown_motor_control_specs=specs,
         )
     )
     right = SimpleNamespace(controller_side=None,
@@ -346,6 +347,7 @@ def test_combined_motor_hold_intersection_checks_direction_and_timing(
             supports_motor_control=True,
             has_discrete_motor_control=False,
             motor_control_specs=other_side_specs,
+            shown_motor_control_specs=other_side_specs,
         )
     )
     # Main advertises combined holds only where a held Both can be routed.
