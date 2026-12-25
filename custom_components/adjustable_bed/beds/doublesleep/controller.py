@@ -15,7 +15,7 @@ from homeassistant.util import dt as dt_util
 
 from ...app_session import app_session
 from ...card import CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
-from ...codec.okin_cb37 import is_movement
+from ...codec.okin_cb37 import holds_key
 from ...const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...profiles.okin_nframe import DOUBLESLEEP, OkinNFrameProfile
@@ -977,7 +977,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], RunningPosition
         await self.move_head_stop()
 
     def _needs_release(self, frame: bytes) -> bool:
-        return is_movement(frame) if self.protocol == "p2" else super()._needs_release(frame)
+        return holds_key(frame) if self.protocol == "p2" else super()._needs_release(frame)
 
     async def stop_all(self) -> None:
         if self.protocol == "p2":

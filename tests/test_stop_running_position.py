@@ -167,8 +167,9 @@ CB37_QUERY_RELEASE = bytes.fromhex("2a000001010400000000")
 async def test_cb37_interrupts_on_explicit_stop_only(scenario: str, ordinary: list[bytes]) -> None:
     async with bed(scenario, model=True) as made:
         assert await made.sent(stop) == [*ordinary, CB37_STOP]
-        # A state query in between holds no key down.
+        # A state query or a save in between holds no key down.
         made.controller._frame_submitted(bytes.fromhex("2a0000078100"))
+        made.controller._frame_submitted(bytes.fromhex("aa000001050125"))
         release = CONTROLLER_GESTURE_RELEASE.set(True)
         try:
             assert await made.sent(stop) == []
@@ -388,6 +389,24 @@ async def test_keeson_explicit_stop_taps_for_a_running_preset(
         await made.sent(head_up)
         assert not made.controller.reconnect_for_explicit_stop
         assert await made.sent(stop) == released
+
+
+async def test_serta_mp_stop_ends_a_drive_to_a_target() -> None:
+    ordinary = bytes.fromhex("e5fe160000000006")
+    key = bytes.fromhex("e5fe160100000005")
+
+    async def memory(controller: Any) -> None:
+        await controller.preset_memory(1)
+
+    async def angle(controller: Any) -> None:
+        await controller.set_motor_position("back", 30)
+
+    async with bed("serta_mp_remote", model=True) as made:
+        for target in (memory, angle):
+            await made.sent(target)
+            assert await made.sent(stop) == [key, key, ordinary]
+            await made.sent(head_up)
+            assert await made.sent(stop) == [ordinary]
 
 
 async def test_tempur_china_stop_ends_a_running_preset_on_its_qualified_link() -> None:

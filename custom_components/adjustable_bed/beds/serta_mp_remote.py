@@ -263,9 +263,9 @@ class SertaMPRemoteController(AppController):
             )
         )
 
-    def _supersedes_position(self, frame: bytes) -> bool:
-        # An explicit motor target replaces the recalled position.
-        return frame.startswith(b"\xe5\xfe\x17") or super()._supersedes_position(frame)
+    def _starts_position(self, frame: bytes) -> bool:
+        # The box drives to a target by itself: a memory, or one motor's angle.
+        return frame.startswith(b"\xe5\xfe\x17") or super()._starts_position(frame)
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if "_target_" not in control:
