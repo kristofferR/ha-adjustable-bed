@@ -7,10 +7,12 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.beds.symphony import state
 from custom_components.adjustable_bed.beds.symphony import state_keys as k
 from custom_components.adjustable_bed.beds.symphony.controller import SymphonyController
+from custom_components.adjustable_bed.codec import keeson
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import symphony as app
 from tests.hold_lease_wire import virtual_clock
@@ -421,3 +423,50 @@ async def test_skipped_unmute_keeps_the_prompt_muted():
         scheduler._CURRENT_COMMAND_CONTEXT.reset(token)
     # The next setting still unmutes.
     assert ctrl._sonic_state.prompt_muted
+
+
+@pytest.mark.parametrize(
+    ("product", "selector", "action", "frames"),
+    [
+        # Premier 500E: "both stronger" starts receiver type 4, "all on" with STOP the others.
+        ("3", 4, "on", [keeson.frame(0xC00, header=0xE6, order="little", side=0)]),
+        ("3", 4, "off", [app.encode_word("P1", app.WORDS["massage_off"])]),
+        ("3", 2, "on", [app.encode_word("P3", app.WORDS["massage_on"]), app.encode_word("P3", 0)]),
+        ("3", 2, "off", [app.encode_word("P3", app.WORDS["massage_off"])]),
+        # ES500's button ends with STOP both ways.
+        ("5", 4, "on", [app.encode_word("P1", app.WORDS["massage_on"]), app.encode_word("P1", 0)]),
+        ("5", 4, "off", [app.encode_word("P1", app.WORDS["massage_off"]), app.encode_word("P1", 0)]),
+    ],
+)
+async def test_the_massage_button_starts_and_ends_as_its_page_does(product, selector, action, frames):
+    ctrl = bed(product, selector)
+    ctrl.query_state = AsyncMock()
+    ctrl.write_command = AsyncMock()
+    with virtual_clock():
+        await ctrl.massage_action(action)
+    assert [call.args[0] for call in ctrl.write_command.await_args_list] == frames
+
+
+async def test_turning_on_a_running_premier_massage_does_not_make_it_stronger():
+    ctrl = bed("3", 4)
+    ctrl.query_state = AsyncMock()
+    ctrl.write_command = AsyncMock()
+    ctrl._coordinator.controller_state["symphony_massage_running"] = True
+    await ctrl.massage_action("on")
+    ctrl.write_command.assert_not_awaited()
+
+
+async def test_a_cut_off_massage_key_still_gets_its_stop():
+    ctrl = bed("5", 4)
+    stop = app.encode_word("P1", 0)
+
+    async def write(frame, *_args, **_kwargs):
+        sent.append(frame)
+        if frame != stop:
+            raise BleakError("The write failed after it reached the bed")
+
+    sent = []
+    ctrl.write_command = write
+    with virtual_clock(), pytest.raises(BleakError):
+        await ctrl.massage_action("on")
+    assert sent[-1] == stop

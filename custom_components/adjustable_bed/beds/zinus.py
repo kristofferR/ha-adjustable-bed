@@ -50,7 +50,8 @@ if TYPE_CHECKING:
 
 _TIMER: Final = StateKey[str | None]("zinus_massage_timer")
 _MOTOR_LABELS: Final = {
-    "combined": "combined_movement", "head": "head_tilt", "feet": "foot_tilt",
+    # The app's fourth motor pushes the lumbar pad out (icon_incline_foot_up1).
+    "combined": "combined_movement", "head": "head_tilt", "feet": "lumbar",
 }
 _WRITE_PROPERTIES: Final = frozenset(("write", "write-without-response"))
 _NOTIFY_PROPERTIES: Final = frozenset(("notify", "indicate"))
@@ -282,15 +283,17 @@ class ZinusController(BedController):
             ))
         return memories + unique_buttons((
             catalog_button(
-                "zinus_pilates", "Pilates", partial(_press, action="pilates"),
+                "zinus_pilates", "Yoga", partial(_press, action="pilates"),
                 kind=Kind.PRESET, invalidates_position=True,
             ),
             catalog_button("zinus_beep", "Enable bed beeps", partial(_press, action="beep")),
-            massage_button("zinus_head_timer", "Cycle head massage timer",
+            # The app cycles the strength with its head and foot massage buttons
+            # (DT) and the pattern with MODE (LV). It has no timer here.
+            massage_button("zinus_head_timer", "Cycle head massage intensity",
                            partial(_cycle_timer, zone="HEAD")),
-            massage_button("zinus_foot_timer", "Cycle foot massage timer",
+            massage_button("zinus_foot_timer", "Cycle foot massage intensity",
                            partial(_cycle_timer, zone="FOOT")),
-            massage_button("zinus_massage_levels", "Cycle massage intensity", _cycle_levels),
+            massage_button("zinus_massage_levels", "Cycle massage mode", _cycle_levels),
         ))
 
     @property
