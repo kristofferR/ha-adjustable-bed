@@ -20,7 +20,6 @@ from ...const import BED_TYPE_FLEXX_LINK, CONF_BED_TYPE, CONF_PROTOCOL_VARIANT
 from ...controller_state import StateKey, StateUpdate
 from ...errors import invalid
 from ...profiles.flexx_link import (
-    ALARM_SLOTS,
     COLORS,
     LIGHT_TIMER_SECONDS,
     MUSIC_PAGE,
@@ -37,6 +36,7 @@ from ..entity_specs import (
     PositionNumberSpec,
 )
 from ..lifecycle import ControllerSession
+from ..richmat.alarms import next_repeat_alarm_slot
 from . import protocol
 from .controller import ALARMS, DreamSenseController
 from .flexx_receive import decode
@@ -374,9 +374,8 @@ class FlexxLinkController(DreamSenseController):
             },
             "alarm_slots": sorted(receive.alarms) if self.profile.repeat else [],
             "alarm_rows": [asdict(row) for row in receive.alarm_rows] if self.profile.repeat else [],
-            "next_alarm_number": next(
-                (number for number in range(1, ALARM_SLOTS + 1) if number not in receive.alarms), None
-            ) if self.profile.repeat else None,
+            "next_alarm_number": next_repeat_alarm_slot(receive.occupied_alarm_slots)
+            if self.profile.repeat else None,
         }
 
 

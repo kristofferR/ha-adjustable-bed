@@ -8,7 +8,6 @@ from .dreamsense import MUSIC_PAGE as DREAMSENSE_MUSIC_PAGE
 from .dreamsense import MUSIC_SOURCE, Action, DreamSenseProfile
 
 TRANSPORTS: Final[tuple[TransportKey, ...]] = ("n1", "w1", "w2", "w3", "w4", "w5")
-ALARM_SLOTS: Final = 7
 LIGHT_TIMER_SECONDS: Final = tuple(range(0, 901, 60))
 # QSRN's music page, which hides the audio source switch.
 MUSIC_PAGE: Final = {
