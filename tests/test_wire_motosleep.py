@@ -148,11 +148,12 @@ def test_motosleep_color_and_sync(sid: str) -> None:
         channels = [b"$#003150012000004R\r", b"$#003160006000002R\r", b"$#003170000000005R\r"]
         if sid == _RAW:
             channels = [frame for channel in channels for frame in (b"$z", channel)]
-        assert trace.writes("light_color") == [(i * 27, f) for i, f in enumerate(channels)]
+        # MotoSleep waits 100 ms between the writes of a colour; each takes 7 ms here.
+        assert trace.writes("light_color") == [(i * 107, f) for i, f in enumerate(channels)]
         assert trace.writes("set_synchro_on") == [(0, b"$#000120000000003R\r")]
         assert trace.writes("set_synchro_off") == [(0, b"$#000150000000004R\r")]
         light = trace.rows["light_color"]["at_ms"]
-        assert {k: v for t, _, _, k, v in trace.stream.published if t == light + len(channels) * 27 - 20} == {
+        assert {k: v for t, _, _, k, v in trace.stream.published if t == light + len(channels) * 107 - 100} == {
             "under_bed_lights_on": True,
             "under_bed_lights_rgb": [255, 128, 0],
             "light_level": 255,

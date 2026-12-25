@@ -693,7 +693,7 @@ BED_TYPE_SERENITY: Final = "serenity"  # Explicit Jordan's Serenity app profile
 BED_TYPE_RIZE_REMEDY_II: Final = "rize_remedy_ii"  # Explicit Rize Remedy II app
 BED_TYPE_RESTFUL: Final = "restful"  # Explicit Jordan's Restful app profile
 BED_TYPE_JOBS: Final = "jobs"
-JOBS_VARIANTS: Final = {"mode1": "Mode 1 (remote and massage)", "mode2": "Mode 2 (remote)"}
+JOBS_VARIANTS: Final = {"mode1": "Model X / Model Y", "mode2": "Model Z"}
 BED_TYPE_TRANQUIL: Final = "tranquil"  # Explicit Jordan's Tranquil app profile
 # Glideaway model is selected manually; no advertisement-derived model rule.
 BED_TYPE_GALAXY: Final = "galaxy"
