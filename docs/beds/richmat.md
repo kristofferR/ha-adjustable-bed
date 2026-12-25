@@ -4743,7 +4743,8 @@ The key the app draws as Factory Reset is **Factory reset**, and the key that
 locks the control box is **Lock**. Both start disabled and are only sent after a
 confirmation: the card asks, and an automation uses
 [`press_confirmed`](../SERVICES.md#press_confirmed). K2RM has no lock key of its
-own. A long press of its Flat locks, so that button, **Save Flat**, asks as well.
+own: a long press of its Flat locks, and that is its **Lock** button. An earlier
+release called it "Save Flat". It starts enabled.
 
 On a Nordic UART (RAW) bed, eight layouts send a legacy operand that the app
 names differently from the current one for some keys: A3RM, BERM, MMRM, ONRM,
@@ -7843,6 +7844,11 @@ presets, and a Motor reset that sends another command keeps its name. An earlier
 release created it as a disabled "Motor reset" button; startup enables that row
 unless you disabled it yourself.
 
+Some remotes draw one key with a lock that sends two things. A tap sends the
+speaker's lock key (`D9`); what a bed does with it is not known. Held for three
+seconds it locks the control box (`84`). They are two buttons, **Speaker lock**
+and **Control box lock**. Both start disabled and ask first.
+
 BRRM, APRM, YFRM and YGRM start in release mode. BRRM, YFRM and YGRM replace
 force-long controls with None while release mode is set; APRM does not. Flagged
 head/foot controls change the local release/hold latch. The Memory button sends
@@ -8033,7 +8039,7 @@ bottom massage countdown; D9RM has its own off operand.
 | 6b7e45adcd7e | Play or pause music | shortPress | `6E 01 00 D7 46` / `6E 01 00 00 6F` | `D7` / `00` |  |
 | 358f52a6aa0d | Massage mode all off | shortPress | `6E 01 00 61 D0` / `6E 01 00 00 6F` | `61` / `00` |  |
 | e8fe7d3e6212 | Deep sleep position | shortAndLongPress | `6E 01 00 F6 65` / `6E 01 00 F7 66` | `F6` / `F7` |  |
-| 48c2bc0ceadb | Control box lock | shortAndLongPress | `6E 01 00 D9 48` / `6E 01 00 84 F3` | `D9` / `84` |  |
+| 48c2bc0ceadb | Speaker lock | shortAndLongPress | `6E 01 00 D9 48` / `6E 01 00 84 F3` | `D9` / `84` |  |
 | e68e9e2f64d9 | Reading position | shortAndLongPress | `6E 01 00 F3 62` / `6E 01 00 F2 61` | `F3` / `F2` |  |
 | 1d5e03f74fc5 | Deep sleep position | shortAndLongPress | `6E 01 00 F7 66` / `6E 01 00 F6 65` | `F7` / `F6` |  |
 | 88f0e2ac71b6 | Massage mode all off | shortPress | `6E 01 00 34 A3` / `6E 01 00 00 6F` | `34` / `00` |  |
@@ -23578,7 +23584,6 @@ after 500 ms without another notification.
 | Bluetooth music on/off | `D8` / `D8` |  |  |
 | Controller lock on/off | `84` / `84` |  |  |
 | Controller lock on/off | `84` / `84` |  | `84` / `84` |
-| Controller lock on/off | `D9` / `D9` |  | `84` / `84` |
 | Cycle music track | `B8` / `B8` |  |  |
 | Cycle music volume | `B7` / `B7` |  |  |
 | Deep sleep position | `F6` / `F6` |  | `F7` / `F7` |
@@ -23813,6 +23818,7 @@ after 500 ms without another notification.
 | Sleep position | `8E` / `8E` |  | `8F` / `8F` |
 | Sofa backward |  | `5C` / `5C` |  |
 | Sofa forward |  | `5B` / `5B` |  |
+| Speaker lock | `D9` / `D9` |  | `84` / `84` |
 | Swing sleep aid |  | `76` / `76` |  |
 | Sync off |  |  | `BD` / `BD` |
 | Sync off | `BD` / `BD` |  |  |
