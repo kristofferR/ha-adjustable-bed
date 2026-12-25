@@ -49,7 +49,6 @@ from ..entity_specs import (
 from ..richmat.key_names import KeyNames, key_names
 from ..richmat.transport import AppLink
 from ..richmat_stop import RichmatStop, ends_position
-from ..running_position import BOTH_SIDES
 from . import controls
 from .receive import Alarm, Status, Stream, decode
 from .transport import select_link, validate_name
@@ -693,10 +692,6 @@ class DorsalController(RichmatStop):
             and item.release == "stop_always"
             and controls.is_directional(item)
         )
-
-    def _frame_side(self, frame: bytes) -> int:
-        # ROOMI's bare preset keys and framed motor keys address the same bed.
-        return BOTH_SIDES
 
     @property
     def stop_keys(self) -> StopKeys | None:

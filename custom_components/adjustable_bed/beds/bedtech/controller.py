@@ -14,7 +14,6 @@ from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..builder import BuildContext
 from ..entity_specs import MotorControlSpec
 from ..richmat.controller import RichmatProfileController
-from ..running_position import BOTH_SIDES
 from .routing import APP_ACTIONS
 
 if TYPE_CHECKING:
@@ -68,17 +67,13 @@ class BedTechController(RichmatProfileController):
     def _stopped_side(self) -> int | None:
         # An action for one sleeper can move one head, also on an entry without sides.
         both = self.command_side is None and self.supports_single_address_pairing
-        return BOTH_SIDES if both else super()._stopped_side
+        return 2 if both else super()._stopped_side
 
     def _frame_side(self, frame: bytes) -> int:
-        if not self.supports_single_address_pairing:
-            return BOTH_SIDES
         # Only the head keys, and BT3000FH's presets, address one head. The rest go out as
         # the left side's for both.
         one_head = {0x24, 0x25} | ({0x31, 0x45, 0x46, 0x58} if self.model == "bt3000fh" else set())
-        if len(frame) == 5 and frame[3] in one_head:
-            return super()._frame_side(frame)
-        return BOTH_SIDES
+        return super()._frame_side(frame) if len(frame) == 5 and frame[3] in one_head else 2
 
     def _build_command(self, command_byte: int) -> bytes:
         if not self.supports_single_address_pairing:
