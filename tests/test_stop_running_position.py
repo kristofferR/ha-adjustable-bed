@@ -389,6 +389,20 @@ async def test_coway_interrupts_recall_and_releases_even_if_the_tap_fails() -> N
         assert [event[3] for event in made.recorder.events[-2:]] == ordinary
 
 
+@pytest.mark.parametrize("scenario", ["ortho_falcon", "ortho_falcon_102", "ortho_titan", "ortho_titan_10"])
+async def test_ortho_interrupts_flat_then_sends_both_releases(scenario: str) -> None:
+    tap = bytes.fromhex("e6fe16010000000004")
+    ordinary = [bytes.fromhex("e6fe16000000000005")] * 2
+    async with bed(scenario, model=True) as made:
+        assert await made.sent(stop) == ordinary
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, *ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.1)
+        await made.sent(head_up)
+        assert await made.sent(stop) == ordinary
+
+
 @pytest.mark.parametrize("scenario", ["customatic_clarity", "customatic_jeromes", "customatic_remedy"])
 async def test_customatic_interrupts_flat_but_not_held_memory(scenario: str) -> None:
     tap = bytes.fromhex("040200000001")

@@ -9265,7 +9265,9 @@ or timer settings.
 Movement streams at the cadence above and ends with two immediate release
 frames on the same connection, including on cancellation. Flat is one write.
 A preset tap writes once. A held preset ends by ceasing refresh, without a
-touch-release frame. An explicit Stop also sends the movement release.
+touch-release frame. During the 45 seconds after Flat, an explicit Stop
+presses Head up twice at the app's 100 ms interval before both release frames.
+A direction key ends that window.
 
 #### Notifications
 
@@ -9384,7 +9386,9 @@ head and foot intensity steps, and a single **Wave** button.
 
 A held direction refreshes until release, then Home Assistant attempts the
 movement STOP sequence shown above on the same connection. Preset holds end
-by stopping the refresh.
+by stopping the refresh. During the 45 seconds after Flat, an explicit Stop
+presses Head up twice at the app's 100 ms interval before both release frames.
+A direction key ends that window.
 
 #### Notifications
 
