@@ -435,6 +435,26 @@ async def test_a_stop_lost_with_its_link_is_reported_and_never_sent_late(bed_typ
     assert len(frames(coordinator)) == 1
 
 
+@pytest.mark.parametrize(("bed_type", "number"), [("cheers_relax", 2), ("enwo", 314)])
+async def test_an_arrow_held_again_after_a_lost_link_is_a_new_press(bed_type, number):
+    controller, coordinator = make(bed_type, number)
+    await controller.start_notify()
+
+    async def replace(*_args, **_kwargs):
+        controller.on_disconnect()
+        await controller.start_notify()
+
+    coordinator.client.write_gatt_char.side_effect = replace
+    with virtual_clock(), pytest.raises((ConnectionError, BedNotConnectedError)):
+        await controller.move_axis("feet", True, 300)
+    coordinator.client.write_gatt_char.side_effect = None
+    with virtual_clock():
+        await controller.move_axis("feet", True, 300)
+    # Only the serial differs. With the same one it could pass for a repeat.
+    lost, again = frames(coordinator)[:2]
+    assert lost != again and lost[2:] == again[2:]
+
+
 @pytest.mark.parametrize(("bed_type", "number"), PLAIN)
 async def test_an_explicit_stop_that_sends_nothing_is_reported(bed_type, number):
     controller, coordinator = make(bed_type, number)

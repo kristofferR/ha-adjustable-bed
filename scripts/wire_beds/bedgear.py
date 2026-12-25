@@ -187,11 +187,9 @@ class Bed:
     def buttons(self) -> str:
         panel = self.panel
         keys = "".join(self.axes.values())
-        if self.app == "hollywood_dreams" and panel in {"e", "five", "six", "six_zg"}:
-            pass  # This app draws neither a flat nor a zero gravity button here.
-        elif panel == "six_zg":
+        if panel == "six_zg":
             keys += "T"
-        elif panel != "e" or self.app != "bedgear":
+        else:
             keys += "O"
         if panel in _PRESET_PANELS:
             keys += "RST"

@@ -385,16 +385,19 @@ async def test_a_stop_during_the_hold_releases_immediately(
 
 
 @pytest.mark.parametrize(
-    ("motors", "keys"),
+    ("motors", "extra"),
     [
-        (2, ["head", "feet", "back_legs"]),
-        (3, ["head", "feet", "lumbar"]),
-        (4, ["head", "feet", "waist", "lumbar"]),
+        (2, {"back_legs": "back_legs"}),
+        # The app draws this screen's lumbar keys raising the pillow end.
+        (3, {"lumbar": "head"}),
+        (4, {"waist": "lumbar_height", "lumbar": "lumbar_in_out"}),
     ],
 )
-async def test_motor_count_selects_the_app_layout(coordinator, motors, keys):
+async def test_motor_count_selects_the_app_layout(coordinator, motors, extra):
     controller = _innova(coordinator, motors)
-    assert [spec.key for spec in controller.motor_control_specs] == keys
+    assert {spec.key: spec.translation_key for spec in controller.motor_control_specs} == {
+        "head": "keeson_back", "feet": "keeson_legs", **extra
+    }
     assert {spec.scheduler_resource for spec in controller.motor_control_specs} == {"*"}
 
 
