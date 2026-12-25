@@ -1028,6 +1028,11 @@ This setting is separate from the Anti-snore position preset.
 
 #### Timing
 
+While a one-shot position may still be running, **Stop all** sends Head up
+twice at the app's 100 ms refresh interval, then sends the ordinary zero
+release.
+
+
 Held motion writes immediately and refreshes every 100 ms until release, then
 sends neutral after 300 ms. Touch controls send once and release after 500 ms.
 Flat sends once and follows up with neutral at 300, 500 and 700 ms. The

@@ -36,6 +36,7 @@ from ..entity_specs import (
     sleep_flag_binary_sensor_spec,
     sleep_rate_sensor_spec,
 )
+from ..running_position import RunningPosition
 from .clock_reply import queue_clock_reply
 
 if TYPE_CHECKING:
@@ -107,12 +108,15 @@ def _action(action: str) -> MotorCommandCallable:
     return run
 
 
-class ErgoGuestController(BedController):
+class ErgoGuestController(RunningPosition):
     """Fixed remote controls bound to one authorized receiver."""
 
     _link: _Link | None = None
     _subscription: tuple[int, object] | None = None
     _pending_subscription: tuple[int, object] | None = None
+
+    position_frames = frozenset(app.frame(action) for action in ("flat", "zero_g", "tv", "anti_snore"))
+    motor_frames = frozenset(app.frame(action) for action in app.MOTORS)
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
@@ -559,7 +563,14 @@ class ErgoGuestController(BedController):
                     previous.cleanup_stop_sent = False
                     return
         link, generation, _ = self._session()
-        await self._release(link, generation, None, (app.MOTOR_RELEASE_MS,), cleanup=False)
+        await self._press_then_stop(
+            lambda: self._send(
+                link, generation, app.frame("head_up"), asyncio.Event(), token=None,
+            ),
+            lambda: self._release(link, generation, None, (app.MOTOR_RELEASE_MS,), cleanup=False),
+            repeat=True,
+            interval_s=app.REFRESH_MS / 1000,
+        )
 
     move_head_stop = move_back_stop = move_feet_stop = move_legs_stop = stop_all
 

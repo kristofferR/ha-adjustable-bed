@@ -466,6 +466,19 @@ async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
         assert await made.sent(stop) == ordinary
 
 
+async def test_ergoguest_stop_uses_the_app_direction_interval() -> None:
+    tap = bytes.fromhex("aa03000a00040101000000f9f355")
+    ordinary = bytes.fromhex("aa03000a00040100000000faf355")
+    async with bed("ergoguest", model=True) as made:
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.1)
+        await made.sent(head_up)
+        assert await made.sent(stop) == [ordinary]
+
+
 @pytest.mark.parametrize(("scenario", "frame"), [
     ("intellibed", "e5fe160100000005"),
     ("intellibed:hhc", "24230002000002410d"),
