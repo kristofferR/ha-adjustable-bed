@@ -21,7 +21,7 @@ from tests.state_helpers import published, state_writer
 def controller(
     code: str = "A0RM", *, nordic: bool = False, side: str = "left"
 ) -> RmcontrolController:
-    coordinator = MagicMock()
+    coordinator = MagicMock(position_started_at=None)
     coordinator.motor_pulse_count = 2
     coordinator.cancel_command = asyncio.Event()
     return RmcontrolController(coordinator, code, rmcontrol_side=side, is_wilinke=not nordic)
