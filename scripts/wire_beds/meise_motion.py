@@ -10,7 +10,7 @@ observed, without attributing periodic refresh to every app widget.
 
 from dataclasses import dataclass
 
-from scripts.wire_calls import method
+from scripts.wire_calls import method, steps
 
 from . import Notify, Recipe, Route
 from .mline import HISTORY_ACK, HISTORY_ALL, HISTORY_NEW, Receiver, control_word, select_link
@@ -231,6 +231,7 @@ def build(route: Route) -> Recipe | None:
     if loss:
         extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
         extra["after:reconnect"] = method("move_back_down")
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         _MeiseMotion(
             variant=variant,

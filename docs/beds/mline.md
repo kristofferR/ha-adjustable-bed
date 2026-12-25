@@ -482,8 +482,10 @@ for writes and notifications, including on split beds with two addresses.
 Motor controls refresh every 200 ms and position buttons every 300 ms while
 held. Preset recalls honor the requested duration up to 30 seconds. Release
 and STOP use the original Bluetooth session. The fixed release frame waits
-100 ms on the raw route or 300 ms on OKIN. An explicit STOP reports a connection
-error if its session ends before it can send the frame. Motor angles and
+100 ms on the raw route or 300 ms on OKIN. After a preset recall, **Stop all**
+sends Back up twice at the app's 200 ms interval before the same release.
+An explicit STOP reports a connection error if its session ends before it can
+send the frame. Motor angles and
 absolute motor positions remain unknown.
 
 The table shows the six-layout motor words. On the four-control layout neck

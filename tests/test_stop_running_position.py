@@ -466,6 +466,19 @@ async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
         assert await made.sent(stop) == ordinary
 
 
+async def test_meise_motion_stops_a_recent_preset() -> None:
+    tap = bytes.fromhex("05020000000100")
+    ordinary = bytes.fromhex("05020000000000")
+    async with bed("meise_motion", model=True) as made:
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.2)
+        await made.sent(lambda c: c.move_back_up())
+        assert await made.sent(stop) == [ordinary]
+
+
 @pytest.mark.parametrize(("scenario", "head", "zero"), [
     ("malouf_legacy_okin", "e6fe16010000000004", "e6fe16000000000005"),
     ("malouf_new_okin", "0502000000010000", "0502000000000000"),
