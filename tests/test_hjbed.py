@@ -522,7 +522,8 @@ async def test_side_bound_action_and_both_control(coordinator, instant):
     with c.side_scope("both"):
         await c.stop_all()
     # Flat still runs, so Head up ends it first.
-    assert written(coordinator) == ["6e01002493", "6e01012494", "6e01006edd", "6e01016ede"]
+    head_up = ["6e01002493", "6e01012494"]
+    assert written(coordinator) == [*head_up, *head_up, "6e01006edd", "6e01016ede"]
 
 
 def test_safety_and_valid_product_service_limits(coordinator):

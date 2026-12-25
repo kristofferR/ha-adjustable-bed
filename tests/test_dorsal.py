@@ -322,7 +322,8 @@ async def test_s655_plus_uses_frozen_frames_and_releases_only_movement(
     assert _wire(client) == [
         roomi_vectors.CONTROLS["ReadingPosition"][index],
         roomi_vectors.AUTO_SNORE_RECALL[index],
-        roomi_vectors.CONTROLS["HeadUp"][index],  # Ends the position that still runs.
+        # Ends the position that still runs.
+        *[roomi_vectors.CONTROLS["HeadUp"][index]] * 2,
         roomi_vectors.STOP[index],
     ]
 

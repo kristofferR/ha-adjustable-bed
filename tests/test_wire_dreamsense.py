@@ -141,9 +141,12 @@ def test_renewal_and_both_endings_on_every_motor_route(
             after = [(second, all_off), (second + 107, stop)]
         if right:
             # A position still runs on the left side, so the bed's Stop ends it there first.
-            key = "6e010047b6" if app == "xpbase" else "6e01002493"
-            after = [(second, key), (second + 107, "6e01006edd")] + [
-                (at + 107 + second - first, frame) for at, frame in after
+            ends = (
+                [(0, "6e010047b6"), (107, "6e01006edd")] if app == "xpbase"
+                else [(0, "6e01002493"), (100, "6e01002493"), (207, "6e01006edd")]
+            )
+            after = [(second + ms, frame) for ms, frame in ends] + [
+                (at + ends[-1][0] + second - first, frame) for at, frame in after
             ]
         endings = [(first, stop), *after]
         for key, ticks, releases in (

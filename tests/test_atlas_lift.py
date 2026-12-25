@@ -635,8 +635,9 @@ async def test_sequential_pair_stop_reconnects_only_the_selected_released_receiv
         assert len({id(client) for _, client in sessions}) == len(sessions)
         for index, (side, client) in enumerate(sessions):
             framing = "nordic" if side == "left" else "framed"
-            # The recall may still run, so a Head up tap ends it.
-            actions = ("Memory 1 recall",) if index < 2 else ("Head up", "Motor release STOP")
+            # The recall may still run, so Head up ends it.
+            stop = ("Head up", "Head up", "Motor release STOP")
+            actions = ("Memory 1 recall",) if index < 2 else stop
             assert frames(client) == frozen(framing, *STARTUP, *actions)
 
 

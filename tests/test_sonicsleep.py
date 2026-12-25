@@ -94,7 +94,7 @@ async def test_routes_exact_startup_roles_and_all_public_commands(clock, route, 
         c.client.write_gatt_char.reset_mock()
     # The app has no Stop. The last recall may still run, so Head up ends it.
     await ctrl.stop_all()
-    expected = [codec.function(code, single=raw).hex() for code in (0x24, 0x6E)]
+    expected = [codec.function(code, single=raw).hex() for code in (0x24, 0x24, 0x6E)]
     assert frames(c) == expected
 
 

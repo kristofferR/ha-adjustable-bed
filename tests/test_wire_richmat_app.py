@@ -209,8 +209,8 @@ def test_subscribe_release_and_renewal(
             (100 * i, move if i <= count else end) for i in range(1, count + 2)
         ]
         # An explicit STOP follows. 7IRM's version 1 has no all-off key, and a position still runs.
-        pressed = "6e01012494" if sid == _SEVEN else all_off(end)
-        assert [frame for _, frame in writes[count + 1 :]] == [pressed, end] * (stops - 1)
+        pressed = ["6e01012494"] * 2 if sid == _SEVEN else [all_off(end)]
+        assert [frame for _, frame in writes[count + 1 :]] == [*pressed, end] * (stops - 1)
 
 
 @pytest.mark.parametrize("instant", [0, 1])
