@@ -94,6 +94,7 @@ from ..entity_specs import (
     build_position_number_spec,
     massage_timer_sensor_spec,
 )
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -175,7 +176,7 @@ _MOTOR_BITS: dict[str, tuple[int, int]] = {
 }
 
 
-class KeesonController(ProfileExecution[KeesonProfile], BedController):
+class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
     """Controller for every Keeson profile that has no app controller of its own."""
 
     def __init__(
@@ -345,7 +346,9 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
         A profile whose explicit stop writes nothing has no Stop button.
         """
         release = self.profile.release
-        return bool(release.steps) and (release.guarded or release.on_stop)
+        return self.profile.preset_stop_ms is not None or (
+            bool(release.steps) and (release.guarded or release.on_stop)
+        )
 
     @property
     def motor_translation_keys(self) -> dict[str, str] | None:
@@ -559,6 +562,22 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
         if self.profile.carrier == "json":
             return profiles.encode(self.profile, command_value, self._json_device_identifier())
         return profiles.encode(self.profile, command_value)
+
+    def _track_position_sides(self) -> bool:
+        return self.profile.preset_stop_ms is not None and self.profile.single_side
+
+    def _starts_position(self, frame: bytes) -> bool:
+        if self.profile.preset_stop_ms is None:
+            return super()._starts_position(frame)
+        return any(
+            frame == self._build_command(word)
+            for word in (*self.profile.presets.values(), *self.profile.memory.values())
+        )
+
+    def _supersedes_position(self, frame: bytes) -> bool:
+        if self.profile.preset_stop_ms is None:
+            return super()._supersedes_position(frame)
+        return any(frame == self._build_command(word) for pair in _MOTOR_BITS.values() for word in pair)
 
     def _step_frame(self, step: int | bytes) -> bytes:
         return step if isinstance(step, bytes) else self._build_command(step)
@@ -964,6 +983,9 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
 
     async def _move_motor(self, motor: str, direction: bool | None) -> None:
         """Move a motor and always run the profile's release."""
+        if direction is None and self.profile.preset_stop_ms is not None:
+            await self.stop_all()
+            return
         self._motor_state[motor] = direction
         command = self._get_move_command()
         repeat_count, repeat_delay_ms = self._held_cadence()
@@ -1147,7 +1169,21 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
 
     async def stop_all(self) -> None:
         self._motor_state = {}
-        await self._release_motion(delay=False)
+
+        async def release() -> None:
+            await self._release_motion(delay=False)
+
+        interval = self.profile.preset_stop_ms
+        if interval is None or not self._position_may_run:
+            await release()
+            return
+        frame = self._build_command(KeesonCommands.MOTOR_HEAD_UP)
+        await self._press_then_stop(
+            lambda: self.write_command(frame, cancel_event=asyncio.Event()),
+            release,
+            repeat=True,
+            interval_s=interval / 1000,
+        )
 
     async def move_tilt_up(self) -> None:
         await self._move_motor("tilt", True)

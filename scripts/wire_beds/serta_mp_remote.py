@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import struct
 
-from scripts.wire_calls import method
+from scripts.wire_calls import method, steps
 
 from . import Notify, Recipe, Route
 
@@ -181,6 +181,7 @@ def build(route: Route) -> Recipe | None:
         renew=(1200, 800),
         loss_after_ms=155,
         extra={
+            "stop:after_recall": steps(method("preset_flat"), method("stop_all")),
             "memory:observe": method("preset_memory", 1),
             "target:head": {
                 **method("set_motor_position", "back", 15),

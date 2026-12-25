@@ -335,6 +335,56 @@ async def test_mybed_base_stop_taps_twice_only_after_a_preset() -> None:
         assert made.recorder.events[-1][3] == ordinary
 
 
+@pytest.mark.parametrize(("scenario", "ordinary", "tap", "interval"), [
+    ("keeson:base", "e5fe160000000006", "e5fe160100000005", 0.4),
+    ("keeson:mmkdt", "", "040200000001", 0.4),
+    ("ergomotion_app", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("tempur_curve", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("tempur_au", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("serta_mp_remote", "e5fe160000000006", "e5fe160100000005", 0.1),
+])
+async def test_keeson_explicit_stop_taps_for_a_running_preset(
+    scenario: str, ordinary: str, tap: str, interval: float
+) -> None:
+    released = [bytes.fromhex(ordinary)] if ordinary else []
+    key = bytes.fromhex(tap)
+    async with bed(scenario, model=True) as made:
+        assert await made.sent(stop) == released
+        assert key not in await made.sent(flat)
+        assert made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == [key, key, *released]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(interval)
+        await made.sent(head_up)
+        assert not made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == released
+
+
+async def test_member_mark_single_link_stop_observes_the_recalled_side() -> None:
+    async with bed("keeson:base") as made:
+        with made.controller.side_scope("left"):
+            await made.sent(flat)
+        with made.controller.side_scope("right"):
+            assert await made.sent(stop) == [bytes.fromhex("e6fe16000000000104")]
+        with made.controller.side_scope("left"):
+            tap = bytes.fromhex("e6fe16010000000202")
+            assert await made.sent(stop) == [tap, tap, bytes.fromhex("e6fe16000000000203")]
+
+
+@pytest.mark.parametrize(("scenario", "key", "result"), [
+    ("ergomotion_4", "c050", ["e5fe160100000005"] * 2 + ["e5fe160000000006"]),
+    ("ergomotion_4:M19", "c175", ["040200000001"] * 2 + ["00b0"] * 3),
+])
+async def test_ergomotion_four_stops_a_catalog_preset(
+    scenario: str, key: str, result: list[str]
+) -> None:
+    async with bed(scenario, model=True) as made:
+        spec = next(spec for spec in made.controller.controller_button_specs if spec.key == key)
+        await made.sent(spec.press_fn)
+        assert made.controller.reconnect_for_explicit_stop
+        assert [frame.hex() for frame in await made.sent(stop)] == result
+
+
 # Beds that end a position with a key press: the app's own, or a motor key where it has
 # none. Scenario, its options, STOP, the key.
 TAPPED = [

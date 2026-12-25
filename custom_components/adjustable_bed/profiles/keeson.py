@@ -150,6 +150,8 @@ class KeesonProfile:
     refresh_ms: int | None = None
     """Fixed held-key refresh interval of an app controller, whatever the configured cadence."""
     release: Release = Release()
+    preset_stop_ms: int | None = None
+    """App motor refresh interval for stopping a self-running preset with a tap."""
     tap_wait_ms: int = 0
     """The app sleeps this long before every one-shot write."""
     presets: Mapping[Preset, int] = MappingProxyType({})
@@ -210,6 +212,7 @@ BASE: Final = KeesonProfile(
     key="base",
     single_side=True,
     hold=(3, 400),
+    preset_stop_ms=400,
     presets={**_BASE_PRESETS},
     memory=_GENERIC_MEMORY,
     memory_slots=4,
@@ -411,6 +414,7 @@ ADJUSTABLE_LITE_KSBT03C: Final = replace(
 # 400 ms while connected and lights the 10/20/30 timer from 16-byte replies.
 MMKDT: Final = KeesonProfile(
     key="mmkdt",
+    preset_stop_ms=400,
     execution=STREAM_HOLD,
     carrier="p2",
     transport="ksbt",
@@ -827,6 +831,7 @@ class AppProfile:
     layout: str
     actions: tuple[AppAction, ...]
     alarm: AlarmTableScheduleSpec | None
+    tap_preset_stop: bool = False
     p2_keys: frozenset[int] | None = None
     """Keys the layout's private P2 builder accepts; any other key is sent as zero."""
     rename_units: int = 14
@@ -1384,6 +1389,7 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         layout=layout,
         actions=_ACTIONS[app, layout],
         alarm=alarm,
+        tap_preset_stop=app in ("ergomotion_app", "tempur_au", "tempur_curve", "serta_mp_remote"),
         p2_keys=_MX_KEYS if (app, layout) == ("qplus_app", "MX") else None,
         rename_units=0
         if app == "omazz_adjusto_iii"

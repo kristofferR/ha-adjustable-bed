@@ -263,6 +263,10 @@ class SertaMPRemoteController(AppController):
             )
         )
 
+    def _supersedes_position(self, frame: bytes) -> bool:
+        # An explicit motor target replaces the recalled position.
+        return frame.startswith(b"\xe5\xfe\x17") or super()._supersedes_position(frame)
+
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if "_target_" not in control:
             await super().hold_control(control, duration_ms)

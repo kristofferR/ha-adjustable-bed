@@ -15,7 +15,7 @@ from ...state_keys import MASSAGE_TIMER_MINUTES, massage_intensity
 from ..catalog_buttons import MASSAGE_KEY
 from ..entity_specs import ControllerButtonSpec, ControllerStateSensorSpec
 from ..keeson.controller import KeesonController
-from ..running_position import RunningPosition, only_releases
+from ..running_position import only_releases
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 BODY_LEVEL: Final = StateKey[str | None]("ahb_mybed_body_massage_level")
 
 
-class MyBedBase(KeesonController, RunningPosition):
+class MyBedBase(KeesonController):
     tap_hold_s = app.INTERVAL_MS / 1000
     position_frames = frozenset(keeson.frame(word) for word in app.BASE.presets.values())
     motor_frames = frozenset(

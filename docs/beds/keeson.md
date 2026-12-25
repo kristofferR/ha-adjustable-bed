@@ -1046,9 +1046,10 @@ level or massage off control, and the profile exposes none of them.
 
 #### Timing
 
-Movement writes at once and refreshes every 400 ms while held. Release only
-ends the refresh: no STOP or release frame exists, so the integration sends
-none and offers no Stop button. One-shot controls are written once. See
+Movement writes at once and refreshes every 400 ms while held. Release ends
+the refresh. While a recalled position may still run, Stop sends Head up
+twice at the same interval and then ends the refresh. One-shot controls are
+written once. See
 [Hold and release timing](#hold-and-release-timing).
 
 #### Notifications
@@ -2198,6 +2199,9 @@ pulse targets. Hardware behavior remains unverified.
   it something else; the tables below list both. Held keys also accept
   [`hold_control`](../SERVICES.md#hold_control). Physical effects are unverified.
 - Cover stop and **Stop all** send the zero key frame (MX: the release queries).
+  On Ergomotion, Serta MP Remote, Tempur Curve and TEMPUR AU, stopping a running
+  preset first sends two Head up keys 100 ms apart. This follows the maker's
+  instruction to press a key to interrupt a preset.
 - Keys printed I, II or III are **Position I** to **Position III**, and a printed M
   is **Memory** (MI and M1 are **Memory 1**, M2 is **Memory 2**). They are presets,
   not memory slots: no app has a key of its own that saves a position.

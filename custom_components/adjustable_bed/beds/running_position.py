@@ -56,19 +56,44 @@ class RunningPosition(BedController):
         """A recall counts from here: a failed write may still have reached the bed."""
         if len(frame) >= self.shortest_key:
             self._interrupted_client = None
-        if frame in self.position_frames:
+        if self._starts_position(frame):
             self._position_started()
 
     def _frame_written(self, frame: bytes) -> None:
-        if frame in self.motor_frames:
+        if self._supersedes_position(frame):
             self._position_ended()
 
+    def _starts_position(self, frame: bytes) -> bool:
+        return frame in self.position_frames
+
+    def _supersedes_position(self, frame: bytes) -> bool:
+        return frame in self.motor_frames
+
+    def _track_position_sides(self) -> bool:
+        return False
+
     def _position_started(self) -> None:
-        if not self._position_untouched:
-            self._coordinator.position_started_at = asyncio.get_running_loop().time()
+        if self._position_untouched:
+            return
+        now = asyncio.get_running_loop().time()
+        self._coordinator.position_started_at = now
+        if self._track_position_sides():
+            for side in self._position_sides():
+                self._coordinator.position_started_by_side[side] = now
+
+    def _position_sides(self) -> tuple[str, ...]:
+        side = self.command_side
+        return (side,) if side in ("left", "right") else ("left", "right")
 
     def _position_ended(self) -> None:
-        if not self._position_untouched:
+        if self._position_untouched:
+            return
+        if self._track_position_sides():
+            started = self._coordinator.position_started_by_side
+            for side in self._position_sides():
+                started.pop(side, None)
+            self._coordinator.position_started_at = max(started.values(), default=None)
+        else:
             self._coordinator.position_started_at = None
 
     @contextlib.contextmanager
@@ -89,6 +114,8 @@ class RunningPosition(BedController):
     def _position_may_run(self) -> bool:
         """Whether this Stop has a position to end. Letting go of a key never does."""
         started = self._coordinator.position_started_at
+        if self._track_position_sides() and self.command_side in ("left", "right"):
+            started = self._coordinator.position_started_by_side.get(self.command_side)
         return (
             started is not None
             and asyncio.get_running_loop().time() - started < self.position_window_s
@@ -109,7 +136,9 @@ class RunningPosition(BedController):
         kwargs["on_write"] = _both(kwargs.get("on_write"), self._frame_written, command)
         await super()._write_gatt_with_retry(char_uuid, command, *args, **kwargs)
 
-    async def _press_then_stop(self, tap: _Send, stop: _Send, *, repeat: bool = False) -> None:
+    async def _press_then_stop(
+        self, tap: _Send, stop: _Send, *, repeat: bool = False, interval_s: float | None = None
+    ) -> None:
         """While a position may run, end it with a key press, which ``stop`` then releases.
 
         The key also replaces a position still waiting for its release.
@@ -118,6 +147,8 @@ class RunningPosition(BedController):
             await stop()
             return
 
+        interval = self.tap_hold_s if interval_s is None else interval_s
+
         async def refresh(at: float) -> None:
             await asyncio.sleep(max(0, at - asyncio.get_running_loop().time()))
             await tap()
@@ -125,11 +156,11 @@ class RunningPosition(BedController):
         async def press() -> None:
             with self._no_recall():
                 if repeat:
-                    next_tick = asyncio.get_running_loop().time() + self.tap_hold_s
+                    next_tick = asyncio.get_running_loop().time() + interval
                     await _send_both(tap, lambda: refresh(next_tick))
                 else:
                     await tap()
-                    await asyncio.sleep(self.tap_hold_s)
+                    await asyncio.sleep(interval)
 
         await settled(_send_both(press, stop))
 

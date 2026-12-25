@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press
+from scripts.wire_calls import Description, method, press, steps
 
 from . import Notify, Recipe, Route
 from ._keeson_frames import FFE_STATUS, FFE_WRITE, checked, key_word
@@ -203,6 +203,7 @@ def build(route: Route) -> Recipe | None:
         renew=(1200, 800),
         loss_after_ms=155,
         extra={
+            "stop:after_recall": steps(method("preset_flat"), method("stop_all")),
             "rename:trimmed": method("rename_device", "  Bed  "),
             "rename:limit": method("rename_device", "12345678901234"),
             "alarm:weekly": _alarm(1, 7, 30, daily),

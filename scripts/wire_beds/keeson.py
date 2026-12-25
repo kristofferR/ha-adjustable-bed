@@ -376,6 +376,8 @@ def build(route: Route) -> Recipe | None:
     bed = Keeson(route)
     kind = route.bed_type
     extra = {}
+    if kind == "keeson" and route.variant in {"base", "mmkdt"}:
+        extra["stop:after_recall"] = steps(method("preset_flat"), method("stop_all"))
     if wake := _ALARM_WAKE.get(kind):
         if kind == "ormatek" and route.entry_data.get("product_type") == "lite":
             wake = "zero_g"
