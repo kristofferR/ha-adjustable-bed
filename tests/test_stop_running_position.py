@@ -466,6 +466,25 @@ async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
         assert await made.sent(stop) == ordinary
 
 
+@pytest.mark.parametrize(("scenario", "side"), [
+    ("luxury_20_remote", 1),
+    ("softide_ble_h:right", 2),
+    ("softide_ble_m:both", 3),
+])
+async def test_softide_eebb_interrupt_uses_the_receivers_selected_side(
+    scenario: str, side: int,
+) -> None:
+    async with bed(scenario, model=True) as made:
+        assert not await made.sent(stop)
+        await made.sent(flat)
+        writes = await made.sent(stop)
+        assert [frame[:4] for frame in writes] == [bytes((0xEE, 0xBB, side, 7))] * 2
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.19)
+        await made.sent(head_up)
+        assert not await made.sent(stop)
+
+
 @pytest.mark.parametrize(("scenario", "repeats_flat"), [("simmons_blue", False), ("simmons_blue:motion2", True)])
 async def test_simmons_blue_only_interrupts_one_shot_flat(scenario: str, repeats_flat: bool) -> None:
     tap = bytes.fromhex("05020000000100")

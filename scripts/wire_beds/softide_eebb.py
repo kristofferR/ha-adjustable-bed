@@ -11,7 +11,7 @@ from datetime import datetime
 from functools import reduce
 from operator import xor
 
-from scripts.wire_calls import method
+from scripts.wire_calls import method, steps
 
 from . import Notify, Recipe, Route
 
@@ -178,6 +178,7 @@ def build(route: Route) -> Recipe | None:
     if drop_link:
         extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
         extra["recovered:back_down"] = method("move_back_down")
+    extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
     extra["session:unsubscribe"] = method("stop_notify")
     return Recipe(
         SoftideReceiver(side, motors, route.bed_type, notifiers, writers[-1]),

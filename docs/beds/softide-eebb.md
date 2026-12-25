@@ -127,9 +127,11 @@ Massage intensity and light state show the last command sent by Home Assistant.
 
 ### STOP and release behavior
 
-Releasing a movement control ends its refresh. STOP cancels the same refresh.
-An already submitted write settles on its original link. Presets are single
-writes. The receiver's physical stopping delay remains unverified.
+Releasing a movement control ends its refresh. An already submitted write
+settles on its original link. Presets are single writes. For up to 45 seconds
+after a preset recall, Stop sends two Head up keys 190 ms apart to the selected
+side, then ends refresh. A direction key ends that window. The receiver's
+physical stopping delay remains unverified.
 
 ### Vectors
 
