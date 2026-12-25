@@ -184,7 +184,11 @@ light path sends immediately with neutrals after 400/600/800/1000 ms.
 Home Assistant cancels pending taps and streams and finishes cleanup before handing
 the command lane to another operation. It does not reproduce the app's CANCEL
 behavior that can leave a timer or delayed preset running. A retired BLE session
-cannot send release to a replacement connection. No extra STOP opcode is invented.
+cannot send release to a replacement connection. After a one-shot position
+recall, **Stop all** refreshes Head up twice on the same link, then sends the
+ordinary zero release. The interval is 200 ms for Sleep Assistant and 100 ms for
+Smart Life Base. This applies for up to 45 seconds or until another motor key
+is sent.
 
 ### Vectors
 

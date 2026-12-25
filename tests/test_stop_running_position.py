@@ -466,6 +466,24 @@ async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
         assert await made.sent(stop) == ordinary
 
 
+@pytest.mark.parametrize(("scenario", "interval"), [
+    ("sleep_assistant", 0.2), ("smart_life_base", 0.1),
+])
+async def test_sleep_assistant_apps_refresh_head_up_after_one_shot_flat(
+    scenario: str, interval: float,
+) -> None:
+    tap = bytes.fromhex("aa03000a00040101000000f9f355")
+    ordinary = bytes.fromhex("aa03000a00040100000000faf355")
+    async with bed(scenario, model=True) as made:
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(interval)
+        await made.sent(head_up)
+        assert await made.sent(stop) == [ordinary]
+
+
 async def test_rondure_taps_only_on_the_recalled_side() -> None:
     both_zero = bytes.fromhex("e5fe160000000006")
     left_zero = bytes.fromhex("e6fe16000000000104")

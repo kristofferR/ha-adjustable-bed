@@ -50,6 +50,7 @@ from ..entity_specs import (
     sleep_rate_sensor_spec,
 )
 from ..lifecycle import ControllerSession
+from ..running_position import RunningPosition
 from . import state_keys as keys
 
 if TYPE_CHECKING:
@@ -79,8 +80,18 @@ class Intent:
     proven_presets: tuple[str, ...] | None = None
 
 
-class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedController):
+class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], RunningPosition):
     """One physical receiver. Physiological sides are never motor selectors."""
+
+    _position_actions = frozenset(
+        ("flat", "zero_gravity", "anti_snore_preset", "memory", "relax", "tv")
+    )
+    tap_hold_s = 0.2
+    motor_frames = frozenset(
+        codec.instruction(app.WORDS[f"{axis}_{direction}"])
+        for axis in ("head", "feet", "tilt", "lumbar")
+        for direction in ("up", "down")
+    )
 
     # The status query sent on connect whose reply reports the light.
     _light_query: ClassVar[bytes] = codec.light()
@@ -709,7 +720,11 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
                 count = max(1, (duration_ms + 199) // 200)
             count = count or (self._coordinator.motor_pulse_count if refreshed else 1)
             hold_started = asyncio.get_running_loop().time()
-            await self.write_command(codec.instruction(app.WORDS[action]), count, 200)
+            frame = codec.instruction(app.WORDS[action])
+            if not refreshed and action in self._position_actions:
+                await self._async_send(frame, link=link, on_submit=self._position_started)
+            else:
+                await self.write_command(frame, count, 200)
             if refreshed:
                 await cancellable(
                     asyncio.sleep(
@@ -780,7 +795,17 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
         await self.run_action("lumbar_down")
 
     async def stop_all(self) -> None:
-        await self._cleanup(self._live(), (0,))
+        link = self._live()
+        await self._press_then_stop(
+            lambda: self._async_send(
+                codec.instruction(app.WORDS["head_up"]),
+                link=link,
+                cancel=asyncio.Event(),
+                track=False,
+            ),
+            lambda: self._cleanup(link, (0,)),
+            repeat=True,
+        )
 
     move_head_stop = stop_all
     move_back_stop = stop_all
