@@ -18,7 +18,7 @@ def render() -> str:
     single = (
         ("Movement release / STOP", C.MOTOR_STOP),
         ("Flat", C.PRESET_FLAT_BED),
-        ("Leg relaxation", C.PRESET_RELAXING_BEDTIME),
+        ("Cradle", C.PRESET_RELAXING_BEDTIME),
         ("Massage off", C.MASSAGE_STOP),
         ("Light off (independent of brightness support)", app.LIGHT_OFF),
         ("Brightness query", C.LIGHT_STATUS_QUERY),
