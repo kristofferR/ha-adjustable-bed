@@ -189,6 +189,15 @@ async def test_stop_ends_a_position_with_the_apps_interrupt(
         # The bed confirms nothing, so a second Stop interrupts again.
         for _ in range(2):
             assert await made.sent(stop) == [ordinary, interrupt]
+        # A release after the interrupt stays silent, also when the bed was asked for its
+        # position in between.
+        if scenario == "sleepstar":
+            assert len(await made.sent(lambda spa: spa.read_positions())) == 1
+        token = CONTROLLER_GESTURE_RELEASE.set(True)
+        try:
+            assert await made.sent(stop) == []
+        finally:
+            CONTROLLER_GESTURE_RELEASE.reset(token)
         # Letting go of a motor key is not a Stop, and the key superseded the position.
         assert (await made.sent(head_up))[-1] == ordinary
         assert not made.controller.reconnect_for_explicit_stop
