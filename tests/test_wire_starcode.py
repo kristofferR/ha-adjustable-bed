@@ -311,7 +311,6 @@ def test_cb25_startup_and_control_sequences(sid: str, instant: int) -> None:
     assert [0, 1 if m1 else 3, "state", "firmware", "1.07 "] in run.published
     if m1:
         assert [0, 3, "state", "alarm_0", False] in run.published
-        assert [0, 3, "state", "alarm_1", True] in run.published
     else:
         assert run.device[0] == [0, 1, "notify", _NOTIFY, "a50c00007f01173bdd01005509061eee00", 0]
         assert [
@@ -328,7 +327,8 @@ def test_cb25_startup_and_control_sequences(sid: str, instant: int) -> None:
                 "wake": "zg",
             },
         ] in run.published
-        assert not any(event[3] == "alarm_1" for event in run.published)
+    # Only a STAR box has a second alarm.
+    assert not any(event[3] == "alarm_1" for event in run.published)
     status = _feedback(
         run,
         "connect",
@@ -354,9 +354,7 @@ def test_cb25_startup_and_control_sequences(sid: str, instant: int) -> None:
     ):
         assert writes[f"memory_recall_{slot}"] == _series(recall, 3, 93) + [(393, _STOP)]
         programming = [(93, _STOP), *_series(save, 55, 193)]
-        assert writes[f"memory_program_{slot}"] == (
-            programming if m1 else [*programming, (5693, _STOP)]
-        )
+        assert writes[f"memory_program_{slot}"] == [*programming, (5693, _STOP)]
     assert writes["lights_on"] == _series("08020000000000000040", 2, 93) + [(293, _STOP)]
     assert writes["lights_off"] == _series("08020000000000000080", 2, 93) + [(293, _STOP)]
     mode = "button:starcode_m1x12_light_mode_1" if m1 else "button:starcode_light_mode"
@@ -371,10 +369,14 @@ def test_cb25_startup_and_control_sequences(sid: str, instant: int) -> None:
             "both_up": "5a0100000c00a5",
             "both_down": "5a0101800000a5",
         }.items():
-            assert writes[f"hold_massage_{key}"] == _series(frame, 10, 93) + [(1093, _STOP)]
+            assert writes[f"hold_massage_{key}"] == _series(frame, 10, 93) + [
+                (1093, _STOP), (1193, "00b0"),
+            ]
     else:
-        # Scoped repair 001 Q1, direct base query follows the neutral even for wave.
-        for name, frame in (_STEPS | _WAVES).items():
+        # Head and foot strength go out in an S frame. The query follows the neutral
+        # even for wave.
+        framed = {name: f"5a01{frame[4:12]}a5" for name, frame in _STEPS.items()}
+        for name, frame in (framed | _WAVES).items():
             assert writes[name] == _series(frame, 10, 93) + [(1093, _STOP), (1193, "00b0")]
     assert {k for k, row in commands.items() if row.get("intended")} == {"fault:link_loss"}
 

@@ -731,9 +731,9 @@ async def _invoke_row(controller: Any, row: dict[str, Any]) -> bool:
         await controller.light_mode(0)
     elif action.startswith("light mode 1, special"):
         await controller.light_mode(1)
-    elif action == "light mode 0, other model":
+    elif action == "light mode 0, other model" or action == "light mode (argument ignored)":
         await controller.light_mode(0)
-    elif action == "light mode 1, other model" or action == "light mode (argument ignored)":
+    elif action == "light mode 1, other model":
         await controller.light_mode(1)
     elif action == "brightness level 1..6":
         await controller.set_brightness(6)
@@ -786,9 +786,6 @@ def _expected_sequence(row: dict[str, Any], dialect: str, profile: str) -> list[
         primary = _expected_main_frame(row, dialect)
         if action.startswith("both-zone") and dialect == "star":
             return []
-        if action in _MASSAGE_CONTROLS:
-            # Letting go of a massage key also asks the box for its state.
-            return [primary, stop, query_packet(dialect)]
         return [primary, stop]
 
     if action == "massage duration zero":

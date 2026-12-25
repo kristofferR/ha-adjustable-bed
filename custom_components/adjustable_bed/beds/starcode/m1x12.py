@@ -150,6 +150,11 @@ _KEYS: Final[dict[str, tuple[int, int]]] = {
     "light_mode_special": (0x00020004, 0x03103079),
 }
 _DIALECTS: Final = ("star", "legacy")
+_MASSAGE_STRENGTH: Final = frozenset(
+    f"massage_{zone}_{step}" for zone in ("head", "foot", "both") for step in ("up", "down")
+)
+# Letting go of one of these keys also asks the box for its massage state.
+_MASSAGE_KEYS: Final = _MASSAGE_STRENGTH | {"massage_wave_up", "massage_wave_down"}
 _SAVE_ACTIONS: Final = {
     "save_tv",
     "save_zero_g",
@@ -951,19 +956,13 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             return
         if action.startswith("massage_wave_"):
             await self._send_finite(self._normal(action) or b"", 1)
+            await self._massage_released(action)
             return
-        if action in {
-            "massage_head_up",
-            "massage_head_down",
-            "massage_foot_up",
-            "massage_foot_down",
-            "massage_both_up",
-            "massage_both_down",
-        }:
+        if action in _MASSAGE_STRENGTH:
             packet = self._normal(action, intensity=True)
             if packet is not None:
                 await self._send_finite(packet, 1)
-                await self.write_command(query_packet(self.dialect), cancel_event=asyncio.Event())
+                await self._massage_released(action)
             return
         raise ValueError(f"Unknown M1X12 action: {action}")
 
@@ -975,18 +974,7 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        packet = self._normal(
-            control,
-            intensity=control
-            in {
-                "massage_head_up",
-                "massage_head_down",
-                "massage_foot_up",
-                "massage_foot_down",
-                "massage_both_up",
-                "massage_both_down",
-            },
-        )
+        packet = self._normal(control, intensity=control in _MASSAGE_STRENGTH)
         if packet is None:
             return
         await self._interrupt_group()
@@ -1008,6 +996,12 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
                 and client.is_connected
             ):
                 await self._send_stop()
+                if not cancel.is_set():
+                    await self._massage_released(control)
+
+    async def _massage_released(self, action: str) -> None:
+        if action in _MASSAGE_KEYS:
+            await self.write_command(query_packet(self.dialect), cancel_event=asyncio.Event())
 
     async def query_status(self) -> None:
         dialect = "star" if self.profile in ("f23", "kneading") else self.dialect
