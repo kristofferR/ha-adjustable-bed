@@ -55,9 +55,13 @@ def require_roles(client: BleakClient, profile: app.Profile) -> Roles:
     writer = writers[0]
     response = "write-without-response" not in modes
     mattress = profile.route == "mattress"
-    # The low-ID app can choose any primary service. A different writer or
-    # notifier anywhere could take precedence over the declared fallback.
-    competing = gatt if profile.route == "p1" else (service,)
+    # The low-ID app takes the last primary service, so a writer or notifier
+    # elsewhere could be the one it means. The generic services always come first.
+    competing = (
+        tuple(other for other in gatt if other.uuid.lower() not in _GENERIC_SERVICES)
+        if profile.route == "p1"
+        else (service,)
+    )
     if not mattress and any(
         char is not writer and _WRITE_MODES.intersection(char.properties)
         for candidate in competing

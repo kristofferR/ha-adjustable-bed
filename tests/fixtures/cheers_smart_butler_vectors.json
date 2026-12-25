@@ -93,15 +93,9 @@
     "Zero-gravity preset": "ee01050000100000c0",
     "Restore / flat": "ee01050800000000c0",
     "Recall memory 1": "ee01050001000000c0",
-    "Save memory 1": "ee01050000000600c0",
+    "Save memory 1": "ee02050605000000c0",
     "Recall memory 2": "ee01050004000000c0",
-    "Save memory 2": "ee01050000000600c0",
-    "Recall memory 3": "ee01050000031500c0",
-    "Save memory 3": "ee01050000031400c0",
-    "Recall memory 4": "ee01050000031700c0",
-    "Save memory 4": "ee01050000031600c0",
-    "Recall memory 5": "ee01050000031900c0",
-    "Save memory 5": "ee01050000031800c0"
+    "Save memory 2": "ee02050606000000c0"
   },
   "p3": {
     "AT+IO2=0": "41542b494f323d30",
