@@ -30,6 +30,7 @@ from custom_components.adjustable_bed.position_estimate_entities import (
 )
 from custom_components.adjustable_bed.profiles import richmat_page_apps
 from custom_components.adjustable_bed.profiles.richmat_drawn_names import CORRECTED, corrected_names
+from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
 from tests.entity_sends import entity_sends
 from tests.test_paired_coordinator import _pair
 from tests.test_richmat_fans import APPS, _code, _name, _section
@@ -358,6 +359,57 @@ def test_a_remote_with_timer_keys_keeps_its_10_minutes() -> None:
     for remote in ("BZRM", "M3RM", "MRRM", "R5RM", "U1RM", "U2RM", "W2RM"):
         assert "Massage off" in DRAWN[remote, "5F"] and "Massage timer 20 minutes" in DRAWN[remote, "63"]
         assert key_names(remote, drawn=True) is None
+
+
+# What the maker's code declares as the only timer key of these remotes, where an app offers one.
+ONLY_OFF = ("A9RM", "D2RM", "D4RM", "IARM", "IORM", "ONRM", "R2RM", "T5RM", "ULRM", "VORM", "Y3RM")
+
+
+@pytest.mark.parametrize(
+    ("app", "more", "options"),
+    [
+        *(
+            (app, ("DARM", "VERM"), ["Off"])
+            for app in (
+                "smart_base", "bedtech_bed_control", "lp2", "bedsmart", "svenson", "tss_remote",
+            )
+        ),
+        # These draw the 20 and 30 minute keys on every remote. The other apps of this family
+        # rename VERM's key, which is a button there.
+        *(
+            (app, ("VERM",), ["Off", "20 min", "30 min"])
+            for app in ("richmat_best_mattress", "richmat_harmony", "richmat_idealbed", "richmat_revive")
+        ),
+        *(
+            (app, (), ["Off", "20 min", "30 min"])
+            for app in (
+                "bailey_bed_control", "bedtech_classic", "doctor_sleep", "richmat_americanstar",
+                "richmat_blvd_home", "richmat_thomas", "richmat_tx", "rm_smart_bed", "rmbed",
+                "wsilver_products",
+            )
+        ),
+    ],
+)
+def test_the_timer_choice_of_an_off_key_is_off(
+    app: str, more: tuple[str, ...], options: list[str]
+) -> None:
+    found = set()
+    for remote in {*ONLY_OFF, "DARM", "LFRM", "VERM"} & set(APPS[app].remotes):
+        drive = asyncio.run(entity_sends(APPS[app].setup(remote, 0), only=lambda domain, entity: (
+            domain == "select" and entity.translation_key == "massage_timer"
+        )))
+        for _domain, entity in drive.entities:
+            found.add(remote)
+            assert entity.options == options, remote
+            sent = [send for send in drive.sends if send.source == "select:massage_timer=Off"]
+            assert _code(sent[0].payload) == 0x5F, remote
+            # The choice stays on Off, whatever the app calls the key.
+            state = {MASSAGE_TIMER_MINUTES: 10}
+            entity._coordinator.controller_state = state
+            assert entity.current_option == "Off", remote
+    # TSS Remote has a button for the off key of these two.
+    buttons = {"ONRM", "R2RM"} if app == "tss_remote" else set()
+    assert found == {*ONLY_OFF, *more} - buttons
 
 
 def test_two_timer_choices_never_read_the_same() -> None:
