@@ -164,6 +164,10 @@ FRAMES: Final[dict[str, dict[str, bytes]]] = {
 }
 
 
+# STOP is a command of its own here. On the other boxes it only lets a key go.
+DISTINCT_STOP_SELECTORS: Final = frozenset({"BOX15", "BOX1220"})
+
+
 def validate_selector(value: str) -> str:
     if value not in SELECTORS:
         raise ValueError("Unsupported AdjustableM5X4 selector")

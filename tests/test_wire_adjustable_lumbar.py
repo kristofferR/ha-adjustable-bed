@@ -153,7 +153,13 @@ def _check_app_controls(app: str, short: bool, writes: dict[str, Frames]) -> Non
     stop = "5a010310300fa5" if short else "08020000000000000000"
     voice_stop = "5a010310301fa5" if short else stop
     button = f"button:{app}_"
-    assert writes["stop_all"] == [(0, stop), (300, stop)]
+    # The star table's interrupt follows each STOP. The others have none.
+    stopped = (
+        [(0, stop), (7, voice_stop), (300, stop), (307, voice_stop)]
+        if short
+        else [(0, stop), (300, stop)]
+    )
+    assert writes["stop_all"] == stopped
     assert writes[button + "check_massage"] == [(0, "5ab000a5" if short else "0204")]
     on = "5a0103103052a5" if short else "08020000010000000000"
     off = "5a010310306fa5" if short else "08020200000000000000"
@@ -176,7 +182,10 @@ def _check_app_controls(app: str, short: bool, writes: dict[str, Frames]) -> Non
         ]
 
     if app == "adjustable_bed":
-        assert writes[button + "voice_stop"] == [(0, voice_stop), (7, stop), (307, stop)]
+        # A spoken preset came before it, so without an interrupt Head up ends that.
+        assert writes[button + "voice_stop"] == (
+            stopped if short else [(0, HELD["head_up"][0]), (107, stop), (407, stop)]
+        )
         for action, voice in VOICE_P2.items():
             start = [(7, voice)] if short else [(ms, HELD[action][0]) for ms in range(7, 1008, 100)]
             assert writes[button + "voice_" + action] == [
@@ -226,10 +235,14 @@ def _check_lease_endings(
                 active = [(ms, "08020000001000000000") for ms in range(0, expiry + 1, 100)]
                 release = 2007 if end == "expire" else expiry
         assert commands[name]["ended_ms"] == expiry
-        stops = [release, release + 300]
+        released = [(release, stop), (release + 300, stop)]
         if end == "stop":
-            stops.extend([release + 307, release + 607])
-        assert writes[name] == [*active, *((ms, stop) for ms in stops)]
+            # The pressed Stop after it. On the star table the interrupt follows each STOP.
+            for ms in (release + 307, release + 607):
+                released.append((ms, stop))
+                if short:
+                    released.append((ms + 7, "5a010310301fa5"))
+        assert writes[name] == [*active, *released]
 
 
 @pytest.mark.parametrize("app", ["adjustable_bed", "adjustable_lumbar"])

@@ -83,8 +83,8 @@ show the reported percentage. The seven other selectors report no position, so
 there they are head, foot and lumbar target numbers that show the last target
 sent.
 Unlabelled app state fields stay in diagnostics. The app's voice shortcuts
-(STOP, one-step brightness and position targets `0` and `100`) repeat existing
-controls and are not separate entities. Stable BOX3633
+(stop, one-step brightness and position targets `0` and `100`) repeat existing
+controls and are not separate entities; see [Stop](#stop). Stable BOX3633
 continues to expose its direction controls before target-event creation; its
 conditional navigation-race target slider remains excluded.
 
@@ -127,7 +127,7 @@ physical side's explicit selector.
 - A slider commit and the preset and memory buttons are followed: the command
   stays running until the reported positions have been unchanged for 2 seconds;
   it then asks once, and an answer that changes nothing ends the move. Stop, a
-  newer command or a lost link end it at once, and a Stop sends the STOP frame.
+  newer command or a lost link end it at once.
   Held gestures, saves, lights and massage are not followed.
 - A new bed still hands the connection back after each command (connection mode
   `release`); the sliders and covers keep the last reported position.
@@ -506,6 +506,22 @@ nothing ends the move. Stop, a newer command or a lost link end it at once.
 value `(byte[4] << 8) | byte[5]`; 1-600, 601-1200, and 1201-1800 seconds map to
 the 10, 20, and 30 minute timer choices. The OEM parser consumes each BLE value
 event directly and does not reassemble fragments.
+
+## Stop
+
+STOP only lets a key go, so a position the box runs by itself runs on. A pressed
+Stop, also a single cover's, ends it as
+[Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes:
+
+| Control box | A pressed Stop sends |
+|---|---|
+| BOX25 Star | STOP, then the app's `voiceStop`, `5A 01 03 10 30 1F A5` |
+| BOX25 | STOP, then the app's `voiceStop`, `03 F0 07 00 00`, while a position may run |
+| BOX24, BOX1221, BOX2422, BOX2442, BOX3633, None | Head up, then STOP, while a position may run |
+| BOX15, BOX1220 | STOP |
+
+The app's `voiceStop` has a frame for every box, but only the two BOX25 screens
+send it. On the others a spoken "stop" is the ordinary STOP.
 
 ## Checksum Calculation (BOX15 only)
 

@@ -45,6 +45,8 @@ class Route:
     """The route's refresh: its profile's, or the entry's pulse delay plus the write."""
     entry_data: dict[str, Any] = field(default_factory=dict)
     variant: str | None = None
+    interrupts: tuple[str, ...] = ()
+    """What a pressed Stop sends after its STOP."""
 
     def frozen(self, profile_key: str) -> frozenset[str]:
         if not profile_key:
@@ -131,7 +133,8 @@ ROUTES: dict[str, Route] = {
     "starcode_abm5_4_box15": _abm("BOX15", "e6fe16010000000004", "e6fe16000000000005"),
     "starcode_abm5_4_box1220": _abm("BOX1220", "a55ade00002001", "a55adf00002000"),
     "sleepys_box25_star": Route(
-        "sleepys_box25:box25_star", "move_head_up", "5a0103103000a5", "5a010310300fa5", 1, 107
+        "sleepys_box25:box25_star", "move_head_up", "5a0103103000a5", "5a010310300fa5", 1, 107,
+        interrupts=("5a010310301fa5",),
     ),
     "sleepys_box25_legacy": Route(
         "sleepys_box25:box25_legacy", "move_feet_up", "05020000000400", NFRAME40_STOP, 1, 107
@@ -184,7 +187,9 @@ async def test_stop_preempts_the_lease_and_releases(key: str) -> None:
     assert {write.data.hex() for write in wire.held} == {route.held}
     # The hold's own release, then the STOP's; motion never resumes.
     assert after[: route.releases] == [route.stop] * route.releases
-    assert set(after) == {route.stop}
+    stopped = after[route.releases :]
+    assert tuple(stopped[len(stopped) - len(route.interrupts) :]) == route.interrupts
+    assert set(after) - {*route.interrupts} == {route.stop}
 
 
 def _declared() -> list[profiles.OkinNFrameProfile]:

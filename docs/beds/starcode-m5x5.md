@@ -207,7 +207,9 @@ Completion means awaited transport delivery, never proof of physical motion or
 retained memory. A recall then stays the running command until the reported
 positions have been unchanged for 2 seconds, so the connection is not handed
 back while the bed is still moving. Stop, a newer command or a lost link end it
-at once.
+at once. On a star box a pressed Stop sends STOP and then the app's interrupt
+(`0310301F`), because STOP alone only lets a key go. A legacy box has one key for
+both.
 
 ## Feedback and public controls
 

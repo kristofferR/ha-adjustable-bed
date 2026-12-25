@@ -61,6 +61,8 @@ BASE_KEYS: Final = {
 BASE_HOLDS: Final = tuple(
     key for key in BASE_KEYS if key != "stop" and not key.startswith(("save_", "reset_"))
 )
+POSITIONS: Final = ("flat", "zero_g", "anti_snore", "memory_1", "memory_2")
+MOTORS: Final = ("head_up", "head_down", "foot_up", "foot_down", "both_up", "both_down")
 ACCESSORY_KEYS: Final = {
     "power": 0x000001,
     "mode": 0x000400,

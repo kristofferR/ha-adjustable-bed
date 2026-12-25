@@ -11,7 +11,7 @@ import asyncio
 import contextvars
 import logging
 import math
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Iterable
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
@@ -50,6 +50,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..family_actions import StarcodeGroupMember
+from ..running_position import RunningPosition
 from .dialect import (
     extended_packet,
     long_packet,
@@ -148,6 +149,7 @@ _KEYS: Final[dict[str, tuple[int, int]]] = {
     "light_off": (0x00000080, 0x03103074),
     "light_mode_special": (0x00020004, 0x03103079),
 }
+_DIALECTS: Final = ("star", "legacy")
 _SAVE_ACTIONS: Final = {
     "save_tv",
     "save_zero_g",
@@ -238,10 +240,30 @@ def _state_card(key: str) -> CardPlacement:
     return CARD_UTILITY
 
 
-class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
+def _key_packet(key: str, dialect: str) -> bytes:
+    legacy, star = _KEYS[key]
+    if key in {"part_16_up", "part_16_down"}:
+        # These two accepted selector calls construct S framing directly,
+        # even when the manufacturer selector chose the C dialect.
+        dialect = "star"
+    return normal_packet(star if dialect == "star" else legacy, dialect)
+
+
+def _key_packets(keys: Iterable[str]) -> frozenset[bytes]:
+    return frozenset(_key_packet(key, dialect) for key in keys for dialect in _DIALECTS)
+
+
+class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
     """Controller for one explicitly configured Adjustable Comfort M1X12 address."""
 
     _write_with_response = False
+    position_frames = _key_packets(_PRESET_ACTIONS) | {
+        position_packet(axis, target, dialect)
+        for axis in range(5)
+        for target in range(256)
+        for dialect in _DIALECTS
+    }
+    motor_frames = _key_packets(key for key in _KEYS if key.startswith(("part_", "union_")))
 
     def __init__(
         self,
@@ -806,32 +828,43 @@ class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
             self._write_session.reset(token)
 
     def _normal(self, key: str, *, intensity: bool = False) -> bytes | None:
-        legacy, star = _KEYS[key]
-        if key in {"part_16_up", "part_16_down"}:
-            # These two accepted selector calls construct S framing directly,
-            # even when the manufacturer selector chose the C dialect.
-            return normal_packet(star, "star")
         if intensity and self.dialect == "star" and key in ("massage_both_up", "massage_both_down"):
             return None
         if intensity and self.dialect == "legacy":
             # Accepted C-maker intensity controls keep the S packet family.
-            return normal_packet(legacy, "star")
-        return normal_packet(star if self.dialect == "star" else legacy, self.dialect)
+            return normal_packet(_KEYS[key][0], "star")
+        return _key_packet(key, self.dialect)
 
     async def _send_stop(self) -> None:
+        if self._interrupted:
+            return
         # It waits for the sender's next tick, which a new command must not cut short.
         await settled(self.write_command(self._normal("stop") or b"", cancel_event=asyncio.Event()))
 
-    async def stop_all(self) -> None:
+    async def _release(self) -> None:
+        """Let go of any key. A running position runs on."""
         from .accessory_group import cancel_group_operations
 
         cancel_group_operations(self._coordinator.hass, self._coordinator.entry.entry_id)
         self._clear_progress_queue()
         await self._send_stop()
 
+    async def stop_all(self) -> None:
+        from .accessory_group import releases_group_hold
+
+        if self.dialect != "star" or releases_group_hold():
+            # A legacy box is interrupted by the ordinary Stop key.
+            await self._release()
+            return
+        # On a star box Stop only lets a key go, so a position runs on.
+        await self._stop_then_interrupt(self._release, self.interrupt)
+
     async def interrupt(self) -> None:
+        """Send the app's interruptMotor key, which it sends before lights and massage too."""
         self._clear_progress_queue()
         await self.write_command(self._normal("interrupt") or b"", cancel_event=asyncio.Event())
+        if self.dialect == "star":
+            self._interrupted_client = self.client
 
     async def _interrupt_group(self) -> None:
         from .accessory_group import interrupt_conflicting_group
@@ -865,7 +898,7 @@ class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
             await self.light_mode(1)
             return
         if action in _SAVE_ACTIONS:
-            await self.stop_all()
+            await self._release()
             await self._sequence(action, 55, release=False)
             return
         if action == "light_cycle":
@@ -875,7 +908,9 @@ class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
                 packet = normal_packet(0x03103070, "star")
                 await self._rgb(packet, dialect="star")
             else:
-                await self._send_finite(packet or b"", 2)
+                # On a legacy box this key has the bytes of Memory 2.
+                with self._no_recall():
+                    await self._send_finite(packet or b"", 2)
             return
         if action == "light_on" or action == "light_off":
             packet = self._normal(action)
@@ -983,10 +1018,11 @@ class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
             await self.write_command(packet)
         finally:
             actual = dialect or ("star" if self.profile in ("f23", "kneading") else self.dialect)
-            await self.write_command(
-                normal_packet(0x0310300F if actual == "star" else 0, actual),
-                cancel_event=asyncio.Event(),
-            )
+            if not self._interrupted:
+                await self.write_command(
+                    normal_packet(0x0310300F if actual == "star" else 0, actual),
+                    cancel_event=asyncio.Event(),
+                )
 
     async def lights_on(self) -> None:
         await self.app_action("light_on")
@@ -1033,7 +1069,7 @@ class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
             try:
                 await self.write_command(packet)
             finally:
-                if mode == 1:
+                if mode == 1 and not self._interrupted:
                     await self.write_command(
                         normal_packet(0x0310300F, "star"), cancel_event=asyncio.Event()
                     )
@@ -1388,6 +1424,8 @@ class StarElevateM1X12Controller(StarElevateController):
         cancel_event: asyncio.Event,
     ) -> None:
         """Write one held frame only to the captured, still-current BLE session."""
+        if self._interrupted and command == StarElevateCommands.STOP:
+            return
         if cancel_event.is_set():
             note_frame_skipped()
             return
@@ -1422,12 +1460,14 @@ class StarElevateM1X12Controller(StarElevateController):
                 or not client.is_connected
             ):
                 raise BedNotConnectedError
+            self._frame_submitted(command)
             await client.write_gatt_char(
                 self.control_characteristic_uuid,
                 command,
                 response=False,
             )
             note_frame_written(cancel_event)
+            self._frame_written(command)
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)

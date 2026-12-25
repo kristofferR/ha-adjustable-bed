@@ -1143,6 +1143,22 @@ Okimat angles are `raw / max_raw × max_angle`, clamped:
 - Shuda releases its held keys with one zero-word STOP on the same connection.
 - Every cleanup runs with a fresh cancel event, so a stop request cannot
   suppress it.
+- STOP only lets a key go, so a position the box runs by itself runs on. A pressed
+  Stop, also a single cover's, ends it as
+  [Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes. The key
+  goes out only while a preset may run:
+
+| App | A pressed Stop sends | Read in |
+|---|---|---|
+| CST products, Serenity, Tranquil, Restful, JobsAI, Customatic Z-Series, Rize Remedy II | Head up, then STOP 200 and 300 ms after it | The apps' spoken "stop": `headUp()`, then `delayStop(100)` in `FunctionActivity`, whose `motorStop()` waits another 100 ms before each STOP. Nothing reaches that code in Rize Resident and Z-Series, and Nectar Move has none: they follow their sibling apps |
+| Independence | The same, for 120 seconds | The same |
+| Sleeptone | Back up, then STOP 200 ms later | The app's spoken "stop" |
+| Superior sleep, Rize Home | Head up and Head down together, then STOP | The apps' spoken "stop", `05 02 00 00 00 03 00` |
+| eShine | Head up, then STOP 200 ms later | The app has neither a STOP button nor an interrupt; an owner saw STOP do nothing ([discussion #1011](https://github.com/kristofferR/ha-adjustable-bed/discussions/1011)) |
+| Calma, Easy Rest, except CB37 and Elevate | Head up, then STOP | The apps' library has an interrupt, but nothing in the apps sends it |
+
+  On CB37, STOP is a command of its own that ends a motor started by one key, so Stop
+  sends no key there.
 
 The [hold and release timing](#hold-and-release-timing) table has the counts
 and intervals.
@@ -3291,6 +3307,7 @@ domains below.
 |---|---|---|
 | Movement and Memory A recall | Immediate frame, repeat every 100 ms while held; immediate STOP on up/cancel | Bounded cancellable held action; fresh-event STOP |
 | Other preset hold | 100 ms stream; release STOP only for U8/9 | Preserve U-dependent release, serialized by target |
+| Stop while a preset may run | No interrupt: nothing calls the app's `voiceStop` builders | BOX15 and BOX1220: STOP. Every other box: Head up, then STOP |
 | Flat | Starts on release, runs 600 ms; cleanup follows U; save/reset combination suppresses Flat | Expose the complete release-triggered operation |
 | Save/reset combination | Exact C frame starts immediately and streams through the 6 s local confirmation interval | Await bounded writes; preserve safety cleanup without claiming a device ACK |
 | Massage strength step | Single shot | Relative head/foot increase/decrease only |
@@ -3643,7 +3660,7 @@ column lists the products that expose it.
 | Massage on, off | `massage_on`, `massage_off` | One write, then a state query |
 | Head and Foot strength, timer | `massage_head_strength`, `massage_foot_strength`, `massage_timer` | One increment or cycle, then a state query |
 | Massage wave | `massage_wave` | One increment, only while massage is reported on |
-| STOP | `stop` | Ends a movement Home Assistant is running; the bed's remote has no Stop key and massage keeps running |
+| STOP | `stop` | Ends a movement, also a preset that runs by itself: Head up, then STOP. The bed's remote has no Stop key and massage keeps running |
 
 | Request | Bytes | Description |
 |---|---|---|
@@ -4444,9 +4461,7 @@ HA-specific handling:
 
 ###### Safety adaptations
 
-- The app's voice Stop briefly emits head-up before scheduling Stop. HA excludes
-  that unsafe branch and sends the two zero frames only.
-- HA also excludes indefinite voice motion, delayed stops interrupting
+- HA excludes indefinite voice motion, delayed stops interrupting
   replacement commands, stale callbacks writing to a newly selected bed, and
   command callbacks surviving disconnect/background/destruction.
 - HA serializes commands per physical bed and finishes cleanup before
@@ -4662,8 +4677,6 @@ repeats the app's on-resume read.
 
 Excluded app behavior:
 
-- The voice "stop" branch sends Head Up before scheduling STOP, so HA sends STOP
-  only.
 - Unbounded voice motion, remote touch-mask replay, delayed stops that overlap
   newer commands, and streams that survive disconnect or device changes.
 
@@ -5245,6 +5258,8 @@ The generated schedule gives refresh and release intervals. Home Assistant seria
 
 Speech movement has a bounded window from the entry's pulse count. P2 sends one speech start, then voice STOP and ordinary release at the deadline or cancellation. A held P2 lumbar control uses its requested duration, bounded by the latched ceiling for a renewable lease. The whole P2 profile uses that conservative ceiling; its head/feet touch controls still refresh throughout the lease. This deliberate safety limit replaces the app's otherwise unbounded speech movement. Speech preset, light and massage buttons retain the finite two-write route, with pre-STOP and no post-STOP. Touch massage off sends its initial command followed by ordinary release, which replaces the app's scheduled extra copy.
 
+A pressed Stop, also a single cover's and the **Voice: Stop** button, ends a position the bed runs by itself, as [Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes. P2 sends voice STOP right after each ordinary STOP. P1 and P3 have no interrupt, so Stop taps Head up first while a preset may run.
+
 #### Notifications
 
 Notifications are subscribed on the selected transport and preserved as raw diagnostics. No position, massage, alarm, battery or command-acknowledgement state is inferred. The app's massage matcher builds a four- or five-byte rule but requires exactly two bytes, so it never parses a reply. Its declared wave/strength decoder cases are also absent. Alarm packets only log; network callbacks have no bed-feature consumer. The broken fragment-buffer and parser paths do not establish usable feedback.
@@ -5415,7 +5430,7 @@ are always attempted.
 | Save Zero Gravity / Lounge / Incline / Anti-Snore | Holds the Flat+preset save frame for 6 s, when the app reports "Setup" (its help text says 5 s), then the release STOPs. Whether the bed stores the position is unverified. |
 | Massage On | The app's voice route: one pre-STOP, then the massage-on frame twice, 100 ms apart. It is the only path to this frame. |
 | Check Massage | The massage page's raw query, written once. No reply is parsed. |
-| Stop | The release STOPs. STOP has no side parameter; its physical scope is unverified. |
+| Stop | The release STOPs. On the star table the app's `stopVoice` follows each of them, as [Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes. On the other tables Stop taps Head up first while a preset may run, because the app has no interrupt for them. STOP has no side parameter; its physical scope is unverified. |
 
 #### Notifications
 
@@ -5553,6 +5568,9 @@ already submitted writes remain serialized. Button presets and massage refresh
 while held. Speech presets/massage use the once burst without an automatic STOP;
 voice motors remain held, bounded and released by HA. Button STOP has six bytes,
 speech STOP seven. Changing source during an operation does not redirect cleanup.
+While a preset may run, a pressed Stop sends the speech STOP for one refresh
+interval and then the button STOP, whichever source is selected; see
+[Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop).
 Programming retains the source-dependent sender and the full save duration.
 
 Intensity holds poll while the gesture is active. Remedy's second query replaces
@@ -6636,7 +6654,8 @@ and includes the weekday, with Monday as 1.
 The table gives the intended write times. Home Assistant waits for an
 outstanding write to settle before sending the next one. A tap that ends
 before the first motor tick sends only STOP. The same applies to massage.
-Each hold owns its command and its connection. STOP never starts a motor.
+Each hold owns its command and its connection. A STOP that ends a hold never starts a motor. A pressed Stop
+sends Back up first while a preset may run, as the app does for a spoken "stop".
 A dropped link ends the hold and connecting again cannot replay it.
 
 Use **Refresh alarm** on either connection or **Refresh massage** on BOX24.
@@ -7209,6 +7228,10 @@ only for the active press, then run its release. A regular tap is bounded by
 **Movement per tap** at the profile's refresh interval. Massage release leaves
 the timer alive until its delayed query, including a refresh due in that window.
 Other held movement, preset and light controls release with STOP.
+
+STOP only lets a key go. While a preset may run, a pressed Stop first sends the
+app's spoken "stop", `speech_stop`, for one refresh interval; see
+[Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop).
 
 Save buttons require confirmation and hold the existing recall frame. Reset
 saved presets is a disabled, confirmed maintenance button for the app's

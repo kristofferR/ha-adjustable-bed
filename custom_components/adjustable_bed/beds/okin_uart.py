@@ -23,6 +23,7 @@ from ..const import NORDIC_UART_WRITE_CHAR_UUID
 from ..errors import BedCommandTimedOutError, BedNotConnectedError
 from .base import CONTROLLER_GESTURE_RELEASE
 from .okin_nframe import OkinNFrameController
+from .running_position import RunningPosition
 from .uart_roles import gatt_roles
 
 if TYPE_CHECKING:
@@ -56,7 +57,7 @@ async def _wait(cancel: asyncio.Event, seconds: float) -> bool:
     return True
 
 
-class OkinUartController(OkinNFrameController):
+class OkinUartController(RunningPosition, OkinNFrameController):
     """Capture physical handles and keep releases on their originating link.
 
     Apps provide their own timing, STOP frame and notification interpretation.
@@ -77,6 +78,8 @@ class OkinUartController(OkinNFrameController):
     allow_failed_stop_repeat = False
     notify_retry_ms = 1000
     stop_frame = codec.frame40(0)
+    tap_frame: bytes | None = None
+    """The motor key Stop presses to end a position, where STOP only lets a key go."""
     gatt_error_key = "sleeptime_gatt"
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
@@ -359,7 +362,16 @@ class OkinUartController(OkinNFrameController):
                 await self._stop_link(link, track=True)
 
     async def stop_all(self) -> None:
-        await self._send_stop()
+        tap = self.tap_frame
+        if tap is None or not self._position_may_run:
+            await self._send_stop()
+            return
+        # STOP only lets a key go. A motor key ends a position the box runs by itself.
+        link = self._live()
+        self._cleanup_stop = None
+        await self._press_then_stop(
+            lambda: self._write(link, tap, asyncio.Event(), track=False), self._send_stop
+        )
 
     async def _held(
         self, frame: bytes, duration_ms: int, *, single: bool = False, max_writes: int | None = None,
