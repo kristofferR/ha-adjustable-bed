@@ -10130,7 +10130,9 @@ Memory A and B only recall a position. Save it with the bed's own remote: hold
 <!-- /generated -->
 
 The release is one byte shorter than a key. The app sends no release after a
-position key and leaves the movement to the bed.
+position key and leaves the movement to the bed. For up to 45 seconds after
+a position recall, Stop sends two Head up keys at the app's 120 ms interval,
+then releases with the shorter frame. A direction key ends that window.
 
 #### Pharaoh alarm and clock
 

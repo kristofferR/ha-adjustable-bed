@@ -8,7 +8,7 @@ no position report.
 
 from __future__ import annotations
 
-from scripts.wire_calls import Description, method, press
+from scripts.wire_calls import Description, method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -131,5 +131,6 @@ def build(_route: Route) -> Recipe:
                 "record_identity": None,
             }}),
             "fault:link_loss": method("move_back_up"),
+            "stop:running_flat": steps(method("preset_flat"), method("stop_all")),
         },
     )

@@ -28,6 +28,7 @@ from .entity_specs import (
     MotorControlSpec,
 )
 from .keeson.clock_reply import ReplyAfterStop, queue_clock_reply
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -58,8 +59,16 @@ async def _comfort(key: str, controller: BedController) -> None:
     await require_controller(controller, LacloudPharaohController).comfort(key)
 
 
-class LacloudPharaohController(BedController):
+class LacloudPharaohController(RunningPosition):
     """The app's one remote on one checked FFE5 link."""
+
+    tap_hold_s = app.REFRESH_MS / 1000
+    position_frames = frozenset(map(app.key, (
+        app.FLAT, app.ZERO_G, *app.MEMORY.values(), *(word for _, word, _ in app.COMFORT.values()),
+    )))
+    motor_frames = frozenset(
+        app.key(word) for directions in app.MOTORS.values() for word in directions
+    )
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
@@ -194,7 +203,13 @@ class LacloudPharaohController(BedController):
             context.cleanup_stop_sent = True
 
     async def stop_all(self) -> None:
-        await self._release(self._live())
+        link = self._live()
+        frame = app.key(app.MOTORS["head"][0])
+        await self._press_then_stop(
+            lambda: self._send(link, frame, asyncio.Event()),
+            lambda: self._release(link),
+            repeat=True,
+        )
 
     async def move(self, motor: str, up: bool) -> None:
         link = self._live()

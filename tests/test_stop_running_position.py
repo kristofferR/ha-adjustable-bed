@@ -353,6 +353,7 @@ async def test_mybed_base_stop_taps_twice_only_after_a_preset() -> None:
     ("lotus_slimflex", "e5fe160000000006", "e5fe160100000005", 0.1),
     ("scott_living", "", "e6fe16010000000103", 0.1),
     ("coolbase", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("lacloud_pharaoh", "e6fe160000000005", "e6fe161000000000f5", 0.12),
 ])
 async def test_keeson_explicit_stop_taps_for_a_running_preset(
     scenario: str, ordinary: str, tap: str, interval: float
