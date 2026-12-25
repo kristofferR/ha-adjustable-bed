@@ -511,7 +511,8 @@ async def test_declared_actions_dispatch_exact_event_lifecycle(app, layout):
     for action in ctrl.profile.actions:
         coord.client.write_gatt_char.reset_mock()
         ctrl._wait.reset_mock()
-        await ctrl._run_action(action.key)
+        with virtual_clock():
+            await ctrl._run_action(action.key)
         wire = packets(coord)
         assert wire[0] == ctrl._frame(action.mask)
         if action.mode in ("held", "held_zeros"):
