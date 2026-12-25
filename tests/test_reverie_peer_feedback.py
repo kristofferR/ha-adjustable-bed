@@ -147,7 +147,7 @@ async def test_admitted_comfort_accepts_feedback_but_keeps_transport_and_stop_gu
     controller._state.update(
         back_position=20,
         legs_position=30,
-        reverie_pairlink_head2_position=40,
+        lumbar_position=40,
         massage_head_intensity=3,
         massage_foot_intensity=4,
         reverie_massage_timer=5,

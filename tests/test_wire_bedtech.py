@@ -93,7 +93,8 @@ def test_app_reachable_frames_setup_timer_and_refresh_only_stop(
         trace = _trace(snapshot, sid, instant)
         assert all(op.characteristic == _W1 and op.kind is True for op in trace.operations)
         assert all(event[2] == "disconnect" for event in trace.device)
-        assert {op.payload.hex() for op in trace.operations} == FROZEN_FRAMES[profile]
+        # Stop also lets go of the motor key that ends a running position.
+        assert {op.payload.hex() for op in trace.operations} - {"6e01006edd"} == FROZEN_FRAMES[profile]
         assert _writes(trace, "connect") == _writes(trace, "stop_all") == []
         assert _writes(trace, "app:connectionTest") == _pulse("6e01002493", 20)
         # Expiry can coincide with the last refresh. None may start after it.

@@ -575,8 +575,9 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
                 return codec.frame(mask, header=0xE6, side=_SIDE_BYTES.get(side, 0))
         return codec.frame(mask)
 
-    def _track_position_sides(self) -> bool:
-        return self.profile.tap_preset_stop and self._qplus and not self._mx
+    def _frame_side(self, frame: bytes) -> int:
+        sided = self._qplus and not self._mx
+        return self._scoped_side() if sided else super()._frame_side(frame)
 
     def _starts_position(self, frame: bytes) -> bool:
         return self.profile.tap_preset_stop and any(

@@ -70,11 +70,15 @@ class Bed:
 
 @contextlib.asynccontextmanager
 async def bed(
-    scenario_id: str, *, maker: bytes = b"", model: bool = False,
-    without_response: bool = False, **entry_data: Any
+    recorded: str | tuple[Any, dict[str, Any]],
+    *,
+    maker: bytes = b"",
+    model: bool = False,
+    without_response: bool = False,
+    **entry_data: Any,
 ) -> AsyncGenerator[Bed]:
     """``model`` uses the recording's fake bed, for a session that needs its answers."""
-    scenario, layout = wire_inputs.case(scenario_id)
+    scenario, layout = wire_inputs.case(recorded) if isinstance(recorded, str) else recorded
     if without_response:
         layout = {
             **layout,

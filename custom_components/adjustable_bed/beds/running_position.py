@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable, Generator
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Final
 
 from ..command_scheduler import PAIRED_CLEANUP_STOP
 from .base import CONTROLLER_GESTURE_RELEASE, MOVEMENT_RELEASE, BedController
@@ -19,6 +19,10 @@ if TYPE_CHECKING:
     from bleak import BleakClient
 
 type _Send = Callable[[], Awaitable[object]]
+
+SIDES: Final = ("left", "right")
+BOTH_SIDES: Final = 2
+
 
 class RunningPosition(BedController):
     """Remembers that a position may still run, and stops it.
@@ -57,11 +61,11 @@ class RunningPosition(BedController):
         if len(frame) >= self.shortest_key:
             self._interrupted_client = None
         if self._starts_position(frame):
-            self._position_started()
+            self._position_started(self._frame_side(frame))
 
     def _frame_written(self, frame: bytes) -> None:
         if self._supersedes_position(frame):
-            self._position_ended()
+            self._position_ended(self._frame_side(frame))
 
     def _starts_position(self, frame: bytes) -> bool:
         return frame in self.position_frames
@@ -69,32 +73,39 @@ class RunningPosition(BedController):
     def _supersedes_position(self, frame: bytes) -> bool:
         return frame in self.motor_frames
 
-    def _track_position_sides(self) -> bool:
-        return False
+    def _frame_side(self, frame: bytes) -> int:
+        """Which side of a bed with two on one link a frame is for: 0, 1 or ``BOTH_SIDES``."""
+        return BOTH_SIDES
 
-    def _position_started(self) -> None:
+    def _scoped_side(self) -> int:
+        """The side the current command is for, as ``_frame_side`` counts them."""
+        return SIDES.index(self.command_side) if self.command_side in SIDES else BOTH_SIDES
+
+    def _position_started(self, side: int = BOTH_SIDES) -> None:
         if self._position_untouched:
             return
         now = asyncio.get_running_loop().time()
         self._coordinator.position_started_at = now
-        if self._track_position_sides():
-            for side in self._position_sides():
-                self._coordinator.position_started_by_side[side] = now
+        self._coordinator.position_sides |= dict.fromkeys(_sides(side), now)
 
-    def _position_sides(self) -> tuple[str, ...]:
-        side = self.command_side
-        return (side,) if side in ("left", "right") else ("left", "right")
-
-    def _position_ended(self) -> None:
+    def _position_ended(self, side: int = BOTH_SIDES) -> None:
+        """A motor key on one side leaves the other side's position running."""
         if self._position_untouched:
             return
-        if self._track_position_sides():
-            started = self._coordinator.position_started_by_side
-            for side in self._position_sides():
-                started.pop(side, None)
-            self._coordinator.position_started_at = max(started.values(), default=None)
-        else:
-            self._coordinator.position_started_at = None
+        for ended in _sides(side):
+            self._coordinator.position_sides.pop(ended, None)
+        self._coordinator.position_started_at = max(
+            self._coordinator.position_sides.values(), default=None
+        )
+
+    @property
+    def _running_sides(self) -> frozenset[int]:
+        """The sides whose position may still run. A bed without sides has both."""
+        now = asyncio.get_running_loop().time()
+        return frozenset(
+            side for side, started in self._coordinator.position_sides.items()
+            if now - started < self.position_window_s
+        )
 
     @contextlib.contextmanager
     def _no_recall(self) -> Generator[None]:
@@ -113,14 +124,7 @@ class RunningPosition(BedController):
     @property
     def _position_may_run(self) -> bool:
         """Whether this Stop has a position to end. Letting go of a key never does."""
-        started = self._coordinator.position_started_at
-        if self._track_position_sides() and self.command_side in ("left", "right"):
-            started = self._coordinator.position_started_by_side.get(self.command_side)
-        return (
-            started is not None
-            and asyncio.get_running_loop().time() - started < self.position_window_s
-            and not only_releases()
-        )
+        return bool(self._running_sides & {*_sides(self._scoped_side())}) and not only_releases()
 
     @property
     def reconnect_for_explicit_stop(self) -> bool:
@@ -185,6 +189,10 @@ class RunningPosition(BedController):
             self._interrupted_client = self.client
 
         await settled(_send_both(stop, last))
+
+
+def _sides(side: int) -> tuple[int, ...]:
+    return (side,) if side in (0, 1) else (0, 1)
 
 
 def only_releases() -> bool:

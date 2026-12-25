@@ -61,7 +61,7 @@ def notify(client, *replies: bytes | str) -> None:
 async def connected(app_key: str, product: str, *, route="w1", replies=(CLOCK, LIGHT, MUSIC), on_position=None):
     client = client_on(service(route))
     coordinator = MagicMock(
-        client=client, cancel_command=asyncio.Event(), controller_state={}, motor_count=2,
+        client=client, cancel_command=asyncio.Event(), position_started_at=None, controller_state={}, motor_count=2,
         address="AA:BB:CC:DD:EE:01",
     )
     coordinator.handle_controller_state_updates.side_effect = state_writer(coordinator.controller_state)
@@ -748,7 +748,7 @@ async def test_setup_asks_for_the_product(hass, app_key):
 
 @pytest.mark.parametrize("app_key", PRODUCTS)
 async def test_the_factory_builds_each_app_offline(hass, app_key):
-    coordinator = MagicMock(hass=hass, client=None, cancel_command=asyncio.Event(), controller_state={})
+    coordinator = MagicMock(hass=hass, client=None, cancel_command=asyncio.Event(), position_started_at=None, controller_state={})
     coordinator.entry.data = {}
     for product in app.products(app_key):
         built = await create_controller(coordinator, app_key, product, None)

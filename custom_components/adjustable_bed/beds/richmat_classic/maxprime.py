@@ -46,6 +46,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
 )
 from ..lifecycle import ControllerSession
+from ..richmat_stop import ends_position, release_held_key
 from . import protocol as p
 from .caller import Selection
 from .controller import STATUS
@@ -368,7 +369,7 @@ class MaxprimeController(SessionController):
             ControllerButtonSpec(
                 RELEASE_KEY,
                 "Release",
-                lambda c: c.stop_all(),
+                release_held_key,
                 translation_key="richmat_classic_release",
                 release_only=True,
                 card=CARD_HIDDEN,
@@ -571,6 +572,15 @@ class MaxprimeController(SessionController):
         # the wire lane to the public STOP.
         await settled(send())
 
+    def _stop_modes(self, session: Transport) -> tuple[int, ...]:
+        context, scope = current_command_context(), self._release_scope
+        if context is not None and scope is not None and scope[1] is session and any(
+            preempted is scope[0] for preempted in context.preempted_contexts
+        ):
+            return (scope[2],)
+        return (self._mode,)
+
+    @ends_position
     async def stop_all(self) -> None:
         if CONTROLLER_GESTURE_RELEASE.get():
             return

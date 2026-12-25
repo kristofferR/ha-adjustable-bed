@@ -19,6 +19,7 @@ from ..entity_specs import (
     MotorCommandCallable,
     MotorControlSpec,
 )
+from ..richmat_stop import RichmatStop, ends_position
 from .protocol import NotificationStream, Value
 
 if TYPE_CHECKING:
@@ -122,7 +123,7 @@ def _action(action: Action) -> MotorCommandCallable:
     return invoke
 
 
-class EshineController(ProfileExecution[RichmatProfile], BedController):
+class EshineController(ProfileExecution[RichmatProfile], RichmatStop):
     """The app's fixed controls, with serialized writes and guaranteed release."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
@@ -360,7 +361,7 @@ class EshineController(ProfileExecution[RichmatProfile], BedController):
 
     async def execute_action(self, action: Action) -> None:
         if action == "stop":
-            await self._send_stop()
+            await self.stop_all()
         elif action in HELD:
             await self._move_with_stop(self._frame(CODES[action]))
         else:
@@ -402,6 +403,10 @@ class EshineController(ProfileExecution[RichmatProfile], BedController):
         assert self.profile.stop is not None
         await self.write_command(self._frame(self.profile.stop), cancel_event=asyncio.Event())
 
+    async def _write_stop_key(self, code: int) -> None:
+        await self.write_command(self._frame(code), cancel_event=asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         await self._send_stop()
 

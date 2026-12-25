@@ -64,11 +64,9 @@ def test_receiver_checks_side_checksum_and_startup_order() -> None:
     with pytest.raises(ValueError, match="ExitLimit"):
         write("6e08010178", 0)
     write("6e02010071", 0)
-    # Exact timestamp/calendar vectors from the accepted report, including UTC-5.
-    with pytest.raises(ValueError, match="timestamp then calendar"):
-        write("6e200d080301380b030e1e0019", 100)
-    write("6e200c0802016aea3638fb62", 100)
-    write("6e200d080301380b030e1e0019", 200)
+    # Without alarms the app asks for the menus at once, and never sets the clock.
+    with pytest.raises(ValueError, match="product-menu query"):
+        write("6e200c0802016aea3638fb62", 100)
     for at, query in zip((300, 600, 900), ("6e08010178", "6e0a000179", "6e15010185"), strict=True):
         write(query, at)
     assert [(uuid, data.hex()) for uuid, data in replies] == [(_W1_RX, frame) for frame in _MENU]
@@ -92,8 +90,14 @@ def test_nordic_accepts_compact_motion_and_rejects_the_w1_encoding() -> None:
         pass
 
     receiver.respond("subscribe", _NORDIC_RX, b"", 0, discard)
-    startup = ("00", "6e200c0802016aea3638fb62", "6e200d080301380b030e1e0019", "01", "01", "01")
-    for tick, frame in enumerate(startup):
+    receiver.respond("write", _NORDIC_TX, b"\x00", 0, discard)
+    # Exact timestamp/calendar vectors from the accepted report, including UTC-5.
+    with pytest.raises(ValueError, match="timestamp then calendar"):
+        receiver.respond(
+            "write", _NORDIC_TX, bytes.fromhex("6e200d080301380b030e1e0019"), 100, discard
+        )
+    startup = ("6e200c0802016aea3638fb62", "6e200d080301380b030e1e0019", "01", "01", "01")
+    for tick, frame in enumerate(startup, 1):
         receiver.respond("write", _NORDIC_TX, bytes.fromhex(frame), tick * 100, discard)
     with pytest.raises(ValueError, match="command frame"):
         receiver.respond("write", _NORDIC_TX, bytes.fromhex("6e01002493"), 600, discard)
@@ -115,7 +119,6 @@ def test_w1_write_properties_clock_and_renewed_holds(
     assert not wire_contract.missing_time_controls(case)
     assert _writes(stream, "connect") == [
         "6e02010071",
-        *_CLOCK[instant],
         "6e08010178",
         "6e0a000179",
         "6e15010185",

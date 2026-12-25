@@ -338,7 +338,7 @@ class DrOzController(MaloufAppController):
             assert backend is not None
             await write_bluez_with_admission(
                 link.client, backend, link.tx, outbound,
-                response=True, admit=admit, on_submit=on_submit,
+                response=True, admit=admit, on_submit=self._submits(frame, on_submit),
             )
 
         try:
@@ -384,6 +384,10 @@ class DrOzController(MaloufAppController):
         return await self._write_on(
             link, command(link.transport, stop), asyncio.Event(), cleanup=cleanup
         )
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._require_link()
+        await self._write_on(link, command(link.transport, code), asyncio.Event())
 
     async def _send_stop(self) -> None:
         context = current_command_context()

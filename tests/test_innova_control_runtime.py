@@ -81,7 +81,7 @@ async def test_public_stop_uses_admitted_mode(hass, runtime):
         await hass.services.async_call(
             const.DOMAIN, "stop_all", {"device_id": ["bed"]}, blocking=True
         )
-    assert packets(double) == ["6e01026edf"]
+    assert packets(double) == ["6e010247b8", "6e01026edf"]
 
 
 async def test_native_capability_entities_disappear_safely_after_disconnect(hass, runtime):

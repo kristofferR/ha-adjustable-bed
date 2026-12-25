@@ -35,6 +35,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     ControllerSwitchSpec,
 )
+from ..richmat_stop import ends_position
 from ..ruf_richmat.controller import waist_init
 from ..ruf_richmat.protocol import calendar_clock
 from . import protocol as p
@@ -478,6 +479,7 @@ class SelectedSurfaceController(RichmatMHAppController):
         with self._operation():
             await super().tap(code)
 
+    @ends_position
     async def stop_all(self) -> None:
         # The scheduler owns cancellation. This only releases the current lane.
         with self._operation():

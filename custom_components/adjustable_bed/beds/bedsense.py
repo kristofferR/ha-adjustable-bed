@@ -95,13 +95,13 @@ _MASSAGE_TIMERS: Mapping[int, str] = {
 
 # Entity names for the app's controls; the profile labels describe the wire actions.
 _BUTTON_NAMES = {
-    "circulation_back_and_leg": "Back and leg circulation",
-    "circulation_default": "Default circulation",
-    "circulation_head": "Head circulation",
-    "circulation_hip": "Hip circulation",
-    "circulation_legs": "Leg circulation",
-    "circulation_waist": "Waist circulation",
-    "circulation_whole_body": "Whole body circulation",
+    "circulation_back_and_leg": "Back and leg movement loop",
+    "circulation_default": "Whole bed movement loop",
+    "circulation_head": "Head movement loop",
+    "circulation_hip": "Hip movement loop",
+    "circulation_legs": "Leg movement loop",
+    "circulation_waist": "Waist movement loop",
+    "circulation_whole_body": "Whole bed movement loop",
     "clear_anti_snore": "Clear Anti-snore position",
     "clear_m1": "Clear M1 position",
     "clear_m2": "Clear M2 position",
@@ -244,20 +244,23 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
         ]
         specs: list[ControllerButtonSpec | None] = []
         for key in keys:
+            loop = key.startswith("circulation_")
             specs.append(
                 catalog_button(
                     self._key(key),
                     self._button_name(key),
                     _action(key),
                     kind=Kind.MASSAGE
-                    if key.startswith(("massage_", "circulation_"))
+                    if key.startswith("massage_")
                     else Kind.LIGHT
                     if key.startswith("light_")
-                    # Shortcuts to a position the bed knows.
+                    # Shortcuts to a position the bed knows, and the loops that raise
+                    # and lower a section until Stop. The app has those on its motor page.
                     else Kind.PRESET
-                    if key in ("lumbar", "leg_relax", "rise", "decline")
+                    if loop or key in ("lumbar", "leg_relax", "rise", "decline")
                     else None,
                     scheduler_resource="*",
+                    invalidates_position=loop,
                     # Clearing forgets a saved position.
                     requires_confirmation=key.startswith("clear_"),
                     enforce_confirmation=key.startswith("clear_"),

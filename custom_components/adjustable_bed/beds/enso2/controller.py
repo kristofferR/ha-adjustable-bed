@@ -20,6 +20,7 @@ from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, failed, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles import enso2 as app
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import BedController
 from ..cancellation import settled
@@ -36,6 +37,7 @@ from ..entity_specs import (
 )
 from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import key_code as richmat_key_code
+from ..richmat_stop import RichmatStop, ends_position
 from . import receive as rx
 
 if TYPE_CHECKING:
@@ -129,8 +131,11 @@ async def _press(controller: BedController, key: str, *, alternate: bool = False
     await cast("Enso2Controller", controller).press(key, alternate=alternate)
 
 
-class Enso2Controller(BedController):
+class Enso2Controller(RichmatStop):
     """One remote layout, one physical key stream and its leased END."""
+
+    tap_hold_s = 0.15  # As after any tap in the app.
+    tap_repeat_s = 0.15
 
     def __init__(
         self,
@@ -457,6 +462,24 @@ class Enso2Controller(BedController):
             if release:
                 await self._end(link, mode, delay, context)
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        raw = self._raw is True
+        return stop_keys(
+            {
+                control.framed: control.raw if raw and control.raw is not None else control.framed
+                for control in self._controls.values()
+                if control.framed is not None
+            },
+            # The app answers the spoken "stop" with 47, whichever remote is open.
+            sends_all_off=True, remote=self.layout.name, one_byte=raw,
+        )
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._live()
+        await self._send(link, app.key_frame(code, self.mode, raw=link.raw), asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         link = self._live()
         mode = self.mode

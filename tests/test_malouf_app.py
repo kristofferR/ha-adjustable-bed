@@ -55,6 +55,7 @@ def make_controller(
     )
     coordinator.ble_device_name = coordinator.observed_ble_device_name
     coordinator.cancel_command = asyncio.Event()
+    coordinator.position_started_at = None
     coordinator.motor_pulse_count = 2
     coordinator.client = MagicMock(is_connected=True, services=gatt_services(transport))
     coordinator.client.write_gatt_char = AsyncMock()

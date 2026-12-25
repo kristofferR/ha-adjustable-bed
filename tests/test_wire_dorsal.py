@@ -11,6 +11,7 @@ from scripts import wire_contract, wire_snapshot, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.dorsal import Dorsal, build
 from tests import dorsal_vectors, roomi_vectors
+from tests.richmat_key_tables import all_off
 
 _FAMILY = "dorsal"
 _S655 = "roomi_s655_plus"
@@ -258,16 +259,23 @@ def test_dorsal_exchange(sid: str, instant: int) -> None:
     stop = "6e" if raw and not fixed else "6e01006edd"
     key = "35" if raw and project == "A3RM" else "24" if raw and not fixed else "6e01002493"
     assert writes["head_up"] == _hold(key, stop)
-    assert writes["stop:head_open"] == [(100, key), (200, key), (300, stop)]
-    assert writes["stop_all"] == [(0, stop)]
+    # Roomi's app has no all-off key, and A3RM has codes of its own on this box.
+    pressed = [] if fixed or s655 or raw and project == "A3RM" else [all_off(stop)]
+    moved, held = writes["stop:head_open"][:3], writes["stop:head_open"][3:]
+    assert moved == [(100, key), (200, key), (300, stop)]
+    assert [frame for _, frame in held] == ([*pressed, stop] if pressed else [])
+    assert [frame for _, frame in writes["stop_all"]] == [*pressed, stop]
     for end, deadline in (("expire", 2000), ("stop", 1375)):
         name = f"lease:{end}"
         row = commands[name]
         call = row["call"]
         assert (call["mode"], call["duration_ms"], call["renew_after_ms"]) == ("stream", 1200, 800)
         assert row["ended_ms"] == call["end_after_ms"] == deadline
-        assert writes[name] == [*((t, key) for t in range(100, deadline, 100)), (deadline, stop)]
-        assert row["before_release"] == len(writes[name]) - 1
+        split = row["before_release"]
+        assert writes[name][:split] == [(t, key) for t in range(100, deadline, 100)]
+        assert writes[name][split] == (deadline, stop)
+        after = [*pressed, stop] if end == "stop" and pressed else []
+        assert [frame for _, frame in writes[name][split + 1 :]] == after
         if not s655:
             (first, a), (second, b) = replies[name]
             assert (first, second) == (107, 1107)

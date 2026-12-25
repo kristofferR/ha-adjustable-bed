@@ -24,6 +24,7 @@ from ..builder import BuildContext
 from ..cancellation import cancellable
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, ControllerHoldSpec
+from ..richmat_stop import ends_position
 from .controller import (
     CASPER_BASE_ALARMS,
     CASPER_BASE_EVENTS,
@@ -542,6 +543,11 @@ class SilkSnowController(CasperBaseController):
             )
         return (*specs, *(spec for spec in extra if spec is not None))
 
+    async def _write_stop_key(self, code: int) -> None:
+        with self._transaction():
+            await super()._write_stop_key(code)
+
+    @ends_position
     async def stop_all(self) -> None:
         with self._transaction():
             await self._opcode(codec.STOP, cleanup=True)

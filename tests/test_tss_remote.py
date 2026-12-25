@@ -41,6 +41,7 @@ def fixture(name):
 def controller(layout="6BRM", wire="FRAMED"):
     coord = MagicMock()
     coord.cancel_command = asyncio.Event()
+    coord.position_started_at = None
     coord.entry.data = {
         "protocol_variant": app.APP,
         "product_type": layout,
@@ -490,8 +491,8 @@ async def test_card_lease_refresh_and_stop_cleanup(route, real_wire_clock):
     assert {w.data.hex() for w in wire.held} == {"3f" if route == "n1" else "6e01003fae"}
     assert len(wire.held) > 2
     assert all(delta >= (170 if route == "n1" else 110) for delta in intervals(wire.held))
-    assert wire.after and all(
-        w.data.hex() == ("6e" if route == "n1" else "6e01006edd") for w in wire.after
+    assert [w.data.hex() for w in wire.after] == (
+        ["6e", "47", "6e"] if route == "n1" else ["6e01006edd", "6e010047b6", "6e01006edd"]
     )
 
 
@@ -1291,7 +1292,7 @@ async def test_cancelled_independent_light_off_keeps_unsent_power(hass, wire, re
             )
             assert ctrl._light_on is True
             end = "6e" if wire == "RAW" else "6e01006edd"
-            assert packets(co) and set(packets(co)) == {end}
+            assert packets(co)[-2:] == ["47" if wire == "RAW" else "6e010047b6", end]
         finally:
             await co.async_shutdown()
 

@@ -77,7 +77,7 @@ async def test_every_classic_remote_asks_before_it_locks(app: str) -> None:
         bed: Any = await create_controller(coordinator, "richmat_classic_apps", app, None)
         for wire in ("FRAMED", "RAW"):
             bed._wire = wire
-            specs = _locks(bed) or [s for s in bed.controller_button_specs if s.name == "Save Flat"]
+            specs = _locks(bed)
             # Jerome's remotes leave out the speaker keys, and this lock with them.
             assert specs or app == "jerome2" and keys[0].short == "D9", (layout, wire)
             assert all(_asks(spec) for spec in specs), (layout, wire)
@@ -134,10 +134,12 @@ def test_other_makers_locks_do_not_ask() -> None:
         assert spec is not None and not spec.requires_confirmation
 
 
-@pytest.mark.parametrize(("layout", "name"), [("DSRM", "Lock"), ("K2RM", "Save Flat")])
+@pytest.mark.parametrize(("layout", "name"), [("DSRM", "Lock"), ("K2RM", "Lock")])
 async def test_only_a_confirmed_press_locks(instant: AsyncMock, layout: str, name: str) -> None:
     bed, coordinator = controller(layout=layout)
     spec = next(s for s in bed.controller_button_specs if s.name == name)
+    if layout == "K2RM":  # A long press of Flat, released enabled as "Save Flat".
+        assert spec.key == "richmat_classic_8_long" and spec.entity_registry_enabled_default
     coordinator.capability_controller = coordinator.controller = bed
 
     async def run(command: Any, **_kwargs: Any) -> None:
@@ -240,3 +242,24 @@ async def test_the_app_control_action_needs_the_confirmation(hass) -> None:
             DOMAIN, "richmat_mh_control", {**data, "confirmed": True}, blocking=True
         )
     coordinator.async_execute_controller_command.assert_awaited_once()
+
+
+@pytest.mark.parametrize(("family", "suffix"), [("goodvibe", ""), ("galaxy", ""), ("mlily", ""), ("dorsal", " on/off")])
+async def test_the_speaker_s_lock_key_is_not_called_the_bed_s(family: str, suffix: str) -> None:
+    """One key with a lock on it: its tap sends the speaker's D9, three seconds lock the bed."""
+    if family == "dorsal":
+        from custom_components.adjustable_bed.beds.dorsal.controller import DorsalController
+
+        bed: Any = DorsalController(_coordinator(), "cprn", "FGRM")
+    else:
+        profile = setup_profile(family)
+        assert profile is not None
+        question = profile.questions[0]
+        value = next(v for v, label in question.options({}).items() if "FGRM" in f"{v} {label}".upper())
+        coordinator = _coordinator(protocol_variant=value, ble_device_name="QRRM1")
+        coordinator.entry.data[question.key] = value
+        bed = await create_controller(coordinator, family, value, None)
+    names = {spec.key: spec for spec in _locks(bed)}
+    tap = next(spec for key, spec in names.items() if key + "_long" in names)
+    assert tap.name == "Speaker lock" and _asks(tap)
+    assert names[tap.key + "_long"].name == ("Controller lock" if suffix else "Control box lock") + suffix

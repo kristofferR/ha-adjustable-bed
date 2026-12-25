@@ -31,12 +31,15 @@ from ...errors import invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.richmat import GOODVIBE, RichmatProfile
 from ...profiles.richmat_catalog import Catalog
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
 from ..builder import BuildContext
 from ..cancellation import settled
 from ..catalog_buttons import (
     EXTRA_KEY,
+    MUSIC_LOCK_CODE,
+    SPEAKER_LOCK,
     Kind,
     catalog_button,
     classify,
@@ -60,6 +63,7 @@ from ..entity_specs import (
 )
 from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import PRESS_SETTING, function_label, tap_saves
+from ..richmat_stop import RichmatStop, ends_position
 from . import protocol as p
 from .catalog import ACTION_EXPANSIONS, ACTIONS, PRODUCT_ACTIONS, PRODUCTS, Action
 from .receive import Notifications
@@ -193,8 +197,15 @@ def light_option(seconds: int) -> str:
 def label(action: Action) -> str:
     if action.memory_toggle and action.label in PRESS_SETTING:
         return PRESS_SETTING[action.label]
+    if _speaker_lock(action):
+        return SPEAKER_LOCK
     suffix = " (long press)" if action.force_long else ""
     return function_label(action.label) + suffix
+
+
+def _speaker_lock(action: Action) -> bool:
+    """A lock key whose tap is the speaker's; only its long press locks the bed."""
+    return action.label == "deviceFunctionItemControlBoxLock" and action.short == MUSIC_LOCK_CODE
 
 
 def _is_flat(action: Action) -> bool:
@@ -208,7 +219,7 @@ def _is_flat(action: Action) -> bool:
 
 GOODVIBE_CATALOG = Catalog(
     "goodvibe", "Good Vibe Sleep", GOODVIBE, ACTIONS, PRODUCTS, ACTION_EXPANSIONS,
-    product_actions=PRODUCT_ACTIONS,
+    product_actions=PRODUCT_ACTIONS, sends_all_off=True,
 )
 
 
@@ -277,7 +288,7 @@ _FLAG_FIELDS: Final[tuple[tuple[str, SleepFlag], ...]] = (
 )
 
 
-class GoodVibeController(BedController):
+class GoodVibeController(RichmatStop):
     """A normal product or a separate RM-/HJ- sleep device, chosen explicitly."""
 
     def __init__(
@@ -348,10 +359,10 @@ class GoodVibeController(BedController):
             return False
         if self.catalog.notification_menus:
             return self.catalog.runtimes[self.product_key].snore
-        return (
-            self.product.sleep != "deviceSleepMonitoringNone"
-            and self.product.label.split(" / ")[0] not in p.SNORE_MENU_EXCLUDED_MODELS
-        )
+        # The app has its anti-snore page on HNRN, HQRN, HSRN, HURN, M7RN and MJRN.
+        # The other models with a sleep module, ETRN, G1RN and G2RN, keep the
+        # settings an earlier release gave them.
+        return self.product.sleep != "deviceSleepMonitoringNone"
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -490,7 +501,6 @@ class GoodVibeController(BedController):
             return allowed
         if menu == "alarm" and allowed and any(
             self.actions[key].label == "deviceFunctionItemClock"
-            and not self.actions[key].hidden
             and self.actions[key].interactive
             for key in self.product.actions
         ):
@@ -715,6 +725,7 @@ class GoodVibeController(BedController):
             )
             if on_submit is not None:
                 on_submit()
+            self._frame_submitted(data)
             if self.catalog.bed is None:
                 await link.client.write_gatt_char(link.tx, data, response=response)
                 note_frame_written(cancel)
@@ -735,6 +746,7 @@ class GoodVibeController(BedController):
                     note_frame_written(cancel)
                     raise
                 note_frame_written(cancel)
+            self._frame_written(data)
             self._last_write = asyncio.get_running_loop().time()
         return True
 
@@ -1096,7 +1108,7 @@ class GoodVibeController(BedController):
             detail
             for detail in self.control_actions
             if _is_flat(action := self.actions[detail])
-            and not (action.local or action.hidden or not action.interactive)
+            and not (action.local or not action.interactive)
             and (power_bob or action.gesture != "longPress")
             and detail not in self.catalog.labels
         )
@@ -1155,7 +1167,7 @@ class GoodVibeController(BedController):
         flat = self._flat_details
         for detail in self.control_actions:
             action = self.actions[detail]
-            if action.local or action.hidden or not action.interactive or detail in shaped:
+            if action.local or not action.interactive or detail in shaped:
                 continue
             key = "goodvibe_" + detail
             power_bob = self.catalog.bed is not None
@@ -1182,6 +1194,8 @@ class GoodVibeController(BedController):
                         if swapped
                         else partial(_press, detail=detail),
                         kind=Kind.SAVE if only_saves and not power_bob else None,
+                        # Held for three seconds, this key locks the bed.
+                        locks=_speaker_lock(action),
                         enabled=power_bob or not action.force_long or saves,
                         # Holding a control whose long press saves would save unconfirmed.
                         hold=(ControllerHoldSpec(key, 0, 0, "goodvibe_release")
@@ -1200,7 +1214,7 @@ class GoodVibeController(BedController):
                         labels.get(detail + "_long", "Save " + function_label(action.label))
                         if power_bob or saves
                         else function_label(action.label)
-                        + ("" if long_only else " (long press)"),
+                        + ("" if long_only or _speaker_lock(action) else " (long press)"),
                         partial(_press, detail=detail)
                         if swapped
                         else partial(_press, detail=detail, duration=3100),
@@ -1243,8 +1257,7 @@ class GoodVibeController(BedController):
         return tuple(
             "goodvibe_" + d
             for d in self.control_actions
-            if not self.actions[d].local and not self.actions[d].hidden
-            and self.actions[d].interactive
+            if not self.actions[d].local and self.actions[d].interactive
         )
 
     def _effective_gesture(self, action: Action) -> tuple[str, bool]:
@@ -1323,7 +1336,7 @@ class GoodVibeController(BedController):
         if self.product is None or detail not in self.control_actions or not 0 <= duration <= 60000:
             raise ValueError("Action is unavailable for this product")
         action = self.actions[detail]
-        if action.local or action.hidden or not action.interactive:
+        if action.local or not action.interactive:
             raise ValueError("Use the configuration action for this local menu")
         gesture, memory = self._effective_gesture(action)
         context = current_command_context()
@@ -1486,7 +1499,7 @@ class GoodVibeController(BedController):
             if (
                 action.label in ("deviceFunctionItemSyncOn", "deviceFunctionItemSyncOff")
                 and action.gesture != "longPress"
-                and not (action.local or action.hidden or action.force_long)
+                and not (action.local or action.force_long)
                 and action.interactive
             ):
                 found.setdefault(action.label, detail)
@@ -1625,6 +1638,29 @@ class GoodVibeController(BedController):
             for name, kind in _FLAG_FIELDS
         )
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        if self.product is None:
+            return None
+        legacy = self._link is not None and self._link.legacy
+        return stop_keys(
+            {
+                action.short: action.legacy_short if legacy else action.short
+                for action in (self.actions[detail] for detail in self.control_actions)
+            },
+            sends_all_off=self.catalog.sends_all_off, remote=self.product.label, one_byte=legacy,
+        )
+
+    @property
+    def _stopped_side(self) -> int | None:
+        return None if self._link is None or self._link.legacy else self._side()
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._current_link()
+        frame = codec.function(code, self._side(), single=link.legacy)
+        await self._send(frame, cleanup=True, link=link)
+
+    @ends_position
     async def stop_all(self) -> None:
         if CONTROLLER_GESTURE_RELEASE.get():
             return
@@ -1867,7 +1903,7 @@ class GoodVibeController(BedController):
             if (
                 minutes is not None
                 and action.gesture == "shortPress"
-                and not (action.local or action.hidden or action.force_long)
+                and not (action.local or action.force_long)
                 and action.interactive
                 and "massage" in self.catalog.labels.get(detail, label(action)).lower()
             ):

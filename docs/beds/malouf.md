@@ -252,6 +252,10 @@ Base, the entry's repeat interval for `malouf_new_okin`) until the lease ends or
 STOP arrives, up to 30 s, then sends the same STOP. The Keeson-framed
 `malouf_legacy_okin` route does the same with its zero frame.
 
+On a Richmat transport a pressed **Stop** first taps Head up while a preset or memory
+may still run, see
+[How Stop ends a position](richmat.md#how-stop-ends-a-position).
+
 ### Vectors
 
 `tests/malouf_vectors.py` freezes each profile's single frames: the app profiles

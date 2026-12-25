@@ -17,7 +17,7 @@ import dataclasses
 import logging
 from collections.abc import Iterable, Mapping
 from functools import partial
-from typing import TYPE_CHECKING, TypedDict, cast
+from typing import TYPE_CHECKING, ClassVar, TypedDict, cast
 
 from bleak import BleakClient
 from bleak.exc import BleakError
@@ -45,11 +45,13 @@ from ...const import (
     richmat_remote_has_combined_head_feet,
 )
 from ...profiles.richmat import GGRM_ACTIONS, RICHMAT, Button, RichmatProfile
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, MotorControlSpec
-from .features import get_richmat_features
+from ..richmat_stop import RichmatStop, ends_position
+from .features import get_richmat_features, is_richmat_remote
 from .key_names import KeyNames, key_names
 
 if TYPE_CHECKING:
@@ -94,8 +96,11 @@ async def _ggrm_button_action(controller: BedController, *, command: int) -> Non
     await target.tap_ggrm_action(command)
 
 
-class RichmatProfileController(ProfileExecution[RichmatProfile], BedController):
+class RichmatProfileController(ProfileExecution[RichmatProfile], RichmatStop):
     """Fixed-table Richmat route: every frame comes from the profile's codes."""
+
+    # Whether the app sends 47 to end a movement (profiles/richmat_stop.py).
+    sends_all_off: ClassVar[bool] = False
 
     def __init__(
         self,
@@ -156,6 +161,16 @@ class RichmatProfileController(ProfileExecution[RichmatProfile], BedController):
     async def _send(self, button: Button) -> None:
         await self.write_command(self._build_command(self._code(button)))
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        recalls = (recall for recall, _save in self.profile.memory)
+        return stop_keys(
+            (*(self.profile.codes or {}).values(), *recalls), sends_all_off=self.sends_all_off
+        )
+
+    async def _write_stop_key(self, code: int) -> None:
+        await self.write_command(self._build_command(code), cancel_event=asyncio.Event())
+
     async def _send_stop(self) -> None:
         if self.profile.stop is not None:
             await self.write_command(self._build_stop_command(), cancel_event=asyncio.Event())
@@ -178,7 +193,7 @@ class RichmatProfileController(ProfileExecution[RichmatProfile], BedController):
 
     async def _stop_axis(self, button: Button) -> None:
         self._code(button)
-        await self._send_stop()
+        await self.stop_all()
 
     async def _recall(self, code: int) -> None:
         recall = self.profile.recall
@@ -254,7 +269,7 @@ class RichmatProfileController(ProfileExecution[RichmatProfile], BedController):
         await self._move("head_down")
 
     async def move_head_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         await self.move_head_up()
@@ -272,7 +287,7 @@ class RichmatProfileController(ProfileExecution[RichmatProfile], BedController):
         await self._move("feet_down")
 
     async def move_legs_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         await self._move("feet_up")
@@ -281,7 +296,7 @@ class RichmatProfileController(ProfileExecution[RichmatProfile], BedController):
         await self._move("feet_down")
 
     async def move_feet_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_pillow_up(self) -> None:
         await self._move("pillow_up")
@@ -301,6 +316,7 @@ class RichmatProfileController(ProfileExecution[RichmatProfile], BedController):
     async def move_lumbar_stop(self) -> None:
         await self._stop_axis("lumbar_up")
 
+    @ends_position
     async def stop_all(self) -> None:
         await self._send_stop()
 
@@ -452,6 +468,19 @@ class RichmatController(RichmatProfileController):
             return None
 
         return RICHMAT_LIGHT_PROTOCOL_LEGACY_RGB
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        if self.profile.stop == codec.COMPAT_STOP:
+            return None  # An owner's bed ended every movement at 5E (#194).
+        return stop_keys(
+            (*(self.profile.codes or {}).values(), *(recall for recall, _ in self.profile.memory)),
+            # Nothing shows what 47 does behind a 55 or AA header.
+            sends_all_off=self._command_protocol in (RICHMAT_PROTOCOL_WILINKE, RICHMAT_PROTOCOL_SINGLE)
+            and is_richmat_remote(self._remote_code),
+            remote=self._remote_code,
+            one_byte=self._command_protocol == RICHMAT_PROTOCOL_SINGLE,
+        )
 
     @property
     def key_names(self) -> KeyNames | None:
@@ -793,13 +822,13 @@ class RichmatController(RichmatProfileController):
 
     async def move_head_feet_stop(self) -> None:
         """Stop the combined head and feet movement."""
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_pillow_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_lumbar_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def program_lounge(self) -> None:
         """Program current position as lounge preset."""

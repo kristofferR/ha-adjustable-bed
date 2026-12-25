@@ -112,7 +112,7 @@ set_position:
       required: true
       selector:
         select:
-          options: [back, legs, head, feet, lumbar, left_back, right_back, left_legs, right_legs]
+          options: [back, legs, head, feet, lumbar, pillow, left_back, right_back, left_legs, right_legs]
           translation_key: set_position_motor
     position:
       required: true

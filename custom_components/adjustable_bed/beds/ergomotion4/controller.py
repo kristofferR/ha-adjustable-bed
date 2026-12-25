@@ -628,8 +628,8 @@ class Ergomotion4Controller(AppController):
             if session is self._session_cancel and not session.is_set():
                 await self._steps(action.release, cleanup=True)
 
-    def _track_position_sides(self) -> bool:
-        return self.product.protocol == "P1"
+    def _frame_side(self, frame: bytes) -> int:
+        return self._scoped_side() if self.product.protocol == "P1" else super()._frame_side(frame)
 
     def _control_frames(self, kind: Kind, frame: bytes) -> bool:
         for action in self._actions():

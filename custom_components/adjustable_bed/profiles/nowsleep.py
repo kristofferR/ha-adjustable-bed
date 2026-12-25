@@ -24,6 +24,7 @@ from ..const import (
     NORDIC_UART_WRITE_CHAR_UUID,
 )
 from ..execution import STREAM_HOLD, ExecutionCapabilities
+from .richmat_stop import StopKeys
 
 # A held button repeats this often.
 REPEAT_MS: Final = 150
@@ -52,6 +53,7 @@ class Route:
     # Whether the app reads the bed's answer to a save.
     confirms_save: bool = False
     interrupt: bytes | None = None
+    stop_keys: StopKeys | None = None
 
     def slots(self, action: str) -> tuple[int, ...]:
         """The memory positions with a ``memory`` or ``save`` frame here."""
@@ -79,6 +81,15 @@ _RICHMAT_CODES: Final = {
     "flat": 0x31, "lounge": 0xAC, "zero_g": 0x79,
     "memory_1": 0x2E, "memory_2": 0x2F, "save_1": 0x2B, "save_2": 0x2C,
 }
+# The zero gravity and lounge here also start the massage.
+_RICHMAT_STOP: Final = StopKeys(
+    all_off=False,
+    tap=_RICHMAT_CODES["back_up"],
+    motors=frozenset(code for key, code in _RICHMAT_CODES.items() if key.endswith(("_up", "_down"))),
+    positions=frozenset(
+        _RICHMAT_CODES[key] for key in ("flat", "lounge", "zero_g", "memory_1", "memory_2")
+    ),
+)
 _OKIN_MOTORS: Final = {
     "back_up": 0x1, "back_down": 0x2, "legs_up": 0x4, "legs_down": 0x8,
     "all_motors_up": 0x5, "all_motors_down": 0xA, STOP: 0,
@@ -98,6 +109,7 @@ def _richmat_route(key: richmat.TransportKey) -> Route:
             control: richmat.function(code, single=transport.single)
             for control, code in _RICHMAT_CODES.items()
         },
+        stop_keys=_RICHMAT_STOP,
     )
 
 

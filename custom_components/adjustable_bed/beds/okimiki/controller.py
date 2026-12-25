@@ -33,6 +33,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..goodvibe.controller import Gesture, GoodVibeController, Link, select_link
+from ..richmat_stop import ends_position
 from . import protocol as p
 
 if TYPE_CHECKING:
@@ -590,6 +591,7 @@ class OkimikiController(GoodVibeController):
                 if self._gesture is gesture:
                     self._gesture = None
 
+    @ends_position
     async def stop_all(self) -> None:
         if CONTROLLER_GESTURE_RELEASE.get():
             return

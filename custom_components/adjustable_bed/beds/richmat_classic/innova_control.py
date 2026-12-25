@@ -19,6 +19,7 @@ from ...controller_state import StateKey
 from ...errors import invalid
 from ...profiles import innova_control as profile
 from ...profiles.richmat_resource_apps import AppProfile
+from ...profiles.richmat_stop import StopKeys
 from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import BedController
 from ..cancellation import settled
@@ -208,6 +209,10 @@ class InnovaControlController(HomeZoneController):
         ):
             # The widget's click also switches the layout's local press mode.
             self._select("hold", "hold" if button.view_id == "btnHold" else "release")
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        return None if self._group_only else super().stop_keys
 
     async def stop_all(self) -> None:
         if not self._group_only:

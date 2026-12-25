@@ -171,7 +171,7 @@ async def test_registered_cycling_demo_is_cancelled_by_real_cover_stop_before_wi
             finish_cleanup.set()
             await asyncio.gather(demo, stop)
         assert written(client)[0] == "6e01002493"
-        assert written(client)[-2:] == ["6e01006edd", "6e01006edd"]
+        assert written(client)[-3:] == ["6e01006edd", "6e010047b6", "6e01006edd"]
         assert live.local["demo_running"] is False
         assert not target._command_lock.locked()
     finally:

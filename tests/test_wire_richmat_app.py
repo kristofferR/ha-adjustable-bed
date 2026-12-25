@@ -15,6 +15,7 @@ from scripts import wire_beds, wire_contract, wire_inputs, wire_snapshot, wire_s
 from scripts.wire_beds import Route
 from scripts.wire_beds.richmat_app import RichmatApp, build
 from scripts.wire_contract import Timeline
+from tests.richmat_key_tables import all_off
 
 _P1 = "garvee:p1"
 _P2 = "garvee:p2"
@@ -176,7 +177,7 @@ def test_rejected_probes_are_limited_to_their_menu_and_session() -> None:
     [
         (_P1, _N1_TX, _N1_RX, False, "24", "6e", 19),
         (_P2, _W1_TX, _W1_RX, True, "6e01002493", "6e01006edd", 19),
-        (_SIX, _W1_TX, _W1_RX, False, "6e01002998", "6e01006edd", 20),
+        (_SIX, _W1_TX, _W1_RX, False, "6e01002998", "6e01006edd", 19),
         (_SEVEN, _W4_TX, _W4_RX, True, "6e010140b0", "6e01016ede", 20),
     ],
 )
@@ -203,10 +204,13 @@ def test_subscribe_release_and_renewal(
         row = commands[key]
         assert (row["call"]["duration_ms"], row["call"]["renew_after_ms"]) == (1200, 800)
         assert (row["ended_ms"], row["before_release"]) == (deadline, count)
-        # STOP explicitly requested after release has its own writer tick.
-        assert _writes(stream, commands, key) == [
-            (100 * i, move if i <= count else end) for i in range(1, count + stops + 1)
+        writes = _writes(stream, commands, key)
+        assert writes[: count + 1] == [
+            (100 * i, move if i <= count else end) for i in range(1, count + 2)
         ]
+        # An explicit STOP follows. 7IRM's version 1 has no all-off key, and a position still runs.
+        pressed = ["6e01012494"] * 2 if sid == _SEVEN else [all_off(end)]
+        assert [frame for _, frame in writes[count + 1 :]] == [*pressed, end] * (stops - 1)
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -225,8 +229,8 @@ def test_garvee_baseline_buttons_and_alarm_observations(sid: str, instant: int) 
         (i * 100, frame) for i, frame in enumerate(start)
     ]
     sync = (
-        ["6e200c080201695735b4004e", "6e200d080301380102030414fd"],
-        ["6e200c0802016a57eeff0558", "6e200d08030138071002140b17"],
+        ["6e200c080201695735b5004f", "6e200d080301380102030415fe"],
+        ["6e200c0802016a57ef00055a", "6e200d08030138071002140c18"],
     )[instant]
     assert _writes(stream, commands, "sync_clock") == [(93, sync[0]), (193, sync[1])]
     assert _frames(stream, "gesture:early") == []
@@ -307,15 +311,18 @@ def test_garvee_version_change_and_disconnected_alarm_gate(instant: int) -> None
     commands, stream = _capture(_P2, instant)
     # With the startup wait, these movements hit the boundary on different ticks.
     for key, motion, count, stops in (
-        ("back_up", "6e01002493", 9, 1),
+        ("back_up", "6e01002493", 10, 1),
         ("feet_up", "6e01002695", 10, 1),
-        ("cover:richmat_app_head_close", "6e01002594", 9, 1),
+        ("cover:richmat_app_head_close", "6e01002594", 10, 1),
         ("hold_richmat_app_cb17d1", "6e01002695", 10, 1),
         ("stop:richmat_app_head_open", "6e01002493", 3, 2),
     ):
-        assert _writes(stream, commands, key) == [
-            (100 * i, motion if i <= count else "6e01006edd") for i in range(1, count + stops + 1)
+        end = "6e01006edd"
+        writes = _writes(stream, commands, key)
+        assert writes[: count + 1] == [
+            (100 * i, motion if i <= count else end) for i in range(1, count + 2)
         ]
+        assert [frame for _, frame in writes[count + 1 :]] == [all_off(end), end] * (stops - 1)
     fault = commands["fault:link_loss"]
     assert fault["intended"] and fault["error"] == "ConnectionError"
     assert _writes(stream, commands, "fault:link_loss") == [(100, "6e01002493")]
@@ -330,8 +337,8 @@ def test_garvee_version_change_and_disconnected_alarm_gate(instant: int) -> None
     assert commands[_AGAIN]["at_ms"] == fault["at_ms"] + 200
     assert commands[_AGAIN]["handles"] == [[258, _W1_TX], [259, _W1_RX]]
     clock = (
-        ["6e200c080201695735c5005f", "6e200d0803013801020304250e"],
-        ["6e200c0802016a57ef10056a", "6e200d08030138071002141c28"],
+        ["6e200c080201695735c60060", "6e200d0803013801020304260f"],
+        ["6e200c0802016a57ef11056b", "6e200d08030138071002141d29"],
     )[instant]
     probes = ["6e02010071", *clock, *_QUERIES, *_VERSION]
     assert _writes(stream, commands, _AGAIN) == [(100 * i, frame) for i, frame in enumerate(probes)]
@@ -368,8 +375,8 @@ def test_richmat_products_choose_their_own_controls(sid: str, instant: int) -> N
     assert state["richmat_app_capabilities"] == []
     if sid == _SIX:
         clock = (
-            ["6e200c080201695735be0058", "6e200d08030138010203041e07"],
-            ["6e200c0802016a57ef090563", "6e200d08030138071002141521"],
+            ["6e200c080201695735c0005a", "6e200d08030138010203042009"],
+            ["6e200c0802016a57ef0b0565", "6e200d08030138071002141723"],
         )[instant]
         failures = {"preset_flat", "memory_recall_1", "memory_program_1"}
         assert {key for key, row in commands.items() if row.get("intended")} == failures
@@ -517,7 +524,7 @@ def test_dock_86_lock_follows_the_bed_and_the_up_only_motor_never_sends_key_zero
     ]
     commands, stream = _capture("richmat_app:AERM", 0)
     move = "cover:richmat_app_headAndFoot_"
-    assert _frames(stream, move + "open") == ["6e01002998"] * 9 + ["6e01006edd"]
+    assert _frames(stream, move + "open") == ["6e01002998"] * 10 + ["6e01006edd"]
     assert commands[move + "close"]["intended"] == "AERM's combined motor has no Down button"
     assert not _frames(stream, move + "close")
     assert "6e0100006f" not in {op.payload.hex() for op in stream.operations if op.payload}

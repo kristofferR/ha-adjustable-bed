@@ -64,7 +64,7 @@ def _catalog_command(product: str, action: str, save: bool, *, right: bool = Fal
     if action == "BedLightClose":
         return "button:dreamsense_light_close"
     if action == "STOP/release":
-        return "lease:expire" if right else "button:dreamsense_release"
+        return "lease:expire" if right else "stop_all"
     if right and action == "HeadUp":
         return "lease:expire"
     return ("right:" if right else "button:") + ("save_" if save else "") + action
@@ -133,7 +133,26 @@ def test_renewal_and_both_endings_on_every_motor_route(
         # On the two short menus the final refresh wins the tie at 2000 ms.
         last_tick = setup["protocol_variant"] in {"BYRN", "JJRM"}
         expiry = (20, [2007 if app == "flexx_motion" else 2100]) if last_tick else (19, [2000])
-        for key, ticks, releases in (("lease:expire", *expiry), ("lease:stop", 13, stop_times)):
+        first, second = stop_times
+        after = [(second, stop)]
+        if app == "xpbase":
+            # Its app has an all-off key, which Stop presses.
+            all_off = {"6e": "47", "6e01006edd": "6e010047b6"}.get(stop, "6e010147b7")
+            after = [(second, all_off), (second + 107, stop)]
+        if right:
+            # A position still runs on the left side, so the bed's Stop ends it there first.
+            ends = (
+                [(0, "6e010047b6"), (107, "6e01006edd")] if app == "xpbase"
+                else [(0, "6e01002493"), (100, "6e01002493"), (207, "6e01006edd")]
+            )
+            after = [(second + ms, frame) for ms, frame in ends] + [
+                (at + ends[-1][0] + second - first, frame) for at, frame in after
+            ]
+        endings = [(first, stop), *after]
+        for key, ticks, releases in (
+            ("lease:expire", expiry[0], [(ms, stop) for ms in expiry[1]]),
+            ("lease:stop", 13, endings),
+        ):
             row = rows[key]
             assert row["call"]["move"] == {
                 "method": "hold_control",
@@ -147,9 +166,7 @@ def test_renewal_and_both_endings_on_every_motor_route(
                 for op in trace.operations
                 if op.command == key
             ]
-            assert writes == [(i * 100, up) for i in range(1, ticks + 1)] + [
-                (ms, stop) for ms in releases
-            ], sid
+            assert writes == [(i * 100, up) for i in range(1, ticks + 1)] + releases, sid
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -262,7 +279,9 @@ def test_probes_gates_and_model_specific_frames(snapshot: wire_store.Snapshot) -
         "button:dreamsense_light_close"
         not in snapshot["scenarios"]["muuegm:NUPG400:gatt:1"]["commands"]
     )
-    assert _writes(_timeline(snapshot, "muuegm:ABF07:gatt:1"), "button:MassageModeAllOff") == []
+    assert _writes(_timeline(snapshot, "muuegm:ABF07:gatt:1"), "button:MassageModeAllOff") == [
+        "6e01005ecd", "6e01006edd",
+    ]
 
     ergo = _timeline(snapshot, "nordic_ergo:AFEG200:dreamsense:gatt:1")
     assert _writes(ergo, "connect") == ["6e020171", epoch, wall, "6e080177", "6e0a0078"]
@@ -271,15 +290,14 @@ def test_probes_gates_and_model_specific_frames(snapshot: wire_store.Snapshot) -
     assert _writes(_timeline(snapshot, "nordic_ergo"), "button:MotorReset") == ["31"]
 
     link = _timeline(snapshot, _SPLIT)
-    assert _writes(link, "connect") == ["6e02010071", epoch, wall, *framed, _LIST]
+    assert _writes(link, "connect") == ["6e02010071", *framed]
     assert _writes(link, "button:MotorReset") == ["6e010031a0"]
     assert _writes(link, "button:MassageModeChange") == ["6e010048b7", "6e01006edd"]
     assert _writes(link, "light:rgb") == ["6e0b012ca6", "6e0cff128b6e0d345605"]
     assert _published(link, "observations") == [{"rgb": [18, 52, 86]}]
-    assert _writes(_timeline(snapshot, "flexx_link"), "alarm:enable") == [
-        "6e050a007d",
-        "6e060145ba",
-    ]
+    alarms = _timeline(snapshot, "flexx_link")
+    assert _writes(alarms, "connect") == ["6e02010071", epoch, wall, *framed, _LIST]
+    assert _writes(alarms, "alarm:enable") == [_LIST, "6e200d0501010100071e45f906", _LIST]
 
 
 @pytest.mark.parametrize("instant", [0, 1])

@@ -563,8 +563,8 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
             return profiles.encode(self.profile, command_value, self._json_device_identifier())
         return profiles.encode(self.profile, command_value)
 
-    def _track_position_sides(self) -> bool:
-        return self.profile.preset_stop_ms is not None and self.profile.single_side
+    def _frame_side(self, frame: bytes) -> int:
+        return self._scoped_side() if self.profile.single_side else super()._frame_side(frame)
 
     def _starts_position(self, frame: bytes) -> bool:
         if self.profile.preset_stop_ms is None:

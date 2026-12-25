@@ -218,7 +218,7 @@ The 96-bit profiles:
 
 | Feature | Okin CST | Jordan's Serenity | Jordan's Tranquil | Customatic Z-Series |
 |---|---|---|---|---|
-| Motor control | ✅ Head, foot; lumbar on Aviada, Contempo, MF900 and Support | ✅ Head, foot, remote selectors 4 and 5 | ✅ Head, foot, remote selectors 4 and 5 | ✅ Head, foot; Z-230 head and foot together, Z-280 selector 5 |
+| Motor control | ✅ Head, foot; lumbar on Aviada, Contempo, MF900 and Support | ✅ Head, foot, lumbar, head tilt | ✅ Head, foot, lumbar, head tilt | ✅ Head, foot; Z-230 head and foot together, Z-280 head tilt |
 | Presets | ✅ Flat, Zero-G, Anti-snore; Lounge, Incline, Reading per product | ✅ Flat, Zero-G, TV, Leisure, Anti-snore | ✅ Flat, Zero-G, Lounge, Anti-snore | ✅ Flat, Zero-G, TV, Anti-snore |
 | Memory presets | ✅ One to four per product, with save | ✅ M1, M2 with save | ✅ M1, M2 with save | ✅ M1 (Z-230) or M1, M2 (Z-280), with save |
 | Massage | ⚠️ Per product | ✅ Head, foot, mode, timer, waves, off | ✅ Head, foot, mode, timer, waves, off | ✅ Toggle, mode, timer; zones or intensity per page |
@@ -2293,7 +2293,7 @@ Choose **SIMMONS app** manually. OKIN and SmartBed names and the shared Bluetoot
 | Position Feedback | ❌ (does not exist in the app) |
 | Memory Presets | ✅ (Custom Mode recall; **Save Custom Mode** by a 5.5 s hold) |
 | Presets | ✅ Flat; Zero gravity, TV/PC and Anti-snore on a regular bed |
-| Inclined controls | ✅ **Inclined Left/Middle/Right** on an inclined bed |
+| Inclined controls | ✅ **Bed tilt** and **Rest** on an inclined bed |
 | Massage | ❌ (does not exist in the app) |
 | Under-bed Light | ✅ |
 | Alarms and clock | ✅ (two alarm slots, clock sync) |
@@ -2341,12 +2341,13 @@ There is no separate save frame; **Save Custom Mode** holds the recall frame
 
 | Control | Mask | OKIN frame | SmartBed frame |
 |---|---|---|---|
-| Inclined left / middle / right | `0x10` / `0x1000` / `0x20` | SmartBed frame, written with response | `05 02 00 00 00 10 00` / `05 02 00 00 10 00 00` / `05 02 00 00 00 20 00` |
+| Bed tilt up / Rest / Bed tilt down | `0x10` / `0x1000` / `0x20` | SmartBed frame, written with response | `05 02 00 00 00 10 00` / `05 02 00 00 10 00 00` / `05 02 00 00 00 20 00` |
 
 The inclined controls always send the SmartBed frame, even with the OKIN format
-selected; the profile reproduces this. Their physical roles are unknown, so they
-are exposed as **Inclined Left/Middle/Right** buttons. The middle mask equals
-zero gravity.
+selected; the profile reproduces this. The app's Up and Down (アップ, ダウン) tilt the
+whole bed with the head end up, and its bed type is called back, legs and diagonal
+lift. They are the **Bed tilt** cover, and buttons for a short tap. The third button
+is **Rest** (レスト), a position; its mask equals zero gravity.
 
 #### Timing
 
@@ -2479,7 +2480,6 @@ For real users:
 - Whether each name prefix matches the bed's actual protocol
 - Which GATT roles the bed exposes
 - Whether a preset tap completes the motion or needs a hold
-- What the inclined controls move
 - Whether the bed accepts SmartBed inclined frames in OKIN mode
 - How the light responds to a hold
 - How alarm replies report one-off alarms (HA re-sends the reported weekday for
@@ -4288,7 +4288,7 @@ Choose the **Serenity, Tranquil and Restful apps · Jordan's** row, then **Jorda
 
 | Feature | Supported |
 |---------|-----------|
-| Motor Control | ✅ Head/back and foot/legs covers; Remote Selector 4/5 as literal buttons |
+| Motor Control | ✅ Head/back and foot/legs covers; lumbar and head tilt buttons |
 | Position Feedback | ❌ |
 | Memory Presets | ✅ (M1, M2; plus Save Zero Gravity and Save TV) |
 | Presets | ✅ Flat, Zero Gravity, TV, Leisure (exposed through Lounge), Anti-Snore |
@@ -4312,14 +4312,10 @@ held-control service (`hold_control`) uses these exact `control` values.
 | Remote Selector 5 up, down | `selector_5_up`, `selector_5_down` | `0x40`, `0x80` | 0 |
 | Release/Stop | | 0 | 0 |
 
-Touch labels and voice labels conflict for the extra selectors:
-
-- Remote lumbar controls send selector 4, while the presenter calls that tilt.
-- Remote tilt controls send selector 5, while its presenter calls that lumbar.
-- Voice lumbar selects 4 and headtilt selects 5.
-
-HA therefore exposes **Control 4 up/down** and **Control 5 up/down** buttons
-rather than guessing whether they move the lumbar or the head tilt. Only the known head/feet
+Selector 4 is the lumbar support (**Lumbar up/down**) and selector 5 tilts the
+pillow end (**Head tilt up/down**). The app's lumbar button and voice word both
+send selector 4, and its H TILT button and voice word both send selector 5. Only the
+names of two functions inside the app are the other way round. Only the head and feet
 controls create covers. All covers share the global scheduler resource because
 every release zeros the whole command.
 
@@ -4556,7 +4552,7 @@ Choose the **Serenity, Tranquil and Restful apps · Jordan's** row, then **Jorda
 
 | Feature | Supported |
 |---------|-----------|
-| Motor Control | ✅ Head and Feet covers; Remote Selector 4/5 as literal buttons |
+| Motor Control | ✅ Head and Feet covers; lumbar and head tilt buttons |
 | Position Feedback | ❌ |
 | Memory Presets | ✅ (M1, M2; plus Save Zero Gravity and Save Lounge) |
 | Presets | ✅ Flat, Zero Gravity, Lounge, Anti-Snore (voice only); no TV |
@@ -4582,9 +4578,8 @@ Values occupy the primary field unless a secondary value is listed. The
 
 The lumbar-icon and H TILT buttons send builder operations 4 and 5, while the
 app's presenter method names are swapped. Voice labels agree with the touch
-labels. As with Serenity, HA exposes literal **Remote Selector 4/5 Up/Down**
-buttons and creates covers only for Head and Feet. The physical actuator behind
-each selector is unverified.
+labels. As with Serenity, HA has **Lumbar up/down** and **Head tilt up/down**
+buttons and creates covers only for Head and Feet.
 
 ###### Presets
 
@@ -4682,8 +4677,7 @@ Excluded app behavior:
 
 ###### Deferred validation
 
-For real users after a release: actuator mapping of selectors 4 and 5, ATT write
-mode, repeat and STOP arrival, save persistence and minimum hold time, massage
+For real users after a release: ATT write mode, repeat and STOP arrival, save persistence and minimum hold time, massage
 and light semantics, and notification contents.
 
 ###### Tranquil analysis provenance
@@ -4821,7 +4815,7 @@ For `com.okin.bedding.glory` 1.0.4 (5), choose the **Clarity (Rize Clarity), Jer
 
 | Feature | Z-230 | Z-280 |
 |---------|-------|-------|
-| Motor Control | ✅ Head, Foot, Head and Foot together | ✅ Head, Foot; Remote Selector 5 as literal buttons |
+| Motor Control | ✅ Head, Foot, Head and Foot together | ✅ Head, Foot; head tilt buttons |
 | Position Feedback | ❌ | ❌ |
 | Memory Presets | ✅ (M1; plus Save Zero Gravity and Save TV) | ✅ (M1, M2; plus Save Zero Gravity and Save TV) |
 | Presets | ✅ Flat, Anti-Snore, Zero Gravity, TV | ✅ Flat, Anti-Snore, Zero Gravity, TV |
@@ -4848,9 +4842,9 @@ Values occupy the primary field; the secondary field is always zero. The
 | Remote Selector 5 up/down (`selector_5_up`, `selector_5_down`) | `0x10`, `0x20` | | yes |
 | Release/Stop | 0 | yes | yes |
 
-The Z-280 extra control shows neck artwork, while the presenter calls it lumbar
-and this app's builder operation 5 emits `0x10`/`0x20`. HA exposes
-**Control 5 up** and **Control 5 down** buttons; which part they move still needs testing.
+The Z-280's extra control is its powered head tilt (**Head tilt up/down**): the
+app's buttons show the pillow end bending up, and Customatic sells the Z-280 with
+a powered head tilt. Only a function name inside the app calls it lumbar.
 
 ###### Presets
 
@@ -7911,18 +7905,18 @@ you can retry turning it off. Remote 13 offers scheduled massage only.
 |---|---|---|---|---|---|---|---|---|
 | 1 | 89746, 90882, 91334 | none | Flat, Zero-G, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, M1, M2, None |
 | 2 | 92063, 91751 | none | Flat, Zero-G | no | no | no | no | Zero Gravity, M1, M2, None |
-| 3 | 89925, 90568 | Extra section | Flat, Zero-G, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, M1, M2, None |
+| 3 | 89925, 90568 | Bed height | Flat, Zero-G, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, M1, M2, None |
 | 4 | 90566, 89927, 92169 | none | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 5 | 90188, 92177 | Lumbar | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
-| 6 | 90192 | Extra section | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
-| 7 | 91869, 91871, 92379 | Extra section, Tilt | Flat, Zero-G, Memory 1 | yes | yes | yes | yes | Zero Gravity, M1, None |
+| 6 | 90192 | Bed height | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
+| 7 | 91869, 91871, 92379 | Bed height, Tilt | Flat, Zero-G, Memory 1 | yes | yes | yes | yes | Zero Gravity, M1, None |
 | 8 | 93567 | Head and foot | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, TV, M1, M2, None |
 | 9 | 93372 | Head and foot | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 10 | 93375 | Mid-body | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | no | yes | Zero Gravity, TV, M1, M2, None |
-| 11 | 93379 | Extra section, Upper section | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
+| 11 | 93379 | Bed height, Bed tilt | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 12 | PMT-5019 | Mid-body | Memory 1, Memory 2 | no | yes | no | no | M1, M2, None |
 | 13 | PMT-5020 | Head tilt | Memory 1, Memory 2 | no | yes | no | yes | M1, M2, None |
-| 14 | 95563 | Mid-body, Upper section | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
+| 14 | 95563 | Mid-body, Bed tilt | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 15 | PMT-5024 | Mid-body, Head tilt | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 
 | Command | Word | Profiles | Frame |

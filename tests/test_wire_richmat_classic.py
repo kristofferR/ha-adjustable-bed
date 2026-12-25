@@ -10,10 +10,12 @@ from unittest.mock import Mock, call
 
 import pytest
 
+from custom_components.adjustable_bed.profiles.richmat_stop import OWN_ONE_BYTE_CODES
 from scripts import wire_contract, wire_inputs, wire_store
 from scripts import wire_snapshot as wire
 from scripts.wire_beds import Route
 from scripts.wire_beds.richmat_classic import Classic, build
+from tests.richmat_key_tables import all_off
 
 _FAMILY = "richmat_classic_apps:"
 _FIXTURES = Path(__file__).parent / "fixtures"
@@ -246,13 +248,20 @@ def test_endpoints_triggering_requests_and_renewed_holds(
                 assert motion == [(at, frame) for at in range(0, deadline, tick)]
             end = "6e" if service == _NORDIC else _END[bytes.fromhex(frame)[2]]
             expected = [(deadline + 50, end)]
-            # AxisDrive and Maxprime consume the interrupted operation's cleanup.
-            # SleepFunction's global STOP releases every exposed mode.
-            if ending == "stop" and app not in {"axisdrive", "maxprime"}:
-                expected.append((deadline + 107, end))
-                if sid == _FAMILY + "sleepfunction:DHRM":
-                    expected.append((deadline + 164, _END[1]))
-            assert release == expected, sid
+            assert release[:1] == expected, sid
+            if ending == "stop":
+                # SleepFunction's Stop is for every mode it exposes.
+                ends = list(_END[:2]) if sid == _FAMILY + "sleepfunction:DHRM" else [end]
+                pressed = [*map(all_off, ends), *ends]
+                layout = sid.split(":")[2] if sid.count(":") > 1 else ""
+                if layout == "FWRM":  # A desk.
+                    pressed = [end]
+                elif service == _NORDIC and layout in OWN_ONE_BYTE_CODES:
+                    # AxisDrive and Maxprime consume the interrupted operation's cleanup.
+                    pressed = [] if app in {"axisdrive", "maxprime"} else [end]
+                assert [value for _, value in release[1:]] == pressed, sid
+            else:
+                assert len(release) == 1, sid
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -317,7 +326,7 @@ def test_sleepfunction_legacy_operand_dual_modes_and_null_short(
 ) -> None:
     with gzip.open(_FIXTURES / "sleepfunction" / "frames.json.gz") as file:
         controls = {row["expected_bytes"] for row in json.load(file) if row["builder"] == "command"}
-    for product, count in (("6BRM:nordic", 6), ("DXRM", 7), ("DHRM", 52), ("YGRM", 28)):
+    for product, count in (("6BRM:nordic", 6), ("DXRM", 7), ("DHRM", 52), ("YGRM", 27)):
         name = "sleepfunction:" + product
         commands = snapshot["scenarios"][_FAMILY + name]["commands"]
         stream = _session(snapshot, name, instant)
@@ -325,7 +334,7 @@ def test_sleepfunction_legacy_operand_dual_modes_and_null_short(
             op.payload.hex()
             for op in stream.operations
             if len(op.payload) == 1 or op.payload.startswith(b"\x6e\x01")
-        } - {"6e", *_END}
+        } - {"6e", "47", *_END, *map(all_off, _END)}  # Without Stop's keys.
         assert len(keys) == count and keys <= controls
         if product != "YGRM":
             assert commands["lights_on"]["intended"]
@@ -349,7 +358,9 @@ def test_sleepfunction_legacy_operand_dual_modes_and_null_short(
                 (3000, "6e010166d6"),
                 (3157, _END[1]),
             ]
-            assert _writes(stream, commands, "stop_all") == [(50, _END[0]), (107, _END[1])]
+            assert _writes(stream, commands, "stop_all") == [
+                (0, all_off(_END[0])), (7, all_off(_END[1])), (164, _END[0]), (221, _END[1])
+            ]
 
 
 @pytest.mark.parametrize("name", ["lp2:AQRM:w0", "sleepfunction:YGRM"])

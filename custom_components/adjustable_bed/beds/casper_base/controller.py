@@ -37,6 +37,7 @@ from ...profiles.casper import (
     ProductRow,
     light_duration,
 )
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import (
     LIGHT_LEVEL,
     LIGHT_TIMER_OPTION,
@@ -55,6 +56,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat.labels import function_label
+from ..richmat_stop import RichmatStop, ends_position
 from .protocol import (
     RGB_TIMERS,
     CasperBaseActions,
@@ -213,7 +215,7 @@ _MUSIC_BLUETOOTH_SWITCH: Final = ControllerSwitchSpec(
 )
 
 
-class CasperBaseController(ProfileExecution[ProductProfile], BedController, CasperBaseActions):
+class CasperBaseController(ProfileExecution[ProductProfile], RichmatStop, CasperBaseActions):
     """Use selected product actions with live coherent service/characteristic pairing."""
 
     profiles: ClassVar[Mapping[str, ProductProfile]] = PROFILES
@@ -1270,6 +1272,14 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
     move_feet_up = move_legs_up
     move_feet_down = move_legs_down
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        return stop_keys((short for short, _long in self.actions.values()), sends_all_off=False)
+
+    async def _write_stop_key(self, code: int) -> None:
+        await self._opcode(code, cleanup=True)
+
+    @ends_position
     async def stop_all(self) -> None:
         # Let STOP through immediately, then let the watcher settle held lights
         # in its own command once the coordinator has released STOP's reservation.

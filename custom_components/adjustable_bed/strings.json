@@ -3754,19 +3754,19 @@
         "name": "Massage intensity level 3"
       },
       "massage_circulation_full_body": {
-        "name": "Massage full body loop"
+        "name": "Whole bed movement loop"
       },
       "massage_circulation_head": {
-        "name": "Massage head loop"
+        "name": "Head movement loop"
       },
       "massage_circulation_leg": {
-        "name": "Massage leg loop"
+        "name": "Leg movement loop"
       },
       "massage_circulation_hip": {
-        "name": "Massage hip loop"
+        "name": "Hip movement loop"
       },
       "massage_circulation_lumbar": {
-        "name": "Massage lumbar loop"
+        "name": "Lumbar movement loop"
       },
       "shuda_release": {
         "name": "Release held control"
@@ -4245,6 +4245,12 @@
       "bed_tilt_down": {
         "name": "Bed tilt down"
       },
+      "lumbar_height_up": {
+        "name": "Lumbar height up"
+      },
+      "lumbar_height_down": {
+        "name": "Lumbar height down"
+      },
       "lumbar_in_out_up": {
         "name": "Lumbar in/out up"
       },
@@ -4435,13 +4441,13 @@
         "name": "Reapply saved alarm"
       },
       "simmons_inclined_left": {
-        "name": "Inclined left"
+        "name": "Bed tilt up"
       },
       "simmons_inclined_middle": {
-        "name": "Inclined middle"
+        "name": "Rest"
       },
       "simmons_inclined_right": {
-        "name": "Inclined right"
+        "name": "Bed tilt down"
       },
       "simmons_refresh_alarms": {
         "name": "Refresh alarms"
@@ -7133,6 +7139,9 @@
       "headrest": {
         "name": "Headrest"
       },
+      "lumbar_height": {
+        "name": "Lumbar height"
+      },
       "lumbar_in_out": {
         "name": "Lumbar in/out"
       },
@@ -9144,10 +9153,10 @@
         "name": "Current massage timer"
       },
       "bedsense_circulation": {
-        "name": "Circulation mode"
+        "name": "Movement loop"
       },
       "qms_trimix_circulation": {
-        "name": "Circulation mode"
+        "name": "Movement loop"
       },
       "bedsense_head_steps": {
         "name": "Head massage level"
@@ -13757,6 +13766,9 @@
       },
       "lumbar_position": {
         "name": "Lumbar position"
+      },
+      "pillow_position": {
+        "name": "Pillow position"
       },
       "richmat_remote_knee_position": {
         "name": "Knee position"
@@ -28731,6 +28743,7 @@
         "head": "Head",
         "feet": "Feet",
         "lumbar": "Lumbar",
+        "pillow": "Pillow",
         "left_back": "Left back",
         "right_back": "Right back",
         "left_legs": "Left legs",

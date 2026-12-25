@@ -7,7 +7,7 @@ import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from functools import partial
+from functools import cached_property, partial
 from math import floor
 from time import monotonic
 from typing import TYPE_CHECKING, Final
@@ -25,6 +25,7 @@ from ...errors import invalid
 from ...execution import ExecutionProfile
 from ...position_estimate import notify_untracked_preset
 from ...profiles.richmat_legacy import Action, LegacyProfile, profiles
+from ...profiles.richmat_stop import StopKeys
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController, ProfileExecution
 from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
@@ -34,6 +35,7 @@ from ..entity_specs import (
     ControllerMotorHoldSpec,
     MotorControlSpec,
 )
+from ..richmat_stop import RichmatStop, ends_position
 from .protocol import LocalState, Phases, begin, packet
 
 if TYPE_CHECKING:
@@ -214,7 +216,7 @@ async def _pause(seconds: float, cancel: asyncio.Event) -> bool:
     return True
 
 
-class SingleByteController[P: ExecutionProfile](ProfileExecution[P], BedController):
+class SingleByteController[P: ExecutionProfile](ProfileExecution[P], RichmatStop):
     """One live writer, with no receiver reports or generic memory slots."""
 
     _link: Link | None = None
@@ -288,6 +290,7 @@ class SingleByteController[P: ExecutionProfile](ProfileExecution[P], BedControll
                 )
                 if repositions and literal not in ("m", "n"):
                     notify_untracked_preset(link.owner)
+                self._frame_submitted(data)
                 async with asyncio.timeout(WRITE_TIMEOUT_S):
                     await link.client.write_gatt_char(link.write, data, response=link.response)
                     if literal in ("m", "n"):
@@ -295,6 +298,7 @@ class SingleByteController[P: ExecutionProfile](ProfileExecution[P], BedControll
                         note_write_not_counted()
                     else:
                         note_frame_written(cancel)
+                self._frame_written(data)
                 return True
 
         # Drain submitted GATT work before cleanup or releasing ownership.
@@ -319,6 +323,20 @@ class SingleByteController[P: ExecutionProfile](ProfileExecution[P], BedControll
     ) -> None:
         raise NotImplementedError("Use a declared app control")
 
+    @property
+    def _stop_key_wakes(self) -> bool:
+        """Whether the app sends its wake byte before a motor key on this remote."""
+        return False
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._live()
+        for literal in ("m", chr(code)) if self._stop_key_wakes else (chr(code),):
+            await self._send(link, literal, asyncio.Event())
+
+    async def _repeat_stop_key(self, code: int) -> None:
+        await self._send(self._live(), chr(code), asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         await self._send(self._live(), "n", asyncio.Event())
 
@@ -849,6 +867,48 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
                 await self._release(
                     link, Phases((), None, (), None, (stage.release,)), 0, recall=False
                 )
+
+    @cached_property
+    def _stop_tap(self) -> tuple[str, ...]:
+        """The writes of the first key that raises a section, Head up if there is one."""
+        taps: dict[str, tuple[str, ...]] = {}
+        for action in self.profile.actions:
+            for variant in _variants(action) if action.motion else ():
+                state = LocalState(axis=0)
+                if variant is not None and action.select is not None:
+                    setattr(state, action.select, variant)
+                phase = begin(action, state)
+                moves = (*phase.down, *(phase.branch.writes if phase.branch else ()))
+                key = next((literal for literal in moves if literal not in ("m", "n")), None)
+                if key is not None:
+                    wake = ("m",) if phase.down[:1] == ("m",) else ()
+                    taps.setdefault(_button_name(action, variant), (*wake, key))
+        raises = (tap for name, tap in taps.items() if name.lower().endswith(" up"))
+        return taps.get("Head Up") or next(raises, ())
+
+    @cached_property
+    def stop_keys(self) -> StopKeys | None:
+        if self.profile.stop_control is not None:
+            return None  # The remote's own Stop key ends a position.
+        motors, positions = set[str](), set[str]()
+        for action in self.profile.actions:
+            branches = {w for _, branch in action.branches for w in branch.writes}
+            if action.programmable:  # Its branch is the save.
+                positions.update(action.down, action.short)
+            elif action.repositions or _PRESET_NAMES & {_button_name(action)}:
+                positions.update(action.down, action.short, branches)
+            elif action.motion:
+                motors.update(*action.down_by_selection, action.down, branches)
+        return StopKeys(
+            all_off=False,
+            tap=ord(self._stop_tap[-1]) if self._stop_tap else None,
+            motors=frozenset(ord(literal) for literal in motors - {"m", "n"}),
+            positions=frozenset(ord(literal) for literal in positions - {"m", "n"}),
+        )
+
+    @property
+    def _stop_key_wakes(self) -> bool:
+        return len(self._stop_tap) > 1
 
     async def stop_all(self) -> None:
         if self.profile.stop_control is not None:

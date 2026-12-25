@@ -22,7 +22,8 @@ from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, bluetooth_errors_translated, invalid
 from ...profiles import aminach_control as profile
 from ...profiles.aminach_control import Action
-from ..base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution
+from ...profiles.richmat_stop import StopKeys, stop_keys
+from ..base import CONTROLLER_GESTURE_RELEASE, ProfileExecution
 from ..cancellation import settled
 from ..entity_specs import (
     ControllerMotorHoldSpec,
@@ -30,6 +31,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat_app.receive import EXACT
+from ..richmat_stop import RichmatStop, ends_position
 from .transport import AppLink, select_app_link
 
 if TYPE_CHECKING:
@@ -57,7 +59,7 @@ def select_gatt(client: BleakClient) -> AppLink:
     return link
 
 
-class AminachControlController(ProfileExecution[profile.AminachControlProfile], BedController):
+class AminachControlController(ProfileExecution[profile.AminachControlProfile], RichmatStop):
     """Own the startup and FIFO release for the selected receiver's live link."""
 
     profile = profile.SJRN
@@ -200,7 +202,9 @@ class AminachControlController(ProfileExecution[profile.AminachControlProfile], 
             )
             with bluetooth_errors_translated():
                 async with asyncio.timeout(_WRITE_TIMEOUT_S):
+                    self._frame_submitted(frame)
                     await link.client.write_gatt_char(link.tx, frame, response=response)
+                    self._frame_written(frame)
             if event is None:
                 note_write_not_counted()
             else:
@@ -309,6 +313,16 @@ class AminachControlController(ProfileExecution[profile.AminachControlProfile], 
     async def move_head_down(self) -> None:
         await self.hold_control(_DOWN, _PRESS_MS)
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        codes = (action.code for action in (*profile.MOVEMENT.values(), profile.FLAT))
+        return stop_keys(codes, sends_all_off=True)
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._current_link()
+        await self._send(link, codec.function(code, single=link.query_single), asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         if CONTROLLER_GESTURE_RELEASE.get():
             return

@@ -133,6 +133,8 @@ def test_no_cover_or_button_contradicts_the_picture(name: str) -> None:
             shown = _name(domain, entity)
             key = getattr(entity, "entity_description", None) or entity._spec
             rows.append((domain, key.key, shown))
+            if key.key == "stop":
+                continue  # It presses the key that ends a position.
             if domain == "button":
                 pressed = {"": first.get(f"button:{key.key}:press")}
             else:
@@ -177,6 +179,9 @@ def test_no_cover_or_button_contradicts_the_picture(name: str) -> None:
         ("enso2", "APRM", {0x21: "Release mode", 0x22: "Hold mode"}),
         ("lp2", "AERM", {0x91: "Lumbar memory", 0x92: "Save lumbar memory"}),
         ("homezone", "ALRM", {0x91: "Lumbar memory", 0x92: "Save lumbar memory"}),
+        # The code of the 10 minute timer is the only massage key without a level or a mode.
+        ("homezone", "DARM", {0x5F: "Massage off"}),
+        ("richmat_nisco", "ONRM", {0x5F: "Massage off"}),
         # Two keys with one code.
         ("avocadoecobase", "BERM", {0x47: "Massage off", 0x5F: "Massage timer 15 minutes"}),
         ("enso2", "BERM", {0x47: "Massage off", 0x5F: "Massage timer 15 minutes"}),
@@ -348,6 +353,13 @@ def test_the_estimated_position_of_a_right_head_is_not_the_feet() -> None:
     assert (number.unique_id, button.unique_id) == ("bed_feet_position_estimated", "bed_set_feet_reference")
     assert number.icon == "mdi:head"
     assert "max_angle" not in number.extra_state_attributes
+
+
+def test_a_remote_with_timer_keys_keeps_its_10_minutes() -> None:
+    # These draw both "10 min" and "All off" on a key that sends 5F.
+    for remote in ("BZRM", "M3RM", "MRRM", "R5RM", "U1RM", "U2RM", "W2RM"):
+        assert "Massage off" in DRAWN[remote, "5F"] and "Massage timer 20 minutes" in DRAWN[remote, "63"]
+        assert key_names(remote, drawn=True) is None
 
 
 def test_two_timer_choices_never_read_the_same() -> None:

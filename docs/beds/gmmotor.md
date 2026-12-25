@@ -144,7 +144,8 @@ accepts the button's `held_control` identifier and a bounded duration.
 | Foot Down | `6E 01 00 27 96` | Sustain |
 | Head and Foot Up | `6E 01 00 29 98` | Sustain |
 | Head and Foot Down | `6E 01 00 2A 99` | Sustain |
-| Release / Stop | `6E 01 00 6E DD` | Fresh, uncancelled cleanup |
+| Release | `6E 01 00 6E DD` | Fresh, uncancelled cleanup |
+| Stop | `6E 01 00 47 B6`, then the release | [How Stop ends a position](richmat.md#how-stop-ends-a-position) |
 
 These values describe 6BRM only. Other exact products can override opcodes,
 gestures, visibility or the material captured by a callback. Raw button labels

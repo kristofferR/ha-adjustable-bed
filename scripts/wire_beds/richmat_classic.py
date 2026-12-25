@@ -27,6 +27,7 @@ from typing import NamedTuple
 from scripts.wire_calls import Description, method, press, set_value
 
 from . import Notify, Recipe, Route, _richmat_page_apps
+from ._richmat_layouts import ALL_OFF
 
 BED_TYPES = ("richmat_classic_apps",)
 
@@ -188,6 +189,7 @@ class Classic:
         # out its 50 ms UP delay before observing the stale session.
         self.loss_deadline_ms = 57 if self.app == "sleepfunction" else 7
         self.active: tuple[int, int] | None = None
+        self.all_off: set[int] = set()
         self.features: set[str] = set()
         self.lamp = True
         self.rgb: tuple[int, int, int] | None = None
@@ -221,6 +223,7 @@ class Classic:
             self.initialized = self.subscribed = False
             self.features.clear()
             self.active = self.alarm_low = None
+            self.all_off.clear()
             self.had_disconnect = True
         elif action == "subscribe":
             if uuid != self.link.notify or self.subscribed:
@@ -255,13 +258,19 @@ class Classic:
             else:
                 self._frame(data, now_ms, notify)
         elif action == "before":
-            if (self.app, self.product) == ("lp2", "AQRM") and self.active is not None:
+            if self.all_off or (self.app, self.product) == ("lp2", "AQRM") and self.active is not None:
                 raise ValueError("LP2 AQRM gesture missing END")
         else:
             raise ValueError(f"unexpected Richmat operation {action}")
         return b""
 
     def _control(self, mode: int, key: int, now_ms: int, notify: Notify) -> None:
+        if key == ALL_OFF:
+            self.all_off.add(mode)  # Stop presses it for every base, then lets each go.
+            return
+        if key == 0x6E and mode in self.all_off:
+            self.all_off.remove(mode)
+            return
         if self.active is not None and self.active[0] != mode:
             raise ValueError("control or release changed mode")
         if self.app == "coastersleep" and self.product == "FWRM":

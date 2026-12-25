@@ -103,7 +103,11 @@ async def test_garvee_all_catalog_and_session_vectors(
             await controller.stop_all()
         else:
             await controller.press(detail, save=i in range(15, 26, 2), duration_ms=100)
-        assert written(controller) == ([wire, controls.split()[4]] if i < 4 else [wire])
+        stop = controls.split()[4]
+        if detail is None:
+            assert written(controller) == ["47" if stop == "6e" else "6e010047b6", stop]
+        else:
+            assert written(controller) == ([wire, stop] if i < 4 else [wire])
 
     # The live notify callback installs the V1 catalog and schedules seven queries.
     async def run_query(fn, **_kwargs):

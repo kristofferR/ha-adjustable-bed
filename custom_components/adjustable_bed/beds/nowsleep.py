@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
 
+from ..codec import richmat
 from ..codec.okin_cb37 import parse_save_reply
 from ..command_scheduler import current_command_context
 from ..const import CONF_PRODUCT_TYPE
@@ -22,12 +23,13 @@ from .cancellation import cancellable
 from .catalog_buttons import save_button
 from .entity_specs import ControllerButtonSpec, MotorControlSpec
 from .lifecycle import CapabilitySnapshotPolicy
-from .running_position import RunningPosition
+from .richmat_stop import RichmatStop, ends_position
 
 if TYPE_CHECKING:
     from bleak import BleakClient, BleakGATTCharacteristic
 
     from ..coordinator import AdjustableBedCoordinator
+    from ..profiles.richmat_stop import StopKeys
     from .builder import BuildContext
     from .lifecycle import ControllerSession
 
@@ -70,7 +72,7 @@ async def _save_memory(slot: int, controller: BedController) -> None:
     await controller.program_memory_confirmed(slot)
 
 
-class NowsleepController(RunningPosition):
+class NowsleepController(RichmatStop):
     """Drive one control box. The bed reports nothing but its answer to a save."""
 
     def __init__(
@@ -208,6 +210,16 @@ class NowsleepController(RunningPosition):
         if (context := current_command_context()) is not None:
             context.cleanup_stop_sent = True
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        return self._route.stop_keys if self._route is not None else None
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._live()
+        single = len(link.route.frames[app.STOP]) == 1
+        await self._send(link, richmat.function(code, single=single), asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         link = self._live()
         if (interrupt := link.route.interrupt) is None:

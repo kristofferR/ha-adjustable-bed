@@ -4,14 +4,15 @@ import re
 
 from ...alarm import WAKE_ACTIONS
 from ...profiles.dorsal import Control
-from ..catalog_buttons import Kind, classify
+from ..catalog_buttons import MUSIC_LOCK_CODE, SPEAKER_LOCK, Kind, classify
 from ..richmat import labels
 from ..richmat.labels import function_label
 
+BED_LOCK = "Controller lock on/off"
 _LABELS = {
     "BedLight": "Toggle under-bed light",
     "BedLightClose": "Under-bed light off",
-    "ControlBoxLock": "Controller lock on/off",
+    "ControlBoxLock": BED_LOCK,
     "FootUpAndHeadDown": "Head down and foot up",
     "HeadUpAndFootDown": "Head up and foot down",
     "HeadUpAndFootStop": "Raise head and stop foot",
@@ -53,10 +54,21 @@ def action_name(action: str) -> str:
     return action.removeprefix("deviceFunctionItem").removeprefix("deviceFunctionSofa")
 
 
+def speaker_lock(control: Control) -> bool:
+    """A lock key whose tap is the speaker's; only its long press locks the bed."""
+    return (
+        action_name(control.action) == "ControlBoxLock"
+        and control.short is not None
+        and control.short[1] == MUSIC_LOCK_CODE
+    )
+
+
 def label(control: Control) -> str:
     action = action_name(control.action)
     if control.key == "roomi_snore_trigger":
         return "Anti-snore trigger"
+    if speaker_lock(control):
+        return SPEAKER_LOCK
     return _LABELS.get(action) or function_label(control.action)
 
 

@@ -1538,8 +1538,10 @@ Release and Stop: `E5 FE 16 00 00 00 00 06`. Rename example (`BED`):
 `EF 02 42 45 44 00 00 00 00 00 00 00 00 00 00 00 00 43`.
 <!-- /generated -->
 
-Covers: Back and Legs on every screen, Back + Legs (2M), the third actuator with
-lumbar IDs (3M), Waist and Lumbar (4M); Memory A/B are held buttons and Stop sends
+Covers: Back and Legs on every screen, Back + Legs (2M), Head (3M), Lumbar height
+and Lumbar in/out (4M). The app's code calls the 3M head keys lumbar, but its
+picture shows them raising the pillow end. On 4M, the picture shows the waist keys
+sliding the lumbar support along the back. Memory A/B are held buttons and Stop sends
 the release. INNOVA has no memory programming, absolute massage level, massage off
 or anti-snore control.
 
@@ -1580,8 +1582,7 @@ most 14 characters as typed, then trimmed and non-empty.
 
 Its sibling app Bedsense Bases uses the
 [ORE comfort-bed profiles](#ore-comfort-bed-profiles). Hardware still needs to
-confirm the physical actuator behind each key (the 3M third motor uses lumbar IDs
-beside head artwork), how long Memory A/B must be held, massage level limits and
+confirm the physical actuator behind each key, how long Memory A/B must be held, massage level limits and
 timer cycling, and the lamp bit.
 
 ### Restonic BT Profiles
@@ -1684,7 +1685,13 @@ asks the screen you pick in the app, which sets the **motor count**:
 |------------|-------------|--------|
 | 2M | 2 | Back, Feet, Back and legs (one combined key) |
 | 3M | 3 | Back, Feet, Head |
-| 4M | 4 | Back, Feet, Waist, Lumbar |
+| 4M | 4 | Back, Feet, Lumbar height, Lumbar in/out |
+
+The apps call the 4M screen's extra keys Waist and Lumbar. Their pictures show
+Waist sliding the lumbar support along the back and Lumbar pushing it in and out,
+so the covers are named after that. ORE Ultramatic, Avanti Bases and Dynasty Bases
+highlight the pillow end for Waist instead, so there the covers keep the names
+**Waist** and **Lumbar**.
 
 - Detection: none. The apps scan for every Bluetooth device and let you choose one
   by address. They have no name, service or manufacturer rule, so **Auto never
@@ -1803,7 +1810,7 @@ The check sends no bed command and sets up no notification subscription.
 
 The [ORE comfort-bed command tables](#ore-comfort-bed-profiles) list the
 frames shared by SIALIY. The third motion control is combined back and legs
-for 2M, head for 3M, and waist for 4M. The 4M layout also has lumbar.
+for 2M, head for 3M, and lumbar height for 4M. The 4M layout also has lumbar in/out.
 All layouts include Flat, Zero Gravity and Memory A/B recall and save,
 massage levels, Start and Off, a 10, 20 or 30 minute massage timer, and
 under-bed light on/off with assumed state.
@@ -4893,7 +4900,7 @@ explicit choices (`P1_L0` to `P4_L6`) combine two independent dimensions.
 | L2 AdjustaMattress | Head + foot together, TV, lounge, anti-snore |
 | L3 AdjustaBedLumbar | Lumbar, head + foot together, TV, lounge, anti-snore, lighting |
 | L4 FoldingBed | TV, lounge, anti-snore |
-| L5 HilowBed | Neck tilt, TV, lounge, anti-snore, lighting |
+| L5 HilowBed | Bed height (the neck keys), TV, lounge, anti-snore, lighting |
 | L6 Lolobed | Lift head, lift foot, lift up/down, lighting |
 
 - Lift labels follow the app. They do not give a measured height or a new
@@ -6874,8 +6881,8 @@ the controls update on the existing Bluetooth connection.
 #### Controls
 
 Both routes move the back and feet. The 2-motor layout adds a combined
-control, the 3-motor layout adds the head, and the 4-motor layout adds waist
-and lumbar. Motor position feedback is unavailable.
+control, the 3-motor layout adds the head, and the 4-motor layout adds lumbar
+height and lumbar in/out. Motor position feedback is unavailable.
 
 P1 recalls and programs Flat, Zero Gravity, M1 and M2. A second press of the
 same recalled preset sends STOP, except after **Stop** or a save. P1 also provides separate head, foot and
@@ -7512,7 +7519,7 @@ Based on Aging in Place 1.1.0 (87) (`com.keeson.agingplace`).
 #### Setup
 
 Detection: none. Choose **Enso Remote**, select the bed address, then choose
-**2 motors: back and feet**, **3 motors: back, feet and lumbar** or **4 motors:
+**2 motors: back and feet**, **3 motors: back, feet and head** or **4 motors:
 back, feet, waist and lumbar**, as in the app. The layout is also available through
 Reconfigure. Advertisements do not identify a layout. Both characteristic roles
 must exist; services are enumerated without a fixed service UUID. The last
@@ -7527,10 +7534,10 @@ notification delivery need hardware testing.
 #### Controls
 
 Back and foot controls are present on all layouts. The 2-motor layout also has
-combined back/foot movement. The 3-motor layout adds the app's lumbar-labelled
-controls; its artwork depicts head motion, so the physical actuator needs
-confirmation. The 4-motor layout adds separately labelled waist and lumbar
-controls. No position or angle readout is supported.
+combined back/foot movement. The 3-motor layout adds **Head**: the app's code calls
+those keys lumbar, but its picture shows them raising the pillow end. The 4-motor
+layout adds **Lumbar height**, the app's waist keys, whose picture shows the lumbar
+support sliding along the back, and **Lumbar in/out**. No position or angle readout is supported.
 
 **Flat** and **Zero gravity** are single presses with release. Memory A/B use
 held commands, exposed as **Memory 1** and **Memory 2**; no save/program command
@@ -7650,7 +7657,7 @@ This keeps a delayed proxy acknowledgement from being mistaken for a release rep
 
 #### Controls
 
-Move the back, foot or lumbar section, go to **Flat** or **Zero gravity**, or
+Move the back, feet or head, go to **Flat** or **Zero gravity**, or
 recall **Memory 1** and **Memory 2**. Memory uses a held command. No separate
 memory save is available. Home Assistant does not display motor positions.
 

@@ -108,6 +108,10 @@ class GmmotorDeskController(GmmotorController):
             if sent:
                 await self.stop_all()
 
+    @property
+    def stop_keys(self) -> None:
+        return None
+
     async def stop_all(self) -> None:
         # The dedicated desk has no side picker, even when HA routes a second
         # physical desk through a logical Right child.

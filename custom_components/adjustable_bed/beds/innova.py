@@ -204,10 +204,13 @@ class InnovaController(KeesonController):
         if self._layout == 2:
             specs.append(spec("back_legs", "back_legs", "move_union_up", "move_union_down"))
         if self._layout == 4:
-            specs.append(spec("waist", "waist", "move_tilt_up", "move_tilt_down"))
+            specs.append(spec("waist", "lumbar_height", "move_tilt_up", "move_tilt_down"))
         if self._layout >= 3:
-            # 3M: the third actuator uses bedLumbar IDs (0x40/0x80); 4M: lumbar.
-            specs.append(spec("lumbar", "lumbar", "move_lumbar_up", "move_lumbar_down"))
+            # The keys are bedLumbar in the code, but the 3-motor screen shows
+            # them raising the pillow end. On the 4-motor one they push the
+            # lumbar support in and out, and the waist keys slide it.
+            name = "head" if self._layout == 3 else "lumbar_in_out"
+            specs.append(spec("lumbar", name, "move_lumbar_up", "move_lumbar_down"))
         return tuple(specs)
 
     @property

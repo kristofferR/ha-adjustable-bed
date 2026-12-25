@@ -25,6 +25,7 @@ def controller(app="avocadoecobase", layout="GXRM", wire="FRAMED"):
     coord = MagicMock()
     coord.address = "AA:BB:CC:DD:EE:66"
     coord.cancel_command = asyncio.Event()
+    coord.position_started_at = None
     coord.entry.data = {"protocol_variant": app, "product_type": layout, "motor_pulse_count": 1}
     coord.client.is_connected = True
     coord.client.write_gatt_char = AsyncMock()

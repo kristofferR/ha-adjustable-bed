@@ -5,12 +5,16 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 from functools import partial
+from itertools import chain
 from typing import TYPE_CHECKING, cast
 
+from ...codec import richmat as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...errors import invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles import gmmotors_302 as app
+from ...profiles.gmcontrol import one_byte_stop_keys
+from ...profiles.richmat_stop import OWN_ONE_BYTE_CODES, StopKeys, stop_keys
 from ..base import BedController
 from ..catalog_buttons import catalog_button, unique_buttons
 from ..entity_specs import (
@@ -19,6 +23,7 @@ from ..entity_specs import (
     ControllerMotorHoldSpec,
     MotorControlSpec,
 )
+from ..richmat_stop import ends_position
 from .receiver import Link, Receiver, wait_for_cancel
 from .timeline import Timeline
 
@@ -140,6 +145,28 @@ class GmBedController(Receiver):
             context.cleanup_stop_sent = True
             context.cleanup_stop_session = (self._coordinator.connection_generation, link.client)
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        if self.raw and self.layout in OWN_ONE_BYTE_CODES:
+            return one_byte_stop_keys(self.layout)
+        tokens = (
+            (key.recall,) if key.mode == "memory" else key.tokens for key in self.keys.values()
+        )
+        frames = (
+            app.frame(token, raw=self.raw is True)
+            for token in (chain(*tokens) if self.keys else app.PLAYBACK.values())
+        )
+        codes = (frame[0] if self.raw else frame[3] for frame in frames if frame)
+        return stop_keys(codes, sends_all_off=False, remote=self.layout)
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self.live()
+        if any(key.mode == "prefix" for key in self.keys.values()):
+            await self.send(link, app.frame("m", raw=True), asyncio.Event(), track=False)
+        frame = codec.encode("nordic", code) if link.raw else codec.command(code, 0)
+        await self.send(link, frame, asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         link = self.live()
         self._armed_until = 0

@@ -21,12 +21,18 @@ from custom_components.adjustable_bed.command_scheduler import (
 )
 from custom_components.adjustable_bed.profiles.sleepfunction import EXCLUDED_LAYOUTS, PICKER_LAYOUTS
 from tests.error_helpers import raises_key
+from tests.richmat_key_tables import all_off
 from tests.test_richmat_classic import packets
 from tests.test_richmat_resource_apps import clock as clock
 
 
+def stopped(*releases):
+    """What a pressed Stop sends: all-off on every target, then each one's release."""
+    return [*map(all_off, releases), *releases]
+
+
 def controller(layout="6BRM", wire="FRAMED"):
-    coordinator = MagicMock()
+    coordinator = MagicMock(position_started_at=None)
     coordinator.address = "AA:BB:CC:DD:EE:71"
     coordinator.cancel_command = asyncio.Event()
     coordinator.entry.data = {
@@ -157,7 +163,7 @@ async def test_replacement_owner_cannot_receive_old_cleanup(clock):
 async def test_global_stop_releases_every_exposed_target(clock, wire, expected):
     ctrl, target = controller("DHRM", wire)
     await ctrl.move_back_stop()
-    assert packets(target) == expected
+    assert packets(target) == stopped(*expected)
 
 
 async def test_cancelled_global_stop_finishes_all_targets(clock):
@@ -174,7 +180,7 @@ async def test_cancelled_global_stop_finishes_all_targets(clock):
     operation.cancel()
     with pytest.raises(asyncio.CancelledError):
         await operation
-    assert packets(target) == ["6e01006edd", "6e01016ede"]
+    assert packets(target) == stopped("6e01006edd", "6e01016ede")
 
 
 async def test_manual_stop_frames_are_delivered_command_frames(clock):
@@ -215,8 +221,9 @@ async def test_native_scheduler_stop_drains_release_once(clock):
 
     await scheduler.admit_stop(stop)
     await asyncio.gather(running, return_exceptions=True)
+    # The coordinator's lock, which is not here, puts the movement's own release first.
     assert packets(target)[-1] == "6e01006edd"
-    assert all(v == "6e01006edd" for v in packets(target)[1:])
+    assert sorted(packets(target)[1:]) == sorted(["6e01006edd", *stopped("6e01006edd")])
     await scheduler.async_shutdown()
 
 
@@ -518,10 +525,10 @@ async def test_led_discovery_retains_scoped_and_long_light_gestures(
 async def test_stop_attempts_remaining_modes_after_a_write_failure(clock):
     ctrl, target = controller("DHRM")
     error = OSError("first END failed")
-    target.client.write_gatt_char.side_effect = [error, None]
+    target.client.write_gatt_char.side_effect = [None, None, error, None]
     with pytest.raises(OSError, match="first END failed"):
         await ctrl.stop_all()
-    assert packets(target) == ["6e01006edd", "6e01016ede"]
+    assert packets(target) == stopped("6e01006edd", "6e01016ede")
 
 
 async def test_cancellation_inside_end_write_does_not_repeat_end(clock):
@@ -720,7 +727,7 @@ async def test_last_stop_mode_lost_during_delay_records_partial_delivery(clock, 
     original_sleep = asyncio.sleep
 
     async def sleep(seconds):
-        if packets(target):
+        if "6e01006edd" in packets(target):
             target.controller = MagicMock()
         await original_sleep(0)
 
@@ -734,7 +741,7 @@ async def test_last_stop_mode_lost_during_delay_records_partial_delivery(clock, 
             await ctrl.stop_all()
 
     await scheduler.admit_stop(stop)
-    assert packets(target) == ["6e01006edd"]
+    assert packets(target) == stopped("6e01006edd", "6e01016ede")[:-1]
     assert shown == [Delivery.PARTIAL]
     await scheduler.async_shutdown()
 

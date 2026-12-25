@@ -50,6 +50,8 @@ async def bed(layout="E3RM", route=0, *, name=None):
         bed_type="enso2",
         client=client,
         cancel_command=asyncio.Event(),
+        position_started_at=None,
+        position_sides={},
         record_command_trace=Mock(),
         save_app_state=Mock(),
         handle_controller_state_updates=lambda *updates: state.update(

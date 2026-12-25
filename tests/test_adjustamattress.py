@@ -835,3 +835,12 @@ def test_alarm_action_select_names_the_apps_three_choices():
         ("19", "Memory B"),
         ("9", "Massage"),
     ]
+
+
+def test_the_hilow_beds_neck_keys_are_its_height() -> None:
+    """The app draws them as the level bed going up; on the head tilt bed they tilt the head."""
+    names = {
+        layout: {spec.key: spec.translation_key for spec in make_controller("P1", layout).motor_control_specs}
+        for layout in (0, 5)
+    }
+    assert names[0]["neck"] == "neck" and names[5]["neck"] == "bed_height"

@@ -169,7 +169,8 @@ mode is selected. On Bailey BGRN this corresponds to Right. Each supported legac
 motor, preset, memory, massage or button command captures the selected mode and
 receiver session when it starts. Repeats and END use that mode on the same
 session. If the session drops before END, it is skipped. **Stop** sends END in
-the selected mode.
+the selected mode. While a position may run, it taps a motor key first, see
+[How Stop ends a position](richmat.md#how-stop-ends-a-position).
 
 This select is available only on the listed models of a standalone entry.
 CALL motor-mode writes, light color and duration, diagnostics and mattress

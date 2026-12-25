@@ -101,7 +101,8 @@ async def test_stop_preempts_the_lease_without_resuming_motion(scenario: str) ->
     (held,) = {write.data.hex() for write in wire.held}
     after = [write.data.hex() for write in wire.after]
     assert held not in after
-    assert after and set(after) == {stop}
+    # Explicit Stop also presses the all-off key of an app that has one.
+    assert after[-1] == stop and set(after) - {stop} <= {"6e010047b6"}
 
 
 @pytest.mark.parametrize("scenario", ["richmat:wilinke", "richmat_revive:model_vorm"])

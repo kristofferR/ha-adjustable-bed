@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from scripts.wire_calls import method
 
 from . import Notify, Recipe, Route
+from ._richmat_layouts import ALL_OFF
 
 _NORDIC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 _WRITERS = {
@@ -237,7 +238,7 @@ class Dorsal:
             if not self.s655:
                 self._motion(key, now_ms, notify)
             self.held = key
-        elif key in self.panel.release:
+        elif key in self.panel.release or key == ALL_OFF:
             self.held = key
         elif key not in self.panel.single:
             raise ValueError("unknown Dorsal project control")

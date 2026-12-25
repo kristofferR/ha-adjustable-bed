@@ -34,6 +34,7 @@ from ...execution import ExecutionCapabilities
 from ...labels import display_label
 from ...profiles import aeroflex_bed as app
 from ...profiles.aeroflex_bed_catalog import ALARM_TAGS, layout_for
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import (
     LIGHT_TIMER_OPTION,
     MASSAGE_TIMER_MINUTES,
@@ -51,6 +52,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat_classic.protocol import ALARM_QUERY, AROMA_QUERY, INITIALIZE, LAMP_QUERY, aroma
+from ..richmat_stop import RichmatStop, ends_position
 from .labels import drawn_label, resource_label
 
 if TYPE_CHECKING:
@@ -152,7 +154,7 @@ async def _preset_button(controller: BedController, *, key: str, save: bool = Fa
     await controller._preset(key, save=save)
 
 
-class AeroflexBedController(BedController):
+class AeroflexBedController(RichmatStop):
     """One confirmed layout and a writer captured for each admitted operation."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
@@ -365,7 +367,7 @@ class AeroflexBedController(BedController):
             write_operation=partial(self._settle_write, receiver),
             settle_write=True,
             track_command_write=not cleanup,
-            on_submit=on_submit,
+            on_submit=self._submits(frame, on_submit),
             on_write=on_write,
         )
 
@@ -476,6 +478,27 @@ class AeroflexBedController(BedController):
             if submitted:
                 await self._release(receiver, next_tick + app.RELEASE_MS / 1000)
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        presets = (*self.layout.presets.values(), *self.layout.memory)
+        codes = (
+            *self.layout.movement.values(),
+            *(preset.recall for preset in presets if preset is not None),
+        )
+        return stop_keys(
+            {
+                code.framed: code.raw if self._raw and code.raw is not None else code.framed
+                for code in codes
+            },
+            # The app's spoken "stop" is 47, whichever remote is open.
+            sends_all_off=True, remote=self._layout_name, one_byte=self._raw,
+        )
+
+    async def _write_stop_key(self, code: int) -> None:
+        receiver = self._current(self._receiver, release=True)
+        await self._send(receiver, receiver.frame(app.Code(code)), cleanup=True, release=True)
+
+    @ends_position
     async def stop_all(self) -> None:
         context = current_command_context()
         if CONTROLLER_GESTURE_RELEASE.get() or (

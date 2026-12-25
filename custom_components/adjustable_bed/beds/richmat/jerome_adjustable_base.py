@@ -41,6 +41,7 @@ from ..entity_specs import (
 )
 from ..richmat_app import protocol
 from ..richmat_app.receive import EXACT, FrameBuffer, Value
+from ..richmat_stop import RichmatStop, ends_position
 from .jerome_alarm import RepeatAlarm
 from .jerome_diagnostics import decode_report
 from .transport import AppLink, select_app_link
@@ -92,7 +93,7 @@ class PreparedRepeatAlarm:
     record: RepeatAlarm | None
 
 
-class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedController):
+class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatStop):
     """One explicitly selected product and one physical BLE session."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, product: str) -> None:
@@ -214,7 +215,9 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
 
             async def write() -> None:
                 # Cancellation can arrive while the backend still owns the write.
+                self._frame_submitted(frame)
                 await link.client.write_gatt_char(link.tx, frame, response=response)
+                self._frame_written(frame)
                 if cancel is None:
                     note_write_not_counted()
                 else:
@@ -454,6 +457,12 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
             after_write=acknowledge,
         )
 
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._current_link()
+        frame = codec.function(code, self._wire_side(link), single=link.query_single)
+        await self._send(link, frame, None)
+
+    @ends_position
     async def stop_all(self) -> None:
         link = self._current_link()
         context = current_command_context()

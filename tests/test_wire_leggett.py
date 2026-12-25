@@ -8,6 +8,7 @@ import pytest
 
 from scripts import wire_beds, wire_contract, wire_inputs, wire_snapshot, wire_store
 from scripts.wire_beds.leggett import build
+from tests.richmat_key_tables import all_off
 
 TX = "45e25101-3171-4cfc-ae89-1d83cf8d8071"
 ACK = "45e25102-3171-4cfc-ae89-1d83cf8d8071"
@@ -356,8 +357,15 @@ def test_6brm_tokens_and_mlrm_framed_releases(cases: dict[str, Trace]) -> None:
         )
     down = bytes.fromhex("6e01002594")
     mlrm.writes("lease:expire", WRITER, *_burst(down, 18, 117), (2000, NEUTRAL))
-    # The lease helper calls stop_all after the movement's own cleanup.
-    mlrm.writes("lease:stop", WRITER, *_burst(down, 12, 117), (1375, NEUTRAL), (1382, NEUTRAL))
+    # The movement's own release, then the pressed Stop: all-off and its release.
+    mlrm.writes(
+        "lease:stop",
+        WRITER,
+        *_burst(down, 12, 117),
+        (1375, NEUTRAL),
+        (1382, bytes.fromhex(all_off(NEUTRAL.hex()))),
+        (1539, NEUTRAL),
+    )
 
 
 def test_control_wilinke_plain_and_enhanced_keys(cases: dict[str, Trace]) -> None:

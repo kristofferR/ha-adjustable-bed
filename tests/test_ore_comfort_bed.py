@@ -20,6 +20,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.keeson.controller import KeesonController
 from custom_components.adjustable_bed.beds.ore_comfort_bed import (
+    ORE_COMFORT_BED_APPS,
     STATE_LEVEL,
     STATE_TIMER,
     OreComfortBedController,
@@ -240,7 +241,10 @@ async def test_motor_count_selects_the_app_screen(
     controller = await _controller(hass, mock_bleak_client, variant, motor_count)
     specs = controller.motor_control_specs
     assert [s.key for s in specs] == keys
-    assert [s.translation_key for s in specs] == keys
+    # Most apps draw Waist as the lumbar support sliding along the back.
+    support = {"waist": "lumbar_height", "lumbar": "lumbar_in_out"}
+    names = support if ORE_COMFORT_BED_APPS[variant].waist_slides_lumbar else {}
+    assert [s.translation_key for s in specs] == [names.get(key, key) for key in keys]
     # One global key and zero release: every STOP preempts every axis.
     assert {s.scheduler_resource for s in specs} == {"*"}
     assert controller.has_lumbar_support is (motor_count == 4)

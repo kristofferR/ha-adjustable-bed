@@ -13,6 +13,7 @@ from ...errors import BedNotConnectedError, invalid
 from ...profiles.gmcontrol import (
     CHARACTERISTIC_INDEX,
     PERIOD_MS,
+    PREFIX_MODE,
     RELEASE,
     SCREENS,
     SERVICE_INDEX,
@@ -21,6 +22,7 @@ from ...profiles.gmcontrol import (
     Screen,
     batch,
 )
+from ...profiles.richmat_stop import StopKeys
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController, require_controller
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
@@ -30,6 +32,7 @@ from ..entity_specs import (
     ControllerMotorHoldSpec,
     MotorControlSpec,
 )
+from ..richmat_stop import ends_position
 from .controller import Link, SingleByteController, _pause
 from .protocol import LocalState
 
@@ -306,6 +309,15 @@ class GMControlController(SingleByteController[Screen]):
             # _send drains an in-flight write before propagating cancellation.
             link.epochs["worker"] = monotonic() + PERIOD_MS / 1000
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        return self.profile.stop_keys
+
+    @property
+    def _stop_key_wakes(self) -> bool:
+        return any(c.move and c.mode == PREFIX_MODE for c in self.profile.controls.values())
+
+    @ends_position
     async def stop_all(self) -> None:
         link = self._live()
         if stop := self.profile.controls.get("stop"):

@@ -23,6 +23,7 @@ from ...command_scheduler import note_release_failed
 from ...const import RICHMAT_PROTOCOL_SINGLE, RICHMAT_PROTOCOL_WILINKE, RichmatFeatures
 from ...controller_state import StateKey
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import (
     LIGHT_TIMER_OPTION,
     MASSAGE_TIMER_MINUTES,
@@ -301,6 +302,25 @@ class RmcontrolController(RichmatController):
 
     def _build_stop_command(self) -> bytes:
         return self._build_command(codec.STOP)
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        nordic = self._nordic
+        return stop_keys(
+            {
+                action.short_opcode: action.nordic_short_opcode if nordic else action.short_opcode
+                for action in self.product_profile.actions
+            },
+            sends_all_off=self._app_sends_all_off, remote=self.product_profile.code, one_byte=nordic,
+        )
+
+    @property
+    def _stopped_side(self) -> int | None:
+        return None if self._nordic else self._side_value
+
+    @property
+    def _app_sends_all_off(self) -> bool:
+        return True
 
     async def write_command(
         self,
