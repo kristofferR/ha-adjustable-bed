@@ -38,6 +38,7 @@ from ..entity_specs import (
     MotorControlSpec,
     PositionNumberSpec,
 )
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -87,7 +88,7 @@ async def select_color(controller: BedController, option: str) -> None:
     await controller.set_color(option)
 
 
-class IntellibedController(ProfileExecution[Profile], BedController):
+class IntellibedController(ProfileExecution[Profile], RunningPosition):
     """One explicitly selected receiver and its subscribed link."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, variant: str) -> None:
@@ -95,6 +96,12 @@ class IntellibedController(ProfileExecution[Profile], BedController):
         if variant not in PROFILES:
             raise ValueError("Choose the Intellibed OLD or HHC remote explicitly")
         self.profile = PROFILES[variant]
+        self.position_frames = frozenset(
+            self.profile.encode(preset) for preset in self.profile.presets.values()
+        )
+        self.motor_frames = frozenset(
+            self.profile.encode(move) for move in self.profile.movements.values()
+        )
         self._link: Link | None = None
         self._subscription: object | None = None
         self._report: bytes | None = None
@@ -142,10 +149,6 @@ class IntellibedController(ProfileExecution[Profile], BedController):
     @property
     def supports_preset_lounge(self) -> bool:
         return True
-
-    @property
-    def supports_stop_all(self) -> bool:
-        return False
 
     @property
     def auto_stops_on_idle(self) -> bool:
@@ -650,7 +653,16 @@ class IntellibedController(ProfileExecution[Profile], BedController):
         )
 
     async def stop_all(self) -> None:
-        raise invalid("option_unavailable")
+        if not self._position_may_run:
+            return
+        link, token = self._subscribed_link()
+        frame = self.profile.encode(self.profile.movements["back_up"])
+        await self._press_then_stop(
+            partial(self._write_on_link, frame, asyncio.Event(), link, token),
+            None,
+            repeat=True,
+            interval_s=MOVE_INTERVAL_MS / 1000,
+        )
 
     async def _end_hold(self) -> None:
         """The coordinator cancels held refresh without a wire STOP."""

@@ -107,7 +107,7 @@ async def test_every_exposed_control_is_one_frozen_write_on_exact_destination(ro
             assert call.args[1] in literals
             assert call.kwargs["response"] is True
     assert bed.execution.hold == "stream"
-    assert bed.supports_motor_control and not bed.supports_stop_all
+    assert bed.supports_motor_control and bed.supports_stop_all
     assert bed.supports_preset_flat and not bed.supports_memory_presets
     assert [spec.key for spec in bed.motor_control_specs] == ["back", "legs"]
     assert all(
@@ -356,8 +356,7 @@ async def test_cancel_during_source_delay_sends_no_action_or_invented_release():
     with pytest.raises(asyncio.CancelledError):
         await task
     assert not client.write_gatt_char.called
-    with pytest.raises(HomeAssistantError):
-        await bed.stop_all()
+    await bed.stop_all()
     assert not client.write_gatt_char.called
 
 
@@ -459,7 +458,7 @@ async def test_native_setup_button_service_and_motion(
     entities = er.async_entries_for_config_entry(registry, entry.entry_id)
     covers = [e.entity_id for e in entities if e.domain == "cover"]
     assert len(covers) == 2
-    assert not any(e.unique_id.endswith("_stop") for e in entities)
+    assert any(e.unique_id == f"{address}_stop" for e in entities)
     spec = runtime.controller.controller_button_specs[0]
     eid = registry.async_get_entity_id("button", const.DOMAIN, f"{address}_{spec.key}")
     assert eid is not None

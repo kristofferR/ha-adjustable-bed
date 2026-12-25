@@ -2275,7 +2275,8 @@ generated below.
 #### Timing
 
 Held movement sends a frame immediately and then every 100 ms. Releasing the
-control ends the refresh. Presets send once. The color sequence powers
+control ends the refresh. After a one-shot preset, **Stop all** writes Back up
+twice at a 100 ms interval and ends the refresh. The color sequence powers
 on the light at 300 ms and sends three components at 400, 500 and 600 ms from
 the start of the command. Home Assistant serializes the sequence and binds all
 four writes to the same subscription.

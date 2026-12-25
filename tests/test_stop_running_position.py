@@ -466,6 +466,24 @@ async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
         assert await made.sent(stop) == ordinary
 
 
+@pytest.mark.parametrize(("scenario", "frame"), [
+    ("intellibed", "e5fe160100000005"),
+    ("intellibed:hhc", "24230002000002410d"),
+])
+async def test_intellibed_stops_presets_by_ending_the_motor_refresh(
+    scenario: str, frame: str,
+) -> None:
+    async with bed(scenario, model=True) as made:
+        assert made.controller.supports_stop_all
+        assert not await made.sent(stop)
+        await made.sent(flat)
+        assert await made.sent(stop) == [bytes.fromhex(frame)] * 2
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.1)
+        await made.sent(head_up)
+        assert not await made.sent(stop)
+
+
 @pytest.mark.parametrize("scenario", ["smart_comfort_synargy", "smart_comfort_synergy"])
 async def test_smart_comfort_taps_only_after_memory_on_the_selected_seat(scenario: str) -> None:
     ordinary = smart_comfort.command("stop")

@@ -8877,7 +8877,8 @@ for its lighting and massage timer controls.
 #### Timing
 
 Held movement sends a frame immediately and then every 100 ms. Releasing
-the control ends the refresh. Presets send once and have no release frame.
+the control ends the refresh. Presets send once. After a one-shot preset,
+**Stop all** writes Back up twice at a 100 ms interval and ends the refresh.
 Hardware behavior after refresh ends remains unverified.
 
 #### Notifications
