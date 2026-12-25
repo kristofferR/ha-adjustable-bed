@@ -78,6 +78,7 @@ MOTOR_ACTIONS: Final = tuple(
     for axis in ("head_tilt", "head", "foot", "lumbar", "elevate")
     for direction in ("up", "down")
 )
+POSITION_ACTIONS: Final = ("leisure", "zero_g", "anti_snore", "flat", "reading", "memory")
 VOICE_ACTIONS: Final = (
     *MOTOR_ACTIONS,
     "stop",

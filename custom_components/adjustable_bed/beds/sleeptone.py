@@ -49,6 +49,7 @@ class SleeptoneController(ProfileExecution[OkinNFrameProfile], OkinUartControlle
     refresh_ms = release_ms = app.TICK_MS
     require_subscription_for_writes = True
     release_unwritten_hold = True
+    tap_hold_s = 0  # The app's STOP follows its key by 200 ms anyway.
     release_from_hold_end = True
     respect_lease_deadline = True
     pace_from_submission = True
@@ -62,14 +63,18 @@ class SleeptoneController(ProfileExecution[OkinNFrameProfile], OkinUartControlle
         self.profile = app.PROFILES[route]
         self._write_with_response = True
         self.stop_frame = app.control(route, "stop")
+        # The app itself sends Back up and then STOP when it hears "stop".
+        self.tap_frame = app.control(route, "back_up")
+        self.position_frames = frozenset(app.control(route, key) for key in app.PRESETS)
+        self.motor_frames = frozenset(
+            app.control(route, f"{axis}_{direction}")
+            for axis in self.profile.axes
+            for direction in ("up", "down")
+        )
 
     @property
     def control_characteristic_uuid(self) -> str:
         return app.TRANSPORTS[self.route].write
-
-    @property
-    def reconnect_for_explicit_stop(self) -> bool:
-        return False
 
     def _gatt_roles(
         self, client: BleakClient

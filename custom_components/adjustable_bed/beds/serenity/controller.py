@@ -37,6 +37,7 @@ from ...profiles.okin_nframe import (
     TRANQUIL_ACTIONS,
     ZSERIES_Z230_ACTIONS,
     ZSERIES_Z280_ACTIONS,
+    CstMotorCommands,
     OkinNFrameProfile,
 )
 from ..base import BedController
@@ -609,6 +610,11 @@ class OkinBeddingAppController(OkinCstController):
     async def _release_after_press(self, write: _BeddingWriter) -> None:
         await self._send_stop_sequence(write)
 
+    async def _tap_head_up(self) -> None:
+        await self._press_writer()(
+            codec.frame96(CstMotorCommands.HEAD_UP), cancel_event=asyncio.Event()
+        )
+
     async def _send_stop_sequence(self, write: _BeddingWriter | None = None) -> None:
         if write is None:
             write = self._press_writer()
@@ -749,14 +755,17 @@ class SessionBeddingAppController(OkinBeddingAppController):
 
     async def _move_motor(self, motor: str, command_value: int | None) -> None:
         if command_value is None:
-            await self._send_explicit_stop_sequence()
+            await self.stop_all()
             return
         action = next(key for key, fields in self._app.actions.items() if fields == (command_value, 0))
         pulses, interval = self.motor_pulse_settings()
         await self.hold_control(action, self.leased_hold_ms(min(max(pulses * interval, interval), 60_000)))
 
     async def stop_all(self) -> None:
-        await self._send_explicit_stop_sequence()
+        if self._position_may_run:
+            await self._stop_running_position()
+        else:
+            await self._send_explicit_stop_sequence()
 
     async def _release_after_press(self, write: _BeddingWriter) -> None:
         await super()._release_after_press(write)

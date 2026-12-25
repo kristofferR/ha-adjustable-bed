@@ -185,6 +185,11 @@ class Okin5ASessionController(Okin7ByteController):
             if not session_frame:
                 self._require_command_route(link)
 
+        def submitted() -> None:
+            if on_submit is not None:
+                on_submit()
+            self._frame_submitted(frame)
+
         def submit() -> None:
             admit()
             if getattr(link.client, "_backend", None) is not write_backend:
@@ -207,7 +212,7 @@ class Okin5ASessionController(Okin7ByteController):
                     outbound,
                     response=response,
                     admit=admit,
-                    on_submit=on_submit,
+                    on_submit=submitted,
                 )
             except BedNotConnectedError:
                 if session_frame and caller_is_cancelling():
@@ -225,7 +230,7 @@ class Okin5ASessionController(Okin7ByteController):
                 await write_proxy_response(
                     link.client, proxy, disconnect_lock, link.write, outbound,
                     asyncio.get_running_loop().time() + _WRITE_TIMEOUT,
-                    admit=admit, on_submit=on_submit, owner=None, release=True,
+                    admit=admit, on_submit=submitted, owner=None, release=True,
                 )
                 return
 
@@ -289,8 +294,7 @@ class Okin5ASessionController(Okin7ByteController):
                 raise BedNotConnectedError()
             replied = True
             try:
-                if on_submit is not None:
-                    on_submit()
+                submitted()
                 replied = False
                 try:
                     await link.client.write_gatt_char(link.write, outbound, response=True)

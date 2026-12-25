@@ -169,7 +169,8 @@ async def test_stop_is_sent_after_every_limit_command(hass, wired):
         for action in limits:
             await buttons[coordinator.entity_unique_id(f"{TRANSFORMER}_{action}")].async_press()
             await buttons[coordinator.entity_unique_id("stop")].async_press()
-        expected = [step for action in limits for step in (action, "stop")]
+        # The section may still travel, so Stop taps a motor key before the app's STOP.
+        expected = [step for action in limits for step in (action, "head_up", "stop")]
         assert len(limits) == 6
         assert written(client) == [FRAMES[action] for action in ("activate", *expected)]
     finally:

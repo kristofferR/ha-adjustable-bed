@@ -341,7 +341,8 @@ class IfitController(Okin7ByteController):
             # The card's UP/CANCEL only ends refresh. Explicit Stop is separate.
             self._epoch += 1
             return
-        await self._send_stop()
+        self._epoch += 1
+        await super().stop_all()
 
     async def _send_stop(self) -> None:
         self._epoch += 1
@@ -451,6 +452,7 @@ class IfitController(Okin7ByteController):
         def record_save() -> None:
             nonlocal saved
             saved = True
+            self._position_ended()  # Both keys were held until the bed saved.
 
         try:
             await self._frame(

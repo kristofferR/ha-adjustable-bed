@@ -289,9 +289,21 @@ sends is in its own guide.
   cancel event so a pending stop request cannot suppress it.
 - Presets and memory recall repeat their key, then send STOP; ELEVATE flat sends
   no STOP. Repeat counts are in the [timing table](#choosing-a-profile).
-- The CB35 also releases presets with its STOP burst, and taps a motor key before
-  STOP while a preset may still be moving; see
-  [its Timing](#sealy-posturematic-cb35).
+- STOP only lets a key go, so a position the box runs by itself runs on. A pressed
+  Stop, also a single cover's, ends it as
+  [Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes:
+
+| Bed | A pressed Stop sends | Read in |
+|---|---|---|
+| [AdjustableM5X5](starcode-m5x5.md), [Adjustable Comfort M1X12](starcode-m1x12.md) | STOP, then the interrupt `5A 01 03 10 30 1F A5` | `CB25BaseBleDevice.interruptMotor`, which the app sends before a light, massage or lift action |
+| [Sleepy's BOX25 Star](sleepys.md) | The same two frames | `ControlCommand.voiceStop`, the spoken "stop" |
+| DewertOkin ELEVATE lift | STOP, then its own interrupt `5A 01 03 10 30 4F A5` | `StarElevateBleDevice.interruptMotor`, which the apps send before another part of the group moves |
+| Sealy Posturematic app | STOP twice, then the interrupt twice | The app's one-touch STOP, its spoken "stop" |
+| [AdjustableM5X4](okin-nframe.md#adjustablem5x4) on a star box | Head up, then STOP, while a preset may run | The app has no interrupt: its `voiceStop` is STOP |
+| Rize Contempo III, Jerome C3, Rize Clarity II, M-Firm 900, iFit, iFit Transformer, Power Bob Ultra, Rize Aviada | The same | The apps have no STOP key for the motors, and their spoken "stop" is the ordinary STOP |
+| [SleepSpa](sleepstar.md), [Beyond Sleep](beyond-sleep.md) | The same | The apps have neither a STOP key nor an interrupt |
+| Nectar, Mattress Firm | The same | No app report; the keys and the box are those of the Sealy Posturematic |
+| Sealy Posturematic (CB35) | Head up, then STOP, while a preset may run | Proven on a bed; see [its Timing](#sealy-posturematic-cb35) |
 
 ### Vectors
 
@@ -749,7 +761,9 @@ Native preset taps, MAX, explicit STOP and discrete light on/off use the direct
 voice forwarding route: first write after 250 ms, three writes 250 ms apart.
 Home Assistant sends the first STOP at once.
 Light toggle uses one write after 250 ms. Speech recognition is not required.
-The STOP action is distinct from releasing a held screen control.
+The STOP action is distinct from releasing a held screen control. While a preset or
+a MAX movement may run, it taps Head up first; see
+[STOP and release behavior](#stop-and-release-behavior).
 
 #### Memory
 

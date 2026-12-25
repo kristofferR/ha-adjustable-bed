@@ -185,6 +185,8 @@ class SleepStar:
             _clock(inner[2:], _STAR_YEAR)
         elif len(inner) == 13 and inner[:2] in (b"\x15\x0b", b"\x16\x0b"):
             self._set_alarm(inner[0] - 0x15, inner[2:])
+        elif inner == bytes.fromhex("f003070000"):
+            pass  # Ends a running position. These recalls arrive at once.
         elif len(inner) == 5 and inner.startswith(b"\xf0\x03"):
             zone, target, tail = inner[2:]
             if zone >= 5 or target > 100 or tail:

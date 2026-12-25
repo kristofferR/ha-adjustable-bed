@@ -318,8 +318,10 @@ async def test_held_entity_metadata_reaches_real_bounded_service_and_controller(
     await held_service
 
     assert writes[0] == normal_packet(expected_key, "star")
-    assert writes[-1] == normal_packet(0x0310300F, "star")
-    assert all(packet == normal_packet(0x0310300F, "star") for packet in writes[1:])
+    # The hold's own release, then the pressed Stop: a release and the interrupt.
+    assert writes[1:] == [
+        normal_packet(key, "star") for key in (0x0310300F, 0x0310300F, 0x0310301F)
+    ]
     assert controller._coordinator is coordinator
 
 
@@ -684,7 +686,7 @@ async def _invoke_row(controller: Any, row: dict[str, Any]) -> bool:
         await controller.hold_control(_MASSAGE_CONTROLS[action], 300)
         return True
     if action == "STOP":
-        await controller.stop_all()
+        await controller._send_stop()
     elif action == "interrupt movement":
         await controller.interrupt()
     elif action == "flat":
@@ -775,7 +777,8 @@ def _expected_sequence(row: dict[str, Any], dialect: str, profile: str) -> list[
         if action == "elevation interrupt":
             return [normal_packet(0x0310304F, "star")]
         if action == "elevation STOP":
-            return [stop]
+            # Stop only lets a key go; a pressed Stop also interrupts a running Flat.
+            return [stop, normal_packet(0x0310304F, "star")]
         return [okin_5a.WAKE]
 
     stop = normal_packet(0x0310300F, "star") if dialect == "star" else normal_packet(0, "legacy")

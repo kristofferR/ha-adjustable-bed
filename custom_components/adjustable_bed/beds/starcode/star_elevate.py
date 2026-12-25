@@ -28,6 +28,7 @@ from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
 from ..entity_specs import MotorControlSpec
 from ..family_actions import StarcodeGroupMember
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -55,10 +56,21 @@ class StarElevateCommands:
     INTERRUPT = ELEVATE.frame("interrupt")
 
 
-class StarElevateController(ProfileExecution[Okin5AProfile], BedController, StarcodeGroupMember):
+class StarElevateController(ProfileExecution[Okin5AProfile], RunningPosition, StarcodeGroupMember):
     """Controller for the separate ``ELEVATE*`` Nordic UART accessory."""
 
     profile = ELEVATE
+    position_frames = frozenset({StarElevateCommands.FLAT})
+    motor_frames = frozenset(
+        {
+            StarElevateCommands.ACTUATOR_1_UP,
+            StarElevateCommands.ACTUATOR_1_DOWN,
+            StarElevateCommands.ACTUATOR_2_UP,
+            StarElevateCommands.ACTUATOR_2_DOWN,
+            StarElevateCommands.BOTH_UP,
+            StarElevateCommands.BOTH_DOWN,
+        }
+    )
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
@@ -184,6 +196,8 @@ class StarElevateController(ProfileExecution[Okin5AProfile], BedController, Star
                 _LOGGER.debug("Could not stop ELEVATE notifications", exc_info=True)
 
     async def _send_stop(self) -> None:
+        if self._interrupted:
+            return
         stop = self.profile.stop
         await self.write_command(
             self.profile.frame("stop"),
@@ -193,8 +207,9 @@ class StarElevateController(ProfileExecution[Okin5AProfile], BedController, Star
         )
 
     async def interrupt(self) -> None:
-        """Interrupt held motion before a grouped AdjustableM5X5 peer moves."""
+        """Send the app's interruptMotor key. Flat runs on until it, whatever Stop does."""
         await self.write_command(self.profile.frame("interrupt"), cancel_event=asyncio.Event())
+        self._interrupted_client = self.client
 
     async def _interrupt_group(self) -> None:
         """As a lift or main, ordinary motion interrupts the other group members."""
@@ -224,7 +239,7 @@ class StarElevateController(ProfileExecution[Okin5AProfile], BedController, Star
         await self._move_with_stop(self.profile.frame("head_down"))
 
     async def move_head_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         await self.move_head_up()
@@ -233,7 +248,7 @@ class StarElevateController(ProfileExecution[Okin5AProfile], BedController, Star
         await self.move_head_down()
 
     async def move_back_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         await self._move_with_stop(self.profile.frame("feet_up"))
@@ -242,7 +257,7 @@ class StarElevateController(ProfileExecution[Okin5AProfile], BedController, Star
         await self._move_with_stop(self.profile.frame("feet_down"))
 
     async def move_feet_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_legs_up(self) -> None:
         await self.move_feet_up()
@@ -251,7 +266,7 @@ class StarElevateController(ProfileExecution[Okin5AProfile], BedController, Star
         await self.move_feet_down()
 
     async def move_legs_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_both_up(self) -> None:
         await self._move_with_stop(self.profile.frame("both_up"))
@@ -259,11 +274,20 @@ class StarElevateController(ProfileExecution[Okin5AProfile], BedController, Star
     async def move_both_down(self) -> None:
         await self._move_with_stop(self.profile.frame("both_down"))
 
-    async def stop_all(self) -> None:
+    async def _release(self) -> None:
+        """Let go of any key. A running Flat runs on."""
         from .accessory_group import cancel_group_operations
 
         cancel_group_operations(self._coordinator.hass, self._coordinator.entry.entry_id)
         await self._send_stop()
+
+    async def stop_all(self) -> None:
+        from .accessory_group import releases_group_hold
+
+        if releases_group_hold():
+            await self._release()
+            return
+        await self._stop_then_interrupt(self._release, self.interrupt)
 
     async def preset_flat(self) -> None:
         """ELEVATE flat is an exact one-shot command with no appended STOP."""
