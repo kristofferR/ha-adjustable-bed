@@ -371,6 +371,32 @@ async def test_keeson_explicit_stop_taps_for_a_running_preset(
         assert await made.sent(stop) == released
 
 
+@pytest.mark.parametrize(("scenario", "idle_release"), [
+    ("gardaflex", True),
+    ("sherwood", False),
+    ("soflier", False),
+])
+async def test_qualified_keeson_stop_interrupts_one_shot_flat(
+    scenario: str, idle_release: bool,
+) -> None:
+    tap = bytes.fromhex("e5fe160100000005")
+    ordinary = bytes.fromhex("e5fe160000000006")
+    idle = [ordinary] if idle_release else []
+    async with bed(scenario, model=True) as made:
+        assert await made.sent(stop) == idle
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.1)
+        release = CONTROLLER_GESTURE_RELEASE.set(True)
+        try:
+            assert await made.sent(stop) == idle
+        finally:
+            CONTROLLER_GESTURE_RELEASE.reset(release)
+        await made.sent(head_up)
+        assert await made.sent(stop) == idle
+
+
 async def test_coway_interrupts_recall_and_releases_even_if_the_tap_fails() -> None:
     tap = bytes.fromhex("e6fe16010000000004")
     ordinary = [bytes.fromhex("e6fe16000000000005")] * 2

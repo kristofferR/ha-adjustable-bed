@@ -6,10 +6,10 @@ from ...const import BED_TYPE_SOFLIER
 from ...execution import ExecutionCapabilities
 from ...profiles import soflier as app
 from ...profiles.keeson_qualified import RECEIVERS
-from .qualified import QualifiedKeesonController
+from .qualified import QualifiedPresetStopController
 
 
-class SoflierController(QualifiedKeesonController):
+class SoflierController(QualifiedPresetStopController):
     """Expose two single-axis holds and seven fixed recalls."""
 
     receiver = RECEIVERS[BED_TYPE_SOFLIER]

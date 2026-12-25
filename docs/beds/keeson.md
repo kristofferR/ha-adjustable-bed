@@ -9487,6 +9487,8 @@ Movement starts with an immediate frame and refreshes at the interval above
 until the hold ends. Home Assistant attempts one release after a movement
 write has been submitted, on the same connection. Startup writes the clock
 once after the runtime check and waits before accepting commands.
+For 45 seconds after a preset recall, a separate Stop sends Back up twice
+100 ms apart before the release. A direction key ends that window.
 
 #### Notifications
 
@@ -9669,6 +9671,8 @@ attempts one release on the original connection. A stop on an active hold
 uses that release. A standalone stop uses the same frame on the current
 connection. The startup clock is sent once per admitted connection before
 controls become available.
+For 45 seconds after a preset recall, Stop sends Back up twice 100 ms apart
+before the release. A direction key ends that window.
 
 #### Notifications
 
@@ -10508,7 +10512,9 @@ A submitted hold refreshes on the admitted connection and attempts one release
 on that same connection when it ends. STOP cancels the active hold and lets its
 release finish. An in-flight write settles before release, and a timed-out write
 is reported as a failed command. Only a submitted hold attempts release. A
-one-shot press sends its control once.
+one-shot press sends its control once. For 45 seconds after a one-shot preset
+recall, Stop sends Back up twice 100 ms apart, then releases it. A direction
+key ends that window.
 
 #### Notifications
 
