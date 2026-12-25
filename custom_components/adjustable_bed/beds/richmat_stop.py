@@ -81,7 +81,8 @@ class RichmatStop(RunningPosition):
 
     def _frame_side(self, frame: bytes) -> int:
         """Which side of a bed with two on one link a frame is for. A bare byte names none."""
-        if len(frame) == 1:
+        one_sided = self._stopped_side is None and self.command_side is None
+        if one_sided or len(frame) == 1:
             return _BOTH_SIDES
         return frame[2] if len(frame) == 5 and frame[1] == 1 else self._stopped_side or 0
 

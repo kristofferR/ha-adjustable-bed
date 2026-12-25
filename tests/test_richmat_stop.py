@@ -364,6 +364,15 @@ async def test_a_motor_key_ends_a_recalled_memory(scenario: str) -> None:
         assert not await made.sent(stop)
 
 
+async def test_a_motor_key_ends_a_position_that_was_started_with_a_bare_byte() -> None:
+    async with bed("dorsal:roomi") as made:
+        [snore] = [s for s in made.controller.controller_button_specs if s.key == "roomi_snore_trigger"]
+        assert await made.sent(snore.press_fn) == [b"\x46"]
+        assert 0x24 in _codes(await made.sent(stop))
+        await made.sent(lambda c: c.move_head_down())
+        assert _codes(await made.sent(stop)) == [0x6E]
+
+
 async def test_the_key_for_both_heads_ends_both_positions() -> None:
     async with bed("bedtech:bt3000fh") as made:
         controller = made.controller

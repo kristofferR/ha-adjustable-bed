@@ -70,8 +70,6 @@ class BedTechController(RichmatProfileController):
         return 2 if both else super()._stopped_side
 
     def _frame_side(self, frame: bytes) -> int:
-        if not self.supports_single_address_pairing:
-            return super()._frame_side(frame)
         # Only the head keys, and BT3000FH's presets, address one head. The rest go out as
         # the left side's for both.
         one_head = {0x24, 0x25} | ({0x31, 0x45, 0x46, 0x58} if self.model == "bt3000fh" else set())
