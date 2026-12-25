@@ -443,7 +443,7 @@ def _census(key: str) -> set[str]:
             for detail in product.actions
             for expanded in app.expansions.get(detail, (detail,))
             for action in (app.actions[expanded],)
-            if not action.local and not action.hidden and action.interactive
+            if not action.local and action.interactive
             for side in product.sides for single in (False, True)
             for code in (
                 *( () if action.force_long else (action.legacy_short if single else action.short,) ),

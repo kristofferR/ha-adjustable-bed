@@ -389,10 +389,12 @@ class HJBedController(ProfileExecution[RichmatProfile], BedController):
         try:
             await client.start_notify(notify, partial(self._notification, session))
             await self._send(function("deviceFunctionItemExitLimit", 0, 0, single), session)
-            # requestProductMenu: clock uses one timestamp/calendar plus a second offset snapshot.
             menu_start = asyncio.get_running_loop().time()
-            for frame in sync_time(dt_util.now(), dt_util.now()):
-                await self._send(frame, session)
+            # requestProductMenu sets the clock of the products with alarms only. It
+            # uses one timestamp/calendar plus a second offset snapshot.
+            if self.product.alarms:
+                for frame in sync_time(dt_util.now(), dt_util.now()):
+                    await self._send(frame, session)
             if self.product.object in (
                 ("98fd91", "98fd31") if self._motion else ("98fd91", "98fd31", "98fcd1")
             ):

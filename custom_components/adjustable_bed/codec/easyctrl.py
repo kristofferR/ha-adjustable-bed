@@ -19,6 +19,10 @@ class Counters:
             self.cache = code
         return p1(self.sequence, 1, code, parameter)
 
+    def forget_held(self) -> None:
+        """Count the next held command, also when its code is the last one's."""
+        self.cache = 0
+
     def query(self, code: int) -> bytes:
         return p1(0, 2, code)
 

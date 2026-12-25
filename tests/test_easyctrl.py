@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from datetime import datetime
 from pathlib import Path
@@ -10,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.easyctrl import controller as bed
@@ -548,3 +549,24 @@ async def test_the_light_never_turns_on_dark(dark):
     with virtual_clock():
         await ctrl.save_light()
     assert frames(c)[-1][-8:] == off
+
+
+async def test_an_arrow_held_again_after_a_lost_link_is_a_new_press():
+    ctrl, c = make(100)
+    await ctrl.start_notify()
+    sent = []
+
+    async def lose(_, data, **_kwargs):
+        sent.append(bytes(data))
+        ctrl.on_disconnect()
+        c.client.write_gatt_char.side_effect = lambda _, data, **_kw: sent.append(bytes(data))
+
+    c.client.write_gatt_char.side_effect = lose
+    with virtual_clock():
+        with contextlib.suppress(ConnectionError, HomeAssistantError):
+            await ctrl.move_axis("legs", True, 300)
+        lost = len(sent)
+        await ctrl.start_notify()
+        await ctrl.move_axis("legs", True, 300)
+    # Only the serial differs. With the same one it could pass for a repeat.
+    assert sent[0] != sent[lost] and sent[0][1:] == sent[lost][1:]

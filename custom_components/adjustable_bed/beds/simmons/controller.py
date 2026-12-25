@@ -39,7 +39,7 @@ from ...profiles.okin_nframe import (
     SIMMONS_SAVE_HOLD_MS,
     OkinNFrameProfile,
 )
-from ..base import BedController, ProfileExecution
+from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -136,10 +136,12 @@ _COMMON_CONTROLS: Final = (
     "light",
 )
 _REGULAR_CONTROLS: Final = ("zero_g", "tv", "anti_snore")
+# The app's three round buttons, by where they stand. Its pictures show the whole bed
+# tilting with the head end up (アップ, "up"), a rest position (レスト) and down again.
 _INCLINED_LABELS: Final = {
-    "inclined_left": "Inclined Left",
-    "inclined_middle": "Inclined Middle",
-    "inclined_right": "Inclined Right",
+    "inclined_left": "Bed tilt up",
+    "inclined_middle": "Rest",
+    "inclined_right": "Bed tilt down",
 }
 CUSTOM_MODE_WARNING: Final = (
     "Custom Mode alarms move the bed to the saved Custom Mode angles. Check the "
@@ -183,6 +185,13 @@ def _action(name: str) -> MotorCommandCallable:
         await target.execute_simmons_action(name)
 
     return invoke
+
+
+def _tilt(name: str) -> MotorCommandCallable:
+    async def move(controller: BedController) -> None:
+        await require_controller(controller, SimmonsController)._move(name)
+
+    return move
 
 
 # This app's alarm modes and the shared wake actions they appear as.
@@ -268,7 +277,18 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         # Every release writes the all-zero STOP, so axes share one resource.
-        return tuple(replace(spec, scheduler_resource="*") for spec in super().motor_control_specs)
+        specs = super().motor_control_specs
+        if self._inclined:
+            specs += (
+                MotorControlSpec(
+                    "bed_tilt",
+                    "bed_tilt",
+                    _tilt("inclined_left"),
+                    _tilt("inclined_right"),
+                    lambda ctrl: ctrl.stop_all(),
+                ),
+            )
+        return tuple(replace(spec, scheduler_resource="*") for spec in specs)
 
     # ProfileExecution only reads profile; this controller derives it.
     @property

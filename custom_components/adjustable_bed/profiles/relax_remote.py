@@ -159,6 +159,8 @@ def _axes(**parts: tuple[int, int, int]) -> tuple[Axis, ...]:
 
 
 _SINGLE: Final = _axes(motor=_ALL)
+# RMT-Relax and the Z series draw their single motor under the raised back.
+_SINGLE_BACK: Final = (Axis("motor", *_PARTS["back"], *_ALL),)
 _STORAGE: Final = _axes(storage_platform=_ALL)
 _TWO: Final = _axes(all_motors=_ALL, back=_M1, feet=_M2)
 _HEAD: Final = _axes(all_motors=_ALL, back=_M1, feet=_M2, head=_M3)
@@ -430,7 +432,7 @@ _RMT_ROWS: Final[tuple[_Row, ...]] = (
     (12, "RMT-ThreeMotor-Function", "Four", _HEAD),
     (13, "RMT-Y-Bed", "One", _SPLIT_BACK),
     (14, "RMT-Storage_Bed", "Inclinebed", _STORAGE),
-    (15, "RMT-OneMotor", "Five", _SINGLE),
+    (15, "RMT-OneMotor", "Five", _SINGLE_BACK),
     (16, "RMT-Storage_Bed", "Inclinebed", _STORAGE),
     (17, "BA201A", "Three", _TWO),
     (22, "BH200", "One", _TWO),
@@ -489,7 +491,7 @@ _CHEERS_ROWS: Final[tuple[_Row, ...]] = (
     (12, "RMT-ThreeMotor-Function", "Four", _NECK),
     (13, "RMT-Y-Bed", "One", _SPLIT_BACK),
     (14, "RMT-Storage_Bed", "Five", _STORAGE),
-    (15, "RMT-OneMotor", "Five", _SINGLE),
+    (15, "RMT-OneMotor", "Five", _SINGLE_BACK),
     (22, "BH200", "One", _TWO),
     (23, "BA200", "One", _TWO),
     (24, "BH200", "One", _TWO),
