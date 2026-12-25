@@ -10,7 +10,7 @@ There is no alarm readback or reachable clock setter.
 
 from __future__ import annotations
 
-from scripts.wire_calls import Description, method
+from scripts.wire_calls import Description, method, steps
 
 from . import Notify, Recipe, Route
 
@@ -290,6 +290,7 @@ def build(route: Route) -> Recipe | None:
                 "after_reconnect:hold": method("hold_control", "mx_memory1", 500),
             }
         )
+    extra["stop:after_recall"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         bed,
         extra=extra,

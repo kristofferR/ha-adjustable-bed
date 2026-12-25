@@ -342,6 +342,13 @@ async def test_mybed_base_stop_taps_twice_only_after_a_preset() -> None:
     ("tempur_curve", "e5fe160000000006", "e5fe160100000005", 0.1),
     ("tempur_au", "e5fe160000000006", "e5fe160100000005", 0.1),
     ("serta_mp_remote", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("qplus_app", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("row_control", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("ergo_slim", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("omazz_adjusto_iii", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("lotus_slimflex", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("scott_living", "", "e6fe16010000000103", 0.1),
+    ("coolbase", "e5fe160000000006", "e5fe160100000005", 0.1),
 ])
 async def test_keeson_explicit_stop_taps_for_a_running_preset(
     scenario: str, ordinary: str, tap: str, interval: float
@@ -358,6 +365,19 @@ async def test_keeson_explicit_stop_taps_for_a_running_preset(
         await made.sent(head_up)
         assert not made.controller.reconnect_for_explicit_stop
         assert await made.sent(stop) == released
+
+
+async def test_tempur_china_stop_ends_a_running_preset_on_its_qualified_link() -> None:
+    tap = bytes.fromhex("e5fe160100000005")
+    ordinary = bytes.fromhex("04020000000000")
+    async with bed("tempur_china", model=True) as made:
+        assert await made.sent(stop) == []
+        await made.sent(flat)
+        assert made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == [tap, tap, ordinary]
+        await made.sent(head_up)
+        assert not made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == []
 
 
 async def test_member_mark_single_link_stop_observes_the_recalled_side() -> None:

@@ -1389,7 +1389,7 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         layout=layout,
         actions=_ACTIONS[app, layout],
         alarm=alarm,
-        tap_preset_stop=app in ("ergomotion_app", "tempur_au", "tempur_curve", "serta_mp_remote"),
+        tap_preset_stop=True,
         p2_keys=_MX_KEYS if (app, layout) == ("qplus_app", "MX") else None,
         rename_units=0
         if app == "omazz_adjusto_iii"

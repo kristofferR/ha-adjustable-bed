@@ -38,9 +38,10 @@ from ..controller_state import StateKey
 from ..errors import failed
 from ..profiles import keeson as keeson_profiles
 from ..state_keys import UNDER_BED_LIGHTS_ON
-from .base import BedController, ProfileExecution
+from .base import ProfileExecution
 from .builder import BuildContext
 from .entity_specs import ControllerButtonSpec, ControllerStateSensorSpec
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ..coordinator import AdjustableBedCoordinator
@@ -96,7 +97,7 @@ class CoolBaseCommands:
     FAN_SYNC = 0x00040000  # cmd2=0x04 - both fans together
 
 
-class CoolBaseController(ProfileExecution[keeson_profiles.KeesonProfile], BedController):
+class CoolBaseController(ProfileExecution[keeson_profiles.KeesonProfile], RunningPosition):
     """Controller for Cool Base beds (Keeson BaseI5 with fan control)."""
 
     def __init__(
@@ -115,6 +116,21 @@ class CoolBaseController(ProfileExecution[keeson_profiles.KeesonProfile], BedCon
         super().__init__(coordinator)
         self.profile = keeson_profiles.COOLBASE
         self._dewert_okin_profile = dewert_okin_profile
+        if not dewert_okin_profile:
+            self.position_frames = frozenset(
+                self._build_command_from_value(word)
+                for word in (
+                    CoolBaseCommands.PRESET_FLAT, CoolBaseCommands.PRESET_ZERO_G,
+                    CoolBaseCommands.PRESET_TV, CoolBaseCommands.PRESET_ANTI_SNORE,
+                )
+            )
+            self.motor_frames = frozenset(
+                self._build_command(cmd0=bits)
+                for bits in (
+                    CoolBaseCommands.MOTOR_HEAD_UP, CoolBaseCommands.MOTOR_HEAD_DOWN,
+                    CoolBaseCommands.MOTOR_FEET_UP, CoolBaseCommands.MOTOR_FEET_DOWN,
+                )
+            )
         self._notify_callback: Callable[[str, float], None] | None = None
         self._motor_state: dict[str, bool | None] = {}
 
@@ -496,7 +512,7 @@ class CoolBaseController(ProfileExecution[keeson_profiles.KeesonProfile], BedCon
 
     async def move_head_stop(self) -> None:
         """Stop head motor."""
-        await self._move_motor("head", None)
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         """Move back up (same as head)."""
@@ -520,7 +536,7 @@ class CoolBaseController(ProfileExecution[keeson_profiles.KeesonProfile], BedCon
 
     async def move_legs_stop(self) -> None:
         """Stop legs motor."""
-        await self._move_motor("feet", None)
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         """Move feet up."""
@@ -532,14 +548,18 @@ class CoolBaseController(ProfileExecution[keeson_profiles.KeesonProfile], BedCon
 
     async def move_feet_stop(self) -> None:
         """Stop feet motor."""
-        await self._move_motor("feet", None)
+        await self.stop_all()
 
     async def stop_all(self) -> None:
         """End movement and send the all-zero (status query) frame."""
         self._motor_state = {}
-        await self.write_command(
-            self._build_command(),  # All zeros = stop
-            cancel_event=asyncio.Event(),
+        await self._press_then_stop(
+            lambda: self.write_command(
+                self._build_command(cmd0=CoolBaseCommands.MOTOR_HEAD_UP),
+                cancel_event=asyncio.Event(),
+            ),
+            self._send_status_query,
+            repeat=True,
         )
 
     # Preset methods

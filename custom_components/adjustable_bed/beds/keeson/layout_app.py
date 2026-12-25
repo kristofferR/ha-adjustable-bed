@@ -575,6 +575,9 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
                 return codec.frame(mask, header=0xE6, side=_SIDE_BYTES.get(side, 0))
         return codec.frame(mask)
 
+    def _track_position_sides(self) -> bool:
+        return self.profile.tap_preset_stop and self._qplus and not self._mx
+
     def _starts_position(self, frame: bytes) -> bool:
         return self.profile.tap_preset_stop and any(
             self._is_position(action) and frame == self._frame(action.mask)
@@ -582,9 +585,13 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         )
 
     def _supersedes_position(self, frame: bytes) -> bool:
-        return self.profile.tap_preset_stop and any(
-            frame == self._frame(1 << axis) for axis in range(8)
+        if not self.profile.tap_preset_stop:
+            return False
+        masks = (1, 2, 4, 8, 16, 32, 64, 128, 0x50, 0xA0) if self._zero_g_box else (
+            1, 2, 4, 8, 16, 32, 64, 128
         )
+        p2_keys = self.profile.p2_keys
+        return any(frame == self._frame(mask) for mask in masks if p2_keys is None or mask in p2_keys)
 
     async def _release(self) -> None:
         if self._session_client is not self.client or self._session_cancel.is_set():

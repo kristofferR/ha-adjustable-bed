@@ -8,7 +8,7 @@ link loss are synthetic. The graphic reports no angle or light state.
 
 from __future__ import annotations
 
-from scripts.wire_calls import method, press
+from scripts.wire_calls import method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -78,7 +78,7 @@ class ScottLiving:
                 raise ValueError(f"no Scott Living {self.layout} key {key}")
             if self.gesture is not None:
                 prev, last = self.gesture
-                if key != prev or key not in _MOTION or now_ms - last < 100:
+                if prev in _MOTION and (key != prev or now_ms - last < 100):
                     raise ValueError("invalid Scott Living gesture refresh")
             self.gesture = key, now_ms
             if key == _TIMER:
@@ -122,7 +122,7 @@ def build(route: Route) -> Recipe | None:
     ):
         return None
     loss = route.receiver_options.get("link_loss", False)
-    extra = {}
+    extra = {"stop:after_recall": steps(method("preset_flat"), method("stop_all"))}
     if layout == "B":
         for index in (20, 30, 0):
             extra[f"timer:{index}"] = press("massage_timer")

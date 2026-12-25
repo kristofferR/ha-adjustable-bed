@@ -4,7 +4,7 @@
 "chars": {"0000ffe4": "0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9": "0000ffe9-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "scott_living": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24794,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000000","product_type":"A"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write","write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24908,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000000","product_type":"A"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write","write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [107,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0]
 ],
@@ -52,10 +52,11 @@
 "button:read": {"at_ms":17405,"call":{"action":"press","entity":"button","expect":"supported","key":"read"},"status":"ok","step":37,"writes":[[0,"0000ffe9",false,"e6fe160020000001e4",1,0]]},
 "button:tv": {"at_ms":17412,"call":{"action":"press","entity":"button","expect":"supported","key":"tv"},"status":"ok","step":38,"writes":[[0,"0000ffe9",false,"e6fe160040000001c4",1,0]]},
 "lease:expire": {"at_ms":17419,"before_release":20,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":39,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",20,100]]},
-"lease:stop": {"at_ms":21419,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":40,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",14,100]]}
+"lease:stop": {"at_ms":21419,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":40,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",14,100]]},
+"stop:after_recall": {"at_ms":24794,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":41,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",false,"e6fe160000000801fc",1,0],[7,"0000ffe9",false,"e6fe16010000000103",2,100]]}
 }},
 "scott_living:A": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24794,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000000","product_type":"A"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write","write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24908,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000000","product_type":"A"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write","write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [107,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0]
 ],
@@ -103,10 +104,11 @@
 "button:read": {"at_ms":17405,"call":{"action":"press","entity":"button","expect":"supported","key":"read"},"status":"ok","step":37,"writes":[[0,"0000ffe9",false,"e6fe160020000001e4",1,0]]},
 "button:tv": {"at_ms":17412,"call":{"action":"press","entity":"button","expect":"supported","key":"tv"},"status":"ok","step":38,"writes":[[0,"0000ffe9",false,"e6fe160040000001c4",1,0]]},
 "lease:expire": {"at_ms":17419,"before_release":20,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":39,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",20,100]]},
-"lease:stop": {"at_ms":21419,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":40,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",14,100]]}
+"lease:stop": {"at_ms":21419,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":40,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",14,100]]},
+"stop:after_recall": {"at_ms":24794,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":41,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",false,"e6fe160000000801fc",1,0],[7,"0000ffe9",false,"e6fe16010000000103",2,100]]}
 }},
 "scott_living:A:no_response": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24794,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base12345678","product_type":"A"},"factory_kwargs":{"device_name":"base12345678"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["write-without-response"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24908,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base12345678","product_type":"A"},"factory_kwargs":{"device_name":"base12345678"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["write-without-response"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [107,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0]
 ],
@@ -154,10 +156,11 @@
 "button:read": {"at_ms":17405,"call":{"action":"press","entity":"button","expect":"supported","key":"read"},"status":"ok","step":37,"writes":[[0,"0000ffe9",false,"e6fe160020000001e4",1,0]]},
 "button:tv": {"at_ms":17412,"call":{"action":"press","entity":"button","expect":"supported","key":"tv"},"status":"ok","step":38,"writes":[[0,"0000ffe9",false,"e6fe160040000001c4",1,0]]},
 "lease:expire": {"at_ms":17419,"before_release":20,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":39,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",20,100]]},
-"lease:stop": {"at_ms":21419,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":40,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",14,100]]}
+"lease:stop": {"at_ms":21419,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":40,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",14,100]]},
+"stop:after_recall": {"at_ms":24794,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":41,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",false,"e6fe160000000801fc",1,0],[7,"0000ffe9",false,"e6fe16010000000103",2,100]]}
 }},
 "scott_living:A:write": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24794,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base","product_type":"A"},"factory_kwargs":{"device_name":"base"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["write"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24908,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base","product_type":"A"},"factory_kwargs":{"device_name":"base"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["write"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [107,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0]
 ],
@@ -205,24 +208,25 @@
 "button:read": {"at_ms":17405,"call":{"action":"press","entity":"button","expect":"supported","key":"read"},"status":"ok","step":37,"writes":[[0,"0000ffe9",true,"e6fe160020000001e4",1,0]]},
 "button:tv": {"at_ms":17412,"call":{"action":"press","entity":"button","expect":"supported","key":"tv"},"status":"ok","step":38,"writes":[[0,"0000ffe9",true,"e6fe160040000001c4",1,0]]},
 "lease:expire": {"at_ms":17419,"before_release":20,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":39,"writes":[[0,"0000ffe9",true,"e6fe16010000000103",20,100]]},
-"lease:stop": {"at_ms":21419,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":40,"writes":[[0,"0000ffe9",true,"e6fe16010000000103",14,100]]}
+"lease:stop": {"at_ms":21419,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":40,"writes":[[0,"0000ffe9",true,"e6fe16010000000103",14,100]]},
+"stop:after_recall": {"at_ms":24794,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":41,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",true,"e6fe160000000801fc",1,0],[7,"0000ffe9",true,"e6fe16010000000103",2,100]]}
 }},
 "scott_living:B": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24850,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000000","product_type":"B"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write","write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24964,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000000","product_type":"B"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write","write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [107,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0],
 [17454,195,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000060ea00000001b4",0],
-[24836,230,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000c0d4010000006a",0],
-[24843,231,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000020bf020000001e",0],
-[24850,232,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0]
+[24950,233,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000c0d4010000006a",0],
+[24957,234,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000020bf020000001e",0],
+[24964,235,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0]
 ],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null],
 [107,1,"state","scott_living_timer_indicator",0],
 [17454,2,"state","scott_living_timer_indicator",10],
-[24836,3,"state","scott_living_timer_indicator",20],
-[24843,4,"state","scott_living_timer_indicator",30],
-[24850,5,"state","scott_living_timer_indicator",0]
+[24950,3,"state","scott_living_timer_indicator",20],
+[24957,4,"state","scott_living_timer_indicator",30],
+[24964,5,"state","scott_living_timer_indicator",0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0],[100,"0000ffe9",false,"3744304530303030303030303030414235343735",1,0]]},
@@ -271,26 +275,27 @@
 "button:massage_timer": {"at_ms":17447,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":43,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]},
 "lease:expire": {"at_ms":17454,"before_release":20,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":44,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",20,100]]},
 "lease:stop": {"at_ms":21454,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":45,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",14,100]]},
-"timer:20": {"at_ms":24829,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":46,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]},
-"timer:30": {"at_ms":24836,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":47,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]},
-"timer:0": {"at_ms":24843,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":48,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]}
+"stop:after_recall": {"at_ms":24829,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":46,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",false,"e6fe160000000801fc",1,0],[7,"0000ffe9",false,"e6fe16010000000103",2,100]]},
+"timer:20": {"at_ms":24943,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":47,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]},
+"timer:30": {"at_ms":24950,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":48,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]},
+"timer:0": {"at_ms":24957,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":49,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]}
 }},
 "scott_living:B:no_response": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24850,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000000","product_type":"B"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["write-without-response"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24964,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000000","product_type":"B"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["write-without-response"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [107,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0],
 [17454,195,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000060ea00000001b4",0],
-[24836,230,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000c0d4010000006a",0],
-[24843,231,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000020bf020000001e",0],
-[24850,232,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0]
+[24950,233,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000c0d4010000006a",0],
+[24957,234,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000020bf020000001e",0],
+[24964,235,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0]
 ],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null],
 [107,1,"state","scott_living_timer_indicator",0],
 [17454,2,"state","scott_living_timer_indicator",10],
-[24836,3,"state","scott_living_timer_indicator",20],
-[24843,4,"state","scott_living_timer_indicator",30],
-[24850,5,"state","scott_living_timer_indicator",0]
+[24950,3,"state","scott_living_timer_indicator",20],
+[24957,4,"state","scott_living_timer_indicator",30],
+[24964,5,"state","scott_living_timer_indicator",0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0],[100,"0000ffe9",false,"3744304530303030303030303030414235343735",1,0]]},
@@ -339,26 +344,27 @@
 "button:massage_timer": {"at_ms":17447,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":43,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]},
 "lease:expire": {"at_ms":17454,"before_release":20,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":44,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",20,100]]},
 "lease:stop": {"at_ms":21454,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":45,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",14,100]]},
-"timer:20": {"at_ms":24829,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":46,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]},
-"timer:30": {"at_ms":24836,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":47,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]},
-"timer:0": {"at_ms":24843,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":48,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]}
+"stop:after_recall": {"at_ms":24829,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":46,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",false,"e6fe160000000801fc",1,0],[7,"0000ffe9",false,"e6fe16010000000103",2,100]]},
+"timer:20": {"at_ms":24943,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":47,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]},
+"timer:30": {"at_ms":24950,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":48,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]},
+"timer:0": {"at_ms":24957,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":49,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]}
 }},
 "scott_living:B:write": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24850,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000070","product_type":"B"},"factory_kwargs":{"device_name":"base00000070"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["write"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":24964,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000070","product_type":"B"},"factory_kwargs":{"device_name":"base00000070"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["write"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [107,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0],
 [17454,195,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000060ea00000001b4",0],
-[24836,230,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000c0d4010000006a",0],
-[24843,231,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000020bf020000001e",0],
-[24850,232,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0]
+[24950,233,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000c0d4010000006a",0],
+[24957,234,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000020bf020000001e",0],
+[24964,235,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0]
 ],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null],
 [107,1,"state","scott_living_timer_indicator",0],
 [17454,2,"state","scott_living_timer_indicator",10],
-[24836,3,"state","scott_living_timer_indicator",20],
-[24843,4,"state","scott_living_timer_indicator",30],
-[24850,5,"state","scott_living_timer_indicator",0]
+[24950,3,"state","scott_living_timer_indicator",20],
+[24957,4,"state","scott_living_timer_indicator",30],
+[24964,5,"state","scott_living_timer_indicator",0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0],[100,"0000ffe9",true,"37443045303030303030303037304142353435",1,0]]},
@@ -407,31 +413,32 @@
 "button:massage_timer": {"at_ms":17447,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":43,"writes":[[0,"0000ffe9",true,"e6fe16000200000102",1,0]]},
 "lease:expire": {"at_ms":17454,"before_release":20,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":44,"writes":[[0,"0000ffe9",true,"e6fe16010000000103",20,100]]},
 "lease:stop": {"at_ms":21454,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":45,"writes":[[0,"0000ffe9",true,"e6fe16010000000103",14,100]]},
-"timer:20": {"at_ms":24829,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":46,"writes":[[0,"0000ffe9",true,"e6fe16000200000102",1,0]]},
-"timer:30": {"at_ms":24836,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":47,"writes":[[0,"0000ffe9",true,"e6fe16000200000102",1,0]]},
-"timer:0": {"at_ms":24843,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":48,"writes":[[0,"0000ffe9",true,"e6fe16000200000102",1,0]]}
+"stop:after_recall": {"at_ms":24829,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":46,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",true,"e6fe160000000801fc",1,0],[7,"0000ffe9",true,"e6fe16010000000103",2,100]]},
+"timer:20": {"at_ms":24943,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":47,"writes":[[0,"0000ffe9",true,"e6fe16000200000102",1,0]]},
+"timer:30": {"at_ms":24950,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":48,"writes":[[0,"0000ffe9",true,"e6fe16000200000102",1,0]]},
+"timer:0": {"at_ms":24957,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":49,"writes":[[0,"0000ffe9",true,"e6fe16000200000102",1,0]]}
 }},
 "scott_living:C": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":31712,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000000","product_type":"C"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write","write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":31826,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000000","product_type":"C"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write","write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [107,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0],
 [24054,261,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000060ea00000001b4",0],
 [24054,261,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000c027090000000f",0],
 [24054,261,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000018fcffff00806d",0],
-[31598,"before:fault:link_loss","disconnect","-","","link_loss"],
-[31705,301,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000060ea00000001b4",1],
-[31712,302,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000c0d4010000006a",1],
-[31712,302,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000c027090000000f",1],
-[31712,302,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000018fcffff00806d",1]
+[31712,"before:fault:link_loss","disconnect","-","","link_loss"],
+[31819,304,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000060ea00000001b4",1],
+[31826,305,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000c0d4010000006a",1],
+[31826,305,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000c027090000000f",1],
+[31826,305,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000018fcffff00806d",1]
 ],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null],
 [107,1,"state","scott_living_timer_indicator",0],
 [24054,2,"state","scott_living_timer_indicator",10],
-[31598,5,"state","scott_living_timer_indicator",null],
-[31598,5,"state","scott_living_timer_indicator",null],
-[31705,6,"state","scott_living_timer_indicator",10],
-[31712,7,"state","scott_living_timer_indicator",20]
+[31712,5,"state","scott_living_timer_indicator",null],
+[31712,5,"state","scott_living_timer_indicator",null],
+[31819,6,"state","scott_living_timer_indicator",10],
+[31826,7,"state","scott_living_timer_indicator",20]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0],[100,"0000ffe9",false,"3744304530303030303030303030414235343735",1,0]]},
@@ -489,12 +496,13 @@
 "button:star_button": {"at_ms":24061,"call":{"action":"press","entity":"button","expect":"supported","key":"star_button"},"status":"ok","step":52,"writes":[[0,"0000ffe9",false,"e6fe16000001000103",1,0]]},
 "lease:expire": {"at_ms":24068,"before_release":20,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":53,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",20,100]]},
 "lease:stop": {"at_ms":28068,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":54,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",14,100]]},
-"fault:link_loss": {"at_ms":31443,"call":{"args":["tilt_up",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"elapsed_ms":155,"status":"ok","step":55,"writes":[[0,"0000ffe9",false,"e6fe161000000001f4",2,100]]},
-"reconnect:fault:link_loss": {"at_ms":31598,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"0000ffe9-0000-1000-8000-00805f9b34fb"],[260,"0000ffe4-0000-1000-8000-00805f9b34fb"]],"status":"ok","step":56,"writes":[[0,"0000ffe4","notify","",1,0],[100,"0000ffe9",false,"3744304530303030303030303030414235343735",1,0]]},
-"after_reconnect:timer": {"at_ms":31705,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":57,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]}
+"stop:after_recall": {"at_ms":31443,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":55,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",false,"e6fe160000000801fc",1,0],[7,"0000ffe9",false,"e6fe16010000000103",2,100]]},
+"fault:link_loss": {"at_ms":31557,"call":{"args":["tilt_up",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"elapsed_ms":155,"status":"ok","step":56,"writes":[[0,"0000ffe9",false,"e6fe161000000001f4",2,100]]},
+"reconnect:fault:link_loss": {"at_ms":31712,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"0000ffe9-0000-1000-8000-00805f9b34fb"],[260,"0000ffe4-0000-1000-8000-00805f9b34fb"]],"status":"ok","step":57,"writes":[[0,"0000ffe4","notify","",1,0],[100,"0000ffe9",false,"3744304530303030303030303030414235343735",1,0]]},
+"after_reconnect:timer": {"at_ms":31819,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":58,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]}
 }},
 "scott_living:C:no_response": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":31443,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"baseFFFFFFFF","product_type":"C"},"factory_kwargs":{"device_name":"baseFFFFFFFF"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["write-without-response"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":31557,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"baseFFFFFFFF","product_type":"C"},"factory_kwargs":{"device_name":"baseFFFFFFFF"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["write-without-response"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [107,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0],
 [24054,261,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000060ea00000001b4",0]
@@ -559,10 +567,11 @@
 "button:m_button": {"at_ms":24054,"call":{"action":"press","entity":"button","expect":"supported","key":"m_button"},"status":"ok","step":51,"writes":[[0,"0000ffe9",false,"e6fe160000004001c4",1,0]]},
 "button:star_button": {"at_ms":24061,"call":{"action":"press","entity":"button","expect":"supported","key":"star_button"},"status":"ok","step":52,"writes":[[0,"0000ffe9",false,"e6fe16000001000103",1,0]]},
 "lease:expire": {"at_ms":24068,"before_release":20,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":53,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",20,100]]},
-"lease:stop": {"at_ms":28068,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":54,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",14,100]]}
+"lease:stop": {"at_ms":28068,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":54,"writes":[[0,"0000ffe9",false,"e6fe16010000000103",14,100]]},
+"stop:after_recall": {"at_ms":31443,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":55,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",false,"e6fe160000000801fc",1,0],[7,"0000ffe9",false,"e6fe16010000000103",2,100]]}
 }},
 "scott_living:C:write": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":31443,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000000","product_type":"C"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["write"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","plan_end_ms":31557,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base00000000","product_type":"C"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["write"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [107,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000000000000000000ff",0],
 [24054,261,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000060ea00000001b4",0]
@@ -627,6 +636,7 @@
 "button:m_button": {"at_ms":24054,"call":{"action":"press","entity":"button","expect":"supported","key":"m_button"},"status":"ok","step":51,"writes":[[0,"0000ffe9",true,"e6fe160000004001c4",1,0]]},
 "button:star_button": {"at_ms":24061,"call":{"action":"press","entity":"button","expect":"supported","key":"star_button"},"status":"ok","step":52,"writes":[[0,"0000ffe9",true,"e6fe16000001000103",1,0]]},
 "lease:expire": {"at_ms":24068,"before_release":20,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":53,"writes":[[0,"0000ffe9",true,"e6fe16010000000103",20,100]]},
-"lease:stop": {"at_ms":28068,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":54,"writes":[[0,"0000ffe9",true,"e6fe16010000000103",14,100]]}
+"lease:stop": {"at_ms":28068,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":54,"writes":[[0,"0000ffe9",true,"e6fe16010000000103",14,100]]},
+"stop:after_recall": {"at_ms":31443,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":55,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",true,"e6fe160000000801fc",1,0],[7,"0000ffe9",true,"e6fe16010000000103",2,100]]}
 }}
 }}

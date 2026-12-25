@@ -8,7 +8,7 @@ There is no observed angle, alarm readback or command acknowledgement.
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press
+from scripts.wire_calls import Description, method, press, steps
 
 from . import Notify, Recipe, Route
 from ._keeson_frames import FFE_STATUS, FFE_WRITE, checked, key_word
@@ -166,6 +166,7 @@ def build(route: Route) -> Recipe | None:
         renew=(1200, 800),
         loss_after_ms=155,
         extra={
+            "stop:after_recall": steps(method("preset_flat"), method("stop_all")),
             "timer:next": press("massage_timer"),
             "fault:link_loss": method("hold_control", "head_down", 1000),
             "after_reconnect:timer": press("massage_timer"),

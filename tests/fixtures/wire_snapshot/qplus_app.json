@@ -4,7 +4,7 @@
 "chars": {"0000ffe4": "0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9": "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "qplus_app": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":38635,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":37114,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":38756,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":37114,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000047013a0200000000000003ff00",0],
 [335,6,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","0000004b063a0200000000000003ff00",0],
@@ -88,7 +88,9 @@
 [33653,355,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f025040000000000000003ff00",0],
 [33974,358,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f42a040000000000000003ff00",0],
 [34295,361,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f82f040000000000000003ff00",0],
-[34600,364,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000bc34040000000000000003ff00",0]
+[34600,364,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000bc34040000000000000003ff00",0],
+[38642,370,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","0000000000000000000000000003ff00",0],
+[38756,373,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000ac01000000000000000003ff00",0]
 ],
 "published": [
 [7,1,"state","app_timer_status",0],
@@ -339,7 +341,13 @@
 [34295,82,"position","legs",1.0],
 [34600,83,"state","app_timer_status",0],
 [34600,83,"position","back",36.0],
-[34600,83,"position","legs",1.0]
+[34600,83,"position","legs",1.0],
+[38642,84,"state","app_timer_status",0],
+[38642,84,"position","back",0.0],
+[38642,84,"position","legs",0.0],
+[38756,85,"state","app_timer_status",0],
+[38756,85,"position","back",2.0],
+[38756,85,"position","legs",0.0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"e5fe160000000006",1,0]]},
@@ -397,10 +405,11 @@
 "alarm:one_time": {"at_ms":37114,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"6e400002",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002",true,"ed80020419371000000000000000002c",1,0]]},
 "alarm:disable": {"at_ms":38128,"call":{"args":[{"alarm":{"enabled":false,"hour":0,"massage":false,"minute":0,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":53,"writes":[[0,"6e400002",true,"ed800200000000000000000000000090",1,0]]},
 "reject:mx_memory1": {"at_ms":38635,"call":{"args":["mx_memory1",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M2 screen has no mx_memory1 hold.","status":"error","step":54,"writes":[]},
-"reject:lumbar_up": {"at_ms":38635,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M2 screen has no lumbar_up hold.","status":"error","step":55,"writes":[]}
+"reject:lumbar_up": {"at_ms":38635,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M2 screen has no lumbar_up hold.","status":"error","step":55,"writes":[]},
+"stop:after_recall": {"at_ms":38635,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":56,"step_starts":[[0,0],[7,1]],"writes":[[0,"6e400002",true,"e5fe1600000008fe",1,0],[7,"6e400002",true,"e5fe160100000005",2,100],[114,"6e400002",true,"e5fe160000000006",1,0]]}
 }},
 "qplus_app:H": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":44707,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":43186,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":62,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"H"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"qplus_app","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":44828,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":43186,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":62,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"H"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"qplus_app","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000047013a0200000000000003ff00",0],
 [335,6,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","0000004b063a0200000000000003ff00",0],
@@ -484,7 +493,9 @@
 [39725,425,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f025040000000000000003ff00",0],
 [40046,428,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f42a040000000000000003ff00",0],
 [40367,431,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f82f040000000000000003ff00",0],
-[40672,434,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000bc34040000000000000003ff00",0]
+[40672,434,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000bc34040000000000000003ff00",0],
+[44714,440,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","0000000000000000000000000003ff00",0],
+[44828,443,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000ac01000000000000000003ff00",0]
 ],
 "published": [
 [7,1,"state","app_timer_status",0],
@@ -735,7 +746,13 @@
 [40367,82,"position","legs",1.0],
 [40672,83,"state","app_timer_status",0],
 [40672,83,"position","back",36.0],
-[40672,83,"position","legs",1.0]
+[40672,83,"position","legs",1.0],
+[44714,84,"state","app_timer_status",0],
+[44714,84,"position","back",0.0],
+[44714,84,"position","legs",0.0],
+[44828,85,"state","app_timer_status",0],
+[44828,85,"position","back",2.0],
+[44828,85,"position","legs",0.0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"e5fe160000000006",1,0]]},
@@ -802,10 +819,11 @@
 "alarm:weekly": {"at_ms":42679,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[0,1,2,3,4,5,6]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":61,"writes":[[0,"6e400002",true,"ed8003071eff1000000000000000005b",1,0]]},
 "alarm:one_time": {"at_ms":43186,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":62,"writes":[[0,"6e400002",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002",true,"ed80020419371000000000000000002c",1,0]]},
 "alarm:disable": {"at_ms":44200,"call":{"args":[{"alarm":{"enabled":false,"hour":0,"massage":false,"minute":0,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":63,"writes":[[0,"6e400002",true,"ed800200000000000000000000000090",1,0]]},
-"reject:mx_memory1": {"at_ms":44707,"call":{"args":["mx_memory1",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the H screen has no mx_memory1 hold.","status":"error","step":64,"writes":[]}
+"reject:mx_memory1": {"at_ms":44707,"call":{"args":["mx_memory1",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the H screen has no mx_memory1 hold.","status":"error","step":64,"writes":[]},
+"stop:after_recall": {"at_ms":44707,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":65,"step_starts":[[0,0],[7,1]],"writes":[[0,"6e400002",true,"e5fe1600000008fe",1,0],[7,"6e400002",true,"e5fe160100000005",2,100],[114,"6e400002",true,"e5fe160000000006",1,0]]}
 }},
 "qplus_app:M1": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":36628,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":35107,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":51,"writes":[[0,"0000ffe9-0000-1000-8000-00805f9b34fb",false,"ed80030000000000000000000000008f",1,0],[507,"0000ffe9-0000-1000-8000-00805f9b34fb",false,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M1"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qplus_app:ffe","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":36749,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":35107,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":51,"writes":[[0,"0000ffe9-0000-1000-8000-00805f9b34fb",false,"ed80030000000000000000000000008f",1,0],[507,"0000ffe9-0000-1000-8000-00805f9b34fb",false,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M1"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qplus_app:ffe","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [7,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000047013a0200000000000003ff00",0],
 [335,6,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","0000004b063a0200000000000003ff00",0],
@@ -889,7 +907,9 @@
 [31646,334,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000f025040000000000000003ff00",0],
 [31967,337,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000f42a040000000000000003ff00",0],
 [32288,340,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000f82f040000000000000003ff00",0],
-[32593,343,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000bc34040000000000000003ff00",0]
+[32593,343,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000bc34040000000000000003ff00",0],
+[36635,349,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","0000000000000000000000000003ff00",0],
+[36749,352,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000ac01000000000000000003ff00",0]
 ],
 "published": [
 [7,1,"state","app_timer_status",0],
@@ -1140,7 +1160,13 @@
 [32288,82,"position","legs",1.0],
 [32593,83,"state","app_timer_status",0],
 [32593,83,"position","back",36.0],
-[32593,83,"position","legs",1.0]
+[32593,83,"position","legs",1.0],
+[36635,84,"state","app_timer_status",0],
+[36635,84,"position","back",0.0],
+[36635,84,"position","legs",0.0],
+[36749,85,"state","app_timer_status",0],
+[36749,85,"position","back",2.0],
+[36749,85,"position","legs",0.0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0],[0,"0000ffe9",false,"e5fe160000000006",1,0]]},
@@ -1198,10 +1224,11 @@
 "alarm:disable": {"at_ms":36121,"call":{"args":[{"alarm":{"enabled":false,"hour":0,"massage":false,"minute":0,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"0000ffe9",false,"ed800200000000000000000000000090",1,0]]},
 "reject:mx_memory1": {"at_ms":36628,"call":{"args":["mx_memory1",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M1 screen has no mx_memory1 hold.","status":"error","step":53,"writes":[]},
 "reject:tilt_up": {"at_ms":36628,"call":{"args":["tilt_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M1 screen has no tilt_up hold.","status":"error","step":54,"writes":[]},
-"reject:lumbar_up": {"at_ms":36628,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M1 screen has no lumbar_up hold.","status":"error","step":55,"writes":[]}
+"reject:lumbar_up": {"at_ms":36628,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M1 screen has no lumbar_up hold.","status":"error","step":55,"writes":[]},
+"stop:after_recall": {"at_ms":36628,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":56,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",false,"e5fe1600000008fe",1,0],[7,"0000ffe9",false,"e5fe160100000005",2,100],[114,"0000ffe9",false,"e5fe160000000006",1,0]]}
 }},
 "qplus_app:M3": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":32572,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":31051,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":43,"writes":[[0,"0000ffe9-0000-1000-8000-00805f9b34fb",false,"ed80030000000000000000000000008f",1,0],[507,"0000ffe9-0000-1000-8000-00805f9b34fb",false,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M3"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qplus_app:ffe","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":32693,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":31051,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":43,"writes":[[0,"0000ffe9-0000-1000-8000-00805f9b34fb",false,"ed80030000000000000000000000008f",1,0],[507,"0000ffe9-0000-1000-8000-00805f9b34fb",false,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M3"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qplus_app:ffe","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [7,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000047013a0200000000000003ff00",0],
 [335,6,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","0000004b063a0200000000000003ff00",0],
@@ -1285,7 +1312,9 @@
 [27590,286,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000f025040000000000000003ff00",0],
 [27911,289,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000f42a040000000000000003ff00",0],
 [28232,292,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000f82f040000000000000003ff00",0],
-[28537,295,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000bc34040000000000000003ff00",0]
+[28537,295,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000bc34040000000000000003ff00",0],
+[32579,301,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","0000000000000000000000000003ff00",0],
+[32693,304,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000ac01000000000000000003ff00",0]
 ],
 "published": [
 [7,1,"state","app_timer_status",0],
@@ -1536,7 +1565,13 @@
 [28232,82,"position","legs",1.0],
 [28537,83,"state","app_timer_status",0],
 [28537,83,"position","back",36.0],
-[28537,83,"position","legs",1.0]
+[28537,83,"position","legs",1.0],
+[32579,84,"state","app_timer_status",0],
+[32579,84,"position","back",0.0],
+[32579,84,"position","legs",0.0],
+[32693,85,"state","app_timer_status",0],
+[32693,85,"position","back",2.0],
+[32693,85,"position","legs",0.0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0],[0,"0000ffe9",false,"e5fe160000000006",1,0]]},
@@ -1586,20 +1621,21 @@
 "alarm:disable": {"at_ms":32065,"call":{"args":[{"alarm":{"enabled":false,"hour":0,"massage":false,"minute":0,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":44,"writes":[[0,"0000ffe9",false,"ed800200000000000000000000000090",1,0]]},
 "reject:mx_memory1": {"at_ms":32572,"call":{"args":["mx_memory1",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M3 screen has no mx_memory1 hold.","status":"error","step":45,"writes":[]},
 "reject:tilt_up": {"at_ms":32572,"call":{"args":["tilt_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M3 screen has no tilt_up hold.","status":"error","step":46,"writes":[]},
-"reject:lumbar_up": {"at_ms":32572,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M3 screen has no lumbar_up hold.","status":"error","step":47,"writes":[]}
+"reject:lumbar_up": {"at_ms":32572,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M3 screen has no lumbar_up hold.","status":"error","step":47,"writes":[]},
+"stop:after_recall": {"at_ms":32572,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":48,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",false,"e5fe1600000008fe",1,0],[7,"0000ffe9",false,"e5fe160100000005",2,100],[114,"0000ffe9",false,"e5fe160000000006",1,0]]}
 }},
 "qplus_app:MX": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","interrupted_writes":[[455,83583]],"module":"qplus_app","plan_end_ms":85925,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":80520,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":50,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"MX"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"qplus_app","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","interrupted_writes":[[457,83690]],"module":"qplus_app","plan_end_ms":87881,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":80627,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":50,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"MX"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"qplus_app","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [307,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b0d00000000000000000000200000",0],
 [68433,398,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b0d02580000000000000000200000",0],
-[83579,"before:fault:link_loss","disconnect","-","","link_loss"],
-[83890,457,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b0d02580000000000000000200000",1]
+[83686,"before:fault:link_loss","disconnect","-","","link_loss"],
+[83997,459,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b0d02580000000000000000200000",1]
 ],
 "published": [
 [307,1,"state","app_timer_status",0],
 [68433,2,"state","app_timer_status",10],
-[83890,4,"state","app_timer_status",10]
+[83997,4,"state","app_timer_status",10]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0],[300,"6e400002",true,"00b0",3,307]]},
@@ -1650,23 +1686,24 @@
 "button:massage_timer": {"at_ms":67819,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":45,"writes":[[0,"6e400002",true,"040200000200",1,0],[607,"6e400002",true,"00b0",3,307]]},
 "button:dismiss_alarm": {"at_ms":69047,"call":{"action":"press","entity":"button","expect":"supported","key":"dismiss_alarm"},"status":"ok","step":46,"writes":[[0,"6e400002",true,"e180049a",4,207]]},
 "lease:expire": {"at_ms":69875,"before_release":19,"call":{"action":"mx_memory1","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["mx_memory1",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":47,"writes":[[0,"6e400002",true,"040200010000",19,107],[2300,"6e400002",true,"00b0",3,307]]},
-"lease:stop": {"at_ms":74796,"before_release":13,"call":{"action":"mx_memory1","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["mx_memory1",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":48,"writes":[[0,"6e400002",true,"040200010000",13,107],[1675,"6e400002",true,"00b0",6,307]]},
-"alarm:weekly": {"at_ms":80013,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[0,1,2,3,4,5,6]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":49,"writes":[[0,"6e400002",true,"ed8003071eff1000000000000000005b",1,0]]},
-"alarm:one_time": {"at_ms":80520,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":50,"writes":[[0,"6e400002",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002",true,"ed80020419371000000000000000002c",1,0]]},
-"alarm:disable": {"at_ms":81534,"call":{"args":[{"alarm":{"enabled":false,"hour":0,"massage":false,"minute":0,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":51,"writes":[[0,"6e400002",true,"ed800200000000000000000000000090",1,0]]},
-"reject:lumbar_up": {"at_ms":82041,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the MX screen has no lumbar_up hold.","status":"error","step":52,"writes":[]},
-"rename:ascii": {"at_ms":82041,"call":{"args":["BED-A"],"expect":"supported","kwargs":{},"method":"rename_device"},"status":"ok","step":53,"writes":[[0,"6e400002",true,"ef024245442d4100000000000000000000d5",1,0]]},
-"rename:utf8": {"at_ms":82048,"call":{"args":["\u00e9"],"expect":"supported","kwargs":{},"method":"rename_device"},"status":"ok","step":54,"writes":[[0,"6e400002",true,"ef02c300000000000000000000000000004b",1,0]]},
-"alarm:repeat": {"at_ms":82055,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[0,1,2,3,4,5,6]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":55,"writes":[[0,"6e400002",true,"ed8003071eff1000000000000000005b",1,0]]},
-"alarm:sunday": {"at_ms":82562,"call":{"args":[{"alarm":{"enabled":true,"hour":8,"massage":false,"minute":0,"record_identity":null,"reference_time":"local_start","slot":2,"weekdays":[6]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":56,"writes":[[0,"6e400002",true,"ed8003071eff100800810000000000d2",1,0]]},
-"alarm:three": {"at_ms":83069,"call":{"args":[{"alarm":{"enabled":true,"hour":9,"massage":true,"minute":15,"record_identity":null,"reference_time":"local_start","slot":3,"weekdays":[0,2,4]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":57,"writes":[[0,"6e400002",true,"ed8003071eff1008008100090faa1000",1,0]]},
-"alarm:overflow": {"at_ms":83576,"call":{"args":[{"alarm":{"enabled":true,"hour":10,"massage":true,"minute":0,"record_identity":null,"reference_time":"local_start","slot":4,"weekdays":[1]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"detail":"Each alarm table supports at most 3 enabled records","error":"ValueError","intended":"E20/V20: the recurring table is full. A fourth enabled row cannot be sent.","status":"error","step":58,"writes":[]},
-"fault:link_loss": {"at_ms":83576,"call":{"args":["mx_memory1",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"GATT link lost during write","elapsed_ms":7,"error":"ConnectionError","intended":"The injected link loss interrupted the first MX Memory 1 write.","status":"error","step":59,"writes":[[0,"6e400002",true,"040200010000",1,0]]},
-"reconnect:fault:link_loss": {"at_ms":83583,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"0000ffe9-0000-1000-8000-00805f9b34fb"],[259,"0000ffe4-0000-1000-8000-00805f9b34fb"],[260,"6e400003-b5a3-f393-e0a9-e50e24dcca9e"],[261,"6e400002-b5a3-f393-e0a9-e50e24dcca9e"]],"status":"ok","step":60,"writes":[[0,"6e400003","notify","",1,0],[300,"6e400002",true,"00b0",3,307]]},
-"after_reconnect:hold": {"at_ms":84504,"call":{"args":["mx_memory1",500],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":61,"writes":[[0,"6e400002",true,"040200010000",5,107],[800,"6e400002",true,"00b0",3,307]]}
+"lease:stop": {"at_ms":74796,"before_release":13,"call":{"action":"mx_memory1","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["mx_memory1",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":48,"writes":[[0,"6e400002",true,"040200010000",13,107],[1675,"6e400002",true,"00b0",3,307],[2296,"6e400002",true,"040200000001",2,100],[2703,"6e400002",true,"00b0",3,307]]},
+"alarm:weekly": {"at_ms":80120,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[0,1,2,3,4,5,6]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":49,"writes":[[0,"6e400002",true,"ed8003071eff1000000000000000005b",1,0]]},
+"alarm:one_time": {"at_ms":80627,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":50,"writes":[[0,"6e400002",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002",true,"ed80020419371000000000000000002c",1,0]]},
+"alarm:disable": {"at_ms":81641,"call":{"args":[{"alarm":{"enabled":false,"hour":0,"massage":false,"minute":0,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":51,"writes":[[0,"6e400002",true,"ed800200000000000000000000000090",1,0]]},
+"reject:lumbar_up": {"at_ms":82148,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the MX screen has no lumbar_up hold.","status":"error","step":52,"writes":[]},
+"rename:ascii": {"at_ms":82148,"call":{"args":["BED-A"],"expect":"supported","kwargs":{},"method":"rename_device"},"status":"ok","step":53,"writes":[[0,"6e400002",true,"ef024245442d4100000000000000000000d5",1,0]]},
+"rename:utf8": {"at_ms":82155,"call":{"args":["\u00e9"],"expect":"supported","kwargs":{},"method":"rename_device"},"status":"ok","step":54,"writes":[[0,"6e400002",true,"ef02c300000000000000000000000000004b",1,0]]},
+"alarm:repeat": {"at_ms":82162,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[0,1,2,3,4,5,6]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":55,"writes":[[0,"6e400002",true,"ed8003071eff1000000000000000005b",1,0]]},
+"alarm:sunday": {"at_ms":82669,"call":{"args":[{"alarm":{"enabled":true,"hour":8,"massage":false,"minute":0,"record_identity":null,"reference_time":"local_start","slot":2,"weekdays":[6]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":56,"writes":[[0,"6e400002",true,"ed8003071eff100800810000000000d2",1,0]]},
+"alarm:three": {"at_ms":83176,"call":{"args":[{"alarm":{"enabled":true,"hour":9,"massage":true,"minute":15,"record_identity":null,"reference_time":"local_start","slot":3,"weekdays":[0,2,4]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":57,"writes":[[0,"6e400002",true,"ed8003071eff1008008100090faa1000",1,0]]},
+"alarm:overflow": {"at_ms":83683,"call":{"args":[{"alarm":{"enabled":true,"hour":10,"massage":true,"minute":0,"record_identity":null,"reference_time":"local_start","slot":4,"weekdays":[1]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"detail":"Each alarm table supports at most 3 enabled records","error":"ValueError","intended":"E20/V20: the recurring table is full. A fourth enabled row cannot be sent.","status":"error","step":58,"writes":[]},
+"fault:link_loss": {"at_ms":83683,"call":{"args":["mx_memory1",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"GATT link lost during write","elapsed_ms":7,"error":"ConnectionError","intended":"The injected link loss interrupted the first MX Memory 1 write.","status":"error","step":59,"writes":[[0,"6e400002",true,"040200010000",1,0]]},
+"reconnect:fault:link_loss": {"at_ms":83690,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"0000ffe9-0000-1000-8000-00805f9b34fb"],[259,"0000ffe4-0000-1000-8000-00805f9b34fb"],[260,"6e400003-b5a3-f393-e0a9-e50e24dcca9e"],[261,"6e400002-b5a3-f393-e0a9-e50e24dcca9e"]],"status":"ok","step":60,"writes":[[0,"6e400003","notify","",1,0],[300,"6e400002",true,"00b0",3,307]]},
+"after_reconnect:hold": {"at_ms":84611,"call":{"args":["mx_memory1",500],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":61,"writes":[[0,"6e400002",true,"040200010000",5,107],[800,"6e400002",true,"00b0",3,307]]},
+"stop:after_recall": {"at_ms":86032,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":62,"step_starts":[[0,0],[821,3]],"writes":[[0,"6e400002",true,"040208000000",1,0],[507,"6e400002",true,"00b0",2,307],[821,"6e400002",true,"040200000001",2,100],[1228,"6e400002",true,"00b0",3,307]]}
 }},
 "qplus_app:both": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":38635,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":37114,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"both","stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":38756,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":37114,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"both","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000047013a0200000000000003ff00",0],
 [335,6,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","0000004b063a0200000000000003ff00",0],
@@ -1750,7 +1787,9 @@
 [33653,355,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f025040000000000000003ff00",0],
 [33974,358,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f42a040000000000000003ff00",0],
 [34295,361,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f82f040000000000000003ff00",0],
-[34600,364,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000bc34040000000000000003ff00",0]
+[34600,364,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000bc34040000000000000003ff00",0],
+[38642,370,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","0000000000000000000000000003ff00",0],
+[38756,373,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000ac01000000000000000003ff00",0]
 ],
 "published": [
 [7,1,"state","app_timer_status",0],
@@ -2001,7 +2040,13 @@
 [34295,82,"position","legs",1.0],
 [34600,83,"state","app_timer_status",0],
 [34600,83,"position","back",36.0],
-[34600,83,"position","legs",1.0]
+[34600,83,"position","legs",1.0],
+[38642,84,"state","app_timer_status",0],
+[38642,84,"position","back",0.0],
+[38642,84,"position","legs",0.0],
+[38756,85,"state","app_timer_status",0],
+[38756,85,"position","back",2.0],
+[38756,85,"position","legs",0.0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"e5fe160000000006",1,0]]},
@@ -2059,10 +2104,11 @@
 "alarm:one_time": {"at_ms":37114,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"6e400002",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002",true,"ed80020419371000000000000000002c",1,0]]},
 "alarm:disable": {"at_ms":38128,"call":{"args":[{"alarm":{"enabled":false,"hour":0,"massage":false,"minute":0,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":53,"writes":[[0,"6e400002",true,"ed800200000000000000000000000090",1,0]]},
 "reject:mx_memory1": {"at_ms":38635,"call":{"args":["mx_memory1",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M2 screen has no mx_memory1 hold.","status":"error","step":54,"writes":[]},
-"reject:lumbar_up": {"at_ms":38635,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M2 screen has no lumbar_up hold.","status":"error","step":55,"writes":[]}
+"reject:lumbar_up": {"at_ms":38635,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M2 screen has no lumbar_up hold.","status":"error","step":55,"writes":[]},
+"stop:after_recall": {"at_ms":38635,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":56,"step_starts":[[0,0],[7,1]],"writes":[[0,"6e400002",true,"e5fe1600000008fe",1,0],[7,"6e400002",true,"e5fe160100000005",2,100],[114,"6e400002",true,"e5fe160000000006",1,0]]}
 }},
 "qplus_app:side_a": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":38635,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":37114,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"side_a","stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":38756,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":37114,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"side_a","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000047013a02000000000000000000020000",0],
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000047013a020000000000000000ff010000",0],
@@ -2147,7 +2193,9 @@
 [33653,355,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f02504000000000000000000ff010000",0],
 [33974,358,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f42a04000000000000000000ff010000",0],
 [34295,361,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f82f04000000000000000000ff010000",0],
-[34600,364,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000bc3404000000000000000000ff010000",0]
+[34600,364,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000bc3404000000000000000000ff010000",0],
+[38642,370,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000000000000000000000000000ff010000",0],
+[38756,373,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000ac0100000000000000000000ff010000",0]
 ],
 "published": [
 [7,2,"state","app_timer_status",0],
@@ -2398,7 +2446,13 @@
 [34295,83,"position","legs",1.0],
 [34600,84,"state","app_timer_status",0],
 [34600,84,"position","back",36.0],
-[34600,84,"position","legs",1.0]
+[34600,84,"position","legs",1.0],
+[38642,85,"state","app_timer_status",0],
+[38642,85,"position","back",0.0],
+[38642,85,"position","legs",0.0],
+[38756,86,"state","app_timer_status",0],
+[38756,86,"position","back",2.0],
+[38756,86,"position","legs",0.0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"e6fe16000000000104",1,0]]},
@@ -2456,10 +2510,11 @@
 "alarm:one_time": {"at_ms":37114,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"6e400002",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002",true,"ed80020419371000000000000000002c",1,0]]},
 "alarm:disable": {"at_ms":38128,"call":{"args":[{"alarm":{"enabled":false,"hour":0,"massage":false,"minute":0,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":53,"writes":[[0,"6e400002",true,"ed800200000000000000000000000090",1,0]]},
 "reject:mx_memory1": {"at_ms":38635,"call":{"args":["mx_memory1",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M2 screen has no mx_memory1 hold.","status":"error","step":54,"writes":[]},
-"reject:lumbar_up": {"at_ms":38635,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M2 screen has no lumbar_up hold.","status":"error","step":55,"writes":[]}
+"reject:lumbar_up": {"at_ms":38635,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M2 screen has no lumbar_up hold.","status":"error","step":55,"writes":[]},
+"stop:after_recall": {"at_ms":38635,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":56,"step_starts":[[0,0],[7,1]],"writes":[[0,"6e400002",true,"e6fe160000000801fc",1,0],[7,"6e400002",true,"e6fe16010000000103",2,100],[114,"6e400002",true,"e6fe16000000000104",1,0]]}
 }},
 "qplus_app:side_b": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":38635,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":37114,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"side_b","stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","plan_end_ms":38756,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:one_time":{"at_ms":37114,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"ed8002050a041000000000000000006d",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"side_b","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000047013a02000000000000000000020000",0],
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000047013a020000000000000000ff010000",0],
@@ -2544,7 +2599,9 @@
 [33653,355,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f02504000000000000000000ff010000",0],
 [33974,358,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f42a04000000000000000000ff010000",0],
 [34295,361,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000f82f04000000000000000000ff010000",0],
-[34600,364,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000bc3404000000000000000000ff010000",0]
+[34600,364,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000bc3404000000000000000000ff010000",0],
+[38642,370,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000000000000000000000000000ff010000",0],
+[38756,373,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","000000ac0100000000000000000000ff010000",0]
 ],
 "published": [
 [7,2,"state","app_timer_status",0],
@@ -2795,7 +2852,13 @@
 [34295,83,"position","legs",1.0],
 [34600,84,"state","app_timer_status",0],
 [34600,84,"position","back",36.0],
-[34600,84,"position","legs",1.0]
+[34600,84,"position","legs",1.0],
+[38642,85,"state","app_timer_status",0],
+[38642,85,"position","back",0.0],
+[38642,85,"position","legs",0.0],
+[38756,86,"state","app_timer_status",0],
+[38756,86,"position","back",2.0],
+[38756,86,"position","legs",0.0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"e6fe16000000000203",1,0]]},
@@ -2853,6 +2916,7 @@
 "alarm:one_time": {"at_ms":37114,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":52,"writes":[[0,"6e400002",true,"ed80030000000000000000000000008f",1,0],[507,"6e400002",true,"ed80020419371000000000000000002c",1,0]]},
 "alarm:disable": {"at_ms":38128,"call":{"args":[{"alarm":{"enabled":false,"hour":0,"massage":false,"minute":0,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":53,"writes":[[0,"6e400002",true,"ed800200000000000000000000000090",1,0]]},
 "reject:mx_memory1": {"at_ms":38635,"call":{"args":["mx_memory1",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M2 screen has no mx_memory1 hold.","status":"error","step":54,"writes":[]},
-"reject:lumbar_up": {"at_ms":38635,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M2 screen has no lumbar_up hold.","status":"error","step":55,"writes":[]}
+"reject:lumbar_up": {"at_ms":38635,"call":{"args":["lumbar_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a control this bed offers and a duration of up to 60 seconds","error":"ValueError","intended":"E09/E10: the M2 screen has no lumbar_up hold.","status":"error","step":55,"writes":[]},
+"stop:after_recall": {"at_ms":38635,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":56,"step_starts":[[0,0],[7,1]],"writes":[[0,"6e400002",true,"e6fe160000000802fb",1,0],[7,"6e400002",true,"e6fe16010000000202",2,100],[114,"6e400002",true,"e6fe16000000000203",1,0]]}
 }}
 }}

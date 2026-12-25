@@ -22,6 +22,7 @@ from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import ControllerButtonSpec, MotorCommandCallable
 from ..gatt_write import GattWriteDeadlineExpired, gatt_write_deadline
 from ..lifecycle import ControllerSession
+from ..running_position import RunningPosition
 from .qualified import QualifiedKeesonController, _HoldEnded
 
 _LOGGER = logging.getLogger(__name__)
@@ -34,12 +35,14 @@ def _press(word: int) -> MotorCommandCallable:
     return send
 
 
-class TempurChinaController(QualifiedKeesonController):
+class TempurChinaController(QualifiedKeesonController, RunningPosition):
     """Use one original-link neutral for a submitted directional hold."""
 
     receiver = TEMPUR_CHINA_RECEIVER
     moves = app.MOVES
     presets = app.PRESETS
+    position_frames = frozenset(codec.frame(word) for word in (app.MEMORY, *(x[0] for x in app.PRESETS.values())))
+    motor_frames = frozenset(codec.frame(word) for word in app.MOVES.values())
     _sync_clock_on_connect = False
     _skip_busy_refreshes = True
 
@@ -182,6 +185,19 @@ class TempurChinaController(QualifiedKeesonController):
                 await self._write(link, flat, cancel)
         except _HoldEnded:
             return
+
+    async def stop_all(self) -> None:
+        if not self._position_may_run:
+            return
+        link = self._connection()
+        tap = self._control_frame(self.moves["back_up"])
+        await self._press_then_stop(
+            lambda: self._write(link, tap, asyncio.Event(), cleanup=True),
+            lambda: self._release_movement(link, track=True),
+            repeat=True,
+        )
+
+    move_back_stop = move_head_stop = move_legs_stop = move_feet_stop = stop_all
 
     def _movement_release_frame(self) -> bytes:
         return app.release_frame()

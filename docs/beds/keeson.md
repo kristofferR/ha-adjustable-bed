@@ -2199,9 +2199,8 @@ pulse targets. Hardware behavior remains unverified.
   it something else; the tables below list both. Held keys also accept
   [`hold_control`](../SERVICES.md#hold_control). Physical effects are unverified.
 - Cover stop and **Stop all** send the zero key frame (MX: the release queries).
-  On Ergomotion, Serta MP Remote, Tempur Curve and TEMPUR AU, stopping a running
-  preset first sends two Head up keys 100 ms apart. This follows the maker's
-  instruction to press a key to interrupt a preset.
+  Stopping a running preset first sends two Head up keys 100 ms apart. This
+  follows the maker's instruction to press a key to interrupt a preset.
 - Keys printed I, II or III are **Position I** to **Position III**, and a printed M
   is **Memory** (MI and M1 are **Memory 1**, M2 is **Memory 2**). They are presets,
   not memory slots: no app has a key of its own that saves a position.
@@ -3233,6 +3232,9 @@ unpadded checksum. A non-hex name suffix can fail startup; it is never replaced
 with an invented device identifier. Query replies do not select a layout or
 unlock commands.
 
+Pressing Stop while a preset may still run sends Back up twice at the app's
+100 ms interval, then ends the refresh.
+
 #### Notifications
 
 B and C accept complete checksum-valid timer notifications and display the app's
@@ -3445,6 +3447,8 @@ Reported in [discussion #341](https://github.com/kristofferR/ha-adjustable-bed/d
 | ✅ | Cool Base 1.0.0 (3) | `com.keeson.coolbase` |
 
 The Cool Base profile follows this app. Hardware behavior is unverified.
+While a preset may still run, pressing Stop sends two Head up keys 100 ms
+apart before the usual status query.
 
 #### Features
 
@@ -9563,7 +9567,9 @@ Stop lets an in-flight write settle. If a direction may have reached the bed,
 Home Assistant sends neutral on the same connection. A write failure still
 reaches the caller after cleanup, even if it settles after the hold ends.
 A lost connection ends the hold. Preset and accessory buttons send a single
-frame. The anti-snore restoration uses two flat frames on the same connection.
+frame. While a preset or recall may still run, Stop first sends Head up twice
+100 ms apart, then sends the app's seven-byte neutral. The anti-snore
+restoration uses two flat frames on the same connection.
 
 #### Notifications
 

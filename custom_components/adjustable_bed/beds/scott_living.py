@@ -142,6 +142,7 @@ class ScottLivingController(AppController):
         self._refresh_stop.set()
         async with self.ble_lock:
             pass
+        await super().stop_all()
 
     async def _wait(self, milliseconds: float, *, cleanup: bool = False) -> bool:
         events = (self._coordinator.cancel_command, self._session_cancel, self._refresh_stop)
@@ -217,7 +218,7 @@ class ScottLivingController(AppController):
             deadline = context.hold_deadline if context is not None else None
             return (
                 event.is_set()
-                or refresh_stop.is_set()
+                or (cancel_event is None and refresh_stop.is_set())
                 or caller is not None
                 and bool(caller.cancelling())
                 or context is not None
@@ -255,7 +256,9 @@ class ScottLivingController(AppController):
                     )
 
                 async def write(response: bool = response) -> None:
+                    self._frame_submitted(command)
                     await client.write_gatt_char(tx, command, response=response)
+                    self._frame_written(command)
                     note_frame_written(event)
 
                 await settled(write())
