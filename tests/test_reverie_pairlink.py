@@ -768,7 +768,7 @@ async def test_pairlink_raw_integer_setters_clamp_after_type_validation() -> Non
         controller.angle_to_native_position("back", -1)
     with pytest.raises(ValueError, match="between 0 and 100"):
         controller.angle_to_native_position("back", 101)
-    assert tuple(spec.native_max_value for spec in controller.position_number_specs) == (100, 100)
+    assert tuple(spec.native_max_value for spec in controller.position_number_specs) == (100, 100, 100)
 
 
 @pytest.mark.parametrize("invalid", (True, 1.5, "3"))

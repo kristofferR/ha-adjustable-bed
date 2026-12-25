@@ -415,8 +415,8 @@ def _state_key(selector: int, value: int) -> tuple[str, object] | None:
     scalar_keys = {
         1: "back_position",
         2: "legs_position",
-        3: "reverie_pairlink_head2_position",
-        4: "reverie_pairlink_head2_position",
+        3: "lumbar_position",
+        4: "lumbar_position",
         5: "massage_head_intensity",
         6: "massage_foot_intensity",
         7: "light_level",
@@ -428,8 +428,12 @@ def _state_key(selector: int, value: int) -> tuple[str, object] | None:
     }
     key = scalar_keys.get(selector)
     if key is not None:
+        if key == "lumbar_position":
+            # The bed counts lumbar down from 100, as in the position command.
+            return key, max(0, 100 - value)
         if selector in (5, 6):
-            return key, max(0, min(10, (value - 15) // 5)) if value else 0
+            # The app rounds to the nearest of its ten steps and never shows 0 for a running motor.
+            return key, max(1, min(10, round((value - 15) / 5))) if value else 0
         if selector == 11:
             return key, value == 3
         if selector == 12:

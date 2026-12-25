@@ -382,11 +382,11 @@ class ReverieRemoteController(ReverieController):
             await super()._send_stop()
 
     async def _write_preset(self, command: list[int]) -> None:
-        if command[0] in app.HELD_PRESETS.values():
-            await self._move_linear(command)
-        else:
-            self._check_lift_release()
-            await super()._write_preset(command)
+        # One frame runs the bed all the way: the app sends no more until the finger
+        # lifts, and its own auto-off ends with a lone Flat. A press here is the whole
+        # move; hold_control keeps the app's gesture, which stops when it is let go.
+        self._check_lift_release()
+        await super()._write_preset(command)
 
     async def preset_memory(self, memory_num: int) -> None:
         self._check_lift_release()

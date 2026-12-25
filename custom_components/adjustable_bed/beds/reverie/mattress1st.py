@@ -30,7 +30,7 @@ from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, massage_intensity
 from ..base import BedController, require_controller
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable
-from ..catalog_buttons import Kind, catalog_button, massage_button
+from ..catalog_buttons import massage_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
@@ -61,7 +61,7 @@ _LIGHT_TIMER_GENERATION: Final = StateKey[int | None]("mattress1st_light_timer_g
 _LIFT_TARGET: Final = {
     zone: StateKey[int | None](f"mattress1st_{zone}_lift_target") for zone in app.LIFT_TARGETS
 }
-_BOUNDED_BUTTONS: Final = frozenset({"preset_zero_g", *app.MASSAGE_STEPS})
+_BOUNDED_BUTTONS: Final = frozenset(app.MASSAGE_STEPS)
 _COMPOUND_BUTTONS: Final = frozenset({"massage_full", "massage_wave_1", "massage_wave_2"})
 
 
@@ -573,7 +573,7 @@ class Mattress1stController(BedController):
         await self.write_command(xor(app.PRESETS["flat"]), lift_preset=True)
 
     async def preset_zero_g(self) -> None:
-        await self._press(app.PRESETS["zero_g"], app.LIFT_RELEASE)
+        await self.write_command(xor(app.PRESETS["zero_g"]), lift_preset=True)
 
     async def preset_anti_snore(self) -> None:
         await self.write_command(xor(app.PRESETS["anti_snore"]), lift_preset=True)
@@ -761,14 +761,8 @@ class Mattress1stController(BedController):
 
             return massage_button(key, label, press, requires_live_connection=True)
 
-        zero_g = catalog_button(
-            "preset_zero_g", "Zero gravity", lambda controller: controller.preset_zero_g(),
-            kind=Kind.PRESET, requires_live_connection=True, invalidates_position=True,
-        )
-        assert zero_g is not None
         return (
             *(save(slot) for slot in range(1, self.memory_slot_count + 1)),
-            zero_g,
             *(massage_button(key, label, press, requires_live_connection=True) for key, label, press in (
                 ("massage_head_up", "Head massage up", lambda controller: controller.massage_head_up()),
                 ("massage_head_down", "Head massage down", lambda controller: controller.massage_head_down()),

@@ -194,12 +194,12 @@ async def test_stop_clears_failed_lift_release_only_after_retry_succeeds(hass, m
         else:
             await coordinator.async_stop_command()
 
-    client.write_gatt_char.side_effect = [None, BleakError("release"), BleakError("retry"), None]
     try:
         with (
             virtual_clock(),
             patch.object(coordinator, "async_ensure_connected", AsyncMock(return_value=True)),
         ):
+            client.write_gatt_char.side_effect = [None, BleakError("release"), BleakError("retry"), None]
             with pytest.raises(BleakError):
                 await controller.hold_control("back_up", 500)
             assert coordinator.has_failed_hold_release
@@ -222,7 +222,16 @@ async def test_stop_clears_failed_lift_release_only_after_retry_succeeds(hass, m
             assert not coordinator.has_failed_hold_release
             client.write_gatt_char.side_effect = None
             await coordinator.async_execute_controller_command(lambda ctrl: ctrl.hold_control("back_up", 500))
-        assert written(client) == ["550154", "55ffaa", "55ffaa", "55ffaa", "550154", "55ffaa"]
+            assert written(client) == ["550154", "55ffaa", "55ffaa", "55ffaa", "550154", "55ffaa"]
+
+            client.write_gatt_char.reset_mock()
+            # One press runs Flat or Zero gravity all the way, and each Stop ends it.
+            for recall, frame in ((controller.preset_flat, "550550"), (controller.preset_zero_g, "551540")):
+                await coordinator.async_execute_controller_command(lambda _ctrl, recall=recall: recall())
+                assert written(client) == [frame]
+                await stop()
+                assert written(client) == [frame, "55ffaa"]
+                client.write_gatt_char.reset_mock()
 
         client.write_gatt_char.side_effect = BleakError("explicit Stop failed")
         with pytest.raises(HomeAssistantError) as err:
