@@ -22,7 +22,7 @@ from ...const import (
     CONF_KAIDI_TARGET_VADDR,
     CONF_KAIDI_VARIANT_SOURCE,
 )
-from ...profiles.kaidi import resolve_kaidi_variant_from_entry_data
+from ...profiles.kaidi import resolve_kaidi_variant_from_entry_data, stored_kaidi_product
 from .protocol import KaidiAdvertisement, extract_best_kaidi_advertisement
 
 _LOGGER = logging.getLogger(__name__)
@@ -67,6 +67,20 @@ def add_kaidi_entry_metadata(
 ) -> dict[str, Any]:
     """Return entry data with cached Kaidi room/VADDR state when available."""
     updated = dict(entry_data)
+    capabilities = dict(updated.get("capabilities") or {})
+    if BED_TYPE_KAIDI in capabilities:
+        # What a command learned becomes the entry's own; a newer advertisement still wins.
+        for key, value in zip(
+            (CONF_KAIDI_PRODUCT_ID, CONF_KAIDI_SOFA_ACU_NO),
+            stored_kaidi_product(updated),
+            strict=True,
+        ):
+            if value is not None:
+                updated[key] = value
+        del capabilities[BED_TYPE_KAIDI]
+        updated["capabilities"] = capabilities
+        if not capabilities:
+            del updated["capabilities"]
 
     if advertisement is None:
         resolution = resolve_kaidi_variant_from_entry_data(updated)
@@ -100,7 +114,7 @@ async def async_cache_kaidi_entry_metadata(hass: HomeAssistant, entry: ConfigEnt
         hass,
         entry.data[CONF_ADDRESS],
     )
-    if advertisement is None:
+    if advertisement is None and BED_TYPE_KAIDI not in (entry.data.get("capabilities") or {}):
         return
 
     new_data = add_kaidi_entry_metadata(entry.data, advertisement)

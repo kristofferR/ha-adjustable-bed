@@ -23,6 +23,7 @@ from ..beds.kaidi.protocol import (
     parse_kaidi_manufacturer_payload,
 )
 from ..const import (
+    BED_TYPE_KAIDI,
     CONF_KAIDI_PRODUCT_ID,
     CONF_KAIDI_ROOM_ID,
     CONF_KAIDI_SOFA_ACU_NO,
@@ -56,7 +57,6 @@ class KaidiCommandProfile:
     foot_up: int
     foot_down: int
     foot_stop: int
-    stop_all: int | None = None
     # Memory presets
     memory_save: Mapping[int, int] = field(default_factory=dict)
     memory_recall: Mapping[int, int] = field(default_factory=dict)
@@ -94,6 +94,7 @@ class KaidiCommandProfile:
     massage_timer_15: int | None = None
     massage_timer_30: int | None = None
     massage_timer_45: int | None = None
+    massage_timer_cancel: int | None = None
     massage_mode_1: int | None = None
     massage_mode_2: int | None = None
     massage_mode_3: int | None = None
@@ -117,7 +118,8 @@ SEAT_1: Final = KaidiCommandProfile(
     memory_recall={1: 0x29, 2: 0x2A, 3: 0x2B, 4: 0x2C},
     preset_zero_g=0x62,
     preset_anti_snore=0x65,
-    preset_flat=0x68,
+    # The apps' FLAT button sends *_ALL_MOTOR_STOP; no screen sends *_PLAN_BED (104 to 106).
+    preset_flat=0x1C,  # SEAT_1_ALL_MOTOR_STOP = 28
     # Extended motors
     back_up=0x7A,  # SEAT_1_BACK_UP = 122
     back_down=0x7B,  # SEAT_1_BACK_DOWN = 123
@@ -148,6 +150,7 @@ SEAT_1: Final = KaidiCommandProfile(
     massage_timer_15=0x53,  # SEAT_1_MASSAGE_15 = 83
     massage_timer_30=0x54,  # SEAT_1_MASSAGE_30 = 84
     massage_timer_45=0x55,  # SEAT_1_MASSAGE_45 = 85
+    massage_timer_cancel=0x77,  # SEAT_1_TIME_CACEL = 119
 )
 SEAT_2: Final = KaidiCommandProfile(
     key=KAIDI_VARIANT_SEAT_2,
@@ -161,7 +164,7 @@ SEAT_2: Final = KaidiCommandProfile(
     memory_recall={1: 0x31, 2: 0x32, 3: 0x33, 4: 0x34},
     preset_zero_g=0x63,
     preset_anti_snore=0x66,
-    preset_flat=0x69,
+    preset_flat=0x1D,  # SEAT_2_ALL_MOTOR_STOP = 29
     # Extended motors
     back_up=0x7D,  # SEAT_2_BACK_UP = 125
     back_down=0x7E,  # SEAT_2_BACK_DOWN = 126
@@ -189,6 +192,7 @@ SEAT_2: Final = KaidiCommandProfile(
     massage_timer_15=0x56,  # SEAT_2_MASSAGE_15 = 86
     massage_timer_30=0x57,  # SEAT_2_MASSAGE_30 = 87
     massage_timer_45=0x58,  # SEAT_2_MASSAGE_45 = 88
+    massage_timer_cancel=0x78,  # SEAT_2_TIME_CACEL = 120
 )
 SEAT_3: Final = KaidiCommandProfile(
     key=KAIDI_VARIANT_SEAT_3,
@@ -200,7 +204,10 @@ SEAT_3: Final = KaidiCommandProfile(
     foot_stop=0x18,
     memory_save={1: 0x35, 2: 0x36, 3: 0x37, 4: 0x38},
     memory_recall={1: 0x39, 2: 0x3A, 3: 0x3B, 4: 0x3C},
-    # Seat 3 has limited extended commands
+    # This bank is the apps' SEAT_1_2_*, sent with both sides selected.
+    preset_flat=0x1E,  # SEAT_1_2_ALL_MOTOR_STOP = 30
+    preset_zero_g=0x64,  # SEAT_1_2_ZG = 100
+    preset_anti_snore=0x67,  # SEAT_1_2_ANTI_SNORE = 103
     # 25 to 27 are SEAT_1_2_ALL_* in the apps and move the whole bed.
     waist_up=0x89,  # SEAT_1_2_WAIST_UP = 137
     waist_down=0x8A,  # SEAT_1_2_WAIST_DOWN = 138
@@ -217,6 +224,15 @@ SEAT_3: Final = KaidiCommandProfile(
     # Extended presets
     preset_book=0xA0,  # SEAT_3_BOOK = 160
     preset_leisure=0xA3,  # SEAT_3_LEISURE = 163
+    # Massage
+    head_massage=0x51,  # SEAT_1_2_HEAD_MASSAGE_SETTING = 81
+    leg_massage=0x52,  # SEAT_1_2_LEG_MASSAGE_SETTING = 82
+    massage_start=0x4B,  # SEAT_1_2_MASSAGE_START = 75
+    massage_stop=0x4C,  # SEAT_1_2_MASSAGE_STOP = 76
+    massage_timer_15=0x59,  # SEAT_1_2_MASSAGE_15 = 89
+    massage_timer_30=0x5A,  # SEAT_1_2_MASSAGE_30 = 90
+    massage_timer_45=0x5B,  # SEAT_1_2_MASSAGE_45 = 91
+    massage_timer_cancel=0x79,  # SEAT_1_2_TIME_CACEL = 121
 )
 # Seat 1+2 sends the Seat 1 table, then each command's Seat 2 equivalent.
 SEAT_1_2: Final = replace(SEAT_1, key=KAIDI_VARIANT_SEAT_1_2)
@@ -260,6 +276,14 @@ class KaidiProductFamily:
     has_massage: bool = False
     has_book: bool = False
     has_leisure: bool = False
+    has_foot_massage: bool = True
+    timer_minutes: tuple[int, int, int] = (15, 30, 45)
+    """What the app writes on its three massage timer keys."""
+
+    @property
+    def back_keys_tilt_head(self) -> bool:
+        """The apps draw BACK as the pillow end and HEAD as the back on these layouts."""
+        return self.bed_ui in (3, 4)
 
 
 # Product ID → capability set.  Derived from the Rize/Floyd/ISleep JS bundles.
@@ -297,7 +321,7 @@ KAIDI_PRODUCT_FAMILIES: Final[dict[int, KaidiProductFamily]] = {
         bed_ui=5, has_back=True, has_waist=True, has_all=True,
         has_lights=True, has_massage=True, has_book=True, has_leisure=True,
     ),
-    143: KaidiProductFamily(bed_ui=2),
+    143: KaidiProductFamily(bed_ui=2, has_foot_massage=False, timer_minutes=(10, 20, 30)),
 }
 # fmt: on
 # Default for beds without a known product ID.
@@ -398,15 +422,27 @@ def resolve_kaidi_variant(
     return resolved(KAIDI_VARIANT_SEAT_1, "legacy_fallback")
 
 
+def stored_kaidi_product(data: Mapping[str, Any]) -> tuple[int | None, int | None]:
+    """The product ID and actuator word of an entry, as a later command learned them if any did."""
+    capabilities = data.get("capabilities")
+    learned = capabilities.get(BED_TYPE_KAIDI) if isinstance(capabilities, Mapping) else None
+    stored = {**data, **learned} if isinstance(learned, Mapping) else data
+    return (
+        _coerce_int(stored.get(CONF_KAIDI_PRODUCT_ID)),
+        _coerce_int(stored.get(CONF_KAIDI_SOFA_ACU_NO)),
+    )
+
+
 def resolve_kaidi_variant_from_entry_data(
     entry_data: Mapping[str, Any],
     protocol_variant: str | None = None,
 ) -> KaidiVariantResolution:
     """Resolve a Kaidi variant from config-entry metadata."""
+    product_id, sofa_acu_no = stored_kaidi_product(entry_data)
     return resolve_kaidi_variant(
         protocol_variant or entry_data.get(CONF_PROTOCOL_VARIANT, VARIANT_AUTO),
-        product_id=_coerce_int(entry_data.get(CONF_KAIDI_PRODUCT_ID)),
-        sofa_acu_no=_coerce_int(entry_data.get(CONF_KAIDI_SOFA_ACU_NO)),
+        product_id=product_id,
+        sofa_acu_no=sofa_acu_no,
     )
 
 
@@ -442,7 +478,7 @@ FLOYD: Final = FloydProfile(
     key=KAIDI_VARIANT_FLOYD,
     head_up=1, head_down=2, head_stop=3,
     foot_up=4, foot_down=5, foot_stop=6,
-    stop_all=9, preset_flat=0x1C, preset_zero_g=0x62, preset_anti_snore=0x65,
+    preset_flat=0x1C, preset_zero_g=0x62, preset_anti_snore=0x65,
     memory_save={1: 0x25, 2: 0x26, 3: 0x27},
     memory_recall={1: 0x29, 2: 0x2A, 3: 0x2B},
     light_on=0x5C, light_off=0x5D,
@@ -554,6 +590,15 @@ class IsleepProfile:
         if self.product in (131, 133):
             return ("back", "legs", "head")
         return ("back", "legs")
+
+    @property
+    def axis_rows(self) -> Mapping[str, str]:
+        """Command row of each axis whose row is named after another one.
+
+        The HEAD row lifts the back. A bed with its own pillow end tilts it with
+        the BACK row. Only product 142 lifts the whole upper body with BACK.
+        """
+        return {} if self.product == 142 else {"back": "head", "head": "back"}
 
 
 def validate_isleep_profile(data: Mapping[str, object]) -> IsleepProfile:
@@ -678,6 +723,11 @@ class RizeProfile(IsleepProfile):
         if self.product in (131, 133):
             return ("back", "legs", "head")
         return ("back", "legs")
+
+    @property
+    def axis_rows(self) -> Mapping[str, str]:
+        # A Clarity that is not split lifts the upper body with the BACK row.
+        return {} if self.layout == 9 and not self.split else super().axis_rows
 
 
 def validate_rize_profile(data: Mapping[str, object]) -> RizeProfile:

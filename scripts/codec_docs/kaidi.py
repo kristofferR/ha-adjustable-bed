@@ -45,6 +45,7 @@ _SEAT_ROWS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Massage timer 15 / 30 / 45 min",
         ("massage_timer_15", "massage_timer_30", "massage_timer_45"),
     ),
+    ("Massage timer cancel", ("massage_timer_cancel",)),
     ("Neck up / down / stop (not sent)", ("neck_up", "neck_down", "neck_stop")),
     ("All up / down / stop (not sent)", ("all_up", "all_down", "all_stop")),
     ("New All up / down / stop (not sent)", ("new_all_up", "new_all_down", "new_all_stop")),
@@ -262,7 +263,7 @@ def render_kaidi_floyd_commands() -> str:
     other = _table(
         ("Command", "Command byte", "Parameter"),
         (
-            ("Stop all", _op(floyd.stop_all), "retained"),
+            ("Stop all", ", ".join(dict.fromkeys(_op(stop) for _, stop in profiles.FLOYD.holds.values())), "retained"),
             (
                 f"Save {' / '.join(map(str, floyd.memory_save))}",
                 " / ".join(_op(v) for v in floyd.memory_save.values()),
