@@ -279,7 +279,9 @@ def test_probes_gates_and_model_specific_frames(snapshot: wire_store.Snapshot) -
         "button:dreamsense_light_close"
         not in snapshot["scenarios"]["muuegm:NUPG400:gatt:1"]["commands"]
     )
-    assert _writes(_timeline(snapshot, "muuegm:ABF07:gatt:1"), "button:MassageModeAllOff") == []
+    assert _writes(_timeline(snapshot, "muuegm:ABF07:gatt:1"), "button:MassageModeAllOff") == [
+        "6e01005ecd", "6e01006edd",
+    ]
 
     ergo = _timeline(snapshot, "nordic_ergo:AFEG200:dreamsense:gatt:1")
     assert _writes(ergo, "connect") == ["6e020171", epoch, wall, "6e080177", "6e0a0078"]
@@ -288,15 +290,14 @@ def test_probes_gates_and_model_specific_frames(snapshot: wire_store.Snapshot) -
     assert _writes(_timeline(snapshot, "nordic_ergo"), "button:MotorReset") == ["31"]
 
     link = _timeline(snapshot, _SPLIT)
-    assert _writes(link, "connect") == ["6e02010071", epoch, wall, *framed, _LIST]
+    assert _writes(link, "connect") == ["6e02010071", *framed]
     assert _writes(link, "button:MotorReset") == ["6e010031a0"]
     assert _writes(link, "button:MassageModeChange") == ["6e010048b7", "6e01006edd"]
     assert _writes(link, "light:rgb") == ["6e0b012ca6", "6e0cff128b6e0d345605"]
     assert _published(link, "observations") == [{"rgb": [18, 52, 86]}]
-    assert _writes(_timeline(snapshot, "flexx_link"), "alarm:enable") == [
-        "6e050a007d",
-        "6e060145ba",
-    ]
+    alarms = _timeline(snapshot, "flexx_link")
+    assert _writes(alarms, "connect") == ["6e02010071", epoch, wall, *framed, _LIST]
+    assert _writes(alarms, "alarm:enable") == [_LIST, "6e200d0501010100071e45f906", _LIST]
 
 
 @pytest.mark.parametrize("instant", [0, 1])

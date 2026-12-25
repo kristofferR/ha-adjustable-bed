@@ -803,6 +803,9 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
     def on_disconnect(self) -> None:
         self._link = None
         self._raw_state.clear()
+        # The app counts its STOP even when the link is gone, so the same key held after
+        # a reconnect is a new press there.
+        self.local.counters.forget_held()
         self.forward_controller_state_updates(
             UNDER_BED_LIGHTS_ON(None),
             UNDER_BED_LIGHTS_RGB(None),

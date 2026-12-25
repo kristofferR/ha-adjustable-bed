@@ -224,6 +224,11 @@ def test_profiles_expose_only_their_own_app_surface() -> None:
         assert not z.supports_massage_off_control
         assert not z.supports_massage_wave_direction_control
         assert not z.supports_clock_alarm and not z.supports_clock_sync
+    # The apps' buttons and voice words call selector 4 the lumbar support and
+    # selector 5 the head tilt, the Z-280's extra motor.
+    for controller, selectors in ((t, {"4": "lumbar", "5": "head_tilt"}), (z230, {}), (z280, {"5": "head_tilt"})):
+        named = {s.key.split("selector_")[1]: s.translation_key for s in controller.controller_button_specs if "selector_" in s.key}
+        assert named == {f"{n}_{d}": f"{part}_{d}" for n, part in selectors.items() for d in ("up", "down")}
     assert z230.memory_slot_names == ("M1",)
     assert z280.memory_slot_names == ("M1", "M2")
     assert {spec.key for spec in t.controller_button_specs} == {

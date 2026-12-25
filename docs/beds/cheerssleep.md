@@ -963,7 +963,7 @@ Behaves as the [RMT-Relax family](#rmt-relax-family), except as below.
 | 12 | RMT-ThreeMotor-Function | Four | all motors, back, feet, head | Anti-snore, TV, Zero gravity | 2 | Head, foot | Button, level, time |
 | 13 | RMT-Y-Bed | One | all motors, left back, feet, right back | None | 0 | No | No |
 | 14 | RMT-Storage_Bed | Inclinebed | storage platform | None | 0 | No | No |
-| 15 | RMT-OneMotor | Five | one motor | None | 0 | No | No |
+| 15 | RMT-OneMotor | Five | back | None | 0 | No | No |
 | 16 | RMT-Storage_Bed | Inclinebed | storage platform | None | 0 | No | No |
 | 17 | BA201A | Three | all motors, back, feet | Anti-snore, TV, Zero gravity | 2 | No | Button, level, time |
 | 22 | BH200 | One | all motors, back, feet | None | 0 | No | No |
@@ -1061,7 +1061,7 @@ Behaves as the [RMT-Relax family](#rmt-relax-family), except as below.
 | 12 | RMT-ThreeMotor-Function | Four | all motors, back, feet, neck | Anti-snore, TV, Zero gravity | 2 | Head, foot | Button, level, time |
 | 13 | RMT-Y-Bed | One | all motors, left back, feet, right back | None | 0 | No | No |
 | 14 | RMT-Storage_Bed | Five | storage platform | None | 0 | No | No |
-| 15 | RMT-OneMotor | Five | one motor | None | 0 | No | No |
+| 15 | RMT-OneMotor | Five | back | None | 0 | No | No |
 | 22 | BH200 | One | all motors, back, feet | None | 0 | No | No |
 | 23 | BA200 | One | all motors, back, feet | None | 0 | No | No |
 | 24 | BH200 | One | all motors, back, feet | None | 0 | No | No |

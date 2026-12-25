@@ -152,10 +152,10 @@ class ElectrobedController(ProfileExecution[ElectrobedProfile], BedController):
                 specs.append(self._frame_button(key, label, frame))
         if self.profile is app.ELECTROBED_W3:
             for key, label in (
-                ("cycle_all", "Cycle whole bed"),
-                ("cycle_back_legs", "Cycle back and legs"),
-                ("cycle_lumbar", "Cycle lumbar"),
-                ("cycle_legs", "Cycle legs"),
+                ("cycle_all", "Whole bed movement loop"),
+                ("cycle_back_legs", "Back and leg movement loop"),
+                ("cycle_lumbar", "Lumbar movement loop"),
+                ("cycle_legs", "Leg movement loop"),
             ):
                 specs.append(self._frame_button(key, label, app.ELECTROBED_CYCLES[key]))
         if self.supports_massage:

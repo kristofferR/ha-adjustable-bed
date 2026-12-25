@@ -609,10 +609,12 @@ async def test_startup_source_order_and_response_policy(
     await c.start_notify()
     frames = written(coordinator)
     assert frames[0] == "6e02010071"
-    assert [bytes.fromhex(f)[4] for f in frames[1:3]] == [2, 3]
-    menu = 4 if queries else 3
+    # The app sets the clock of the products with alarms only.
+    menu = 3 if c.product.alarms else 1
+    assert [bytes.fromhex(f)[3:5] for f in frames[1:menu]] == ([b"\x08\x02", b"\x08\x03"] if c.product.alarms else [])
     if queries:
-        assert frames[3] == "6e20080b020000a3"
+        assert frames[menu] == "6e20080b020000a3"
+        menu += 1
     assert frames[menu:] == ["6e08010178", "6e0a000179", "6e15010185"]
     assert all(
         call.kwargs["response"] is False

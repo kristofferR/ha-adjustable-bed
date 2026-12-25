@@ -44,6 +44,10 @@ class Counters:
             return p1(self.command, CONTROL, code, parameter)
         return self._tap(CONTROL, code, parameter)
 
+    def forget_held(self) -> None:
+        """Count the next held command, also when its code is the last one's."""
+        self.held = 0
+
     def password(self, code: int, value: int) -> bytes:
         return self._tap(SET_PARAMETER, code, value)
 

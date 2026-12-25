@@ -31,7 +31,6 @@ def render() -> str:
             commands.append((models, f"Save {action.label}", action.save, "Tap"))
     clock = datetime(2024, 1, 1, 1, tzinfo=timezone(timedelta(hours=1)))
     time_wire, date_wire = codec.time_sync(clock, build=codec.record_20_len)
-    countdown_low, countdown_high = codec.countdown(390, 0x45)
     return _block(
         _table(
             ("Service", "Write characteristic", "Action encoding"),
@@ -75,12 +74,15 @@ def render() -> str:
                     ("Light color (orange)", "QSRN", codec.rgb(*p.COLORS["orange"])),
                     ("Light timer (five minutes)", "QSRN", protocol.light_seconds(300)),
                     ("Light timer (always on)", "QSRN", protocol.light_seconds(0)),
-                    ("Clock epoch and timezone", "S5RN, QSRN", time_wire),
-                    ("Clock local calendar", "S5RN, QSRN", date_wire),
-                    ("Countdown low byte", "RFRN", countdown_low),
-                    ("Countdown high byte and return position", "RFRN", countdown_high),
-                    ("Read repeat alarms", "S5RN, QSRN", protocol.alarm_list()),
-                    ("Delete repeat alarm 3", "S5RN, QSRN", protocol.alarm_delete(3)),
+                    ("Clock epoch and timezone", "RFRN", time_wire),
+                    ("Clock local calendar", "RFRN", date_wire),
+                    ("Read alarms", "RFRN", protocol.alarm_list()),
+                    (
+                        "Save alarm 1 (Mondays 07:30, zero gravity)",
+                        "RFRN",
+                        protocol.alarm_add(1, 7, 30, 0x45, 0x81),
+                    ),
+                    ("Delete alarm 3", "RFRN", protocol.alarm_delete(3)),
                 )
             ),
         ),

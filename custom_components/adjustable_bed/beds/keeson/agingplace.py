@@ -570,6 +570,7 @@ class AgingPlaceController(KeesonController):
                 _action(name),
                 translation_key=f"agingplace_{name}",
                 hold=ControllerHoldSpec(name) if app.ACTIONS[name].held else None,
+                invalidates_position=name in ("circulation", "sleep", "relax_cycle"),
                 # Self check is maintenance: diagnostic, disabled and off the card.
                 diagnostic=name == "diagnostic",
                 card=CARD_HIDDEN if name == "diagnostic" else CARD_UTILITY,

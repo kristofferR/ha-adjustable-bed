@@ -921,3 +921,17 @@ async def test_massage_end_reaches_the_sensor_platform_as_a_timestamp(bed):
     sensor = AdjustableBedControllerStateSensor(runtime, spec)
     assert sensor.device_class == "timestamp"
     assert sensor.native_value == end
+
+
+def test_sections_that_move_the_whole_bed_say_so_in_both_apps() -> None:
+    """Both apps draw the level bed for these keys, or the bed with its head end up."""
+    from custom_components.adjustable_bed.profiles import comfort_enhancement3, ormatek_smartbed
+
+    pairs = (("m3_m4", "extra", "Bed height"), ("tflat", "tflat", "Bed tilt"))
+    for apex_key, ormatek_key, name in pairs:
+        assert comfort_enhancement3.GROUP_NAMES[apex_key] == name
+        label, up, down = ormatek_smartbed._GROUPS[ormatek_key]
+        assert label == name
+        assert {(apex_key, up, down)} <= {
+            (key, *codes) for remote in REMOTES for key, _label, *codes in remote.groups
+        }
