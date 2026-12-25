@@ -5839,9 +5839,10 @@ commands release before starting and in `finally` on cancellation, with fresh
 cancel events for all release writes. The regular Flat action follows the
 position-page two-write path; the app-gesture Flat button follows its three-write
 memory-page path. All immediate bursts use serialized writes without invented
-delays. Preset touch-up ends refresh without a release frame. An explicit HA
-Stop still sends the motor release sequence. Renewable holds also stop when
-the lease expires; preset gestures are capped at the app's eight seconds.
+delays. Held presets end their refresh on touch-up. For 45 seconds after a
+preset tap, an explicit Stop sends two Back up keys 100 ms apart before the
+motor release sequence. A direction key ends that window. Renewable holds
+also stop when the lease expires, and preset gestures have an eight-second limit.
 
 HA owns command admission and cancels work on disconnect/unload. It does not
 reproduce Android's stale GATT pointers, uncancelled delayed handlers, old scan

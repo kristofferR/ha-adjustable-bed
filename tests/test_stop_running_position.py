@@ -447,6 +447,22 @@ async def test_ortho_interrupts_flat_then_sends_both_releases(scenario: str) -> 
         assert await made.sent(stop) == ordinary
 
 
+@pytest.mark.parametrize("scenario", [
+    "jalon_bed", "jalon_bed:layout_20", "jalon_bed:layout_30", "jalon_bed:layout_31",
+])
+async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
+    tap = bytes.fromhex("e6fe16010000000004")
+    ordinary = [bytes.fromhex("e6fe16000000000005")] * 3
+    async with bed(scenario) as made:
+        assert await made.sent(stop) == ordinary
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, *ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.1)
+        await made.sent(head_up)
+        assert await made.sent(stop) == ordinary
+
+
 @pytest.mark.parametrize("scenario", ["customatic_clarity", "customatic_jeromes", "customatic_remedy"])
 async def test_customatic_interrupts_flat_but_not_held_memory(scenario: str) -> None:
     tap = bytes.fromhex("040200000001")
