@@ -463,6 +463,18 @@ async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
         assert await made.sent(stop) == ordinary
 
 
+@pytest.mark.parametrize(("scenario", "repeats_flat"), [("simmons_blue", False), ("simmons_blue:motion2", True)])
+async def test_simmons_blue_only_interrupts_one_shot_flat(scenario: str, repeats_flat: bool) -> None:
+    tap = bytes.fromhex("05020000000100")
+    ordinary = bytes.fromhex("05020000000000")
+    async with bed(scenario) as made:
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(flat)
+        assert await made.sent(stop) == ([ordinary] if repeats_flat else [tap, tap, ordinary])
+        await made.sent(lambda c: c.hold_control("first_up", 200))
+        assert await made.sent(stop) == [ordinary]
+
+
 @pytest.mark.parametrize(("scenario", "release_count", "interval"), [
     ("simmons_plus", 2, 0.1),
     ("simmons_plus:full", 2, 0.1),
