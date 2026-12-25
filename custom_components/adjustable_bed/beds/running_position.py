@@ -109,7 +109,7 @@ class RunningPosition(BedController):
         kwargs["on_write"] = _both(kwargs.get("on_write"), self._frame_written, command)
         await super()._write_gatt_with_retry(char_uuid, command, *args, **kwargs)
 
-    async def _press_then_stop(self, tap: _Send, stop: _Send) -> None:
+    async def _press_then_stop(self, tap: _Send, stop: _Send, *, repeat: bool = False) -> None:
         """While a position may run, end it with a key press, which ``stop`` then releases.
 
         The key also replaces a position still waiting for its release.
@@ -118,10 +118,18 @@ class RunningPosition(BedController):
             await stop()
             return
 
+        async def refresh(at: float) -> None:
+            await asyncio.sleep(max(0, at - asyncio.get_running_loop().time()))
+            await tap()
+
         async def press() -> None:
             with self._no_recall():
-                await tap()
-                await asyncio.sleep(self.tap_hold_s)
+                if repeat:
+                    next_tick = asyncio.get_running_loop().time() + self.tap_hold_s
+                    await _send_both(tap, lambda: refresh(next_tick))
+                else:
+                    await tap()
+                    await asyncio.sleep(self.tap_hold_s)
 
         await settled(_send_both(press, stop))
 

@@ -6526,6 +6526,7 @@ The motors are head and feet. The app has no light or memory positions.
 |---|---|---|
 | Head up / down | Head | `E5 FE 16 01 00 00 00 05` / `E5 FE 16 02 00 00 00 04` |
 | Feet up / down | Foot | `E5 FE 16 04 00 00 00 02` / `E5 FE 16 08 00 00 00 FE` |
+| Stop | MotorStop | `E5 FE 16 00 00 00 00 06` |
 | Flat | Rest | `E5 FE 16 00 00 00 08 FE` |
 | Zero G | Recover | `E5 FE 16 00 10 00 00 F6` |
 | Lounge | Recline | `E5 FE 16 00 20 00 00 E6` |
@@ -6535,11 +6536,12 @@ The motors are head and feet. The app has no light or memory positions.
 | Cycle whole-body massage level | Body massage | `E5 FE 16 00 01 00 00 05` |
 | Massage timer | Massage Timer | `E5 FE 16 00 02 00 00 04` |
 
-A held movement repeats every 200 ms. Everything else is one write.
+A held movement repeats every 200 ms. Releasing it ends the refresh. Pressing Stop
+sends MotorStop. If a preset may still be running, two Head up writes spaced 200
+ms apart go out before MotorStop.
 <!-- /generated -->
 
-There is no Stop button, because the app sends no stop. A movement ends when its
-repeats end. Once sent, a preset cannot be stopped from Home Assistant.
+The maker documents that pressing any key interrupts a running preset. Home Assistant uses the app's Head up key for that interrupt and the MotorStop key defined in the app's test screen.
 
 #### Timing
 

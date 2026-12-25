@@ -20,6 +20,7 @@ def base() -> str:
     rows = [
         ("Head up / down", "Head", K.MOTOR_HEAD_UP, K.MOTOR_HEAD_DOWN),
         ("Feet up / down", "Foot", K.MOTOR_FEET_UP, K.MOTOR_FEET_DOWN),
+        ("Stop", "MotorStop", app.MOTOR_STOP, None),
         *(
             (PRESET_NAMES[key], app.PRESET_LABELS[key], word, None)
             for key, word in app.BASE.presets.items()
@@ -37,7 +38,9 @@ def base() -> str:
                 for name, label, *words in rows
             ),
         ),
-        f"A held movement repeats every {app.INTERVAL_MS} ms. Everything else is one write.",
+        f"A held movement repeats every {app.INTERVAL_MS} ms. Releasing it ends the refresh. "
+        "Pressing Stop sends MotorStop. If a preset may still be running, two Head up writes "
+        f"spaced {app.INTERVAL_MS} ms apart go out before MotorStop.",
     )
 
 

@@ -17,9 +17,10 @@ BASE = {
     "body_massage": (0x100, "e5fe160001000005"),
     "massage_timer": (0x200, "e5fe160002000004"),
 }
-# Nothing in the app sends these, so no control may either.
+# MotorStop is defined by the app and sent from its unlaunched test screen.
+BASE_STOP = (0x0, "e5fe160000000006")
+# These keys still have no controls.
 BASE_UNSENT = {
-    "stop": (0x0, "e5fe160000000006"),
     "anti_snore": (0x8000, "e5fe160080000086"),
     "reset": (0x8001000, "e5fe1600100008ee"),
     "aux": (0x20000, "e5fe160000020004"),

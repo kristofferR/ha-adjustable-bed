@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Final
 
+from ..codec import keeson
 from ..execution import STREAM_HOLD
 from .keeson import KeesonCommands as K
 from .keeson import KeesonProfile, Release
@@ -15,7 +16,9 @@ PUMP_NAME: Final = "2618"
 PUMP_ADVERTISED_SERVICE: Final = "0000ffe0-0000-1000-8000-00805f9b34fb"
 
 INTERVAL_MS: Final = 200
-# The app has no reachable stop: a hold ends with its refresh, and a preset runs out.
+# MotorStop is defined by BaseCommand and sent by the app's unlaunched test screen.
+MOTOR_STOP: Final = keeson.RELEASE
+# A normal key release ends the refresh without sending a frame.
 BASE: Final = KeesonProfile(
     key="ahb_mybed",
     execution=STREAM_HOLD,
