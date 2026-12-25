@@ -80,9 +80,12 @@ P1_PRESETS: Final = {
 P2_PRESETS: Final = {"flat": 0x08000000, "zero_g": 0x1000, "anti_snore": 0x8000}
 P1_RECALL: Final = (0x311, 0x313, 0x315, 0x317, 0x319)
 P1_SAVE: Final = (0x310, 0x312, 0x314, 0x316, 0x318)
-P2_RECALL: Final = (0x10000, 0x40000, 0x0315, 0x0317, 0x0319)
-# Both initial memory tiles use the same save frame.
-P2_SAVE: Final = (0x0006, 0x0006, 0x0314, 0x0316, 0x0318)
+P2_RECALL: Final = (0x10000, 0x40000)
+# The app sends its save numbers as keys, and there 06 is back down with legs up. Relax
+# Motion saves on the same boxes with this command and a tag per memory. The app's
+# memories 3 to 5 use the low models' numbers, which only press motor keys here.
+P2_SAVE_COMMAND: Final = 0x06
+P2_SAVE_TAGS: Final = (0x050000, 0x060000)
 MASSAGE: Final = {"head": (0x201, 0x202, 0x203), "foot": (0x204, 0x205, 0x206)}
 MASSAGE_ALL_OFF: Final = 0x200
 MASSAGE_STOP: Final = {"head": 0x123, "foot": 0x124}

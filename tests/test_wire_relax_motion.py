@@ -23,6 +23,7 @@ _QUERY = "0102011200000000"
 _REPLY = "de82011203000000"
 _STOP = "01010000000000"
 _ZEROS = "0000000000"
+_NEW_BOX_STOP = "ee01050000000000c0"
 _BACK = "01030110270000"
 _COMBINED = "01100100000000"
 _CONTROL = (
@@ -230,8 +231,8 @@ def test_new_box_held_refresh_bursts_and_paired_release(model: str, instant: int
             assert writes[f"cover:{axis}_{action}"] == [
                 *prep,
                 *((307 + 107 * n, frame) for n in range(7)),
-                (1100, _ZEROS),
-                (1200, _ZEROS),
+                (1100, _NEW_BOX_STOP),
+                (1200, _NEW_BOX_STOP),
             ]
     for end, deadline, ticks in (("expire", 2000, 16), ("stop", 1375, 10)):
         key = "lease:" + end
@@ -239,9 +240,8 @@ def test_new_box_held_refresh_bursts_and_paired_release(model: str, instant: int
         assert row["call"]["mode"] == "stream" and row["before_release"] == 2 + ticks
         assert row["call"]["duration_ms"] == 1250 and row["call"]["renew_after_ms"] == 750
         assert row["ended_ms"] == deadline
-        release = [(deadline + 100, _ZEROS), (deadline + 200, _ZEROS)]
-        if end == "stop":
-            release += [(deadline + 307, _ZEROS), (deadline + 407, _ZEROS)]
+        ends = (100, 200, 307, 407) if end == "stop" else (100, 200)
+        release = [(deadline + at, _NEW_BOX_STOP) for at in ends]
         assert writes[key] == [
             *prep,
             *((307 + n * 107, "ee01050000000100c0") for n in range(ticks)),
@@ -338,7 +338,7 @@ def test_receiver_rejects_an_incomplete_release_before_the_next_command() -> Non
     assert recipe
     bed, notify = recipe.bed, Mock()
     bed.respond("subscribe", _RX, b"", 0, notify)
-    for frame in ("ee01050000000000c0", "ee01050000001000c0", "ee02050606000000c0"):
+    for frame in ("ee01050000001000c0", "ee02050606000000c0"):
         with pytest.raises(ValueError, match="P2"):
             bed.respond("write", _TX, bytes.fromhex(frame), 100, notify)
     bed.respond("write", _TX, bytes.fromhex("ee01050000000100c0"), 307, notify)
@@ -346,10 +346,13 @@ def test_receiver_rejects_an_incomplete_release_before_the_next_command() -> Non
         bed.respond("write", _TX, bytes.fromhex("ee01050000000800c0"), 414, notify)
     with pytest.raises(ValueError, match="release"):
         bed.respond("before", "-", b"", 450, notify)
-    bed.respond("write", _TX, bytes(5), 500, notify)
+    with pytest.raises(ValueError, match="end in Stop"):
+        bed.respond("write", _TX, bytes(5), 500, notify)
+    stop = bytes.fromhex(_NEW_BOX_STOP)
+    bed.respond("write", _TX, stop, 500, notify)
     with pytest.raises(ValueError, match="release"):
         bed.respond("before", "-", b"", 501, notify)
-    bed.respond("write", _TX, bytes(5), 600, notify)
+    bed.respond("write", _TX, stop, 600, notify)
     bed.respond("before", "-", b"", 601, notify)
     notify.assert_not_called()
     assert bed.intended("lights_on", "ServiceValidationError", _CONTROL, declared=False)

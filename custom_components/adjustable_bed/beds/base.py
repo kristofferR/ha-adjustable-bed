@@ -3186,9 +3186,15 @@ class BedController(GattWriter):
     def key_names(self) -> KeyNames | None:
         """What the keys of this bed's Richmat remote show, where that is not their usual name.
 
-        It decides only how the buttons and the massage timer read.
+        It decides only how the buttons, the motors and the massage timer read.
         """
         return None
+
+    @property
+    def shown_motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        """``motor_control_specs``, named after the part this remote's keys move."""
+        specs = self.motor_control_specs
+        return specs if (names := self.key_names) is None else names.motors(specs)
 
     @property
     def supports_fan_control(self) -> bool:
