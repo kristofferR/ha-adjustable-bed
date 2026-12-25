@@ -346,6 +346,7 @@ from .const import (
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
     BED_TYPE_SS_SLEEP,
+    BED_TYPE_STAGEHANDS,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
@@ -565,6 +566,7 @@ from .profiles import (
     swiss_sense,
 )
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
+from .profiles import stagehands as stagehands_app
 from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.ai_bed import ADAPTIVE_MODELS as AI_BED_ADAPTIVE_MODELS
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_ROUTES
@@ -1363,6 +1365,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "ai_bed": "AI Bed app",
     BED_TYPE_JD_JINGZAO: "JD Jingzao app",
     BED_TYPE_MPE_V2: "MPE Smart Bedding app",
+    BED_TYPE_STAGEHANDS: "Stagehands app (Ceily / Wally)",
     BED_TYPE_SUTA: "SUTA Smart Home app",
     BED_TYPE_SUTA_INTRETECH: "SUTA (Intretech) app",
     BED_TYPE_TRUEMOTION: "trueMotion app",
@@ -1627,7 +1630,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         "kingsdown",
         "mianchong_sleep",
         BED_TYPE_DUNLOPILLO, BED_TYPE_DYNASTY_BASE_A, BED_TYPE_MOVITA, "softide", "ergosportive", BED_TYPE_ALYA, BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_RESTONIC, BED_TYPE_FLEXISPOT, BED_TYPE_BEVMARKS, BED_TYPE_DIAMOND_MATTRESS, BED_TYPE_LEISI, "kingkoil", "konfurt", BED_TYPE_ENSO2, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "flexx_motion", "awmotion", "dreamsense", "muuegm", "saatva", "majestichome", BED_TYPE_LEVA, BED_TYPE_LINX, BED_TYPE_JUNASLEEP, BED_TYPE_SOMOS, "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_SYMPHONY_SLEEP, BED_TYPE_YAMADA, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_GALAXY, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI, "luuna", BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_CASPER_BASE, BED_TYPE_COMFORT_ENHANCEMENTS, BED_TYPE_COMFORTBASE, "sleep_evolution", "wsilver_legacy", "zero_g", "mlily_legacy", "rmcontrol_legacy", "personal_comfort", "instant_comfort"}
-).union({"sven", "roewa", "intellibed", *RICHMAT_REMOTE_APPS, BED_TYPE_PURELY_SLEEP, BED_TYPE_AVOCADO_2, "motionflex", BED_TYPE_BETTERLIVING2, BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_SLEEPTIME, BED_TYPE_SLEEPTONE, BED_TYPE_HARLEQUIN, "sealy_posturematic", "askona", "mattresspoint"})
+).union({"sven", "roewa", "intellibed", *RICHMAT_REMOTE_APPS, BED_TYPE_PURELY_SLEEP, BED_TYPE_AVOCADO_2, "motionflex", BED_TYPE_BETTERLIVING2, BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_SLEEPTIME, BED_TYPE_SLEEPTONE, BED_TYPE_HARLEQUIN, "sealy_posturematic", "askona", "mattresspoint", BED_TYPE_STAGEHANDS})
 # Routes named after their protocol, not an app or brand. They stay off the
 # bed-type list and are reached through detection, the brand list and Configure.
 PROTOCOL_ROUTES: Final = frozenset(
@@ -2507,6 +2510,14 @@ def _detect_with_first_pass(
         getattr(service_info.device, "name", None), advertised_local_name(service_info)
     ):
         return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
+    if first.service(BED_TYPE_STAGEHANDS):
+        signals = ["service:stagehands"]
+        model_key = stagehands_app.classify_domain_name(
+            advertised_local_name(service_info) or service_info.name
+        )
+        if model_key is not None:
+            signals.append(f"name:stagehands_{model_key}")
+        return DetectionResult(BED_TYPE_STAGEHANDS, 1.0, signals)
     if first.service(BED_TYPE_EMMA_MOTION):
         return DetectionResult(BED_TYPE_EMMA_MOTION, 1.0, ["service:emma_motion"])
     if first.name(BED_TYPE_TERALIFE) and service_info.name == TERALIFE.name:
@@ -2607,6 +2618,24 @@ def _detect_with_first_pass(
         elif new_device and result.bed_type != BED_TYPE_LEISI:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_LEISI]))
             result.signals.append("name:leisi_serial")
+    if first.name(BED_TYPE_STAGEHANDS) and not any(
+        s.startswith("excluded:") for s in result.signals
+    ):
+        model_key = stagehands_app.classify_domain_name(
+            advertised_local_name(service_info) or service_info.name
+        )
+        stagehands_signal = (
+            f"name:stagehands_{model_key}" if model_key is not None else "name:stagehands"
+        )
+        if result.bed_type is None:
+            result = DetectionResult(
+                BED_TYPE_STAGEHANDS, 0.9, [*result.signals, stagehands_signal]
+            )
+        elif result.bed_type != BED_TYPE_STAGEHANDS:
+            result.ambiguous_types = list(
+                dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_STAGEHANDS])
+            )
+            result.signals.append(stagehands_signal)
     if (
         new_device
         and result.confidence < 0.7

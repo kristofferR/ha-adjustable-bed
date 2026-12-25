@@ -237,6 +237,7 @@ from .const import (
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
     BED_TYPE_SS_SLEEP,
+    BED_TYPE_STAGEHANDS,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_STARCODE_M5X5,
@@ -1306,6 +1307,17 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_address_native_both=False,
         owns_device_info_reads=True,
     ),
+    # Single-shot Open/Close/Stop runs until STOP or end of travel; reports 0-100% position.
+    BED_TYPE_STAGEHANDS: BedTraits(
+        position_feedback=True,
+        percentage_positions=True,
+        angle_sensors=False,
+        allow_position_estimates=False,
+        connection_scoped_state=True,
+        owns_device_info_reads=True,
+        single_address_native_both=False,
+        single_command_target=True,
+    ),
     BED_TYPE_SUTA: _SCOPED,
     BED_TYPE_SUTA_INTRETECH: BedTraits(
         position_feedback=True,
@@ -1361,6 +1373,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     # A loft stair, and the ELEVATE lift that raises a whole bed.
     BED_TYPE_OKIN_RF_ECO_BT: DeviceKind.LIFT,
     "star_elevate": DeviceKind.LIFT,
+    BED_TYPE_STAGEHANDS: DeviceKind.LIFT,
     BED_TYPE_LENART_WALL_BED: DeviceKind.WALL_BED,
     BED_TYPE_ADAPTIQ: DeviceKind.MATTRESS,
     "ahb_mybed_pump": DeviceKind.MATTRESS,
@@ -1435,6 +1448,7 @@ _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
     },
     (BED_TYPE_RICHMAT_APP, "FWRM"): DeviceKind.DESK,
     (BED_TYPE_RICHMAT_APP, "WFRM"): DeviceKind.DESK,
+    (BED_TYPE_STAGEHANDS, "wally"): DeviceKind.WALL_BED,
     **{
         (app, product): kind
         for app in RICHMAT_REMOTE_APPS

@@ -82,6 +82,9 @@
       "service_uuid": "01000001-0000-1000-8000-00805f9b34fb"
     },
     {
+      "service_uuid": "07ecc81b-b952-47e6-a1f1-0999577f0000"
+    },
+    {
       "service_uuid": "09d23fae-90e6-44c2-95b6-0b3d0f1abf25"
     },
     {
@@ -866,7 +869,13 @@
       "local_name": "CDR[MN]*"
     },
     {
+      "local_name": "CEI[lL][yY]*"
+    },
+    {
       "local_name": "CER[MN]*"
+    },
+    {
+      "local_name": "CEi[lL][yY]*"
     },
     {
       "local_name": "CFR[MN]*"
@@ -957,6 +966,12 @@
     },
     {
       "local_name": "CZSS*"
+    },
+    {
+      "local_name": "CeI[lL][yY]*"
+    },
+    {
+      "local_name": "Cei[lL][yY]*"
     },
     {
       "local_name": "CoN[tT][rR][oO][lL]_[bB][oO][xX]*"
@@ -3698,7 +3713,13 @@
       "local_name": "W9RM*"
     },
     {
+      "local_name": "WAL[lL][yY]*"
+    },
+    {
       "local_name": "WARM*"
+    },
+    {
+      "local_name": "WAl[lL][yY]*"
     },
     {
       "local_name": "WBRM*"
@@ -3781,6 +3802,12 @@
     {
       "local_name": "W_LeGe*",
       "connectable": true
+    },
+    {
+      "local_name": "WaL[lL][yY]*"
+    },
+    {
+      "local_name": "Wal[lL][yY]*"
     },
     {
       "local_name": "X0RM*"
@@ -4433,6 +4460,12 @@
       "connectable": true
     },
     {
+      "local_name": "cEI[lL][yY]*"
+    },
+    {
+      "local_name": "cEi[lL][yY]*"
+    },
+    {
       "local_name": "cON[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
@@ -4449,6 +4482,12 @@
     },
     {
       "local_name": "cOw*"
+    },
+    {
+      "local_name": "ceI[lL][yY]*"
+    },
+    {
+      "local_name": "cei[lL][yY]*"
     },
     {
       "local_name": "coN[tT][rR][oO][lL]_[bB][oO][xX]*"
@@ -5598,6 +5637,18 @@
     },
     {
       "local_name": "w2r[Mm]*"
+    },
+    {
+      "local_name": "wAL[lL][yY]*"
+    },
+    {
+      "local_name": "wAl[lL][yY]*"
+    },
+    {
+      "local_name": "waL[lL][yY]*"
+    },
+    {
+      "local_name": "wal[lL][yY]*"
     },
     {
       "local_name": "x1R[Mm]*"
