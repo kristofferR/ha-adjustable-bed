@@ -371,6 +371,36 @@ async def test_keeson_explicit_stop_taps_for_a_running_preset(
         assert await made.sent(stop) == released
 
 
+@pytest.mark.parametrize("scenario", ["customatic_clarity", "customatic_jeromes", "customatic_remedy"])
+async def test_customatic_interrupts_flat_but_not_held_memory(scenario: str) -> None:
+    tap = bytes.fromhex("040200000001")
+    ordinary = bytes.fromhex("040200000000")
+    async with bed(scenario, model=True) as made:
+        assert await made.sent(stop) == [ordinary]
+        assert tap not in await made.sent(flat)
+        assert made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == [tap, tap, ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.12)
+        release = CONTROLLER_GESTURE_RELEASE.set(True)
+        try:
+            assert await made.sent(stop) == [ordinary]
+        finally:
+            CONTROLLER_GESTURE_RELEASE.reset(release)
+        await made.sent(head_up)
+        assert await made.sent(stop) == [ordinary]
+        if scenario != "customatic_jeromes":
+            await made.sent(lambda c: c.hold_control("flat", 240))
+            assert await made.sent(stop) == [ordinary]
+        await made.sent(flat)
+        made.refused = {tap}
+        with pytest.raises(BleakError):
+            await made.sent(stop)
+        assert made.recorder.events[-1][3] == ordinary
+        await asyncio.sleep(45)
+        assert await made.sent(stop) == [ordinary]
+
+
 async def test_tempur_china_stop_ends_a_running_preset_on_its_qualified_link() -> None:
     tap = bytes.fromhex("e5fe160100000005")
     ordinary = bytes.fromhex("04020000000000")

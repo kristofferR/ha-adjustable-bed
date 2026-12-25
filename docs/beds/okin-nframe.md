@@ -1644,8 +1644,11 @@ See the [Customatic table](#customatic-keys).
 
 #### Timing
 
-See the [timing tables](#hold-and-release-timing). Explicit Stop sends the zero
-mask at once, after the own release of any move it pre-empts.
+See the [timing tables](#hold-and-release-timing). After a Flat tap, Stop
+presses Back up twice at the apps' 120 ms interval, then sends the zero mask.
+This applies for up to 45 seconds, until a direction key is sent. The held
+memory page ends its refresh when released. An ordinary movement releases
+with the zero mask.
 
 - Cleanup runs after cancellation and outside the requested movement deadline.
   HA's duration is an elapsed-time ceiling for the refresh, so no extra refresh

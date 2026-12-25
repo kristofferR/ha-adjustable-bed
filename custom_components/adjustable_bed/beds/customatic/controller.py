@@ -30,6 +30,7 @@ from ..entity_specs import (
     MotorCommandCallable,
     MotorControlSpec,
 )
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...command_scheduler import StreamMember
@@ -61,14 +62,19 @@ def _button_callback(action: str) -> MotorCommandCallable:
     return invoke
 
 
-class CustomaticController(ProfileExecution[OkinNFrameProfile], BedController):
+class CustomaticController(ProfileExecution[OkinNFrameProfile], RunningPosition):
     """Keep app reachability independent of shared UUIDs or reported DIS strings."""
+
+    tap_hold_s = CUSTOMATIC_REFRESH_MS / 1000
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, profile: str) -> None:
         super().__init__(coordinator)
         if profile not in CUSTOMATIC_PROFILES:
             raise ValueError("Customatic profile must be clarity, jeromes or remedy")
         self.profile = CUSTOMATIC_PROFILES[profile]
+        self._motor_bits = sum(
+            self.profile.keys[key] for key in CUSTOMATIC_MOTOR_KEYS if key in self.profile.keys
+        )
         self._device_info: dict[str, str | None] = {field: None for field, _ in DEVICE_INFO_FIELDS}
         self._info_lock = asyncio.Lock()
 
@@ -120,6 +126,8 @@ class CustomaticController(ProfileExecution[OkinNFrameProfile], BedController):
         repeat_count: int = 1,
         repeat_delay_ms: int = CUSTOMATIC_REFRESH_MS,
         cancel_event: asyncio.Event | None = None,
+        *,
+        starts_position: bool = False,
     ) -> None:
         await self._write_gatt_with_retry(
             WRITE_UUID,
@@ -129,7 +137,12 @@ class CustomaticController(ProfileExecution[OkinNFrameProfile], BedController):
             cancel_event=cancel_event,
             response=self._write_response(),
             wall_clock_pacing=True,
+            on_submit=self._position_started if starts_position else None,
         )
+
+    def _supersedes_position(self, frame: bytes) -> bool:
+        word = int.from_bytes(frame[2:])
+        return bool(word) and word & ~self._motor_bits == 0
 
     async def refresh_device_info(self, *, only_if_missing: bool = False) -> None:
         """Read the whole five-field batch; missing DIS never blocks controls."""
@@ -283,7 +296,7 @@ class CustomaticController(ProfileExecution[OkinNFrameProfile], BedController):
 
     async def _release_motion(self) -> None:
         await asyncio.sleep(self.profile.hold.release_after_ms / 1000)
-        await self.stop_all()
+        await self._send_release()
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         mask, motor = self._control_mask(control)
@@ -357,6 +370,13 @@ class CustomaticController(ProfileExecution[OkinNFrameProfile], BedController):
         await self.stop_all()
 
     async def stop_all(self) -> None:
+        await self._press_then_stop(
+            lambda: self.write_command(self._frame("back_up"), cancel_event=asyncio.Event()),
+            self._send_release,
+            repeat=True,
+        )
+
+    async def _send_release(self) -> None:
         await self.write_command(codec.STOP, cancel_event=asyncio.Event())
 
     # Merged stream (#516): every app ORs the held motor keys into one shared
@@ -397,7 +417,8 @@ class CustomaticController(ProfileExecution[OkinNFrameProfile], BedController):
         flat = self.profile.recall
         assert flat is not None
         await self.write_command(
-            self._frame("flat"), repeat_count=flat.repeats, repeat_delay_ms=flat.repeat_ms
+            self._frame("flat"), repeat_count=flat.repeats, repeat_delay_ms=flat.repeat_ms,
+            starts_position=True,
         )
 
     @property
@@ -485,7 +506,7 @@ class CustomaticController(ProfileExecution[OkinNFrameProfile], BedController):
         elif action == "restored_flat":
             if "restored_flat" not in self.profile.keys:
                 raise ValueError("Restored flat belongs to the Jerome's app profile")
-            await self.write_command(self._frame("restored_flat"))
+            await self.write_command(self._frame("restored_flat"), starts_position=True)
         elif action in {
             "zg",
             "anti",
