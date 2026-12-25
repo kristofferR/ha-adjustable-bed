@@ -20,10 +20,6 @@ if TYPE_CHECKING:
 
 type _Send = Callable[[], Awaitable[object]]
 
-# Shorter frames hold nothing down: they wake the box or ask for its state.
-_SHORTEST_KEY = 5
-
-
 class RunningPosition(BedController):
     """Remembers that a position may still run, and stops it.
 
@@ -40,6 +36,8 @@ class RunningPosition(BedController):
     # through the shared writer reports them to the two methods below.
     position_frames: frozenset[bytes] = frozenset()
     motor_frames: frozenset[bytes] = frozenset()
+    # Shorter frames hold nothing down: they wake the box or ask for its state.
+    shortest_key: int = 5
     # A key is going out that neither starts nor supersedes a position.
     _position_untouched: bool = False
     # The link whose last key was the app's interrupt.
@@ -56,7 +54,7 @@ class RunningPosition(BedController):
 
     def _frame_submitted(self, frame: bytes) -> None:
         """A recall counts from here: a failed write may still have reached the bed."""
-        if len(frame) >= _SHORTEST_KEY:
+        if len(frame) >= self.shortest_key:
             self._interrupted_client = None
         if frame in self.position_frames:
             self._position_started()

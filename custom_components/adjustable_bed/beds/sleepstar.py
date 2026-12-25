@@ -374,6 +374,8 @@ class SleepStarCommands:
 class SleepStarController(RunningPosition):
     """Controller for SleepSpa S9000AI ``SLEEPSTAR`` devices."""
 
+    # The wrapper adds eight bytes. A wrapped state query is shorter than a key.
+    shortest_key = 13
     position_frames = frozenset(
         {
             SleepStarCommands.PRESET_FLAT,
@@ -1276,6 +1278,8 @@ class SleepStarController(RunningPosition):
 
     async def _send_stop(self) -> None:
         """Send STOP with a fresh cancellation event."""
+        if self._interrupted:
+            return
         await self.write_command(SleepStarCommands.STOP, cancel_event=asyncio.Event())
 
     async def stop_all(self) -> None:
