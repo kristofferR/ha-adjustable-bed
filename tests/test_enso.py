@@ -81,16 +81,17 @@ def frames(client):
 
 
 @pytest.mark.parametrize(
-    "layout,keys",
+    "layout,axes",
     [
-        ("2", {"head", "feet", "both"}),
-        ("3", {"head", "feet", "lumbar"}),
-        ("4", {"head", "feet", "tilt", "lumbar"}),
+        ("2", {"head": "keeson_back", "feet": "feet", "both": "back_legs"}),
+        # The app draws this screen's lumbar keys raising the pillow end.
+        ("3", {"head": "keeson_back", "feet": "feet", "lumbar": "head"}),
+        ("4", {"head": "keeson_back", "feet": "feet", "tilt": "lumbar_height", "lumbar": "lumbar_in_out"}),
     ],
 )
-async def test_layout_capabilities(layout, keys):
+async def test_layout_capabilities(layout, axes):
     controller, _, _, _ = await bed(layout)
-    assert {s.key for s in controller.motor_control_specs} == keys
+    assert {s.key: s.translation_key for s in controller.motor_control_specs} == axes
     assert controller.supports_memory_programming is False
     assert controller.supports_single_address_pairing is False
     assert controller.position_number_specs == ()

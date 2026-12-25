@@ -978,7 +978,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         else:
             _LOGGER.warning("Invalid light timer option: %s", timer_option)
 
-    # Circulation massage support
+    # Movement loops, on the motor page of the HomeKobo app ("FULL CYCLE", "HEAD CYCLE")
     @property
     def supports_circulation_massage(self) -> bool:
         """Expose the full body, head and leg cycles where the app offers them."""
@@ -995,23 +995,23 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         return self.profile.circulation and "lumbar" in self.profile.axes
 
     async def massage_circulation_full_body(self) -> None:
-        """Start full body circulation massage."""
+        """Raise and lower the whole bed until Stop."""
         await self.write_command(SolaceCommands.MASSAGE_CIRCULATION_FULL_BODY)
 
     async def massage_circulation_head(self) -> None:
-        """Start head circulation massage."""
+        """Raise and lower the head until Stop."""
         await self.write_command(SolaceCommands.MASSAGE_CIRCULATION_HEAD)
 
     async def massage_circulation_leg(self) -> None:
-        """Start leg circulation massage."""
+        """Raise and lower the legs until Stop."""
         await self.write_command(SolaceCommands.MASSAGE_CIRCULATION_LEG)
 
     async def massage_circulation_hip(self) -> None:
-        """Start hip circulation massage."""
+        """Raise and lower the hips until Stop."""
         await self.write_command(SolaceCommands.MASSAGE_CIRCULATION_HIP)
 
     async def massage_circulation_lumbar(self) -> None:
-        """Start lumbar circulation massage; K2 sends K1's hip cycle frame."""
+        """Raise and lower the lumbar until Stop; K2 sends K1's hip cycle frame."""
         await self.write_command(SolaceCommands.MASSAGE_CIRCULATION_HIP)
 
     # Massage timer support

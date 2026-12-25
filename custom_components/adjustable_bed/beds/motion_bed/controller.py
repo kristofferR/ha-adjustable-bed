@@ -209,7 +209,6 @@ _BUTTON_NAMES: Mapping[str, str] = {
     "motion_bed_air_back": "Air wave massage",
     "motion_bed_air_fangqi": "Deflate",
     "motion_bed_air_full": "Air combination massage",
-    "motion_bed_air_fullgxunhuan": "Full air massage cycle",
     "motion_bed_air_jingbu": "Neck air massage",
     "motion_bed_air_lumbar": "Lumbar air massage",
     "motion_bed_air_massage_stop": "Stop air massage",
@@ -217,11 +216,14 @@ _BUTTON_NAMES: Mapping[str, str] = {
     "motion_bed_air_yujia": "Air yoga massage",
     "motion_bed_back_down": "Back down",
     "motion_bed_legs_down": "Legs down",
-    "motion_bed_back_legsxunhuan": "Back and legs cycle",
-    "motion_bed_hipxunhuan": "Hip cycle",
-    "motion_bed_legsxunhuan": "Legs cycle",
-    "motion_bed_lumbarxunhuan": "Lumbar cycle",
-    "motion_bed_upperxunhuan": "Head cycle",
+    # Loops that raise and lower a section until Stop: the app has them on its motor
+    # page and draws the raised section. The first one's key says "air" by mistake.
+    "motion_bed_air_fullgxunhuan": "Whole bed movement loop",
+    "motion_bed_back_legsxunhuan": "Back and leg movement loop",
+    "motion_bed_hipxunhuan": "Hip movement loop",
+    "motion_bed_legsxunhuan": "Leg movement loop",
+    "motion_bed_lumbarxunhuan": "Lumbar movement loop",
+    "motion_bed_upperxunhuan": "Head movement loop",
     "motion_bed_calibration_flat_position": "Calibrate sleep sensor flat",
     "motion_bed_calibration_next_position": "Calibrate sleep sensor side",
     "motion_bed_coupled_flat": "Both sides flat",
@@ -638,7 +640,10 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
                 motion_bed_button_name(key, action),
                 _action_callback(action.key),
                 # The app's Zero Gravity recall, which it labels Zero pressure.
-                kind=Kind.PRESET if key == "motion_bed_zero_gravity" else None,
+                kind=Kind.PRESET
+                if key == "motion_bed_zero_gravity" or key.endswith("xunhuan")
+                else None,
+                invalidates_position=key.endswith("xunhuan"),
                 # One button per brightness step or timer length: off by default.
                 enabled="_brightness_" not in key and not _FIXED_TIMER.search(key),
             )
