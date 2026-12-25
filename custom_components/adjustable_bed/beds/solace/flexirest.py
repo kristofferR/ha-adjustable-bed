@@ -407,7 +407,7 @@ class FlexirestController(SophieController):
         specs += (
             ControllerButtonSpec(
                 "flexirest_leg_relaxation",
-                "Leg relaxation",
+                "Cradle",
                 lambda c: c.preset_relaxing_bedtime(),
                 translation_key="flexirest_leg_relaxation",
                 card=CARD_PRESETS,

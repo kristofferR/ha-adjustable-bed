@@ -402,7 +402,18 @@ class TestSolaceProfiles:
                 "solace_alarm_mode": "memory_1",
                 "solace_alarm_massage": True,
                 "solace_alarm_sound": "music_5",
+                "solace_audio_available": False,
             }
+
+        for status, enabled, speaker in (
+            ("1F", True, True), ("A1", False, True), ("AF", False, False),
+        ):
+            coordinator.handle_controller_state_updates.reset_mock()
+            controller._parse_notification(
+                bytes.fromhex(f"FF FF FF FF 01 00 04 13 {status} 06 45 00 8A 01 02 01 15")
+            )
+            seen = published(*coordinator.handle_controller_state_updates.call_args.args)
+            assert (seen["solace_alarm_enabled"], seen["solace_audio_available"]) == (enabled, speaker)
 
     async def test_music_track_and_speaker_send_and_show_the_reported_level(
         self,

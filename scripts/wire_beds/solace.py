@@ -376,8 +376,8 @@ class Solace:
             )
         ):
             raise ValueError("invalid Solace alarm fields")
-        # N8 (Sophie), N7 (FlexiRest) and the MotionFlex 0F fixture in tests/test_solace.py.
-        status = 0x1F if self.profile == "flexirest" and self.audio else 0x0F
+        # N8 (Sophie) and N7 (FlexiRest). The high digit says whether the bed has a speaker.
+        status = 0x1F if self.audio else 0x0F
         self.alarm = bytes((1, 0, 4, 19, status)) + data[9:-2]
         return _HEADER + self.alarm
 

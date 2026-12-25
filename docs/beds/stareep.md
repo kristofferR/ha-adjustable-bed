@@ -375,26 +375,26 @@ Every other frame is the same as those apps send.
 
 | Scene | Pre-frames | Targets in order | Delay after each target |
 |---|---|---|---|
-| After class |  | back 8°, legs 40°, waist 0°, head 0° | 200 ms |
-| Relieve pressure |  | back 8°, legs 40°, waist 0°, head 0° | 200 ms |
-| Relax after standing | `FF FF FF FF 05 00 00 00 55 17 3F`, `FF FF FF FF 05 00 00 00 16 56 CE` | back 8°, legs 20°, waist 0°, head 0° | 200 ms |
-| Browse videos |  | back 60°, legs 20°, waist 4°, head 5° | 200 ms |
-| Watch short videos |  | back 45°, legs 20°, waist 4°, head 3° | 200 ms |
-| Leg elevation |  | back 8°, legs 40°, waist 0°, head 0° | 200 ms |
+| Anti-fatigue |  | back 8°, legs 40°, waist 0°, head 0° | 200 ms |
+| Stress relief |  | back 8°, legs 40°, waist 0°, head 0° | 200 ms |
+| Leg care | `FF FF FF FF 05 00 00 00 55 17 3F`, `FF FF FF FF 05 00 00 00 16 56 CE` | back 8°, legs 20°, waist 0°, head 0° | 200 ms |
+| Gaming |  | back 60°, legs 20°, waist 4°, head 5° | 200 ms |
+| Video |  | back 45°, legs 20°, waist 4°, head 3° | 200 ms |
+| Leg raise |  | back 8°, legs 40°, waist 0°, head 0° | 200 ms |
 | Postpartum rest |  | back 10°, legs 45°, waist 0°, head 0° | 200 ms |
-| Breastfeeding |  | back 60°, legs 20°, waist 0°, head 0° | 200 ms |
-| Low back and leg lift |  | back 8°, legs 5°, waist 0°, head 0° | 200 ms |
-| Back and leg lift |  | back 40°, legs 40°, waist 0°, head 0° | 200 ms |
-| Apply face mask |  | back 8°, legs 40°, waist 0°, head 0° | 200 ms |
-| Gentle back lift |  | back 8°, legs 0°, waist 0°, head 0° | 200 ms |
-| Online shopping |  | back 45°, legs 15°, waist 4°, head 5° | 200 ms |
-| Gradual standing assist | `FF FF FF FF 01 00 16 14 55 03 00 00 00 00 00 00 00 00 7F 04`, `FF FF FF FF 01 00 16 14 55 04 00 00 00 00 00 00 00 00 80 04`, `FF FF FF FF 01 00 16 14 55 01 00 00 00 00 00 00 00 00 7D 04` | back 30°, back 40°, back 50° | 60,000 ms |
-| Leg elevation with massage | `FF FF FF FF 05 00 00 00 55 17 3F`, `FF FF FF FF 05 00 00 00 16 56 CE` | back 0°, legs 20°, waist 0°, head 0° | 200 ms |
-| Zero-pressure sleep |  | back 10°, legs 25°, waist 0°, head 0° | 200 ms |
+| Babysitting |  | back 60°, legs 20°, waist 0°, head 0° | 200 ms |
+| Anti-spit-up |  | back 8°, legs 5°, waist 0°, head 0° | 200 ms |
+| Yoga |  | back 40°, legs 40°, waist 0°, head 0° | 200 ms |
+| Face mask |  | back 8°, legs 40°, waist 0°, head 0° | 200 ms |
+| Beauty sleep |  | back 8°, legs 0°, waist 0°, head 0° | 200 ms |
+| Shopping |  | back 45°, legs 15°, waist 4°, head 5° | 200 ms |
+| Lifting aid | `FF FF FF FF 01 00 16 14 55 03 00 00 00 00 00 00 00 00 7F 04`, `FF FF FF FF 01 00 16 14 55 04 00 00 00 00 00 00 00 00 80 04`, `FF FF FF FF 01 00 16 14 55 01 00 00 00 00 00 00 00 00 7D 04` | back 30°, back 40°, back 50° | 60,000 ms |
+| Edema relief | `FF FF FF FF 05 00 00 00 55 17 3F`, `FF FF FF FF 05 00 00 00 16 56 CE` | back 0°, legs 20°, waist 0°, head 0° | 200 ms |
+| Zero pressure |  | back 10°, legs 25°, waist 0°, head 0° | 200 ms |
 | Study |  | back 50°, legs 15°, waist 4°, head 5° | 200 ms |
-| Relax after exercise |  | back 0°, legs 25°, waist 0°, head 0° | 200 ms |
-| Recline and relax |  | back 52°, legs 20°, waist 4°, head 5° | 200 ms |
-| Entertainment |  | back 60°, legs 20°, waist 4°, head 6° | 200 ms |
+| Post-workout |  | back 0°, legs 25°, waist 0°, head 0° | 200 ms |
+| Lucky |  | back 52°, legs 20°, waist 4°, head 5° | 200 ms |
+| Chill |  | back 60°, legs 20°, waist 4°, head 6° | 200 ms |
 
 #### MI commands
 
@@ -478,23 +478,23 @@ Every other frame is the same as those apps send.
 | Control | Record |
 |---|---|
 | Assist standing | `18 0F 00 FF FF 08 08` |
-| After class | `18 03 14 FF FF 08 08` |
-| Relieve pressure | `18 03 14 FF FF 08 08` |
-| Browse videos | `18 14 0B FF FF 08 08` |
-| Watch short videos | `18 10 0B FF FF 08 08` |
-| Leg elevation | `18 03 14 FF FF 08 08` |
+| Anti-fatigue | `18 03 14 FF FF 08 08` |
+| Stress relief | `18 03 14 FF FF 08 08` |
+| Gaming | `18 14 0B FF FF 08 08` |
+| Video | `18 10 0B FF FF 08 08` |
+| Leg raise | `18 03 14 FF FF 08 08` |
 | Postpartum rest | `18 04 14 FF FF 08 08` |
-| Breastfeeding | `18 14 0B FF FF 08 08` |
-| Low back and leg lift | `18 03 00 FF FF 08 08` |
-| Back and leg lift | `18 0F 14 FF FF 08 08` |
-| Apply face mask | `18 03 14 FF FF 08 08` |
-| Gentle back lift | `18 03 00 FF FF 08 08` |
-| Online shopping | `18 10 09 FF FF 08 08` |
-| Zero-pressure sleep | `18 04 0E FF FF 08 08` |
+| Babysitting | `18 14 0B FF FF 08 08` |
+| Anti-spit-up | `18 03 00 FF FF 08 08` |
+| Yoga | `18 0F 14 FF FF 08 08` |
+| Face mask | `18 03 14 FF FF 08 08` |
+| Beauty sleep | `18 03 00 FF FF 08 08` |
+| Shopping | `18 10 09 FF FF 08 08` |
+| Zero pressure | `18 04 0E FF FF 08 08` |
 | Study | `18 12 09 FF FF 08 08` |
-| Relax after exercise | `18 00 0E FF FF 08 08` |
-| Recline and relax | `18 13 0B FF FF 08 08` |
-| Entertainment | `18 14 0B FF FF 08 08` |
+| Post-workout | `18 00 0E FF FF 08 08` |
+| Lucky | `18 13 0B FF FF 08 08` |
+| Chill | `18 14 0B FF FF 08 08` |
 | Anti-snore | `18 04 00 FF FF 08 08` |
 | Relax after standing, firmware before 00.00.68 | `18 03 0B FF FF 08 08` |
 | Edema relief, firmware before 00.00.68 | `18 00 0B FF FF 08 08` |
