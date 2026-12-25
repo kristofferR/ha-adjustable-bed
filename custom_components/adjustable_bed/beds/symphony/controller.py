@@ -663,7 +663,10 @@ class SymphonyController(KeesonController):
             key = {"on": "massage_on", "off": "massage_off"}.get(action, action)
             premier = self.app.product.massage == "premier"
             if premier and action == "on" and self.app.selector == 4:
-                # The Premier page starts these boxes with "both stronger".
+                # The Premier page starts these boxes with "both stronger", so a
+                # massage that runs already would only get stronger.
+                if self._coordinator.controller_state.get(self._key(k.MASSAGE)):
+                    return
                 key = "intensity_up"
             wire = self.app.position_wire if self.supports_single_address_pairing else self.app.wire
             side = self._side() if self.supports_single_address_pairing else 0
@@ -681,9 +684,11 @@ class SymphonyController(KeesonController):
             if key == "massage_on" or key == "massage_off" and not premier:
                 stop = (app.stops(self.app, side, wire=wire),)
         client = self._link
-        await self.write_command(frame)
-        if stop:
-            await self._cleanup(stop, generation, client)
+        try:
+            await self.write_command(frame)
+        finally:
+            if stop:
+                await self._cleanup(stop, generation, client)
         # No query reads the product page's massage on the sonic selectors.
         if generation == self._generation and action not in ("bed_on", "bed_off"):
             await self.query_state()

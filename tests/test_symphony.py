@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.beds.symphony import state
 from custom_components.adjustable_bed.beds.symphony import state_keys as k
@@ -441,5 +442,31 @@ async def test_the_massage_button_starts_and_ends_as_its_page_does(product, sele
     ctrl = bed(product, selector)
     ctrl.query_state = AsyncMock()
     ctrl.write_command = AsyncMock()
-    await ctrl.massage_action(action)
+    with virtual_clock():
+        await ctrl.massage_action(action)
     assert [call.args[0] for call in ctrl.write_command.await_args_list] == frames
+
+
+async def test_turning_on_a_running_premier_massage_does_not_make_it_stronger():
+    ctrl = bed("3", 4)
+    ctrl.query_state = AsyncMock()
+    ctrl.write_command = AsyncMock()
+    ctrl._coordinator.controller_state["symphony_massage_running"] = True
+    await ctrl.massage_action("on")
+    ctrl.write_command.assert_not_awaited()
+
+
+async def test_a_cut_off_massage_key_still_gets_its_stop():
+    ctrl = bed("5", 4)
+    stop = app.encode_word("P1", 0)
+
+    async def write(frame, *_args, **_kwargs):
+        sent.append(frame)
+        if frame != stop:
+            raise BleakError("The write failed after it reached the bed")
+
+    sent = []
+    ctrl.write_command = write
+    with virtual_clock(), pytest.raises(BleakError):
+        await ctrl.massage_action("on")
+    assert sent[-1] == stop
