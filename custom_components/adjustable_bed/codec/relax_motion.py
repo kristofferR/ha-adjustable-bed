@@ -11,6 +11,8 @@ from typing import Final
 from .cheerssleep import p1 as p1
 
 SERVICE: Final = "6e403587-b5a3-f393-e0a9-e50e24dcca9e"
+# The app's literal bytes after every P2 command. It passes them on as text, so they
+# leave without a frame and the box has no reason to read them.
 P2_RELEASE: Final = bytes(5)
 
 
@@ -20,6 +22,10 @@ def normal(mask: int, parameter: int = 0) -> bytes:
         + (mask & 0xFFFFFFFF).to_bytes(4, "big")
         + bytes((parameter & 255, 0xC0))
     )
+
+
+# No key pressed, as Smart Butler and CheersSleep send it to these boxes.
+P2_STOP: Final = normal(0)
 
 
 def extra(command: int, tag: int, value: int = 0) -> bytes:

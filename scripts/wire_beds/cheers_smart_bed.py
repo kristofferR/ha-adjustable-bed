@@ -1,7 +1,7 @@
 """CHEERS Smart Bed P1 and CHEERS 5-Star Mattress (com.manwah.wxcd 1.3.0).
 
 The frozen command tables describe one FFF3 press and its matching release.
-Smart Bed 1.0.1 and 5-Star Mattress initialize each saved-address session.
+All three apps initialize each saved-address session.
 All apps inherit the characteristic write type. Properties, press duration
 and link loss are synthetic. No read, acknowledgement, position report or
 global STOP is defined for the ordinary bed screen. A lost release records
@@ -27,10 +27,9 @@ class StorageBed:
     loss_deadline_ms = 607  # Delivered press, 500 ms hold, 100 ms until release.
     loss_write_count = 1
 
-    def __init__(self, initialize: bool, drop: bool) -> None:
-        self.initialize = initialize
+    def __init__(self, drop: bool) -> None:
         self.drop = drop
-        self.ready = not initialize
+        self.ready = False
         self.pending: bytes | None = None
         self.lost_release: bytes | None = None
 
@@ -45,7 +44,7 @@ class StorageBed:
         if action == "disconnect":
             self.lost_release = self.lost_release or self.pending
             self.pending = None
-            self.ready = not self.initialize
+            self.ready = False
         elif action == "before":
             if self.pending is not None:
                 raise ValueError("Missing directional release before next command")
@@ -104,19 +103,19 @@ class StorageBed:
 
 
 def build(route: Route) -> Recipe | None:
-    initialize = route.variant in ("storage_101", "five_star")
-    parts = ("storage_platform",) if initialize else ("storage_platform", "bed_movement")
+    lift_only = route.variant in ("storage_101", "five_star")
+    parts = ("storage_platform",) if lift_only else ("storage_platform", "bed_movement")
     chars = route.layout.get("services", {}).get(_SERVICE, ())
     props = route.layout.get("properties", {})
     writable = {"write", "write-without-response"}
     drop = route.receiver_options.get("drop_during_lower") is True
     if (
         route.bed_type != "cheers_smart_bed"
-        or (not initialize and route.variant not in (None, "auto"))
+        or (not lift_only and route.variant not in (None, "auto"))
         or route.entry_data.get("product_type", "storage_platform") not in parts
         or chars.count(_WRITE) != 1
         or not writable.intersection(props.get(_WRITE, props.get("*", writable)))
-        or (route.receiver_options and not (initialize and drop and len(route.receiver_options) == 1))
+        or (route.receiver_options and not (lift_only and drop and len(route.receiver_options) == 1))
     ):
         return None
     extra = {}
@@ -126,7 +125,7 @@ def build(route: Route) -> Recipe | None:
     elif route.variant != "storage_101":
         extra["stop:before_press"] = stop(cover("lift", "open"), False, 0.05)
     return Recipe(
-        StorageBed(initialize, drop),
+        StorageBed(drop),
         lease_control="lift_up",
         renew=(1200, 800),
         loss_after_ms=150 if drop else None,
