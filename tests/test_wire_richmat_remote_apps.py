@@ -62,8 +62,10 @@ def test_a_renewed_hold_repeats_until_it_expires_or_stops(sid, key, stop):
     _, stream = capture(sid)
     assert sent(stream, "lease:expire") == [key] * 19 + [stop]
     # MMRM has codes of its own on this box, so Stop cannot press all off there.
-    pressed = [] if sid == MMRM else [all_off(stop)]
-    assert sent(stream, "lease:stop") == [key] * 13 + [stop, *pressed, stop]
+    pressed = [stop] if sid == MMRM else [all_off(stop), stop]
+    if sid == BURM:  # Both sides had a position, so the bed's Stop ends the left one too.
+        pressed = [all_off(STOP), STOP, *pressed]
+    assert sent(stream, "lease:stop") == [key] * 13 + [stop, *pressed]
 
 
 def test_each_gesture_ends_as_its_button_does():
