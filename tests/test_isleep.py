@@ -83,7 +83,7 @@ def notify(c, frame):
 
 
 @pytest.mark.parametrize("row", ROWS, ids=lambda r: f"C{r['row']:03}")
-async def test_all_108_ui_rows_each_product_and_lane(row):
+async def test_every_ui_row_each_product_and_lane(row):
     """Every rendered action, gated by product and side, through public methods."""
     for product in row["products"]:
         c, co, client = make_controller(product, split=row["lane"] != 0 or product in (130, 143))
@@ -240,7 +240,7 @@ async def test_stop_uses_axis_releases_never_flat():
     c, co, client = make_controller(132)
     co.cancel_command.set()
     await c.stop_all()
-    assert [p[11] for p in packets(client)] == [124, 6, 3, 133, 9]
+    assert [p[11] for p in packets(client)] == [3, 6, 124, 133, 9]
     assert not ({28, 29, 30} & {p[11] for p in packets(client)})
 
 

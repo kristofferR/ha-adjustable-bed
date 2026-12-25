@@ -218,11 +218,7 @@ class RizeController(KaidiAppController):
             return "new_all" if self.profile.extended else "all"
         if axis not in self.profile.axes:
             raise ValueError(f"Rize product {self.profile.product} has no {axis} control")
-        if axis == "back" and (
-            self.profile.layout in (2, 5, 6, 7, 8) or self.profile.split
-        ):
-            return "head"
-        return axis
+        return self.profile.axis_rows.get(axis, axis)
 
     async def _move(self, axis: str, up: bool) -> None:
         if up and self._battery_mode is True:

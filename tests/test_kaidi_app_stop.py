@@ -17,7 +17,7 @@ from tests.test_rize import make_controller as rize
 @pytest.mark.parametrize(
     ("factory", "releases"),
     [
-        (lambda: isleep(132), [124, 6, 3, 133, 9]),
+        (lambda: isleep(132), [3, 6, 124, 133, 9]),
         (lambda: rize(141, split=True), [21, 24]),  # Clarity has no all-motor release.
         (lambda: rize(129, split=False), [3, 6, 9]),
         (lambda: comfy("komfyd", 130), [3, 6, 9]),
@@ -59,7 +59,7 @@ async def test_stop_never_retargets_the_remaining_axes(change):
     client.write_gatt_char.side_effect = change_session
     with pytest.raises(ConnectionError):
         await controller.stop_all()
-    assert [frame[11] for frame in packets(client)] == [124]
+    assert [frame[11] for frame in packets(client)] == [3]
     replacement.write_gatt_char.assert_not_awaited()
 
 
@@ -108,5 +108,5 @@ async def test_stop_preserves_the_original_write_error_when_the_link_changes():
     client.write_gatt_char.side_effect = replace_then_fail
     with pytest.raises(BleakError, match="original link"):
         await controller.stop_all()
-    assert [frame[11] for frame in packets(client)] == [124]
+    assert [frame[11] for frame in packets(client)] == [3]
     co.client.write_gatt_char.assert_not_awaited()

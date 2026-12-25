@@ -107,7 +107,7 @@ async def test_actual_platform_builders_expose_source_named_controls(hass, app):
     assert {e.entity_description.translation_key for e in _cover_entities_for(hass, runtime)} == {
         "comfy_head",
         "comfy_foot",
-        "comfy_waist",
+        "all_motors",
     }
     assert {e.translation_key for e in _select_entities_for(hass, runtime)} >= {
         "comfy_timer_selection"

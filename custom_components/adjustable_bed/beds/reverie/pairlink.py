@@ -148,6 +148,12 @@ MASSAGE_MODE: Final = _field_key("reverie_massage_mode")
 MASSAGE_MODE_OPTION: Final = StateKey[str | None]("reverie_massage_mode_option")
 MASSAGE_RHYTHM_OPTION: Final = StateKey[str | None]("reverie_massage_rhythm_option")
 LOW_BATTERY: Final = _field_key("pairlink_low_battery")
+# The bed's position reports, and the motor each belongs to.
+_POSITION_AXES: Final = {
+    "back_position": "back",
+    "legs_position": "legs",
+    "lumbar_position": "lumbar",
+}
 
 
 # Decoded fields that entities read, published under their typed keys.
@@ -404,7 +410,7 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
                 open_fn=lambda controller: controller.move_lumbar_up(),
                 close_fn=lambda controller: controller.move_lumbar_down(),
                 stop_fn=lambda controller: controller.move_lumbar_stop(),
-                position_key=None,
+                position_key="lumbar",
                 max_angle=100,
                 hold=ControllerMotorHoldSpec("lumbar_up", "lumbar_down"),
             ),
@@ -435,9 +441,10 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
     def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:
         if not self._has_supported_model:
             return ()
-        return (
-            build_position_number_spec("back", max_value=100, unit=POSITION_UNIT_PERCENT),
-            build_position_number_spec("legs", max_value=100, unit=POSITION_UNIT_PERCENT),
+        return tuple(
+            build_position_number_spec(axis, max_value=100, unit=POSITION_UNIT_PERCENT)
+            for axis in _POSITION_AXES.values()
+            if axis != "lumbar" or self.has_lumbar_support
         )
 
     @property
@@ -1621,7 +1628,7 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
         if state and state is self._state:
             self.forward_controller_state_updates(*_state_updates(dict.fromkeys(state)))
         if clear_positions:
-            self._coordinator.clear_position_feedback(("back", "legs"))
+            self._coordinator.clear_position_feedback(tuple(_POSITION_AXES.values()))
 
     def _clear_sdk_device_addresses(self, *, address: str | None = None) -> None:
         self._cancel_sdk_timers()
@@ -1723,10 +1730,8 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
             if not is_active_peer:
                 continue
             self.forward_controller_state_updates(_state_update(key, value))
-            if key == "back_position" and isinstance(value, int):
-                self._notify_position("back", value)
-            elif key == "legs_position" and isinstance(value, int):
-                self._notify_position("legs", value)
+            if key in _POSITION_AXES and isinstance(value, int):
+                self._notify_position(_POSITION_AXES[key], value)
 
         if any(key.startswith("reverie_pairlink_rgb_") for key, _ in events):
             rgb = tuple(state.get(f"reverie_pairlink_rgb_{index}") for index in (1, 2, 3))
@@ -1751,10 +1756,10 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
         self._state = selected
         if previous:
             self.forward_controller_state_updates(*_state_updates(dict.fromkeys(previous)))
-        self._coordinator.clear_position_feedback(("back", "legs"))
+        self._coordinator.clear_position_feedback(tuple(_POSITION_AXES.values()))
         if selected:
             self.forward_controller_state_updates(*_state_updates(selected))
-            for axis, key in (("back", "back_position"), ("legs", "legs_position")):
+            for key, axis in _POSITION_AXES.items():
                 value = selected.get(key)
                 if isinstance(value, int) and not isinstance(value, bool):
                     self._notify_position(axis, value)
@@ -1874,7 +1879,7 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
 
     def _notify_position(self, axis: str, value: int) -> None:
         callback = self._notify_callback
-        if callback is not None:
+        if callback is not None and (axis != "lumbar" or self.has_lumbar_support):
             callback(axis, float(value))
 
     def _start_clock_sync(self) -> None:
@@ -2705,7 +2710,7 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
         for name, state_key in (
             ("head_position", "back_position"),
             ("foot_position", "legs_position"),
-            ("lumbar_position", "reverie_pairlink_head2_position"),
+            ("lumbar_position", "lumbar_position"),
             ("head_massage", "massage_head_intensity"),
             ("foot_massage", "massage_foot_intensity"),
             ("timer_byte", "reverie_massage_timer"),
@@ -2861,7 +2866,7 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
             if not self._released_by_host:
                 # A lost link says nothing about where the bed is now. A link
                 # Home Assistant released leaves the bed where it was last read.
-                self._coordinator.clear_position_feedback(("back", "legs"))
+                self._coordinator.clear_position_feedback(tuple(_POSITION_AXES.values()))
             self._runtime.central_disconnected(self._runtime.target_mac)
         else:
             self._clear_sdk_device_addresses()

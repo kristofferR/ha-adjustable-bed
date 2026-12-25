@@ -13,6 +13,8 @@
     "mattress1st:without-response": {"bed_type": "mattress1st", "entry_data": {"mattress1st_confirmed_address": "AA:BB:CC:DD:EE:FF"}, "layout_id": "mattress1st:without-response", "advertisement_hex": "080952657665726965", "scanner": {"backend": "esphome", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"]},
     "reverie": {"bed_type": "reverie"},
     "reverie_nightstand": {"bed_type": "reverie_nightstand"},
+    "reverie_nightstand:7HT": {"bed_type": "reverie_nightstand", "layout_id": "reverie_nightstand", "protocol_variant": "7HT"},
+    "reverie_nightstand:R650": {"bed_type": "reverie_nightstand", "layout_id": "reverie_nightstand", "protocol_variant": "R650"},
     "reverie_pairlink": {"bed_type": "reverie_pairlink", "protocol_variant": "R510L", "environment": {"serialize_commands": true}},
     "serta_motion_signature": {"bed_type": "serta_motion_signature", "advertisement_hex": "080952657665726965", "startup": ["async_discover_capabilities", "async_on_connect"]},
     "serta_motion_signature:write": {"bed_type": "serta_motion_signature", "layout_id": "serta_motion_signature", "property_target": "6af87926-dc79-412e-a3e0-5f85c2d55de2", "properties": ["write"], "startup": ["async_discover_capabilities", "async_on_connect"]},

@@ -5490,12 +5490,6 @@
       "comfy_foot_down": {
         "name": "Foot down"
       },
-      "comfy_waist_up": {
-        "name": "Waist up"
-      },
-      "comfy_waist_down": {
-        "name": "Waist down"
-      },
       "smart_sleep_refresh": {
         "name": "Refresh bed state"
       },
@@ -7432,9 +7426,6 @@
       },
       "comfy_foot": {
         "name": "Foot"
-      },
-      "comfy_waist": {
-        "name": "Waist"
       },
       "smart_sleep_head": {
         "name": "Head"
@@ -13766,6 +13757,9 @@
       },
       "lumbar_position": {
         "name": "Lumbar position"
+      },
+      "pillow_position": {
+        "name": "Pillow position"
       },
       "richmat_remote_knee_position": {
         "name": "Knee position"
@@ -28740,6 +28734,7 @@
         "head": "Head",
         "feet": "Feet",
         "lumbar": "Lumbar",
+        "pillow": "Pillow",
         "left_back": "Left back",
         "right_back": "Right back",
         "left_legs": "Left legs",
