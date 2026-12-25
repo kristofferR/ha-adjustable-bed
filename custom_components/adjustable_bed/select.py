@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -432,8 +432,8 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
     _attr_should_poll = False
 
     entity_description: SelectEntityDescription
-    # The remote whose timer keys print other times than the app names, if this is one.
-    _names: KeyNames | None = None
+    # The times the remote prints, by the minutes the app calls them.
+    _printed: Mapping[int, int] = {}
 
     def __init__(
         self,
@@ -458,6 +458,7 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
 
     def _offer(self, timer_options: list[int]) -> None:
         self._timer_options = timer_options
+        self._printed = self._names.printed_minutes(timer_options) if self._names else {}
         # The durations, after "Off" when the bed has an off command.
         self._attr_options = (["Off"] if self._has_off else []) + [
             self._option(m) for m in timer_options
@@ -465,9 +466,7 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
 
     def _option(self, minutes: int | str | None) -> str:
         """The option for a timer: the time the remote prints on its key."""
-        if self._names is not None and isinstance(minutes, int):
-            minutes = self._names.printed_minutes(minutes)
-        return f"{minutes} min"
+        return f"{self._printed.get(minutes, minutes) if isinstance(minutes, int) else minutes} min"
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

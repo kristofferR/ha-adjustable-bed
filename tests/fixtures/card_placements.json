@@ -572,6 +572,9 @@
  "binary_sensor:sophie_zero_g_saved": {
   "card_section": "hidden"
  },
+ "binary_sensor:stagehands_emergency_stop": {
+  "card_section": "utility"
+ },
  "binary_sensor:starcode_abm5_4_massage_active": {
   "card_section": "massage"
  },
@@ -4975,6 +4978,9 @@
  "button:sophie_refresh": {
   "card_section": "hidden"
  },
+ "button:stagehands_refresh_status": {
+  "card_section": "hidden"
+ },
  "button:stair_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -7851,6 +7857,15 @@
  "number:smatic_shoulder_firmness": {
   "card_section": "firmness"
  },
+ "number:stagehands_head_light_brightness": {
+  "card_section": "lighting"
+ },
+ "number:stagehands_main_light_brightness": {
+  "card_section": "lighting"
+ },
+ "number:stagehands_mood_light_brightness": {
+  "card_section": "lighting"
+ },
  "number:starcode_abm5_4_light_level": {
   "card_section": "lighting",
   "card_role": "level"
@@ -9001,6 +9016,10 @@
  },
  "select:solace_music_track": {
   "card_section": "audio"
+ },
+ "select:stagehands_mood_preset": {
+  "card_section": "lighting",
+  "card_role": "mood"
  },
  "select:starcode_color": {
   "card_section": "lighting",
@@ -11655,6 +11674,15 @@
  "sensor:sophie_wave": {
   "card_section": "hidden"
  },
+ "sensor:stagehands_fault": {
+  "card_section": "utility"
+ },
+ "sensor:stagehands_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:stagehands_registered_users": {
+  "card_section": "hidden"
+ },
  "sensor:starcode_abm5_4_firmware": {
   "card_section": "hidden"
  },
@@ -12982,6 +13010,15 @@
  },
  "switch:solaire_auto_fill": {
   "card_section": "utility"
+ },
+ "switch:stagehands_head_light": {
+  "card_section": "lighting"
+ },
+ "switch:stagehands_main_light": {
+  "card_section": "lighting"
+ },
+ "switch:stagehands_mood_light": {
+  "card_section": "lighting"
  },
  "switch:stareep_back_massage": {
   "card_section": "massage"

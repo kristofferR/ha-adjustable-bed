@@ -136,6 +136,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Sofasis](beds/sofasis.md) | Sofasis Home and Sofasis Home Bluetooth: sofa beds, recliners and bars with one motor per unit | |
 | [Softide BLE remotes](beds/softide-eebb.md) | Luxury 2.0 Remote, Softide BLE H and Softide BLE M | |
 | [Solace and related apps](beds/ff_frame.md) | Solace remotes and apps, Sophie, Sealy FlexiRest, Woosa Sleep, BedSense, Adjustable bed 8.0, Motion Bed and ELECTROBED S3-4 | Shared |
+| [Stagehands](beds/stagehands.md) | Ceily ceiling lift and Wally wall bed (P1 direct and P2 multiplexed with HMAC-SHA256 auth) | |
 | [StarCode Adjustable Comfort M1X12](beds/starcode-m1x12.md) | The Adjustable Comfort M1X12 app | |
 | [StarCode AdjustableM5X5](beds/starcode-m5x5.md) | The AdjustableM5X5 app | |
 | [Stareep](beds/stareep.md) | R3 and S3 motor bases, S3 mattresses, MI 70 temperature control, TSC SensAI Mattress and AI MATTRESS | |

@@ -115,7 +115,15 @@ class SvenSonController(FixedRichmatAppController):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.layout, drawn=True)
+        panel = self.panel
+        presets: dict[str, int | None] = {"preset_flat": panel.flat}
+        for key, pair in (
+            ("zero_g", panel.zero_g), ("anti_snore", panel.anti_snore), ("tv", panel.tv),
+            ("lounge", panel.lounge),
+            *((f"memory_{slot}", pair) for slot, pair in enumerate(panel.memory, 1)),
+        ):
+            presets[f"preset_{key}"] = pair[0] if pair is not None else None
+        return key_names(self.layout, drawn=True, presets=tuple(presets.items()))
 
     @property
     def persisted_app_state_key(self) -> str:
@@ -422,6 +430,7 @@ class SvenSonController(FixedRichmatAppController):
                 lambda controller: controller.stop_all(),
                 timed_move_fn=partial(self._move_axis_timed, up_code=up, down_code=down),
                 stop_scope="side",
+                key_codes=(up, down),
             )
             for key, up, down in self.panel.motors
         )
@@ -768,6 +777,7 @@ class SvenSonController(FixedRichmatAppController):
                 f"Save {label}",
                 partial(self._button, code=preset[1], save=True),
                 enforce_confirmation=True,
+                key_code=preset[1],
             )
             for key, label, preset in (
                 ("zero_g", "zero gravity", self.panel.zero_g),
@@ -797,11 +807,13 @@ class SvenSonController(FixedRichmatAppController):
             label = "Alternate flat position" if self.layout == "BLRM" else "Yoga"
             recall = catalog_button(
                 "svenson_alternate_preset", label, partial(self._button, code=0x2F), kind=Kind.PRESET,
+                key_code=0x2F,
             )
             assert recall is not None
             buttons.extend((recall, save_button(
                 "svenson_save_alternate_preset", f"Save {label.lower()}",
                 partial(self._button, code=0x2C, save=True), enforce_confirmation=True,
+                key_code=0x2C,
             )))
         buttons.extend(
             ControllerButtonSpec(
@@ -813,6 +825,7 @@ class SvenSonController(FixedRichmatAppController):
                 enforce_confirmation=True,
                 icon="mdi:content-save",
                 card=memory_card(slot, save=True),
+                key_code=pair[1],
             )
             for slot, pair in enumerate(self.panel.memory, 1)
             if pair is not None and pair[1] is not None

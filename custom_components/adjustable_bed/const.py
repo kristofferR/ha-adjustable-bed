@@ -904,6 +904,7 @@ CONF_FITBED_EXTRAS: Final = "fitbed_extras"
 BED_TYPE_AIR_PEDIC: Final = "air_pedic"
 BED_TYPE_KINGSDOWN: Final = "kingsdown"
 BED_TYPE_MIANCHONG_SLEEP: Final = "mianchong_sleep"
+BED_TYPE_STAGEHANDS: Final = "stagehands"  # Stagehands (Ceily / Wally) P1 + P2 HMAC
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_GMCONTROL,
@@ -938,6 +939,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_BANVILLE,
         BED_TYPE_HARLEQUIN,
         BED_TYPE_SOFTIDE_335,
+        BED_TYPE_STAGEHANDS,
         BED_TYPE_STAREEP,
         BED_TYPE_AIR_PEDIC,
         BED_TYPE_KINGSDOWN,
@@ -1681,6 +1683,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SCOTT_LIVING,
     BED_TYPE_AI_BED,
     BED_TYPE_MPE_V2,
+    # Stagehands (Ceily and Wally)
+    BED_TYPE_STAGEHANDS,
     # SUTA Smart Home AT protocol
     BED_TYPE_SUTA,
     BED_TYPE_SUTA_INTRETECH,
@@ -1805,6 +1809,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_SCOTT_LIVING,
         BED_TYPE_SUTA,
         BED_TYPE_SUTA_INTRETECH,
+        BED_TYPE_STAGEHANDS,
         BED_TYPE_TRUEMOTION,
         BED_TYPE_SUTA_KING_KOIL,
         BED_TYPE_TIMOTION_AHF,
@@ -2902,6 +2907,8 @@ OKIN_RECEIVER_PULSE_DEFAULTS: Final = (7, 150)
 VARIANT_SIGNALS: Final = {
     "name:ergomotion": (BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION),
     "name:okin_ffe": (BED_TYPE_KEESON, KEESON_VARIANT_OKIN),
+    "name:stagehands_ceily": (BED_TYPE_STAGEHANDS, "ceily"),
+    "name:stagehands_wally": (BED_TYPE_STAGEHANDS, "wally"),
 }
 
 # Bed types schema 5.14 saves as the bed type and variant that built the same
@@ -4039,6 +4046,8 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_SCOTT_LIVING: (10, 100),
     # SUTA: 150ms delay → 7 repeats = 1.05s total
     # Source: com.shuta.smart_home ANALYSIS.md
+    # Stagehands: single-shot Open/Close/Stop (no repeat pulses, no release frame).
+    BED_TYPE_STAGEHANDS: (1, 0),
     BED_TYPE_SUTA: (7, 150),
     BED_TYPE_SUTA_INTRETECH: (1, 300),
     BED_TYPE_SUTA_KING_KOIL: (1, 150),

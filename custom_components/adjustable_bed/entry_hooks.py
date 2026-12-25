@@ -28,6 +28,7 @@ from .beds.richmat.qrrm_reclassification import async_reclassify_bedtech_qrrm_en
 from .beds.richmat_classic.removed_layouts import async_load_removed_layout_entry
 from .beds.smartbed.setup import validate_entry as validate_smartbed_entry
 from .beds.smartlife.sleep_day import watch_sleep_day
+from .beds.stagehands.pairing import async_confirm_pairing_mode, watch_pairing_mode
 from .const import (
     BED_TYPE_BTVIBRO,
     BED_TYPE_DIAGNOSTIC,
@@ -36,6 +37,7 @@ from .const import (
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_STAGEHANDS,
 )
 from .import_executor import async_import_modules
 
@@ -87,6 +89,12 @@ class EntryHooks:
     setup_local: SetupLocal | None = None
     # Registers timers that live as long as the loaded entry, whatever connects.
     watch: Callable[[HomeAssistant, ConfigEntry, AdjustableBedCoordinator], None] | None = None
+    # Runs before each BLE connect attempt while the bed is still advertising;
+    # may return a cleanup callback invoked when the attempt ends or fails.
+    before_connect: (
+        Callable[[HomeAssistant, AdjustableBedCoordinator], Awaitable[Callable[[], None] | None]]
+        | None
+    ) = None
 
 
 # Run on every standalone entry, in order, before its coordinator exists. Each
@@ -108,6 +116,10 @@ _ENTRY_HOOKS: Final[Mapping[str, EntryHooks]] = {
     BED_TYPE_REVERIE_PAIRLINK: EntryHooks(setup_local=async_setup_pairlink_local_entry),
     BED_TYPE_RICHMAT_CLASSIC_APPS: EntryHooks(setup_local=async_load_removed_layout_entry),
     BED_TYPE_SMARTLIFE: EntryHooks(watch=watch_sleep_day),
+    BED_TYPE_STAGEHANDS: EntryHooks(
+        watch=watch_pairing_mode,
+        before_connect=async_confirm_pairing_mode,
+    ),
     BED_TYPE_BTVIBRO: EntryHooks(watch=watch_timers),
 }
 _NO_HOOKS: Final = EntryHooks()
