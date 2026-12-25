@@ -610,6 +610,21 @@ async def test_inline_countdown_and_light_close_have_public_controller_paths(coo
     assert writes(coordinator)[-1] == (b"\x75" if legacy else bytes.fromhex("6e010075e4"))
 
 
+async def test_d9rm_turns_its_timer_off_with_its_own_code(coordinator):
+    # Good Vibe Sleep 2.0.1, slider callback 0x7ff038: D9RM sends 0x8B at zero.
+    obj = controller(coordinator, next(k for k, v in PRODUCTS.items() if v.label == "D9RM"))
+    await obj.set_massage_timer(0)
+    assert writes(coordinator)[-1] == codec.function(0x8B)
+
+
+def test_the_models_with_the_apps_anti_snore_page_have_its_settings(coordinator):
+    # isShowSleepSnoreSettingWidget (0x740550) is true for these models.
+    for key, product in PRODUCTS.items():
+        if product.label in ("HNRN", "HQRN", "HSRN", "HURN", "M7RN", "MJRN"):
+            keys = {spec.key for spec in controller(coordinator, key).controller_number_specs}
+            assert keys == {"goodvibe_snore_count", "goodvibe_snore_time"}, key
+
+
 @pytest.mark.parametrize("model,seconds", (("FMRM", 900), ("RNRN", 14400), ("6BRM", 300)))
 async def test_light_preference_defaults_survive_controller_replacement(
     coordinator, model, seconds

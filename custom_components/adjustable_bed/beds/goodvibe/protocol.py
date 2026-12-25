@@ -17,6 +17,11 @@ MASSAGE_TIMER = {0: 0x5E, 10: 0x5F, 20: 0x63, 30: 0x61}
 """Bottom massage countdown command by minutes, sent once without a release."""
 
 
+def massage_timer_code(model: str, minutes: int) -> int:
+    """The countdown's command; D9RM's off has a code of its own in every app."""
+    return 0x8B if model == "D9RM" and minutes == 0 else MASSAGE_TIMER[minutes]
+
+
 def action_frame(action: Action, side: int, legacy: bool, long: bool = False) -> bytes:
     """A catalog action's long, legacy-short or short operand as a command."""
     if side not in (0, 1, 2):
@@ -117,6 +122,3 @@ def light_durations(model: str, eight_color: bool) -> tuple[int, ...]:
     if eight_color:
         return (0, 1800, 3600, 14400, 28800) if model == "RNRN" else (0, 300, 600, 900)
     return tuple(range(0, 901, 60))
-
-
-SNORE_MENU_EXCLUDED_MODELS = frozenset(("HNRN", "HQRN", "HSRN", "HURN", "M7RN", "MJRN"))

@@ -2,7 +2,6 @@
 
 from custom_components.adjustable_bed.beds.galaxy.catalog import (
     ACTIONS,
-    CATALOG,
     PRODUCTS,
     RUNTIMES,
 )
@@ -83,9 +82,11 @@ def settings() -> str:
         "light 300 seconds": p.light_duration(300),
         "red": codec.rgb(255, 0, 0),
     }
-    for model, codes in CATALOG.timer_codes.items():
-        for minutes, code in codes.items():
-            frames[f"{model} massage countdown {minutes} min"] = codec.function(code)
+    for model in ("D1RM", "D9RM"):
+        for minutes in p.MASSAGE_TIMER:
+            frames[f"{model} massage countdown {minutes} min"] = codec.function(
+                p.massage_timer_code(model, minutes)
+            )
     return _block(
         _table(
             ("Setting / query", "Write"), ((name, _hex(frame)) for name, frame in frames.items())

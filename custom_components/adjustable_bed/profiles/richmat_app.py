@@ -16,7 +16,6 @@ class Action:
     short: int
     long: int
     legacy_short: int
-    hidden: bool = False
     interactive: bool = True
     recovered_short: int | None = None
 

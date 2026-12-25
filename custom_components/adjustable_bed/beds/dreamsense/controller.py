@@ -1226,9 +1226,7 @@ class DreamSenseController(BedController):
         def begin() -> None:
             self._alarm_event.clear()
             self._alarm_allocation = None
-            self._receive.alarms.clear()
-            self._receive.alarm_record_revisions.clear()
-            self._receive.alarm_revision += 1
+            self._receive.clear_alarms()
 
         if not await self._send(
             p.alarm_list(), self._coordinator.cancel_command, own=own, on_attempt=begin,
@@ -1332,9 +1330,7 @@ class DreamSenseController(BedController):
     def _retire_alarms(self, session: Session, delivery: Delivery) -> None:
         if self._current(session) and self.profile.repeat and delivery is not Delivery.NONE:
             # A modifying command is not a readback, including on interruption.
-            self._receive.alarms.clear()
-            self._receive.alarm_record_revisions.clear()
-            self._receive.alarm_revision += 1
+            self._receive.clear_alarms()
             self._alarm_allocation = None
             self.forward_controller_state_updates(ALARMS({}))
 
