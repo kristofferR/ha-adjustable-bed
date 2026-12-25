@@ -12,7 +12,7 @@ sides or a clock, and P3 has no parsed acknowledgement.
 
 from __future__ import annotations
 
-from scripts.wire_calls import cover
+from scripts.wire_calls import cover, method, steps
 
 from . import Notify, Recipe, Route
 
@@ -50,6 +50,7 @@ class Receiver:
         self.stop_at: int | None = None
         self.held: int | None = None
         self.last_refresh = 0
+        self.recall_at: int | None = None
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if action == "disconnect":
@@ -162,12 +163,20 @@ class Receiver:
                 raise ValueError("expected identical Butler P2 refresh at 200 ms or STOP")
             self.last_refresh = now_ms
         elif mask in (1, 2, 4, 8) or self.model == "725" and mask in (16, 32):
-            self._prepare(now_ms, 200)
+            tap = (
+                self.recall_at is not None and now_ms - self.recall_at < 45_000
+                and (mask == 1 or self.model == "725" and mask == 16)
+                and (self.stop_at is None or now_ms - self.stop_at < 200)
+            )
+            if not tap:
+                self._prepare(now_ms, 200)
+                self.recall_at = None
             self.held, self.last_refresh = mask, now_ms
         elif mask in (0x08000000, 0x10000, 0x40000) or (
             self.model == "725" and mask in (0x1000, 0x8000)
         ):
             self._prepare(now_ms, 1000)
+            self.recall_at = now_ms
         else:
             raise ValueError(f"invalid Butler P2 mask {mask:#x}")
 
@@ -259,6 +268,8 @@ def build(route: Route) -> Recipe | None:
         return None
     bed = Receiver(model, drop, reply == 2)
     extra = {}
+    if model in _P2:
+        extra["stop:after_recall"] = steps(method("preset_flat"), method("stop_all"))
     if drop:
         axis = "all_motors" if mattress else "back"
         extra["fault:link_loss"] = cover(axis, "open")

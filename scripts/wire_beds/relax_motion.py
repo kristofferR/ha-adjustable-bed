@@ -11,7 +11,7 @@ app, independent of CHEERS Smart Butler.
 
 from __future__ import annotations
 
-from scripts.wire_calls import cover, press, set_value, stop
+from scripts.wire_calls import cover, method, press, set_value, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -287,6 +287,8 @@ def build(route: Route) -> Recipe | None:
     ):
         return None
     extra = {}
+    if bed.new_box:
+        extra["stop:after_recall"] = steps(method("preset_flat"), method("stop_all"))
     if model == "32" and page != "cheers_en":
         for zone in ("head", "foot"):
             extra[f"massage:{zone}_middle"] = set_value(

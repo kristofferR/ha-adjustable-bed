@@ -65,6 +65,11 @@ def axes(selected: Model) -> tuple[str, ...]:
     return ("back", "legs")
 
 
+def stop_tap_axes(selected: Model) -> tuple[str, ...]:
+    # A recall can move both backs and gives no indication of which is still moving.
+    return ("back", "lumbar") if selected.layout == "three_twoback_foot" else ("back",)
+
+
 def motor_name(selected: Model, axis: str) -> str:
     """The section a motor moves. Both apps' screens say back, waist and legs for all.
 

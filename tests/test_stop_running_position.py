@@ -70,10 +70,19 @@ class Bed:
 
 @contextlib.asynccontextmanager
 async def bed(
-    scenario_id: str, *, maker: bytes = b"", model: bool = False, **entry_data: Any
+    scenario_id: str, *, maker: bytes = b"", model: bool = False,
+    without_response: bool = False, **entry_data: Any
 ) -> AsyncGenerator[Bed]:
     """``model`` uses the recording's fake bed, for a session that needs its answers."""
     scenario, layout = wire_inputs.case(scenario_id)
+    if without_response:
+        layout = {
+            **layout,
+            "properties": {
+                char: ["write-without-response"] if "write" in props else props
+                for char, props in layout["properties"].items()
+            },
+        }
     scenario = replace(scenario, entry_data={**scenario.entry_data, **entry_data})
     with freeze_time(wire_snapshot.FROZEN_NOW, real_asyncio=True) as frozen:
         clock = wire_snapshot.FakeClock(frozen)
@@ -257,6 +266,43 @@ async def test_a_position_waiting_for_its_release_is_interrupted_last(
         with pytest.raises(BleakError):
             await made.sent(stop)
         assert made.recorder.events[-1][3] == interrupt
+
+
+@pytest.mark.parametrize("without_response", [False, True])
+@pytest.mark.parametrize(("scenario", "release_count", "interval", "split"), [
+    ("relax_motion:relax:500", 2, 0.1, False),
+    ("relax_motion:relax:725", 2, 0.1, True),
+    ("cheers_smart_butler:500", 1, 0.2, False),
+    ("cheers_smart_butler:725", 1, 0.2, True),
+])
+async def test_cheers_p2_stop_taps_each_back_after_recall(
+    scenario: str, release_count: int, interval: float, split: bool, without_response: bool
+) -> None:
+    ordinary = [bytes.fromhex("ee01050000000000c0")] * release_count
+    left = bytes.fromhex("ee01050000000100c0")
+    right = bytes.fromhex("ee01050000001000c0")
+    repeats = 2 if without_response else 1
+    async with bed(scenario, model=True, without_response=without_response) as made:
+        assert await made.sent(stop) == ordinary
+        assert left not in await made.sent(flat)
+        assert made.controller.reconnect_for_explicit_stop
+        token = CONTROLLER_GESTURE_RELEASE.set(True)
+        try:
+            assert await made.sent(stop) == ordinary
+        finally:
+            CONTROLLER_GESTURE_RELEASE.reset(token)
+        # Start a fresh recall so the simulated position was reached through its normal path.
+        await made.sent(flat)
+        expected = [left] * repeats + ordinary
+        if split:
+            expected += [right] * repeats + ordinary
+        assert await made.sent(stop) == expected
+        if repeats == 2:
+            first, second, *_ = made.recorder.events
+            assert second[0] - first[0] == pytest.approx(interval)
+        await made.sent(head_up)
+        assert not made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == ordinary
 
 
 async def test_mybed_base_stop_taps_twice_only_after_a_preset() -> None:
