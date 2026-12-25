@@ -525,10 +525,11 @@ async def test_led_discovery_retains_scoped_and_long_light_gestures(
 async def test_stop_attempts_remaining_modes_after_a_write_failure(clock):
     ctrl, target = controller("DHRM")
     error = OSError("first END failed")
-    target.client.write_gatt_char.side_effect = [None, None, error, None]
-    with pytest.raises(OSError, match="first END failed"):
-        await ctrl.stop_all()
-    assert packets(target) == stopped("6e01006edd", "6e01016ede")
+    target.client.write_gatt_char.side_effect = [None, None, error, None, None, None]
+    await ctrl.stop_all()
+    # Then END goes out once more, so that no key stays down.
+    ends = ("6e01006edd", "6e01016ede")
+    assert packets(target) == [*stopped(*ends), *ends]
 
 
 async def test_cancellation_inside_end_write_does_not_repeat_end(clock):
