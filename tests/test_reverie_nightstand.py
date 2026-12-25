@@ -42,6 +42,7 @@ from custom_components.adjustable_bed.const import (
     REVERIE_STK_SIDE_NO_DATA_UUID,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
 from tests.hold_lease_wire import virtual_clock
 
 # -----------------------------------------------------------------------------
@@ -1027,3 +1028,60 @@ async def test_stk_stop_reaches_a_preset_on_a_head_no_longer_selected(
             (REVERIE_NIGHTSTAND_LINEAR_FOOT_UUID, b"\x00"),
         ]
     await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    ("model", "motor"),
+    [("R510L", "lumbar"), ("7HT", "pillow"), ("R450HT", "pillow"), ("Skye 800", "pillow"), ("R650", "tilt")],
+)
+async def test_the_third_motor_moves_and_stops_under_its_name_in_the_app(
+    model: str, motor: str
+) -> None:
+    coordinator = MagicMock(client=MagicMock(is_connected=True, write_gatt_char=AsyncMock()))
+    coordinator.cancel_command = asyncio.Event()
+    controller = ReverieNightstandController(coordinator, model=model)
+    [spec] = [spec for spec in controller.motor_control_specs if spec.key not in ("back", "legs")]
+    assert spec.key == motor
+    for command in (spec.open_fn, spec.close_fn, spec.stop_fn):
+        await command(controller)
+    with virtual_clock():
+        await controller.hold_control(f"{motor}_down", 1000)
+    await controller.stop_all()
+
+    writes = [
+        call.args[1].hex()
+        for call in coordinator.client.write_gatt_char.await_args_list
+        if call.args[0] == REVERIE_NIGHTSTAND_LINEAR_LUMBAR_UUID
+    ]
+    assert writes == ["01", "02", "00", "02", "00", "00"]
+
+
+def test_the_tilt_cover_shows_the_reported_position() -> None:
+    coordinator = MagicMock(
+        bed_type=BED_TYPE_REVERIE_NIGHTSTAND, position_data={}, disable_angle_sensing=False
+    )
+    controller = ReverieNightstandController(coordinator, model="R650")
+    controller._notify_callback = coordinator.position_data.__setitem__
+    [spec] = [spec for spec in controller.motor_control_specs if spec.key == "tilt"]
+    cover = AdjustableBedCover(coordinator, _build_cover_description(spec))
+    controller._handle_position("lumbar", 36)
+    # The number for the same motor keeps its signed scale.
+    assert coordinator.position_data == {"lumbar": 0.0, "tilt": 36.0}
+    assert (cover.current_cover_position, cover.is_closed) == (36, False)
+
+
+async def test_the_pillow_position_is_read_and_set() -> None:
+    client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    client.read_gatt_char = AsyncMock(return_value=b"\x2a")
+    coordinator = MagicMock(client=client)
+    coordinator.cancel_command = asyncio.Event()
+    controller = ReverieNightstandController(coordinator, model="7HT")
+    controller._notify_callback = MagicMock()
+    assert [spec.motor for spec in controller.position_number_specs] == ["back", "legs", "pillow"]
+
+    await controller.read_positions()
+    controller._notify_callback.assert_called_with("pillow", 42.0)
+    await controller.set_motor_position("pillow", 30)
+    assert client.write_gatt_char.await_args.args[:2] == (REVERIE_NIGHTSTAND_LUMBAR_UUID, b"\x1e")
+    with pytest.raises(ValueError, match="no lumbar position"):
+        await controller.set_motor_position("lumbar", 30)
