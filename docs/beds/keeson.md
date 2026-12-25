@@ -9884,6 +9884,8 @@ connection. A separate Stop also sends the pair.
 A preset hold repeats the recall key until released, with no STOP. A confirmed
 save repeats it for seven seconds. The exact point at which a receiver stores
 a position is unverified. Use a single press for recall.
+If a recall was sent within the last 45 seconds and no direction key has
+followed, Stop first sends two Back up keys at the app's 100 ms interval.
 
 #### Notifications
 

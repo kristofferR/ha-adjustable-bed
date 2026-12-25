@@ -371,6 +371,7 @@ def build(route: Route) -> Recipe | None:
                 **{f"alarm:{wake}": _alarm(wake, False) for wake in (
                     "none", "head_up", "foot_up", "zero_g", "memory_1", "memory_2",
                 )},
+                "stop:running_flat": steps(method("preset_flat"), method("stop_all")),
             },
         )
     bed = Keeson(route)
