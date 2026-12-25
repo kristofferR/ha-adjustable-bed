@@ -466,6 +466,19 @@ async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
         assert await made.sent(stop) == ordinary
 
 
+async def test_sleep_assist_pro_stops_p3_presets() -> None:
+    tap = bytes.fromhex("aa03000a00040101000000f9f355")
+    ordinary = bytes.fromhex("aa03000a00040100000000faf355")
+    async with bed("sleep_assist_pro", model=True) as made:
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.2)
+        await made.sent(head_up)
+        assert await made.sent(stop) == [ordinary]
+
+
 @pytest.mark.parametrize("scenario", ["ergosportive", "ergosportive:hardware221"])
 async def test_ergosportive_stop_keeps_the_remotes_release(scenario: str) -> None:
     tap = bytes.fromhex("aa03000a00040101000000f9f355")
