@@ -45,12 +45,13 @@ class RichmatStop(RunningPosition):
         return _SIDES.index(self.command_side) if self.command_side in _SIDES else None
 
     @property
-    def _other_side_runs(self) -> bool:
-        """Whether only the side this Stop is not for has a position to end."""
-        running = self._coordinator.position_side
-        if running in (None, _BOTH_SIDES) or not self._position_may_run:
-            return False
-        return self._stopped_side not in (None, _BOTH_SIDES, running)
+    def _running_sides(self) -> frozenset[int]:
+        """The sides of a bed with two on one link whose position may still run."""
+        now = asyncio.get_running_loop().time()
+        return frozenset(
+            side for side, started in self._coordinator.position_sides.items()
+            if now - started < self.position_window_s
+        )
 
     async def _write_stop_key(self, code: int) -> None:
         """Write one key on every side this Stop releases, without letting it go."""
@@ -73,26 +74,38 @@ class RichmatStop(RunningPosition):
         return submitted
 
     def _frame_side(self, frame: bytes) -> int:
-        """Which side of a bed with two on one link an ordinary command frame is for."""
-        return frame[2] if len(frame) == 5 and frame[1] == 1 else 0
+        """Which side of a bed with two on one link a frame is for. A bare byte names none."""
+        if len(frame) == 5 and frame[1] == 1:
+            return frame[2]
+        side = None if len(frame) == 1 else self._stopped_side
+        return _BOTH_SIDES if side is None else side
 
     def _frame_submitted(self, frame: bytes) -> None:
         if _key(frame) == STOP:
             self._key_pressed = False
         keys = self.stop_keys
         if keys is not None and (_key(frame) in keys.positions or _is_motor_target(frame)):
-            side = self._frame_side(frame)
-            if self._position_may_run and self._coordinator.position_side != side:
-                side = None
-            self._position_started()
-            self._coordinator.position_side = side
+            self._position_started(self._frame_side(frame))
 
     def _frame_written(self, frame: bytes) -> None:
-        if (keys := self.stop_keys) is None or _key(frame) not in keys.motors:
+        if (keys := self.stop_keys) is not None and _key(frame) in keys.motors:
+            self._position_ended(self._frame_side(frame))
+
+    def _position_started(self, side: int = _BOTH_SIDES) -> None:
+        super()._position_started()
+        started = self._coordinator.position_started_at
+        if not self._position_untouched and started is not None:
+            self._coordinator.position_sides |= dict.fromkeys(_sides(side), started)
+
+    def _position_ended(self, side: int = _BOTH_SIDES) -> None:
+        """A motor key on one side leaves the other side's position running."""
+        if self._position_untouched:
             return
-        # A motor key on one side leaves the other side's position running.
-        if self._frame_side(frame) in (self._coordinator.position_side, _BOTH_SIDES):
-            self._position_ended()
+        for ended in _sides(side):
+            self._coordinator.position_sides.pop(ended, None)
+        self._coordinator.position_started_at = max(
+            self._coordinator.position_sides.values(), default=None
+        )
 
     def _massage_ended(self) -> None:
         """``47`` ends the massage as well, so the last timer sent no longer runs."""
@@ -111,24 +124,20 @@ class RichmatStop(RunningPosition):
         if keys is None or not keys.all_off and keys.tap is None:
             await release()
             return
-        chosen = self._stopped_side
-        if (
-            self.command_side is None
-            and chosen in (0, 1)
-            and self._position_may_run
-            and self._coordinator.position_side != chosen
-        ):
+        chosen, running = self._stopped_side, self._running_sides
+        if self.command_side is None and chosen in (0, 1) and running - {chosen}:
             # The bed's own Stop, and the side that is not chosen may run as well.
             await _send_both(
                 partial(self._stop_one_side, 1 - chosen, release),
                 partial(self._stop_one_side, chosen, release),
             )
             return
-        if self._other_side_runs and not keys.all_off:
+        if chosen in (0, 1) and chosen not in running and not keys.all_off:
             await release()
             return
         key = ALL_OFF if keys.all_off else keys.tap
         assert key is not None
+        both = self.command_side == "both" or chosen == _BOTH_SIDES
 
         async def press() -> None:
             # A release the interrupted movement already sent does not cover this key.
@@ -152,10 +161,15 @@ class RichmatStop(RunningPosition):
         async def tap() -> None:
             # Nothing confirms a motor key, and the box can miss a single one.
             repeat_at = asyncio.get_running_loop().time() + self.tap_repeat_s
-            await press()
-            if self._key_pressed:
-                await asyncio.sleep(repeat_at - asyncio.get_running_loop().time())
-                await self._repeat_stop_key(key)
+
+            async def again() -> None:
+                if self._key_pressed:
+                    await asyncio.sleep(repeat_at - asyncio.get_running_loop().time())
+                    await self._repeat_stop_key(key)
+
+            # A Stop for both sides presses the key only where a position may run.
+            with self.side_scope(_SIDES[min(running)] if both and len(running) == 1 else None):
+                await _send_both(press, again)
 
         self._ending_position = True
         try:
@@ -182,6 +196,10 @@ def ends_position[C: RichmatStop](
 
 async def release_held_key(_controller: BedController) -> None:
     """The card's Release ends the held gesture, which sends its own release."""
+
+
+def _sides(side: int) -> tuple[int, ...]:
+    return (side,) if side in (0, 1) else (0, 1)
 
 
 def _is_motor_target(frame: bytes) -> bool:

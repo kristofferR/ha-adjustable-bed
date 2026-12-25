@@ -59,7 +59,7 @@ class Coordinator:
         self.address = "00:11:22:33:44:55"
         self.cancel_command = asyncio.Event()
         self.position_started_at = None
-        self.position_side = None
+        self.position_sides: dict[int, float] = {}
         self.motor_pulse_count = 2
         self.record_command_trace = MagicMock()
         self.handle_controller_state_updates = MagicMock()

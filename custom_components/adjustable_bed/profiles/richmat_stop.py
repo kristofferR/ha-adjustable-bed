@@ -67,6 +67,12 @@ class StopKeys:
     positions: frozenset[int]
 
 
+# GVRM has keys of its own on the older box, the same in every app.
+_GVRM_ONE_BYTE: Final = StopKeys(
+    all_off=False, tap=0x31, motors=frozenset({0x31, 0x32, 0x33, 0x34}),
+    positions=frozenset({0x42, 0x43, 0x44, 0x45}),
+)
+
 # An app whose remotes all use the ordinary keys, and which never sends ``47`` to stop.
 PLAIN: Final = StopKeys(all_off=False, tap=HEAD_UP, motors=MOTORS, positions=POSITIONS)
 
@@ -87,6 +93,8 @@ def stop_keys(
     remote = remote.strip().upper()[:4]  # Some apps give it a suffix.
     if remote in NOT_BEDS:
         return None
+    if one_byte and remote == "GVRM":
+        return _GVRM_ONE_BYTE
     flat = {ALL_OFF} if remote in FLAT_ON_ALL_OFF else set[int]()
     return StopKeys(
         all_off=(sends_all_off or ALL_OFF in sent and remote in ALL_OFF_KEYS)

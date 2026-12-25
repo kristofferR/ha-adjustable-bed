@@ -88,7 +88,7 @@ def make(code="Y6RM", *services, name=None, third_service=False):
     client = make_client(*(services or (route(2),)))
     c = SimpleNamespace(
         client=client, cancel_command=asyncio.Event(), motor_pulse_count=3, motor_count=2,
-        position_started_at=None, position_side=None,
+        position_started_at=None, position_sides={},
         name="Bed", address="AA:BB:CC:DD:EE:FF", record_command_trace=Mock(),
         handle_controller_state_updates=Mock(),
     )

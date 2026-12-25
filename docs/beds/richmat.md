@@ -839,8 +839,9 @@ other use for it. Everywhere else Stop taps a motor key.
 `47` also ends a massage, whoever started it. A position may run for 45 seconds after the
 recall, or until a motor key follows it. Nothing confirms a motor key, so it goes out
 twice, 100 or 150 ms apart, as the app repeats a held key. A bed without a head motor gets
-the first key that raises a section. On a bed with two sides, the key goes to the sides that Stop is for.
-Where the entry has a side to choose, its **Stop** also reaches a position that still runs
+the first key that raises a section, and GVRM its Head up `31` on Nordic UART. On a bed
+with two sides, the motor key only goes to a side whose position may run, and `6E` to every
+side that Stop is for. Where the entry has a side to choose, its **Stop** also reaches a position that still runs
 on the other side.
 
 These remotes never get `47`:

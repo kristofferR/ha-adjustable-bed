@@ -2341,7 +2341,7 @@ class Coordinator:
         self.legs_max_angle = self.feet_max_angle = 45.0
         self.position_data: dict[str, float] = {}
         self.position_started_at: float | None = None
-        self.position_side: int | None = None
+        self.position_sides: dict[int, float] = {}
         self.controller_state: dict[str, Any] = {}
         self.cache_updates = False
         self.cache_feedback = False

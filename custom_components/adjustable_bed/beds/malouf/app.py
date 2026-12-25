@@ -233,7 +233,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], RichmatStop):
         return stop_keys(self.profile.richmat.values(), sends_all_off=False)
 
     def _frame_side(self, frame: bytes) -> int:
-        return 0  # The selector is the receiver's role, and only some of the keys carry it.
+        return 2  # The selector is the receiver's role, and only some of the keys carry it.
 
     async def _write_stop_key(self, code: int) -> None:
         frame = codec.command(self._resolve_transport(), code, selector=int(not self._primary))

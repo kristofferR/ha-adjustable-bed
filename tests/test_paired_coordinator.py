@@ -127,7 +127,7 @@ class RecordingChild(SchedulerSurface):
     pairlink_peripheral = False
     bed_type = "linak"
     refused_outside_pairing_window = False
-    position_started_at = position_side = None
+    position_started_at = None
 
     def __init__(
         self,
@@ -1183,7 +1183,7 @@ class SingleAddressInner(SchedulerSurface):
 
     def __init__(self, controller_type):
         self.address = "AA:BB:CC:DD:EE:50"
-        self.position_started_at = self.position_side = None
+        self.position_started_at = self.position_sides: dict[int, float] = {}
         self.name = "One-address bed"
         self.is_connected = True
         self.controller = controller_type(self)

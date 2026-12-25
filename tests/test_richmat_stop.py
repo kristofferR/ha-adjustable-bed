@@ -107,8 +107,8 @@ def test_no_app_sends_47_to_a_remote_that_rules_it_out(name: str) -> None:
         layout = wire_inputs.effective_layout(setup, layouts()[setup.layout_id])
         # Easy Rest and BedTech Bed Control stay connected only on their fake bed.
         async with bed((setup, layout), model=name in FAKED) as made:
-            made.controller._position_started()
-            made.controller._coordinator.position_side = made.controller._stopped_side
+            side = made.controller._stopped_side
+            made.controller._position_started(2 if side is None else side)
             return _codes(await made.sent(stop))
 
     for remote, box in sorted(refused):
@@ -282,6 +282,71 @@ async def test_a_key_on_one_side_leaves_the_other_side_running() -> None:
         await on("left", lambda c: c.move_back_up())
         assert await on("left", stop) == [0x6E]
 
+        # A Stop for both sides moves only the one that runs, and lets both keys go.
+        await on("left", lambda c: c.preset_flat())
+        controller._coordinator.cancel_command.clear()
+        with controller.side_scope("both"):
+            sent = await made.sent(stop)
+        assert [(frame[2], frame[3]) for frame in sent] == [
+            (0, 0x24), (0, 0x24), (0, 0x6E), (1, 0x6E),
+        ]
+
+
+async def test_each_side_has_its_own_time() -> None:
+    async with bed("hjbed") as made:
+        controller = made.controller
+
+        async def on(side: str, step: Any) -> list[tuple[int, int]]:
+            controller._coordinator.cancel_command.clear()
+            with controller.side_scope(side):
+                return [(frame[2], frame[3]) for frame in await made.sent(step)]
+
+        both = [(0, 0x24), (1, 0x24)] * 2 + [(0, 0x6E), (1, 0x6E)]
+        for side in ("left", "right"):
+            await on(side, lambda c: c.preset_flat())
+        assert await on("both", stop) == both
+        # The left motor key ends the left position, not the right one.
+        await on("left", lambda c: c.move_back_up())
+        assert await on("left", stop) == [(0, 0x6E)]
+        assert await on("right", stop) == [(1, 0x24), (1, 0x24), (1, 0x6E)]
+        await asyncio.sleep(40)
+        await on("left", lambda c: c.preset_flat())
+        await asyncio.sleep(10)
+        assert await on("right", stop) == [(1, 0x6E)]
+
+
+class _Once(set[bytes]):
+    """Frames that fail the first time only."""
+
+    def __contains__(self, frame: object) -> bool:
+        failed = super().__contains__(frame)
+        self -= {frame}
+        return failed
+
+
+async def test_a_refused_motor_key_is_pressed_again() -> None:
+    async with bed("hjbed") as made:
+        await _recall(made)
+        made.refused = _Once({(await made.sent(stop))[0]})
+        with pytest.raises((BleakError, BedNotConnectedError)):
+            await made.sent(stop)
+        assert _codes([event[3] for event in made.recorder.events]) == [0x24, 0x6E]
+
+
+def test_gvrm_has_its_own_keys_on_the_older_box_in_every_app() -> None:
+    async def frames(app: Any) -> list[int]:
+        setup = app.setup("GVRM", 1)
+        layout = wire_inputs.effective_layout(setup, layouts()[setup.layout_id])
+        async with bed((setup, layout), model=app.name in FAKED) as made:
+            await _recall(made)
+            return _codes(await made.sent(stop))
+
+    # A remote chosen without an app sends the ordinary keys.
+    apps = [app for app in APPS.values() if "GVRM" in set(app.remotes) and app.name != "richmat"]
+    assert len(apps) > 20
+    sent = {app.name: asyncio.run(frames(app)) for app in apps}
+    assert set(map(tuple, sent.values())) == {(0x31, 0x31, 0x6E)}, sent
+
 
 @pytest.mark.parametrize(
     ("scenario", "select", "expected"),
@@ -432,3 +497,4 @@ async def test_a_cover_stop_ends_a_position_whose_release_just_went_out(hass: An
         settle.set()
         await asyncio.gather(recall, pending)
         assert _sent(client)[0] == 0x31 and _sent(client)[-2:] == [0x47, 0x6E]
+
