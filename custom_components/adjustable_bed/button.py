@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Coroutine, Iterable, Sequence
+from collections.abc import Callable, Coroutine, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 import voluptuous as vol
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
@@ -105,19 +105,21 @@ class AdjustableBedButtonEntityDescription(ButtonEntityDescription):
     memory_slot: int | None = None
     # Whether this is a memory programming button (requires supports_memory_programming)
     is_program_button: bool = False
-    # Fills the ``{action}`` of a translated name.
-    action: str | None = None
-    # Memory and massage buttons are placed by memory_slot and requires_massage.
-    card: CardPlacement = CARD_UTILITY
+    # Fills the ``{action}`` or ``{preset}`` of a translated name.
+    placeholders: Mapping[str, str] | None = None
+    # Without one, memory_slot and requires_massage place the button, or else it is a utility.
+    card: CardPlacement | None = None
 
 
 def _button_card(description: AdjustableBedButtonEntityDescription) -> CardPlacement:
     """Return where a described button sits in the card."""
+    if description.card is not None:
+        return description.card
     if description.memory_slot is not None:
         return memory_card(description.memory_slot, save=description.is_program_button)
     if description.requires_massage:
         return CARD_MASSAGE
-    return description.card
+    return CARD_UTILITY
 
 
 def _key_names(runtimes: Iterable[EntityRuntime]) -> list[KeyNames | None]:
@@ -127,16 +129,26 @@ def _key_names(runtimes: Iterable[EntityRuntime]) -> list[KeyNames | None]:
     ]
 
 
-def _shown_spec(
-    spec: ControllerButtonSpec, remotes: Iterable[KeyNames | None]
-) -> ControllerButtonSpec:
-    """The button as the first of these remotes draws it, if all of them draw another key."""
-    shown = [names.button(spec) if names is not None else spec for names in remotes]
-    return spec if any(item is spec for item in shown) else shown[0]
+def _shown_spec(buttons: Iterable[tuple[ControllerButtonSpec, KeyNames | None]]) -> ControllerButtonSpec:
+    """One button of one or more remotes, named after its key if they agree on another name.
+
+    Fans can differ in name, but a fan is never shown as a massage.
+    """
+    pairs = tuple(buttons)
+    shown = [names.button(spec) if names is not None else spec for spec, names in pairs]
+    first = shown[0]
+    if any(item is spec for item, (spec, _names) in zip(shown, pairs, strict=True)):
+        return pairs[0][0]
+    same = all(
+        (item.translation_key, item.translation_placeholders)
+        == (first.translation_key, first.translation_placeholders)
+        for item in shown
+    )
+    return first if same or all(names is not None and names.fans for _spec, names in pairs) else pairs[0][0]
 
 
 def _shown_description(
-    description: AdjustableBedButtonEntityDescription, remotes: Iterable[KeyNames | None]
+    description: AdjustableBedButtonEntityDescription, remotes: Sequence[KeyNames | None]
 ) -> AdjustableBedButtonEntityDescription:
     """The same for a shared button."""
     shown = [
@@ -144,14 +156,26 @@ def _shown_description(
     ]
     if None in shown or (look := shown[0]) is None:
         return description
+    if any(other != look for other in shown) and not all(names and names.fans for names in remotes):
+        return description
     return replace(
         description,
         translation_key=look.translation_key,
-        action=(look.placeholders or {}).get("action"),
-        icon=look.icon or description.icon,
+        placeholders=look.placeholders and _placeholders(look.placeholders),
+        icon=look.icon or (
+            description.icon if description.requires_massage or description.is_program_button
+            else _ICONS.get(look.translation_key, "mdi:gesture-tap")
+        ),
         card=look.card,
         requires_massage=False,
     )
+
+
+def _placeholders(values: Mapping[str, str]) -> dict[str, str]:
+    """The values of a translated name: "Save {preset}" has the preset's name mid-sentence."""
+    return {
+        name: display_label(value, mid_sentence=name == "preset") for name, value in values.items()
+    }
 
 
 def _supports_solace_audio(controller: BedController) -> bool:
@@ -809,6 +833,7 @@ BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
         is_supported=lambda c: c.has_discrete_motor_control,
     ),
 )
+_ICONS: Final = {description.translation_key: description.icon for description in BUTTON_DESCRIPTIONS}
 
 
 def _button_resource(key: str) -> str | None:
@@ -1007,7 +1032,7 @@ def _button_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
         )
         entities.extend(AdjustableBedProductButton(coordinator, spec) for spec in specs)
         entities.extend(
-            ControllerActionButton(coordinator, _shown_spec(spec, remotes))
+            ControllerActionButton(coordinator, _shown_spec([(spec, remotes[0])]))
             for spec in controller.controller_button_specs
             if not isinstance(spec, ProductButtonSpec) and not spec.combined_only
         )
@@ -1120,9 +1145,10 @@ def _combined_controller_buttons_for(
         specs = controller.controller_button_specs
     remotes = _key_names(children)
     for spec in specs:
-        if not spec.combine_sides or not all(
-            _child_combined_spec(child, spec) for child in children
-        ):
+        if not spec.combine_sides:
+            continue
+        matches = [match for child in children if (match := _child_combined_spec(child, spec))]
+        if len(matches) != len(children):
             continue
 
         async def press(ctrl: BedController, common: ControllerButtonSpec = spec) -> None:
@@ -1131,7 +1157,7 @@ def _combined_controller_buttons_for(
                 raise invalid("not_supported_by_bed", feature=common.name)
             await (current.confirmed_press_fn or current.press_fn)(ctrl)
 
-        shown = _shown_spec(spec, remotes)
+        shown = _shown_spec(zip(matches, remotes, strict=True))
         yield PairedBedCombinedButton(
             coordinator,
             AdjustableBedButtonEntityDescription(
@@ -1204,7 +1230,7 @@ def _combined_motor_buttons_for(
                 and not controller.has_discrete_motor_control
             )
             side_specs = (
-                {spec.key: spec for spec in controller.motor_control_specs}
+                {spec.key: spec for spec in controller.shown_motor_control_specs}
                 if controller is not None and cover_based
                 else {}
             )
@@ -1366,7 +1392,8 @@ def _discovered_memory_slot_name(
     """Return the bed-reported name for a memory button, if there is one."""
     slot = description.memory_slot
     controller = coordinator.controller or coordinator.capability_controller
-    if slot is None or controller is None:
+    # A button that shows its key's own name has a card placement of its own.
+    if slot is None or controller is None or description.card is not None:
         return None
 
     names = controller.memory_slot_names
@@ -1467,8 +1494,8 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
             (coordinator,),
         )
         self._attr_translation_key = translation_key
-        if description.action is not None:
-            self._attr_translation_placeholders = {"action": description.action}
+        if description.placeholders is not None:
+            self._attr_translation_placeholders = dict(description.placeholders)
 
         # Beds that name their memory slots (Octo CAP_MEMINFO reports e.g.
         # Zero-G or Anti-Snore) are far more useful with that name than with
@@ -1574,11 +1601,7 @@ def _describe_controller_action(entity: ButtonEntity, spec: ControllerButtonSpec
         )
     entity._attr_translation_key = spec.translation_key or "remote_action"
     if spec.translation_key is not None and spec.translation_placeholders is not None:
-        # "Save {preset}" sets the preset's name inside a sentence.
-        entity._attr_translation_placeholders = {
-            name: display_label(value, mid_sentence=name == "preset")
-            for name, value in spec.translation_placeholders.items()
-        }
+        entity._attr_translation_placeholders = _placeholders(spec.translation_placeholders)
 
 
 def _log_detached_inspection(task: asyncio.Task[None]) -> None:
@@ -1870,8 +1893,8 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         self._attr_unique_id = _paired_entity_unique_id(coordinator, f"{description.key}_both")
         self._attr_device_info = coordinator.device_info
         self._card = _button_card(description)
-        if description.action is not None:
-            self._attr_translation_placeholders = {"action": description.action}
+        if description.placeholders is not None:
+            self._attr_translation_placeholders = dict(description.placeholders)
         if spec is not None:
             _describe_controller_action(self, shown or spec)
         if isinstance(coordinator, SingleAddressPairedCoordinator):

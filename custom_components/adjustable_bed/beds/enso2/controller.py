@@ -516,6 +516,7 @@ class Enso2Controller(BedController):
                 lambda c: c.stop_all(),
                 scheduler_resource="*",
                 hold=ControllerMotorHoldSpec(up, down, stop_scope="side", press_is_native=True),
+                key_codes=(self._controls[up].framed, self._controls[down].framed),
             )
             for (axis, rising), up in dirs.items()
             if rising and (down := dirs.get((axis, False))) is not None

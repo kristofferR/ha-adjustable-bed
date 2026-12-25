@@ -3587,6 +3587,12 @@
       "ss_sleep:ss200-201m",
       "ss_sleep:ss300-001"
     ],
+    "stagehands": [
+      "stagehands",
+      "stagehands:ceily_p1",
+      "stagehands:wally_p1",
+      "stagehands:wally_p2"
+    ],
     "starcode": [
       "star_elevate",
       "star_elevate:adjustable_comfort_m1x12",

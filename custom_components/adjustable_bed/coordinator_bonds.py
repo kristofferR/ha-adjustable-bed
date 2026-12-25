@@ -41,6 +41,7 @@ from .const import (
     BED_TYPE_FURNIMOVE,
     BED_TYPE_OKIN_CST,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_STAGEHANDS,
     BED_TYPE_VIBRADORM_APP,
     CONF_BLE_BOND_ATTEMPTED_SOURCE,
     CONF_BLE_BOND_ESTABLISHED,
@@ -335,6 +336,11 @@ class CoordinatorBondsMixin:
             and self._protocol_variant == OKIN_CST_VARIANT_NECTAR_MOVE
         ) or requires_pairing(self._bed_type, self._protocol_variant):
             return
+        if self._bed_type == BED_TYPE_STAGEHANDS:
+            # Stagehands bonds only when its advertisement reports pairing active
+            # (0xFFFF == 0x01); preserve proxy-scoped bond records across reconnects.
+            await delete_pairing_required_issue(self.hass, self._address)
+            return
         controller = self.capability_controller
         if not control_access_verified and (
             self._has_unresolved_auth_failure()
@@ -398,6 +404,29 @@ class CoordinatorBondsMixin:
         Connection retries defer the repair until their final outcome; runtime
         command failures still report it immediately.
         """
+        if self._bed_type == BED_TYPE_STAGEHANDS:
+            source = self._connection_path.source if self._connection_path is not None else None
+            attempted = self.entry.data.get(CONF_BLE_BOND_ATTEMPTED_SOURCE)
+            if (
+                self._connection_path is not None
+                and self._connection_path.transport is TransportClass.PROXY
+                and source
+                and source == attempted
+            ):
+                _LOGGER.warning(
+                    "BLE link on %s via %s is not authenticated (%s); "
+                    "clearing the proxy bond marker so the next connection can pair.",
+                    self._address,
+                    source,
+                    err,
+                )
+                self._discard_bond_tracking()
+            # During failed startup (holding_lock=True), leave disconnect to
+            # _async_cleanup_failed_connection() so teardown holds the per-address lock.
+            if not holding_lock and self._client is not None and self._client.is_connected:
+                await self.async_disconnect(reason="authentication_failed")
+            return
+
         if not supports_runtime_authentication_recovery(self._bed_type, self._protocol_variant):
             return
 
