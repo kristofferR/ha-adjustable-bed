@@ -466,8 +466,8 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
 
     def _option(self, minutes: int | str | None) -> str:
         """The option for a timer: the time the remote prints on its key."""
-        shown = self._printed.get(minutes, minutes) if isinstance(minutes, int) else minutes
-        return "Off" if shown == 0 else f"{shown} min"
+        printed = self._printed.get(minutes) if isinstance(minutes, int) else None
+        return "Off" if printed == 0 else f"{printed or minutes} min"
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
