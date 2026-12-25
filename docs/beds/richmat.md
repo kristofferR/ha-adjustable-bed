@@ -662,6 +662,7 @@ its **20 min** for the second key that prints 30.
 | Lumbar memory | `91` | - | AERM, ALRM |
 | Lumbar up | `3F` | EVRM | - |
 | Massage off | `47` | BERM | - |
+| Massage off | `5F` | A9RM, D2RM, D4RM, DARM, IARM, IORM, LFRM, ONRM, R2RM, T5RM, ULRM, VERM, VORM, Y3RM | - |
 | Massage timer 15 minutes | `5F` | APRM, BERM, C2RM, MLRM, O0RM, OTRM, OYRM, UARM, UBRM, UJRM, YGRM | - |
 | Massage timer 2 hours | `5F` | - | D0RM |
 | Massage timer 3 hours | `63` | - | D0RM |
