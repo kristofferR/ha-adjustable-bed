@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine
 from functools import partial, wraps
-from typing import Any, ClassVar, Final
+from typing import Any, ClassVar
 
 from ..codec.richmat import COMPAT_STOP, STOP
 from ..command_scheduler import current_command_context
@@ -19,6 +19,7 @@ from .running_position import (
     RunningPosition,
     _send_both,
     only_releases,
+    sides_of,
 )
 
 
@@ -34,7 +35,9 @@ class RichmatStop(RunningPosition):
     # How often the app repeats a held motor key.
     tap_repeat_s: ClassVar[float] = 0.1
     _ending_position = False
-    _key_pressed = False
+    # The key of the running Stop that needs a release, and the sides that still wait for it.
+    _stop_key: int | None = None
+    _pressed_sides: frozenset[int] = frozenset()
 
     @property
     def stop_keys(self) -> StopKeys | None:
@@ -73,16 +76,25 @@ class RichmatStop(RunningPosition):
         return frame[2] if len(frame) == 5 and frame[1] == 1 else self._stopped_side or 0
 
     def _frame_submitted(self, frame: bytes) -> None:
-        if _key(frame) == STOP:
-            self._key_pressed = False
+        # Some apps press another key for it, such as the one for both heads.
+        if self._stop_key is not None and _key(frame) not in (None, STOP):
+            self._pressed_sides |= {*sides_of(self._frame_side(frame))}
         super()._frame_submitted(frame)
 
+    def _frame_written(self, frame: bytes) -> None:
+        if _key(frame) == STOP:
+            self._pressed_sides -= {*sides_of(self._frame_side(frame))}
+        super()._frame_written(frame)
+
     def _starts_position(self, frame: bytes) -> bool:
-        keys = self.stop_keys
-        return keys is not None and (_key(frame) in keys.positions or _is_motor_target(frame))
+        if (keys := self.stop_keys) is None:
+            return super()._starts_position(frame)
+        return _key(frame) in keys.positions or _is_motor_target(frame)
 
     def _supersedes_position(self, frame: bytes) -> bool:
-        return (keys := self.stop_keys) is not None and _key(frame) in keys.motors
+        if (keys := self.stop_keys) is None:
+            return super()._supersedes_position(frame)
+        return _key(frame) in keys.motors
 
     def _massage_ended(self) -> None:
         """``47`` ends the massage as well, so the last timer sent no longer runs."""
@@ -121,14 +133,15 @@ class RichmatStop(RunningPosition):
             if (context := current_command_context()) is not None:
                 for owner in context.preempted_contexts:
                     owner.cleanup_stop_sent = False
-            self._key_pressed = key != COMPAT_STOP  # Which lets every key go itself.
+            self._stop_key = None if key == COMPAT_STOP else key  # Which lets every key go itself.
             await self._write_stop_key(key)
 
         async def let_go() -> None:
             try:
                 await release()
             finally:
-                if self._key_pressed:  # Some apps send nothing for their own Stop.
+                # Some apps send nothing for their own Stop, and a release can fail.
+                if self._pressed_sides:
                     await self._write_stop_key(STOP)
 
         async def all_off() -> None:
@@ -140,7 +153,7 @@ class RichmatStop(RunningPosition):
             repeat_at = asyncio.get_running_loop().time() + self.tap_repeat_s
 
             async def again() -> None:
-                if self._key_pressed:
+                if self._stop_key is not None:
                     await asyncio.sleep(repeat_at - asyncio.get_running_loop().time())
                     await self._repeat_stop_key(key)
 
@@ -156,7 +169,8 @@ class RichmatStop(RunningPosition):
             else:
                 await self._press_then_stop(tap, let_go)
         finally:
-            self._ending_position = self._key_pressed = False
+            self._ending_position = False
+            self._stop_key, self._pressed_sides = None, frozenset()
 
 
 def ends_position[C: RichmatStop](

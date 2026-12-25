@@ -143,6 +143,7 @@ class RecordingChild(SchedulerSurface):
         block_connect: bool = False,
         fail_disconnect: bool = False,
     ) -> None:
+        self.position_sides: dict[int, float] = {}
         self.side = side
         self.address = ADDR[side]
         self.name = f"Bed {side}"

@@ -86,13 +86,13 @@ class RunningPosition(BedController):
             return
         now = asyncio.get_running_loop().time()
         self._coordinator.position_started_at = now
-        self._coordinator.position_sides |= dict.fromkeys(_sides(side), now)
+        self._coordinator.position_sides |= dict.fromkeys(sides_of(side), now)
 
     def _position_ended(self, side: int = BOTH_SIDES) -> None:
         """A motor key on one side leaves the other side's position running."""
         if self._position_untouched:
             return
-        for ended in _sides(side):
+        for ended in sides_of(side):
             self._coordinator.position_sides.pop(ended, None)
         self._coordinator.position_started_at = max(
             self._coordinator.position_sides.values(), default=None
@@ -124,7 +124,7 @@ class RunningPosition(BedController):
     @property
     def _position_may_run(self) -> bool:
         """Whether this Stop has a position to end. Letting go of a key never does."""
-        return bool(self._running_sides & {*_sides(self._scoped_side())}) and not only_releases()
+        return bool(self._running_sides & {*sides_of(self._scoped_side())}) and not only_releases()
 
     @property
     def reconnect_for_explicit_stop(self) -> bool:
@@ -191,7 +191,7 @@ class RunningPosition(BedController):
         await settled(_send_both(stop, last))
 
 
-def _sides(side: int) -> tuple[int, ...]:
+def sides_of(side: int) -> tuple[int, ...]:
     return (side,) if side in (0, 1) else (0, 1)
 
 

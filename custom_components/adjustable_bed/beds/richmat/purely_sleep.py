@@ -275,7 +275,13 @@ class PurelySleepController(RichmatSessionController):
         return self._side if self.product.split else None
 
     def _target_side(self) -> str:
-        return admitted_command_target(self._coordinator) or self._side
+        # A Stop scopes itself to each side that runs.
+        return self.command_side or admitted_command_target(self._coordinator) or self._side
+
+    @property
+    def _stopped_side(self) -> int | None:
+        split = self.product.split and not self._current_link().single
+        return int(self._target_side() == "right") if split else None
 
     def _encode(self, link: _Link, command_byte: int) -> bytes:
         side = self._target_side()

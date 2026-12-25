@@ -93,8 +93,8 @@ def stop_keys(
     remote = remote.strip().upper()[:4]  # Some apps give it a suffix.
     if remote in NOT_BEDS:
         return None
-    if one_byte and remote == "GVRM":
-        return _GVRM_ONE_BYTE
+    if one_byte and remote == "GVRM" and HEAD_UP not in sent:
+        return _GVRM_ONE_BYTE  # A remote chosen without an app sends the ordinary keys here too.
     flat = {ALL_OFF} if remote in FLAT_ON_ALL_OFF else set[int]()
     return StopKeys(
         all_off=(sends_all_off or ALL_OFF in sent and remote in ALL_OFF_KEYS)

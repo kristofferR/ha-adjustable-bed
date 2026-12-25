@@ -712,6 +712,10 @@ class RichmatAppController(ProfileExecution[RichmatProfile], RichmatStop):
             one_byte=self._link is not None and self._link.single,
         )
 
+    @property
+    def _stopped_side(self) -> int | None:
+        return None if self._link is None or self._link.single else self._side()
+
     async def _write_stop_key(self, code: int) -> None:
         link = self._current_link()
         frame = codec.function(code, self._side(), single=link.single)
