@@ -51,11 +51,11 @@
 | Motor Control | ✅ (head and foot on every variant; back, waist/lumbar per product) | ✅ (head/back and feet; start, timed hold, release) | ✅ (upper/back and feet; head and waist per product; press, timed hold, release) |
 | Combined up/down | ❌ | ⚠️ (`hold_control` only) | ✅ (**All up** / **All down** buttons) |
 | Position Feedback | ❌ | ❌ | ❌ (light and massage state are not reported either) |
-| Flat / Zero G / Anti-Snore | ✅ (Seat 1, Seat 2, Seat 1+2) | ✅ | ✅ |
+| Flat / Zero G / Anti-Snore | ✅ | ✅ | ✅ |
 | Book (TV) / Leisure (Lounge) | ⚠️ (some products) | ❌ | ❌ |
 | Memory Presets | ✅ (4 recall/save slots) | ✅ (three recall/save slots) | ✅ (three slots, recall and save) |
 | Preset Programming | ❌ | ✅ (save over Zero gravity and Anti-snore; asks for confirmation) | ❌ |
-| Massage | ⚠️ (start/stop, head and foot strengths 0-100 and 15/30/45-minute timers on Seat 1, Seat 2, Seat 1+2; all but the strengths require **Has massage**) | ❌ | ✅ (on/off, patterns 1/2/3, strengths 0-100, timer; shows the last command sent) |
+| Massage | ⚠️ (start/stop, head and foot strengths 0-100 and 15/30/45-minute timers; all but the strengths require **Has massage**) | ❌ | ✅ (on/off, patterns 1/2/3, strengths 0-100, timer; shows the last command sent) |
 | Lights | ⚠️ (on/off, some products) | ✅ (under-bed on/off; state not reported) | ✅ (on/off) |
 | Battery Mode | ❌ | ✅ (diagnostic sensor) | ❌ |
 | Left and right sides on one address | ✅ (`seat_1_2` only) | ❌ | ⚠️ (products 130 and 143 only, when the actuator descriptor is not 2) |
@@ -197,9 +197,9 @@ Other incoming routes have no bed-state consumer; raw diagnostics retain them.
 - **Seat:** movement repeats the move command at the configured pulse count and
   delay, then sends that motor's stop command with a fresh cancel event.
   Stop all sends each supported axis's release on the selected side or sides.
-  The ISleep, Floyd Home and Rize Beds 1.4.2 apps use the misleadingly named
-  `ALL_MOTOR_STOP` values for Flat. The legacy Seat routes avoid those values
-  on STOP. Hardware behavior on earlier models remains unverified.
+  While the product is not known, a Stop also releases the back and waist rows.
+  The Rize, ISleep and Floyd Home apps send the misleadingly named
+  `ALL_MOTOR_STOP` values from their Flat button, so Stop never sends them.
 - **Floyd Home:** one start, a timed hold, then the matching release to the
   original node address; a cancellation never suppresses the release. Flat is
   never the emergency release.
@@ -285,10 +285,10 @@ mapping):
 |----|----------|------|-------|----------------|
 | 129 | `BED_TYPE_SINGLE` | All | 2 | None (head + foot) |
 | 130 | `BED_TYPE_DOUBLE2_4` | All | 2 | None |
-| 131 | `BED_TYPE_SINGLE3` | All | 3 | Back |
-| 132 | `BED_TYPE_SINGLE4` | All | 4 | Back, waist |
-| 133 | `BED_TYPE_DOUBLE3` | All | 3 | Back |
-| 134 | `BED_TYPE_DOUBLE4` | All | 4 | Back, waist |
+| 131 | `BED_TYPE_SINGLE3` | All | 3 | Separate head |
+| 132 | `BED_TYPE_SINGLE4` | All | 4 | Separate head, waist |
+| 133 | `BED_TYPE_DOUBLE3` | All | 3 | Separate head |
+| 134 | `BED_TYPE_DOUBLE4` | All | 4 | Separate head, waist |
 | 135 | `REMEDY_3` | Rize/Floyd | 5 | Back, waist, lights, Book, Leisure |
 | 136 | `REMEDY_4` | Rize/Floyd | 6 | Back, waist, lights, Book, Leisure |
 | 137 | `CONTEMPORARY_4` | Rize/Floyd | 7 | Back, waist, lights, Leisure |
@@ -330,8 +330,12 @@ Home Assistant follows the same bootstrap flow as the OEM apps:
   reported. The parameter byte is `00` except for massage strength.
 - Writes use response when the write characteristic reports the `write`
   property, otherwise write without response.
-- If no room ID is in the stored or constructor data, the controller tries Home
-  Assistant's Bluetooth scanner before failing.
+- If no room ID or product ID is in the stored or constructor data, the controller
+  looks in Home Assistant's Bluetooth scanner. Without a room ID the command
+  fails. Without a product ID it uses the basic layout.
+- Every command finishes this setup before it picks a key that depends on the
+  product. A product learned here is stored, and the entities are rebuilt for it
+  once the Bluetooth link is released.
 
 ##### Command families
 
@@ -348,14 +352,18 @@ variants.
 | `seat_1_2` | Dual base, sends the matching Seat 1 and Seat 2 commands |
 
 - The Seat variants expose core movement and four memory recall/save slots.
-- Seat 1, Seat 2, and Seat 1+2 expose Flat, Zero G, Anti-Snore, massage
-  start/stop, head and foot massage strengths (0-100) and 15/30/45-minute timers.
-  The two strength sliders are always there. The other massage entities also
-  require **Has massage** in configuration.
+- Every Seat variant exposes Flat, Zero G, Anti-Snore and massage: start/stop,
+  strengths (0-100) and a timer with three choices. The strength sliders are
+  always there. The other massage entities also require **Has massage** in
+  configuration.
+- Massage strength covers the head and the foot, and the timer choices are 15, 30
+  and 45 minutes, except on Seat 3 with product 143. There, as in the ISleep app,
+  only the head has a strength and the same three timer commands are 10, 20 and
+  30 minutes.
 - Product metadata gates extra axes, lights, and Book/Leisure presets. Unknown
   products retain the basic layout rather than gaining every optional feature.
-- Seat 3 has a more limited command set, including lumbar movement, without
-  the Seat 1/2 named presets or massage controls.
+- Seat 3 sends the commands the apps send with both sides selected, including
+  lumbar movement.
 - The strength commands were once offered as back and legs position targets. No
   app can move these beds to a position.
 
@@ -381,16 +389,17 @@ bound to one seat).
 | Foot up / down / stop | `0x04` / `0x05` / `0x06` | `0x0D` / `0x0E` / `0x0F` | `0x16` / `0x17` / `0x18` |
 | Back up / down / stop | `0x7A` / `0x7B` / `0x7C` | `0x7D` / `0x7E` / `0x7F` | none |
 | Waist (lumbar) up / down / stop | `0x83` / `0x84` / `0x85` | `0x86` / `0x87` / `0x88` | `0x89` / `0x8A` / `0x8B` |
-| Head massage strength | `0x4D` | `0x4E` | none |
-| Foot massage strength | `0x4F` | `0x50` | none |
-| Flat | `0x68` | `0x69` | none |
-| Zero G | `0x62` | `0x63` | none |
-| Anti-Snore | `0x65` | `0x66` | none |
+| Head massage strength | `0x4D` | `0x4E` | `0x51` |
+| Foot massage strength | `0x4F` | `0x50` | `0x52` |
+| Flat | `0x1C` | `0x1D` | `0x1E` |
+| Zero G | `0x62` | `0x63` | `0x64` |
+| Anti-Snore | `0x65` | `0x66` | `0x67` |
 | Book (TV preset) | `0x9E` | `0x9F` | `0xA0` |
 | Leisure (Lounge preset) | `0xA1` | `0xA2` | `0xA3` |
 | Light on / off | `0x5C` / `0x5D` | `0x5E` / `0x5F` | `0x60` / `0x61` |
-| Massage start / stop | `0x47` / `0x48` | `0x49` / `0x4A` | none |
-| Massage timer 15 / 30 / 45 min | `0x53` / `0x54` / `0x55` | `0x56` / `0x57` / `0x58` | none |
+| Massage start / stop | `0x47` / `0x48` | `0x49` / `0x4A` | `0x4B` / `0x4C` |
+| Massage timer 15 / 30 / 45 min | `0x53` / `0x54` / `0x55` | `0x56` / `0x57` / `0x58` | `0x59` / `0x5A` / `0x5B` |
+| Massage timer cancel | `0x77` | `0x78` | `0x79` |
 | Neck up / down / stop (not sent) | `0x8C` / `0x8D` / `0x8E` | `0x8F` / `0x90` / `0x91` | `0x92` / `0x93` / `0x94` |
 | All up / down / stop (not sent) | `0x07` / `0x08` / `0x09` | none | none |
 | New All up / down / stop (not sent) | `0x95` / `0x96` / `0x97` | `0x98` / `0x99` / `0x9A` | `0x9B` / `0x9C` / `0x9D` |
@@ -398,12 +407,23 @@ bound to one seat).
 | Recall 1 / 2 / 3 / 4 | `0x29` / `0x2A` / `0x2B` / `0x2C` | `0x31` / `0x32` / `0x33` / `0x34` | `0x39` / `0x3A` / `0x3B` / `0x3C` |
 <!-- /generated -->
 
-- **Back** sends the back row on back products; otherwise back uses the head row.
+Which row **Back** and **Head** send depends on the seat and the product:
+
+| Seat | Products | Back sends | Head sends |
+|------|----------|------------|------------|
+| Seat 1, Seat 2, Seat 1+2 | 131 to 134 | Head row, drawn as the back in the apps | Back row, drawn as the pillow end |
+| Seat 1, Seat 2, Seat 1+2 | 135 to 138, 142 | Back row | Head row |
+| Seat 1, Seat 2, Seat 1+2 | Any other, or not known | Head row | Head row |
+| Seat 3 | 131 to 134 | Head row | Nothing. Head is unavailable, because no app controls both sides of these beds through one box |
+| Seat 3 | Any other, or not known | Head row | Head row |
+
 - **Waist** needs a waist product; Seat 3 always has it.
 - **Head and foot massage strength** carry 0-100 in the parameter byte.
 - **Book** and **Leisure** need a Book or Leisure product, and **lights** a
   light product.
 - **Massage** toggle sends start or stop from local state.
+- Turning the **massage timer** off cancels the timer only; the massage and its
+  strengths carry on.
 - The Neck, All and New All values come from the app tables; no entity sends
   them.
 
@@ -530,7 +550,7 @@ loaded HA entry, and a fresh integration load starts at zero.
 
 | Command | Command byte | Parameter |
 |---|---|---|
-| Stop all | `0x09` | retained |
+| Stop all | `0x03`, `0x06`, `0x09` | retained |
 | Save 1 / 2 / 3 | `0x25` / `0x26` / `0x27` | retained |
 | Light on / off | `0x5C` / `0x5D` | retained |
 | `save_zero_g` | `0xA7` | `01` |
@@ -762,10 +782,11 @@ single column.
 | Enrollment acknowledgment | `0x45` |  |  |
 <!-- /generated -->
 
-- **Upper/back** sends the Head rows on products 129, 130 and 143 (all three
-  lanes), and the Back rows on 131, 132, 133, 134 and 142.
-- **Head** (131, 132, 133, 134) sends the Head rows, and **waist** (132, 134)
-  the Waist rows. **Feet** sends the Feet rows on every product.
+- **Upper/back** sends the Head rows (all three lanes on products 130 and 143),
+  except product 142, which sends the Back rows.
+- **Head** (131, 132, 133, 134) sends the Back rows, which the app draws as the
+  pillow end, and **waist** (132, 134) the Waist rows. **Feet** sends the Feet
+  rows on every product.
 - **All up / down** sends the All rows, except product 142, which sends the New
   All rows.
 - The Back, Waist and New All rows have one value for every lane.
@@ -870,8 +891,9 @@ It never resets a foreign room.
 
 #### Controls
 
-The generated tables list every command and product. HA back is the app's
-primary upper control: HEAD on layouts 2/5–8, BACK on 3/4. Clarity/layout9 uses
+The generated tables list every command and product. HA back is the key the app
+draws on the back: HEAD on layouts 2 to 8. Layouts 3 and 4 also draw a key on the
+pillow end, BACK, which is HA head. Clarity/layout9 uses
 BACK when descriptor 2 selects a single node, and HEAD with the appropriate
 left/right/both triple when native sides are available. STOP follows the same
 mapping. These are app UI/wire names, not measured physical actuator aliases.
@@ -1058,9 +1080,11 @@ Provision the room using the official app first. Only the existing-room BLE
 session is supported here.
 
 The generated product table below includes the type 131 alias. The app renders
-Head, Foot and Waist independently of the capability nibbles; HA represents
-these as Back, Legs and Lumbar controls. These names do not validate motor
-wiring, count, travel, angles or feedback. A nonzero high capability nibble
+three movement keys independently of the capability nibbles; HA names them Head,
+Foot and All motors. The app has no text on the third key and calls it the waist
+in its code, but draws the whole body on it. The `timed_move` action takes
+`lumbar` for it. These names do not validate motor wiring, count, travel, angles
+or feedback. A nonzero high capability nibble
 enables the four Save buttons. Product130 offers native Left/Both/Right and
 single-address pairing. It restores the local side record, with first selected
 for a new record; Home Assistant has no entity for that app screen choice, so
@@ -1179,7 +1203,7 @@ nonzero signed destinations.
 <!-- /generated -->
 
 Zero retains the app's name, without claiming a Zero Gravity posture. Head,
-Foot and Waist each send one press and their own release. Zero and Flat use
+Foot and All motors each send one press and their own release. Zero and Flat use
 preset releases, never a global emergency STOP. H/F buttons are relative app
 steps with unknown physical meaning and range. KomfyD does not identify them
 as massage; ComfyDS calls them massage. Neither exposes an absolute level.

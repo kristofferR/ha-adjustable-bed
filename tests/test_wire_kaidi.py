@@ -24,9 +24,10 @@ _ROUTES = {
     "kaidi:seat_2": (_SEAT, "0b", "0c", "0c0f"),
     "kaidi:seat_3": (_SEAT, "14", "15", "15188b"),
     "kaidi:seat_1_2": (_SEAT, "01", "030c", "030c060f"),
-    "kaidi:floyd": ("0304030201200000000001", "01", "03", "09"),
+    "kaidi:type134": (_SEAT, "01", "030c", "030c060f7c7f8588"),
+    "kaidi:floyd": ("0304030201200000000001", "01", "03", "030609"),
     "rize": ("0304030201200100000001", "02", "03", "030609"),
-    "rize:type132": ("0344332211200403020101", "7b", "7c", "7c06038509"),
+    "rize:type132": ("0344332211200403020101", "02", "03", "03067c8509"),
     "rize:remedy_pro": (_RIZE, "02", "03", "0306858e97"),
     "rize:enrollment": (_RIZE, "02", "03", "0306858e97"),
     "comfyds": ("0304030201204433221101", "02", "03", "030609"),
@@ -96,7 +97,7 @@ def test_comfyds_receiver_rejects_wrong_credentials_sender_and_reserved_byte() -
     assert len(reports) == 4  # Manual movement only writes; no position reply.
 
 
-def test_legacy_seat_rejects_the_other_bank_and_flat_as_stop() -> None:
+def test_legacy_seat_rejects_the_other_bank_and_unsent_codes() -> None:
     recipe = build(Route("kaidi", "seat_2", "arbitrary", {}, {}, {"room": 0x12345678}))
     assert recipe
     bed = recipe.bed
@@ -106,9 +107,14 @@ def test_legacy_seat_rejects_the_other_bank_and_flat_as_stop() -> None:
 
     bed.respond("subscribe", NOTIFY, b"", 0, notify)
     bed.respond("write", WRITE, bytes.fromhex("0116017856341231313232"), 7, notify)
-    for code in ("01", "1c", "1d"):
+
+    def send(code: str) -> None:
+        bed.respond("write", WRITE, bytes.fromhex(_SEAT + code + "0000"), 10, notify)
+
+    for code in ("01", "1c", "69"):
         with pytest.raises(ValueError, match="Unknown legacy"):
-            bed.respond("write", WRITE, bytes.fromhex(_SEAT + code + "0000"), 10, notify)
+            send(code)
+    send("1d")
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -139,7 +145,7 @@ def test_every_route_holds_and_releases_the_original_axes(instant: int) -> None:
         app = info["bed_type"]
         header, press, cleanup, stop_all = _ROUTES.get(sid, _ROUTES[app])
         legacy = header == _SEAT
-        finite = sid in ("kaidi:floyd", "kaidi:seat_1_2")
+        finite = sid in ("kaidi:floyd", "kaidi:seat_1_2", "kaidi:type134")
         spacing = 7 if legacy else 57
         assert writes["stop_all"] == [
             ((0 if legacy else 50) + i * spacing, f"{header}{code:02x}0000")
@@ -158,11 +164,12 @@ def test_every_route_holds_and_releases_the_original_axes(instant: int) -> None:
             assert row["ended_ms"] == end
             presses = range(0, end, 107) if legacy else [50 if ending == "expire" else 0]
             assert row["before_release"] == len(presses)
-            # Comfy consumes the preempted gesture's release. Other routes
-            # follow it with the explicit STOP, including both Seat 1+2 banks.
+            # Comfy's STOP leaves out the axis the gesture just released. Other routes
+            # follow it with the whole STOP, including both Seat 1+2 banks.
             releases = cleanup
-            if ending == "stop" and app not in ("komfyd", "comfyds"):
-                releases += stop_all
+            if ending == "stop":
+                comfy = app in ("komfyd", "comfyds")
+                releases += stop_all.removeprefix(cleanup) if comfy else stop_all
             assert writes[name] == [
                 *((at, f"{header}{press}0000") for at in presses),
                 *(
@@ -176,6 +183,12 @@ def test_every_route_holds_and_releases_the_original_axes(instant: int) -> None:
                 + [_SEAT + "0a0000"] * 10
                 + [_SEAT + "030000", _SEAT + "0c0000"]
             )
+        if sid == "kaidi:type134":  # HEAD keys lift the back, BACK keys the pillow end.
+            assert _frames(trace, "back_stop") == [_SEAT + "030000", _SEAT + "0c0000"]
+            assert _frames(trace, "head_stop") == [
+                _SEAT + code + "0000" for code in ("7c", "7f")
+            ]
+            assert _frames(trace, "cover:head_open")[0] == _SEAT + "7a0000"
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -342,11 +355,11 @@ def test_rize_layout_gates_mode_four_and_power(instant: int) -> None:
     ):
         assert single[name]["intended"] and not single[name]["writes"]
     four = timeline(cases["rize:type132"], snapshot["chars"], instant)
-    assert _frames(four, "head_up") == [
+    assert _frames(four, "back_up") == [
         "0344332211200403020101010000",
         "0344332211200403020101030000",
     ]
-    assert _frames(four, "back_up") == [
+    assert _frames(four, "head_up") == [
         "03443322112004030201017a0000",
         "03443322112004030201017c0000",
     ]

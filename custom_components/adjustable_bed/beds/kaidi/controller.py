@@ -16,8 +16,9 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
@@ -48,17 +49,21 @@ from ...profiles.kaidi import (
     SEAT_PROFILES,
     KaidiCommandProfile,
     KaidiProductFamily,
+    stored_kaidi_product,
 )
 from ...state_keys import MASSAGE_TIMER_MINUTES, massage_intensity
 from ..base import BedController
 from ..builder import BuildContext
-from ..entity_specs import PositionNumberSpec
+from ..entity_specs import MotorControlSpec, PositionNumberSpec
+from ..lifecycle import CapabilitySnapshotPolicy
 from .protocol import extract_kaidi_advertisement
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+type _MotorKeys = tuple[int, int, int]  # up, down, stop
 
 
 class KaidiController(BedController):
@@ -102,27 +107,19 @@ class KaidiController(BedController):
         self._own_vaddr: int | None = None
         self._target_vaddr: int | None = None
         self._write_with_response = True
-        self._product_id: int | None = None
-        self._sofa_acu_no: int | None = None
         self._massage_active: set[str | None] = set()
         self._massage_mode_index = 0
-        self.forward_controller_state_updates(*self._massage_state(MASSAGE_TIMER_MINUTES, 0))
 
         entry_data = self._coordinator.entry.data
         cached_room_id = entry_data.get(CONF_KAIDI_ROOM_ID)
         cached_target_vaddr = entry_data.get(CONF_KAIDI_TARGET_VADDR)
-        cached_product_id = entry_data.get(CONF_KAIDI_PRODUCT_ID)
-        cached_sofa_acu_no = entry_data.get(CONF_KAIDI_SOFA_ACU_NO)
+        self._product_id, self._sofa_acu_no = stored_kaidi_product(entry_data)
         if isinstance(cached_room_id, int):
             self._room_id = cached_room_id
             _LOGGER.debug("Loaded cached room_id=%s from entry data", cached_room_id)
         if isinstance(cached_target_vaddr, int):
             self._target_vaddr = cached_target_vaddr
             _LOGGER.debug("Loaded cached target_vaddr=%s from entry data", cached_target_vaddr)
-        if isinstance(cached_product_id, int):
-            self._product_id = cached_product_id
-        if isinstance(cached_sofa_acu_no, int):
-            self._sofa_acu_no = cached_sofa_acu_no
 
         if self._manufacturer_data:
             _LOGGER.debug(
@@ -183,6 +180,38 @@ class KaidiController(BedController):
         """Return the capability set for this bed's product ID."""
         if self._product_id is not None:
             return KAIDI_PRODUCT_FAMILIES.get(self._product_id, DEFAULT_PRODUCT_FAMILY)
+        return DEFAULT_PRODUCT_FAMILY
+
+    @property
+    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy | None:
+        # Session setup in the first command can still learn the product.
+        return CapabilitySnapshotPolicy(deferred_reload=True, after_operations=True)
+
+    def capability_snapshot(self) -> dict[str, Any] | None:
+        """The product, when the entities were built for another one or for none."""
+        if (
+            self._variant == KAIDI_VARIANT_FLOYD  # One product, whatever is stored.
+            # An unlisted product changes no key, and storing it could leave an
+            # automatic seat without a match.
+            or self._product_id not in KAIDI_PRODUCT_FAMILIES
+            or self._product_id == stored_kaidi_product(self._coordinator.entry.data)[0]
+        ):
+            return None
+        learned = {
+            CONF_KAIDI_PRODUCT_ID: self._product_id,
+            CONF_KAIDI_SOFA_ACU_NO: self._sofa_acu_no,
+        }
+        return {key: value for key, value in learned.items() if value is not None}
+
+    @property
+    def _massage_family(self) -> KaidiProductFamily:
+        """The product whose massage limits apply.
+
+        Seats 1 and 2 were released with foot massage and 15/30/45 minutes on
+        every product, so only Seat 3 follows the product.
+        """
+        if self._variant == KAIDI_VARIANT_SEAT_3:
+            return self._product_family
         return DEFAULT_PRODUCT_FAMILY
 
     @property
@@ -300,7 +329,9 @@ class KaidiController(BedController):
 
     @property
     def massage_intensity_zones(self) -> list[str]:
-        return ["head", "foot"] if self.supports_massage_intensity_control else []
+        if not self.supports_massage_intensity_control:
+            return []
+        return ["head", "foot"] if self._massage_family.has_foot_massage else ["head"]
 
     @property
     def massage_intensity_max(self) -> int:
@@ -326,15 +357,19 @@ class KaidiController(BedController):
         return self._product_family.has_waist
 
     @property
+    def _massage_timer_codes(self) -> dict[int, int]:
+        """The timer keys by the minutes the app writes on them."""
+        profile = self._command_profile
+        codes = profile.massage_timer_15, profile.massage_timer_30, profile.massage_timer_45
+        return {
+            minutes: code
+            for minutes, code in zip(self._massage_family.timer_minutes, codes, strict=True)
+            if code is not None
+        }
+
+    @property
     def massage_timer_options(self) -> list[int]:
-        options: list[int] = []
-        if self._command_profile.massage_timer_15 is not None:
-            options.append(15)
-        if self._command_profile.massage_timer_30 is not None:
-            options.append(30)
-        if self._command_profile.massage_timer_45 is not None:
-            options.append(45)
-        return options
+        return list(self._massage_timer_codes)
 
     # ------------------------------------------------------------------
     # BLE transport
@@ -415,8 +450,9 @@ class KaidiController(BedController):
             raise TimeoutError(f"Timed out waiting for Kaidi {name}") from err
 
     def _try_resolve_room_id_from_ha(self) -> None:
-        """Attempt to resolve room ID from Home Assistant's Bluetooth scanner."""
+        """Fill in a missing room or product ID from Home Assistant's Bluetooth scanner."""
         hass = self._coordinator.hass
+        room_known = self._room_id is not None
         try:
             from .metadata import resolve_kaidi_advertisement
             advertisement = resolve_kaidi_advertisement(
@@ -425,14 +461,20 @@ class KaidiController(BedController):
                 manufacturer_data=(self._manufacturer_data or None),
             )
             if advertisement is not None:
-                if advertisement.room_id is not None:
+                if advertisement.room_id is not None and self._room_id is None:
                     self._room_id = advertisement.room_id
                     _LOGGER.info(
                         "Resolved Kaidi room ID %s from HA Bluetooth scanner for %s",
                         self._room_id,
                         self._coordinator.address,
                     )
-                if advertisement.vaddr is not None and self._target_vaddr is None:
+                # In a room that is known already, the bed's own ping reply names the
+                # target. A cached address can be from another room.
+                if (
+                    advertisement.vaddr is not None
+                    and self._target_vaddr is None
+                    and not room_known
+                ):
                     self._target_vaddr = advertisement.vaddr
                     _LOGGER.info(
                         "Resolved Kaidi target vaddr %s from HA Bluetooth scanner for %s",
@@ -440,7 +482,15 @@ class KaidiController(BedController):
                         self._coordinator.address,
                     )
                 if advertisement.product_id is not None:
+                    learned = self._product_id != advertisement.product_id
                     self._product_id = advertisement.product_id
+                    if learned:
+                        # The product decides the timer's choices, so show them now.
+                        self.forward_controller_state_updates(
+                            MASSAGE_TIMER_MINUTES(
+                                self._coordinator.controller_state.get(MASSAGE_TIMER_MINUTES)
+                            )
+                        )
                 if advertisement.sofa_acu_no is not None:
                     self._sofa_acu_no = advertisement.sofa_acu_no
         except Exception:
@@ -451,7 +501,11 @@ class KaidiController(BedController):
             )
 
     async def _ensure_session_ready(self) -> None:
-        """Ensure the Kaidi join sequence has completed."""
+        """Ensure the Kaidi join sequence has completed.
+
+        This can still learn the product. Whatever depends on it, such as which
+        keys move a motor, is chosen after this returns.
+        """
         if self._session_ready and self._target_vaddr is not None:
             return
 
@@ -467,9 +521,9 @@ class KaidiController(BedController):
                         self._target_vaddr = advertisement.vaddr
 
             # Last resort: try to get manufacturer data from HA's Bluetooth scanner
-            if self._room_id is None:
+            if self._room_id is None or self._product_id is None:
                 _LOGGER.debug(
-                    "No Kaidi room ID from constructor data for %s, "
+                    "No Kaidi room or product ID from constructor data for %s, "
                     "trying HA Bluetooth scanner...",
                     self._coordinator.address,
                 )
@@ -672,8 +726,15 @@ class KaidiController(BedController):
     # Movement helpers
     # ------------------------------------------------------------------
 
-    async def _move_with_stop_command(self, move_command: int, stop_command: int) -> None:
-        """Send a movement command, then stop that motor."""
+    async def prepare_for_movement(self) -> None:
+        """Finish session setup before the caller starts its movement deadline."""
+        await self._ensure_session_ready()
+
+    async def _move_with_stop_command(self, keys: Callable[[], _MotorKeys], *, up: bool) -> None:
+        """Send a movement command, then stop that motor.
+
+        ``keys`` is read once the session, and with it the product, is known.
+        """
         count = self._coordinator.motor_pulse_count
         delay = self._coordinator.motor_pulse_delay_ms
         if delay > 0:
@@ -685,6 +746,7 @@ class KaidiController(BedController):
         await self._ensure_session_ready()
         if self.client is not client:
             raise ConnectionError("Command belongs to a previous BLE connection")
+        up_command, down_command, stop_command = keys()
 
         async def release() -> None:
             if self.client is not client:
@@ -693,7 +755,7 @@ class KaidiController(BedController):
 
         async with self.releasing(release):
             await self._write_control_command(
-                move_command,
+                up_command if up else down_command,
                 repeat_count=count,
                 repeat_delay_ms=delay,
             )
@@ -721,53 +783,93 @@ class KaidiController(BedController):
     # Core motor methods (all beds)
     # ------------------------------------------------------------------
 
-    async def move_head_up(self) -> None:
-        await self._move_with_stop_command(
-            self._command_profile.head_up,
-            self._command_profile.head_stop,
+    @property
+    def _can_move_head(self) -> bool:
+        """No app moves both sides' pillow ends, so Seat 3 has no key for them."""
+        return (
+            self._command_profile.back_up is not None
+            or not self._product_family.back_keys_tilt_head
         )
+
+    @property
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        specs = super().motor_control_specs
+        if self._variant != KAIDI_VARIANT_SEAT_3:
+            return specs
+        return tuple(
+            replace(spec, available_fn=lambda c: cast(KaidiController, c)._can_move_head)
+            if spec.key == "head"
+            else spec
+            for spec in specs
+        )
+
+    def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
+        if motor == "head" and not self._can_move_head:
+            raise self.not_supported("moving the head on its own")
+
+    def _upper_row(self, section: Literal["back", "head"]) -> _MotorKeys:
+        """The key row the apps draw on the back or the pillow end."""
+        profile, family = self._command_profile, self._product_family
+        head = profile.head_up, profile.head_down, profile.head_stop
+        up, down, stop = profile.back_up, profile.back_down, profile.back_stop
+        if not family.has_back or up is None or down is None or stop is None:
+            return head
+        on_back_keys = "head" if family.back_keys_tilt_head else "back"
+        return (up, down, stop) if section == on_back_keys else head
+
+    def _back_keys(self) -> _MotorKeys:
+        return self._upper_row("back")
+
+    def _head_keys(self) -> _MotorKeys:
+        if not self._can_move_head:
+            raise self.not_supported("moving the head on its own")
+        return self._upper_row("head")
+
+    def _leg_keys(self) -> _MotorKeys:
+        profile = self._command_profile
+        return profile.foot_up, profile.foot_down, profile.foot_stop
+
+    def _lumbar_keys(self) -> _MotorKeys:
+        profile = self._command_profile
+        up, down, stop = profile.waist_up, profile.waist_down, profile.waist_stop
+        if not self.has_lumbar_support or up is None or down is None or stop is None:
+            raise NotImplementedError(
+                f"Kaidi variant {self._variant} does not support waist control"
+            )
+        return up, down, stop
+
+    def _upper_stops(self, section: Literal["back", "head"]) -> tuple[int, ...]:
+        """The section's own release. An unknown product may have either motor running."""
+        profile = self._command_profile
+        own = self._upper_row(section)[2]
+        if self._product_id is not None:
+            return (own,)
+        stops = (own, profile.head_stop, profile.back_stop)
+        return tuple(dict.fromkeys(stop for stop in stops if stop is not None))
+
+    async def move_head_up(self) -> None:
+        await self._move_with_stop_command(self._head_keys, up=True)
 
     async def move_head_down(self) -> None:
-        await self._move_with_stop_command(
-            self._command_profile.head_down,
-            self._command_profile.head_stop,
-        )
+        await self._move_with_stop_command(self._head_keys, up=False)
 
     async def move_head_stop(self) -> None:
-        await self._release_motors(self._command_profile.head_stop)
+        await self._release_motors(*self._upper_stops("head"))
 
     async def move_back_up(self) -> None:
-        p = self._command_profile
-        if p.back_up is not None and p.back_stop is not None and self._product_family.has_back:
-            await self._move_with_stop_command(p.back_up, p.back_stop)
-        else:
-            await self.move_head_up()
+        await self._move_with_stop_command(self._back_keys, up=True)
 
     async def move_back_down(self) -> None:
-        p = self._command_profile
-        if p.back_down is not None and p.back_stop is not None and self._product_family.has_back:
-            await self._move_with_stop_command(p.back_down, p.back_stop)
-        else:
-            await self.move_head_down()
+        await self._move_with_stop_command(self._back_keys, up=False)
 
     async def move_back_stop(self) -> None:
-        p = self._command_profile
-        if p.back_stop is not None and self._product_family.has_back:
-            await self._release_motors(p.back_stop)
-        else:
-            await self.move_head_stop()
+        await self._release_motors(*self._upper_stops("back"))
 
     async def move_legs_up(self) -> None:
-        await self._move_with_stop_command(
-            self._command_profile.foot_up,
-            self._command_profile.foot_stop,
-        )
+        await self._move_with_stop_command(self._leg_keys, up=True)
 
     async def move_legs_down(self) -> None:
-        await self._move_with_stop_command(
-            self._command_profile.foot_down,
-            self._command_profile.foot_stop,
-        )
+        await self._move_with_stop_command(self._leg_keys, up=False)
 
     async def move_legs_stop(self) -> None:
         await self._release_motors(self._command_profile.foot_stop)
@@ -782,26 +884,15 @@ class KaidiController(BedController):
         await self.move_legs_stop()
 
     async def move_lumbar_up(self) -> None:
-        waist_up = self._command_profile.waist_up
-        waist_stop = self._command_profile.waist_stop
-        if not self.has_lumbar_support or waist_up is None or waist_stop is None:
-            raise NotImplementedError(
-                f"Kaidi variant {self._variant} does not support waist control"
-            )
-        await self._move_with_stop_command(waist_up, waist_stop)
+        await self._move_with_stop_command(self._lumbar_keys, up=True)
 
     async def move_lumbar_down(self) -> None:
-        waist_down = self._command_profile.waist_down
-        waist_stop = self._command_profile.waist_stop
-        if not self.has_lumbar_support or waist_down is None or waist_stop is None:
-            raise NotImplementedError(
-                f"Kaidi variant {self._variant} does not support waist control"
-            )
-        await self._move_with_stop_command(waist_down, waist_stop)
+        await self._move_with_stop_command(self._lumbar_keys, up=False)
 
     async def move_lumbar_stop(self) -> None:
         waist_stop = self._command_profile.waist_stop
-        if not self.has_lumbar_support or waist_stop is None:
+        known_without = self._product_id is not None and not self.has_lumbar_support
+        if waist_stop is None or known_without:
             raise NotImplementedError(
                 f"Kaidi variant {self._variant} does not support waist control"
             )
@@ -809,19 +900,14 @@ class KaidiController(BedController):
 
     async def stop_all(self) -> None:
         profile = self._command_profile
-        if profile.stop_all is not None:
-            await self._write_control_command(
-                profile.stop_all,
-                cancel_event=asyncio.Event(),
-            )
-            return
-
         # The apps use ALL_MOTOR_STOP (1C/1D) for Flat. Release only the
-        # axes this Seat layout can drive, respecting any bound side.
+        # axes this Seat layout can drive, respecting any bound side. An
+        # unknown product may have any of them running.
+        unknown = self._product_id is None
         stop_commands = [profile.head_stop, profile.foot_stop]
-        if self._product_family.has_back and profile.back_stop is not None:
+        if (unknown or self._product_family.has_back) and profile.back_stop is not None:
             stop_commands.append(profile.back_stop)
-        if self.has_lumbar_support and profile.waist_stop is not None:
+        if (unknown or self.has_lumbar_support) and profile.waist_stop is not None:
             stop_commands.append(profile.waist_stop)
 
         await self._release_motors(*stop_commands)
@@ -921,13 +1007,13 @@ class KaidiController(BedController):
 
     async def massage_off(self) -> None:
         """Turn off Kaidi massage when the profile exposes a stop command."""
-        updates = [*self._massage_state(MASSAGE_TIMER_MINUTES, 0)]
-        # The app clears both strengths when massage stops.
-        for zone in self.massage_intensity_zones:
-            updates += self._massage_state(massage_intensity(zone), 0)
 
         def stopped(delivery: Delivery) -> None:
             if delivery is Delivery.SENT:  # Else a seat may still run.
+                updates = [*self._massage_state(MASSAGE_TIMER_MINUTES, 0)]
+                # The app clears both strengths when massage stops.
+                for zone in self.massage_intensity_zones:
+                    updates += self._massage_state(massage_intensity(zone), 0)
                 self._massage_active.difference_update(self._massage_sides)
                 self._massage_mode_index = 0
                 self.forward_controller_state_updates(*updates)
@@ -940,14 +1026,15 @@ class KaidiController(BedController):
 
     async def set_massage_intensity(self, zone: str, level: int) -> None:
         """Set one zone's massage strength from 0 to 100."""
+        if not 0 <= level <= 100:
+            raise ValueError("Massage strength must be from 0 to 100")
+        await self._ensure_session_ready()
         command_id = {
             "head": self._command_profile.head_massage,
             "foot": self._command_profile.leg_massage,
         }.get(zone)
-        if command_id is None:
-            raise NotImplementedError(f"Kaidi variant {self._variant} has no {zone} massage strength")
-        if not 0 <= level <= 100:
-            raise ValueError("Massage strength must be from 0 to 100")
+        if command_id is None or zone not in self.massage_intensity_zones:
+            raise self.not_supported(f"{zone} massage strength")
         with self.sent_state(*self._massage_state(massage_intensity(zone), level)):
             await self._write_control_command(command_id, param=level)
 
@@ -973,21 +1060,20 @@ class KaidiController(BedController):
         self._massage_mode_index = next_mode_index + 1
 
     async def set_massage_timer(self, minutes: int) -> None:
-        """Set the Kaidi massage timer to 15, 30, or 45 minutes."""
+        """Set the massage timer to one of the bed's choices, or cancel it with 0."""
         if minutes == 0:
-            await self.massage_off()
+            # As in the apps, the massage and its strengths carry on.
+            with self.sent_state(*self._massage_state(MASSAGE_TIMER_MINUTES, 0)):
+                await self._write_optional_control_command(
+                    self._command_profile.massage_timer_cancel,
+                    "cancelling the massage timer",
+                )
             return
 
-        command_by_minutes = {
-            15: self._command_profile.massage_timer_15,
-            30: self._command_profile.massage_timer_30,
-            45: self._command_profile.massage_timer_45,
-        }
-        command_id = command_by_minutes.get(minutes)
+        await self._ensure_session_ready()
+        command_id = self._massage_timer_codes.get(minutes)
         if command_id is None:
-            raise ValueError(
-                f"Unsupported Kaidi massage timer value {minutes}; expected one of {self.massage_timer_options}"
-            )
+            raise self.not_supported(f"a massage timer of {minutes} minutes")
 
         def started(delivery: Delivery) -> None:
             if delivery is not Delivery.NONE:
@@ -1006,17 +1092,18 @@ async def build_controller(ctx: BuildContext) -> BedController:
     from .protocol import extract_kaidi_advertisement
 
     advertisement = extract_kaidi_advertisement(ctx.manufacturer_data)
+    stored_product, stored_acu = stored_kaidi_product(ctx.data)
     resolution = resolve_kaidi_variant(
         ctx.variant or VARIANT_AUTO,
         product_id=(
             advertisement.product_id
             if advertisement is not None and advertisement.product_id is not None
-            else ctx.data.get(CONF_KAIDI_PRODUCT_ID)
+            else stored_product
         ),
         sofa_acu_no=(
             advertisement.sofa_acu_no
             if advertisement is not None and advertisement.sofa_acu_no is not None
-            else ctx.data.get(CONF_KAIDI_SOFA_ACU_NO)
+            else stored_acu
         ),
     )
     if resolution.variant is None:

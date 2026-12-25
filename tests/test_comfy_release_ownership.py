@@ -11,6 +11,8 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.command_scheduler import (
+    CommandIntent,
+    CommandKind,
     CommandOutcome,
     current_command_context,
 )
@@ -20,6 +22,7 @@ from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_co
 from custom_components.adjustable_bed.services import async_register_services
 from tests.test_comfy import no_real_timers  # noqa: F401
 from tests.test_coordinator_sleepys_elite import _FakeGattClient, _ready_command_lane
+from tests.test_lost_release import connected_bed, motor, on_write, runs
 
 
 @pytest.mark.parametrize("app", ("komfyd", "comfyds"))
@@ -103,12 +106,35 @@ async def test_timed_move_lease_releases_captured_routing_once(hass, app, releas
                     else cover.async_stop_cover()
                 )
                 await asyncio.gather(operation, release)
-        assert [frame[11] for frame in frames] == [1, 3]
+        # A pressed Stop also reaches the side it now controls: the movement
+        # released the old side's back (3), not this one's (12).
+        others = {"bed": [12, 15, 18], "cover": [12]}.get(release_owner, [])
+        assert [frame[11] for frame in frames] == [1, 3, *others]
         assert frames[0][1:10] == frames[1][1:10]
+        frames.clear()
         with _ready_command_lane(coordinator):
             await coordinator.async_stop_command()
         # The acknowledgement belongs to the preempted operation only. A new
         # independent STOP still sends the current side's real axis releases.
-        assert [frame[11] for frame in frames[2:]] == [12, 15, 18]
+        assert [frame[11] for frame in frames] == [12, 15, 18]
     finally:
         await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("app", ("komfyd", "comfyds"))
+async def test_a_stop_for_another_motor_is_sent_after_the_movement_it_ends(app) -> None:
+    async with connected_bed(app) as (controller, client, scheduler):
+        frames: list[int] = []
+        on_write(client, lambda frame: frames.append(frame[11]))
+        moving = await scheduler.enqueue(
+            CommandIntent(runs(controller, scheduler, motor(None, lambda ctrl: ctrl.move_back_up())))
+        )
+        while not frames:
+            await asyncio.sleep(0.01)
+
+        async def stop_legs(_context) -> None:
+            await controller.move_legs_stop()
+
+        stopping = await scheduler.enqueue(CommandIntent(stop_legs, kind=CommandKind.STOP))
+        await asyncio.wait((moving.future, stopping.future))
+        assert frames == [1, 3, 6]

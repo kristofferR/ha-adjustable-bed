@@ -8,14 +8,18 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
+from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
 from ...codec import kaidi as codec
 from ...const import CONF_KAIDI_ROOM_ID
 from ...controller_state import StateKey
 from ...profiles.kaidi import FLOYD, KaidiProductFamily
+from ..cancellation import attempt_all
 from ..entity_specs import ControllerStateBinarySensorSpec, MotorControlSpec
 from .controller import KaidiController
 from .protocol import extract_kaidi_advertisement, is_floyd_advertisement
@@ -132,14 +136,24 @@ class FloydController(KaidiController):
         # Other incoming routes have no bed-state consumer. Raw diagnostics retain
         # them, without interpreting SDK product/group fields as capabilities.
 
-    async def _send(self, packet: bytes, cancel_event: asyncio.Event | None = None) -> None:
-        """Serialize with the coordinator; retain the app's 50 ms queue spacing."""
+    async def _send(
+        self,
+        packet: bytes,
+        cancel_event: asyncio.Event | None = None,
+        *,
+        client: BleakClient | None = None,
+    ) -> None:
+        """Serialize with the coordinator; retain the app's 50 ms queue spacing.
+
+        The frame belongs to ``client``, or to the link that is open right now.
+        """
+        client = client or self.client
         delay = self._next_write_at - time.monotonic()
         if delay > 0:
             await asyncio.sleep(delay)
         await self._write_gatt_with_retry(
             codec.WRITE_CHAR_UUID, packet, response=self._write_with_response,
-            cancel_event=cancel_event,
+            cancel_event=cancel_event, expected_client=client,
         )
         self._next_write_at = time.monotonic() + FLOYD.write_spacing_ms / 1000
 
@@ -184,10 +198,6 @@ class FloydController(KaidiController):
             self.forward_controller_state_update(RETAINED_PARAMETER, param)
         await self._send(self._build_control_packet(command_id), cancel_event)
 
-    async def prepare_for_movement(self) -> None:
-        """Finish authentication before the caller starts its movement deadline."""
-        await self._ensure_session_ready()
-
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
         axis = {"back": "head", "legs": "feet"}.get(motor)
         self.validate_hold_control(f"{axis}_{direction}", duration_ms)
@@ -207,6 +217,7 @@ class FloydController(KaidiController):
         # Authentication may have delivered a new battery event.
         self.validate_hold_control(control, duration_ms)
         move, stop = FLOYD.holds[control]
+        client = self.client
         release_packet = self._build_control_packet(stop)
         try:
             await self._write_control_command(move)
@@ -216,10 +227,28 @@ class FloydController(KaidiController):
                 pass
         finally:
             # Never let a cancellation signal suppress the release frame.
-            await self._send(release_packet, cancel_event=asyncio.Event())
+            await self._settle_release(
+                self._send(release_packet, cancel_event=asyncio.Event(), client=client)
+            )
 
-    async def _move_with_stop_command(self, move_command: int, stop_command: int) -> None:
-        control = next(key for key, pair in FLOYD.holds.items() if pair == (move_command, stop_command))
+    async def stop_all(self) -> None:
+        """Send the release of the back, the legs and both together. Each only ends its own."""
+        await self._ensure_session_ready()
+        client = self.client
+        packets = [
+            self._build_control_packet(code)
+            for code in dict.fromkeys(stop for _, stop in FLOYD.holds.values())
+        ]
+        await attempt_all(
+            partial(self._send, packet, asyncio.Event(), client=client) for packet in packets
+        )
+
+    async def _move_with_stop_command(
+        self, keys: Callable[[], tuple[int, int, int]], *, up: bool,
+    ) -> None:
+        up_command, down_command, stop_command = keys()
+        pressed = (up_command if up else down_command, stop_command)
+        control = next(key for key, pair in FLOYD.holds.items() if pair == pressed)
         count, delay = self.motor_pulse_settings()
         await self.hold_control(control, max(1, min(30000, count * delay)))
 
