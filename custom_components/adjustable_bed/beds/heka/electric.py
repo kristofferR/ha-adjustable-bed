@@ -26,14 +26,19 @@ from .transport import Link, Receiver
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
-_LEVELS: Final = {k: StateKey[int | None](f"heka_{k}") for k in ("back", "legs", "frequency")}
+_DEFAULT_LEVELS: Final = {"back": 1, "legs": 1, "frequency": 2}
+_LEVELS: Final = {k: StateKey[int | None](f"heka_{k}") for k in _DEFAULT_LEVELS}
 
 
 class Electric(Receiver):
     def __init__(self, coordinator: AdjustableBedCoordinator, model: str) -> None:
         super().__init__(coordinator)
         self.offsets = app.BASES[model]
-        self.levels = {"back": 1, "legs": 1, "frequency": 2}
+        # The app saves the levels, so they outlive the connection.
+        self.levels = {
+            zone: default if (level := coordinator.controller_state.get(_LEVELS[zone])) is None else level
+            for zone, default in _DEFAULT_LEVELS.items()
+        }
         self.timer = -1
         self._expiry: asyncio.TimerHandle | None = None
         self._stopping = False
@@ -102,7 +107,7 @@ class Electric(Receiver):
 
     def receive(self, link: Link, data: bytes) -> None:
         if self._stopping and aidi.massage_stopped(data):
-            self._reset()
+            self._massage_ended()
         for axis, (degrees, stopped) in aidi.heka_positions(data, self.offsets).items():
             if stopped:
                 self._settled.add(axis)
@@ -131,7 +136,7 @@ class Electric(Receiver):
                     self._set_timer(-1)
                     self.forward_controller_state_update(MASSAGE_TIMER_MINUTES, 0)
                 elif timer is None and self.timer >= 0:
-                    self._reset()
+                    self._massage_ended()
 
             await self.send(
                 link,
@@ -220,6 +225,7 @@ class Electric(Receiver):
         if motor not in self.offsets or not 0 <= position <= app.AXES[motor][1]:
             raise invalid("heka_settings")
         angle = (position + 2) // 5 * 5
+        angle = app.SHORT_OF_END.get((motor, angle), angle)
         with self.finish_on_stop():
             await self._move(
                 self.live(), [(400, aidi.target(app.AXES[motor][0], app.SPEED, angle))], motor
@@ -310,15 +316,20 @@ class Electric(Receiver):
         self.timer = timer
         if timer >= 0:
             self._expiry = asyncio.get_running_loop().call_later(
-                app.TIMERS[timer] * 60, self._reset
+                app.TIMERS[timer] * 60, self._expired
             )
 
-    def _reset(self) -> None:
+    def _massage_ended(self) -> None:
+        """The app keeps the chosen levels for the next start."""
         self._stopping = False
         self._set_timer(-1)
-        self.levels.update(back=1, legs=1, frequency=2)
-        self._publish_levels()
         self.forward_controller_state_update(MASSAGE_TIMER_MINUTES, 0)
+
+    def _expired(self) -> None:
+        """Only a timer that runs out puts the levels back."""
+        self._massage_ended()
+        self.levels.update(_DEFAULT_LEVELS)
+        self._publish_levels()
 
     def on_disconnect(self) -> None:
         super().on_disconnect()
@@ -341,7 +352,7 @@ class Electric(Receiver):
             if not self.owns(link):
                 return
             self.levels[zone] = value
-            if self.timer == 0:
+            if self.timer == 0 and zone != "frequency":
                 self._set_timer(0)
 
         if self.timer >= 0 and value != 4:
