@@ -5,19 +5,15 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine
 from functools import partial, wraps
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Any, ClassVar
 
 from ..codec.richmat import COMPAT_STOP, STOP
 from ..command_scheduler import current_command_context
-from ..errors import BedNotConnectedError
 from ..profiles.richmat_stop import ALL_OFF, PLAIN, StopKeys
 from ..state_keys import MASSAGE_TIMER_MINUTES
 from .base import BedController
 from .cancellation import settled
 from .running_position import BOTH_SIDES, SIDES, RunningPosition, _send_both, only_releases
-
-if TYPE_CHECKING:
-    from bleak import BleakClient
 
 
 class RichmatStop(RunningPosition):
@@ -45,6 +41,10 @@ class RichmatStop(RunningPosition):
     def _stopped_side(self) -> int | None:
         """The side byte this Stop is for. None is both, or a bed without sides."""
         return SIDES.index(self.command_side) if self.command_side in SIDES else None
+
+    @property
+    def _stops_both_sides(self) -> bool:
+        return super()._stops_both_sides or self._stopped_side == BOTH_SIDES
 
     async def _write_stop_key(self, code: int) -> None:
         """Write one key on every side this Stop releases, without letting it go."""
@@ -100,9 +100,6 @@ class RichmatStop(RunningPosition):
             minutes = 0 if self.massage_timer_can_turn_off else None
             self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(minutes))
 
-    def _same_link(self, client: BleakClient | None) -> bool:
-        return client is not None and self.client is client and client.is_connected
-
     async def _stop_one_side(self, side: int, release: Callable[[], Awaitable[object]]) -> None:
         with self.side_scope(SIDES[side]):
             await self._end_position(release)
@@ -127,7 +124,6 @@ class RichmatStop(RunningPosition):
             return
         key = ALL_OFF if keys.all_off else keys.tap
         assert key is not None
-        both = self.command_side == "both" or chosen == BOTH_SIDES
 
         async def press() -> None:
             # A release the interrupted movement already sent does not cover this key.
@@ -142,18 +138,6 @@ class RichmatStop(RunningPosition):
             if self._key_pressed:  # Some apps send nothing for their own Stop.
                 await self._write_stop_key(STOP)
 
-        async def let_go() -> None:
-            client = self.client
-            try:
-                await release_key()
-            except BedNotConnectedError:
-                raise
-            except Exception:
-                # No key may stay down on a link that is still up.
-                if self._stop_key is None or not self._same_link(client):
-                    raise
-                await release_key()
-
         async def all_off() -> None:
             await press()
             await asyncio.sleep(self.tap_hold_s)
@@ -167,17 +151,15 @@ class RichmatStop(RunningPosition):
                     await asyncio.sleep(repeat_at - asyncio.get_running_loop().time())
                     await self._repeat_stop_key(key)
 
-            # A Stop for both sides presses the key only where a position may run.
-            with self.side_scope(SIDES[min(running)] if both and len(running) == 1 else None):
-                await _send_both(press, again)
+            await _send_both(press, again)
 
         self._ending_position = True
         try:
             if keys.all_off:
-                await settled(_send_both(all_off, let_go))
+                await settled(_send_both(all_off, lambda: self._let_go(release_key)))
                 self._massage_ended()
             else:
-                await self._press_then_stop(tap, let_go)
+                await self._press_then_stop(tap, release_key)
         finally:
             self._ending_position = False
             self._stop_key, self._key_pressed = None, False

@@ -63,3 +63,8 @@ def clock(fields: tuple[int, int, int, int, int, int, int], timezone_hours: int)
 
 def alarm(fields: tuple[int, int, int], enabled: bool, hour: int, minute: int) -> bytes:
     return _command(3, 2, *fields, int(enabled), hour, minute, 0, 0)
+
+
+def is_movement(frame: bytes) -> bool:
+    """Whether the frame is a movement key. The rest asks for state or sets light and massage."""
+    return frame[3:4] == b"\x01"

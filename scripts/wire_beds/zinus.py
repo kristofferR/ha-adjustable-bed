@@ -150,7 +150,7 @@ class Zinus:
             and declared
             and not self.p2
             and not self.active
-            and detail == "Start a head or foot massage timer before cycling intensity."
+            and detail == "Start the head or foot massage before cycling its mode."
         ):
             return "Both M666 timers are off. The shared level needs an active zone."
         missing = _P2_MISSING if self.p2 else _P1_MISSING

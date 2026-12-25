@@ -222,7 +222,7 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
                         # The historical controller sends cleanup and an explicit STOP.
                         expected.append((end + 7, release))
                     elif explicit_stop and sid == "smart_base:gvrm-nordic":
-                        # The held massage key leaves the position running.
+                        # A position still runs, and this remote's Head up is 31 on this box.
                         expected += [(end + 7, "31"), (end + 157, "31"), (end + 314, release)]
                     elif explicit_stop and pressed:
                         key, let_go = pressed

@@ -1177,9 +1177,14 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
         if interval is None or not self._position_may_run:
             await release()
             return
-        frame = self._build_command(KeesonCommands.MOTOR_HEAD_UP)
+
+        async def tap() -> None:
+            # The frame carries the side, which the tap may narrow.
+            frame = self._build_command(KeesonCommands.MOTOR_HEAD_UP)
+            await self.write_command(frame, cancel_event=asyncio.Event())
+
         await self._press_then_stop(
-            lambda: self.write_command(frame, cancel_event=asyncio.Event()),
+            tap,
             release,
             repeat=True,
             interval_s=interval / 1000,

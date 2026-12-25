@@ -2038,13 +2038,12 @@ it and reconnects through the same proxy before checking the roles.
 #### Controls
 
 Back, legs, and combined movement are separate covers. Flat, zero gravity,
-anti-snore, TV, Pilates, and reading are presets. Under-bed light has on and off
-controls. Home Assistant shows the last commanded light state. The two massage
-timers cycle independently through off and three settings. Home Assistant
+anti-snore, TV, Yoga, and reading are presets. Under-bed light has on and off
+controls. Home Assistant shows the last commanded light state. The head and foot
+massage cycle independently through off and three strengths. Home Assistant
 remembers the last commanded cycle settings across Bluetooth reconnects. These
-settings follow the app's controls, which provide no elapsed timer readback.
-The shared intensity control sends to zones whose last known timer setting is
-on. After uncertain delivery the next press of that cycle sends its off
+settings follow the app's controls, which report nothing back.
+The shared mode control sends to zones whose massage was last known to be on. After uncertain delivery the next press of that cycle sends its off
 setting. Use **Enable bed beeps** to turn on the bed's audible signals.
 
 <!-- generated:zinus-p1-commands -->
@@ -2062,7 +2061,7 @@ setting. Use **Enable bed beeps** to turn on the bed's audible signals.
 | Anti snore | `41 54 2B 4D 4F 44 45 3D 42 4F 54 48 20 53 4E 4F 52 45 0D 0A` | Once |
 | Tv | `41 54 2B 4D 4F 44 45 3D 42 4F 54 48 20 54 56 0D 0A` | Once |
 | Zero g | `41 54 2B 4D 4F 44 45 3D 42 4F 54 48 20 5A 45 52 4F 47 0D 0A` | Once |
-| Pilates | `41 54 2B 4D 4F 44 45 3D 42 4F 54 48 20 50 49 4C 41 54 45 53 0D 0A` | Once |
+| Yoga | `41 54 2B 4D 4F 44 45 3D 42 4F 54 48 20 50 49 4C 41 54 45 53 0D 0A` | Once |
 | Reading | `41 54 2B 4D 4F 44 45 3D 42 4F 54 48 20 52 45 41 44 0D 0A` | Once |
 | Flat | `41 54 2B 4D 4F 44 45 3D 42 4F 54 48 20 46 4C 41 54 0D 0A` | Once |
 | Memory 1 | `41 54 2B 4D 4F 44 45 3D 42 4F 54 48 20 4D 31 0D 0A` | Once |
@@ -2070,22 +2069,22 @@ setting. Use **Enable bed beeps** to turn on the bed's audible signals.
 | Light on | `41 54 2B 45 4E 41 42 4C 45 3D 4C 49 47 48 54 0D 0A` | 2 × 100 ms |
 | Light off | `41 54 2B 44 49 53 41 42 4C 45 3D 4C 49 47 48 54 0D 0A` | 2 × 100 ms |
 | Beep | `41 54 2B 45 4E 41 42 4C 45 3D 42 45 45 50 0D 0A` | Once |
-| Head timer off | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 30 30 0D 0A` | 3 × 100 ms |
-| Head timer +1 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 32 30 0D 0A` | 3 × 100 ms |
-| Head timer +2 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 33 33 0D 0A` | 3 × 100 ms |
-| Head timer +3 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 35 30 0D 0A` | 3 × 100 ms |
-| Head level 0 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 30 30 0D 0A` | Once |
-| Head level 1 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 31 30 0D 0A` | Once |
-| Head level 2 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 32 30 0D 0A` | Once |
-| Head level 3 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 33 30 0D 0A` | Once |
-| Foot timer off | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 30 30 0D 0A` | 3 × 100 ms |
-| Foot timer +1 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 32 30 0D 0A` | 3 × 100 ms |
-| Foot timer +2 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 33 33 0D 0A` | 3 × 100 ms |
-| Foot timer +3 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 35 30 0D 0A` | 3 × 100 ms |
-| Foot level 0 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 30 30 0D 0A` | Once after 150 ms |
-| Foot level 1 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 31 30 0D 0A` | Once after 150 ms |
-| Foot level 2 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 32 30 0D 0A` | Once after 150 ms |
-| Foot level 3 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 33 30 0D 0A` | Once after 150 ms |
+| Head massage off | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 30 30 0D 0A` | 3 × 100 ms |
+| Head massage 1 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 32 30 0D 0A` | 3 × 100 ms |
+| Head massage 2 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 33 33 0D 0A` | 3 × 100 ms |
+| Head massage 3 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 35 30 0D 0A` | 3 × 100 ms |
+| Head massage mode 0 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 30 30 0D 0A` | Once |
+| Head massage mode 1 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 31 30 0D 0A` | Once |
+| Head massage mode 2 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 32 30 0D 0A` | Once |
+| Head massage mode 3 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 33 30 0D 0A` | Once |
+| Foot massage off | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 30 30 0D 0A` | 3 × 100 ms |
+| Foot massage 1 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 32 30 0D 0A` | 3 × 100 ms |
+| Foot massage 2 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 33 33 0D 0A` | 3 × 100 ms |
+| Foot massage 3 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 35 30 0D 0A` | 3 × 100 ms |
+| Foot massage mode 0 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 30 30 0D 0A` | Once after 150 ms |
+| Foot massage mode 1 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 31 30 0D 0A` | Once after 150 ms |
+| Foot massage mode 2 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 32 30 0D 0A` | Once after 150 ms |
+| Foot massage mode 3 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 33 30 0D 0A` | Once after 150 ms |
 <!-- /generated -->
 
 #### Timing

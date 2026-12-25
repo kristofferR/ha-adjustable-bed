@@ -460,8 +460,10 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
 
     @property
     def _stopped_side(self) -> int | None:
-        link = self._current_link()
-        return self._wire_side(link) if self.profile.split_head and not link.query_single else None
+        link = self._link
+        if link is None or link.query_single or not self.profile.split_head:
+            return None
+        return self._wire_side(link)
 
     async def _write_stop_key(self, code: int) -> None:
         link = self._current_link()

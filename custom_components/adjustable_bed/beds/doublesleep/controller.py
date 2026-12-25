@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 
 from ...app_session import app_session
 from ...card import CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
+from ...codec.okin_cb37 import is_movement
 from ...const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...profiles.okin_nframe import DOUBLESLEEP, OkinNFrameProfile
@@ -69,6 +70,10 @@ class Session:
     privacy: bool = False
 
 
+# The app's own stop, which it calls allStop.
+_STOP: Final = 27
+
+
 def selected(controller: BedController) -> DoubleSleepController:
     if not isinstance(controller, DoubleSleepController):
         raise TypeError("This action requires OKIN SleepEase")
@@ -77,7 +82,11 @@ def selected(controller: BedController) -> DoubleSleepController:
 
 def action(index: int) -> MotorCommandCallable:
     async def execute(controller: BedController) -> None:
-        await selected(controller).press(index)
+        bed = selected(controller)
+        if index == _STOP and bed.protocol == "p2":
+            await bed.stop_all()  # The same key, after the release a waiting recall needs.
+        else:
+            await bed.press(index)
 
     return execute
 
@@ -967,11 +976,14 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], RunningPosition
     async def move_feet_stop(self) -> None:
         await self.move_head_stop()
 
+    def _needs_release(self, frame: bytes) -> bool:
+        return is_movement(frame) if self.protocol == "p2" else super()._needs_release(frame)
+
     async def stop_all(self) -> None:
         if self.protocol == "p2":
             await self._stop_then_interrupt(
                 lambda: self.execute(1, cancel=asyncio.Event()),
-                lambda: self.execute(27, cancel=asyncio.Event()),
+                lambda: self.execute(_STOP, cancel=asyncio.Event()),
             )
         elif self.protocol == "p1":
             await self.execute(1, cancel=asyncio.Event())
@@ -1128,7 +1140,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], RunningPosition
                     action(i),
                     # The app's own stop stays a movement control.
                     kind=Kind.MOTOR
-                    if i == 27
+                    if i == _STOP
                     # Ending a running intervention is no preset; there is no enable.
                     else Kind.EXTRA
                     if i == 63
