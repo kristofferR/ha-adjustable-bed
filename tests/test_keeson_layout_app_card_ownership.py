@@ -127,7 +127,9 @@ async def test_registered_partial_both_stop_requires_remaining_side_cleanup(hass
         await asyncio.gather(held, return_exceptions=True)
 
 
-@pytest.mark.parametrize(("kind", "leased"), [("mx", False), ("serta", False), ("serta", True)])
+@pytest.mark.parametrize(
+    ("kind", "leased"), [("mx", False), ("mx", True), ("serta", False), ("serta", True)]
+)
 async def test_registered_source_specific_release_policy_probe(hass, monkeypatch, kind, leased):
     """Capture actual registered cancellation packets without protocol timers.
 
@@ -169,6 +171,7 @@ async def test_registered_source_specific_release_policy_probe(hass, monkeypatch
         config_entry_id=target.entry.entry_id, device_info=target.device_info
     )
     await async_register_services(hass)
+    ownership = {"hold_owner": "card", "hold_generation": 1} if leased else {}
     held = asyncio.create_task(
         hass.services.async_call(
             DOMAIN,
@@ -177,7 +180,7 @@ async def test_registered_source_specific_release_policy_probe(hass, monkeypatch
                 "device_id": [device.id],
                 "control": "mx_memory1" if kind == "mx" else "head_target_up",
                 "duration": 30 if leased else 60,
-                **({"hold_owner": "card", "hold_generation": 1} if leased else {}),
+                **ownership,
             },
             blocking=True,
         )
@@ -185,17 +188,25 @@ async def test_registered_source_specific_release_policy_probe(hass, monkeypatch
     try:
         await asyncio.wait_for(started.wait(), 2)
         await hass.services.async_call(
-            DOMAIN, "stop_all", {"device_id": [device.id]}, blocking=True
+            DOMAIN,
+            "stop_all",
+            {"device_id": [device.id], **(ownership if kind == "mx" else {})},
+            blocking=True,
         )
         await asyncio.wait_for(held, 2)
         frames = [call.args[1] for call in client.write_gatt_char.await_args_list]
         if kind == "mx":
-            assert frames[0] == bytes.fromhex("040200010000")
-            assert frames[1:] and all(frame == b"\x00\xb0" for frame in frames[1:])
-            assert cleanup_delays == [300] * 6  # command-finally and explicit Stop each query only
+            queries = [bytes.fromhex("00b0")] * 3
+            interrupt = [bytes.fromhex("040200000001")] * 2
+            expected = [bytes.fromhex("040200010000"), *queries]
+            if not leased:
+                expected += interrupt + queries
+            assert frames == expected
+            assert cleanup_delays == ([300] * 3 if leased else [300] * 6)
         else:
             assert frames == [
-                codec.position_target(HEAD_TABLE[1], 0x8000), bytes.fromhex("e5fe160000000006")
+                codec.position_target(HEAD_TABLE[1], 0x8000),
+                bytes.fromhex("e5fe160000000006"),
             ]
     finally:
         held.cancel()
