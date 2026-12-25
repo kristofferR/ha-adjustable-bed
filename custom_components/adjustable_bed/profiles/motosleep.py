@@ -38,6 +38,7 @@ RGB_REGISTERS: Final = (315, 316, 317)
 MOTION_TIMER_REGISTER: Final = 319
 MOTION_TIMER_MAX_SECONDS: Final = 540
 RGB_STEP_MS: Final = 20
+# It waits as long after the ``$z`` it sends before each channel on unwrapped names.
 MOTOSLEEP_RGB_STEP_MS: Final = 100
 SETTING_DELAY_MS: Final = 50
 # Names with an uppercase E at index 11 add the alarm and set the clock 500 ms
