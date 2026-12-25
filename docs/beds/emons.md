@@ -150,8 +150,9 @@ physical motion or the active preset.
 
 A hold ends on release or after at most 10 seconds. Home Assistant sends the
 movement release on the original connection. If Bluetooth drops while the bed
-is moving, the release may never reach it. **Cancel preset** is a separate
-action.
+is moving, the release may never reach it. For up to 45 seconds after a
+preset recall, **Stop** sends the same preset cancel as the app's second tap.
+A direction key ends that window. **Cancel preset** sends it directly.
 
 ### Vectors
 

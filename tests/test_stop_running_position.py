@@ -254,6 +254,23 @@ async def test_stop_ends_a_position_with_the_apps_interrupt(
         assert await made.sent(stop) == always
 
 
+@pytest.mark.parametrize("scenario", ["emons", "emons:m1", "emons:m2"])
+async def test_emons_stop_sends_the_apps_preset_cancel(scenario: str) -> None:
+    interrupt = bytes.fromhex("1d5c5500000083ae")
+    async with bed(scenario, model=True) as made:
+        assert not await made.sent(stop)
+        assert await made.sent(flat) == [bytes.fromhex("1d5c5500000053de")]
+        assert made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == [interrupt]
+        token = CONTROLLER_GESTURE_RELEASE.set(True)
+        try:
+            assert not await made.sent(stop)
+        finally:
+            CONTROLLER_GESTURE_RELEASE.reset(token)
+        await made.sent(head_up)
+        assert not await made.sent(stop)
+
+
 @pytest.mark.parametrize(("scenario", "options", "ordinary", "interrupt", "idle"), INTERRUPTED)
 async def test_a_position_waiting_for_its_release_is_interrupted_last(
     scenario: str, options: dict[str, Any], ordinary: bytes, interrupt: bytes, idle: bool
