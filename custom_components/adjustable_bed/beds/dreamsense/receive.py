@@ -119,6 +119,12 @@ class Receive:
         else:
             self._music_bluetooth(frame)
 
+    def clear_alarms(self) -> None:
+        """Drop the read records; their slots stay taken."""
+        self.alarms.clear()
+        self.alarm_record_revisions.clear()
+        self.alarm_revision += 1
+
     def _remember_alarm(self, record: Alarm) -> bool:
         self.alarm_revision += 1
         self.occupied_alarm_slots[record.number] = self.alarm_revision

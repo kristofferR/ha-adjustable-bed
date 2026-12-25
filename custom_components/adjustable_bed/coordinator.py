@@ -550,10 +550,8 @@ class AdjustableBedCoordinator(
         self._position_data_updated_monotonic: dict[str, float] = {}
         self._position_connection_generation = 0
         self._position_callbacks: set[Callable[[dict[str, float]], None]] = set()
-        # CB35 autonomous presets can outlive the connection-scoped controller.
-        self.okin_cb35_preset_started_at: float | None = None
-        # So can Independence's automatic flat and sitting up.
-        self.customatic_demo_auto_started_at: float | None = None
+        # When a position the bed finishes by itself last started (beds/running_position.py).
+        self.position_started_at: float | None = None
         self._controller_state = ControllerState()
         # App command source belongs to this physical bed, beyond one BLE link.
         self.rize_home_source: Literal["button", "speak"] = "button"
@@ -1223,6 +1221,20 @@ class AdjustableBedCoordinator(
         return (
             self._profile_id == "linak:tempur_relax" or self._bed_type in IFLEX_RECEIVER_KEYS
         ) and not CONTROLLER_GESTURE_RELEASE.get()
+
+    @property
+    def position_may_run(self) -> bool:
+        """Whether an explicit STOP has a position to end that runs on by itself.
+
+        The release of a movement ends none, so it cannot stand in for that STOP, and a
+        released link has to be opened again for it.
+        """
+        return self.position_started_at is not None and self.reconnect_for_explicit_stop
+
+    @property
+    def stop_opens_link(self) -> bool:
+        """Whether that STOP needs a new link: this one is closed, or closing already."""
+        return self.position_may_run and (self._intentional_disconnect or not self.is_connected)
 
     @property
     def controller(self) -> BedController | None:
@@ -2113,7 +2125,12 @@ class AdjustableBedCoordinator(
     ) -> asyncio.Task[None]:
         """Reserve STOP before yielding, optionally on its admitted link alone."""
         _LOGGER.info("Stop requested - cancelling current command")
-        aviada_stop = self._bed_type == BED_TYPE_RIZE_AVIADA and not CONTROLLER_GESTURE_RELEASE.get()
+        opens_link = not current_link_only and self.stop_opens_link
+        aviada_stop = (
+            self._bed_type == BED_TYPE_RIZE_AVIADA
+            and not opens_link
+            and not CONTROLLER_GESTURE_RELEASE.get()
+        )
 
         if self._bed_type in STARCODE_GROUP_BED_TYPES:
             from .beds.starcode.accessory_group import cancel_group_operations
@@ -2143,7 +2160,7 @@ class AdjustableBedCoordinator(
         client = self._client
         traits = bed_traits(self._bed_type, self._protocol_variant)
         cancellation_only = traits.cancellation_only_stop
-        current_link_only = current_link_only or traits.session_bound_stop
+        current_link_only = current_link_only or (traits.session_bound_stop and not opens_link)
         distinct_stop = traits.session_bound_stop and not CONTROLLER_GESTURE_RELEASE.get()
         requires_ack = traits.requires_stop_ack
         stop_session = getattr(controller, "stop_session_token", None) if current_link_only else None
@@ -2175,7 +2192,9 @@ class AdjustableBedCoordinator(
             if aviada_stop:
                 if admitted_aviada_stop is None:
                     raise BedNotConnectedError
-                if not any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
+                if self.position_may_run or not any(
+                    owner.cleanup_stop_sent for owner in context.preempted_contexts
+                ):
                     await admitted_aviada_stop()
                 return
             if self._bed_type == BED_TYPE_MOVITA:
@@ -2195,8 +2214,13 @@ class AdjustableBedCoordinator(
                 return
             # An active sequential operation may release the receiver before
             # this STOP acquires the writer. Its acknowledged release owns STOP.
-            if (requires_ack or (current_link_only and not distinct_stop)) and any(
-                c.cleanup_stop_matches(generation, stop_session) for c in context.preempted_contexts
+            if (
+                (requires_ack or (current_link_only and not distinct_stop))
+                and not self.position_may_run
+                and any(
+                    c.cleanup_stop_matches(generation, stop_session)
+                    for c in context.preempted_contexts
+                )
             ):
                 return
             if requires_ack and self._unconfirmed_stop_link is not None:
@@ -3076,11 +3100,14 @@ class AdjustableBedCoordinator(
         generation = self.connection_generation
         traits = bed_traits(self._bed_type, self._protocol_variant)
         cancellation_only = traits.cancellation_only_stop
-        require_current_link = require_current_link or traits.session_bound_stop
+        opens_link = not require_current_link and self.stop_opens_link
+        require_current_link = require_current_link or (
+            traits.session_bound_stop and not opens_link
+        )
         stop_session = getattr(controller, "stop_session_token", None) if require_current_link else None
 
         async def stop_current_link(context: CommandContext) -> None:
-            if require_current_link and any(
+            if require_current_link and not self.position_may_run and any(
                 owner.cleanup_stop_matches(generation, stop_session)
                 and (owner.cleanup_covers_motor is None or owner.cleanup_covers_motor(resource))
                 for owner in context.preempted_contexts

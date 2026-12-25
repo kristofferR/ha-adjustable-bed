@@ -294,8 +294,8 @@ class Request:
             if op == "light_off":
                 code = p.LIGHT_OFF
             else:
-                assert self.value is not None
-                code = 0x8B if controller.profile.key == "mlily" and controller.product is not None and controller.product.label == "D9RM" and self.value == 0 else controller.catalog.timer_codes.get(controller.product_key, p.MASSAGE_TIMER)[self.value]
+                assert self.value is not None and controller.product is not None
+                code = p.massage_timer_code(controller.product.label, self.value)
             return (
                 codec.function(code, 0 if controller.catalog.reply_gated_menus else controller._side(), single=controller._current_link().legacy),
             )

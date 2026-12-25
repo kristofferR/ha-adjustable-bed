@@ -213,11 +213,18 @@ class RizeAviadaController(Okin5ASessionController):
         except BedNotConnectedError:
             return None
 
-        async def stop() -> None:
+        async def send(action: Action) -> None:
             self._live(link, release=True)
-            await self._write_frame(link, PROFILE.frame("stop"), asyncio.Event(), release=True)
+            await self._write_frame(link, PROFILE.frame(action), asyncio.Event(), release=True)
 
-        return stop
+        # STOP only lets a key go, so a motor key ends a position first.
+        return lambda: self._press_then_stop(lambda: send("head_up"), lambda: send("stop"))
+
+    async def stop_all(self) -> None:
+        if (stop := self.capture_stop()) is not None and not CONTROLLER_GESTURE_RELEASE.get():
+            await stop()
+        else:
+            await self._send_stop()
 
     async def _send_stop(self) -> None:
         if not CONTROLLER_GESTURE_RELEASE.get():

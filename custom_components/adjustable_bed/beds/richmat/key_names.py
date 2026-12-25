@@ -81,6 +81,8 @@ _SAME: Final = frozenset({
     ("press and release", "release mode"), ("press and hold", "hold mode"),
     ("relieving stress", "soothing"), ("stress relief", "soothing"),
     ("massage 30 minute timer", "massage timer 30 minutes"),
+    # RMControl's second off key on ONRM and R2RM.
+    ("massage mode all off 2", "massage off"),
     ("head down", "head down, one touch"), ("foot down", "foot down, one touch"),
 })
 _GESTURE: Final = re.compile(r" \((?:hold|short press)\)$")

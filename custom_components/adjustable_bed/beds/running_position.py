@@ -1,0 +1,178 @@
+"""Stop a position the bed finishes by itself.
+
+Some boxes run a preset on after its release and ignore the ordinary STOP meanwhile.
+Their apps end it with an interrupt command, or an owner ends it with a motor key.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+from collections.abc import Awaitable, Callable, Generator
+from typing import TYPE_CHECKING, Any, ClassVar
+
+from ..command_scheduler import PAIRED_CLEANUP_STOP
+from .base import CONTROLLER_GESTURE_RELEASE, MOVEMENT_RELEASE, BedController
+from .cancellation import settled
+
+if TYPE_CHECKING:
+    from bleak import BleakClient
+
+type _Send = Callable[[], Awaitable[object]]
+
+class RunningPosition(BedController):
+    """Remembers that a position may still run, and stops it.
+
+    The time lives on the coordinator: a position outlives its connection, and the
+    controller does not. A motor key supersedes the position. A Stop does not clear
+    it, because these beds confirm no key and the one it sends can get lost.
+    """
+
+    # Longer than any preset's full travel on the tested Sealy Element (~30 s).
+    position_window_s: ClassVar[float] = 45.0
+    # The apps' own refresh interval. Without it an Okin box missed a key (#368).
+    tap_hold_s: ClassVar[float] = 0.1
+    # Frames that start a position, or move a motor. A controller that does not send
+    # through the shared writer reports them to the two methods below.
+    position_frames: frozenset[bytes] = frozenset()
+    motor_frames: frozenset[bytes] = frozenset()
+    # Shorter frames hold nothing down: they wake the box or ask for its state.
+    shortest_key: int = 5
+    # A key is going out that neither starts nor supersedes a position.
+    _position_untouched: bool = False
+    # The link whose last key was the app's interrupt.
+    _interrupted_client: BleakClient | None = None
+
+    @property
+    def _interrupted(self) -> bool:
+        """Whether the interrupt was the last key on this link, so no key is down.
+
+        An ordinary STOP must not follow it by itself. If the STOP before the interrupt
+        got lost, that one would start the position it was meant to end.
+        """
+        return self._interrupted_client is not None and self._interrupted_client is self.client
+
+    def _frame_submitted(self, frame: bytes) -> None:
+        """A recall counts from here: a failed write may still have reached the bed."""
+        if len(frame) >= self.shortest_key:
+            self._interrupted_client = None
+        if frame in self.position_frames:
+            self._position_started()
+
+    def _frame_written(self, frame: bytes) -> None:
+        if frame in self.motor_frames:
+            self._position_ended()
+
+    def _position_started(self) -> None:
+        if not self._position_untouched:
+            self._coordinator.position_started_at = asyncio.get_running_loop().time()
+
+    def _position_ended(self) -> None:
+        if not self._position_untouched:
+            self._coordinator.position_started_at = None
+
+    @contextlib.contextmanager
+    def _no_recall(self) -> Generator[None]:
+        """Leave the time alone for a key that neither starts nor supersedes a position."""
+        self._position_untouched = True
+        try:
+            yield
+        finally:
+            self._position_untouched = False
+
+    def _position_saved(self, cancel: asyncio.Event) -> None:
+        """A recall key held until the bed saves with it moves nothing. Cut short, it recalls."""
+        if not cancel.is_set():
+            self._position_ended()
+
+    @property
+    def _position_may_run(self) -> bool:
+        """Whether this Stop has a position to end. Letting go of a key never does."""
+        started = self._coordinator.position_started_at
+        return (
+            started is not None
+            and asyncio.get_running_loop().time() - started < self.position_window_s
+            and not only_releases()
+        )
+
+    @property
+    def reconnect_for_explicit_stop(self) -> bool:
+        """A position runs on when a pair closes this side's link."""
+        return self._position_may_run
+
+    async def _write_gatt_with_retry(
+        self, char_uuid: str, command: bytes, *args: Any, **kwargs: Any
+    ) -> None:
+        # A caller's own transport write can still refuse the frame, so that caller reports it.
+        if kwargs.get("write_operation") is None:
+            kwargs["on_submit"] = _both(kwargs.get("on_submit"), self._frame_submitted, command)
+        kwargs["on_write"] = _both(kwargs.get("on_write"), self._frame_written, command)
+        await super()._write_gatt_with_retry(char_uuid, command, *args, **kwargs)
+
+    async def _press_then_stop(self, tap: _Send, stop: _Send) -> None:
+        """While a position may run, end it with a key press, which ``stop`` then releases.
+
+        The key also replaces a position still waiting for its release.
+        """
+        if not self._position_may_run:
+            await stop()
+            return
+
+        async def press() -> None:
+            with self._no_recall():
+                await tap()
+                await asyncio.sleep(self.tap_hold_s)
+
+        await settled(_send_both(press, stop))
+
+    async def _stop_then_interrupt(self, stop: _Send, interrupt: _Send | None) -> None:
+        """Send the app's interrupt command last. None if it could move a bed standing still.
+
+        On these boxes the ordinary STOP is also what sets a recalled position moving
+        (#372). If a recall never got its release, this STOP starts it, so the
+        interrupt has to follow.
+        """
+        if only_releases():
+            await stop()
+            return
+        self._interrupted_client = None  # A pressed Stop always sends its STOP.
+        if interrupt is None:
+            await stop()
+            return
+
+        async def last() -> None:
+            await interrupt()
+            self._interrupted_client = self.client
+
+        await settled(_send_both(stop, last))
+
+
+def only_releases() -> bool:
+    """Whether nobody pressed this STOP: it lets a key go, or cleans up after a movement."""
+    return (
+        CONTROLLER_GESTURE_RELEASE.get()
+        or MOVEMENT_RELEASE.get()
+        or PAIRED_CLEANUP_STOP.get() is not None
+    )
+
+
+async def _send_both(first: _Send, second: _Send) -> None:
+    """Try the second even when the first fails, whatever the reason. Report the first failure."""
+    try:
+        await first()
+    except Exception:
+        with contextlib.suppress(Exception):
+            await second()
+        raise
+    await second()
+
+
+def _both(
+    first: Callable[[], None] | None, note: Callable[[bytes], None], frame: bytes
+) -> Callable[[], None]:
+    def call() -> None:
+        if first is not None:
+            first()  # It can still refuse the frame.
+        note(frame)
+
+    return call

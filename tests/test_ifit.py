@@ -92,7 +92,9 @@ def client():
 
 
 async def connected():
-    coordinator = MagicMock(client=client(), cancel_command=asyncio.Event(), motor_pulse_count=2)
+    coordinator = MagicMock(
+        client=client(), cancel_command=asyncio.Event(), motor_pulse_count=2, position_started_at=None
+    )
     controller = IfitController(coordinator)
     coordinator.controller = controller
     await controller.async_discover_capabilities()
@@ -650,7 +652,10 @@ async def test_sequential_pair_explicit_stop_reconnects_after_completed_max(hass
         assert not connects
         assert written(sides["left"][2]) == []
         await pair.async_stop_command(side="left")
-    assert written(sides["left"][2]) == [IFIT.wake[0]] + [IFIT.frame("stop")] * 3
+    # The head may still travel, so Stop taps a motor key before the app's STOP.
+    assert written(sides["left"][2]) == [
+        IFIT.wake[0], IFIT.frame("head_up"), *[IFIT.frame("stop")] * 3
+    ]
     assert written(sides["right"][2]) == []
 
 
@@ -883,7 +888,9 @@ async def test_diagnostic_notification_cleanup_preserves_control_and_stop(hass):
         button.hass = hass
         await button.async_press()
         await coord.async_stop_command()
-    assert written(c) == [IFIT.frame("head_up_max")] * 3 + [IFIT.frame("stop")] * 3
+    assert written(c) == [
+        *[IFIT.frame("head_up_max")] * 3, IFIT.frame("head_up"), *[IFIT.frame("stop")] * 3
+    ]
     assert not c.start_notify.called and not c.stop_notify.called
     # Physical disconnect still retires the session, independently of cleanup.
     ctrl.on_disconnect()

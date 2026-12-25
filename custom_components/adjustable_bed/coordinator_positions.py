@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, cast
 from homeassistant.core import callback
 
 from .bed_traits import bed_type_has_position_feedback
+from .beds.base import end_movement
 from .command_scheduler import CommandKind, current_command_context
 from .const import POSITION_FEEDBACK_TIMEOUT
 from .errors import BedNotConnectedError, bluetooth_errors_translated
@@ -922,7 +923,7 @@ class CoordinatorPositionsMixin:
                 cancel_event=cancel_event,
                 read_position=read_position,
                 issue_step=issue_seek_step,
-                stop=lambda: move_stop_fn(controller),
+                stop=lambda: end_movement(lambda: move_stop_fn(controller)),
                 previous_motion=self._last_seek_motion.get(result_key),
             )
             try:

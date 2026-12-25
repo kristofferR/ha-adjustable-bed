@@ -1512,16 +1512,6 @@
   "card_role": "up",
   "card_motor": "comfy_head"
  },
- "button:comfy_waist_down": {
-  "card_section": "motors",
-  "card_role": "down",
-  "card_motor": "comfy_waist"
- },
- "button:comfy_waist_up": {
-  "card_section": "motors",
-  "card_role": "up",
-  "card_motor": "comfy_waist"
- },
  "button:comfy_zero": {
   "card_section": "presets"
  },
@@ -2906,6 +2896,16 @@
   "card_role": "down",
   "card_motor": "lumbar"
  },
+ "button:lumbar_height_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "lumbar_height"
+ },
+ "button:lumbar_height_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "lumbar_height"
+ },
  "button:lumbar_in_out_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2974,19 +2974,19 @@
   "card_section": "massage"
  },
  "button:massage_circulation_full_body": {
-  "card_section": "massage"
+  "card_section": "presets"
  },
  "button:massage_circulation_head": {
-  "card_section": "massage"
+  "card_section": "presets"
  },
  "button:massage_circulation_hip": {
-  "card_section": "massage"
+  "card_section": "presets"
  },
  "button:massage_circulation_leg": {
-  "card_section": "massage"
+  "card_section": "presets"
  },
  "button:massage_circulation_lumbar": {
-  "card_section": "massage"
+  "card_section": "presets"
  },
  "button:massage_foot_down": {
   "card_section": "massage"
@@ -5261,16 +5261,6 @@
  "button:sync_positions": {
   "card_section": "utility"
  },
- "button:t_flat_down": {
-  "card_section": "motors",
-  "card_role": "down",
-  "card_motor": "t_flat"
- },
- "button:t_flat_up": {
-  "card_section": "motors",
-  "card_role": "up",
-  "card_motor": "t_flat"
- },
  "button:teralife_a_timer": {
   "card_section": "massage"
  },
@@ -5805,10 +5795,6 @@
   "card_section": "motors",
   "card_motor": "comfy_head"
  },
- "cover:comfy_waist": {
-  "card_section": "motors",
-  "card_motor": "comfy_waist"
- },
  "cover:cosyworld_lift": {
   "card_section": "motors",
   "card_motor": "cosyworld_lift"
@@ -6124,6 +6110,10 @@
  "cover:lumbar": {
   "card_section": "motors",
   "card_motor": "lumbar"
+ },
+ "cover:lumbar_height": {
+  "card_section": "motors",
+  "card_motor": "lumbar_height"
  },
  "cover:lumbar_in_out": {
   "card_section": "motors",
@@ -7528,6 +7518,10 @@
  "number:personal_comfort_right_firmness": {
   "card_section": "firmness"
  },
+ "number:pillow_position": {
+  "card_section": "motors",
+  "card_motor": "pillow"
+ },
  "number:power_bob_motion_sensor_timer": {
   "card_section": "lighting"
  },
@@ -7551,7 +7545,7 @@
  },
  "number:reverie_body_tilt": {
   "card_section": "motors",
-  "card_motor": "lumbar"
+  "card_motor": "tilt"
  },
  "number:reverie_remote_back_target": {
   "card_section": "utility"

@@ -97,6 +97,7 @@ FRAMES: Final = MappingProxyType(
 MOTORS: Final = tuple(
     f"{a}_{d}" for a in ("head", "foot", "back", "lumbar") for d in ("up", "down")
 )
+POSITIONS: Final = ("flat", "zero_g", "anti_snore", "lounge", "memory_1", "memory_2")
 SPEECH_ACTIONS: Final = (
     *MOTORS,
     "speech_stop",

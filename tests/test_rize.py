@@ -120,6 +120,8 @@ async def test_every_reachable_command_through_control(row):
         if suffix.endswith(("_UP", "_DOWN", "_STOP")) and suffix not in ("ALL_MOTOR_STOP", "MASSAGE_STOP"):
             axis_name, direction = suffix.rsplit("_", 1)
             axis = CORE_ACTIONS[axis_name]
+            if axis_name == "BACK":
+                axis = "head"  # Product 132 draws the BACK keys on the pillow end.
             if direction == "STOP":
                 await c._stop(axis)
             else:
@@ -165,6 +167,16 @@ async def test_every_reachable_command_through_control(row):
                 pytest.fail(action)
     assert packets(client)[0].hex() == expected["expected_bytes"]
     assert client.write_gatt_char.call_args.kwargs["response"] is True
+
+
+@pytest.mark.parametrize("product", (131, 132, 133, 134))
+async def test_back_and_head_send_the_keys_the_app_draws_for_them(product):
+    c, _, client = make_controller(product, split=False)
+    await c.move_back_up()
+    await c.move_back_down()
+    await c.move_head_up()
+    await c.move_head_down()
+    assert [p[11] for p in packets(client)] == [1, 3, 2, 3, 122, 124, 123, 124]
 
 
 @pytest.mark.parametrize("split,side,opcodes", [(False,"both",(122,123,124)), (True,"left",(1,2,3)), (True,"right",(10,11,12)), (True,"both",(19,20,21))])

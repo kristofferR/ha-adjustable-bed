@@ -567,7 +567,7 @@ async def test_entry_setup_registered_service_and_two_peer_clear_route(
     assert controller._state == {
         "back_position": 20,
         "legs_position": 30,
-        "reverie_pairlink_head2_position": 40,
+        "lumbar_position": 60,
         "massage_head_intensity": 3,
         "massage_foot_intensity": 5,
         "reverie_massage_mode": 2,

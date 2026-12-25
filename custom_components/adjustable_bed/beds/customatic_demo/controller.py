@@ -24,12 +24,7 @@ from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import customatic_demo as app
 from ...profiles.okin_nframe import OkinNFrameProfile
-from ..base import (
-    CONTROLLER_GESTURE_RELEASE,
-    BedController,
-    ProfileExecution,
-    require_controller,
-)
+from ..base import ProfileExecution, require_controller
 from ..cancellation import settled
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -39,6 +34,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -55,10 +51,6 @@ _WRITE_TIMEOUT_S: Final = 5.0  # HA transport bound for each GATT attempt.
 
 def _frames(controls: tuple[str, ...]) -> frozenset[bytes]:
     return frozenset(codec.frame(app.PROFILE.keys[key], app.PROFILE.width) for key in controls)
-
-
-_AUTO_FRAMES: Final = _frames(app.AUTO_CONTROLS)
-_MOTOR_FRAMES: Final = _frames(app.MOTOR_CONTROLS)
 
 
 class _DemoPhaseAborted(Exception):
@@ -85,10 +77,13 @@ def _role(client: BleakClient, service_uuid: str, uuid: str) -> BleakGATTCharact
     return matches[0] if len(matches) == 1 else None
 
 
-class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedController):
+class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], RunningPosition):
     """The Independence app's fixed controls over the 96-bit CST frame."""
 
     profile = app.PROFILE
+    position_window_s = app.DEMO_PHASE_S
+    position_frames = _frames(app.AUTO_CONTROLS)
+    motor_frames = _frames(app.MOTOR_CONTROLS)
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
@@ -118,11 +113,7 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
     @property
     def reconnect_for_explicit_stop(self) -> bool:
         """Flat and sitting up can outlive their link. A running demo ends its own."""
-        return (
-            self._auto_may_run
-            and self._demo_cancel is None
-            and not CONTROLLER_GESTURE_RELEASE.get()
-        )
+        return self._demo_cancel is None and super().reconnect_for_explicit_stop
 
     def on_gesture_release(self) -> bool | None:
         """Letting go of a button is no STOP: neutral only, so Flat runs on as in the app."""
@@ -283,25 +274,9 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
                     expected_client=link.client,
                     before_write=require_session,
                     track_command_write=track,
-                    on_submit=self._auto_started if command in _AUTO_FRAMES else None,
-                    on_write=self._auto_ended if command in _MOTOR_FRAMES else None,
                 )
         except _DemoPhaseAborted:
             return
-
-    def _auto_started(self) -> None:
-        self._coordinator.customatic_demo_auto_started_at = asyncio.get_running_loop().time()
-
-    def _auto_ended(self) -> None:
-        self._coordinator.customatic_demo_auto_started_at = None
-
-    @property
-    def _auto_may_run(self) -> bool:
-        started = self._coordinator.customatic_demo_auto_started_at
-        return (
-            started is not None
-            and asyncio.get_running_loop().time() - started < app.DEMO_PHASE_S
-        )
 
     async def _stop_movement(self, link: _Link) -> None:
         """End every movement, including an automatic one its release leaves running.
@@ -309,7 +284,7 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
         The bed goes flat or sits up by itself after a short press and the
         neutral pair. The app's STOP taps Head up to end that.
         """
-        if not self._auto_may_run:
+        if not self._position_may_run:
             await self._release(link)
             return
         tap = codec.frame(self.profile.keys["back_up"], self.profile.width)
@@ -330,7 +305,7 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
             await asyncio.sleep(max(0, first_at + hold.release_ms / 1000 - loop.time()))
             await self._write(link, stop, cancel, track=False)
         context = current_command_context()
-        if context is not None and not self._auto_may_run:
+        if context is not None and not self._position_may_run:
             context.cleanup_stop_sent = True
             self._released_intent_id = context.intent_id
 

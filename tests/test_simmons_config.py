@@ -44,7 +44,7 @@ async def test_factory_resolves_protocol_and_layout_offline(variant, name, proto
     )
     assert controller.protocol_diagnostics["simmons_protocol"] == protocol
     assert controller.protocol_diagnostics["simmons_layout"] == ("inclined" if inclined else "regular")
-    assert {spec.key for spec in controller.motor_control_specs} == {"back", "legs"}
+    assert {spec.key for spec in controller.motor_control_specs} == {"back", "legs", *(("bed_tilt",) if inclined else ())}
     assert {spec.key for spec in controller.controller_state_sensor_specs} == {
         "simmons_alarm_1",
         "simmons_alarm_2",

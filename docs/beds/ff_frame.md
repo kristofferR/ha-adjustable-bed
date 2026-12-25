@@ -62,7 +62,7 @@ so the name does not tell which app's controls your bed needs.
 | Position Feedback | ❌ | ❌ | ❌ | ⚠️ Raw positions A–D (units unknown) | ❌ |
 | Presets | ✅ Flat, Zero-G, Anti-Snore, TV on every identified route (none on beds whose route is unknown); relaxing bedtime on MotionFlex | ✅ Flat, Favourite, Anti-Snore, TV, Zero-G | ✅ Flat, TV, Zero Gravity, Anti Snore where your layout has them | ✅ The app's named presets, recall and save | ❌ |
 | Memory Presets | ✅ 2 numbered slots | ✅ 1 Favourite slot, saves for four stored presets | ✅ Five recalls and saves, plus clear buttons | ✅ As named in the app | ❌ |
-| Massage | ⚠️ HomeKobo routes only (zones, wave, K1 and K2 circulation, timers) | ✅ Back and leg levels 0–3, four modes, timers, steps, Off | ✅ Circulation (types 1–5), head/foot, wave, timers | ✅ Bed massage; TL-A air programs and pressure | ❌ |
+| Massage | ⚠️ HomeKobo routes only (zones, wave, timers) | ✅ Back and leg levels 0–3, four modes, timers, steps, Off | ✅ Head/foot, wave, timers | ✅ Bed massage; TL-A air programs and pressure | ❌ |
 | Lights | ⚠️ MotionFlex levels 0–10 and timers; timers only on HomeKobo and Sweet Night routes | ✅ Levels 0–10, timed lighting, Off | ⚠️ Light-duration buttons only | ✅ | ❌ |
 | Audio, clock and alarm | ⚠️ MotionFlex | ⚠️ Alarm only | ❌ | ✅ | ❌ |
 | Sleep, thermal and hub controls | ❌ | ❌ | ❌ | ✅ Sleep angles, calibration, timers, reports; TL-W thermal; TL-Q modules | ❌ |
@@ -746,7 +746,11 @@ lists the layouts that expose it.
   need a saved indicator; slots 3 to 5 recall the stored or the built-in TV,
   Zero Gravity and Anti Snore by the indicator. Types 6 and 8 replace slot 5
   with the special Flat Bed and have no slot-5 clear.
-- Circulation buttons on types 1-5 (type 3 has its own whole-body frame).
+- Movement loops on types 1-5 (type 3 has its own whole-bed frame): the bed raises
+  and lowers one section, or all of it, until Stop. The app calls them circulation
+  or cycle. They are on its motor page, behind a switch that turns the section
+  tiles from hold-to-move into tap-to-loop. An earlier release showed them as
+  massage.
 - Massage steps and wave on every layout. The **Massage timer** select sends
   the layout's timers, and its Off sends the cancel frame; choosing the running
   timer again keeps it. Step counters clamp at 0-3 (wave 0-4) but every tap
@@ -778,13 +782,13 @@ lists the layouts that expose it.
 | C016 | back and leg down | `FF FF FF FF 05 00 00 00 2C D6 DD` | 1 |
 | C017 | Release / quick-background or light-background tap | `FF FF FF FF 05 00 00 00 00 D7 00` | 1, 2, 3, 4, 5, 6, 7, 8, 9 |
 | C018 | Movement or massage background tap (physical meaning unverified) | `FF FF FF FF 05 00 00 00 00 D8 14` | 1, 2, 3, 4, 5, 6, 7, 8, 9 |
-| C019 | whole body circulation | `FF FF FF FF 05 00 05 00 E4 C7 4A` | 1, 2, 4, 5 |
-| C020 | whole body circulation default | `FF FF FF FF 05 00 00 00 E7 97 4A` | 3 |
-| C021 | back and leg circulation | `FF FF FF FF 05 00 05 00 E8 C7 4F` | 1 |
-| C022 | head circulation | `FF FF FF FF 05 00 05 00 E3 86 88` | 2, 3, 4, 5 |
-| C023 | waist circulation | `FF FF FF FF 05 00 05 00 E6 46 8B` | 1, 2, 3 |
-| C024 | hip circulation | `FF FF FF FF 05 00 05 00 E6 46 8B` | 4, 5 |
-| C025 | leg circulation | `FF FF FF FF 05 00 05 00 E5 06 8A` | 1, 2, 3, 4, 5 |
+| C019 | whole bed movement loop | `FF FF FF FF 05 00 05 00 E4 C7 4A` | 1, 2, 4, 5 |
+| C020 | whole bed movement loop, type 3 | `FF FF FF FF 05 00 00 00 E7 97 4A` | 3 |
+| C021 | back and leg movement loop | `FF FF FF FF 05 00 05 00 E8 C7 4F` | 1 |
+| C022 | head movement loop | `FF FF FF FF 05 00 05 00 E3 86 88` | 2, 3, 4, 5 |
+| C023 | waist movement loop | `FF FF FF FF 05 00 05 00 E6 46 8B` | 1, 2, 3 |
+| C024 | hip movement loop | `FF FF FF FF 05 00 05 00 E6 46 8B` | 4, 5 |
+| C025 | leg movement loop | `FF FF FF FF 05 00 05 00 E5 06 8A` | 1, 2, 3, 4, 5 |
 | C026 | Flat Bed / recovery | `FF FF FF FF 05 00 00 00 08 D6 C6` | 1, 2, 3, 4, 5, 7, 9 |
 | C027 | Lumbar shortcut | `FF FF FF FF 05 00 00 00 2E 57 1C` | 6, 8 |
 | C028 | Music shortcut | `FF FF FF FF 05 00 00 00 28 D7 1E` | 4, 5 |
@@ -851,7 +855,7 @@ See [Timing](#timing). Memory queries go in slot order 3, 4, 1, 2, 5
 - Successful local writes and notifications both feed the app's ordered
   memory-indicator rules, as the app's write callbacks do. `bedsense_state_source`
   names the last source; failed writes do not.
-- Memory indicators (disabled by default), step counters, circulation and the
+- Memory indicators (disabled by default), step counters, the running loop and the
   selected durations are entities. They are app indicators, not measured
   positions. The app's display bars repeat the step counters and stay in
   diagnostics only.
@@ -914,7 +918,7 @@ profile because it can queue or retry writes after command admission ends.
   recall a saved position. QMS-IQ and QMS-LQ have Music position and Leg Relax
   shortcuts.
 - Head and foot massage levels, massage frequency, the massage timer, and
-  light duration use the app's step and timer actions. Circulation is available
+  light duration use the app's step and timer actions. Movement loops are available
   on the QMS layouts. Clear buttons in the card ask for confirmation.
 
 <!-- generated:ff-frame-qms-trimix -->
@@ -1008,7 +1012,7 @@ bound to the original link.
 
 #### Notifications
 
-The app's memory flags and circulation indicators use the same parser for
+The app's memory flags and loop indicators use the same parser for
 reads, notifications and successful local submissions. The state source is
 recorded as `read`, `notification`, `local_write` or `restored_app_state`.
 These are app indicators. Physical positions, measured massage intensity
@@ -1258,7 +1262,7 @@ layout lacks is refused before anything is sent.
 | `kuaijie_k2mfragment_music`, `kuaijie_k2mfragment_audio_off`, `kuaijie_k2mfragment_audio_stop` | Sleep and music, stop audio, stop an audio preview (beds with audio) |
 | `kuaijie_k2mfragment_stop`, `kuaijie_k2mfragment_sync`, `kuaijie_k2mfragment_status` | Stop, Sync and refresh the preset state |
 | `weitiao_w2fragment_back_up`, `weitiao_w2fragment_back_down`, `weitiao_w2fragment_head_up`, `weitiao_w2fragment_head_down`, `weitiao_w2fragment_lumbar_up`, `weitiao_w2fragment_lumbar_down`, `weitiao_w2fragment_legs_up`, `weitiao_w2fragment_legs_down` | Move one part for `duration` seconds |
-| `weitiao_w2fragment_air_fullgxunhuan`, `weitiao_w2fragment_upperxunhuan`, `weitiao_w2fragment_lumbarxunhuan`, `weitiao_w2fragment_legsxunhuan` | The app's Full, Head, Lumbar and Leg cycle buttons |
+| `weitiao_w2fragment_air_fullgxunhuan`, `weitiao_w2fragment_upperxunhuan`, `weitiao_w2fragment_lumbarxunhuan`, `weitiao_w2fragment_legsxunhuan` | The app's Full, Head, Lumbar and Leg cycle buttons: that section goes up and down until Stop |
 | `weitiao_w2fragment_stop`, `weitiao_w2fragment_sync` | Stop and Sync on the movement screen |
 | `massage_fragment_massage_upper_increase`, `massage_fragment_massage_upper_decrease`, `massage_fragment_massage_lower_increase`, `massage_fragment_massage_lower_decrease`, `massage_fragment_massage_wave_increase`, `massage_fragment_massage_wave_decrease` | Back and leg massage strength and massage wave |
 | `massage_fragment_10time`, `massage_fragment_20time`, `massage_fragment_30time` | Start a 10, 20 or 30 minute massage timer; the name of the timer that is already running cancels it |

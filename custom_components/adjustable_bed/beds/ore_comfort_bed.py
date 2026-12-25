@@ -73,6 +73,10 @@ class OreComfortBedApp:
     name: str
     package: str
     version: str
+    # The app shows the 4-motor screen's Waist keys sliding the lumbar support
+    # along the back and its Lumbar keys pushing the support in and out. The
+    # apps without this draw Waist as the pillow end or as the support.
+    waist_slides_lumbar: bool = True
 
 
 # Sibling apps of this code base register their own entry here.
@@ -80,19 +84,21 @@ ORE_COMFORT_BED_APPS: Final[dict[str, OreComfortBedApp]] = {
     KEESON_VARIANT_COMFORTFURNITURE: OreComfortBedApp("ComfortFurniture", "com.ore.comfortfurniture", "2.3 (10)"),
     KEESON_VARIANT_LEVA_SLEEP: OreComfortBedApp("Leva Sleep", "com.ore.LevaSleep", "1.0.2 (3)"),
     KEESON_VARIANT_ORE_ULTRAMATIC: OreComfortBedApp(
-        "ORE Ultramatic", "com.ore.ultramatic", "1.0.5 (9)"
+        "ORE Ultramatic", "com.ore.ultramatic", "1.0.5 (9)", waist_slides_lumbar=False
     ),
     KEESON_VARIANT_OKIN_COMFORT_BED: OreComfortBedApp(
         "OKIN Comfort Bed", "com.ore.okincomfortbed", "1.1.6 (8)"
     ),
     KEESON_VARIANT_AVANTI_BASES: OreComfortBedApp(
-        "Avanti Bases", "com.ore.AvantiBases", "1.0.5 (7)"
+        "Avanti Bases", "com.ore.AvantiBases", "1.0.5 (7)", waist_slides_lumbar=False
     ),
     KEESON_VARIANT_AMERICANSTAR: OreComfortBedApp(
         "AMERICANSTAR", "com.ore.americanstar", "1.0 (1)"
     ),
     KEESON_VARIANT_MAXCOIL_UNA: OreComfortBedApp("MaxCoil Una", "com.ore.maxcoil", "1.1.0 (5)"),
-    KEESON_VARIANT_DYNASTY_BASES: OreComfortBedApp("Dynasty Bases", "com.ore.Dynasty", "1.0.2 (3)"),
+    KEESON_VARIANT_DYNASTY_BASES: OreComfortBedApp(
+        "Dynasty Bases", "com.ore.Dynasty", "1.0.2 (3)", waist_slides_lumbar=False
+    ),
     KEESON_VARIANT_BEDSENSE_BASES: OreComfortBedApp(
         "Bedsense Bases", "com.ore.sfmc2bedsence", "1.1 (3)"
     ),
@@ -148,6 +154,8 @@ LAYOUTS: Final[dict[int, tuple[_Axis, ...]]] = {
         ("lumbar", "lumbar", LUMBAR_UP, LUMBAR_DOWN),
     ),
 }
+# What the 4-motor keys move in the apps that draw it.
+_LUMBAR_SUPPORT_NAMES: Final = {"waist": "lumbar_height", "lumbar": "lumbar_in_out"}
 _LAYOUT_NAMES: Final = {2: "bedding2 (2M)", 3: "bedding3 (3M)", 4: "bedding4 (4M)"}
 
 
@@ -283,11 +291,12 @@ class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
     # ------------------------------------------------------------- motors
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        names = _LUMBAR_SUPPORT_NAMES if self._app.waist_slides_lumbar else {}
         # One global key and a global zero release: any STOP ends every motion.
         return tuple(
             MotorControlSpec(
                 key=key,
-                translation_key=translation_key,
+                translation_key=names.get(key, translation_key),
                 open_fn=_axis_command(key, True),
                 close_fn=_axis_command(key, False),
                 stop_fn=lambda ctrl: ctrl.stop_all(),

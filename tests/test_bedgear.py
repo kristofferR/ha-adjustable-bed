@@ -367,6 +367,14 @@ async def test_m_wrapping_and_suppressed_query_through_real_service(runtime, clo
     assert writes(co)[3:] == [b"$#$KR\r"] * 2 + [b"$#$bR\r"] * 5
 
 
+async def test_remote_e_has_the_flat_button_its_app_draws_as_a_constant(runtime, clock):
+    _, co = runtime
+    bed = await install(co, name("E1"))
+    assert bed.supports_preset_flat
+    await co.async_execute_controller_command(lambda c: c.preset_flat())
+    assert set(writes(co)) == {b"$O"}
+
+
 async def test_short_up_fallback_and_zero_q_asymmetry(runtime, clock):
     hass, co = runtime
     from custom_components.adjustable_bed.button import ControllerActionButton
@@ -806,3 +814,14 @@ def test_bedgear_utf16_discovery_without_an_existing_match():
     excluded = detect_bed_type_detailed(_make_service_info(name="HHCmouse01D00X"))
     assert excluded.bed_type is None and any(s.startswith("excluded:") for s in excluded.signals)
     assert "name:bedgear_app_candidate" not in excluded.signals
+
+
+@pytest.mark.parametrize(
+    ("pair", "zones"),
+    [("11", ["head"]), ("12", ["head", "foot"]), ("13", ["neck", "head", "foot"]),
+     ("14", ["neck", "head", "foot"]), ("19", ["neck", "head", "foot"])],
+)
+def test_remote_1_has_a_neck_unless_its_name_takes_it_away(pair: str, zones: list[str]) -> None:
+    profile = BedgearProfile(name(pair))
+    assert profile.panel == "PanelOne"
+    assert [axis for axis, _up, _down in profile.axes] == zones

@@ -217,6 +217,13 @@ class LinearGatt(Motion):
             for axis in range(3):
                 self.report(axis, notify)
             return b""
+        elif op == 0xD0 and action == "write" and len(data) == 10 and not any((data[0], *data[4:])):
+            # R650 has no mode bytes for its presets: it gets the three positions.
+            self.stop(now_ms)
+            self.levels = list(data[1:4])
+            for axis in range(3):
+                self.report(axis, notify)
+            return b""
         elif op in {0xA0, 0xA7}:
             if action == "write":
                 if op == 0xA0 and len(data) == 1:
@@ -270,7 +277,7 @@ def build(route: Route) -> Recipe | None:
             },
             loss_after_ms=3,
         )
-    if route.bed_type == "reverie_nightstand" and route.variant in {None, "Other"}:
+    if route.bed_type == "reverie_nightstand" and route.variant in {None, "Other", "7HT", "R650"}:
         return Recipe(
             LinearGatt(),
             startup=("settle_notifications",),

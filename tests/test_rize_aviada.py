@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -728,6 +728,65 @@ async def test_bluez_stop_fences_a_rejected_native_retry(runtime, monkeypatch):
         await coordinator.async_shutdown()
 
 
+async def _recall(coordinator, monkeypatch, refused):
+    """Recall Flat, or lose the route after the recall took the writer."""
+    assert await coordinator.async_connect()
+    try:
+        if refused:
+            monkeypatch.setattr(
+                coordinator.controller, "_require_command_route", Mock(side_effect=BedNotConnectedError)
+            )
+        with pytest.raises(BedNotConnectedError) if refused else nullcontext():
+            await coordinator.async_execute_controller_command(lambda c: c.preset_flat())
+        assert (coordinator.position_started_at is None) is refused
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("lost", [False, True])
+async def test_a_holds_release_is_no_stop_for_a_position_its_key_never_ended(runtime, lost):
+    coordinator, client = runtime
+    writing, settle = asyncio.Event(), asyncio.Event()
+
+    async def write(_char, frame, *, response):
+        if frame == FRAMES["head_up"] and not settle.is_set():
+            writing.set()
+            await settle.wait()
+            if lost:
+                raise BleakError("refused")
+
+    client.write_gatt_char.side_effect = write
+    assert await coordinator.async_connect()
+    try:
+        await coordinator.async_execute_controller_command(lambda c: c.preset_flat())
+        before = len(written(client))
+        hold = asyncio.create_task(coordinator.async_execute_controller_command(
+            lambda c: c.hold_control("head_up", 1000)
+        ))
+        await writing.wait()
+        stop = coordinator.admit_stop_command()
+        settle.set()
+        await asyncio.gather(hold, stop, return_exceptions=True)
+        assert stop.exception() is None
+        tap = [FRAMES["head_up"], FRAMES["stop"]] if lost else []
+        assert written(client)[before:] == [FRAMES["head_up"], FRAMES["stop"], *tap]
+    finally:
+        settle.set()
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize("refused", [False, True])
+async def test_only_a_submitted_recall_counts_as_running(runtime, monkeypatch, native, refused):
+    coordinator, client = runtime
+    if native:
+        client.services.get_characteristic(NUS.write_uuid).obj = ("/org/bluez/hci0/dev/char0002",)
+        reply = AsyncMock(return_value=SimpleNamespace(error_name=None))
+        client._backend = Mock(spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=reply))
+        monkeypatch.setattr("bleak.backends.bluezdbus.utils.assert_gatt_reply", lambda _reply: None)
+    await _recall(coordinator, monkeypatch, refused)
+
+
 async def test_graceful_close_is_bounded_even_when_writer_stalls(runtime):
     coordinator, client = runtime
     assert await coordinator.async_connect()
@@ -999,6 +1058,12 @@ def proxy_runtime(
         return coordinator, wire
 
     return build
+
+
+@pytest.mark.parametrize("refused", [False, True])
+async def test_only_a_submitted_proxy_recall_counts_as_running(proxy_runtime, monkeypatch, refused):
+    coordinator, _wire = proxy_runtime(BED)
+    await _recall(coordinator, monkeypatch, refused)
 
 
 @pytest.mark.parametrize(

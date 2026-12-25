@@ -245,6 +245,9 @@ class BeyondSleepBaseController(_BeyondSleepLink):
         self._live(link)
         self._dialect = dialect
         self.stop_frame = app.BASE_KEYS["stop"].frame(dialect)
+        self.tap_frame = app.BASE_KEYS["head_up"].frame(dialect)
+        self.position_frames = frozenset(app.BASE_KEYS[key].frame(dialect) for key in app.POSITIONS)
+        self.motor_frames = frozenset(app.BASE_KEYS[key].frame(dialect) for key in app.MOTORS)
         self._ready = True
 
     def on_disconnect(self) -> None:

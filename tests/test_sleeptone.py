@@ -209,10 +209,13 @@ async def test_press_and_release_timeline(route):
             writes.clear()
             await controller.hold_control(key, 85)
             assert writes == [(285, stop)]
-        writes.clear()
-        start = clock.now
-        await controller.stop_all()
-        assert writes == [(200, stop)]
+        # A preset may still run: Back up first, as the app does for a spoken "stop".
+        for expected in ([(0, frame["back_up"]), (200, stop)], [(200, stop)]):
+            writes.clear()
+            start = clock.now
+            await controller.stop_all()
+            assert writes == expected
+            await asyncio.sleep(60)
 
 
 @pytest.mark.parametrize("route", VECTORS)
