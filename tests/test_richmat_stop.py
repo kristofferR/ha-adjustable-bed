@@ -356,6 +356,14 @@ async def test_a_remote_chosen_without_an_app_keeps_the_ordinary_keys() -> None:
         assert _codes(await made.sent(stop)) == [0x24, 0x24, 0x6E]
 
 
+@pytest.mark.parametrize("scenario", ["bedtech:bt2000", "bedtech:bt3000fh"])
+async def test_a_motor_key_ends_a_recalled_memory(scenario: str) -> None:
+    async with bed(scenario) as made:
+        await made.sent(lambda c: c.preset_memory(2))
+        await made.sent(lambda c: c.move_head_down())
+        assert not await made.sent(stop)
+
+
 async def test_the_key_for_both_heads_ends_both_positions() -> None:
     async with bed("bedtech:bt3000fh") as made:
         controller = made.controller
