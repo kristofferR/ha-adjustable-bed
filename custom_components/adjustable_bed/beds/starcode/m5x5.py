@@ -46,6 +46,7 @@ from ..entity_specs import (
     build_position_number_spec,
 )
 from ..family_actions import StarcodeGroupMember
+from ..running_position import RunningPosition
 from .dialect import (
     extended_packet,
     long_packet,
@@ -116,6 +117,21 @@ KEYS: Final = {
 }
 
 
+_RECALLS: Final = ("flat", "tv", "zero_g", "anti_snore", "lounge", "memory_1", "memory_2")
+_MOTORS: Final = tuple(
+    f"{part}_{direction}" for part in ("head", "foot", "lumbar", "union") for direction in ("up", "down")
+)
+
+
+def _packet(action: str, dialect: str) -> bytes:
+    legacy, star = KEYS[action]
+    return normal_packet((0x03103000 | star) if dialect == "star" else legacy, dialect)
+
+
+def _packets(actions: tuple[str, ...]) -> frozenset[bytes]:
+    return frozenset(_packet(action, dialect) for action in actions for dialect in ("star", "legacy"))
+
+
 def profile_from_name(name: str) -> str | None:
     """Accept advertised-name casing while preserving the app's factory order."""
     normalized = name.upper()
@@ -171,10 +187,12 @@ _ENABLED_STATE: Final = frozenset(
 )
 
 
-class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
+class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
     """One address and sender; accessory groups keep independent coordinators."""
 
     _write_with_response = False
+    position_frames = _packets(_RECALLS)
+    motor_frames = _packets(_MOTORS)
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, *, profile: str, device_name: str | None = None
@@ -658,7 +676,7 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
         self._generation += 1
         try:
             if self.ready and self.client is self._subscription_client:
-                await self.stop_all()
+                await self._release()
         finally:
             self._ready = False
             self._notify_callback = None
@@ -733,25 +751,41 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
 
     def packet(self, action: str, *, rgb: bool = False) -> bytes:
         dialect = "star" if rgb and self.profile in ("f23", "kneading") else self.dialect
-        legacy, star = KEYS[action]
-        return normal_packet((0x03103000 | star) if dialect == "star" else legacy, dialect)
+        return _packet(action, dialect)
 
     async def _send_stop(self) -> None:
+        if self._interrupted:
+            return
         key = 0x0310300F if self.dialect == "star" else 0
         # It waits for the sender's next tick, which a new command must not cut short.
         await settled(
             self.write_command(normal_packet(key, self.dialect), cancel_event=asyncio.Event())
         )
 
-    async def stop_all(self) -> None:
+    async def _release(self) -> None:
+        """Let go of any key. A running position runs on, as when the app disconnects."""
         from .accessory_group import cancel_group_operations
 
         cancel_group_operations(self._coordinator.hass, self._coordinator.entry.entry_id)
         await self._send_stop()
 
+    async def stop_all(self) -> None:
+        from .accessory_group import releases_group_hold
+
+        if self.dialect != "star" or releases_group_hold():
+            # A legacy box is interrupted by the ordinary Stop key.
+            await self._release()
+            return
+        # On a star box Stop only lets a key go, so a position runs on.
+        await self._stop_then_interrupt(self._release, self.interrupt)
+
     async def interrupt(self) -> None:
-        key = 0x0310301F if self.dialect == "star" else 0
-        await self.write_command(normal_packet(key, self.dialect), cancel_event=asyncio.Event())
+        """Send the app's interruptMotor key, which it sends before lights and massage too."""
+        if self.dialect != "star":
+            await self.write_command(normal_packet(0, self.dialect), cancel_event=asyncio.Event())
+            return
+        await self.write_command(normal_packet(0x0310301F, "star"), cancel_event=asyncio.Event())
+        self._interrupted_client = self.client
 
     async def app_action(self, action: str) -> None:
         if action == "query":
@@ -764,22 +798,14 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
             await self.light_mode()
             return
         if action.startswith("save_") or action == "reset":
-            await self.stop_all()
+            await self._release()
             try:
                 await self.write_command(self.packet(action), repeat_count=55)
             finally:
                 await self._send_stop()
             return
         held = action.endswith(("_up", "_down"))
-        recall = action in (
-            "flat",
-            "tv",
-            "zero_g",
-            "anti_snore",
-            "lounge",
-            "memory_1",
-            "memory_2",
-        )
+        recall = action in _RECALLS
         if (held and not action.startswith("massage_")) or recall:
             from .accessory_group import interrupt_conflicting_group
 
@@ -807,10 +833,11 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
         try:
             await self.write_command(command, repeat_count=count)
         finally:
-            await self.write_command(
-                normal_packet(0x0310300F if actual == "star" else 0, actual),
-                cancel_event=asyncio.Event(),
-            )
+            if not self._interrupted:
+                await self.write_command(
+                    normal_packet(0x0310300F if actual == "star" else 0, actual),
+                    cancel_event=asyncio.Event(),
+                )
 
     async def lights_on(self) -> None:
         await self._light_switch(True)
@@ -829,9 +856,12 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
         await self._rgb(packet, 1 if self.profile in ("f23", "kneading") else 2)
 
     async def lights_cycle(self) -> None:
-        await self._rgb(
-            self.packet("light_cycle", rgb=True), 1 if self.profile in ("f23", "kneading") else 2
-        )
+        # On a legacy box this key has the bytes of Memory 2.
+        with self._no_recall():
+            await self._rgb(
+                self.packet("light_cycle", rgb=True),
+                1 if self.profile in ("f23", "kneading") else 2,
+            )
 
     async def set_brightness(self, value: float) -> None:
         if not math.isfinite(value) or value != int(value) or not 0 <= value <= 6:

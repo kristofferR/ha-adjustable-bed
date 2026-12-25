@@ -39,6 +39,7 @@ async def test_registered_replacement_waits_for_prior_cleanup(
     for member in members:
 
         async def write(command: bytes, *, owner=member, **kwargs: object) -> None:
+            owner.controller._frame_submitted(command)  # As the replaced writer does.
             writes.append((owner.address, command))
 
         member.controller.write_command.side_effect = write
@@ -72,15 +73,16 @@ async def test_registered_replacement_waits_for_prior_cleanup(
                 with pytest.raises(asyncio.CancelledError):
                     await old
         after = writes[start:]
-        # All four old-session releases precede any replacement interrupt/admission.
+        # All four old sessions end, STOP and interrupt, before any replacement admission.
         assert {
-            address for address, frame in after[:4] if frame == bytes.fromhex("5a010310300fa5")
+            address for address, frame in after[:8] if frame == bytes.fromhex("5a010310300fa5")
         } == {member.address for member in members}
         action = {"up": "union_up", "down": "union_down", "flat": "flat"}[replacement]
         for lift in members[1:]:
-            assert (lift.address, action_frame(lift.controller, action)) in after[4:]
+            assert (lift.address, action_frame(lift.controller, action)) in after[8:]
             if replacement != "flat":
-                assert after[-4:].count((lift.address, bytes.fromhex("5a010310300fa5"))) == 1
+                # The main only got the interrupt, so no STOP may follow it there.
+                assert after[-3:].count((lift.address, bytes.fromhex("5a010310300fa5"))) == 1
         assert delays == (2 if replacement == "flat" else 1)
         assert all(not member._command_scheduler.has_pending for member in members)
     finally:
@@ -193,15 +195,22 @@ async def test_waiting_replacements_preserve_cleanup_and_shared_member_ownership
                 with pytest.raises(asyncio.CancelledError):
                     await old
         after = writes[start:]
-        stops = set(after if cancel_waiter in ("stop", "ordinary_stop") else after[:4])
-        assert stops == {(member.address, bytes.fromhex("5a010310300fa5")) for member in members}
+        # Flat runs on by itself, so its cleanup interrupts every bed after the STOP.
+        stop, interrupt = bytes.fromhex("5a010310300fa5"), bytes.fromhex("5a010310301fa5")
+        lift_interrupt = bytes.fromhex("5a010310304fa5")
+        expected = {(member.address, stop) for member in members}
+        expected |= {
+            (member.address, lift_interrupt if member is members[1] else interrupt)
+            for member in members
+        }
+        assert set(after if cancel_waiter in ("stop", "ordinary_stop") else after[:8]) == expected
         if cancel_waiter:
-            assert all(frame == bytes.fromhex("5a010310300fa5") for _, frame in after)
+            assert set(after) == expected
             assert len(after) == (
-                8 if cancel_waiter == "stop" else 5 if cancel_waiter == "ordinary_stop" else 4
+                16 if cancel_waiter == "stop" else 10 if cancel_waiter == "ordinary_stop" else 8
             )
         else:
-            assert (members[1].address, bytes.fromhex("5a0103103045a5")) in after[4:]
+            assert (members[1].address, bytes.fromhex("5a0103103045a5")) in after[8:]
         assert not any(frame == bytes.fromhex("5a0103103046a5") for _, frame in after)
         assert all(not member._command_scheduler.has_pending for member in runtimes)
     finally:
@@ -266,7 +275,7 @@ async def test_stop_during_connection_preflight_admits_no_movement(
             with pytest.raises(asyncio.CancelledError):
                 await running
         assert all(
-            call.args[0] == bytes.fromhex("5a010310300fa5")
+            call.args[0].hex() in ("5a010310300fa5", "5a010310301fa5", "5a010310304fa5")
             for member in members
             for call in member.controller.write_command.await_args_list
         )

@@ -482,7 +482,8 @@ async def test_runtime_controls_and_graceful_close(iflex_runtime, response):
         assert not ctrl.supports_light_toggle_control and not ctrl.supports_light_cycle
         assert not ctrl.supports_massage_off_control and not ctrl.supports_massage_toggle_control
     await coordinator.async_stop_command()
-    expected.append(frames["stop"])
+    # A preset may still run, so Stop taps a motor key before the app's STOP.
+    expected.extend((frames["head_up"], frames["stop"]))
     assert written(client) == expected
     await ControllerActionButton(coordinator, specs["release_held_control"]).async_press()
     assert written(client) == expected

@@ -832,10 +832,12 @@ class PairedBedCoordinator:
                 remaining.append((side, child))
                 continue
             try:
-                if child.is_connected:
+                if child.is_connected and not child.stop_opens_link:
                     tasks[side] = child.admit_stop_command(
                         current_link_only=child.bed_type != BED_TYPE_MLILY_CLASSIC, resources=resources
                     )
+                elif child.reconnect_for_explicit_stop:
+                    remaining.append((side, child))
                 else:
                     child.request_command_cancel(resources=resources)
             except Exception as err:
@@ -1525,25 +1527,38 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
                 f"side:{side}:motor:*" for side in PAIR_SIDES if side != self._single_side
             ])
 
+    @staticmethod
+    def _as_called(stop: CommandFn) -> CommandFn:
+        """Keep what the caller's STOP is: a pressed one, a gesture's end or a pair's cleanup.
+
+        It can run in a scheduler worker that an older call created.
+        """
+        gesture, cleanup = CONTROLLER_GESTURE_RELEASE.get(), PAIRED_CLEANUP_STOP.get()
+
+        async def run(controller: BedController) -> None:
+            gesture_token = CONTROLLER_GESTURE_RELEASE.set(gesture)
+            cleanup_token = PAIRED_CLEANUP_STOP.set(cleanup)
+            try:
+                await stop(controller)
+            finally:
+                PAIRED_CLEANUP_STOP.reset(cleanup_token)
+                CONTROLLER_GESTURE_RELEASE.reset(gesture_token)
+
+        return run
+
     async def async_stop_command(
         self, *, cancel_running: bool = True, **_kwargs: Any
     ) -> None:
-        gesture_release = CONTROLLER_GESTURE_RELEASE.get()
         if cancel_running:
             self.request_command_cancel()
             self._end_other_side_hold()
 
         async def stop(controller: BedController) -> None:
-            # This STOP can run in a scheduler worker created by an older call.
-            token = CONTROLLER_GESTURE_RELEASE.set(gesture_release)
-            try:
-                with controller.side_scope(self._single_side):
-                    await controller.stop_all()
-            finally:
-                CONTROLLER_GESTURE_RELEASE.reset(token)
+            with controller.side_scope(self._single_side):
+                await controller.stop_all()
 
         await self._single_inner.async_execute_controller_command(
-            stop,
+            self._as_called(stop),
             cancel_running=False,
             resources=self._scoped_command_resources(),
             kind=CommandKind.STOP,
@@ -1562,7 +1577,7 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
         del stream_member  # one-address sides never stream
         self._end_other_side_hold()
         await self.async_execute_controller_command(
-            stop_fn, resource=resource, kind=CommandKind.STOP
+            self._as_called(stop_fn), resource=resource, kind=CommandKind.STOP
         )
 
 

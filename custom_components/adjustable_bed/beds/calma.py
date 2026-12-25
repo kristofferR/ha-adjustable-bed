@@ -154,6 +154,10 @@ class CalmaController(CalmaUartController):
     """The CB24 Dot receiver available from Calma's picker."""
 
     stop_frame = codec.frame40(calma.STOP)
+    # The app's library has an interrupt command, but nothing in the app sends it.
+    tap_frame = codec.frame40(calma.MOVEMENT["motor_1_out"])
+    position_frames = frozenset(codec.frame40(key) for key in calma.PRESETS.values())
+    motor_frames = frozenset(codec.frame40(key) for key in calma.MOVEMENT.values())
     _alarm: codec.CalmaAlarmReport | None = None
     _alarm_reply: asyncio.Future[codec.CalmaAlarmReport | None] | None = None
     _status: codec.CalmaStatusReport | None = None
@@ -269,7 +273,9 @@ class CalmaController(CalmaUartController):
         await self._save(f"memory_{memory_num}")
 
     async def _save(self, preset: str) -> None:
+        cancel = self._coordinator.cancel_command
         await self._key(calma.PRESETS[preset], repeat=calma.SAVE_ATTEMPTS)
+        self._position_saved(cancel)
 
     async def _reset_memory(self) -> None:
         await self._key(calma.RESET_MEMORY, repeat=calma.SAVE_ATTEMPTS)

@@ -522,7 +522,7 @@ class SealyController(Okin7ByteController):
             if not cancel.is_set():
                 raise
         finally:
-            if release:
+            if release and not self._interrupted:
                 await self._release(link, context)
 
     async def _move(self, action: str) -> None:
@@ -680,6 +680,7 @@ class SealyController(Okin7ByteController):
                 # The app ends a one-touch ("… once") movement with its own
                 # one-touch STOP, never the ordinary one, so Stop sends both.
                 await self._release(link, own=True, key="voice_stop")
+                self._interrupted_client = self.client
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         link = self._live()
