@@ -450,6 +450,11 @@ no bed-network provisioning.
 
 #### Timing and release
 
+**Stop all** refreshes Head up twice at a 100 ms interval after a one-shot
+Flat, Zero gravity or short memory recall, then sends the selected remote's
+ordinary release, including the Hardware221 secondary frame where applicable.
+
+
 A held movement refreshes from its first write at the profile's fixed cadence;
 combined key masks are unavailable. On release or cancellation, refresh ends,
 then the neutral frame is sent at the selected release delay. Hardware221 adds
