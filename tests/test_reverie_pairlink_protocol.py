@@ -163,6 +163,24 @@ def test_state_parser_keeps_duplicate_a7_and_deduplicates_a8_flags() -> None:
     assert parse_state_event(32, a9) == (("pairlink_changed_selectors", (7, 8, 9, 10, 17)),)
 
 
+@pytest.mark.parametrize(
+    ("selector", "value", "expected"),
+    [
+        # The app shows 100 minus the bed's lumbar value.
+        (3, 40, ("lumbar_position", 60)),
+        (3, 100, ("lumbar_position", 0)),
+        # Strength steps are 20, 25 ... 65; the app shows the nearest, never 0 while it runs.
+        (5, 0, ("massage_head_intensity", 0)),
+        (5, 4, ("massage_head_intensity", 1)),
+        (5, 27, ("massage_head_intensity", 2)),
+        (6, 28, ("massage_foot_intensity", 3)),
+        (6, 65, ("massage_foot_intensity", 10)),
+    ],
+)
+def test_lumbar_and_massage_read_as_the_app_shows_them(selector, value, expected) -> None:
+    assert parse_state_event(32, bytes((0, 0, 0, 0, 2, 0xA7, selector, value))) == (expected,)
+
+
 def test_state_parser_rejects_unrecognized_event_envelopes() -> None:
     valid = bytes.fromhex("0000000002A70164")
     assert parse_state_event(47, valid) == ()

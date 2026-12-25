@@ -26,6 +26,15 @@ class ReverieModelProfile:
     pillow: bool
     body_tilt: bool
 
+    @property
+    def third_motor(self) -> str | None:
+        """The motor behind the app's third row. Its bytes are the same under every name."""
+        if self.body_tilt:
+            return "tilt"
+        if self.pillow:
+            return "pillow"
+        return "lumbar" if self.lumbar else None
+
 
 REVERIE_MODEL_PROFILES: Final[dict[str, ReverieModelProfile]] = {
     "3E": ReverieModelProfile(

@@ -13758,6 +13758,9 @@
       "lumbar_position": {
         "name": "Lumbar position"
       },
+      "pillow_position": {
+        "name": "Pillow position"
+      },
       "richmat_remote_knee_position": {
         "name": "Knee position"
       },
@@ -28731,6 +28734,7 @@
         "head": "Head",
         "feet": "Feet",
         "lumbar": "Lumbar",
+        "pillow": "Pillow",
         "left_back": "Left back",
         "right_back": "Right back",
         "left_legs": "Left legs",
