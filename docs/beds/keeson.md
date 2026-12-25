@@ -3308,6 +3308,11 @@ still contains but no longer offers, so a bed may not react to them.
 |----------|-----|------------|
 | ✅ | 1500 Tilt Base Remote | `com.sfd.rondure_hump` |
 
+The 1.2.0 app sends Flat and Zero-G as one BLE key press. While one of
+those recalls may still be running, **Stop all** refreshes Head up twice
+at the app's 100 ms interval on the affected side, then sends the ordinary
+zero release. Releasing an arrow sends only the release.
+
 #### Features
 
 | Feature | Supported |

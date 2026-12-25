@@ -135,6 +135,9 @@ def test_all_side_frames_finite_moves_and_rejections(
         "massage_lumbar_toggle": 0x400000,
     }.items():
         assert writes.pop(name) == [(0, frames[key])]
+    assert writes.pop("stop_after_flat") == [
+        (0, frames[0x08000000]), (7, frames[1]), (107, frames[1]), (114, frames[0]),
+    ]
     rejected = {"memory_recall_1", "memory_program_1"}
     for name in rejected:
         row = rows[name]

@@ -466,6 +466,24 @@ async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
         assert await made.sent(stop) == ordinary
 
 
+async def test_rondure_taps_only_on_the_recalled_side() -> None:
+    both_zero = bytes.fromhex("e5fe160000000006")
+    left_zero = bytes.fromhex("e6fe16000000000104")
+    right_tap = bytes.fromhex("e6fe16010000000202")
+    async with bed("rondure") as made:
+        assert await made.sent(stop) == [both_zero]
+        with made.controller.side_scope("right"):
+            await made.sent(flat)
+        with made.controller.side_scope("left"):
+            assert await made.sent(stop) == [left_zero]
+        assert await made.sent(stop) == [right_tap, right_tap, both_zero]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.1)
+        with made.controller.side_scope("right"):
+            await made.sent(head_up)
+        assert await made.sent(stop) == [both_zero]
+
+
 @pytest.mark.parametrize(("scenario", "side"), [
     ("luxury_20_remote", 1),
     ("softide_ble_h:right", 2),
