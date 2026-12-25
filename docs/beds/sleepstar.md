@@ -298,7 +298,7 @@ Both forms below are accepted:
 | Sender cadence | 100 ms between frames |
 | Movement | Configured pulse count and delay, then STOP |
 | Preset and memory recall | 3 writes at 100 ms, then STOP |
-| Stop while a preset or a position may run | Head up, 100 ms, then STOP: the app has no command that interrupts one |
+| Stop while a preset or a position may run | STOP, then `5A F0 03 07 00 00 A5`, which ends it |
 | Memory and preset store, reset saved positions | 55 writes at 100 ms, no STOP |
 | Brightness, color, sonic mode/intensity/frequency/timer/type | 2 writes at 100 ms, then STOP |
 | Alarm on / off | Date/time calibration (on only), then 2 writes at 100 ms, no STOP |

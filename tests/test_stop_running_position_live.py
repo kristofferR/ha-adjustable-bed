@@ -17,7 +17,9 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import services
 from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
+from custom_components.adjustable_bed.beds.running_position import RunningPosition
 from custom_components.adjustable_bed.beds.starcode import accessory_group
+from custom_components.adjustable_bed.beds.starcode.m1x12 import StarcodeM1X12Controller
 from custom_components.adjustable_bed.command_scheduler import PAIRED_CLEANUP_STOP
 from custom_components.adjustable_bed.const import DOMAIN, SIDE_LEFT
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
@@ -28,6 +30,7 @@ from tests.test_stop_running_position import (
     LIFT_INTERRUPT,
     STAR_INTERRUPT,
     STAR_STOP,
+    WORD_HEAD_UP,
     WORD_STOP,
     flat,
     head_up,
@@ -219,6 +222,74 @@ async def test_a_disconnect_without_a_stop_keeps_its_release(
     async with live(hass, scenario, maker=b"star") as bed:
         await bed.coordinator.async_execute_controller_command(flat)
         assert await bed.sent(disconnect(bed.coordinator)) == [STAR_STOP]
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        lambda ctrl: ctrl.set_brightness(3),
+        lambda ctrl: ctrl.set_massage_timer(10),
+        lambda ctrl: (
+            ctrl.light_mode(1)
+            if isinstance(ctrl, StarcodeM1X12Controller)
+            else ctrl.lights_cycle()
+        ),
+    ],
+    ids=["brightness", "massage", "light"],
+)
+@pytest.mark.parametrize("scenario", ["starcode_m5x5", "starcode_m1x12"])
+async def test_only_a_light_or_massage_key_that_went_out_gets_a_release(
+    hass: HomeAssistant, scenario: str, action: Any
+) -> None:
+    async with live(hass, scenario, maker=b"star") as bed:
+        await bed.sent(bed.coordinator.async_stop_command())
+        assert await bed.sent(cancelled(bed.coordinator, action, 0.02)) == []
+        key, *_, release = await bed.sent(bed.coordinator.async_execute_controller_command(action))
+        assert key != release == STAR_STOP
+
+
+async def test_a_stop_during_a_disconnect_opens_a_new_link(hass: HomeAssistant) -> None:
+    async with live(hass, "sleeptone:box24") as bed:
+        coordinator = bed.coordinator
+        client: Any = coordinator.client
+        closing, stop_notify = asyncio.Event(), client.stop_notify
+
+        async def close_slowly(*args: Any) -> None:
+            closing.set()
+            await asyncio.sleep(0.5)
+            await stop_notify(*args)
+
+        client.stop_notify = close_slowly
+        await coordinator.async_execute_controller_command(flat)
+        disconnecting = asyncio.create_task(disconnect(coordinator))
+        await closing.wait()
+        assert await bed.sent(coordinator.async_stop_command()) == [WORD_HEAD_UP, WORD_STOP]
+        await disconnecting
+
+
+@pytest.mark.parametrize("scenario", ["starcode_m5x5", "starcode_m1x12"])
+async def test_the_light_cycle_key_is_no_memory_recall(hass: HomeAssistant, scenario: str) -> None:
+    """On a legacy box both are the same bytes."""
+    async with live(hass, scenario) as bed:
+        coordinator = bed.coordinator
+        # Not even while the key goes out: a pair would drop the other side's move.
+        seen: list[float | None] = []
+        submitted = RunningPosition._frame_submitted
+
+        def frame_submitted(ctrl: RunningPosition, frame: bytes) -> None:
+            submitted(ctrl, frame)
+            seen.append(coordinator.position_started_at)
+
+        with patch.object(RunningPosition, "_frame_submitted", frame_submitted):
+            cycled = await bed.sent(
+                coordinator.async_execute_controller_command(lambda ctrl: ctrl.lights_cycle())
+            )
+        assert set(seen) == {None}
+        recalled = await bed.sent(
+            coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_memory(2))
+        )
+        assert coordinator.position_started_at is not None
+        assert cycled[0] == recalled[0]
 
 
 @pytest.mark.parametrize("target", [5, 40])
