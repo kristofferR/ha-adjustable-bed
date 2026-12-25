@@ -78,10 +78,10 @@ def test_model_requires_the_room_roster_strength_and_original_release() -> None:
 @pytest.mark.parametrize("instant", [0, 1])
 def test_original_axis_release_and_stop_all(instant: int) -> None:
     snapshot = wire_store.load(family="isleep")
-    # E-JS-CONTROL. The same opcode 01 means upper on UI2 and head on UI4.
+    # E-JS-CONTROL. Opcode 01 lifts the whole upper body on UI2 and the back on UI4.
     for sid, header, down, release, stop_all in [
         ("isleep", _BASE, "02", "03", "030609"),
-        (_ENROLL, _HEADER, "7b", "7c", "7c06038509"),
+        (_ENROLL, _HEADER, "02", "03", "03067c8509"),
         (_SPLIT, _HEADER, "14", "15", "15181b"),
     ]:
         case = snapshot["scenarios"][sid]
@@ -164,8 +164,8 @@ def test_fresh_room_rejoins_before_acknowledgment_and_separate_head(instant: int
         (7, True, "0116011127000031313232"),
         (14, True, "03fffffffffeefcdab90"),
         (21, True, "037856341220efcdab9001450000"),
-        (28, True, "037856341220efcdab9001010000"),
-        (1035, True, "037856341220efcdab9001030000"),
+        (28, True, "037856341220efcdab90017a0000"),
+        (1035, True, "037856341220efcdab90017c0000"),
     ]
     assert sum(op.payload.hex() == _HEADER + "450000" for op in trace.operations) == 1
     assert trace.device == [
@@ -181,7 +181,8 @@ def test_fresh_room_rejoins_before_acknowledgment_and_separate_head(instant: int
         [1042, 5, "diagnostic", "live_roster", True],
         [1042, 5, "diagnostic", "pending_enrollment_ack", False],
     ]
-    assert _frames(trace, "back_up") == [_HEADER + "7a0000", _HEADER + "7c0000"]
+    assert _frames(trace, "back_up") == [_HEADER + "010000", _HEADER + "030000"]
+    assert _frames(trace, "head_up")[-2:] == [_HEADER + "7a0000", _HEADER + "7c0000"]
     assert _frames(trace, "lumbar_up") == [_HEADER + "830000", _HEADER + "850000"]
     assert _frames(trace, "massage_foot_50") == [_HEADER + "4f3200"]
     assert _frames(trace, "massage_timer_45") == [_HEADER + "556400"]
