@@ -192,6 +192,7 @@ def build(route: Route) -> Recipe | None:
     if status:
         extra["program:status"] = steps(press("lull"), method("async_refresh_diagnostics"))
         extra["light:off_then_on"] = steps(method("lights_off"), method("lights_on"))
+    extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         Bed(full=full, status=status, hk=hk), renew=(1200, 800), stop_ms=2050,
         loss_after_ms=250 if hk else 150, extra=extra,

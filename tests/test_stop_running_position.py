@@ -463,6 +463,26 @@ async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
         assert await made.sent(stop) == ordinary
 
 
+@pytest.mark.parametrize(("scenario", "release_count", "interval"), [
+    ("simmons_plus", 2, 0.1),
+    ("simmons_plus:full", 2, 0.1),
+    ("simmons_plus:simmons_hk", 1, 0.2),
+])
+async def test_simmons_plus_taps_with_each_apps_refresh(
+    scenario: str, release_count: int, interval: float,
+) -> None:
+    tap = bytes.fromhex("04020000000100")
+    ordinary = [bytes.fromhex("04020000000000")] * release_count
+    async with bed(scenario, model=True) as made:
+        assert await made.sent(stop) == ordinary
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, *ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(interval)
+        await made.sent(head_up)
+        assert await made.sent(stop) == ordinary
+
+
 @pytest.mark.parametrize("scenario", ["customatic_clarity", "customatic_jeromes", "customatic_remedy"])
 async def test_customatic_interrupts_flat_but_not_held_memory(scenario: str) -> None:
     tap = bytes.fromhex("040200000001")

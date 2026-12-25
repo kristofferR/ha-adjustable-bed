@@ -10231,6 +10231,8 @@ The app lowers the bed with **Flat** 28 minutes later. Use an automation for tha
 
 Two held motors each repeat their own frame every 100 ms, so the frames alternate.
 The app never combines them in one frame.
+For up to 45 seconds after a preset recall, Stop sends two Back up keys 100 ms
+apart before the motor release. A direction key ends that window.
 
 #### Alarms and clock
 
@@ -10316,6 +10318,9 @@ The clock and the three alarms work as in
 | `00 B0` | Every 1000 ms while connected |
 | Between two writes | At least 100 ms |
 <!-- /generated -->
+
+Stop uses the same recall window as SIMMONS+ and sends its two Back up keys
+200 ms apart, followed by the HK remote's single release.
 
 #### Notifications
 
