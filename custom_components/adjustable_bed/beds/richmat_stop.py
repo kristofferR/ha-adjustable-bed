@@ -32,7 +32,9 @@ class RichmatStop(RunningPosition):
     # How often the app repeats a held motor key.
     tap_repeat_s: ClassVar[float] = 0.1
     _ending_position = False
-    _key_pressed = False
+    # The key of the running Stop that needs a release, and the sides that still wait for it.
+    _stop_key: int | None = None
+    _pressed_sides: frozenset[int] = frozenset()
 
     @property
     def stop_keys(self) -> StopKeys | None:
@@ -75,19 +77,21 @@ class RichmatStop(RunningPosition):
 
     def _frame_side(self, frame: bytes) -> int:
         """Which side of a bed with two on one link a frame is for. A bare byte names none."""
-        if len(frame) == 5 and frame[1] == 1:
-            return frame[2]
-        side = None if len(frame) == 1 else self._stopped_side
-        return _BOTH_SIDES if side is None else side
+        if len(frame) == 1:
+            return _BOTH_SIDES
+        return frame[2] if len(frame) == 5 and frame[1] == 1 else self._stopped_side or 0
 
     def _frame_submitted(self, frame: bytes) -> None:
-        if _key(frame) == STOP:
-            self._key_pressed = False
+        # Some apps press another key for it, such as the one for both heads.
+        if self._stop_key is not None and _key(frame) not in (None, STOP):
+            self._pressed_sides |= {*_sides(self._frame_side(frame))}
         keys = self.stop_keys
         if keys is not None and (_key(frame) in keys.positions or _is_motor_target(frame)):
             self._position_started(self._frame_side(frame))
 
     def _frame_written(self, frame: bytes) -> None:
+        if _key(frame) == STOP:
+            self._pressed_sides -= {*_sides(self._frame_side(frame))}
         if (keys := self.stop_keys) is not None and _key(frame) in keys.motors:
             self._position_ended(self._frame_side(frame))
 
@@ -144,14 +148,15 @@ class RichmatStop(RunningPosition):
             if (context := current_command_context()) is not None:
                 for owner in context.preempted_contexts:
                     owner.cleanup_stop_sent = False
-            self._key_pressed = key != COMPAT_STOP  # Which lets every key go itself.
+            self._stop_key = None if key == COMPAT_STOP else key  # Which lets every key go itself.
             await self._write_stop_key(key)
 
         async def let_go() -> None:
             try:
                 await release()
             finally:
-                if self._key_pressed:  # Some apps send nothing for their own Stop.
+                # Some apps send nothing for their own Stop, and a release can fail.
+                if self._pressed_sides:
                     await self._write_stop_key(STOP)
 
         async def all_off() -> None:
@@ -163,7 +168,7 @@ class RichmatStop(RunningPosition):
             repeat_at = asyncio.get_running_loop().time() + self.tap_repeat_s
 
             async def again() -> None:
-                if self._key_pressed:
+                if self._stop_key is not None:
                     await asyncio.sleep(repeat_at - asyncio.get_running_loop().time())
                     await self._repeat_stop_key(key)
 
@@ -179,7 +184,8 @@ class RichmatStop(RunningPosition):
             else:
                 await self._press_then_stop(tap, let_go)
         finally:
-            self._ending_position = self._key_pressed = False
+            self._ending_position = False
+            self._stop_key, self._pressed_sides = None, frozenset()
 
 
 def ends_position[C: RichmatStop](

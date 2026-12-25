@@ -333,6 +333,35 @@ async def test_a_refused_motor_key_is_pressed_again() -> None:
         assert _codes([event[3] for event in made.recorder.events]) == [0x24, 0x6E]
 
 
+async def test_a_refused_release_is_sent_again_on_the_same_link() -> None:
+    """The last frame that reached the bed must not be a pressed key."""
+    async with bed("hjbed") as made:
+        await _recall(made)
+        made.refused = _Once({(await made.sent(stop))[-1]})
+        with pytest.raises((BleakError, BedNotConnectedError)):
+            await made.sent(stop)
+        assert _codes([event[3] for event in made.recorder.events]) == [0x24, 0x24, 0x6E]
+
+
+async def test_a_remote_chosen_without_an_app_keeps_the_ordinary_keys() -> None:
+    """GVRM's own keys on the older box are only known to the apps' routes."""
+    async with bed("richmat:nordic", richmat_remote="GVRM") as made:
+        assert await _recall(made) == [0x31]
+        assert _codes(await made.sent(stop)) == [0x24, 0x24, 0x6E]
+
+
+async def test_the_key_for_both_heads_ends_both_positions() -> None:
+    async with bed("bedtech:bt3000fh") as made:
+        controller = made.controller
+        with controller.side_scope("right"):
+            await made.sent(lambda c: c.preset_flat())
+        controller._coordinator.cancel_command.clear()
+        with controller.side_scope("both"):
+            assert 0x29 in _codes(await made.sent(lambda c: c.move_head_up()))
+        with controller.side_scope("right"):
+            assert 0x24 not in _codes(await made.sent(stop))
+
+
 def test_gvrm_has_its_own_keys_on_the_older_box_in_every_app() -> None:
     async def frames(app: Any) -> list[int]:
         setup = app.setup("GVRM", 1)
@@ -354,6 +383,18 @@ def test_gvrm_has_its_own_keys_on_the_older_box_in_every_app() -> None:
         ("bobpowerbase:elite_sh:w1", "goodvibe_side", [(0, 0x24), (0, 0x24), (0, 0x6E), (1, 0x6E)]),
         ("dreamsense:AFEG300-SH", "dreamsense_selected_side", [(0, 0x24), (0, 0x24), (0, 0x6E), (1, 0x6E)]),
         ("comfort_bed:w1", "comfort_bed_side", [(0, 0x24), (0, 0x24), (0, 0x6E), (1, 0x6E)]),
+        (
+            "richmat_app:7IRM:v1", "richmat_app_side",
+            [(0, 0x47), (0, 0x6E), (1, 0x47), (1, 0x6E)],
+        ),
+        (
+            "jerome_adjustable_base", "jerome_adjustable_base_side",
+            [(0, 0x24), (0, 0x24), (0, 0x6E), (1, 0x6E)],
+        ),
+        (
+            "purely_sleep:JNRN:w1", "purely_sleep_side",
+            [(0, 0x47), (0, 0x6E), (1, 0x47), (1, 0x6E)],
+        ),
         (
             "xpbase:FNRM:dreamsense:gatt:1", "dreamsense_selected_side",
             [(0, 0x47), (0, 0x6E), (1, 0x47), (1, 0x6E)],
@@ -497,4 +538,3 @@ async def test_a_cover_stop_ends_a_position_whose_release_just_went_out(hass: An
         settle.set()
         await asyncio.gather(recall, pending)
         assert _sent(client)[0] == 0x31 and _sent(client)[-2:] == [0x47, 0x6E]
-

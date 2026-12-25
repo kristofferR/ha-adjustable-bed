@@ -399,7 +399,8 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         return self._side if self.profile.split_head else None
 
     def _wire_side(self, link: AppLink) -> int:
-        side = admitted_command_target(self._coordinator) or self._side
+        # A Stop scopes itself to each side that runs.
+        side = self.command_side or admitted_command_target(self._coordinator) or self._side
         if link.query_single and side == "right":
             raise invalid("jerome_select_left")
         return int(side == "right")
@@ -456,6 +457,11 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
             None,
             after_write=acknowledge,
         )
+
+    @property
+    def _stopped_side(self) -> int | None:
+        link = self._current_link()
+        return self._wire_side(link) if self.profile.split_head and not link.query_single else None
 
     async def _write_stop_key(self, code: int) -> None:
         link = self._current_link()

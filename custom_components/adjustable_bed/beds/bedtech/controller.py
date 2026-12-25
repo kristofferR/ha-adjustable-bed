@@ -59,7 +59,14 @@ class BedTechController(RichmatProfileController):
         keys = super().stop_keys
         if keys is None or not self.app_model:
             return None  # ``5E``, which already ends a position on a real bed (#194).
-        return replace(keys, tap=codec.COMPAT_STOP) if self.model == "bt6500" else keys
+        if self.model == "bt6500":
+            return replace(keys, tap=codec.COMPAT_STOP)
+        return replace(keys, motors=keys.motors | {0x29, 0x2A})  # Both heads of a split bed.
+
+    def _frame_side(self, frame: bytes) -> int:
+        # Only these keys address one head. The rest go out as the left side's for both.
+        one_head = frame[3:4] in (b"\x24", b"\x25", b"\x31", b"\x45", b"\x46", b"\x58")
+        return super()._frame_side(frame) if one_head else 2
 
     def _build_command(self, command_byte: int) -> bytes:
         if not self.supports_single_address_pairing:
