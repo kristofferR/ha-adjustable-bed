@@ -302,7 +302,7 @@ class CheersSmartBedController(BedController):
 
 async def build_controller(ctx: BuildContext) -> CheersSmartBedController:
     if ctx.variant == app.FIVE_STAR:
-        return CheersSmartBedController(ctx.coordinator, app.STORAGE_PLATFORM, app.FIVE_STAR_STORAGE)
+        return CheersSmartBedController(ctx.coordinator, app.STORAGE_PLATFORM, app.DEFAULT)
     if ctx.variant == app.STORAGE_101:
         return CheersSmartBedController(
             ctx.coordinator, app.STORAGE_PLATFORM, app.AUTHENTICATED_STORAGE

@@ -211,9 +211,11 @@ export function bedEntitiesForDevice(
     if (attributes?.single_press === true) item.singlePress = true;
     if (typeof up === "string" && typeof down === "string" &&
         (typeof attributes?.hold_release_button_key !== "string" || releaseButton || holdLease)) {
+      // The row is named after the part that moves, which can differ from the motor.
+      const name = typeof attributes?.hold_lease_motor === "string" ? attributes.hold_lease_motor : key;
       if (attributes?.timed_move !== false &&
-          (key === "back" || key === "legs" || key === "lumbar")) {
-        item.timedMove = { deviceId, motor: key };
+          (name === "back" || name === "legs" || name === "lumbar")) {
+        item.timedMove = { deviceId, motor: name };
       }
       const startDelayMs = attributes?.hold_start_delay_ms;
       const releaseDelayMs = attributes?.hold_release_delay_ms;

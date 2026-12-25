@@ -262,6 +262,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Sono Quality | [Sono Quality](beds/ativita.md#sono-quality) |
 | Spirit | [Spirit Adaptix and Swiss Sense](beds/octo-star2.md#spirit-adaptix-and-swiss-sense) |
 | SS-Sleep | [SS-Sleep](beds/motomotion.md#ss-sleep) |
+| Stagehands | [Stagehands](beds/stagehands.md) (Ceily and Wally) |
 | Star International | [Galaxy Bed Control](beds/richmat.md#galaxy-bed-control) |
 | StarCode | [StarCode](beds/okin-nframe.md#adjustablem5x4) |
 | Stareep | [Stareep](beds/stareep.md) |
@@ -339,6 +340,7 @@ diagnostics, often points to its family:
 - `VMAT*` → Vibradorm
 - `APEX BLE Bedding` → [Sleep Smarter](beds/sleep-smarter.md) (Ormatek)
 - `lenart-wallbed` → [Lenart wall bed](beds/lenart-wall-bed.md)
+- `Ceily*`, `Wally*` → [Stagehands](beds/stagehands.md)
 - `SUTA-*` → [SUTA Smart Home](beds/suta.md)
 - `SUTA 200i*`, `SUTA i200*`, `SUTA 500i*`, `SUTA 800l*`, `SUTA 800h*`, `SUTA 900i*` → [SUTA (Intretech)](beds/suta-intretech.md)
 - `AHF*` → TiMOTION AHF

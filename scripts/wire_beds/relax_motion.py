@@ -19,6 +19,7 @@ _SERVICE = "6e403587-b5a3-f393-e0a9-e50e24dcca9e"
 _SLEEP = bytes.fromhex("de82011203000000")
 _SLEEP_FALSE = bytes.fromhex("0082011200000000")
 _RELEASE = bytes(5)
+_STOP = bytes.fromhex("ee01050000000000c0")
 _FLAT = bytes.fromhex("ee01050800000000c0")
 _RECALL = bytes.fromhex("ee01050001000000c0")
 _SAVE = bytes.fromhex("ee02050605000000c0")
@@ -162,7 +163,11 @@ class Receiver:
         return cid in (0x123, 0x124) or 0x201 <= cid <= 0x206
 
     def _new_box(self, data: bytes, now_ms: int) -> None:
-        if data == _RELEASE:
+        if data == _STOP and self.burst is not None:
+            raise ValueError("a preset burst must not end in Relax Motion's Stop")
+        if data == _RELEASE and self.held is not None:
+            raise ValueError("a held Relax Motion key must end in Stop")
+        if data in (_RELEASE, _STOP):
             if self.burst is not None and self.repeats != 3:
                 raise ValueError("incomplete Relax Motion preset burst")
             if self.first_zero is None:

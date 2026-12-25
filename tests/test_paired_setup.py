@@ -3831,11 +3831,13 @@ class TestSideServiceRouting:
             supports_motor_control=True,
             has_discrete_motor_control=False,
             motor_control_specs=[head_spec, back_spec, back_legs_spec],
+            shown_motor_control_specs=(head_spec, back_spec, back_legs_spec),
         )
         right_controller = SimpleNamespace(
             supports_motor_control=True,
             has_discrete_motor_control=False,
             motor_control_specs=[head_spec, back_legs_spec],
+            shown_motor_control_specs=(head_spec, back_legs_spec),
         )
         left = SimpleNamespace(controller_side=None, capability_controller=left_controller)
         right = SimpleNamespace(controller_side=None, capability_controller=right_controller)
@@ -3874,18 +3876,22 @@ class TestSideServiceRouting:
             )
 
         def make_combined(left_hold, right_hold):
+            left_spec = motor_spec(left_hold)
+            right_spec = motor_spec(right_hold)
             left = SimpleNamespace(controller_side=None,
                 capability_controller=SimpleNamespace(
                     supports_motor_control=True,
                     has_discrete_motor_control=False,
-                    motor_control_specs=[motor_spec(left_hold)],
+                    motor_control_specs=[left_spec],
+                    shown_motor_control_specs=(left_spec,),
                 )
             )
             right = SimpleNamespace(controller_side=None,
                 capability_controller=SimpleNamespace(
                     supports_motor_control=True,
                     has_discrete_motor_control=False,
-                    motor_control_specs=[motor_spec(right_hold)],
+                    motor_control_specs=[right_spec],
+                    shown_motor_control_specs=(right_spec,),
                 )
             )
             coord = MagicMock(
