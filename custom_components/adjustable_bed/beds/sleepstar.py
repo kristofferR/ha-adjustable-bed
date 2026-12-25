@@ -362,7 +362,6 @@ class SleepStarCommands:
         "music": wrap_control_box(star.normal(0x03104013)),
     }
 
-    LIGHT_TOGGLE = wrap_control_box(star.normal(0x03103070))
     LIGHT_ON = wrap_control_box(star.normal(0x03103073))
     LIGHT_OFF = wrap_control_box(star.normal(0x03103074))
 
@@ -588,7 +587,7 @@ class SleepStarController(RunningPosition):
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        """Expose only app-addressable motors, retaining unproven Part labels."""
+        """The app's four sliders, and the fifth motor its protocol also has."""
         return (
             MotorControlSpec(
                 key="head",
@@ -619,7 +618,7 @@ class SleepStarController(RunningPosition):
             ),
             MotorControlSpec(
                 key="sleepstar_part4",
-                translation_key="auxiliary_1",
+                translation_key="neck",
                 open_fn=lambda ctrl: ctrl.move_neck_up(),
                 close_fn=lambda ctrl: ctrl.move_neck_down(),
                 stop_fn=lambda ctrl: ctrl.move_neck_stop(),
@@ -1381,15 +1380,15 @@ class SleepStarController(RunningPosition):
     # Use base-class optional method names for generic motor entity dispatch,
     # without claiming physical neck/pillow semantics in the exposed labels.
     async def move_neck_up(self) -> None:
-        """Dispatch Auxiliary 1 up without claiming physical semantics."""
+        """Raise the neck."""
         await self.move_part4_up()
 
     async def move_neck_down(self) -> None:
-        """Dispatch Auxiliary 1 down without claiming physical semantics."""
+        """Lower the neck."""
         await self.move_part4_down()
 
     async def move_neck_stop(self) -> None:
-        """Dispatch Auxiliary 1 STOP through the generic entity hook."""
+        """Stop the neck."""
         await self.move_part4_stop()
 
     async def move_pillow_up(self) -> None:
@@ -1476,18 +1475,19 @@ class SleepStarController(RunningPosition):
 
     async def lights_on(self) -> None:
         """Turn the RGB light on with the dedicated command."""
-        await self.write_command(SleepStarCommands.LIGHT_ON)
-        self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, True)
+        await self._send_twice_then_stop(SleepStarCommands.LIGHT_ON, UNDER_BED_LIGHTS_ON(True))
 
     async def lights_off(self) -> None:
         """Turn the RGB light off and clear cached brightness."""
-        await self.write_command(SleepStarCommands.LIGHT_OFF)
+        await self._send_twice_then_stop(
+            SleepStarCommands.LIGHT_OFF, UNDER_BED_LIGHTS_ON(False), LIGHT_LEVEL(0)
+        )
         self._light_level = 0
-        self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(False), LIGHT_LEVEL(0))
 
     async def lights_toggle(self) -> None:
-        """Toggle the RGB light with the app's dedicated key."""
-        await self.write_command(SleepStarCommands.LIGHT_TOGGLE)
+        """Switch the RGB light. The app has two keys for it, and none that toggles."""
+        on = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON)
+        await (self.lights_off() if on else self.lights_on())
 
     async def _send_twice_then_stop(self, command: bytes, *updates: StateUpdate) -> None:
         """Send a dynamic control twice, then guarantee STOP.

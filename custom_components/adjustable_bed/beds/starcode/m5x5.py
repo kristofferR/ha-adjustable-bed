@@ -123,6 +123,11 @@ _MOTORS: Final = tuple(
 )
 
 
+_MASSAGE_STRENGTH: Final = frozenset(
+    {"massage_head_up", "massage_head_down", "massage_foot_up", "massage_foot_down"}
+)
+
+
 def _packet(action: str, dialect: str) -> bytes:
     legacy, star = KEYS[action]
     return normal_packet((0x03103000 | star) if dialect == "star" else legacy, dialect)
@@ -751,6 +756,9 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
 
     def packet(self, action: str, *, rgb: bool = False) -> bytes:
         dialect = "star" if rgb and self.profile in ("f23", "kneading") else self.dialect
+        if dialect == "legacy" and action in _MASSAGE_STRENGTH:
+            # These four keys keep the S frame around the button word on every box.
+            return normal_packet(KEYS[action][0], "star")
         return _packet(action, dialect)
 
     async def _send_stop(self) -> None:

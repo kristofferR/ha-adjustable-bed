@@ -500,9 +500,7 @@ async def test_light_mode_model_gate_covers_all_three_special_ids_and_other_name
             assert [(packet, count) for packet, count, _event in writes] == [(frame, 35)]
         else:
             key = 0x03103089 if mode == 0 else 0x0310308A
-            expected = [(normal_packet(key, "star"), 1)]
-            if mode == 1:
-                expected.append((normal_packet(0x0310300F, "star"), 1))
+            expected = [(normal_packet(key, "star"), 1), (normal_packet(0x0310300F, "star"), 1)]
             assert [(packet, count) for packet, count, _event in writes] == expected
 
 
@@ -788,6 +786,9 @@ def _expected_sequence(row: dict[str, Any], dialect: str, profile: str) -> list[
         primary = _expected_main_frame(row, dialect)
         if action.startswith("both-zone") and dialect == "star":
             return []
+        if action in _MASSAGE_CONTROLS:
+            # Letting go of a massage key also asks the box for its state.
+            return [primary, stop, query_packet(dialect)]
         return [primary, stop]
 
     if action == "massage duration zero":
@@ -797,7 +798,7 @@ def _expected_sequence(row: dict[str, Any], dialect: str, profile: str) -> list[
     primary = _expected_main_frame(row, dialect)
     count = _row_count(row)
     if action.startswith(("program ", "reset programmed")):
-        return [stop, *([primary] * count)]
+        return [stop, *([primary] * count), stop]
     if action in {
         "flat",
         "recall TV (UI ascent)",
@@ -817,12 +818,11 @@ def _expected_sequence(row: dict[str, Any], dialect: str, profile: str) -> list[
         "clock correction at connection",
         "light mode 0, special model",
         "light mode 1, special model",
-        "light mode 0, other model",
     }:
         return [*([primary] * count)]
     if action == "light mode 1, special model":
         return [*([primary] * count)]
-    if action == "light mode 1, other model":
+    if action in {"light mode 0, other model", "light mode 1, other model"}:
         return [primary, normal_packet(0x0310300F, "star")]
     if action == "light mode (argument ignored)":
         return [primary, normal_packet(0x0310300F, "star")]

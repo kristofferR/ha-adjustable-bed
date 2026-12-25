@@ -880,12 +880,11 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
         finally:
             await self._send_stop()
 
-    async def _sequence(self, action: str, count: int, *, release: bool = True) -> None:
+    async def _sequence(self, action: str, count: int) -> None:
         try:
             await self.write_command(self._normal(action) or b"", repeat_count=count)
         finally:
-            if release:
-                await self._send_stop()
+            await self._send_stop()
 
     async def app_action(self, action: str) -> None:
         if action == "query":
@@ -899,7 +898,7 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             return
         if action in _SAVE_ACTIONS:
             await self._release()
-            await self._sequence(action, 55, release=False)
+            await self._sequence(action, 55)
             return
         if action == "light_cycle":
             packet = self._normal(action)
@@ -964,6 +963,7 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             packet = self._normal(action, intensity=True)
             if packet is not None:
                 await self._send_finite(packet, 1)
+                await self.write_command(query_packet(self.dialect), cancel_event=asyncio.Event())
             return
         raise ValueError(f"Unknown M1X12 action: {action}")
 
@@ -1053,10 +1053,7 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             raise ValueError("M1X12 light mode must be 0 or 1")
         special_model = self.device_name[4:10] if len(self.device_name) > 14 else ""
         special = special_model in {"252201", "254202", "352201"}
-        if self.profile in ("f23", "kneading"):
-            packet = normal_packet(0x03103089, "star")
-            await self._rgb(packet, dialect="star")
-        elif special:
+        if special and self.profile not in ("f23", "kneading"):
             if self.dialect == "star":
                 key = 0x03103079 if mode == 0 else 0x0310307A
                 packet = normal_packet(key, "star")
@@ -1065,14 +1062,7 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             await self.write_command(packet, repeat_count=35)
         else:
             key = 0x03103089 if mode == 0 else 0x0310308A
-            packet = normal_packet(key, "star")
-            try:
-                await self.write_command(packet)
-            finally:
-                if mode == 1 and not self._interrupted:
-                    await self.write_command(
-                        normal_packet(0x0310300F, "star"), cancel_event=asyncio.Event()
-                    )
+            await self._rgb(normal_packet(key, "star"), dialect="star")
 
     async def set_massage_timer(self, minutes: int) -> None:
         if isinstance(minutes, bool) or minutes not in (0, 10, 20, 30):
