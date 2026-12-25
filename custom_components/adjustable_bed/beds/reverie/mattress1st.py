@@ -30,7 +30,7 @@ from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, massage_intensity
 from ..base import BedController, require_controller
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable
-from ..catalog_buttons import Kind, catalog_button, massage_button
+from ..catalog_buttons import massage_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
@@ -761,14 +761,8 @@ class Mattress1stController(BedController):
 
             return massage_button(key, label, press, requires_live_connection=True)
 
-        zero_g = catalog_button(
-            "preset_zero_g", "Zero gravity", lambda controller: controller.preset_zero_g(),
-            kind=Kind.PRESET, requires_live_connection=True, invalidates_position=True,
-        )
-        assert zero_g is not None
         return (
             *(save(slot) for slot in range(1, self.memory_slot_count + 1)),
-            zero_g,
             *(massage_button(key, label, press, requires_live_connection=True) for key, label, press in (
                 ("massage_head_up", "Head massage up", lambda controller: controller.massage_head_up()),
                 ("massage_head_down", "Head massage down", lambda controller: controller.massage_head_down()),

@@ -42,6 +42,7 @@ from custom_components.adjustable_bed.const import (
     REVERIE_STK_SIDE_NO_DATA_UUID,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
 from tests.hold_lease_wire import virtual_clock
 
 # -----------------------------------------------------------------------------
@@ -1056,15 +1057,17 @@ async def test_the_third_motor_moves_and_stops_under_its_name_in_the_app(
 
 
 def test_the_tilt_cover_shows_the_reported_position() -> None:
-    coordinator = MagicMock()
+    coordinator = MagicMock(
+        bed_type=BED_TYPE_REVERIE_NIGHTSTAND, position_data={}, disable_angle_sensing=False
+    )
     controller = ReverieNightstandController(coordinator, model="R650")
+    controller._notify_callback = coordinator.position_data.__setitem__
+    [spec] = [spec for spec in controller.motor_control_specs if spec.key == "tilt"]
+    cover = AdjustableBedCover(coordinator, _build_cover_description(spec))
     controller._handle_position("lumbar", 36)
-    published = {
-        update.key: update.value
-        for call in coordinator.handle_controller_state_updates.call_args_list
-        for update in call.args
-    }
-    assert published["reverie_tilt_position"] == 36.0
+    # The number for the same motor keeps its signed scale.
+    assert coordinator.position_data == {"lumbar": 0.0, "tilt": 36.0}
+    assert (cover.current_cover_position, cover.is_closed) == (36, False)
 
 
 async def test_the_pillow_position_is_read_and_set() -> None:

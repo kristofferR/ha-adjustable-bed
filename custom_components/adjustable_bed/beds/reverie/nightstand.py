@@ -890,12 +890,13 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             axis = "pillow"
         if axis == "lumbar" and self.model.body_tilt:
             value = self._body_tilt_from_wire(raw_position)
-            self.forward_controller_state_updates(
-                BODY_TILT(value), _position_key("tilt")(float(raw_position))
-            )
+            self.forward_controller_state_update(BODY_TILT, value)
         self.forward_controller_state_update(_position_key(axis), value)
         if self._notify_callback is not None:
             self._notify_callback(axis, value)
+            if axis == "lumbar" and self.model.body_tilt:
+                # The Tilt cover shows the bed's own 0 to 100.
+                self._notify_callback("tilt", float(raw_position))
         if self.model.tandem and axis == "lumbar":
             self._publish_stk_head_position()
 
