@@ -1145,7 +1145,7 @@ def render_jobs_settings() -> str:
     ]
     channels: tuple[tuple[AlarmKind, dict[str, int]], ...] = (
         ("sleep", SLEEP_ACTIONS),
-        ("wake", {**WAKE_ACTIONS, "automatic mode1": 12, "automatic mode2": 7}),
+        ("wake", {**WAKE_ACTIONS, "automatic, Model X or Y": 12, "automatic, Model Z": 7}),
     )
     for kind, actions in channels:
         rows.append((f"Clear {kind}", "", _hex(alarm_frame(kind, 0, 0, 0, 0))))

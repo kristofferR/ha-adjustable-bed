@@ -24,7 +24,6 @@ from ..profiles.motosleep import (
     REPORT_END,
     REPORT_START,
     RGB_REGISTERS,
-    RGB_STEP_MS,
     SETTING_DELAY_MS,
     STATUS_ALARM_TOKENS,
     STATUS_LIGHT_TOKENS,
@@ -772,7 +771,7 @@ class MotoSleepController(BedController):
         with self.sent_state(UNDER_BED_LIGHTS_ON(on), *updates):
             for index, frame in enumerate(frames):
                 if index:
-                    await asyncio.sleep(RGB_STEP_MS / 1000)
+                    await asyncio.sleep(self.profile.rgb_step_ms / 1000)
                 await self.write_command(frame)
 
     @property
