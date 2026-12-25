@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
+from dataclasses import replace
 from typing import Any, Final
 from unittest.mock import AsyncMock
 
@@ -101,10 +102,13 @@ def test_no_app_sends_47_to_a_remote_that_rules_it_out(name: str) -> None:
 
     async def frames(remote: str, box: int) -> list[int]:
         setup = app.setup(remote, box)
+        if name == "richmat" and box:  # Its base entry is set to the newer box.
+            setup = replace(setup, protocol_variant="nordic")
         layout = wire_inputs.effective_layout(setup, layouts()[setup.layout_id])
         # Easy Rest and BedTech Bed Control stay connected only on their fake bed.
         async with bed((setup, layout), model=name in FAKED) as made:
             made.controller._position_started()
+            made.controller._coordinator.position_side = made.controller._stopped_side
             return _codes(await made.sent(stop))
 
     for remote, box in sorted(refused):
@@ -114,7 +118,7 @@ def test_no_app_sends_47_to_a_remote_that_rules_it_out(name: str) -> None:
 
 
 # One recorded bed for each controller. With the frames of its Stop: beds whose app sends
-# 47 to end a movement, at any time, and the ones that get a motor key.
+# 47 to end a movement, at any time, and the ones that get a motor key, sent twice.
 ALL_OFF: Final = {
     "47 6e": """
         aeroflex_bed:OTRM:n1 aminach_control avocado_2 dorsal enso2 galaxy:APRM garvee:p1
@@ -136,11 +140,11 @@ ALL_OFF: Final = {
     """,
 }
 TAPPED: Final = {
-    "35 6e": """
+    "35 35 6e": """
         aeroflex_bed:A3RM:n1 richmat_classic_apps:axisdrive:A3RM:n1
         richmat_classic_apps:ilift:A3RM:nordic sleepmor:MMRM:n1
     """,
-    "24 6e": """
+    "24 24 6e": """
         ai_bed:qrrm atlas_lift avocado_plus awmotion bedtech:btx4 bedtech_classic
         bobpowerbase casper_base comfort_bed diamond_mattress doctor_sleep dorsal:roomi
         dr_oz:p1 dreamsense eshine fafacasa flexx_link flexx_motion gmcontrol:A2RM hjbed
@@ -151,28 +155,28 @@ TAPPED: Final = {
         richmat_tx:model_3i rmbed ronco_motion saatva silksnow sonicsleep super_colchones
         sven svenson:d7rm thrivesleep
     """,
-    "33 6e": """
+    "33 33 6e": """
         richmat_classic_apps:lp:GVRM:bare
     """,
-    "34 6e": """
+    "34 34 6e": """
         enso2:twrm mlily_classic:6CRM:n1
     """,
-    "24 00 6e": """
+    "24 24 00 6e": """
         gmmotors_302
     """,
-    "6d 24 6e": """
+    "6d 24 24 6e": """
         zero_g:02
     """,
-    "29 6e": """
+    "29 29 6e": """
         bedtech:btx4fh
     """,
     "5e": """
         bedtech:bt6500
     """,
-    "24 24 6e": """
+    "24 24 24 24 6e": """
         saatva:bt3000fh_split_top
     """,
-    "6d 35 6e": """
+    "6d 35 35 6e": """
         gmcontrol:BERM
     """,
 }
@@ -272,7 +276,7 @@ async def test_a_key_on_one_side_leaves_the_other_side_running() -> None:
 
         assert 0x31 in await on("left", lambda c: c.preset_flat())
         await on("right", lambda c: c.move_back_up())
-        assert await on("left", stop) == [0x24, 0x6E]
+        assert await on("left", stop) == [0x24, 0x24, 0x6E]
         # The right side has no position, so its Stop does not move it.
         assert await on("right", stop) == [0x6E]
         await on("left", lambda c: c.move_back_up())
@@ -282,9 +286,9 @@ async def test_a_key_on_one_side_leaves_the_other_side_running() -> None:
 @pytest.mark.parametrize(
     ("scenario", "select", "expected"),
     [
-        ("bobpowerbase:elite_sh:w1", "goodvibe_side", [(0, 0x24), (0, 0x6E), (1, 0x6E)]),
-        ("dreamsense:AFEG300-SH", "dreamsense_selected_side", [(0, 0x24), (0, 0x6E), (1, 0x6E)]),
-        ("comfort_bed:w1", "comfort_bed_side", [(0, 0x24), (0, 0x6E), (1, 0x6E)]),
+        ("bobpowerbase:elite_sh:w1", "goodvibe_side", [(0, 0x24), (0, 0x24), (0, 0x6E), (1, 0x6E)]),
+        ("dreamsense:AFEG300-SH", "dreamsense_selected_side", [(0, 0x24), (0, 0x24), (0, 0x6E), (1, 0x6E)]),
+        ("comfort_bed:w1", "comfort_bed_side", [(0, 0x24), (0, 0x24), (0, 0x6E), (1, 0x6E)]),
         (
             "xpbase:FNRM:dreamsense:gatt:1", "dreamsense_selected_side",
             [(0, 0x47), (0, 0x6E), (1, 0x47), (1, 0x6E)],
@@ -295,6 +299,7 @@ async def test_the_beds_stop_follows_the_side_that_still_runs(
     scenario: str, select: str, expected: list[tuple[int, int]]
 ) -> None:
     """One entry with a side to choose: choosing the other one does not hide the first."""
+    pressed = [code for side, code in expected if side == 0 and code != 0x6E]
     async with bed(scenario) as made:
         spec = next(s for s in made.controller.controller_select_specs if s.key == select)
         assert spec.local_select_fn is not None
@@ -307,6 +312,12 @@ async def test_the_beds_stop_follows_the_side_that_still_runs(
         choose(1)
         sent = await made.sent(stop)
         assert [(frame[2], frame[3]) for frame in sent] == expected
+        # With a position on each side, it ends both.
+        await _recall(made)
+        sent = await made.sent(stop)
+        assert [(frame[2], frame[3]) for frame in sent] == [
+            (side, code) for side in (0, 1) for code in (*pressed, 0x6E)
+        ]
 
 
 async def _released_beds(made: Any, bed_type: str) -> list[tuple[Any, Any]]:

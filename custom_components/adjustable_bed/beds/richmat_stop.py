@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine
 from functools import partial, wraps
-from typing import Any, Final
+from typing import Any, ClassVar, Final
 
 from ..codec.richmat import COMPAT_STOP, STOP
 from ..command_scheduler import current_command_context
@@ -29,6 +29,8 @@ class RichmatStop(RunningPosition):
     controllers already wait 50 ms of it before a release.
     """
 
+    # How often the app repeats a held motor key.
+    tap_repeat_s: ClassVar[float] = 0.1
     _ending_position = False
     _key_pressed = False
 
@@ -53,6 +55,10 @@ class RichmatStop(RunningPosition):
     async def _write_stop_key(self, code: int) -> None:
         """Write one key on every side this Stop releases, without letting it go."""
         raise NotImplementedError
+
+    async def _repeat_stop_key(self, code: int) -> None:
+        """Write a key again that is still held."""
+        await self._write_stop_key(code)
 
     def _submits(
         self, frame: bytes, on_submit: Callable[[], None] | None
@@ -94,8 +100,8 @@ class RichmatStop(RunningPosition):
             minutes = 0 if self.massage_timer_can_turn_off else None
             self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(minutes))
 
-    async def _stop_one_side(self, side: int | None, release: Callable[[], Awaitable[object]]) -> None:
-        with self.side_scope(_SIDES[side or 0]):
+    async def _stop_one_side(self, side: int, release: Callable[[], Awaitable[object]]) -> None:
+        with self.side_scope(_SIDES[side]):
             await self._end_position(release)
 
     async def _end_position(self, release: Callable[[], Awaitable[object]]) -> None:
@@ -105,11 +111,16 @@ class RichmatStop(RunningPosition):
         if keys is None or not keys.all_off and keys.tap is None:
             await release()
             return
-        if self._other_side_runs and self.command_side is None:
-            # The bed's own Stop, with another side chosen since the position started.
-            running, chosen = self._coordinator.position_side, self._stopped_side
+        chosen = self._stopped_side
+        if (
+            self.command_side is None
+            and chosen in (0, 1)
+            and self._position_may_run
+            and self._coordinator.position_side != chosen
+        ):
+            # The bed's own Stop, and the side that is not chosen may run as well.
             await _send_both(
-                partial(self._stop_one_side, running, release),
+                partial(self._stop_one_side, 1 - chosen, release),
                 partial(self._stop_one_side, chosen, release),
             )
             return
@@ -138,13 +149,21 @@ class RichmatStop(RunningPosition):
             await press()
             await asyncio.sleep(self.tap_hold_s)
 
+        async def tap() -> None:
+            # Nothing confirms a motor key, and the box can miss a single one.
+            repeat_at = asyncio.get_running_loop().time() + self.tap_repeat_s
+            await press()
+            if self._key_pressed:
+                await asyncio.sleep(repeat_at - asyncio.get_running_loop().time())
+                await self._repeat_stop_key(key)
+
         self._ending_position = True
         try:
             if keys.all_off:
                 await settled(_send_both(all_off, let_go))
                 self._massage_ended()
             else:
-                await self._press_then_stop(press, let_go)
+                await self._press_then_stop(tap, let_go)
         finally:
             self._ending_position = self._key_pressed = False
 

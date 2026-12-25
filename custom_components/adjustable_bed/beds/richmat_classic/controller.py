@@ -144,6 +144,8 @@ def _selection_key(kind: str) -> StateKey[str | None]:
 class RichmatClassicController(RichmatStop):
     """One selected package/layout and one current physical BLE session."""
 
+    tap_repeat_s = 0.15
+
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,

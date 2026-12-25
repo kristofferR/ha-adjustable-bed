@@ -135,6 +135,7 @@ class Enso2Controller(RichmatStop):
     """One remote layout, one physical key stream and its leased END."""
 
     tap_hold_s = 0.15  # As after any tap in the app.
+    tap_repeat_s = 0.15
 
     def __init__(
         self,

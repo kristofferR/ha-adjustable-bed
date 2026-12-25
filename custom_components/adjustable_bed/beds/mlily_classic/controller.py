@@ -66,6 +66,8 @@ _LED_REPLIES: Final = ("led_on", "led_off")
 class MlilyClassicController(RichmatStop):
     """Faceplate choices and GATT encoding are independent."""
 
+    tap_repeat_s = 0.15
+
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,

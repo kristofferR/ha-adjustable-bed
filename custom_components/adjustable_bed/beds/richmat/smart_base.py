@@ -209,6 +209,8 @@ def select_link(client: BleakClient, app: p.A8rmApp, *, address: str = "") -> _L
 class SmartBaseController(AtlasLiftController):
     """One selected product, with optional settings admitted by this connection."""
 
+    tap_repeat_s = 0.15
+
     def __init__(
         self, coordinator: AdjustableBedCoordinator, *, app: p.A8rmApp = p.SMART_BASE,
         device_name: str | None = None,

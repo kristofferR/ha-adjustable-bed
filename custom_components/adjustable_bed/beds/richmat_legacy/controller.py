@@ -333,6 +333,9 @@ class SingleByteController[P: ExecutionProfile](ProfileExecution[P], RichmatStop
         for literal in ("m", chr(code)) if self._stop_key_wakes else (chr(code),):
             await self._send(link, literal, asyncio.Event())
 
+    async def _repeat_stop_key(self, code: int) -> None:
+        await self._send(self._live(), chr(code), asyncio.Event())
+
     @ends_position
     async def stop_all(self) -> None:
         await self._send(self._live(), "n", asyncio.Event())

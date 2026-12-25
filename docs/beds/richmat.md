@@ -829,15 +829,16 @@ other use for it. Everywhere else Stop taps a motor key.
 |---|---|---|
 | Known remotes chosen without an app, RMControl, Richmat 4.2.0, Garvee, Good Vibe Sleep, Galaxy, MLILY Control, Okimiki, SleepMor, 朗乐福 (Longlife), Position Beds, Dorsal, GM Bed Control 4.6.6, XP Base, Avocado 2.0, Purely Sleep, Aminach Control | `47`, then `6E` after 100 ms, at any time | The function `MotorAndMassageAllOff`, which their remotes send |
 | MLILY 1.0.3, Aeroflex Bed, ENSO 2, L&P MlRM, Smart Base, BedTech Bed Control, Easy Rest, Sven & Son 2.0.1 and the [Richmat apps with a shared remote list](#classic-richmat-apps) | `47`, then `6E` after 150 ms, at any time | The spoken "stop" and "all stop" |
-| The remotes in the next table | Head up, then `6E`, while a position may run | The remote's own keys |
+| The remotes in the next table | Head up twice, then `6E`, while a position may run | The remote's own keys |
 | Every other app, and a remote with a `55` or `AA` header | The same | The app has no key or command that ends a movement |
 | The `LP` remote of the single-byte apps | `2`, then `6E`, at any time | Its STOP key |
 | Remotes that stop with `5E`, and the legacy BedTech route | `5E`, at any time | An owner's bed |
 | BedTech 7.1.3's BT6500 | `5E`, while a position may run | The same bed |
 
 `47` also ends a massage, whoever started it. A position may run for 45 seconds after the
-recall, or until a motor key follows it. A bed without a head motor gets the first key that
-raises a section. On a bed with two sides, the key goes to the sides that Stop is for.
+recall, or until a motor key follows it. Nothing confirms a motor key, so it goes out
+twice, 100 or 150 ms apart, as the app repeats a held key. A bed without a head motor gets
+the first key that raises a section. On a bed with two sides, the key goes to the sides that Stop is for.
 Where the entry has a side to choose, its **Stop** also reaches a position that still runs
 on the other side.
 

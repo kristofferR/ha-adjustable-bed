@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 class DiamondMattressController(RichmatProfileController):
     """The layout the user picked. The app reads nothing back from the base."""
 
+    tap_repeat_s = 0.15
+
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         layout = str(coordinator.entry.data.get(CONF_PRODUCT_TYPE))
         if layout not in PROFILES:

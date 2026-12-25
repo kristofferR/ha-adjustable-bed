@@ -71,6 +71,7 @@ MASSAGE_REMAINING_MINUTES: Final = StateKey[int | None]("massage_remaining_minut
 class MaloufAppController(ProfileExecution[MaloufAppProfile], RichmatStop):
     """Keep retail model, physical role, and GATT transport independent."""
 
+    tap_repeat_s = 0.15
     _profiles = {key: profile for key, profile in APP_PROFILES.items() if key != APP_PROFILE_DR_OZ}
     _models = MALOUF_APP_MODELS
 

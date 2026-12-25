@@ -88,6 +88,8 @@ def select_link(client: BleakClient, address: str) -> _Link:
 class SvenSonController(FixedRichmatAppController):
     """Use the selected handset's controls with the connected receiver's wire format."""
 
+    tap_repeat_s = 0.15
+
     def __init__(self, coordinator: AdjustableBedCoordinator, *, device_name: str | None) -> None:
         layout = coordinator.entry.data.get(CONF_PRODUCT_TYPE)
         if not isinstance(layout, str) or layout not in p.LAYOUTS:
