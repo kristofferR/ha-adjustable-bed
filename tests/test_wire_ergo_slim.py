@@ -146,8 +146,8 @@ def test_remote_sequences_and_alarm_dispatch(style: str, instant: int) -> None:
             assert services[str(ordinal)] == (_LAST_RX if op.kind == "notify" else _LAST_TX)
         writes[op.command].append((op.at_ms - rows[op.command]["at_ms"], op.payload.hex()))
     reconnect = {
-        "A": ("e780017e0002030427e9", "e780017e061002141ecf"),
-        "B": ("e780017e000203042ae6", "e780017e0610021421cc"),
+        "A": ("e780017e0002030428e8", "e780017e061002141fce"),
+        "B": ("e780017e000203042be5", "e780017e0610021422cb"),
         "C": ("e780017e000203042ce4", "e780017e0610021423ca"),
     }
     assert writes.pop("connect") == [
@@ -214,6 +214,9 @@ def test_remote_sequences_and_alarm_dispatch(style: str, instant: int) -> None:
         assert row["call"]["move"]["args"] == [control, 30000]
         assert (row["call"]["duration_ms"], row["call"]["renew_after_ms"]) == (1200, 800)
         assert (row["before_release"], row["ended_ms"]) == (count, tail[0][0])
+        if style == "B" and end == "stop":
+            head_up = _frame("B.head_up")
+            tail = [tail[0], (1382, head_up), (1482, head_up), (1489, _ZERO)]
         held_frame = _frame(f"{style}.{control}")
         assert writes.pop(name) == [(i * 107, held_frame) for i in range(count)] + tail
 
@@ -233,6 +236,13 @@ def test_remote_sequences_and_alarm_dispatch(style: str, instant: int) -> None:
     assert {name for name, row in rows.items() if row.get("intended")} == {"alarm:overflow"}
     rejected = rows["alarm:overflow"]
     assert (rejected["error"], rejected["detail"], rejected["writes"]) == ("ValueError", _LIMIT, [])
+    assert writes.pop("stop:after_recall") == [
+        (0, _frame(f"{style}.flat")),
+        (307, _ZERO),
+        (314, _frame(f"{style}.head_up")),
+        (414, _frame(f"{style}.head_up")),
+        (421, _ZERO),
+    ]
     assert not writes
 
 

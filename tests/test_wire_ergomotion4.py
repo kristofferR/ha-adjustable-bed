@@ -17,6 +17,8 @@ OTHER_TX = "6e400021-b5a3-f393-e0a9-e50e24dcca9e"
 SILENT_RX = "6e400003-b5a3-f393-e0a9-38534c454550"
 P1_ZERO = "e5fe160000000006"
 QUERY = "00b0"
+P1_HEAD_UP = "e5fe160100000005"
+P2_HEAD_UP = "040200000001"
 # One-time delay is from 03:04:05 UTC or 02:19:56 Kathmandu to local 07:30.
 ONCE = ("ed800204193703000000000000000039", "ed8002050a040300000000000000007a")
 WEEKLY = "ed8003071e83030000000000000000e4"  # C379, Monday/Sunday, wake vibration.
@@ -86,18 +88,39 @@ def test_startup_renewal_and_alarm_writes_at_both_instants(
                 750,
             )
             if suffix:
-                release = [
-                    (ended + 300 + i * 307, QUERY) for i in range(3 if end == "expire" else 6)
-                ]
+                release = [(ended + 300 + i * 307, QUERY) for i in range(3)]
+                if end == "stop":
+                    if suffix in (":M10", ":M19"):
+                        release += [(2296, P2_HEAD_UP), (2396, P2_HEAD_UP)]
+                        release += [(2703 + i * 307, QUERY) for i in range(3)]
+                    else:
+                        release += [(2596 + i * 307, QUERY) for i in range(3)]
             else:
-                release = (
-                    [(ended, P1_ZERO)]
-                    if end == "expire"
-                    else [(ended, P1_ZERO), (ended + 7, P1_ZERO)]
-                )
+                release = [(ended, P1_ZERO)]
+                if end == "stop":
+                    release += [(1382, P1_HEAD_UP), (1482, P1_HEAD_UP), (1489, P1_ZERO)]
             assert (
                 _writes(timeline, label) == [(i * 107, held_frame) for i in range(count)] + release
             )
+
+        if suffix == "":
+            recall_stop = [
+                (0, "e5fe1600000008fe"),
+                (7, P1_HEAD_UP),
+                (107, P1_HEAD_UP),
+                (114, P1_ZERO),
+            ]
+        elif suffix == ":M19":
+            recall_stop = [
+                (0, "040208000000"),
+                *((807 + i * 307, QUERY) for i in range(3)),
+                (1428, P2_HEAD_UP),
+                (1528, P2_HEAD_UP),
+                *((1835 + i * 307, QUERY) for i in range(3)),
+            ]
+        else:
+            recall_stop = []
+        assert _writes(timeline, "stop:after_recall") == recall_stop
 
 
 @pytest.mark.parametrize(

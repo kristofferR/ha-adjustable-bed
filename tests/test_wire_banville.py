@@ -133,10 +133,13 @@ def _movement(traffic: Traffic, p2: bool, model: str) -> None:
         assert traffic[f"hold_{axis}_down"] == hold(key(2 * up), 1000)
     assert traffic["head_up"] == hold(key(5 if model == "5" else 1), 200)
     assert traffic["lease:expire"] == hold(key(1), 2000)
-    assert traffic["lease:stop"] == hold(key(1), 1375)
+    interrupt = "aa0000010200"
+    assert traffic["lease:stop"] == hold(key(1), 1375) + ([(1482, interrupt)] if p2 else [])
     assert traffic["fault:link_loss"] == [(0, key(1))]
     tap = "stop:left_head_open" if model == "5" else "stop:head_open"
-    assert traffic[tap] == hold(key(1), 200) + [(307, key(0)), (407, key(0))]
+    assert traffic[tap] == hold(key(1), 200) + [(307, key(0)), (407, key(0))] + (
+        [(414, interrupt)] if p2 else []
+    )
     for name, mask, slot in (
         ("preset_flat", 0x8000000, 9),
         ("preset_zero_g", 0x1000, 1),

@@ -143,10 +143,13 @@ def _motor_controls(traffic: Traffic, tx: dict[str, str], p2: bool, duo: bool) -
     up = tx["m1up-1"]
     assert traffic["head_up"] == hold(tx["m1m2up-1"] if duo else up, 200)
     assert traffic["lease:expire"] == hold(up, 2000)
-    assert traffic["lease:stop"] == hold(up, 1375)
+    interrupt = "aa0000010200"
+    assert traffic["lease:stop"] == hold(up, 1375) + ([(1482, interrupt)] if p2 else [])
     assert traffic["fault:link_loss"] == [(0, up)]
     tap = "stop:left_head_open" if duo else "stop:head_open"
-    assert traffic[tap] == hold(up, 200) + [(307, stop), (407, stop)]
+    assert traffic[tap] == hold(up, 200) + [(307, stop), (407, stop)] + (
+        [(414, interrupt)] if p2 else []
+    )
     for name, key in (
         ("preset_flat", "flat"),
         ("preset_zero_g", "zero"),
