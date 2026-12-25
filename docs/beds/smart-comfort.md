@@ -236,8 +236,11 @@ the app's possible release-time recall. What the prepare frame does on the bed s
 
 A memory recall is the one move the seat finishes by itself. It stays the running
 command until the reported positions have been unchanged for about 4 seconds, so
-the connection is not handed back while the seat is still moving. Stop, a newer
-command or a lost link end it at once.
+the connection is not handed back while the seat is still moving. After a memory
+recall, **Stop all** refreshes Head up twice at the app's 100 ms interval on the
+selected seat and sends its zero release. A newer motor key on that seat or 45
+seconds passing clears the pending recall. Both apps use this sequence in Home
+Assistant.
 
 The RGB light and native brightness control drive the shared base/cup color
 channel and use base power when the selected seat has it, otherwise cup power.

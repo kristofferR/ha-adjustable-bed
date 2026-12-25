@@ -13,7 +13,7 @@ samples on refresh, release or changed recall are not acknowledgments.
 
 from dataclasses import dataclass, field
 
-from scripts.wire_calls import method, set_value
+from scripts.wire_calls import method, set_value, steps
 
 from . import Notify, Recipe, Route
 
@@ -253,6 +253,7 @@ def build(route: Route) -> Recipe | None:
     extra["after_reconnect:head_down"] = method("move_head_down")
     extra["after_reconnect:seat_2"] = set_value("select", "smart_comfort_seat", "2")
     extra["after_reconnect:back_down"] = method("move_back_down")
+    extra["stop_after_memory"] = steps(method("preset_memory", 1), method("stop_all"))
     return Recipe(
         SmartComfort(synargy=synargy),
         extra=extra,

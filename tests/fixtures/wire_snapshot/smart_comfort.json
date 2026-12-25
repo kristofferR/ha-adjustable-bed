@@ -4,7 +4,7 @@
 "chars": {"0000ff91": "0000ff91-0000-1000-8000-00805f9b34fb", "0000ffe4": "0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9": "0000ffe9-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "smart_comfort_synargy": {
-"info": {"bed_type":"smart_comfort_synargy","controller":"SmartComfortController","module":"smart_comfort.controller","plan_end_ms":41499,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"0000ff91-0000-1000-8000-00805f9b34fb":["write"],"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]],["0000ff90-0000-1000-8000-00805f9b34fb",["0000ff91-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"smart_comfort_synargy","controller":"SmartComfortController","module":"smart_comfort.controller","plan_end_ms":41627,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"0000ff91-0000-1000-8000-00805f9b34fb":["write"],"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]],["0000ff90-0000-1000-8000-00805f9b34fb",["0000ff91-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [507,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a0b15689070707ba",0],
 [514,3,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a0b155011e000001123456640039",0],
@@ -123,7 +123,9 @@
 [40422,455,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a0b15501040100011234560401b1",1],
 [40857,460,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","b0b1b20000008000000080000000806c",1],
 [41285,464,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","b0b1b20000008000000080000000806c",1],
-[41499,466,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","b0b1b20000008000000080000000806c",1]
+[41499,466,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","b0b1b20000008000000080000000806c",1],
+[41513,468,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","b0b1b24101008000000080000000802a",1],
+[41627,471,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","b0b1b2ac0100800000008000000080bf",1]
 ],
 "published": [
 [507,1,"state","smart_comfort_model",137],
@@ -524,7 +526,13 @@
 [41285,117,"position","lumbar",0.0],
 [41499,118,"position","head",0.0],
 [41499,118,"position","back",0.0],
-[41499,118,"position","lumbar",0.0]
+[41499,118,"position","lumbar",0.0],
+[41513,119,"position","head",4.014507253626814],
+[41513,119,"position","back",0.0],
+[41513,119,"position","lumbar",0.0],
+[41627,120,"position","head",5.3526763381690845],
+[41627,120,"position","back",0.0],
+[41627,120,"position","lumbar",0.0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect"]},"status":"ok","step":0,"writes":[[500,"0000ffe4","notify","",1,0],[500,"0000ffe9",true,"a0b1560000000058",1,0],[507,"0000ffe9",true,"a0b1550000000158",1,0]]},
@@ -646,10 +654,11 @@
 "reconnect:fault:link_loss": {"at_ms":38824,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","async_on_connect"]},"handles":[[258,"0000ffe9-0000-1000-8000-00805f9b34fb"],[260,"0000ffe4-0000-1000-8000-00805f9b34fb"],[262,"0000ff91-0000-1000-8000-00805f9b34fb"]],"status":"ok","step":116,"writes":[[500,"0000ffe4","notify","",1,0],[500,"0000ffe9",true,"a0b1560000000058",1,0],[507,"0000ffe9",true,"a0b1550000000158",1,0]]},
 "after_reconnect:head_down": {"at_ms":39338,"call":{"args":[],"expect":"supported","kwargs":{},"method":"move_head_down"},"status":"ok","step":117,"writes":[[0,"0000ffe9",true,"e5fe160200010102",10,107],[1070,"0000ffe9",true,"e5fe160000010104",1,0]]},
 "after_reconnect:seat_2": {"at_ms":40415,"call":{"entity":"select","expect":"supported","key":"smart_comfort_seat","value":"2"},"status":"ok","step":118,"writes":[[0,"0000ffe9",true,"a0b1550000000455",1,0]]},
-"after_reconnect:back_down": {"at_ms":40422,"call":{"args":[],"expect":"supported","kwargs":{},"method":"move_back_down"},"status":"ok","step":119,"writes":[[0,"0000ffe9",true,"e5fe1608000401f9",10,107],[1070,"0000ffe9",true,"e5fe160000040101",1,0]]}
+"after_reconnect:back_down": {"at_ms":40422,"call":{"args":[],"expect":"supported","kwargs":{},"method":"move_back_down"},"status":"ok","step":119,"writes":[[0,"0000ffe9",true,"e5fe1608000401f9",10,107],[1070,"0000ffe9",true,"e5fe160000040101",1,0]]},
+"stop_after_memory": {"at_ms":41499,"call":{"expect":"supported","steps":[{"args":[1],"kwargs":{},"method":"preset_memory"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":120,"step_starts":[[0,0],[14,2]],"writes":[[0,"0000ffe9",true,"e5fe1600400401c1",1,0],[7,"0000ffe9",true,"e5fe1601200401e0",1,0],[14,"0000ffe9",true,"e5fe160100040100",2,100],[121,"0000ffe9",true,"e5fe160000040101",1,0]]}
 }},
 "smart_comfort_synergy": {
-"info": {"bed_type":"smart_comfort_synergy","controller":"SmartComfortController","module":"smart_comfort.controller","plan_end_ms":40499,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"0000ff91-0000-1000-8000-00805f9b34fb":["write"],"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]],["0000ff90-0000-1000-8000-00805f9b34fb",["0000ff91-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"smart_comfort_synergy","controller":"SmartComfortController","module":"smart_comfort.controller","plan_end_ms":40627,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"0000ff91-0000-1000-8000-00805f9b34fb":["write"],"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]],["0000ff90-0000-1000-8000-00805f9b34fb",["0000ff91-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a0b15689070707ba",0],
 [14,3,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a0b15500640000001234561e003b",0],
@@ -768,7 +777,9 @@
 [39422,455,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a0b155001e0100011234561e017e",1],
 [39857,460,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","b0b1b20000008000000080000000806c",1],
 [40285,464,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","b0b1b20000008000000080000000806c",1],
-[40499,466,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","b0b1b20000008000000080000000806c",1]
+[40499,466,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","b0b1b20000008000000080000000806c",1],
+[40513,468,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","b0b1b24101008000000080000000802a",1],
+[40627,471,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","b0b1b2ac0100800000008000000080bf",1]
 ],
 "published": [
 [7,1,"state","smart_comfort_model",137],
@@ -1169,7 +1180,13 @@
 [40285,117,"position","lumbar",0.0],
 [40499,118,"position","head",0.0],
 [40499,118,"position","back",0.0],
-[40499,118,"position","lumbar",0.0]
+[40499,118,"position","lumbar",0.0],
+[40513,119,"position","head",4.014507253626814],
+[40513,119,"position","back",0.0],
+[40513,119,"position","lumbar",0.0],
+[40627,120,"position","head",5.3526763381690845],
+[40627,120,"position","back",0.0],
+[40627,120,"position","lumbar",0.0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0],[0,"0000ffe9",true,"a0b1560000000058",1,0],[7,"0000ffe9",true,"a0b1550000000158",1,0]]},
@@ -1291,6 +1308,7 @@
 "reconnect:fault:link_loss": {"at_ms":38324,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","async_on_connect"]},"handles":[[258,"0000ffe9-0000-1000-8000-00805f9b34fb"],[260,"0000ffe4-0000-1000-8000-00805f9b34fb"],[262,"0000ff91-0000-1000-8000-00805f9b34fb"]],"status":"ok","step":116,"writes":[[0,"0000ffe4","notify","",1,0],[0,"0000ffe9",true,"a0b1560000000058",1,0],[7,"0000ffe9",true,"a0b1550000000158",1,0]]},
 "after_reconnect:head_down": {"at_ms":38338,"call":{"args":[],"expect":"supported","kwargs":{},"method":"move_head_down"},"status":"ok","step":117,"writes":[[0,"0000ffe9",true,"e5fe160200010102",10,107],[1070,"0000ffe9",true,"e5fe160000010104",1,0]]},
 "after_reconnect:seat_2": {"at_ms":39415,"call":{"entity":"select","expect":"supported","key":"smart_comfort_seat","value":"2"},"status":"ok","step":118,"writes":[[0,"0000ffe9",true,"a0b1550000000455",1,0]]},
-"after_reconnect:back_down": {"at_ms":39422,"call":{"args":[],"expect":"supported","kwargs":{},"method":"move_back_down"},"status":"ok","step":119,"writes":[[0,"0000ffe9",true,"e5fe1608000401f9",10,107],[1070,"0000ffe9",true,"e5fe160000040101",1,0]]}
+"after_reconnect:back_down": {"at_ms":39422,"call":{"args":[],"expect":"supported","kwargs":{},"method":"move_back_down"},"status":"ok","step":119,"writes":[[0,"0000ffe9",true,"e5fe1608000401f9",10,107],[1070,"0000ffe9",true,"e5fe160000040101",1,0]]},
+"stop_after_memory": {"at_ms":40499,"call":{"expect":"supported","steps":[{"args":[1],"kwargs":{},"method":"preset_memory"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":120,"step_starts":[[0,0],[14,2]],"writes":[[0,"0000ffe9",true,"e5fe1600400401c1",1,0],[7,"0000ffe9",true,"e5fe1601200401e0",1,0],[14,"0000ffe9",true,"e5fe160100040100",2,100],[121,"0000ffe9",true,"e5fe160000040101",1,0]]}
 }}
 }}

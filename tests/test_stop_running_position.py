@@ -24,7 +24,7 @@ from custom_components.adjustable_bed.beds.sleepstar import SleepStarCommands
 from custom_components.adjustable_bed.beds.sleeptone import SleeptoneController
 from custom_components.adjustable_bed.beds.sleepys.app import SleepysEliteAppController
 from custom_components.adjustable_bed.beds.starcode.star_elevate import StarElevateController
-from custom_components.adjustable_bed.codec import okin_5a, okin_nframe
+from custom_components.adjustable_bed.codec import okin_5a, okin_nframe, smart_comfort
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.paired_coordinator import PairedSideError
 from custom_components.adjustable_bed.profiles.ifit import IFIT
@@ -464,6 +464,28 @@ async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
         assert second[0] - first[0] == pytest.approx(0.1)
         await made.sent(head_up)
         assert await made.sent(stop) == ordinary
+
+
+@pytest.mark.parametrize("scenario", ["smart_comfort_synargy", "smart_comfort_synergy"])
+async def test_smart_comfort_taps_only_after_memory_on_the_selected_seat(scenario: str) -> None:
+    ordinary = smart_comfort.command("stop")
+    other = smart_comfort.command("stop", 2)
+    tap = smart_comfort.command("head_up", 2)
+    async with bed(scenario, model=True) as made:
+        await made.sent(flat)
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(lambda c: c.select_seat("2"))
+        await made.sent(lambda c: c.program_memory(1))
+        assert await made.sent(stop) == [other]
+        await made.sent(lambda c: c.preset_memory(1))
+        await made.sent(lambda c: c.select_seat("0"))
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(lambda c: c.select_seat("2"))
+        assert await made.sent(stop) == [tap, tap, other]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.1)
+        await made.sent(head_up)
+        assert await made.sent(stop) == [other]
 
 
 @pytest.mark.parametrize(("scenario", "interval"), [
