@@ -37,14 +37,15 @@ _PRESETS: Final = {
     "memory_2": 0x2000,
 }
 _GROUPS: Final = {
-    "extra": ("Extra section", 0x50, 0xA0),
+    # The app draws the whole bed: level for this one, with its head end up for tflat.
+    "extra": ("Bed height", 0x50, 0xA0),
     "midbody": ("Mid-body", 0x50, 0xA0),
     "midbody_single": ("Mid-body", 0x10, 0x20),
     "lumbar": ("Lumbar", 0x10, 0x20),
     "head_foot": ("Head and foot", 0x05, 0x0A),
     "head_tilt": ("Head tilt", 0x50, 0xA0),
     "head_tilt_single": ("Head tilt", 0x40, 0x80),
-    "tflat": ("Upper section", 0x40, 0x80),
+    "tflat": ("Bed tilt", 0x40, 0x80),
 }
 
 

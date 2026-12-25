@@ -644,10 +644,13 @@ class AdjustaMattressController(
             "lumbar": ("lumbarUp", "lumbarDown"),
             "adjustamattress_lift": ("liftUp", "liftDown"),
         }
+        # On the HiLow bed the neck keys raise the whole bed: the app draws it level, with
+        # an arrow under it.
+        names = {"neck": "bed_height"} if LAYOUTS[self.layout] == "HilowBed" else {}
         return tuple(
             MotorControlSpec(
                 key,
-                key,
+                names.get(key, key),
                 _action(up),
                 _action(down),
                 lambda ctrl: ctrl.stop_all(),

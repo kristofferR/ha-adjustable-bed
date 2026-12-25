@@ -16,14 +16,15 @@ from .okin_nframe import Hold, OkinNFrameProfile, Tap
 from .okin_wake import MASSAGE_KEYS as MASSAGE_KEYS
 
 REMOTE_CODE: Final = CONF_COMFORT_ENHANCEMENT3_REMOTE_CODE
-# Entity names for the app's extra movement groups; the remote prints the M channels.
+# Entity names for the extra movement groups, from the pictures on the remotes. The app
+# prints the motor channels: M3 and M4 raise the whole bed level, T-flat tilts it.
 GROUP_NAMES: Final = {
     "lumbar": "Lumbar",
-    "m3_m4": "M3 and M4",
+    "m3_m4": "Bed height",
     "head_foot": "Head and foot",
     "head_tilt": "Head tilt",
     "midbody": "Mid-body",
-    "tflat": "T-flat",
+    "tflat": "Bed tilt",
 }
 
 

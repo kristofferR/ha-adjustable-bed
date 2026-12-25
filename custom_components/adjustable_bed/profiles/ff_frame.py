@@ -116,6 +116,7 @@ class SolaceProfile:
     """Startup preset-state query family; ``None`` also skips the notification channel."""
     massage: bool = False
     circulation: bool = False
+    """Loops that raise and lower a section until Stop, on the app's motor page."""
     light_levels: bool = False
     """Brightness 0-10, which also adds an "Off" light timer."""
     light_timer: bool = False
@@ -418,13 +419,13 @@ BEDSENSE_ACTIONS: Final = _actions(
         codec.BACKGROUND_TAP,
         _ALL,
     ),
-    ("circulation_whole_body", "C019", "whole body circulation", control(0xE4, group=5), "1245"),
-    ("circulation_default", "C020", "whole body circulation default", control(0xE7), "3"),
-    ("circulation_back_and_leg", "C021", "back and leg circulation", control(0xE8, group=5), "1"),
-    ("circulation_head", "C022", "head circulation", control(0xE3, group=5), "2345"),
-    ("circulation_waist", "C023", "waist circulation", control(0xE6, group=5), "123"),
-    ("circulation_hip", "C024", "hip circulation", control(0xE6, group=5), "45"),
-    ("circulation_legs", "C025", "leg circulation", control(0xE5, group=5), "12345"),
+    ("circulation_whole_body", "C019", "whole bed movement loop", control(0xE4, group=5), "1245"),
+    ("circulation_default", "C020", "whole bed movement loop, type 3", control(0xE7), "3"),
+    ("circulation_back_and_leg", "C021", "back and leg movement loop", control(0xE8, group=5), "1"),
+    ("circulation_head", "C022", "head movement loop", control(0xE3, group=5), "2345"),
+    ("circulation_waist", "C023", "waist movement loop", control(0xE6, group=5), "123"),
+    ("circulation_hip", "C024", "hip movement loop", control(0xE6, group=5), "45"),
+    ("circulation_legs", "C025", "leg movement loop", control(0xE5, group=5), "12345"),
     ("flat", "C026", "Flat Bed / recovery", control(0x08), _DEFAULT),
     ("lumbar", "C027", "Lumbar shortcut", control(0x2E), "68"),
     ("music", "C028", "Music shortcut", control(0x28), "45"),
