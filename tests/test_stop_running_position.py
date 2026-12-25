@@ -371,6 +371,9 @@ async def test_mybed_base_stop_taps_twice_only_after_a_preset() -> None:
     ("scott_living", "", "e6fe16010000000103", 0.1),
     ("coolbase", "e5fe160000000006", "e5fe160100000005", 0.1),
     ("lacloud_pharaoh", "e6fe160000000005", "e6fe161000000000f5", 0.12),
+    ("axis", "", "040200000001", 0.03),
+    ("axis:rio_5", "", "040200000001", 0.2),
+    ("axis:rio_6", "", "040200000010", 0.03),
 ])
 async def test_keeson_explicit_stop_taps_for_a_running_preset(
     scenario: str, ordinary: str, tap: str, interval: float

@@ -141,14 +141,17 @@ class RunningPosition(BedController):
         await super()._write_gatt_with_retry(char_uuid, command, *args, **kwargs)
 
     async def _press_then_stop(
-        self, tap: _Send, stop: _Send, *, repeat: bool = False, interval_s: float | None = None
+        self, tap: _Send, stop: _Send | None, *, repeat: bool = False,
+        interval_s: float | None = None,
     ) -> None:
         """While a position may run, end it with a key press, which ``stop`` then releases.
 
-        The key also replaces a position still waiting for its release.
+        The key also replaces a position still waiting for its release. Pass no
+        release writer if the app only ends the key's refresh.
         """
         if not self._position_may_run:
-            await stop()
+            if stop is not None:
+                await stop()
             return
 
         interval = self.tap_hold_s if interval_s is None else interval_s
@@ -166,7 +169,7 @@ class RunningPosition(BedController):
                     await tap()
                     await asyncio.sleep(interval)
 
-        await settled(_send_both(press, stop))
+        await settled(press() if stop is None else _send_both(press, stop))
 
     async def _stop_then_interrupt(self, stop: _Send, interrupt: _Send | None) -> None:
         """Send the app's interrupt command last. None if it could move a bed standing still.

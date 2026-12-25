@@ -740,6 +740,8 @@ A hold refreshes one motor until release or the hold limit. Each write must
 start before the hold deadline, even when it waits for the Bluetooth writer.
 Release cancels the refresh and idle status polling resumes. The status query is independent
 of release. Presets, memory and other button actions send one frame per click.
+For up to 45 seconds after a recall, Stop sends two Head up keys at the
+selected model's interval, then ends the refresh. A direction key ends that window.
 The first eligible poll attempts the model flag before the query. Later polls
 use the query alone for that connection. Idle polling yields to commands and
 uses the existing link.
