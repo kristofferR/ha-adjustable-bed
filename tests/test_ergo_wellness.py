@@ -116,6 +116,8 @@ def _coordinator(client):
     return SimpleNamespace(
         client=client,
         connection_generation=1,
+        position_sides={},
+        position_started_at=None,
         cancel_command=asyncio.Event(),
         address=ADDRESS,
         record_command_trace=Mock(),

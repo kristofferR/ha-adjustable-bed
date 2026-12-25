@@ -466,6 +466,21 @@ async def test_jalon_taps_back_up_after_a_recall(scenario: str) -> None:
         assert await made.sent(stop) == ordinary
 
 
+async def test_ergo_wellness_stops_one_shot_positions() -> None:
+    async with bed("ergo_wellness", model=True) as made:
+        ordinary = await made.sent(stop)
+        assert len(ordinary) == 1 and b'"00000000"' in ordinary[0]
+        await made.sent(flat)
+        taps = await made.sent(stop)
+        assert len(taps) == 3
+        assert b'"00000001"' in taps[0] and taps[0] == taps[1]
+        assert taps[2:] == ordinary
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.2)
+        await made.sent(head_up)
+        assert await made.sent(stop) == ordinary
+
+
 async def test_ergoguest_stop_uses_the_app_direction_interval() -> None:
     tap = bytes.fromhex("aa03000a00040101000000f9f355")
     ordinary = bytes.fromhex("aa03000a00040100000000faf355")

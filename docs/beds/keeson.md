@@ -7319,6 +7319,9 @@ reports 49152 or more. What the bed measured is not shown.
 | Held command release | One zero-key write after the last submitted refresh finishes |
 <!-- /generated -->
 
+While a one-shot Flat, Zero gravity or memory may still be running, **Stop all**
+refreshes Head up twice at the app's 200 ms interval, then sends the zero key.
+
 #### Notifications
 
 The bed reports heart rate, breathing rate and whether someone is in bed.
