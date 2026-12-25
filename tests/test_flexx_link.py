@@ -428,7 +428,8 @@ async def test_repeat_alarm_refresh_returns_before_replies_and_deletes_observed_
     await coord.async_execute_controller_command(lambda c: c.query_alarms())
     assert written(coord) == ["6e2008050100009c"]
     assert coord.controller_state[ALARMS] == {}
-    assert ctrl.protocol_diagnostics["next_alarm_number"] == 1
+    # The bed still has the alarm until its list says otherwise.
+    assert ctrl.protocol_diagnostics["next_alarm_number"] == 2
 
     # A report cannot insert a row. A list row for ID zero is ordinary data.
     notify(coord, "6e200d0501030300071e451122")
