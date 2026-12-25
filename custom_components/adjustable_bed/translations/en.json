@@ -13758,6 +13758,9 @@
       "lumbar_position": {
         "name": "Lumbar position"
       },
+      "neck_position": {
+        "name": "Neck position"
+      },
       "richmat_remote_knee_position": {
         "name": "Knee position"
       },
