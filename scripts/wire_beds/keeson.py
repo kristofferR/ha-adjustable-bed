@@ -478,6 +478,9 @@ def build(route: Route) -> Recipe | None:
         "purple", "restonic_a", "restonic_b", "sleep_harmony",
     }:
         extra["stop:after_recall"] = steps(method("preset_flat"), method("stop_all"))
+    if route.sid == "keeson:simon_li":
+        extra["stop:after_memory"] = steps(method("preset_memory", 1), method("stop_all"))
+        extra["stop:during_save"] = stop(method("program_memory", 1), scheduled=True, after_s=1)
     if route.sid in {"hugel", "keeson:purple", "symphony_sleep:400E:box2", "yamada:p2"}:
         save = "program_memory_confirmed" if kind == "hugel" else "program_memory"
         extra["stop:during_save"] = stop(method(save, 1), scheduled=True, after_s=1)

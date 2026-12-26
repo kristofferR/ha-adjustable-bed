@@ -1525,6 +1525,7 @@ async def interrupt_save(made: Bed, save_step: Step) -> None:
     ("scenario", "hold_key", "hold_ms"),
     [
         ("alya:dacheng_5", None, 0),
+        ("keeson:simon_li", None, 0),
         ("amada:a", None, 0),
         ("glideaway_motion", None, 0),
         ("hugel", None, 0),

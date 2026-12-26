@@ -181,10 +181,11 @@ def test_simon_li_recovers_on_new_handles_after_two_presses(snapshot: dict, inst
     assert rebound["call"]["first_handle"] == 257
     assert all(handle > 257 for handle, _ in rebound["handles"])
     # E12-E17. With both properties Android retains the default no-response mode.
+    end = rows["stop:after_memory"]["at_ms"]
     assert [
         (op.at_ms - start, op.characteristic, op.kind, op.payload.hex())
         for op in trace.operations
-        if op.at_ms >= start
+        if start <= op.at_ms < end
     ] == [
         (0, _FFE9, False, "e5fe160000000402"),
         (107, _FFE9, False, "e5fe160000000402"),

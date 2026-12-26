@@ -210,6 +210,11 @@ class OkinAppKeesonController(KeesonController):
         self._is_simon = variant == KEESON_VARIANT_SIMON_LI
         self._is_heal = variant == KEESON_VARIANT_HEAL_EVERY_NIGHT
         self._is_seating = variant == KEESON_VARIANT_OKIN_SEATING
+        if self._is_simon:
+            self.position_frames = frozenset(self._build_command(SIMON_KEYS[key]) for key in _SIMON_MEMORY)
+            self.motor_frames = frozenset(
+                self._build_command(word) for key, word in SIMON_KEYS.items() if key.endswith(("_up", "_down"))
+            )
         self._notify_char_uuid = KEESON_BASE_NOTIFY_CHAR_UUID
         self._session = HealSession()
         if self._is_heal:
@@ -347,7 +352,10 @@ class OkinAppKeesonController(KeesonController):
     async def _hold_for(self, key: int, duration_ms: int) -> None:
         writes = -(-duration_ms // self._refresh_ms)
         tail = (duration_ms - (writes - 1) * self._refresh_ms) / 1000
+        cancel_event = self._coordinator.cancel_command
         await self._stream(key, writes, self._refresh_ms, tail_s=tail)
+        if duration_ms >= SIMON_MEMORY_SAVE_HOLD_MS and self._starts_position(self._build_command(key)):
+            self._position_saved(cancel_event)
 
     async def _stream(
         self,
@@ -420,8 +428,15 @@ class OkinAppKeesonController(KeesonController):
             raise asyncio.CancelledError
 
     async def release_now(self) -> None:
-        """A motor stop: the app's movement release (zero key), written at once."""
-        await self._release_motion(delay=False)
+        """Stop a motor or an outstanding Simon Li memory recall."""
+        if self._is_simon:
+            await self._press_then_stop(
+                lambda: self._write_key(SIMON_KEYS["back_up"], cancel_event=asyncio.Event()),
+                lambda: self._release_motion(delay=False),
+                repeat=True, interval_s=self._refresh_ms / 1000,
+            )
+        else:
+            await self._release_motion(delay=False)
 
     async def stop_all(self) -> None:
         """Stop All: the zero key at once; Heal also stops a selected preset.
