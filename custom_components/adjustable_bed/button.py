@@ -1398,21 +1398,18 @@ def _button_translation_key(
     runtimes: Iterable[EntityRuntime],
 ) -> str:
     """Return the action label shared by every participating runtime."""
-    capability, renamed = _RENAMED_BUTTONS.get(description.key, (None, ""))
+    own = description.translation_key or description.key
+    if description.key not in _RENAMED_BUTTONS:
+        return own
+    capability, renamed = _RENAMED_BUTTONS[description.key]
 
     def applies(runtime: EntityRuntime) -> bool:
         with controller_side_scope(runtime):
             controller = runtime.capability_controller
-            return (
-                capability is not None
-                and controller is not None
-                and getattr(controller, capability) is True
-            )
+            return controller is not None and getattr(controller, capability) is True
 
     resolved_runtimes = tuple(runtimes)
-    if resolved_runtimes and all(applies(runtime) for runtime in resolved_runtimes):
-        return renamed
-    return description.translation_key or description.key
+    return renamed if resolved_runtimes and all(map(applies, resolved_runtimes)) else own
 
 
 def _discovered_memory_slot_name(

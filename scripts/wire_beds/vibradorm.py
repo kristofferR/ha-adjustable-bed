@@ -215,8 +215,7 @@ class Remote(_Buttons):
         if action == "disconnect":
             self._lost_feet = self.control == "7" and self.held in (b"\x00\x05", b"\x80\x05")
             self.subscribed = False
-            self.held = self._pending = None
-            self.toggle = 0
+            self.held = self._pending = None  # The bit goes on over a reconnect.
         elif action == "before":
             self.boundary()
             if self._info or self._pending is not None:
@@ -399,8 +398,7 @@ class Riposa(_Buttons):
         if action == "disconnect":
             self._lost = self.held in (b"\x00\x0b", b"\x80\x0b")
             self.subscribed = False
-            self.held = self._pending = None
-            self.toggle = 0
+            self.held = self._pending = None  # The bit goes on over a reconnect.
         elif action == "before":
             self.boundary()
             if self._info or self._pending is not None:
