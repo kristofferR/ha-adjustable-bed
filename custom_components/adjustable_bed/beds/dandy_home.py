@@ -624,7 +624,7 @@ class DandyHomeController(BedController):
         start = loop.time()
         cancel = asyncio.Event()
         wrote = False
-        wrote_recovery_stop = False
+        stopped = False
         last_error: Exception | None = None
 
         for offset in profile.STOP_OFFSETS_S:
@@ -635,6 +635,7 @@ class DandyHomeController(BedController):
                 break
             # Keep the immediate STOP delivery path. On the qualified alarm
             # route, the final attempt can also confirm receiver acceptance.
+            # Elsewhere the alarm fence lifts once it was sent without an error.
             response = offset == profile.STOP_OFFSETS_S[-1] and self._can_confirm_stop(link)
             try:
                 await self._write(link, profile.STOP, cancel, track=track, response=response)
@@ -642,10 +643,10 @@ class DandyHomeController(BedController):
                 last_error = err
             else:
                 wrote = True
-                wrote_recovery_stop |= response
+                stopped = offset == profile.STOP_OFFSETS_S[-1]
         if not wrote and last_error is not None:
             raise last_error
-        if wrote_recovery_stop and self._current(link):
+        if stopped and self._current(link):
             _UNRESOLVED_STOP.discard(self._coordinator)
         if wrote and not track and (context := current_command_context()) is not None:
             context.cleanup_stop_sent = True
