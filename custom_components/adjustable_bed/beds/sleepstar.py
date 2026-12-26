@@ -1488,11 +1488,6 @@ class SleepStarController(RunningPosition):
         )
         self._light_level = 0
 
-    async def lights_toggle(self) -> None:
-        """Switch the RGB light. The app has two keys for it, and none that toggles."""
-        on = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON)
-        await (self.lights_off() if on else self.lights_on())
-
     async def _send_twice_then_stop(self, command: bytes, *updates: StateUpdate) -> None:
         """Send a dynamic control twice, then guarantee STOP.
 

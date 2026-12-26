@@ -319,9 +319,9 @@ async def test_held_entity_metadata_reaches_real_bounded_service_and_controller(
 
     assert writes[0] == normal_packet(expected_key, "star")
     # The hold's own release, then the pressed Stop: a release and the interrupt.
-    assert writes[1:] == [
-        normal_packet(key, "star") for key in (0x0310300F, 0x0310300F, 0x0310301F)
-    ]
+    release, interrupt = (normal_packet(key, "star") for key in (0x0310300F, 0x0310301F))
+    asked = [query_packet("star")] if control in _MASSAGE_CONTROLS.values() else []
+    assert writes[1:] == [release, *asked, release, interrupt]
     assert controller._coordinator is coordinator
 
 
@@ -786,6 +786,8 @@ def _expected_sequence(row: dict[str, Any], dialect: str, profile: str) -> list[
         primary = _expected_main_frame(row, dialect)
         if action.startswith("both-zone") and dialect == "star":
             return []
+        if action in _MASSAGE_CONTROLS:
+            return [primary, stop, query_packet(dialect)]
         return [primary, stop]
 
     if action == "massage duration zero":
@@ -1261,6 +1263,22 @@ async def test_m1x12_held_action_failure_sends_fresh_stop(
     ]
     assert events[-1][1] is not coordinator.cancel_command
     assert events[-1][1] is not None and events[-1][1].is_set() is False
+
+
+async def test_letting_go_of_a_held_massage_key_asks_for_its_state(hass: HomeAssistant) -> None:
+    coordinator, controller = await _create_controller(hass, client=_GattClient())
+    controller._ready = True
+    controller.dialect = "star"
+    sent: list[bytes] = []
+
+    async def writer(command: bytes, **_kwargs: Any) -> None:
+        sent.append(bytes(command))
+        coordinator.cancel_command.set()  # The dashboard button was let go.
+
+    controller.write_command = writer
+    await controller.hold_control("massage_head_up", 5000)
+
+    assert sent[1:] == [normal_packet(0x0310300F, "star"), query_packet("star")]
 
 
 async def test_brightness_zero_sends_light_off_like_the_app_slider(hass: HomeAssistant) -> None:

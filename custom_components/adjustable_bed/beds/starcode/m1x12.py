@@ -996,8 +996,7 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
                 and client.is_connected
             ):
                 await self._send_stop()
-                if not cancel.is_set():
-                    await self._massage_released(control)
+                await self._massage_released(control)
 
     async def _massage_released(self, action: str) -> None:
         if action in _MASSAGE_KEYS:
