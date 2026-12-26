@@ -387,7 +387,7 @@ class ResidentController(Okin64BitController, RunningPosition):
             lambda: self._write(link, direction, asyncio.Event()),
             lambda: self._release(link),
             repeat=True,
-            interval_s=RESIDENT.hold.repeat_ms / 1000,
+            interval_s=self.motor_pulse_settings()[1] / 1000,
         )
 
     async def move_head_stop(self) -> None:

@@ -132,10 +132,17 @@ class LunaFrameController(LunaController, RunningPosition):
         idle_only: bool = False,
         on_submit: Callable[[], None] | None = None,
         on_written: Callable[[], None] | None = None,
+        on_frame_submitted: Callable[[], None] | None = None,
     ) -> None:
         """Send one frame, after a release the previous hold could not deliver."""
         if track and not self._motion:
             await self._finish_pending_release(link)
+
+        def frame_submitted() -> None:
+            if on_frame_submitted is not None:
+                on_frame_submitted()
+            self._frame_submitted(frame)
+
         def frame_written() -> None:
             self._frame_written(frame)
             if on_written is not None:
@@ -146,7 +153,7 @@ class LunaFrameController(LunaController, RunningPosition):
             link, frame, cancel,
             track=track, delay_ms=delay_ms, idle_only=idle_only, on_submit=on_submit,
             on_written=frame_written if fragmented else on_written,
-            on_frame_submitted=(lambda: self._frame_submitted(frame)) if fragmented else None,
+            on_frame_submitted=frame_submitted if fragmented else on_frame_submitted,
         )
 
     async def _interrupt_running_position(self) -> bool:
