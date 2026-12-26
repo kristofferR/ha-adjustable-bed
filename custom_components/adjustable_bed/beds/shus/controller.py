@@ -693,6 +693,10 @@ class ShusController(BedController):
         if settings is None or not settings.fresh():
             return {}
         head, right_head, _, foot = settings.value.positions
+        if self.lift is not app.LiftLayout.SPLIT:
+            # The app's page for one lift reads the head beside the foot, from the
+            # second half (DeviceLiftFragment.bindViewData).
+            head = right_head
         return {
             axis: raw * 5
             for axis, raw in zip(app.LIFT_LIMITS, (head, right_head, foot), strict=True)
