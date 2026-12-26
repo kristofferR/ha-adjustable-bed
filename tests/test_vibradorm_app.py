@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from itertools import product
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -20,6 +21,7 @@ from custom_components.adjustable_bed.beds.vibradorm.app_state import (
     VibradormAppFloorIntent,
     VibradormAppTimerIntent,
 )
+from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS, PairedBedCombinedButton
 from custom_components.adjustable_bed.codec.vibradorm import CBI_CHAR_UUID as CBI
 from custom_components.adjustable_bed.codec.vibradorm import LIGHT_CHAR_UUID as LIGHT
 from custom_components.adjustable_bed.codec.vibradorm import MOTOR_CHAR_UUID as COMMAND
@@ -297,6 +299,24 @@ def test_werkmeister_names_the_positions_its_app_names():
     names = (None, None, None, None, "Anti-snore", "Zero gravity")
     assert make_controller(7, app="werkmeister").memory_slot_names == names
     assert make_controller(7).memory_slot_names == ()
+
+
+def test_a_pair_uses_a_position_name_that_both_sides_share():
+    description = next(d for d in BUTTON_DESCRIPTIONS if d.key == "preset_memory_5")
+
+    def named(*apps):
+        sides = (make_controller(7, app=app) if app else make_controller(7) for app in apps)
+        children = {
+            side: SimpleNamespace(controller=c, capability_controller=c, controller_side=None)
+            for side, c in zip(("left", "right"), sides, strict=True)
+        }
+        button = PairedBedCombinedButton(MagicMock(children=children), description)
+        # Without a platform the entity has no translations to fall back to.
+        button.platform_data = MagicMock(platform_translations={})
+        return button.name
+
+    assert named("werkmeister", "werkmeister") == "Anti-snore"
+    assert named("werkmeister", None) != "Anti-snore"
 
 
 @pytest.mark.asyncio

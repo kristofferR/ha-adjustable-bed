@@ -1938,6 +1938,16 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         _follow_side_control_locks(self, self._coordinator)
 
     @property
+    def name(self):
+        """A memory keeps its own name where every side calls it the same."""
+        own = {
+            _discovered_memory_slot_name(child, self.entity_description)
+            for child in self._coordinator.children.values()
+        }
+        shared = own.pop() if len(own) == 1 else None
+        return super().name if shared is None else shared
+
+    @property
     def available(self) -> bool:
         """Hide combined actions when either side blocks normal controls."""
         if (spec := self._spec) is not None:
