@@ -36,8 +36,9 @@ class TestComputeProductId:
 def test_memories_have_the_names_of_the_models_own_list():
     names = {product: caps.memory_names for product, caps in GEN2_PROFILES.items()}
     every = ("Unwind", "Sleep", "Wake up", "Relax")
-    assert sum(name == every for name in names.values()) == 20
+    assert sum(name == every for name in names.values()) == 19
     assert names[14] == ("Unwind", "Sleep", None, "Relax")  # Its list has no Wake up.
+    assert names[10012] == (None, "Sleep", "Wake up", "Relax")
     assert names[10011] == ("Unwind",) and names[10013] == (None, "Sleep")
     # A slot that the list lacks was released, so it stays.
     slots = {product: caps.memory_slots for product, caps in GEN2_PROFILES.items()}

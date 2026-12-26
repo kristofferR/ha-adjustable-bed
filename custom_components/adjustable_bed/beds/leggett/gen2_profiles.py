@@ -143,6 +143,7 @@ _ALL_MEMORIES: Final = ("Unwind", "Sleep", "Wake up", "Relax")
 _FEWER_MEMORIES: Final[dict[int, tuple[str | None, ...]]] = {
     14: ("Unwind", "Sleep", None, "Relax"),
     10011: ("Unwind",),
+    10012: (None, "Sleep", "Wake up", "Relax"),
     10013: (None, "Sleep"),
     10014: (),
     10015: (),
