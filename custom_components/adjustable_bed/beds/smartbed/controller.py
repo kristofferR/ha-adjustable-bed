@@ -344,26 +344,27 @@ class SmartBedController(RunningPosition):
             )
 
         try:
-            while not cancel.is_set():
-                deadline = (
-                    context.hold_deadline if context and context.hold_deadline is not None else end
-                )
-                if deadline is not None and loop.time() >= deadline:
-                    break
-                try:
-                    if not await self._write(link, frame, before_dispatch=arm_release):
+            with self._save_hold(self.profile.save_ms if function != F.FLAT and self._starts_position(frame) else None):
+                while not cancel.is_set():
+                    deadline = (
+                        context.hold_deadline if context and context.hold_deadline is not None else end
+                    )
+                    if deadline is not None and loop.time() >= deadline:
                         break
-                except _HoldEnded:
-                    break
-                assert deadline is not None
-                await asyncio.sleep(
-                    max(0, min(tick + self.profile.refresh_ms / 1000, deadline) - loop.time())
-                )
-            if (
-                end is not None and loop.time() >= end and duration_ms >= self.profile.save_ms
-                and self._starts_position(frame) and function != F.FLAT
-            ):
-                self._position_saved(cancel, self._frame_side(frame))
+                    try:
+                        if not await self._write(link, frame, before_dispatch=arm_release):
+                            break
+                    except _HoldEnded:
+                        break
+                    assert deadline is not None
+                    await asyncio.sleep(
+                        max(0, min(tick + self.profile.refresh_ms / 1000, deadline) - loop.time())
+                    )
+                if (
+                    end is not None and loop.time() >= end and duration_ms >= self.profile.save_ms
+                    and self._starts_position(frame) and function != F.FLAT
+                ):
+                    self._position_saved(cancel, self._frame_side(frame))
         finally:
             if armed:
                 released_at = min(loop.time(), deadline) if deadline is not None else loop.time()

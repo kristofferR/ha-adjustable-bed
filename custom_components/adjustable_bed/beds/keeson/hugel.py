@@ -394,17 +394,18 @@ class HugelController(RunningPosition):
 
         async with self.releasing(release):
             try:
-                while next_tick < deadline and not await _wait_until(next_tick, cancel):
-                    await self._send(
-                        link, frame, cancel, deadline=deadline, on_submit=submitted,
-                        on_cancel=cancelled,
-                    )
-                    if cancel.is_set():
-                        break
-                if not cancel.is_set() and loop.time() < deadline:
-                    await _wait_until(deadline, cancel)
-                if duration_ms >= app.MEMORY_SAVE_MS and action in app.MEMORY:
-                    self._position_saved(cancel)
+                with self._save_hold(app.MEMORY_SAVE_MS if action in app.MEMORY else None):
+                    while next_tick < deadline and not await _wait_until(next_tick, cancel):
+                        await self._send(
+                            link, frame, cancel, deadline=deadline, on_submit=submitted,
+                            on_cancel=cancelled,
+                        )
+                        if cancel.is_set():
+                            break
+                    if not cancel.is_set() and loop.time() < deadline:
+                        await _wait_until(deadline, cancel)
+                    if duration_ms >= app.MEMORY_SAVE_MS and action in app.MEMORY:
+                        self._position_saved(cancel)
             except _GestureEnded:
                 pass
             except asyncio.CancelledError:

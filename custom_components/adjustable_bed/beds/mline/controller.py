@@ -158,23 +158,24 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
         duration_ms = self.leased_hold_ms(duration_ms)
         deadline = loop.time() + duration_ms / 1000
         try:
-            while not cancel.is_set() and loop.time() < deadline - 1e-9:
-                started = loop.time()
-                await self._write(
-                    link, command, cancel, deadline,
-                    on_submit=lambda: self._frame_submitted(command),
-                    on_write=lambda: self._frame_written(command),
-                )
-                # No latency backfill and no write beginning beyond the finite ceiling.
-                remaining = deadline - loop.time()
-                interval = self.profile.refresh_ms / 1000
-                next_tick = started + (int((loop.time() - started) / interval) + 1) * interval
-                if remaining <= 0 or await self._pause(
-                    min(max(0, next_tick - loop.time()), remaining), cancel
-                ):
-                    break
-            if control in ("memory_1", "memory_2") and duration_ms >= app.MEMORY_SAVE_MS:
-                self._position_saved(cancel)
+            with self._save_hold(app.MEMORY_SAVE_MS if control in ("memory_1", "memory_2") else None):
+                while not cancel.is_set() and loop.time() < deadline - 1e-9:
+                    started = loop.time()
+                    await self._write(
+                        link, command, cancel, deadline,
+                        on_submit=lambda: self._frame_submitted(command),
+                        on_write=lambda: self._frame_written(command),
+                    )
+                    # No latency backfill and no write beginning beyond the finite ceiling.
+                    remaining = deadline - loop.time()
+                    interval = self.profile.refresh_ms / 1000
+                    next_tick = started + (int((loop.time() - started) / interval) + 1) * interval
+                    if remaining <= 0 or await self._pause(
+                        min(max(0, next_tick - loop.time()), remaining), cancel
+                    ):
+                        break
+                if control in ("memory_1", "memory_2") and duration_ms >= app.MEMORY_SAVE_MS:
+                    self._position_saved(cancel)
         finally:
             await self._release(link)
 
@@ -471,7 +472,10 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
     ) -> None:
         self.validate_action("anti_snore")
         link = self._live()
-        await self.write_command(codec.anti_snore(enabled, angle, position, demo=demo), 2, 300)
+        await self.write_command(
+            codec.anti_snore(enabled, angle, position, demo=demo), 2, 300,
+            on_submit=self._position_started if demo else None,
+        )
         if not await self._pause(0.3, self._coordinator.cancel_command):
             self._live(link)
             await self.check_state()

@@ -207,6 +207,9 @@ def build(route: Route) -> Recipe | None:
     extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     if route.sid == "ultramatic_smart_bed":
         extra["stop_during_save"] = stop(method("program_memory", 1), scheduled=True, after_s=1)
+        extra["stop_after_save_threshold"] = stop(
+            method("hold_control", "M1", 12000), scheduled=True, after_s=6.5,
+        )
     return Recipe(
         bed,
         connect=("async_discover_capabilities", "async_on_connect"),

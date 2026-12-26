@@ -312,19 +312,20 @@ class AmadaController(Okin64BitController, RunningPosition):
                 await self._release(link)
 
         async with self.releasing(cleanup):
-            started = asyncio.get_running_loop().time()
-            for _ in range(math.ceil(duration_ms / REFRESH_MS)):
-                tick = asyncio.get_running_loop().time()
-                if cancel.is_set() or not await self._write(link, self._build_command(AMADA.keys[key]), cancel):
-                    return
-                delay = max(0, min(started + duration_ms / 1000, tick + REFRESH_MS / 1000) - asyncio.get_running_loop().time())
-                if await self._wait(cancel, delay):
-                    return
-                if asyncio.get_running_loop().time() >= started + duration_ms / 1000:
-                    break
-            completed = not cancel.is_set() and self._current(link)
-            if save and completed:
-                self._position_saved(cancel)
+            with self._save_hold(SAVE_MS if save else None):
+                started = asyncio.get_running_loop().time()
+                for _ in range(math.ceil(duration_ms / REFRESH_MS)):
+                    tick = asyncio.get_running_loop().time()
+                    if cancel.is_set() or not await self._write(link, self._build_command(AMADA.keys[key]), cancel):
+                        return
+                    delay = max(0, min(started + duration_ms / 1000, tick + REFRESH_MS / 1000) - asyncio.get_running_loop().time())
+                    if await self._wait(cancel, delay):
+                        return
+                    if asyncio.get_running_loop().time() >= started + duration_ms / 1000:
+                        break
+                completed = not cancel.is_set() and self._current(link)
+                if save and completed:
+                    self._position_saved(cancel)
 
     def motor_pulse_settings(self) -> tuple[int, int]:
         return self._coordinator.motor_pulse_count, REFRESH_MS

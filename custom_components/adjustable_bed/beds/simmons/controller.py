@@ -507,24 +507,25 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], RunningPosition):
         deadline = asyncio.timeout(duration_ms / 1000)
         write_timeout = False
         async with self.releasing(self._release):
-            try:
-                async with deadline:
-                    try:
-                        await self.write_command(
-                            control_frame(self._protocol, control),
-                            repeat_count=self.timed_move_repeat_count(
-                                duration_ms, SIMMONS_REFRESH_MS
-                            ),
-                            repeat_delay_ms=SIMMONS_REFRESH_MS,
-                        )
-                    except TimeoutError:
-                        write_timeout = True
+            with self._save_hold(SIMMONS_SAVE_HOLD_MS if control == "memory" else None):
+                try:
+                    async with deadline:
+                        try:
+                            await self.write_command(
+                                control_frame(self._protocol, control),
+                                repeat_count=self.timed_move_repeat_count(
+                                    duration_ms, SIMMONS_REFRESH_MS
+                                ),
+                                repeat_delay_ms=SIMMONS_REFRESH_MS,
+                            )
+                        except TimeoutError:
+                            write_timeout = True
+                            raise
+                except TimeoutError:
+                    if write_timeout or not deadline.expired():
                         raise
-            except TimeoutError:
-                if write_timeout or not deadline.expired():
-                    raise
-            if saving:
-                self._position_saved(cancel)
+                if saving:
+                    self._position_saved(cancel)
 
     async def tap(self, control: str) -> None:
         """Press and release at once, as an app tap: the button-down write, no

@@ -420,23 +420,24 @@ class UltramaticController(ProfileExecution[OkinNFrameProfile], OkinNFrameContro
         window = asyncio.timeout_at(deadline)
         frame = app.control(action, side)
         try:
-            try:
-                async with window:
-                    while not cancel.is_set() and loop.time() + 1e-9 < deadline:
-                        try:
-                            await self._write(
-                                link, frame, cancel, deadline=deadline
-                            )
-                        except _Elapsed:
-                            break
-                        # Pace from completion. Slow writes never create backfill bursts.
-                        if await _pause(cancel, min(interval / 1000, max(0, deadline - loop.time()))):
-                            break
-            except TimeoutError:
-                if not window.expired():
-                    raise
-            if duration_ms >= app.SAVE_HOLD_MS and action in SAVE_PRESETS:
-                self._position_saved(cancel, self._frame_side(frame))
+            with self._save_hold(app.SAVE_HOLD_MS if action in SAVE_PRESETS else None):
+                try:
+                    async with window:
+                        while not cancel.is_set() and loop.time() + 1e-9 < deadline:
+                            try:
+                                await self._write(
+                                    link, frame, cancel, deadline=deadline
+                                )
+                            except _Elapsed:
+                                break
+                            # Pace from completion. Slow writes never create backfill bursts.
+                            if await _pause(cancel, min(interval / 1000, max(0, deadline - loop.time()))):
+                                break
+                except TimeoutError:
+                    if not window.expired():
+                        raise
+                if duration_ms >= app.SAVE_HOLD_MS and action in SAVE_PRESETS:
+                    self._position_saved(cancel, self._frame_side(frame))
         finally:
             await self._release(link)
 

@@ -549,30 +549,31 @@ class MinamotoController(RunningPosition):
             await self._release(link, started_at=ended)
 
         async with self.releasing(release):
-            while not cancel.is_set() and loop.time() < expires_at():
-                try:
-                    await self._send(
-                        link, frame, cancel, on_submit=submitted,
-                        before_write=verify_hold, on_cancel=mark_cancelled,
-                    )
-                except _HoldExpired:
-                    break
-                if next_refresh is None:
-                    break
-                while not cancel.is_set() and loop.time() < (wake_at := min(next_refresh, expires_at())):
+            with self._save_hold(app.MEMORY_SAVE_MS if control in ("memory_1", "memory_2") else None):
+                while not cancel.is_set() and loop.time() < expires_at():
                     try:
-                        async with asyncio.timeout_at(wake_at):
-                            await cancel.wait()
-                    except TimeoutError:
-                        # A lease may have been renewed while we were waiting.
-                        continue
-            if (
-                control in ("memory_1", "memory_2")
-                and next_refresh is not None
-                and loop.time() >= deadline
-                and duration_ms >= app.MEMORY_SAVE_MS
-            ):
-                self._position_saved(cancel)
+                        await self._send(
+                            link, frame, cancel, on_submit=submitted,
+                            before_write=verify_hold, on_cancel=mark_cancelled,
+                        )
+                    except _HoldExpired:
+                        break
+                    if next_refresh is None:
+                        break
+                    while not cancel.is_set() and loop.time() < (wake_at := min(next_refresh, expires_at())):
+                        try:
+                            async with asyncio.timeout_at(wake_at):
+                                await cancel.wait()
+                        except TimeoutError:
+                            # A lease may have been renewed while we were waiting.
+                            continue
+                if (
+                    control in ("memory_1", "memory_2")
+                    and next_refresh is not None
+                    and loop.time() >= deadline
+                    and duration_ms >= app.MEMORY_SAVE_MS
+                ):
+                    self._position_saved(cancel)
 
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
         raise invalid("minamoto_timed_movement")

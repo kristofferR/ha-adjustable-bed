@@ -241,17 +241,18 @@ class NerumController(ProfileExecution[app.NerumProfile], RunningPosition):
         duration_ms = self.leased_hold_ms(duration_ms)
         deadline = loop.time() + duration_ms / 1000
         try:
-            while not cancel.is_set() and loop.time() < deadline - 1e-9:
-                started = loop.time()
-                await self._write(link, command, cancel, deadline)
-                interval = self.profile.refresh_ms / 1000
-                next_tick = started + (int((loop.time() - started) / interval) + 1) * interval
-                if loop.time() >= deadline - 1e-9 or await self._pause(
-                    min(next_tick, deadline) - loop.time(), cancel
-                ):
-                    break
-            if control in ("memory_1", "memory_2") and duration_ms >= app.MEMORY_SAVE_MS:
-                self._position_saved(cancel)
+            with self._save_hold(app.MEMORY_SAVE_MS if control in ("memory_1", "memory_2") else None):
+                while not cancel.is_set() and loop.time() < deadline - 1e-9:
+                    started = loop.time()
+                    await self._write(link, command, cancel, deadline)
+                    interval = self.profile.refresh_ms / 1000
+                    next_tick = started + (int((loop.time() - started) / interval) + 1) * interval
+                    if loop.time() >= deadline - 1e-9 or await self._pause(
+                        min(next_tick, deadline) - loop.time(), cancel
+                    ):
+                        break
+                if control in ("memory_1", "memory_2") and duration_ms >= app.MEMORY_SAVE_MS:
+                    self._position_saved(cancel)
         finally:
             await self._release(link, motor=self._held()[control][0] <= 5)
 

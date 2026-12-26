@@ -224,6 +224,7 @@ SoundWave receivers) move in a format of their own, so their release and Stop
 send that format's zero frame as well. A pressed Stop after HILO Reading or
 TV uses the page's Head up key, then its ordinary release. On selectors 8
 and 9 that means a P2 Head up and the P2 STOP pair after a P3 recall.
+A legacy anti-snore demonstration also enables the pressed Stop sequence.
 The controller owns and awaits captured release frames, side and session, even
 after cancellation. It never rereads a mutable command for delayed cleanup.
 The app defines no movement refresh interval. Its own combined moves, such as

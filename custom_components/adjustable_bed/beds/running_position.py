@@ -9,9 +9,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable, Generator
+from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Final
 
-from ..command_scheduler import PAIRED_CLEANUP_STOP
+from ..command_scheduler import PAIRED_CLEANUP_STOP, current_command_context
 from ..errors import BedNotConnectedError
 from .base import CONTROLLER_GESTURE_RELEASE, MOVEMENT_RELEASE, BedController
 from .cancellation import settled
@@ -23,6 +25,16 @@ type _Send = Callable[[], Awaitable[object]]
 
 SIDES: Final = ("left", "right")
 BOTH_SIDES: Final = 2
+
+
+@dataclass
+class _SavePress:
+    controller: RunningPosition
+    started_at: float | None = None
+    side: int = BOTH_SIDES
+
+
+_SAVE_PRESS: ContextVar[_SavePress | None] = ContextVar("position_save_press", default=None)
 
 
 class RunningPosition(BedController):
@@ -91,6 +103,9 @@ class RunningPosition(BedController):
         if self._position_untouched:
             return
         now = asyncio.get_running_loop().time()
+        pressing = _SAVE_PRESS.get()
+        if pressing is not None and pressing.controller is self and pressing.started_at is None:
+            pressing.started_at, pressing.side = now, side
         self._coordinator.position_started_at = now
         self._coordinator.position_sides |= dict.fromkeys(sides_of(side), now)
 
@@ -126,6 +141,39 @@ class RunningPosition(BedController):
             yield
         finally:
             self._position_untouched = False
+
+    @contextlib.contextmanager
+    def _save_hold(self, save_ms: int | None) -> Generator[None]:
+        """Count a shared save key from submission to cancellation or the end of refresh."""
+        if save_ms is None:
+            yield
+            return
+
+        client = self.client
+        context = current_command_context()
+        press = _SavePress(self)
+        token = _SAVE_PRESS.set(press)
+
+        def finish() -> None:
+            if press.started_at is None or client is None or self.client is not client:
+                return
+            if not client.is_connected:
+                return
+            ended = asyncio.get_running_loop().time()
+            if context is not None and context.cancellation_started_at is not None:
+                ended = min(ended, context.cancellation_started_at)
+            if ended - press.started_at + 1e-6 >= save_ms / 1000:
+                self._position_ended(press.side)
+
+        try:
+            yield
+        except asyncio.CancelledError:
+            finish()
+            raise
+        else:
+            finish()
+        finally:
+            _SAVE_PRESS.reset(token)
 
     def _position_saved(self, cancel: asyncio.Event, side: int = BOTH_SIDES) -> None:
         """A recall key held until the bed saves with it moves nothing. Cut short, it recalls."""

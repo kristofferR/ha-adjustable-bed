@@ -291,16 +291,17 @@ class SymphonySleepController(KeesonController):
         deadline = asyncio.get_running_loop().time() + duration_ms / 1000
         queried = False
         try:
-            while not event.is_set() and asyncio.get_running_loop().time() < deadline:
-                write_started = asyncio.get_running_loop().time()
-                next_write = write_started + app.REFRESH_MS / 1000
-                await self._send(link, packet, event)
-                if massage and self.route == "box2" and not queried:
-                    self._queries(link, okin_nframe.request(0xB0), (0.3, 0.6), start=write_started)
-                    queried = True
-                await _wait_unless_cancelled(event, min(next_write, deadline) - asyncio.get_running_loop().time())
-            if duration_ms >= app.SAVE_MS and word in app.MEMORY.values():
-                self._position_saved(event)
+            with self._save_hold(app.SAVE_MS if word in app.MEMORY.values() else None):
+                while not event.is_set() and asyncio.get_running_loop().time() < deadline:
+                    write_started = asyncio.get_running_loop().time()
+                    next_write = write_started + app.REFRESH_MS / 1000
+                    await self._send(link, packet, event)
+                    if massage and self.route == "box2" and not queried:
+                        self._queries(link, okin_nframe.request(0xB0), (0.3, 0.6), start=write_started)
+                        queried = True
+                    await _wait_unless_cancelled(event, min(next_write, deadline) - asyncio.get_running_loop().time())
+                if duration_ms >= app.SAVE_MS and word in app.MEMORY.values():
+                    self._position_saved(event)
         finally:
             await self._release(link)
 

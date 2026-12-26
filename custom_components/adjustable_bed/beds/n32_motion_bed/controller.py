@@ -507,16 +507,17 @@ class N32MotionBedController(Okin64BitController, RunningPosition):
         if control in PRESET_LABELS:
             duration = min(duration, FRAME_HOLD_MS)
         try:
-            await self._repeat(
-                link,
-                self._build_command(N32.keys[control]),
-                cancel,
-                self.timed_move_repeat_count(duration, REFRESH_MS),
-                REFRESH_MS,
-                duration,
-            )
-            if duration == FRAME_HOLD_MS and control.startswith("memory_"):
-                self._position_saved(cancel)
+            with self._save_hold(FRAME_HOLD_MS if control.startswith("memory_") else None):
+                await self._repeat(
+                    link,
+                    self._build_command(N32.keys[control]),
+                    cancel,
+                    self.timed_move_repeat_count(duration, REFRESH_MS),
+                    REFRESH_MS,
+                    duration,
+                )
+                if duration == FRAME_HOLD_MS and control.startswith("memory_"):
+                    self._position_saved(cancel)
         finally:
             await self._release(link)
 

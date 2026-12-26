@@ -1518,6 +1518,38 @@ async def test_a_position_slider_the_app_never_sent_leaves_stop_alone() -> None:
         assert await made.sent(stop) == [WORD_STOP, BOX25_INTERRUPT]
 
 
+@pytest.mark.parametrize(
+    ("scenario", "key"),
+    [
+        ("keeson:simon_li", "memory_1"),
+        ("mline", "memory_1"),
+        ("nerum", "memory_1"),
+        ("smart_sleep", "preset_memory_1"),
+        ("ultramatic_smart_bed", "M1"),
+    ],
+)
+async def test_releasing_a_memory_key_after_it_saved_leaves_only_the_normal_stop(
+    scenario: str, key: str,
+) -> None:
+    async with bed(scenario, model=True) as made:
+        ordinary = await made.sent(stop)
+
+        async def hold(controller: Any) -> None:
+            await controller.hold_control(key, 12000)
+
+        await interrupt_save(made, hold, after_s=6.5)
+        assert await made.sent(stop) == ordinary
+
+
+async def test_mline_marks_a_demo_but_not_an_anti_snore_setting() -> None:
+    async with bed("mline", model=True) as made:
+        ordinary = await made.sent(stop)
+        await made.sent(lambda c: c.configure_anti_snore(True, 1, 1))
+        assert await made.sent(stop) == ordinary
+        await made.sent(lambda c: c.configure_anti_snore(False, 0, 1, demo=True))
+        assert await made.sent(stop) == [bytes.fromhex("05020000000100")] * 2 + ordinary
+
+
 async def save(controller: Any) -> None:
     for spec in controller.controller_button_specs:
         if spec.key == "ifit_save_zero_g":
@@ -1526,9 +1558,9 @@ async def save(controller: Any) -> None:
     await controller.program_memory(1)
 
 
-async def interrupt_save(made: Bed, save_step: Step) -> None:
+async def interrupt_save(made: Bed, save_step: Step, *, after_s: float = 1) -> None:
     cancel = made.controller._coordinator.cancel_command
-    asyncio.get_running_loop().call_later(1, cancel.set)
+    asyncio.get_running_loop().call_later(after_s, cancel.set)
     try:
         with contextlib.suppress(asyncio.CancelledError):
             await made.sent(save_step)

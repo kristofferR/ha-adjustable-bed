@@ -266,6 +266,8 @@ class SymphonyController(KeesonController):
         repeat_count: int = 1,
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
+        *,
+        on_submit: Callable[[], None] | None = None,
     ) -> None:
         if not self._ready or self._writer is None or self._link is None:
             raise ConnectionError("Symphony session is unavailable")
@@ -285,6 +287,7 @@ class SymphonyController(KeesonController):
             characteristic=self._writer,
             expected_client=self._link,
             before_write=current,
+            on_submit=on_submit,
         )
 
     async def _cleanup(
@@ -597,12 +600,17 @@ class SymphonyController(KeesonController):
         self._admit()
         generation = self._generation
         frame = app.anti_snore(self.app, enabled=enabled, axis=axis, strength=strength, demo=demo)
-        await self.write_command(frame)
+
+        def mark_demo() -> None:
+            self._position_started(self._frame_side(frame))
+
+        on_submit = mark_demo if demo and not self.app.sonic else None
+        await self.write_command(frame, on_submit=on_submit)
         if not self.app.sonic:
             await _wait_unless_cancelled(self._coordinator.cancel_command, 0.3)
             if generation != self._generation:
                 return
-            await self.write_command(frame)
+            await self.write_command(frame, on_submit=on_submit)
         if generation == self._generation:
             await self.write_command(self._state_query())
 

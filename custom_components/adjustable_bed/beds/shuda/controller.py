@@ -362,19 +362,20 @@ class ShudaController(ProfileExecution[OkinNFrameProfile], OkinNFrameController,
 
         async with self.releasing(lambda: self._release(link)):
             tick = 0
-            while not cancel.is_set():
-                if loop.time() >= deadline:
-                    break
-                try:
-                    await settled(self._write(link, frame, cancel, before_write=in_time))
-                except _HoldEnded:
-                    break
-                # Skip ticks lost to a delayed ATT response instead of replaying them.
-                tick = max(tick + 1, ceil((loop.time() - start) / interval))
-                if await _cancelled(cancel, min(deadline, start + tick * interval) - loop.time()):
-                    break
-            if tick and duration_ms >= p.SAVE_HOLD_MS and control in p.SAVE_KEYS:
-                self._position_saved(cancel)
+            with self._save_hold(p.SAVE_HOLD_MS if control in p.SAVE_KEYS else None):
+                while not cancel.is_set():
+                    if loop.time() >= deadline:
+                        break
+                    try:
+                        await settled(self._write(link, frame, cancel, before_write=in_time))
+                    except _HoldEnded:
+                        break
+                    # Skip ticks lost to a delayed ATT response instead of replaying them.
+                    tick = max(tick + 1, ceil((loop.time() - start) / interval))
+                    if await _cancelled(cancel, min(deadline, start + tick * interval) - loop.time()):
+                        break
+                if tick and duration_ms >= p.SAVE_HOLD_MS and control in p.SAVE_KEYS:
+                    self._position_saved(cancel)
 
     async def _tap(self, control: str) -> None:
         link = self._live()

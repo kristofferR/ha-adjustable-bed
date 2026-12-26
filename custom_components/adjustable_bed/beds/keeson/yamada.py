@@ -420,15 +420,16 @@ class YamadaController(KeesonController):
         loop = asyncio.get_running_loop()
         deadline = loop.time() + duration_ms / 1000
         try:
-            while not cancel.is_set() and loop.time() < deadline:
-                next_at = loop.time() + interval_ms / 1000
-                await self._write(link, frame, cancel)
-                # Elapsed time bounds fast AND slow ACKs; never catch up with
-                # extra frames after the deadline. In-flight ATT writes settle.
-                if await _pause(max(0, min(next_at, deadline) - loop.time()), cancel):
-                    break
-            if duration_ms >= app.SAVE_CONFIRMATION_MS and word in self.profile.memory.values():
-                self._position_saved(cancel)
+            with self._save_hold(app.SAVE_CONFIRMATION_MS if word in self.profile.memory.values() else None):
+                while not cancel.is_set() and loop.time() < deadline:
+                    next_at = loop.time() + interval_ms / 1000
+                    await self._write(link, frame, cancel)
+                    # Elapsed time bounds fast AND slow ACKs; never catch up with
+                    # extra frames after the deadline. In-flight ATT writes settle.
+                    if await _pause(max(0, min(next_at, deadline) - loop.time()), cancel):
+                        break
+                if duration_ms >= app.SAVE_CONFIRMATION_MS and word in self.profile.memory.values():
+                    self._position_saved(cancel)
         finally:
             await self._release(link, stop, acknowledge=context)
 

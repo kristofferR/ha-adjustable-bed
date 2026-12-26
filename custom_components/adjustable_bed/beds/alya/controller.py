@@ -627,27 +627,28 @@ class AlyaController(ProfileExecution[AlyaProfile], RunningPosition):
         deadline = loop.time() + duration_ms / 1000
         axis = control in {p + d for p in (*_AXIS.values(), "union") for d in ("up", "down")}
         try:
-            for i in range(count):
-                if cancel.is_set() or loop.time() >= deadline:
-                    note_frame_skipped()
-                    break
-                try:
-                    await self._send(op, frame, cancel)
-                except asyncio.CancelledError:
-                    if i < count - 1:
+            with self._save_hold(SAVE_HOLD_MS if save else None):
+                for i in range(count):
+                    if cancel.is_set() or loop.time() >= deadline:
                         note_frame_skipped()
-                    raise
-                if save and i == 0:  # The bed counts from the first key it gets.
-                    deadline = loop.time() + duration_ms / 1000
-                if await self._pause(
-                    min(self.profile.refresh_ms / 1000, max(0, deadline - loop.time())),
-                    cancel,
-                ):
-                    if i < count - 1:
-                        note_frame_skipped()
-                    break
-            if save and op.started and loop.time() >= deadline:
-                self._position_saved(cancel, self._frame_side(frame))
+                        break
+                    try:
+                        await self._send(op, frame, cancel)
+                    except asyncio.CancelledError:
+                        if i < count - 1:
+                            note_frame_skipped()
+                        raise
+                    if save and i == 0:  # The bed counts from the first key it gets.
+                        deadline = loop.time() + duration_ms / 1000
+                    if await self._pause(
+                        min(self.profile.refresh_ms / 1000, max(0, deadline - loop.time())),
+                        cancel,
+                    ):
+                        if i < count - 1:
+                            note_frame_skipped()
+                        break
+                if save and op.started and loop.time() >= deadline:
+                    self._position_saved(cancel, self._frame_side(frame))
         finally:
             if op.started:
                 try:

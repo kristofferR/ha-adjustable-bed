@@ -221,16 +221,17 @@ class GlideawayMotionController(ProfileExecution[keeson_profiles.KeesonProfile],
         event = self._coordinator.cancel_command
         deadline = monotonic_ns() + round(duration * 1_000_000_000)
         try:
-            while monotonic_ns() < deadline and not event.is_set():
-                next_refresh = monotonic_ns() + round(HOLD_INTERVAL * 1_000_000_000)
-                await self.write_command(command_frame(mask))
-                delay = (min(next_refresh, deadline) - monotonic_ns()) / 1_000_000_000
-                if delay > 0:
-                    await _wait_for_cancel(event, delay)
-            if duration >= MEMORY_HOLD_SECONDS and mask in (
-                PRESETS["memory_1"], PRESETS["memory_2"]
-            ):
-                self._position_saved(event)
+            with self._save_hold(round(MEMORY_HOLD_SECONDS * 1000) if mask in (PRESETS["memory_1"], PRESETS["memory_2"]) else None):
+                while monotonic_ns() < deadline and not event.is_set():
+                    next_refresh = monotonic_ns() + round(HOLD_INTERVAL * 1_000_000_000)
+                    await self.write_command(command_frame(mask))
+                    delay = (min(next_refresh, deadline) - monotonic_ns()) / 1_000_000_000
+                    if delay > 0:
+                        await _wait_for_cancel(event, delay)
+                if duration >= MEMORY_HOLD_SECONDS and mask in (
+                    PRESETS["memory_1"], PRESETS["memory_2"]
+                ):
+                    self._position_saved(event)
         finally:
             await self._send_stop()
 

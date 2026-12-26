@@ -337,8 +337,13 @@ and model.
 ### P1 legacy
 
 - Movement and recall repeat while held and release after the profile's delay.
-- AI zero sends its second frame after the query interval and always sends the
-  release afterwards, also when interrupted or when a write fails.
+- AI Zero sends `01 B6 01` twice, 300 ms apart on a tap. The app shows a
+  loading indicator and receives a status and score. The app code gives no
+  target or evidence of continued travel after release, so Stop sends the
+  ordinary release. A tap or hold always sends that release, even when
+  interrupted or when a write fails.
+- A pressed Stop after a P1 anti-snore demonstration also sends the two
+  Head up keys before release.
 - A 5.5-second hold keeps sending the same memory key through the app's
   save message. A completed hold clears the recall marker. Separate memory
   programming remains unavailable for P1.

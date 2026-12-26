@@ -283,14 +283,15 @@ class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
         duration = self.leased_hold_ms(duration_ms)
         deadline = loop.time() + duration / 1000
         async with self.releasing(lambda: self._release_link(link)):
-            while not cancel.is_set() and loop.time() < deadline:
-                started = loop.time()
-                await self._write(link, app.control(self.route, control), cancel)
-                await _pause(
-                    cancel, max(0, min(started + app.REFRESH_MS / 1000, deadline) - loop.time())
-                )
-            if duration >= app.SAVE_MS and control in ("memory_1", "memory_2"):
-                self._position_saved(cancel)
+            with self._save_hold(app.SAVE_MS if control in ("memory_1", "memory_2") else None):
+                while not cancel.is_set() and loop.time() < deadline:
+                    started = loop.time()
+                    await self._write(link, app.control(self.route, control), cancel)
+                    await _pause(
+                        cancel, max(0, min(started + app.REFRESH_MS / 1000, deadline) - loop.time())
+                    )
+                if duration >= app.SAVE_MS and control in ("memory_1", "memory_2"):
+                    self._position_saved(cancel)
 
     async def _move(self, action: str) -> None:
         await self.hold_control(

@@ -658,22 +658,23 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
         deadline = asyncio.get_running_loop().time() + duration_ms / 1000
         first = refreshed = True
         try:
-            while (
-                (first or asyncio.get_running_loop().time() < deadline)
-                and not event.is_set()
-                and operation == self._operation_generation
-                and self._session_valid(client, session)
-            ):
-                started = asyncio.get_running_loop().time()
-                refreshed &= await self._send_refresh(packet, event, client=client)
-                first = False
-                remaining = deadline - asyncio.get_running_loop().time()
-                if remaining <= 0:
-                    break
-                tick = STARCODE_ABM5_4_REFRESH_MS / 1000
-                delay = min(max(0.0, started + tick - asyncio.get_running_loop().time()), remaining)
-                if delay and not await self._wait(delay, event):
-                    break
+            with self._save_hold(STARCODE_ABM5_4_SAVE_HOLD_MS if action in _SAVES.values() and packet in self.position_frames else None):
+                while (
+                    (first or asyncio.get_running_loop().time() < deadline)
+                    and not event.is_set()
+                    and operation == self._operation_generation
+                    and self._session_valid(client, session)
+                ):
+                    started = asyncio.get_running_loop().time()
+                    refreshed &= await self._send_refresh(packet, event, client=client)
+                    first = False
+                    remaining = deadline - asyncio.get_running_loop().time()
+                    if remaining <= 0:
+                        break
+                    tick = STARCODE_ABM5_4_REFRESH_MS / 1000
+                    delay = min(max(0.0, started + tick - asyncio.get_running_loop().time()), remaining)
+                    if delay and not await self._wait(delay, event):
+                        break
         finally:
 
             def owned() -> bool:

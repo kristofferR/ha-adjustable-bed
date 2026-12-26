@@ -693,13 +693,14 @@ class SuperiorSleepController(
             count = max(1, (duration + p.REFRESH_MS - 1) // p.REFRESH_MS)
             index = 0
             try:
-                for index in range(count):
-                    next_tick = start + (index + 1) * p.REFRESH_MS / 1000
-                    if not await self._send(link, p.FRAMES[action], cancel, window=window):
-                        return
-                    await cancellable(
-                        asyncio.sleep(max(0, min(next_tick, end_at) - loop.time())), cancel
-                    )
+                with self._save_hold(p.SAVE_MS if action in self.profile.programmable else None):
+                    for index in range(count):
+                        next_tick = start + (index + 1) * p.REFRESH_MS / 1000
+                        if not await self._send(link, p.FRAMES[action], cancel, window=window):
+                            return
+                        await cancellable(
+                            asyncio.sleep(max(0, min(next_tick, end_at) - loop.time())), cancel
+                        )
             except asyncio.CancelledError:
                 if index + 1 < count and loop.time() < end_at:
                     note_frame_skipped()

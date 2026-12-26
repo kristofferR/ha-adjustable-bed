@@ -299,6 +299,9 @@ def build(route: Route) -> Recipe | None:
     extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     if route.sid == "nerum":
         extra["stop_during_save"] = stop(method("hold_control", "memory_1", 5200), scheduled=True, after_s=1)
+        extra["stop_after_save_threshold"] = stop(
+            method("hold_control", "memory_1", 12000), scheduled=True, after_s=6.5,
+        )
     return Recipe(
         Nerum(protocol, layout, loss=loss),
         lease_control="back_up",

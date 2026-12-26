@@ -80,7 +80,7 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], RunningPosit
         if profile.key == "p1":
             self.position_frames = frozenset(
                 codec.preset("p1", name) for name in self.presets if name != "ai_zero"
-            )
+            ) | {codec.antisnore(False, 0, demo=True)}
             self.motor_frames = frozenset(
                 codec.motion("p1", index, up) for index, _ in app.AXES.values() for up in (True, False)
             )
@@ -211,16 +211,17 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], RunningPosit
             )
         deadline = asyncio.timeout(duration)
         try:
-            try:
-                async with deadline:
-                    await self.write_command(frame, count, interval, admit=True)
-                    if duration is not None:
-                        await cancel.wait()
-            except TimeoutError:
-                if not deadline.expired():
-                    raise
-                if save:
-                    self._position_saved(cancel)
+            with self._save_hold(self.profile.save_ms if save else None):
+                try:
+                    async with deadline:
+                        await self.write_command(frame, count, interval, admit=True)
+                        if duration is not None:
+                            await cancel.wait()
+                except TimeoutError:
+                    if not deadline.expired():
+                        raise
+                    if save and duration_ms is not None and duration_ms >= self.profile.save_ms:
+                        self._position_saved(cancel)
         finally:
             await self._cleanup(release, session, client, self.profile.release_ms)
 
@@ -433,7 +434,7 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], RunningPosit
                         codec.preset("p1", name),
                         interval=self.profile.refresh_ms,
                         duration_ms=duration_ms,
-                        save=name != "flat" and duration_ms >= self.profile.save_ms,
+                        save=name != "flat",
                     )
                 return
             # P2's press is empty; SAVE happens at 5.5s, release then STOP/recall.

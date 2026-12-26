@@ -333,21 +333,22 @@ class SimmonsBlueController(
         frame = app.control(action)
         pulses = (duration_ms + app.REFRESH_MS - 1) // app.REFRESH_MS
         async with self.releasing(lambda: self._release(link)):
-            for index in range(pulses):
-                start = loop.time()
-                if index and start >= deadline:
-                    note_frame_skipped()
-                    return
-                if not await self._write(link, frame, cancel, deadline=deadline):
-                    return
-                another = index < pulses - 1
-                until = min(deadline, start + app.REFRESH_MS / 1000) if another else deadline
-                if await self._pause(cancel, until - loop.time()):
-                    if another:
+            with self._save_hold(app.SAVE_HOLD_MS if action.startswith("memory_") else None):
+                for index in range(pulses):
+                    start = loop.time()
+                    if index and start >= deadline:
                         note_frame_skipped()
-                    return
-            if duration_ms >= app.SAVE_HOLD_MS and action.startswith("memory_"):
-                self._position_saved(cancel)
+                        return
+                    if not await self._write(link, frame, cancel, deadline=deadline):
+                        return
+                    another = index < pulses - 1
+                    until = min(deadline, start + app.REFRESH_MS / 1000) if another else deadline
+                    if await self._pause(cancel, until - loop.time()):
+                        if another:
+                            note_frame_skipped()
+                        return
+                if duration_ms >= app.SAVE_HOLD_MS and action.startswith("memory_"):
+                    self._position_saved(cancel)
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:

@@ -361,32 +361,33 @@ class SealySmartLifeController(RunningPosition):
 
         count = (duration_ms + app.REFRESH_MS - 1) // app.REFRESH_MS if held else 1
         async with self.releasing(cleanup):
-            for index in range(count):
-                if cancel.is_set():
-                    note_frame_skipped()
-                    return
-                await self._write(
-                    link, frame, cancel, track_command_write=True, on_submit=started,
-                    on_write=self._position_ended if motor else None,
-                )
-                if not held or first_write is None:
-                    return
-                end = first_write + duration_ms / 1000
-                next_tick = (
-                    end if index == count - 1 else min(end, last_write + app.REFRESH_MS / 1000)
-                )
-                try:
-                    async with asyncio.timeout_at(next_tick):
-                        await cancel.wait()
-                except TimeoutError:
-                    if loop.time() >= end:
-                        if duration_ms >= app.PRESET_SAVE_MS and command in app.RECALL.values():
-                            self._position_saved(cancel)
+            with self._save_hold(app.PRESET_SAVE_MS if held and command in app.RECALL.values() else None):
+                for index in range(count):
+                    if cancel.is_set():
+                        note_frame_skipped()
                         return
-                    continue
-                if index < count - 1:
-                    note_frame_skipped()
-                return
+                    await self._write(
+                        link, frame, cancel, track_command_write=True, on_submit=started,
+                        on_write=self._position_ended if motor else None,
+                    )
+                    if not held or first_write is None:
+                        return
+                    end = first_write + duration_ms / 1000
+                    next_tick = (
+                        end if index == count - 1 else min(end, last_write + app.REFRESH_MS / 1000)
+                    )
+                    try:
+                        async with asyncio.timeout_at(next_tick):
+                            await cancel.wait()
+                    except TimeoutError:
+                        if loop.time() >= end:
+                            if duration_ms >= app.PRESET_SAVE_MS and command in app.RECALL.values():
+                                self._position_saved(cancel)
+                            return
+                        continue
+                    if index < count - 1:
+                        note_frame_skipped()
+                    return
 
     async def _move(self, control: str) -> None:
         duration = min(HOLD_CEILING_MS, self._coordinator.motor_pulse_count * app.REFRESH_MS)

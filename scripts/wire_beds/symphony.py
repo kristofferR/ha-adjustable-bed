@@ -173,6 +173,8 @@ class _Receiver:
                     self._word(1, word, side)
             case _ if len(data) == 7 and data[:2] == b"\x05\x02":
                 self._word(3, int.from_bytes(data[2:6], "big"), data[6])
+            case b"\x04\x0b\x02\x01\x01" if self.wire == 3:
+                return  # Legacy head-lift demonstration.
             case _ if self._calendar(data):
                 return
             case _ if data[:3] == _ALARM_P1 and self.wire == 1 and not self.soundwave:
@@ -644,5 +646,10 @@ def build(route: Route) -> Recipe | None:
     if product == "20" and receiver.wire == 2:
         for preset in ("reading", "tv"):
             extra[f"stop_after_{preset}"] = steps(method("recall", preset), method("stop_all"))
+    if route.sid == "symphony:0:3":
+        extra["stop_after_demo"] = steps(
+            method("configure_snore", enabled=False, axis="head", strength=1, demo=True),
+            method("stop_all"),
+        )
     extra["session:unsubscribe"] = method("stop_notify")
     return Recipe(receiver, extra=extra, renew=(1200, 800), loss_after_ms=155 if loss else None)

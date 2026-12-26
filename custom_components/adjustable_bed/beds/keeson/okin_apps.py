@@ -375,16 +375,17 @@ class OkinAppKeesonController(KeesonController):
         cancel_event = self._coordinator.cancel_command
         deadline = asyncio.timeout(max_s)
         try:
-            async with deadline:
-                await self.write_command(
-                    self._build_command(key),
-                    repeat_count=repeat_count,
-                    repeat_delay_ms=repeat_delay_ms,
-                    cancel_event=cancel_event,
-                )
-                if tail_s > 0 and not cancel_event.is_set():
-                    with contextlib.suppress(TimeoutError):
-                        await asyncio.wait_for(cancel_event.wait(), tail_s)
+            with self._save_hold(SIMON_MEMORY_SAVE_HOLD_MS if self._starts_position(self._build_command(key)) else None):
+                async with deadline:
+                    await self.write_command(
+                        self._build_command(key),
+                        repeat_count=repeat_count,
+                        repeat_delay_ms=repeat_delay_ms,
+                        cancel_event=cancel_event,
+                    )
+                    if tail_s > 0 and not cancel_event.is_set():
+                        with contextlib.suppress(TimeoutError):
+                            await asyncio.wait_for(cancel_event.wait(), tail_s)
         except TimeoutError:
             if not deadline.expired():
                 raise
