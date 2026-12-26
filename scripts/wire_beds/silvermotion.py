@@ -6,7 +6,7 @@ already bonded link. Reply bytes, fragmentation, latency, silence and link
 loss are synthetic. An acknowledgement ends a wait and conveys no bed state.
 """
 
-from scripts.wire_calls import cover, method, press
+from scripts.wire_calls import cover, method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -147,7 +147,7 @@ def build(route: Route) -> Recipe | None:
     )
     if bed.silent:
         return Recipe(bed, renew=(1200, 800))
-    extra = {}
+    extra = {"stop_after_flat": steps(method("preset_flat"), method("stop_all"))}
     if bed.massage:
         extra["timer:one_minute"] = method("set_massage_timer", 1)
         extra["timer:start"] = press("massage_form_two")

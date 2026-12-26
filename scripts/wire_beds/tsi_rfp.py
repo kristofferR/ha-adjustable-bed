@@ -246,5 +246,8 @@ def build(route: Route) -> Recipe | None:
             "after_reconnect:toggle": press("tsi_rfp_light_toggle"),
             "probe:raised_yoga": press("tsi_rfp_yoga"),
             "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
+            "stop_after_sleep_aid": steps(
+                method("start_routine", "sleep_aid"), method("stop_all")
+            ),
         },
     )

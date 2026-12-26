@@ -130,10 +130,11 @@ Holding a direction sends a frame immediately and repeats every 100 ms.
 Release or Stop ends those submissions. A write already submitted can still
 complete. Preset buttons
 use three writes followed by three status queries, while the memory picker
-sends one recall. After a recent preset, **Stop all** sends Head up twice at
-the app's 100 ms interval on the configured channel and ends the refresh.
-The app uses a separate interrupt for Yoga and Sleep aid. Physical release
-behavior and preset interruption still need hardware verification.
+sends one recall. For 45 seconds after a preset, and during Yoga and Sleep aid
+until they are interrupted, **Stop all** sends the app's own interrupt on the
+configured channel: three writes and three status queries. It also turns off the
+massage. The app sends it to end Yoga and Sleep aid. Physical release behavior
+and preset interruption still need hardware verification.
 
 ### Vectors
 
@@ -170,8 +171,8 @@ then **Refresh receiver status**. Refresh opens and verifies a fresh Bluetooth
 connection. Each submitted refresh uses its connection's one opportunity,
 including when the command is interrupted, times out or the report expires.
 
-Yoga and Sleep aid require the receiver's flat status. **Interrupt bed
-routine** can end either mode. Sleep aid also schedules an interrupt after
+Yoga and Sleep aid require the receiver's flat status. **Stop** or **Interrupt
+bed routine** ends either mode. Sleep aid also schedules an interrupt after
 15 minutes on the current connection. Massage frequency is available on
 BEST and BEST+ layouts when the receiver's music massage mode is inactive.
 

@@ -35,7 +35,7 @@ from .entity_specs import (
     ControllerStateBinarySensorSpec,
     MotorControlSpec,
 )
-from .running_position import BOTH_SIDES, RunningPosition
+from .running_position import BOTH_SIDES, RunningPosition, only_releases
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -56,6 +56,8 @@ class _ReceiverSession:
     csn: int = 0
     queried_generation: int | None = None
     abandoned_query_generation: int | None = None
+    # Yoga and Sleep aid move the bed until the app's interrupt ends them.
+    routine: bool = False
 
 
 # Keep CSNs across reconnects. Remember the spent query even if the current
@@ -421,7 +423,7 @@ class TsiRfpController(RunningPosition):
                 client,
                 self._coordinator.connection_generation,
                 qualify_receiver(client, self._address),
-                _SESSIONS.setdefault(self._coordinator, _ReceiverSession()),
+                self._session,
             )
             self._link = link
 
@@ -712,6 +714,7 @@ class TsiRfpController(RunningPosition):
         self._require_current(link)
 
         def started() -> None:
+            link.session.routine = True
             if action == "sleep_aid" and self._sleep_aid_timer is None:
                 self._sleep_aid_timer = asyncio.get_running_loop().call_later(
                     app.SLEEP_AID_SECONDS, self._auto_interrupt, link, context=Context(),
@@ -750,7 +753,11 @@ class TsiRfpController(RunningPosition):
     async def interrupt_routine(self) -> None:
         await self._burst(codec.INTERRUPT)
         if not self._coordinator.cancel_command.is_set():
-            self._cancel_sleep_aid_timer()
+            self._routine_ended()
+
+    def _routine_ended(self) -> None:
+        self._session.routine = False
+        self._cancel_sleep_aid_timer()
 
     async def set_frequency(self, value: float) -> None:
         if (
@@ -831,6 +838,14 @@ class TsiRfpController(RunningPosition):
     def _scoped_side(self) -> int:
         return self._side - 1 if self._side else BOTH_SIDES
 
+    @property
+    def _session(self) -> _ReceiverSession:
+        return _SESSIONS.setdefault(self._coordinator, _ReceiverSession())
+
+    @property
+    def _position_may_run(self) -> bool:
+        return super()._position_may_run or self._session.routine and not only_releases()
+
     async def stop_all(self) -> None:
         self._require_layout()
         if not self._position_may_run:
@@ -839,11 +854,11 @@ class TsiRfpController(RunningPosition):
         link = self._ready_link()
         link.baseline_deadline = 0
         await self._press_then_stop(
-            lambda: self._send(link, asyncio.Event(), codec.MOTION["head_up"]),
-            None,
-            repeat=True,
-            interval_s=app.BURST_INTERVAL_MS / 1000,
+            lambda: self._send(link, asyncio.Event(), codec.INTERRUPT, count=app.BURST_COUNT),
+            lambda: self._status_burst(link, asyncio.Event(), track=False),
+            interval_s=0,
         )
+        self._routine_ended()
 
     move_back_up = move_head_up
     move_back_down = move_head_down
