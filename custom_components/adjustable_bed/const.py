@@ -2792,7 +2792,12 @@ KEESON_VARIANT_JSON: Final = "json"
 KEESON_VARIANT_KSBT: Final = "ksbt"
 KEESON_VARIANT_KSBT_CR: Final = "ksbt_cr"
 KEESON_VARIANT_ERGOMOTION: Final = "ergomotion"
-KEESON_VARIANT_ERGOMOTION_SYNC_04C: Final = "ergomotion_sync_04c"
+KEESON_VARIANT_ERGOMOTION_SYNC_MANCINI: Final = "ergomotion_sync_mancini"
+KEESON_VARIANT_ERGOMOTION_SYNC_RIO_6: Final = "ergomotion_sync_rio_6"
+ERGOMOTION_SYNC_CHOICES: Final = {
+    KEESON_VARIANT_ERGOMOTION_SYNC_MANCINI: "Ergomotion Sync app: Mancini",
+    KEESON_VARIANT_ERGOMOTION_SYNC_RIO_6: "Ergomotion Sync app: Rio 6.0",
+}
 KEESON_VARIANT_OKIN: Final = "okin"
 KEESON_VARIANT_SINO: Final = "sino"
 KEESON_VARIANT_PURPLE: Final = "purple"
@@ -2866,7 +2871,7 @@ KEESON_VARIANTS: Final = {
     KEESON_VARIANT_KSBT: "KSBT receiver (some Ergomotion Sync beds)",
     KEESON_VARIANT_KSBT_CR: "KSBT03CR receiver",
     KEESON_VARIANT_KSBT04C: "KSBT04C receiver",
-    KEESON_VARIANT_ERGOMOTION_SYNC_04C: "Ergomotion Sync app (Mancini / Rio 6.0)",
+    **ERGOMOTION_SYNC_CHOICES,
     KEESON_VARIANT_SLEEP_HARMONY: "Sleep Harmony app",
     KEESON_VARIANT_ADJUSTABLE_LITE: "Adjustable Lite app",
     KEESON_VARIANT_MMKDT: "Member's Mark app, MMKDT remote (KSBT03C, pillow tilt)",

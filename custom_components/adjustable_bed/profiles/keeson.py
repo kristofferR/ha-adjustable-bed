@@ -23,6 +23,7 @@ from typing import Final, Literal
 from ..alarm_table import AlarmTableScheduleSpec
 from ..codec import keeson as codec
 from ..codec.keeson import ByteOrder, Carrier, Side, TransportKey
+from ..const import KEESON_VARIANT_ERGOMOTION_SYNC_MANCINI, KEESON_VARIANT_ERGOMOTION_SYNC_RIO_6
 from ..execution import NO_EXECUTION_CAPABILITIES, STREAM_HOLD, ExecutionCapabilities
 from . import betterliving2 as betterliving2_app
 from . import comfortbase as comfortbase_app
@@ -329,14 +330,19 @@ KSBT04C: Final = KeesonProfile(
 )
 # Ergomotion Sync 1.0.5 (cn.com.mancini), Mancini and Rio 6.0 remotes A/C.
 # The shared KSBT04C name does not distinguish this from the checksum profile.
-ERGOMOTION_SYNC_04C: Final = replace(
+ERGOMOTION_SYNC_MANCINI: Final = replace(
     KSBT03C,
-    key="ergomotion_sync_04c",
+    key=KEESON_VARIANT_ERGOMOTION_SYNC_MANCINI,
     tilt=True,
     fixed_write=True,
-    presets={**_BASE_PRESETS, "anti_snore": K.PRESET_ANTI_SNORE},
+    presets=_BASE_PRESETS,
     memory={1: K.PRESET_MEMORY_4, 2: K.PRESET_MEMORY_1, 3: K.PRESET_MEMORY_2},
     massage="zone_keys_only",
+)
+ERGOMOTION_SYNC_RIO_6: Final = replace(
+    ERGOMOTION_SYNC_MANCINI,
+    key=KEESON_VARIANT_ERGOMOTION_SYNC_RIO_6,
+    presets={**_BASE_PRESETS, "anti_snore": K.PRESET_ANTI_SNORE},
 )
 # Sleep Harmony (com.keeson.ssbaudio) labels Reading/TV/Snore as M1/M2/M3.
 SLEEP_HARMONY: Final = replace(
@@ -763,7 +769,8 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
         KSBT03C,
         KSBT_CR,
         KSBT04C,
-        ERGOMOTION_SYNC_04C,
+        ERGOMOTION_SYNC_MANCINI,
+        ERGOMOTION_SYNC_RIO_6,
         SLEEP_HARMONY,
         SLEEP_HARMONY_BASE_I5,
         PURPLE,

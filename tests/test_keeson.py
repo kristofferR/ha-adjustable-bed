@@ -1999,8 +1999,12 @@ class TestKsbt03cMotorLayout:
         assert controller.profile.key == "ksbt04c"
         assert "ambiguous name" in caplog.text
 
-    async def test_sync_mancini_and_rio6_use_direct_frames_and_stop_by_ending_refresh(
+    @pytest.mark.parametrize(("variant", "anti_snore"), [
+        ("ergomotion_sync_mancini", False), ("ergomotion_sync_rio_6", True),
+    ])
+    async def test_sync_mancini_and_rio6_use_their_remote_keys(
         self, hass: HomeAssistant, mock_keeson_config_entry, mock_coordinator_connected,
+        variant, anti_snore,
     ):
         from custom_components.adjustable_bed.controller_factory import create_controller
 
@@ -2009,7 +2013,7 @@ class TestKsbt03cMotorLayout:
         controller = await create_controller(
             coordinator=coordinator,
             bed_type=BED_TYPE_KEESON,
-            protocol_variant="ergomotion_sync_04c",
+            protocol_variant=variant,
             client=coordinator.client,
             device_name="KSBT04C020002798",
         )
@@ -2023,6 +2027,14 @@ class TestKsbt03cMotorLayout:
         assert [call.args[0] for call in controller.write_command.await_args_list] == [
             bytes.fromhex("040200000010"), bytes.fromhex("040200010000"),
         ]
+
+        assert controller.supports_preset_anti_snore is anti_snore
+        if anti_snore:
+            await controller.preset_anti_snore()
+            assert controller.write_command.await_args.args == (bytes.fromhex("040200008000"),)
+        else:
+            with raises_key("feature_not_supported", ServiceValidationError):
+                await controller.preset_anti_snore()
 
     async def test_factory_selects_sleep_harmony_only_when_explicit(
         self,

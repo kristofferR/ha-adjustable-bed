@@ -36,7 +36,8 @@ KEESON_VARIANTS = frozenset(
         "mmkdt",
         "ksbt",
         "ksbt04c",
-        "ergomotion_sync_04c",
+        "ergomotion_sync_mancini",
+        "ergomotion_sync_rio_6",
         "ksbt_cr",
         "sleep_harmony",
         "purple",
@@ -119,7 +120,7 @@ def channel(route: Route) -> Channel:
     if kind == "kingkoil" or kind == "junasleep" and variant != "b":
         return Channel(UART_WRITE, UART_STATUS, "p2")
     if kind == "keeson":
-        if variant in {"adjustable_lite", "ergomotion_sync_04c", "ksbt", "mmkdt"}:
+        if variant in {"adjustable_lite", "ergomotion_sync_mancini", "ergomotion_sync_rio_6", "ksbt", "mmkdt"}:
             return Channel(UART_WRITE, UART_STATUS, "p2")
         if variant in {"ksbt04c", "sleep_harmony"}:
             return Channel(UART_WRITE, UART_STATUS, "p2sum")
