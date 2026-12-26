@@ -26,6 +26,7 @@ from ..entity_specs import (
 from ..richmat_mh.controller import (
     _ALARM_POSITIONS,
     ANGLE_KEYS,
+    AXIS_LABELS,
     INTENSITY_KEYS,
     LIGHT_TIMER_KEY,
     LIGHT_TIMER_MINUTES_KEY,
@@ -303,6 +304,9 @@ class RufRichmatController(RichmatMhController):
                 "all_motor": "all_motors",
                 "lift": "ruf_richmat_lift",
             }[key]
+            if key in ("pillow", "lumbar"):
+                # Some remotes have the other one's tab here.
+                translation = AXIS_LABELS[pair["up"].label.lower()]
             axes.append(Axis(key, translation, pair["up"], pair["down"]))
         return tuple(axes)
 

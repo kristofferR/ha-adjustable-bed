@@ -463,6 +463,8 @@ def build(route: Route) -> Recipe | None:
     if kind in {
         "axis", "ergo_wellness", "ergoguest", "ergosportive", "gardaflex", "hugel", "kingkoil",
         "sherwood", "sleep_assist_pro", "smartrest", "soflier",
+        "comfortbase", "dunlopillo", "dynasty_base_a", "enso", "jalon", "jd_jingzao", "konfurt",
+        "movita", "ormatek",
     }:
         extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
     if kind == "sleep_assist_pro":
@@ -478,13 +480,19 @@ def build(route: Route) -> Recipe | None:
         "purple", "restonic_a", "restonic_b", "sleep_harmony",
     }:
         extra["stop:after_recall"] = steps(method("preset_flat"), method("stop_all"))
+    if kind == "jd_jingzao":
+        extra["stop:running_stretch"] = steps(method("preset_stretch"), method("stop_all"))
+    if kind == "titan_enso":
+        extra["stop:after_memory"] = steps(method("preset_memory", 1), method("stop_all"))
     if route.sid == "keeson:simon_li":
         extra["stop:after_memory"] = steps(method("preset_memory", 1), method("stop_all"))
         extra["stop:during_save"] = stop(method("program_memory", 1), scheduled=True, after_s=1)
         extra["stop_after_save_threshold"] = stop(
             method("hold_control", "memory_1", 12000), scheduled=True, after_s=6.5,
         )
-    if route.sid in {"hugel", "keeson:purple", "symphony_sleep:400E:box2", "yamada:p2"}:
+    if route.sid in {
+        "comfortbase", "hugel", "jalon", "keeson:purple", "symphony_sleep:400E:box2", "yamada:p2",
+    }:
         save = "program_memory_confirmed" if kind == "hugel" else "program_memory"
         extra["stop:during_save"] = stop(method(save, 1), scheduled=True, after_s=1)
     return Recipe(

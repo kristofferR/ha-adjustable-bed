@@ -111,6 +111,9 @@ class MorpheusController(OkinUartController):
     refresh_ms = app.REFRESH_MS
     release_ms = app.RELEASE_MS
     stop_frame = app.STOP
+    tap_frame = app.control_frame("Head up")
+    position_frames = frozenset(map(app.control_frame, app.PRESETS.values()))
+    motor_frames = frozenset(map(app.control_frame, app.MOTION.values()))
     settle_writes = True
     write_timeout = 5.0
     require_movement_write = True
@@ -288,7 +291,9 @@ class MorpheusController(OkinUartController):
         await self._save("Memory 1")
 
     async def _save(self, action: str) -> None:
-        await self._held(app.control_frame(action), app.MEMORY_HOLD_MS)
+        await self._held(
+            app.control_frame(action), app.MEMORY_HOLD_MS, save_ms=app.MEMORY_HOLD_MS
+        )
 
     @property
     def supports_lights(self) -> bool:

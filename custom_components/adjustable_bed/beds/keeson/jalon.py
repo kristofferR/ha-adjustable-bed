@@ -150,13 +150,15 @@ class JalonController(KeesonController):
     async def _hold(self, word: int, duration_ms: int) -> None:
         event = self._coordinator.cancel_command
         deadline = monotonic_ns() + duration_ms * 1_000_000
+        save_ms = app.MEMORY_SAVE_MS if word in self.profile.memory.values() else None
         try:
-            while not event.is_set() and monotonic_ns() < deadline:
-                next_write = monotonic_ns() + app.REFRESH_MS * 1_000_000
-                await self.write_command(self._build_command(word))
-                await _wait_unless_cancelled(
-                    event, (min(next_write, deadline) - monotonic_ns()) / 1_000_000_000
-                )
+            with self._save_hold(save_ms):
+                while not event.is_set() and monotonic_ns() < deadline:
+                    next_write = monotonic_ns() + app.REFRESH_MS * 1_000_000
+                    await self.write_command(self._build_command(word))
+                    await _wait_unless_cancelled(
+                        event, (min(next_write, deadline) - monotonic_ns()) / 1_000_000_000
+                    )
         finally:
             await self._release_motion()
 

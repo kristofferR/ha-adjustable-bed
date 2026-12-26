@@ -387,3 +387,44 @@ async def test_a_one_address_pairs_cleanup_only_lets_go(hass: HomeAssistant) -> 
 
         assert await bed.sent(stop(cleanup=True)) == [STAR_STOP]
         assert await bed.sent(stop(cleanup=False)) == [STAR_STOP, STAR_INTERRUPT]
+
+
+E6_HEAD_UP = "e6fe16010000000004"
+
+
+@pytest.mark.parametrize("after", ["preempted", "closed"])
+@pytest.mark.parametrize(
+    ("scenario", "tap"),
+    [
+        ("konfurt", E6_HEAD_UP),
+        ("movita", E6_HEAD_UP),
+        ("enso", "e5fe160100000005"),
+        ("dynasty_base_a", E6_HEAD_UP),
+        ("ormatek:okin15:new:ffe", E6_HEAD_UP),
+        ("dunlopillo:d1", "e5fe160100000005"),
+        ("comfortbase:madrid", E6_HEAD_UP),
+        ("jd_jingzao", "04020000000100"),
+        ("myisense", "e5fe160100000005"),
+        ("mattresspoint", "05020000000100"),
+        ("morpheus", "05020000000100"),
+        ("sleeptime", "05020000000101"),
+        ("suta_intretech:legacy_900i", "0100000040"),
+    ],
+)
+async def test_a_stop_during_or_after_a_recall_presses_a_motor_key(
+    hass: HomeAssistant, scenario: str, tap: str, after: str
+) -> None:
+    """Also when it interrupts the recall itself, and when the link has closed since."""
+    async with live(hass, scenario) as bed:
+        bed.coordinator.cache_capability_controller()  # As entry setup does.
+        key = bytes.fromhex(tap)
+        recall = asyncio.create_task(bed.coordinator.async_execute_controller_command(flat))
+        if after == "closed":
+            await recall
+            await disconnect(bed.coordinator)
+        else:
+            async with asyncio.timeout(5):
+                while bed.coordinator.position_started_at is None:
+                    await asyncio.sleep(0.01)
+        assert key in await bed.sent(bed.coordinator.async_stop_command())
+        await recall

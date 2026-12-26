@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 
 from custom_components.adjustable_bed.beds.richmat_mh.app_catalog import catalog, mode_groups
+from custom_components.adjustable_bed.beds.richmat_mh.controller import load_model
 from custom_components.adjustable_bed.codec import richmat
 from custom_components.adjustable_bed.profiles.posh_lavish import APP as POSH_LAVISH
 from custom_components.adjustable_bed.profiles.richmat_mh_apps import APPS, models
@@ -19,8 +20,9 @@ def _render(apps: Iterable[str]) -> str:
         records = catalog(app)
         permitted = set(models(app))
         groups: dict[tuple[str, str, str, int, int], list[str]] = {}
-        for model, record in records.items():
-            if model not in permitted:
+        for model in records:
+            record = load_model(app, model)
+            if model not in permitted or record is None:
                 continue
             for control in record.controls:
                 key = (control.route, control.kind, control.label, control.code, control.keep_ms)

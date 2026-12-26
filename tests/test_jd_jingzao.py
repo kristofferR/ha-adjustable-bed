@@ -148,6 +148,7 @@ async def test_common_controls_send_only_frozen_frames_on_the_subscribed_link(la
             await getattr(controller, method)()
             client.write_gatt_char.assert_awaited_once_with(tx, bytes.fromhex(frame), response=response)
         client.write_gatt_char.reset_mock()
+        await asyncio.sleep(601)  # Stretch, the last preset, runs for ten minutes.
         await controller.stop_all()
         client.write_gatt_char.assert_awaited_once_with(tx, bytes.fromhex(STOP), response=response)
 

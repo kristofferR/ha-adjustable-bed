@@ -27,6 +27,7 @@ PROFILES: Final = {
         execution=STREAM_HOLD,
         hold=(10, REFRESH_MS),
         refresh_ms=REFRESH_MS,
+        preset_stop_ms=REFRESH_MS,
         release=Release(after_tap=True),
         presets={"flat": 0x08000000, "zero_g": 0x1000},
         memory={1: 0x2000, 2: 0x4000},

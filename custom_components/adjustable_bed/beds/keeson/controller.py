@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -571,19 +571,25 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
     def _starts_position(self, frame: bytes) -> bool:
         if self.profile.preset_stop_ms is None:
             return super()._starts_position(frame)
-        return any(
-            frame == self._build_command(word)
-            for word in (*self.profile.presets.values(), *self.profile.memory.values())
-        )
+        return any(frame == self._build_command(word) for word in self._position_words)
 
     def _supersedes_position(self, frame: bytes) -> bool:
         if self.profile.preset_stop_ms is None:
             return super()._supersedes_position(frame)
+        return any(frame == self._build_command(word) for word in self._motor_words)
+
+    @property
+    def _position_words(self) -> tuple[int, ...]:
+        """Keys whose position the bed finishes by itself after the release."""
+        return (*self.profile.presets.values(), *self.profile.memory.values())
+
+    @property
+    def _motor_words(self) -> tuple[int, ...]:
         axes = (
             *_MOTOR_BITS.values(),
             (codec.HEAD_UP | codec.FOOT_UP, codec.HEAD_DOWN | codec.FOOT_DOWN),
         )
-        return any(frame == self._build_command(word) for pair in axes for word in pair)
+        return tuple(word for pair in axes for word in pair)
 
     def _step_frame(self, step: int | bytes) -> bytes:
         return step if isinstance(step, bytes) else self._build_command(step)
@@ -1179,18 +1185,29 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
         async def release() -> None:
             await self._release_motion(delay=False)
 
+        await self._end_position(release)
+
+    async def _end_position(
+        self,
+        release: Callable[[], Awaitable[None]],
+        tap: Callable[[bytes], Awaitable[None]] | None = None,
+    ) -> None:
+        """Stop with ``release``, and with a tap on Head up first while a position may run."""
         interval = self.profile.preset_stop_ms
         if interval is None or not self._position_may_run:
             await release()
             return
 
-        async def tap() -> None:
+        async def press() -> None:
             # The frame carries the side, which the tap may narrow.
             frame = self._build_command(KeesonCommands.MOTOR_HEAD_UP)
-            await self.write_command(frame, cancel_event=asyncio.Event())
+            if tap is not None:
+                await tap(frame)
+            else:
+                await self.write_command(frame, cancel_event=asyncio.Event())
 
         await self._press_then_stop(
-            tap,
+            press,
             release,
             repeat=True,
             interval_s=interval / 1000,

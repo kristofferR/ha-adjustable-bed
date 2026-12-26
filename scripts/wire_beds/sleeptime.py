@@ -7,7 +7,7 @@ settings are synthetic. Motion and the light have no incoming state.
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press
+from scripts.wire_calls import Description, method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -198,6 +198,8 @@ def build(route: Route) -> Recipe | None:
                 "after_reconnect:alarm": press("sleeptime_query_alarm"),
             }
         )
+    position = "preset_reading" if selector == "404" else "preset_flat"
+    extra["stop:running_position"] = steps(method(position), method("stop_all"))
     return Recipe(
         Sleeptime(selector),
         renew=(1200, 800),

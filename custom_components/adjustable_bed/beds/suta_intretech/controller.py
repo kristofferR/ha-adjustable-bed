@@ -72,7 +72,7 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
-from ..running_position import BOTH_SIDES, RunningPosition
+from ..running_position import BOTH_SIDES, SIDES, RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -85,7 +85,16 @@ _NOTIFY_PROPERTIES: Final = frozenset(("notify", "indicate"))
 _WRITE_TIMEOUT: Final = 5.0
 _DEFAULT_HOLD_MS: Final = 300
 _ALARM_LIST_SETTLE_S: Final = 0.25
-_LEGACY_SIDES: Final = {wire.LEGACY_BED_LEFT: 0, wire.LEGACY_BED_RIGHT: 1}
+_FRAME_SIDES: Final = {
+    wire.LEGACY_BED_LEFT: 0,
+    wire.LEGACY_BED_RIGHT: 1,
+    wire.BED_LEFT: 0,
+    wire.BED_RIGHT: 1,
+}
+_POSITION_KEYS: Final = (wire.KEY_ZEROG, wire.KEY_FLAT, wire.KEY_M1, wire.KEY_M2, wire.KEY_MEMORY)
+_LEGACY_POSITION_KEYS: Final = (
+    wire.LEGACY_KEY_ZEROG, wire.LEGACY_KEY_FLAT, wire.LEGACY_KEY_M1, wire.LEGACY_KEY_M2,
+)
 
 # Controller-owned typed state keys
 CONTROLLED_SIDE: Final = StateKey[str | None]("suta_intretech_controlled_side")
@@ -796,34 +805,36 @@ class SutaIntretechController(RunningPosition):
     def _legacy_bed(self) -> int:
         return wire.SIDE_TO_LEGACY_BED.get(self._effective_side(), wire.LEGACY_BED_BOTH)
 
-    @property
-    def _legacy_500i(self) -> bool:
-        return not self._intretech and self.layout.key == app.MODEL_500I
-
-    def _legacy_position_key(self, frame: bytes) -> int | None:
-        if self._legacy_500i and len(frame) == 5 and frame[0] == wire.LEGACY_HEAD:
-            return int.from_bytes(frame[2:], "big")
+    def _pressed(self, frame: bytes) -> tuple[int, int] | None:
+        """The bed side and key of a pressed key's frame."""
+        if self._intretech:
+            if len(frame) == 9 and frame[0] == wire.TX_HEAD and frame[3] == wire.CMD_APP and frame[7]:
+                return frame[6], frame[4]
+        elif len(frame) == 5 and frame[0] == wire.LEGACY_HEAD:
+            return frame[1], int.from_bytes(frame[2:], "big")
         return None
 
     def _starts_position(self, frame: bytes) -> bool:
-        return self._legacy_position_key(frame) in (
-            wire.LEGACY_KEY_FLAT, wire.LEGACY_KEY_ZEROG, wire.LEGACY_KEY_M1,
-        )
+        pressed = self._pressed(frame)
+        keys = _POSITION_KEYS if self._intretech else _LEGACY_POSITION_KEYS
+        return pressed is not None and pressed[1] in keys
 
     def _supersedes_position(self, frame: bytes) -> bool:
-        return self._legacy_position_key(frame) in _LEGACY_MOTOR_KEYS.values()
+        pressed = self._pressed(frame)
+        keys = _INTRETECH_MOTOR_KEYS if self._intretech else _LEGACY_MOTOR_KEYS
+        return pressed is not None and pressed[1] in keys.values()
 
     def _frame_side(self, frame: bytes) -> int:
-        return _LEGACY_SIDES.get(frame[1], BOTH_SIDES)
+        pressed = self._pressed(frame)
+        return BOTH_SIDES if pressed is None else _FRAME_SIDES.get(pressed[0], BOTH_SIDES)
 
     def _scoped_side(self) -> int:
-        if self._legacy_500i:
-            return _LEGACY_SIDES.get(self._legacy_bed(), BOTH_SIDES)
-        return super()._scoped_side()
+        side = self._effective_side()
+        return SIDES.index(side) if side in SIDES else BOTH_SIDES
 
     @property
     def _stops_both_sides(self) -> bool:
-        return self._scoped_side() == BOTH_SIDES if self._legacy_500i else super()._stops_both_sides
+        return self._scoped_side() == BOTH_SIDES
 
     def _is_single_address_paired(self) -> bool:
         return self._coordinator.entry.data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS
@@ -1575,7 +1586,7 @@ class SutaIntretechController(RunningPosition):
     async def _stop_axis(self, axis: str) -> None:
         if axis not in self.layout.motors:
             raise self.not_supported(axis)
-        if self._legacy_500i:
+        if self._position_may_run:
             await self.stop_all()
             return
         link = self._live()
@@ -1608,34 +1619,39 @@ class SutaIntretechController(RunningPosition):
             link.active_key = None
             link.active_bed = None
 
-    async def _stop_legacy_500i_preset(self, link: _Link) -> None:
-        bed = self._legacy_bed()
+    async def _stop_position(self, link: _Link) -> None:
+        """Tap Back up. The app lets go of a position key at once and the bed goes on."""
+        bed = 0
 
         def sent() -> None:
             link.last_write_time = asyncio.get_running_loop().time()
 
+        async def back_up(is_action: bool, on_submit: Callable[[], None] | None = None) -> None:
+            if self._intretech:
+                await self._send_intretech_key(
+                    wire.KEY_BACK_UP, is_action=is_action, bed=bed, cancel=asyncio.Event(),
+                    cancellable_pace=False, on_submit=on_submit,
+                )
+                return
+            key = wire.LEGACY_KEY_BACK_UP if is_action else wire.LEGACY_KEY_STOP
+            await self._write_frame(
+                link, wire.legacy_frame(key, bed=bed),
+                asyncio.Event(), cancellable_pace=False, on_submit=on_submit,
+            )
+
         async def press() -> None:
             nonlocal bed
-            bed = self._legacy_bed()
-            await self._write_frame(
-                link, wire.legacy_frame(_LEGACY_MOTOR_KEYS["back_up"], bed=bed),
-                asyncio.Event(), cancellable_pace=False, on_submit=sent,
-            )
-
-        async def release() -> None:
-            await self._write_frame(
-                link, wire.legacy_frame(wire.LEGACY_KEY_STOP, bed=bed),
-                asyncio.Event(), cancellable_pace=False,
-            )
+            bed = self._intretech_bed() if self._intretech else self._legacy_bed()
+            await back_up(True, sent)
 
         await self._press_then_stop(
-            press, release, repeat=False, interval_s=app.MIN_INTER_FRAME_MS / 1000,
+            press, lambda: back_up(False), interval_s=app.MIN_INTER_FRAME_MS / 1000,
         )
 
     async def stop_all(self) -> None:
         link = self._live()
-        if self._legacy_500i and self._position_may_run:
-            await self._stop_legacy_500i_preset(link)
+        if self._position_may_run:
+            await self._stop_position(link)
             return
         context = current_command_context()
         if context is not None and any(

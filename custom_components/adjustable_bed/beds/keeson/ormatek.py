@@ -409,7 +409,8 @@ class OrmatekController(KeesonController):
         await self._run(action[0 if direction else 1], self.leased_hold_ms(1000))
 
     async def stop_all(self) -> None:
-        await self._finish(self._live(), 0)
+        link = self._live()
+        await self._end_position(lambda: self._finish(link, 0))
 
     async def _write_single_shot(self, command: bytes) -> None:
         action = next(key for key in app.WORDS if app.normal(self.wire, key) == command)
