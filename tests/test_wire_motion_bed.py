@@ -257,12 +257,12 @@ def test_startup_both_hold_endings_and_new_subscription(
 @pytest.mark.parametrize(
     ("sid", "replace_reply", "stale", "divergence"),
     [
-        # The second slot drives TV too on K2M. K4 right zero gravity reads right TV.
+        # The second slot drives TV too on K2M. K4 right zero gravity reads slot 34.
         (S4, "ffffffff031200ab", "ffffffff031200aa", "command recall:after_reconnect write 0"),
         (
             SPLIT,
-            "ffffffff031200320000",
-            "ffffffff031200310000",
+            "ffffffff031200340000",
+            "ffffffff031200330000",
             "command recall:after_reconnect write 0",
         ),
         (
@@ -422,19 +422,18 @@ def test_memory_and_speaker_are_gated_by_reports(snapshot: wire_store.Snapshot, 
                 assert _writes(trace, f"audio:{retry}") == [(0, payload)]
 
 
-def test_k4_split_and_coupled_pads_and_cross_field_recalls(snapshot: wire_store.Snapshot) -> None:
+def test_k4_split_and_coupled_pads_and_recalls_by_own_slot(snapshot: wire_store.Snapshot) -> None:
     case = snapshot["scenarios"][SPLIT]
-    # IA001-F001 selector-31-initial-0, then dependency-state-mask-14.
-    # The short gestures consult left TV three times and right TV once.
-    # Each long press instead reads its own flag.
+    # The bed starts with only left TV saved. A recall sends the saved position
+    # only once its own side and preset are saved.
     presets = [
         ("tv_left", "ffffffff05000011311a84", "ffffffff0500001f311ee4", "ffffffff050000003116d4"),
-        ("tv_right", "ffffffff05000021324e85", "ffffffff05000020324f15", "ffffffff050000003256d5"),
+        ("tv_right", "ffffffff050000003256d5", "ffffffff05000020324f15", "ffffffff05000021324e85"),
         (
             "zero_gravity_left",
-            "ffffffff05000031338285",
-            "ffffffff05000030338315",
             "ffffffff05000000339715",
+            "ffffffff05000030338315",
+            "ffffffff05000031338285",
         ),
         (
             "zero_gravity_right",

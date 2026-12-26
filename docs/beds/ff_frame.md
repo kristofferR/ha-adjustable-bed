@@ -1282,6 +1282,7 @@ layouts (K4, K5, W7, W8) name their sides differently from layout to layout, for
 example `kuaijie_k4fragment_split_flat_left`,
 `kuaijie_k4fragment_coupled_zero_gravity`,
 `weitiao_w7fragment_split_back_left_up` and `weitiao_w8fragment_split_legs_up`.
+On K4 and K5, each side's preset recalls the position saved for that side.
 The modular TL-Q hub, TL-A air, TL-B motor and TL-W thermal products have their
 own names. For those, download the bed's diagnostics: it lists every name the
 bed accepts.

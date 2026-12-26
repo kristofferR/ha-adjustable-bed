@@ -744,24 +744,49 @@ async def test_stop_recovery_rechecks_advertisement_after_bluez_busy(receiver, m
     assert client.write_gatt_char.await_args.kwargs["response"] is True
 
 
-async def test_proxy_stop_cannot_clear_alarm_recovery(receiver, monkeypatch):
-    _, controller, client, writer = receiver
-    _enable_alarm_gatt(client, writer)
+@pytest.mark.parametrize("failure", [None, "last", "refused", "dropped"])
+async def test_a_stop_sent_through_a_proxy_allows_alarms_again(receiver, monkeypatch, failure):
+    """A proxy can't confirm STOP, so sending it without an error has to do."""
+    coordinator, controller, client, writer = receiver
+    reader = _enable_alarm_gatt(client, writer)
     client._backend = Mock(spec=ESPHomeClient)
     monkeypatch.setattr(
         "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
         lambda *_: (("receiver", OK6),),
     )
+    broken = failure in ("refused", "dropped")
+    stops = 0
 
+    async def write(_, frame, *, response):
+        nonlocal stops
+        if frame.hex() == "e28003009a":
+            client.start_notify.await_args.args[1](reader, bytearray.fromhex(ALARM_REPLY))
+        elif frame != STOP:
+            if failure == "dropped":
+                client.is_connected = False
+        else:
+            stops += 1
+            if broken or (failure == "last" and stops == 3):
+                raise BleakError("STOP refused")
+
+    client.write_gatt_char.side_effect = write
     with virtual_clock():
-        await controller.stop_all()
-
-    writes = client.write_gatt_char.await_args_list
-    assert [(write.args[1], write.kwargs["response"]) for write in writes] == [(STOP, False)] * 3
-    with pytest.raises(BedNotConnectedError) as error:
+        if not broken:
+            await controller.move("back", True, 0.5)
+        else:
+            with pytest.raises((BleakError, ConnectionError)):
+                await controller.move("back", True, 0.5)
+            client.is_connected = True
+            with pytest.raises(BedNotConnectedError) as error:
+                await controller.refresh_alarm_status()
+            assert error.value.translation_key == "bed_stop_unconfirmed"
+            client.start_notify.assert_not_awaited()
+            broken = False
+            await controller.stop_all()
+        writes = client.write_gatt_char.await_args_list
+        assert not any(call.kwargs["response"] for call in writes if call.args[1] == STOP)
         await controller.refresh_alarm_status()
-    assert error.value.translation_key == "bed_stop_unconfirmed"
-    client.start_notify.assert_not_awaited()
+    assert "alarm_status" in controller.protocol_diagnostics
 
 
 async def test_alarm_button_rechecks_the_latest_route_after_subscribing(hass, receiver, monkeypatch):
@@ -866,15 +891,6 @@ async def test_unresolved_stop_blocks_alarm_after_coordinator_reconnect(
             successor.start_notify.assert_not_awaited()
             successor.write_gatt_char.assert_not_awaited()
 
-            # A STOP on a link whose alarm dialect is uncertain cannot clear this fence.
-            packets.clear()
-            await coordinator.async_stop_command()
-            packets.append(("receiver", OK6))
-            with pytest.raises(BedNotConnectedError) as error:
-                await entity.async_press()
-            assert error.value.translation_key == "bed_stop_unconfirmed"
-            successor.start_notify.assert_not_awaited()
-
             # The first STOP succeeds before the selector arrives. The two
             # subsequent attempts see it but fail, so the read must stay blocked.
             packets.clear()
@@ -909,15 +925,19 @@ async def test_unresolved_stop_blocks_alarm_after_coordinator_reconnect(
             assert error.value.translation_key == "bed_stop_unconfirmed"
             successor.start_notify.assert_not_awaited()
 
+            # A link whose alarm dialect is uncertain can't confirm STOP either, so
+            # sending it without an error is enough there.
             successor.write_gatt_char.side_effect = reply_to_query
+            packets.clear()
             await coordinator.async_stop_command()
+            packets.append(("receiver", OK6))
             await entity.async_press()
             writes = successor.write_gatt_char.await_args_list
             assert [call.args[1] for call in writes] == [
-                *([STOP] * 12), bytes.fromhex("e28003009a"),
+                *([STOP] * 9), bytes.fromhex("e28003009a"),
             ]
             assert [call.kwargs["response"] for call in writes] == [
-                False, False, False, *([False, False, True] * 3), True,
+                *([False, False, True] * 2), False, False, False, True,
             ]
     finally:
         await coordinator.async_shutdown()

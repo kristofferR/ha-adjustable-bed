@@ -2,6 +2,8 @@
 
 This catalogue contains semantic action bindings, not a public raw packet writer.
 The protocol module owns bytes; model selection owns which surfaces are offered.
+On the split K4 and K5 pages some of the app's recalls check another side's saved
+slot. Here every recall checks the slot it recalls.
 """
 from __future__ import annotations
 
@@ -793,16 +795,16 @@ MOTION_BED_ACTIONS: tuple[MotionBedAction, ...] = (
         MotionBedPacket('KuaijieK4Fragment:231', 'left_tv', False, None, 'unselected'),
     )),
     MotionBedAction('kuaijie_k4fragment_split_tv_right', 'Watch TV', 'KuaijieK4Fragment', 'preset', 'press', (
-        MotionBedPacket('KuaijieK4Fragment:245', 'left_tv', True, None, 'selected'),
-        MotionBedPacket('KuaijieK4Fragment:247', 'left_tv', False, None, 'unselected'),
+        MotionBedPacket('KuaijieK4Fragment:245', 'right_tv', True, None, 'selected'),
+        MotionBedPacket('KuaijieK4Fragment:247', 'right_tv', False, None, 'unselected'),
     )),
     MotionBedAction('kuaijie_k4fragment_split_zero_gravity_left', 'Zero Gravity', 'KuaijieK4Fragment', 'preset', 'press', (
-        MotionBedPacket('KuaijieK4Fragment:261', 'left_tv', True, None, 'selected'),
-        MotionBedPacket('KuaijieK4Fragment:263', 'left_tv', False, None, 'unselected'),
+        MotionBedPacket('KuaijieK4Fragment:261', 'left_zero_gravity', True, None, 'selected'),
+        MotionBedPacket('KuaijieK4Fragment:263', 'left_zero_gravity', False, None, 'unselected'),
     )),
     MotionBedAction('kuaijie_k4fragment_split_zero_gravity_right', 'Zero Gravity', 'KuaijieK4Fragment', 'preset', 'press', (
-        MotionBedPacket('KuaijieK4Fragment:277', 'right_tv', True, None, 'selected'),
-        MotionBedPacket('KuaijieK4Fragment:279', 'right_tv', False, None, 'unselected'),
+        MotionBedPacket('KuaijieK4Fragment:277', 'right_zero_gravity', True, None, 'selected'),
+        MotionBedPacket('KuaijieK4Fragment:279', 'right_zero_gravity', False, None, 'unselected'),
     )),
     MotionBedAction('kuaijie_k4fragment_coupled_flat', 'Flat Bed', 'KuaijieK4Fragment', 'preset', 'press', (
         MotionBedPacket('KuaijieK4Fragment:295', None, True, None, ''),
@@ -849,32 +851,32 @@ MOTION_BED_ACTIONS: tuple[MotionBedAction, ...] = (
         MotionBedPacket('KuaijieK5Fragment:204', 'left_memory', True, None, 'selected'),
     )),
     MotionBedAction('kuaijie_k5fragment_split_memory_right', 'Memory', 'KuaijieK5Fragment', 'preset', 'press', (
-        MotionBedPacket('KuaijieK5Fragment:216', 'left_memory', True, None, 'selected'),
+        MotionBedPacket('KuaijieK5Fragment:216', 'right_memory', True, None, 'selected'),
     )),
     MotionBedAction('kuaijie_k5fragment_split_tv_left', 'Watch TV', 'KuaijieK5Fragment', 'preset', 'press', (
         MotionBedPacket('KuaijieK5Fragment:229', 'left_tv', True, None, 'selected'),
         MotionBedPacket('KuaijieK5Fragment:231', 'left_tv', False, None, 'unselected'),
     )),
     MotionBedAction('kuaijie_k5fragment_split_tv_right', 'Watch TV', 'KuaijieK5Fragment', 'preset', 'press', (
-        MotionBedPacket('KuaijieK5Fragment:245', 'left_tv', True, None, 'selected'),
-        MotionBedPacket('KuaijieK5Fragment:247', 'left_tv', False, None, 'unselected'),
+        MotionBedPacket('KuaijieK5Fragment:245', 'right_tv', True, None, 'selected'),
+        MotionBedPacket('KuaijieK5Fragment:247', 'right_tv', False, None, 'unselected'),
     )),
     MotionBedAction('kuaijie_k5fragment_split_zero_gravity_left', 'Zero Gravity', 'KuaijieK5Fragment', 'preset', 'press', (
-        MotionBedPacket('KuaijieK5Fragment:261', 'left_tv', True, None, 'selected'),
-        MotionBedPacket('KuaijieK5Fragment:263', 'left_tv', False, None, 'unselected'),
+        MotionBedPacket('KuaijieK5Fragment:261', 'left_memory', True, None, 'selected'),
+        MotionBedPacket('KuaijieK5Fragment:263', 'left_memory', False, None, 'unselected'),
     )),
     MotionBedAction('kuaijie_k5fragment_split_zero_gravity_right', 'Zero Gravity', 'KuaijieK5Fragment', 'preset', 'press', (
-        MotionBedPacket('KuaijieK5Fragment:277', 'right_tv', True, None, 'selected'),
-        MotionBedPacket('KuaijieK5Fragment:279', 'right_tv', False, None, 'unselected'),
+        MotionBedPacket('KuaijieK5Fragment:277', 'right_memory', True, None, 'selected'),
+        MotionBedPacket('KuaijieK5Fragment:279', 'right_memory', False, None, 'unselected'),
     )),
     MotionBedAction('kuaijie_k5fragment_coupled_flat', 'Flat Bed', 'KuaijieK5Fragment', 'preset', 'press', (
         MotionBedPacket('KuaijieK5Fragment:289', None, True, None, ''),
     )),
     MotionBedAction('kuaijie_k5fragment_coupled_memory_left', 'Memory', 'KuaijieK5Fragment', 'preset', 'press', (
-        MotionBedPacket('KuaijieK5Fragment:300', 'left_memory', True, None, 'selected'),
+        MotionBedPacket('KuaijieK5Fragment:300', 'coupled_left_memory', True, None, 'selected'),
     )),
     MotionBedAction('kuaijie_k5fragment_coupled_memory_right', 'Memory', 'KuaijieK5Fragment', 'preset', 'press', (
-        MotionBedPacket('KuaijieK5Fragment:312', 'left_memory', True, None, 'selected'),
+        MotionBedPacket('KuaijieK5Fragment:312', 'coupled_right_memory', True, None, 'selected'),
     )),
     MotionBedAction('kuaijie_k5fragment_coupled_tv', 'Watch TV', 'KuaijieK5Fragment', 'preset', 'press', (
         MotionBedPacket('KuaijieK5Fragment:319', None, True, None, ''),

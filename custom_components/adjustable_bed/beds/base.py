@@ -431,6 +431,15 @@ class BedController(GattWriter):
         return frozenset()
 
     @property
+    def buttons_off_by_default(self) -> frozenset[str]:
+        """Keys of shared buttons a new owner of this bed gets disabled.
+
+        For a button that does nothing on this model but shipped in a release.
+        Owners who already have it keep it as it is.
+        """
+        return frozenset()
+
+    @property
     def auto_stops_on_idle(self) -> bool:
         """Return True if motors auto-stop when commands stop arriving.
 

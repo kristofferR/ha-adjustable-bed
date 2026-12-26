@@ -14,7 +14,10 @@ from typing import cast
 
 import pytest
 
-from custom_components.adjustable_bed.beds.motion_bed.actions import MOTION_BED_ACTIONS
+from custom_components.adjustable_bed.beds.motion_bed.actions import (
+    ACTION_BY_KEY,
+    MOTION_BED_ACTIONS,
+)
 from custom_components.adjustable_bed.beds.motion_bed.models import (
     RAW_NAME_MARKERS,
     accepts_motion_bed_name,
@@ -22,7 +25,10 @@ from custom_components.adjustable_bed.beds.motion_bed.models import (
     select_motion_bed,
 )
 from custom_components.adjustable_bed.beds.motion_bed.protocol import SOURCE_COMMANDS
-from custom_components.adjustable_bed.beds.motion_bed.state import MotionBedState
+from custom_components.adjustable_bed.beds.motion_bed.state import (
+    MotionBedState,
+    parse_motion_bed_notification,
+)
 
 _ACTION_FOR_SOURCE = {
     packet.source_id: action for action in MOTION_BED_ACTIONS for packet in action.packets
@@ -73,7 +79,9 @@ _ALTERNATE_SOURCE = {
     **{f"KuaijieK2MFragment:{line}": False for line in (276, 278, 280, 282, 284)},
 }
 
-# FROZEN_GUARD_TABLE
+# Which saved slot each packet looks at. The app's K4 and K5 pages save every side
+# to its own slot, but some of their recalls look at another side's or preset's
+# slot. Those rows name the slot the packet itself recalls.
 _SOURCE_GUARDS: dict[str, tuple[str, bool | int]] = {
     "DianDongSetActivity:557": ("massage_timer", 10),
     "DianDongSetActivity:559": ("massage_timer", -10),
@@ -211,12 +219,12 @@ _SOURCE_GUARDS: dict[str, tuple[str, bool | int]] = {
     "KuaijieK4Fragment:57": ("sync_enabled", False),
     "KuaijieK4Fragment:229": ("left_tv", True),
     "KuaijieK4Fragment:231": ("left_tv", False),
-    "KuaijieK4Fragment:245": ("left_tv", True),
-    "KuaijieK4Fragment:247": ("left_tv", False),
-    "KuaijieK4Fragment:261": ("left_tv", True),
-    "KuaijieK4Fragment:263": ("left_tv", False),
-    "KuaijieK4Fragment:277": ("right_tv", True),
-    "KuaijieK4Fragment:279": ("right_tv", False),
+    "KuaijieK4Fragment:245": ("right_tv", True),
+    "KuaijieK4Fragment:247": ("right_tv", False),
+    "KuaijieK4Fragment:261": ("left_zero_gravity", True),
+    "KuaijieK4Fragment:263": ("left_zero_gravity", False),
+    "KuaijieK4Fragment:277": ("right_zero_gravity", True),
+    "KuaijieK4Fragment:279": ("right_zero_gravity", False),
     "KuaijieK4Fragment:332": ("left_tv", True),
     "KuaijieK4Fragment:334": ("left_tv", False),
     "KuaijieK4Fragment:341": ("right_tv", True),
@@ -228,17 +236,17 @@ _SOURCE_GUARDS: dict[str, tuple[str, bool | int]] = {
     "KuaijieK5Fragment:57": ("sync_enabled", True),
     "KuaijieK5Fragment:59": ("sync_enabled", False),
     "KuaijieK5Fragment:204": ("left_memory", True),
-    "KuaijieK5Fragment:216": ("left_memory", True),
+    "KuaijieK5Fragment:216": ("right_memory", True),
     "KuaijieK5Fragment:229": ("left_tv", True),
     "KuaijieK5Fragment:231": ("left_tv", False),
-    "KuaijieK5Fragment:245": ("left_tv", True),
-    "KuaijieK5Fragment:247": ("left_tv", False),
-    "KuaijieK5Fragment:261": ("left_tv", True),
-    "KuaijieK5Fragment:263": ("left_tv", False),
-    "KuaijieK5Fragment:277": ("right_tv", True),
-    "KuaijieK5Fragment:279": ("right_tv", False),
-    "KuaijieK5Fragment:300": ("left_memory", True),
-    "KuaijieK5Fragment:312": ("left_memory", True),
+    "KuaijieK5Fragment:245": ("right_tv", True),
+    "KuaijieK5Fragment:247": ("right_tv", False),
+    "KuaijieK5Fragment:261": ("left_memory", True),
+    "KuaijieK5Fragment:263": ("left_memory", False),
+    "KuaijieK5Fragment:277": ("right_memory", True),
+    "KuaijieK5Fragment:279": ("right_memory", False),
+    "KuaijieK5Fragment:300": ("coupled_left_memory", True),
+    "KuaijieK5Fragment:312": ("coupled_right_memory", True),
     "KuaijieK5Fragment:357": ("left_tv", True),
     "KuaijieK5Fragment:360": ("left_tv", False),
     "KuaijieK5Fragment:368": ("right_tv", True),
@@ -547,39 +555,38 @@ def test_program_branches_are_explicit_and_state_independent(source_id: str) -> 
         )
 
 
-@pytest.mark.parametrize(
-    "source_id",
-    (
-        "KuaijieK4Fragment:245",
-        "KuaijieK4Fragment:261",
-        "KuaijieK4Fragment:277",
-        "KuaijieK5Fragment:216",
-        "KuaijieK5Fragment:300",
-        "KuaijieK5Fragment:312",
+_SPLIT_RECALLS = {
+    # Slot 31 to 34, each with its button, its saved recall and its built-in recall.
+    "K4": (
+        ("split_tv_left", 229, 231),
+        ("split_tv_right", 245, 247),
+        ("split_zero_gravity_left", 261, 263),
+        ("split_zero_gravity_right", 277, 279),
     ),
-)
-def test_cross_field_short_recall_reads_exact_artifact_widget(source_id: str) -> None:
-    action = _ACTION_FOR_SOURCE[source_id]
-    assert action.kind == "press"
-    key, expected = _SOURCE_GUARDS[source_id]
-    assert expected is True
-    assert source_id not in action.select(
-        replace(
-            MotionBedState(
-                right_tv=True,
-                left_zero_gravity=True,
-                right_zero_gravity=True,
-                right_memory=True,
-                coupled_left_memory=True,
-                coupled_right_memory=True,
-            ),
-            **{key: False},
-        ),
-        False,
-    )
-    assert source_id in action.select(replace(MotionBedState(), **{key: True}), False)
-    with pytest.raises(ValueError):
-        action.select(MotionBedState(), False, branch="save")
+    "K5": (
+        ("split_tv_left", 229, 231),
+        ("split_tv_right", 245, 247),
+        ("split_memory_left", 204, None),
+        ("split_memory_right", 216, None),
+    ),
+}
+
+
+@pytest.mark.parametrize("preset, name", [("K4", "QMS-DFQ"), ("K5", "QMS-DQ")])
+@pytest.mark.parametrize("saved", range(4))
+def test_a_split_recall_follows_the_saved_position_of_its_own_side(
+    preset: str, name: str, saved: int
+) -> None:
+    """A position saved on one side must not change what the other side's button sends."""
+    route = select_motion_bed(name)
+    assert route.preset == preset
+    report = bytes.fromhex("FFFFFFFF031200") + bytes((0x31 + saved,))
+    state = parse_motion_bed_notification(report, route.route, MotionBedState()).state
+    for slot, (key, recall, builtin) in enumerate(_SPLIT_RECALLS[preset]):
+        action = ACTION_BY_KEY[f"kuaijie_{preset.lower()}fragment_{key}"]
+        expected = recall if slot == saved else builtin
+        sent = () if expected is None else (f"Kuaijie{preset}Fragment:{expected}",)
+        assert action.select(state, False) == sent, key
 
 
 @pytest.mark.parametrize(
