@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Final
 from bleak.exc import BleakError
 
 from ..card import CARD_HIDDEN
+from ..codec import lowrider as codec
 from ..errors import BedNotConnectedError
 from ..profiles import kingtronic, lowrider
 from ..profiles.kingtronic import KINGTRONIC
@@ -171,6 +172,11 @@ class PowerBobPlusController(KeyRemoteController):
 
 class KingtronicController(KeyRemoteController):
     """The iFLEX Remote app: every button is held, and roles go by position."""
+
+    position_frames = frozenset(
+        codec.frame(KINGTRONIC.controls[name].press)
+        for name in ("flat", "zero_g", "incline", "lounge")
+    )
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, KINGTRONIC)

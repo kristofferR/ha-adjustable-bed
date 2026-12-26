@@ -27,7 +27,6 @@ from .entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
-
 from .running_position import RunningPosition
 
 if TYPE_CHECKING:

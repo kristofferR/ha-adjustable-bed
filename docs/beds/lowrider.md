@@ -262,7 +262,8 @@ waits after every frame, as the [profile table](#choosing-a-profile) shows, so
 the first release never follows its press sooner than that and the next command
 waits the same time after the last release. A Home Assistant tap is the shortest
 press the app can make. Hold a button on the dashboard card to press it for
-longer.
+longer. For 45 seconds after a preset recall, Stop sends one Head up press
+followed by two C1 releases, with the app's 500 ms between writes.
 
 #### Notifications
 
