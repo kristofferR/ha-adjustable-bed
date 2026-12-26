@@ -288,7 +288,7 @@ async def test_remote_capabilities(coordinator):
         assert not controller.supports_memory_programming
         assert not controller.supports_preset_lounge
         assert not controller.supports_preset_tv
-        assert not controller.supports_stop_all
+        assert controller.supports_stop_all
         assert controller.supports_light_toggle_control
         assert not controller.supports_discrete_light_control
         assert not controller.supports_light_color_control
