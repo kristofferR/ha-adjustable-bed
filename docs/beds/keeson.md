@@ -328,8 +328,8 @@ release refreshes at its app interval until the lease ends or STOP arrives, up t
 | KSBT04C | 4 × 300 ms | same | +0 ms `04 02 00 00 00 00 F9` | `04 02 00 00 00 00 F9` | no | none |
 | Sleep Harmony (KSBT04C) | 4 × 300 ms | same | +200 ms `04 02 00 00 00 00 F9` | `04 02 00 00 00 00 F9` | yes | none |
 | Sleep Harmony (base-i5) | 4 × 300 ms | same | +200 ms `E6 FE 16 00 00 00 00 00 05` | `E6 FE 16 00 00 00 00 00 05` | yes | none |
-| Purple Premium | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | yes | none |
-| Purple Premium Plus | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | yes | none |
+| Purple Premium | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | no | none |
+| Purple Premium Plus | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | no | none |
 | Adjustable Lite (KSBT01C) | 4 × 300 ms | same | none | none | no | none |
 | Adjustable Lite (KSBT03C) | 4 × 300 ms | same | none | none | no | none |
 | Member's Mark MMKDT | 3 × 400 ms | same | none | none | no | none |
@@ -1138,10 +1138,10 @@ write role.
 
 #### Timing
 
-Both repeat movement on a fixed-delay scheduler. On release, and after every
-one-shot action, the app writes the Premium Plus zero-mask frame
-`04 02 00 00 00 00 00`, including when Premium's FFE9 target is selected. The
-dedicated save flow waits before each write; see
+Both repeat movement on a fixed-delay scheduler. A movement or memory save
+releases with `04 02 00 00 00 00 00`, including when Premium's FFE9 target is
+selected. Explicit Stop uses the same frame. Preset recalls, light and massage
+taps send one command each. The memory save waits before each write; see
 [Presets and memory](#presets-and-memory).
 
 #### Notifications

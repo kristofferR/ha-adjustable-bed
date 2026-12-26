@@ -116,6 +116,7 @@ class MemorySave:
     repeat_ms: int = 100
     wait_first: bool = False
     """Wait before every write instead of between writes."""
+    release: bool = False
 
 
 _EMPTY: Final[Mapping[int, int]] = MappingProxyType({})
@@ -337,7 +338,7 @@ SLEEP_HARMONY: Final = replace(
 SLEEP_HARMONY_BASE_I5: Final = replace(
     SLEEP_HARMONY, key="sleep_harmony_base_i5", carrier="k1", header=0xE6, side=0, transport="base"
 )
-_PURPLE_RELEASE: Final = Release(steps=((0, codec.p2(codec.RELEASE, "p2_padded")),), after_tap=True)
+_PURPLE_RELEASE: Final = Release(steps=((0, codec.p2(codec.RELEASE, "p2_padded")),))
 PURPLE: Final = KeesonProfile(
     key="purple",
     hold=(10, 100),
@@ -350,6 +351,7 @@ PURPLE: Final = KeesonProfile(
         repeats=26,
         repeat_ms=200,
         wait_first=True,
+        release=True,
     ),
     lights_listed=False,
 )
@@ -366,7 +368,9 @@ PURPLE_PLUS: Final = replace(
     presets={**_BASE_PRESETS, "anti_snore": K.PRESET_ANTI_SNORE},
     memory=_PURPLE_PLUS_MEMORY,
     memory_slots=3,
-    memory_save=MemorySave(words=_PURPLE_PLUS_MEMORY, repeats=26, repeat_ms=200, wait_first=True),
+    memory_save=MemorySave(
+        words=_PURPLE_PLUS_MEMORY, repeats=26, repeat_ms=200, wait_first=True, release=True,
+    ),
     lights_listed=True,
     notify="ksbt",
     # The massage page's Stop writes the Sleep Harmony all-zone stop word, alone.

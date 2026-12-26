@@ -1217,11 +1217,8 @@ class TestPurpleSmartBaseProtocol:
 
         assert [call.args[0] for call in plus.write_command.await_args_list] == [
             bytes.fromhex("04020001000000"),
-            bytes.fromhex("04020000000000"),
             bytes.fromhex("04020000200000"),
-            bytes.fromhex("04020000000000"),
             bytes.fromhex("04020000400000"),
-            bytes.fromhex("04020000000000"),
         ]
 
     @pytest.mark.parametrize("device_name", ["base-i5.123456", "KSBT04C123456789"])
@@ -1245,13 +1242,13 @@ class TestPurpleSmartBaseProtocol:
         assert isinstance(cancel_event, asyncio.Event)
         assert not cancel_event.is_set()
 
-    async def test_plus_light_toggle_appends_release(
+    async def test_plus_light_and_massage_taps_each_write_once(
         self,
         hass: HomeAssistant,
         mock_keeson_config_entry,
         mock_coordinator_connected,
     ):
-        """Test Purple Plus light toggles append the required zero-mask frame."""
+        """Send a single command for Purple Plus light and massage taps."""
         coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
         await coordinator.async_connect()
         controller = KeesonController(
@@ -1262,21 +1259,16 @@ class TestPurpleSmartBaseProtocol:
         controller.write_command = AsyncMock()
 
         await controller.lights_toggle()
+        await controller.massage_head_toggle()
 
         assert [call.args[0] for call in controller.write_command.await_args_list] == [
             bytes.fromhex("04020002000000"),
-            bytes.fromhex("04020000000000"),
+            bytes.fromhex("04020000080000"),
         ]
 
     @pytest.mark.parametrize(
         ("variant", "device_name", "expected_release", "expected_delays"),
         [
-            (
-                KEESON_VARIANT_PURPLE,
-                "KSBT04C123456789",
-                bytes.fromhex("04020000000000"),
-                [],
-            ),
             (
                 KEESON_VARIANT_SLEEP_HARMONY,
                 "KSBT04C123456789",
@@ -1690,7 +1682,7 @@ class TestPurpleSmartBaseProtocol:
         mock_coordinator_connected,
         monkeypatch: pytest.MonkeyPatch,
     ):
-        """Test Plus memory 2 save performs 26 delayed P2 writes."""
+        """Test Plus memory 2 save performs 26 delayed P2 writes and releases."""
         coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
         await coordinator.async_connect()
         coordinator.cancel_command.clear()
@@ -1704,11 +1696,9 @@ class TestPurpleSmartBaseProtocol:
 
         await controller.program_memory(2)
 
-        assert controller.write_command.await_count == 26
-        assert all(
-            call.args == (bytes.fromhex("04020000200000"),)
-            for call in controller.write_command.await_args_list
-        )
+        assert [call.args[0] for call in controller.write_command.await_args_list] == [
+            *([bytes.fromhex("04020000200000")] * 26), bytes.fromhex("04020000000000"),
+        ]
         assert [call.args for call in sleep.await_args_list] == [(0.2,)] * 26
 
 

@@ -1252,17 +1252,26 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
         if save is None or word is None:
             raise self.not_supported(f"saving memory preset {memory_num}")
         command = self._build_command(word)
-        if not save.wait_first:
-            await self.write_command(
-                command, repeat_count=save.repeats, repeat_delay_ms=save.repeat_ms
-            )
-            return
-        cancel_event = self._coordinator.cancel_command
-        for _ in range(save.repeats):
-            if cancel_event.is_set():
+        attempted = False
+
+        async def release() -> None:
+            if save.release and attempted:
+                await self._release_motion(delay=False)
+
+        async with self.releasing(release):
+            if not save.wait_first:
+                attempted = True
+                await self.write_command(
+                    command, repeat_count=save.repeats, repeat_delay_ms=save.repeat_ms
+                )
                 return
-            await asyncio.sleep(save.repeat_ms / 1000)
-            await self.write_command(command, cancel_event=cancel_event)
+            cancel_event = self._coordinator.cancel_command
+            for _ in range(save.repeats):
+                await asyncio.sleep(save.repeat_ms / 1000)
+                if cancel_event.is_set():
+                    return
+                attempted = True
+                await self.write_command(command, cancel_event=cancel_event)
 
     # Light methods
     def _require_lights(self) -> None:
