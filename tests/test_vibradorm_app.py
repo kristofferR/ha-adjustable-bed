@@ -175,7 +175,7 @@ async def test_all_motor_recall_routes_same_packet_refresh_fresh_stop(
     ]
     vectors += [(f"memory_{slot}", code) for slot, code in MEMORY_VECTORS if slot <= slots]
     for action, code in vectors:
-        c._toggle = toggle
+        c._session.toggle = toggle
         c._coordinator.cancel_command.clear()
         c.client.write_gatt_char.reset_mock()
         count = 0
@@ -191,7 +191,7 @@ async def test_all_motor_recall_routes_same_packet_refresh_fresh_stop(
             await c.hold_control(action, 100)
         expected = code if basic else f"{(int(code, 16) | toggle):04x}"
         assert written(c) == [expected, expected, "ff" if basic else "00ff"]
-        assert c._toggle == toggle ^ 0x8000
+        assert c._session.toggle == toggle ^ 0x8000
         assert all(call.kwargs["response"] for call in c.client.write_gatt_char.call_args_list)
 
 
@@ -200,12 +200,12 @@ async def test_all_motor_recall_routes_same_packet_refresh_fresh_stop(
 @pytest.mark.asyncio
 async def test_nine_frame_save_wrong_receiver_literal_slot_and_four_stops(slot, opcode, toggle):
     c = make_controller(7)
-    c._toggle = toggle
+    c._session.toggle = toggle
     with patch("asyncio.sleep", new=AsyncMock()):
         await c.program_memory(slot)
     first, second = ("000d", "800d") if toggle == 0 else ("800d", "000d")
     assert written(c) == [first, second, first, second, "00" + opcode, *(["00ff"] * 4)]
-    assert c._toggle == toggle ^ 0x8000
+    assert c._session.toggle == toggle ^ 0x8000
 
 
 @pytest.mark.parametrize(
@@ -218,7 +218,7 @@ async def test_failed_save_stops_four_times_preserves_error_and_consumed_intent(
     with patch("asyncio.sleep", new=AsyncMock()), pytest.raises(type(failure), match=str(failure)):
         await c.program_memory(1)
     assert written(c) == ["000d", *(["00ff"] * 4)]
-    assert c._toggle == 0x8000
+    assert c._session.toggle == 0x8000
 
 
 @pytest.mark.asyncio
@@ -268,22 +268,22 @@ async def test_floor_exact_routes_execution_toggle_timer_pending(control, extens
         floor_light=True,
         light_extension=extension,
     )
-    c._toggle = toggle
+    c._session.toggle = toggle
     await c.set_light_timer("12 min")
     assert written(c) == []
     await c.set_light_level(6)
     raw = "06" if extension else "c0"
     if control == 2 and not extension:
         assert written(c) == [raw + "000c"]
-        assert c._toggle == toggle
+        assert c._session.toggle == toggle
         assert c.client.write_gatt_char.call_args.args[0].uuid == LIGHT
     else:
         header = (0x1011 if control == 7 and extension else 0x11) | toggle
         assert written(c) == [f"{header:04x}" + raw + "0c"]
-        assert c._toggle == toggle
+        assert c._session.toggle == toggle
     c.client.write_gatt_char.reset_mock()
     await c.lights_toggle()
-    assert c._toggle == toggle ^ 0x8000
+    assert c._session.toggle == toggle ^ 0x8000
     assert written(c) == (
         ["00000c"]
         if control == 2 and not extension
@@ -400,7 +400,7 @@ async def test_before_pair_order_five_reads_three_reply_gated_requests_and_clean
     assert metadata.main_firmware_article == (" article " if requests else None)
     assert client.stop_notify.await_count == (0 if control in (2, 3) else 1)
     assert not client.pair.called
-    assert c._toggle == 0
+    assert c._session.toggle == 0
 
 
 @pytest.mark.asyncio
@@ -1255,7 +1255,7 @@ PALETTE_ARTIFACT_VECTORS = [
 @pytest.mark.asyncio
 async def test_all_72_artifact_massage_saved_state_and_nested_click_vectors(vector):
     c = make_controller(2 if vector["basic"] else 7, features=True)
-    c._toggle = vector.get("initial_toggle_before_setup", vector["initial_toggle"])
+    c._session.toggle = vector.get("initial_toggle_before_setup", vector["initial_toggle"])
     setup = vector.get("setup_tap", "none")
     if setup != "none":
         await c.execute_app_action("massage_" + setup)
@@ -1264,7 +1264,7 @@ async def test_all_72_artifact_massage_saved_state_and_nested_click_vectors(vect
         c._massage.saved_flags = (vector["head_saved"], vector["foot_saved"])
     if vector["action"].startswith("individual to automatic to individual,"):
         # The source fixture begins after the saved-individual enable click.
-        c._toggle = vector["initial_toggle"] ^ 0x8000
+        c._session.toggle = vector["initial_toggle"] ^ 0x8000
         await c.execute_app_action("massage_individual")
     c.client.write_gatt_char.reset_mock()
     if vector["action"] in ("fresh automatic", "individual to automatic", "automatic off"):
@@ -1286,10 +1286,10 @@ async def test_all_18_fixed100_palette_outputs_exact_group_and_intent(
     palette, rgb, control, toggle
 ):
     c = make_controller(control, features=True)
-    c._toggle = toggle
+    c._session.toggle = toggle
     await c.set_mood_palette(palette)
     assert written(c) == [f"{((0x77 if control == 2 else 0x1077) | toggle):04x}0100{rgb}"]
-    assert c._toggle == toggle ^ 0x8000
+    assert c._session.toggle == toggle ^ 0x8000
     assert len(c.controller_select_specs[0].options) == 18
 
 
@@ -1394,11 +1394,11 @@ async def test_validation_and_failed_one_shot_no_false_published_success():
     ):
         with pytest.raises(ValueError):
             await operation
-    assert written(c) == [] and c._toggle == 0
+    assert written(c) == [] and c._session.toggle == 0
     c.client.write_gatt_char.side_effect = ConnectionError("failed")
     with pytest.raises(ConnectionError):
         await c.set_mood_effect("sunrise")
-    assert c._toggle == 0x8000
+    assert c._session.toggle == 0x8000
     assert not c._coordinator.handle_controller_state_update.called
 
 
@@ -1407,7 +1407,7 @@ async def test_pre_cancelled_floor_level_does_not_construct_command():
     c = make_controller(7, features=True)
     c._coordinator.cancel_command.set()
     await c.set_light_level(1)
-    assert c._toggle == 0 and c._floor_level == 0
+    assert c._session.toggle == 0 and c._floor_level == 0
     assert written(c) == []
     assert not c._coordinator.handle_controller_state_updates.called
 
@@ -1432,7 +1432,7 @@ async def test_pre_cancelled_floor_actions_preserve_session_intent_and_sequence(
         floor_intent=floor,
         timer_intent=timer,
     )
-    c._toggle = 0x8000
+    c._session.toggle = 0x8000
     before = c._floor_light_intent()
     c._coordinator.cancel_command.set()
     if action == "on":
@@ -1446,7 +1446,7 @@ async def test_pre_cancelled_floor_actions_preserve_session_intent_and_sequence(
     assert written(c) == []
     assert floor.level == initial_level and floor.default_level == 6
     assert timer.enabled and timer.minutes == 12
-    assert c._toggle == 0x8000 and c._floor_light_intent() == before
+    assert c._session.toggle == 0x8000 and c._floor_light_intent() == before
     c._coordinator.remember_vibradorm_app_floor_default.assert_not_called()
     c._coordinator.handle_controller_state_updates.assert_not_called()
     c._coordinator.record_command_trace.assert_not_called()
@@ -1458,12 +1458,12 @@ async def test_light_execution_toggle_waits_for_lane_and_cancel_drops_only_execu
     await c._ble_lock.acquire()
     task = asyncio.create_task(c.set_light_level(2))
     await asyncio.sleep(0)
-    assert c._toggle == 0x8000  # Construction consumes once; execution has not begun.
+    assert c._session.toggle == 0x8000  # Construction consumes once; execution has not begun.
     c._coordinator.cancel_command.set()
     c._ble_lock.release()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert c._toggle == 0x8000 and written(c) == []
+    assert c._session.toggle == 0x8000 and written(c) == []
 
 
 @pytest.mark.asyncio
@@ -1472,7 +1472,7 @@ async def test_failed_light_execution_consumes_both_stages_without_state_ack():
     c.client.write_gatt_char.side_effect = OSError("light failed")
     with pytest.raises(OSError):
         await c.set_light_level(2)
-    assert c._toggle == 0
+    assert c._session.toggle == 0
     assert c._floor_level == 2  # Source local intent survives failed delivery.
     assert not c._coordinator.handle_controller_state_updates.called
 
@@ -1488,7 +1488,7 @@ async def test_failed_nested_massage_keeps_constructed_mode_intent_and_toggle():
         await c.execute_app_action("massage_automatic")
     assert written(c) == ["903400"]
     assert c._massage.automatic == 7 and c._massage.zones == (3, 3)
-    assert c._toggle == 0x8000  # Both logical commands were constructed before delivery.
+    assert c._session.toggle == 0x8000  # Both logical commands were constructed before delivery.
     assert not c._coordinator.handle_controller_state_updates.called
 
 
@@ -1711,7 +1711,7 @@ async def test_save_cancel_stops_four_with_fresh_event_no_late_slot():
     with patch("asyncio.sleep", new=AsyncMock()), pytest.raises(asyncio.CancelledError):
         await c.program_memory(6)
     assert written(c) == ["000d", *(["00ff"] * 4)]
-    assert c._toggle == 0x8000
+    assert c._session.toggle == 0x8000
 
 
 @pytest.mark.asyncio
@@ -1967,7 +1967,7 @@ async def test_reachable_frozen_floor_boundary_and_timer_packet_vectors(
         floor_light=True,
         light_extension=extension,
     )
-    c._toggle = toggle
+    c._session.toggle = toggle
     if timer:
         await c.set_light_timer(f"{timer} min")
     if level:
@@ -1977,7 +1977,7 @@ async def test_reachable_frozen_floor_boundary_and_timer_packet_vectors(
         # the native OFF caller's separate toggle preadvance.
         await c._floor(0)
     assert written(c) == [expected], vector_id
-    assert c._toggle == toggle
+    assert c._session.toggle == toggle
 
 
 @pytest.mark.parametrize(
@@ -1988,12 +1988,12 @@ async def test_reachable_frozen_massage_builder_settings_vectors(
     vector_id, basic, toggle, settings, expected
 ):
     c = make_controller(2 if basic else 7, features=True)
-    c._toggle = toggle
+    c._session.toggle = toggle
     c._massage.effect, c._massage.speed, z1, z2 = settings
     c._massage.zones = (z1, z2)
     await c._send_massage()
     assert written(c) == [expected], vector_id
-    assert c._toggle == toggle ^ 0x8000
+    assert c._session.toggle == toggle ^ 0x8000
 
 
 @pytest.mark.asyncio
@@ -2092,7 +2092,7 @@ async def test_manifest_globals_startup_zero_first_floor_toggle_on_exact_routes(
     assert not c.supports_light_state_feedback
     await c.lights_toggle()
     assert written(c) == [expected]
-    assert c._toggle == 0x8000
+    assert c._session.toggle == 0x8000
     assert c._floor_light_intent()["state_source"] == "local_intent"
 
 
@@ -2121,14 +2121,14 @@ async def test_retained_positive_reset6_floor_toggle_off_then_remembers_six(
         light_extension=extension,
     )
     await c.set_light_level(6)
-    assert c._toggle == 0
+    assert c._session.toggle == 0
     c.client.write_gatt_char.reset_mock()
     await c.lights_toggle()
     assert written(c) == [off]
     assert c._floor_level == 0 and c._floor_default == 6
     await c.lights_toggle()
     assert written(c) == [off, on]
-    assert c._floor_level == 6 and c._toggle == 0
+    assert c._floor_level == 6 and c._session.toggle == 0
 
 
 @pytest.mark.parametrize(
@@ -2157,7 +2157,7 @@ async def test_failed_first_floor_toggle_retains_constructed_local_intent_withou
     with pytest.raises(OSError):
         await c.lights_toggle()
     assert written(c) == [expected]
-    assert c._floor_level == local_level and c._toggle == 0x8000
+    assert c._floor_level == local_level and c._session.toggle == 0x8000
     assert not c._coordinator.handle_controller_state_updates.called
     assert not c.supports_light_state_feedback
 
@@ -2338,7 +2338,7 @@ async def test_recreated_controller_is_fresh_mc_and_screen_preserving_only_proce
         timer_intent=timer,
     )
     await c.execute_app_action("massage_automatic")
-    assert c._toggle == 0x8000 and c._massage.zones == (3, 3)
+    assert c._session.toggle == 0x8000 and c._massage.zones == (3, 3)
     c._coordinator.handle_controller_state_updates.reset_mock()
     rebuilt = VibradormAppController(
         c._coordinator,
@@ -2350,9 +2350,9 @@ async def test_recreated_controller_is_fresh_mc_and_screen_preserving_only_proce
         floor_intent=floor,
         timer_intent=timer,
     )
-    # HA reconstruction models a fresh MC+MainScreen, not an SDK reconnect
-    # retaining those exact instances. MC resetsT; MassageSettings resets zones.
-    assert rebuilt._toggle == 0 and rebuilt._massage.zones == (0, 0)
+    # Without the app session this is a fresh MainScreen: MC resets the toggle bit
+    # and MassageSettings its zones.
+    assert rebuilt._session.toggle == 0 and rebuilt._massage.zones == (0, 0)
     assert rebuilt._massage.saved_zones == (3, 3)
     assert rebuilt._massage.saved_flags == (False, False)
     assert rebuilt._timer_enabled and rebuilt._timer_minutes == 20
@@ -2449,7 +2449,7 @@ async def test_real_native_light_entity_remembers_slider_and_repeats_requested_b
     await entity.async_turn_off()
     await entity.async_turn_off()
     assert written(c) == list(packets)
-    assert c._toggle == 0x8000
+    assert c._session.toggle == 0x8000
     runtime.remember_vibradorm_app_floor_default.assert_called_once_with(1)
     assert runtime.async_execute_controller_command.await_count == 5
 

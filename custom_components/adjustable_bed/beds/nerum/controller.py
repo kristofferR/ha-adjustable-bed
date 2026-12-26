@@ -384,6 +384,10 @@ class NerumController(ProfileExecution[app.NerumProfile], RunningPosition):
         return True
 
     @property
+    def lounge_is_named_reading(self) -> bool:
+        return self.layout == "nerum"
+
+    @property
     def supports_preset_tv(self) -> bool:
         return self.layout != "nerum"
 

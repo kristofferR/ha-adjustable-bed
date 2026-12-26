@@ -207,7 +207,7 @@ async def test_actual_floor_light_and_slider_remember_one_repeat_exact_headers(
     assert switch.is_on is False and number.native_value == 0
     assert written(controller) == frames
     assert controller._floor_default == 1
-    assert controller._toggle == 0x8000
+    assert controller._session.toggle == 0x8000
     for entity in (switch, number):
         await entity.async_will_remove_from_hass()
 

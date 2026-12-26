@@ -793,7 +793,8 @@ async def test_actual_factory_first_selection_and_reconstruction_use_shared_floo
     recreated = await create_controller(coordinator, BED_TYPE_VIBRADORM_APP, None, coordinator.client)
     assert isinstance(recreated, VibradormAppController)
     await recreated.lights_toggle()
-    assert coordinator.client.write_gatt_char.await_args.args[1].hex() == "8011c017"
+    # The alternating bit goes on where the last connection left it.
+    assert coordinator.client.write_gatt_char.await_args.args[1].hex() == "0011c017"
     assert (state.floor.level, state.timer.enabled, state.timer.minutes) == (6, True, 23)
 
 

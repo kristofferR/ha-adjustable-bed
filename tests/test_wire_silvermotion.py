@@ -181,7 +181,7 @@ def test_local_massage_timer_and_link_replacement(sid: str, instant: int) -> Non
     rows, trace, frames = _run(sid, instant)
     # No measurement or success state is inferred from the acknowledgement.
     assert all(event[2:4] == ["state", "massage_timer"] for event in trace.published)
-    assert trace.published[0] == [0, 0, "state", "massage_timer", 10]
+    assert trace.published[0] == [0, 0, "state", "massage_timer", 0]
     for minutes in range(1, 41):
         key = f"massage_timer_{minutes}"
         assert rows[key]["status"] == "no_writes" and key not in frames
@@ -190,10 +190,12 @@ def test_local_massage_timer_and_link_replacement(sid: str, instant: int) -> Non
     if sid == SILENT:
         assert len(trace.published) == 41 and "background" not in rows
         return
-    assert trace.published[41][0] == rows["timer:one_minute"]["at_ms"]
-    assert trace.published[41][-1] == 1
+    # The timer counts from when it was chosen. The massage key before it starts none.
     assert frames["timer:start"] == [(0, "massage_form_two")]
-    assert frames["background"] == [(rows["timer:start"]["at_ms"] + 34 + 60000, "massage_off")]
+    chosen = rows["timer:one_minute"]["at_ms"]
+    assert (trace.published[41][0], trace.published[41][-1]) == (chosen, 1)
+    assert frames["background"] == [(chosen + 60000, "massage_off")]
+    assert trace.published[42][-1] == 0
     assert frames["timer:after_expiry"] == [(0, "light_toggle")]
     lost = rows["fault:link_loss"]
     assert lost["error"] == "ConnectionError" and lost["intended"]
@@ -201,13 +203,13 @@ def test_local_massage_timer_and_link_replacement(sid: str, instant: int) -> Non
     reconnect = rows["reconnect:fault:link_loss"]
     assert reconnect["handles"] == [[258, CHAR]]
     assert reconnect["at_ms"] == lost["at_ms"] + 17
-    assert trace.published[42:] == [
+    assert trace.published[43:] == [
         [
             reconnect["at_ms"],
             next(i for i, row in enumerate(trace.device, 1) if row[2] == "disconnect"),
             "state",
             "massage_timer",
-            1,
+            0,
         ]
     ]
     assert frames["after_reconnect:back_up"] == frames["cover:back_open"]

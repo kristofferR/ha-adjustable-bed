@@ -41,6 +41,18 @@ LAYOUTS: Final = {
     "BEST_BOX": Layout((2, 3, 4, 5, 6, 7, 8), frequency=True, picker=True, routine_counters=2),
     "BEST+_BOX": Layout((2, 3, 4, 5, 6, 7, 8), frequency=True, picker=True, frequency_from_tail=True),
 }
+# The app's buttons have pictures and no way to save. BEST and BEST+ pick 2, 6, 7 and 8
+# from four coloured dots.
+POSITION_NAMES: Final = {
+    2: "White dot position",
+    3: "TV",
+    4: "Anti-snore",
+    5: "Star position",
+    6: "Red dot position",
+    7: "Yellow dot position",
+    8: "Purple dot position",
+}
+PICKER_NAMES: Final = POSITION_NAMES | {2: "Green dot position"}
 LAYOUT_CHOICES: Final = {"auto": "Bluetooth name", **{name: name for name in LAYOUTS}}
 
 
