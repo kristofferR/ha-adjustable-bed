@@ -205,6 +205,10 @@ class Mattress:
         if "c" in self.flags:
             if op == 141:
                 return [[item]]
+            if op == 146:
+                if data != bytes(4):
+                    raise ValueError("Unexpected SensAI motor jog")
+                return [[ack]]
             if op in (24, 83):
                 if op == 24:
                     if data[-1] != 255 or max(n for n in data if n != 255) > 20:

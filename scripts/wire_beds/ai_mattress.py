@@ -211,6 +211,10 @@ class Mattress:
             if op == 141:
                 self.lock = d[0]
                 return [ack, item]
+            if op == 146:
+                if d != bytes(4):
+                    raise ValueError("Unexpected AI MATTRESS motor jog")
+                return [ack]
             if op in (24, 83, 128):
                 if self.lock:
                     raise ValueError("Motion under lock")
