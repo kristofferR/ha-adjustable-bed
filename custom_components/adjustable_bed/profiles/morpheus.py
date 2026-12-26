@@ -211,8 +211,9 @@ class StatusParser:
 
         if massage:
             timer = codec.side_record_timer_bucket(int.from_bytes(record[1:3], "big"))
+            # The app shows byte 3 on its MODE button and byte 4 on INTENSITY.
             return MassageStatus(
-                record[0], timer, record[3], {3: 2, 6: 3}.get(record[4], record[4])
+                record[0], timer, mode=record[3], intensity={3: 2, 6: 3}.get(record[4], record[4])
             )
         if record[1] == 0:
             return None

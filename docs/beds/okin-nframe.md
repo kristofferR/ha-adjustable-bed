@@ -7004,8 +7004,8 @@ opposing IDs 1 and 2 only. Alarm compares every field byte. Massage
 compares the high timer byte and all bytes after the timer directly, with
 the low timer byte compared by the full timer's bucket.
 
-Massage uses a big-endian timer, raw intensity and mode, with modes 3
-and 6 displayed as 2 and 3. Timer buckets are 1 for 1–600, 2 for 601–1200,
+Massage uses a big-endian timer, the mode and the intensity, in that order.
+The intensity codes 3 and 6 are displayed as 2 and 3. Timer buckets are 1 for 1–600, 2 for 601–1200,
 3 for 1201–1800, and 0 otherwise. The app treats a nonzero bucket as active.
 The dashboard shows the resulting 10, 20 or 30 minute timer setting, or
 0 when inactive. The wire timer's physical unit is unverified.
