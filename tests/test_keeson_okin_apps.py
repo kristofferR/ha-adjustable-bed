@@ -906,7 +906,7 @@ async def test_heal_settings_survive_a_profile_change_and_end_with_the_entry(
 @pytest.mark.parametrize(
     ("limit_ms", "pulses", "latency_s"),
     [
-        (100, (10_000, 0), 0.02),  # Delay 0: the write cap alone would allow 101 writes.
+        (100, (10_000, 0), 0.03),  # Delay 0: the write cap alone would allow 101 writes.
         (300, (30, 100), 0.04),  # Each interval is latency + delay, so 4 capped writes overrun.
     ],
 )
