@@ -479,6 +479,19 @@ async def test_meise_motion_stops_a_recent_preset() -> None:
         assert await made.sent(stop) == [ordinary]
 
 
+@pytest.mark.parametrize(("scenario", "side"), [("tsi_rfp", 0), ("tsi_rfp:best_b", 2)])
+async def test_tsi_rfp_stops_a_preset_with_two_channel_scoped_refreshes(
+    scenario: str, side: int,
+) -> None:
+    async with bed(scenario, model=True) as made:
+        assert not await made.sent(stop)
+        await made.sent(flat)
+        writes = await made.sent(stop)
+        assert [frame[3:] for frame in writes] == [bytes((side, 0, 0, 0, 1))] * 2
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.1)
+
+
 async def test_wellness_retreat_stop_taps_only_the_side_with_a_recall() -> None:
     async with bed("wellness_retreat", model=True) as made:
         made.controller.select_side("side_b")

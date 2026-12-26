@@ -9,7 +9,7 @@ There is no direction release frame or unsolicited position feedback.
 
 from struct import pack_into
 
-from scripts.wire_calls import method, press
+from scripts.wire_calls import method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -59,6 +59,7 @@ class TsiRfp:
         self.pending: list[bytes] = []
         self.queried_at: int | None = None
         self.raised_report = False
+        self.reported_raised = False
 
     def respond_gatt(
         self, action: str, service: str, uuid: str, data: bytes, now_ms: int, notify: Notify
@@ -153,6 +154,7 @@ class TsiRfp:
         pack_into("<hhh", packet, 20, *self.counters)
         inspected = self.counters[:2] if self.layout == "BEST_BOX" else self.counters
         self.raised_report = any(abs(value) >= 50 for value in inspected)
+        self.reported_raised |= self.raised_report
         return bytes(packet)
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
@@ -168,8 +170,7 @@ class TsiRfp:
         if (
             declared
             and name == "probe:raised_yoga"
-            and self.queried_at is not None
-            and self.raised_report
+            and self.reported_raised
             and error == "ServiceValidationError"
             and detail
             == "Lower the bed to Flat and end any active routine before starting this one."
@@ -244,5 +245,6 @@ def build(route: Route) -> Recipe | None:
             "after_reconnect:refresh": press("tsi_rfp_status_refresh"),
             "after_reconnect:toggle": press("tsi_rfp_light_toggle"),
             "probe:raised_yoga": press("tsi_rfp_yoga"),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
         },
     )

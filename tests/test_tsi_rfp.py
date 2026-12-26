@@ -104,6 +104,8 @@ def _coordinator(client, address=ADDRESS):
         client=client,
         address=address,
         connection_generation=1,
+        position_sides={},
+        position_started_at=None,
         cancel_command=asyncio.Event(),
         record_command_trace=Mock(),
         entry=SimpleNamespace(data={CONF_TSI_RFP_RECEIVER: address}, options={}),

@@ -35,6 +35,7 @@ from .entity_specs import (
     ControllerStateBinarySensorSpec,
     MotorControlSpec,
 )
+from .running_position import BOTH_SIDES, RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -142,7 +143,7 @@ async def _routine(controller: BedController, *, action: str) -> None:
     await require_controller(controller, TsiRfpController).start_routine(action)
 
 
-class TsiRfpController(BedController):
+class TsiRfpController(RunningPosition):
     """One explicitly selected receiver and app remote layout."""
 
     def __init__(
@@ -469,6 +470,7 @@ class TsiRfpController(BedController):
         count: int = 1,
         parameter: int | None = None,
         on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
         admit: Callable[[], None] | None = None,
         track: bool = True,
     ) -> None:
@@ -511,6 +513,7 @@ class TsiRfpController(BedController):
             before_write=check,
             command_factory=lambda: codec.frame(codec.next_csn(link.session.csn), self._side, key, parameter),
             on_submit=submitted if backend is None else None,
+            on_write=on_write,
             write_operation=bluez_write if backend is not None else None,
             track_command_write=track,
             settle_write=True,
@@ -678,7 +681,10 @@ class TsiRfpController(BedController):
             submitted = True
 
         try:
-            await self._send(link, cancel, key, count=count, on_submit=started)
+            await self._send(
+                link, cancel, key, count=count, on_submit=started,
+                on_write=None if massage else partial(self._position_ended, self._scoped_side()),
+            )
         finally:
             # Ending the refresh is the movement release. Only the massage
             # mode uses a separate status burst after release.
@@ -774,21 +780,22 @@ class TsiRfpController(BedController):
         await self._burst(codec.FOOT_MASSAGE)
 
     async def preset_flat(self) -> None:
-        await self._burst(codec.FLAT)
+        await self._burst(codec.FLAT, on_submit=partial(self._position_started, self._scoped_side()))
 
     async def preset_zero_g(self) -> None:
-        await self._burst(codec.ZERO_G)
+        await self._burst(codec.ZERO_G, on_submit=partial(self._position_started, self._scoped_side()))
 
     async def preset_memory(self, memory_num: int) -> None:
         layout = self._require_layout()
         self.validate_memory_recall(memory_num)
         frame = codec.MEMORY[memory_num]
+        started = partial(self._position_started, self._scoped_side())
         if layout.picker and memory_num in (2, 6, 7, 8):
             link = self._ready_link()
             link.baseline_deadline = 0
-            await self._send(link, self._coordinator.cancel_command, frame)
+            await self._send(link, self._coordinator.cancel_command, frame, on_submit=started)
         else:
-            await self._burst(frame)
+            await self._burst(frame, on_submit=started)
 
     async def write_command(
         self,
@@ -821,9 +828,22 @@ class TsiRfpController(BedController):
     async def move_lumbar_down(self) -> None:
         await self._tap_motion("lumbar_down")
 
+    def _scoped_side(self) -> int:
+        return self._side - 1 if self._side else BOTH_SIDES
+
     async def stop_all(self) -> None:
         self._require_layout()
-        note_frame_skipped()
+        if not self._position_may_run:
+            note_frame_skipped()
+            return
+        link = self._ready_link()
+        link.baseline_deadline = 0
+        await self._press_then_stop(
+            lambda: self._send(link, asyncio.Event(), codec.MOTION["head_up"]),
+            None,
+            repeat=True,
+            interval_s=app.BURST_INTERVAL_MS / 1000,
+        )
 
     move_back_up = move_head_up
     move_back_down = move_head_down
