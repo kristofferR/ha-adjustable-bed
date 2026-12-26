@@ -265,16 +265,19 @@ slider position sends which value is not traced yet.
 
 ## Notifications
 
-Both forms below are accepted:
+The box sends its own envelope, not the one it takes commands in:
 
-- Direct inner status beginning with `A5`
-- `AA ... 02` wrapper whose declared inner payload begins at byte 6
+```text
+2A 00 00 09 02 LL [A5 kind payload]
+```
+
+A bare status beginning with `A5` is read too.
 
 | Notification | Handling |
 |--------------|----------|
-| Motor status type `0x0D` | Bytes `4, 6, 8, 10, 5, 7` map to head, foot, lumbar, part 4, part 5, and feedback-only part 6. Values are clamped to 100. |
-| Alarm (`0x0C`), at least 25 bytes | Both alarms' on flag, time and position (see [Alarms](#alarms)); also kept as hex |
-| Sonic (`0x0B`), EQ (`0x0E`) | Routed to diagnostic controller state |
+| Motor status (`A5 0D`) | Bytes `4, 6, 8, 10, 5, 7` map to head, foot, lumbar, part 4, part 5, and feedback-only part 6. Values are clamped to 100. |
+| Alarm (`A5 0C`), at least 25 bytes | Both alarms' on flag, time and position (see [Alarms](#alarms)); also kept as hex |
+| Sonic (`A5 0B`), EQ (`A5 0E`) | Routed to diagnostic controller state |
 | CB37 configuration page (`2A … 05 81`) | Bitmap at byte 6, page at byte 7; page 1 also carries motor, motor-type and soft-start masks and peripheral info |
 | Sleep, environment, config and report responses | Retained in controller state as hex |
 

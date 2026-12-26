@@ -16,6 +16,7 @@ _SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 _TX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
 _RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 _TUNNEL = bytes.fromhex("aa00000902")
+_REPORT = bytes.fromhex("2a00000902")  # The box answers in an envelope of its own.
 _PAGE = bytes.fromhex("2a000005810901ffff00002225124b")
 _MOTORS = bytes.fromhex("aa00000902045ad000a5")
 _LIGHT = bytes.fromhex("aa00000902045ab000a5")
@@ -165,11 +166,13 @@ class SleepStar:
 
     def _report(self) -> bytes:
         head, feet, lumbar, aux1, aux2 = self.positions
-        return bytes((0xA5, 0, 0x0D, 0, head, aux2, feet, 40, lumbar, 60, aux1))
+        inner = bytes((0xA5, 0x0D, 0, 0, head, aux2, feet, 40, lumbar, 60, aux1)) + bytes(7)
+        return _REPORT + bytes((len(inner),)) + inner
 
     def _alarm_status(self, notify: Notify) -> None:
         self.reported_wake = self.alarms[1][-4:] == bytes.fromhex("071e0001")
-        notify(_RX, b"\xa5\x16\x0c" + b"".join(self.alarms))
+        inner = b"\xa5\x0c\x16" + b"".join(self.alarms)
+        notify(_RX, _REPORT + bytes((len(inner),)) + inner)
 
     def _control(self, data: bytes, now_ms: int, notify: Notify) -> None:
         if (
@@ -192,7 +195,7 @@ class SleepStar:
             if zone >= 5 or target > 100 or tail:
                 raise ValueError("Invalid SLEEPSTAR target")
             self.positions[zone] = target
-            notify(_RX, _TUNNEL + b"\x0b" + self._report())
+            notify(_RX, self._report())
         elif len(inner) == 6 and inner.startswith(b"\xe0\x04"):
             key, value, second, tail = inner[2:]
             if value not in _EXTENDED.get(key, ()) or second != (value if key == 17 else 0) or tail:
@@ -240,7 +243,7 @@ class SleepStar:
             else:
                 self.positions[:] = self.poses[key]
             self.next_step = now_ms + 400
-            notify(_RX, _TUNNEL + b"\x0b" + self._report())
+            notify(_RX, self._report())
 
     def _set_alarm(self, index: int, fields: bytes) -> None:
         (

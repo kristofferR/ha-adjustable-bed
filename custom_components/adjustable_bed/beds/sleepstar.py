@@ -979,22 +979,18 @@ class SleepStarController(RunningPosition):
             self._handle_config_response(raw)
             return
 
+        # The box answers in a 2A envelope, although it takes commands in an AA one
+        # (SleepMonitorDemoBleDevice.onReceivedData).
         inner: bytes | None = None
-        if len(raw) >= 3 and raw[0] == 0xA5:
+        if raw[:1] == b"\xa5":
             inner = raw
-        elif (
-            len(raw) >= 9
-            and raw[0] == 0xAA
-            and raw[4] == 2
-            and len(raw) >= 6 + raw[5]
-            and raw[6] == 0xA5
-        ):
+        elif len(raw) >= 6 and raw[0] == 0x2A and raw[3:5] == b"\x09\x02":
             inner = raw[6 : 6 + raw[5]]
         if inner is not None:
             self._handle_star_notification(inner)
             return
 
-        if len(raw) >= 9 and raw[0] == 0x2A and raw[6] == 9 and raw[8] in (3, 0x81):
+        if len(raw) >= 5 and raw[0] == 0x2A and raw[3] == 9 and raw[4] in (3, 0x81):
             self.forward_controller_state_update(_response_key("environment"), raw.hex())
             return
 
@@ -1072,14 +1068,14 @@ class SleepStarController(RunningPosition):
         if len(data) < 3 or data[0] != 0xA5:
             return
 
-        family = {0x0B: "sonic", 0x0C: "alarm", 0x0E: "eq"}.get(data[2])
+        family = {0x0B: "sonic", 0x0C: "alarm", 0x0E: "eq"}.get(data[1])
         if family is not None:
             self.forward_controller_state_update(_response_key(family), data.hex())
             if family == "alarm" and len(data) >= _ALARM_REPORT_LENGTH:
                 self._handle_alarm_report(data)
             return
 
-        if len(data) < 11 or data[2] != 0x0D:
+        if len(data) < 11 or data[1] != 0x0D:
             return
 
         values = {
