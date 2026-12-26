@@ -1283,6 +1283,9 @@ being answered. The tablet decodes neither clock nor alarm replies.
 
 Based on MOTIONrelax phone 1.0.6 (7) and MOTIONrelax tablet 1.0.4 (5).
 
+For a recent MOTIONrelax recall, pressing Stop sends two Back up writes
+100 ms apart, followed by the ordinary short release.
+
 ### Sleep Smart Air Mattress (bed)
 
 **App:** [Sleep Smart Air Mattress](https://play.google.com/store/apps/details?id=com.logicdata.app.mattress.bed)

@@ -466,6 +466,8 @@ def build(route: Route) -> Recipe | None:
     if fault:
         extra["fault:link_loss"] = cover("back", "open")
         extra["after_reconnect:back_up"] = cover("back", "open")
+    if profile in ("phone", "tablet"):
+        extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         bed,
         # Let the final requested clock write finish before measuring the first user command.

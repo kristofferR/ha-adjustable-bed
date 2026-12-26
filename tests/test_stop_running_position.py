@@ -270,6 +270,10 @@ async def test_stop_presses_latched_direction_once(
     ),
     ("somos:e", "05020000000100", (), 0.3),
     ("beyosa:rgb", "f1f1010101037e", ("f1f14e020000507e", "f1f14e020000507e"), 0.1),
+    (
+        "logicdata_app:phone:p2:middle:t1", "f1f101020000037e",
+        ("f1f14e004e7e",), 0.1,
+    ),
     ("dream_motion", "f1f1010101037e", ("f1f14e004e7e",), 0.1),
     ("dreamotion_smart", "f1f101020000037e", ("f1f14e020000507e",), 0.3),
     ("progressive_sleep", "f1f101020000037e", ("f1f127020000297e",), 0.2),

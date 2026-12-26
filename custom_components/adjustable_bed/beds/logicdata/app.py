@@ -53,6 +53,7 @@ from ..entity_specs import (
     MotorCommandCallable,
     MotorControlSpec,
 )
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -79,7 +80,7 @@ ALARM: Final = StateKey[bool]("logicdata_app_alarm")
 ALARM_CONFIG: Final = StateKey[dict[str, object]]("logicdata_app_alarm_config")
 
 
-class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
+class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition):
     """Keep packet family, app edition, physical layout and GATT independent."""
 
     def __init__(
@@ -103,6 +104,15 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
         self.profile = app
         self._family: Family = cast(Family, command_family)
         self._layout: Layout = cast(Layout, layout)
+        if not app.hold_only_presets:
+            self.position_frames = frozenset((
+                *(profiles.preset_command(app, self._family, key) for key in app.presets[self._family]),
+                *(profiles.memory_command(app, self._family, slot) for slot in range(1, app.memory_slots + 1)),
+            ))
+            self.motor_frames = frozenset(
+                profiles.motion_command(app, self._family, self._layout, axis, up)
+                for axis in app.layouts[self._layout] for up in (True, False)
+            )
         self._transport_choice = transport
         self._transport_id: TransportChoice | None = (
             None if transport == "auto" else transport
@@ -587,7 +597,21 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
             await self._send_releases(self.profile.touch_release, release_started)
 
     async def stop_all(self) -> None:
-        await self.write_command(codec.SHORT_RELEASE, cancel_event=asyncio.Event())
+        async def release() -> None:
+            await self.write_command(codec.SHORT_RELEASE, cancel_event=asyncio.Event())
+
+        if self.profile.hold_only_presets or self._family_matches is False:
+            await release()
+            return
+
+        axis = "both_backs" if "both_backs" in self.profile.layouts[self._layout] else "back"
+        tap = profiles.motion_command(self.profile, self._family, self._layout, axis, True)
+        await self._press_then_stop(
+            lambda: self.write_command(tap, cancel_event=asyncio.Event()),
+            release,
+            repeat=True,
+            interval_s=self.profile.movement_repeat_ms / 1000,
+        )
 
     async def lights_toggle(self) -> None:
         if not self.supports_lights:

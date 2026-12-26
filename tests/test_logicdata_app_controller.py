@@ -19,6 +19,8 @@ from tests.state_helpers import published
 def coordinator():
     coordinator = MagicMock()
     coordinator.cancel_command = asyncio.Event()
+    coordinator.position_started_at = None
+    coordinator.position_sides = {}
     coordinator.motor_pulse_count = 2
     coordinator.client.is_connected = True
     coordinator.client.write_gatt_char = AsyncMock()
