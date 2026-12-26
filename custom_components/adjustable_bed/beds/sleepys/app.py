@@ -103,7 +103,9 @@ _APP_REFRESH_MS = 100
 _APP_HOLD_MIN_MS = 100
 _APP_HOLD_MAX_MS = 60_000
 _MOTION_SENSOR_REFRESH_MS = 5_000
-_MASSAGE_STARTS: Final = frozenset({"massageOn", "massageMode1", "massageMode2", "massageMode3"})
+_MASSAGE_STARTS: Final = frozenset(
+    {"massageOn", "massageMode", "massageMode1", "massageMode2", "massageMode3"}
+)
 _MASSAGE_QUERY_S: Final = 0.3
 _DEADLINE_EPSILON_SECONDS = 1e-9
 
@@ -625,6 +627,7 @@ class SleepysEliteAppController(RunningPosition):
         """Refresh one held app action until its elapsed deadline, then send STOP."""
         self.validate_hold_control(control, duration_ms)
         await self._run_refresh_window(self._route(control), duration_ms, release=True)
+        await self._ask_for_massage(control)
 
     async def set_motion_sensor(self, *, enabled: bool) -> None:
         """Run the app's cancellable five-second sensor refresh without STOP."""
@@ -1309,17 +1312,17 @@ class SleepysEliteAppController(RunningPosition):
                 context.cleanup_stop_sent = False
         if recall:
             await self.follow_autonomous_move()
-        elif self.selector in _BOX25_SELECTORS and builder in _MASSAGE_STARTS:
-            await self._ask_for_massage()
+        await self._ask_for_massage(builder)
 
-    async def _ask_for_massage(self) -> None:
+    async def _ask_for_massage(self, builder: str) -> None:
         """Ask the bed for its massage state, as the app does after choosing a mode.
 
         Strength and timer wait for a report that massage runs.
         """
+        if self.selector not in _BOX25_SELECTORS or builder not in _MASSAGE_STARTS:
+            return
         due = self._monotonic() + _MASSAGE_QUERY_S
-        cancel = self._coordinator.cancel_command
-        if not await self._wait_until_or_cancel(due, due + 1, cancel):
+        if not await self._wait_until_or_cancel(due, math.inf, self._coordinator.cancel_command):
             return
         try:
             await self.send("queryMassage")
@@ -1609,6 +1612,7 @@ class SleepysEliteAppController(RunningPosition):
         if not self.supports_massage:
             await super().massage_toggle()
         await self.send("massageOn")
+        await self._ask_for_massage("massageOn")
 
     async def massage_off(self) -> None:
         if self.selector in _VIEW36_SELECTORS:
@@ -1623,6 +1627,7 @@ class SleepysEliteAppController(RunningPosition):
         if not self.supports_massage:
             await super().massage_toggle()
         await self.send("massageMode")
+        await self._ask_for_massage("massageMode")
 
     async def move_head_up(self) -> None:
         await self.send("headUp")

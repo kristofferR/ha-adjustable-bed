@@ -2063,11 +2063,16 @@ _SLEEPYS_SELECTORS: Final[Mapping[Any, str]] = {
 
 
 def _sleepys_seed(
-    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
     """The control box the app picks from the bed's name, never over a chosen one."""
+    from homeassistant.components import bluetooth
+
     from .beds.sleepys.app import suggested_selector
 
+    if discovered is None and isinstance(address := data.get(CONF_ADDRESS), str):
+        # Changing an existing bed's app starts without its advertisement.
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=False)
     if discovered is None or not discovered.name:
         return dict(data)
     return {CONF_SLEEPYS_ELITE_SELECTOR: suggested_selector(discovered.name), **data}

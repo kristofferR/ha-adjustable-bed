@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import voluptuous as vol
 from bleak.exc import BleakError
-from homeassistant.const import CONF_NAME
+from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 
 from custom_components.adjustable_bed.app_profiles import per_side_profile
@@ -340,6 +340,20 @@ async def test_manual_app_profile_is_findable_and_persists_selector_capabilities
     assert saved[CONF_HAS_MASSAGE] is True
     assert saved[CONF_DISABLE_ANGLE_SENSING] is False
     assert saved[CONF_MOTOR_PULSE_USER_SET] is False
+
+
+async def test_changing_an_existing_beds_app_suggests_its_box_too(hass: HomeAssistant) -> None:
+    """Reconfigure starts without an advertisement, but Home Assistant has the last one."""
+    seed = setup_profile(BED_TYPE_SLEEPYS_ELITE_APP).seed
+    assert seed is not None
+    data = {CONF_ADDRESS: "AA:BB:CC:DD:EE:FF"}
+    with patch(
+        "homeassistant.components.bluetooth.async_last_service_info",
+        return_value=_make_service_info(name="Star252201154718"),
+    ):
+        assert seed(hass, data, None)[CONF_SLEEPYS_ELITE_SELECTOR] == "BOX25_STAR"
+        chosen = {**data, CONF_SLEEPYS_ELITE_SELECTOR: "BOX25"}
+        assert seed(hass, chosen, None)[CONF_SLEEPYS_ELITE_SELECTOR] == "BOX25"
 
 
 @pytest.mark.parametrize(
@@ -961,6 +975,7 @@ async def test_massage_switch_presses_the_app_massage_buttons(selector: str) -> 
     ("key", "builder"),
     [
         ("sleepys_app_massage_on", "massageOn"),
+        ("sleepys_app_massage_toggle", "massageMode"),
         ("sleepys_app_massage_mode_1", "massageMode1"),
         ("sleepys_app_massage_mode_2", "massageMode2"),
         ("sleepys_app_massage_mode_3", "massageMode3"),
@@ -984,8 +999,13 @@ async def test_starting_massage_asks_the_bed_for_its_state(
         patch.object(controller, "_monotonic", clock.monotonic),
         patch.object(controller, "_sleep", clock.sleep),
     ):
-        await clock.run(controller._press_app_action(key, builder))
-    assert sent[0][0] == builder
-    (last, _), (query, at) = sent[-2:]
-    assert query == "queryMassage" and last != query
-    assert at == pytest.approx(sent[-2][1] + 0.3)
+        starts = [controller._press_app_action(key, builder)]
+        if builder != "massageOn":  # The switch can't be held.
+            starts.append(controller.hold_control(builder, 300))
+        for start in starts:
+            sent.clear()
+            await clock.run(start)
+            assert sent[0][0] == builder
+            (last, before), (query, at) = sent[-2:]
+            assert query == "queryMassage" and last != query
+            assert at == pytest.approx(before + 0.3)
