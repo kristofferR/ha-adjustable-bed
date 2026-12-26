@@ -30,6 +30,11 @@ class SolaceAudioActions(ABC):
     def supports_solace_audio(self) -> bool:
         """Return whether this profile exposes music and volume controls."""
 
+    @property
+    @abstractmethod
+    def reports_no_audio(self) -> bool:
+        """Return whether the bed itself said that it has no speaker."""
+
     @abstractmethod
     async def solace_music_toggle(self) -> None:
         """Toggle the music."""

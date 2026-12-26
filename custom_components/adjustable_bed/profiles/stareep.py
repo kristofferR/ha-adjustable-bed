@@ -245,30 +245,31 @@ def _scene(label: str, back: int, legs: int, waist: int, head: int, *, massage: 
     )
 
 
+# Named as on the app's screen, except "Postpartum rest", which it calls BUBBLE-LE.
 FI_SCENES: Final = {
-    "remove_class_smell": _scene("After class", 8, 40, 0, 0),
-    "relieve_pressure": _scene("Relieve pressure", 8, 40, 0, 0),
-    "post_standing_relax": _scene("Relax after standing", 8, 20, 0, 0, massage=True),
-    "search_beat_spread": _scene("Browse videos", 60, 20, 4, 5),
-    "watch_short_videos": _scene("Watch short videos", 45, 20, 4, 3),
-    "leg_lift_relax": _scene("Leg elevation", 8, 40, 0, 0),
+    "remove_class_smell": _scene("Anti-fatigue", 8, 40, 0, 0),
+    "relieve_pressure": _scene("Stress relief", 8, 40, 0, 0),
+    "post_standing_relax": _scene("Leg care", 8, 20, 0, 0, massage=True),
+    "search_beat_spread": _scene("Gaming", 60, 20, 4, 5),
+    "watch_short_videos": _scene("Video", 45, 20, 4, 3),
+    "leg_lift_relax": _scene("Leg raise", 8, 40, 0, 0),
     "postpartum_recovery": _scene("Postpartum rest", 10, 45, 0, 0),
-    "breastfeeding": _scene("Breastfeeding", 60, 20, 0, 0),
-    "prevent_spitting_up": _scene("Low back and leg lift", 8, 5, 0, 0),
-    "little_swallow_fly": _scene("Back and leg lift", 40, 40, 0, 0),
-    "apply_face_mask": _scene("Apply face mask", 8, 40, 0, 0),
-    "sleep_beauty_sleep": _scene("Gentle back lift", 8, 0, 0, 0),
-    "clear_shopping_cart": _scene("Online shopping", 45, 15, 4, 5),
+    "breastfeeding": _scene("Babysitting", 60, 20, 0, 0),
+    "prevent_spitting_up": _scene("Anti-spit-up", 8, 5, 0, 0),
+    "little_swallow_fly": _scene("Yoga", 40, 40, 0, 0),
+    "apply_face_mask": _scene("Face mask", 8, 40, 0, 0),
+    "sleep_beauty_sleep": _scene("Beauty sleep", 8, 0, 0, 0),
+    "clear_shopping_cart": _scene("Shopping", 45, 15, 4, 5),
     "flexible_help_stand": FIScene(
-        "Gradual standing assist", ((2, 30), (2, 40), (2, 50)),
+        "Lifting aid", ((2, 30), (2, 40), (2, 50)),
         (fi_angle(3, 0), fi_angle(4, 0), fi_angle(1, 0)), 60_000,
     ),
-    "edema_relief": _scene("Leg elevation with massage", 0, 20, 0, 0, massage=True),
-    "zero_pressure_sleep": _scene("Zero-pressure sleep", 10, 25, 0, 0),
+    "edema_relief": _scene("Edema relief", 0, 20, 0, 0, massage=True),
+    "zero_pressure_sleep": _scene("Zero pressure", 10, 25, 0, 0),
     "focus_study": _scene("Study", 50, 15, 4, 5),
-    "post_exercise_relax": _scene("Relax after exercise", 0, 25, 0, 0),
-    "i_am_lucky_king": _scene("Recline and relax", 52, 20, 4, 5),
-    "entertainment_moment": _scene("Entertainment", 60, 20, 4, 6),
+    "post_exercise_relax": _scene("Post-workout", 0, 25, 0, 0),
+    "i_am_lucky_king": _scene("Lucky", 52, 20, 4, 5),
+    "entertainment_moment": _scene("Chill", 60, 20, 4, 6),
 }
 
 

@@ -23,6 +23,7 @@ from custom_components.adjustable_bed.codec import aidi
 from custom_components.adjustable_bed.codec import heka as wire
 from custom_components.adjustable_bed.codec import heka_report as report
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+from custom_components.adjustable_bed.controller_state import ControllerState
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import heka as app
@@ -78,6 +79,11 @@ def receiver(model="al", second=False):
     co, _ = target("heka")
     co.address = "AA:BB:CC:DD:EE:00" if second else ADDRESS
     co.cancel_command = asyncio.Event()
+    state = co.controller_state = ControllerState()
+    co.handle_controller_state_updates.side_effect = lambda *updates: state.update(
+        {update.key: update.value for update in updates}
+    )
+    co.handle_controller_state_update.side_effect = state.__setitem__
     co.client = MagicMock(address=co.address, is_connected=True)
     co.client.write_gatt_char = AsyncMock()
     bed = Mattress(SimpleNamespace(coordinator=co), app.Mattress(model, second))
@@ -306,6 +312,56 @@ async def test_base_stop_ends_massage_without_resetting_preferences_on_restart(m
         write.reset_mock()
         await bed.set_level("back", 2)
         write.assert_not_awaited()
+
+
+async def test_only_a_timer_that_runs_out_resets_the_massage_levels():
+    co, _ = receiver()
+
+    def connect() -> Electric:
+        _, other = receiver()
+        bed = Electric(co, "l7")
+        co.controller = co.capability_controller = bed
+        bed._link = other.live()
+        co.client = bed._link.client
+        return bed
+
+    bed = connect()
+    chosen = {"back": 3, "legs": 0, "frequency": 4}
+    with virtual_clock():
+        for zone, level in chosen.items():
+            await bed.set_level(zone, level)
+        for end in (bed.massage_off, bed.stop_all, bed.preset_flat):
+            await bed.set_massage_timer(10)
+            await end()
+            bed.receive(bed.live(), bytes((*bytes(6), 0x1C, *bytes(13))))
+            assert bed.levels == chosen
+        bed.on_disconnect()
+        bed = connect()
+        assert bed.levels == chosen
+
+        # A new strength starts the ten minutes again, a new frequency does not.
+        await bed.set_massage_timer(10)
+        await asyncio.sleep(300)
+        await bed.set_level("back", 2)
+        await asyncio.sleep(299)
+        await bed.set_level("frequency", 1)
+        await asyncio.sleep(302)
+        assert bed.timer == -1
+        assert bed.levels == {"back": 1, "legs": 1, "frequency": 2}
+
+
+@pytest.mark.parametrize(
+    ("motor", "position", "sent"),
+    [("back", 60, 58), ("head", 45, 43), ("lumbar", 40, 38), ("lumbar", 45, 45), ("legs", 40, 40)],
+)
+async def test_a_motor_stops_two_degrees_short_of_its_end(motor: str, position: int, sent: int):
+    co, mattress = receiver()
+    bed = Electric(co, "l7")
+    bed._link = mattress._link
+    bed.pause = AsyncMock(side_effect=lambda *_: bed._settled.add(motor))
+    await bed.set_motor_position(motor, position)
+    frames = [call.args[1] for call in co.client.write_gatt_char.await_args_list]
+    assert aidi.target(app.AXES[motor][0], app.SPEED, sent) in frames
 
 
 async def test_a_massage_the_bed_started_ends_on_screen_even_if_stop_came_meanwhile():

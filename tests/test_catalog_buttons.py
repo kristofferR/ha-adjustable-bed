@@ -74,6 +74,14 @@ def test_a_label_maps_onto_the_shape_of_what_it_is(
     )
 
 
+def test_a_position_named_after_music_is_a_preset() -> None:
+    spec = catalog_button("music", "Music position", _press, kind=Kind.PRESET)
+    assert spec is not None
+    assert (spec.translation_key, spec.card, spec.entity_registry_enabled_default) == (
+        "catalog_preset", CARD_PRESETS, True
+    )
+
+
 @pytest.mark.parametrize("label", ["No action", "Massage menu", "Logo", "Music lock"])
 def test_an_empty_slot_or_menu_heading_is_not_a_control(label: str) -> None:
     assert classify(label) is None

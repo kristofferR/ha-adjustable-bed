@@ -177,14 +177,14 @@
 "toggle_memory_2": {"at_ms":103219,"call":{"args":[2],"expect":"supported","kwargs":{},"method":"program_memory"},"status":"ok","step":68,"writes":[[0,"0000ffe1",true,"ffffffff050000bf0be6f7",1,0]]}
 }},
 "solace:auto:home_k1": {
-"info": {"bed_type":"solace","controller":"SolaceController","module":"solace.controller","plan_end_ms":124573,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"QMS-IQ"},"environment":{"ble_device_name":"QMS-IQ"},"factory_kwargs":{},"gatt":{"properties":{"*":["write","notify"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"solace","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"solace","controller":"SolaceController","module":"solace.controller","plan_end_ms":124587,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"QMS-IQ"},"environment":{"ble_device_name":"QMS-IQ"},"factory_kwargs":{},"gatt":{"properties":{"*":["write","notify"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"solace","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [307,2,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff031200aa",0],
 [1321,4,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff031200a5",0],
 [74294,48,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff050000af0a2af7",0],
 [74322,52,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff050000b00be307",0],
-[124559,128,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff050000a00a2f07",0],
-[124573,130,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff050000bf0be6f7",0]
+[124573,130,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff050000a00a2f07",0],
+[124587,132,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff050000bf0be6f7",0]
 ],
 "published": [
 [0,0,"state","solace_tv_selected",false],
@@ -199,8 +199,8 @@
 [74308,3,"state","light_level",0],
 [74322,4,"state","solace_memory_2_selected",true],
 [114623,4,"state","solace_music_track","1"],
-[124559,5,"state","solace_memory_1_selected",true],
-[124573,6,"state","solace_memory_2_selected",false]
+[124573,5,"state","solace_memory_1_selected",true],
+[124587,6,"state","solace_memory_2_selected",false]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify",{"wait_ms":4000}]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0],[300,"0000ffe1",true,"ffffffff03002800091f0e",1,0],[807,"0000ffe1",true,"ffffffff0300310009cec9",1,0],[1314,"0000ffe1",true,"ffffffff03001600097ec2",1,0],[1821,"0000ffe1",true,"ffffffff03001f0009aec0",1,0],[2328,"0000ffe1",true,"ffffffff03003a0009bf0b",1,0]]},
@@ -280,11 +280,13 @@
 "stop:head_close": {"at_ms":116207,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"head"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":74,"writes":[[0,"0000ffe1",true,"ffffffff050000000256c1",1,0],[300,"0000ffe1",true,"ffffffff0500000000d700",2,7]]},
 "stop:hip_open": {"at_ms":116521,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"hip"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":75,"writes":[[0,"0000ffe1",true,"ffffffff050000000d16c5",1,0],[300,"0000ffe1",true,"ffffffff0500000000d700",2,7]]},
 "stop:hip_close": {"at_ms":116835,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"hip"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":76,"writes":[[0,"0000ffe1",true,"ffffffff050000000e56c4",1,0],[300,"0000ffe1",true,"ffffffff0500000000d700",2,7]]},
-"massage_circulation_lumbar": {"at_ms":117149,"call":{"args":[],"kwargs":{},"method":"massage_circulation_lumbar"},"status":"ok","step":77,"writes":[[0,"0000ffe1",true,"ffffffff05000500e6468b",1,0]]},
-"lease:expire": {"at_ms":117156,"before_release":1,"call":{"action":"down","ceiling_ms":10000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"latched","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":78,"writes":[[0,"0000ffe1",true,"ffffffff0500000004d6c3",1,0],[2000,"0000ffe1",true,"ffffffff0500000000d700",1,0]]},
-"lease:stop": {"at_ms":121163,"before_release":1,"call":{"action":"down","ceiling_ms":10000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"latched","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":79,"writes":[[0,"0000ffe1",true,"ffffffff0500000004d6c3",1,0],[1375,"0000ffe1",true,"ffffffff0500000000d700",2,7]]},
-"save_and_recall": {"at_ms":124552,"call":{"expect":"supported","steps":[{"args":[1],"kwargs":{},"method":"program_memory"},{"args":[1],"kwargs":{},"method":"preset_memory"}]},"status":"ok","step":80,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe1",true,"ffffffff050000a00a2f07",1,0],[7,"0000ffe1",true,"ffffffff050000a10a2e97",1,0]]},
-"toggle_memory_2": {"at_ms":124566,"call":{"args":[2],"expect":"supported","kwargs":{},"method":"program_memory"},"status":"ok","step":81,"writes":[[0,"0000ffe1",true,"ffffffff050000bf0be6f7",1,0]]}
+"button:solace_music_position": {"at_ms":117149,"call":{"action":"press","entity":"button","expect":"supported","key":"solace_music_position"},"status":"ok","step":77,"writes":[[0,"0000ffe1",true,"ffffffff0500000028d71e",1,0]]},
+"button:solace_leg_relaxation": {"at_ms":117156,"call":{"action":"press","entity":"button","expect":"supported","key":"solace_leg_relaxation"},"status":"ok","step":78,"writes":[[0,"0000ffe1",true,"ffffffff050000002916de",1,0]]},
+"massage_circulation_lumbar": {"at_ms":117163,"call":{"args":[],"kwargs":{},"method":"massage_circulation_lumbar"},"status":"ok","step":79,"writes":[[0,"0000ffe1",true,"ffffffff05000500e6468b",1,0]]},
+"lease:expire": {"at_ms":117170,"before_release":1,"call":{"action":"down","ceiling_ms":10000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"latched","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":80,"writes":[[0,"0000ffe1",true,"ffffffff0500000004d6c3",1,0],[2000,"0000ffe1",true,"ffffffff0500000000d700",1,0]]},
+"lease:stop": {"at_ms":121177,"before_release":1,"call":{"action":"down","ceiling_ms":10000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"latched","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":81,"writes":[[0,"0000ffe1",true,"ffffffff0500000004d6c3",1,0],[1375,"0000ffe1",true,"ffffffff0500000000d700",2,7]]},
+"save_and_recall": {"at_ms":124566,"call":{"expect":"supported","steps":[{"args":[1],"kwargs":{},"method":"program_memory"},{"args":[1],"kwargs":{},"method":"preset_memory"}]},"status":"ok","step":82,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe1",true,"ffffffff050000a00a2f07",1,0],[7,"0000ffe1",true,"ffffffff050000a10a2e97",1,0]]},
+"toggle_memory_2": {"at_ms":124580,"call":{"args":[2],"expect":"supported","kwargs":{},"method":"program_memory"},"status":"ok","step":83,"writes":[[0,"0000ffe1",true,"ffffffff050000bf0be6f7",1,0]]}
 }},
 "solace:auto:home_k2_q1": {
 "info": {"bed_type":"solace","controller":"SolaceController","module":"solace.controller","plan_end_ms":124573,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"QMS-JQ-D"},"environment":{"ble_device_name":"QMS-JQ-D"},"factory_kwargs":{},"gatt":{"properties":{"*":["write","notify"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"solace","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
@@ -525,7 +527,7 @@
 [103331,123,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff050000a00a2f07",0],
 [103345,125,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff050000bf0be6f7",0],
 [103352,126,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff0100030b01",0],
-[103359,127,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff010004130f0645008a01020115",0],
+[103359,127,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff010004131f0645008a01020115",0],
 [103373,129,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff0100150b01",0],
 [103387,131,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff0100150b02",0],
 [103401,133,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","ffffffff0100150b03",0],
@@ -581,6 +583,7 @@
 [103359,13,"state","solace_alarm_mode","memory_1"],
 [103359,13,"state","solace_alarm_massage",true],
 [103359,13,"state","solace_alarm_sound","music_5"],
+[103359,13,"state","solace_audio_available",true],
 [103359,13,"state","solace_alarm_enabled",true],
 [103359,13,"state","solace_alarm_time","06:45"],
 [103359,13,"state","solace_alarm_weekdays","1,3,7"],

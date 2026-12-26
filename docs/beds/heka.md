@@ -286,13 +286,17 @@ child settings for the primary and the left profile for the second receiver.
 
 #### Controls
 
-Set an angle in 5° steps. **Save preset** needs confirmation and replaces
+Set an angle in 5° steps. At the end of the range the app sends 2° less: 58 for
+back 60, 43 for head 45 and 38 for lumbar 40. **Save preset** needs confirmation and replaces
 the only memory. Massage starts with back and leg strengths 1 and frequency
 2. Pick the levels, then start the timer. Changes during a timer take effect
 immediately except frequency 4, which is sent with the next timed packet.
 On L5 and L7, Relax, Leisure and Health start a 10-minute massage with
 both strengths set to 1. Relax and Leisure select frequency 1, and Health
-selects frequency 2. The timer and selected levels are local estimates.
+selects frequency 2. The timer and selected levels are local estimates. The
+levels stay as chosen after Stop, Flat, massage off and a new connection. Only a
+timer that runs out puts them back. A new strength during a 10-minute massage
+starts the ten minutes again, a new frequency does not.
 
 On an active mattress, **Refresh mattress** reads the version and settings.
 For firmware `a.b.c`, join the decimal values of b and c to get the minor
