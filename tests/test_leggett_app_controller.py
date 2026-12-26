@@ -67,6 +67,8 @@ def test_profile_capabilities_do_not_inherit_unreachable_controls(
     assert controller.supports_memory_programming is settings
     assert controller.supports_massage
     assert ("store" in controller.held_control_options) is (profile == "useries")
+    held = [option for option in controller.held_control_options if option.startswith("memory")]
+    assert held == [f"memory_{slot}" for slot in range(1, memories + 1)]
 
 
 async def test_unavailable_axes_and_useries_settings_never_write():
@@ -127,6 +129,14 @@ async def test_useries_memory_and_store_are_held_not_prodigy_favorite_sequences(
     assert press.args[0] == bytes.fromhex("040200010000")
     assert press.kwargs["repeat_count"] == 5
     assert release.kwargs["repeat_count"] == 4
+
+
+async def test_a_base_set_to_press_and_hold_can_have_its_memory_held():
+    controller = make_controller()
+    await controller.hold_control("memory_2", 30000)
+    press, release = controller.write_command.await_args_list
+    assert (press.args[0], press.kwargs["repeat_count"]) == (bytes.fromhex("040200002000"), 300)
+    assert release.args[0] == bytes.fromhex("040200000000")
 
 
 async def test_prodigy_snore_has_distinct_recall_and_held_paths():

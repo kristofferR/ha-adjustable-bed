@@ -297,8 +297,12 @@ def test_control_gen2_axis_release_and_light_reports(cases: dict[str, Trace]) ->
     for bed in (normal, early):
         assert bed.traffic("connect") == [(0, STATE, "notify", b""), (0, TX, True, b"GET STATE")]
         assert bed.report(
-            "connect", b"GET STATE", STATE, bytes.fromhex("00000000000001ffffffff")
+            "connect", b"GET STATE", STATE, bytes.fromhex("00004040000001ffffffff0000")
         ) == {
+            "massage_head_intensity": 0,
+            "massage_foot_intensity": 0,
+            "leggett_gen2_wave_speed": "slow",
+            "remote_control_lock": False,
             "under_bed_lights_on": True,
             "under_bed_lights_rgb": [255, 255, 255],
             "light_level": 255,
@@ -310,16 +314,24 @@ def test_control_gen2_axis_release_and_light_reports(cases: dict[str, Trace]) ->
         bed.writes("lease:expire", TX, *_burst(b"M 0::", 10, 207), (2000, b"M ::0"))
         bed.writes("lease:stop", TX, *_burst(b"M 0::", 7, 207), (1375, b"M ::0"), (1382, b"STOP"))
         assert bed.rows["preset_zero_g"]["intended"] and not bed.traffic("preset_zero_g")
-        # LP Control sends one recall and spaces its four massage writes by 150 ms.
         bed.writes("memory_recall_3", TX, (0, b"MEM 3"))
         bed.writes("memory_recall_4", TX, (0, b"MEM 4"))
         bed.writes("memory_program_3", TX, (0, b"SMEM 3"))
         bed.writes(
-            "massage_off", TX, (0, b"MVI 0:0"), (7, b"MVI 1:0"), (14, b"MVI 2:0"), (21, b"MVI 3:0")
+            "massage_off",
+            TX,
+            (0, b"MVI 0:0"),
+            (157, b"MVI 1:0"),
+            (314, b"MVI 2:0"),
+            (471, b"MVI 3:0"),
+            (678, b"MMODE 0:2"),
         )
         bed.writes("light_color", TX, (0, b"RGBSET 0:FF8000FF"))
         assert bed.report(
-            "light_color", b"RGBSET 0:FF8000FF", STATE, bytes.fromhex("00000000000001ff8000ff")
+            "light_color",
+            b"RGBSET 0:FF8000FF",
+            STATE,
+            bytes.fromhex("0000c0c0000001ff8000ff0000"),
         )["under_bed_lights_rgb"] == [255, 128, 0]
         bed.writes("button:save_light_default", TX, (0, b"RGD 0,4286578943"))
     for bed in (normal, early):
@@ -327,8 +339,8 @@ def test_control_gen2_axis_release_and_light_reports(cases: dict[str, Trace]) ->
             bed.writes(name, TX, (0, b"UBL TOGGLE"))
     # The alias also exercises an off report arriving within the toggle write.
     assert early.report(
-        "lights_toggle", b"UBL TOGGLE", STATE, bytes.fromhex("00000000000004ffffffff")
-    ) == {"under_bed_lights_on": False}
+        "lights_toggle", b"UBL TOGGLE", STATE, bytes.fromhex("00004040000004ffffffff0000")
+    )["under_bed_lights_on"] is False
 
 
 def test_6brm_tokens_and_mlrm_framed_releases(cases: dict[str, Trace]) -> None:

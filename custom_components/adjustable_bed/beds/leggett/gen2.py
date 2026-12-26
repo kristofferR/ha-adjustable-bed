@@ -30,6 +30,8 @@ leggett_gen2_profiles; the bed does not report its feature set over BLE):
     - Under-bed lighting: none / on-off toggle / single-colour / RGB per model,
       with live on/off + colour state from 45e25103 notifications
     - Massage control with adjustable strength
+    - Live massage levels, wave speed, lock and sensor sensitivity from the same
+      notifications
 """
 
 from __future__ import annotations
@@ -38,18 +40,20 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Generator
-from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Any, Final
+
+from bleak.exc import BleakError
 
 from ...card import CARD_MASSAGE
 from ...codec.leggett_gen2 import LeggettGen2Commands as LeggettGen2Commands
 from ...codec.leggett_gen2 import (
     control_lock,
+    lp_comfort_massage_level,
     lp_sense,
     massage_wave_speed,
     rgb_default,
 )
-from ...command_scheduler import Delivery, delivered
+from ...command_scheduler import Delivery, command_frames_counted, delivered
 from ...const import (
     LEGGETT_GEN2_READ_CHAR_UUID,
     LEGGETT_GEN2_WRITE_CHAR_UUID,
@@ -66,6 +70,7 @@ from ...state_keys import (
 )
 from ..base import BedController, require_controller
 from ..builder import BuildContext
+from ..cancellation import cancellable, settled_within
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, ControllerSelectSpec
 from .gen2_profiles import (
@@ -90,6 +95,18 @@ _LP_SENSE_LEVELS: Final = {
     "legacy": ("high", "medium", "low", "off"),
     "levels": ("high", "medium_high", "medium", "medium_low", "low", "off"),
 }
+# The bed reports the older scale with six codes, two of them for a second time.
+_LP_SENSE_REPORTED: Final = {
+    "legacy": ("high", "medium", "low", "off", "low", "high"),
+    "levels": _LP_SENSE_LEVELS["levels"],
+}
+# The app spaces the four channels' levels, and sends the mode after them.
+_MASSAGE_LEVEL_GAP_S: Final = 0.150
+_MASSAGE_MODE_GAP_S: Final = 0.200
+# How long a Stop waits for the rest of Massage off.
+_MASSAGE_OFF_FINISH_S: Final = 1.0
+# How long the first massage mode step waits for the bed's mode.
+_MODE_REPORT_WAIT_S: Final = 1.0
 _MASSAGE_CHANNELS: Final = {"head": 0, "foot": 1}
 _ZONES_BY_CHANNEL: Final = {channel: zone for zone, channel in _MASSAGE_CHANNELS.items()}
 
@@ -128,6 +145,9 @@ class LeggettGen2Controller(BedController):
         self._notify_started = False
         # Index into the model's massage-mode cycle for massage_mode_step().
         self._massage_mode_idx = 0
+        # Zones that the bed reported on this connection and no step has moved since.
+        self._known_zones: set[str] = set()
+        self._mode_reported = asyncio.Event()
         _LOGGER.debug(
             "LeggettGen2Controller initialized (product_id=%s, caps=%s)",
             product_id,
@@ -156,9 +176,12 @@ class LeggettGen2Controller(BedController):
 
     @property
     def requires_notification_channel(self) -> bool:
-        """Subscribe to STATE notifications even with angle sensing disabled, so we
-        receive live under-bed light on/off + colour state from the bed."""
-        return self._caps.light != "none"
+        """Subscribe to STATE notifications even with angle sensing disabled.
+
+        They report the light, the massage, the lock and the sensor sensitivity,
+        and every model has at least one of these.
+        """
+        return True
 
     # Capability properties
     @property
@@ -628,21 +651,31 @@ class LeggettGen2Controller(BedController):
         with self._showing(on=any(rgb_color), rgb=rgb_color, alpha=alpha):
             await self.write_command(LeggettGen2Commands.rgb_set(r, g, b, alpha))
 
-    # ---- Live light state from 45e25103 STATE notifications -----------------
+    # ---- Live state from 45e25103 STATE notifications -----------------------
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
-        """Subscribe to the STATE characteristic for live light on/off + colour.
+        """Subscribe to the STATE characteristic.
 
         The position callback is unused (Gen2 reports no motor angle); we parse the
-        under-bed light state ourselves and publish it as controller state.
+        state ourselves and publish it as controller state.
         """
         client = self.client
         if client is None or not client.is_connected:
             raise ConnectionError("Not connected to bed")
         if not self._notify_started:
-            async with self._ble_lock:
-                await client.start_notify(
-                    LEGGETT_GEN2_READ_CHAR_UUID, self._handle_state_notification
+            try:
+                async with self._ble_lock:
+                    await client.start_notify(
+                        LEGGETT_GEN2_READ_CHAR_UUID, self._handle_state_notification
+                    )
+            except (BleakError, TimeoutError):
+                # Without a light, a failure costs only the reported settings.
+                if self._caps.light != "none" or not client.is_connected:
+                    raise
+                _LOGGER.warning(
+                    "%s did not accept the state subscription, so its settings are not shown",
+                    self._coordinator.address,
                 )
+                return
             self._notify_started = True
             _LOGGER.debug("Started Gen2 STATE notifications for %s", self._coordinator.address)
             # Proactively request current state so light on/off is resolved before
@@ -661,18 +694,63 @@ class LeggettGen2Controller(BedController):
         self._notify_started = False
 
     def _handle_state_notification(self, _sender: Any, data: bytearray) -> None:
-        """Parse a Gen2 STATE frame for the under-bed light state.
-
-        Per the app's StateChangeParser: byte 6 is the light OperatingMode
-        (0x01 = constant-colour/on, 0x04 = off) and bytes 7-9 are R, G, B (byte 10
-        is alpha). Other frame types leave byte 6 outside {0x01, 0x04} and are
-        ignored here.
-        """
+        """Publish what a Gen2 STATE frame reports, as the app's StateChangeParser reads it."""
         self.forward_raw_notification(LEGGETT_GEN2_READ_CHAR_UUID, bytes(data))
-        if len(data) <= 10:
-            return
-        mode = data[6]
+        if updates := [
+            *self._reported_massage(data),
+            *self._reported_settings(data),
+            *self._reported_light(data),
+        ]:
+            self.forward_controller_state_updates(*updates)
+
+    def _reported_massage(self, data: bytearray) -> list[StateUpdate]:
+        """Bytes 2 and 3 are the head and foot levels, byte 0 the wave speed and the mode."""
+        if len(data) <= 3 or not self._caps.has_massage:
+            return []
+        # Bit 6 says that a zone's byte holds a level.
+        reported = {
+            zone: data[2 + channel]
+            for zone, channel in _MASSAGE_CHANNELS.items()
+            if data[2 + channel] & 0x40
+        }
+        if not reported:
+            return []
+        self._known_zones.update(reported)
+        updates: list[StateUpdate] = [
+            massage_intensity(zone)(lp_comfort_massage_level(value))
+            for zone, value in reported.items()
+            if zone in self.massage_intensity_zones
+        ]
+        if (mode := data[0] & 0x0F) in (modes := self._massage_modes()):
+            self._massage_mode_idx = modes.index(mode)
+            self._mode_reported.set()
+        speeds = {code: speed for speed, code in _WAVE_SPEEDS.items()}
+        if self._caps.has_massage_wave and (speed := speeds.get(data[0] >> 4)) is not None:
+            updates.append(_WAVE_SPEED(speed))
+        return updates
+
+    def _reported_settings(self, data: bytearray) -> list[StateUpdate]:
+        """Byte 12 is the lock (bit 7) and the sensor sensitivity (low four bits)."""
+        if len(data) <= 12:
+            return []
         updates: list[StateUpdate] = []
+        if self._caps.lock:
+            updates.append(REMOTE_CONTROL_LOCK(bool(data[12] & 0x80)))
+        options = _LP_SENSE_REPORTED.get(self._caps.lp_sense, ())
+        if (code := data[12] & 0x0F) < len(options):
+            updates.append(_LP_SENSE(options[code]))
+        return updates
+
+    def _reported_light(self, data: bytearray) -> list[StateUpdate]:
+        """Byte 6 is the light's OperatingMode (0x01 = constant colour, 0x04 = off).
+
+        Bytes 7 to 10 are its red, green, blue and alpha. Any other mode says
+        nothing about the light.
+        """
+        updates: list[StateUpdate] = []
+        if len(data) <= 10 or self._caps.light == "none":
+            return updates
+        mode = data[6]
         if mode == 0x01:
             light_on = True
             if (
@@ -689,30 +767,71 @@ class LeggettGen2Controller(BedController):
             light_on = False
             self._light_alpha = 0xFF
         else:
-            return
+            return updates
         if self._light_write_pending or light_on != self._light_on:
             self._light_write_pending = False
             self._light_on = light_on
             updates.append(UNDER_BED_LIGHTS_ON(light_on))
-        if updates:
-            self.forward_controller_state_updates(*updates)
+        return updates
 
-    # Massage methods. Gen2 intensity is relative (VII raise/lower), so no level is
-    # tracked locally. "Off" sets all four channels to 0 (matching the app's
-    # stopMassage(ALL)).
+    # Massage methods. VII raises or lowers a level, MVI sets it.
     async def massage_off(self) -> None:
-        """Turn off massage (set every channel's intensity to 0)."""
+        """Set every channel to 0 and the mode back to always-on, as the app does.
+
+        A Stop meanwhile only skips the pauses, or the other channels would massage on.
+        """
+        finish = asyncio.Event()
+
+        async def off() -> None:
+            with command_frames_counted():
+                await self._set_massage_levels(0, finish)
+                await self._massage_pause(_MASSAGE_MODE_GAP_S, finish)
+                await self._set_massage_mode(LeggettGen2Commands.MODE_ALWAYS_ON, finish)
+
+        await settled_within(off(), _MASSAGE_OFF_FINISH_S)
+
+    async def _massage_pause(self, seconds: float, finish: asyncio.Event | None = None) -> None:
+        cancel = self._coordinator.cancel_command
+        if finish is None:
+            await cancellable(asyncio.sleep(seconds), cancel)
+            return
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(seconds):
+                await cancel.wait()
+
+    async def _set_massage_levels(self, level: int, finish: asyncio.Event | None = None) -> None:
         for channel in (0, 1, 2, 3):
+            if channel:
+                await self._massage_pause(_MASSAGE_LEVEL_GAP_S, finish)
             zone = _ZONES_BY_CHANNEL.get(channel)
             shown = zone in self.massage_intensity_zones
-            with self.sent_state(*((massage_intensity(zone)(0),) if zone and shown else ())):
-                await self.write_command(LeggettGen2Commands.massage_set(channel, 0))
+            with self.sent_state(*((massage_intensity(zone)(level),) if zone and shown else ())):
+                await self.write_command(
+                    LeggettGen2Commands.massage_set(channel, level), cancel_event=finish
+                )
 
-    def _stepped(self, *zones: str) -> AbstractContextManager[None]:
-        """A relative step leaves the zone's level unknown."""
-        return self.sent_state(
-            *(massage_intensity(zone)(None) for zone in zones if zone in self.massage_intensity_zones)
-        )
+    async def _set_massage_mode(self, mode: int, finish: asyncio.Event | None = None) -> None:
+        def sent(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT:
+                self._massage_mode_idx = self._massage_modes().index(mode)
+
+        with delivered(sent):
+            await self.write_command(LeggettGen2Commands.massage_mode(mode), cancel_event=finish)
+
+    @contextlib.contextmanager
+    def _stepped(self, *zones: str) -> Generator[None]:
+        """A relative step leaves a zone's level unknown until the bed reports it."""
+        self._known_zones.difference_update(zones)
+        with contextlib.ExitStack() as steps:
+            for zone in zones:
+                if zone in self.massage_intensity_zones:
+                    steps.enter_context(
+                        self.sent_state(
+                            massage_intensity(zone)(None),
+                            is_current=lambda zone=zone: zone not in self._known_zones,
+                        )
+                    )
+            yield
 
     async def massage_head_up(self) -> None:
         """Increase head massage intensity (relative)."""
@@ -758,9 +877,25 @@ class LeggettGen2Controller(BedController):
 
     async def massage_mode_step(self) -> None:
         """Step to the next massage mode (MMODE), cycling the model's modes."""
+        if self._notify_started and not self._mode_reported.is_set():
+            # A press that opened the link can be faster than the bed's report.
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(_MODE_REPORT_WAIT_S):
+                    await cancellable(
+                        self._mode_reported.wait(), self._coordinator.cancel_command
+                    )
+            self._mode_reported.set()
         modes = self._massage_modes()
-        self._massage_mode_idx = (self._massage_mode_idx + 1) % len(modes)
-        await self.write_command(LeggettGen2Commands.massage_mode(modes[self._massage_mode_idx]))
+        mode = modes[(self._massage_mode_idx + 1) % len(modes)]
+        levels = self._coordinator.controller_state
+        if all(
+            zone in self._known_zones and levels.get(massage_intensity(zone)) == 0
+            for zone in self.massage_intensity_zones
+        ):
+            # A mode alone does nothing on a still bed, so the app starts it at medium first.
+            await self._set_massage_levels(2)
+            await self._massage_pause(_MASSAGE_MODE_GAP_S)
+        await self._set_massage_mode(mode)
 
 
 async def build_controller(ctx: BuildContext) -> LeggettGen2Controller:

@@ -29,6 +29,7 @@ from ...card import (
 from ...codec import vibradorm as codec
 from ...command_scheduler import (
     Delivery,
+    command_frames_counted,
     delivered,
     note_frame_skipped,
     note_frame_written,
@@ -62,6 +63,7 @@ from ...profiles.vibradorm import (
     MOOD,
     MOOD_PALETTE,
     MOTORS,
+    SAVE_FINISH_S,
     STORE,
     SYNC_ACTIVE,
     SYNC_INACTIVE,
@@ -77,7 +79,7 @@ from ...profiles.vibradorm import (
 from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION
 from ..base import BedController, require_controller
 from ..builder import BuildContext
-from ..cancellation import cancellable, settled
+from ..cancellation import cancellable, settled, settled_within
 from ..entity_specs import (
     POSITION_AXIS_COMMANDS,
     ControllerButtonSpec,
@@ -1203,12 +1205,16 @@ class VibradormAppController(BedController):
         headers = [self._header(STORE) for _ in range(4)]
         link = self._starting_link
         self._consume_toggle()  # Source applies the fifth toggle to the wrong receiver.
+        finish = asyncio.Event()
+
+        async def save() -> None:
+            with command_frames_counted():
+                for packet in (*headers, codec.command(MEMORY[memory_num - 1])):
+                    await self._write(codec.CBI_CHAR_UUID, packet, finish, link=link)
+                    await asyncio.sleep(_PACKET_GAP_S)
+
         try:
-            for packet in (*headers, codec.command(MEMORY[memory_num - 1])):
-                if self._coordinator.cancel_command.is_set():
-                    break
-                await self._write(codec.CBI_CHAR_UUID, packet, link=link)
-                await cancellable(asyncio.sleep(_PACKET_GAP_S), self._coordinator.cancel_command)
+            await settled_within(save(), SAVE_FINISH_S)
         finally:
             await self._cleanup_preserving_error(4, link)
 

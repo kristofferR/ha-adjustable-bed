@@ -21,6 +21,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 
 from ...codec import vibradorm as codec
+from ...command_scheduler import command_frames_counted
 from ...const import (
     VIBRADORM_CBI_CHAR_UUID,
     VIBRADORM_COMMAND_CHAR_UUID,
@@ -31,8 +32,9 @@ from ...const import (
     VIBRADORM_SECONDARY_SERVICE_UUID,
     VIBRADORM_SERVICE_UUID,
 )
-from ...profiles.vibradorm import LEGACY
+from ...profiles.vibradorm import LEGACY, SAVE_FINISH_S
 from ..base import BedController
+from ..cancellation import settled_within
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -553,7 +555,9 @@ class VibradormController(BedController):
             cancel_event=cancel_event,
         )
 
-    async def _write_cbi_command(self, cmd: int, extra_bytes: bytes = b"") -> None:
+    async def _write_cbi_command(
+        self, cmd: int, extra_bytes: bytes = b"", *, cancel_event: asyncio.Event | None = None
+    ) -> None:
         """Write a CBI command to the CBI characteristic with toggle bit.
 
         The toggle bit alternates between 0x0000 and 0x8000 on each send,
@@ -563,6 +567,7 @@ class VibradormController(BedController):
             cmd: Command code (ORed with toggle bit)
             extra_bytes: Additional bytes appended after the 2-byte header
                 (e.g., on/off byte for VRT, RGB values for mood light)
+            cancel_event: Hold the frame back on this event instead of the command's own
         """
         data = codec.command(cmd, extra_bytes, codec.TOGGLE if self._cbi_toggle else 0)
         _LOGGER.debug(
@@ -577,6 +582,7 @@ class VibradormController(BedController):
             self._cbi_char_uuid,
             data,
             response=self._write_with_response,
+            cancel_event=cancel_event,
             on_submit=self._flip_cbi_toggle,
         )
 
@@ -971,20 +977,22 @@ class VibradormController(BedController):
             _LOGGER.warning("Invalid memory program number: %d (supported: 1-6)", memory_num)
             return
 
-        # Step 1: Send STORE ×4 to CBI
-        for _ in range(self.profile.store_repeats):
-            await self._write_cbi_command(self.profile.store)
+        finish = asyncio.Event()
 
-        # Step 2: Send memory slot command to CBI
-        await self._write_cbi_command(self.profile.memory[memory_num])
+        async def save() -> None:
+            with command_frames_counted():
+                # Step 1: Send STORE ×4 to CBI
+                for _ in range(self.profile.store_repeats):
+                    await self._write_cbi_command(self.profile.store, cancel_event=finish)
 
-        # Step 3: Send STOP ×4
-        for _ in range(self.profile.release_repeats):
-            await self._write_motor_command(
-                codec.STOP,
-                repeat_count=1,
-                cancel_event=asyncio.Event(),
-            )
+                # Step 2: Send memory slot command to CBI
+                await self._write_cbi_command(self.profile.memory[memory_num], cancel_event=finish)
+
+            # Step 3: Send STOP ×4
+            for _ in range(self.profile.release_repeats):
+                await self._write_motor_command(codec.STOP, repeat_count=1, cancel_event=finish)
+
+        await settled_within(save(), SAVE_FINISH_S)
 
         _LOGGER.info("Saved position to memory slot %d", memory_num)
 

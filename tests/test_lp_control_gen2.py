@@ -265,7 +265,7 @@ async def test_a_cancelled_colour_never_becomes_the_saved_default(
     ]
 
 
-async def test_massage_off_cut_off_after_the_head_shows_only_the_head_off(
+async def test_massage_off_interrupted_after_the_head_still_shows_every_level_off(
     hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
 ):
     entry = await _setup(hass, 5)
@@ -274,14 +274,14 @@ async def test_massage_off_cut_off_after_the_head_shows_only_the_head_off(
     await coordinator.async_execute_controller_command(lambda c: c.set_massage_intensity("head", 3))
     await coordinator.async_execute_controller_command(lambda c: c.set_massage_intensity("foot", 2))
 
-    async def cut_after_head(_char, data, *args, **kwargs):
+    async def stop_after_head(_char, data, *args, **kwargs):
         if data == b"MVI 0:0":
             coordinator.cancel_command.set()
 
-    mock_bleak_client.write_gatt_char.side_effect = cut_after_head
+    mock_bleak_client.write_gatt_char.side_effect = stop_after_head
     await coordinator.async_execute_controller_command(lambda c: c.massage_off())
     assert coordinator.controller_state.get(head) == 0
-    assert coordinator.controller_state.get(foot) == 2
+    assert coordinator.controller_state.get(foot) == 0
 
 
 async def test_black_with_brightness_stays_on_so_off_still_toggles(
