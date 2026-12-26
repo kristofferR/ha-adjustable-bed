@@ -715,7 +715,8 @@ class RizeHomeController(RunningPosition, ProfileExecution[p.RizeHomeProfile], O
             if self._link is link:
                 self._timer += 1
             if release:
-                await self._release(link, source, massage=massage)
+                # The speech STOP presses two motor keys, so a light press never sends it.
+                await self._release(link, "button" if light else source, massage=massage)
 
     async def program_preset(self, preset: str) -> None:
         if preset not in self.profile.programmable:

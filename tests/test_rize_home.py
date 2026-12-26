@@ -153,9 +153,12 @@ async def test_the_spoken_light_has_no_stop():
         await c.async_discover_capabilities()
         client.write_gatt_char.reset_mock()
         await c.action("voice_light")
+        # The app's source stays on speech, and its STOP would end a running position.
+        await c.lights_toggle()
+    light, stop = p.FRAMES["light"], p.FRAMES["stop"]
     assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
-        p.FRAMES["light"]
-    ] * 3
+        *[light] * 3, *[light] * 3, *[stop] * 3
+    ]
 
 
 @pytest.mark.parametrize(
