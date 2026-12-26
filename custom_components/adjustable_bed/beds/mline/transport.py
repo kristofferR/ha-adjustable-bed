@@ -118,18 +118,19 @@ class MLineTransportController(BedController):
             self._record_command_trace(
                 link.write.uuid, data, response=False, characteristic=link.write
             )
+
             async def write() -> None:
                 if on_submit is not None:
                     on_submit()
                 await link.client.write_gatt_char(link.write, data, response=False)
+                if track:
+                    note_frame_written(cancel)
+                else:
+                    note_write_not_counted()
                 if on_write is not None:
                     on_write()
 
             await settled(write(), eager_start=True)
-            if track:
-                note_frame_written(cancel)
-            else:
-                note_write_not_counted()
             self._live(link)
 
     async def write_command(
