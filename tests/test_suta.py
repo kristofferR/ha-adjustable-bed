@@ -161,7 +161,9 @@ async def test_swing_goes_on_after_its_press_on_every_layout(clock):
         [swing] = [s for s in controller.controller_button_specs if s.key == "suta_mode_swing"]
         assert swing.hold is None
         await swing.press_fn(controller)
-        assert set(written(c)) == {codec.text("AT+MODE=BOTH SWING")}, row["id"]
+        # M510D sends every mode three times.
+        count = 3 if controller.profile.key == "MattressControllerM510DFragment" else 1
+        assert written(c) == [codec.text("AT+MODE=BOTH SWING")] * count, row["id"]
     assert len(layouts) == 8
 
 
