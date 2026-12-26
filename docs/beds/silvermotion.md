@@ -127,6 +127,10 @@ cleanup, to its original client only. No release is sent to a replacement sessio
 The Android app omits release on several cancellation and radio-loss paths, so
 stopping after loss of the radio link remains unverified.
 
+The app sends nothing after a position and has no command that ends one. For 45
+seconds after a position from Home Assistant, Stop sends Back up once and then the
+release, so the head may move for a moment.
+
 ### Vectors
 
 `tests/silvermotion_vectors.py` and `tests/test_silvermotion_vectors.py` cover all

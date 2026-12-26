@@ -24,10 +24,11 @@ from custom_components.adjustable_bed.beds.sleepstar import SleepStarCommands
 from custom_components.adjustable_bed.beds.sleeptone import SleeptoneController
 from custom_components.adjustable_bed.beds.sleepys.app import SleepysEliteAppController
 from custom_components.adjustable_bed.beds.starcode.star_elevate import StarElevateController
-from custom_components.adjustable_bed.codec import okin_5a, okin_nframe, smart_comfort
+from custom_components.adjustable_bed.codec import okin_5a, okin_nframe, silvermotion, smart_comfort
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.paired_coordinator import PairedSideError
 from custom_components.adjustable_bed.profiles.ifit import IFIT
+from custom_components.adjustable_bed.profiles.silvermotion import COMMANDS as SILVERMOTION
 from scripts import wire_inputs, wire_snapshot
 from tests.hold_lease_wire import virtual_clock
 from tests.test_shared_action_hardening import beds
@@ -244,6 +245,27 @@ async def test_stop_presses_latched_direction_once(
         await made.sent(flat)
         await asyncio.sleep(45)
         assert await made.sent(stop) == idle_frames
+
+
+@pytest.mark.parametrize("preset", ["preset_flat", "preset_memory", "zero_g"])
+async def test_silvermotion_taps_back_up_and_releases_it(preset: str) -> None:
+    back_up = silvermotion.encode(SILVERMOTION["back_up"], 10, 30)
+    release = silvermotion.encode(SILVERMOTION["release"], 3, 30)
+
+    async def recall(controller: Any) -> None:
+        if preset == "zero_g":
+            await controller.press(preset)
+        elif preset == "preset_memory":
+            await controller.preset_memory(1)
+        else:
+            await controller.preset_flat()
+
+    async with bed("silvermotion", model=True) as made:
+        assert b"".join(await made.sent(stop)) == release
+        await made.sent(recall)
+        assert b"".join(await made.sent(stop)) == back_up + release
+        await made.sent(head_up)
+        assert b"".join(await made.sent(stop)) == release
 
 
 # Short position gestures that outlive their ordinary release.
@@ -955,16 +977,21 @@ async def test_leva_ascent_taps_the_same_transport_as_the_recall() -> None:
 
 
 @pytest.mark.parametrize(("scenario", "side"), [("tsi_rfp", 0), ("tsi_rfp:best_b", 2)])
-async def test_tsi_rfp_stops_a_preset_with_two_channel_scoped_refreshes(
+async def test_tsi_rfp_stops_a_preset_and_a_routine_with_the_apps_interrupt(
     scenario: str, side: int,
 ) -> None:
+    interrupt = [bytes((side, 2, 0, 0, 3))] * 3 + [bytes((side, 0, 0, 0, 0))] * 3
     async with bed(scenario, model=True) as made:
         assert not await made.sent(stop)
         await made.sent(flat)
-        writes = await made.sent(stop)
-        assert [frame[3:] for frame in writes] == [bytes((side, 0, 0, 0, 1))] * 2
-        first, second, *_ = made.recorder.events
-        assert second[0] - first[0] == pytest.approx(0.1)
+        assert [frame[3:] for frame in await made.sent(stop)] == interrupt
+        await asyncio.sleep(60)
+        assert not await made.sent(stop)
+        # A routine goes on for minutes, until the interrupt.
+        await made.sent(lambda c: c.start_routine("sleep_aid"))
+        await asyncio.sleep(60)
+        assert [frame[3:] for frame in await made.sent(stop)] == interrupt
+        assert not await made.sent(stop)
 
 
 async def test_wellness_retreat_stop_taps_only_the_side_with_a_recall() -> None:

@@ -81,6 +81,10 @@ def test_native_frames_and_response_pacing(sid: str, instant: int) -> None:
         ("memory_recall_2", "memory_2"),
     ]:
         assert frames[name] == [(0, "any_key"), (frame_ms + 50, key)]
+    if sid != SILENT:
+        assert frames["stop_after_flat"] == [
+            (0, "any_key"), (84, "flat"), (118, "back_up"), (302, "release"),
+        ]
     for name, key in {
         "memory_program_1": "save_memory_1",
         "memory_program_2": "save_memory_2",
