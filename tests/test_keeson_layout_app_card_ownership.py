@@ -206,6 +206,7 @@ async def test_registered_source_specific_release_policy_probe(hass, monkeypatch
         else:
             assert frames == [
                 codec.position_target(HEAD_TABLE[1], 0x8000),
+                *[bytes.fromhex("e5fe160100000005")] * 2,
                 bytes.fromhex("e5fe160000000006"),
             ]
     finally:

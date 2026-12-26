@@ -98,7 +98,9 @@ def _fixed_keys(trace: UartTrace, driver: str, legacy: bool) -> None:
         if not legacy and index in (64, 66):
             assert name not in trace.commands
         else:
-            assert trace.writes(name)[0][1] == row["expected"].replace(" ", ""), name
+            # Stop lets the keys go first, so its own command comes last.
+            frame = trace.writes(name)[-1 if index == 27 else 0][1]
+            assert frame == row["expected"].replace(" ", ""), name
 
 
 @pytest.mark.parametrize("instant", [0, 1])

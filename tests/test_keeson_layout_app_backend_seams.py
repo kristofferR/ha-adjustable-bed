@@ -23,6 +23,9 @@ from .test_keeson_layout_app_hold_admission import _connected_pair, _target
 
 ZERO = bytes.fromhex("e5fe160000000006")
 LOCAL = codec.position_target(HEAD_TABLE[1], 0x8000)
+HEAD_UP = bytes.fromhex("e5fe160100000005")
+# The box drives to the edited target by itself, so Stop ends it with a motor key.
+STOP = [HEAD_UP, HEAD_UP, ZERO]
 
 
 @pytest.fixture(autouse=True)
@@ -77,20 +80,20 @@ async def _editing(hass, monkeypatch, target, controller, device, *, disconnect=
     return task
 
 
-async def test_stop_during_a_local_edit_writes_the_target_and_then_zero(hass, monkeypatch):
+async def test_stop_during_a_local_edit_writes_the_target_and_then_ends_it(hass, monkeypatch):
     target, controller, client, device = await _serta(hass, monkeypatch)
     editing = await _editing(hass, monkeypatch, target, controller, device)
     await _call(hass, device, "stop_all")
     await asyncio.wait_for(editing, 2)
-    assert _frames(client) == [LOCAL, ZERO]
+    assert _frames(client) == [LOCAL, *STOP]
 
 
-async def test_stop_after_a_finished_local_edit_sends_zero(hass, monkeypatch):
+async def test_stop_after_a_finished_local_edit_ends_its_drive(hass, monkeypatch):
     _target, controller, client, device = await _serta(hass, monkeypatch)
     await _call(hass, device, "hold_control", control="head_target_up", duration=0.2)
     assert _frames(client) == [LOCAL]
     await _call(hass, device, "stop_all")
-    assert _frames(client) == [LOCAL, ZERO]
+    assert _frames(client) == [LOCAL, *STOP]
     await _call(hass, device, "hold_control", control="head_up", duration=0.1)
     assert _frames(client)[-2:] == [bytes.fromhex("e5fe160100000005"), ZERO]
     await _call(hass, device, "stop_all")
@@ -131,7 +134,7 @@ async def test_failed_local_release_preserves_error_and_stop_still_sends_zero(ha
     with pytest.raises(RuntimeError) as caught:
         await asyncio.wait_for(editing, 2)
     assert caught.value is error
-    assert _frames(client) == [LOCAL, ZERO]
+    assert _frames(client) == [LOCAL, *STOP]
 
 
 async def test_stop_after_a_reconnect_sends_zero(hass, monkeypatch):
@@ -234,4 +237,4 @@ async def test_local_edit_body_error_propagates_after_target_release_and_later_s
     assert caught.value is error
     assert _frames(client) == [LOCAL]
     await _call(hass, device, "stop_all")
-    assert _frames(client) == [LOCAL, ZERO]
+    assert _frames(client) == [LOCAL, *STOP]
