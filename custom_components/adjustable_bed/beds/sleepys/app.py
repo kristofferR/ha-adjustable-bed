@@ -194,6 +194,17 @@ _REPEATABLE_BUTTONS = {
 }
 
 
+def suggested_selector(name: str) -> str:
+    """The control box the app picks from a Bluetooth name. It never shows its choice.
+
+    The app starts a "Star" name on BOX25 and moves it to BOX25_STAR once the bed names
+    its maker; the beds seen so far are all BOX25_STAR.
+    """
+    if name.startswith("Star"):
+        return _STAR_CODE_SELECTOR
+    return "BOX1220" if name.startswith("BLE") else "BOX3633"
+
+
 def _normalize_uuid(value: str) -> str:
     """Normalize full and short GATT UUID spellings for service lookup."""
     normalized = value.strip().lower()

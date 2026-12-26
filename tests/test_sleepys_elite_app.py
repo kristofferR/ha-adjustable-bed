@@ -13,6 +13,7 @@ from typing import TypeVar
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import voluptuous as vol
 from bleak.exc import BleakError
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant
@@ -41,6 +42,7 @@ from custom_components.adjustable_bed.detection import BED_TYPE_DISPLAY_NAMES
 from custom_components.adjustable_bed.setup_questions import setup_profile
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.state_helpers import published, state_writer
+from tests.test_detection import _make_service_info
 
 FIXTURES = Path(__file__).parent / "fixtures"
 _ROUTE_FIXTURE = FIXTURES / "sleepys_elite_routes_v2.tsv"
@@ -288,15 +290,27 @@ async def test_app_selector_belongs_to_each_physical_side_and_factory_does_not_i
         await make(None)
 
 
+@pytest.mark.parametrize(
+    ("name", "box"),
+    [
+        ("Star252201154718", "BOX25_STAR"),
+        ("BLE-1", "BOX1220"),
+        ("OKIN-123456", "BOX3633"),
+        (None, None),
+    ],
+)
 async def test_manual_app_profile_is_findable_and_persists_selector_capabilities(
-    hass: HomeAssistant,
+    hass: HomeAssistant, name: str | None, box: str | None
 ) -> None:
+    """The app never shows its control box, so setup suggests the one it picks by name."""
     flow = AdjustableBedConfigFlow()
     flow.hass = hass
     flow._manual_data = {
         CONF_NAME: "Sleepy's test bed",
         CONF_BED_TYPE: BED_TYPE_SLEEPYS_ELITE_APP,
     }
+    if name is not None:
+        flow._discovery_info = _make_service_info(name=name)
     finish = AsyncMock(return_value={"step_id": "verify_connection"})
 
     with patch.object(flow, "_finish_with_verify", finish):
@@ -309,7 +323,10 @@ async def test_manual_app_profile_is_findable_and_persists_selector_capabilities
             if marker.schema == CONF_SLEEPYS_ELITE_SELECTOR
         )
         selector = form["data_schema"].schema[marker]
-        assert marker.default() == "none"
+        if box is None:
+            assert isinstance(marker, vol.Required) and marker.default is vol.UNDEFINED
+        else:
+            assert marker.default() == box
         assert set(selector.container) == set(SLEEPYS_ELITE_SELECTORS)
         assert BED_TYPE_DISPLAY_NAMES[BED_TYPE_SLEEPYS_ELITE_APP] == (
             "MFRM Sleepy's Elite app"

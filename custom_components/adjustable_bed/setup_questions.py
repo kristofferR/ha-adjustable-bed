@@ -2062,6 +2062,17 @@ _SLEEPYS_SELECTORS: Final[Mapping[Any, str]] = {
 }
 
 
+def _sleepys_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    """The control box the app picks from the bed's name, never over a chosen one."""
+    from .beds.sleepys.app import suggested_selector
+
+    if discovered is None or not discovered.name:
+        return dict(data)
+    return {CONF_SLEEPYS_ELITE_SELECTOR: suggested_selector(discovered.name), **data}
+
+
 def _sleepys_app_features(data: Mapping[str, Any]) -> Mapping[str, Any]:
     """The BOX25 selectors carry the app's massage and position feedback."""
     box25 = data.get(CONF_SLEEPYS_ELITE_SELECTOR) in ("BOX25", "BOX25_STAR")
@@ -6000,8 +6011,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     # selector sets its routes; it belongs to one physical bed.
     BED_TYPE_SLEEPYS_ELITE_APP: _asking(
         BED_TYPE_SLEEPYS_ELITE_APP,
-        questions=(Question(CONF_SLEEPYS_ELITE_SELECTOR, _SLEEPYS_SELECTORS, "none"),),
+        questions=(Question(CONF_SLEEPYS_ELITE_SELECTOR, _SLEEPYS_SELECTORS),),
+        seed=_sleepys_seed,
         derive=_sleepys_app_features,
+        imports=("beds.sleepys.app",),
         title=_sleepys_title,
     ),
     # The BOX15 and BOX24 receivers size their motor controls from the count.

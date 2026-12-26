@@ -39,14 +39,20 @@ BOX15 sends the nine-byte E6 frame of the [Keeson codec](keeson.md#controller-pr
 
 ### Explicit Sleepy's Elite app profile
 
-Answer **MFRM Sleepy's Elite app: the control box it lists** in the [setup question](#home-assistant-setup)
+Answer **MFRM Sleepy's Elite app** in the [setup question](#home-assistant-setup)
 when the bed is operated with the `com.okin.bedding.sleepy` app. This is a separate, app-findable profile. It is
 never inferred from a shared BLE service or transport, and it does not replace
 the existing BOX15, BOX24, or BOX25 integrations above. For a paired bed, choose
-the selector independently for each physical receiver. Select `none` only when
-the app has no named control box for that receiver.
+the selector independently for each physical receiver.
 
-The selector list follows the app: `none`, `BOX15`, `BOX24`, `BOX1220`,
+The app never shows the control box. It picks it from the Bluetooth name, and
+setup suggests the same one: names starting with `Star` are `BOX25`, which
+becomes `BOX25_STAR` when the bed names its maker as `star`, names starting with
+`BLE` are `BOX1220`, and all others are `BOX3633`. The other boxes exist in the
+app's code, but no name leads to them in 1.1.5. The base an owner chooses in the
+app, SS350 or SS650, makes no difference to what it sends.
+
+The selector list follows the app's code: `none`, `BOX15`, `BOX24`, `BOX1220`,
 `BOX1221`, `BOX2422`, `BOX2442`, `BOX3633`, `BOX25`, and `BOX25_STAR`.
 Selectors control the app's exact GATT route and packet builders. Setup writes
 `5A 0B 00 A5` with response before enabling the selected notification target;
@@ -222,7 +228,7 @@ rows of their own. Setup asks which app or receiver runs the bed:
 
 | Answer | Route |
 |---|---|
-| MFRM Sleepy's Elite app: the control box it lists | The [explicit app profile](#explicit-sleepys-elite-app-profile), then the control box the app shows |
+| MFRM Sleepy's Elite app | The [explicit app profile](#explicit-sleepys-elite-app-profile), then the control box, suggested from the Bluetooth name |
 | No app: control box labelled BOX25 | [BOX25](#box25-protocol-nordic-uart) on the Nordic UART service, then the motor count, massage, whether to read positions and, under **Advanced**, the packet dialect (Auto reads Device Information) |
 | No app: control box labelled BOX24 | [BOX24](#box24-protocol-7-byte-packets) on the OKIN 64-bit service, then the motor count |
 | No app: control box labelled BOX15 | [BOX15](#box15-protocol-9-byte-packets-with-checksum) on the FFE5 service, then the motor count |
