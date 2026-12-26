@@ -5791,9 +5791,9 @@ button still need to be confirmed on a bed. The bed sends alarm reports.
 
 E Balance sends Flat once. On iD Motion you can hold Flat like a movement
 button. On release, the integration sends STOP on the same connection.
-Stop can reopen a released E Balance connection. For up to 45 seconds after
-Flat, it sends two presses of the first direction key 200 ms apart, then
-releases. A direction key ends that window.
+Stop can reopen a released connection after a recall. For up to 45 seconds
+after a position recall, it sends two presses of the first direction key
+200 ms apart, then releases. A direction key ends that window.
 Use the card's memory save mode or **Save preset** to request programming.
 The integration uses the app's longer memory press. Check the recalled
 position on your bed to confirm it saved.

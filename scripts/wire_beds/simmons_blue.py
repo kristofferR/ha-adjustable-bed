@@ -167,7 +167,8 @@ def build(route: Route) -> Recipe | None:
     }
     if layout == "balance":
         extra["alarm:once"] = _alarm(1, enabled=True, wake_action="memory_2", hour=23, minute=59)
-        extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
+    extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
+    extra["stop:running_memory"] = steps(method("preset_memory", 1), method("stop_all"))
     if layout == "motion4":
         extra.update(
             {

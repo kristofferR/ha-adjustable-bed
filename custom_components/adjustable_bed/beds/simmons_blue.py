@@ -99,9 +99,13 @@ class SimmonsBlueController(
     def __init__(self, coordinator: AdjustableBedCoordinator, layout: app.Layout) -> None:
         super().__init__(coordinator)
         self._layout = layout
-        self.position_frames = frozenset() if "flat" in layout.held else frozenset({app.control("flat")})
+        self.position_frames = frozenset(
+            app.control(key)
+            for key in ("flat", "memory_1", "memory_2", "relax", "tv", "anti_snore")
+        )
         self.motor_frames = frozenset(
-            app.control(key) for key in layout.held if key.endswith(("_up", "_down"))
+            app.control(key)
+            for key in layout.held if key.endswith(("_up", "_down")) or key == "incline"
         )
         self._link: _Link | None = None
         self._notifying = False
@@ -128,12 +132,6 @@ class SimmonsBlueController(
     @property
     def commands_share_timer(self) -> bool:
         return True
-
-    @property
-    def reconnect_for_explicit_stop(self) -> bool:
-        return (
-            "flat" not in self.held_control_options
-        )  # E Balance's one-shot Flat can outlive its link.
 
     @property
     def supports_preset_flat(self) -> bool:
@@ -412,7 +410,8 @@ class SimmonsBlueController(
         await self._hold(self._memory(memory_num), app.REFRESH_MS)
 
     async def program_memory(self, memory_num: int) -> None:
-        await self._hold(self._memory(memory_num), app.SAVE_HOLD_MS)
+        with self._no_recall():
+            await self._hold(self._memory(memory_num), app.SAVE_HOLD_MS)
 
     async def lights_toggle(self) -> None:
         await self.write_command(app.control("light"))

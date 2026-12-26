@@ -1033,16 +1033,20 @@ async def test_softide_eebb_interrupt_uses_the_receivers_selected_side(
         assert not await made.sent(stop)
 
 
-@pytest.mark.parametrize(("scenario", "repeats_flat"), [("simmons_blue", False), ("simmons_blue:motion2", True)])
-async def test_simmons_blue_only_interrupts_one_shot_flat(scenario: str, repeats_flat: bool) -> None:
+@pytest.mark.parametrize("scenario", ["simmons_blue", "simmons_blue:motion2"])
+async def test_simmons_blue_interrupts_flat_and_memory_recall(scenario: str) -> None:
     tap = bytes.fromhex("05020000000100")
     ordinary = bytes.fromhex("05020000000000")
     async with bed(scenario) as made:
         assert await made.sent(stop) == [ordinary]
         await made.sent(flat)
-        assert await made.sent(stop) == ([ordinary] if repeats_flat else [tap, tap, ordinary])
+        assert await made.sent(stop) == [tap, tap, ordinary]
         await made.sent(lambda c: c.hold_control("first_up", 200))
         assert await made.sent(stop) == [ordinary]
+        await made.sent(lambda c: c.program_memory(1))
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(lambda c: c.preset_memory(1))
+        assert await made.sent(stop) == [tap, tap, ordinary]
 
 
 @pytest.mark.parametrize(("scenario", "release_count", "interval"), [
