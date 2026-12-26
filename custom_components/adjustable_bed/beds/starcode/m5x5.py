@@ -7,11 +7,13 @@ groups through ``accessory_group.py``.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import math
 from collections.abc import Callable, Coroutine
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Final
 
+from bleak.exc import BleakError
 from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
@@ -120,6 +122,11 @@ KEYS: Final = {
 _RECALLS: Final = ("flat", "tv", "zero_g", "anti_snore", "lounge", "memory_1", "memory_2")
 _MOTORS: Final = tuple(
     f"{part}_{direction}" for part in ("head", "foot", "lumbar", "union") for direction in ("up", "down")
+)
+
+
+_MASSAGE_STRENGTH: Final = frozenset(
+    {"massage_head_up", "massage_head_down", "massage_foot_up", "massage_foot_down"}
 )
 
 
@@ -751,6 +758,9 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
 
     def packet(self, action: str, *, rgb: bool = False) -> bytes:
         dialect = "star" if rgb and self.profile in ("f23", "kneading") else self.dialect
+        if dialect == "legacy" and action in _MASSAGE_STRENGTH:
+            # These four keys keep the S frame around the button word on every box.
+            return normal_packet(KEYS[action][0], "star")
         return _packet(action, dialect)
 
     async def _send_stop(self) -> None:
@@ -818,7 +828,11 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
         finally:
             await self._send_stop()
             if held and action.startswith("massage_"):
-                await self.write_command(query_packet(self.dialect), cancel_event=asyncio.Event())
+                # The bed has the key already, so a lost question does not fail the press.
+                with contextlib.suppress(BleakError, ConnectionError):
+                    await self.write_command(
+                        query_packet(self.dialect), cancel_event=asyncio.Event()
+                    )
         if recall:
             # The recall runs on after its neutral frame; its reports say when it ends.
             await self.follow_autonomous_move()

@@ -8,6 +8,7 @@ select this controller only through the explicit M1X12 variant.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import contextvars
 import logging
 import math
@@ -150,6 +151,11 @@ _KEYS: Final[dict[str, tuple[int, int]]] = {
     "light_mode_special": (0x00020004, 0x03103079),
 }
 _DIALECTS: Final = ("star", "legacy")
+_MASSAGE_STRENGTH: Final = frozenset(
+    f"massage_{zone}_{step}" for zone in ("head", "foot", "both") for step in ("up", "down")
+)
+# Letting go of one of these keys also asks the box for its massage state.
+_MASSAGE_KEYS: Final = _MASSAGE_STRENGTH | {"massage_wave_up", "massage_wave_down"}
 _SAVE_ACTIONS: Final = {
     "save_tv",
     "save_zero_g",
@@ -880,12 +886,11 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
         finally:
             await self._send_stop()
 
-    async def _sequence(self, action: str, count: int, *, release: bool = True) -> None:
+    async def _sequence(self, action: str, count: int) -> None:
         try:
             await self.write_command(self._normal(action) or b"", repeat_count=count)
         finally:
-            if release:
-                await self._send_stop()
+            await self._send_stop()
 
     async def app_action(self, action: str) -> None:
         if action == "query":
@@ -899,7 +904,7 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             return
         if action in _SAVE_ACTIONS:
             await self._release()
-            await self._sequence(action, 55, release=False)
+            await self._sequence(action, 55)
             return
         if action == "light_cycle":
             packet = self._normal(action)
@@ -952,18 +957,13 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             return
         if action.startswith("massage_wave_"):
             await self._send_finite(self._normal(action) or b"", 1)
+            await self._massage_released(action)
             return
-        if action in {
-            "massage_head_up",
-            "massage_head_down",
-            "massage_foot_up",
-            "massage_foot_down",
-            "massage_both_up",
-            "massage_both_down",
-        }:
+        if action in _MASSAGE_STRENGTH:
             packet = self._normal(action, intensity=True)
             if packet is not None:
                 await self._send_finite(packet, 1)
+                await self._massage_released(action)
             return
         raise ValueError(f"Unknown M1X12 action: {action}")
 
@@ -975,18 +975,7 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        packet = self._normal(
-            control,
-            intensity=control
-            in {
-                "massage_head_up",
-                "massage_head_down",
-                "massage_foot_up",
-                "massage_foot_down",
-                "massage_both_up",
-                "massage_both_down",
-            },
-        )
+        packet = self._normal(control, intensity=control in _MASSAGE_STRENGTH)
         if packet is None:
             return
         await self._interrupt_group()
@@ -1008,6 +997,13 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
                 and client.is_connected
             ):
                 await self._send_stop()
+                await self._massage_released(control)
+
+    async def _massage_released(self, action: str) -> None:
+        if action in _MASSAGE_KEYS:
+            # The bed has the key already, so a lost question does not fail the press.
+            with contextlib.suppress(BleakError, ConnectionError):
+                await self.write_command(query_packet(self.dialect), cancel_event=asyncio.Event())
 
     async def query_status(self) -> None:
         dialect = "star" if self.profile in ("f23", "kneading") else self.dialect
@@ -1053,10 +1049,7 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             raise ValueError("M1X12 light mode must be 0 or 1")
         special_model = self.device_name[4:10] if len(self.device_name) > 14 else ""
         special = special_model in {"252201", "254202", "352201"}
-        if self.profile in ("f23", "kneading"):
-            packet = normal_packet(0x03103089, "star")
-            await self._rgb(packet, dialect="star")
-        elif special:
+        if special and self.profile not in ("f23", "kneading"):
             if self.dialect == "star":
                 key = 0x03103079 if mode == 0 else 0x0310307A
                 packet = normal_packet(key, "star")
@@ -1065,14 +1058,7 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             await self.write_command(packet, repeat_count=35)
         else:
             key = 0x03103089 if mode == 0 else 0x0310308A
-            packet = normal_packet(key, "star")
-            try:
-                await self.write_command(packet)
-            finally:
-                if mode == 1 and not self._interrupted:
-                    await self.write_command(
-                        normal_packet(0x0310300F, "star"), cancel_event=asyncio.Event()
-                    )
+            await self._rgb(normal_packet(key, "star"), dialect="star")
 
     async def set_massage_timer(self, minutes: int) -> None:
         if isinstance(minutes, bool) or minutes not in (0, 10, 20, 30):

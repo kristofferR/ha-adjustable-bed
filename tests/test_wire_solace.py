@@ -407,7 +407,7 @@ def test_alarm_choices_and_readback(traces: dict[str, Trace]) -> None:
             _MOTION: "0645008a010201150105",
         }.get(sid, "0730008a01020100d804")
         write = "0100021301" + enabled
-        reply = _FF + "01000413" + ("1f" if sid == "flexirest:qms2" else "0f") + enabled[:-4]
+        reply = _FF + "01000413" + ("1f" if sid in ("flexirest:qms2", _MOTION) else "0f") + enabled[:-4]
         assert trace.writes("program_local_alarm") == [(0, write)]
         if sid == _MOTION:
             trace.reported(

@@ -402,7 +402,18 @@ class TestSolaceProfiles:
                 "solace_alarm_mode": "memory_1",
                 "solace_alarm_massage": True,
                 "solace_alarm_sound": "music_5",
+                "solace_audio_available": False,
             }
+
+        for status, enabled, speaker in (
+            ("1F", True, True), ("A1", False, True), ("AF", False, False),
+        ):
+            coordinator.handle_controller_state_updates.reset_mock()
+            controller._parse_notification(
+                bytes.fromhex(f"FF FF FF FF 01 00 04 13 {status} 06 45 00 8A 01 02 01 15")
+            )
+            seen = published(*coordinator.handle_controller_state_updates.call_args.args)
+            assert (seen["solace_alarm_enabled"], seen["solace_audio_available"]) == (enabled, speaker)
 
     async def test_music_track_and_speaker_send_and_show_the_reported_level(
         self,
@@ -480,6 +491,18 @@ class TestSolaceProfiles:
         assert alarm_state.attributes["solace_alarm_mode"] == "memory_1"
         assert alarm_state.attributes["solace_alarm_massage"] is True
         assert alarm_state.attributes["solace_alarm_sound"] == "music_5"
+
+        # 0F: this bed has no speaker, so nothing of the music panel works.
+        music = [track, speaker] + [
+            registry.async_get_entity_id("button", DOMAIN, f"AA:BB:CC:DD:EE:FF_{key}")
+            for key in ("solace_music_toggle", "solace_music_off")
+        ]
+        assert {hass.states.get(entity).state for entity in music} == {"unavailable"}
+        notify_callback(
+            SOLACE_CHAR_UUID,
+            bytearray.fromhex("FF FF FF FF 01 00 04 13 1F 06 45 00 8A 01 02 01 15"),
+        )
+        assert "unavailable" not in {hass.states.get(entity).state for entity in music}
 
         notify_callback(
             SOLACE_CHAR_UUID,

@@ -201,8 +201,8 @@ C-dialect intensity controls keep the S packet family: they are sent as
 | Light cycle | `00040000` | `03103070` | F23 and kneading always use S |
 | Brightness 1–6 | Extended command `0` | Extended command `0` | F23 and kneading always use S |
 | Light mode 0 / 1, models `252201`, `254202`, `352201` | `00020004` | `03103079` / `0310307a` | Sent 35 times |
-| Light mode 0 / 1, other or empty models | S `03103089` / `0310308a` | S `03103089` / `0310308a` | Mode 1 is followed by S STOP |
-| Light mode, F23 and kneading | S `03103089` | S `03103089` | Followed by S STOP |
+| Light mode 0 / 1, other or empty models | S `03103089` / `0310308a` | S `03103089` / `0310308a` | Followed by S STOP |
+| Light mode 0 / 1, F23 and kneading | S `03103089` / `0310308a` | S `03103089` / `0310308a` | Followed by S STOP. This app uses mode 0 and AdjustableM5X5 mode 1 |
 
 The model ID is the Bluetooth-name substring `[4:10]`, read only from names longer than 14 characters.
 
@@ -229,12 +229,12 @@ The model ID is the Bluetooth-name substring `[4:10]`, read only from names long
 | Action | Repeats | Cleanup |
 |---|---|---|
 | Presets and memory recall | 3 | STOP |
-| Saves and reset | 55, after a STOP | None |
+| Saves and reset | 55, after a STOP | STOP |
 | Massage toggle / off | 2 | STOP |
 | Light on / off / cycle (CB25) | 2 | STOP |
 | Light on / off / cycle (F23, kneading) | 1 | S STOP |
 | Brightness, massage timer | 1 | STOP in the frame's dialect |
-| Single massage wave / intensity step | 1 | STOP |
+| Single massage wave / intensity step | 1 | STOP, then the status query |
 | Light mode, special models | 35 | None |
 
 ## Position Feedback / State
@@ -298,7 +298,7 @@ The main profile exposes:
 - Read-only head, foot and lumbar percentages (see
   [Position Feedback / State](#position-feedback--state)), massage state, light
   color and sonic state. Raw timer counts, motor-stopped and demo flags stay in
-  diagnostics, and the status query is a diagnostic button. CB25 exposes its basic alarm state. F23 and kneading expose the
+  diagnostics, and the status query is a diagnostic button. CB25 exposes its basic alarm state, the second alarm only on a STAR box. F23 and kneading expose the
   advanced alarm, EQ and USB state; kneading additionally exposes kneading
   on/demo/mode/time state. These notifications do not imply setters that the
   app does not provide.

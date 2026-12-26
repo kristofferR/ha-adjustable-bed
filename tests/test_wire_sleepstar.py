@@ -238,8 +238,8 @@ def _check_motion(writes: Writes) -> None:
 
 
 def _check_lights_sonic_and_audio(writes: Writes) -> None:
-    for name, key in {"toggle": "70", "on": "73", "off": "74"}.items():
-        assert writes[f"lights_{name}"] == [(0, f"aa00000902075a01031030{key}a5")]
+    for name, key in {"on": "73", "off": "74"}.items():
+        assert writes[f"lights_{name}"] == _repeated(f"aa00000902075a01031030{key}a5", 2, 214)
     assert writes["light_level_0"] == writes["lights_off"]
     for prefix, key in (
         ("light_level", "00"),

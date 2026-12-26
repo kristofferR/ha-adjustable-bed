@@ -11,6 +11,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Collection
 from datetime import datetime
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
@@ -36,7 +37,9 @@ from ...profiles.ff_frame import (
 from ...state_keys import LIGHT_LEVEL
 from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
+from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
+    ControllerButtonSpec,
     ControllerMediaPlayerSpec,
     ControllerSelectSpec,
     ControllerStateBinarySensorSpec,
@@ -133,6 +136,10 @@ def build_solace_alarm_command(
 _ALARM_MODES: Final = {"none": "no_action", "zero_g": "zero_g", "memory_1": "memory_1"}
 
 
+def _has_speaker(controller: BedController) -> bool:
+    return not require_controller(controller, SolaceController).reports_no_audio
+
+
 class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAudioActions):
     """Controller for Solace beds."""
 
@@ -176,6 +183,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 # Like the music buttons, a track waits for a movement instead of stopping it.
                 cancel_running=False,
                 card=CARD_AUDIO,
+                available_fn=_has_speaker,
             ),
         )
 
@@ -195,7 +203,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 volume_min=1,
                 volume_max=AUDIO_VOLUME_MAX,
                 set_volume_fn=volume,
-                available_fn=lambda c: not require_controller(c, SolaceController).reports_no_audio,
+                available_fn=_has_speaker,
             ),
         )
 
@@ -476,6 +484,8 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 ALARM_MODE(mode),
                 ALARM_MASSAGE(payload[7] == 1),
                 ALARM_SOUND(sound),
+                # The switch byte of a stored alarm also tells whether the bed has a speaker.
+                AUDIO_AVAILABLE(payload[0] not in {0x0F, 0xAF}),
             ]
         if updates:
             self.forward_controller_state_updates(*updates)
@@ -497,6 +507,19 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
     @property
     def supports_preset_tv(self) -> bool:
         return self.profile.presets
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        async def recall(ctrl: BedController, frame: bytes) -> None:
+            await require_controller(ctrl, SolaceController)._send_preset(frame)
+
+        buttons = (
+            catalog_button(
+                key, name, partial(recall, frame=frame), kind=Kind.PRESET, invalidates_position=True
+            )
+            for key, name, frame in self.profile.scenes
+        )
+        return tuple(button for button in buttons if button is not None)
 
     @property
     def supports_relaxing_bedtime(self) -> bool:

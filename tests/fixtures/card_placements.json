@@ -1000,16 +1000,6 @@
  "button:auping_anti_snore_nudge": {
   "card_section": "presets"
  },
- "button:auxiliary_1_down": {
-  "card_section": "motors",
-  "card_role": "down",
-  "card_motor": "auxiliary_1"
- },
- "button:auxiliary_1_up": {
-  "card_section": "motors",
-  "card_role": "up",
-  "card_motor": "auxiliary_1"
- },
  "button:auxiliary_2_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -5663,10 +5653,6 @@
   "card_section": "motors",
   "card_motor": "auxiliary"
  },
- "cover:auxiliary_1": {
-  "card_section": "motors",
-  "card_motor": "auxiliary_1"
- },
  "cover:auxiliary_2": {
   "card_section": "motors",
   "card_motor": "auxiliary_2"
@@ -6829,10 +6815,6 @@
  "number:auto_pilot_2_intensity": {
   "card_section": "massage"
  },
- "number:auxiliary_1_position": {
-  "card_section": "motors",
-  "card_motor": "auxiliary_1"
- },
  "number:auxiliary_2_position": {
   "card_section": "motors",
   "card_motor": "auxiliary_2"
@@ -7457,6 +7439,10 @@
  },
  "number:myisense_right_firmness_shortcut": {
   "card_section": "firmness"
+ },
+ "number:neck_position": {
+  "card_section": "motors",
+  "card_motor": "neck"
  },
  "number:neomotion_split_left_massage_intensity": {
   "card_section": "massage"

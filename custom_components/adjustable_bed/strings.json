@@ -5974,7 +5974,7 @@
         "name": "Save or clear anti-snore position"
       },
       "flexirest_leg_relaxation": {
-        "name": "Leg relaxation"
+        "name": "Cradle"
       },
       "flexirest_reapply_alarm": {
         "name": "Reapply alarm"
@@ -13766,6 +13766,9 @@
       },
       "lumbar_position": {
         "name": "Lumbar position"
+      },
+      "neck_position": {
+        "name": "Neck position"
       },
       "pillow_position": {
         "name": "Pillow position"
