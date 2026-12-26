@@ -377,7 +377,8 @@ _LEGGETT_KEYS: Final = {
     "pillow_down": 0x20,
     "lumbar_up": 0x40,
     "lumbar_down": 0x80,
-    # FLAT is a held key; the memories and Snore are recalls the box completes.
+    # FLAT is a held key. The CU170 box completes the memories and Snore by itself. The
+    # others do that only in "one touch" mode; from the factory, theirs are held as well.
     "flat": 0x8000000,
     "memory_1": 0x1000,
     "memory_2": 0x2000,
@@ -401,8 +402,8 @@ LeggettKey = Literal["prodigy2l", "prodigy2", "prodigy4", "useries", "lp_control
 LEGGETT_REFRESH_MS: Final = 100
 LEGGETT_HOLD: Final = Hold(repeat_ms=LEGGETT_REFRESH_MS, releases=4, release_ms=100)
 """The app streams a held key, then exactly four zero frames (MaxZeroCount 3)."""
-LEGGETT_FLAT_HOLD_MS: Final = 30_000
-"""How long the integration streams the held FLAT key: a usability choice."""
+LEGGETT_POSITION_HOLD_MS: Final = 30_000
+"""How long the integration streams a held position key: a usability choice."""
 LEGGETT_STORE_HOLD_MS: Final = (5_000, 2_000)
 """Arm with the store key, then hold the slot key, both at 100 ms."""
 LEGGETT_CONTROL_MODE: Final = Tap(repeats=55, repeat_ms=100, releases=1)

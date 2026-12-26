@@ -143,6 +143,26 @@ async def test_prodigy_snore_has_distinct_recall_and_held_paths():
     assert release.kwargs["repeat_count"] == 4
 
 
+@pytest.mark.parametrize("profile", ["prodigy2", "prodigy2l"])
+async def test_the_boxes_without_a_stop_of_their_own_need_a_position_button_held(profile):
+    """Their manual: "Press and hold to adjust base to the programmed position"."""
+    controller = make_controller(profile)
+    controller._coordinator.motor_pulse_delay_ms = 100
+    for go, word in (
+        (controller.preset_flat, "08000000"),
+        (controller.preset_anti_snore, "00004000"),
+        (lambda: controller.preset_memory(1), "00001000"),
+        (lambda: controller.preset_memory(4), "00008000"),
+    ):
+        controller.write_command.reset_mock()
+        await go()
+        press, release = controller.write_command.await_args_list
+        assert press.args[0] == bytes.fromhex("0402" + word)
+        assert press.kwargs["repeat_count"] * press.kwargs["repeat_delay_ms"] == 30_000
+        assert release.args[0] == bytes.fromhex("040200000000")
+        assert release.kwargs["repeat_count"] == 4
+
+
 @pytest.mark.parametrize("interruption", ["cancel_event", "task_cancel", "write_failure"])
 async def test_interrupted_recall_sends_proven_release_with_fresh_event(interruption):
     controller = make_controller()
@@ -334,7 +354,7 @@ async def test_ce_stop_interrupts_latched_operation_even_after_cancellation(revi
 
 
 @pytest.mark.parametrize("profile", ["prodigy2l", "prodigy2", "useries"])
-async def test_other_profiles_stop_with_release_only(profile):
+async def test_other_profiles_stop_with_release_only_while_no_position_runs(profile):
     controller = make_controller(profile)
     await controller.stop_all()
     assert controller.write_command.await_count == 1

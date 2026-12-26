@@ -32,6 +32,7 @@ from .cancellation import cancellable, settled
 from .catalog_buttons import Kind, catalog_button, save_button
 from .entity_specs import ControllerButtonSpec, MotorControlSpec
 from .gatt_write import GattWriteDeadlineExpired, gatt_write_deadline
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -110,8 +111,11 @@ async def _refresh_alarm_status(controller: BedController) -> None:
     await require_controller(controller, DandyHomeController).refresh_alarm_status()
 
 
-class DandyHomeController(BedController):
+class DandyHomeController(RunningPosition):
     """Compose held axes and send releases within the originating BLE session."""
+
+    position_frames = frozenset(map(frame40, profile.PRESETS.values()))
+    motor_frames = frozenset(map(frame40, range(1, 0x100)))
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -653,8 +657,22 @@ class DandyHomeController(BedController):
             self._released = (link, context)
 
     async def stop_all(self) -> None:
+        """Release, after a motor key while a position runs: the app sends STOP around
+        every position key too, and the bed goes on."""
         link = self._require_link()
         context = current_command_context()
+        if self._position_may_run:
+            self._released = None
+            await self._press_then_stop(
+                partial(
+                    self._write, link, profile.MOVEMENT["back"][0], asyncio.Event(), track=True,
+                    on_submit=self._note_unresolved_stop,
+                ),
+                partial(self._release, link, track=True),
+                repeat=True,
+                interval_s=profile.REFRESH_S,
+            )
+            return
         if context is not None and self._released is not None:
             released_link, owner = self._released
             if released_link is link and any(prior is owner for prior in context.preempted_contexts):
@@ -778,6 +796,7 @@ class DandyHomeController(BedController):
                 await self._wait_until(start + writes * profile.REFRESH_S, cancel)
                 if cancel.is_set():
                     return
+                self._position_saved(cancel)
             success = True
 
     async def move_back_up(self) -> None:

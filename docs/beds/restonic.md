@@ -24,7 +24,7 @@ This is separate from Restonic BT (`com.keeson.restonicBT`) and its remote A/B p
 | Motor Control | Head, feet | Head, feet, lumbar | Head, feet, lumbar, neck tilt |
 | Position Feedback | ❌ | ❌ | ❌ |
 | Memory Presets | One recall, no save | One recall, no save | ❌ |
-| Presets | Flat, zero gravity, anti-snore | Flat, zero gravity, lounge | Flat, zero gravity, TV |
+| Presets | Flat, zero gravity, memory | Flat, zero gravity, memory 2 | Flat, zero gravity, TV |
 | Massage | ❌ | Toggle, head/foot increase, timer cycle, mode next | Toggle, head/foot increase, timer cycle, mode next |
 | Lights | Fixed light action | Fixed light action | Fixed light action |
 | Held Controls | ✅ | ✅ | ✅ |
@@ -100,7 +100,7 @@ Each side of a two-address pair owns its own layout and branch. One-address spli
 
 ### Memory
 
-Memory A recalls `m1`. Prime's memory-B picture dispatches anti-snore; Lombar's dispatches lounge. Home Assistant names those actions by their function. There is no separate programming command or save button. A prolonged recall's firmware interpretation is unverified.
+Memory A recalls `m1`. Prime's memory-B picture dispatches `anti`; Lombar's dispatches `lounge`. Home Assistant uses the words on the app's buttons: **Memory M** and **Memory** on Prime ("M" and "MEMÓRIA"), **Memory 1** and **Memory 2** on Lombar. There is no separate programming command or save button. A prolonged recall's firmware interpretation is unverified.
 
 ### Massage and Lights
 
@@ -116,7 +116,7 @@ The BOX24 A50B0E low nibble is divided by two using integer division, including 
 
 The generated profile table lists the refresh and STOP cadence. Every active action sends immediately and repeats while held. Ordinary action-button presses hold for one refresh interval; motor presses use the configured pulse count at the app's fixed cadence. `hold_control` and timed movement set an explicit duration; the dashboard can renew a hold lease.
 
-Release and public STOP send the two proven STOP frames. An expired or cancelled command waiting for GATT sends no frame. Once a write starts, cancellation waits for bounded write settlement before cleanup. Refresh and cleanup stay on their original connection; a replacement link never receives an old action or STOP.
+Release and public STOP send the two proven STOP frames. The app sends them after a position key too, and the bed goes on. So for 45 seconds after a position, Stop taps Head up first. An expired or cancelled command waiting for GATT sends no frame. Once a write starts, cancellation waits for bounded write settlement before cleanup. Refresh and cleanup stay on their original connection; a replacement link never receives an old action or STOP.
 
 ## Notes
 

@@ -568,15 +568,16 @@ Entry pulse settings are the configured motor pulse count and delay.
 | Adjustable bed (Lumbar) 36_33_04a | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | Adjustable bed (Lumbar) 25_42_02 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 
-Leggett Okin profiles also stream Flat for 30000 ms and program a favorite by
-holding the store key 5000 ms, then the slot 2000 ms. Customatic named memory
-controls hold 2700 ms with no STOP. SIMMONS saves Custom Mode by holding its
-recall key 5500 ms. AdjustableM5X4 presets and recalls are held keys on its
-refresh; it streams Flat for 600 ms and saves or resets for 6000 ms. SleepEase P1
-presets are held keys on its refresh too, as are eShine presets, its Flat + Zero-G
-chord and its light; its massage keys are one write. The OKIN Bedding apps hold
-every action to its own deadline, saves for 5000 ms except Rize Remedy II, whose
-save chord has no threshold; see their profiles.
+Leggett Okin profiles also stream Flat for 30000 ms, and Prodigy 2 and 2L their
+memories and Snore as well. They program a favorite by holding the store key 5000
+ms, then the slot 2000 ms. Customatic named memory controls hold 2700 ms with no
+STOP. SIMMONS saves Custom Mode by holding its recall key 5500 ms. AdjustableM5X4
+presets and recalls are held keys on its refresh; it streams Flat for 600 ms and
+saves or resets for 6000 ms. SleepEase P1 presets are held keys on its refresh
+too, as are eShine presets, its Flat + Zero-G chord and its light; its massage
+keys are one write. The OKIN Bedding apps hold every action to its own deadline,
+saves for 5000 ms except Rize Remedy II, whose save chord has no threshold; see
+their profiles.
 <!-- /generated -->
 
 ### Aliases
@@ -1821,6 +1822,13 @@ See the [Leggett Okin table](#leggett-okin-keys). Held keys combine into one fra
 > independent analyses of Prodigy CE reached this separately.
 
 - **Flat** is a held button, not a recall.
+- **Memories and Snore** are held buttons as well on Prodigy 2, 2L and U Series, unless
+  the base is set to "one touch". Their manual: "Press and hold to adjust base to the
+  programmed position." Home Assistant holds the key for 30 seconds, which works in both
+  modes. Prodigy CE's CU170 box goes there by itself after a short recall.
+- **Stop** ends a held key. In "one touch" mode the base goes on by itself, and "any
+  other button" stops it, so for 45 seconds after a position Stop taps Head up first.
+  Prodigy CE has a Stop key of its own.
 - **Memory store** (`0x00010000`) arms the box to overwrite a slot and must never
   appear in the recall ladder. Earlier releases used a ladder shifted one step up
   (`0x2000`…`0x10000`), so every memory button recalled its neighbour and
@@ -6093,7 +6101,9 @@ reconnecting through the same proxy.
 The Back and Legs covers move the main bed sections. Head is the app's third
 directional control. Holds on multiple covers send a combined word. Releasing
 one cover updates the remaining movement. Releasing every cover or pressing
-Stop sends a zero word on the original connection.
+Stop sends a zero word on the original connection. The app sends that word around every
+preset as well, and the bed goes on, so for 45 seconds after a preset Stop taps Back up
+first.
 Flat, Zero gravity, Snooze and Memory 1–3 use short recall. Each has a Save
 action that sends the app's longer hold.
 

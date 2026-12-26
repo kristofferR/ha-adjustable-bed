@@ -311,7 +311,8 @@ def test_control_gen2_axis_release_and_light_reports(cases: dict[str, Trace]) ->
         bed.writes("lease:stop", TX, *_burst(b"M 0::", 7, 207), (1375, b"M ::0"), (1382, b"STOP"))
         assert bed.rows["preset_zero_g"]["intended"] and not bed.traffic("preset_zero_g")
         # LP Control sends one recall and spaces its four massage writes by 150 ms.
-        bed.writes("memory_recall_3", TX, *_burst(b"MEM 3", 100, 307), (30400, b"STOP"))
+        bed.writes("memory_recall_3", TX, (0, b"MEM 3"))
+        bed.writes("memory_recall_4", TX, (0, b"MEM 4"))
         bed.writes("memory_program_3", TX, (0, b"SMEM 3"))
         bed.writes(
             "massage_off", TX, (0, b"MVI 0:0"), (7, b"MVI 1:0"), (14, b"MVI 2:0"), (21, b"MVI 3:0")
@@ -570,17 +571,25 @@ def test_okin_lease_cleanup_and_explicit_stop(cases: dict[str, Trace]) -> None:
         bed = cases[sid]
         zero = ZERO_R0 if sid == R0 else ZERO
         flat = bytes.fromhex("e5fe1608000000fe" if sid == R0 else "040208000000")
+        # The refresh that falls on the end of the lease can go either way.
+        count, released = (20, 2000) if sid == R0 else (21, 2007)
         bed.writes(
-            "lease:expire", KEY, *_burst(flat, 21, 100), *_burst(zero, 4, 100, 2007), response=False
+            "lease:expire", KEY, *_burst(flat, count, 100), *_burst(zero, 4, 100, released),
+            response=False,
         )
-        stop = [] if sid == R0 else [(1682, bytes.fromhex("040200040000"))]
+        # Prodigy CE's box has a Stop of its own. On the others Head up ends the position.
+        stop = (
+            _burst(bytes.fromhex("e5fe160000000105"), 2, 100, 1682)
+            if sid == R0
+            else [(1682, bytes.fromhex("040200040000"))]
+        )
         bed.writes(
             "lease:stop",
             KEY,
             *_burst(flat, 14, 100),
             *_burst(zero, 4, 100, 1375),
             *stop,
-            *_burst(zero, 4, 100, 1682 if sid == R0 else 1689),
+            *_burst(zero, 4, 100, 1789 if sid == R0 else 1689),
             response=False,
         )
 
@@ -595,7 +604,8 @@ def test_okin_alarm_uses_local_time_and_sleep_always_uses_plain_frame(
         cases["leggett_okin"].writes(
             f"sleep_timer_90:{slot}", KEY, *_burst(bytes.fromhex(word), 10, 100), response=False
         )
-    # At execution, next 03:00 is 1434 minutes away in UTC, 38 in Kathmandu.
+    # At execution, next 03:00 is 1434 minutes away in UTC, 38 in Kathmandu. Prodigy 2L's
+    # held positions put its alarm two minutes later.
     for sid, sleep, delay, local, cancel in (
         (
             "leggett_okin",
@@ -609,7 +619,7 @@ def test_okin_alarm_uses_local_time_and_sleep_always_uses_plain_frame(
             R0,
             "0402ff02005a",
             "e5fe16fd00005aaf",
-            ("e5fe16fd00059a6a", "e5fe16fd000026e3"),
+            ("e5fe16fd0005986c", "e5fe16fd000024e5"),
             "e5fe16fd200000e9",
         ),
     ):

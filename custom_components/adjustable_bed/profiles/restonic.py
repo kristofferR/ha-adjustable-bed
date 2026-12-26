@@ -72,6 +72,14 @@ _COMMON: Final = (
     "zeroGravity",
     "underbedLighting",
 )
+# What the app's buttons say where its code has another name: M and MEMÓRIA on Prime,
+# M1 and M2 on Lombar.
+BUTTON_NAMES: Final = {
+    "prime": {"preset_memory_1": "Memory M", "preset_anti_snore": "Memory"},
+    "lombar": {"preset_lounge": "Memory 2"},
+    "infinity": {},
+}
+POSITIONS: Final = ("flatPosition", "zeroGravity", "anti", "lounge", "tv", "m1")
 MASSAGE: Final = ("headStrengthAdd", "footStrengthAdd", "massageTimer", "waveAdd", "massageSwitch")
 AXES: Final = {
     "prime": ("head", "feet"),

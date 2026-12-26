@@ -26,7 +26,7 @@ Features (gated per model by the bundled capability profile — see
 leggett_gen2_profiles; the bed does not report its feature set over BLE):
     - Motor control (head/back, feet, and pillow/lumbar where present) via "M"
     - Position presets (Flat, Unwind, Sleep, Wake Up, Relax, Anti-Snore)
-    - Memory position programming (slot count per model, typically 3)
+    - Memory position programming (slot count per model, typically 4)
     - Under-bed lighting: none / on-off toggle / single-colour / RGB per model,
       with live on/off + colour state from 45e25103 notifications
     - Massage control with adjustable strength
@@ -227,8 +227,13 @@ class LeggettGen2Controller(BedController):
 
     @property
     def memory_slot_count(self) -> int:
-        """Return the model's memory slot count (per profile; typically 3)."""
+        """Return the model's memory slot count (per profile; typically 4)."""
         return self._caps.memory_slots
+
+    @property
+    def memory_slot_names(self) -> tuple[str | None, ...]:
+        """The app's names for the model's positions, which an owner can save over."""
+        return self._caps.memory_names
 
     @property
     def supports_memory_programming(self) -> bool:
@@ -554,15 +559,8 @@ class LeggettGen2Controller(BedController):
 
     # Preset methods
     async def preset_flat(self) -> None:
-        """Go to flat position."""
-        async with self.releasing(
-            lambda: self.write_command(LeggettGen2Commands.STOP, cancel_event=asyncio.Event())
-        ):
-            await self.write_command(
-                LeggettGen2Commands.PRESET_FLAT,
-                repeat_count=100,
-                repeat_delay_ms=300,
-            )
+        """Go to flat position. The app sends a position once, and the bed runs on by itself."""
+        await self.write_command(LeggettGen2Commands.PRESET_FLAT)
 
     async def preset_memory(self, memory_num: int) -> None:
         """Go to memory preset."""
@@ -574,10 +572,7 @@ class LeggettGen2Controller(BedController):
         }
         if not (command := commands.get(memory_num)):
             raise self.not_supported(f"memory preset {memory_num}")
-        async with self.releasing(
-            lambda: self.write_command(LeggettGen2Commands.STOP, cancel_event=asyncio.Event())
-        ):
-            await self.write_command(command, repeat_count=100, repeat_delay_ms=300)
+        await self.write_command(command)
 
     async def program_memory(self, memory_num: int) -> None:
         """Program current position to memory."""
@@ -597,14 +592,7 @@ class LeggettGen2Controller(BedController):
 
     async def preset_anti_snore(self) -> None:
         """Go to anti-snore position."""
-        async with self.releasing(
-            lambda: self.write_command(LeggettGen2Commands.STOP, cancel_event=asyncio.Event())
-        ):
-            await self.write_command(
-                LeggettGen2Commands.PRESET_ANTI_SNORE,
-                repeat_count=100,
-                repeat_delay_ms=300,
-            )
+        await self.write_command(LeggettGen2Commands.PRESET_ANTI_SNORE)
 
     async def _toggle_light(self, target: bool | None) -> None:
         # UBL TOGGLE is the only on/off command. A STATE report can arrive

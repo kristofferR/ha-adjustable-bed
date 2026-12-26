@@ -43,7 +43,7 @@ from ...const import CONF_LEGGETT_APP_PROFILE, DEVICE_INFO_READ_TIMEOUT, LEGGETT
 from ...controller_state import StateKey
 from ...errors import failed
 from ...profiles.okin_nframe import (
-    LEGGETT_FLAT_HOLD_MS,
+    LEGGETT_POSITION_HOLD_MS,
     LEGGETT_PROFILES,
     LEGGETT_REFRESH_MS,
     LEGGETT_STORE_HOLD_MS,
@@ -54,13 +54,14 @@ from ...profiles.okin_nframe import (
     leggett_sleep_timer,
 )
 from ...state_keys import UNDER_BED_LIGHTS_ON
-from ..base import BedController, ProfileExecution
+from ..base import ProfileExecution
 from ..builder import BuildContext
 from ..entity_specs import (
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...command_scheduler import StreamMember
@@ -90,7 +91,10 @@ class MotorDirection(Enum):
     STOP = "stop"
 
 
-class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
+_POSITION_KEYS: Final = ("flat", "memory_1", "memory_2", "memory_3", "memory_4", "anti_snore")
+
+
+class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition):
     """Controller for Leggett & Platt beds using Okin protocol.
 
     These beds use the binary Okin protocol and require BLE pairing.
@@ -111,6 +115,18 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
             raise ValueError(f"Unknown Leggett app profile: {app_profile}")
         self.profile = LEGGETT_PROFILES[cast(LeggettKey, app_profile)]
         self._app_profile = self.profile.key
+        # Prodigy CE's box has a Stop of its own and runs a recall by itself. The manuals of
+        # the others (Prodigy 2, 2L and U Series) say to hold a position button, unless the
+        # base is set to "one touch". There "any other button" stops the base.
+        self._holds_positions = "cu170_stop" not in self.profile.keys
+        if self._holds_positions:
+            words = [self.profile.keys[key] for key in _POSITION_KEYS if key in self.profile.keys]
+            self.position_frames = frozenset(
+                build(word) for word in words for build in (frame, gateway_frame)
+            )
+            self.motor_frames = frozenset(
+                build(word) for word in range(1, 0x100) for build in (frame, gateway_frame)
+            )
         self._device_information: dict[str, str] = {}
         self._device_information_read: set[str] = set()
         self._motor_state: dict[str, MotorDirection] = {}
@@ -753,6 +769,9 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
         if motor == "lumbar" and not self.has_lumbar_support:
             raise NotImplementedError("This Leggett app profile has no lumbar control")
         if direction == MotorDirection.STOP:
+            if self._holds_positions and self._position_may_run:
+                await self.stop_all()
+                return
             self._motor_state.pop(motor, None)
         else:
             self._motor_state[motor] = direction
@@ -878,12 +897,20 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
         await self.move_legs_stop()
 
     async def stop_all(self) -> None:
-        """Release held keys and interrupt Prodigy CE's latched operations.
+        """Release held keys and end a position that runs by itself.
 
         An explicit stop must not report success when it never reached the bed,
         so failures propagate here rather than being logged and swallowed.
         """
         self._motor_state = {}
+        if self._holds_positions:
+            head_up = self._build_command(self.profile.keys["head_up"])
+            await self._press_then_stop(
+                lambda: self.write_command(head_up, cancel_event=asyncio.Event()),
+                lambda: self._send_release_frames("stop_all", raise_on_error=True),
+                repeat=True,
+            )
+            return
         completed = False
         try:
             if "cu170_stop" in self.profile.keys:
@@ -930,6 +957,13 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
     async def release_stream(self) -> None:
         await self._send_release_frames("merged stream", raise_on_error=True)
 
+    async def _go_to(self, command: int) -> None:
+        """Press a memory or Snore key the way this box needs it."""
+        if self._holds_positions:
+            await self._hold_position(command)
+        else:
+            await self._recall(command)
+
     async def _recall(self, command: int) -> None:
         """Send a one-shot recall burst.
 
@@ -957,12 +991,13 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
                 await self._send_release_frames("interrupted special command")
 
     async def preset_flat(self) -> None:
-        """Go to flat position.
+        """Go to flat position. FLAT is a held button on every box."""
+        await self._hold_position(self.profile.keys["flat"])
 
-        Unlike the memory slots, FLAT is a held button rather than an
-        autonomous recall: the bed moves only while frames keep arriving, so
-        this streams for roughly the time a full recline takes and then
-        releases.
+    async def _hold_position(self, command: int) -> None:
+        """Stream a position key for roughly the time a full recline takes, then release it.
+
+        The bed moves only while frames keep arriving.
         """
         # The setup flows accept any integer for the pulse delay, and this hold
         # is a fixed duration, so a small or nonpositive value would expand it
@@ -971,17 +1006,17 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
         # protocol's proven cadence buys nothing here, so floor it at that.
         _, pulse_delay_ms = self.motor_pulse_settings()
         pulse_delay_ms = max(pulse_delay_ms, LEGGETT_REFRESH_MS)
-        repeat_count = max(1, round(LEGGETT_FLAT_HOLD_MS / pulse_delay_ms))
+        repeat_count = max(1, round(LEGGETT_POSITION_HOLD_MS / pulse_delay_ms))
         completed = False
         try:
             await self.write_command(
-                self._build_command(self.profile.keys["flat"]),
+                self._build_command(command),
                 repeat_count=repeat_count,
                 repeat_delay_ms=pulse_delay_ms,
             )
             completed = True
         finally:
-            await self._send_release_frames("preset_flat", raise_on_error=completed)
+            await self._send_release_frames("a position", raise_on_error=completed)
 
     async def preset_memory(self, memory_num: int) -> None:
         """Go to memory preset."""
@@ -991,8 +1026,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
             return
         if self._app_profile == "useries":
             raise NotImplementedError("Use hold_control with an explicit memory duration")
-        else:
-            await self._recall(command)
+        await self._go_to(command)
 
     async def program_memory(self, memory_num: int) -> None:
         """Store the current position into a memory slot.
@@ -1020,7 +1054,8 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
                 return
             # The app resets and selects the slot in the same callback. Any
             # intervening zero is a scheduling race, not a required pause.
-            await self._hold_keycode(command, slot_ms)
+            with self._no_recall():  # The armed box saves with this key.
+                await self._hold_keycode(command, slot_ms)
             completed = True
         finally:
             # On the success path this release ends the sequence, so a failure
@@ -1054,8 +1089,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
         """Go to anti-snore position (memory slot 3 on this protocol)."""
         if self._app_profile == "useries":
             raise NotImplementedError("Use hold_control with an explicit snore duration")
-        else:
-            await self._recall(self.profile.keys["anti_snore"])
+        await self._go_to(self.profile.keys["anti_snore"])
 
     async def _set_control_mode(self, key: str, context: str) -> None:
         """Send one of the APK's persistent handset-control mode commands."""

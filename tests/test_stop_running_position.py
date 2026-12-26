@@ -350,6 +350,12 @@ async def test_silvermotion_taps_back_up_and_releases_it(preset: str) -> None:
         "simmons:ffe", "e6fe16010000000004",
         ("e6fe16000000000005", "e6fe16000000000005"), 0.3,
     ),
+    ("restonic", "e6fe16010000000004", ("e6fe16000000000005",) * 2, 0.2),
+    ("restonic:box1220:lombar", "a55ade00002001", ("a55adf00002000",) * 2, 0.2),
+    ("restonic:box24:infinity", "05020000000100", ("05020000000000",) * 2, 0.2),
+    ("dandy_home", "05020000000100", ("05020000000000",) * 3, 0.3),
+    # Its manual: in "one touch" mode any other button stops the base.
+    ("leggett_okin:prodigy2l_r0", "e5fe160000000105", ("e5fe160000000006",) * 4, 0.1),
     (
         "resident", "08020000000100000000",
         ("08020000000000000000", "08020000000000000000"), 0.3,
@@ -387,6 +393,18 @@ async def test_first_section_stop_taps_only_the_side_with_a_recent_recall(
             assert await made.sent(stop) == [bytes.fromhex(right_zero)]
         with made.controller.side_scope("both"):
             assert await made.sent(stop) == [bytes.fromhex(left_tap)] * 2 + [bytes.fromhex(both_zero)]
+
+
+async def test_prodigy_2l_tells_a_save_from_a_recall_and_stops_from_a_cover() -> None:
+    head_up, release = bytes.fromhex("e5fe160000000105"), [bytes.fromhex("e5fe160000000006")] * 4
+    async with bed("leggett_okin:prodigy2l_r0", model=True) as made:
+        await made.sent(lambda c: c.program_memory(1))
+        assert await made.sent(stop) == release
+        for from_cover in (lambda c: c.move_back_stop(), lambda c: c.move_legs_stop()):
+            await made.sent(lambda c: c.preset_memory(1))
+            assert await made.sent(from_cover) == [head_up] * 2 + release
+        await made.sent(lambda c: c.move_back_up())
+        assert await made.sent(stop) == release
 
 
 async def test_smartbed_cbnew_keeps_its_distinct_stop_after_recall() -> None:
