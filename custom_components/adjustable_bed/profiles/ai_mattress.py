@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import Final
 
+from . import sensai
 from .sensai import SIDES, ZONES, Profile
 
 SCAN_PREFIXES: Final = (
@@ -167,3 +168,9 @@ def identify(name: object, manufacturer: dict[int, bytes] | None = None) -> Matt
         else compact[6:7] in ("1", "9"),
         factory_reset=name.startswith("MM"),
     )
+
+
+def has_motors(bed_type: str | None, name: object) -> bool:
+    """Whether the model in a saved Bluetooth name moves, for AI MATTRESS or SensAI."""
+    profile = sensai.identify(name) if bed_type == "sensai" else identify(name)
+    return profile is not None and profile.motors

@@ -1222,12 +1222,13 @@ class AdjustableBedCoordinator(
         """Resolve STOP delivery before a cold configured controller exists."""
         if (controller := self.capability_controller) is not None:
             return controller.reconnect_for_explicit_stop is True
-        return (
-            self._profile_id == "linak:tempur_relax"
-            or self._bed_type in IFLEX_RECEIVER_KEYS
-            # Only the connected model says whether it has motors to stop.
-            or self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI)
-        ) and not CONTROLLER_GESTURE_RELEASE.get()
+        if CONTROLLER_GESTURE_RELEASE.get():
+            return False
+        if self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI):
+            from .profiles.ai_mattress import has_motors
+
+            return has_motors(self._bed_type, self.entry.data.get(CONF_BLE_DEVICE_NAME))
+        return self._profile_id == "linak:tempur_relax" or self._bed_type in IFLEX_RECEIVER_KEYS
 
     @property
     def position_may_run(self) -> bool:

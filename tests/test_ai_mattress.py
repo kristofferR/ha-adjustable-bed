@@ -905,6 +905,10 @@ async def test_stop_reconnects_because_the_movement_goes_on_without_the_link(liv
     )
     with out_of_reach, pytest.raises(BedNotConnectedError):
         await live.coordinator.async_stop_command()
+    # Before the first connection of a session, the saved name tells which model it is.
+    with patch.object(live.coordinator, "_offline_controller", None):
+        assert live.coordinator.capability_controller is None
+        assert live.coordinator.reconnect_for_explicit_stop
     assert not live.sent.await_count
     await live.coordinator.async_stop_command()
     frames = [call.args[1] for call in live.sent.await_args_list]
@@ -914,6 +918,11 @@ async def test_stop_reconnects_because_the_movement_goes_on_without_the_link(liv
 @pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
 async def test_explicit_stop_without_motors_reports_cancellation_only(live, hass):
     live.sent.reset_mock()
+    with (
+        patch.object(live.coordinator, "_controller", None),
+        patch.object(live.coordinator, "_offline_controller", None),
+    ):
+        assert not live.coordinator.reconnect_for_explicit_stop
     before = live.coordinator.cancel_counter
     with pytest.raises(ServiceValidationError) as error:
         await hass.services.async_call(
