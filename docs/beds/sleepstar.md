@@ -24,7 +24,7 @@
 
 | Feature | Supported |
 |---------|-----------|
-| Motor Control | ✅ Head, feet, lumbar, Auxiliary 1, Auxiliary 2; shared STOP |
+| Motor Control | ✅ Head, feet, lumbar, neck, Auxiliary 2; shared STOP |
 | Position Feedback | ✅ 0-100% for the five motors |
 | Direct Position | ✅ Move a motor straight to a position |
 | Presets | ✅ Flat, TV, Zero-G, Anti-Snore, Lounge, back and legs up |
@@ -131,7 +131,7 @@ as `AA 00 00 09 02 08 5A E0 04 key value value2 value3 A5`.
 | Head up / down | `0x03103000` / `0x03103001` | Zone 0 |
 | Feet up / down | `0x03103002` / `0x03103003` | Zone 1 |
 | Lumbar up / down | `0x03103004` / `0x03103005` | Zone 2 |
-| Part 4 (Auxiliary 1) up / down | `0x03103008` / `0x03103009` | Zone 3 |
+| Neck (part 4) up / down | `0x03103008` / `0x03103009` | Zone 3 |
 | Part 5 (Auxiliary 2) up / down | `0x0310300A` / `0x0310300B` | Zone 4 |
 | Head and feet up (both-up preset) / down | `0x0310300C` / `0x0310300D` | Combined movement |
 | Direct position | `5A F0 03 zone position 00 A5` | Zones 0-4, position 0-100 |
@@ -162,8 +162,7 @@ the saved positions by holding Reading with ZG.
 
 | Command | Bytes | Description |
 |---------|-------|-------------|
-| Light toggle | key `0x03103070` | |
-| Light on / off | key `0x03103073` / `0x03103074` | Brightness 0 sends light off |
+| Light on / off | key `0x03103073` / `0x03103074` | Twice, then STOP. Brightness 0 sends light off |
 | Brightness 1-6 | extended key `0x00`, value = level | |
 | Light color 1-7 | extended key `0x01`, value = swatch | White, red, orange, yellow, green, blue, purple |
 
@@ -309,11 +308,11 @@ Both forms below are accepted:
 
 ## Notes
 
-### Auxiliary labels
+### Auxiliary 2
 
-The APK names the last three position channels only by part number. The
-integration exposes the two controllable channels as Auxiliary 1 and Auxiliary
-2 rather than guessing their physical purpose. The sixth channel is
+The app has sliders for neck, head, lumbar and foot. Its protocol has two more
+channels that no screen names. The integration exposes the one with keys as
+Auxiliary 2 rather than guessing its physical purpose. The sixth channel is
 feedback-only and appears in controller diagnostics as
 `sleepstar_part6_position`.
 
@@ -333,7 +332,7 @@ Owners can help by testing:
 
 1. Confirm Company ID `0x00B2`, subtype byte, and single/dual selection from an
    actual `SLEEPSTAR` advertisement.
-2. Exercise every actuator and verify the two Auxiliary labels.
+2. Exercise every actuator and verify the Auxiliary 2 label.
 3. Verify preset, memory-save, brightness, sonic intensity/mode/timer, and STOP
    behavior.
 4. Capture representative motor, sonic, alarm, environment, daily, and monthly

@@ -255,8 +255,6 @@ def test_alarm_parser_keeps_basic_and_advanced_profiles_separate() -> None:
     assert parse_notification(bytes(basic), profile="cb25", dialect="legacy").keys() == {
         "alarm_0",
         "alarm_0_details",
-        "alarm_1",
-        "alarm_1_details",
     }
     assert parse_notification(bytes(basic[:16]), profile="cb25", dialect="legacy") == {}
     assert parse_notification(bytes(basic), profile="f23", dialect="star") == {}

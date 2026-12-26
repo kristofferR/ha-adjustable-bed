@@ -151,7 +151,9 @@ Use `adjustable_bed.starcode_move_lifts` for native lift-union movement, STOP or
 | Light cycle | `040000` | `70` |
 
 Legacy keys use the normal legacy frame; Star low bytes follow the `03 10 30`
-high bytes, for example Head up is `5a 01 03 10 30 00 a5`.
+high bytes, for example Head up is `5a 01 03 10 30 00 a5`. Head and foot massage
+intensity use the Star frame on every box: `5a 01 00 00 08 00 a5` for head
+increase on a legacy box.
 
 ### Lights and settings
 
