@@ -479,6 +479,19 @@ async def test_meise_motion_stops_a_recent_preset() -> None:
         assert await made.sent(stop) == [ordinary]
 
 
+async def test_langjue_stops_one_shot_flat_on_the_five_motor_comfort_remote() -> None:
+    tap = bytes.fromhex("5591010001058583838383")
+    ordinary = bytes.fromhex("558f010001058383838383")
+    async with bed("langjue:5515", model=True) as made:
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.5)
+        await made.sent(head_up)
+        assert await made.sent(stop) == [ordinary]
+
+
 @pytest.mark.parametrize(("scenario", "head"), [
     ("softide_335", "aa03000a00040101000000f9f355"),
     ("softide_335:sfd1_p2", "aa03000a00040101000000f9f355"),
