@@ -64,7 +64,10 @@ class LunaSinoFrameController(LunaFrameController):
 
     async def _preset(self, name: str) -> None:
         if name == "pregnancy":
-            await self.set_motor_positions(app.SINO_PREGNANCY_POSITIONS)
+            # The app sends both targets at once, without waiting for the back to arrive.
+            for axis, value in app.SINO_PREGNANCY_POSITIONS.items():
+                with self.sent_state(_TARGETS[axis](value)):
+                    await self.write_command(sino.control(10, _AXES[axis], value))
             return
         if (mode := app.SINO_FRAME_PRESETS.get(name)) is None:
             raise self.not_supported("Preset")

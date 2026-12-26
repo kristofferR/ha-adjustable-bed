@@ -787,14 +787,14 @@
     "action": "coaxing_mode",
     "inputs": {
       "builder": "ordinary",
-      "opcode": 134,
+      "opcode": 118,
       "side": 0,
       "nordic": false
     },
-    "expected_bytes": "6e010086f5",
+    "expected_bytes": "6e010076e5",
     "evidence": [
       "source-anchors.md: richmat_library_utils/product/device_instruct_util.dart getFunctionHexadecimalInstruct @0x6e54e8; returnInstructCheckSum @0x6e5de0",
-      "source-anchors.md: literal DeviceFunctionItemType objects"
+      "objs.txt RMDeviceFunctionItemDetialsType@ae9dc1: off_c 0x76, read at 0x6e5560 before the type's 0x86"
     ],
     "origin": "STATIC DERIVATION, not a captured write"
   },
@@ -804,14 +804,14 @@
     "action": "coaxing_mode",
     "inputs": {
       "builder": "ordinary",
-      "opcode": 134,
+      "opcode": 118,
       "side": 0,
       "nordic": true
     },
-    "expected_bytes": "86",
+    "expected_bytes": "76",
     "evidence": [
       "source-anchors.md: richmat_library_utils/product/device_instruct_util.dart getFunctionHexadecimalInstruct @0x6e54e8; returnInstructCheckSum @0x6e5de0",
-      "source-anchors.md: literal DeviceFunctionItemType objects"
+      "objs.txt RMDeviceFunctionItemDetialsType@ae9dc1: off_c 0x76, read at 0x6e5560 before the type's 0x86"
     ],
     "origin": "STATIC DERIVATION, not a captured write"
   },

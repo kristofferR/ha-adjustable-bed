@@ -480,6 +480,19 @@ async def test_a_cradle_reset_that_stop_holds_back_is_still_due(hass):
         await coordinator.async_shutdown()
 
 
+async def test_sino_pregnancy_sends_both_targets_at_once(hass):
+    """The app waits for the first section only in an owner's own routine."""
+    coordinator, controller, client, _, _ = await _attach(hass, app.Route.SINO_FRAME)
+    try:
+        with virtual_clock() as clock:
+            client.write_gatt_char.reset_mock()
+            await controller._preset("pregnancy")
+            assert clock.now < 1
+        assert _writes(client) == [sino.control(10, 1, 42), sino.control(10, 3, 50)]
+    finally:
+        await coordinator.async_shutdown()
+
+
 async def test_sino_target_wait_releases_immediately_on_stop(hass):
     coordinator, controller, client, _, _ = await _attach(hass, app.Route.SINO_FRAME)
     try:
