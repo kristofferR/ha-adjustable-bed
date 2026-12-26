@@ -1446,7 +1446,10 @@ async def test_linked_abort_stops_only_original_submitted_sessions(hass, operati
                 assert ensure.await_count == ensure_calls
 
                 await pair.async_stop_command(side="left")
-                assert writes(replacement) == [(WIRE["P1-W08"], False)]
+                manual_stop = [(WIRE["P1-W08"], False)]
+                if operation == "flat":
+                    manual_stop = [(bytes.fromhex("5508010001028583"), False)] * 2 + manual_stop
+                assert writes(replacement) == manual_stop
             finally:
                 for event in finish:
                     event.set()

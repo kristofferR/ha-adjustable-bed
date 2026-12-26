@@ -682,10 +682,18 @@ async def test_meise_motion_stops_a_recent_preset() -> None:
         assert await made.sent(stop) == [ordinary]
 
 
-async def test_langjue_stops_one_shot_flat_on_the_five_motor_comfort_remote() -> None:
-    tap = bytes.fromhex("5591010001058583838383")
-    ordinary = bytes.fromhex("558f010001058383838383")
-    async with bed("langjue:5515", model=True) as made:
+@pytest.mark.parametrize(("scenario", "press", "release"), [
+    ("langjue:5515", "5591010001058583838383", "558f010001058383838383"),
+    ("langjue:head_foot", "5508010001028583", "5506010001028383"),
+    ("langjue:alya_smart_bed", "5508010001028583", "5506010001028383"),
+    ("langjue:rest_assist", "5591010001058583838383", "558f010001058383838383"),
+    ("langjue:rest_assist:4442", "550e0100010485838383", "550c0100010483838383"),
+])
+async def test_langjue_stops_one_shot_flat_on_the_configured_layout(
+    scenario: str, press: str, release: str,
+) -> None:
+    tap, ordinary = bytes.fromhex(press), bytes.fromhex(release)
+    async with bed(scenario, model=True) as made:
         assert await made.sent(stop) == [ordinary]
         await made.sent(flat)
         assert await made.sent(stop) == [tap, tap, ordinary]
