@@ -70,7 +70,8 @@ PRESETS: Final = {
     "memory1": (0x2E, 0x2B),
     "memory2": (0x2F, 0x2C),
     "memory3": (0x30, 0x2D),
-    "coaxing_mode": (0x86, None),
+    # The item has a code of its own, which the app uses before the 0x86 of its type.
+    "coaxing_mode": (0x76, None),
 }
 MASSAGE: Final = {
     "massage_head_strengthen": 0x4C,
