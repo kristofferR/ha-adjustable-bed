@@ -14,7 +14,7 @@ from ..codec import limoss as codec
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
 Counter = Literal["controller", "session", "app"]
-WriteMode = Literal["property", "without_response"]
+WriteMode = Literal["property", "android", "without_response"]
 Layout = tuple[int | None, ...]
 """Held opcodes in the app's key order; ``None`` is an empty key."""
 
@@ -44,7 +44,8 @@ class LimossProfile:
     resends that frame for repeats; ``session`` and ``app`` take one per frame,
     from the bed's stored session or one process-wide counter."""
     write_mode: WriteMode
-    """``property`` follows the characteristic's write property."""
+    """``property`` follows the characteristic's write property, ``android`` the
+    write type Android gives it: without a response wherever that is allowed."""
     tick_ms: int | None
     """Write cadence: holds refresh every tick, after an initial tick. ``None``
     repeats immediately at the entry's motor pulse count and delay."""
@@ -134,7 +135,7 @@ LIMOSS_REMOTE: Final = LimossProfile(
     # the STOP burst (#483).
     execution=ExecutionCapabilities(hold="stream"),
     counter="app",
-    write_mode="property",
+    write_mode="android",
     tick_ms=80,
     stop=Burst(codec.STOP, 5),
     recall_ms=300,

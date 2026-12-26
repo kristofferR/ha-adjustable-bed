@@ -25,11 +25,11 @@ are not yet tested on hardware.
 
 | Feature | SUTA Smart Home | trueMotion |
 |---------|-----------------|------------|
-| Motor control | The motors and combined moves your panel has | Model-specific motors and combined movement |
+| Motor control | The motors and combined moves your panel has | The motors your model has, back and legs together, and on some models a storage lift, the sofa, the bed height or tilting the frame |
 | Position feedback | RBHC BACK and FOOT signed degrees only | Unavailable |
 | Memory | Recall and save slots by model; M8 is a recall button | Recall and confirmed save by model. M8 is a preset. |
 | Presets | By model, including named conversion actions | By model |
-| Massage | P1 zones by model (head, foot and overall level numbers, 0-3) or MOON side controls (left and right intensity numbers, 1-3, and left and right massage timer selects, 10, 20 or 30 minutes) | Head/Foot timers and shared level |
+| Massage | P1 zones by model (head, foot and overall level numbers, 0-3) or MOON side controls (left and right intensity numbers, 1-3, and left and right massage timer selects, 10, 20 or 30 minutes) | Head and foot level, and a shared mode |
 | Fans | F260 app steps | Unavailable |
 | Lights | On/off on B212D, B801, B903, M205 and M666 panels | B202 and B903 |
 | Local clock / alarm | P1 date, list, set and disable | Unavailable |
@@ -1595,23 +1595,26 @@ primary.
 
 #### Controls
 
-Use the direction controls the layout provides, including combined movement
-and the T/L control on B603 and B903. The card supports held
-movement. The memory and preset buttons only appear where the layout offers
-them. The card uses Set mode for numbered memories and asks for confirmation
-before overwriting a named preset.
+Use the direction controls the layout provides. The app sends its `TWO` key for
+back and legs together, but draws something else beside it on some models: a
+storage lift on B207 and B402, a sofa on B301 and the height of the whole frame
+on B603. On B603, `HEAD` and `T/L` tilt the frame from its head and foot end. On
+B903, `T/L` is the waist. **Storage lock** on B207 locks its storage lift. The
+card supports held movement. The memory and preset buttons only appear where the
+layout offers them. The card uses Set mode for numbered memories and asks for
+confirmation before overwriting a named preset.
 
-Massage has separate Head and Foot timer buttons and a shared level button.
-The timers cycle through codes `00`, `20`, `33`, `50`. The level cycles
-through `00`, `10`, `20`, `30`. The values are app codes with unverified
-physical units. They follow the steps sent by Home Assistant, with no
-receiver readback. B202 sends Head level even when its timer is off and sends
-Foot timer off when Foot is inactive. On B206A, B903 and M510, active Head
-updates immediately and active Foot follows a 150 ms delay. On B603, active
-zones get repeated writes and Foot starts 50 ms after Head when both are
+Massage has separate head and foot level buttons and a shared mode button. The
+levels cycle through off, +1, +2 and +3 (`DT` codes `00`, `20`, `33`, `50`). The
+mode cycles through `LV` codes `00`, `10`, `20`, `30`. The values are app codes
+with unverified physical units. They follow the steps sent by Home Assistant,
+with no receiver readback. B202 sends the mode for Head even when its level is
+off and sends level off for Foot when Foot is inactive. On B206A, B903 and M510,
+active Head updates immediately and active Foot follows a 150 ms delay. On B603,
+active zones get repeated writes and Foot starts 50 ms after Head when both are
 active.
 
-Supported layouts also provide an under-bed light, a child lock or an
+Supported layouts also provide an under-bed light, a storage lock or an
 **Enable beep** button. Light and lock state are assumed. On a standalone receiver, enable the diagnostic
 **Read firmware version** button to ask the receiver for its firmware text.
 
@@ -1842,7 +1845,7 @@ and sends at most 400 refreshes. The Android app can schedule delayed STOP
 after an early tap or gesture release. It ends the refresh stream at its cap.
 Home Assistant sends the three-frame motor release at the end of a tap or
 hold while the same link is live. On editors with a dedicated Stop
-control, Stop all sends one motor STOP and then turns off the two massage timers,
+control, Stop all sends one motor STOP and then turns off both massage zones,
 with Head requests at 150/250 ms and Foot at 200/300 ms. A motion release only
 stops the motors.
 

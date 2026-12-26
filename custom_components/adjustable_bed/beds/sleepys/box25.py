@@ -88,6 +88,8 @@ class Box25Commands:
     MOTOR_STOP = star.command(0x0F)
     # The app's voiceStop, its spoken "stop". It moves nothing.
     INTERRUPT = star.command(0x1F)
+    # What the app sends to end a section on its way to a number.
+    TARGET_RESET = star.position_target(0x07, 0x00)
     HEAD_UP = star.command(0x00)
     HEAD_DOWN = star.command(0x01)
     FOOT_UP = star.command(0x02)
@@ -591,7 +593,19 @@ class SleepysBox25Controller(RunningPosition):
         await self.write_command(Box25Commands.INTERRUPT, cancel_event=asyncio.Event())
 
     async def stop_all(self) -> None:
-        await self._stop_then_interrupt(self._send_stop, self._interrupt)
+        # A position frame could move a bed that stands still.
+        reset = self._position_may_run
+
+        async def interrupt() -> None:
+            try:
+                await self._interrupt()
+            finally:
+                if reset:
+                    await self.write_command(
+                        Box25Commands.TARGET_RESET, cancel_event=asyncio.Event()
+                    )
+
+        await self._stop_then_interrupt(self._send_stop, interrupt)
 
     # ─── Lumbar Motor ────────────────────────────────────────────────────
 

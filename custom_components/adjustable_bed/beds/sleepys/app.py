@@ -1645,16 +1645,33 @@ class SleepysEliteAppController(RunningPosition):
 
         The app sends voiceStop to a star box and a BOX25 one only. On the star box it
         moves nothing, so it goes out at any time; on BOX25 it is a position frame, so
-        only while a position may run. The other boxes get the app's ordinary STOP, which
+        only while a position may run. The app ends a section on its way to a number with
+        that position frame on both boxes, so the star box gets it too while one may run. The other boxes get the app's ordinary STOP, which
         only lets a key go: a motor key ends the position there, as on their sibling apps.
         """
 
         def send(builder: str) -> Callable[[], Awaitable[object]]:
             return lambda: self._send_with_cleanup(builder)
 
-        if self.selector == _STAR_CODE_SELECTOR or (
-            self.selector in _BOX25_SELECTORS and self._position_may_run
-        ):
+        if self.selector == _STAR_CODE_SELECTOR:
+            reset = self._position_may_run
+
+            async def interrupt() -> None:
+                try:
+                    await self._send_with_cleanup("voiceStop")
+                finally:
+                    if reset:
+                        await self._write_route(
+                            replace(
+                                self._route("voiceStop"),
+                                payload=okin_5a.position_target(0x07, 0x00),
+                            ),
+                            cancel_event=asyncio.Event(),
+                        )
+
+            await self._stop_then_interrupt(send("stop"), interrupt)
+            return
+        if self.selector in _BOX25_SELECTORS and self._position_may_run:
             await self._stop_then_interrupt(send("stop"), send("voiceStop"))
             return
         if self.selector not in _DISTINCT_STOP_SELECTORS and self._position_may_run:

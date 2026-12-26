@@ -40,6 +40,8 @@ _SOFTWARE = "00002a28-0000-1000-8000-00805f9b34fb"
 _WAKE = bytes.fromhex("5a0b00a5")
 _STAR_INTERRUPT = bytes.fromhex("5a010310301fa5")
 _BOX25_INTERRUPT = bytes.fromhex("03f0070000")
+# How the app ends a section on its way to a number, on a star box too.
+_STAR_RESET = bytes.fromhex("5af003070000a5")
 _BOX15_KEYS = {0, 1, 2, 4, 8, 0x40, 0x80, 0x1000, 0x08000000}
 _BOX24_KEYS = {0, 1, 2, 4, 8, 0x1000, 0x08000000}
 _1525 = "62741525-52f9-8864-b1ab-3b3a8d65950b"
@@ -284,7 +286,9 @@ class Sleepys:
                 self._positions(notify)
 
     def _command(self, data: bytes, now_ms: int, notify: Notify) -> None:
-        if self.reports_positions and data == (_STAR_INTERRUPT if self.star else _BOX25_INTERRUPT):
+        if self.reports_positions and data in (
+            (_STAR_INTERRUPT, _STAR_RESET) if self.star else (_BOX25_INTERRUPT,)
+        ):
             # voiceStop, which the app sends to these two boxes for a spoken "stop". Preset
             # travel is synthetic and already over, so it only must follow a release.
             if self.pressed is not None:

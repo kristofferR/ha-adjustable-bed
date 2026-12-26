@@ -77,7 +77,7 @@ def test_m510_requires_last_fff0_roles_and_complete_release() -> None:
         call(_RX, b"+OK:GD=2611270906\r\n"),
     ]
     write(b"AT+MASS=BOTH FOOT DT20\r\n", 60500)
-    message = "Start a massage timer before changing the massage level."
+    message = "Turn on head or foot massage before changing the massage mode."
     assert not bed.intended("probe:inactive_mode", "ServiceValidationError", message, declared=True)
     assert not bed.intended("head_up", "ServiceValidationError", "changed", declared=False)
 
