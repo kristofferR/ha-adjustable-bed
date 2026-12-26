@@ -76,7 +76,8 @@ Each #1670 row is `| Order | Status | App | iPhone | Version | Details |`.
   ``MotoSleep · `com.HHC.MotoSleep` ``. A formal cluster lists its member
   packages instead, for example
   `` `cluster-010` · `com.okin.bedding.glory`, `com.okin.bedding.tranquil` ``.
-  An app that only exists for iPhone has its name alone. In #1670 the name
+  An app that only exists for iPhone has its name alone, followed by its bundle ID
+  once the app is acquired. In #1670 the name
   links the app's Android store page: Google Play while the app is there,
   otherwise the store or APK mirror that still has it, for example
   ``[MotoSleep](https://play.google.com/store/apps/details?id=com.HHC.MotoSleep) · `com.HHC.MotoSleep` ``.
@@ -87,13 +88,27 @@ Each #1670 row is `| Order | Status | App | iPhone | Version | Details |`.
   it is gone from the App Store and `(probable)` when the match is a guess.
   Write `—` when no iPhone version was found.
 - **Version** is the analyzed or acquired build as name (code), for example
-  `1.2.3 (45)`, with one entry per cluster package. It is empty until an APK
-  is acquired.
+  `1.2.3 (45)`, with one entry per cluster package. It is empty until an app
+  is acquired. An iPhone build number may have dots, as in `1.2.3 (1.2.3)`.
 - **Details** holds the PR links and a few plain words: what is deferred, why a
   row is blocked or out of scope. No audit IDs or process terms.
 
 The guard workflow recomputes the Status counts after every edit, so never
 edit them by hand.
+
+### iPhone apps
+
+An iPhone-only app keeps its row when it is audited, like any other app. When it turns out
+to be a [full duplicate](IPHONE_APPS.md#check-for-a-duplicate-first) of an Android app:
+
+- Remove its row from #1670. Its order ID is not used again.
+- Android app in #1670: add the listing to that row's iPhone cell. A cell with a listing
+  already gets the new one after a comma.
+- Android app in #436: that table has no iPhone column, so add
+  `iPhone: [name](App Store link)` at the end of the row's Details. This is the one kind of
+  edit #436 still takes.
+
+Edit the Android row first, so the listing is never missing from both.
 
 ## Where run status goes
 

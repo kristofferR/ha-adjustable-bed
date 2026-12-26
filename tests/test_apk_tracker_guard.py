@@ -59,6 +59,9 @@ def test_1670_names_the_iphone_app_and_436_keeps_its_layout() -> None:
     )
     long_iphone = IPHONE_ROW.replace("[Brooklyn Bedding Adjustables]", "[" + "x" * 170 + "]")
     assert any("160 characters" in p for p in guard.lint(1670, clean_body(1670, long_iphone)))
+    for version, clean in (("1.2.3 (1.2.3)", True), ("1.2.3 (1.)", False), ("1.2.3 (b4)", False)):
+        row = IPHONE_ROW.replace("| | Not", f"| {version} | Not")
+        assert (guard.lint(1670, clean_body(1670, row)) == []) is clean
     # Both layouts come out of queue_rows as the same six cells.
     (row,) = guard.queue_rows(clean_body(436).split("\n"))
     assert row[2].startswith("`cluster-018`") and row[3] == "" and row[4] == "1.0.1 (2), 1.0.4 (5)"

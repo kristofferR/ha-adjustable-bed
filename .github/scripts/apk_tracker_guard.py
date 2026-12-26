@@ -107,7 +107,9 @@ MAX_QUEUE_CELL = 160
 MAX_APP_CELL = 400
 _CLUSTER_APP = re.compile(r"`cluster-\d{3}` · `[\w.]+`(?:, `[\w.]+`)*")
 # One "name (code)" per package, for example "1.2.3 (45)" or "1.0 (1), 2.1 (19)".
-_VERSIONS = re.compile(r"\S+ \(\d+\)(?:, \S+ \(\d+\))*")
+# An iPhone build number may have dots: "1.2.3 (1.2.3)".
+_VERSION = r"\S+ \(\d+(?:\.\d+)*\)"
+_VERSIONS = re.compile(rf"{_VERSION}(?:, {_VERSION})*")
 
 PR_URL = "https://github.com/kristofferR/ha-adjustable-bed/pull/"
 

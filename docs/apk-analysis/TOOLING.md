@@ -12,7 +12,7 @@ file that is for the post-freeze comparison pass only. This document does not na
 clean-room analyst reads this document and must not be told where the answers are kept.
 -->
 
-How to decompile an Android bed-controller app and where its logic hides. This is tooling and
+How to decompile an Android or iPhone bed-controller app and where its logic hides. This is tooling and
 method only, by construction: it deliberately contains no protocol values, so it can be given to a
 clean-room analyst without contaminating the run.
 
@@ -154,7 +154,58 @@ Cover every stack that contains app logic, not just the one you found first:
 - **Native JNI** — some apps implement transport in C or C++ in `lib*.so`.
 - **Cordova / Capacitor** — the logic is in `assets/www`. Check for a shipped source map.
 
-### 6. Where to search
+### 6. iPhone apps
+
+An IPA is a zip with one app bundle in `Payload/`. Unpack it into `work/` and read the
+identity from the bundle's `Info.plist`:
+
+```bash
+unzip -q <app>.ipa -d "<WORKSPACE>/work/ipa"
+ipsw plist "<WORKSPACE>/work/ipa/Payload/<App>.app/Info.plist"
+```
+
+`CFBundleExecutable` names the main program. Inventory that program and every framework,
+app extension and dynamic library in the bundle, with the architectures in each. Check the
+load commands first: a program that is still encrypted cannot be read, and a report on
+one is BLOCKED.
+
+```bash
+app="<WORKSPACE>/work/ipa/Payload/<App>.app/<Executable>"
+ipsw macho info --arch arm64 --header --loads --sig "$app"
+ipsw macho info --arch arm64 --dump-cert "$app"     # writes <Executable>.pem beside it
+ipsw class-dump --arch arm64 "$app"                 # Objective-C classes and methods
+ipsw swift-dump --arch arm64 --demangle "$app"      # Swift types
+```
+
+A class listing shows what exists, not what it does. Decompile the whole program with
+Ghidra and read the methods themselves:
+
+```bash
+mkdir -p "<WORKSPACE>/work/ghidra"
+llvm-lipo "$app" -thin arm64 -output "<WORKSPACE>/work/app-arm64"   # only if it holds several
+/opt/ghidra/support/analyzeHeadless "<WORKSPACE>/work/ghidra" app \
+    -import "<WORKSPACE>/work/app-arm64" -max-cpu 2
+```
+
+- Account for every architecture. They normally come from the same source, so read the
+  64-bit one and check that the class listings of the others agree with it.
+- When the decompiler output looks wrong or incomplete, the disassembly decides, as smali
+  does for Android. `rizin` and `llvm-objdump` read the same file.
+- Objective-C calls go through a message send with the method name as an argument. Follow
+  the name to its implementation, and to every class that implements it.
+- Swift passes closures and protocol witnesses by reference. Follow the table that holds
+  them, because a plain search for callers finds nothing.
+- Delegate methods and callbacks have no caller in the app. The system calls them.
+- Storyboards and nibs connect buttons to methods. A method without a caller in code may
+  still belong to a button, so read those files before calling it dead.
+- Look for tables in property lists, `*.lproj` texts, JSON files, databases and the asset
+  catalog (`ipsw car`).
+
+The other stacks look the same as on Android, in other places: React Native in
+`main.jsbundle`, Cordova in `www/`, Flutter in `Frameworks/App.framework/App`. A Dart
+reader must support that file format. The checks in section 4 apply to it too.
+
+### 7. Where to search
 
 ```bash
 # Characteristic writes: the boundary where a command becomes bytes
@@ -171,6 +222,11 @@ grep -ri "uuid" "<WORKSPACE>"/work/jadx/
 # Flutter with Blutter. For Jadart, follow the references in section 4.
 grep -ri "uuid\|characteristic\|write" "<WORKSPACE>/work/<split>/blutter/asm/"
 ```
+
+For an iPhone app, search the class listings, the decompiled output and the strings of
+every program in the bundle for the CoreBluetooth names: `CBCentralManager`,
+`CBPeripheral`, `CBUUID` and their delegate methods. `writeValue:forCharacteristic:type:`
+is the write boundary.
 
 File-name patterns worth opening directly: `*Ble*`, `*Bluetooth*`, `*Protocol*`, `*Command*`,
 `*Manager*`, and anything named for a transport or a remote.
@@ -220,6 +276,16 @@ and run the checks in section 4 offline.
 ### aapt / aapt2
 
 Reads the manifest, package ID, version name and code from an APK.
+
+### ipsw
+
+Reads iPhone programs: headers, signatures, Objective-C and Swift class listings, property
+lists and asset catalogs. One static binary that runs offline.
+
+### Ghidra
+
+Decompiler for native code, including iPhone programs. `rizin` and `llvm-objdump` give an
+independent disassembly.
 
 ### ffdec (JPEXS Free Flash Decompiler)
 
