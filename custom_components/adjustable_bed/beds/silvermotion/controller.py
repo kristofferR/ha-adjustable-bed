@@ -46,6 +46,13 @@ class _Owner:
     # The massage timer the owner chose, and when it runs out. The bed has none itself.
     minutes: int = 0
     deadline: float | None = None
+    # Shows Off when the time is up without a link. Massage off then waits for a movement.
+    unlinked_expiry: asyncio.TimerHandle | None = None
+
+    def linked(self) -> None:
+        if self.unlinked_expiry is not None:
+            self.unlinked_expiry.cancel()
+            self.unlinked_expiry = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -509,6 +516,7 @@ class SilvermotionController(ProfileExecution[app.SilvermotionProfile], RunningP
             )
         self._live(link)
         self._notifying = True
+        self._owner.linked()
         running = (
             self._massage
             and self._owner.deadline is not None
@@ -568,8 +576,18 @@ class SilvermotionController(ProfileExecution[app.SilvermotionProfile], RunningP
         if self._timer is not None:
             self._timer.cancel()
             self._timer = None
-        if self._link is not None and self._owner.publisher is self._link.owner:
-            self._owner.publisher = None
+        owner, deadline = self._owner, self._owner.deadline
+        if self._link is not None and owner.publisher is self._link.owner:
+            owner.publisher = None
+            owner.linked()
+            if deadline is not None and not self._coordinator.is_shutting_down:
+                loop = asyncio.get_running_loop()
+
+                def expired() -> None:
+                    if owner.deadline == deadline:
+                        self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(0))
+
+                owner.unlinked_expiry = loop.call_at(max(deadline, loop.time()), expired)
         self._link = None
         self._notifying = False
         self._releasing = True

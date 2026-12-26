@@ -931,6 +931,11 @@ async def test_cancelled_disconnect_settles_retained_or_released_session(
         else:
             assert co.controller is None and not co.is_connected
             assert ctrl._link is None and ctrl._timer is None
+            # The time still runs out without the link. Its massage off waits for a movement.
+            assert co.controller_state[MASSAGE_TIMER_MINUTES] == 1
+            await asyncio.sleep(61)
+            assert co.controller_state[MASSAGE_TIMER_MINUTES] == 0
+            assert ctrl._owner.deadline is not None
 
 
 @pytest.mark.parametrize("intervention", ["stop", "shutdown"])
