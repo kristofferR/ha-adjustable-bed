@@ -380,7 +380,9 @@ async def test_direct_and_wrapped_motor_notifications_are_parsed(
     inner = bytes.fromhex("A50D00000A141E28323C46") + bytes(7)
 
     controller._on_notification(1, bytearray(inner))
-    controller._on_notification(1, _reported(inner))
+    wrapped = _reported(inner)
+    wrapped[5] = 7  # The app never reads the length byte.
+    controller._on_notification(1, wrapped)
 
     expected = {
         "head": 10.0,

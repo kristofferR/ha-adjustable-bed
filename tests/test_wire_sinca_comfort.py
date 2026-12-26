@@ -233,6 +233,8 @@ def test_clock_alarm_and_leases_on_both_instants(
         assert _state(run, disable, "sinca_alarm_enabled") == [False] * 3
         assert _state(run, refresh, "sinca_alarm_time") == ["07:37"] * 3
         assert _state(run, disable, "sinca_alarm_time") == [None] * 3
+        assert set(_state(run, "alarm:weekdays", "sinca_alarm_time")) == {"07:42"}
+        assert set(_state(run, "alarm:one_shot", "sinca_alarm_time")) == {"02:15"}
         assert [(k, v) for _, _, kind, k, v in run.published if kind == "diagnostic"] == [
             ("alarm_action", "memory_1"),
             ("alarm_repeat", 133),

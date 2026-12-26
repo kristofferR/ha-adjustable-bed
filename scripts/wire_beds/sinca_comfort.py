@@ -81,7 +81,7 @@ class _Sinca(Receiver):
             raise ValueError("Invalid Sinca alarm frame")
         days, mode, hour, minute = fields
         if self.variant == "smartsainuo":
-            minute = int(f"{minute:02x}")
+            minute = int(f"{minute:02x}")  # It takes the minute as decimal digits.
         modes = {
             "okin": (13, 17, 19, 9, 16, 14, 15),
             "smartsainuo": (1, 2, 3),
@@ -94,7 +94,7 @@ class _Sinca(Receiver):
             or minute > 59
         ):
             raise ValueError("Invalid Sinca alarm days, wake type or time")
-        self.alarm = fields
+        self.alarm = bytes((days, mode, hour, minute))
 
     def _control(self, data: bytes, now_ms: int, notify: Notify) -> None:
         word = control_word(data, okin=self.okin)

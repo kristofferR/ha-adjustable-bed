@@ -341,6 +341,20 @@ async def test_direct_targets_do_not_replace_feedback_or_suppress_retries(coordi
     callback.assert_called_once()
 
 
+async def test_a_small_correction_reaches_a_bed_that_takes_the_number(coordinator):
+    """The band in which a held motor may stop is no reason to drop a slider's 38 to 40."""
+    controller = coordinator.controller
+    controller.supports_direct_position_control = True
+    controller.set_motor_position = AsyncMock()
+    controller.angle_to_native_position.side_effect = lambda _motor, angle: int(angle)
+    controller.read_positions = AsyncMock(
+        side_effect=lambda _count: coordinator._handle_position_update("back", 38)
+    )
+    move = AsyncMock()
+    await coordinator.async_seek_position("back", 40, move, move, move)
+    controller.set_motor_position.assert_awaited_once_with("back", 40)
+
+
 async def test_direct_target_can_be_skipped_only_after_fresh_report(coordinator):
     controller = coordinator.controller
     controller.supports_direct_position_control = True

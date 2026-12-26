@@ -985,7 +985,7 @@ class SleepStarController(RunningPosition):
         if raw[:1] == b"\xa5":
             inner = raw
         elif len(raw) >= 6 and raw[0] == 0x2A and raw[3:5] == b"\x09\x02":
-            inner = raw[6 : 6 + raw[5]]
+            inner = raw[6:]  # The app doesn't look at the length byte before it.
         if inner is not None:
             self._handle_star_notification(inner)
             return
