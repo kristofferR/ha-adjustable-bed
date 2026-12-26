@@ -10423,8 +10423,10 @@ and release can extend beyond the deadline. Actual travel time remains
 unverified.
 
 Releasing an already completed press ends the card gesture. A separately
-requested STOP uses the current connection. Recalls and saves each send one
-frame.
+requested STOP uses the current connection. For 45 seconds after a recall,
+Stop sends Back up once, holds it for 200 ms, and sends the ordinary zero
+release. Starting a manual movement clears the recall window. Recalls and
+saves each send one frame.
 
 #### Notifications
 

@@ -459,7 +459,7 @@ def build(route: Route) -> Recipe | None:
         extra["fault:recovered"] = method("hold_control", "back_down", 300)
     if kind in {
         "axis", "ergo_wellness", "ergoguest", "ergosportive", "gardaflex",
-        "sherwood", "sleep_assist_pro", "soflier",
+        "sherwood", "sleep_assist_pro", "smartrest", "soflier",
     }:
         extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
     if kind == "ergoguest":

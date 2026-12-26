@@ -442,7 +442,7 @@ async def test_explicit_stop_releases_after_preempting_unsubmitted_hold(runtime)
         await motion
         await stop
 
-    assert written(client) == [RECALLS["preset_flat"], RELEASE]
+    assert written(client) == [RECALLS["preset_flat"], MOVES["back_up"], RELEASE]
 
 
 @pytest.mark.skipif(shutil.which("bun") is None, reason="Cross-runtime card test requires Bun")
@@ -597,7 +597,12 @@ async def test_bluez_checks_admission_after_native_busy(runtime, monkeypatch, en
         if stop is not None:
             await stop
 
-    assert writes == [start] + ([RELEASE] if end == "stop" or (end == "deadline" and action == "motion") else [])
+    expected = [start]
+    if end == "stop" and action == "preset":
+        expected.append(MOVES["back_up"])
+    if end == "stop" or (end == "deadline" and action == "motion"):
+        expected.append(RELEASE)
+    assert writes == expected
     client.write_gatt_char.assert_not_awaited()
 
 

@@ -505,8 +505,11 @@ class QualifiedPresetStopController(QualifiedKeesonController, RunningPosition):
             if key.endswith(("_up", "_down"))
         )
 
+    def _recalls_word(self, word: int) -> bool:
+        return any(word == preset for preset, _ in self.presets.values())
+
     async def _send_word(self, word: int) -> None:
-        if not any(word == preset for preset, _ in self.presets.values()):
+        if not self._recalls_word(word):
             await super()._send_word(word)
             return
         try:

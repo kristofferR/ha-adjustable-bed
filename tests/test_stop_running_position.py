@@ -211,6 +211,49 @@ async def test_a_refused_sleepease_preset_sends_no_release_after_the_interrupt()
         assert made.recorder.events == []
 
 
+@pytest.mark.parametrize(("scenario", "idle", "tap", "release", "timing"), [
+    ("smartrest", "e5fe160000000006", "e5fe160000000105", ["e5fe160000000006"], [200]),
+])
+async def test_stop_presses_latched_direction_once(
+    scenario: str, idle: str, tap: str, release: list[str], timing: list[int],
+) -> None:
+    async with bed(scenario, model=True) as made:
+        idle_frames = [bytes.fromhex(idle)] if idle else []
+        assert await made.sent(stop) == idle_frames
+        await made.sent(flat)
+        release_token = CONTROLLER_GESTURE_RELEASE.set(True)
+        try:
+            assert await made.sent(stop) == idle_frames
+        finally:
+            CONTROLLER_GESTURE_RELEASE.reset(release_token)
+        frames = [bytes.fromhex(frame) for frame in (tap, *release)]
+        assert await made.sent(stop) == frames
+        at = [event[0] for event in made.recorder.events]
+        delays = [round((when - at[0]) * 1000) for when in at[1:]]
+        assert all(expected <= delay <= expected + 10 for delay, expected in zip(delays, timing, strict=True))
+
+        await made.sent(head_up)
+        assert await made.sent(stop) == idle_frames
+        await made.sent(flat)
+        await asyncio.sleep(45)
+        assert await made.sent(stop) == idle_frames
+
+
+async def test_smartrest_single_tap_releases_when_a_write_is_refused() -> None:
+    tap = bytes.fromhex("e5fe160000000105")
+    release = bytes.fromhex("e5fe160000000006")
+    async with bed("smartrest") as made:
+        await made.sent(flat)
+        made.refused = {tap}
+        with pytest.raises(BleakError, match="refused"):
+            await made.sent(stop)
+        assert [frame for _, _, _, frame in made.recorder.events] == [release]
+
+        made.refused = Once({release})
+        assert await made.sent(stop) == [tap, release]
+        assert not made.refused
+
+
 # Beds whose app has an interrupt command: scenario, its options, STOP, the interrupt, and
 # whether it also goes out while no position can be running.
 INTERRUPTED = [
