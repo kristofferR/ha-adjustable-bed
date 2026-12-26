@@ -45,7 +45,6 @@ from .okin_dual_route import (
     uart_candidates,
     uart_roles,
 )
-
 from .running_position import RunningPosition
 
 WRITE_TIMEOUT = 5.0
