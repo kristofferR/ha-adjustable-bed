@@ -935,7 +935,7 @@ async def test_cancelled_disconnect_settles_retained_or_released_session(
             assert co.controller_state[MASSAGE_TIMER_MINUTES] == 1
             await asyncio.sleep(61)
             assert co.controller_state[MASSAGE_TIMER_MINUTES] == 0
-            assert ctrl._owner.deadline is not None
+            assert ctrl._owner.deadline is not None and ctrl._owner.unlinked_expiry is None
 
 
 @pytest.mark.parametrize("intervention", ["stop", "shutdown"])

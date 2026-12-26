@@ -584,7 +584,8 @@ class SilvermotionController(ProfileExecution[app.SilvermotionProfile], RunningP
                 loop = asyncio.get_running_loop()
 
                 def expired() -> None:
-                    if owner.deadline == deadline:
+                    owner.unlinked_expiry = None
+                    if owner.deadline == deadline and not self._coordinator.is_shutting_down:
                         self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(0))
 
                 owner.unlinked_expiry = loop.call_at(max(deadline, loop.time()), expired)
