@@ -692,6 +692,8 @@ def _dream_recipe(route: Route) -> Recipe | None:
         extra={
             **({"fault:link_loss": method("move_back_up")} if bed.drop_motion else {}),
             **({"alarm:enabled": _alarm_call(app)} if bed.time else {}),
+            **({"stop_after_flat": steps(method("preset_flat"), method("stop_all"))}
+               if app in ("duroflex_wave", "neomotion") else {}),
         },
         observe_after={"alarm:enabled": ("alarm",)} if bed.time and app not in _DREAM else {},
     )
@@ -825,7 +827,10 @@ def _avanti_recipe(route: Route) -> Recipe | None:
     bed = Avanti(link, route.variant)
     return Recipe(
         bed, renew=(1200, 800), stop_ms=1350, timed_lease=True,
-        extra={"alarm:enabled": _alarm_call("avanti_motion" if bed.massage else "avanti_plain")},
+        extra={
+            "alarm:enabled": _alarm_call("avanti_motion" if bed.massage else "avanti_plain"),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
+        },
         observe_after={"alarm:enabled": ("alarm",)},
     )
 
@@ -990,7 +995,10 @@ def _vitapur_recipe(route: Route) -> Recipe | None:
     )
     return Recipe(
         bed, renew=(1200, 800), stop_ms=1350, timed_lease=True,
-        extra={"alarm:enabled": _alarm_call("vitapur_risepro" if bed.massage else "vitapur_plain")},
+        extra={
+            "alarm:enabled": _alarm_call("vitapur_risepro" if bed.massage else "vitapur_plain"),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
+        },
         observe_after={"alarm:enabled": ("alarm",)},
     )
 
@@ -1130,7 +1138,10 @@ def _dream_motion_recipe(route: Route) -> Recipe | None:
     )
     return Recipe(
         bed, renew=(1200, 800), stop_ms=1350, timed_lease=True,
-        extra={"alarm:enabled": _alarm_call("dream_motion" if bed.massage else "dream_motion_plain")},
+        extra={
+            "alarm:enabled": _alarm_call("dream_motion" if bed.massage else "dream_motion_plain"),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
+        },
         observe_after={"alarm:enabled": ("alarm",)},
     )
 

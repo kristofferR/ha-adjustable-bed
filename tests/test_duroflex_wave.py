@@ -344,7 +344,11 @@ async def test_admitted_startup_and_fixed_control_schedule(key):
             (lambda: controller.preset_memory(2), [(0, WIRE["recall_2"]), (100, WIRE["release"])]),
             (lambda: controller.program_memory_confirmed(1), GESTURES["save"]),
             (lambda: controller.program_memory_confirmed(2), [(at, WIRE["save_2"]) for at in (0, 30, 60)]),
-            (controller.stop_all, [(0, WIRE["release"])]),
+            (controller.stop_all, [
+                (0, WIRE["back_up_selector_1"]),
+                (100, WIRE["back_up_selector_1"]),
+                (100, WIRE["release"]),
+            ]),
         )
         for action, expected in cases:
             client.writes.clear()

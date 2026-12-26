@@ -38,6 +38,7 @@ def select_receiver(client: BleakClient, address: str) -> Receiver:
 
 class VitapurController(OwnerLayoutController):
     app_profile = VITAPUR
+    tap_to_stop_recall = True
     address_error = "vitapur_address"
     gatt_error = "vitapur_gatt"
     layout_error = "vitapur_layout"

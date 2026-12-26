@@ -251,10 +251,20 @@ async def test_stop_presses_latched_direction_once(
 # Short position gestures that outlive their ordinary release.
 @pytest.mark.parametrize(("scenario", "tap", "release", "interval"), [
     ("amada:a", "050200000001aa", ("050200000000aa",), 0.1),
+    ("avanti_motion", "f1f1010101037e", ("f1f14e004e7e",), 0.1),
     ("berun:v6", "e6fe16010000000004", ("e6fe16000000000005",), 0.2),
     ("berun:v7", "a55ade00002001", ("a55adf00002000",), 0.2),
     ("berun:v8", "05020000000100", ("05020000000000",), 0.2),
     ("berun:v9", "05020000000100", ("05020000000000",), 0.2),
+    ("dream_motion", "f1f1010101037e", ("f1f14e004e7e",), 0.1),
+    ("duroflex_wave", "f1f1010101037e", ("f1f14e004e7e",), 0.1),
+    (
+        "neomotion:g2", "f1f1010101037e",
+        ("f1f14e020000507e", "f1f14e020000507e"), 0.1,
+    ),
+    (
+        "vitapur_risepro", "f1f1010101037e", ("f1f14e004e7e", "f1f14e020000507e"), 0.1,
+    ),
     (
         "comfort_enhancement3:apex_1", "040200000001",
         ("040200000000", "040200000000"), 0.1,

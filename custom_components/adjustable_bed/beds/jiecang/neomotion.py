@@ -676,6 +676,7 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
 
 class NeomotionController(MotionController):
     app_profile = NEOMOTION
+    tap_to_stop_recall = True
 
     async def preset_yoga(self) -> None:
         await self.hold_control("yoga", self.profile.recall.repeat_ms)
