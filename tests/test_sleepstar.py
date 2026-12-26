@@ -365,6 +365,11 @@ async def test_repeated_command_holds_sender_lock_against_background_query(
     ]
 
 
+def _reported(inner: bytes) -> bytearray:
+    """The envelope of the box's own reports."""
+    return bytearray(bytes((0x2A, 0, 0, 9, 2, len(inner))) + inner)
+
+
 async def test_direct_and_wrapped_motor_notifications_are_parsed(
     sleepstar_controller: tuple[SleepStarController, MagicMock, MagicMock],
 ) -> None:
@@ -372,10 +377,12 @@ async def test_direct_and_wrapped_motor_notifications_are_parsed(
     controller, coordinator, _client = sleepstar_controller
     callback = MagicMock()
     controller._notify_callback = callback
-    inner = bytes.fromhex("A5000D000A141E28323C46")
+    inner = bytes.fromhex("A50D00000A141E28323C46") + bytes(7)
 
     controller._on_notification(1, bytearray(inner))
-    controller._on_notification(1, bytearray(wrap_control_box(inner)))
+    wrapped = _reported(inner)
+    wrapped[5] = 7  # The app never reads the length byte.
+    controller._on_notification(1, wrapped)
 
     expected = {
         "head": 10.0,
@@ -420,12 +427,12 @@ async def test_config_bitmap_requests_only_missing_pages(
     await controller.stop_keepalive()
 
 
-def test_short_transparent_wrapper_is_rejected(
+def test_a_short_position_report_is_ignored(
     sleepstar_controller: tuple[SleepStarController, MagicMock, MagicMock],
 ) -> None:
-    """The declared transparent payload length must be present before parsing."""
+    """Every position byte must be there."""
     controller, coordinator, _client = sleepstar_controller
-    truncated = bytes.fromhex("AA000009020BA5000D000A")
+    truncated = bytes.fromhex("2A000009020BA50D00000A")
     controller._on_notification(1, bytearray(truncated))
     coordinator.handle_controller_state_updates.assert_not_called()
 
@@ -749,7 +756,7 @@ def _alarm_report(sleep_on: int, wake_up_on: int) -> bytearray:
     wake-up alarm at 07:30 (flat, sonic massage 3, 30 minutes)."""
     sleep = bytes((0xFF, 4, 1, 99, 99, 0, 1, 22, 15))
     wake_up = bytes((0xFF, 0, 99, 3, 99, 0, 3, 7, 30))
-    return bytearray(bytes((0xA5, 0x16, 0x0C)) + sleep + bytes((0, sleep_on)) + wake_up + bytes((0, wake_up_on)))
+    return _reported(bytes((0xA5, 0x0C, 0x16)) + sleep + bytes((0, sleep_on)) + wake_up + bytes((0, wake_up_on)))
 
 
 @pytest.fixture

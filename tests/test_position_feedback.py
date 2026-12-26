@@ -341,6 +341,29 @@ async def test_direct_targets_do_not_replace_feedback_or_suppress_retries(coordi
     callback.assert_called_once()
 
 
+@pytest.mark.parametrize(("reported", "target"), [(38, 40), (101, 100)])
+async def test_a_small_correction_reaches_a_bed_that_takes_the_number(
+    coordinator, reported, target
+):
+    """The band in which a held motor may stop is no reason to drop a slider's 38 to 40."""
+    controller = coordinator.controller
+    controller.supports_direct_position_control = True
+    controller.set_motor_position = AsyncMock()
+
+    def native(_motor: str, angle: float) -> int:
+        if angle > 100:
+            raise ValueError("outside the range")
+        return int(angle)
+
+    controller.angle_to_native_position.side_effect = native
+    controller.read_positions = AsyncMock(
+        side_effect=lambda _count: coordinator._handle_position_update("back", reported)
+    )
+    move = AsyncMock()
+    await coordinator.async_seek_position("back", target, move, move, move)
+    controller.set_motor_position.assert_awaited_once_with("back", target)
+
+
 async def test_direct_target_can_be_skipped_only_after_fresh_report(coordinator):
     controller = coordinator.controller
     controller.supports_direct_position_control = True
