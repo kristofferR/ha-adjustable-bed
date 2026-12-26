@@ -18,7 +18,7 @@ import asyncio
 import logging
 import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple
 
 from homeassistant.const import EntityCategory
@@ -45,6 +45,7 @@ from ...controller_state import StateKey, StateUpdate
 from ...detection import is_mac_like_name
 from ...errors import invalid
 from ...profiles import doctor_sleep, fafacasa, rmbed
+from ...profiles import richmat_mh_tabs as tabs
 from ...profiles.posh_lavish import APP as POSH_LAVISH
 from ...profiles.richmat import RICHMAT_MH, RichmatProfile
 from ...profiles.richmat_stop import StopKeys, stop_keys
@@ -261,7 +262,37 @@ class Model:
 
 
 def load_model(app: str, model_id: str) -> Model | None:
-    """Return a catalog model, or None when the app has no such live model."""
+    """Return an app model with the motor tabs its app shows, or None if it has no such model."""
+    model = _load_catalog_model(app, model_id)
+    return model if model is None else replace(model, controls=_as_tabs(model))
+
+
+def _as_tabs(model: Model) -> tuple[Control, ...]:
+    """Give Pillow and Lumbar the name and keys of the tab an owner sees.
+
+    Each section keeps its group, and so its entity.
+    """
+    base = model.model_id.removesuffix("_mattress")
+    two_lumbars = base in tabs.TWO_LUMBARS.get(model.app, ())
+    if not two_lumbars and base not in tabs.EXCHANGED.get(model.app, ()):
+        return model.controls
+
+    def is_section(c: Control) -> bool:
+        return c.route == "L" and c.area == "motor" and c.group in ("PILLOW", "LUMBAR")
+
+    single = len({c.group for c in model.controls if is_section(c)}) == 1
+
+    def as_tab(c: Control) -> Control:
+        if two_lumbars:
+            return c._replace(label="Lumbar2") if c.group == "PILLOW" else c
+        pillow = base in tabs.PILLOW_ONLY if single else c.group == "PILLOW"
+        keys = tabs.PILLOW if pillow else tabs.LUMBAR
+        return c._replace(label="Pillow" if pillow else "Lumbar", code=keys[c.kind == "down"])
+
+    return tuple(as_tab(c) if is_section(c) else c for c in model.controls)
+
+
+def _load_catalog_model(app: str, model_id: str) -> Model | None:
     if app == THOMAS_APP:
         from .thomas import load_model as load_thomas_model
 
@@ -414,7 +445,7 @@ _AXES: Final = {
     "PILLOW_LUMBAR_BOTH_TILT": ("tilt", "tilt"),
 }
 # Shown labels that rename an axis (e.g. a pillow tab titled "Lumbar").
-_AXIS_LABELS: Final = {
+AXIS_LABELS: Final = {
     "back": "back",
     "head": "head",
     "foot": "feet",
@@ -724,7 +755,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
         axes = []
         for group, roles in pairs.items():
             key, translation = _AXES[group]
-            translation = _AXIS_LABELS.get(roles["up"].label.lower(), translation)
+            translation = AXIS_LABELS.get(roles["up"].label.lower(), translation)
             axes.append(Axis(key, translation, roles["up"], roles["down"]))
         return tuple(axes)
 
