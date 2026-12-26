@@ -1889,7 +1889,7 @@ The bed only moves to a position while you hold the button, as in the app: "Pres
 hold the button until the motors have returned." A tap in Home Assistant moves it for
 about a second. Hold the button on the dashboard card, or use `hold_control` with
 `flat`, `memory_1` to `memory_3`, `finder_1` to `finder_15` or `undo` and a
-`duration_ms` that is long enough.
+`duration` in seconds that is long enough.
 
 Receivers that report a lamp or heater expose its power, levels 1 to 6, its
 timer, and its stock Memory setting. The Memory button toggles that setting.
