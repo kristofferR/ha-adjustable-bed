@@ -81,10 +81,10 @@ def test_clock_alarm_and_endpoints(instant: int, sid: str) -> None:
         )[instant]
         assert writes["sync_clock"] == [(0, manual), (7, manual)]
         query, disable = "e180039b", "ed80030000000000000000000000008f"
-        one_shot = ("ed80034011020f00000000000000002d", "ed80032011020f00000000000000004d")[instant]
-        recurring, mode = "ed80038611072a0000000000000000c7", "11"
+        one_shot = ("ed8003020f401100000000000000002d", "ed8003020f201100000000000000004d")[instant]
+        recurring, mode = "ed8003072a86110000000000000000c7", "11"
         if sid == _OKIN_FOUR:
-            one_shot = ("ed80034013020f00000000000000002b", "ed80032013020f00000000000000004b")[
+            one_shot = ("ed8003020f401300000000000000002b", "ed8003020f201300000000000000004b")[
                 instant
             ]
     else:
@@ -379,7 +379,7 @@ def test_recheck_m2_is_exclusive_to_the_two_slot_layout() -> None:
         assert recipe is not None
         bed, notify = recipe.bed, Mock()
         bed.respond("subscribe", _NUS_RX, b"", 0, notify)
-        frame = bytes.fromhex("ed80030113173b000000000000000029")
+        frame = bytes.fromhex("ed8003173b0113000000000000000029")
         if layout == "six":
             with pytest.raises(ValueError, match="wake action"):
                 bed.respond("write", _NUS_TX, frame, 1, notify)
