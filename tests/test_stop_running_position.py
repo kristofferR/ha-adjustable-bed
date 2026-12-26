@@ -248,6 +248,27 @@ async def test_stop_presses_latched_direction_once(
         assert await made.sent(stop) == idle_frames
 
 
+# Short position gestures that outlive their ordinary release.
+@pytest.mark.parametrize(("scenario", "tap", "release", "interval"), [
+    ("berun:v6", "e6fe16010000000004", ("e6fe16000000000005",), 0.2),
+    ("berun:v7", "a55ade00002001", ("a55adf00002000",), 0.2),
+    ("berun:v8", "05020000000100", ("05020000000000",), 0.2),
+    ("berun:v9", "05020000000100", ("05020000000000",), 0.2),
+])
+async def test_short_position_recall_stops_with_the_app_direction(
+    scenario: str, tap: str, release: tuple[str, ...], interval: float,
+) -> None:
+    async with bed(scenario, model=True) as made:
+        ordinary = [bytes.fromhex(frame) for frame in release]
+        assert await made.sent(stop) == ordinary
+        await made.sent(flat)
+        assert await made.sent(stop) == [bytes.fromhex(tap)] * 2 + ordinary
+        started, refreshed, *_ = made.recorder.events
+        assert refreshed[0] - started[0] == pytest.approx(interval)
+        await made.sent(head_up)
+        assert await made.sent(stop) == ordinary
+
+
 async def test_smartrest_single_tap_releases_when_a_write_is_refused() -> None:
     tap = bytes.fromhex("e5fe160000000105")
     release = bytes.fromhex("e5fe160000000006")

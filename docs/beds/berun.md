@@ -207,6 +207,12 @@ cleanup for interrupted holds.
 Physical motion, ATT acceptance and memory behavior have not been tested on a
 receiver.
 
+### Stop after a position
+
+After a recent position recall, a pressed Stop sends two Head up frames
+200 ms apart and then the selected version's zero release. Ending a held
+gesture sends the ordinary release.
+
 ### Analysis provenance
 
 Based on BERUN 1.1.1 (7), `com.okin.bedding.berun`.

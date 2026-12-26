@@ -53,6 +53,13 @@ class BerunController(AppController):
     def __init__(self, coordinator: AdjustableBedCoordinator, profile: app.BerunProfile) -> None:
         super().__init__(coordinator, profile)
         self.berun = profile
+        self.position_frames = frozenset(
+            profile.frame(action.mask) for action in profile.actions if self._is_position(action)
+        )
+        self.motor_frames = frozenset(
+            profile.frame(action.mask)
+            for action in profile.actions if action.key in ("head_up", "head_down", "foot_up", "foot_down")
+        )
         self._link: Link | None = None
         self._notifying = False
         self._replies = state.Replies()
@@ -103,6 +110,12 @@ class BerunController(AppController):
             raise ValueError("BERUN requires both its known write and notification GATT roles")
         self._link = Link(client, write, notify, "write" in write.properties)
 
+    def _starts_position(self, frame: bytes) -> bool:
+        return frame in self.position_frames
+
+    def _supersedes_position(self, frame: bytes) -> bool:
+        return frame in self.motor_frames
+
     async def _write(
         self, link: Link, frame: bytes, cancel: asyncio.Event, deadline: float | None = None
     ) -> None:
@@ -121,7 +134,9 @@ class BerunController(AppController):
                 self._record_command_trace(
                     link.write.uuid, frame, response=link.response, characteristic=link.write
                 )
+                self._frame_submitted(frame)
                 await link.client.write_gatt_char(link.write, frame, response=link.response)
+                self._frame_written(frame)
                 note_frame_written(cancel)
 
             await settled(deliver())
@@ -169,6 +184,16 @@ class BerunController(AppController):
         await self._release_link(self._live())
 
     async def stop_all(self) -> None:
+        if self._position_may_run:
+            link = self._live()
+            tap = self._frame(self._action("head_up").mask)
+            await self._press_then_stop(
+                lambda: self._write(link, tap, asyncio.Event()),
+                lambda: self._release_link(link),
+                repeat=True,
+                interval_s=self.berun.refresh_ms / 1000,
+            )
+            return
         context = current_command_context()
         if context is not None:
             if context.cleanup_stop_sent:
@@ -185,10 +210,12 @@ class BerunController(AppController):
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
         link = self._live()
-        frame = self._frame(self._action(control).mask)
+        action = self._action(control)
+        frame = self._frame(action.mask)
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + self.leased_hold_ms(duration_ms) / 1000
+        started = loop.time()
+        deadline = started + self.leased_hold_ms(duration_ms) / 1000
         try:
             while not cancel.is_set() and loop.time() < deadline - 1e-9:
                 start = loop.time()
@@ -198,6 +225,8 @@ class BerunController(AppController):
                 if await self._pause(min(next_tick, deadline) - loop.time(), cancel):
                     break
         finally:
+            if action.key != "flat" and self._is_position(action) and loop.time() - started >= 5.5:
+                self._position_saved(cancel)
             await self._release_link(link)
 
     async def _run_action(self, key: str) -> None:
