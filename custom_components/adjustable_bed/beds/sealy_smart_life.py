@@ -31,6 +31,7 @@ from .entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -96,7 +97,7 @@ def select_link(
     )
 
 
-class SealySmartLifeController(BedController):
+class SealySmartLifeController(RunningPosition):
     """Keep notification admission and remote releases on their original link."""
 
     def __init__(
@@ -258,6 +259,11 @@ class SealySmartLifeController(BedController):
         if size > link.writer.max_write_without_response_size:
             raise BedNotConnectedError("sealy_smart_life_mtu")
 
+    @staticmethod
+    async def _wait_for_spacing(link: _Link) -> None:
+        if (delay := link.next_write - asyncio.get_running_loop().time()) > 0:
+            await asyncio.sleep(delay)
+
     async def _write(
         self,
         link: _Link,
@@ -266,10 +272,10 @@ class SealySmartLifeController(BedController):
         *,
         track_command_write: bool,
         on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
     ) -> None:
         loop = asyncio.get_running_loop()
-        if (delay := link.next_write - loop.time()) > 0:
-            await asyncio.sleep(delay)
+        await self._wait_for_spacing(link)
         self._require_current(link)
 
         def before_write() -> None:
@@ -287,6 +293,7 @@ class SealySmartLifeController(BedController):
             track_command_write=track_command_write,
             before_write=before_write,
             on_submit=on_submit,
+            on_write=on_write,
             settle_write=True,
             write_timeout=_WRITE_TIMEOUT_S,
         )
@@ -330,10 +337,16 @@ class SealySmartLifeController(BedController):
         loop = asyncio.get_running_loop()
         first_write: float | None = None
         last_write = 0.0
+        position = command in app.RECALL.values() or command in (
+            app.TAPS["flat"], app.TAPS["pressure_relief"], app.TAPS["sleep"], app.TAPS["pre_relax"],
+        )
+        motor = command in app.MOVEMENT.values()
 
         def started() -> None:
             nonlocal first_write, last_write
             last_write = loop.time()
+            if position:
+                self._position_started()
             if first_write is None:
                 first_write = last_write
                 if on_press is not None:
@@ -352,7 +365,10 @@ class SealySmartLifeController(BedController):
                 if cancel.is_set():
                     note_frame_skipped()
                     return
-                await self._write(link, frame, cancel, track_command_write=True, on_submit=started)
+                await self._write(
+                    link, frame, cancel, track_command_write=True, on_submit=started,
+                    on_write=self._position_ended if motor else None,
+                )
                 if not held or first_write is None:
                     return
                 end = first_write + duration_ms / 1000
@@ -392,11 +408,15 @@ class SealySmartLifeController(BedController):
     move_legs_down = move_feet_down
 
     async def stop_all(self) -> None:
-        await self._write(
-            self._ready_link(),
-            wire.literal(wire.STOP, self._receiver),
-            asyncio.Event(),
-            track_command_write=False,
+        link = self._ready_link()
+        direction = wire.key(app.MOVEMENT["back_up"], self._receiver, int(time.time()))
+        stop = wire.literal(wire.STOP, self._receiver)
+        await self._press_then_stop(
+            lambda: self._write(link, direction, asyncio.Event(), track_command_write=True),
+            lambda: self._write(link, stop, asyncio.Event(), track_command_write=False),
+            repeat=True,
+            interval_s=app.REFRESH_MS / 1000,
+            prepare=lambda: self._wait_for_spacing(link),
         )
 
     move_head_stop = move_back_stop = move_feet_stop = move_legs_stop = stop_all
@@ -438,7 +458,8 @@ class SealySmartLifeController(BedController):
         await self._save_preset("memory")
 
     async def _save_preset(self, preset: str) -> None:
-        await self._gesture(app.RECALL[preset], held=True, duration_ms=app.PRESET_SAVE_MS)
+        with self._no_recall():
+            await self._gesture(app.RECALL[preset], held=True, duration_ms=app.PRESET_SAVE_MS)
 
     @property
     def supports_preset_tv(self) -> bool:
@@ -499,6 +520,7 @@ class SealySmartLifeController(BedController):
             wire.demo(height, self._receiver, int(time.time())),
             self._coordinator.cancel_command,
             track_command_write=True,
+            on_submit=self._position_started,
         )
 
     @property

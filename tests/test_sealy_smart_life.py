@@ -159,6 +159,8 @@ def client_for(
 
 def make_controller(client):
     coord = SimpleNamespace(
+        position_started_at=None,
+        position_sides={},
         client=client,
         address=ADDRESS,
         cancel_command=asyncio.Event(),

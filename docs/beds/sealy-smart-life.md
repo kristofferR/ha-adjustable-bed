@@ -125,7 +125,9 @@ levels and the mode value are available in protocol diagnostics.
 Movement refreshes reuse the original key record until release. Movement, memory
 recall, TV and reading finish with the held STOP. Other remote taps finish with
 the zero key. Demo buttons each send one record. Releases stay on the
-connection that submitted the press.
+connection that submitted the press. For 45 seconds after a preset, memory
+recall or demo, a pressed Stop sends two Back up writes 400 ms apart, then
+the held STOP.
 
 ## Notes
 
@@ -136,10 +138,9 @@ corresponding key for 6.4 seconds, then sends STOP. Automations can use
 `adjustable_bed.save_preset` for memory 1, with `confirmed: true`.
 
 An anti-snore demo starts an autonomous lift that may continue when Home
-Assistant releases the Bluetooth connection. The STOP command ends manual
-holds. Its effect on an active demo is unverified, and Home Assistant has no
-known demo cancellation command. Enable a demo button only if you intend to
-use it. The card asks for confirmation and automations must call
+Assistant releases the Bluetooth connection. The interrupt's effect on an
+active demo awaits hardware confirmation. The card asks for confirmation
+and automations must call
 `adjustable_bed.press_confirmed` with `confirmed: true`.
 
 ### Analysis provenance
