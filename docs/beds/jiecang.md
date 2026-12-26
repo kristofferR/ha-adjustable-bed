@@ -2156,8 +2156,9 @@ A tap sends one movement command. A held arrow repeats until release, sends
 a final movement on normal touch-up, then sends the short release. Flat
 also repeats on hold and ends with Flat. Other preset and memory recalls
 send once. Within 45 seconds of recall, a pressed Stop sends two Back up
-writes 100 ms apart and then the short release. Light power sends the current color, brightness and timeout with
-the new power state followed by the second power command. Color sends
+writes 100 ms apart and then the short release. On a split layout it uses the
+app's combined Back up key. Light power sends the current color, brightness
+and timeout with the new power state followed by the second power command. Color sends
 immediately. Brightness and timer changes each send once after the delay
 shown below.
 
@@ -2353,7 +2354,9 @@ A tap sends one movement frame. Holding repeats it, adds one last frame when you
 let go, and ends with both releases. Holding Flat repeats it without any release.
 The app has no stop button. Within 45 seconds of recall, a pressed Stop
 sends two Back up writes 100 ms apart and then the ordinary short and long
-releases.
+releases. On a split layout it uses the app's combined Back up key. Sleep and
+Wake up count as recalls on standard layouts. Their frames are the right-foot
+directions on the bilateral layout.
 A light change sends the color frame, the toggle after 150 ms and both releases
 80 ms later. On the four-motor new type a massage level is followed by the long
 release after 800 ms. A massage mode change is followed by it after 1000 ms on

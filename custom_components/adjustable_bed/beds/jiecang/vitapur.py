@@ -63,7 +63,9 @@ class VitapurController(OwnerLayoutController):
         return self._layout_verified
 
     async def _position(self, frame: bytes) -> None:
-        await self._tap(frame, self.profile.recall)
+        # On bilateral layouts these keys are right-foot directions.
+        on_submit = None if is_bilateral(self._configured_layout) else self._position_started
+        await self._tap_with_submit(frame, self.profile.recall, on_submit=on_submit)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

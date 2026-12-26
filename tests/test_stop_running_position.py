@@ -253,6 +253,7 @@ async def test_stop_presses_latched_direction_once(
 @pytest.mark.parametrize(("scenario", "tap", "release", "interval"), [
     ("amada:a", "050200000001aa", ("050200000000aa",), 0.1),
     ("avanti_motion", "f1f1010101037e", ("f1f14e004e7e",), 0.1),
+    ("avanti_motion:livposition_split", "f1f123020000257e", ("f1f14e004e7e",), 0.1),
     ("berun:v6", "e6fe16010000000004", ("e6fe16000000000005",), 0.2),
     ("berun:v7", "a55ade00002001", ("a55adf00002000",), 0.2),
     ("berun:v8", "05020000000100", ("05020000000000",), 0.2),
@@ -335,6 +336,21 @@ async def test_short_position_recall_stops_with_the_app_direction(
         assert refreshed[0] - started[0] == pytest.approx(interval)
         await made.sent(head_up)
         assert await made.sent(stop) == ordinary
+
+
+@pytest.mark.parametrize("key", ["vitapur_sleep", "vitapur_wake_up"])
+@pytest.mark.parametrize("bilateral", [False, True])
+async def test_vitapur_sleep_and_wake_stop_only_as_presets(key: str, bilateral: bool) -> None:
+    scenario = "vitapur_risepro:standard_4_bilateral" if bilateral else "vitapur_risepro"
+    async with bed(scenario, model=True) as made:
+        ordinary = await made.sent(stop)
+        # On the bilateral path the same button bytes supersede an earlier recall.
+        if bilateral:
+            await made.sent(flat)
+        spec = next(spec for spec in made.controller.controller_button_specs if spec.key == key)
+        await made.sent(spec.press_fn)
+        expected = ordinary if bilateral else [bytes.fromhex("f1f1010101037e")] * 2 + ordinary
+        assert await made.sent(stop) == expected
 
 
 @pytest.mark.parametrize("scenario", ["dauphin", "banville"])

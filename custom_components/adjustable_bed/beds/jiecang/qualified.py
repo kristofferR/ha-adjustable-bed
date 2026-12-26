@@ -543,7 +543,9 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
 
         if self.tap_to_stop_recall and self._position_may_run:
             session = self._live()
-            direction = motion_command(self.profile, self._configured_layout, "back", True)
+            axes = self.profile.layouts[self._configured_layout]
+            axis = "both_backs" if "both_backs" in axes else "back"
+            direction = motion_command(self.profile, self._configured_layout, axis, True)
             await self._press_then_stop(
                 lambda: self._write(session, direction, asyncio.Event()),
                 lambda: release(session),
@@ -635,6 +637,11 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
             )
 
     async def _tap(self, command: bytes, tap: Tap) -> None:
+        await self._tap_with_submit(command, tap)
+
+    async def _tap_with_submit(
+        self, command: bytes, tap: Tap, *, on_submit: Callable[[], None] | None = None,
+    ) -> None:
         session = self._live()
         cancel = self._coordinator.cancel_command
         submitted_at: float | None = None
@@ -642,6 +649,8 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
         def mark_submitted(at: float) -> None:
             nonlocal submitted_at
             submitted_at = at
+            if on_submit is not None:
+                on_submit()
 
         try:
             await self._repeat(
