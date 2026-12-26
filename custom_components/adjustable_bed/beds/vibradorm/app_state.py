@@ -131,6 +131,8 @@ class VibradormAppMassageIntent:
 class VibradormAppSessionIntent:
     """Explicit floor and timer holders shared across same-process reconnects."""
 
+    # The apps alternate this bit with every key, and go on with it on the next connection.
+    toggle: int = 0
     floor: VibradormAppFloorIntent = field(default_factory=VibradormAppFloorIntent)
     timer: VibradormAppTimerIntent = field(default_factory=VibradormAppTimerIntent)
     massage: VibradormAppMassageIntent = field(default_factory=VibradormAppMassageIntent)

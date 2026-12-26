@@ -173,10 +173,10 @@ async def test_release_keeps_success_callback_spacing_with_a_fresh_cancel_event(
 async def test_memory_save_keeps_source_fifth_toggle_assignment(v):
     c = make_froli()
     c.profile = replace(c.profile, packet_gap_s=0)
-    c._toggle = v["inputs"]["initial_toggle"]
+    c._session.toggle = v["inputs"]["initial_toggle"]
     await c.program_memory(v["inputs"]["slot"])
     assert frames(c) == v["expected_frames"]
-    assert c._toggle == v["final_toggle"]
+    assert c._session.toggle == v["final_toggle"]
 
 
 @pytest.mark.parametrize("remote,expected", [("01", "c8000a"), ("02", "0011060a"), ("03", "1011060a")])
@@ -186,7 +186,7 @@ async def test_floor_uses_froli_level_arithmetic_and_pending_shared_timer(remote
     assert not frames(c)
     await c.set_light_level(c.light_level_max)
     assert frames(c) == [expected]
-    assert c._toggle == 0  # CBI consumes an extra execution toggle.
+    assert c._session.toggle == 0  # CBI consumes an extra execution toggle.
 
 
 async def test_basic_mood_toggle_color_effect_speed_and_massage_are_independent():
@@ -293,7 +293,7 @@ async def test_independent_froli_palette_literals_and_raw_rgb_have_distinct_inte
     for remote in ("02", "03"):
         for toggle in (0, codec.TOGGLE):
             c = make_froli(remote)
-            c._toggle = toggle
+            c._session.toggle = toggle
             await c.set_mood_palette(vector["option"])
             word = (0x77 if remote == "02" else 0x1077) | toggle
             assert frames(c) == [f"{word:04x}0100{vector['packet_rgb']}"]

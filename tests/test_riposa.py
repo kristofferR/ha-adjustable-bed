@@ -99,7 +99,7 @@ class Bed:
 async def drive(hass, *steps, remote="2", toggle=0, reply=None, level=0) -> Bed:
     """Run controller calls, each starting no earlier than its given millisecond."""
     controller = await make_riposa(hass, remote)
-    controller._toggle = toggle
+    controller._session.toggle = toggle
     controller._floor_level = level
     clock = FakeClock()
     bed = Bed(controller, clock, reply)
