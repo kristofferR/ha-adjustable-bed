@@ -8,7 +8,7 @@ synthetic. No motor position or light report is defined.
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press, steps
+from scripts.wire_calls import Description, method, press, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -169,6 +169,8 @@ def build(route: Route) -> Recipe | None:
         extra["alarm:once"] = _alarm(1, enabled=True, wake_action="memory_2", hour=23, minute=59)
     extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
     extra["stop:running_memory"] = steps(method("preset_memory", 1), method("stop_all"))
+    if route.sid == "simmons_blue":
+        extra["stop_during_save"] = stop(method("program_memory", 1), scheduled=True, after_s=1)
     if layout == "motion4":
         extra.update(
             {

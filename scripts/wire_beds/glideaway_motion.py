@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press, steps
+from scripts.wire_calls import Description, method, press, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -217,6 +217,8 @@ def build(route: Route) -> Recipe | None:
     extra["alarm:disable"] = _alarm(0, 0, "none", enabled=False)
     extra["alarm:read_disabled"] = query
     extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if route.sid == "glideaway_motion":
+        extra["stop_during_save"] = stop(method("program_memory", 1), scheduled=True, after_s=1)
     return Recipe(
         Glideaway(
             route.variant, initial_alarm=route.receiver_options.get("initial_alarm", "memory_1")

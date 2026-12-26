@@ -127,10 +127,10 @@ class RunningPosition(BedController):
         finally:
             self._position_untouched = False
 
-    def _position_saved(self, cancel: asyncio.Event) -> None:
+    def _position_saved(self, cancel: asyncio.Event, side: int = BOTH_SIDES) -> None:
         """A recall key held until the bed saves with it moves nothing. Cut short, it recalls."""
         if not cancel.is_set():
-            self._position_ended()
+            self._position_ended(side)
 
     @property
     def _position_may_run(self) -> bool:

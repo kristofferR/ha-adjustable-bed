@@ -922,6 +922,8 @@ async def test_malouf_okin_stops_presets_and_ignores_memory_save(
     async with bed(scenario, model=True) as made:
         await made.sent(lambda c: c.program_memory(1))
         assert await made.sent(stop) == [ordinary]
+        await interrupt_save(made, save)
+        assert await made.sent(stop) == [tap, tap, ordinary]
         await made.sent(flat)
         assert await made.sent(stop) == [tap, tap, ordinary]
         first, second, *_ = made.recorder.events
@@ -1456,6 +1458,56 @@ async def save(controller: Any) -> None:
     await controller.program_memory(1)
 
 
+async def interrupt_save(made: Bed, save_step: Step) -> None:
+    cancel = made.controller._coordinator.cancel_command
+    asyncio.get_running_loop().call_later(1, cancel.set)
+    try:
+        with contextlib.suppress(asyncio.CancelledError):
+            await made.sent(save_step)
+    finally:
+        cancel.clear()
+
+
+@pytest.mark.parametrize(
+    ("scenario", "hold_key", "hold_ms"),
+    [
+        ("amada:a", None, 0),
+        ("glideaway_motion", None, 0),
+        ("hugel", None, 0),
+        ("keeson:purple", None, 0),
+        ("meisemobell", None, 0),
+        ("meisemobell", "memory_1", 5000),
+        ("minamoto", None, 0),
+        ("sealy_smart_life", None, 0),
+        ("shuda", None, 0),
+        ("simmons:ffe", None, 0),
+        ("simmons:ffe", "memory", 5500),
+        ("simmons_blue", None, 0),
+        ("symphony_sleep:400E:box2", None, 0),
+        ("yamada:p2", None, 0),
+    ],
+)
+async def test_held_memory_key_recalls_only_if_the_save_is_cut_short(
+    scenario: str, hold_key: str | None, hold_ms: int,
+) -> None:
+    async def save_step(controller: Any) -> None:
+        if hold_key is not None:
+            await controller.hold_control(hold_key, hold_ms)
+        elif scenario in ("hugel", "sealy_smart_life"):
+            await controller.program_memory_confirmed(1)
+        else:
+            await controller.program_memory(1)
+
+    async with bed(scenario, model=True) as made:
+        idle = await made.sent(stop)
+        await made.sent(save_step)
+        assert await made.sent(stop) == idle
+        await interrupt_save(made, save_step)
+        first, second, *released = await made.sent(stop)
+        assert first == second and first not in idle
+        assert released == idle
+
+
 # Beds whose save holds a recall key.
 SAVES = (
     "superior_sleep:ss350:nordic",
@@ -1473,11 +1525,7 @@ async def test_a_save_that_holds_the_recall_key_recalls_only_when_cut_short(scen
         idle = await made.sent(stop)
         await made.sent(save)
         assert await made.sent(stop) == idle
-        cancel = made.controller._coordinator.cancel_command
-        asyncio.get_running_loop().call_later(1, cancel.set)
-        with contextlib.suppress(asyncio.CancelledError):
-            await made.sent(save)
-        cancel.clear()
+        await interrupt_save(made, save)
         tap, *released = await made.sent(stop)
         assert tap not in idle
         assert released == idle

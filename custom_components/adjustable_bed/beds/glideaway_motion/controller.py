@@ -227,6 +227,10 @@ class GlideawayMotionController(ProfileExecution[keeson_profiles.KeesonProfile],
                 delay = (min(next_refresh, deadline) - monotonic_ns()) / 1_000_000_000
                 if delay > 0:
                     await _wait_for_cancel(event, delay)
+            if duration >= MEMORY_HOLD_SECONDS and mask in (
+                PRESETS["memory_1"], PRESETS["memory_2"]
+            ):
+                self._position_saved(event)
         finally:
             await self._send_stop()
 
@@ -335,8 +339,7 @@ class GlideawayMotionController(ProfileExecution[keeson_profiles.KeesonProfile],
     async def program_memory(self, memory_num: int) -> None:
         if memory_num not in (1, 2):
             raise ValueError("Glideaway Motion has Memory A (1) and B (2) only")
-        with self._no_recall():
-            await self._hold(PRESETS[f"memory_{memory_num}"], MEMORY_HOLD_SECONDS)
+        await self._hold(PRESETS[f"memory_{memory_num}"], MEMORY_HOLD_SECONDS)
 
     @property
     def supports_lights(self) -> bool:

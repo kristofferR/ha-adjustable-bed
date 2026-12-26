@@ -566,6 +566,13 @@ class MinamotoController(RunningPosition):
                     except TimeoutError:
                         # A lease may have been renewed while we were waiting.
                         continue
+            if (
+                control in ("memory_1", "memory_2")
+                and next_refresh is not None
+                and loop.time() >= deadline
+                and duration_ms >= app.MEMORY_SAVE_MS
+            ):
+                self._position_saved(cancel)
 
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
         raise invalid("minamoto_timed_movement")
@@ -630,8 +637,7 @@ class MinamotoController(RunningPosition):
 
     async def program_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
-        with self._no_recall():
-            await self._hold(f"memory_{memory_num}", app.MEMORY_SAVE_MS)
+        await self._hold(f"memory_{memory_num}", app.MEMORY_SAVE_MS)
 
     async def sync_clock(self) -> None:
         await self._send(self._require_link(), app.clock_frame(self._route, dt_util.now()))

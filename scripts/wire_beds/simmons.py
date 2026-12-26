@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Literal
 
 from scripts.wire_beds import Notify, Recipe, Route
-from scripts.wire_calls import Description, method, steps
+from scripts.wire_calls import Description, method, steps, stop
 
 _UART = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 _TX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
@@ -366,6 +366,8 @@ def build(route: Route) -> Recipe | None:
             extra["alarm:clear_custom_two"] = _alarm(2, "off")
     extra["alarm:anti_snore"] = _alarm(2, "anti_snore", 6, 15, weekdays=(2,))
     extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if route.sid == "simmons:ffe":
+        extra["stop_during_save"] = stop(method("hold_control", "memory", 5500), scheduled=True, after_s=1)
     extra["session:unsubscribe"] = method("stop_notify")
     return Recipe(
         _Receiver(okin, inclined, writer, reader, notify_target, seed),

@@ -403,6 +403,8 @@ class HugelController(RunningPosition):
                         break
                 if not cancel.is_set() and loop.time() < deadline:
                     await _wait_until(deadline, cancel)
+                if duration_ms >= app.MEMORY_SAVE_MS and action in app.MEMORY:
+                    self._position_saved(cancel)
             except _GestureEnded:
                 pass
             except asyncio.CancelledError:
@@ -544,8 +546,7 @@ class HugelController(RunningPosition):
 
     async def program_memory_confirmed(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
-        with self._no_recall():
-            await self._hold(app.MEMORY[memory_num - 1], app.MEMORY_SAVE_MS)
+        await self._hold(app.MEMORY[memory_num - 1], app.MEMORY_SAVE_MS)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

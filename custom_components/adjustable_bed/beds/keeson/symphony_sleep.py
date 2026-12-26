@@ -299,6 +299,8 @@ class SymphonySleepController(KeesonController):
                     self._queries(link, okin_nframe.request(0xB0), (0.3, 0.6), start=write_started)
                     queried = True
                 await _wait_unless_cancelled(event, min(next_write, deadline) - asyncio.get_running_loop().time())
+            if duration_ms >= app.SAVE_MS and word in app.MEMORY.values():
+                self._position_saved(event)
         finally:
             await self._release(link)
 
@@ -358,8 +360,7 @@ class SymphonySleepController(KeesonController):
 
     async def program_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
-        with self._no_recall():
-            await self._gesture(app.MEMORY[memory_num], app.SAVE_MS)
+        await self._gesture(app.MEMORY[memory_num], app.SAVE_MS)
 
     async def massage_intensity_up(self) -> None:
         await self.hold_control("massage_intensity_up", app.REFRESH_MS)
@@ -395,11 +396,7 @@ class SymphonySleepController(KeesonController):
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
         duration = self.leased_hold_ms(duration_ms)
-        if control in ("memory_1", "memory_2") and duration >= app.SAVE_MS:
-            with self._no_recall():
-                await self._gesture(app.HELD[control], duration)
-        else:
-            await self._gesture(app.HELD[control], duration, massage=control in app.MASSAGE)
+        await self._gesture(app.HELD[control], duration, massage=control in app.MASSAGE)
 
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
         control = {"preset_flat": "flat", "preset_zero_g": "zero_g", "preset_anti_snore": "anti_snore",

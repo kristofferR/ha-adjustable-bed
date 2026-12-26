@@ -77,7 +77,9 @@ ahead of it, and what happens when the bed cannot be reached.
   timed move, the release after a pair's failed movement, a save and closing the
   link never interrupt, and after an interrupt none of them sends a STOP before the
   next key. A pair reconnects a side for Stop in the same window. While a position
-  may run, no movement's release stands in for a pressed Stop.
+  may run, no movement's release stands in for a pressed Stop. A save that
+  holds the recall key may recall if cut short. After the hold completes, Stop
+  sends only the normal release.
 - A Richmat box finishes a preset the same way. Where the app uses the box's all-off
   key to end a movement, a pressed Stop sends that key and then lets it go, at any
   time. The rest get the motor key (`beds/richmat_stop.py`).

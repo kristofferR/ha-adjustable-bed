@@ -373,6 +373,8 @@ class ShudaController(ProfileExecution[OkinNFrameProfile], OkinNFrameController,
                 tick = max(tick + 1, ceil((loop.time() - start) / interval))
                 if await _cancelled(cancel, min(deadline, start + tick * interval) - loop.time()):
                     break
+            if tick and duration_ms >= p.SAVE_HOLD_MS and control in p.SAVE_KEYS:
+                self._position_saved(cancel)
 
     async def _tap(self, control: str) -> None:
         link = self._live()
@@ -478,8 +480,7 @@ class ShudaController(ProfileExecution[OkinNFrameProfile], OkinNFrameController,
         await self._save("memory_1")
 
     async def _save(self, key: str) -> None:
-        with self._no_recall():
-            await self._press(key, p.SAVE_HOLD_MS)
+        await self._press(key, p.SAVE_HOLD_MS)
 
     async def lights_toggle(self) -> None:
         await self._tap("light")

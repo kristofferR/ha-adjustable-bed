@@ -9,7 +9,7 @@ fault and delivery timing are synthetic. There is no position report.
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press, steps
+from scripts.wire_calls import Description, method, press, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -230,6 +230,9 @@ def build(route: Route) -> Recipe | None:
             "alarm:enable_saved_2": press("minamoto_enable_alarm_2"),
             "alarm:once": _alarm(1, 3, 0),
             "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
+            **({
+                "stop_during_save": stop(method("program_memory", 1), scheduled=True, after_s=1),
+            } if route.sid == "minamoto" else {}),
         },
         loss_after_ms=450,
     )

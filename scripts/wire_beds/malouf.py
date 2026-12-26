@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from scripts.wire_calls import method, steps
+from scripts.wire_calls import method, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -411,6 +411,7 @@ def build(route: Route) -> Recipe | None:
     if route.bed_type in {"malouf_new_okin", "malouf_legacy_okin"}:
         extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
         extra["cover_stop_after_flat"] = steps(method("preset_flat"), method("move_back_stop"))
+        extra["stop_during_save"] = stop(method("program_memory", 1), scheduled=True, after_s=1)
     if model in {"S755", "Premium"} or (app == "lucid" and model == _PREMIER):
         extra["move_back_legs_down"] = method("move_simultaneously", "back", False, "legs", False)
     if app in {"malouf", "lucid"} and bed.rx:

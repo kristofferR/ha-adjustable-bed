@@ -427,6 +427,8 @@ class YamadaController(KeesonController):
                 # extra frames after the deadline. In-flight ATT writes settle.
                 if await _pause(max(0, min(next_at, deadline) - loop.time()), cancel):
                     break
+            if duration_ms >= app.SAVE_CONFIRMATION_MS and word in self.profile.memory.values():
+                self._position_saved(cancel)
         finally:
             await self._release(link, stop, acknowledge=context)
 
@@ -460,8 +462,7 @@ class YamadaController(KeesonController):
         self.validate_memory_recall(memory_num)
         # Same held M bytes. This is the app's local confirmation threshold,
         # not a separate SAVE opcode or a hardware completion acknowledgement.
-        with self._no_recall():
-            await self._hold(self.profile.memory[memory_num], app.SAVE_CONFIRMATION_MS)
+        await self._hold(self.profile.memory[memory_num], app.SAVE_CONFIRMATION_MS)
 
     async def lights_toggle(self) -> None:
         await self._hold(app.WORDS["light"], app.REFRESH_MS)
@@ -504,11 +505,7 @@ class YamadaController(KeesonController):
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
         duration = self.leased_hold_ms(duration_ms)
-        if control == "memory_m2" and duration >= app.SAVE_CONFIRMATION_MS:
-            with self._no_recall():
-                await self._hold(app.WORDS[control], duration)
-        else:
-            await self._hold(app.WORDS[control], duration)
+        await self._hold(app.WORDS[control], duration)
 
     async def _queries(
         self,

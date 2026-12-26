@@ -323,6 +323,8 @@ class AmadaController(Okin64BitController, RunningPosition):
                 if asyncio.get_running_loop().time() >= started + duration_ms / 1000:
                     break
             completed = not cancel.is_set() and self._current(link)
+            if save and completed:
+                self._position_saved(cancel)
 
     def motor_pulse_settings(self) -> tuple[int, int]:
         return self._coordinator.motor_pulse_count, REFRESH_MS
@@ -395,8 +397,7 @@ class AmadaController(Okin64BitController, RunningPosition):
     async def save_preset(self, key: str) -> None:
         if key not in SAVES:
             raise ValueError("This preset has no save gesture")
-        with self._no_recall():
-            await self._stream(key, SAVE_MS, save=True)
+        await self._stream(key, SAVE_MS, save=True)
 
     async def reset_memory(self) -> None:
         await self._stream("reset_memory", SAVE_MS)

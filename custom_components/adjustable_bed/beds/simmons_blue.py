@@ -346,6 +346,8 @@ class SimmonsBlueController(
                     if another:
                         note_frame_skipped()
                     return
+            if duration_ms >= app.SAVE_HOLD_MS and action.startswith("memory_"):
+                self._position_saved(cancel)
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:
@@ -410,8 +412,7 @@ class SimmonsBlueController(
         await self._hold(self._memory(memory_num), app.REFRESH_MS)
 
     async def program_memory(self, memory_num: int) -> None:
-        with self._no_recall():
-            await self._hold(self._memory(memory_num), app.SAVE_HOLD_MS)
+        await self._hold(self._memory(memory_num), app.SAVE_HOLD_MS)
 
     async def lights_toggle(self) -> None:
         await self.write_command(app.control("light"))

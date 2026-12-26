@@ -502,6 +502,8 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], RunningPosition):
             or not 0 < duration_ms <= 60000
         ):
             raise ValueError("Duration must be a positive integer, at most 60000 ms")
+        saving = control == "memory" and duration_ms >= SIMMONS_SAVE_HOLD_MS
+        cancel = self._coordinator.cancel_command
         deadline = asyncio.timeout(duration_ms / 1000)
         write_timeout = False
         async with self.releasing(self._release):
@@ -521,6 +523,8 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], RunningPosition):
             except TimeoutError:
                 if write_timeout or not deadline.expired():
                     raise
+            if saving:
+                self._position_saved(cancel)
 
     async def tap(self, control: str) -> None:
         """Press and release at once, as an app tap: the button-down write, no
@@ -596,8 +600,7 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], RunningPosition):
         if memory_num != 1 or isinstance(memory_num, bool):
             raise ValueError("SIMMONS has one Custom Mode memory")
         # Programming is the same recall frame held past the help's 5 s.
-        with self._no_recall():
-            await self.hold_control("memory", SIMMONS_SAVE_HOLD_MS)
+        await self.hold_control("memory", SIMMONS_SAVE_HOLD_MS)
 
     async def lights_toggle(self) -> None:
         await self.tap("light")

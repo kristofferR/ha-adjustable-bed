@@ -380,6 +380,8 @@ class SealySmartLifeController(RunningPosition):
                         await cancel.wait()
                 except TimeoutError:
                     if loop.time() >= end:
+                        if duration_ms >= app.PRESET_SAVE_MS and command in app.RECALL.values():
+                            self._position_saved(cancel)
                         return
                     continue
                 if index < count - 1:
@@ -458,8 +460,7 @@ class SealySmartLifeController(RunningPosition):
         await self._save_preset("memory")
 
     async def _save_preset(self, preset: str) -> None:
-        with self._no_recall():
-            await self._gesture(app.RECALL[preset], held=True, duration_ms=app.PRESET_SAVE_MS)
+        await self._gesture(app.RECALL[preset], held=True, duration_ms=app.PRESET_SAVE_MS)
 
     @property
     def supports_preset_tv(self) -> bool:

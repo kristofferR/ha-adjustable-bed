@@ -280,7 +280,8 @@ class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
             return
         link = self._current()
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + self.leased_hold_ms(duration_ms) / 1000
+        duration = self.leased_hold_ms(duration_ms)
+        deadline = loop.time() + duration / 1000
         async with self.releasing(lambda: self._release_link(link)):
             while not cancel.is_set() and loop.time() < deadline:
                 started = loop.time()
@@ -288,6 +289,8 @@ class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
                 await _pause(
                     cancel, max(0, min(started + app.REFRESH_MS / 1000, deadline) - loop.time())
                 )
+            if duration >= app.SAVE_MS and control in ("memory_1", "memory_2"):
+                self._position_saved(cancel)
 
     async def _move(self, action: str) -> None:
         await self.hold_control(
@@ -379,8 +382,7 @@ class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
 
     async def program_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
-        with self._no_recall():
-            await self.hold_control(f"memory_{memory_num}", app.SAVE_MS)
+        await self.hold_control(f"memory_{memory_num}", app.SAVE_MS)
 
     @property
     def supports_lights(self) -> bool:
