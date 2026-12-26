@@ -3,8 +3,9 @@
 Most remotes have the pillow on 3F/40 and the lumbar on 41/42. On these the motor page
 gives the tab named Pillow the keys 41/42 and the tab named Lumbar 3F/40
 (``MotorFrag.setTabData``). Richmat's own app, which names its motors by picture, agrees
-on every one it knows. GARM, GGRM, LFRM, LGRM, JPRM, JWRM and BHRN are left out, because
-the two apps contradict each other there.
+on every one it knows, and so do the pages for newer boxes. Left out are GARM, GGRM, LFRM,
+LGRM, JPRM, JWRM and BHRN, where the two apps contradict each other, and 7I in MLILY
+Supreme, whose own two pages do.
 """
 
 from __future__ import annotations
@@ -41,5 +42,5 @@ EXCHANGED: Final = {
     "harmony": frozenset({"eerm", "hlrm", "hrrm", "hwrm", "jtrm", "kdrm", "kgrm"}),
     "idealbed": frozenset({"7i", "eerm"}),
     "nisco": frozenset({"eerm"}),
-    "mlily_supreme": frozenset({"7i", "eerm"}),
+    "mlily_supreme": frozenset({"eerm"}),
 }
