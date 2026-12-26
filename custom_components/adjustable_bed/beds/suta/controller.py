@@ -117,6 +117,18 @@ _TEXT_LABELS: Final = {
     "ctrl_bott_up": "Storage lift up",
     "ctrl_bott_down": "Storage lift down",
 }
+# What the app draws for TWO where it isn't back and foot together.
+_TWO_LABELS: Final = {
+    "MattressControllerB207Fragment": "Storage lift",
+    "MattressControllerB402Fragment": "Storage lift",
+    "MattressControllerB301CFragment": "Sofa travel",
+    "MattressControllerB603Fragment": "Bed height",
+    "MattressControllerB604Fragment": "Bed height",
+}
+# On these two the HEAD and T/L keys tilt the whole frame from either end.
+_TILTING_FRAMES: Final = frozenset(
+    {"MattressControllerB603Fragment", "MattressControllerB604Fragment"}
+)
 # Cycled steps: DT and fan 00 stops the zone, other values are app steps 1-3.
 _STEP_ZONES: Final = {
     "mode_fans_top_dt": "Top fan",
@@ -302,9 +314,14 @@ class SutaController(BedController):
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         # BOTT/TWO/HTWO remain app-labelled controls; they prove no anatomy.
         axes = (("back", "back"), ("legs", "foot"), ("head", "head"), ("lumbar", "tl"))
+        names = (
+            {"head": "head_end_tilt", "lumbar": "foot_end_tilt"}
+            if self.profile.key in _TILTING_FRAMES
+            else {}
+        )
         return tuple(
             MotorControlSpec(
-                axis, axis, partial(_action, key="ctrl_" + remote + "_up"),
+                axis, names.get(axis, axis), partial(_action, key="ctrl_" + remote + "_up"),
                 partial(_action, key="ctrl_" + remote + "_down"), lambda c: c.stop_all(),
                 scheduler_resource="*",
                 hold=ControllerMotorHoldSpec("ctrl_" + remote + "_up", "ctrl_" + remote + "_down", press_is_native=True, stop_scope="side"),
@@ -321,8 +338,10 @@ class SutaController(BedController):
         if key in ("ctrl_two_up", "ctrl_two_down"):
             # TWO drives back and foot together; alone it is the panel's only motion.
             direction = "up" if key.endswith("_up") else "down"
-            both = all(f"ctrl_{axis}_up" in self.profile.commands for axis in ("back", "foot"))
-            return f"{'Back and foot' if both else 'Whole bed'} {direction}"
+            if (label := _TWO_LABELS.get(self.profile.key)) is None:
+                both = all(f"ctrl_{axis}_up" in self.profile.commands for axis in ("back", "foot"))
+                label = "Back and foot" if both else "Whole bed"
+            return f"{label} {direction}"
         return _TEXT_LABELS.get(key)
 
     @staticmethod

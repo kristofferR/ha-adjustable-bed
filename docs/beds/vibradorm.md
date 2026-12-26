@@ -1897,7 +1897,7 @@ timer, and its stock Memory setting. The Memory button toggles that setting.
 | Back | `0x02` | `00 0B` | `00 0A` |
 | Legs | `0x04` | `00 09` | `00 08` |
 | Feet | `0x08` | `00 05` | `00 04` |
-| Bed height | `0x10` | `00 07` | `00 06` |
+| Bed tilt | `0x10` | `00 07` | `00 06` |
 
 | Information request | CBI frame |
 |---|---|

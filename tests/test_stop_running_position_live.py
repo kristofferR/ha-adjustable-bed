@@ -29,6 +29,7 @@ from tests.test_stop_running_position import (
     BOX25_INTERRUPT,
     LIFT_INTERRUPT,
     STAR_INTERRUPT,
+    STAR_RESET,
     STAR_STOP,
     WORD_HEAD_UP,
     WORD_STOP,
@@ -116,10 +117,10 @@ BEDS = [
         ("m1x12", "starcode_m1x12", {"maker": b"star"}, STAR_STOP, STAR_INTERRUPT),
         (
             "sleepys-star", "sleepys_box25:box25_star", {"maker": b"star"},
-            STAR_STOP, STAR_INTERRUPT,
+            STAR_STOP, STAR_RESET,
         ),
         ("sleepys-box25", "sleepys_box25:box25_legacy", {}, WORD_STOP, BOX25_INTERRUPT),
-        ("elite-star", "sleepys_elite_app:box25_star", {}, STAR_STOP, STAR_INTERRUPT),
+        ("elite-star", "sleepys_elite_app:box25_star", {}, STAR_STOP, STAR_RESET),
         (
             "elite-box25", "sleepys_elite_app:box25_star", {"sleepys_elite_selector": "BOX25"},
             WORD_STOP, BOX25_INTERRUPT,

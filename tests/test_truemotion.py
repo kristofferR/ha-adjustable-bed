@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -344,6 +346,30 @@ async def test_scheduler_dedicated_stop_waits_for_release_and_owns_separate_time
         ]
     finally:
         await target.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    ("name", "names"),
+    [
+        ("SUTA-B202", {"combined": "Combined movement"}),
+        ("SUTA-B207", {"combined": "Storage lift"}),
+        ("SUTA-B301", {"combined": "Sofa travel"}),
+        ("SUTA-B402", {"combined": "Storage lift"}),
+        (
+            "SUTA-B603",
+            {"combined": "Bed height", "head": "Head end tilt", "tl": "Foot end tilt"},
+        ),
+        ("SUTA-B903", {"head": "Head", "tl": "Waist"}),
+    ],
+)
+async def test_a_motor_is_named_after_what_the_app_draws_beside_it(name, names):
+    _, controller, _, _ = await _setup_fake(name)
+    strings = json.loads((Path(bed.__file__).parents[2] / "strings.json").read_text())["entity"]
+    motors = {spec.key: spec.translation_key for spec in controller.motor_control_specs}
+    assert motors.keys() - names.keys() <= {"back", "legs"}
+    for key, shown in names.items():
+        assert strings["cover"][motors[key]]["name"] == shown
+        assert strings["button"][f"{motors[key]}_up"]["name"] == f"{shown} up"
 
 
 async def test_saved_presets_use_confirmed_buttons_not_held_recall():

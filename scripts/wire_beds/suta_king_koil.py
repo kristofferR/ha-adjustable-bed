@@ -119,7 +119,7 @@ class KingKoil:
             name == "probe:inactive_mode"
             and declared
             and not self.active
-            and detail == "Start a massage timer before changing the massage level."
+            and detail == "Turn on head or foot massage before changing the massage mode."
         ):
             return "No timer is selected on the new link. A mode requires an active zone."
         if (

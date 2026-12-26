@@ -39,14 +39,20 @@ BOX15 sends the nine-byte E6 frame of the [Keeson codec](keeson.md#controller-pr
 
 ### Explicit Sleepy's Elite app profile
 
-Answer **MFRM Sleepy's Elite app: the control box it lists** in the [setup question](#home-assistant-setup)
+Answer **MFRM Sleepy's Elite app** in the [setup question](#home-assistant-setup)
 when the bed is operated with the `com.okin.bedding.sleepy` app. This is a separate, app-findable profile. It is
 never inferred from a shared BLE service or transport, and it does not replace
 the existing BOX15, BOX24, or BOX25 integrations above. For a paired bed, choose
-the selector independently for each physical receiver. Select `none` only when
-the app has no named control box for that receiver.
+the selector independently for each physical receiver.
 
-The selector list follows the app: `none`, `BOX15`, `BOX24`, `BOX1220`,
+The app never shows the control box. It picks it from the Bluetooth name, and
+setup suggests the same one: names starting with `Star` are `BOX25`, which
+becomes `BOX25_STAR` when the bed names its maker as `star`, names starting with
+`BLE` are `BOX1220`, and all others are `BOX3633`. The other boxes exist in the
+app's code, but no name leads to them in 1.1.5. The base an owner chooses in the
+app, SS350 or SS650, makes no difference to what it sends.
+
+The selector list follows the app's code: `none`, `BOX15`, `BOX24`, `BOX1220`,
 `BOX1221`, `BOX2422`, `BOX2442`, `BOX3633`, `BOX25`, and `BOX25_STAR`.
 Selectors control the app's exact GATT route and packet builders. Setup writes
 `5A 0B 00 A5` with response before enabling the selected notification target;
@@ -148,7 +154,8 @@ preview. Combined massage intensity spans `0..7` and maps to builder value
 `0` or `2..8`. The **Massage timer** select offers 10, 20 and 30 minutes
 (timer codes `1`, `2` and `3`) and no off. Intensity and timer commits require
 a positive reported massage intensity, independent of the light and remaining
-time. Timer selection also skips the already-selected code. The source sends
+time. After Massage on and the three mode buttons Home Assistant asks for that
+report 300 ms later, as the app does after its mode buttons. Timer selection also skips the already-selected code. The source sends
 brightness after slider end/active cancellation, timer choices on button up/cancel, and
 intensity on slider end/active cancellation or button up/cancel; its intensity
 down callback is inert. HA numbers/selects are single commits, each sending
@@ -222,7 +229,7 @@ rows of their own. Setup asks which app or receiver runs the bed:
 
 | Answer | Route |
 |---|---|
-| MFRM Sleepy's Elite app: the control box it lists | The [explicit app profile](#explicit-sleepys-elite-app-profile), then the control box the app shows |
+| MFRM Sleepy's Elite app | The [explicit app profile](#explicit-sleepys-elite-app-profile), then the control box, suggested from the Bluetooth name |
 | No app: control box labelled BOX25 | [BOX25](#box25-protocol-nordic-uart) on the Nordic UART service, then the motor count, massage, whether to read positions and, under **Advanced**, the packet dialect (Auto reads Device Information) |
 | No app: control box labelled BOX24 | [BOX24](#box24-protocol-7-byte-packets) on the OKIN 64-bit service, then the motor count |
 | No app: control box labelled BOX15 | [BOX15](#box15-protocol-9-byte-packets-with-checksum) on the FFE5 service, then the motor count |
@@ -515,13 +522,15 @@ Stop, also a single cover's, ends it as
 
 | Control box | A pressed Stop sends |
 |---|---|
-| BOX25 Star | STOP, then the app's `voiceStop`, `5A 01 03 10 30 1F A5` |
+| BOX25 Star | STOP, then the app's `voiceStop`, `5A 01 03 10 30 1F A5`, then, while a position may run, `5A F0 03 07 00 00 A5` |
 | BOX25 | STOP, then the app's `voiceStop`, `03 F0 07 00 00`, while a position may run |
 | BOX24, BOX1221, BOX2422, BOX2442, BOX3633, None | Head up, then STOP, while a position may run |
 | BOX15, BOX1220 | STOP |
 
 The app's `voiceStop` has a frame for every box, but only the two BOX25 screens
-send it. On the others a spoken "stop" is the ordinary STOP.
+send it. On the others a spoken "stop" is the ordinary STOP. `F0 03 07 00 00` is
+how the app itself ends a section on its way to a number before it sends the
+next number, on both BOX25 screens.
 
 ## Checksum Calculation (BOX15 only)
 

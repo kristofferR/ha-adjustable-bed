@@ -25,11 +25,11 @@ are not yet tested on hardware.
 
 | Feature | SUTA Smart Home | trueMotion |
 |---------|-----------------|------------|
-| Motor control | The motors and combined moves your panel has | Model-specific motors and combined movement |
+| Motor control | The motors and combined moves your panel has | The motors your model has, back and legs together, and on some models a storage lift, the sofa, the bed height or tilting the frame |
 | Position feedback | RBHC BACK and FOOT signed degrees only | Unavailable |
 | Memory | Recall and save slots by model; M8 is a recall button | Recall and confirmed save by model. M8 is a preset. |
 | Presets | By model, including named conversion actions | By model |
-| Massage | P1 zones by model (head, foot and overall level numbers, 0-3) or MOON side controls (left and right intensity numbers, 1-3, and left and right massage timer selects, 10, 20 or 30 minutes) | Head/Foot timers and shared level |
+| Massage | P1 zones by model (head, foot and overall level numbers, 0-3) or MOON side controls (left and right intensity numbers, 1-3, and left and right massage timer selects, 10, 20 or 30 minutes) | Head and foot level, and a shared mode |
 | Fans | F260 app steps | Unavailable |
 | Lights | On/off on B212D, B801, B903, M205 and M666 panels | B202 and B903 |
 | Local clock / alarm | P1 date, list, set and disable | Unavailable |
@@ -1595,23 +1595,26 @@ primary.
 
 #### Controls
 
-Use the direction controls the layout provides, including combined movement
-and the T/L control on B603 and B903. The card supports held
-movement. The memory and preset buttons only appear where the layout offers
-them. The card uses Set mode for numbered memories and asks for confirmation
-before overwriting a named preset.
+Use the direction controls the layout provides. The app sends its `TWO` key for
+back and legs together, but draws something else beside it on some models: a
+storage lift on B207 and B402, a sofa on B301 and the height of the whole frame
+on B603. On B603, `HEAD` and `T/L` tilt the frame from its head and foot end. On
+B903, `T/L` is the waist. **Storage lock** on B207 locks its storage lift. The
+card supports held movement. The memory and preset buttons only appear where the
+layout offers them. The card uses Set mode for numbered memories and asks for
+confirmation before overwriting a named preset.
 
-Massage has separate Head and Foot timer buttons and a shared level button.
-The timers cycle through codes `00`, `20`, `33`, `50`. The level cycles
-through `00`, `10`, `20`, `30`. The values are app codes with unverified
-physical units. They follow the steps sent by Home Assistant, with no
-receiver readback. B202 sends Head level even when its timer is off and sends
-Foot timer off when Foot is inactive. On B206A, B903 and M510, active Head
-updates immediately and active Foot follows a 150 ms delay. On B603, active
-zones get repeated writes and Foot starts 50 ms after Head when both are
+Massage has separate head and foot level buttons and a shared mode button. The
+levels cycle through off, +1, +2 and +3 (`DT` codes `00`, `20`, `33`, `50`). The
+mode cycles through `LV` codes `00`, `10`, `20`, `30`. The values are app codes
+with unverified physical units. They follow the steps sent by Home Assistant,
+with no receiver readback. B202 sends the mode for Head even when its level is
+off and sends level off for Foot when Foot is inactive. On B206A, B903 and M510,
+active Head updates immediately and active Foot follows a 150 ms delay. On B603,
+active zones get repeated writes and Foot starts 50 ms after Head when both are
 active.
 
-Supported layouts also provide an under-bed light, a child lock or an
+Supported layouts also provide an under-bed light, a storage lock or an
 **Enable beep** button. Light and lock state are assumed. On a standalone receiver, enable the diagnostic
 **Read firmware version** button to ask the receiver for its firmware text.
 
@@ -1637,25 +1640,25 @@ Supported layouts also provide an under-bed light, a child lock or an
 | B202 | Save SNORE | `41 54 2B 53 45 54 4D 4F 44 45 3D 42 4F 54 48 20 53 4E 4F 52 45 0D 0A` | 3 × 100 ms after 3000 ms |
 | B202 | Save TV | `41 54 2B 53 45 54 4D 4F 44 45 3D 42 4F 54 48 20 54 56 0D 0A` | 3 × 100 ms after 3000 ms |
 | B202 | Save ZEROG | `41 54 2B 53 45 54 4D 4F 44 45 3D 42 4F 54 48 20 5A 45 52 4F 47 0D 0A` | 3 × 100 ms after 3000 ms |
-| B202 | HEAD timer 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 30 30 0D 0A` | 3 × 100 ms |
-| B202 | HEAD timer 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 32 30 0D 0A` | 3 × 100 ms |
-| B202 | HEAD timer 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 33 33 0D 0A` | 3 × 100 ms |
-| B202 | HEAD timer 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 35 30 0D 0A` | 3 × 100 ms |
-| B202 | HEAD level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 30 30 0D 0A` | Paired zone bursts |
-| B202 | HEAD level 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 31 30 0D 0A` | Paired zone bursts |
-| B202 | HEAD level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 32 30 0D 0A` | Paired zone bursts |
-| B202 | HEAD level 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 33 30 0D 0A` | Paired zone bursts |
-| B202 | FOOT timer 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 30 30 0D 0A` | 3 × 100 ms |
-| B202 | FOOT timer 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 32 30 0D 0A` | 3 × 100 ms |
-| B202 | FOOT timer 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 33 33 0D 0A` | 3 × 100 ms |
-| B202 | FOOT timer 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 35 30 0D 0A` | 3 × 100 ms |
-| B202 | FOOT level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 30 30 0D 0A` | Paired zone bursts |
-| B202 | FOOT level 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 31 30 0D 0A` | Paired zone bursts |
-| B202 | FOOT level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 32 30 0D 0A` | Paired zone bursts |
-| B202 | FOOT level 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 33 30 0D 0A` | Paired zone bursts |
+| B202 | HEAD level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 30 30 0D 0A` | 3 × 100 ms |
+| B202 | HEAD level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 32 30 0D 0A` | 3 × 100 ms |
+| B202 | HEAD level 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 33 33 0D 0A` | 3 × 100 ms |
+| B202 | HEAD level 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 35 30 0D 0A` | 3 × 100 ms |
+| B202 | HEAD mode 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 30 30 0D 0A` | Paired zone bursts |
+| B202 | HEAD mode 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 31 30 0D 0A` | Paired zone bursts |
+| B202 | HEAD mode 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 32 30 0D 0A` | Paired zone bursts |
+| B202 | HEAD mode 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 33 30 0D 0A` | Paired zone bursts |
+| B202 | FOOT level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 30 30 0D 0A` | 3 × 100 ms |
+| B202 | FOOT level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 32 30 0D 0A` | 3 × 100 ms |
+| B202 | FOOT level 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 33 33 0D 0A` | 3 × 100 ms |
+| B202 | FOOT level 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 35 30 0D 0A` | 3 × 100 ms |
+| B202 | FOOT mode 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 30 30 0D 0A` | Paired zone bursts |
+| B202 | FOOT mode 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 31 30 0D 0A` | Paired zone bursts |
+| B202 | FOOT mode 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 32 30 0D 0A` | Paired zone bursts |
+| B202 | FOOT mode 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 33 30 0D 0A` | Paired zone bursts |
 | B202 | Light on | `41 54 2B 45 4E 41 42 4C 45 3D 4C 49 47 48 54 0D 0A` | 3 × 100 ms |
 | B202 | Light off | `41 54 2B 44 49 53 41 42 4C 45 3D 4C 49 47 48 54 0D 0A` | 3 × 100 ms |
-| B202 | Stop all | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 53 54 4F 50 0D 0A` | Once, then both timers off |
+| B202 | Stop all | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 53 54 4F 50 0D 0A` | Once, then both massage zones off |
 | B202 | Enable beep | `41 54 2B 45 4E 41 42 4C 45 3D 42 45 45 50 0D 0A` | Once |
 | B206 | back up | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 42 41 43 4B 20 55 50 0D 0A` | Tap once, hold every 150 ms |
 | B206 | back down | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 42 41 43 4B 20 44 4F 57 4E 0D 0A` | Tap once, hold every 150 ms |
@@ -1689,23 +1692,23 @@ Supported layouts also provide an under-bed light, a child lock or an
 | B206A | TV | `41 54 2B 4D 4F 44 45 3D 42 4F 54 48 20 54 56 0D 0A` | Once |
 | B206A | ZEROG | `41 54 2B 4D 4F 44 45 3D 42 4F 54 48 20 5A 45 52 4F 47 0D 0A` | Once |
 | B206A | Save M1 | `41 54 2B 53 45 54 4D 4F 44 45 3D 42 4F 54 48 20 4D 31 0D 0A` | 3 × 100 ms after 3000 ms |
-| B206A | HEAD timer 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 30 30 0D 0A` | 3 × 100 ms |
-| B206A | HEAD timer 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 32 30 0D 0A` | 3 × 100 ms |
-| B206A | HEAD timer 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 33 33 0D 0A` | 3 × 100 ms |
-| B206A | HEAD timer 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 35 30 0D 0A` | 3 × 100 ms |
-| B206A | HEAD level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 30 30 0D 0A` | Delayed Foot write |
-| B206A | HEAD level 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 31 30 0D 0A` | Delayed Foot write |
-| B206A | HEAD level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 32 30 0D 0A` | Delayed Foot write |
-| B206A | HEAD level 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 33 30 0D 0A` | Delayed Foot write |
-| B206A | FOOT timer 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 30 30 0D 0A` | 3 × 100 ms |
-| B206A | FOOT timer 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 32 30 0D 0A` | 3 × 100 ms |
-| B206A | FOOT timer 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 33 33 0D 0A` | 3 × 100 ms |
-| B206A | FOOT timer 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 35 30 0D 0A` | 3 × 100 ms |
-| B206A | FOOT level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 30 30 0D 0A` | Delayed Foot write |
-| B206A | FOOT level 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 31 30 0D 0A` | Delayed Foot write |
-| B206A | FOOT level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 32 30 0D 0A` | Delayed Foot write |
-| B206A | FOOT level 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 33 30 0D 0A` | Delayed Foot write |
-| B206A | Stop all | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 53 54 4F 50 0D 0A` | Once, then both timers off |
+| B206A | HEAD level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 30 30 0D 0A` | 3 × 100 ms |
+| B206A | HEAD level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 32 30 0D 0A` | 3 × 100 ms |
+| B206A | HEAD level 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 33 33 0D 0A` | 3 × 100 ms |
+| B206A | HEAD level 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 35 30 0D 0A` | 3 × 100 ms |
+| B206A | HEAD mode 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 30 30 0D 0A` | Delayed Foot write |
+| B206A | HEAD mode 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 31 30 0D 0A` | Delayed Foot write |
+| B206A | HEAD mode 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 32 30 0D 0A` | Delayed Foot write |
+| B206A | HEAD mode 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 33 30 0D 0A` | Delayed Foot write |
+| B206A | FOOT level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 30 30 0D 0A` | 3 × 100 ms |
+| B206A | FOOT level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 32 30 0D 0A` | 3 × 100 ms |
+| B206A | FOOT level 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 33 33 0D 0A` | 3 × 100 ms |
+| B206A | FOOT level 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 35 30 0D 0A` | 3 × 100 ms |
+| B206A | FOOT mode 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 30 30 0D 0A` | Delayed Foot write |
+| B206A | FOOT mode 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 31 30 0D 0A` | Delayed Foot write |
+| B206A | FOOT mode 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 32 30 0D 0A` | Delayed Foot write |
+| B206A | FOOT mode 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 33 30 0D 0A` | Delayed Foot write |
+| B206A | Stop all | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 53 54 4F 50 0D 0A` | Once, then both massage zones off |
 | B206A | Enable beep | `41 54 2B 45 4E 41 42 4C 45 3D 42 45 45 50 0D 0A` | Once |
 | B207 | back up | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 42 41 43 4B 20 55 50 0D 0A` | Tap once, hold every 150 ms |
 | B207 | back down | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 42 41 43 4B 20 44 4F 57 4E 0D 0A` | Tap once, hold every 150 ms |
@@ -1745,23 +1748,23 @@ Supported layouts also provide an under-bed light, a child lock or an
 | B603 | Save M1 | `41 54 2B 53 45 54 4D 4F 44 45 3D 42 4F 54 48 20 4D 31 0D 0A` | 3 × 100 ms after 3000 ms |
 | B603 | Save TV | `41 54 2B 53 45 54 4D 4F 44 45 3D 42 4F 54 48 20 54 56 0D 0A` | 3 × 100 ms after 3000 ms |
 | B603 | Save ZEROG | `41 54 2B 53 45 54 4D 4F 44 45 3D 42 4F 54 48 20 5A 45 52 4F 47 0D 0A` | 3 × 100 ms after 3000 ms |
-| B603 | HEAD timer 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 30 30 0D 0A` | 3 × 100 ms |
-| B603 | HEAD timer 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 32 30 0D 0A` | 3 × 100 ms |
-| B603 | HEAD timer 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 33 33 0D 0A` | 3 × 100 ms |
-| B603 | HEAD timer 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 35 30 0D 0A` | 3 × 100 ms |
-| B603 | HEAD level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 30 30 0D 0A` | Active-zone bursts |
-| B603 | HEAD level 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 31 30 0D 0A` | Active-zone bursts |
-| B603 | HEAD level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 32 30 0D 0A` | Active-zone bursts |
-| B603 | HEAD level 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 33 30 0D 0A` | Active-zone bursts |
-| B603 | FOOT timer 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 30 30 0D 0A` | 3 × 100 ms |
-| B603 | FOOT timer 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 32 30 0D 0A` | 3 × 100 ms |
-| B603 | FOOT timer 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 33 33 0D 0A` | 3 × 100 ms |
-| B603 | FOOT timer 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 35 30 0D 0A` | 3 × 100 ms |
-| B603 | FOOT level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 30 30 0D 0A` | Active-zone bursts |
-| B603 | FOOT level 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 31 30 0D 0A` | Active-zone bursts |
-| B603 | FOOT level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 32 30 0D 0A` | Active-zone bursts |
-| B603 | FOOT level 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 33 30 0D 0A` | Active-zone bursts |
-| B603 | Stop all | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 53 54 4F 50 0D 0A` | Once, then both timers off |
+| B603 | HEAD level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 30 30 0D 0A` | 3 × 100 ms |
+| B603 | HEAD level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 32 30 0D 0A` | 3 × 100 ms |
+| B603 | HEAD level 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 33 33 0D 0A` | 3 × 100 ms |
+| B603 | HEAD level 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 35 30 0D 0A` | 3 × 100 ms |
+| B603 | HEAD mode 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 30 30 0D 0A` | Active-zone bursts |
+| B603 | HEAD mode 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 31 30 0D 0A` | Active-zone bursts |
+| B603 | HEAD mode 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 32 30 0D 0A` | Active-zone bursts |
+| B603 | HEAD mode 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 33 30 0D 0A` | Active-zone bursts |
+| B603 | FOOT level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 30 30 0D 0A` | 3 × 100 ms |
+| B603 | FOOT level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 32 30 0D 0A` | 3 × 100 ms |
+| B603 | FOOT level 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 33 33 0D 0A` | 3 × 100 ms |
+| B603 | FOOT level 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 35 30 0D 0A` | 3 × 100 ms |
+| B603 | FOOT mode 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 30 30 0D 0A` | Active-zone bursts |
+| B603 | FOOT mode 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 31 30 0D 0A` | Active-zone bursts |
+| B603 | FOOT mode 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 32 30 0D 0A` | Active-zone bursts |
+| B603 | FOOT mode 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 33 30 0D 0A` | Active-zone bursts |
+| B603 | Stop all | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 53 54 4F 50 0D 0A` | Once, then both massage zones off |
 | B603 | Enable beep | `41 54 2B 45 4E 41 42 4C 45 3D 42 45 45 50 0D 0A` | Once |
 | B903 | back up | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 42 41 43 4B 20 55 50 0D 0A` | Tap once, hold every 150 ms |
 | B903 | back down | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 42 41 43 4B 20 44 4F 57 4E 0D 0A` | Tap once, hold every 150 ms |
@@ -1778,22 +1781,22 @@ Supported layouts also provide an under-bed light, a child lock or an
 | B903 | ZEROG | `41 54 2B 4D 4F 44 45 3D 42 4F 54 48 20 5A 45 52 4F 47 0D 0A` | Once |
 | B903 | Save M1 | `41 54 2B 53 45 54 4D 4F 44 45 3D 42 4F 54 48 20 4D 31 0D 0A` | 3 × 100 ms after 3000 ms |
 | B903 | Save M2 | `41 54 2B 53 45 54 4D 4F 44 45 3D 42 4F 54 48 20 4D 32 0D 0A` | 3 × 100 ms after 3000 ms |
-| B903 | HEAD timer 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 30 30 0D 0A` | 3 × 100 ms |
-| B903 | HEAD timer 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 32 30 0D 0A` | 3 × 100 ms |
-| B903 | HEAD timer 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 33 33 0D 0A` | 3 × 100 ms |
-| B903 | HEAD timer 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 35 30 0D 0A` | 3 × 100 ms |
-| B903 | HEAD level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 30 30 0D 0A` | Delayed Foot write |
-| B903 | HEAD level 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 31 30 0D 0A` | Delayed Foot write |
-| B903 | HEAD level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 32 30 0D 0A` | Delayed Foot write |
-| B903 | HEAD level 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 33 30 0D 0A` | Delayed Foot write |
-| B903 | FOOT timer 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 30 30 0D 0A` | 3 × 100 ms |
-| B903 | FOOT timer 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 32 30 0D 0A` | 3 × 100 ms |
-| B903 | FOOT timer 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 33 33 0D 0A` | 3 × 100 ms |
-| B903 | FOOT timer 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 35 30 0D 0A` | 3 × 100 ms |
-| B903 | FOOT level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 30 30 0D 0A` | Delayed Foot write |
-| B903 | FOOT level 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 31 30 0D 0A` | Delayed Foot write |
-| B903 | FOOT level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 32 30 0D 0A` | Delayed Foot write |
-| B903 | FOOT level 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 33 30 0D 0A` | Delayed Foot write |
+| B903 | HEAD level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 30 30 0D 0A` | 3 × 100 ms |
+| B903 | HEAD level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 32 30 0D 0A` | 3 × 100 ms |
+| B903 | HEAD level 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 33 33 0D 0A` | 3 × 100 ms |
+| B903 | HEAD level 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 35 30 0D 0A` | 3 × 100 ms |
+| B903 | HEAD mode 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 30 30 0D 0A` | Delayed Foot write |
+| B903 | HEAD mode 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 31 30 0D 0A` | Delayed Foot write |
+| B903 | HEAD mode 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 32 30 0D 0A` | Delayed Foot write |
+| B903 | HEAD mode 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 33 30 0D 0A` | Delayed Foot write |
+| B903 | FOOT level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 30 30 0D 0A` | 3 × 100 ms |
+| B903 | FOOT level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 32 30 0D 0A` | 3 × 100 ms |
+| B903 | FOOT level 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 33 33 0D 0A` | 3 × 100 ms |
+| B903 | FOOT level 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 35 30 0D 0A` | 3 × 100 ms |
+| B903 | FOOT mode 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 30 30 0D 0A` | Delayed Foot write |
+| B903 | FOOT mode 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 31 30 0D 0A` | Delayed Foot write |
+| B903 | FOOT mode 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 32 30 0D 0A` | Delayed Foot write |
+| B903 | FOOT mode 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 33 30 0D 0A` | Delayed Foot write |
 | B903 | Light on | `41 54 2B 45 4E 41 42 4C 45 3D 4C 49 47 48 54 0D 0A` | 3 × 100 ms |
 | B903 | Light off | `41 54 2B 44 49 53 41 42 4C 45 3D 4C 49 47 48 54 0D 0A` | 3 × 100 ms |
 | B903 | Enable beep | `41 54 2B 45 4E 41 42 4C 45 3D 42 45 45 50 0D 0A` | Once |
@@ -1812,23 +1815,23 @@ Supported layouts also provide an under-bed light, a child lock or an
 | M510 | PILATES | `41 54 2B 4D 4F 44 45 3D 42 4F 54 48 20 50 49 4C 41 54 45 53 0D 0A` | Once |
 | M510 | Save M1 | `41 54 2B 53 45 54 4D 4F 44 45 3D 42 4F 54 48 20 4D 31 0D 0A` | 3 × 100 ms after 3000 ms |
 | M510 | Save M2 | `41 54 2B 53 45 54 4D 4F 44 45 3D 42 4F 54 48 20 4D 32 0D 0A` | 3 × 100 ms after 3000 ms |
-| M510 | HEAD timer 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 30 30 0D 0A` | 3 × 100 ms |
-| M510 | HEAD timer 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 32 30 0D 0A` | 3 × 100 ms |
-| M510 | HEAD timer 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 33 33 0D 0A` | 3 × 100 ms |
-| M510 | HEAD timer 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 35 30 0D 0A` | 3 × 100 ms |
-| M510 | HEAD level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 30 30 0D 0A` | Delayed Foot write |
-| M510 | HEAD level 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 31 30 0D 0A` | Delayed Foot write |
-| M510 | HEAD level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 32 30 0D 0A` | Delayed Foot write |
-| M510 | HEAD level 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 33 30 0D 0A` | Delayed Foot write |
-| M510 | FOOT timer 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 30 30 0D 0A` | 3 × 100 ms |
-| M510 | FOOT timer 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 32 30 0D 0A` | 3 × 100 ms |
-| M510 | FOOT timer 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 33 33 0D 0A` | 3 × 100 ms |
-| M510 | FOOT timer 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 35 30 0D 0A` | 3 × 100 ms |
-| M510 | FOOT level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 30 30 0D 0A` | Delayed Foot write |
-| M510 | FOOT level 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 31 30 0D 0A` | Delayed Foot write |
-| M510 | FOOT level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 32 30 0D 0A` | Delayed Foot write |
-| M510 | FOOT level 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 33 30 0D 0A` | Delayed Foot write |
-| M510 | Stop all | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 53 54 4F 50 0D 0A` | Once, then both timers off |
+| M510 | HEAD level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 30 30 0D 0A` | 3 × 100 ms |
+| M510 | HEAD level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 32 30 0D 0A` | 3 × 100 ms |
+| M510 | HEAD level 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 33 33 0D 0A` | 3 × 100 ms |
+| M510 | HEAD level 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 44 54 35 30 0D 0A` | 3 × 100 ms |
+| M510 | HEAD mode 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 30 30 0D 0A` | Delayed Foot write |
+| M510 | HEAD mode 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 31 30 0D 0A` | Delayed Foot write |
+| M510 | HEAD mode 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 32 30 0D 0A` | Delayed Foot write |
+| M510 | HEAD mode 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 48 45 41 44 20 4C 56 33 30 0D 0A` | Delayed Foot write |
+| M510 | FOOT level 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 30 30 0D 0A` | 3 × 100 ms |
+| M510 | FOOT level 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 32 30 0D 0A` | 3 × 100 ms |
+| M510 | FOOT level 33 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 33 33 0D 0A` | 3 × 100 ms |
+| M510 | FOOT level 50 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 44 54 35 30 0D 0A` | 3 × 100 ms |
+| M510 | FOOT mode 00 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 30 30 0D 0A` | Delayed Foot write |
+| M510 | FOOT mode 10 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 31 30 0D 0A` | Delayed Foot write |
+| M510 | FOOT mode 20 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 32 30 0D 0A` | Delayed Foot write |
+| M510 | FOOT mode 30 | `41 54 2B 4D 41 53 53 3D 42 4F 54 48 20 46 4F 4F 54 20 4C 56 33 30 0D 0A` | Delayed Foot write |
+| M510 | Stop all | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 53 54 4F 50 0D 0A` | Once, then both massage zones off |
 | M510 | Enable beep | `41 54 2B 45 4E 41 42 4C 45 3D 42 45 45 50 0D 0A` | Once |
 | Standalone | Read firmware version | `41 54 2B 47 45 54 53 59 53 54 45 4D 3D 56 45 52 53 49 4F 4E 0D 0A` | Once |
 | All | Release motion | `41 54 2B 43 54 52 4C 3D 42 4F 54 48 20 53 54 4F 50 0D 0A` | 3 × 100 ms |
@@ -1842,7 +1845,7 @@ and sends at most 400 refreshes. The Android app can schedule delayed STOP
 after an early tap or gesture release. It ends the refresh stream at its cap.
 Home Assistant sends the three-frame motor release at the end of a tap or
 hold while the same link is live. On editors with a dedicated Stop
-control, Stop all sends one motor STOP and then turns off the two massage timers,
+control, Stop all sends one motor STOP and then turns off both massage zones,
 with Head requests at 150/250 ms and Foot at 200/300 ms. A motion release only
 stops the motors.
 

@@ -37,6 +37,8 @@ type Step = Callable[[Any], Awaitable[None]]
 STAR_STOP = okin_5a.command(0x0F)
 STAR_INTERRUPT = okin_5a.command(0x1F)
 STAR_HEAD_UP = okin_5a.command(0x00)
+# How the app ends a section on its way to a number.
+STAR_RESET = okin_5a.position_target(7, 0)
 LIFT_INTERRUPT = okin_5a.command(0x4F)
 WORD_STOP = okin_nframe.frame40(0)
 WORD_HEAD_UP = okin_nframe.frame40(1)
@@ -359,24 +361,28 @@ async def test_suta_legacy_500i_stops_only_the_side_with_a_recall() -> None:
             ]
 
 
-# Beds whose app has an interrupt command: scenario, its options, STOP, the interrupt, and
-# whether it also goes out while no position can be running.
+# Beds whose app has an interrupt command: scenario, its options, STOP, the interrupts in
+# their order, and whether the first also goes out while no position can be running.
 INTERRUPTED = [
-    pytest.param("starcode_m5x5", STAR, STAR_STOP, STAR_INTERRUPT, True, id="m5x5"),
-    pytest.param("starcode_m1x12", STAR, STAR_STOP, STAR_INTERRUPT, True, id="m1x12"),
-    pytest.param("sleepys_box25:box25_star", {}, STAR_STOP, STAR_INTERRUPT, True, id="sleepys-star"),
+    pytest.param("starcode_m5x5", STAR, STAR_STOP, [STAR_INTERRUPT], True, id="m5x5"),
+    pytest.param("starcode_m1x12", STAR, STAR_STOP, [STAR_INTERRUPT], True, id="m1x12"),
     pytest.param(
-        "sleepys_box25:box25_legacy", {}, WORD_STOP, BOX25_INTERRUPT, False, id="sleepys-box25"
+        "sleepys_box25:box25_star", {}, STAR_STOP, [STAR_INTERRUPT, STAR_RESET], True,
+        id="sleepys-star",
     ),
     pytest.param(
-        "sleepys_elite_app:box25_star", {}, STAR_STOP, STAR_INTERRUPT, True, id="elite-star"
+        "sleepys_box25:box25_legacy", {}, WORD_STOP, [BOX25_INTERRUPT], False, id="sleepys-box25"
+    ),
+    pytest.param(
+        "sleepys_elite_app:box25_star", {}, STAR_STOP, [STAR_INTERRUPT, STAR_RESET], True,
+        id="elite-star",
     ),
     pytest.param(
         "sleepys_elite_app:box25_star", {"sleepys_elite_selector": "BOX25"},
-        WORD_STOP, BOX25_INTERRUPT, False, id="elite-box25",
+        WORD_STOP, [BOX25_INTERRUPT], False, id="elite-box25",
     ),
     pytest.param(
-        "sleepstar", {}, SleepStarCommands.STOP, bytes.fromhex("aa00000902075af003070000a5"),
+        "sleepstar", {}, SleepStarCommands.STOP, [bytes.fromhex("aa00000902075af003070000a5")],
         False, id="sleepspa",
     ),
 ]
@@ -410,17 +416,17 @@ async def test_stop_ends_the_elevate_lifts_flat_with_its_own_interrupt() -> None
 
 @pytest.mark.parametrize(("scenario", "options", "ordinary", "interrupt", "idle"), INTERRUPTED)
 async def test_stop_ends_a_position_with_the_apps_interrupt(
-    scenario: str, options: dict[str, Any], ordinary: bytes, interrupt: bytes, idle: bool
+    scenario: str, options: dict[str, Any], ordinary: bytes, interrupt: list[bytes], idle: bool
 ) -> None:
     async with bed(scenario, **options) as made:
-        always = [ordinary, interrupt] if idle else [ordinary]
+        always = [ordinary, interrupt[0]] if idle else [ordinary]
         assert await made.sent(stop) == always
         # The recall itself still ends with the ordinary STOP, which sets the bed moving.
         assert (await made.sent(flat))[-1] == ordinary
         assert made.controller.reconnect_for_explicit_stop
         # The bed confirms nothing, so a second Stop interrupts again.
         for _ in range(2):
-            assert await made.sent(stop) == [ordinary, interrupt]
+            assert await made.sent(stop) == [ordinary, *interrupt]
         # A release after the interrupt stays silent, also when the bed was asked for its
         # position in between.
         if scenario == "sleepstar":
@@ -455,7 +461,7 @@ async def test_emons_stop_sends_the_apps_preset_cancel(scenario: str) -> None:
 
 @pytest.mark.parametrize(("scenario", "options", "ordinary", "interrupt", "idle"), INTERRUPTED)
 async def test_a_position_waiting_for_its_release_is_interrupted_last(
-    scenario: str, options: dict[str, Any], ordinary: bytes, interrupt: bytes, idle: bool
+    scenario: str, options: dict[str, Any], ordinary: bytes, interrupt: list[bytes], idle: bool
 ) -> None:
     """The ordinary STOP sets such a position moving (#372), so it must not be last."""
     async with bed(scenario, **options) as made:
@@ -463,12 +469,12 @@ async def test_a_position_waiting_for_its_release_is_interrupted_last(
         with pytest.raises(BleakError):
             await made.sent(flat)
         made.refused = set()
-        assert (await made.sent(stop))[-1] == interrupt
+        assert (await made.sent(stop))[-1] == interrupt[-1]
         # A refused STOP does not hold the interrupt back.
         made.refused = {ordinary}
         with pytest.raises(BleakError):
             await made.sent(stop)
-        assert made.recorder.events[-1][3] == interrupt
+        assert made.recorder.events[-1][3] == interrupt[-1]
 
 
 @pytest.mark.parametrize("without_response", [False, True])

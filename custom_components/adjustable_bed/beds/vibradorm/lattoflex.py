@@ -899,8 +899,10 @@ def _motor_spec(axis: str) -> MotorControlSpec:
         bed = require_controller(controller, LattoflexController)
         await bed._move(axis, up, bed.leased_hold_ms(duration_ms))
 
+    # The app calls this motor "Angled positioning": it tilts the whole bed.
+    name = "bed_tilt" if axis == "bed_height" else axis
     return MotorControlSpec(
-        axis, axis, lambda ctrl: move(ctrl, True), lambda ctrl: move(ctrl, False),
+        axis, name, lambda ctrl: move(ctrl, True), lambda ctrl: move(ctrl, False),
         lambda ctrl: ctrl.stop_all(), stop_scope="side",
         hold=ControllerMotorHoldSpec(
             f"{axis}_up", f"{axis}_down", press_hold_ms=app.REFRESH_MS,

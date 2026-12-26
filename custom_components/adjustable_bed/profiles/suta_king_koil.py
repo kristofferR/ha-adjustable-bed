@@ -2,7 +2,7 @@
 
 from typing import Final, Literal
 
-from .truemotion import Axis, Profile, Zone
+from .truemotion import STANDARD_AXES, Profile, Zone
 
 __all__ = ["Zone"]
 type AlarmOperation = Literal["SA", "CA", "DA"]
@@ -11,7 +11,7 @@ SERVICE_UUID: Final = "0000fff0-0000-1000-8000-00805f9b34fb"
 PREFIX: Final = "SUTA-"
 PROFILE: Final = Profile(
     "king_koil_m510",
-    (Axis("back", "BACK"), Axis("legs", "FOOT"), Axis("combined", "TWO")),
+    STANDARD_AXES,
     ("M1", "SNORE", "TV", "ZEROG", "FLAT", "M8", "SWING"),
     ("M1", "SNORE", "TV", "ZEROG"),
     dedicated_stop=True,

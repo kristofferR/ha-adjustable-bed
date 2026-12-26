@@ -112,7 +112,8 @@ class _MeiseMotion(Receiver):
 
     def _alarm(self, data: bytes) -> None:
         if self.okin and len(data) == 16 and sum(data) % 256 == 255 and data[7:15] == bytes(8):
-            fields = data[3:7]
+            # Table frame: hour, minute, days, position. The raw one starts with the days.
+            fields = data[5:7] + data[3:5]
         elif not self.okin and len(data) == 9 and data[6:] in (b"\0\x01\x01", bytes(3)):
             fields = data[2:6]
             if (data[6:] == bytes(3)) != (fields == bytes(4)):

@@ -102,7 +102,8 @@ def _traffic(sid: str, instant: int) -> tuple[dict, Writes, wire_contract.Timeli
         wire_contract.ordered(case["commands"], info["second"]["commands"] if instant else {})
     )
     wire = wire_contract.timeline(case, snapshot["chars"], instant)
-    response = sid not in {_SILENT, _CHAIR}
+    # Only the legacy route waits for replies where the receiver offers both kinds.
+    response = sid in {"limoss", _FOUR}
     writes: Writes = defaultdict(list)
     subscriptions = []
     for op in wire.operations:
