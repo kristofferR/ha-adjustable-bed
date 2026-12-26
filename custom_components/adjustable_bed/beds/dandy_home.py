@@ -188,12 +188,16 @@ class DandyHomeController(RunningPosition):
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        names = {"back": "left_head", "legs": "legs"}
         return tuple(
-            replace(spec, timed_move_fn=partial(_timed_move, axis=spec.key))
-            for spec in super().motor_control_specs if spec.key in ("back", "legs")
+            replace(
+                spec, translation_key=names[spec.key],
+                timed_move_fn=partial(_timed_move, axis=spec.key),
+            )
+            for spec in super().motor_control_specs if spec.key in names
         ) + (
             MotorControlSpec(
-                "head", "head", lambda ctrl: ctrl.move_head_up(), lambda ctrl: ctrl.move_head_down(),
+                "head", "right_head", lambda ctrl: ctrl.move_head_up(), lambda ctrl: ctrl.move_head_down(),
                 lambda ctrl: ctrl.move_head_stop(), timed_move_fn=partial(_timed_move, axis="head"),
             ),
         )
@@ -665,7 +669,7 @@ class DandyHomeController(RunningPosition):
             self._released = None
             await self._press_then_stop(
                 partial(
-                    self._write, link, profile.MOVEMENT["back"][0], asyncio.Event(), track=True,
+                    self._write, link, profile.BOTH_HEADS_UP, asyncio.Event(), track=True,
                     on_submit=self._note_unresolved_stop,
                 ),
                 partial(self._release, link, track=True),

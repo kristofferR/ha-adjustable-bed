@@ -674,9 +674,7 @@ class RizeHomeController(RunningPosition, ProfileExecution[p.RizeHomeProfile], O
         )
         # A sensor voice action ends its six-second refresh without inventing
         # a release frame. The UI compound action has its own STOP path.
-        release = (not voice or action in p.MOTOR_ACTIONS) and (
-            not light or duration_ms is not None
-        )
+        release = not voice or action in p.MOTOR_ACTIONS
         massage = action.startswith("massage_")
         deadline = asyncio.timeout(duration / 1000)
         try:

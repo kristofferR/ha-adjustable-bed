@@ -5562,6 +5562,8 @@ MEMORY action, exposed as slot 1; the app method called m5 does not mean slot 5.
 Save buttons stream the matching recall frame. Reset streams FLAT+ZG. Motion
 sensor buttons stream the corresponding ZG/LIGHT or ANTI-SNORE/LIGHT chord.
 Under-bed lighting is a toggle, with no readable light state or discrete on/off.
+A press ends with the button STOP, as when the finger lifts in the app. The spoken
+"light" has no STOP.
 
 Disabled-by-default **Voice action** entities expose all actions of the app's
 common dispatcher, including actions absent from one product's screen.
@@ -5574,7 +5576,7 @@ the app's sticky button/speech branch without requiring a microphone.
 
 One sender owns the repeat schedule. A later sender replaces that schedule;
 already submitted writes remain serialized. Button presets and massage refresh
-while held. Speech presets/massage use the once burst without an automatic STOP;
+while held. Speech presets, massage and light use the once burst without an automatic STOP;
 voice motors remain held, bounded and released by HA. Button STOP has six bytes,
 speech STOP seven. Changing source during an operation does not redirect cleanup.
 While a preset may run, a pressed Stop sends the speech STOP for one refresh
@@ -6098,12 +6100,14 @@ reconnecting through the same proxy.
 
 #### Controls
 
-The Back and Legs covers move the main bed sections. Head is the app's third
-directional control. Holds on multiple covers send a combined word. Releasing
+The bed has two heads side by side and one foot. The **Left head** and **Right
+head** covers are the app's left and right column, and Legs is the foot between
+them. The `timed_move` action calls them `back` and `head`.
+Holds on multiple covers send a combined word. Releasing
 one cover updates the remaining movement. Releasing every cover or pressing
 Stop sends a zero word on the original connection. The app sends that word around every
-preset as well, and the bed goes on, so for 45 seconds after a preset Stop taps Back up
-first.
+preset as well, and the bed goes on, so for 45 seconds after a preset Stop taps both
+heads up first.
 Flat, Zero gravity, Snooze and Memory 1–3 use short recall. Each has a Save
 action that sends the app's longer hold.
 
@@ -6116,12 +6120,12 @@ action that sends the app's longer hold.
 
 | Control | Okin N-frame |
 |---|---|
-| Back up | `05 02 00 00 00 01 00` |
-| Back down | `05 02 00 00 00 02 00` |
+| Left head up | `05 02 00 00 00 01 00` |
+| Left head down | `05 02 00 00 00 02 00` |
 | Legs up | `05 02 00 00 00 04 00` |
 | Legs down | `05 02 00 00 00 08 00` |
-| Head up | `05 02 00 00 00 40 00` |
-| Head down | `05 02 00 00 00 80 00` |
+| Right head up | `05 02 00 00 00 40 00` |
+| Right head down | `05 02 00 00 00 80 00` |
 | Stop | `05 02 00 00 00 00 00` |
 | Flat | `05 02 08 00 00 00 00` |
 | Zero gravity | `05 02 00 00 10 00 00` |
