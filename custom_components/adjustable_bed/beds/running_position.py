@@ -170,9 +170,19 @@ class RunningPosition(BedController):
         running = self._running_sides
         alone = len(running) == 1 and self._stops_both_sides
 
+        client = self.client
+
+        def require_original_link() -> None:
+            if client is None or self.client is not client or not client.is_connected:
+                raise BedNotConnectedError
+
+        async def press_key() -> None:
+            require_original_link()
+            await tap()
+
         async def refresh(at: float) -> None:
             await asyncio.sleep(max(0, at - asyncio.get_running_loop().time()))
-            await tap()
+            await press_key()
 
         async def press() -> None:
             with self.side_scope(SIDES[min(running)] if alone else None), self._no_recall():
@@ -180,23 +190,22 @@ class RunningPosition(BedController):
                     await prepare()
                 if repeat:
                     next_tick = asyncio.get_running_loop().time() + interval
-                    await _send_both(tap, lambda: refresh(next_tick))
+                    await _send_both(press_key, lambda: refresh(next_tick))
                 else:
-                    await tap()
+                    await press_key()
                     await asyncio.sleep(interval)
+                require_original_link()
 
         if stop is None:
             await settled(press())
         else:
-            await settled(_send_both(press, lambda: self._let_go(stop)))
+            await settled(_send_both(press, lambda: self._let_go(stop), finish_on_cancel=True))
 
     async def _let_go(self, release: _Send) -> None:
         """Repeat a failed release once: no key may stay down on a link that is still up."""
         client = self.client
         try:
             await release()
-        except BedNotConnectedError:
-            raise
         except Exception:
             if client is None or self.client is not client or not client.is_connected:
                 raise
@@ -222,7 +231,7 @@ class RunningPosition(BedController):
             await interrupt()
             self._interrupted_client = self.client
 
-        await settled(_send_both(stop, last))
+        await settled(_send_both(stop, last, finish_on_cancel=True))
 
 
 def sides_of(side: int) -> tuple[int, ...]:
@@ -238,13 +247,14 @@ def only_releases() -> bool:
     )
 
 
-async def _send_both(first: _Send, second: _Send) -> None:
-    """Try the second even when the first fails, whatever the reason. Report the first failure."""
+async def _send_both(first: _Send, second: _Send, *, finish_on_cancel: bool = False) -> None:
+    """Try both steps. A cleanup step can also run after cancellation."""
     try:
         await first()
-    except Exception:
-        with contextlib.suppress(Exception):
-            await second()
+    except (Exception, asyncio.CancelledError) as error:
+        if finish_on_cancel or not isinstance(error, asyncio.CancelledError):
+            with contextlib.suppress(Exception, asyncio.CancelledError):
+                await second()
         raise
     await second()
 

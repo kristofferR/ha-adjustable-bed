@@ -263,6 +263,69 @@ async def test_smartrest_single_tap_releases_when_a_write_is_refused() -> None:
         assert not made.refused
 
 
+async def test_cancelled_stop_press_still_releases_the_key() -> None:
+    tap = bytes.fromhex("e5fe160000000105")
+    release = bytes.fromhex("e5fe160000000006")
+    async with bed("smartrest") as made:
+        await made.sent(flat)
+        client = made.controller.client
+        original = client.write_gatt_char
+
+        async def write(char: Any, data: bytes, **kwargs: Any) -> None:
+            if data == tap:
+                raise asyncio.CancelledError
+            await original(char, data, **kwargs)
+
+        with patch.object(client, "write_gatt_char", write), pytest.raises(asyncio.CancelledError):
+            await made.sent(stop)
+        assert [frame for _, _, _, frame in made.recorder.events] == [release]
+
+
+async def test_stop_retries_a_not_connected_error_on_the_same_connected_link() -> None:
+    tap = bytes.fromhex("e5fe160000000105")
+    release = bytes.fromhex("e5fe160000000006")
+    async with bed("smartrest") as made:
+        await made.sent(flat)
+        client = made.controller.client
+        original = client.write_gatt_char
+        failed = False
+
+        async def write(char: Any, data: bytes, **kwargs: Any) -> None:
+            nonlocal failed
+            if data == release and not failed:
+                failed = True
+                raise BedNotConnectedError
+            await original(char, data, **kwargs)
+
+        with patch.object(client, "write_gatt_char", write):
+            assert await made.sent(stop) == [tap, release]
+        assert failed
+
+
+async def test_rondure_stop_does_not_repeat_a_motor_key_on_a_replacement_link() -> None:
+    tap = bytes.fromhex("e5fe160100000005")
+    release = bytes.fromhex("e5fe160000000006")
+    async with bed("rondure") as made:
+        await made.sent(flat)
+        original_client = made.controller.client
+        replacement = AsyncMock(is_connected=True)
+        owner = made.controller._coordinator
+        original = original_client.write_gatt_char
+
+        async def write(char: Any, data: bytes, **kwargs: Any) -> None:
+            await original(char, data, **kwargs)
+            if data == tap:
+                owner.client = replacement
+
+        try:
+            with patch.object(original_client, "write_gatt_char", write), pytest.raises(BedNotConnectedError):
+                await made.sent(stop)
+        finally:
+            owner.client = original_client
+        assert [frame for _, _, _, frame in made.recorder.events] == [tap]
+        assert all(call.args[1] == release for call in replacement.write_gatt_char.await_args_list)
+
+
 async def test_suta_legacy_500i_stops_only_the_side_with_a_recall() -> None:
     async with bed("suta_intretech:legacy_500i", model=True) as made:
         with made.controller.side_scope("left"):
