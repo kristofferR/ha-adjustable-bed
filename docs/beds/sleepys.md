@@ -518,8 +518,8 @@ Stop, also a single cover's, ends it as
 | BOX25 Star | STOP, then the app's `voiceStop`, `5A 01 03 10 30 1F A5` |
 | BOX25 | STOP, then the app's `voiceStop`, `03 F0 07 00 00`, while a position may run |
 | BOX24, BOX1221, BOX2422, BOX2442, BOX3633, None | Head up, then STOP, while a position may run |
-| Standalone BOX15 | Two Head up writes 100 ms apart, then STOP, while a position may run |
-| BOX15 in the Sleepy's Elite app profile, BOX1220 | STOP |
+| BOX15 (standalone or Sleepy's Elite app profile) | Two Head up writes 100 ms apart, then STOP, while a position may run |
+| BOX1220 | STOP |
 
 The app's `voiceStop` has a frame for every box, but only the two BOX25 screens
 send it. On the others a spoken "stop" is the ordinary STOP.

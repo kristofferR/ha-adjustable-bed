@@ -488,6 +488,8 @@ def build(route: Route) -> Recipe | None:
     extra["after_reconnect:refresh"] = (
         method("read_positions") if bed.reports_positions else method("hold_control", "headUp", 300)
     )
+    if app and selector == "BOX15":
+        extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         bed,
         startup=("async_read_device_info",) if app else (),

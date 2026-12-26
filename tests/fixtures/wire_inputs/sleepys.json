@@ -4,6 +4,19 @@
       "services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"]},
       "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"]}
     },
+    "sleepys_elite_box15": {
+      "services": {
+        "0000180a-0000-1000-8000-00805f9b34fb": ["00002a29-0000-1000-8000-00805f9b34fb", "00002a28-0000-1000-8000-00805f9b34fb"],
+        "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "00002a29-0000-1000-8000-00805f9b34fb": ["read"],
+        "00002a28-0000-1000-8000-00805f9b34fb": ["read"],
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"],
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]
+      }
+    },
     "sleepys_box24": {
       "services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625-52f9-8864-b1ab-3b3a8d65950b"]},
       "properties": {
@@ -38,6 +51,7 @@
     "sleepys_box25:box25_legacy": {"bed_type": "sleepys_box25", "layout_id": "sleepys_box25", "protocol_variant": "box25_legacy", "environment": {"disable_angle_sensing": false}},
     "sleepys_box25:box25_star": {"bed_type": "sleepys_box25", "layout_id": "sleepys_box25", "protocol_variant": "box25_star", "environment": {"disable_angle_sensing": false}},
     "sleepys_elite_app": {"bed_type": "sleepys_elite_app", "entry_data": {"sleepys_elite_selector": "BOX24"}},
+    "sleepys_elite_app:box15": {"bed_type": "sleepys_elite_app", "layout_id": "sleepys_elite_box15", "entry_data": {"sleepys_elite_selector": "BOX15"}},
     "sleepys_elite_app:box25_star": {"bed_type": "sleepys_elite_app", "layout_id": "sleepys_elite_app", "entry_data": {"sleepys_elite_selector": "BOX25_STAR"}, "environment": {"disable_angle_sensing": false}}
   }
 }

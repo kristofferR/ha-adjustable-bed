@@ -88,7 +88,7 @@ _POSITION_SLIDER_SELECTORS = frozenset(
 )
 _POSITION_UI_SELECTORS = _POSITION_SLIDER_SELECTORS | _BOX25_SELECTORS
 # Boxes whose STOP is a command of its own. On the others STOP only lets a key go.
-_DISTINCT_STOP_SELECTORS = frozenset({"BOX15", "BOX1220"})
+_DISTINCT_STOP_SELECTOR = "BOX1220"
 _POSITION_BUILDERS = frozenset(
     {"flatPosition", "anti", "zeroGravity", "lounge", "tv", "m1", "m2", "changePosition"}
 )
@@ -1657,8 +1657,11 @@ class SleepysEliteAppController(RunningPosition):
         ):
             await self._stop_then_interrupt(send("stop"), send("voiceStop"))
             return
-        if self.selector not in _DISTINCT_STOP_SELECTORS and self._position_may_run:
-            await self._press_then_stop(send("headUp"), send("stop"))
+        if self.selector != _DISTINCT_STOP_SELECTOR and self._position_may_run:
+            await self._press_then_stop(
+                send("headUp"), send("stop"),
+                repeat=self.selector == "BOX15", interval_s=_APP_REFRESH_MS / 1000,
+            )
             return
         context = current_command_context()
         if context is not None:
