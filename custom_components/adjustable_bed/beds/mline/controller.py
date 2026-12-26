@@ -34,6 +34,7 @@ from ..entity_specs import (
     sleep_rate_sensor_spec,
 )
 from ..lifecycle import ControllerSession
+from ..running_position import RunningPosition
 from . import history, state
 from .transport import Link, MLineTransportController
 
@@ -66,12 +67,16 @@ _ALARM_MODES: Final = {
 }
 
 
-class MLineController(ProfileExecution[app.MLineProfile], MLineTransportController):
+class MLineController(ProfileExecution[app.MLineProfile], MLineTransportController, RunningPosition):
     def __init__(
         self, coordinator: AdjustableBedCoordinator, protocol: codec.Protocol = "sleep"
     ) -> None:
         super().__init__(coordinator)
         self.profile = app.PROFILES[protocol]
+        self.position_frames = frozenset(codec.control(key, protocol) for key in app.PRESETS.values())
+        self.motor_frames = frozenset(
+            codec.control(key, protocol) for pair in app.MOTORS.values() for key in pair
+        )
         self.layout = str(coordinator.entry.data.get(CONF_PRODUCT_TYPE, "two"))
         if self.layout not in app.LAYOUTS:
             raise ValueError("Choose an M Line motor layout")
@@ -150,11 +155,16 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
         command = codec.control(self._held()[control], self.profile.key)
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + self.leased_hold_ms(duration_ms) / 1000
+        duration_ms = self.leased_hold_ms(duration_ms)
+        deadline = loop.time() + duration_ms / 1000
         try:
             while not cancel.is_set() and loop.time() < deadline - 1e-9:
                 started = loop.time()
-                await self._write(link, command, cancel, deadline)
+                await self._write(
+                    link, command, cancel, deadline,
+                    on_submit=lambda: self._frame_submitted(command),
+                    on_write=lambda: self._frame_written(command),
+                )
                 # No latency backfill and no write beginning beyond the finite ceiling.
                 remaining = deadline - loop.time()
                 interval = self.profile.refresh_ms / 1000
@@ -163,6 +173,8 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
                     min(max(0, next_tick - loop.time()), remaining), cancel
                 ):
                     break
+            if control in ("memory_1", "memory_2") and duration_ms >= app.MEMORY_SAVE_MS:
+                self._position_saved(cancel)
         finally:
             await self._release(link)
 
@@ -203,6 +215,16 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
         await self.move_axis("lumbar", False)
 
     async def stop_all(self) -> None:
+        if self._position_may_run:
+            link = self._live()
+            tap = codec.control(app.MOTORS["back"][0], self.profile.key)
+            await self._press_then_stop(
+                lambda: self._write(link, tap, asyncio.Event()),
+                lambda: self._release(self._live()),
+                repeat=True,
+                interval_s=self.profile.refresh_ms / 1000,
+            )
+            return
         context = current_command_context()
         if context is not None:
             if context.cleanup_stop_sent:
