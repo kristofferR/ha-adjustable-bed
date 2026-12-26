@@ -305,6 +305,18 @@ async def test_a_held_motor_repeats_until_an_external_cancel_releases_it(
     assert [round((at - times[0]) * 1000) for at in times] == [0, 200, 350 + release_ms]
 
 
+async def test_a_save_whose_release_loses_the_link_fails(bed):
+    c, co, client = bed
+    await c.async_discover_capabilities()
+    with virtual_clock():
+        saving = asyncio.create_task(c.program_memory(1))
+        await asyncio.sleep(5.55)
+        co.client = None
+        with pytest.raises(BedNotConnectedError):
+            await saving
+    assert set(frames(client)) == {"05020001000000"}
+
+
 async def test_replaced_same_client_session_cannot_receive_old_release_or_alarm_repeat(bed):
     c, _, client = bed
     await c.async_discover_capabilities()

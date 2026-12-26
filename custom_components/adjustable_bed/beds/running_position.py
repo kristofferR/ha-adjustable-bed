@@ -268,14 +268,16 @@ class RunningPosition(BedController):
 
     async def _let_go(self, release: _Send) -> None:
         """Repeat a failed release once: no key may stay down on a link that is still up."""
-        client = self.client
+        client, context = self.client, current_command_context()
+        if context is not None:
+            context.wrote = False  # From here on, whether the release went out.
         try:
             await release()
         except (Exception, asyncio.CancelledError):
             if client is None or self.client is not client or not client.is_connected:
                 raise
             await release()
-        if self.client is None or not self.client.is_connected:
+        if context is not None and not context.wrote and (client is None or not client.is_connected):
             raise BedNotConnectedError  # Many controllers skip a release whose link is gone.
 
     async def _stop_then_interrupt(self, stop: _Send, interrupt: _Send | None) -> None:

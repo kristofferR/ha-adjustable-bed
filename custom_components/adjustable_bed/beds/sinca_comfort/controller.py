@@ -296,8 +296,6 @@ class SincaComfortController(
     async def _release(self, link: Link, *, delay_ms: int) -> None:
         if delay_ms:
             await asyncio.sleep(delay_ms / 1000)
-        if self._link is not link or self.client is not link.client or not link.client.is_connected:
-            return
         await self._write(link, self.profile.control(0), asyncio.Event())
         if (context := current_command_context()) is not None:
             context.cleanup_stop_sent = True

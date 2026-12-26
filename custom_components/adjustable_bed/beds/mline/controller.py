@@ -119,13 +119,12 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
     async def _release(self, link: Link) -> None:
         async def release() -> None:
             await asyncio.sleep(self.profile.release_ms / 1000)
-            if self._link is link and self.client is link.client and link.client.is_connected:
-                await self._write(
-                    link, codec.control("stopCommand", self.profile.key), asyncio.Event()
-                )
-                context = current_command_context()
-                if context is not None:
-                    context.cleanup_stop_sent = True
+            await self._write(
+                link, codec.control("stopCommand", self.profile.key), asyncio.Event()
+            )
+            context = current_command_context()
+            if context is not None:
+                context.cleanup_stop_sent = True
 
         await settled(release())
 
@@ -156,15 +155,13 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
         cancel = self._coordinator.cancel_command
         duration_ms = self.leased_hold_ms(duration_ms)
         deadline = asyncio.get_running_loop().time() + duration_ms / 1000
-        try:
+        async with self.releasing(lambda: self._release(link)):
             with self._save_hold(app.MEMORY_SAVE_MS if control in ("memory_1", "memory_2") else None):
                 await self._stream(
                     link, command, cancel, deadline, self.profile.refresh_ms / 1000,
                     on_submit=lambda: self._frame_submitted(command),
                     on_write=lambda: self._frame_written(command),
                 )
-        finally:
-            await self._release(link)
 
     async def move_axis(self, axis: str, up: bool) -> None:
         await self.hold_control(

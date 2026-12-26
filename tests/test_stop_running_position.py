@@ -527,29 +527,6 @@ async def test_rondure_stop_does_not_repeat_a_motor_key_on_a_replacement_link(lo
         assert all(call.args[1] == release for call in replacement.write_gatt_char.await_args_list)
 
 
-@pytest.mark.parametrize("scenario", ["mline", "sinca_comfort"])
-async def test_a_link_lost_before_the_tapped_key_is_released_fails_the_stop(scenario: str) -> None:
-    async with bed(scenario, model=True) as made:
-        await made.sent(flat)
-        owner = made.controller._coordinator
-        client, original = owner.client, owner.client.write_gatt_char
-        taps = 0
-
-        async def write(char: Any, data: bytes, **kwargs: Any) -> None:
-            nonlocal taps
-            await original(char, data, **kwargs)
-            taps += 1
-            if taps == 2:
-                asyncio.get_running_loop().call_later(0.05, setattr, owner, "client", None)
-
-        try:
-            with patch.object(client, "write_gatt_char", write), pytest.raises(BedNotConnectedError):
-                await made.sent(stop)
-        finally:
-            owner.client = client
-        assert taps == 2
-
-
 async def test_a_stop_that_waits_for_its_turn_presses_no_key_on_a_replacement_link() -> None:
     async with bed("rondure") as made:
         await made.sent(flat)

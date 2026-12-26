@@ -23,6 +23,7 @@ from custom_components.adjustable_bed.beds.starcode.m1x12 import StarcodeM1X12Co
 from custom_components.adjustable_bed.command_scheduler import PAIRED_CLEANUP_STOP
 from custom_components.adjustable_bed.const import DOMAIN, SIDE_LEFT
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.paired_coordinator import SingleAddressPairedCoordinator
 from scripts import wire_inputs, wire_snapshot
 from tests.test_stop_running_position import (
@@ -214,6 +215,27 @@ async def test_no_ordinary_stop_follows_the_interrupt(
             assert (await bed.sent(coordinator.async_stop_command()))[0] == stop
             moved = await bed.sent(coordinator.async_execute_controller_command(head_up))
             assert moved[-1] == stop
+
+
+@pytest.mark.parametrize("scenario", ["mline", "sinca_comfort", "ultramatic_smart_bed", "smart_sleep"])
+async def test_a_stop_whose_tapped_key_never_got_its_release_fails(
+    hass: HomeAssistant, scenario: str
+) -> None:
+    async with live(hass, scenario) as bed:
+        await bed.coordinator.async_execute_controller_command(flat)
+        client: Any = bed.coordinator.client
+        write = client.write_gatt_char
+
+        async def writing(*args: Any, **kwargs: Any) -> None:
+            await write(*args, **kwargs)
+            if len(bed.frames) == 2:
+                asyncio.get_running_loop().call_later(0.02, setattr, client, "is_connected", False)
+
+        client.write_gatt_char = writing
+        bed.frames.clear()
+        with pytest.raises((BedNotConnectedError, ConnectionError)):
+            await bed.coordinator.async_stop_command()
+        assert len(bed.frames) == 2 and bed.frames[0] == bed.frames[1]
 
 
 @pytest.mark.parametrize("scenario", ["starcode_m5x5", "starcode_m1x12"])
