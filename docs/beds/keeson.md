@@ -6389,6 +6389,8 @@ are per session and cleared on reconnect; no old observation authorizes a write.
 - `timed_move`, `hold_control`, presets, memory, lighting and STOP use the
   coordinator's ordinary admission and cancellation paths. A release belongs
   to its captured client, address and frame, including under repeated cancellation.
+- A pressed Stop during a recent recall sends two Back up writes 300 ms apart
+  followed by the ordinary zero frame.
 
 #### Evidence
 

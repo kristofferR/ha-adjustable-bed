@@ -21742,12 +21742,12 @@
 "stop:after_recall": {"at_ms":23504,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":78,"step_starts":[[0,0],[107,1]],"writes":[[100,"0000ffe9",true,"e5fe1600000008fe",1,0],[107,"0000ffe9",true,"e5fe160100000005",2,100],[314,"0000ffe9",true,"e5fe160000000006",1,0]]}
 }},
 "yamada": {
-"info": {"bed_type":"yamada","controller":"YamadaController","module":"keeson.yamada","plan_end_ms":62812,"pulse":[4,300],"receiver":"model","second":{"commands":{"connect":{"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify","sync_clock"]},"status":"ok","step":0,"writes":[[0,"0000ffe4-0000-1000-8000-00805f9b34fb","notify","",1,0],[0,"0000ffe9-0000-1000-8000-00805f9b34fb",true,"e780017e0610021338b6",1,0]]},"sync_clock":{"at_ms":36376,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":47,"writes":[[0,"0000ffe9-0000-1000-8000-00805f9b34fb",true,"e780017e0610021420cd",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"p1","stop_during_timed_move":false},"time_controls":["clock","alarm"],
+"info": {"bed_type":"yamada","controller":"YamadaController","module":"keeson.yamada","plan_end_ms":63933,"pulse":[4,300],"receiver":"model","second":{"commands":{"connect":{"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify","sync_clock"]},"status":"ok","step":0,"writes":[[0,"0000ffe4-0000-1000-8000-00805f9b34fb","notify","",1,0],[0,"0000ffe9-0000-1000-8000-00805f9b34fb",true,"e780017e0610021338b6",1,0]]},"sync_clock":{"at_ms":36376,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":47,"writes":[[0,"0000ffe9-0000-1000-8000-00805f9b34fb",true,"e780017e0610021420cd",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"p1","stop_during_timed_move":false},"time_controls":["clock","alarm"],
 "device": [
 [53716,242,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","ed800300000000082dff0f",0],
 [54016,243,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","ed800300000000082dff0f",0],
 [54316,244,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","ed800300000000082dff0f",0],
-[62812,262,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","ed8003071ebe0d082dff0f",0]
+[63933,268,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","ed8003071ebe0d082dff0f",0]
 ],
 "published": [
 [0,0,"state","yamada_alarm_1",null],
@@ -21790,26 +21790,26 @@
 [54316,3,"state","yamada_minute_2",45],
 [54316,3,"state","yamada_week_2",255],
 [54316,3,"state","yamada_position_2",15],
-[62505,3,"state","yamada_alarm_1",null],
-[62505,3,"state","yamada_hour_1",null],
-[62505,3,"state","yamada_minute_1",null],
-[62505,3,"state","yamada_week_1",null],
-[62505,3,"state","yamada_position_1",null],
-[62505,3,"state","yamada_alarm_2",null],
-[62505,3,"state","yamada_hour_2",null],
-[62505,3,"state","yamada_minute_2",null],
-[62505,3,"state","yamada_week_2",null],
-[62505,3,"state","yamada_position_2",null],
-[62812,4,"state","yamada_alarm_1","on"],
-[62812,4,"state","yamada_hour_1",7],
-[62812,4,"state","yamada_minute_1",30],
-[62812,4,"state","yamada_week_1",190],
-[62812,4,"state","yamada_position_1",13],
-[62812,4,"state","yamada_alarm_2","on"],
-[62812,4,"state","yamada_hour_2",8],
-[62812,4,"state","yamada_minute_2",45],
-[62812,4,"state","yamada_week_2",255],
-[62812,4,"state","yamada_position_2",15]
+[63626,3,"state","yamada_alarm_1",null],
+[63626,3,"state","yamada_hour_1",null],
+[63626,3,"state","yamada_minute_1",null],
+[63626,3,"state","yamada_week_1",null],
+[63626,3,"state","yamada_position_1",null],
+[63626,3,"state","yamada_alarm_2",null],
+[63626,3,"state","yamada_hour_2",null],
+[63626,3,"state","yamada_minute_2",null],
+[63626,3,"state","yamada_week_2",null],
+[63626,3,"state","yamada_position_2",null],
+[63933,4,"state","yamada_alarm_1","on"],
+[63933,4,"state","yamada_hour_1",7],
+[63933,4,"state","yamada_minute_1",30],
+[63933,4,"state","yamada_week_1",190],
+[63933,4,"state","yamada_position_1",13],
+[63933,4,"state","yamada_alarm_2","on"],
+[63933,4,"state","yamada_hour_2",8],
+[63933,4,"state","yamada_minute_2",45],
+[63933,4,"state","yamada_week_2",255],
+[63933,4,"state","yamada_position_2",15]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify","sync_clock"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0],[0,"0000ffe9",true,"e780017e00020304050b",1,0]]},
@@ -21878,10 +21878,11 @@
 "preset_lounge": {"at_ms":54316,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"detail":"Contract Test Bed does not support the Lounge preset.","error":"ServiceValidationError","intended":"Selected route does not offer this preset","status":"error","step":63,"writes":[]},
 "lease:expire": {"at_ms":54316,"before_release":7,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":64,"writes":[[0,"0000ffe9",true,"e6fe16010000000004",7,300],[2100,"0000ffe9",true,"e6fe16000000000005",2,300]]},
 "lease:stop": {"at_ms":58723,"before_release":5,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":65,"writes":[[0,"0000ffe9",true,"e6fe16010000000004",5,300],[1475,"0000ffe9",true,"e6fe16000000000005",2,300]]},
-"probe:enabled_alarm": {"at_ms":62505,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"minute":30,"record_identity":null,"reference_time":"local_start","wake_action":"zero_g","weekdays":[0,1,2,3,4]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":66,"writes":[[0,"0000ffe9",true,"ed8003071ebe0d082dff0f000000005c",1,0],[300,"0000ffe9",true,"e180039b",1,0]]}
+"stop:after_recall": {"at_ms":62505,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":66,"step_starts":[[0,0],[707,3]],"writes":[[0,"0000ffe9",true,"e6fe160000000800fd",1,0],[400,"0000ffe9",true,"e6fe16000000000005",2,300],[707,"0000ffe9",true,"e6fe16010000000004",2,300],[1114,"0000ffe9",true,"e6fe16000000000005",1,0]]},
+"probe:enabled_alarm": {"at_ms":63626,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"minute":30,"record_identity":null,"reference_time":"local_start","wake_action":"zero_g","weekdays":[0,1,2,3,4]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":67,"writes":[[0,"0000ffe9",true,"ed8003071ebe0d082dff0f000000005c",1,0],[300,"0000ffe9",true,"e180039b",1,0]]}
 }},
 "yamada:p2": {
-"info": {"bed_type":"yamada","controller":"YamadaController","module":"keeson.yamada","plan_end_ms":63412,"pulse":[4,300],"receiver":"model","second":{"commands":{"connect":{"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify","sync_clock"]},"status":"ok","step":0,"writes":[[0,"0000ffe4-0000-1000-8000-00805f9b34fb","notify","",1,0],[0,"0000ffe9-0000-1000-8000-00805f9b34fb",true,"07047e061004021338",1,0]]},"sync_clock":{"at_ms":36376,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":47,"writes":[[0,"0000ffe9-0000-1000-8000-00805f9b34fb",true,"07047e061004021420",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"yamada","pair_primary":null,"properties":null,"protocol_variant":"p2","stop_during_timed_move":false},"time_controls":["clock","alarm"],
+"info": {"bed_type":"yamada","controller":"YamadaController","module":"keeson.yamada","plan_end_ms":64533,"pulse":[4,300],"receiver":"model","second":{"commands":{"connect":{"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify","sync_clock"]},"status":"ok","step":0,"writes":[[0,"0000ffe4-0000-1000-8000-00805f9b34fb","notify","",1,0],[0,"0000ffe9-0000-1000-8000-00805f9b34fb",true,"07047e061004021338",1,0]]},"sync_clock":{"at_ms":36376,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":47,"writes":[[0,"0000ffe9-0000-1000-8000-00805f9b34fb",true,"07047e061004021420",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"yamada","pair_primary":null,"properties":null,"protocol_variant":"p2","stop_during_timed_move":false},"time_controls":["clock","alarm"],
 "device": [
 [53716,242,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50c0e00000000000000",0],
 [54016,243,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50c0e00000000000000",0],
@@ -21889,8 +21890,8 @@
 [54316,245,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50c0e00000000000000",0],
 [54323,246,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50d0e00000000000000",0],
 [54616,247,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50d0e00000000000000",0],
-[63112,265,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50c0e00be01071e0001",0],
-[63412,266,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50d0e00000000000000",0]
+[64233,271,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50c0e00be01071e0001",0],
+[64533,272,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50d0e00000000000000",0]
 ],
 "published": [
 [0,0,"state","yamada_alarm_1",null],
@@ -21963,26 +21964,26 @@
 [54616,6,"state","yamada_minute_2",0],
 [54616,6,"state","yamada_week_2",null],
 [54616,6,"state","yamada_position_2",0],
-[63112,7,"state","yamada_alarm_1","on"],
-[63112,7,"state","yamada_hour_1",7],
-[63112,7,"state","yamada_minute_1",30],
-[63112,7,"state","yamada_week_1",190],
-[63112,7,"state","yamada_position_1",1],
-[63112,7,"state","yamada_alarm_2","off"],
-[63112,7,"state","yamada_hour_2",0],
-[63112,7,"state","yamada_minute_2",0],
-[63112,7,"state","yamada_week_2",null],
-[63112,7,"state","yamada_position_2",0],
-[63412,8,"state","yamada_alarm_1","on"],
-[63412,8,"state","yamada_hour_1",7],
-[63412,8,"state","yamada_minute_1",30],
-[63412,8,"state","yamada_week_1",190],
-[63412,8,"state","yamada_position_1",1],
-[63412,8,"state","yamada_alarm_2","off"],
-[63412,8,"state","yamada_hour_2",0],
-[63412,8,"state","yamada_minute_2",0],
-[63412,8,"state","yamada_week_2",null],
-[63412,8,"state","yamada_position_2",0]
+[64233,7,"state","yamada_alarm_1","on"],
+[64233,7,"state","yamada_hour_1",7],
+[64233,7,"state","yamada_minute_1",30],
+[64233,7,"state","yamada_week_1",190],
+[64233,7,"state","yamada_position_1",1],
+[64233,7,"state","yamada_alarm_2","off"],
+[64233,7,"state","yamada_hour_2",0],
+[64233,7,"state","yamada_minute_2",0],
+[64233,7,"state","yamada_week_2",null],
+[64233,7,"state","yamada_position_2",0],
+[64533,8,"state","yamada_alarm_1","on"],
+[64533,8,"state","yamada_hour_1",7],
+[64533,8,"state","yamada_minute_1",30],
+[64533,8,"state","yamada_week_1",190],
+[64533,8,"state","yamada_position_1",1],
+[64533,8,"state","yamada_alarm_2","off"],
+[64533,8,"state","yamada_hour_2",0],
+[64533,8,"state","yamada_minute_2",0],
+[64533,8,"state","yamada_week_2",null],
+[64533,8,"state","yamada_position_2",0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify","sync_clock"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0],[0,"0000ffe9",true,"07047e000205030405",1,0]]},
@@ -22051,6 +22052,7 @@
 "preset_lounge": {"at_ms":54616,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"detail":"Contract Test Bed does not support the Lounge preset.","error":"ServiceValidationError","intended":"Selected route does not offer this preset","status":"error","step":63,"writes":[]},
 "lease:expire": {"at_ms":54616,"before_release":7,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":64,"writes":[[0,"0000ffe9",true,"05020000000100",7,300],[2100,"0000ffe9",true,"05020000000000",2,300]]},
 "lease:stop": {"at_ms":59023,"before_release":5,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":65,"writes":[[0,"0000ffe9",true,"05020000000100",5,300],[1475,"0000ffe9",true,"05020000000000",2,300]]},
-"probe:enabled_alarm": {"at_ms":62805,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"minute":30,"record_identity":null,"reference_time":"local_start","wake_action":"zero_g","weekdays":[0,1,2,3,4]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":66,"writes":[[0,"0000ffe9",true,"0705be01071e000100",1,0],[300,"0000ffe9",true,"00c0",1,0],[600,"0000ffe9",true,"00d0",1,0]]}
+"stop:after_recall": {"at_ms":62805,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":66,"step_starts":[[0,0],[707,3]],"writes":[[0,"0000ffe9",true,"05020800000000",1,0],[400,"0000ffe9",true,"05020000000000",2,300],[707,"0000ffe9",true,"05020000000100",2,300],[1114,"0000ffe9",true,"05020000000000",1,0]]},
+"probe:enabled_alarm": {"at_ms":63926,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"minute":30,"record_identity":null,"reference_time":"local_start","wake_action":"zero_g","weekdays":[0,1,2,3,4]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":67,"writes":[[0,"0000ffe9",true,"0705be01071e000100",1,0],[300,"0000ffe9",true,"00c0",1,0],[600,"0000ffe9",true,"00d0",1,0]]}
 }}
 }}

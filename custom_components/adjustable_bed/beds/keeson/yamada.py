@@ -88,6 +88,12 @@ class YamadaController(KeesonController):
         if version not in app.PROFILES:
             raise ValueError("Choose the アシステック P1 or P2 protocol explicitly")
         super().__init__(coordinator, variant=app.PROFILES[version].key)
+        self.position_frames = frozenset(
+            self._build_command(word) for word in (*self.profile.presets.values(), *self.profile.memory.values())
+        )
+        self.motor_frames = frozenset(
+            self._build_command(app.WORDS[key]) for key in ("head_up", "head_down", "foot_up", "foot_down")
+        )
         self._link: _Link | None = None
         self._notifying: list[BleakGATTCharacteristic] = []
         self._alarms: dict[int, app.Alarm] = {}
@@ -254,7 +260,9 @@ class YamadaController(KeesonController):
             self._record_command_trace(
                 link.write.uuid, frame, response=link.response, characteristic=link.write
             )
+            self._frame_submitted(frame)
             await link.client.write_gatt_char(link.write, frame, response=link.response)
+            self._frame_written(frame)
             note_frame_written(cancel)
 
     async def write_command(
@@ -452,13 +460,24 @@ class YamadaController(KeesonController):
         self.validate_memory_recall(memory_num)
         # Same held M bytes. This is the app's local confirmation threshold,
         # not a separate SAVE opcode or a hardware completion acknowledgement.
-        await self._hold(self.profile.memory[memory_num], app.SAVE_CONFIRMATION_MS)
+        with self._no_recall():
+            await self._hold(self.profile.memory[memory_num], app.SAVE_CONFIRMATION_MS)
 
     async def lights_toggle(self) -> None:
         await self._hold(app.WORDS["light"], app.REFRESH_MS)
 
     async def stop_all(self) -> None:
         link, frame = self._live(), self._build_command(0)
+        if self._position_may_run:
+            tap = self._build_command(app.WORDS["head_up"])
+            await self._press_then_stop(
+                lambda: self._write(link, tap, asyncio.Event()),
+                lambda: self._release(link, frame, once=True),
+                repeat=True,
+                interval_s=app.REFRESH_MS / 1000,
+            )
+            return
+
         context = current_command_context()
         if self._cleanup is not None and context is not None:
             owner_link, owner = self._cleanup
@@ -484,7 +503,12 @@ class YamadaController(KeesonController):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        await self._hold(app.WORDS[control], self.leased_hold_ms(duration_ms))
+        duration = self.leased_hold_ms(duration_ms)
+        if control == "memory_m2" and duration >= app.SAVE_CONFIRMATION_MS:
+            with self._no_recall():
+                await self._hold(app.WORDS[control], duration)
+        else:
+            await self._hold(app.WORDS[control], duration)
 
     async def _queries(
         self,
