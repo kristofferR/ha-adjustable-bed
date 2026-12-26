@@ -36,7 +36,8 @@ if TYPE_CHECKING:
     from .lifecycle import ControllerSession
 
 # The local preset guard outlives a Bluetooth connection, but belongs to one bed.
-_FLAT_BLOCKED: WeakKeyDictionary[AdjustableBedCoordinator, asyncio.Event] = WeakKeyDictionary()
+# When its timers run out, the first one first.
+_FLAT_UNBLOCKS: WeakKeyDictionary[AdjustableBedCoordinator, list[float]] = WeakKeyDictionary()
 _INTENSITY: Final = massage_intensity("all")
 
 
@@ -381,16 +382,17 @@ class LowRiderController(KeyFrameController):
 
     async def _preset(self, key: Key) -> None:
         self._require_released()
-        blocked = _FLAT_BLOCKED.setdefault(self._coordinator, asyncio.Event())
-        if key == Key.FLAT and blocked.is_set():
+        loop = asyncio.get_running_loop()
+        unblocks = _FLAT_UNBLOCKS.setdefault(self._coordinator, [])
+        if key == Key.FLAT and unblocks and loop.time() < unblocks[0]:
             note_frame_skipped()
             raise invalid("lowrider_flat_busy")
 
         def start_guard() -> None:
             if delay := app.FLAT_GUARD_MS.get(key):
-                # Each preset independently schedules a clear of the same local flag.
-                blocked.set()
-                asyncio.get_running_loop().call_later(delay / 1000, blocked.clear)
+                # The app has one flag, and the first timer that runs out clears it.
+                now = loop.time()
+                unblocks[:] = sorted([*(at for at in unblocks if at > now), now + delay / 1000])
 
         await self._send(self._live(), key, self._coordinator.cancel_command, on_submit=start_guard)
 
