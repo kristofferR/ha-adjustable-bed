@@ -9,7 +9,7 @@ position reports are known.
 
 from dataclasses import dataclass
 
-from scripts.wire_calls import method
+from scripts.wire_calls import method, steps
 
 from . import Notify, Recipe, Route
 from .mline import (
@@ -156,6 +156,7 @@ def build(route: Route) -> Recipe | None:
     if link is None or product not in ("two", "triple", "four", "unknown"):
         return None
     extra = {
+        "stop:running_flat": steps(method("preset_flat"), method("stop_all")),
         "settings:anti_snore": method("set_anti_snore", True, 2, 6, demo=False),
         "settings:demo_anti_snore": method("set_anti_snore", True, 2, 1, demo=True),
     }

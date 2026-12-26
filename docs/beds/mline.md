@@ -402,8 +402,10 @@ the receiver saves on that press is still unverified on hardware.
 #### Timing
 
 Motion and presets send one press and then STOP. A timed or held motor uses the
-same one press for the requested interval. Preset and save buttons are ordinary
-card actions. Massage sends a press, a release, and a state refresh. The
+same one press for the requested interval. For 45 seconds after a recall, Stop
+sends one Back up press followed by STOP after the app's 100 ms basic or 300 ms
+extended release delay. Manual movement clears the recall window. Preset and
+save buttons are ordinary card actions. Massage sends a press, a release, and a state refresh. The
 massage toggle waits before starting release. Clock and state read run after
 the startup subscription.
 
