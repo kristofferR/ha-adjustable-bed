@@ -42,6 +42,12 @@ class TitanEnsoController(EnsoController):
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, "3")
         self.profile = app.TITAN
+        self.position_frames = frozenset(self._build_command(word) for word in self.profile.presets.values())
+        # Held memory keys also replace a preceding one-shot position.
+        self.motor_frames = frozenset(
+            self._build_command(word)
+            for key, word in app.TITAN_HELD_WORDS.items() if key != "timer_memory_page"
+        )
 
     @property
     def requires_notification_channel(self) -> bool:
@@ -163,13 +169,17 @@ class TitanEnsoController(EnsoController):
             admit()
             mark_submitted()
 
+        def native_submitted() -> None:
+            mark_submitted()
+            self._frame_submitted(frame)
+
         backend = native_bluez_backend(link.client)
 
         async def bluez_write(outbound: bytes) -> None:
             assert backend is not None
             await write_bluez_with_admission(
                 link.client, backend, link.write, outbound, response=link.response,
-                admit=admit, on_submit=mark_submitted, disconnected_key="titan_enso_receiver",
+                admit=admit, on_submit=native_submitted, disconnected_key="titan_enso_receiver",
                 track_command_write=not cleanup,
             )
 
@@ -272,4 +282,20 @@ class TitanEnsoController(EnsoController):
                     raise
 
     async def stop_all(self) -> None:
-        """STOP cancels the held control, which owns the only release write."""
+        if not self._position_may_run:
+            return  # A held control owns its release.
+        link = self._live()
+        tap = self._build_command(app.TITAN_HELD_WORDS["head_up"])
+        ((delay_ms, release_word),) = self.profile.release.steps
+        assert isinstance(release_word, int)
+
+        async def release() -> None:
+            await asyncio.sleep(delay_ms / 1000)
+            await self._send(link, self._build_command(release_word), asyncio.Event())
+
+        await self._press_then_stop(
+            lambda: self._send(link, tap, asyncio.Event()),
+            release,
+            repeat=True,
+            interval_s=app.REFRESH_MS / 1000,
+        )

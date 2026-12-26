@@ -379,7 +379,7 @@ def build(route: Route) -> Recipe | None:
     bed = Keeson(route)
     kind = route.bed_type
     extra = {}
-    if kind in {"junasleep", "somos", "tempur_china"} or (
+    if kind in {"junasleep", "somos", "tempur_china", "titan_enso"} or (
         kind == "keeson" and route.variant in {"base", "mmkdt"}
     ):
         extra["stop:after_recall"] = steps(method("preset_flat"), method("stop_all"))

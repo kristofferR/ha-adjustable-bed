@@ -7735,9 +7735,10 @@ until a new report arrives.
 Held controls start immediately and wait the refresh interval after each write
 returns. Releasing a hold, pressing STOP during a hold, or reaching the hold
 limit ends refresh. A hold that started writing sends the delayed zero frame
-on its original link. A standalone STOP does not send a frame. Flat, zero
-gravity, the massage-page buttons and the light toggle each send one delayed
-frame. The app sends the light toggle on touch-up.
+on its original link. A pressed Stop during a recent Flat or Zero gravity
+recall sends two Back up writes 100 ms apart, then the same delayed zero.
+An idle Stop sends no frame. Flat, Zero gravity, the massage-page buttons
+and the light toggle each send one delayed frame. The app sends the light toggle on touch-up.
 
 #### Notifications
 

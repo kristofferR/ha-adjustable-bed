@@ -106,6 +106,8 @@ async def controller_fixture(monkeypatch, *, wwr=False, subscribe_error=None, ba
     client.address = ADDRESS
     client._backend = backend
     coordinator.address = ADDRESS
+    coordinator.position_started_at = None
+    coordinator.position_sides = {}
     coordinator.motor_pulse_count = 99  # Stale settings cannot lengthen a Titan tap.
     coordinator.hass = None
     coordinator.connection_generation = 1

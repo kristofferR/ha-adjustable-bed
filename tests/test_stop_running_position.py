@@ -340,6 +340,22 @@ async def test_box24_sends_the_distinct_stop_only_after_a_recall(scenario: str) 
         assert await made.sent(stop) == ordinary
 
 
+async def test_titan_enso_stop_releases_the_key_after_two_presses() -> None:
+    async with bed("titan_enso", model=True) as made:
+        assert await made.sent(stop) == []
+        await made.sent(flat)
+        assert await made.sent(stop) == [
+            bytes.fromhex("e5fe160100000005"),
+            bytes.fromhex("e5fe160100000005"),
+            bytes.fromhex("e5fe160000000006"),
+        ]
+        first, second, release = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.1)
+        assert 0.1 <= release[0] - second[0] <= 0.11
+        await made.sent(head_up)
+        assert await made.sent(stop) == []
+
+
 async def test_powerlayer_uses_one_key_through_long_position_travel() -> None:
     async with bed("bedjet_powerlayer", model=True) as made:
         assert await made.sent(stop) == []
