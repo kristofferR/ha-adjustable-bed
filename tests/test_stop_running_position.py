@@ -257,6 +257,8 @@ async def test_stop_presses_latched_direction_once(
     ("mline:okin:two", "e6fe16010000000004", ("e6fe16000000000005",), 0.2),
     ("nerum", "e6fe16010000000004", ("e6fe16000000000005",) * 2, 0.3),
     ("smart_sleep", "05020000000100", ("05020000000000",), 0.1),
+    ("smartbed:cb", "e6fe16010000000004", ("e6fe16000000000005",), 0.3),
+    ("smartbed:cb24_ab_right", "050200000001bb", ("050200000000bb",), 0.3),
     ("amada:a", "050200000001aa", ("050200000000aa",), 0.1),
     ("avanti_motion", "f1f1010101037e", ("f1f14e004e7e",), 0.1),
     ("avanti_motion:livposition_split", "f1f123020000257e", ("f1f14e004e7e",), 0.1),
@@ -349,6 +351,7 @@ async def test_short_position_recall_stops_with_the_app_direction(
     ("scenario", "left_tap", "right_zero", "both_zero"),
     [
         ("alya:dacheng_5", "05020000000101", "05020000000002", "05020000000000"),
+        ("smartbed:cb24_ab", "050200000001aa", "050200000000bb", "05020000000000"),
     ],
 )
 async def test_first_section_stop_taps_only_the_side_with_a_recent_recall(
@@ -361,6 +364,12 @@ async def test_first_section_stop_taps_only_the_side_with_a_recent_recall(
             assert await made.sent(stop) == [bytes.fromhex(right_zero)]
         with made.controller.side_scope("both"):
             assert await made.sent(stop) == [bytes.fromhex(left_tap)] * 2 + [bytes.fromhex(both_zero)]
+
+
+async def test_smartbed_cbnew_keeps_its_distinct_stop_after_recall() -> None:
+    async with bed("smartbed:cb27new", model=True) as made:
+        await made.sent(flat)
+        assert await made.sent(stop) == [bytes.fromhex("aa0000010200")]
 
 
 @pytest.mark.parametrize("key", ["vitapur_sleep", "vitapur_wake_up"])
@@ -1533,6 +1542,7 @@ async def interrupt_save(made: Bed, save_step: Step) -> None:
         ("mline", "memory_1", 5500),
         ("nerum", "memory_1", 5200),
         ("smart_sleep", "preset_memory_1", 5500),
+        ("smartbed:cb24_ab", None, 0),
         ("amada:a", None, 0),
         ("glideaway_motion", None, 0),
         ("hugel", None, 0),
@@ -1557,6 +1567,8 @@ async def test_held_memory_key_recalls_only_if_the_save_is_cut_short(
             await controller.hold_control(hold_key, hold_ms)
         elif scenario in ("hugel", "sealy_smart_life"):
             await controller.program_memory_confirmed(1)
+        elif scenario == "smartbed:cb24_ab":
+            await controller.save("memory_1")
         else:
             await controller.program_memory(1)
 
