@@ -7,7 +7,7 @@ synthetic. Status bytes are observers only. There is no position report.
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press
+from scripts.wire_calls import Description, method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -139,6 +139,8 @@ class Banville:
             if key or now_ms != self.second_stop:
                 raise ValueError("BANVILLE second STOP due after 100 ms")
             self.second_stop = None
+        elif not self.p2 and key == 3:
+            self.held = 0
         elif not key:
             self.held = 0
             self.second_stop = now_ms + 100
@@ -310,6 +312,8 @@ def build(route: Route) -> Recipe | None:
     extra["fault:link_loss"] = method("hold_control", control, 1000)
     extra["after_reconnect:refresh"] = press("banville_refresh")
     extra["alarm:disable"] = _alarm("none", 0, 0)
+    if not bed.p2:
+        extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         bed,
         extra=extra,

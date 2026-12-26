@@ -22,6 +22,7 @@ ALARM_REFRESH_SECONDS: Final = 0.3
 MASSAGE_REFRESH_SECONDS: Final = 0.3
 ANTI_SNORE_REFRESH_SECONDS: Final = 0.3
 SENSITIVITY_REFRESH_SECONDS: Final = 0.2
+OKIN_STOP_WORD: Final = 0x03
 OKIN_STATUS_QUERIES: Final = (okin_nframe.request(0xB0), okin_nframe.request(0xC0))
 XIAOBAO_STATUS_QUERIES: Final = (xiaobao.MASSAGE_QUERY, xiaobao.BOX_ALARM_QUERY)
 
@@ -72,7 +73,7 @@ class HarlequinProfile:
         return xiaobao.position(word, selector) if self.sleep else okin_nframe.frame40(word, selector)
 
     def stop(self, side: int = 1) -> bytes:
-        return xiaobao.stop(side if self.split else 0) if self.sleep else self.position(3, side)
+        return xiaobao.stop(side if self.split else 0) if self.sleep else self.position(OKIN_STOP_WORD, side)
 
     def recall(self, key: str, side: int = 1) -> bytes:
         word, slot = PRESETS[key]

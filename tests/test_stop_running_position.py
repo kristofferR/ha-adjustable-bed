@@ -304,6 +304,19 @@ async def test_short_position_recall_stops_with_the_app_direction(
         assert await made.sent(stop) == ordinary
 
 
+@pytest.mark.parametrize("scenario", ["dauphin", "banville"])
+async def test_box24_sends_the_distinct_stop_only_after_a_recall(scenario: str) -> None:
+    async with bed(scenario, model=True) as made:
+        ordinary = [WORD_STOP, WORD_STOP]
+        assert await made.sent(stop) == ordinary
+        await made.sent(flat)
+        assert await made.sent(stop) == [bytes.fromhex("05020000000300"), *ordinary]
+        started, released, *_ = made.recorder.events
+        assert 0.1 <= released[0] - started[0] <= 0.11
+        await made.sent(head_up)
+        assert await made.sent(stop) == ordinary
+
+
 async def test_powerlayer_uses_one_key_through_long_position_travel() -> None:
     async with bed("bedjet_powerlayer", model=True) as made:
         assert await made.sent(stop) == []

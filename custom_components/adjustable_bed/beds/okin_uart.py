@@ -84,7 +84,7 @@ class OkinUartController(RunningPosition, OkinNFrameController):
     def _needs_release(self, frame: bytes) -> bool:
         return super()._needs_release(frame) if self.interrupt_frame is None else holds_key(frame)
     tap_frame: bytes | None = None
-    """The motor key Stop presses to end a position, where STOP only lets a key go."""
+    """The key explicit Stop uses to interrupt a position before releasing."""
     gatt_error_key = "sleeptime_gatt"
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:

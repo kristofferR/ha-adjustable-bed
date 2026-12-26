@@ -159,7 +159,9 @@ height or angle.
 
 The five-motor layout sends left, right and combined controls to one receiver.
 Combined tilt has its own movement key. Releasing any motion control stops
-the receiver. Both neutral frames use the originating Bluetooth connection. Pressing Stop on P2 sends the movement interrupt `AA 00 00 01 02 00` after them.
+the receiver. Both neutral frames use the originating Bluetooth connection.
+For 45 seconds after a P1 recall, a pressed Stop sends `05 02 00 00 00 03 00`
+and waits 100 ms before those neutral frames. Pressing Stop on P2 sends the movement interrupt `AA 00 00 01 02 00` after them.
 P2 preset recall is a single write and uses no release frame. P2 save buttons
 are separate from recall in Home Assistant.
 

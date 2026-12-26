@@ -8,7 +8,7 @@ cycle steps, latency and dropout are synthetic. No position is decoded.
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press
+from scripts.wire_calls import Description, method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -124,6 +124,8 @@ class Dauphin:
             if key or now_ms != self.release_at:
                 raise ValueError("DAUPHIN second STOP due after 100 ms")
             self.release_at = None
+        elif not self.p2 and key == 3:
+            self.held = None
         elif not key:
             self.held = None
             self.release_at = now_ms + 100
@@ -321,4 +323,6 @@ def build(route: Route) -> Recipe | None:
     extra["after_reconnect:refresh"] = press("dauphin_refresh")
     if bed.p2 and not bed.duo:
         extra["after_reconnect:light"] = method("lights_toggle")
+    if not bed.p2:
+        extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(bed, lease_control=control, renew=(1200, 800), loss_after_ms=135, extra=extra)

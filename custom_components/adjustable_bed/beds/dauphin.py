@@ -12,12 +12,13 @@ from homeassistant.util import dt as dt_util
 from ..alarm import AlarmCapability, AlarmRequest
 from ..card import CARD_MASSAGE
 from ..codec import dauphin as codec
-from ..codec import xiaobao
+from ..codec import okin_nframe, xiaobao
 from ..const import CONF_PRODUCT_TYPE
 from ..controller_state import StateKey
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS, ExecutionCapabilities
 from ..profiles import dauphin as app
+from ..profiles.harlequin import OKIN_STOP_WORD
 from ..state_keys import (
     MASSAGE_ACTIVE,
     MASSAGE_TIMER_MINUTES,
@@ -135,6 +136,10 @@ class DauphinController(OkinUartController):
             for direction, up in (("up", True), ("down", False))
         }
         self._presets = {preset: app.recall(route, preset) for preset in app.PRESETS}
+        if route == "p1":
+            self.tap_frame = okin_nframe.frame40(OKIN_STOP_WORD)
+            self.position_frames = frozenset(self._presets.values())
+            self.motor_frames = frozenset(self._movement.values())
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -142,7 +147,9 @@ class DauphinController(OkinUartController):
 
     @property
     def reconnect_for_explicit_stop(self) -> bool:
-        return self.route == "p2" and not only_releases()
+        if self.route == "p2":
+            return not only_releases()
+        return super().reconnect_for_explicit_stop
 
     async def async_discover_capabilities(self) -> None:
         self.on_disconnect()
