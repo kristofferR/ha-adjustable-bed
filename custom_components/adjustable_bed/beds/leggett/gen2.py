@@ -143,7 +143,7 @@ class LeggettGen2Controller(BedController):
         self._notify_started = False
         # Index into the model's massage-mode cycle for massage_mode_step().
         self._massage_mode_idx = 0
-        # Zones whose level came from this connection, not from an earlier one.
+        # Zones that the bed reported on this connection and no step has moved since.
         self._known_zones: set[str] = set()
         self._mode_reported = asyncio.Event()
         _LOGGER.debug(
@@ -790,8 +790,6 @@ class LeggettGen2Controller(BedController):
             shown = zone in self.massage_intensity_zones
             with self.sent_state(*((massage_intensity(zone)(level),) if zone and shown else ())):
                 await self.write_command(LeggettGen2Commands.massage_set(channel, level))
-            if zone:
-                self._known_zones.add(zone)
 
     async def _set_massage_mode(self, mode: int) -> None:
         def sent(delivery: Delivery) -> None:
@@ -804,7 +802,7 @@ class LeggettGen2Controller(BedController):
     @contextlib.contextmanager
     def _stepped(self, *zones: str) -> Generator[None]:
         """A relative step leaves a zone's level unknown until the bed reports it."""
-        self._known_zones.clear()
+        self._known_zones.difference_update(zones)
         with contextlib.ExitStack() as steps:
             for zone in zones:
                 if zone in self.massage_intensity_zones:

@@ -1102,6 +1102,14 @@ class TestLeggettGen2Capabilities:
             assert sent[-1][0] - sent[0][0] == 650
             assert (state["massage_head_intensity"], state["massage_foot_intensity"]) == (0, 0)
 
+            # A step on one zone keeps what the bed said about the other.
+            await controller.massage_head_up()
+            controller._handle_state_notification(None, bytearray.fromhex("02004000"))
+            sent.clear()
+            await controller.massage_mode_step()
+            assert (len(sent), sent[0][1]) == (5, b"MVI 0:2")
+            await controller.massage_off()
+
             # An "off" from an earlier connection says nothing about the massage now.
             controller._known_zones.clear()
             sent.clear()
