@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.exc import BleakError
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorStateClass
 from homeassistant.util import dt as dt_util
@@ -27,7 +29,7 @@ from ...codec.sleep_assist_pro import (
     anti_snore_settings,
     mcu_capacity_marker,
 )
-from ...command_scheduler import current_command_context
+from ...command_scheduler import copy_context_without_command, current_command_context
 from ...const import VARIANT_AUTO
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
@@ -55,6 +57,10 @@ from .clock_reply import queue_clock_reply
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
     from ..lifecycle import ControllerSession
+
+_LOGGER = logging.getLogger(__name__)
+
+FIRMWARE_QUERY_S: Final = 1.0
 
 HEART: Final = StateKey[int | None]("ergosportive_heart_rate")
 BREATHING: Final = StateKey[int | None]("ergosportive_breathing_rate")
@@ -291,21 +297,20 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
     async def async_after_connect(self, session: ControllerSession) -> None:
         if self.profile.key != VARIANT_AUTO or self._release_firmware_known:
             return
-        link, token = self._live(), self._subscription
-
-        def current() -> bool:
-            return session.is_current() and self._owns_link(link, token) and not self._release_firmware_known
-
-        async def query(controller: BedController) -> None:
-            if controller is self and current():
-                # My Bed reads the version with this query after connecting.
-                # Let the notification update the release policy when it arrives.
-                await self._send(
-                    link, codec.ANTI_SNORE_QUERY, self._coordinator.cancel_command,
-                    subscription=token, track=False,
-                )
-
-        queue_clock_reply(self._coordinator, current, query)
+        # My Bed reads the version with this query after connecting. A movement that opened
+        # the link waits until the question is out, not for the answer.
+        query = asyncio.create_task(
+            self._send(
+                self._live(), codec.ANTI_SNORE_QUERY, asyncio.Event(),
+                subscription=self._subscription, track=False,
+            ),
+            context=copy_context_without_command(),
+        )
+        try:
+            async with asyncio.timeout(FIRMWARE_QUERY_S):
+                await query
+        except (BleakError, ConnectionError, TimeoutError):
+            _LOGGER.debug("Could not ask for the firmware version", exc_info=True)
 
     @property
     def _release_firmware_known(self) -> bool:

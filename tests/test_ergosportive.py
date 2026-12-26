@@ -206,13 +206,8 @@ async def connected(
 async def test_automatic_connection_queries_firmware_without_waiting_for_the_reply(
     hass, enable_custom_integrations, mock_coordinator_connected, mock_bleak_client, answers
 ):
-    query = asyncio.Event()
-
     async def write(_characteristic, frame, **_kwargs):
-        if frame != codec.ANTI_SNORE_QUERY:
-            return
-        query.set()
-        if answers:
+        if frame == codec.ANTI_SNORE_QUERY and answers:
             sender, receive = mock_bleak_client.start_notify.await_args.args
             receive(sender, bytearray.fromhex("8b00000221000001050209"))
 
@@ -220,9 +215,7 @@ async def test_automatic_connection_queries_firmware_without_waiting_for_the_rep
     entry, coordinator = await native(hass, mock_bleak_client, "auto", ["head"])
     try:
         with virtual_clock() as clock:
-            assert await coordinator.async_connect()
-            async with asyncio.timeout(0.5):
-                await query.wait()
+            # The first movement opens the link itself.
             start = clock.now
             await coordinator.async_execute_controller_command(lambda c: c.move_head_up(), pulse_count=1)
             await coordinator.async_stop_command()
