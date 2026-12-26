@@ -2146,8 +2146,10 @@ buttons to hold the corresponding key for five seconds and then release it.
 #### Timing
 
 Held controls repeat the press at the interval in the table. Release schedules
-two STOP attempts on the original Bluetooth connection. STOP alone uses the
-same schedule. Travel-time calibration and the `timed_move` action are unavailable.
+two STOP attempts on the original Bluetooth connection. An explicit Stop
+within 45 seconds of recall sends two Head up writes 300 ms apart before
+that release. An idle Stop uses the usual schedule. Travel-time calibration
+and the `timed_move` action are unavailable.
 
 #### Notifications
 

@@ -46,6 +46,8 @@ from .okin_dual_route import (
     uart_roles,
 )
 
+from .running_position import RunningPosition
+
 WRITE_TIMEOUT = 5.0
 ALARM_REPLY_TIMEOUT = 2.0
 EXECUTION = ExecutionCapabilities(hold="stream", hold_controls=frozenset(app.HOLD_CONTROLS))
@@ -105,12 +107,18 @@ def _action(
     return invoke
 
 
-class MinamotoController(BedController):
+class MinamotoController(RunningPosition):
     """Run finite press-and-release controls on the selected physical session."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, route: str) -> None:
         super().__init__(coordinator)
         self._route = route
+        self.position_frames = frozenset(
+            app.control_frame(route, key) for key in (*app.PRESET_HOLDS, "memory_1", "memory_2")
+        )
+        self.motor_frames = frozenset(
+            app.control_frame(route, key) for directions in app.MOTOR_HOLDS.values() for key in directions
+        )
         self._link: Link | None = None
         self._subscription: object | None = None
         self._notifications: deque[tuple[str, str]] = deque(maxlen=16)
@@ -421,12 +429,17 @@ class MinamotoController(BedController):
 
         backend = None if retry_in_progress else native_bluez_backend(link.client)
 
+        def submitted() -> None:
+            self._frame_submitted(frame)
+            if on_submit is not None:
+                on_submit()
+
         async def write_once(outbound: bytes) -> None:
             assert backend is not None
             await write_bluez_with_admission(
                 link.client, backend, link.write, outbound,
                 response=self._route == "p1", admit=verify,
-                on_submit=on_submit, retry_in_progress=False,
+                on_submit=submitted, retry_in_progress=False,
             )
 
         await self._write_gatt_with_retry(
@@ -583,7 +596,14 @@ class MinamotoController(BedController):
         await self.move_feet_down()
 
     async def stop_all(self) -> None:
-        await self._release(self._require_link())
+        link = self._require_link()
+        direction = app.control_frame(self._route, "head_up")
+        await self._press_then_stop(
+            lambda: self._send(link, direction, asyncio.Event()),
+            lambda: self._release(link),
+            repeat=True,
+            interval_s=app.REFRESH_INTERVAL,
+        )
 
     move_head_stop = move_back_stop = move_feet_stop = move_legs_stop = stop_all
 
@@ -611,7 +631,8 @@ class MinamotoController(BedController):
 
     async def program_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
-        await self._hold(f"memory_{memory_num}", app.MEMORY_SAVE_MS)
+        with self._no_recall():
+            await self._hold(f"memory_{memory_num}", app.MEMORY_SAVE_MS)
 
     async def sync_clock(self) -> None:
         await self._send(self._require_link(), app.clock_frame(self._route, dt_util.now()))
