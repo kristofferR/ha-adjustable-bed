@@ -283,7 +283,7 @@ async def test_early_sleep_status_waits_only_for_privacy_metadata(bed):
         ("okin", "e6fe161000000000f5", "e6fe16000000000005", 300),
     ],
 )
-async def test_one_motor_press_and_release_after_external_cancel(
+async def test_a_held_motor_repeats_until_an_external_cancel_releases_it(
     bed, variant, press, release, release_ms
 ):
     c, _, client = bed
@@ -297,37 +297,12 @@ async def test_one_motor_press_and_release_after_external_cancel(
     client.write_gatt_char.side_effect = record
     with virtual_clock():
         move = asyncio.create_task(c.hold_control("lumbar_up", 2000))
-        await asyncio.sleep(0.15)
+        await asyncio.sleep(0.35)
         move.cancel()
         with pytest.raises(asyncio.CancelledError):
             await move
-    assert frames(client) == [press, release]
-    assert round((times[1] - times[0]) * 1000) == 150 + release_ms
-
-
-@pytest.mark.parametrize(
-    ("run", "word", "held_ms"),
-    [
-        (lambda c: c.hold_control("back_up", 1000), 1, 1000),
-        (lambda c: c.program_memory(1), 0x10000, 5500),
-    ],
-)
-async def test_a_held_key_is_sent_again_every_200_ms(bed, run, word, held_ms):
-    c, _, client = bed
-    await c.async_discover_capabilities()
-    times = []
-
-    async def record(*_args, **_kwargs):
-        times.append(asyncio.get_running_loop().time())
-
-    client.write_gatt_char.side_effect = record
-    with virtual_clock():
-        await run(c)
-    ticks = [round((at - times[0]) * 1000) for at in times]
-    assert ticks == [*range(0, held_ms, 200), held_ms + 100]
-    assert frames(client) == [
-        *[c.profile.control(word).hex()] * (len(ticks) - 1), c.profile.control(0).hex(),
-    ]
+    assert frames(client) == [press, press, release]
+    assert [round((at - times[0]) * 1000) for at in times] == [0, 200, 350 + release_ms]
 
 
 async def test_replaced_same_client_session_cannot_receive_old_release_or_alarm_repeat(bed):

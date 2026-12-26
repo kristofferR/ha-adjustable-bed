@@ -275,6 +275,8 @@ class RunningPosition(BedController):
             if client is None or self.client is not client or not client.is_connected:
                 raise
             await release()
+        if self.client is None or not self.client.is_connected:
+            raise BedNotConnectedError  # Many controllers skip a release whose link is gone.
 
     async def _stop_then_interrupt(self, stop: _Send, interrupt: _Send | None) -> None:
         """Send the app's interrupt command last. None if it could move a bed standing still.
