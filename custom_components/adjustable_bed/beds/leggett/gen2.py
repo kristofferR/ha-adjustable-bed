@@ -53,7 +53,7 @@ from ...codec.leggett_gen2 import (
     massage_wave_speed,
     rgb_default,
 )
-from ...command_scheduler import Delivery, delivered
+from ...command_scheduler import Delivery, command_frames_counted, delivered
 from ...const import (
     LEGGETT_GEN2_READ_CHAR_UUID,
     LEGGETT_GEN2_WRITE_CHAR_UUID,
@@ -779,9 +779,10 @@ class LeggettGen2Controller(BedController):
         A Stop meanwhile only skips the pauses, or the other channels would massage on.
         """
         finish = asyncio.Event()
-        await self._set_massage_levels(0, finish)
-        await self._massage_pause(_MASSAGE_MODE_GAP_S, finish)
-        await self._set_massage_mode(LeggettGen2Commands.MODE_ALWAYS_ON, finish)
+        with command_frames_counted():
+            await self._set_massage_levels(0, finish)
+            await self._massage_pause(_MASSAGE_MODE_GAP_S, finish)
+            await self._set_massage_mode(LeggettGen2Commands.MODE_ALWAYS_ON, finish)
 
     async def _massage_pause(self, seconds: float, finish: asyncio.Event | None = None) -> None:
         cancel = self._coordinator.cancel_command
