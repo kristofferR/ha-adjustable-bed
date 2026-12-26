@@ -197,6 +197,20 @@ async def test_the_sleepease_stop_button_stops_like_every_stop() -> None:
         assert await made.sent(button.press_fn) == [CB37_RELEASE, CB37_STOP]
 
 
+async def test_a_refused_sleepease_preset_sends_no_release_after_the_interrupt() -> None:
+    async with bed("doublesleep:p2", model=True) as made:
+        await made.sent(flat)
+        made.refused = {CB37_RELEASE}
+        with pytest.raises(BleakError):
+            await made.sent(stop)
+        made.refused = set()
+        # Flat may still wait for its release, so nothing may send one now.
+        made.controller.session.child_lock = True
+        with pytest.raises(ValueError):
+            await made.sent(flat)
+        assert made.recorder.events == []
+
+
 # Beds whose app has an interrupt command: scenario, its options, STOP, the interrupt, and
 # whether it also goes out while no position can be running.
 INTERRUPTED = [
