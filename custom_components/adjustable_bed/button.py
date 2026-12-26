@@ -1412,22 +1412,24 @@ def _button_translation_key(
     return renamed if resolved_runtimes and all(map(applies, resolved_runtimes)) else own
 
 
-def _discovered_memory_slot_name(
+def _own_button_name(
     coordinator: EntityRuntime,
     description: AdjustableBedButtonEntityDescription,
 ) -> str | None:
-    """Return the bed-reported name for a memory button, if there is one."""
+    """Return the bed's own name for a memory or preset button, if there is one."""
     slot = description.memory_slot
     controller = coordinator.controller or coordinator.capability_controller
+    if controller is not None and description.key in (names := controller.preset_button_names):
+        return names[description.key]
     # A button that shows its key's own name has a card placement of its own.
     if slot is None or controller is None or description.card is not None:
         return None
 
-    names = controller.memory_slot_names
-    if slot > len(names):
+    slots = controller.memory_slot_names
+    if slot > len(slots):
         return None
 
-    name = names[slot - 1]
+    name = slots[slot - 1]
     # The app permits explicit blank names; preserve other profiles' prior fallback.
     if name is None or (not name and not controller.memory_slot_names_allow_blank):
         return None
@@ -1515,7 +1517,7 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
     @property
     def name(self):
         """Keep editable local memory names current without rebuilding the entity."""
-        slot_name = _discovered_memory_slot_name(self._coordinator, self.entity_description)
+        slot_name = _own_button_name(self._coordinator, self.entity_description)
         return slot_name if slot_name is not None else super().name
 
     def __init__(
@@ -1539,7 +1541,7 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
         # Zero-G or Anti-Snore) are far more useful with that name than with
         # "Memory 3". Setting _attr_name overrides the translated name; the
         # translation still applies whenever the bed reports nothing.
-        slot_name = _discovered_memory_slot_name(coordinator, description)
+        slot_name = _own_button_name(coordinator, description)
         controller = coordinator.controller or coordinator.capability_controller
         # Editable labels must fall back to the translation after being forgotten.
         if slot_name is not None and getattr(controller, "supports_memory_naming", False) is not True:
@@ -1941,6 +1943,16 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         _follow_side_control_locks(self, self._coordinator)
+
+    @property
+    def name(self):
+        """A memory or preset keeps its own name where every side calls it the same."""
+        own = {
+            _own_button_name(child, self.entity_description)
+            for child in self._coordinator.children.values()
+        }
+        shared = own.pop() if len(own) == 1 else None
+        return super().name if shared is None else shared
 
     @property
     def available(self) -> bool:

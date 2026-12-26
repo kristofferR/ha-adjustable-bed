@@ -145,7 +145,9 @@ def test_product_86_exchange(sid: str, instant: int) -> None:
         assert writes[f"stop:{gesture}"] == [(100, vector(code)), (200, vector(code)), (300, stop)]
     assert writes["stop_all"] == [(93, stop)]
     for name, key in _TAPS.items():
-        assert writes[name] == [(93, vector(key))]
+        # The app lets go of the head and foot massage keys, and of no other.
+        release = [(193, stop)] if key in ("massage-head", "massage-foot") else []
+        assert writes[name] == [(93, vector(key)), *release]
     # The plan selects right before Lounge. The Nordic byte has no side field.
     assert writes["preset_lounge"] == [(93, vector("lounge-recall", int(sid != _N1)))]
     if sid == _W1:

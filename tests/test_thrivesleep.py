@@ -113,7 +113,28 @@ async def test_current_profiles_every_generic_literal_and_release(clock, route, 
                 assert frames(c) == [expected] * 2 + ["6e" if raw else "6e01006edd"]
             else:
                 await ctrl.action(key, alternate=alternate)
-                assert frames(c) == [expected]
+                # The app lets go of the head and foot massage keys, and of no other.
+                released = key.endswith("instensity_strengthen") and key.startswith("massage")
+                release = ["6e" if raw else "6e01006edd"] if released else []
+                assert frames(c) == [expected, *release]
+    c.client.write_gatt_char.reset_mock()
+    [light_off] = [s for s in ctrl.controller_button_specs if s.key == "thrivesleep_light_off"]
+    await light_off.press_fn(ctrl)
+    assert frames(c) == ["75" if raw else "6e010075e4"]
+    # A press can open the link itself: the bed's light reply comes a moment later.
+    ctrl.features.discard("light")
+    c.client.write_gatt_char.reset_mock()
+    pressed = asyncio.create_task(light_off.press_fn(ctrl))
+    await asyncio.sleep(0)
+    assert not frames(c)
+    capabilities(c)
+    await pressed
+    assert frames(c) == ["75" if raw else "6e010075e4"]
+    ctrl.features.discard("light")
+    c.client.write_gatt_char.reset_mock()
+    with pytest.raises(ValueError, match="light capability"):
+        await light_off.press_fn(ctrl)
+    assert not frames(c)
     assert all(call.kwargs["response"] is False for call in c.client.write_gatt_char.call_args_list)
     ctrl.on_disconnect()
 

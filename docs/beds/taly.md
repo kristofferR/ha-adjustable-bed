@@ -168,7 +168,8 @@ encoders, reply matching and Home Assistant actions.
 Choose **Taly Sleep (Taly, Trimix and Sealy Trial)** in Adjustable Bed setup.
 The full Bluetooth name determines the frame, airbag, temperature or hub
 layout. Enter the existing Bluetooth PIN in Advanced settings if you have
-configured one. Hub accessories must already be bound. Hub temperature
+configured one. The bed refuses the connection only when it says that the
+PIN is wrong; one that doesn't check a PIN connects with any. Hub accessories must already be bound. Hub temperature
 controls require exactly one connected mono slot with no other active
 temperature slot. The hub can set a bed alarm when exactly one frame is
 bound and connected.
@@ -183,6 +184,8 @@ bound and connected.
   includes the frame's live light and massage settings, the sleep observer
   type, and the alarm settings when reported.
   Saving or restoring a preset from a button requires confirmation.
+  If the bed never says which presets it has saved, TV, zero gravity and
+  anti-snore go to its built-in positions.
   Hub diagnostics show the last RF remote pairing event on the active link.
 - `adjustable_bed.taly_airbag` configures pump count, massage and autofit.
   Chamber numbers start at 1 in Home Assistant. For an A3, chambers 1–3

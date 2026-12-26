@@ -106,6 +106,7 @@ SYNC_REQUEST: Final = (0x3D, b"\x3f")
 SYNC_ACTIVE: Final = 0x19
 SYNC_INACTIVE: Final = 0x18
 FLOOR: Final = 0x11
+FLOOR_MAX_RAW: Final = 250  # A level counts 32, and what would not fit in a byte becomes this.
 MOOD: Final = 0x77
 MASSAGE: Final = 0x30
 MASSAGE_OFF: Final = 0x34
@@ -355,10 +356,6 @@ class VibradormAppProfile:
     def nordic_transport(self) -> bool:
         """These independently traced apps require exact roles and write types."""
         return self.app_profile in VIBRADORM_NORDIC_APPS
-
-    @property
-    def floor_overflow(self) -> int:
-        return 250 if self.app_profile in ("vmat", "riposa") else 200
 
     @property
     def floor_max(self) -> int:

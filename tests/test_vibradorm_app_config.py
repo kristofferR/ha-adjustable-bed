@@ -284,7 +284,7 @@ async def test_enabling_restored_form_recomputes_hidden_floor_default(hass, opti
     with patch.object(runtime, "async_execute_controller_command", new=AsyncMock(side_effect=execute)) as dispatch:
         await light.async_turn_on()
     dispatch.assert_awaited_once()
-    assert written(controller) == ["c80000"]
+    assert written(controller) == ["fa0000"]
 
 
 @pytest.mark.parametrize("restored", [None, False, True])

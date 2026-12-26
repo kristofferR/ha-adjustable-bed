@@ -407,6 +407,23 @@ async def test_alarm_reply_stream_and_record_toggle_preserve_opaque_byte(create)
     ]
 
 
+async def test_only_the_massage_strength_keys_are_let_go(create):
+    coordinator, controller = await create("JERN", "w1")
+    controller._select_side("right")
+    sent = {}
+    for spec in controller.controller_button_specs:
+        if "_massage_" in spec.key:
+            coordinator.client.write_gatt_char.reset_mock()
+            await spec.press_fn(controller)
+            sent[spec.key.rsplit("_", 1)[1]] = writes(coordinator)
+    assert sent == {
+        "4c": ["6e01014cbc", "6e01016ede"],
+        "4e": ["6e01014ebe", "6e01016ede"],
+        "48": ["6e010148b8"],
+        "5e": ["6e01015ece"],
+    }
+
+
 async def test_wave_light_gate_and_single_alarm_ack(create):
     coordinator, controller = await create("HDRN", "w5")
     coordinator.client.write_gatt_char.reset_mock()
@@ -416,6 +433,7 @@ async def test_wave_light_gate_and_single_alarm_ack(create):
     notify(coordinator, "6e09010078")
     await controller.toggle_light()
     await controller.white_light()
+    await controller.light_off()
     await controller.set_light_timer("Always On")
     await controller.configure_alarm(
         AlarmRequest(enabled=True, hour=4, minute=59, wake_action="tv", reference_time=NOW)
@@ -428,6 +446,7 @@ async def test_wave_light_gate_and_single_alarm_ack(create):
     assert writes(coordinator) == [
         "6e010050bf",
         "6e0cffff786e0dffff79",
+        "6e010075e4",
         "6e0bffff77",
         "6e052c009f",
         "6e060158cd",

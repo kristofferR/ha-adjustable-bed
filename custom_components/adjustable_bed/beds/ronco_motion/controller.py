@@ -107,7 +107,8 @@ class RoncoMotionController(ProfileExecution[RoncoMotionProfile], RichmatStop):
         return tuple(
             MotorControlSpec(
                 key,
-                key,
+                # The app shows the third motor as a picture: support behind the back.
+                "lumbar" if key == "pillow" else key,
                 partial(motor, key=key, up=True),
                 partial(motor, key=key, up=False),
                 lambda ctrl: ctrl.stop_all(),

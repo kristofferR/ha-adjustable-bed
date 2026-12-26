@@ -289,11 +289,10 @@ class TalyController(TalyTransport):
                 preparation=True,
             )
         except TimeoutError:
-            if pin:
-                raise BedGattAccessDeniedError() from None
-        else:
-            if reply.raw[15] != 0xAA:
-                raise BedGattAccessDeniedError()
+            return  # A receiver without a PIN stays silent. The app goes on then too.
+        # 0xAA is a match. The app goes on after any other answer as well.
+        if reply.raw[15] == 0xBB:
+            raise BedGattAccessDeniedError()
 
     async def _inventory(self, link: Link) -> None:
         scopes = (self.scope, wire.BROADCAST)
@@ -719,17 +718,24 @@ class TalyController(TalyTransport):
         opcode, recall, first, restore = PRESETS[index]
         async with self.transaction() as link:
             state = self._bed.setdefault(target.scope, BedState())
+            built_in = index not in (2, 3)
             if index not in state.memory:
-                await self.request_target(
-                    link,
-                    target,
-                    wire.bed_query(target.scope, 0x2A),
-                    lambda value: value.is_kind(Family.SHORT, 0, 0x2A) and len(value.raw) >= 14,
-                    preparation=True,
-                )
-            saved = state.memory[index]
+                try:
+                    await self.request_target(
+                        link,
+                        target,
+                        wire.bed_query(target.scope, 0x2A),
+                        lambda value: value.is_kind(Family.SHORT, 0, 0x2A) and len(value.raw) >= 14,
+                        preparation=True,
+                    )
+                except TimeoutError:
+                    # For the app a silent bed has nothing saved: it can still go to
+                    # a built-in position, and save.
+                    if operation == "restore" or operation == "recall" and not built_in:
+                        raise
+            saved = state.memory.get(index, False)
             if operation == "recall":
-                if saved or index not in (2, 3):
+                if saved or built_in:
                     await self.send_target(
                         link,
                         target,

@@ -83,6 +83,9 @@ async def test_every_transport_uses_full_frames_and_subscribes(hass, transport):
 async def test_layout_entities_and_each_short_action(hass, key):
     ctrl, _, client, _ = make_controller(hass, key)
     assert [spec.key for spec in ctrl.motor_control_specs] == list(PROFILES[key].motors)
+    # The app draws the third motor as lumbar support. The entity keeps its key.
+    names = {spec.key: spec.translation_key for spec in ctrl.motor_control_specs}
+    assert names.get("pillow") == (None if key == "economy" else "lumbar")
     assert ctrl.memory_slot_count == 1 and ctrl.supports_memory_presets
     assert ctrl.supports_single_address_pairing is False
     assert ctrl.execution.hold == "stream" and not ctrl.execution.concurrent

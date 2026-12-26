@@ -302,7 +302,7 @@ def test_level5_returned_name_and_music_reports_gate_the_current_session(
     assert fault["error"] == "ConnectionError" and fault["elapsed_ms"] == 200
     reconnect = "reconnect:fault:link_loss"
     assert rows[reconnect]["handles"] == [[258, _TX], [259, _RX]]
-    calendar = ("6e200d08030138010203043922", "6e200d0803013807100214303c")[instant]
+    calendar = ("6e200d08030138010203043a23", "6e200d0803013807100214313d")[instant]
     assert _writes(rows, stream, reconnect) == [
         *_writes(rows, stream, "connect")[:4],
         (1328, calendar),

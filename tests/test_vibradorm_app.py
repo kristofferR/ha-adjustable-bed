@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from itertools import product
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -20,6 +21,7 @@ from custom_components.adjustable_bed.beds.vibradorm.app_state import (
     VibradormAppFloorIntent,
     VibradormAppTimerIntent,
 )
+from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS, PairedBedCombinedButton
 from custom_components.adjustable_bed.codec.vibradorm import CBI_CHAR_UUID as CBI
 from custom_components.adjustable_bed.codec.vibradorm import LIGHT_CHAR_UUID as LIGHT
 from custom_components.adjustable_bed.codec.vibradorm import MOTOR_CHAR_UUID as COMMAND
@@ -293,11 +295,35 @@ async def test_floor_exact_routes_execution_toggle_timer_pending(control, extens
     assert c._timer_minutes == 12 and not c._timer_enabled
 
 
+def test_werkmeister_names_the_positions_its_app_names():
+    names = (None, None, None, None, "Anti-snore", "Zero gravity")
+    assert make_controller(7, app="werkmeister").memory_slot_names == names
+    assert make_controller(7).memory_slot_names == ()
+
+
+def test_a_pair_uses_a_position_name_that_both_sides_share():
+    description = next(d for d in BUTTON_DESCRIPTIONS if d.key == "preset_memory_5")
+
+    def named(*apps):
+        sides = (make_controller(7, app=app) if app else make_controller(7) for app in apps)
+        children = {
+            side: SimpleNamespace(controller=c, capability_controller=c, controller_side=None)
+            for side, c in zip(("left", "right"), sides, strict=True)
+        }
+        button = PairedBedCombinedButton(MagicMock(children=children), description)
+        # Without a platform the entity has no translations to fall back to.
+        button.platform_data = MagicMock(platform_translations={})
+        return button.name
+
+    assert named("werkmeister", "werkmeister") == "Anti-snore"
+    assert named("werkmeister", None) != "Anti-snore"
+
+
 @pytest.mark.asyncio
-async def test_nonextended_level_eight_is_raw200_and_positive_slider_denies_off():
+async def test_nonextended_level_eight_is_raw250_and_positive_slider_denies_off():
     c = make_controller(7, features=True)
     await c.set_light_level(8)
-    assert written(c) == ["0011c800"]
+    assert written(c) == ["0011fa00"]
     for value in (0, 9, 1.5, True):
         with pytest.raises(ValueError):
             await c.set_light_level(value)
@@ -1763,9 +1789,9 @@ FLOOR_ARTIFACT_VECTORS = [
     ("V0068", False, 0, 1, False, 0, "00112000"),
     ("V0069", False, 0, 1, False, 1, "00112001"),
     ("V0070", False, 0, 1, False, 60, "0011203c"),
-    ("V0074", False, 0, 8, False, 0, "0011c800"),
-    ("V0075", False, 0, 8, False, 1, "0011c801"),
-    ("V0076", False, 0, 8, False, 60, "0011c83c"),
+    ("V0074", False, 0, 8, False, 0, "0011fa00"),
+    ("V0075", False, 0, 8, False, 1, "0011fa01"),
+    ("V0076", False, 0, 8, False, 60, "0011fa3c"),
     ("V0080", False, 0, 7, False, 0, "0011e000"),
     ("V0081", False, 0, 7, False, 1, "0011e001"),
     ("V0082", False, 0, 7, False, 60, "0011e03c"),
@@ -1784,9 +1810,9 @@ FLOOR_ARTIFACT_VECTORS = [
     ("V0210", False, 32768, 1, False, 0, "80112000"),
     ("V0211", False, 32768, 1, False, 1, "80112001"),
     ("V0212", False, 32768, 1, False, 60, "8011203c"),
-    ("V0216", False, 32768, 8, False, 0, "8011c800"),
-    ("V0217", False, 32768, 8, False, 1, "8011c801"),
-    ("V0218", False, 32768, 8, False, 60, "8011c83c"),
+    ("V0216", False, 32768, 8, False, 0, "8011fa00"),
+    ("V0217", False, 32768, 8, False, 1, "8011fa01"),
+    ("V0218", False, 32768, 8, False, 60, "8011fa3c"),
     ("V0222", False, 32768, 7, False, 0, "8011e000"),
     ("V0223", False, 32768, 7, False, 1, "8011e001"),
     ("V0224", False, 32768, 7, False, 60, "8011e03c"),
@@ -1803,8 +1829,8 @@ FLOOR_ARTIFACT_VECTORS = [
     ("V0371", True, 0, 0, False, 60, "00003c"),
     ("V0372", True, 0, 1, False, 0, "200000"),
     ("V0373", True, 0, 1, False, 60, "20003c"),
-    ("V0374", True, 0, 8, False, 0, "c80000"),
-    ("V0375", True, 0, 8, False, 60, "c8003c"),
+    ("V0374", True, 0, 8, False, 0, "fa0000"),
+    ("V0375", True, 0, 8, False, 60, "fa003c"),
     ("V0376", True, 0, 7, False, 0, "e00000"),
     ("V0377", True, 0, 7, False, 60, "e0003c"),
     ("V0473", True, 32768, 0, True, 0, "80110000"),
@@ -1820,8 +1846,8 @@ FLOOR_ARTIFACT_VECTORS = [
     ("V0513", True, 32768, 0, False, 60, "00003c"),
     ("V0514", True, 32768, 1, False, 0, "200000"),
     ("V0515", True, 32768, 1, False, 60, "20003c"),
-    ("V0516", True, 32768, 8, False, 0, "c80000"),
-    ("V0517", True, 32768, 8, False, 60, "c8003c"),
+    ("V0516", True, 32768, 8, False, 0, "fa0000"),
+    ("V0517", True, 32768, 8, False, 60, "fa003c"),
     ("V0518", True, 32768, 7, False, 0, "e00000"),
     ("V0519", True, 32768, 7, False, 60, "e0003c"),
 ]
@@ -2196,7 +2222,7 @@ async def test_new_onboarding_local_six_first_toggle_off_without_measured_state(
     c._coordinator.remember_vibradorm_app_floor_default.assert_not_called()
 
 
-@pytest.mark.parametrize(("control", "expected"), [(2, "c80000"), (7, "8011c800")])
+@pytest.mark.parametrize(("control", "expected"), [(2, "fa0000"), (7, "8011fa00")])
 @pytest.mark.asyncio
 async def test_explicit_retained_missing_preference_eight_fallback(control, expected):
     c = make_controller(control, features=True)

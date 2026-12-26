@@ -27,7 +27,7 @@ _WRITERS = {
     "0000fff0-0000-1000-8000-00805f9b34fb": "0000fff2-0000-1000-8000-00805f9b34fb",
     "0000e0ff-3c17-d293-8e48-14fe2e4da212": "00000002-3c17-d293-8e48-14fe2e4da212",
 }
-_COMMON = "24 25 26 27 3f 40 31 45 46 66 69 2b 2e"
+_COMMON = "24 25 26 27 3f 40 31 45 46 66 69 2b 2e 75"
 _PILLOW_AND_PRESETS = "41 42 58 59 64 65 2c 2f"
 _MASSAGE = "4c 4e 5e 5f 63 61"
 _KEYS = {
@@ -182,6 +182,8 @@ class ThriveSleep:
                 self.angle = min(90, max(0, self.angle + (1 if key == 0x24 else -1)))
                 if self.ticks == 1 or self.ticks % 5 == 0:
                     notify(self.rx, _frame(bytes((0x6E, 0x90, 0x39, self.angle))))
+        elif key in (0x4C, 0x4E):  # The app lets go of these two with STOP.
+            self.active = key
         elif key == 0xD8 and self.product == "level5":
             self.music = not self.music
             notify(

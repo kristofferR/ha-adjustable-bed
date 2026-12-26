@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Final
 from ...card import CARD_LIGHT_TOGGLE, CARD_PRESET_SAVE, CARD_UTILITY
 from ...codec import richmat as codec
 from ...command_scheduler import (
+    current_command_context,
     note_frame_skipped,
     note_frame_written,
     note_write_not_counted,
@@ -77,7 +78,7 @@ def select_link(client: BleakClient) -> _Link:
 async def invoke(controller: BedController, code: int) -> None:
     if not isinstance(controller, ComfortBedController):
         raise invalid("option_unavailable")
-    await controller.write_command(controller._build_command(code))
+    await controller.press(code)
 
 
 class ComfortBedController(AtlasLiftController):
@@ -244,6 +245,22 @@ class ComfortBedController(AtlasLiftController):
             await super()._move_with_stop(command_byte, duration_ms=duration_ms)
         finally:
             _SIDE.reset(token)
+
+    async def press(self, code: int) -> None:
+        """Send one key. The app lets go of head and foot massage with STOP."""
+        if code not in (self._code("massage_head_up"), self._code("massage_foot_up")):
+            await self.write_command(self._build_command(code))
+            return
+        link = self._current_link()
+        token = _SIDE.set((self, self._side))
+        try:
+            async with self.releasing(partial(self._release_hold, link, current_command_context())):
+                await self.write_command(self._build_command(code))
+        finally:
+            _SIDE.reset(token)
+
+    async def massage_head_up(self) -> None:
+        await self.press(self._code("massage_head_up"))
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:

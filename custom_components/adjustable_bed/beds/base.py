@@ -2031,6 +2031,11 @@ class BedController(GattWriter):
         """
         return ()
 
+    @property
+    def preset_button_names(self) -> Mapping[str, str]:
+        """What this bed's remote calls a standard preset button, by the button's key."""
+        return {}
+
     def validate_memory_recall(self, memory_num: int) -> None:
         """Preflight local recall requirements before any target starts moving."""
         if not self.is_memory_slot_recallable(memory_num):

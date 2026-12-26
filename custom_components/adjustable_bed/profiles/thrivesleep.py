@@ -65,6 +65,11 @@ ACTIONS: Final = {
     "music_shake_mode": Action(MUSIC_KEYS[0xD6], 214),
     "music_blue_tooth_switch": Action(MUSIC_KEYS[0xD8], 216),
 }
+# The app lets go of these two with STOP; its other massage keys go out alone.
+PRESSED: Final = ("massage_head_instensity_strengthen", "massage_foot_instensity_strengthen")
+# The light page's own button, on every product.
+LIGHT_OFF: Final = 0x75
+LIGHT_REPLY_WAIT_S: Final = 1.0
 # Level 5's music page: menu and playback row. Its Zen/USB switch is hidden on Level 5.
 MUSIC_PAGE: Final = (
     "music_blue_tooth_switch",

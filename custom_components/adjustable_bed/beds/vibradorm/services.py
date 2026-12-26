@@ -36,7 +36,7 @@ def register_services(hass: HomeAssistant) -> None:
         await _preflight_and_execute(
             targets,
             LattoflexController,
-            lambda controller: controller.apply_drawing(position),
+            lambda controller: controller.apply_drawing(position, call.data["duration_ms"]),
             supported=lambda controller: controller.supports_preset_flat,
             cancel_running=True,
             resource="motor:*",
@@ -52,6 +52,9 @@ def register_services(hass: HomeAssistant) -> None:
             vol.Required("device_id"): DEVICE_IDS,
             **{vol.Required(axis): vol.All(_whole_number, vol.Range(min=0, max=100))
                for axis in ("head", "back", "legs", "feet", "bed_height")},
+            vol.Optional("duration_ms", default=1000): vol.All(
+                _whole_number, vol.Range(min=100, max=30000)
+            ),
         }),
     )
 
