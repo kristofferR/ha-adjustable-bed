@@ -726,6 +726,12 @@ def bevmarks_cases() -> Iterator[Case]:
         )
 
 
+def bedflex_cases() -> Iterator[Case]:
+    from tests.bedflex_vectors import FRAMES
+
+    yield Case("bedflex", "nine keys", scenario("bedflex"), FRAMES)
+
+
 def diamond_mattress_cases() -> Iterator[Case]:
     from tests.diamond_mattress_vectors import FRAMES
 
@@ -2963,6 +2969,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     gmcontrol_cases,
     flexispot_cases,
     bevmarks_cases,
+    bedflex_cases,
     diamond_mattress_cases,
     gmmotors_302_cases,
     cheers_z_series_cases,

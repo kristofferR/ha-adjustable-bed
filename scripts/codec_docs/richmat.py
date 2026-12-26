@@ -52,6 +52,7 @@ from custom_components.adjustable_bed.codec import richmat as richmat_codec
 from custom_components.adjustable_bed.profiles import (
     aeroflex,
     aeroflex_bed,
+    bedflex,
     diamond_mattress,
     dreamsense,
     lp_control,
@@ -102,6 +103,7 @@ from scripts.codec_docs import (
 from scripts.codec_docs._awmotion import BLOCKS as AWMOTION_BLOCKS
 from scripts.codec_docs._bedsmart import BLOCKS as BEDSMART_BLOCKS
 from scripts.codec_docs._common import Block, _block, _hex, _table
+from scripts.codec_docs._bedflex import BLOCKS as BEDFLEX_BLOCKS
 from scripts.codec_docs._diamond_mattress import BLOCKS as DIAMOND_MATTRESS_BLOCKS
 from scripts.codec_docs._dreamsense import BLOCKS as DREAMSENSE_BLOCKS
 from scripts.codec_docs._innova_control import render as render_innova_control
@@ -132,6 +134,7 @@ _RICHMAT_NAMES = {
     "richmat_prefixaa": "Richmat PrefixAA",
     "bedtech": "BedTech legacy",
     **{p.key: f"Saatva {saatva.CHOICES[key]}" for key, p in saatva.PROFILES.items()},
+    bedflex.PROFILE.key: "BedFlex",
     **{
         p.key: f"Diamond Mattress {key.upper().replace('_', '-')}"
         for key, p in diamond_mattress.PROFILES.items()
@@ -176,6 +179,7 @@ _FIXED_ROUTES = (
     *richmat_profiles.RICHMAT.values(),
     richmat_profiles.BEDTECH,
     *saatva.PROFILES.values(),
+    bedflex.PROFILE,
     *diamond_mattress.PROFILES.values(),
     *richmat_profiles.BEDTECH_APP_PROFILES.values(),
     richmat_profiles.LEGGETT_WILINKE,
@@ -253,6 +257,7 @@ def bed_types() -> dict[str, tuple[str, ...]]:
         "afeg302": ("super_colchones",),
         "afeg350": ("super_colchones",),
         **{p.key: ("saatva",) for p in saatva.PROFILES.values()},
+        bedflex.PROFILE.key: (_const.BED_TYPE_BEDFLEX,),
         **{
             p.key: (_const.BED_TYPE_DIAMOND_MATTRESS,)
             for p in diamond_mattress.PROFILES.values()
@@ -322,6 +327,8 @@ def _code_hex(code: int) -> str:
 
 def _pulses(profile: richmat_profiles.RichmatProfile, bed_type: str) -> str:
     count, delay = _const.get_motor_pulse_defaults(bed_type)
+    if (count, delay) == (1, 0):
+        return "one frame"
     # A fixed app cadence replaces the entry's delay.
     return f"{count} × {profile.motor_repeat_ms or delay} ms"
 
@@ -2474,6 +2481,7 @@ def render_atlas_lift() -> str:
 
 
 BLOCKS.append((GUIDE, "atlas-lift", render_atlas_lift))
+BLOCKS.extend(BEDFLEX_BLOCKS)
 BLOCKS.extend(DIAMOND_MATTRESS_BLOCKS)
 
 

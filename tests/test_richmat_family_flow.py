@@ -22,6 +22,7 @@ APPS = [
     "richmat_420",
     "atlas_lift",
     "diamond_mattress",
+    "bedflex",
     "avocado_2",
     "avocado_plus",
     "purely_sleep",
@@ -498,6 +499,7 @@ async def test_luuna_asks_explicit_product_and_derives_its_controls(hass):
         ("MLILY Control app · Richmat", const.BED_TYPE_MLILY),
         ("Majestic Home app · Richmat", "majestichome"),
         ("Atlas Lift app (Cama Lift) · Richmat", const.BED_TYPE_ATLAS_LIFT),
+        ("BedFlex app (adjustable bed) · Richmat", const.BED_TYPE_BEDFLEX),
         ("MLILY Remote app · Richmat", const.BED_TYPE_MLILY_REMOTE),
     ],
 )
