@@ -337,7 +337,8 @@ class WellnessRetreatController(RunningPosition):
         return tuple(
             MotorControlSpec(
                 axis,
-                axis,
+                # The key raises both, and the remote only says UP and DOWN.
+                "motors_3_4" if axis == "tilt" else axis,
                 partial(_motor_button, key=f"{key}_up"),
                 partial(_motor_button, key=f"{key}_down"),
                 lambda controller: controller.stop_all(),
