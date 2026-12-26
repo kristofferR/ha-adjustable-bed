@@ -45,6 +45,7 @@ from .entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -129,13 +130,14 @@ def require_selection(data: Mapping[str, object], address: str, model: str | Non
         raise BedNotConnectedError("emons_receiver")
 
 
-class EmonsController(BedController):
+class EmonsController(RunningPosition):
     """Send a single start and release for each manual movement."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, model: str) -> None:
         super().__init__(coordinator)
         self._model = model
         self._moves = app.movements(model)
+        self.motor_frames = frozenset(map(codec.command, self._moves.values()))
         self._link: _Link | None = None
         # The app keeps these while it runs; a reconnect must not reset them.
         self._vibration = app_session(
@@ -330,6 +332,7 @@ class EmonsController(BedController):
         try:
             await self._send(
                 self._connection(), command, cancel_event or self._coordinator.cancel_command,
+                on_submit=self._position_started if command in _RECALL_FRAMES else None,
             )
         except _CommandEnded:
             return
@@ -556,13 +559,11 @@ class EmonsController(BedController):
         raise self.not_supported("independent foot movement")
 
     async def stop_all(self) -> None:
-        """Scheduler cancellation lets the running movement release its own link."""
+        # An active hold owns its release. This is the separate preset interrupt.
+        if self._position_may_run:
+            await self.write_command(codec.command(codec.CANCEL_PRESET), cancel_event=asyncio.Event())
 
     move_back_stop = move_legs_stop = move_head_stop = move_feet_stop = stop_all
-
-    @property
-    def supports_stop_all(self) -> bool:
-        return False
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -652,8 +653,9 @@ class EmonsController(BedController):
         return (cancel, *preset_saves, *memory_saves, *(w for w in waves if w), stop_alarm)
 
 
-_PRESET_FRAMES = frozenset(codec.command(code) for code in (
-    *codec.RECALL.values(), *codec.SAVE.values(), codec.CANCEL_PRESET,
+_RECALL_FRAMES = frozenset(map(codec.command, codec.RECALL.values()))
+_PRESET_FRAMES = _RECALL_FRAMES | frozenset(codec.command(code) for code in (
+    *codec.SAVE.values(), codec.CANCEL_PRESET,
 ))
 
 

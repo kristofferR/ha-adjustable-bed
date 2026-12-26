@@ -35,6 +35,7 @@ from ..entity_specs import (
     sleep_rate_sensor_spec,
 )
 from ..lifecycle import ControllerSession
+from ..running_position import RunningPosition
 from .softide_state import SoftideState
 
 if TYPE_CHECKING:
@@ -78,10 +79,19 @@ def _action(action: str) -> MotorCommandCallable:
     return run
 
 
-class SoftideController(ProfileExecution[app.SoftideProfile], BedController):
+class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
     def __init__(self, coordinator: AdjustableBedCoordinator, profile: app.SoftideProfile) -> None:
         super().__init__(coordinator)
         self.profile = profile
+        self.position_frames = frozenset(
+            app.frame(action) for action in ("flat", "zero_g", "tv", "reading")
+            if action in self.profile.controls
+        )
+        self.motor_frames = frozenset(
+            app.frame(f"{axis}_{direction}")
+            for axis in self.profile.axes
+            for direction in ("up", "down")
+        )
         self._address = coordinator.address.upper()
         self._link: Link | None = None
         self._subscription: object | None = None
@@ -555,6 +565,13 @@ class SoftideController(ProfileExecution[app.SoftideProfile], BedController):
                 raise asyncio.CancelledError
             attempted = True
 
+        def target_submitted() -> None:
+            dispatched()
+            if self.profile.axes and action in (
+                "reverse_arrow", "supine_bound_angle", "locust", "bow", "rest",
+            ):
+                self._position_started()
+
         def target_written() -> None:
             nonlocal target_at
             target_at = asyncio.get_running_loop().time()
@@ -592,7 +609,7 @@ class SoftideController(ProfileExecution[app.SoftideProfile], BedController):
                         frame,
                         cancel,
                         token,
-                        on_start=dispatched,
+                        on_start=target_submitted if index == 5 else dispatched,
                         on_write=target_written if index == 5 else None,
                     )
                 complete = True
@@ -734,12 +751,24 @@ class SoftideController(ProfileExecution[app.SoftideProfile], BedController):
     async def stop_all(self) -> None:
         self._state.retire()
         self.forward_controller_state_updates(PROGRAM(None))
-        if (context := current_command_context()) is not None:
+        pending = self._position_may_run
+        if not pending and (context := current_command_context()) is not None:
             for previous in context.preempted_contexts:
                 if previous.cleanup_stop_sent:
                     previous.cleanup_stop_sent = False
                     return
-        await self._release(self._live(), self._subscription)
+        link, token = self._live(), self._subscription
+        if not pending or not self.profile.axes:
+            await self._release(link, token)
+            return
+        first_axis = self.profile.axes[0]
+        frame = app.frame(f"{first_axis}_up")
+        await self._press_then_stop(
+            lambda: self._send(link, frame, asyncio.Event(), token),
+            lambda: self._release(link, token),
+            repeat=True,
+            interval_s=app.REFRESH_MS / 1000,
+        )
 
     async def move_head_up(self) -> None:
         await self.perform("combined_up" if self.profile.layout == "IQ3Y" else "back_up")

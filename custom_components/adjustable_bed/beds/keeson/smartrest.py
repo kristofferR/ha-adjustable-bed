@@ -15,10 +15,10 @@ from ...profiles import smartrest as app
 from ...profiles.keeson_qualified import RECEIVERS, TAP_MS
 from ..catalog_buttons import PRESET_KEY, save_button
 from ..entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
-from .qualified import QualifiedKeesonController
+from .qualified import QualifiedPresetStopController
 
 
-class SmartrestController(QualifiedKeesonController):
+class SmartrestController(QualifiedPresetStopController):
     """One start and release per finite press, plus direct preset controls."""
 
     receiver = RECEIVERS[BED_TYPE_SMARTREST]
@@ -38,8 +38,21 @@ class SmartrestController(QualifiedKeesonController):
     def supports_single_address_pairing(self) -> bool:
         return False
 
+    def _recalls_word(self, word: int) -> bool:
+        return word in app.MEMORY.values() or super()._recalls_word(word)
+
     async def stop_all(self) -> None:
-        await self._stop_link(require_completed_release=True)
+        if not self._position_may_run:
+            await self._stop_link(require_completed_release=True)
+            return
+        link = self._connection()
+        frame = self._control_frame(app.MOVES["back_up"])
+        await self._press_then_stop(
+            lambda: self._write(link, frame, asyncio.Event(), cleanup=True),
+            lambda: self._release_movement(link, track=True),
+            repeat=False,
+            interval_s=0.2,
+        )
 
     move_back_stop = stop_all
     move_legs_stop = stop_all

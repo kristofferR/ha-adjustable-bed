@@ -747,6 +747,8 @@ A hold refreshes one motor until release or the hold limit. Each write must
 start before the hold deadline, even when it waits for the Bluetooth writer.
 Release cancels the refresh and idle status polling resumes. The status query is independent
 of release. Presets, memory and other button actions send one frame per click.
+For up to 45 seconds after a recall, Stop sends two Head up keys at the
+selected model's interval, then ends the refresh. A direction key ends that window.
 The first eligible poll attempts the model flag before the query. Later polls
 use the query alone for that connection. Idle polling yields to commands and
 uses the existing link.
@@ -3318,6 +3320,11 @@ still contains but no longer offers, so a bed may not react to them.
 |----------|-----|------------|
 | ✅ | 1500 Tilt Base Remote | `com.sfd.rondure_hump` |
 
+The 1.2.0 app sends Flat, Zero-G and Anti-snore as one BLE key press.
+While one of those recalls may still be running, **Stop all** and a cover's
+**Stop** refresh Head up twice at the app's 100 ms interval on the affected
+side, then send the ordinary zero release. Releasing an arrow only sends zero.
+
 #### Features
 
 | Feature | Supported |
@@ -5851,9 +5858,10 @@ commands release before starting and in `finally` on cancellation, with fresh
 cancel events for all release writes. The regular Flat action follows the
 position-page two-write path; the app-gesture Flat button follows its three-write
 memory-page path. All immediate bursts use serialized writes without invented
-delays. Preset touch-up ends refresh without a release frame. An explicit HA
-Stop still sends the motor release sequence. Renewable holds also stop when
-the lease expires; preset gestures are capped at the app's eight seconds.
+delays. Held presets end their refresh on touch-up. For 45 seconds after a
+preset tap, an explicit Stop sends two Back up keys 100 ms apart before the
+motor release sequence. A direction key ends that window. Renewable holds
+also stop when the lease expires, and preset gestures have an eight-second limit.
 
 HA owns command admission and cancels work on disconnect/unload. It does not
 reproduce Android's stale GATT pointers, uncancelled delayed handlers, old scan
@@ -7320,6 +7328,9 @@ reports 49152 or more. What the bed measured is not shown.
 | Tap in Home Assistant | 1000 ms held command |
 | Held command release | One zero-key write after the last submitted refresh finishes |
 <!-- /generated -->
+
+While a one-shot Flat, Zero gravity or memory may still be running, **Stop all**
+refreshes Head up twice at the app's 200 ms interval, then sends the zero key.
 
 #### Notifications
 
@@ -8880,7 +8891,8 @@ for its lighting and massage timer controls.
 #### Timing
 
 Held movement sends a frame immediately and then every 100 ms. Releasing
-the control ends the refresh. Presets send once and have no release frame.
+the control ends the refresh. Presets send once. After a one-shot preset,
+**Stop all** writes Back up twice at a 100 ms interval and ends the refresh.
 Hardware behavior after refresh ends remains unverified.
 
 #### Notifications
@@ -9276,7 +9288,9 @@ or timer settings.
 Movement streams at the cadence above and ends with two immediate release
 frames on the same connection, including on cancellation. Flat is one write.
 A preset tap writes once. A held preset ends by ceasing refresh, without a
-touch-release frame. An explicit Stop also sends the movement release.
+touch-release frame. During the 45 seconds after Flat, an explicit Stop
+presses Head up twice at the app's 100 ms interval before both release frames.
+A direction key ends that window.
 
 #### Notifications
 
@@ -9395,7 +9409,9 @@ head and foot intensity steps, and a single **Wave** button.
 
 A held direction refreshes until release, then Home Assistant attempts the
 movement STOP sequence shown above on the same connection. Preset holds end
-by stopping the refresh.
+by stopping the refresh. During the 45 seconds after Flat, an explicit Stop
+presses Head up twice at the app's 100 ms interval before both release frames.
+A direction key ends that window.
 
 #### Notifications
 
@@ -9494,6 +9510,8 @@ Movement starts with an immediate frame and refreshes at the interval above
 until the hold ends. Home Assistant attempts one release after a movement
 write has been submitted, on the same connection. Startup writes the clock
 once after the runtime check and waits before accepting commands.
+For 45 seconds after a preset recall, a separate Stop sends Back up twice
+100 ms apart before the release. A direction key ends that window.
 
 #### Notifications
 
@@ -9676,6 +9694,8 @@ attempts one release on the original connection. A stop on an active hold
 uses that release. A standalone stop uses the same frame on the current
 connection. The startup clock is sent once per admitted connection before
 controls become available.
+For 45 seconds after a preset recall, Stop sends Back up twice 100 ms apart
+before the release. A direction key ends that window.
 
 #### Notifications
 
@@ -9895,6 +9915,8 @@ connection. A separate Stop also sends the pair.
 A preset hold repeats the recall key until released, with no STOP. A confirmed
 save repeats it for seven seconds. The exact point at which a receiver stores
 a position is unverified. Use a single press for recall.
+If a recall was sent within the last 45 seconds and no direction key has
+followed, Stop first sends two Back up keys at the app's 100 ms interval.
 
 #### Notifications
 
@@ -10131,7 +10153,9 @@ Memory A and B only recall a position. Save it with the bed's own remote: hold
 <!-- /generated -->
 
 The release is one byte shorter than a key. The app sends no release after a
-position key and leaves the movement to the bed.
+position key and leaves the movement to the bed. For up to 45 seconds after
+a position recall, Stop sends two Head up keys at the app's 120 ms interval,
+then releases with the shorter frame. A direction key ends that window.
 
 #### Pharaoh alarm and clock
 
@@ -10229,6 +10253,8 @@ The app lowers the bed with **Flat** 28 minutes later. Use an automation for tha
 
 Two held motors each repeat their own frame every 100 ms, so the frames alternate.
 The app never combines them in one frame.
+For up to 45 seconds after a preset recall, Stop sends two Back up keys 100 ms
+apart before the motor release. A direction key ends that window.
 
 #### Alarms and clock
 
@@ -10314,6 +10340,9 @@ The clock and the three alarms work as in
 | `00 B0` | Every 1000 ms while connected |
 | Between two writes | At least 100 ms |
 <!-- /generated -->
+
+Stop uses the same recall window as SIMMONS+ and sends its two Back up keys
+200 ms apart, followed by the HK remote's single release.
 
 #### Notifications
 
@@ -10406,8 +10435,10 @@ before Home Assistant attempts release on the original connection. Settlement
 and release can extend beyond the deadline. Actual travel time remains
 unverified.
 
-A separately requested STOP uses the current connection. Recalls and saves
-each send one frame.
+A separately requested STOP uses the current connection. For 45 seconds after a
+recall, Stop sends Back up once, holds it for 200 ms, and sends the ordinary
+zero release. Starting a manual movement clears the recall window. Recalls and
+saves each send one frame.
 
 #### Notifications
 
@@ -10514,7 +10545,9 @@ A submitted hold refreshes on the admitted connection and attempts one release
 on that same connection when it ends. STOP cancels the active hold and lets its
 release finish. An in-flight write settles before release, and a timed-out write
 is reported as a failed command. Only a submitted hold attempts release. A
-one-shot press sends its control once.
+one-shot press sends its control once. For 45 seconds after a one-shot preset
+recall, Stop sends Back up twice 100 ms apart, then releases it. A direction
+key ends that window.
 
 #### Notifications
 

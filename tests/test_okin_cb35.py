@@ -235,9 +235,11 @@ class TestOkinCB35Controller:
         self,
         hass: HomeAssistant,
         mock_okin_cb35_config_entry: MockConfigEntry,
+        mock_cb35_client: AsyncMock,
     ) -> None:
         """A failed motor interrupt retains state and still attempts STOP cleanup."""
         coordinator = AdjustableBedCoordinator(hass, mock_okin_cb35_config_entry)
+        coordinator._client = mock_cb35_client
         controller = OkinCB35Controller(coordinator)
         controller._position_started()
 

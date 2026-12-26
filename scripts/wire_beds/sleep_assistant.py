@@ -952,6 +952,8 @@ def build(route: Route) -> Recipe | None:
             bed.loss_deadline_ms = 300
         if bed.split:
             control = "combined_up"
+        if route.variant == "3" and not bed.care:
+            extra["stop_after_pose"] = steps(method("perform", "reverse_arrow"), method("stop_all"))
     else:
         if bed.p2:
             bed.loss_deadline_ms = 500
@@ -970,9 +972,11 @@ def build(route: Route) -> Recipe | None:
                 set_value("number", f"{foot}_duration", 120),
             )
             extra["heat:readback"] = press("softide_335_refresh_heat")
+            extra["stop_after_waist_care"] = steps(method("end_waist_care"), method("stop_all"))
     if bed.loss_deadline_ms:
         extra["fault:link_loss"] = method("hold_control", control, 1000)
         extra["after_loss:head_up"] = method("move_head_up")
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     if bed.reports:
         extra["session:unsubscribe"] = method("stop_notify")
     return Recipe(

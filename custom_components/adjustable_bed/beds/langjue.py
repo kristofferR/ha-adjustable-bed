@@ -40,7 +40,6 @@ from ..state_keys import (
     UNDER_BED_LIGHTS_ON,
     massage_intensity,
 )
-from .base import BedController
 from .cancellation import cancellable, settled
 from .catalog_buttons import PRESET_KEY, massage_button
 from .entity_specs import (
@@ -50,6 +49,7 @@ from .entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -124,7 +124,7 @@ def resolve_gatt(
     return writers[0], notifiers[0]
 
 
-class LangjueController(BedController):
+class LangjueController(RunningPosition):
     """Bind every write, reply and release to the session that owns it."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, profile: app.Profile) -> None:
@@ -481,6 +481,8 @@ class LangjueController(BedController):
             )
             await link.client.write_gatt_char(link.writer, frame, response=False)
             note_frame_written(event)
+            if frame[4] == Op.MOTION and self._product == "5515":
+                self._position_ended()
 
         try:
             async with self._ble_lock:
@@ -652,12 +654,23 @@ class LangjueController(BedController):
 
     async def stop_all(self) -> None:
         link = self._live(motion=True)
-        if (context := current_command_context()) is not None:
+        pending = self._position_may_run
+        if not pending and (context := current_command_context()) is not None:
             for preempted in context.preempted_contexts:
                 if preempted is link.cleanup_context and preempted.cleanup_stop_sent:
                     preempted.cleanup_stop_sent = False
                     return
-        await settled(self._release(link))
+        axis = self._axes.get("back")
+        if not pending or axis is None or axis >= link.motor_count:
+            await settled(self._release(link))
+            return
+        frame = codec.motion(link.motor_count, axis, up=True)
+        await self._press_then_stop(
+            lambda: self._send(link, frame, asyncio.Event()),
+            lambda: self._release(link),
+            repeat=True,
+            interval_s=app.MOTOR_REFRESH_MS / 1000,
+        )
 
     async def move_head_up(self) -> None:
         await self._move(0, up=True)
@@ -691,6 +704,8 @@ class LangjueController(BedController):
                 self._admit_quick_tap(link, "flat_light" if mode == app.PRESETS["flat"] else "preset")
             self._bind_paired_abort_stop(link)
             submitted = True
+            if self._profile is app.COMFORT and self._product == "5515":
+                self._position_started()
 
         completed = False
 

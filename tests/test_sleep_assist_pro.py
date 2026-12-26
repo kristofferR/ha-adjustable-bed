@@ -222,6 +222,8 @@ def connected(profile, transports):
         client=client,
         cancel_command=asyncio.Event(),
         motor_pulse_count=2,
+        position_sides={},
+        position_started_at=None,
         address="AA:BB:CC:DD:EE:FF",
         record_command_trace=lambda **_: None,
         handle_controller_state_updates=lambda *rows: updates.update(

@@ -8,25 +8,20 @@ from ...profiles.keeson_qualified import RECEIVERS
 from ..base import BedController
 from ..catalog_buttons import massage_button
 from ..entity_specs import ControllerButtonSpec
-from .qualified import QualifiedKeesonController
+from .qualified import QualifiedPresetStopController
 
 
-class GardaflexController(QualifiedKeesonController):
+class GardaflexController(QualifiedPresetStopController):
     """Expose the five fixed actions and two axes in the Gardaflex remote."""
 
     receiver = RECEIVERS[BED_TYPE_GARDAFLEX]
     moves = app.MOVES
     presets = app.PRESETS
+    _stop_on_idle = True
 
     @property
     def execution(self) -> ExecutionCapabilities:
         return app.EXECUTION
-
-    stop_all = QualifiedKeesonController._stop_link
-    move_back_stop = stop_all
-    move_legs_stop = stop_all
-    move_head_stop = stop_all
-    move_feet_stop = stop_all
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

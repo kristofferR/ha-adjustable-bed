@@ -10,6 +10,8 @@ Neither app reads a reply, so these beds send none. Travel and light, massage
 or preset effects are unknown.
 """
 
+from scripts.wire_calls import method, steps
+
 from . import Notify, Recipe, Route, gatt_properties
 
 _C002 = "0000c002-0000-1000-8000-00805f9b34fb"
@@ -114,4 +116,7 @@ def build(route: Route) -> Recipe | None:
         gatt_properties(route.layout, bed.writer)
     ):
         return None
-    return Recipe(bed, lease_control="head_up", renew=(1200, 800))
+    return Recipe(
+        bed, lease_control="head_up", renew=(1200, 800),
+        extra={"stop:running_flat": steps(method("preset_flat"), method("stop_all"))},
+    )

@@ -2263,7 +2263,9 @@ class AdjustableBedCoordinator(
 
         async def stop_operation(context: CommandContext) -> None:
             with command_target_scope(targets):
-                if mattress1st:
+                if self.has_failed_hold_release:
+                    await self._async_fence_refresh_stop(lambda: stop_current_session(context))
+                elif mattress1st:
                     from .beds.reverie.mattress1st import require_stop_on_origin
 
                     stop = require_stop_on_origin(context, admitted_mattress1st_stop)
@@ -3131,7 +3133,9 @@ class AdjustableBedCoordinator(
 
         async def stop_operation(context: CommandContext) -> None:
             with command_target_scope(targets):
-                if cancellation_only and (require_current_link or not self.reconnect_for_explicit_stop):
+                if self.has_failed_hold_release or (
+                    cancellation_only and (require_current_link or not self.reconnect_for_explicit_stop)
+                ):
                     await self._async_fence_refresh_stop(
                         lambda: stop_current_link(context),
                         attempt_stop_after_cleanup_error=traits.stop_after_cleanup_error,

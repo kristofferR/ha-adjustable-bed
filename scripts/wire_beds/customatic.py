@@ -11,7 +11,7 @@ synthetic. The same identity deliberately appears on all three app routes.
 
 from __future__ import annotations
 
-from scripts.wire_calls import cover, method
+from scripts.wire_calls import cover, method, steps
 
 from . import Notify, ReadDenied, Recipe, Route
 
@@ -129,6 +129,7 @@ def build(route: Route) -> Recipe | None:
         return None
     extra = {
         "device_info:cached": method("refresh_device_info", only_if_missing=True),
+        "stop:running_flat": steps(method("preset_flat"), method("stop_all")),
         "overlap:back_and_legs": {
             "overlap": [
                 {"motor": "back", "action": "up", "at_ms": 0, "duration_ms": 300},

@@ -283,6 +283,10 @@ writes and skips expired refreshes. Finite holds use elapsed monotonic time;
 short holds start when the first write is sent. Slow writes never
 cause catch-up bursts. A leased hold uses the scheduler's bounded deadline.
 
+After a one-shot position recall, **Stop all** sends Head up twice with the
+app's 3 ms scheduling interval, subject to GATT completion, then sends the
+model's Head up release. The same behavior applies to the Orbes profile.
+
 #### Notifications
 
 See [Responses](#responses). Cached reports are invalidated on disconnect and

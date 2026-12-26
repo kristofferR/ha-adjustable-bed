@@ -40,6 +40,7 @@ from ..entity_specs import (
 )
 from ..lifecycle import ControllerSession
 from ..mline.transport import Link, MLineTransportController
+from ..running_position import RunningPosition
 from .history import HistoryRead
 
 if TYPE_CHECKING:
@@ -68,7 +69,7 @@ RECEIVE_ROLES: Final = {wire.NORDIC_SERVICE: wire.NORDIC_NOTIFY, wire.FFE_NOTIFY
 ANTI_SNORE_REPEAT_SECONDS: Final = 0.3
 
 
-class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportController):
+class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportController, RunningPosition):
     def __init__(self, coordinator: AdjustableBedCoordinator, profile: app.Profile) -> None:
         super().__init__(coordinator)
         self.profile = profile
@@ -343,7 +344,8 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
         generation = self._coordinator.connection_generation
         axis, _, direction = control.rpartition("_")
         duration = self.leased_hold_ms(duration_ms)
-        if direction in ("up", "down"):
+        motor = direction in ("up", "down")
+        if motor:
             frame = self.profile.motor(cast(app.Axis, axis), direction == "up")
             interval = app.MOTOR_REFRESH_MS / 1000
         else:
@@ -359,7 +361,11 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
         async with self.releasing(lambda: self._release(link, generation)):
             while not cancel.is_set() and loop.time() < deadline - 1e-9:
                 started = loop.time()
-                await self._write(link, frame, cancel, deadline)
+                await self._write(
+                    link, frame, cancel, deadline,
+                    on_submit=None if motor else self._position_started,
+                    on_write=self._position_ended if motor else None,
+                )
                 now = loop.time()
                 # Skip missed refreshes when a GATT write takes longer than a tick.
                 next_tick = started + (int((now - started) / interval) + 1) * interval
@@ -393,14 +399,21 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
 
     async def stop_all(self) -> None:
         generation = self._coordinator.connection_generation
-        if (context := current_command_context()) is not None:
+        if not self._position_may_run and (context := current_command_context()) is not None:
             if context.cleanup_stop_matches(generation, self.stop_session_token):
                 return
             for preempted in context.preempted_contexts:
                 if preempted.cleanup_stop_matches(generation, self.stop_session_token):
                     preempted.cleanup_stop_sent = False
                     return
-        await self._release(self._live(), generation, track=True)
+        link = self._live()
+        frame = self.profile.motor("back", True)
+        await self._press_then_stop(
+            lambda: self._write(link, frame, asyncio.Event()),
+            lambda: self._release(link, generation, track=True),
+            repeat=True,
+            interval_s=app.MOTOR_REFRESH_MS / 1000,
+        )
 
     move_head_stop = stop_all
     move_back_stop = stop_all
@@ -630,11 +643,11 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
             note_frame_skipped()
             return
         async with self.releasing(lambda: self._release(link, generation)):
-            await self._write(link, frame, cancel)
+            await self._write(link, frame, cancel, on_submit=self._position_started)
             if await self._pause(ANTI_SNORE_REPEAT_SECONDS, cancel):
                 note_frame_skipped()
                 return
-            await self._write(link, frame, cancel)
+            await self._write(link, frame, cancel, on_submit=self._position_started)
 
     async def _write_history_pair(self, link: Link, frame: bytes, cancel: asyncio.Event) -> None:
         await self._write(link, frame, cancel)

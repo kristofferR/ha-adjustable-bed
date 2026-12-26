@@ -19,7 +19,7 @@ from ...controller_state import StateKey
 from ...profiles import jalon_bed as app
 from ...profiles.keeson import KeesonProfile, encode
 from ...state_keys import UNDER_BED_LIGHTS_ON
-from ..base import BedController, ProfileExecution
+from ..base import ProfileExecution
 from ..catalog_buttons import EXTRA_KEY
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -28,6 +28,7 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -67,8 +68,13 @@ def alarm_frame(
     return codec.alarm_table(3, bytes((hour, minute, mask, app.WAKE_MODES[preset])))
 
 
-class JalonBedController(ProfileExecution[KeesonProfile], BedController):
+class JalonBedController(ProfileExecution[KeesonProfile], RunningPosition):
     """Drive the shared byte codec with this artifact's own behavior and gates."""
+
+    tap_hold_s = app.REFRESH_MS / 1000
+    motor_frames = frozenset(
+        encode(app.PROFILE, word) for directions in app.MOTORS.values() for word in directions
+    )
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
@@ -115,6 +121,8 @@ class JalonBedController(ProfileExecution[KeesonProfile], BedController):
         repeat_count: int = 1,
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
+        *,
+        starts_position: bool = False,
     ) -> None:
         char = self._control_role()
         props = set(char.properties)
@@ -130,6 +138,7 @@ class JalonBedController(ProfileExecution[KeesonProfile], BedController):
             response="write" in props,
             wall_clock_pacing=repeat_delay_ms == app.REFRESH_MS,
             expected_client=self.client,
+            on_submit=self._position_started if starts_position else None,
         )
 
     async def _release(self, count: int, session: int | None = None) -> None:
@@ -143,12 +152,14 @@ class JalonBedController(ProfileExecution[KeesonProfile], BedController):
         )
 
     async def _burst(
-        self, word: int, *, count: int = app.UTILITY_REPEATS, releases: int = app.UTILITY_RELEASES
+        self, word: int, *, count: int = app.UTILITY_REPEATS, releases: int = app.UTILITY_RELEASES,
+        starts_position: bool = False,
     ) -> None:
         session = self._session
         try:
             await self.write_command(
-                encode(self.profile, word), repeat_count=count, repeat_delay_ms=0
+                encode(self.profile, word), repeat_count=count, repeat_delay_ms=0,
+                starts_position=starts_position,
             )
         finally:
             await self._release(releases, session)
@@ -197,7 +208,13 @@ class JalonBedController(ProfileExecution[KeesonProfile], BedController):
         await self.move_feet_down()
 
     async def stop_all(self) -> None:
-        await self._release(app.MOTOR_RELEASES)
+        session = self._session
+        frame = encode(self.profile, app.MOTORS["back"][0])
+        await self._press_then_stop(
+            lambda: self.write_command(frame, cancel_event=asyncio.Event()),
+            lambda: self._release(app.MOTOR_RELEASES, session),
+            repeat=True,
+        )
 
     move_head_stop = stop_all
     move_back_stop = stop_all
@@ -222,6 +239,7 @@ class JalonBedController(ProfileExecution[KeesonProfile], BedController):
             app.PRESETS[name],
             count=app.POSITION_FLAT_REPEATS if position_flat else app.PRESET_REPEATS,
             releases=1,
+            starts_position=True,
         )
 
     async def preset_flat(self) -> None:

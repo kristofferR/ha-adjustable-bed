@@ -1510,7 +1510,11 @@ def build(route: Route) -> Recipe | None:
         if route.variant not in LEA_TYPES or not G1.present(route):
             return None
         massage, light = LEA_TYPES[route.variant]
-        return Recipe(Lea(route.variant.split("_")[0].capitalize(), massage=massage, light=light), renew=(1200, 800), stop_ms=1350, timed_lease=True)
+        return Recipe(
+            Lea(route.variant.split("_")[0].capitalize(), massage=massage, light=light),
+            renew=(1200, 800), stop_ms=1350, timed_lease=True,
+            extra={"stop_after_flat": steps(method("preset_flat"), method("stop_all"))},
+        )
     if route.bed_type == "jiecang":
         for link in (G3, G1):
             if link.tx in route.layout.get("services", {}).get(link.service, ()):

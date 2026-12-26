@@ -33,6 +33,7 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from ..gatt_write import GattWriteDeadlineExpired, gatt_write_deadline
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -105,14 +106,19 @@ def require_link(client: BleakClient, transport: keeson.Transport) -> _Link:
     raise BedNotConnectedError("axis_gatt_roles")
 
 
-class AxisController(ProfileExecution[app.Model], BedController):
+class AxisController(ProfileExecution[app.Model], RunningPosition):
     """Keep the Axis command schedule and notifications independent of Sleep Assist Pro."""
+
+    position_frames = frozenset(map(keeson.p2, (*app.PRESETS.values(), *app.MEMORY)))
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, profile: app.Model, transport: keeson.Transport
     ) -> None:
         super().__init__(coordinator)
         self.profile = profile
+        self.motor_frames = frozenset(
+            keeson.p2(word) for directions in profile.motors.values() for word in directions
+        )
         self._transport = transport
         self._link: _Link | None = None
         self._subscription: object | None = None
@@ -401,7 +407,16 @@ class AxisController(ProfileExecution[app.Model], BedController):
         await self._move("lumbar", down=True)
 
     async def stop_all(self) -> None:
-        """The scheduler cancels the refresh. Axis has no dedicated release writer."""
+        """The app ends a direction by letting its refresh expire."""
+        if self._position_may_run:
+            link = self._live()
+            frame = keeson.p2(self.profile.head[0])
+            await self._press_then_stop(
+                lambda: self._write(link, frame, asyncio.Event()),
+                None,
+                repeat=True,
+                interval_s=self.profile.repeat_ms / 1000,
+            )
 
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = move_lumbar_stop = stop_all
 

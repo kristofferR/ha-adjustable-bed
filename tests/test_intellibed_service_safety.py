@@ -164,7 +164,7 @@ async def test_a_motor_stop_does_not_keep_the_massage_running_past_its_timer(
 @pytest.mark.parametrize(
     "mode", (const.PAIR_CONNECTION_MODE_CONCURRENT, const.PAIR_CONNECTION_MODE_SEQUENTIAL)
 )
-async def test_paired_native_side_delivery_and_no_unsupported_parent_stop(
+async def test_paired_native_side_delivery_and_a_parent_stop_that_moves_nothing(
     hass,
     mock_coordinator_connected,
     mock_establish_connection,
@@ -247,15 +247,11 @@ async def test_paired_native_side_delivery_and_no_unsupported_parent_stop(
         stop = registry.async_get_entity_id(
             "button", const.DOMAIN, f"{data[const.CONF_PAIR_ID]}_stop_both"
         )
-        if stop:
-            for client in clients.values():
-                client.write_gatt_char.reset_mock()
-            with pytest.raises(HomeAssistantError):
-                await hass.services.async_call(
-                    "button", "press", {"entity_id": stop}, blocking=True
-                )
-            assert sum(client.write_gatt_char.await_count for client in clients.values()) == 0
-        assert stop is None, f"Unsupported always-available parent STOP leaks as {stop}"
+        assert stop is not None
+        for client in clients.values():
+            client.write_gatt_char.reset_mock()
+        await hass.services.async_call("button", "press", {"entity_id": stop}, blocking=True)
+        assert not any(client.write_gatt_char.await_count for client in clients.values())
         if mode == const.PAIR_CONNECTION_MODE_SEQUENTIAL:
             for client in clients.values():
                 client.write_gatt_char.reset_mock()

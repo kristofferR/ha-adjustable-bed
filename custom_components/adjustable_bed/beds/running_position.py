@@ -45,6 +45,8 @@ class RunningPosition(BedController):
     shortest_key: int = 5
     # A key is going out that neither starts nor supersedes a position.
     _position_untouched: bool = False
+    # The link a Stop's motor key belongs to, while that key goes out.
+    _tap_client: BleakClient | None = None
     # The link whose last key was the app's interrupt.
     _interrupted_client: BleakClient | None = None
 
@@ -147,47 +149,76 @@ class RunningPosition(BedController):
         if kwargs.get("write_operation") is None:
             kwargs["on_submit"] = _both(kwargs.get("on_submit"), self._frame_submitted, command)
         kwargs["on_write"] = _both(kwargs.get("on_write"), self._frame_written, command)
+        if kwargs.get("expected_client") is None:
+            # The writer picks the link only once it is its turn.
+            kwargs["expected_client"] = self._tap_client
         await super()._write_gatt_with_retry(char_uuid, command, *args, **kwargs)
 
     async def _press_then_stop(
-        self, tap: _Send, stop: _Send, *, repeat: bool = False, interval_s: float | None = None
+        self, tap: _Send, stop: _Send | None, *, repeat: bool = False,
+        interval_s: float | None = None,
+        prepare: _Send | None = None,
     ) -> None:
         """While a position may run, end it with a key press, which ``stop`` then releases.
 
         The key also replaces a position still waiting for its release. A Stop for both
-        sides of a bed only presses it on the one that runs.
+        sides of a bed only presses it on the one that runs. Pass no ``stop`` if the app
+        only ends the key's refresh, and ``prepare`` for a transport that needs waking
+        before the first press.
         """
         if not self._position_may_run:
-            await stop()
+            if stop is not None:
+                await stop()
             return
 
         interval = self.tap_hold_s if interval_s is None else interval_s
         running = self._running_sides
         alone = len(running) == 1 and self._stops_both_sides
 
+        client = self.client
+
+        def require_original_link() -> None:
+            if client is None or self.client is not client or not client.is_connected:
+                raise BedNotConnectedError
+
+        async def press_key() -> None:
+            require_original_link()
+            self._tap_client = client
+            try:
+                await tap()
+            except Exception:
+                require_original_link()
+                raise
+            finally:
+                self._tap_client = None
+
         async def refresh(at: float) -> None:
             await asyncio.sleep(max(0, at - asyncio.get_running_loop().time()))
-            await tap()
+            await press_key()
 
         async def press() -> None:
             with self.side_scope(SIDES[min(running)] if alone else None), self._no_recall():
+                if prepare is not None:
+                    await prepare()
                 if repeat:
                     next_tick = asyncio.get_running_loop().time() + interval
-                    await _send_both(tap, lambda: refresh(next_tick))
+                    await _send_both(press_key, lambda: refresh(next_tick))
                 else:
-                    await tap()
+                    await press_key()
                     await asyncio.sleep(interval)
+                require_original_link()
 
-        await settled(_send_both(press, lambda: self._let_go(stop)))
+        if stop is None:
+            await settled(press())
+        else:
+            await settled(_send_both(press, lambda: self._let_go(stop), finish_on_cancel=True))
 
     async def _let_go(self, release: _Send) -> None:
         """Repeat a failed release once: no key may stay down on a link that is still up."""
         client = self.client
         try:
             await release()
-        except BedNotConnectedError:
-            raise
-        except Exception:
+        except (Exception, asyncio.CancelledError):
             if client is None or self.client is not client or not client.is_connected:
                 raise
             await release()
@@ -212,7 +243,7 @@ class RunningPosition(BedController):
             await interrupt()
             self._interrupted_client = self.client
 
-        await settled(_send_both(stop, last))
+        await settled(_send_both(stop, last, finish_on_cancel=True))
 
 
 def sides_of(side: int) -> tuple[int, ...]:
@@ -228,13 +259,14 @@ def only_releases() -> bool:
     )
 
 
-async def _send_both(first: _Send, second: _Send) -> None:
-    """Try the second even when the first fails, whatever the reason. Report the first failure."""
+async def _send_both(first: _Send, second: _Send, *, finish_on_cancel: bool = False) -> None:
+    """Try both steps. A cleanup step can also run after cancellation."""
     try:
         await first()
-    except Exception:
-        with contextlib.suppress(Exception):
-            await second()
+    except (Exception, asyncio.CancelledError) as error:
+        if finish_on_cancel or not isinstance(error, asyncio.CancelledError):
+            with contextlib.suppress(Exception, asyncio.CancelledError):
+                await second()
         raise
     await second()
 

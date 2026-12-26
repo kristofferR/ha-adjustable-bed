@@ -53,6 +53,8 @@ async def _clock_reply(controller: BedController, *, link: Link) -> None:
 class SmartLifeBaseController(SleepAssistantController):
     """Keep the known receiver, role pair and releases on their original link."""
 
+    tap_hold_s = 0.1
+
     _light_query = codec.instruction(0)
 
     def __init__(
@@ -211,11 +213,13 @@ class SmartLifeBaseController(SleepAssistantController):
         try:
             # A toggle makes the previous report stale. Invalidate at submission
             # so a fresh report arriving during the write is kept.
+            on_submit = None
+            if action == "light_toggle":
+                on_submit = partial(self._publish_light, None)
+            elif action in self._position_actions:
+                on_submit = self._position_started
             await self._async_send(
-                app.key_frame(base_app.WORDS[action]),
-                link=link,
-                cancel=cancel,
-                on_submit=partial(self._publish_light, None) if action == "light_toggle" else None,
+                app.key_frame(base_app.WORDS[action]), link=link, cancel=cancel, on_submit=on_submit,
             )
         finally:
             await self._cleanup(link, release)

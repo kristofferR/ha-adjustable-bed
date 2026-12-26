@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press
+from scripts.wire_calls import Description, method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -103,7 +103,10 @@ class JalonBed:
             return
         if key not in self.motors and key not in _UTILITY and key not in _PRESETS:
             raise ValueError("Jalon key unavailable on this layout")
-        if self.key:
+        if self.key in _PRESETS and self.stops == 1 and key == 1:
+            # A released preset can be followed by a Back up interrupt.
+            self._finish()
+        elif self.key:
             if self.key != key or self.stops:
                 raise ValueError("Jalon changed key within a gesture")
         elif self.stops != (3 if key in self.motors else 0):
@@ -231,6 +234,7 @@ def build(route: Route) -> Recipe | None:
     if interrupt:
         extra["fault:link_loss"] = extra["alarm:workdays"]
         extra["after_reconnect:alarm"] = extra["alarm:workdays"]
+    extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         JalonBed(layout), renew=(1200, 800), extra=extra, loss_after_ms=50 if interrupt else None
     )

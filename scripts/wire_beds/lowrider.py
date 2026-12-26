@@ -4,7 +4,7 @@ The picker supplies a named peer. Service UUIDs and ATT properties are synthetic
 The direct control path has no startup bytes, replies, positions or clock fields.
 """
 
-from scripts.wire_calls import set_value
+from scripts.wire_calls import method, set_value, steps
 
 from . import Notify, Recipe, Route, gatt_properties
 
@@ -87,7 +87,10 @@ def build(route: Route) -> Recipe | None:
         renew=(1200, 800),
         # The shared number plan already covers the two endpoints.
         extra={
-            f"number:massage_intensity={level}": set_value("number", "massage_intensity", level)
-            for level in (1, 2)
+            **{
+                f"number:massage_intensity={level}": set_value("number", "massage_intensity", level)
+                for level in (1, 2)
+            },
+            "stop:running_zero_g": steps(method("preset_zero_g"), method("stop_all")),
         },
     )

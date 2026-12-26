@@ -300,6 +300,9 @@ async def test_every_remote_offers_only_its_own_keys(sid):
         for source in ("button:preset_flat:press", "button:preset_zero_g:press"):
             assert sent.pop(source) == [KEYS[_FULL_BUTTONS[source]], KEYS["release"]]
         assert sent.pop("button:preset_anti_snore:press") == [SNORE_RESPONSE]
+    # Stop ends the preset before it with the first motor key.
+    for source in [source for source in sent if "stop" in source]:
+        sent[source] = [frame for frame in sent[source] if frame != KEYS["head_up"]]
     # What is left stops the bed, sets its clock or works the light.
     rest = {payload for payloads in sent.values() for payload in payloads if payload[:4] != "e780"}
     assert rest - {KEYS["release"], POLL} == ({KEYS["light"]} if full else set()), sent
@@ -514,7 +517,10 @@ async def test_stop_during_a_tap_still_releases_the_key(link):
         await coordinator.async_stop_command()
         await asyncio.gather(task, return_exceptions=True)
     assert frames[0] == (0, KEYS["zero_g"])
-    assert {frame for _, frame in frames[1:]} == {KEYS["release"]}
+    # The tap lets go first. The bed still runs on, so Stop then presses a motor key.
+    assert [frame for _, frame in frames[1:]] == [
+        KEYS["release"], *[KEYS["head_up"]] * 2, *[KEYS["release"]] * 2,
+    ]
     assert frames[1][0] == 50
 
 
@@ -553,7 +559,9 @@ async def test_simmons_hk_keeps_100_ms_between_writes(link):
         await controller.stop_all()
     keys = hk_frozen.KEYS
     assert frames == [
-        (0, hk_frozen.POLL), (100, keys["flat"]), (200, keys["release"]), (300, keys["release"]),
+        (0, hk_frozen.POLL), (100, keys["flat"]), (200, keys["release"]),
+        # Stop ends the running Flat with a motor key, at this app's 200 ms.
+        (300, keys["head_up"]), (500, keys["head_up"]), (600, keys["release"]),
     ]
 
 

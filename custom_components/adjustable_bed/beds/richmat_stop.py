@@ -156,7 +156,9 @@ class RichmatStop(RunningPosition):
         self._ending_position = True
         try:
             if keys.all_off:
-                await settled(_send_both(all_off, lambda: self._let_go(release_key)))
+                await settled(
+                    _send_both(all_off, lambda: self._let_go(release_key), finish_on_cancel=True)
+                )
                 self._massage_ended()
             else:
                 await self._press_then_stop(tap, release_key)

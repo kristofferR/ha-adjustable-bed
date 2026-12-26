@@ -183,7 +183,10 @@ def test_frozen_controls_clock_and_remote_home_split(instant: int) -> None:
                 assert row["status"] == "error" and not writes[name] and "expect" not in row["call"]
             clocks = [entry for entry in writes[name] if entry[1].startswith("0704")]
             if clocks:
-                assert route == "ascent" and clocks == _clock(row["at_ms"], instant)
+                offset = 7 if name == "stop_after_home_flat" else 0
+                assert route == "ascent" and clocks == [
+                    (ms + offset, frame) for ms, frame in _clock(row["at_ms"] + offset, instant)
+                ]
             seen.update(
                 frame for _, frame in writes[name] if frame and not frame.startswith("0704")
             )
@@ -249,7 +252,23 @@ def test_held_axes_renewal_and_release_copies(instant: int) -> None:
     for _, route, model, receiver, rows, _, writes in _captures(instant):
         stop_all = _release(route or "okin", 0)
         if receiver == "dual" and route != "okin":
+            assert route in ("ascent", "evolution")
             stop_all += _release("okin", stop_all[-1][0] + 7)
+            name = "stop_after_home_flat"
+            clocks = (
+                [(ms + 7, frame) for ms, frame in _clock(rows[name]["at_ms"] + 7, instant)]
+                if route == "ascent" else []
+            )
+            first_tap = 628 if route == "ascent" else 7
+            remote_release = _release(route, first_tap + 107)
+            assert writes[name] == [
+                (0, _VECTORS["okin"]["flat"]),
+                *clocks,
+                (first_tap, _VECTORS[route]["headUp"]),
+                (first_tap + 100, _VECTORS[route]["headUp"]),
+                *remote_release,
+                *_release("okin", remote_release[-1][0] + 7),
+            ]
         assert writes["stop_all"] == stop_all
         if not route:
             assert not any(name.startswith("hold_") for name in rows)

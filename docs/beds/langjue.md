@@ -295,8 +295,10 @@ reply. A missing reply ends that sequence.
 
 Releasing the control, cancelling a move or reaching its time limit ends the
 refreshes and attempts one all-neutral STOP on the same connection. A completed
-preset tap sends a single frame. Physical STOP delivery and firmware behavior
-after a link loss remain unverified.
+preset tap sends a single frame. On the Comfort Smart Bed route for layout
+5515, **Stop all** refreshes Head up twice at the app's 500 ms interval and
+sends the same all-neutral release if a preset may still run. Physical STOP delivery and firmware behavior after a link loss
+remain unverified.
 
 ### Moving several motors
 

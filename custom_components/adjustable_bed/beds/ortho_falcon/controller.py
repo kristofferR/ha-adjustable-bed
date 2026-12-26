@@ -18,7 +18,7 @@ from ...const import BED_TYPE_ORTHO_TITAN_10
 from ...errors import BedNotConnectedError
 from ...profiles import ortho_falcon as app
 from ...profiles.keeson import KeesonProfile, encode
-from ..base import BedController, ProfileExecution, require_controller
+from ..base import ProfileExecution, require_controller
 from ..cancellation import settled
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -27,6 +27,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
+from ..running_position import RunningPosition
 from . import state
 
 if TYPE_CHECKING:
@@ -81,13 +82,22 @@ def select_roles(
     return write, notify
 
 
-class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
+class OrthoFalconController(ProfileExecution[KeesonProfile], RunningPosition):
     """Drive a single receiver using the selected app's fixed layout."""
+
+    tap_hold_s = app.REFRESH_MS / 1000
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, app_key: str) -> None:
         super().__init__(coordinator)
         self._app = app.PROFILES[app_key]
         self.profile = self._app.wire
+        self.motor_frames = frozenset(
+            encode(self.profile, word)
+            for word in (
+                codec.HEAD_UP, codec.HEAD_DOWN, codec.FOOT_UP, codec.FOOT_DOWN,
+                codec.LUMBAR_UP, codec.LUMBAR_DOWN,
+            )
+        )
         self._held_presets = self._app.held_presets
         self._link: _Link | None = None
         self._status: codec.JalonStatus | None = None
@@ -288,7 +298,13 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
             context.cleanup_stop_sent = True
 
     async def stop_all(self) -> None:
-        await self._release_movement(self._ready_link())
+        link = self._ready_link()
+        frame = encode(self.profile, codec.HEAD_UP)
+        await self._press_then_stop(
+            lambda: self._write(link, frame, cancel_event=asyncio.Event()),
+            lambda: self._release_movement(link),
+            repeat=True,
+        )
 
     async def move_head_up(self) -> None:
         await self._move(codec.HEAD_UP)
@@ -364,7 +380,11 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
         await self.write_command(encode(self.profile, word))
 
     async def preset_flat(self) -> None:
-        await self._tap(self.profile.presets["flat"])
+        await self._write(
+            self._ready_link(),
+            encode(self.profile, self.profile.presets["flat"]),
+            on_submit=self._position_started,
+        )
 
     @property
     def supports_preset_zero_g(self) -> bool:

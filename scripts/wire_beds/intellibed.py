@@ -32,7 +32,6 @@ _UNAVAILABLE = "The bed no longer offers this option. Reload the bed, then try a
 _DISCONNECTED = (
     "The bed is not connected. Check that it is powered on and in range, then try again."
 )
-_INTERRUPTED = {"stop:back_open", "stop:back_close", "stop:legs_open", "stop:legs_close"}
 
 # OLD commands are single bits in a little-endian payload. HHC is command then parameter.
 _OLD_MOVES = {1: "head up", 2: "head down", 4: "feet up", 8: "feet down"}
@@ -79,7 +78,7 @@ class Intellibed:
             self._last_report = frame
 
     def _refresh(self, movement: str, now_ms: int) -> None:
-        if self._motion is not None and self._motion != (movement, now_ms - 100):
+        if self.active_movement(now_ms) is not None and self._motion != (movement, now_ms - 100):
             raise ValueError("Intellibed must refresh the same direction every 100 ms")
         self._motion = movement, now_ms
 
@@ -194,10 +193,6 @@ class Intellibed:
             return "The link dropped between the first head-up write and its next refresh."
         if (error, detail) != ("ServiceValidationError", _UNAVAILABLE):
             return None
-        if not declared and name == "stop_all":
-            return "Neither route has a global movement STOP frame."
-        if declared and name in _INTERRUPTED:
-            return "The probe calls unavailable global STOP after cancelling the motor refresh."
         if self.variant == "old" and not declared and name in {"lights_on", "lights_off"}:
             return "OLD has one light-toggle command and cannot set light power directly."
         return None
@@ -210,6 +205,9 @@ def build(route: Route) -> Recipe | None:
     props = route.layout.get("properties", {})
     fault = wire_calls.cover("back", "open")
     unsubscribe = wire_calls.method("stop_notify")
+    stop_after_flat = wire_calls.steps(
+        wire_calls.method("preset_flat"), wire_calls.method("stop_all")
+    )
     if (
         route.variant == "old"
         and _FFE9 in services.get(_FFE5, ())
@@ -227,6 +225,7 @@ def build(route: Route) -> Recipe | None:
             extra={
                 "fault:link_loss": fault,
                 "light:after_reconnect": wire_calls.press("intellibed_old_light_toggle"),
+                "stop_after_flat": stop_after_flat,
                 "session:unsubscribe": unsubscribe,
             },
             observe_after={"session:unsubscribe": ("raw_status", "raw_fields", "report_revision")},
@@ -254,6 +253,7 @@ def build(route: Route) -> Recipe | None:
         extra["color:after_reconnect"] = wire_calls.set_value(
             "select", "intellibed_hhc_light_color", "blue"
         )
+        extra["stop_after_flat"] = stop_after_flat
         # Let the second timer's deadline pass on the replacement link.
         extra["session:unsubscribe"] = {**unsubscribe, "before": {"wait_ms": 600_250}}
         return Recipe(

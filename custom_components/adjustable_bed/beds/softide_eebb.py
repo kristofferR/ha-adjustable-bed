@@ -18,8 +18,8 @@ from ..command_scheduler import note_frame_skipped
 from ..errors import BedNotConnectedError, invalid
 from ..profiles import softide_eebb as app
 from ..state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, massage_intensity
-from .base import BedController
 from .entity_specs import ControllerMotorHoldSpec, MotorControlSpec
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -48,7 +48,7 @@ class _HoldEnded(Exception):
     """The hold expired before this refresh acquired the GATT lane."""
 
 
-class SoftideEeBbController(BedController):
+class SoftideEeBbController(RunningPosition):
     """Send timestamped controls and decode timer status on one receiver."""
 
     def __init__(
@@ -164,6 +164,8 @@ class SoftideEeBbController(BedController):
         deadline: float | None = None,
         cancel: asyncio.Event | None = None,
         delay_ms: int | None = None,
+        on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
     ) -> None:
         def check() -> None:
             if not self._is_current(link):
@@ -186,6 +188,8 @@ class SoftideEeBbController(BedController):
             track_command_write=True,
             settle_write=True,
             write_timeout=10,
+            on_submit=on_submit,
+            on_write=on_write,
         )
 
     async def write_command(
@@ -204,8 +208,11 @@ class SoftideEeBbController(BedController):
 
     async def _key(self, key: int, *updates: StateUpdate) -> None:
         link = self._live()
+        on_submit = (
+            (lambda: self._position_started(self._side - 1)) if key in app.PRESETS.values() else None
+        )
         with self.sent_state(*updates, is_current=lambda: self._is_current(link)):
-            await self._write(link, build=lambda: self._frame(key))
+            await self._write(link, build=lambda: self._frame(key), on_submit=on_submit)
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
@@ -232,6 +239,7 @@ class SoftideEeBbController(BedController):
                 build=lambda: self._frame(key),
                 count=ceil(duration / self.profile.refresh_ms),
                 deadline=deadline,
+                on_write=lambda: self._position_ended(self._side - 1),
             )
         except _HoldEnded:
             note_frame_skipped()
@@ -295,7 +303,15 @@ class SoftideEeBbController(BedController):
     move_feet_down = move_legs_down
 
     async def stop_all(self) -> None:
-        """The command scheduler has already cancelled active refresh."""
+        if self._position_may_run:
+            link = self._live()
+            key = self.profile.movement["back_up"]
+            await self._press_then_stop(
+                lambda: self._write(link, build=lambda: self._frame(key), cancel=asyncio.Event()),
+                None,
+                repeat=True,
+                interval_s=self.profile.refresh_ms / 1000,
+            )
 
     move_back_stop = stop_all
     move_head_stop = stop_all

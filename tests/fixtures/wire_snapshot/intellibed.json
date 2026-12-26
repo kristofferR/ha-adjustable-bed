@@ -4,7 +4,7 @@
 "chars": {"0000ffe1": "0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe4": "0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9": "0000ffe9-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "intellibed": {
-"info": {"bed_type":"intellibed","controller":"IntellibedController","module":"intellibed.controller","plan_end_ms":19878,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"Test BASE-I4"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"old","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"intellibed","controller":"IntellibedController","module":"intellibed.controller","plan_end_ms":19992,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"Test BASE-I4"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"old","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000106000000000102",0],
 [12140,141,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","000000000000000306000000000102",0],
@@ -50,10 +50,10 @@
 [19878,10,"diagnostic","raw_status","000000000000000000000000000101"],
 [19878,10,"diagnostic","raw_fields",{"feet":0,"head":0,"light":1,"timer":1}],
 [19878,10,"diagnostic","report_revision",2],
-[19878,10,"state","under_bed_lights_on",null],
-[19878,10,"diagnostic","raw_status",null],
-[19878,10,"diagnostic","raw_fields",null],
-[19878,10,"diagnostic","report_revision",2]
+[19992,10,"state","under_bed_lights_on",null],
+[19992,10,"diagnostic","raw_status",null],
+[19992,10,"diagnostic","raw_fields",null],
+[19992,10,"diagnostic","report_revision",2]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"observe_after_notify":["raw_status","raw_fields","report_revision"],"start":["async_discover_capabilities","start_notify","settle_notifications"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0]]},
@@ -69,7 +69,7 @@
 "feet_up": {"at_ms":5442,"call":{"args":[],"kwargs":{},"method":"move_feet_up"},"status":"ok","step":10,"writes":[[0,"0000ffe9",true,"e5fe160400000002",10,100]]},
 "feet_down": {"at_ms":6349,"call":{"args":[],"kwargs":{},"method":"move_feet_down"},"status":"ok","step":11,"writes":[[0,"0000ffe9",true,"e5fe1608000000fe",10,100]]},
 "feet_stop": {"at_ms":7256,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"status":"no_writes","step":12},
-"stop_all": {"at_ms":7256,"call":{"args":[],"kwargs":{},"method":"stop_all"},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"Neither route has a global movement STOP frame.","status":"error","step":13,"writes":[]},
+"stop_all": {"at_ms":7256,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
 "preset_flat": {"at_ms":7256,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_flat"},"status":"ok","step":14,"writes":[[0,"0000ffe9",true,"e5fe1600000008fe",1,0]]},
 "preset_zero_g": {"at_ms":7263,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_zero_g"},"status":"ok","step":15,"writes":[[0,"0000ffe9",true,"e5fe1600400000c6",1,0]]},
 "preset_tv": {"at_ms":7270,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_tv"},"status":"ok","step":16,"writes":[[0,"0000ffe9",true,"e5fe1600100000f6",1,0]]},
@@ -81,10 +81,10 @@
 "cover:legs_open": {"as":"legs_up","at_ms":9091,"call":{"action":"open","entity":"cover","expect":"write","key":"legs"},"ok":"ok","status":"same","step":22},
 "cover:legs_close": {"as":"legs_down","at_ms":9998,"call":{"action":"close","entity":"cover","expect":"write","key":"legs"},"ok":"ok","status":"same","step":23},
 "cover:legs_stop": {"as":"legs_stop","at_ms":10905,"call":{"action":"stop","entity":"cover","expect":"supported","key":"legs"},"ok":"no_writes","status":"same","step":24},
-"stop:back_open": {"at_ms":10905,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"back"},"scheduled":false,"stop_after_ms":300},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"The probe calls unavailable global STOP after cancelling the motor refresh.","status":"error","step":25,"writes":[[0,"0000ffe9",true,"e5fe160100000005",4,100]]},
-"stop:back_close": {"at_ms":11212,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"back"},"scheduled":false,"stop_after_ms":300},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"The probe calls unavailable global STOP after cancelling the motor refresh.","status":"error","step":26,"writes":[[0,"0000ffe9",true,"e5fe160200000004",4,100]]},
-"stop:legs_open": {"at_ms":11519,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"The probe calls unavailable global STOP after cancelling the motor refresh.","status":"error","step":27,"writes":[[0,"0000ffe9",true,"e5fe160400000002",4,100]]},
-"stop:legs_close": {"at_ms":11826,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"The probe calls unavailable global STOP after cancelling the motor refresh.","status":"error","step":28,"writes":[[0,"0000ffe9",true,"e5fe1608000000fe",4,100]]},
+"stop:back_open": {"at_ms":10905,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"back"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":25,"writes":[[0,"0000ffe9",true,"e5fe160100000005",4,100]]},
+"stop:back_close": {"at_ms":11212,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"back"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":26,"writes":[[0,"0000ffe9",true,"e5fe160200000004",4,100]]},
+"stop:legs_open": {"at_ms":11519,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":27,"writes":[[0,"0000ffe9",true,"e5fe160400000002",4,100]]},
+"stop:legs_close": {"at_ms":11826,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":28,"writes":[[0,"0000ffe9",true,"e5fe1608000000fe",4,100]]},
 "button:intellibed_old_head_up": {"at_ms":12133,"call":{"action":"press","entity":"button","expect":"supported","key":"intellibed_old_head_up"},"status":"ok","step":29,"writes":[[0,"0000ffe9",true,"e5fe1600080000fe",1,0]]},
 "button:intellibed_old_head_down": {"at_ms":12140,"call":{"action":"press","entity":"button","expect":"supported","key":"intellibed_old_head_down"},"status":"ok","step":30,"writes":[[0,"0000ffe9",true,"e5fe160000800086",1,0]]},
 "button:intellibed_old_feet_up": {"at_ms":12147,"call":{"action":"press","entity":"button","expect":"supported","key":"intellibed_old_feet_up"},"status":"ok","step":31,"writes":[[0,"0000ffe9",true,"e5fe160004000002",1,0]]},
@@ -94,14 +94,15 @@
 "button:intellibed_old_light_toggle": {"at_ms":12175,"call":{"action":"press","entity":"button","expect":"supported","key":"intellibed_old_light_toggle"},"status":"ok","step":35,"writes":[[100,"0000ffe9",true,"e5fe160000020004",1,0]]},
 "preset_lounge": {"at_ms":12282,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":36,"writes":[[0,"0000ffe9",true,"e5fe1600200000e6",1,0]]},
 "lease:expire": {"at_ms":12289,"before_release":21,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":37,"writes":[[0,"0000ffe9",true,"e5fe160200000004",21,100]]},
-"lease:stop": {"at_ms":16296,"before_release":14,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800,"stop":{"action":"stop","entity":"cover","key":"back"}},"ended_ms":1375,"status":"ok","step":38,"writes":[[0,"0000ffe9",true,"e5fe160200000004",14,100]]},
+"lease:stop": {"at_ms":16296,"before_release":14,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":38,"writes":[[0,"0000ffe9",true,"e5fe160200000004",14,100]]},
 "fault:link_loss": {"at_ms":19671,"call":{"action":"open","entity":"cover","expect":"supported","key":"back"},"detail":"The bed is not connected. Check that it is powered on and in range, then try again.","elapsed_ms":100,"error":"BedNotConnectedError","intended":"The link dropped between the first head-up write and its next refresh.","status":"error","step":39,"writes":[[0,"0000ffe9",true,"e5fe160100000005",1,0]]},
 "reconnect:fault:link_loss": {"at_ms":19771,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify","settle_notifications"]},"handles":[[258,"0000ffe9-0000-1000-8000-00805f9b34fb"],[260,"0000ffe4-0000-1000-8000-00805f9b34fb"]],"status":"ok","step":40,"writes":[[0,"0000ffe4","notify","",1,0]]},
 "light:after_reconnect": {"at_ms":19771,"call":{"action":"press","entity":"button","expect":"supported","key":"intellibed_old_light_toggle"},"status":"ok","step":41,"writes":[[100,"0000ffe9",true,"e5fe160000020004",1,0]]},
-"session:unsubscribe": {"at_ms":19878,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify","observe_after":["raw_status","raw_fields","report_revision"]},"status":"ok","step":42,"writes":[[0,"0000ffe4","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":19878,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":42,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",true,"e5fe1600000008fe",1,0],[7,"0000ffe9",true,"e5fe160100000005",2,100]]},
+"session:unsubscribe": {"at_ms":19992,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify","observe_after":["raw_status","raw_fields","report_revision"]},"status":"ok","step":43,"writes":[[0,"0000ffe4","unnotify","",1,0]]}
 }},
 "intellibed:hhc": {
-"info": {"bed_type":"intellibed","controller":"IntellibedController","module":"intellibed.controller","plan_end_ms":1224797,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"Test HHC"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["write","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"hhc","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"intellibed","controller":"IntellibedController","module":"intellibed.controller","plan_end_ms":1224911,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"Test HHC"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["write","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"hhc","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [623890,"before:fault:link_loss","disconnect","-","","link_loss"]
 ],
@@ -173,11 +174,11 @@
 [624247,1,"state","under_bed_lights_on",true],
 [624247,1,"state","intellibed_light_color",null],
 [624547,1,"state","intellibed_light_color","blue"],
-[1224797,1,"state","under_bed_lights_on",null],
-[1224797,1,"state","massage_timer",null],
-[1224797,1,"state","massage_head_intensity",null],
-[1224797,1,"state","massage_foot_intensity",null],
-[1224797,1,"state","intellibed_light_color",null]
+[1224911,1,"state","under_bed_lights_on",null],
+[1224911,1,"state","massage_timer",null],
+[1224911,1,"state","massage_head_intensity",null],
+[1224911,1,"state","massage_foot_intensity",null],
+[1224911,1,"state","intellibed_light_color",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -193,7 +194,7 @@
 "feet_up": {"at_ms":5442,"call":{"args":[],"kwargs":{},"method":"move_feet_up"},"status":"ok","step":10,"writes":[[0,"0000ffe1",true,"24230008000008410d",10,100]]},
 "feet_down": {"at_ms":6349,"call":{"args":[],"kwargs":{},"method":"move_feet_down"},"status":"ok","step":11,"writes":[[0,"0000ffe1",true,"24230004000004410d",10,100]]},
 "feet_stop": {"at_ms":7256,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"status":"no_writes","step":12},
-"stop_all": {"at_ms":7256,"call":{"args":[],"kwargs":{},"method":"stop_all"},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"Neither route has a global movement STOP frame.","status":"error","step":13,"writes":[]},
+"stop_all": {"at_ms":7256,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
 "preset_flat": {"at_ms":7256,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_flat"},"status":"ok","step":14,"writes":[[0,"0000ffe1",true,"24235555000000410d",1,0]]},
 "preset_zero_g": {"at_ms":7263,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_zero_g"},"status":"ok","step":15,"writes":[[0,"0000ffe1",true,"2423800b00008b410d",1,0]]},
 "preset_tv": {"at_ms":7270,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_tv"},"status":"ok","step":16,"writes":[[0,"0000ffe1",true,"2423800a00008a410d",1,0]]},
@@ -208,10 +209,10 @@
 "massage_timer_10": {"at_ms":11119,"call":{"args":[10],"expect":"supported","kwargs":{},"method":"set_massage_timer"},"status":"ok","step":25,"writes":[[100,"0000ffe1",true,"2423827b0000f9410d",1,0]]},
 "massage_timer_20": {"at_ms":11226,"call":{"args":[20],"expect":"supported","kwargs":{},"method":"set_massage_timer"},"status":"ok","step":26,"writes":[[100,"0000ffe1",true,"2423827c0000fe410d",1,0]]},
 "massage_timer_30": {"at_ms":11333,"call":{"args":[30],"expect":"supported","kwargs":{},"method":"set_massage_timer"},"status":"ok","step":27,"writes":[[100,"0000ffe1",true,"2423827d0000ff410d",1,0]]},
-"stop:back_open": {"at_ms":11440,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"back"},"scheduled":false,"stop_after_ms":300},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"The probe calls unavailable global STOP after cancelling the motor refresh.","status":"error","step":28,"writes":[[0,"0000ffe1",true,"24230002000002410d",4,100]]},
-"stop:back_close": {"at_ms":11747,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"back"},"scheduled":false,"stop_after_ms":300},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"The probe calls unavailable global STOP after cancelling the motor refresh.","status":"error","step":29,"writes":[[0,"0000ffe1",true,"24230001000001410d",4,100]]},
-"stop:legs_open": {"at_ms":12054,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"The probe calls unavailable global STOP after cancelling the motor refresh.","status":"error","step":30,"writes":[[0,"0000ffe1",true,"24230008000008410d",4,100]]},
-"stop:legs_close": {"at_ms":12361,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"The probe calls unavailable global STOP after cancelling the motor refresh.","status":"error","step":31,"writes":[[0,"0000ffe1",true,"24230004000004410d",4,100]]},
+"stop:back_open": {"at_ms":11440,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"back"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":28,"writes":[[0,"0000ffe1",true,"24230002000002410d",4,100]]},
+"stop:back_close": {"at_ms":11747,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"back"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":29,"writes":[[0,"0000ffe1",true,"24230001000001410d",4,100]]},
+"stop:legs_open": {"at_ms":12054,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":30,"writes":[[0,"0000ffe1",true,"24230008000008410d",4,100]]},
+"stop:legs_close": {"at_ms":12361,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":31,"writes":[[0,"0000ffe1",true,"24230004000004410d",4,100]]},
 "button:intellibed_hhc_head_up": {"at_ms":12668,"call":{"action":"press","entity":"button","expect":"supported","key":"intellibed_hhc_head_up"},"status":"ok","step":32,"writes":[[0,"0000ffe1",true,"24238102000083410d",1,0]]},
 "button:intellibed_hhc_head_down": {"at_ms":12675,"call":{"action":"press","entity":"button","expect":"supported","key":"intellibed_hhc_head_down"},"status":"ok","step":33,"writes":[[0,"0000ffe1",true,"24238104000085410d",1,0]]},
 "button:intellibed_hhc_feet_up": {"at_ms":12682,"call":{"action":"press","entity":"button","expect":"supported","key":"intellibed_hhc_feet_up"},"status":"ok","step":34,"writes":[[0,"0000ffe1",true,"24238103000082410d",1,0]]},
@@ -228,7 +229,7 @@
 "number:intellibed_hhc_massage_foot_intensity=3": {"at_ms":15459,"call":{"entity":"number","expect":"supported","key":"intellibed_hhc_massage_foot_intensity","value":3},"status":"ok","step":45,"writes":[[100,"0000ffe1",true,"2423827a007880410d",1,0]]},
 "preset_lounge": {"at_ms":15566,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":46,"writes":[[0,"0000ffe1",true,"2423800c00008c410d",1,0]]},
 "lease:expire": {"at_ms":15573,"before_release":20,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":47,"writes":[[0,"0000ffe1",true,"24230001000001410d",20,100]]},
-"lease:stop": {"at_ms":19573,"before_release":14,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800,"stop":{"action":"stop","entity":"cover","key":"back"}},"ended_ms":1375,"status":"ok","step":48,"writes":[[0,"0000ffe1",true,"24230001000001410d",14,100]]},
+"lease:stop": {"at_ms":19573,"before_release":14,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":48,"writes":[[0,"0000ffe1",true,"24230001000001410d",14,100]]},
 "massage:head_level_1": {"at_ms":22948,"call":{"entity":"number","expect":"supported","key":"intellibed_hhc_massage_head_intensity","value":1},"status":"ok","step":49,"writes":[[100,"0000ffe1",true,"242382790028d3410d",1,0]]},
 "massage:head_level_2": {"at_ms":23055,"call":{"entity":"number","expect":"supported","key":"intellibed_hhc_massage_head_intensity","value":2},"status":"ok","step":50,"writes":[[100,"0000ffe1",true,"242382790050ab410d",1,0]]},
 "massage:foot_level_1": {"at_ms":23162,"call":{"entity":"number","expect":"supported","key":"intellibed_hhc_massage_foot_intensity","value":1},"status":"ok","step":51,"writes":[[100,"0000ffe1",true,"2423827a0028d0410d",1,0]]},
@@ -238,8 +239,9 @@
 "fault:link_loss": {"at_ms":623840,"call":{"action":"open","entity":"cover","expect":"supported","key":"back"},"detail":"The bed is not connected. Check that it is powered on and in range, then try again.","elapsed_ms":100,"error":"BedNotConnectedError","intended":"The link dropped between the first head-up write and its next refresh.","status":"error","step":55,"writes":[[0,"0000ffe1",true,"24230002000002410d",1,0]]},
 "reconnect:fault:link_loss": {"at_ms":623940,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"0000ffe1-0000-1000-8000-00805f9b34fb"]],"status":"ok","step":56,"writes":[[0,"0000ffe1","notify","",1,0]]},
 "color:after_reconnect": {"at_ms":623940,"call":{"entity":"select","expect":"supported","key":"intellibed_hhc_light_color","value":"blue"},"status":"ok","step":57,"writes":[[300,"0000ffe1",true,"242380f1000071410d",1,0],[400,"0000ffe1",true,"242380e800026a410d",1,0],[500,"0000ffe1",true,"242380e900523b410d",1,0],[600,"0000ffe1",true,"242380ea00771d410d",1,0]]},
-"session:unsubscribe": {"at_ms":1224797,"call":{"args":[],"before":{"wait_ms":600250},"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":58,"writes":[[0,"0000ffe1","unnotify","",1,0]]},
-"background": {"call":{"background":true},"operation_ids":[212,213],"status":"background","step":59,"writes":[[623583,"0000ffe1",true,"242382790000fb410d",1,0],[623590,"0000ffe1",true,"2423827a0000f8410d",1,0]]}
+"stop_after_flat": {"at_ms":624547,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":58,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe1",true,"24235555000000410d",1,0],[7,"0000ffe1",true,"24230002000002410d",2,100]]},
+"session:unsubscribe": {"at_ms":1224911,"call":{"args":[],"before":{"wait_ms":600250},"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":59,"writes":[[0,"0000ffe1","unnotify","",1,0]]},
+"background": {"call":{"background":true},"operation_ids":[212,213],"status":"background","step":60,"writes":[[623583,"0000ffe1",true,"242382790000fb410d",1,0],[623590,"0000ffe1",true,"2423827a0000f8410d",1,0]]}
 }},
 "intellibed:remote_required": {
 "info": {"bed_type":"intellibed","build_error":"ValueError: Choose the Intellibed OLD or HHC remote explicitly","pulse":[10,100],"second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"Test HHC"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["write","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"intellibed:hhc","pair_primary":null,"properties":null,"protocol_variant":null,"rejected_selection":{"detail":"Choose the Intellibed OLD or HHC remote explicitly","reason":"Sleep Genius selects the brand before scanning. The saved brand chooses the driver, even when FFE0 exposes FFE1."},"stop_during_timed_move":false},

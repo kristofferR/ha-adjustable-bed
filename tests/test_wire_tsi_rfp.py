@@ -186,6 +186,10 @@ def test_layout_buttons_bursts_and_cessation(sid: str, instant: int) -> None:
     assert rows["fault:link_loss"]["elapsed_ms"] == 200
     assert writes.pop("preset_flat") == burst("flat-1")
     assert writes.pop("preset_zero_g") == burst("zero-g-1")
+    assert writes.pop("stop_after_flat") == burst("flat-1") + [
+        (414, holds("head-up-1", 1)[0][1]),
+        (514, holds("head-up-1", 1)[0][1]),
+    ]
     rejected = {"fault:link_loss": ("BedNotConnectedError", _LOST)}
     for slot in range(1, max(slots) + 1):
         rejected[f"memory_program_{slot}"] = ("ServiceValidationError", _UNAVAILABLE)
@@ -276,7 +280,8 @@ def test_each_poll_reports_current_light_frequency_and_signed_counters(
         assert report[12] == int(light)
         assert report[13] == (frequency if sid == "tsi_rfp:best_b" else 3)
         assert report[-3] == (frequency if sid == _APP else 35)
-        counters = ((0, 0, -64) if best else (-64, 0, 0)) if link else (0, 0, 0)
+        raised = link and op.command != "stop_after_flat"
+        counters = ((0, 0, -64) if best else (-64, 0, 0)) if raised else (0, 0, 0)
         assert unpack_from("<hhh", report, 20) == counters
         if massage:
             expected.append([at, i, "state", "tsi_rfp_music_massage", False])

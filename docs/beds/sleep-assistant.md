@@ -184,7 +184,11 @@ light path sends immediately with neutrals after 400/600/800/1000 ms.
 Home Assistant cancels pending taps and streams and finishes cleanup before handing
 the command lane to another operation. It does not reproduce the app's CANCEL
 behavior that can leave a timer or delayed preset running. A retired BLE session
-cannot send release to a replacement connection. No extra STOP opcode is invented.
+cannot send release to a replacement connection. After a one-shot position
+recall, **Stop all** refreshes Head up twice on the same link, then sends the
+ordinary zero release. The interval is 200 ms for Sleep Assistant and 100 ms for
+Smart Life Base. This applies for up to 45 seconds or until another motor key
+is sent.
 
 ### Vectors
 
@@ -450,6 +454,12 @@ no bed-network provisioning.
 <!-- /generated -->
 
 #### Timing and release
+
+**Stop all** refreshes Head up twice at a 100 ms interval after a one-shot
+Flat, Zero gravity, short memory recall or Little swallow pose, then sends
+the selected remote's ordinary release, including the Hardware221 secondary
+frame where applicable.
+
 
 A held movement refreshes from its first write at the profile's fixed cadence;
 combined key masks are unavailable. On release or cancellation, refresh ends,
@@ -723,8 +733,10 @@ There are no direct light, heating, clock or onboard alarm controls.
 <!-- /generated -->
 
 Movement sends an immediate frame and refreshes while held. Named presets send
-once and release when the gesture ends. Ordinary release sends STOP; care
-release ends refresh without inventing a packet. All Home Assistant holds are
+once and release when the gesture ends. While a preset may still run,
+**Stop all** refreshes the first section's up key twice at the app's 300 ms
+interval. The ordinary remote then sends its zero release. The care remote
+ends the refresh without a release frame. All Home Assistant holds are
 bounded. A button press ends its own gesture, including cancellation and failed
 writes. STOP does not substitute for the advanced Rest pose program.
 
@@ -733,7 +745,8 @@ live reports. Rest pose or a One button sleep ended report returns to the
 configured connection policy.
 
 Each program runs its ordered stages in the shared command lane. Cancellation
-ends remaining stages and cleans up the original session. Massage follow-ups
+ends remaining stages and cleans up the original session. Once a pose command
+has reached the bed, Stop can also interrupt its travel. Massage follow-ups
 also belong to that session. Replacing the connection, profile or subscription
 invalidates pending work and old callbacks. Home Assistant does not retain the
 app's orphan timers or detached jobs after release, teardown or target changes.
@@ -918,6 +931,11 @@ model, enable Yoga during setup only if it appears in the app.
 
 #### Timing and stop
 
+After a recent one-shot position, **Stop all** sends the first section's up
+key twice at the app's 300 ms interval and follows with the two ordinary key
+releases on that same connection.
+
+
 Home Assistant bounds each movement and settles the current write before
 releasing the key. A new movement or STOP ends refreshes. The release frames
 stay on the connection that accepted the press. If a proxy write has no
@@ -932,7 +950,8 @@ Home Assistant subscribes on models with massage timer or heating feedback.
 The standard route reports both kinds of state. The 14S/20S route reports
 the massage countdown as JSON. Program commands keep their original
 connection. STOP ends the local program schedule, and cancelling Waist care
-turns off heat it enabled when that connection is still available.
+turns off heat it enabled when that connection is still available. Stop can
+interrupt Flat travel after the Waist care program sends the position.
 
 #### Services
 
@@ -1028,6 +1047,11 @@ This setting is separate from the Anti-snore position preset.
 <!-- /generated -->
 
 #### Timing
+
+While a one-shot position may still be running, **Stop all** sends Head up
+twice at the app's 100 ms refresh interval, then sends the ordinary zero
+release.
+
 
 Held motion writes immediately and refreshes every 100 ms until release, then
 sends neutral after 300 ms. Touch controls send once and release after 500 ms.
@@ -1136,6 +1160,11 @@ receiver as a whole.
 <!-- /generated -->
 
 #### Timing
+
+**Stop all** sends Head up twice at the app's 200 ms interval while a one-shot
+position may still run. The tap and its zero release use only the recalled side
+or sides within the selected target.
+
 
 Movement repeats every 200 ms during the hold. The massage timer key can
 repeat every 300 ms. Releasing a key sends the same side's zero key after

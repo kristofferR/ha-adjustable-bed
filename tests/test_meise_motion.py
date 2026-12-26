@@ -397,7 +397,8 @@ async def test_public_stop_on_new_session_does_not_consume_old_release(hass, con
         await hass.services.async_call(DOMAIN, "stop_all", {"device_id": "bed"}, blocking=True)
         await move
     assert [data.hex() for data in frames(client)] == [
-        "05020800000000", "05020000000000", "05020000000000",
+        "05020800000000", "05020000000000",
+        "05020000000100", "05020000000100", "05020000000000",
     ]
 
 

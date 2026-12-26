@@ -41,6 +41,7 @@ from ..entity_specs import (
     sleep_rate_sensor_spec,
 )
 from ..lifecycle import ControllerSession
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -179,7 +180,7 @@ async def _set_brightness(controller: BedController, value: float) -> None:
     await cast(ErgoWellnessController, controller).set_brightness(int(value))
 
 
-class ErgoWellnessController(BedController):
+class ErgoWellnessController(RunningPosition):
     """A separate app profile that uses the shared Keeson JSON encoder."""
 
     def __init__(
@@ -189,6 +190,11 @@ class ErgoWellnessController(BedController):
         super().__init__(coordinator)
         self._address = coordinator.address.casefold()
         self._device_id = device_id
+        self.position_frames = frozenset(
+            app.remote_frame(action, device_id)
+            for action in ("flat", "zero_g", "memory_1", "memory_2", "memory_3")
+        )
+        self.motor_frames = frozenset(app.remote_frame(action, device_id) for action in app.HELD)
         self._timed_modes = timed_modes
         self._reading_sides: tuple[SleepSide, ...] = ("left", "right") if dual_readings else (None,)
         self._link: _Link | None = None
@@ -490,7 +496,13 @@ class ErgoWellnessController(BedController):
             if released_link is link and any(owner is old for old in context.preempted_contexts):
                 self._released_hold = None
                 return
-        await self._send(app.remote_frame("release", self._device_id), link, asyncio.Event())
+        cancel = asyncio.Event()
+        await self._press_then_stop(
+            partial(self._send, app.remote_frame("head_up", self._device_id), link, cancel),
+            partial(self._send, app.remote_frame("release", self._device_id), link, cancel),
+            repeat=True,
+            interval_s=app.HOLD_MS / 1000,
+        )
 
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
 

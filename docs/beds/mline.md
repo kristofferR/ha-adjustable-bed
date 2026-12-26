@@ -402,8 +402,10 @@ the receiver saves on that press is still unverified on hardware.
 #### Timing
 
 Motion and presets send one press and then STOP. A timed or held motor uses the
-same one press for the requested interval. Preset and save buttons are ordinary
-card actions. Massage sends a press, a release, and a state refresh. The
+same one press for the requested interval. For 45 seconds after a recall or
+an anti-snore demonstration, Stop sends one Back up press followed by STOP
+after the app's 100 ms basic or 300 ms extended release delay. Manual movement clears the recall window. Preset and
+save buttons are ordinary card actions. Massage sends a press, a release, and a state refresh. The
 massage toggle waits before starting release. Clock and state read run after
 the startup subscription.
 
@@ -482,8 +484,11 @@ for writes and notifications, including on split beds with two addresses.
 Motor controls refresh every 200 ms and position buttons every 300 ms while
 held. Preset recalls honor the requested duration up to 30 seconds. Release
 and STOP use the original Bluetooth session. The fixed release frame waits
-100 ms on the raw route or 300 ms on OKIN. An explicit STOP reports a connection
-error if its session ends before it can send the frame. Motor angles and
+100 ms on the raw route or 300 ms on OKIN. After a preset recall or an
+anti-snore demonstration, **Stop all** sends Back up twice at the app's 200 ms
+interval before the same release.
+An explicit STOP reports a connection error if its session ends before it can
+send the frame. Motor angles and
 absolute motor positions remain unknown.
 
 The table shows the six-layout motor words. On the four-control layout neck

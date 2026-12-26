@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ..codec import keeson as codec
@@ -32,8 +33,9 @@ from ..const import (
     SIDE_RIGHT,
 )
 from ..profiles import keeson as keeson_profiles
-from .base import BedController, ProfileExecution
+from .base import ProfileExecution
 from .builder import BuildContext
+from .running_position import BOTH_SIDES, SIDES, RunningPosition
 
 if TYPE_CHECKING:
     from ..coordinator import AdjustableBedCoordinator
@@ -77,7 +79,7 @@ class RondureCommands:
     STOP = 0x00000000
 
 
-class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], BedController):
+class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], RunningPosition):
     """Controller for Rondure / 1500 Tilt Base beds."""
 
     _write_with_response = False
@@ -157,6 +159,20 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], BedCont
         selector = self.profile.split_sides["side_a" if variant == RONDURE_VARIANT_SIDE_A else "side_b"]
         return codec.frame(command & 0xFFFFFFFF, header=0xE6, side=selector)
 
+    def _starts_position(self, frame: bytes) -> bool:
+        return int.from_bytes(frame[3:7], "little") in (
+            RondureCommands.FLAT,
+            RondureCommands.ZERO_G,
+            RondureCommands.ANTI_SNORE,
+        )
+
+    def _supersedes_position(self, frame: bytes) -> bool:
+        key = int.from_bytes(frame[3:7], "little")
+        return 0 < key <= RondureCommands.LUMBAR_DOWN
+
+    def _frame_side(self, frame: bytes) -> int:
+        return frame[7] - 1 if len(frame) == 9 else BOTH_SIDES
+
     async def _send_command(self, command: int, repeat_count: int = 1) -> None:
         """Build and send a command packet."""
         packet = self._build_packet(command)
@@ -184,7 +200,7 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], BedCont
 
     async def move_head_stop(self) -> None:
         """Stop head motor."""
-        await self._send_command(RondureCommands.STOP)
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         """Move back up (alias for head)."""
@@ -208,7 +224,7 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], BedCont
 
     async def move_legs_stop(self) -> None:
         """Stop legs motor."""
-        await self._send_command(RondureCommands.STOP)
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         """Move feet up."""
@@ -223,8 +239,23 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], BedCont
         await self.move_legs_stop()
 
     async def stop_all(self) -> None:
-        """Stop all motors."""
-        await self._send_command(RondureCommands.STOP)
+        """Stop all motors, including a recently sent one-shot preset."""
+        release = self._build_packet(RondureCommands.STOP)
+        address = self._frame_side(release)
+        pending = self._running_sides
+        if not self._position_may_run or (address != BOTH_SIDES and address not in pending):
+            await self.write_command(release)
+            return
+        side = SIDES[next(iter(pending))] if address == BOTH_SIDES and len(pending) == 1 else None
+        await self._press_then_stop(
+            partial(
+                self.write_command,
+                self._build_packet(RondureCommands.HEAD_UP, side),
+                cancel_event=asyncio.Event(),
+            ),
+            partial(self.write_command, release, cancel_event=asyncio.Event()),
+            repeat=True,
+        )
 
     # Tilt control
     async def move_tilt_up(self) -> None:
@@ -237,7 +268,7 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], BedCont
 
     async def move_tilt_stop(self) -> None:
         """Stop tilt motor."""
-        await self._send_command(RondureCommands.STOP)
+        await self.stop_all()
 
     # Lumbar control
     async def move_lumbar_up(self) -> None:
@@ -250,7 +281,7 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], BedCont
 
     async def move_lumbar_stop(self) -> None:
         """Stop lumbar motor."""
-        await self._send_command(RondureCommands.STOP)
+        await self.stop_all()
 
     # Preset methods
     async def preset_flat(self) -> None:

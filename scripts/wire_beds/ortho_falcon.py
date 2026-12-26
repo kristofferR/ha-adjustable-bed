@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from scripts.wire_calls import Description, method, press
+from scripts.wire_calls import Description, method, press, steps
 
 from . import Notify, Recipe, Route
 from ._keeson_frames import FFE_STATUS, FFE_WRITE, checked, key_word
@@ -260,5 +260,6 @@ def build(route: Route) -> Recipe | None:
             "alarm:clear": _alarm(False),
             "alarm:read_clear": press("falcon_refresh_alarm"),
             "after_reconnect:massage": method("massage_toggle"),
+            "stop:running_flat": steps(method("preset_flat"), method("stop_all")),
         },
     )

@@ -344,7 +344,7 @@ async def test_movement_axes_and_confirmed_preset_saves(runtime, model, third):
     controller = await bind(runtime, client, model)
     assert tuple(spec.key for spec in controller.motor_control_specs) == ("back", "legs", third)
     assert controller.memory_slot_count == 2
-    assert not controller.supports_stop_all
+    assert controller.supports_stop_all
     cancel, *others = controller.controller_button_specs
     saves = [spec for spec in others if spec.key.startswith(("emons_save", "program_memory"))]
     assert len(saves) == 4

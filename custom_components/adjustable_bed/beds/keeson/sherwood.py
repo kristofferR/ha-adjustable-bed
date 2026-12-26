@@ -24,7 +24,7 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from .layout_app import APP_TIMER_STATUS, name_frame
-from .qualified import QualifiedKeesonController
+from .qualified import QualifiedPresetStopController
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -35,7 +35,7 @@ _LOGGER = logging.getLogger(__name__)
 _NOTIFY_TIMEOUT: Final = 3.0
 
 
-class SherwoodController(QualifiedKeesonController):
+class SherwoodController(QualifiedPresetStopController):
     """Stream holds on one link and consume only the optional massage timer."""
 
     receiver = RECEIVERS[BED_TYPE_SHERWOOD]
@@ -108,8 +108,8 @@ class SherwoodController(QualifiedKeesonController):
     async def move_lumbar_down(self) -> None:
         await self.hold_control("lumbar_down", TAP_MS)
 
-    move_tilt_stop = QualifiedKeesonController.stop_all
-    move_lumbar_stop = QualifiedKeesonController.stop_all
+    move_tilt_stop = QualifiedPresetStopController.stop_all
+    move_lumbar_stop = QualifiedPresetStopController.stop_all
 
     async def preset_tv(self) -> None:
         await self.hold_control("tv", TAP_MS)

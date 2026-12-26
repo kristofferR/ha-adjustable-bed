@@ -72,6 +72,7 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
+from ..running_position import BOTH_SIDES, RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -84,6 +85,7 @@ _NOTIFY_PROPERTIES: Final = frozenset(("notify", "indicate"))
 _WRITE_TIMEOUT: Final = 5.0
 _DEFAULT_HOLD_MS: Final = 300
 _ALARM_LIST_SETTLE_S: Final = 0.25
+_LEGACY_SIDES: Final = {wire.LEGACY_BED_LEFT: 0, wire.LEGACY_BED_RIGHT: 1}
 
 # Controller-owned typed state keys
 CONTROLLED_SIDE: Final = StateKey[str | None]("suta_intretech_controlled_side")
@@ -253,7 +255,7 @@ async def _run_select_side(controller: BedController, option: str) -> None:
     await require_controller(controller, SutaIntretechController).select_controlled_side(option)
 
 
-class SutaIntretechController(BedController):
+class SutaIntretechController(RunningPosition):
     """Controller for SUTA (Intretech) framed and legacy 5-byte beds."""
 
     def __init__(
@@ -792,6 +794,35 @@ class SutaIntretechController(BedController):
 
     def _legacy_bed(self) -> int:
         return wire.SIDE_TO_LEGACY_BED.get(self._effective_side(), wire.LEGACY_BED_BOTH)
+
+    @property
+    def _legacy_500i(self) -> bool:
+        return not self._intretech and self.layout.key == app.MODEL_500I
+
+    def _legacy_position_key(self, frame: bytes) -> int | None:
+        if self._legacy_500i and len(frame) == 5 and frame[0] == wire.LEGACY_HEAD:
+            return int.from_bytes(frame[2:], "big")
+        return None
+
+    def _starts_position(self, frame: bytes) -> bool:
+        return self._legacy_position_key(frame) in (
+            wire.LEGACY_KEY_FLAT, wire.LEGACY_KEY_ZEROG, wire.LEGACY_KEY_M1,
+        )
+
+    def _supersedes_position(self, frame: bytes) -> bool:
+        return self._legacy_position_key(frame) in _LEGACY_MOTOR_KEYS.values()
+
+    def _frame_side(self, frame: bytes) -> int:
+        return _LEGACY_SIDES.get(frame[1], BOTH_SIDES)
+
+    def _scoped_side(self) -> int:
+        if self._legacy_500i:
+            return _LEGACY_SIDES.get(self._legacy_bed(), BOTH_SIDES)
+        return super()._scoped_side()
+
+    @property
+    def _stops_both_sides(self) -> bool:
+        return self._scoped_side() == BOTH_SIDES if self._legacy_500i else super()._stops_both_sides
 
     def _is_single_address_paired(self) -> bool:
         return self._coordinator.entry.data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS
@@ -1543,6 +1574,9 @@ class SutaIntretechController(BedController):
     async def _stop_axis(self, axis: str) -> None:
         if axis not in self.layout.motors:
             raise self.not_supported(axis)
+        if self._legacy_500i:
+            await self.stop_all()
+            return
         link = self._live()
         context = current_command_context()
         if context is not None and any(
@@ -1573,8 +1607,35 @@ class SutaIntretechController(BedController):
             link.active_key = None
             link.active_bed = None
 
+    async def _stop_legacy_500i_preset(self, link: _Link) -> None:
+        bed = self._legacy_bed()
+
+        def sent() -> None:
+            link.last_write_time = asyncio.get_running_loop().time()
+
+        async def press() -> None:
+            nonlocal bed
+            bed = self._legacy_bed()
+            await self._write_frame(
+                link, wire.legacy_frame(_LEGACY_MOTOR_KEYS["back_up"], bed=bed),
+                asyncio.Event(), cancellable_pace=False, on_submit=sent,
+            )
+
+        async def release() -> None:
+            await self._write_frame(
+                link, wire.legacy_frame(wire.LEGACY_KEY_STOP, bed=bed),
+                asyncio.Event(), cancellable_pace=False,
+            )
+
+        await self._press_then_stop(
+            press, release, repeat=False, interval_s=app.MIN_INTER_FRAME_MS / 1000,
+        )
+
     async def stop_all(self) -> None:
         link = self._live()
+        if self._legacy_500i and self._position_may_run:
+            await self._stop_legacy_500i_preset(link)
+            return
         context = current_command_context()
         if context is not None and any(
             owner.cleanup_stop_sent for owner in context.preempted_contexts

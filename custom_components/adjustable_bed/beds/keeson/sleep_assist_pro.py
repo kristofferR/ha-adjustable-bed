@@ -49,6 +49,7 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
+from ..running_position import RunningPosition
 from .clock_reply import queue_clock_reply
 
 if TYPE_CHECKING:
@@ -90,7 +91,7 @@ def _action(name: str) -> MotorCommandCallable:
     return run
 
 
-class SleepAssistProController(ProfileExecution[app.Profile], BedController):
+class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
     """Use one discovered GATT tuple without inheriting other Keeson app state."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, profile: app.Profile) -> None:
@@ -843,6 +844,9 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
         event = self._coordinator.cancel_command
         route = self.profile.route
         named_preset = action in app.PRESETS
+        position = named_preset or action in (
+            "flat", "zero_g", "demonstration", "sleep_routine", "bed_in", "bed_out",
+        )
         motion = action in self.held_control_options and not named_preset
         held = motion or (duration_ms is not None and duration_ms > 200)
         start_delay = 0 if motion or action == "flat" else 200 if named_preset else 400
@@ -864,6 +868,8 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
         def started() -> None:
             nonlocal attempted
             attempted = True
+            if not held and position and frame != neutral:
+                self._position_started()
             if action == "light_toggle":
                 self._lamp = None
                 self._lamp_reported.clear()
@@ -883,10 +889,12 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
             for _ in range(count):
                 if event.is_set():
                     break
-                frame = codec.key(
-                    route, app.WORDS[action], self.profile.device_id, epoch_seconds=int(time.time())
-                )
-                await self._send(link, frame, event, on_start=started)
+                epoch = int(time.time())
+                frame = codec.key(route, app.WORDS[action], self.profile.device_id, epoch_seconds=epoch)
+                neutral = codec.key(route, 0, self.profile.device_id, epoch_seconds=epoch)
+                written = await self._send(link, frame, event, on_start=started)
+                if written and motion:
+                    self._position_ended()
                 if held:
                     deadline += interval / 1000
                     await cancellable(asyncio.sleep(max(0, deadline - loop.time())), event)
@@ -895,12 +903,26 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
                 await self._release(link, delays)
 
     async def stop_all(self) -> None:
-        if (context := current_command_context()) is not None:
+        if not self._position_may_run and (context := current_command_context()) is not None:
             for preempted in context.preempted_contexts:
                 if preempted.cleanup_stop_sent:
                     preempted.cleanup_stop_sent = False
                     return
-        await self._release(self._live(), (0,))
+        link = self._live()
+        route = self.profile.route
+
+        async def tap() -> None:
+            frame = codec.key(
+                route, app.WORDS["head_up"], self.profile.device_id, epoch_seconds=int(time.time()),
+            )
+            await self._send(link, frame, asyncio.Event())
+
+        await self._press_then_stop(
+            tap,
+            lambda: self._release(link, (0,)),
+            repeat=True,
+            interval_s=app.MOTION_INTERVAL_MS / 1000,
+        )
 
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
     move_tilt_stop = move_lumbar_stop = stop_all

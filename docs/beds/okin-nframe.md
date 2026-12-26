@@ -1644,8 +1644,11 @@ See the [Customatic table](#customatic-keys).
 
 #### Timing
 
-See the [timing tables](#hold-and-release-timing). Explicit Stop sends the zero
-mask at once, after the own release of any move it pre-empts.
+See the [timing tables](#hold-and-release-timing). After a Flat tap, Stop
+presses Back up twice at the apps' 120 ms interval, then sends the zero mask.
+This applies for up to 45 seconds, until a direction key is sent. The held
+memory page ends its refresh when released. An ordinary movement releases
+with the zero mask.
 
 - Cleanup runs after cancellation and outside the requested movement deadline.
   HA's duration is an elapsed-time ceiling for the refresh, so no extra refresh
@@ -5788,7 +5791,9 @@ button still need to be confirmed on a bed. The bed sends alarm reports.
 
 E Balance sends Flat once. On iD Motion you can hold Flat like a movement
 button. On release, the integration sends STOP on the same connection.
-Stop can reopen a released E Balance connection after a Flat command.
+Stop can reopen a released E Balance connection. For up to 45 seconds after
+Flat, it sends two presses of the first direction key 200 ms apart, then
+releases. A direction key ends that window.
 Use the card's memory save mode or **Save preset** to request programming.
 The integration uses the app's longer memory press. Check the recalled
 position on your bed to confirm it saved.
@@ -7378,6 +7383,11 @@ packed BCD from Home Assistant's local time.
 
 #### Timing
 
+After a one-shot recall on the Nordic Remote, **Stop all** refreshes Head up
+twice at the app's 100 ms interval, then sends that route's ordinary zero.
+Home-only receivers have no direction key on that route.
+
+
 Movement refreshes for the duration of a hold and sends the selected route's
 release frames on finish, Stop or cancellation. Ascent initializes the clock
 before the first action on a connection and again after STOP. Cancellation
@@ -7396,6 +7406,9 @@ can be held.
 The link settles for 200 ms after notification setup. Ascent clock sync writes 3
 records at 50 ms gaps and settles for 500 ms.
 <!-- /generated -->
+
+On dual-route models, Stop can also interrupt a recent Home quick preset.
+It uses the directional remote for the Back up tap and releases both routes.
 
 #### Notifications
 

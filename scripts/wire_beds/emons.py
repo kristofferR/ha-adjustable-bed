@@ -7,7 +7,7 @@ loss are synthetic. HA starts silently and exposes the alarm on M0. The
 app also resends its stored alarm on discovery on all models.
 """
 
-from scripts.wire_calls import Description, method, set_value
+from scripts.wire_calls import Description, method, set_value, steps
 
 from . import Notify, Recipe, Route
 
@@ -189,6 +189,7 @@ def build(route: Route) -> Recipe | None:
     if route.variant == "m0":
         extra["after_reconnect:massage"] = set_value("switch", "emons_massage", True)
         extra["after_reconnect:timer"] = method("set_massage_timer", 20)
+    extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         _Receiver(route.variant),
         lease_control=key,

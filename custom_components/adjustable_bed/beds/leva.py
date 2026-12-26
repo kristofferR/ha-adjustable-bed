@@ -18,10 +18,11 @@ from ..command_scheduler import CommandContext, current_command_context
 from ..const import CONF_PRODUCT_TYPE, NORDIC_UART_READ_CHAR_UUID
 from ..errors import BedNotConnectedError, invalid
 from ..profiles import leva as app
-from .base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution, require_controller
+from .base import CONTROLLER_GESTURE_RELEASE, ProfileExecution, require_controller
 from .builder import BuildContext
 from .cancellation import settled
 from .entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ..coordinator import AdjustableBedCoordinator
@@ -110,7 +111,7 @@ async def _pause(event: asyncio.Event, seconds: float) -> None:
             pass
 
 
-class LevaController(ProfileExecution[app.LevaProfile], BedController):
+class LevaController(ProfileExecution[app.LevaProfile], RunningPosition):
     """Control one explicitly selected model and receiver."""
 
     def __init__(
@@ -118,6 +119,18 @@ class LevaController(ProfileExecution[app.LevaProfile], BedController):
     ) -> None:
         super().__init__(coordinator)
         self.profile = profile
+        if profile.remote is not None:
+            transport = app.TRANSPORTS[profile.remote]
+            self.position_frames = frozenset(
+                transport.frame(action)
+                for action in (*profile.home_presets, "memory1", "memory2")
+                if profile.allows_tap(action, home=False)
+            ) | frozenset(
+                app.TRANSPORTS[profile.home].frame(action) for action in profile.home_presets
+            )
+            self.motor_frames = frozenset(
+                transport.frame(action) for action in app.DIRECTIONS.values() if action in transport.words
+            )
         self._device_name = name
         self._link: _Link | None = None
 
@@ -419,21 +432,39 @@ class LevaController(ProfileExecution[app.LevaProfile], BedController):
             return
         link = self._live()
         first, *additional = self.profile.routes
-        previous = link.released_hold
-        context = current_command_context()
-        try:
-            if (
-                previous is not None
-                and previous.cleanup_stop_sent
-                and context is not None
-                and any(owner is previous for owner in context.preempted_contexts)
-            ):
-                previous.cleanup_stop_sent = False
-            else:
-                await self._release(link, first)
-        finally:
-            for route in additional:
-                await self._release(link, route)
+        pending = self._position_may_run
+
+        async def release() -> None:
+            previous = link.released_hold
+            context = current_command_context()
+            try:
+                if (
+                    not pending
+                    and previous is not None
+                    and previous.cleanup_stop_sent
+                    and context is not None
+                    and any(owner is previous for owner in context.preempted_contexts)
+                ):
+                    previous.cleanup_stop_sent = False
+                else:
+                    await self._release(link, first)
+            finally:
+                for route in additional:
+                    await self._release(link, route)
+
+        route = self.profile.remote
+        if route is None or not pending:
+            await release()
+            return
+        cancel = asyncio.Event()
+        frame = app.TRANSPORTS[route].frame("headUp")
+        await self._press_then_stop(
+            lambda: self._write(link, route, frame, cancel),
+            release,
+            repeat=True,
+            interval_s=app.REFRESH_MS / 1000,
+            prepare=lambda: self._prepare(link, route, cancel),
+        )
 
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
     move_pillow_stop = move_lumbar_stop = stop_all

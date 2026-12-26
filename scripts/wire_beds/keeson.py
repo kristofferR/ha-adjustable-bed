@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import json
 
-from scripts.wire_calls import cover, method, press, set_value, steps
+from scripts.wire_calls import cover, method, press, set_value, steps, stop
 
 from . import FiniteProbe, Notify, Recipe, Route, _cheers_remote
 from ._keeson_coway import CowayBed
@@ -373,6 +373,7 @@ def build(route: Route) -> Recipe | None:
                 **{f"alarm:{wake}": _alarm(wake, False) for wake in (
                     "none", "head_up", "foot_up", "zero_g", "memory_1", "memory_2",
                 )},
+                "stop:running_flat": steps(method("preset_flat"), method("stop_all")),
             },
         )
     bed = Keeson(route)
@@ -457,6 +458,19 @@ def build(route: Route) -> Recipe | None:
     if lose_link:
         extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
         extra["fault:recovered"] = method("hold_control", "back_down", 300)
+    if kind in {
+        "axis", "ergo_wellness", "ergoguest", "ergosportive", "gardaflex",
+        "sherwood", "sleep_assist_pro", "smartrest", "soflier",
+    }:
+        extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if kind == "sleep_assist_pro":
+        extra["stop_after_zero_gravity"] = steps(method("preset_zero_g"), method("stop_all"))
+    if kind == "ergosportive":
+        extra["stop_after_little_swallow"] = steps(method("run_sequence", "little_swallow"), method("stop_all"))
+    if kind == "ergoguest":
+        extra["stop:during_flat"] = {
+            **stop(method("preset_flat"), scheduled=True, after_s=0.1), "expect": "write",
+        }
     return Recipe(
         bed,
         extra=extra,

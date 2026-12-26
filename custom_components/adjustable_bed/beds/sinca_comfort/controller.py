@@ -34,6 +34,7 @@ from ..entity_specs import (
 )
 from ..lifecycle import ControllerSession
 from ..mline.transport import Link, MLineTransportController
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -71,7 +72,9 @@ class HistoryTransfer:
         self.activity.set()
 
 
-class SincaComfortController(ProfileExecution[app.SincaProfile], MLineTransportController):
+class SincaComfortController(
+    ProfileExecution[app.SincaProfile], MLineTransportController, RunningPosition,
+):
     """A single press followed by release, with independent settings replies."""
 
     def __init__(
@@ -276,6 +279,7 @@ class SincaComfortController(ProfileExecution[app.SincaProfile], MLineTransportC
         interval_ms: int = 0,
         cancel: asyncio.Event | None = None,
         track: bool = True,
+        on_submit: Callable[[], None] | None = None,
     ) -> None:
         cancel = self._coordinator.cancel_command if cancel is None else cancel
         loop = asyncio.get_running_loop()
@@ -286,7 +290,7 @@ class SincaComfortController(ProfileExecution[app.SincaProfile], MLineTransportC
                 if track:
                     note_frame_skipped()
                 return
-            await self._write(link, data, cancel, track=track)
+            await self._write(link, data, cancel, track=track, on_submit=on_submit)
 
     async def _release(self, link: Link, *, delay_ms: int) -> None:
         if delay_ms:
@@ -297,7 +301,9 @@ class SincaComfortController(ProfileExecution[app.SincaProfile], MLineTransportC
         if (context := current_command_context()) is not None:
             context.cleanup_stop_sent = True
 
-    async def _press(self, word: int, duration_ms: int = 0, *, massage: bool = False) -> None:
+    async def _press(
+        self, word: int, duration_ms: int = 0, *, massage: bool = False, motor: bool = False,
+    ) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command
         if cancel.is_set():
@@ -313,7 +319,12 @@ class SincaComfortController(ProfileExecution[app.SincaProfile], MLineTransportC
             await self._release(link, delay_ms=self.profile.release_ms)
 
         async with self.releasing(release):
-            await self._write(link, self.profile.control(word), cancel, deadline)
+            recall = duration_ms == 0 and word in app.PRESETS.values()
+            await self._write(
+                link, self.profile.control(word), cancel, deadline,
+                on_submit=self._position_started if recall else None,
+                on_write=self._position_ended if motor else None,
+            )
             if deadline is not None and (remaining := deadline - loop.time()) > 0:
                 await self._pause(remaining, cancel)
 
@@ -337,7 +348,9 @@ class SincaComfortController(ProfileExecution[app.SincaProfile], MLineTransportC
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
         axis, direction = control.rsplit("_", 1)
-        await self._press(app.MOTORS[axis][direction == "down"], self.leased_hold_ms(duration_ms))
+        await self._press(
+            app.MOTORS[axis][direction == "down"], self.leased_hold_ms(duration_ms), motor=True,
+        )
 
     async def move_axis(self, axis: str, up: bool) -> None:
         await self.hold_control(f"{axis}_{'up' if up else 'down'}", app.MOTION_PRESS_MS)
@@ -372,6 +385,15 @@ class SincaComfortController(ProfileExecution[app.SincaProfile], MLineTransportC
     move_feet_down = move_legs_down
 
     async def stop_all(self) -> None:
+        if self._position_may_run:
+            link = self._live()
+            await self._press_then_stop(
+                lambda: self._write(link, self.profile.control(app.MOTORS["back"][0]), asyncio.Event()),
+                lambda: self._release(link, delay_ms=0),
+                repeat=False,
+                interval_s=self.profile.release_ms / 1000,
+            )
+            return
         if (context := current_command_context()) is not None:
             for preempted in (context, *context.preempted_contexts):
                 if preempted.cleanup_stop_sent:
@@ -635,7 +657,10 @@ class SincaComfortController(ProfileExecution[app.SincaProfile], MLineTransportC
         self.require_sleep()
         link, cancel = self._live(), self._coordinator.cancel_command
         data = wire.anti_snore(enabled, angle, position, demo=demo)
-        await self._sequence(link, data, count=2, interval_ms=app.QUERY_MS, cancel=cancel)
+        await self._sequence(
+            link, data, count=2, interval_ms=app.QUERY_MS, cancel=cancel,
+            on_submit=self._position_started if demo else None,
+        )
         # The refresh is a separate timer starting at the original press.
         if not demo:
             await self._status(link, cancel)

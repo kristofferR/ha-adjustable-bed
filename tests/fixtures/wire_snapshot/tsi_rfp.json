@@ -4,7 +4,7 @@
 "chars": {"6e400002-b5a3-f393-e0a9-e50e24dc4179": "6e400002-b5a3-f393-e0a9-e50e24dc4179", "6e400003-b5a3-f393-e0a9-e50e24dc4179": "6e400003-b5a3-f393-e0a9-e50e24dc4179"},
 "scenarios": {
 "tsi_rfp": {
-"info": {"bed_type":"tsi_rfp","controller":"TsiRfpController","module":"tsi_rfp","plan_end_ms":54102,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"tsi_rfp_layout":"BEST+_BOX","tsi_rfp_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dc4179":["write"],"6e400003-b5a3-f393-e0a9-e50e24dc4179":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dc4179",["6e400002-b5a3-f393-e0a9-e50e24dc4179","6e400003-b5a3-f393-e0a9-e50e24dc4179"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"tsi_rfp","controller":"TsiRfpController","module":"tsi_rfp","plan_end_ms":54623,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"tsi_rfp_layout":"BEST+_BOX","tsi_rfp_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dc4179":["write"],"6e400003-b5a3-f393-e0a9-e50e24dc4179":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dc4179",["6e400002-b5a3-f393-e0a9-e50e24dc4179","6e400003-b5a3-f393-e0a9-e50e24dc4179"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [9284,105,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",0],
 [9384,106,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",0],
@@ -65,7 +65,10 @@
 [51902,392,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","200604000000000000000000000300000000000000000000c0ff000000640000",1],
 [52002,393,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","200604000000000000000000000300000000000000000000c0ff000000640000",1],
 [52102,394,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","200604000000000000000000000300000000000000000000c0ff000000640000",1],
-[54102,395,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","200604000000000000000000000300000000000000000000c0ff000000640000",1]
+[54102,395,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","200604000000000000000000000300000000000000000000c0ff000000640000",1],
+[54316,399,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000640000",1],
+[54416,400,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000640000",1],
+[54516,401,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000640000",1]
 ],
 "published": [
 [9284,1,"state","tsi_rfp_music_massage",false],
@@ -305,7 +308,19 @@
 [54102,60,"state","tsi_rfp_music_massage",false],
 [54102,60,"state","tsi_rfp_massage_frequency",100],
 [54102,60,"diagnostic","app_reported_light_bit",false],
-[54102,60,"diagnostic","raw_counter_magnitudes",[0,0,64]]
+[54102,60,"diagnostic","raw_counter_magnitudes",[0,0,64]],
+[54316,61,"state","tsi_rfp_music_massage",false],
+[54316,61,"state","tsi_rfp_massage_frequency",100],
+[54316,61,"diagnostic","app_reported_light_bit",false],
+[54316,61,"diagnostic","raw_counter_magnitudes",[0,0,0]],
+[54416,62,"state","tsi_rfp_music_massage",false],
+[54416,62,"state","tsi_rfp_massage_frequency",100],
+[54416,62,"diagnostic","app_reported_light_bit",false],
+[54416,62,"diagnostic","raw_counter_magnitudes",[0,0,0]],
+[54516,63,"state","tsi_rfp_music_massage",false],
+[54516,63,"state","tsi_rfp_massage_frequency",100],
+[54516,63,"diagnostic","app_reported_light_bit",false],
+[54516,63,"diagnostic","raw_counter_magnitudes",[0,0,0]]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"observe_after_notify":["app_reported_light_bit","raw_counter_magnitudes"],"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dc4179","notify","",1,0]]},
@@ -382,10 +397,11 @@
 "reconnect:fault:link_loss": {"at_ms":51681,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"6e400002-b5a3-f393-e0a9-e50e24dc4179"],[259,"6e400003-b5a3-f393-e0a9-e50e24dc4179"]],"status":"ok","step":71,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dc4179","notify","",1,0]]},
 "after_reconnect:refresh": {"at_ms":51681,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_status_refresh"},"status":"ok","step":72,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0801040000000000",1,0]]},
 "after_reconnect:toggle": {"at_ms":51688,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_light_toggle"},"status":"ok","step":73,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0802040000020000",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0803040000020000",1,0],[200,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0804040000020000",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0805040000000000",1,0],[307,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0806040000000000",1,0],[407,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0807040000000000",1,0]]},
-"probe:raised_yoga": {"at_ms":52102,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_yoga"},"detail":"Lower the bed to Flat and end any active routine before starting this one.","error":"ServiceValidationError","intended":"A reported counter used by this layout has magnitude at least 50. Yoga requires a flat bed.","status":"error","step":74,"writes":[[1993,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0808040000000000",1,0]]}
+"probe:raised_yoga": {"at_ms":52102,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_yoga"},"detail":"Lower the bed to Flat and end any active routine before starting this one.","error":"ServiceValidationError","intended":"A reported counter used by this layout has magnitude at least 50. Yoga requires a flat bed.","status":"error","step":74,"writes":[[1993,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0808040000000000",1,0]]},
+"stop_after_flat": {"at_ms":54102,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":75,"step_starts":[[0,0],[414,6]],"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0809040008000000",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080a040008000000",1,0],[200,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080b040008000000",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080c040000000000",1,0],[307,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080d040000000000",1,0],[407,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080e040000000000",1,0],[414,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080f040000000001",1,0],[514,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0810040000000001",1,0]]}
 }},
 "tsi_rfp:best_b": {
-"info": {"bed_type":"tsi_rfp","controller":"TsiRfpController","module":"tsi_rfp","plan_end_ms":59516,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"tsi_rfp_channel":"b","tsi_rfp_layout":"BEST_BOX","tsi_rfp_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dc4179":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dc4179":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dc4179",["6e400002-b5a3-f393-e0a9-e50e24dc4179","6e400003-b5a3-f393-e0a9-e50e24dc4179"]]]},"layout_id":"tsi_rfp","pair_primary":null,"properties":["write","write-without-response"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"tsi_rfp","controller":"TsiRfpController","module":"tsi_rfp","plan_end_ms":60037,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"tsi_rfp_channel":"b","tsi_rfp_layout":"BEST_BOX","tsi_rfp_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dc4179":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dc4179":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dc4179",["6e400002-b5a3-f393-e0a9-e50e24dc4179","6e400003-b5a3-f393-e0a9-e50e24dc4179"]]]},"layout_id":"tsi_rfp","pair_primary":null,"properties":["write","write-without-response"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [9284,105,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000023000000000000000000000000000000230000",0],
 [9384,106,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000023000000000000000000000000000000230000",0],
@@ -449,7 +465,10 @@
 [54102,395,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","200604000000000000000000006400000000000000000000c0ff000000230000",1],
 [59316,399,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","200604000000000000000000006400000000000000000000c0ff000000230000",1],
 [59416,400,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","200604000000000000000000006400000000000000000000c0ff000000230000",1],
-[59516,401,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","200604000000000000000000006400000000000000000000c0ff000000230000",1]
+[59516,401,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","200604000000000000000000006400000000000000000000c0ff000000230000",1],
+[59730,405,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000064000000000000000000000000000000230000",1],
+[59830,406,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000064000000000000000000000000000000230000",1],
+[59930,407,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000064000000000000000000000000000000230000",1]
 ],
 "published": [
 [9284,1,"state","tsi_rfp_music_massage",false],
@@ -701,7 +720,19 @@
 [59516,63,"state","tsi_rfp_music_massage",false],
 [59516,63,"state","tsi_rfp_massage_frequency",100],
 [59516,63,"diagnostic","app_reported_light_bit",false],
-[59516,63,"diagnostic","raw_counter_magnitudes",[0,0,64]]
+[59516,63,"diagnostic","raw_counter_magnitudes",[0,0,64]],
+[59730,64,"state","tsi_rfp_music_massage",false],
+[59730,64,"state","tsi_rfp_massage_frequency",100],
+[59730,64,"diagnostic","app_reported_light_bit",false],
+[59730,64,"diagnostic","raw_counter_magnitudes",[0,0,0]],
+[59830,65,"state","tsi_rfp_music_massage",false],
+[59830,65,"state","tsi_rfp_massage_frequency",100],
+[59830,65,"diagnostic","app_reported_light_bit",false],
+[59830,65,"diagnostic","raw_counter_magnitudes",[0,0,0]],
+[59930,66,"state","tsi_rfp_music_massage",false],
+[59930,66,"state","tsi_rfp_massage_frequency",100],
+[59930,66,"diagnostic","app_reported_light_bit",false],
+[59930,66,"diagnostic","raw_counter_magnitudes",[0,0,0]]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"observe_after_notify":["app_reported_light_bit","raw_counter_magnitudes"],"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dc4179","notify","",1,0]]},
@@ -778,10 +809,11 @@
 "reconnect:fault:link_loss": {"at_ms":51681,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"6e400002-b5a3-f393-e0a9-e50e24dc4179"],[259,"6e400003-b5a3-f393-e0a9-e50e24dc4179"]],"status":"ok","step":71,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dc4179","notify","",1,0]]},
 "after_reconnect:refresh": {"at_ms":51681,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_status_refresh"},"status":"ok","step":72,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0801040200000000",1,0]]},
 "after_reconnect:toggle": {"at_ms":51688,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_light_toggle"},"status":"ok","step":73,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0802040200020000",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0803040200020000",1,0],[200,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0804040200020000",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0805040200000000",1,0],[307,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0806040200000000",1,0],[407,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0807040200000000",1,0]]},
-"probe:raised_yoga": {"at_ms":52102,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_yoga"},"status":"ok","step":74,"writes":[[1993,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0808040200000000",1,0],[7000,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0809040200400000",1,0],[7100,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080a040200400000",1,0],[7200,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080b040200400000",1,0],[7207,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080c040200000000",1,0],[7307,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080d040200000000",1,0],[7407,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080e040200000000",1,0]]}
+"probe:raised_yoga": {"at_ms":52102,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_yoga"},"status":"ok","step":74,"writes":[[1993,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0808040200000000",1,0],[7000,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0809040200400000",1,0],[7100,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080a040200400000",1,0],[7200,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080b040200400000",1,0],[7207,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080c040200000000",1,0],[7307,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080d040200000000",1,0],[7407,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080e040200000000",1,0]]},
+"stop_after_flat": {"at_ms":59516,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":75,"step_starts":[[0,0],[414,6]],"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080f040208000000",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0810040208000000",1,0],[200,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0811040208000000",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0812040200000000",1,0],[307,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0813040200000000",1,0],[407,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0814040200000000",1,0],[414,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0815040200000001",1,0],[514,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0816040200000001",1,0]]}
 }},
 "tsi_rfp:better_b": {
-"info": {"bed_type":"tsi_rfp","controller":"TsiRfpController","module":"tsi_rfp","plan_end_ms":47246,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"tsi_rfp_channel":"b","tsi_rfp_layout":"BETTER_BOX","tsi_rfp_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dc4179":["write"],"6e400003-b5a3-f393-e0a9-e50e24dc4179":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dc4179",["6e400002-b5a3-f393-e0a9-e50e24dc4179","6e400003-b5a3-f393-e0a9-e50e24dc4179"]]]},"layout_id":"tsi_rfp","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"tsi_rfp","controller":"TsiRfpController","module":"tsi_rfp","plan_end_ms":47767,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"tsi_rfp_channel":"b","tsi_rfp_layout":"BETTER_BOX","tsi_rfp_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dc4179":["write"],"6e400003-b5a3-f393-e0a9-e50e24dc4179":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dc4179",["6e400002-b5a3-f393-e0a9-e50e24dc4179","6e400003-b5a3-f393-e0a9-e50e24dc4179"]]]},"layout_id":"tsi_rfp","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [9284,105,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",0],
 [9384,106,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",0],
@@ -833,7 +865,10 @@
 [45046,373,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1],
 [45146,374,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1],
 [45246,375,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1],
-[47246,376,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1]
+[47246,376,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1],
+[47460,380,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",1],
+[47560,381,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",1],
+[47660,382,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",1]
 ],
 "published": [
 [9284,1,"state","tsi_rfp_music_massage",false],
@@ -986,7 +1021,16 @@
 [45246,50,"diagnostic","raw_counter_magnitudes",[64,0,0]],
 [47246,51,"state","tsi_rfp_music_massage",false],
 [47246,51,"diagnostic","app_reported_light_bit",false],
-[47246,51,"diagnostic","raw_counter_magnitudes",[64,0,0]]
+[47246,51,"diagnostic","raw_counter_magnitudes",[64,0,0]],
+[47460,52,"state","tsi_rfp_music_massage",false],
+[47460,52,"diagnostic","app_reported_light_bit",false],
+[47460,52,"diagnostic","raw_counter_magnitudes",[0,0,0]],
+[47560,53,"state","tsi_rfp_music_massage",false],
+[47560,53,"diagnostic","app_reported_light_bit",false],
+[47560,53,"diagnostic","raw_counter_magnitudes",[0,0,0]],
+[47660,54,"state","tsi_rfp_music_massage",false],
+[47660,54,"diagnostic","app_reported_light_bit",false],
+[47660,54,"diagnostic","raw_counter_magnitudes",[0,0,0]]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"observe_after_notify":["app_reported_light_bit","raw_counter_magnitudes"],"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dc4179","notify","",1,0]]},
@@ -1054,10 +1098,11 @@
 "reconnect:fault:link_loss": {"at_ms":44825,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"6e400002-b5a3-f393-e0a9-e50e24dc4179"],[259,"6e400003-b5a3-f393-e0a9-e50e24dc4179"]],"status":"ok","step":62,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dc4179","notify","",1,0]]},
 "after_reconnect:refresh": {"at_ms":44825,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_status_refresh"},"status":"ok","step":63,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0801040200000000",1,0]]},
 "after_reconnect:toggle": {"at_ms":44832,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_light_toggle"},"status":"ok","step":64,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0802040200020000",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0803040200020000",1,0],[200,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0804040200020000",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0805040200000000",1,0],[307,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0806040200000000",1,0],[407,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0807040200000000",1,0]]},
-"probe:raised_yoga": {"at_ms":45246,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_yoga"},"detail":"Lower the bed to Flat and end any active routine before starting this one.","error":"ServiceValidationError","intended":"A reported counter used by this layout has magnitude at least 50. Yoga requires a flat bed.","status":"error","step":65,"writes":[[1993,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0808040200000000",1,0]]}
+"probe:raised_yoga": {"at_ms":45246,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_yoga"},"detail":"Lower the bed to Flat and end any active routine before starting this one.","error":"ServiceValidationError","intended":"A reported counter used by this layout has magnitude at least 50. Yoga requires a flat bed.","status":"error","step":65,"writes":[[1993,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0808040200000000",1,0]]},
+"stop_after_flat": {"at_ms":47246,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":66,"step_starts":[[0,0],[414,6]],"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0809040208000000",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080a040208000000",1,0],[200,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080b040208000000",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080c040200000000",1,0],[307,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080d040200000000",1,0],[407,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080e040200000000",1,0],[414,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080f040200000001",1,0],[514,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0810040200000001",1,0]]}
 }},
 "tsi_rfp:good": {
-"info": {"bed_type":"tsi_rfp","controller":"TsiRfpController","module":"tsi_rfp","plan_end_ms":43655,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"tsi_rfp_layout":"GOOD_BOX","tsi_rfp_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dc4179":["write"],"6e400003-b5a3-f393-e0a9-e50e24dc4179":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dc4179",["6e400002-b5a3-f393-e0a9-e50e24dc4179","6e400003-b5a3-f393-e0a9-e50e24dc4179"]]]},"layout_id":"tsi_rfp","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"tsi_rfp","controller":"TsiRfpController","module":"tsi_rfp","plan_end_ms":44176,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"tsi_rfp_layout":"GOOD_BOX","tsi_rfp_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dc4179":["write"],"6e400003-b5a3-f393-e0a9-e50e24dc4179":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dc4179",["6e400002-b5a3-f393-e0a9-e50e24dc4179","6e400003-b5a3-f393-e0a9-e50e24dc4179"]]]},"layout_id":"tsi_rfp","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [9284,105,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",0],
 [9384,106,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",0],
@@ -1088,7 +1133,10 @@
 [41455,326,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1],
 [41555,327,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1],
 [41655,328,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1],
-[43655,329,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1]
+[43655,329,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1],
+[43869,333,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",1],
+[43969,334,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",1],
+[44069,335,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",1]
 ],
 "published": [
 [9284,1,"diagnostic","app_reported_light_bit",false],
@@ -1148,7 +1196,13 @@
 [41655,29,"diagnostic","app_reported_light_bit",false],
 [41655,29,"diagnostic","raw_counter_magnitudes",[64,0,0]],
 [43655,30,"diagnostic","app_reported_light_bit",false],
-[43655,30,"diagnostic","raw_counter_magnitudes",[64,0,0]]
+[43655,30,"diagnostic","raw_counter_magnitudes",[64,0,0]],
+[43869,31,"diagnostic","app_reported_light_bit",false],
+[43869,31,"diagnostic","raw_counter_magnitudes",[0,0,0]],
+[43969,32,"diagnostic","app_reported_light_bit",false],
+[43969,32,"diagnostic","raw_counter_magnitudes",[0,0,0]],
+[44069,33,"diagnostic","app_reported_light_bit",false],
+[44069,33,"diagnostic","raw_counter_magnitudes",[0,0,0]]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"observe_after_notify":["app_reported_light_bit","raw_counter_magnitudes"],"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dc4179","notify","",1,0]]},
@@ -1212,10 +1266,11 @@
 "reconnect:fault:link_loss": {"at_ms":41234,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"6e400002-b5a3-f393-e0a9-e50e24dc4179"],[259,"6e400003-b5a3-f393-e0a9-e50e24dc4179"]],"status":"ok","step":58,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dc4179","notify","",1,0]]},
 "after_reconnect:refresh": {"at_ms":41234,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_status_refresh"},"status":"ok","step":59,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0801040000000000",1,0]]},
 "after_reconnect:toggle": {"at_ms":41241,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_light_toggle"},"status":"ok","step":60,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0802040000020000",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0803040000020000",1,0],[200,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0804040000020000",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0805040000000000",1,0],[307,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0806040000000000",1,0],[407,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0807040000000000",1,0]]},
-"probe:raised_yoga": {"at_ms":41655,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_yoga"},"detail":"Lower the bed to Flat and end any active routine before starting this one.","error":"ServiceValidationError","intended":"A reported counter used by this layout has magnitude at least 50. Yoga requires a flat bed.","status":"error","step":61,"writes":[[1993,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0808040000000000",1,0]]}
+"probe:raised_yoga": {"at_ms":41655,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_yoga"},"detail":"Lower the bed to Flat and end any active routine before starting this one.","error":"ServiceValidationError","intended":"A reported counter used by this layout has magnitude at least 50. Yoga requires a flat bed.","status":"error","step":61,"writes":[[1993,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0808040000000000",1,0]]},
+"stop_after_flat": {"at_ms":43655,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":62,"step_starts":[[0,0],[414,6]],"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0809040008000000",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080a040008000000",1,0],[200,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080b040008000000",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080c040000000000",1,0],[307,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080d040000000000",1,0],[407,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080e040000000000",1,0],[414,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"080f040000000001",1,0],[514,"6e400002-b5a3-f393-e0a9-e50e24dc4179",true,"0810040000000001",1,0]]}
 }},
 "tsi_rfp:good_plus_a": {
-"info": {"bed_type":"tsi_rfp","controller":"TsiRfpController","module":"tsi_rfp","plan_end_ms":46832,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"tsi_rfp_channel":"a","tsi_rfp_layout":"GOOD+_BOX","tsi_rfp_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dc4179":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dc4179":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dc4179",["6e400002-b5a3-f393-e0a9-e50e24dc4179","6e400003-b5a3-f393-e0a9-e50e24dc4179"]]]},"layout_id":"tsi_rfp","pair_primary":null,"properties":["write-without-response"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"tsi_rfp","controller":"TsiRfpController","module":"tsi_rfp","plan_end_ms":47353,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"tsi_rfp_channel":"a","tsi_rfp_layout":"GOOD+_BOX","tsi_rfp_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dc4179":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dc4179":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dc4179",["6e400002-b5a3-f393-e0a9-e50e24dc4179","6e400003-b5a3-f393-e0a9-e50e24dc4179"]]]},"layout_id":"tsi_rfp","pair_primary":null,"properties":["write-without-response"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [9284,105,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",0],
 [9384,106,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",0],
@@ -1264,7 +1319,10 @@
 [44632,367,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1],
 [44732,368,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1],
 [44832,369,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1],
-[46832,370,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1]
+[46832,370,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000c0ff00000000000000230000",1],
+[47046,374,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",1],
+[47146,375,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",1],
+[47246,376,"notify","6e400003-b5a3-f393-e0a9-e50e24dc4179","2006040000000000000000000003000000000000000000000000000000230000",1]
 ],
 "published": [
 [9284,1,"state","tsi_rfp_music_massage",false],
@@ -1408,7 +1466,16 @@
 [44832,47,"diagnostic","raw_counter_magnitudes",[64,0,0]],
 [46832,48,"state","tsi_rfp_music_massage",false],
 [46832,48,"diagnostic","app_reported_light_bit",false],
-[46832,48,"diagnostic","raw_counter_magnitudes",[64,0,0]]
+[46832,48,"diagnostic","raw_counter_magnitudes",[64,0,0]],
+[47046,49,"state","tsi_rfp_music_massage",false],
+[47046,49,"diagnostic","app_reported_light_bit",false],
+[47046,49,"diagnostic","raw_counter_magnitudes",[0,0,0]],
+[47146,50,"state","tsi_rfp_music_massage",false],
+[47146,50,"diagnostic","app_reported_light_bit",false],
+[47146,50,"diagnostic","raw_counter_magnitudes",[0,0,0]],
+[47246,51,"state","tsi_rfp_music_massage",false],
+[47246,51,"diagnostic","app_reported_light_bit",false],
+[47246,51,"diagnostic","raw_counter_magnitudes",[0,0,0]]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"observe_after_notify":["app_reported_light_bit","raw_counter_magnitudes"],"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dc4179","notify","",1,0]]},
@@ -1476,6 +1543,7 @@
 "reconnect:fault:link_loss": {"at_ms":44411,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"6e400002-b5a3-f393-e0a9-e50e24dc4179"],[259,"6e400003-b5a3-f393-e0a9-e50e24dc4179"]],"status":"ok","step":62,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dc4179","notify","",1,0]]},
 "after_reconnect:refresh": {"at_ms":44411,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_status_refresh"},"status":"ok","step":63,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0801040100000000",1,0]]},
 "after_reconnect:toggle": {"at_ms":44418,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_light_toggle"},"status":"ok","step":64,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0802040100020000",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0803040100020000",1,0],[200,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0804040100020000",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0805040100000000",1,0],[307,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0806040100000000",1,0],[407,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0807040100000000",1,0]]},
-"probe:raised_yoga": {"at_ms":44832,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_yoga"},"detail":"Lower the bed to Flat and end any active routine before starting this one.","error":"ServiceValidationError","intended":"A reported counter used by this layout has magnitude at least 50. Yoga requires a flat bed.","status":"error","step":65,"writes":[[1993,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0808040100000000",1,0]]}
+"probe:raised_yoga": {"at_ms":44832,"call":{"action":"press","entity":"button","expect":"supported","key":"tsi_rfp_yoga"},"detail":"Lower the bed to Flat and end any active routine before starting this one.","error":"ServiceValidationError","intended":"A reported counter used by this layout has magnitude at least 50. Yoga requires a flat bed.","status":"error","step":65,"writes":[[1993,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0808040100000000",1,0]]},
+"stop_after_flat": {"at_ms":46832,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":66,"step_starts":[[0,0],[414,6]],"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0809040108000000",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080a040108000000",1,0],[200,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080b040108000000",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080c040100000000",1,0],[307,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080d040100000000",1,0],[407,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080e040100000000",1,0],[414,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"080f040100000001",1,0],[514,"6e400002-b5a3-f393-e0a9-e50e24dc4179",false,"0810040100000001",1,0]]}
 }}
 }}

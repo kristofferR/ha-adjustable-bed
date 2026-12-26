@@ -221,6 +221,10 @@ def test_app_specific_wire_controls(sid: str, instant: int) -> None:
         (114, _ZERO),
     ]
     assert writes.pop("alarm:clear") == [(0, _CLEAR), (7, _CLEAR), (14, _ZERO)]
+    # Flat runs on by itself, so Stop presses a motor key first.
+    assert writes.pop("stop:running_flat") == [
+        (0, keys[0x08000000]), (7, keys[1]), (107, keys[1]), (114, _ZERO), (121, _ZERO),
+    ]
     for name in ("button:falcon_refresh_alarm", "after_reconnect:alarm", "alarm:read_clear"):
         assert writes.pop(name) == [(0, _QUERY)]
     assert not writes

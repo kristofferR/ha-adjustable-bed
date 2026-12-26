@@ -50,6 +50,12 @@ def _expected(app: str) -> dict[str, list[tuple[int, str]]]:
         ],
         "lease:expire": [*_pulses(BACK, 17), (2100, ZERO)],
         "lease:stop": [*_pulses(BACK, 12), (1475, ZERO), (1482, ZERO)],
+        # Flat runs on by itself, so Stop presses a motor key first.
+        "stop:running_flat": [
+            *((at, "040210000000") for at in (0, 7, 14)), (21, BACK), (141, BACK), (148, ZERO),
+        ] if app == "jeromes" else [
+            (0, "040208000000"), (7, BACK), (127, BACK), (134, ZERO),
+        ],
     }
     motors = {"back": (1, 2), "legs": (4, 8)}
     if app == "remedy":

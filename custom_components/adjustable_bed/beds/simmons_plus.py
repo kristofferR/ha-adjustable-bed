@@ -35,6 +35,7 @@ from .base import BedController, ProfileExecution, require_controller
 from .catalog_buttons import Kind, catalog_button, massage_button, unique_buttons
 from .entity_specs import ControllerButtonSpec, ControllerStateSensorSpec, MotorControlSpec
 from .entity_specs import massage_timer_sensor_spec as timer_sensor
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -142,8 +143,15 @@ async def _tap(word: int, controller: BedController) -> None:
     await require_controller(controller, SimmonsPlusController).tap(word)
 
 
-class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
+class SimmonsPlusController(ProfileExecution[app.Remote], RunningPosition):
     """One of the apps' remotes on one checked FFE5 link."""
+
+    position_frames = frozenset(map(_frame, (
+        app.FLAT, app.ZERO_G, app.MEMORY, app.TV, app.READING, app.ANTI_SNORE,
+    ))) | {codec.SIMMONS_PLUS_SNORE}
+    motor_frames = frozenset(
+        _frame(word) for directions in app.MOTORS.values() for word in directions
+    )
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, remote: app.Remote, *, reports_status: bool
@@ -343,7 +351,19 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
             context.cleanup_stop_sent = True
 
     async def stop_all(self) -> None:
-        await self._release(self._live())
+        link = self._live()
+        if self._position_may_run:
+            # The HK link can still owe spacing after the recall's release.
+            # Start the tap interval when the first write can go out.
+            if (gap := self._next_write_at - asyncio.get_running_loop().time()) > 0:
+                await asyncio.sleep(gap)
+        frame = _frame(app.MOTORS["back"][0])
+        await self._press_then_stop(
+            lambda: self._send(link, frame, asyncio.Event()),
+            lambda: self._release(link),
+            repeat=True,
+            interval_s=self.profile.refresh_ms / 1000,
+        )
 
     async def move(self, motor: str, up: bool) -> None:
         link = self._live()

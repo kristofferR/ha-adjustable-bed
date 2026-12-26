@@ -52,6 +52,7 @@ from ..entity_specs import (
     sleep_flag_binary_sensor_spec,
     sleep_rate_sensor_spec,
 )
+from ..running_position import RunningPosition
 from .clock_reply import queue_clock_reply
 
 if TYPE_CHECKING:
@@ -143,7 +144,7 @@ async def _confirm_diagnosis(_controller: BedController) -> None:
     raise invalid("confirmation_required", action="run the bed self-check")
 
 
-class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
+class ErgoSportiveController(ProfileExecution[app.Profile], RunningPosition):
     """No companion-app session, implicit model selection or cross-app gates."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, profile: app.Profile) -> None:
@@ -669,6 +670,8 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         def dispatched() -> None:
             nonlocal attempted
             attempted = True
+            if not held and (memory or action in ("flat", "zero_g")):
+                self._position_started()
 
         count = 1
         refreshes = self.leased_hold_refreshes(refresh_ms) if held else None
@@ -706,6 +709,8 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                     on_start=dispatched,
                     deadline=end,
                 )
+                if held and not memory:
+                    self._position_ended()
                 if held:
                     next_tick += refresh_ms / 1000
                     await cancellable(
@@ -720,7 +725,9 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             if attempted:
                 await self._release(link, token, secondary=not memory_hold)
 
-    async def _run_steps(self, steps: tuple[tuple[int, bytes], ...]) -> None:
+    async def _run_steps(
+        self, steps: tuple[tuple[int, bytes], ...], *, position_frame: bytes | None = None,
+    ) -> None:
         """Send frames at their times after the press, like the app's posted handlers.
 
         Once a frame that moves or starts something is attempted, an interrupted
@@ -742,9 +749,11 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 if frame not in releases:
                     later = [step for _, step in ordered[index + 1:] if step in releases]
 
-                    def admitted(later: list[bytes] = later) -> None:
+                    def admitted(later: list[bytes] = later, sent: bytes = frame) -> None:
                         # Owed only once the activating frame actually goes out.
                         owed.extend(release for release in later if release not in owed)
+                        if sent == position_frame:
+                            self._position_started()
 
                     on_start = admitted
                 await self._send(link, frame, cancel, subscription=token, on_start=on_start)
@@ -811,7 +820,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             steps = [(at, frames[frame]) for at, frame in app.ONE_KEY_STEPS]
             if hardware_221:
                 steps.insert(0, (0, codec.ergosportive_yoga(*app.ONE_KEY_221)))
-        await self._run_steps(tuple(steps))
+        await self._run_steps(tuple(steps), position_frame=frames.get("key"))
 
     def _massaging(self, zone: str) -> bool:
         """Whether the app would only send the timer: a recent report with this zone running."""
@@ -856,12 +865,19 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         await self._run_steps(tuple(steps))
 
     async def stop_all(self) -> None:
-        if (context := current_command_context()) is not None:
+        if not self._position_may_run and (context := current_command_context()) is not None:
             for previous in context.preempted_contexts:
                 if previous.cleanup_stop_sent:
                     previous.cleanup_stop_sent = False
                     return
-        await self._release(self._live(), self._subscription)
+        link, token = self._live(), self._subscription
+        frame = codec.instruction(app.WORDS["head_up"])
+        await self._press_then_stop(
+            lambda: self._send(link, frame, asyncio.Event(), subscription=token),
+            lambda: self._release(link, token),
+            repeat=True,
+            interval_s=app.REFRESH_MS / 1000,
+        )
 
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
     move_tilt_stop = stop_all

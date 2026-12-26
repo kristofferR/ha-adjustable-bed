@@ -256,6 +256,11 @@ On a Richmat transport a pressed **Stop** first taps Head up while a preset or m
 may still run, see
 [How Stop ends a position](richmat.md#how-stop-ends-a-position).
 
+On Malouf NEW_OKIN and LEGACY_OKIN, either **Stop all** or a cover's **Stop**
+interrupts a recent preset or memory recall. It sends Head up twice, 150 ms
+apart, then the route's ordinary zero. Releasing a directional control sends
+only zero. The memory save stream does not start this Stop window.
+
 ### Vectors
 
 `tests/malouf_vectors.py` freezes each profile's single frames: the app profiles

@@ -1,15 +1,14 @@
 """Rondure / 1500 Tilt Base Remote (com.sfd.rondure_hump), FFE9 route only.
 
-No frozen app report is available for this route. The Rondure section of
-docs/beds/keeson.md and the pre-v5 literals in tests/keeson_vectors.py
-describe E5/E6 and a zero-key release. The separate KSBT P2 timing paragraph
-does not describe these frames. The guide gives no timer packet layout, so
+The Rondure section of docs/beds/keeson.md and the pre-v5 literals in
+tests/keeson_vectors.py describe E5/E6. App 1.2.0 repeats the direction key
+every 100 ms, sends Flat once, and releases directions with a zero key. The guide gives no timer packet layout, so
 the receiver stays silent. Properties, link loss and probe times are synthetic.
 """
 
 from __future__ import annotations
 
-from scripts.wire_calls import cover, method
+from scripts.wire_calls import cover, method, steps
 
 from . import FiniteProbe, Notify, Recipe, Route
 from ._keeson_frames import FFE_WRITE, key_word
@@ -91,6 +90,9 @@ def build(route: Route) -> Recipe | None:
         extra["fault:link_loss"] = cover("back", "close")
         extra["after_reconnect:back_close"] = cover("back", "close")
         extra["after_reconnect:light"] = method("lights_toggle")
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    extra["stop_after_anti_snore"] = steps(method("preset_anti_snore"), method("stop_all"))
+    extra["cover_stop_after_flat"] = steps(method("preset_flat"), cover("back", "stop"))
     return Recipe(
         Rondure(side),
         finite=FiniteProbe(cover("back", "open"), expire_ms=550, stop_ms=250),

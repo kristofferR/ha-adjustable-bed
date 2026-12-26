@@ -31,6 +31,7 @@ from ..cancellation import cancellable
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
 from ..proxy_write import esphome_peer, write_proxy_response
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -494,3 +495,49 @@ class QualifiedKeesonController(BedController):
         if not self.supports_clock_sync:
             raise self.not_supported("clock synchronization")
         await self._write_clock(self._connection())
+
+
+class QualifiedPresetStopController(QualifiedKeesonController, RunningPosition):
+    """Interrupt one-shot presets on receivers with a direction-key release."""
+
+    _stop_on_idle: ClassVar[bool] = False
+    tap_hold_s = qualified.REFRESH_MS / 1000
+
+    def _supersedes_position(self, frame: bytes) -> bool:
+        return any(
+            frame == self._control_frame(word)
+            for key, word in self.moves.items()
+            if key.endswith(("_up", "_down"))
+        )
+
+    def _recalls_word(self, word: int) -> bool:
+        return any(word == preset for preset, _ in self.presets.values())
+
+    async def _send_word(self, word: int) -> None:
+        if not self._recalls_word(word):
+            await super()._send_word(word)
+            return
+        try:
+            await self._write(
+                self._connection(),
+                self._control_frame(word),
+                self._coordinator.cancel_command,
+                on_submit=self._position_started,
+            )
+        except _HoldEnded:
+            return
+
+    async def stop_all(self) -> None:
+        if not self._position_may_run:
+            if self._stop_on_idle:
+                await self._stop_link()
+            return
+        link = self._connection()
+        frame = self._control_frame(self.moves["back_up"])
+        await self._press_then_stop(
+            lambda: self._write(link, frame, asyncio.Event(), cleanup=True),
+            lambda: self._release_movement(link, track=True),
+            repeat=True,
+        )
+
+    move_back_stop = move_head_stop = move_legs_stop = move_feet_stop = stop_all

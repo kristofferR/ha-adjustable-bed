@@ -24,6 +24,7 @@ from ..entity_specs import (
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
 )
+from ..running_position import RunningPosition
 from .clock_reply import ReplyAfterStop, queue_clock_reply
 from .qualified import QualifiedKeesonController, _HoldEnded, _Link
 
@@ -38,12 +39,14 @@ ALARM_TIME: Final = StateKey[str | None]("okin_coway_alarm_time")
 CLEAR_DAYS: Final = "okin_coway_clear_alarm_days"
 
 
-class OkinCowayController(QualifiedKeesonController):
+class OkinCowayController(QualifiedKeesonController, RunningPosition):
     """Keep the remote, alarm updates and feedback on the confirmed address."""
 
     receiver = OKIN_COWAY_RECEIVER
     moves = app.MOVES
     presets = app.PRESETS
+    tap_hold_s = app.REFRESH_MS / 1000
+    motor_frames = frozenset(map(app.remote, app.MOVES.values()))
     _release_attempts = len(app.PROFILE.release.steps)
     _sync_clock_on_connect = False
     _subscription: object | None = None
@@ -81,9 +84,31 @@ class OkinCowayController(QualifiedKeesonController):
         await self.hold_control("head_down", app.REFRESH_MS)
 
     async def stop_all(self) -> None:
-        await self._stop_link(require_completed_release=True)
+        if not self._position_may_run:
+            await self._stop_link(require_completed_release=True)
+            return
+        link = self._connection()
+        await self._press_then_stop(
+            lambda: self._write(
+                link, app.remote(app.MOVES["back_up"]), asyncio.Event(), cleanup=True,
+            ),
+            lambda: self._release_movement(link, track=True),
+            repeat=True,
+        )
 
     move_back_stop = move_head_stop = move_legs_stop = move_feet_stop = stop_all
+
+    async def _send_word(self, word: int) -> None:
+        # This path is for recalls. A save of the same slot uses the held writer.
+        try:
+            await self._write(
+                self._connection(),
+                self._control_frame(word),
+                self._coordinator.cancel_command,
+                on_submit=self._position_started,
+            )
+        except _HoldEnded:
+            return
 
     @property
     def supports_memory_presets(self) -> bool:

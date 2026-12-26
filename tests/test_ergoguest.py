@@ -264,6 +264,32 @@ async def test_action_schedule(bed, action, ticks, frames):
     assert controller is coordinator.controller
 
 
+async def test_stop_during_a_flat_recall_interrupts_after_its_release(bed):
+    coordinator, client = bed
+    started = asyncio.Event()
+
+    async def writing(_, frame, **__):
+        if frame == app.frame("flat"):
+            started.set()
+
+    client.write_gatt_char.side_effect = writing
+    with virtual_clock():
+        recall = asyncio.create_task(
+            coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_flat())
+        )
+        await started.wait()
+        stop = coordinator.admit_stop_command()
+        await asyncio.gather(recall, stop)
+
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+        app.frame("flat"),
+        *([app.frame("release")] * 3),
+        app.frame("head_up"),
+        app.frame("head_up"),
+        app.frame("release"),
+    ]
+
+
 async def test_subscription_failure_blocks_touch(bed):
     coordinator, client = bed
     controller = coordinator.controller

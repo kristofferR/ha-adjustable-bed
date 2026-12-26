@@ -130,8 +130,10 @@ Holding a direction sends a frame immediately and repeats every 100 ms.
 Release or Stop ends those submissions. A write already submitted can still
 complete. Preset buttons
 use three writes followed by three status queries, while the memory picker
-sends one recall. The app's routine interrupt is a separate command. Physical
-release behavior and preset interruption still need hardware verification.
+sends one recall. After a recent preset, **Stop all** sends Head up twice at
+the app's 100 ms interval on the configured channel and ends the refresh.
+The app uses a separate interrupt for Yoga and Sleep aid. Physical release
+behavior and preset interruption still need hardware verification.
 
 ### Vectors
 

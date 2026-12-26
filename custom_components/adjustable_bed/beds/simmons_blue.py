@@ -34,6 +34,7 @@ from .cancellation import cancellable, settled
 from .catalog_buttons import Kind, catalog_button
 from .entity_specs import ControllerButtonSpec, ControllerHoldSpec, ControllerStateSensorSpec
 from .okin_nframe import OkinNFrameController
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -87,14 +88,21 @@ _ALARMS: Final = {
 }
 
 
-class SimmonsBlueController(ProfileExecution[OkinNFrameProfile], OkinNFrameController):
+class SimmonsBlueController(
+    ProfileExecution[OkinNFrameProfile], OkinNFrameController, RunningPosition,
+):
     """The four layouts share one write stream and alarm notification format."""
 
     profile = app.PROFILE
+    tap_hold_s = app.REFRESH_MS / 1000
 
     def __init__(self, coordinator: AdjustableBedCoordinator, layout: app.Layout) -> None:
         super().__init__(coordinator)
         self._layout = layout
+        self.position_frames = frozenset() if "flat" in layout.held else frozenset({app.control("flat")})
+        self.motor_frames = frozenset(
+            app.control(key) for key in layout.held if key.endswith(("_up", "_down"))
+        )
         self._link: _Link | None = None
         self._notifying = False
         self._reports: dict[int, app.AlarmRecord] = {}
@@ -259,7 +267,9 @@ class SimmonsBlueController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
         async def transmit() -> None:
             with bluetooth_errors_translated():
                 async with asyncio.timeout(_WRITE_TIMEOUT_S):
+                    self._frame_submitted(frame)
                     await link.client.write_gatt_char(link.write, frame, response=True)
+            self._frame_written(frame)
             if track:
                 note_frame_written(cancel)
             else:
@@ -353,9 +363,15 @@ class SimmonsBlueController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
         duration = min(60000, self._coordinator.motor_pulse_count * app.REFRESH_MS)
         await self.hold_control(control, duration)
 
-    stop_all = move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = (
-        OkinNFrameController._send_stop
-    )
+    async def stop_all(self) -> None:
+        link = self._live()
+        await self._press_then_stop(
+            lambda: self._write(link, app.control("first_up"), asyncio.Event()),
+            lambda: self._write(link, app.control("stop"), asyncio.Event()),
+            repeat=True,
+        )
+
+    move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
 
     async def move_head_up(self) -> None:
         raise self.not_supported("head")

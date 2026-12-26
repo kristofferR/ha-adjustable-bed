@@ -8,7 +8,7 @@ No acceptance ACK, measured position or populated alarm catalog is assumed.
 
 from __future__ import annotations
 
-from scripts.wire_calls import method
+from scripts.wire_calls import method, steps
 
 from . import Notify, Recipe, Route
 
@@ -205,6 +205,7 @@ def build(route: Route) -> Recipe | None:
         extra["fault:link_loss"] = method("hold_control", "head_up", 1000)
         extra["after_reconnect:head"] = method("hold_control", "head_down", 100)
         extra["after_reconnect:feet"] = method("hold_control", "feet_up", 100)
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     extra["snore:default"] = method("snore_intervention")
     # Zero minutes makes the P4 follow-up due immediately. The two positive
     # parameters narrow to the report's 80 ff without a negative service input.

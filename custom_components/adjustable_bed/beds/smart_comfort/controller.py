@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -14,7 +15,7 @@ from ...card import CARD_LIGHTING, CARD_PRESETS
 from ...codec import smart_comfort as codec
 from ...profiles.smart_comfort import HELD, SYNARGY, SYNERGY, SmartComfortProfile
 from ...state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
-from ..base import BedController, ProfileExecution, require_controller
+from ..base import ProfileExecution, require_controller
 from ..builder import BuildContext
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -27,6 +28,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..lifecycle import ControllerSession
+from ..running_position import RunningPosition, only_releases
 from .state_keys import (
     CUP_ON,
     MODEL,
@@ -47,9 +49,10 @@ class SmartComfortSession:
     """Keep HA's chosen transport target across controller recreation."""
 
     seat: int = 0
+    recalled_at: dict[int, float] = field(default_factory=dict)
 
 
-class SmartComfortController(ProfileExecution[SmartComfortProfile], BedController):
+class SmartComfortController(ProfileExecution[SmartComfortProfile], RunningPosition):
     """One BLE peripheral with a model-selected logical seat selector."""
 
     def __init__(
@@ -329,9 +332,43 @@ class SmartComfortController(ProfileExecution[SmartComfortProfile], BedControlle
     async def move_lumbar_down(self) -> None:
         await self._move("lumbar_down")
 
+    position_frames = frozenset(
+        codec.command(action, address)
+        for address in range(3)
+        for action in ("recall_1", "recall_2")
+    )
+    motor_frames = frozenset(
+        codec.command(action, address) for address in range(3) for action in HELD
+    )
+
+    def _frame_side(self, frame: bytes) -> int:
+        return frame[5].bit_length() - 1
+
+    def _frame_submitted(self, frame: bytes) -> None:
+        if self._starts_position(frame):
+            self.session.recalled_at[self._frame_side(frame)] = asyncio.get_running_loop().time()
+
+    def _frame_written(self, frame: bytes) -> None:
+        if not self._position_untouched and self._supersedes_position(frame):
+            self.session.recalled_at.pop(self._frame_side(frame), None)
+
+    @property
+    def _position_may_run(self) -> bool:
+        started = self.session.recalled_at.get(self.session.seat)
+        return (
+            started is not None
+            and asyncio.get_running_loop().time() - started < self.position_window_s
+            and not only_releases()
+        )
+
     async def stop_all(self) -> None:
-        await self.write_command(
-            codec.command("stop", self._address()), cancel_event=asyncio.Event()
+        address = self._address()
+        cancel = asyncio.Event()
+        await self._press_then_stop(
+            partial(self.write_command, codec.command("head_up", address), cancel_event=cancel),
+            partial(self.write_command, codec.command("stop", address), cancel_event=cancel),
+            repeat=True,
+            interval_s=self.profile.refresh_ms / 1000,
         )
 
     move_head_stop = stop_all

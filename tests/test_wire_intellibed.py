@@ -134,9 +134,7 @@ def test_only_exact_rejections_are_explained() -> None:
     assert old.intended("lights_on", error, detail, declared=False)
     assert hhc.intended("lights_on", error, detail, declared=False) is None
     assert old.intended("lights_on", error, detail, declared=True) is None
-    assert old.intended("stop:back_close", error, detail, declared=True)
-    assert old.intended("stop:back_close", error, detail + "!", declared=True) is None
-    assert old.intended("stop:back_close", "ValueError", detail, declared=True) is None
+    assert old.intended("stop:back_close", error, detail, declared=True) is None
     assert old.intended("stop:unknown", error, detail, declared=True) is None
     assert old.intended("stop_all", error, detail, declared=True) is None
     assert (
@@ -189,20 +187,20 @@ def test_reached_commands_refresh_and_reconnect(
     }.items():
         assert writes[f"button:intellibed_{variant}_{key}"] == [(0, vectors[code])]
 
-    unavailable = {"stop_all"}
+    unavailable: set[str] = set()
     if sid == OLD:
         unavailable.update(("lights_on", "lights_off"))
         assert not writes["lights_on"] and not writes["lights_off"]
         assert writes["button:intellibed_old_light_toggle"] == [(100, vectors["q()"])]
         assert writes["light:after_reconnect"] == [(100, vectors["q()"])]
     assert not writes["stop_all"]
+    assert writes["stop_after_flat"] == [(0, vectors["f"]), (7, vectors["j"]), (107, vectors["j"])]
     for axis, alias, up, down in (("back", "head", "j", "i"), ("legs", "feet", "h", "g")):
         for direction, action, code in (("up", "open", up), ("down", "close", down)):
             expected = [(i * 100, vectors[code]) for i in range(10)]
             assert writes[f"{axis}_{direction}"] == writes[f"{alias}_{direction}"] == expected
             assert writes[f"cover:{axis}_{action}"] == expected
             probe = f"stop:{axis}_{action}"
-            unavailable.add(probe)
             assert rows[probe]["call"]["stop_after_ms"] == 300
             assert writes[probe] == expected[:4]
         for stop in (f"{axis}_stop", f"{alias}_stop", f"cover:{axis}_stop"):
@@ -217,10 +215,7 @@ def test_reached_commands_refresh_and_reconnect(
         call = row["call"]
         assert (call["duration_ms"], call["renew_after_ms"]) == (1200, 800)
         assert call["move"]["action"] == "timed_move"
-        if end == "stop":
-            assert call["stop"] == {"entity": "cover", "key": "back", "action": "stop"}
-        else:
-            assert "stop" not in call
+        assert "stop" not in call
         assert (row["ended_ms"], row["before_release"]) == (deadline, count)
         assert writes[key] == [(i * 100, vectors["i"]) for i in range(count)]
 
