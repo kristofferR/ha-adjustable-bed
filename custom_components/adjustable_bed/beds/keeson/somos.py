@@ -90,6 +90,13 @@ class SomosController(KeesonController):
         self.product = product
         self.profile = self.product.profile
         self._variant = variant
+        self.position_frames = frozenset(
+            self._build_command(word)
+            for word in (*self.profile.presets.values(), *self.profile.memory.values())
+        )
+        self.motor_frames = frozenset(
+            self._build_command(word) for _, up, down in product.axes for word in (up, down)
+        )
         transport = codec.TRANSPORTS[self.profile.transport]
         self._char_uuid, self._notify_char_uuid = transport.write_uuid, transport.notify_uuid
         self._link: _Link | None = None
@@ -421,7 +428,17 @@ class SomosController(KeesonController):
 
     async def stop_all(self) -> None:
         self._motor_state.clear()
-        self._next_query = asyncio.get_running_loop().time() + app.QUERY_INITIAL_S
+        try:
+            if self._position_may_run:
+                frame = self._build_command(self.product.axes[0][1])
+                await self._press_then_stop(
+                    lambda: self.write_command(frame, cancel_event=asyncio.Event()),
+                    None,
+                    repeat=True,
+                    interval_s=app.REFRESH_MS / 1000,
+                )
+        finally:
+            self._next_query = asyncio.get_running_loop().time() + app.QUERY_INITIAL_S
 
 
 async def build_controller(ctx: BuildContext) -> SomosController:

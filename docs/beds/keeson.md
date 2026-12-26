@@ -6868,6 +6868,10 @@ anything and supports the normal paired `side` field. `hold_control` accepts
 `head_up/down`, `feet_up/down`, B's `lumbar_tilt_up/down`, or D/E's
 `axis_1_up/down`, `axis_2_up/down`, `axis_3_up/down`, as applicable.
 
+A pressed Stop during a recent recall sends the first Back up key twice
+at 300 ms, then ends the refresh. Split-head models use the same position
+key for the whole receiver.
+
 ### Analysis provenance
 
 Based on Somos 1.0.0 (`cn.com.somos`).
