@@ -173,7 +173,7 @@ Beds controlled with FurniMove handset IDs normally use the
 | Under-bed lights | ✅ Toggle, handsets with a light key | ✅ Toggle | ❌ | ✅ Clarity/Remedy toggle; ❌ Jerome's | ✅ Toggle; Prodigy CE adds a light that shows its state |
 | Sync, child lock | ✅ Handsets with those keys | ❌ | ❌ | ❌ | ❌ |
 | Sleep and alarm timers | ❌ | ❌ | ❌ | ❌ | ✅ The bed's own timers |
-| Control mode | ❌ | ❌ | ❌ | ❌ | ⚠️ Prodigy apps; Prodigy CE has no press-and-hold mode |
+| Control mode | ❌ | ❌ | ❌ | ❌ | ⚠️ Prodigy apps; no press-and-hold button on Prodigy CE |
 | Device Information | ❌ | ❌ | ❌ | ✅ Five diagnostic sensors | ✅ Diagnostics |
 | BLE pairing | ✅ Required | ❌ | ✅ Asked for | ❌ | ✅ Required |
 
@@ -1844,7 +1844,8 @@ See the [Leggett Okin table](#leggett-okin-keys). Held keys combine into one fra
   minimum hardware debounce is not known.
 
 **Hold control:** `adjustable_bed.hold_control` exposes bounded holds for flat,
-Snore, lighting and massage; U Series also permits memory 1, memory 2 and SET.
+Snore, the memories (`memory_1` and so on), lighting and massage; U Series also
+permits SET.
 The released `hold_control` name still works with the same list. The
 movement services cover motor holds.
 
@@ -2058,8 +2059,9 @@ removed; `light.toggle` stays available, as does the physical remote.
   states, and must never combine SET with FLAT. The store path sends each key
   separately.
 - The CU170 can be set for latched or hold-required presets. Recalls use the
-  app's burst; `adjustable_bed.hold_control` gives an explicit held duration for
-  hold-required boxes. Flat keeps its bounded hold.
+  app's burst, which moves a latched box all the way. On a hold-required box, use
+  `adjustable_bed.hold_control` with `memory_1` to `memory_4` or `snore` and a
+  duration of up to 60 seconds. Flat keeps its bounded hold.
 - Worth a capture if you have the equipment: which revision real units use,
   whether recall truly ends without a terminator, whether changing control mode
   resets editable favorites on all firmware, and whether the tap interval
