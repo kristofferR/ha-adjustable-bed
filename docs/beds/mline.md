@@ -40,7 +40,7 @@ name contains SLEEP, SMARTBED or OKIN may also belong to other apps.
 | Presets / memory | Flat, Zero gravity, Reading, TV, Anti-snore, memories 1 and 2 |
 | Light | Under-bed light toggle |
 | Massage | Toggle, cycle wave, timer and separate head and foot strength. The bed reports massage settings. |
-| Clock / alarm | Clock sync, alarm read and disable |
+| Clock / alarm | Clock sync, recurring or one-shot alarm, disable and query |
 | Privacy / anti-snore | Sleep receiver |
 | Local history | Read and acknowledge a bed transfer through an action |
 
@@ -415,8 +415,13 @@ The bed reports massage intensity, wave and timer setting through legacy and
 extended status replies. The timer setting has no established physical unit
 across receivers. Sleep replies also report privacy and automatic anti-snore.
 The privacy field is selected by exact protocol and firmware strings. The alarm
-query can show whether the alarm is enabled and its time. Alarm setup through
-Home Assistant is unavailable.
+query can show whether the alarm is enabled and its time.
+
+Use [`set_alarm`](../SERVICES.md#set_alarm) for the bed's one alarm, on chosen
+weekdays or once. It can wake with Zero gravity, TV, Reading, Anti-snore, memory
+1 or 2, or massage. The Smart Sainuo receiver only knows Zero gravity and the two
+memories. The frames are those of [M Line](#wire-codec), except that the OKIN
+receiver has its own numbers: 13, 15, 14, 16, 17, 19 and 9 in that order.
 
 #### Services
 

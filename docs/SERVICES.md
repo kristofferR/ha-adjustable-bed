@@ -729,6 +729,7 @@ data:
 | Dreamlab Control | From the selected layout; required to turn the alarm on | One occurrence with optional supported massage zones. The receiver reports availability on the current connection, or the layout has a direct alarm button |
 | Luuna Rise and Power Cool | From the selected layout's alarm controls; required to turn the alarm on | `massage` with the layout's zones (then `none` is allowed). Once, at the next occurrence. Needs the bed to report its alarm on the current connection |
 | M Line | `zero_g`, `flat`, `memory_1`, `memory_2`, `massage`, `anti_snore` | `weekdays` |
+| [Sinca Comfort Bed](beds/mline.md#sinca-comfort-bed) | `zero_g`, `memory_1`, `memory_2`, and except on Smart Sainuo `tv`, `reading`, `anti_snore`, `massage` | `weekdays` |
 | meise.motion | Layout and receiver determine the available wake positions | `weekdays` |
 | [Maxprime](beds/richmat.md#maxprime) | From the selected layout's alarm controls | One countdown alarm, with the layout's massage combinations. Layouts that open the alarm through Settings require a reply on the current connection |
 | Malouf / Lucid app | `zero_g`, `lounge`, `tv`, `anti_snore`, memories | `weekdays` |

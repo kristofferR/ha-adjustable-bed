@@ -2,9 +2,10 @@
 
 Corrected A44 ANALYSIS, FINAL-SCOPE and TX/RX vectors. Its GATT roles, clocks
 and control envelopes match M Line's. Presses latch without periodic writes.
-The massage cycles, stored alarm, metadata, history, response timing and link
-loss are synthetic. The app's alarm setter cannot serialize a frame. No motor
-position reports are known.
+The massage cycles, metadata, history, response timing and link loss are
+synthetic. The report calls the alarm setter broken, but setAlarm (0x61a058)
+stores the looked-up number before it builds the frame. No motor position
+reports are known.
 """
 
 from dataclasses import dataclass
@@ -33,7 +34,8 @@ class _Sinca(Receiver):
     foot: int = 2
     wave: int = 2
     timer: int = 2
-    alarm: bool = True
+    # Days, mode, hour, minute as the raw frame orders them. None is a cleared alarm.
+    alarm: bytes | None = b""
 
     def _status(self, notify: Notify) -> None:
         if self.okin:
@@ -58,15 +60,41 @@ class _Sinca(Receiver):
         notify(self.link.rx, bytes(data))
 
     def _alarm_reply(self) -> bytes:
-        hour, minute, week = 7, 37, 0x85
+        if self.alarm == b"":  # Stored before Home Assistant connected.
+            mode = 17 if self.okin else 2 if self.variant == "smartsainuo" else 5
+            self.alarm = bytes((0x85, mode, 7, 37))
         if self.okin:
-            return b"\xed\x80\x03" + (bytes((hour, minute, week, 17)) if self.alarm else bytes(4))
-        mode = 2 if self.variant == "smartsainuo" else 5
-        return (
-            bytes((0xA5, 0x0C, 0x0E, 0, week, mode, hour, minute, 0, 1))
-            if self.alarm
-            else b"\xa5\x0c\x00"
-        )
+            fields = self.alarm or bytes(4)
+            return b"\xed\x80\x03" + fields[2:] + fields[:2]
+        if self.alarm is None:
+            return b"\xa5\x0c\x00"
+        return b"\xa5\x0c\x0e\0" + self.alarm + b"\0\x01"
+
+    def _set_alarm(self, data: bytes) -> None:
+        if self.okin:
+            if len(data) != 16 or sum(data) % 256 != 255 or data[7:15] != bytes(8):
+                raise ValueError("Invalid Sinca alarm table")
+            fields = data[5:7] + data[3:5]
+        elif len(data) == 9 and data[6:] == b"\0\x01\x01":
+            fields = data[2:6]
+        else:
+            raise ValueError("Invalid Sinca alarm frame")
+        days, mode, hour, minute = fields
+        if self.variant == "smartsainuo":
+            minute = int(f"{minute:02x}")
+        modes = {
+            "okin": (13, 17, 19, 9, 16, 14, 15),
+            "smartsainuo": (1, 2, 3),
+        }.get(self.variant, (1, 5, 6, 8, 4, 2, 3))
+        if (
+            mode not in modes
+            or not days & 0x7F
+            or (not days & 0x80 and days.bit_count() != 1)
+            or hour > 23
+            or minute > 59
+        ):
+            raise ValueError("Invalid Sinca alarm days, wake type or time")
+        self.alarm = fields
 
     def _control(self, data: bytes, now_ms: int, notify: Notify) -> None:
         word = control_word(data, okin=self.okin)
@@ -102,7 +130,9 @@ class _Sinca(Receiver):
         elif data == (b"\xe1\x80\x03\x9b" if self.okin else b"\x00\xc0"):
             notify(self.link.rx, self._alarm_reply())
         elif data == (_OKIN_ALARM_OFF if self.okin else _ALARM_OFF):
-            self.alarm = False
+            self.alarm = None
+        elif data.startswith(b"\xed\x80\x03" if self.okin else b"\x07\x05"):
+            self._set_alarm(data)
         elif data in (HISTORY_NEW, HISTORY_ALL, HISTORY_ACK):
             self.history(data, now_ms, notify, idle_ms=2000, repeat_ms=100)
         elif self.variant == "sleep" and data in (b"\x01\xb2\x00", b"\x01\xb2\x01"):
@@ -155,7 +185,22 @@ def build(route: Route) -> Recipe | None:
     product = str(route.entry_data.get("product_type", "two"))
     if link is None or product not in ("two", "triple", "four", "unknown"):
         return None
+    alarm = {
+        "enabled": True,
+        "hour": 7,
+        "minute": 42,
+        "weekdays": [0, 1],
+        "wake_action": "memory_1",
+        "reference_time": "local_start",
+        "record_identity": None,
+    }
     extra = {
+        "alarm:weekdays": method("configure_alarm", {"alarm": alarm}),
+        "alarm:one_shot": method(
+            "configure_alarm",
+            {"alarm": {**alarm, "hour": 2, "minute": 15, "weekdays": [], "wake_action": "zero_g"}},
+        ),
+        "alarm:disable": method("configure_alarm", {"alarm": {**alarm, "enabled": False}}),
         "stop:running_flat": steps(method("preset_flat"), method("stop_all")),
         "settings:anti_snore": method("set_anti_snore", True, 2, 6, demo=False),
         "settings:demo_anti_snore": method("set_anti_snore", True, 2, 1, demo=True),
