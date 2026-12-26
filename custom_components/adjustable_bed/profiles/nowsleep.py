@@ -52,6 +52,7 @@ class Route:
     greeting: bytes | None = None
     # Whether the app reads the bed's answer to a save.
     confirms_save: bool = False
+    interrupt: bytes | None = None
     stop_keys: StopKeys | None = None
 
     def slots(self, action: str) -> tuple[int, ...]:
@@ -125,6 +126,7 @@ def _cb37_route(presets: Mapping[str, int], *, confirms_save: bool) -> Route:
         prefers_response=False,
         greeting=okin_cb37.QUERY_CONFIG,
         confirms_save=confirms_save,
+        interrupt=okin_cb37.STOP,
     )
 
 

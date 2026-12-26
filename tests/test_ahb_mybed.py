@@ -30,6 +30,7 @@ from scripts.wire_snapshot import FakeServices
 from tests.ahb_mybed_vectors import (
     BASE,
     BASE_STATUS,
+    BASE_STOP,
     BASE_UNSENT,
     PUMP_FIRMNESS,
     PUMP_STOP,
@@ -154,7 +155,7 @@ def test_two_bases_combine_and_a_pump_stays_alone():
 
 
 def test_every_frozen_frame_and_status():
-    for word, literal in (*BASE.values(), *BASE_UNSENT.values()):
+    for word, literal in (*BASE.values(), BASE_STOP, *BASE_UNSENT.values()):
         assert keeson_profiles.encode(app.BASE, word) == keeson.frame(word) == bytes.fromhex(literal)
     for side in SIDES:
         assert wire.stop(side) == PUMP_STOP[side]
@@ -204,6 +205,7 @@ async def connected(bed_type):
     owner.bed_type = bed_type
     owner.entry.data.update(bed_type=bed_type)
     owner.position_data = {}
+    owner.position_started_at = None
     owner.record_command_trace = Mock()
     owner.resume_disconnect_timer = Mock()
     owner.motor_pulse_count, owner.motor_pulse_delay_ms = 5, 200
@@ -289,11 +291,10 @@ async def test_a_movement_ends_without_a_release_frame(move, name):
         assert clock.time() - start == pytest.approx(0.8)
         assert bed.sent() == [frame] * 5
         await bed.ctrl.stop_all()
-        assert bed.sent() == [frame] * 5
+        assert bed.sent() == [frame] * 5 + [bytes.fromhex(BASE_STOP[1])]
     call = bed.client.write_gatt_char.await_args
     assert call.args[0] == FFE9 and call.kwargs == {"response": True}
-    # A Stop button could not end a preset, so there is none.
-    assert not bed.ctrl.supports_stop_all
+    assert bed.ctrl.supports_stop_all
 
 
 @pytest.mark.parametrize("end", ["stop", "new_link"])
@@ -418,7 +419,7 @@ async def test_stop_reaches_both_sides():
 def test_full_user_wire_sends_only_the_app_frames(instant):
     data = wire_store.load(family="ahb_mybed")
     expected = {
-        "ahb_mybed": (FFE9, {bytes.fromhex(frame) for _, frame in BASE.values()}),
+        "ahb_mybed": (FFE9, {bytes.fromhex(frame) for _, frame in (*BASE.values(), BASE_STOP)}),
         "ahb_mybed_pump": (
             wire.PUMP_CHAR,
             {*PUMP_STOP.values(), *(f + b"\n" for side in SIDES for f in PUMP_FIRMNESS[side])},
@@ -436,6 +437,7 @@ def test_full_user_wire_sends_only_the_app_frames(instant):
         assert not any(op.command == "connect" for op in writes)
         if name == "ahb_mybed":
             assert {op.payload for op in writes} == frames
-            held = [op for op in writes if op.command == "lease:stop"]
+            *held, stop = [op for op in writes if op.command == "lease:stop"]
+            assert stop.payload == bytes.fromhex(BASE_STOP[1])
             assert len(held) == 7 and {op.payload for op in held} == {held[0].payload}
             assert [op.at_ms - held[0].at_ms for op in held] == list(range(0, 1400, 200))

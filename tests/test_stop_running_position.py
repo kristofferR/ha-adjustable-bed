@@ -68,16 +68,34 @@ class Bed:
         ]
 
 
+class Once(set[bytes]):
+    """Frames that fail the first time only."""
+
+    def __contains__(self, frame: object) -> bool:
+        failed = super().__contains__(frame)
+        self -= {frame}
+        return failed
+
+
 @contextlib.asynccontextmanager
 async def bed(
     recorded: str | tuple[Any, dict[str, Any]],
     *,
     maker: bytes = b"",
     model: bool = False,
+    without_response: bool = False,
     **entry_data: Any,
 ) -> AsyncGenerator[Bed]:
     """``model`` uses the recording's fake bed, for a session that needs its answers."""
     scenario, layout = wire_inputs.case(recorded) if isinstance(recorded, str) else recorded
+    if without_response:
+        layout = {
+            **layout,
+            "properties": {
+                char: ["write-without-response"] if "write" in props else props
+                for char, props in layout["properties"].items()
+            },
+        }
     scenario = replace(scenario, entry_data={**scenario.entry_data, **entry_data})
     with freeze_time(wire_snapshot.FROZEN_NOW, real_asyncio=True) as frozen:
         clock = wire_snapshot.FakeClock(frozen)
@@ -129,6 +147,68 @@ async def head_up(controller: Any) -> None:
         return
     specs = controller.motor_control_specs
     await (specs[0].open_fn(controller) if specs else controller.move_back_up())
+
+
+CB37_RELEASE = bytes.fromhex("aa000001010400000000")
+CB37_STOP = bytes.fromhex("aa0000010200")
+CB37_QUERY_RELEASE = bytes.fromhex("2a000001010400000000")
+
+
+@pytest.mark.parametrize(("scenario", "ordinary"), [
+    ("doublesleep:p2", [CB37_RELEASE]),
+    ("dauphin:p2", [CB37_RELEASE] * 2),
+    ("dauphin:p2_duo", [CB37_RELEASE] * 2),
+    ("banville:p2_4", [CB37_RELEASE] * 2),
+    ("banville:p2_5", [CB37_RELEASE] * 2),
+    ("banville:p2_unknown", [CB37_RELEASE] * 2),
+    ("nowsleep:okin", [CB37_QUERY_RELEASE]),
+    ("whale_sleep:smartbed_18", [CB37_QUERY_RELEASE]),
+])
+async def test_cb37_interrupts_on_explicit_stop_only(scenario: str, ordinary: list[bytes]) -> None:
+    async with bed(scenario, model=True) as made:
+        assert await made.sent(stop) == [*ordinary, CB37_STOP]
+        # A state query or a save in between holds no key down.
+        made.controller._frame_submitted(bytes.fromhex("2a0000078100"))
+        made.controller._frame_submitted(bytes.fromhex("aa000001050125"))
+        release = CONTROLLER_GESTURE_RELEASE.set(True)
+        try:
+            assert await made.sent(stop) == []
+        finally:
+            CONTROLLER_GESTURE_RELEASE.reset(release)
+
+        recalled = await made.sent(flat)
+        assert CB37_STOP not in recalled
+        assert made.controller.reconnect_for_explicit_stop
+        spec = made.controller.motor_control_specs[0]
+        assert await made.sent(spec.stop_fn) == [*ordinary, CB37_STOP]
+        assert (await made.sent(head_up))[-len(ordinary):] == ordinary
+        # Even a failed neutral write leaves the interrupt attempt in place.
+        made.refused = {ordinary[0]}
+        with pytest.raises(BleakError):
+            await made.sent(stop)
+        assert made.recorder.events[-1][3] == CB37_STOP
+
+
+async def test_the_sleepease_stop_button_stops_like_every_stop() -> None:
+    async with bed("doublesleep:p2", model=True) as made:
+        [button] = [
+            spec for spec in made.controller.controller_button_specs if spec.key == "doublesleep_27"
+        ]
+        assert await made.sent(button.press_fn) == [CB37_RELEASE, CB37_STOP]
+
+
+async def test_a_refused_sleepease_preset_sends_no_release_after_the_interrupt() -> None:
+    async with bed("doublesleep:p2", model=True) as made:
+        await made.sent(flat)
+        made.refused = {CB37_RELEASE}
+        with pytest.raises(BleakError):
+            await made.sent(stop)
+        made.refused = set()
+        # Flat may still wait for its release, so nothing may send one now.
+        made.controller.session.child_lock = True
+        with pytest.raises(ValueError):
+            await made.sent(flat)
+        assert made.recorder.events == []
 
 
 # Beds whose app has an interrupt command: scenario, its options, STOP, the interrupt, and
@@ -224,6 +304,200 @@ async def test_a_position_waiting_for_its_release_is_interrupted_last(
         with pytest.raises(BleakError):
             await made.sent(stop)
         assert made.recorder.events[-1][3] == interrupt
+
+
+@pytest.mark.parametrize("without_response", [False, True])
+@pytest.mark.parametrize(("scenario", "release_count", "interval", "split"), [
+    ("relax_motion:relax:500", 2, 0.1, False),
+    ("relax_motion:relax:725", 2, 0.1, True),
+    ("cheers_smart_butler:500", 1, 0.2, False),
+    ("cheers_smart_butler:725", 1, 0.2, True),
+])
+async def test_cheers_p2_stop_taps_each_back_after_recall(
+    scenario: str, release_count: int, interval: float, split: bool, without_response: bool
+) -> None:
+    ordinary = [bytes.fromhex("ee01050000000000c0")] * release_count
+    left = bytes.fromhex("ee01050000000100c0")
+    right = bytes.fromhex("ee01050000001000c0")
+    repeats = 2 if without_response else 1
+    async with bed(scenario, model=True, without_response=without_response) as made:
+        assert await made.sent(stop) == ordinary
+        assert left not in await made.sent(flat)
+        assert made.controller.reconnect_for_explicit_stop
+        token = CONTROLLER_GESTURE_RELEASE.set(True)
+        try:
+            assert await made.sent(stop) == ordinary
+        finally:
+            CONTROLLER_GESTURE_RELEASE.reset(token)
+        # Start a fresh recall so the simulated position was reached through its normal path.
+        await made.sent(flat)
+        expected = [left] * repeats + ordinary
+        if split:
+            expected += [right] * repeats + ordinary
+        assert await made.sent(stop) == expected
+        if repeats == 2:
+            first, second, *_ = made.recorder.events
+            assert second[0] - first[0] == pytest.approx(interval)
+        await made.sent(head_up)
+        assert not made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == ordinary
+
+
+async def test_mybed_base_stop_taps_twice_only_after_a_preset() -> None:
+    ordinary = bytes.fromhex("e5fe160000000006")
+    tap = bytes.fromhex("e5fe160100000005")
+    async with bed("ahb_mybed", model=True) as made:
+        assert made.controller.supports_stop_all
+        assert await made.sent(stop) == [ordinary]
+        assert await made.sent(flat) == [bytes.fromhex("e5fe1600000008fe")]
+        assert made.controller.reconnect_for_explicit_stop
+        for _ in range(2):
+            assert await made.sent(stop) == [tap, tap, ordinary]
+            first, second, _ = made.recorder.events[:3]
+            assert second[0] - first[0] == pytest.approx(0.2)
+        release = CONTROLLER_GESTURE_RELEASE.set(True)
+        try:
+            assert await made.sent(stop) == []
+        finally:
+            CONTROLLER_GESTURE_RELEASE.reset(release)
+        await made.sent(head_up)
+        assert not made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(flat)
+        await asyncio.sleep(45)
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(flat)
+        made.refused = {tap}
+        with pytest.raises(BleakError):
+            await made.sent(stop)
+        assert made.recorder.events[-1][3] == ordinary
+
+
+@pytest.mark.parametrize(("scenario", "ordinary", "tap", "interval"), [
+    ("keeson:base", "e5fe160000000006", "e5fe160100000005", 0.4),
+    ("keeson:mmkdt", "", "040200000001", 0.4),
+    ("ergomotion_app", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("tempur_curve", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("tempur_au", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("serta_mp_remote", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("qplus_app", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("row_control", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("ergo_slim", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("omazz_adjusto_iii", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("lotus_slimflex", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("scott_living", "", "e6fe16010000000103", 0.1),
+    ("coolbase", "e5fe160000000006", "e5fe160100000005", 0.1),
+])
+async def test_keeson_explicit_stop_taps_for_a_running_preset(
+    scenario: str, ordinary: str, tap: str, interval: float
+) -> None:
+    released = [bytes.fromhex(ordinary)] if ordinary else []
+    key = bytes.fromhex(tap)
+    async with bed(scenario, model=True) as made:
+        assert await made.sent(stop) == released
+        assert key not in await made.sent(flat)
+        assert made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == [key, key, *released]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(interval)
+        await made.sent(head_up)
+        assert not made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == released
+
+
+async def test_serta_mp_stop_ends_a_drive_to_a_target() -> None:
+    ordinary = bytes.fromhex("e5fe160000000006")
+    key = bytes.fromhex("e5fe160100000005")
+
+    async def memory(controller: Any) -> None:
+        await controller.preset_memory(1)
+
+    async def angle(controller: Any) -> None:
+        await controller.set_motor_position("back", 30)
+
+    async with bed("serta_mp_remote", model=True) as made:
+        for target in (memory, angle):
+            await made.sent(target)
+            assert await made.sent(stop) == [key, key, ordinary]
+            await made.sent(head_up)
+            assert await made.sent(stop) == [ordinary]
+
+
+async def test_tempur_china_stop_ends_a_running_preset_on_its_qualified_link() -> None:
+    tap = bytes.fromhex("e5fe160100000005")
+    ordinary = bytes.fromhex("04020000000000")
+    async with bed("tempur_china", model=True) as made:
+        assert await made.sent(stop) == []
+        await made.sent(flat)
+        assert made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == [tap, tap, ordinary]
+        await made.sent(head_up)
+        assert not made.controller.reconnect_for_explicit_stop
+        assert await made.sent(stop) == []
+
+
+async def test_tempur_china_remembers_a_preset_that_the_host_adapter_sent() -> None:
+    qualified = "custom_components.adjustable_bed.beds.keeson.qualified."
+
+    async def write(
+        client: Any, _backend: object, writer: Any, frame: bytes, *,
+        response: bool, admit: Callable[[], None], on_submit: Callable[[], None], **_options: Any,
+    ) -> None:
+        admit()
+        on_submit()
+        await client.write_gatt_char(writer, frame, response=response)
+
+    async with bed("tempur_china", model=True) as made:
+        with (
+            patch(qualified + "native_bluez_backend", return_value=object()),
+            patch(qualified + "write_bluez_with_admission", write),
+        ):
+            await made.sent(flat)
+            assert len(await made.sent(stop)) == 3
+
+
+@pytest.mark.parametrize("scenario", ["keeson:base", "qplus_app"])
+async def test_a_stop_for_both_sides_presses_the_key_only_where_a_preset_runs(scenario: str) -> None:
+    async with bed(scenario) as made:
+        with made.controller.side_scope("left"):
+            await made.sent(flat)
+            [tap, again, _release] = await made.sent(stop)
+        assert tap == again
+        with made.controller.side_scope("both"):
+            assert (await made.sent(stop))[:2] == [tap, tap]
+
+
+async def test_a_refused_release_after_a_motor_key_is_sent_again() -> None:
+    async with bed("keeson:base") as made:
+        await made.sent(flat)
+        frames = await made.sent(stop)
+        made.refused = Once({frames[-1]})
+        assert await made.sent(stop) == frames
+
+
+async def test_member_mark_single_link_stop_observes_the_recalled_side() -> None:
+    async with bed("keeson:base") as made:
+        with made.controller.side_scope("left"):
+            await made.sent(flat)
+        with made.controller.side_scope("right"):
+            assert await made.sent(stop) == [bytes.fromhex("e6fe16000000000104")]
+        with made.controller.side_scope("left"):
+            tap = bytes.fromhex("e6fe16010000000202")
+            assert await made.sent(stop) == [tap, tap, bytes.fromhex("e6fe16000000000203")]
+
+
+@pytest.mark.parametrize(("scenario", "key", "result"), [
+    ("ergomotion_4", "c050", ["e5fe160100000005"] * 2 + ["e5fe160000000006"]),
+    ("ergomotion_4:M19", "c175", ["040200000001"] * 2 + ["00b0"] * 3),
+])
+async def test_ergomotion_four_stops_a_catalog_preset(
+    scenario: str, key: str, result: list[str]
+) -> None:
+    async with bed(scenario, model=True) as made:
+        spec = next(spec for spec in made.controller.controller_button_specs if spec.key == key)
+        await made.sent(spec.press_fn)
+        assert made.controller.reconnect_for_explicit_stop
+        assert [frame.hex() for frame in await made.sent(stop)] == result
 
 
 # Beds that end a position with a key press: the app's own, or a motor key where it has

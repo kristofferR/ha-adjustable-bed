@@ -214,7 +214,7 @@ async def test_capabilities_follow_the_remote(coordinator) -> None:
     assert not controller.supports_lights
     assert not controller.supports_light_toggle_control
     assert not controller.supports_light_state_feedback
-    assert not controller.supports_stop_all
+    assert controller.supports_stop_all
     assert controller.massage_mode_step_is_timer
     assert controller.protocol_diagnostics == {"variant": KEESON_VARIANT_MMKDT}
 

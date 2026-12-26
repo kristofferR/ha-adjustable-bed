@@ -68,6 +68,9 @@ class Dauphin:
         if self.page:
             self._feature_page(data, notify)
             return
+        if self.p2 and self.ready and data == bytes.fromhex("aa0000010200"):
+            self.held = self.release_at = None
+            return
         header = bytes.fromhex("aa0000010104") if self.p2 else b"\x05\x02"
         if (
             self.ready

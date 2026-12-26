@@ -280,6 +280,12 @@ def test_session_keys_pulses_and_renewed_holds(sid: str, instant: int) -> None:
     assert writes.pop("alarm:once") == [(0, "ed80030000000000000000000000008f"), (507, once)]
     overflow = commands["alarm:overflow"]
     assert (overflow["error"], overflow["detail"], overflow["writes"]) == ("ValueError", _LIMIT, [])
+    assert writes.pop("stop:after_recall") == [
+        (0, singles["preset_flat"]),
+        (7, _UP),
+        (107, _UP),
+        (114, _ZERO),
+    ]
     assert not writes
 
 

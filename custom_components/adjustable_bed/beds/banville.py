@@ -14,6 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from ..alarm import AlarmCapability, AlarmRequest
 from ..codec import banville as wire
+from ..codec import xiaobao
 from ..command_scheduler import copy_context_without_command, note_frame_skipped
 from ..controller_state import StateUpdate
 from ..errors import BedCommandTimedOutError, BedNotConnectedError, invalid
@@ -92,6 +93,10 @@ class BanvilleController(OkinUartController):
         self.profile = profile
         self.driver = profile.driver
         self.stop_frame = wire.movement(self.driver, 0)
+        if self.driver == "p2":
+            self.interrupt_frame = xiaobao.STOP
+            self.position_frames = frozenset(wire.preset(self.driver, preset) for preset in wire.PRESETS)
+            self.motor_frames = frozenset(wire.movement(self.driver, i) for i in range(1, len(wire.P2_MOTOR_KEYS)))
         self._directions = {
             f"{axis}_{direction}": index + offset
             for axis, index in profile.axes

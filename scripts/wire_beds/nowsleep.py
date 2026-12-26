@@ -60,6 +60,8 @@ class Bed:
         if self.format == "cb37":
             if data == _CONFIG:
                 return "config", 0
+            if data == bytes.fromhex("aa0000010200"):
+                return "key", 0
             if data[:6] == b"\x2a\x00\x00\x01\x01\x04" and len(data) == 10:
                 return "key", int.from_bytes(data[6:], "little")
             if data[:6] == b"\x2a\x00\x00\x01\x03\x01" and len(data) == 7:

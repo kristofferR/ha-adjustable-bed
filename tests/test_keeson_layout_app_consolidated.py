@@ -24,6 +24,9 @@ from .test_keeson_layout_app import coordinator as transport
 
 LOCAL = bytes.fromhex("e5fe175001008034")
 ZERO = bytes.fromhex("e5fe160000000006")
+HEAD_UP = bytes.fromhex("e5fe160100000005")
+# The box drives to the edited target by itself, so Stop ends it with a motor key.
+STOP = [HEAD_UP, HEAD_UP, ZERO]
 
 
 @pytest.fixture(autouse=True)
@@ -164,7 +167,7 @@ async def test_paired_group_local_edit_release_ownership(hass, monkeypatch, side
                 continue
             assert frames(client)[0] == LOCAL
             if ending == "stop":
-                assert frames(client) == [LOCAL, ZERO]
+                assert frames(client) == [LOCAL, *STOP]
             elif ending == "replacement":
                 assert frames(client) == [LOCAL, bytes.fromhex("e5fe160100000005"), ZERO]
             else:
@@ -175,7 +178,8 @@ async def test_paired_group_local_edit_release_ownership(hass, monkeypatch, side
         counts = {s: len(frames(triples[s][2])) for s in selected}
         await call(hass, device, "stop_all")
         for s in selected:
-            assert frames(triples[s][2])[counts[s] :] == [ZERO]
+            expected = [ZERO] if ending == "replacement" else STOP
+            assert frames(triples[s][2])[counts[s] :] == expected
     finally:
         editing.cancel()
         await asyncio.gather(editing, return_exceptions=True)
@@ -188,7 +192,7 @@ async def test_paired_normal_local_completion_retains_later_global_stop(hass, mo
     await call(hass, device, "hold_control", control="head_target_up", duration=0.2)
     await call(hass, device, "stop_all")
     for s, (_coord, _ctrl, client) in triples.items():
-        assert frames(client) == ([LOCAL, ZERO] if side in (s, "both") else [])
+        assert frames(client) == ([LOCAL, *STOP] if side in (s, "both") else [])
 
 
 @pytest.mark.parametrize(
@@ -311,7 +315,7 @@ async def test_row_copy_counts_java_utf16_units_without_overflow(hass, monkeypat
     assert packet[-1] == (~sum(packet[:-1])) & 255
 
 
-async def test_every_stop_ends_a_local_edit_with_target_and_zero(hass, monkeypatch):
+async def test_every_stop_ends_the_drive_that_a_local_edit_starts(hass, monkeypatch):
     """Whether or not the Bluetooth write of the target took time."""
     coordinator, ctrl, client = await target(hass, monkeypatch)
     editing_started = asyncio.Event()
@@ -330,8 +334,8 @@ async def test_every_stop_ends_a_local_edit_with_target_and_zero(hass, monkeypat
         await controller.hold_control("head_target_up", 60000)
 
     for stop, expected in (
-        (lambda: head.async_stop_cover(), [LOCAL, ZERO]),
-        (lambda: coordinator.async_stop_command(), [LOCAL, ZERO]),
+        (lambda: head.async_stop_cover(), [LOCAL, *STOP]),
+        (lambda: coordinator.async_stop_command(), [LOCAL, *STOP]),
     ):
         client.write_gatt_char.reset_mock()
         editing_started.clear()

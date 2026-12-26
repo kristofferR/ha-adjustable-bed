@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING
 
@@ -28,7 +29,7 @@ from ...profiles import relax_motion as app
 from ...state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, massage_intensity
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
-from ..cancellation import cancellable, settled
+from ..cancellation import attempt_all, cancellable, settled
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -41,6 +42,7 @@ from ..entity_specs import (
     PositionNumberSpec,
 )
 from ..lifecycle import ControllerSession
+from ..running_position import RunningPosition
 from . import state_keys as state
 
 if TYPE_CHECKING:
@@ -56,7 +58,11 @@ class Link:
     protocol: str
 
 
-class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedController):
+class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], RunningPosition):
+    tap_hold_s = app.PROFILES["p2"].refresh_ms / 1000
+    position_frames = frozenset(codec.normal(mask) for mask in (0x08000000, 0x10000))
+    motor_frames = frozenset(codec.normal(mask) for keys in app.P2_AXES.values() for mask in keys)
+
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
         self.route = app.route_name(coordinator.entry.data.get(CONF_PROTOCOL_VARIANT))
@@ -313,7 +319,9 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
                 self._record_command_trace(
                     link.write.uuid, frame, response=link.response, characteristic=link.write
                 )
+                self._frame_submitted(frame)
                 await link.client.write_gatt_char(link.write, frame, response=link.response)
+                self._frame_written(frame)
                 note_frame_written(cancel)
                 return True
 
@@ -359,8 +367,23 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
         link = self._link
         if link is None or not self._physical_current(link):
             raise failed("relax_motion_session")
-        if not await self._release(link, codec.P2_STOP):
-            raise failed("relax_motion_session")  # The link went before the first write.
+        async def release() -> None:
+            if not await self._release(link, codec.P2_STOP):
+                raise failed("relax_motion_session")
+
+        if link.protocol != "p2" or self.model is None or not self._position_may_run:
+            await release()
+            return
+
+        async def tap(axis: str) -> None:
+            frame = self._motor(axis, True)
+            await self._press_then_stop(
+                lambda: self._send(link, frame, self._epoch, cleanup=True),
+                release,
+                repeat=not link.response,
+            )
+
+        await attempt_all(partial(tap, axis) for axis in app.stop_tap_axes(self.model))
 
     async def write_command(
         self,

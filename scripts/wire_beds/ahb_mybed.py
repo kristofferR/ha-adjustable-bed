@@ -53,7 +53,7 @@ class Base(Receiver):
                 self.option = (self.option + 1) % 4
             elif key == 0x8000000:
                 self.positions = [0, 0]
-            elif key not in (0x1000, 0x2000, 0x4000):
+            elif key not in (0, 0x1000, 0x2000, 0x4000):
                 raise ValueError("The app sends no such base key")
         elif action != "subscribe" or uuid != _STATUS:
             raise ValueError(f"Unexpected base operation {action} {uuid}")

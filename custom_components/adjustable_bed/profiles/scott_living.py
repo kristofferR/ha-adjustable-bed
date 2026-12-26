@@ -43,6 +43,7 @@ def profile(layout: str = "A") -> AppProfile:
         execution=STREAM_HOLD,
         actions=_BASIC + (_MASSAGE if layout != "A" else ()) + (_EXTRA if layout == "C" else ()),
         alarm=None,
+        tap_preset_stop=True,
         rename_units=0,
         clock=False,
     )

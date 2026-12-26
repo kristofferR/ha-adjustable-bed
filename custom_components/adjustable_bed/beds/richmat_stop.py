@@ -5,23 +5,15 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine
 from functools import partial, wraps
-from typing import TYPE_CHECKING, Any, ClassVar, Final
+from typing import Any, ClassVar
 
 from ..codec.richmat import COMPAT_STOP, STOP
 from ..command_scheduler import current_command_context
-from ..errors import BedNotConnectedError
 from ..profiles.richmat_stop import ALL_OFF, PLAIN, StopKeys
 from ..state_keys import MASSAGE_TIMER_MINUTES
 from .base import BedController
 from .cancellation import settled
-from .running_position import RunningPosition, _send_both, only_releases
-
-if TYPE_CHECKING:
-    from bleak import BleakClient
-
-# By the side byte of a frame.
-_SIDES: Final = ("left", "right")
-_BOTH_SIDES: Final = 2
+from .running_position import BOTH_SIDES, SIDES, RunningPosition, _send_both, only_releases
 
 
 class RichmatStop(RunningPosition):
@@ -48,16 +40,11 @@ class RichmatStop(RunningPosition):
     @property
     def _stopped_side(self) -> int | None:
         """The side byte this Stop is for. None is both, or a bed without sides."""
-        return _SIDES.index(self.command_side) if self.command_side in _SIDES else None
+        return SIDES.index(self.command_side) if self.command_side in SIDES else None
 
     @property
-    def _running_sides(self) -> frozenset[int]:
-        """The sides of a bed with two on one link whose position may still run."""
-        now = asyncio.get_running_loop().time()
-        return frozenset(
-            side for side, started in self._coordinator.position_sides.items()
-            if now - started < self.position_window_s
-        )
+    def _stops_both_sides(self) -> bool:
+        return super()._stops_both_sides or self._stopped_side == BOTH_SIDES
 
     async def _write_stop_key(self, code: int) -> None:
         """Write one key on every side this Stop releases, without letting it go."""
@@ -83,38 +70,29 @@ class RichmatStop(RunningPosition):
         """Which side of a bed with two on one link a frame is for. A bare byte names none."""
         one_sided = self._stopped_side is None and self.command_side is None
         if one_sided or len(frame) == 1:
-            return _BOTH_SIDES
+            return BOTH_SIDES
         return frame[2] if len(frame) == 5 and frame[1] == 1 else self._stopped_side or 0
 
     def _frame_submitted(self, frame: bytes) -> None:
         # Some apps press another key for it, such as the one for both heads.
         if self._stop_key is not None and _key(frame) not in (None, STOP):
             self._key_pressed = True
-        keys = self.stop_keys
-        if keys is not None and (_key(frame) in keys.positions or _is_motor_target(frame)):
-            self._position_started(self._frame_side(frame))
+        super()._frame_submitted(frame)
 
     def _frame_written(self, frame: bytes) -> None:
         if _key(frame) == STOP:
             self._key_pressed = False
-        if (keys := self.stop_keys) is not None and _key(frame) in keys.motors:
-            self._position_ended(self._frame_side(frame))
+        super()._frame_written(frame)
 
-    def _position_started(self, side: int = _BOTH_SIDES) -> None:
-        super()._position_started()
-        started = self._coordinator.position_started_at
-        if not self._position_untouched and started is not None:
-            self._coordinator.position_sides |= dict.fromkeys(_sides(side), started)
+    def _starts_position(self, frame: bytes) -> bool:
+        if (keys := self.stop_keys) is None:
+            return super()._starts_position(frame)
+        return _key(frame) in keys.positions or _is_motor_target(frame)
 
-    def _position_ended(self, side: int = _BOTH_SIDES) -> None:
-        """A motor key on one side leaves the other side's position running."""
-        if self._position_untouched:
-            return
-        for ended in _sides(side):
-            self._coordinator.position_sides.pop(ended, None)
-        self._coordinator.position_started_at = max(
-            self._coordinator.position_sides.values(), default=None
-        )
+    def _supersedes_position(self, frame: bytes) -> bool:
+        if (keys := self.stop_keys) is None:
+            return super()._supersedes_position(frame)
+        return _key(frame) in keys.motors
 
     def _massage_ended(self) -> None:
         """``47`` ends the massage as well, so the last timer sent no longer runs."""
@@ -122,11 +100,8 @@ class RichmatStop(RunningPosition):
             minutes = 0 if self.massage_timer_can_turn_off else None
             self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(minutes))
 
-    def _same_link(self, client: BleakClient | None) -> bool:
-        return client is not None and self.client is client and client.is_connected
-
     async def _stop_one_side(self, side: int, release: Callable[[], Awaitable[object]]) -> None:
-        with self.side_scope(_SIDES[side]):
+        with self.side_scope(SIDES[side]):
             await self._end_position(release)
 
     async def _end_position(self, release: Callable[[], Awaitable[object]]) -> None:
@@ -149,7 +124,6 @@ class RichmatStop(RunningPosition):
             return
         key = ALL_OFF if keys.all_off else keys.tap
         assert key is not None
-        both = self.command_side == "both" or chosen == _BOTH_SIDES
 
         async def press() -> None:
             # A release the interrupted movement already sent does not cover this key.
@@ -164,18 +138,6 @@ class RichmatStop(RunningPosition):
             if self._key_pressed:  # Some apps send nothing for their own Stop.
                 await self._write_stop_key(STOP)
 
-        async def let_go() -> None:
-            client = self.client
-            try:
-                await release_key()
-            except BedNotConnectedError:
-                raise
-            except Exception:
-                # No key may stay down on a link that is still up.
-                if self._stop_key is None or not self._same_link(client):
-                    raise
-                await release_key()
-
         async def all_off() -> None:
             await press()
             await asyncio.sleep(self.tap_hold_s)
@@ -189,17 +151,15 @@ class RichmatStop(RunningPosition):
                     await asyncio.sleep(repeat_at - asyncio.get_running_loop().time())
                     await self._repeat_stop_key(key)
 
-            # A Stop for both sides presses the key only where a position may run.
-            with self.side_scope(_SIDES[min(running)] if both and len(running) == 1 else None):
-                await _send_both(press, again)
+            await _send_both(press, again)
 
         self._ending_position = True
         try:
             if keys.all_off:
-                await settled(_send_both(all_off, let_go))
+                await settled(_send_both(all_off, lambda: self._let_go(release_key)))
                 self._massage_ended()
             else:
-                await self._press_then_stop(tap, let_go)
+                await self._press_then_stop(tap, release_key)
         finally:
             self._ending_position = False
             self._stop_key, self._key_pressed = None, False
@@ -219,10 +179,6 @@ def ends_position[C: RichmatStop](
 
 async def release_held_key(_controller: BedController) -> None:
     """The card's Release ends the held gesture, which sends its own release."""
-
-
-def _sides(side: int) -> tuple[int, ...]:
-    return (side,) if side in (0, 1) else (0, 1)
 
 
 def _is_motor_target(frame: bytes) -> bool:

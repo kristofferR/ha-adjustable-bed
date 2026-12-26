@@ -9,9 +9,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable, Generator
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Final
 
 from ..command_scheduler import PAIRED_CLEANUP_STOP
+from ..errors import BedNotConnectedError
 from .base import CONTROLLER_GESTURE_RELEASE, MOVEMENT_RELEASE, BedController
 from .cancellation import settled
 
@@ -19,6 +20,10 @@ if TYPE_CHECKING:
     from bleak import BleakClient
 
 type _Send = Callable[[], Awaitable[object]]
+
+SIDES: Final = ("left", "right")
+BOTH_SIDES: Final = 2
+
 
 class RunningPosition(BedController):
     """Remembers that a position may still run, and stops it.
@@ -54,22 +59,62 @@ class RunningPosition(BedController):
 
     def _frame_submitted(self, frame: bytes) -> None:
         """A recall counts from here: a failed write may still have reached the bed."""
-        if len(frame) >= self.shortest_key:
+        if self._needs_release(frame):
             self._interrupted_client = None
-        if frame in self.position_frames:
-            self._position_started()
+        if self._starts_position(frame):
+            self._position_started(self._frame_side(frame))
 
     def _frame_written(self, frame: bytes) -> None:
-        if frame in self.motor_frames:
-            self._position_ended()
+        if self._supersedes_position(frame):
+            self._position_ended(self._frame_side(frame))
 
-    def _position_started(self) -> None:
-        if not self._position_untouched:
-            self._coordinator.position_started_at = asyncio.get_running_loop().time()
+    def _needs_release(self, frame: bytes) -> bool:
+        return len(frame) >= self.shortest_key
 
-    def _position_ended(self) -> None:
-        if not self._position_untouched:
-            self._coordinator.position_started_at = None
+    def _starts_position(self, frame: bytes) -> bool:
+        return frame in self.position_frames
+
+    def _supersedes_position(self, frame: bytes) -> bool:
+        return frame in self.motor_frames
+
+    def _frame_side(self, frame: bytes) -> int:
+        """Which side of a bed with two on one link a frame is for: 0, 1 or ``BOTH_SIDES``."""
+        return BOTH_SIDES
+
+    def _scoped_side(self) -> int:
+        """The side the current command is for, as ``_frame_side`` counts them."""
+        return SIDES.index(self.command_side) if self.command_side in SIDES else BOTH_SIDES
+
+    def _position_started(self, side: int = BOTH_SIDES) -> None:
+        if self._position_untouched:
+            return
+        now = asyncio.get_running_loop().time()
+        self._coordinator.position_started_at = now
+        self._coordinator.position_sides |= dict.fromkeys(sides_of(side), now)
+
+    def _position_ended(self, side: int = BOTH_SIDES) -> None:
+        """A motor key on one side leaves the other side's position running."""
+        if self._position_untouched:
+            return
+        for ended in sides_of(side):
+            self._coordinator.position_sides.pop(ended, None)
+        self._coordinator.position_started_at = max(
+            self._coordinator.position_sides.values(), default=None
+        )
+
+    @property
+    def _running_sides(self) -> frozenset[int]:
+        """The sides whose position may still run. A bed without sides has both."""
+        now = asyncio.get_running_loop().time()
+        return frozenset(
+            side for side, started in self._coordinator.position_sides.items()
+            if now - started < self.position_window_s
+        )
+
+    @property
+    def _stops_both_sides(self) -> bool:
+        """Whether this Stop is for both sides of a bed with two on one link."""
+        return self.command_side == "both"
 
     @contextlib.contextmanager
     def _no_recall(self) -> Generator[None]:
@@ -88,12 +133,7 @@ class RunningPosition(BedController):
     @property
     def _position_may_run(self) -> bool:
         """Whether this Stop has a position to end. Letting go of a key never does."""
-        started = self._coordinator.position_started_at
-        return (
-            started is not None
-            and asyncio.get_running_loop().time() - started < self.position_window_s
-            and not only_releases()
-        )
+        return bool(self._running_sides & {*sides_of(self._scoped_side())}) and not only_releases()
 
     @property
     def reconnect_for_explicit_stop(self) -> bool:
@@ -109,21 +149,48 @@ class RunningPosition(BedController):
         kwargs["on_write"] = _both(kwargs.get("on_write"), self._frame_written, command)
         await super()._write_gatt_with_retry(char_uuid, command, *args, **kwargs)
 
-    async def _press_then_stop(self, tap: _Send, stop: _Send) -> None:
+    async def _press_then_stop(
+        self, tap: _Send, stop: _Send, *, repeat: bool = False, interval_s: float | None = None
+    ) -> None:
         """While a position may run, end it with a key press, which ``stop`` then releases.
 
-        The key also replaces a position still waiting for its release.
+        The key also replaces a position still waiting for its release. A Stop for both
+        sides of a bed only presses it on the one that runs.
         """
         if not self._position_may_run:
             await stop()
             return
 
-        async def press() -> None:
-            with self._no_recall():
-                await tap()
-                await asyncio.sleep(self.tap_hold_s)
+        interval = self.tap_hold_s if interval_s is None else interval_s
+        running = self._running_sides
+        alone = len(running) == 1 and self._stops_both_sides
 
-        await settled(_send_both(press, stop))
+        async def refresh(at: float) -> None:
+            await asyncio.sleep(max(0, at - asyncio.get_running_loop().time()))
+            await tap()
+
+        async def press() -> None:
+            with self.side_scope(SIDES[min(running)] if alone else None), self._no_recall():
+                if repeat:
+                    next_tick = asyncio.get_running_loop().time() + interval
+                    await _send_both(tap, lambda: refresh(next_tick))
+                else:
+                    await tap()
+                    await asyncio.sleep(interval)
+
+        await settled(_send_both(press, lambda: self._let_go(stop)))
+
+    async def _let_go(self, release: _Send) -> None:
+        """Repeat a failed release once: no key may stay down on a link that is still up."""
+        client = self.client
+        try:
+            await release()
+        except BedNotConnectedError:
+            raise
+        except Exception:
+            if client is None or self.client is not client or not client.is_connected:
+                raise
+            await release()
 
     async def _stop_then_interrupt(self, stop: _Send, interrupt: _Send | None) -> None:
         """Send the app's interrupt command last. None if it could move a bed standing still.
@@ -133,7 +200,8 @@ class RunningPosition(BedController):
         interrupt has to follow.
         """
         if only_releases():
-            await stop()
+            if not self._interrupted:
+                await stop()
             return
         self._interrupted_client = None  # A pressed Stop always sends its STOP.
         if interrupt is None:
@@ -145,6 +213,10 @@ class RunningPosition(BedController):
             self._interrupted_client = self.client
 
         await settled(_send_both(stop, last))
+
+
+def sides_of(side: int) -> tuple[int, ...]:
+    return (side,) if side in (0, 1) else (0, 1)
 
 
 def only_releases() -> bool:

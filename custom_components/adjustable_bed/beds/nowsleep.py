@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from bleak.exc import BleakError
 
 from ..codec import richmat
-from ..codec.okin_cb37 import parse_save_reply
+from ..codec.okin_cb37 import holds_key, parse_save_reply
 from ..command_scheduler import current_command_context
 from ..const import CONF_PRODUCT_TYPE
 from ..errors import BedNotConnectedError, failed, invalid
@@ -87,6 +87,15 @@ class NowsleepController(RichmatStop):
         # Only a connection tells which of the box's routes this bed has.
         self._route = next((route for route in box.routes if route.key == saved), None)
         self._link: _Link | None = None
+        for route in box.routes:
+            if route.interrupt is not None:
+                self.position_frames = frozenset(
+                    frame for key, frame in route.frames.items()
+                    if key in ("flat", "zero_g", "lounge") or key.startswith("memory_")
+                )
+                self.motor_frames = frozenset(
+                    frame for key, frame in route.frames.items() if key.endswith(("_up", "_down"))
+                )
         self._save_reply: asyncio.Future[bool] | None = None
 
     @property
@@ -210,9 +219,20 @@ class NowsleepController(RichmatStop):
         single = len(link.route.frames[app.STOP]) == 1
         await self._send(link, richmat.function(code, single=single), asyncio.Event())
 
+    def _needs_release(self, frame: bytes) -> bool:
+        interrupted = self._route is not None and self._route.interrupt is not None
+        return holds_key(frame) if interrupted else super()._needs_release(frame)
+
     @ends_position
     async def stop_all(self) -> None:
-        await self._release(self._live())
+        link = self._live()
+        if (interrupt := link.route.interrupt) is None:
+            await self._release(link)
+            return
+        await self._stop_then_interrupt(
+            lambda: self._release(link),
+            lambda: self._send(link, interrupt, asyncio.Event()),
+        )
 
     # Movement
 

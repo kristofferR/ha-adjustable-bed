@@ -31,7 +31,7 @@ from tests.richmat_key_tables import Key, keys
 from tests.test_atlas_lift import service, session_for
 from tests.test_richmat_fans import APPS
 from tests.test_shared_action_hardening import beds
-from tests.test_stop_running_position import Bed, bed, stop
+from tests.test_stop_running_position import Bed, Once, bed, stop
 
 # What the app tables call a key that ends every motor, and one that turns off a massage.
 MOTORS_OFF: Final = {"MotorAndMassageAllOff", "STOP"}
@@ -315,19 +315,10 @@ async def test_each_side_has_its_own_time() -> None:
         assert await on("right", stop) == [(1, 0x6E)]
 
 
-class _Once(set[bytes]):
-    """Frames that fail the first time only."""
-
-    def __contains__(self, frame: object) -> bool:
-        failed = super().__contains__(frame)
-        self -= {frame}
-        return failed
-
-
 async def test_a_refused_motor_key_is_pressed_again() -> None:
     async with bed("hjbed") as made:
         await _recall(made)
-        made.refused = _Once({(await made.sent(stop))[0]})
+        made.refused = Once({(await made.sent(stop))[0]})
         with pytest.raises((BleakError, BedNotConnectedError)):
             await made.sent(stop)
         assert _codes([event[3] for event in made.recorder.events]) == [0x24, 0x6E]
@@ -343,7 +334,7 @@ async def test_a_refused_release_is_sent_again_on_the_same_link(scenario: str) -
         frames = await made.sent(stop)
         releases = [frame for frame in frames if _codes([frame]) == [0x6E]]
         assert releases
-        made.refused = _Once({releases[-1]})
+        made.refused = Once({releases[-1]})
         again = await made.sent(stop)
         assert set(again) == set(frames)
         assert _codes(again[-1:]) == [0x6E]

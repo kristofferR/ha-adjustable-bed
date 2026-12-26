@@ -149,13 +149,16 @@ def test_layout_gates_subscriptions_leases_and_alarm_dispatch(instant: int) -> N
             assert row["call"]["move"]["args"][0] == ("mx_memory1" if mx else "head_up")
             refresh = [(at, _MEMORY if mx else move) for at in range(0, deadline, 107)]
             assert (row["ended_ms"], row["before_release"]) == (deadline, len(refresh))
-            # The coordinator's explicit STOP follows the held action's own cleanup.
-            count = 1 if ending == "expire" else 2
-            cleanup = (
-                [(deadline + 300 + i * 307, "00b0") for i in range(3 * count)]
-                if mx
-                else [(deadline + i * 7, release) for i in range(count)]
-            )
+            # Explicit Stop follows the held action's own cleanup.
+            if mx:
+                cleanup = [(deadline + 300 + i * 307, "00b0") for i in range(3)]
+                if ending == "stop":
+                    cleanup += [(2296, "040200000001"), (2396, "040200000001")]
+                    cleanup += [(2703 + i * 307, "00b0") for i in range(3)]
+            else:
+                cleanup = [(deadline, release)]
+                if ending == "stop":
+                    cleanup.append((deadline + 7, release))
             assert writes[label] == refresh + cleanup
             if not mx:
                 back = [
@@ -165,6 +168,27 @@ def test_layout_gates_subscriptions_leases_and_alarm_dispatch(instant: int) -> N
                     and stream.operations[stream.device[n - 1][1] - 1].command == label
                 ]
                 assert len(back) > 2 and back[-1] > back[0]
+        if mx:
+            assert writes["stop:after_recall"] == [
+                (0, "040208000000"),
+                (507, "00b0"),
+                (814, "00b0"),
+                (821, "040200000001"),
+                (921, "040200000001"),
+                *((1228 + i * 307, "00b0") for i in range(3)),
+            ]
+        else:
+            flat = {
+                "both": "e5fe1600000008fe",
+                "side_a": "e6fe160000000801fc",
+                "side_b": "e6fe160000000802fb",
+            }[side]
+            assert writes["stop:after_recall"] == [
+                (0, flat),
+                (7, move),
+                (107, move),
+                (114, release),
+            ]
         # Mode 0 clears weekly, waits 500 ms after ATT, then writes the local-time delay.
         delay = ("ed80020419371000000000000000002c", "ed8002050a041000000000000000006d")[instant]
         assert writes["alarm:weekly"] == [(0, _WEEKLY)]

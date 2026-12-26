@@ -6,7 +6,7 @@ Service IDs, properties, link loss, the timer's progression and its sample
 triggers are synthetic. The massage timer is the only feedback the app reads.
 """
 
-from scripts.wire_calls import method, press
+from scripts.wire_calls import method, press, steps
 
 from . import Notify, Recipe, Route
 from ._keeson_frames import FFE_STATUS, FFE_WRITE, checked, key_word
@@ -61,6 +61,7 @@ class LotusSlimflex:
         if key == 0 and self.tapped:
             raise ValueError("A Lotus Slimflex tap has no zero release")
         if key == 0 or key in _HELD:
+            self.tapped = False
             self.active = key
         elif key in _TAPS:
             self.tapped = True
@@ -111,6 +112,7 @@ def build(route: Route) -> Recipe | None:
         renew=(1200, 800),
         loss_after_ms=155,
         extra={
+            "stop:after_recall": steps(method("preset_flat"), method("stop_all")),
             "timer:20": press("massage_timer"),
             "fault:link_loss": method("hold_control", "head_down", 1000),
             "after_reconnect:timer": press("massage_timer"),

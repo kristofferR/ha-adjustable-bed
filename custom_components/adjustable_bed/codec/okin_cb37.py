@@ -63,3 +63,10 @@ def clock(fields: tuple[int, int, int, int, int, int, int], timezone_hours: int)
 
 def alarm(fields: tuple[int, int, int], enabled: bool, hour: int, minute: int) -> bytes:
     return _command(3, 2, *fields, int(enabled), hour, minute, 0, 0)
+
+
+def holds_key(frame: bytes) -> bool:
+    """Whether the frame starts a preset or presses a motor key, and so needs a release."""
+    if frame[3:4] != b"\x01":
+        return False
+    return frame[4:5] == b"\x03" or (frame[4:5] == b"\x01" and any(frame[6:]))

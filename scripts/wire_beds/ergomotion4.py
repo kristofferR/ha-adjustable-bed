@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method
+from scripts.wire_calls import Description, method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -367,6 +367,10 @@ def build(route: Route) -> Recipe | None:
             extra[f"rgb:{key}"] = {"entity": "button", "key": key, "action": "press"}
     elif product == "custom":
         extra["light:on_after_off"] = method("lights_on")
+    if product in {"H", "M19"}:
+        extra["stop:after_recall"] = steps(
+            press("c050" if product == "H" else "c175"), method("stop_all"),
+        )
     loss_after_ms = None
     if product == "M19":
         extra["fault:link_loss"] = method("hold_control", "c179", 1000)

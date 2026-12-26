@@ -115,7 +115,7 @@ async def test_child_gate_prevents_press_but_never_stop():
         await bed.bed.move_head_up()
     assert bed.packets() == []
     await bed.bed.stop_all()
-    assert bed.packets() == [bytes.fromhex("aa000001010400000000")]
+    assert bed.packets() == [bytes.fromhex("aa000001010400000000"), bytes.fromhex("aa0000010200")]
 
 
 async def test_p3_fail_fast_no_later_fragments_or_false_privacy_success():

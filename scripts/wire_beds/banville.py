@@ -83,6 +83,10 @@ class Banville:
         return b""
 
     def _write(self, data: bytes, now_ms: int, notify: Notify) -> None:
+        if self.p2 and self.ready and data == bytes.fromhex("aa0000010200"):
+            self.held = 0
+            self.second_stop = None
+            return
         motion = bytes.fromhex("aa0000010104") if self.p2 else b"\x05\x02"
         if (
             self.ready

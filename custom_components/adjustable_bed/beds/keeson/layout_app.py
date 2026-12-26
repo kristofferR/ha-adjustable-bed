@@ -46,6 +46,7 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -221,7 +222,7 @@ _REMOTE_CONTROLS: Final[dict[tuple[str, str], dict[str, _Shown]]] = {
 _NOW_ENABLED: Final = frozenset({"music", "level1", "level2", "level3", "m3_out", "m3_in"})
 
 
-class AppController(ProfileExecution[AppProfile], BedController):
+class AppController(ProfileExecution[AppProfile], RunningPosition):
     """One current GATT session, existing coordinator scheduling and bounded holds."""
 
     def __init__(
@@ -459,7 +460,9 @@ class AppController(ProfileExecution[AppProfile], BedController):
                         command_origin="app_profile",
                         controller_class=type(self).__name__,
                     )
+                self._frame_submitted(command)
                 await self.client.write_gatt_char(self._tx, command, response=response)
+                self._frame_written(command)
                 note_frame_written(event)
             if index + 1 < repeat_count and await self._wait(repeat_delay_ms):
                 note_frame_skipped()
@@ -572,6 +575,25 @@ class AppController(ProfileExecution[AppProfile], BedController):
                 return codec.frame(mask, header=0xE6, side=_SIDE_BYTES.get(side, 0))
         return codec.frame(mask)
 
+    def _frame_side(self, frame: bytes) -> int:
+        sided = self._qplus and not self._mx
+        return self._scoped_side() if sided else super()._frame_side(frame)
+
+    def _starts_position(self, frame: bytes) -> bool:
+        return self.profile.tap_preset_stop and any(
+            self._is_position(action) and frame == self._frame(action.mask)
+            for action in self.profile.actions
+        )
+
+    def _supersedes_position(self, frame: bytes) -> bool:
+        if not self.profile.tap_preset_stop:
+            return False
+        masks = (1, 2, 4, 8, 16, 32, 64, 128, 0x50, 0xA0) if self._zero_g_box else (
+            1, 2, 4, 8, 16, 32, 64, 128
+        )
+        p2_keys = self.profile.p2_keys
+        return any(frame == self._frame(mask) for mask in masks if p2_keys is None or mask in p2_keys)
+
     async def _release(self) -> None:
         if self._session_client is not self.client or self._session_cancel.is_set():
             return
@@ -654,7 +676,16 @@ class AppController(ProfileExecution[AppProfile], BedController):
                 await self.follow_autonomous_move()
 
     async def stop_all(self) -> None:
-        await self._release()
+        if not self.profile.tap_preset_stop or not self._position_may_run:
+            await self._release()
+            return
+
+        async def tap() -> None:
+            # The frame carries the side, which the tap may narrow.
+            frame = self._frame(self._action("head_up").mask)
+            await self.write_command(frame, cancel_event=asyncio.Event())
+
+        await self._press_then_stop(tap, self._release, repeat=True)
 
     async def move_head_up(self) -> None:
         await self._run_action("head_up")

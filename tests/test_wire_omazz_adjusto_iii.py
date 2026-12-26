@@ -180,6 +180,12 @@ def test_remote_b_controls_and_schedule(sid: str, instant: int) -> None:
     ]
     assert writes.pop("alarm:second") == [(0, "ed8003061e0303071e0300000000003d")]
     assert writes.pop("alarm:third") == [(0, "ed8003061e0303071e0300081e030311")]
+    assert writes.pop("stop:after_recall") == [
+        (0, _KEYS["flat"]),
+        (7, _KEYS["head_up"]),
+        (107, _KEYS["head_up"]),
+        (114, _ZERO),
+    ]
     assert not writes
     assert {name: row["detail"] for name, row in rows.items() if row.get("intended")} == {
         "alarm:overflow": _LIMIT,

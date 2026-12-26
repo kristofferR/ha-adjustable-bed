@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 
 from ...app_session import app_session
 from ...card import CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
+from ...codec.okin_cb37 import holds_key
 from ...const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...profiles.okin_nframe import DOUBLESLEEP, OkinNFrameProfile
@@ -33,6 +34,7 @@ from ..entity_specs import (
     SleepRate,
     sleep_rate_sensor_spec,
 )
+from ..running_position import RunningPosition
 from . import protocol as p
 from .state import Notifications, Report, report_records
 
@@ -68,6 +70,10 @@ class Session:
     privacy: bool = False
 
 
+# The app's own stop, which it calls allStop.
+_STOP: Final = 27
+
+
 def selected(controller: BedController) -> DoubleSleepController:
     if not isinstance(controller, DoubleSleepController):
         raise TypeError("This action requires OKIN SleepEase")
@@ -76,7 +82,11 @@ def selected(controller: BedController) -> DoubleSleepController:
 
 def action(index: int) -> MotorCommandCallable:
     async def execute(controller: BedController) -> None:
-        await selected(controller).press(index)
+        bed = selected(controller)
+        if index == _STOP and bed.protocol == "p2":
+            await bed.stop_all()  # The same key, after the release a waiting recall needs.
+        else:
+            await bed.press(index)
 
     return execute
 
@@ -117,7 +127,7 @@ _RATE_FIELDS: Final[tuple[tuple[str, SleepRate], ...]] = (
 )
 
 
-class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
+class DoubleSleepController(ProfileExecution[OkinNFrameProfile], RunningPosition):
     profile = DOUBLESLEEP
 
     def __init__(
@@ -133,6 +143,9 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
         if protocol not in ("p1", "p2", "p3") or model not in p.MODELS:
             raise ValueError("Select a valid SleepEase driver and saved app model")
         self.protocol: p.Protocol = protocol
+        if protocol == "p2":
+            self.position_frames = frozenset(bytes.fromhex(p.P2_STATIC[i]) for i in (*range(14, 20), 26))
+            self.motor_frames = frozenset(bytes.fromhex(p.P2_STATIC[i]) for i in (2, 3, 4, 5, *range(8, 14)))
         self.model = model
         self.advertised_identity = advertised_identity
         self.session = session or app_session(
@@ -779,7 +792,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
                     with suppress(TimeoutError):
                         await asyncio.wait_for(cancel.wait(), delay)
         finally:
-            await self._settle_release(self.execute(1, cancel=asyncio.Event()))
+            await self._release_keys()
 
     async def read_positions(self, motor_count: int = 2) -> None:
         return  # This app reports sensor data, never measured motor positions.
@@ -911,6 +924,12 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
                     except TimeoutError:
                         pass
         finally:
+            await self._release_keys()
+
+    async def _release_keys(self) -> None:
+        # A refused key leaves none down, and after the interrupt a release could still
+        # start the position it ended.
+        if not self._interrupted:
             await self._settle_release(self.execute(1, cancel=asyncio.Event()))
 
     async def _preset(self, index: int) -> None:
@@ -922,7 +941,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
         try:
             await self.execute(index)
         finally:
-            await self._settle_release(self.execute(1, cancel=asyncio.Event()))
+            await self._release_keys()
 
     async def move_head_up(self) -> None:
         await self._move(2)
@@ -931,7 +950,10 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
         await self._move(3)
 
     async def move_head_stop(self) -> None:
-        await self.execute(1, cancel=asyncio.Event())
+        if self.protocol == "p2":
+            await self.stop_all()
+        else:
+            await self.execute(1, cancel=asyncio.Event())
 
     async def move_back_up(self) -> None:
         await self.move_head_up()
@@ -960,8 +982,16 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
     async def move_feet_stop(self) -> None:
         await self.move_head_stop()
 
+    def _needs_release(self, frame: bytes) -> bool:
+        return holds_key(frame) if self.protocol == "p2" else super()._needs_release(frame)
+
     async def stop_all(self) -> None:
-        if self.protocol != "p3":
+        if self.protocol == "p2":
+            await self._stop_then_interrupt(
+                lambda: self.execute(1, cancel=asyncio.Event()),
+                lambda: self.execute(_STOP, cancel=asyncio.Event()),
+            )
+        elif self.protocol == "p1":
             await self.execute(1, cancel=asyncio.Event())
 
     async def preset_flat(self) -> None:
@@ -994,7 +1024,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
         try:
             await self.execute(index)
         finally:
-            await self._settle_release(self.execute(1, cancel=asyncio.Event()))
+            await self._release_keys()
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -1006,7 +1036,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
                 key,
                 motor(up),
                 motor(down),
-                action(1),
+                lambda ctrl: ctrl.stop_all(),
                 # Any motor release replaces the app's one shared hold stream.
                 hold=ControllerMotorHoldSpec(
                     f"doublesleep_{up}", f"doublesleep_{down}", 0, 0, stop_scope="side"
@@ -1035,7 +1065,6 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
         if self.protocol != "p3":
             items.update(
                 {
-                    # The shared Stop All sends the padded stop frame.
                     27: "Stop movement",
                     31: "Massage time up",
                     32: "Massage time down",
@@ -1117,7 +1146,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
                     action(i),
                     # The app's own stop stays a movement control.
                     kind=Kind.MOTOR
-                    if i == 27
+                    if i == _STOP
                     # Ending a running intervention is no preset; there is no enable.
                     else Kind.EXTRA
                     if i == 63

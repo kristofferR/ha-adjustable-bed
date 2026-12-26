@@ -227,11 +227,12 @@ def test_p1_commands_and_session(sid: str, instant: int) -> None:
 
     for name, frames in (
         ("edit:expire", [(350, "e5fe174f0e008028")]),
-        ("edit:stop", [(350, "e5fe177d0c0080fc"), (357, _ZERO)]),
+        # The box drives to the edited target by itself, so Stop ends it with a motor key.
+        ("edit:stop", [(350, "e5fe177d0c0080fc"), (357, _UP), (457, _UP), (464, _ZERO)]),
     ):
         assert commands[name]["before_release"] == 0 and commands[name]["ended_ms"] == 350
         assert writes[name] == frames
-    assert writes["after_edit:stop"] == [(0, _ZERO)]
+    assert writes["after_edit:stop"] == [(0, _UP), (100, _UP), (107, _ZERO)]
 
     loss = commands["fault:link_loss"]
     assert loss["elapsed_ms"] == 214

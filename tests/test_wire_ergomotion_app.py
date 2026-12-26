@@ -243,6 +243,15 @@ def test_keys_renewal_alarms_and_disconnect(sid: str, instant: int) -> None:
         assert writes.pop(name) == [(i * 107, _UP) for i in range(count)] + zeros
     assert writes.pop("fault:link_loss") == [(0, _FOOT), (107, _FOOT)]
     assert commands["reconnect:fault:link_loss"]["handles"][0][0] == 258
+    assert writes.pop("stop:after_recall") == [
+        (0, "e5fe1600000008fe"),
+        (307, _ZERO),
+        (414, _ZERO),
+        (521, _ZERO),
+        (528, _UP),
+        (628, _UP),
+        (635, _ZERO),
+    ]
     assert not writes
 
 

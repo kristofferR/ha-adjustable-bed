@@ -223,6 +223,12 @@ def test_p1_remote_controls_lease_and_alarm_order(instant: int) -> None:
     for name in rejected:
         row = rows[name]
         assert (row["error"], row["detail"], row["writes"]) == ("ValueError", _LIMIT, [])
+    assert writes.pop("stop:after_recall") == [
+        (0, _P1["key-flat"]),
+        (7, _P1["key-head_up"]),
+        (107, _P1["key-head_up"]),
+        (114, _ZERO),
+    ]
     assert not writes
 
 

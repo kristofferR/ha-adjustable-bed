@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING, Final, TypedDict, cast
 
@@ -17,6 +18,7 @@ from ...controller_state import StateKey, StateUpdate
 from ...profiles.keeson import RECALL_LIMIT_MS, ergomotion_4_profile
 from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import BedController
+from ..cancellation import attempt_all
 from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -625,6 +627,48 @@ class Ergomotion4Controller(AppController):
         finally:
             if session is self._session_cancel and not session.is_set():
                 await self._steps(action.release, cleanup=True)
+
+    def _frame_side(self, frame: bytes) -> int:
+        return self._scoped_side() if self.product.protocol == "P1" else super()._frame_side(frame)
+
+    def _control_frames(self, kind: Kind, frame: bytes) -> bool:
+        for action in self._actions():
+            name, shown_kind = self._shown_action(action)
+            control = classify(name, kind=shown_kind)
+            if control is not None and control.kind is kind and any(
+                step in ("p1", "p2") and value != 0
+                and frame == (self._frame(value) if step == "p1" else p2_frame(value))
+                for step, value in action.steps
+            ):
+                return True
+        return False
+
+    def _starts_position(self, frame: bytes) -> bool:
+        return self._control_frames(Kind.PRESET, frame)
+
+    def _supersedes_position(self, frame: bytes) -> bool:
+        return self._control_frames(Kind.MOTOR, frame)
+
+    async def stop_all(self) -> None:
+        if not self._position_may_run:
+            await self._release()
+            return
+
+        # The catalog distinguishes the two Head up keys on dual-head P2 products.
+        actions = self._actions()
+        heads = tuple(a for a in actions if a.held and "head up" in a.name.lower())
+        if not heads:
+            heads = tuple(a for a in actions if a.held and a.name.lower().endswith("up"))[:1]
+        if not heads:
+            await self._release()
+            return
+
+        async def tap(action: Action) -> None:
+            await self._press_then_stop(
+                lambda: self._steps(action.steps, cleanup=True), self._release, repeat=True
+            )
+
+        await attempt_all(partial(tap, action) for action in heads)
 
     async def _release(self) -> None:
         if self._session_client is self.client and not self._session_cancel.is_set():

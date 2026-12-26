@@ -19,11 +19,11 @@ from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles import cheers_smart_butler as app
-from ...profiles.relax_motion import motor_name
+from ...profiles.relax_motion import motor_name, stop_tap_axes
 from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, UNDER_BED_LIGHTS_ON
 from ..base import BedController
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
-from ..cancellation import cancellable
+from ..cancellation import attempt_all, cancellable
 from ..catalog_buttons import Kind, catalog_button, save_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -31,6 +31,7 @@ from ..entity_specs import (
     ControllerSelectSpec,
     MotorControlSpec,
 )
+from ..running_position import RunningPosition
 from .transport import Link, qualify_receiver
 
 if TYPE_CHECKING:
@@ -55,7 +56,13 @@ class _PressEnded(Exception):
     """The operation reached its cancellation or time bound before a write."""
 
 
-class CheersSmartButlerController(BedController):
+class CheersSmartButlerController(RunningPosition):
+    tap_hold_s = app.REFRESH_S
+    position_frames = frozenset(
+        motor_wire.normal(mask) for mask in (*app.P2_PRESETS.values(), *app.P2_RECALL)
+    )
+    motor_frames = frozenset(motor_wire.normal(mask) for keys in app.P2_MOVES.values() for mask in keys)
+
     def __init__(
         self, coordinator: AdjustableBedCoordinator, observed_names: tuple[str, ...]
     ) -> None:
@@ -229,6 +236,12 @@ class CheersSmartButlerController(BedController):
 
         async def bluez_write(outbound: bytes) -> None:
             assert backend is not None
+
+            def submitted() -> None:
+                if on_submit is not None:
+                    on_submit()
+                self._frame_submitted(outbound)
+
             await write_bluez_with_admission(
                 link.client,
                 backend,
@@ -236,7 +249,7 @@ class CheersSmartButlerController(BedController):
                 outbound,
                 response=link.roles.response,
                 admit=admit,
-                on_submit=on_submit,
+                on_submit=submitted,
                 track_command_write=track,
             )
 
@@ -321,7 +334,22 @@ class CheersSmartButlerController(BedController):
         link.direction = None
 
     async def stop_all(self) -> None:
-        await self._release(self._connection(), track=True)
+        link = self._connection()
+        release = partial(self._release, link, track=True)
+        profile = self._profile
+        if profile is None or profile.route != "p2" or profile.model is None or not self._position_may_run:
+            await release()
+            return
+
+        async def tap(axis: str) -> None:
+            frame = self._motor_frame(app.P2_MOVES[axis][0])
+            await self._press_then_stop(
+                lambda: self._send(link, frame, asyncio.Event(), cleanup=True),
+                release,
+                repeat=not link.roles.response,
+            )
+
+        await attempt_all(partial(tap, axis) for axis in stop_tap_axes(profile.model))
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)

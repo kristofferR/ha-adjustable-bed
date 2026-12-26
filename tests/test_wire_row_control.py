@@ -167,6 +167,12 @@ def test_layout_commands_and_renewed_releases(sid: str, instant: int) -> None:
         for name in (f"{motor}_stop", f"{cover}_stop", f"cover:{cover}_stop"):
             assert writes[name] == [(0, _ZERO)]
     assert writes["stop_all"] == [(0, _ZERO)]
+    assert writes["stop:after_recall"] == [
+        (0, "e5fe1600000008fe"),
+        (7, _HEAD),
+        (107, _HEAD),
+        (114, _ZERO),
+    ]
     actions = {
         "lounge": "e5fe160000010005" if box else "e5fe1600200000e6",
         "anti_snore": "e5fe160080000086",
@@ -218,7 +224,7 @@ def test_layout_commands_and_renewed_releases(sid: str, instant: int) -> None:
     rebound = "reconnect:fault:link_loss"
     assert commands[rebound]["handles"][0] == [258, _STATUS]
     clock = (
-        ("e780017e0002030433dd", "e780017e061002142ac3")
+        ("e780017e0002030434dc", "e780017e061002142bc2")
         if box
         else ("e780017e0002030432de", "e780017e0610021429c4")
     )

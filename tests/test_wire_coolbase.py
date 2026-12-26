@@ -121,6 +121,13 @@ def test_motion_taps_and_queries(sid: str, response: bool, instant: int) -> None
     for key, frame in _TAPS.items():
         assert writes[key] == [(0, frame), *follow_up]
     assert writes["async_refresh_diagnostics"] == [(0, _QUERY)]
+    assert writes["stop:after_recall"] == [
+        (0, _TAPS["preset_flat"]),
+        *follow_up,
+        (628, "e5fe160100000005"),
+        (728, "e5fe160100000005"),
+        (735, _QUERY),
+    ]
     for end, count, deadline in (("expire", 19, 2000), ("stop", 13, 1375)):
         name = f"lease:{end}"
         row = rows[name]
@@ -185,7 +192,7 @@ def _check_publications(run: wire_contract.Timeline) -> dict[str, tuple[int, int
         assert (at, uuid, sub) == (
             op.at_ms + 7,
             _RX,
-            int(op.command == "after_reconnect:light"),
+            sum(step.kind == "notify" for step in run.operations[:trigger]) - 1,
         )
         raw = bytes.fromhex(data if data != _INVALID else _MIXED)
         assert len(raw) == 28

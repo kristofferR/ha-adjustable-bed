@@ -2743,7 +2743,7 @@ P1 and P2 expose the app's five labelled axes: head, foot, lumbar, headrest and
 hips. The headrest uses HA's pillow control and hips use its hip control. Presets
 include Flat, Zero gravity, Anti-snore, Lounge/Reading, TV and two numbered recalls.
 P1 recall is held; P2 recall is one-shot. P2 can save all six non-Flat targets.
-All movement uses the protocol's STOP on release and cancellation. The native
+All movement uses the protocol's neutral frame on release and cancellation. Pressing Stop on P2 sends that frame followed by the movement interrupt `AA 00 00 01 02 00`. The native
 card receives held-control metadata for the axes and P1 presets.
 The app shares one held-movement stream across motor controls. A card Stop
 cancels that shared software stream; hardware effects across axes remain unverified.

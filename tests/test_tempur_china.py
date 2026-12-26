@@ -532,8 +532,12 @@ async def test_snore_restoration_repeats_flat_after_120_seconds(runtime, cancel_
             await asyncio.gather(target.async_execute_controller_command(restore.press_fn), stop())
         else:
             await target.async_execute_controller_command(restore.press_fn)
-    offsets = [0] if cancel_repeat else [0, 120]
-    assert writes == [(offset, BUTTONS["preset_flat"]) for offset in offsets]
+    flat = BUTTONS["preset_flat"]
+    if cancel_repeat:
+        # The pressed Stop ends the running Flat with a motor key.
+        assert writes == [(0, flat), (1, MOVES["back_up"]), (1, MOVES["back_up"]), (1, RELEASE)]
+    else:
+        assert writes == [(0, flat), (120, flat)]
     target._cancel_disconnect_timer()
 
 

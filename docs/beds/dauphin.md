@@ -156,7 +156,7 @@ Notifications supply massage activity and zone values, light power and the alarm
 | Alarm readback after setting or disabling | +300 |  |  |
 <!-- /generated -->
 
-A P1 preset uses the same held movement and release as a motor. A P2 preset sends a single recall. An explicit Stop can reconnect to P2 after the recall has released Bluetooth. Releasing a held gesture sends STOP on its original connection. In the card, select **Set** in the memory section and confirm the slot to save it. Named P2 presets have separate confirmed save buttons.
+A P1 preset uses the same held movement and release as a motor. A P2 preset sends a single recall. Pressing Stop on P2 sends the neutral frames followed by the movement interrupt `AA 00 00 01 02 00`. An explicit Stop can reconnect to P2 after the recall has released Bluetooth. Releasing a held gesture sends STOP on its original connection. In the card, select **Set** in the memory section and confirm the slot to save it. Named P2 presets have separate confirmed save buttons.
 
 ## Notes
 

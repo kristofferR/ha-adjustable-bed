@@ -9,7 +9,7 @@ invalid sample, silence and link loss are synthetic. No angle field is known.
 
 from __future__ import annotations
 
-from scripts.wire_calls import method
+from scripts.wire_calls import method, steps
 
 from . import Notify, Recipe, Route
 
@@ -164,4 +164,5 @@ def build(route: Route) -> Recipe | None:
     if bed.link_loss:
         extra["fault:link_loss"] = method("move_head_up")
         extra["after_reconnect:light"] = method("lights_on")
+    extra["stop:after_recall"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(bed, renew=(1200, 800), extra=extra, loss_after_ms=155 if bed.link_loss else None)
