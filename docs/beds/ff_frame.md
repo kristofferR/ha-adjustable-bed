@@ -562,6 +562,8 @@ observed Bluetooth name. Detection is limited to names beginning with the values
   steps, stop and timers. K1 and K2 also have the full body, head and leg cycles,
   plus a fourth cycle named after the layout's fourth axis: hip on K1, lumbar on
   K2. Both send the same frame ([Massage](#massage)).
+- Home K1 also has a Music position (`FF FF FF FF 05 00 00 00 28 D7 1E`) and Leg
+  relaxation (`FF FF FF FF 05 00 00 00 29 16 DE`), each sent once.
 - MotionFlex: brightness 0-10, where level 0 is off; every route with presets
   except Legacy S4-Y has the three light timers ([Lights](#lights)).
 - MotionFlex: relaxing bedtime, **Music** and **Music off** buttons, a
@@ -1537,7 +1539,7 @@ the clear branch; otherwise the named preset recalls its built-in setting.
 Save/clear actions require confirmation. Only replies establish saved state.
 Physical save/clear behavior still needs hardware confirmation.
 
-Leg relaxation is a direct preset with no inferred target angle. Android places
+Cradle is a direct preset with no inferred target angle. Android places
 it inside an initially hidden audio panel. A received audio event applies the
 per-device preference to show or hide that panel; a persisted preference alone
 does not show it. This is an app UI gate, not a proven hardware requirement, so
@@ -1577,7 +1579,7 @@ profile.
 |---|---|
 | Movement release / STOP | `FF FF FF FF 05 00 00 00 00 D7 00` |
 | Flat | `FF FF FF FF 05 00 00 00 08 D6 C6` |
-| Leg relaxation | `FF FF FF FF 05 00 00 00 6A 57 2F` |
+| Cradle | `FF FF FF FF 05 00 00 00 6A 57 2F` |
 | Massage off | `FF FF FF FF 05 00 00 00 1C D6 C9` |
 | Light off (independent of brightness support) | `FF FF FF FF 05 00 00 00 4B 97 37` |
 | Brightness query | `FF FF FF FF 05 00 05 FF 23 C7 28` |

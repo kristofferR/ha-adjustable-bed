@@ -101,6 +101,8 @@ class AdjustableBedButtonEntityDescription(ButtonEntityDescription):
     cancel_movement: bool = False  # If True, cancels any running motor command
     # Controller capability gating the entity, e.g. ``lambda c: c.supports_preset_zero_g``.
     is_supported: Callable[[BedController], bool] | None = None
+    # Whether the button works right now, from the state the controller publishes.
+    available_fn: Callable[[BedController], bool] | None = None
     # Used to gate memory buttons by the controller's actual slot count.
     memory_slot: int | None = None
     # Whether this is a memory programming button (requires supports_memory_programming)
@@ -181,6 +183,10 @@ def _placeholders(values: Mapping[str, str]) -> dict[str, str]:
 def _supports_solace_audio(controller: BedController) -> bool:
     solace = controller_as(controller, SolaceAudioActions)
     return solace is not None and solace.supports_solace_audio
+
+
+def _solace_audio_available(controller: BedController) -> bool:
+    return not require_controller(controller, SolaceAudioActions).reports_no_audio
 
 
 BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
@@ -364,6 +370,7 @@ BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
         icon="mdi:music",
         press_fn=lambda ctrl: require_controller(ctrl, SolaceAudioActions).solace_music_toggle(),
         is_supported=_supports_solace_audio,
+        available_fn=_solace_audio_available,
     ),
     AdjustableBedButtonEntityDescription(
         key="solace_music_off",
@@ -371,6 +378,7 @@ BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
         icon="mdi:music-off",
         press_fn=lambda ctrl: require_controller(ctrl, SolaceAudioActions).solace_music_off(),
         is_supported=_supports_solace_audio,
+        available_fn=_solace_audio_available,
     ),
     # Program buttons (config category)
     AdjustableBedButtonEntityDescription(
@@ -1447,7 +1455,11 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
             self.async_on_remove(
                 self._coordinator.register_capability_entity_callback(self.async_write_ha_state)
             )
-        if octo_controller(controller) is not None or self._coordinator.bed_type == BED_TYPE_AVOCADO_2:
+        if (
+            octo_controller(controller) is not None
+            or self._coordinator.bed_type == BED_TYPE_AVOCADO_2
+            or self.entity_description.available_fn is not None
+        ):
             self.async_on_remove(
                 self._coordinator.register_controller_state_callback(
                     lambda _state: self.async_write_ha_state()
@@ -1472,7 +1484,14 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
         if self.entity_description.key in {"stop", "connect", "disconnect"}:
             return super().available
         controller = self._coordinator.capability_controller
-        return super().available and (controller is None or controller.normal_controls_available)
+        if controller is None:
+            return super().available
+        available_fn = self.entity_description.available_fn
+        return (
+            super().available
+            and controller.normal_controls_available
+            and (available_fn is None or available_fn(controller))
+        )
 
     @property
     def name(self):

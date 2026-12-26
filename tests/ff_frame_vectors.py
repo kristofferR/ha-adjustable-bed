@@ -132,6 +132,8 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
     # HomeKobo 1.4
     "home_k1": frozenset(
         {
+            "ffffffff0500000028d71e",
+            "ffffffff050000002916de",
             "ffffffff03001600097ec2",
             "ffffffff03001800039f06",
             "ffffffff03001f0009aec0",
@@ -168,8 +170,6 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "ffffffff050000001a56cb",
             "ffffffff050000001b970b",
             "ffffffff050000001cd6c9",
-            "ffffffff0500000028d71e",
-            "ffffffff050000002916de",
             "ffffffff05000050052b03",
             "ffffffff05000051052a93",
             "ffffffff0500005f052ef3",

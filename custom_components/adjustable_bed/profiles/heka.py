@@ -11,6 +11,8 @@ BASES: Final = {
     "l7": {"head": 9, "back": 10, "legs": 11, "lumbar": 12},
 }
 AXES: Final = {"head": (1, 45), "back": (2, 60), "legs": (3, 40), "lumbar": (4, 45)}
+# The app stops a motor 2 degrees short of these picker values.
+SHORT_OF_END: Final = {("head", 45): 43, ("back", 60): 58, ("lumbar", 40): 38}
 SPEED: Final = 100
 TIMERS: Final = (10, 20, 30)
 # Degrees in transmission order, including axes absent from smaller manual pickers.

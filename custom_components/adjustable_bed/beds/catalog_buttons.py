@@ -355,6 +355,9 @@ def classify(label: str, *, kind: Kind | None = None) -> CatalogControl | None:
                 Kind.SAVE, f"program_memory_{slot}", memory_card(slot, save=True), name, None
             )
         return CatalogControl(Kind.SAVE, SAVE_KEY, CARD_PRESET_SAVE, name, {"preset": rest})
+    # "Music position" moves the bed, whatever else its name mentions.
+    if kind is Kind.PRESET and name.lower().endswith(" position"):
+        return _preset(name)
     # The bed's speaker goes to the card's audio section, whatever group lists it.
     if _is_audio(name, kind):
         return _audio(name)

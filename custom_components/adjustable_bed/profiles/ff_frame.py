@@ -121,6 +121,8 @@ class SolaceProfile:
     """Brightness 0-10, which also adds an "Off" light timer."""
     light_timer: bool = False
     relaxing_bedtime: bool = False
+    scenes: tuple[tuple[str, str, bytes], ...] = ()
+    """More one-touch positions on the preset page: key, name and frame."""
     audio: bool = False
     alarm: bool = False
     clock_sync: bool = False
@@ -180,6 +182,10 @@ SOLACE_PROFILES: Final[dict[str, SolaceProfile]] = {
             massage=True,
             circulation=True,
             light_timer=True,
+            scenes=(
+                ("solace_music_position", "Music position", control(0x28)),
+                ("solace_leg_relaxation", "Leg relaxation", control(0x29)),
+            ),
             query_delay_ms=300,
             query_spacing_ms=500,
         ),
