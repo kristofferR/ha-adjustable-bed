@@ -28745,7 +28745,7 @@ always on. The timer keeps its entity identity through disconnects and is
 unavailable until the current connection confirms lighting. Commanded timer
 values follow successful delivery, including a write that finishes after
 cancellation. **Light off** sends the light page's own off key (`6E 01 00 75 E4`)
-on every product, and is available like the timer. RGB accepts three byte channels. Eco Comfort's therapy choices send
+on every product, once the bed has sent its light reply. RGB accepts three byte channels. Eco Comfort's therapy choices send
 RGB directly; selecting a color does not send a separate power-on command.
 Its ON/OFF, SLEEP SOOTHING and SM actions keep their app labels.
 

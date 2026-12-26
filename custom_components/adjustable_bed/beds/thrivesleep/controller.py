@@ -30,6 +30,7 @@ from ...profiles.thrivesleep import (
     ACTIONS,
     DIRECTIONS,
     LIGHT_OFF,
+    LIGHT_REPLY_WAIT_S,
     MASSAGE_TIMERS,
     PRESSED,
     PROFILES,
@@ -297,10 +298,6 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], RichmatStop):
             )
         )
         return tuple(specs)
-
-    def controller_button_available(self, key: str) -> bool:
-        # The app opens its light page only after the bed's light reply.
-        return key != "thrivesleep_light_off" or "light" in self.features
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
@@ -807,6 +804,12 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], RichmatStop):
             )
 
     async def light_off(self) -> None:
+        # The app opens its light page only after the bed's light reply. When this press
+        # opened the link, that comes a moment later.
+        cancel = self._coordinator.cancel_command
+        until = monotonic() + LIGHT_REPLY_WAIT_S
+        while "light" not in self.features and not cancel.is_set() and monotonic() < until:
+            await _pause(TICK_S, cancel)
         self.validate_light()
         link = self._live()
         await self._send(
