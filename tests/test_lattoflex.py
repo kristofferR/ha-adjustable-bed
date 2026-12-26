@@ -113,7 +113,11 @@ def test_only_app_consumed_report_fields_are_decoded(row):
         assert app.parse_report(raw[:3]) is None
 
 
-def receiver(bluez_transport, *, address=ADDRESS, replies=None, native=True, proxy=False):
+def receiver(
+    bluez_transport, *, address=ADDRESS, replies=None, native=True, proxy=False, slow=None
+):
+    """``slow`` gives the seconds the first write of a frame takes."""
+    slow = dict(slow or {})
     table = FakeServices({
         "services": {codec.SERVICE_UUID: [codec.CBI_CHAR_UUID, codec.RESPONSE_CHAR_UUID]},
         "properties": {codec.CBI_CHAR_UUID: ["write-without-response"], codec.RESPONSE_CHAR_UUID: ["notify"]},
@@ -134,6 +138,8 @@ def receiver(bluez_transport, *, address=ADDRESS, replies=None, native=True, pro
         assert message.body[1]["type"].value == "command"
         frame = bytes(message.body[0]).hex()
         sent.append((asyncio.get_running_loop().time(), frame))
+        if seconds := slow.pop(frame, 0):
+            await asyncio.sleep(seconds)
         if reply := replies.get(frame):
             subscriptions[-1](rx, bytearray.fromhex(reply))
         return bluez_transport.ok
@@ -316,6 +322,19 @@ async def test_a_held_position_repeats_its_target_and_ends_with_nothing(
     gaps = {round((b - a) * 1000) for (a, _), (b, _) in pairwise(targets)}
     assert gaps == {every_ms}
     assert targets[-1][0] - targets[0][0] == pytest.approx(3, abs=0.2)
+
+
+async def test_one_slow_write_does_not_end_a_held_position(bluez_transport):
+    flat = "000e013f0000000000"
+    device = receiver(bluez_transport, slow={flat: 0.4})
+    _, controller, session = await controller_for(device)
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        device.sent.clear()
+        await controller.hold_control("flat", 1000)
+    first, second, *_, last = [at for at, frame in device.sent if frame == flat]
+    assert second - first == pytest.approx(0.52)
+    assert last - first == pytest.approx(0.88)
 
 
 @pytest.mark.parametrize("reply", [True, False])

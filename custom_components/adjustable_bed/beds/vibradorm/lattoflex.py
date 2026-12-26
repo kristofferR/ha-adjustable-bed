@@ -564,10 +564,9 @@ class LattoflexController(BedController):
                 )
             except _DispatchEnded:
                 return
+            # The app waits after the previous attempt. Never bunch late refreshes. One
+            # slow write does not end the hold either.
             now = loop.time()
-            if now >= expires:
-                return
-            # The app waits after the previous attempt. Never bunch late refreshes.
             due = now + interval_ms / 1000
 
     def _positions(self) -> dict[str, _Position]:
