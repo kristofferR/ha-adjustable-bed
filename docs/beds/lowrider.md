@@ -139,8 +139,8 @@ A successful Bluetooth write cannot confirm that the bed moved.
 A press sends once. Stop, expiry or cancellation releases the active direction
 on its original connection. In LowRider, a replacement lift or preset uses the
 interruption frame above, even when Flat is still blocked. The other two apps
-always send the control's own release. Idle Stop sends nothing. There is no
-separate command to halt a running preset.
+always send the control's own release. Stop without a recent preset or an
+active lift sends nothing.
 
 Every release frame is tried, even after an earlier one failed. If the release
 of a lift or an iFLEX Remote preset did not get through, Home Assistant blocks further lift and preset commands.
@@ -188,6 +188,9 @@ The [profile table](#choosing-a-profile) gives the Home Assistant tap length
 and hold limit. A hold needs no refresh writes. During the [preset wait](#presets),
 only Flat is blocked. Each preset timer clears the shared flag independently,
 so the first timer to expire can enable Flat. Timer expiry sends no command.
+For 45 seconds after a preset recall, Stop sends one Head up press and releases
+it with C1 after 200 ms. The app's C2 pre-release applies when another direction
+is held. Stop starts its own short press after any prior hold has settled.
 
 #### Notifications
 

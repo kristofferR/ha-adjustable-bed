@@ -21,13 +21,14 @@ from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from ..profiles import lowrider as app
 from ..profiles.lowrider import Press
 from ..state_keys import MASSAGE_ACTIVE, massage_intensity
-from .base import BedController
 from .entity_specs import (
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient, BleakGATTCharacteristic
@@ -77,7 +78,7 @@ class _Link:
     is_current: Callable[[], bool]
 
 
-class KeyFrameController(BedController):
+class KeyFrameController(RunningPosition):
     """One press, no refresh, then the control's own release."""
 
     axes: tuple[str, ...]
@@ -113,7 +114,14 @@ class KeyFrameController(BedController):
 
     @property
     def supports_stop_all(self) -> bool:
-        return False
+        return bool(self.position_frames)
+
+    def _supersedes_position(self, frame: bytes) -> bool:
+        return any(
+            frame == codec.frame(self.holds[f"{axis}_{direction}"].press)
+            for axis in self.axes
+            for direction in ("up", "down")
+        )
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         self._link = None
@@ -251,20 +259,12 @@ class KeyFrameController(BedController):
             keys = self._releases(control, replaced=replaced)
 
             async def send_release() -> None:
-                # Each frame gets its try: one lost write must not hold back the next.
-                delivered: set[int] = set()
-                error: Exception | None = None
-                for key in keys:
-                    try:
-                        await self._send(link, key, asyncio.Event(), cleanup=True)
-                        delivered.add(key)
-                    except Exception as err:
-                        error = err
-                if error is None or delivered.issuperset(keys):
-                    return  # A repeat of a lost frame lets go of the same key.
-                if not self._moves(control):
-                    raise error
-                raise BedNotConnectedError("bed_stop_unconfirmed") from error
+                try:
+                    await self._send_releases(link, keys)
+                except Exception as err:
+                    if not self._moves(control):
+                        raise
+                    raise BedNotConnectedError("bed_stop_unconfirmed") from err
 
             try:
                 await send_release()
@@ -286,8 +286,43 @@ class KeyFrameController(BedController):
                 except TimeoutError:
                     pass
 
+    async def _send_releases(self, link: _Link, keys: tuple[int, ...]) -> None:
+        # Each release gets its attempt. A successful duplicate also lets go.
+        delivered: set[int] = set()
+        error: Exception | None = None
+        for key in keys:
+            try:
+                await self._send(link, key, asyncio.Event(), cleanup=True)
+                delivered.add(key)
+            except Exception as err:
+                error = err
+        if error is not None and not delivered.issuperset(keys):
+            raise error
+
     async def stop_all(self) -> None:
-        """STOP cancels the active gesture. There is no standalone stop frame."""
+        if not self._position_may_run:
+            return
+        self._require_released()
+        link = self._live()
+        press = self.holds["head_up"]
+        released = False
+
+        async def release() -> None:
+            nonlocal released
+            await self._send_releases(link, self._releases("head_up", replaced=False))
+            released = True
+
+        try:
+            await self._press_then_stop(
+                lambda: self._send(link, press.press, asyncio.Event()),
+                release,
+                repeat=False,
+                interval_s=max(200, self.write_gap_ms) / 1000,
+            )
+        except Exception:
+            if not released and link.is_current():
+                self._coordinator.retain_failed_hold_release(release)
+            raise
 
     async def move_head_up(self) -> None:
         await self.hold_control("head_up", app.TAP_MS)
@@ -322,6 +357,9 @@ class LowRiderController(KeyFrameController):
 
     axes = ("head", "feet")
     holds = app.MOTIONS
+    position_frames = frozenset(
+        codec.frame(key) for key in (Key.FLAT, Key.ANTI_SNORE, Key.ZERO_GRAVITY, Key.LOUNGE)
+    )
 
     def _resolve_writer(self, client: BleakClient, address: str) -> BleakGATTCharacteristic:
         return resolve_writer(client, address)
