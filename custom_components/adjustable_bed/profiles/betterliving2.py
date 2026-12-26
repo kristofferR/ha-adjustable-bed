@@ -54,7 +54,7 @@ class Layout:
 
 LAYOUTS: Final = {
     "2": Layout("2 motors: back and feet", 5, 10, 100),
-    "3": Layout("3 motors: back, feet and all sections", 16, 32, 200),
+    "3": Layout("3 motors: back, feet and bed height", 16, 32, 200),
 }
 NAME_PREFIXES: Final = ("okin", "smartbed")
 GATT: Final = {

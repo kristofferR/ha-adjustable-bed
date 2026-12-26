@@ -6061,8 +6061,8 @@ All five models and fifteen dispatch outcomes are implemented; physical checks s
 #### Setup
 
 Choose **BetterLiving / BetterLiving2 app**, then **P1 control box**, **P2 control
-box** or **P3 control box** and **2 motors: back and feet** or **3 motors: back, feet and all
-sections**, the app's two- or three-motor screen. Reconfigure asks the same
+box** or **P3 control box** and **2 motors: back and feet** or **3 motors: back, feet and bed
+height**, the app's two-motor or Hi-Lo screen. Reconfigure asks the same
 questions. These are independent choices, kept per side when combining two
 physical beds.
 An unknown route or layout has no offline controls. The names `okin*` and
@@ -6074,9 +6074,8 @@ P1/P2 use separate write and notification services; P3 uses Nordic UART. HA
 validates their live properties and prefers write-with-response when supported.
 No explicit Android write mode is known.
 
-Only back and feet are known separate axes. The two-motor HF controls and
-three-motor ALL controls use distinct words; the latter does not mean a
-separately controllable third axis. Two-address native pairing is supported.
+The two-motor layout can raise or lower the back and feet together.
+The Hi-Lo layout uses its last pair of arrows to raise or lower the whole bed. Two-address native pairing is supported.
 There is no one-address side selector, concurrent motor mask or speed
 setting.
 
@@ -6093,8 +6092,8 @@ setting.
 | feet down | `E5 FE 16 00 00 00 08 FE` | `E6 FE 16 08 00 00 00 00 FD` | `05 02 00 00 00 08 00` |
 | 2-motor back and feet up | `E5 FE 16 00 00 00 05 01` | `E6 FE 16 05 00 00 00 00 00` | `05 02 00 00 00 05 00` |
 | 2-motor back and feet down | `E5 FE 16 00 00 00 0A FC` | `E6 FE 16 0A 00 00 00 00 FB` | `05 02 00 00 00 0A 00` |
-| 3-motor all sections up | `E5 FE 16 00 00 00 10 F6` | `E6 FE 16 10 00 00 00 00 F5` | `05 02 00 00 00 10 00` |
-| 3-motor all sections down | `E5 FE 16 00 00 00 20 E6` | `E6 FE 16 20 00 00 00 00 E5` | `05 02 00 00 00 20 00` |
+| 3-motor bed height up | `E5 FE 16 00 00 00 10 F6` | `E6 FE 16 10 00 00 00 00 F5` | `05 02 00 00 00 10 00` |
+| 3-motor bed height down | `E5 FE 16 00 00 00 20 E6` | `E6 FE 16 20 00 00 00 00 E5` | `05 02 00 00 00 20 00` |
 | STOP | `E5 FE 16 00 00 00 00 06` | `E6 FE 16 00 00 00 00 00 05` | `05 02 00 00 00 00 00` |
 
 | Preset | P1 | P2 | P3 |
@@ -6148,7 +6147,7 @@ setting.
 | Operation | Schedule |
 |---|---|
 | 2 motors: back and feet | refresh every 100 ms |
-| 3 motors: back, feet and all sections | refresh every 200 ms |
+| 3 motors: back, feet and bed height | refresh every 200 ms |
 | Movement cleanup | 2 zero words, 100 ms apart |
 | Recall | one key, owned zero release after 100 ms |
 | Program P1 | 6000 ms, every 5000 ms |

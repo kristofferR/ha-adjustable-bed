@@ -200,7 +200,7 @@ class BetterLiving2Controller(KeesonController):
             *specs,
             MotorControlSpec(
                 key="both",
-                translation_key="betterliving2_all_sections",
+                translation_key="bed_height" if self.layout == "3" else "betterliving2_all_sections",
                 open_fn=lambda c: require(c).combined(True),
                 close_fn=lambda c: require(c).combined(False),
                 stop_fn=lambda c: c.stop_all(),

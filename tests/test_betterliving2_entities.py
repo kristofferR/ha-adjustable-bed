@@ -207,7 +207,9 @@ async def test_native_names_types_exposure_and_retained_ids(hass, protocol, layo
             assert entity.unique_id == view.entity_unique_id(spec.key)
             entities.append(("cover", entity))
             if spec.key == "both":
-                assert entity.translation_key == "betterliving2_all_sections"
+                assert entity.translation_key == (
+                    "bed_height" if layout == "3" else "betterliving2_all_sections"
+                )
         for spec in controller.controller_button_specs:
             entity = ControllerActionButton(view, spec)
             assert entity.unique_id == view.entity_unique_id(spec.key)
@@ -233,7 +235,8 @@ async def test_native_names_types_exposure_and_retained_ids(hass, protocol, layo
             for domain, entity in entities
         ]
         assert len(names) == len(set(names))
-        assert "All sections" in names and "Save zero gravity" in names
+        assert ("Bed height" if layout == "3" else "All sections") in names
+        assert "Save zero gravity" in names
         assert not {(domain, entity.translation_key) for domain, entity in entities} & set(REMOVED)
         if protocol == "p1":
             assert "Cycle massage timer" not in names
