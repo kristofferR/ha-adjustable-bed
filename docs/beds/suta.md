@@ -1322,7 +1322,7 @@ No default mode is invented from a shared UUID or parser.
 | MattressControllerM205Fragment | 150 | 3 | mode_both_m1 | 1 / 0 / 0 | VM |
 | MattressControllerM205Fragment | 150 | 3 | mode_both_m2 | 1 / 0 / 0 | VM |
 | MattressControllerM205Fragment | 150 | 3 | mode_flat | 1 / 0 / 0 | VM |
-| MattressControllerM205Fragment | 150 | 3 | mode_swing | 1 / 0 / 0 | GlobalScope |
+| MattressControllerM205Fragment | 150 | 3 | mode_swing | 1 / 0 / 0 | VM |
 | MattressControllerM205Fragment | 150 | 3 | mode_zerog | 1 / 0 / 0 | VM |
 | MattressControllerM205Fragment | 150 | 3 | set_mode_both_m1 | 2 / 0 / 200 | GlobalScope |
 | MattressControllerM205Fragment | 150 | 3 | set_mode_both_m2 | 2 / 0 / 200 | GlobalScope |
