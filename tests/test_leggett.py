@@ -61,6 +61,7 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.profiles.okin_nframe import LEGGETT_PROFILES
+from tests.hold_lease_wire import virtual_clock
 
 
 @pytest.fixture
@@ -983,7 +984,7 @@ class TestLeggettGen2Capabilities:
         assert mock_bleak_client.write_gatt_char.call_args[0][1] == b"VII 0123::"
 
         # Mode step cycles wave -> pulse -> always-on -> wave (fallback profile has wave).
-        controller._handle_state_notification(None, bytearray.fromhex("00004040"))
+        controller._handle_state_notification(None, bytearray.fromhex("0000c0c0"))
         sent = []
         for _ in range(4):
             await controller.massage_mode_step()
@@ -1055,13 +1056,48 @@ class TestLeggettGen2Capabilities:
             await asyncio.sleep(0)
             assert not mock_bleak_client.write_gatt_char.called
             if reports:
-                # The first frame has no massage data, the second says Pulse, both zones off.
+                # The first frame has no massage data, the second says Pulse, both zones low.
                 controller._handle_state_notification(None, bytearray(13))
                 await asyncio.sleep(0)
                 assert not mock_bleak_client.write_gatt_char.called
-                controller._handle_state_notification(None, bytearray.fromhex("01004040"))
+                controller._handle_state_notification(None, bytearray.fromhex("0100c0c0"))
             await pressed
         assert mock_bleak_client.write_gatt_char.call_args[0][1] == expected
+
+    async def test_a_mode_starts_a_still_bed_and_off_resets_the_mode(
+        self,
+        hass: HomeAssistant,
+        mock_leggett_gen2_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_leggett_gen2_config_entry)
+        await coordinator.async_connect()
+        controller, state = coordinator.controller, coordinator.controller_state
+        controller._handle_state_notification(None, bytearray.fromhex("02004040"))
+        sent = []
+
+        async def write(_uuid, data, **_kwargs):
+            sent.append((round(clock.elapsed * 1000), bytes(data)))
+
+        mock_bleak_client.write_gatt_char.side_effect = write
+        with virtual_clock() as clock:
+            await controller.massage_mode_step()
+            assert sent == [
+                (0, b"MVI 0:2"), (150, b"MVI 1:2"), (300, b"MVI 2:2"), (450, b"MVI 3:2"),
+                (650, b"MMODE 0:0"),
+            ]
+            assert (state["massage_head_intensity"], state["massage_foot_intensity"]) == (2, 2)
+            sent.clear()
+            await controller.massage_mode_step()  # It runs now.
+            assert sent == [(650, b"MMODE 0:1")]
+            sent.clear()
+            await controller.massage_off()
+            assert [data for _, data in sent] == [
+                b"MVI 0:0", b"MVI 1:0", b"MVI 2:0", b"MVI 3:0", b"MMODE 0:2"
+            ]
+            assert sent[-1][0] - sent[0][0] == 650
+        assert (state["massage_head_intensity"], state["massage_foot_intensity"]) == (0, 0)
 
     @pytest.mark.parametrize("product", [10013, 7])
     async def test_only_a_light_needs_the_state_subscription(

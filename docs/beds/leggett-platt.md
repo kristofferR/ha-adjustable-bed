@@ -292,6 +292,10 @@ for the end without massage are disabled by default. Channel: 0=head, 1=foot, `0
 codes: 0=wave, 1=pulse, 2=always-on. **Wave speed** (slow, medium, fast) is `WSP`
 on models with wave massage.
 
+**Massage mode** on a bed whose massage is off first sets all four channels to
+level 2, 150 ms apart, and sends the mode 200 ms later. **Massage off** sets them to 0
+the same way and then sends always-on. Both are what the app does.
+
 | Command | Text |
 |---------|------|
 | Increase intensity | `VII :{channel}` |

@@ -8,8 +8,7 @@ and Richmat guides and literal fixtures supplement the reports for CU170
 receipts, Gen2 status, Bed Info and enhanced record fields.
 
 The LP Control report's Gen2 release example has three colons. This records
-the two-colon release in the integration's guide and literal vectors. HA
-also repeats Gen2 recall and omits the app's 150 ms massage-off spacing.
+the two-colon release in the integration's guide and literal vectors.
 The Okin path follows the documented CU170 cadence and key policy in HA.
 
 Identities, initial settings, timing of reports, remote actions between

@@ -100,6 +100,9 @@ _LP_SENSE_REPORTED: Final = {
     "legacy": ("high", "medium", "low", "off", "low", "high"),
     "levels": _LP_SENSE_LEVELS["levels"],
 }
+# The app spaces the four channels' levels, and sends the mode after them.
+_MASSAGE_LEVEL_GAP_S: Final = 0.150
+_MASSAGE_MODE_GAP_S: Final = 0.200
 # How long the first massage mode step waits for the bed's mode.
 _MODE_REPORT_WAIT_S: Final = 1.0
 _MASSAGE_CHANNELS: Final = {"head": 0, "foot": 1}
@@ -768,15 +771,28 @@ class LeggettGen2Controller(BedController):
             updates.append(UNDER_BED_LIGHTS_ON(light_on))
         return updates
 
-    # Massage methods. VII raises or lowers a level, MVI sets it. "Off" sets all
-    # four channels to 0 (matching the app's stopMassage(ALL)).
+    # Massage methods. VII raises or lowers a level, MVI sets it.
     async def massage_off(self) -> None:
-        """Turn off massage (set every channel's intensity to 0)."""
+        """Set every channel to 0 and the mode back to always-on, as the app does."""
+        await self._set_massage_levels(0)
+        await self._massage_pause(_MASSAGE_MODE_GAP_S)
+        await self._set_massage_mode(LeggettGen2Commands.MODE_ALWAYS_ON)
+
+    async def _massage_pause(self, seconds: float) -> None:
+        await cancellable(asyncio.sleep(seconds), self._coordinator.cancel_command)
+
+    async def _set_massage_levels(self, level: int) -> None:
         for channel in (0, 1, 2, 3):
+            if channel:
+                await self._massage_pause(_MASSAGE_LEVEL_GAP_S)
             zone = _ZONES_BY_CHANNEL.get(channel)
             shown = zone in self.massage_intensity_zones
-            with self.sent_state(*((massage_intensity(zone)(0),) if zone and shown else ())):
-                await self.write_command(LeggettGen2Commands.massage_set(channel, 0))
+            with self.sent_state(*((massage_intensity(zone)(level),) if zone and shown else ())):
+                await self.write_command(LeggettGen2Commands.massage_set(channel, level))
+
+    async def _set_massage_mode(self, mode: int) -> None:
+        await self.write_command(LeggettGen2Commands.massage_mode(mode))
+        self._massage_mode_idx = self._massage_modes().index(mode)
 
     @contextlib.contextmanager
     def _stepped(self, *zones: str) -> Generator[None]:
@@ -846,8 +862,13 @@ class LeggettGen2Controller(BedController):
                     )
             self._mode_reported.set()
         modes = self._massage_modes()
-        self._massage_mode_idx = (self._massage_mode_idx + 1) % len(modes)
-        await self.write_command(LeggettGen2Commands.massage_mode(modes[self._massage_mode_idx]))
+        mode = modes[(self._massage_mode_idx + 1) % len(modes)]
+        levels = self._coordinator.controller_state
+        if all(levels.get(massage_intensity(zone)) == 0 for zone in self.massage_intensity_zones):
+            # A mode alone does nothing on a still bed, so the app starts it at medium first.
+            await self._set_massage_levels(2)
+            await self._massage_pause(_MASSAGE_MODE_GAP_S)
+        await self._set_massage_mode(mode)
 
 
 async def build_controller(ctx: BuildContext) -> LeggettGen2Controller:
