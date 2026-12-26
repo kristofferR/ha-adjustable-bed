@@ -48,6 +48,14 @@ LIMITED_COMMANDS: Final = {
     "music": ("renew",),
     "massage_timer": ("relax", "restore"),
 }
+# What the remote's picture calls these positions. The app's code has other names for
+# them, which only Restore's pictures of a television and a book bear out.
+POSITIONS: Final = {
+    "relax": {"reading": "M"},
+    "renew": {"music": "I", "reading": "II", "tv": "III"},
+    "restore": {},
+    "rewind": {"reading": "I", "tv": "II"},
+}
 
 
 def frame(key: int, side: int) -> bytes:

@@ -17,6 +17,21 @@ from tests.hold_lease_wire import _tool, virtual_clock
 from tests.test_controller_contract import _FactoryCoordinator
 
 
+@pytest.mark.parametrize(("layout", "names"), [
+    ("relax", {"preset_reading": "Position M"}),
+    ("renew", {"wellness_retreat_music": "Position I", "preset_reading": "Position II",
+               "preset_tv": "Position III"}),
+    ("restore", {}),
+    ("rewind", {"preset_reading": "Position I", "preset_tv": "Position II"}),
+])
+def test_positions_carry_the_marks_of_the_remote(layout, names) -> None:
+    controller = WellnessRetreatController(_FactoryCoordinator(), layout, "Bed12345678")
+    shown = {spec.key: spec.name for spec in controller.controller_button_specs}
+    assert {key: name for key, name in shown.items() if name.startswith("Position")} == names
+    replaced = controller.replaced_standard_button_keys
+    assert replaced == {key for key in names if key.startswith("preset_")}
+
+
 @pytest.mark.parametrize("without_response", (True, False))
 async def test_session_and_cancelled_movement(without_response: bool) -> None:
     tool = _tool()

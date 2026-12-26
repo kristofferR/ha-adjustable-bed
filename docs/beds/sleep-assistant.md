@@ -1129,7 +1129,10 @@ when available, otherwise the acknowledged write mode is used.
 
 All layouts have head and foot movement, flat, zero gravity, reading, demo,
 head and foot massage, under-bed light toggle and the under-bed light colour
-slider. Use **Bed side** to send controls to A, B or both halves of the same
+slider. The positions carry the marks of the app's remote: **Position I**, **II** and
+**III** on Renew, **Position I** and **II** on Rewind, **Position M** on Relax. The
+table below has the app's own names for them: music, reading and TV. Only Restore's
+remote shows a book and a television. Use **Bed side** to send controls to A, B or both halves of the same
 receiver. The colour slider has the app's 0–210 range and applies to the
 receiver as a whole.
 

@@ -217,8 +217,11 @@ async def test_native_controls_presets_saves_timers_sides_and_real_services(hass
         for suffix in actions:
             button = next(entity for entity in buttons if entity.unique_id.endswith("_" + suffix))
             await button.async_press()
+        # The app lets go of the head and foot massage keys, and of no other.
         assert frames(client) == [
-            literal(name, raw, 0 if raw else side) for name in actions.values()
+            literal(key, raw, 0 if raw else side)
+            for name in actions.values()
+            for key in (name, *(("Movement STOP",) if name.endswith("strengthen") else ()))
         ]
         client.write_gatt_char.reset_mock()
         for minutes in (10, 20, 30):

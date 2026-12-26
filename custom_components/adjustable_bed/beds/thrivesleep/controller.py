@@ -29,7 +29,9 @@ from ...errors import invalid
 from ...profiles.thrivesleep import (
     ACTIONS,
     DIRECTIONS,
+    LIGHT_OFF,
     MASSAGE_TIMERS,
+    PRESSED,
     PROFILES,
     ROUTES,
     SOUND_THERAPY,
@@ -266,6 +268,10 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], RichmatStop):
                     kind=Kind.SAVE,
                 ):
                     specs.append(spec)
+        if spec := catalog_button(
+            "thrivesleep_light_off", "Light off", _light_off, kind=Kind.LIGHT
+        ):
+            specs.append(spec)
         if self.profile.key == "eco_comfort":
             for option in ("close", *THERAPY):
                 specs.append(
@@ -613,9 +619,12 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], RichmatStop):
         item = ACTIONS[action]
         code = item.alternate if alternate else item.code
         assert code is not None
-        await self._send(
-            link, self.profile.frame(code, raw=link.raw), self._coordinator.cancel_command
-        )
+        frame = self.profile.frame(code, raw=link.raw)
+        if action not in PRESSED:
+            await self._send(link, frame, self._coordinator.cancel_command)
+            return
+        async with self.releasing(partial(self._write_stop_key, codec.STOP)):
+            await self._send(link, frame, self._coordinator.cancel_command)
 
     async def set_music_bluetooth(self, on: bool) -> None:
         """Level 5's Bluetooth music switch: its key toggles, so it is sent only to change it."""
@@ -793,6 +802,12 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], RichmatStop):
                 link, codec.light_timer(value >> 8, value & 255), self._coordinator.cancel_command
             )
 
+    async def light_off(self) -> None:
+        link = self._live()
+        await self._send(
+            link, self.profile.frame(LIGHT_OFF, raw=link.raw), self._coordinator.cancel_command
+        )
+
     async def light_rgb(self, rgb: tuple[int, int, int]) -> None:
         self.validate_light()
         if len(rgb) != 3 or any(type(c) is not int or not 0 <= c <= 255 for c in rgb):
@@ -933,6 +948,10 @@ async def _music_bluetooth(controller: BedController, on: bool) -> None:
 
 async def _query_alarms(controller: BedController) -> None:
     await require_controller(controller, ThriveSleepController).query_alarms()
+
+
+async def _light_off(controller: BedController) -> None:
+    await require_controller(controller, ThriveSleepController).light_off()
 
 
 async def _light_timer(controller: BedController, value: float) -> None:

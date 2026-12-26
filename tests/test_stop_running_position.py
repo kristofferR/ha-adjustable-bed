@@ -1007,6 +1007,13 @@ async def test_wellness_retreat_stop_taps_only_the_side_with_a_recall() -> None:
         assert second[0] - first[0] == pytest.approx(0.2)
         await made.sent(head_up)
         assert await made.sent(stop) == [bytes.fromhex("aa03000b0004010000000000faf355")]
+        # The app's code calls Renew's position I "music".
+        [position] = [
+            spec for spec in made.controller.controller_button_specs
+            if spec.key == "wellness_retreat_music"
+        ]
+        await made.sent(position.press_fn)
+        assert [frame[7] for frame in await made.sent(stop)] == [1, 1, 0]
 
 
 @pytest.mark.parametrize(("scenario", "head", "zero"), [

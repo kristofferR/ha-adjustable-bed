@@ -2515,7 +2515,10 @@ def render_jerome_adjustable_commands() -> str:
     ]
     rows += [(label, code, "Wave") for label, code in jerome.WAVE_MASSAGE.items()]
     rows += [(f"Massage {minutes} min", code, "Wave") for minutes, code in jerome.MASSAGE_TIMERS.items()]
-    rows.append(("Light toggle", jerome.LIGHT_TOGGLE, "Wave after light reply"))
+    rows += [
+        ("Light toggle", jerome.LIGHT_TOGGLE, "Wave after light reply"),
+        ("Light off", jerome.LIGHT_OFF, "Wave after light reply"),
+    ]
     return _block(_table(
         ("Control", "Models", "Nordic", "WiLinke left/default", "WiLinke right (SH)"),
         (
