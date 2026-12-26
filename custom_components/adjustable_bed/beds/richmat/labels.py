@@ -304,6 +304,7 @@ def resource_label(name: str) -> str:
 REUSED_CODES: Final[dict[str, dict[int, str]]] = {
     "A3RM": {0x46: "k_ubl_on_off_btn"},
     "BERM": {
+        0x36: "k_ubl_on_off_btn",
         0x42: "k_motor3_up_old", 0x43: "k_motor3_down_old",
         0x44: "k_motor4_up_old", 0x45: "k_motor4_down_old",
     },

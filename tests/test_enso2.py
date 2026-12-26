@@ -398,6 +398,12 @@ async def test_a_reused_raw_code_is_named_as_drawn_under_its_released_key():
         with virtual_clock():
             await controller.hold_control(spec.hold.control, 100)
         assert frames(client)[0] == code
+    light = listed["enso2_motors_1_and_2_up"]
+    assert light.name == "Under-bed light on/off"
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await light.press_fn(controller)
+    assert frames(client) == ["36", "6e"]
     assert controller.memory_slot_count == 0 and not controller.supports_memory_programming
     # They stay the buttons they were released as, not covers.
     assert {spec.key for spec in controller.motor_control_specs} == {"motor_1", "motor_2"}
