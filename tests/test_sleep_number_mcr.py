@@ -147,7 +147,7 @@ def test_frozen_wire_vector():
     ],
 )
 async def test_frozen_command_payloads(controller, command, parameters, node, opcode, sub, payload):
-    controller._mcr_request = AsyncMock(return_value=b"")
+    controller._mcr_request = AsyncMock(return_value=bytes(11) if command == "massage" else b"")
     assert await controller.async_execute_sleep_number_command(command, parameters) == {}
     call = controller._mcr_request.await_args
     assert call.args[:2] == (node, opcode)
@@ -1020,14 +1020,17 @@ async def test_no_massage_starts_while_the_motors_cool_down(controller, press):
     with raises_key("sleep_number_massage_cooling_down", ServiceValidationError):
         await getattr(controller, press)()
     assert {call.args[1] for call in controller._mcr_request.await_args_list} == {0x1A}
-    # A running massage can still be changed, and everything can be turned off.
+    # SleepIQ looks at the cool-down only, not at what still runs.
     controller._mcr_request.return_value = bytes.fromhex("0001000000 3c00 0c00 0000")
-    await getattr(controller, press)()
-    assert 0x11 in {call.args[1] for call in controller._mcr_request.await_args_list}
+    with raises_key("sleep_number_massage_cooling_down", ServiceValidationError):
+        await controller.async_execute_sleep_number_command("massage", {"side": "right", "foot": 1})
+    assert {call.args[1] for call in controller._mcr_request.await_args_list} == {0x1A}
+    await controller.massage_off()
+    assert controller._mcr_request.await_args_list[-1].args[1] == 0x11
 
 
 async def test_massage_sentinel_preserves_timer(controller):
-    controller._mcr_request = AsyncMock(return_value=b"")
+    controller._mcr_request = AsyncMock(return_value=bytes(11))
     await controller.async_execute_sleep_number_command(
         "massage", {"side": "right", "head": 1, "timer": 255}
     )
