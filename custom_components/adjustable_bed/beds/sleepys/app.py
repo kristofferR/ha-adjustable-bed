@@ -92,6 +92,16 @@ _DISTINCT_STOP_SELECTOR = "BOX1220"
 _POSITION_BUILDERS = frozenset(
     {"flatPosition", "anti", "zeroGravity", "lounge", "tv", "m1", "m2", "changePosition"}
 )
+# HomeController shows the save message after three seconds of repeating the key.
+_SHARED_SAVE_MS = 3000
+_SHARED_SAVE_KEYS = frozenset(
+    (save, selector)
+    for save, recall in (("saveZeroGravity", "zeroGravity"), ("saveLounge", "lounge"), ("saveTv", "tv"))
+    for selector in SLEEPYS_ELITE_SELECTORS
+    if (route := ROUTES.get((save, selector))) is not None
+    and (position := ROUTES.get((recall, selector))) is not None
+    and route.payload and route.payload == position.payload
+)
 _MOTOR_BUILDERS = frozenset(
     f"{part}{direction}"
     for part in ("head", "foot", "lumbar", "neckTilt")
@@ -433,7 +443,10 @@ class SleepysEliteAppController(RunningPosition):
             response=route.write_with_response,
             characteristic=characteristic,
             wall_clock_pacing=wall_clock_pacing,
-            on_submit=self._position_started if route.builder in _POSITION_BUILDERS else None,
+            on_submit=self._position_started if (
+                route.builder in _POSITION_BUILDERS
+                or (route.builder, route.selector) in _SHARED_SAVE_KEYS
+            ) else None,
             on_write=self._position_ended if route.builder in _MOTOR_BUILDERS else None,
         )
 
@@ -570,6 +583,7 @@ class SleepysEliteAppController(RunningPosition):
         duration_ms: int,
         *,
         release: bool,
+        saving: bool = False,
     ) -> bool:
         """Refresh at the accepted cadence for an elapsed window, then release once.
 
@@ -583,17 +597,20 @@ class SleepysEliteAppController(RunningPosition):
         failed = False
         written = False
         try:
-            while await self._wait_until_or_cancel(next_refresh, deadline, cancel_event):
-                started = self._monotonic()
-                if started >= deadline - _DEADLINE_EPSILON_SECONDS:
-                    break
-                if not await self._write_route_before_deadline(route, deadline, cancel_event):
-                    break
-                written = True
-                now = self._monotonic()
-                if cancel_event.is_set() or now >= deadline - _DEADLINE_EPSILON_SECONDS:
-                    break
-                next_refresh = now + _APP_REFRESH_MS / 1000
+            with self._save_hold(_SHARED_SAVE_MS if saving else None):
+                while await self._wait_until_or_cancel(next_refresh, deadline, cancel_event):
+                    started = self._monotonic()
+                    if started >= deadline - _DEADLINE_EPSILON_SECONDS:
+                        break
+                    if not await self._write_route_before_deadline(route, deadline, cancel_event):
+                        break
+                    written = True
+                    now = self._monotonic()
+                    if cancel_event.is_set() or now >= deadline - _DEADLINE_EPSILON_SECONDS:
+                        break
+                    next_refresh = now + _APP_REFRESH_MS / 1000
+                if saving and written and self._monotonic() >= deadline - _DEADLINE_EPSILON_SECONDS:
+                    self._position_saved(cancel_event)
         except BaseException:
             failed = True
             raise
@@ -1284,7 +1301,12 @@ class SleepysEliteAppController(RunningPosition):
         )
         context = current_command_context()
         try:
-            if key in _REPEATABLE_BUTTONS:
+            if (builder, self.selector) in _SHARED_SAVE_KEYS:
+                await self._ensure_initialized()
+                await self._run_refresh_window(
+                    self._route(builder), _SHARED_SAVE_MS, release=True, saving=True,
+                )
+            elif key in _REPEATABLE_BUTTONS:
                 await self._run_refresh_window(
                     self._route(builder), SLEEPYS_ELITE_NATIVE_ACTION_MS, release=True
                 )

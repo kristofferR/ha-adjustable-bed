@@ -521,6 +521,11 @@ Stop, also a single cover's, ends it as
 | BOX15 (standalone or Sleepy's Elite app profile) | Two Head up writes 100 ms apart, then STOP, while a position may run |
 | BOX1220 | STOP |
 
+On BOX15 and BOX1220, Save Zero Gravity, Save Lounge and Save TV share the
+recall frame. Home Assistant refreshes it every 100 ms for the app's
+three-second hold, then sends STOP. A shorter interrupted save can recall the
+position. The other receivers use their distinct save frames.
+
 The app's `voiceStop` has a frame for every box, but only the two BOX25 screens
 send it. On the others a spoken "stop" is the ordinary STOP.
 

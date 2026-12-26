@@ -1541,6 +1541,33 @@ async def test_releasing_a_memory_key_after_it_saved_leaves_only_the_normal_stop
         assert await made.sent(stop) == ordinary
 
 
+@pytest.mark.parametrize(
+    ("key", "frame"),
+    [
+        ("sleepys_app_save_zero_gravity", "e6fe160010000000f5"),
+        ("sleepys_app_save_lounge", "e6fe160020000000e5"),
+        ("sleepys_app_save_tv", "e6fe160040000000c5"),
+    ],
+)
+async def test_sleepys_box15_holds_shared_save_keys_until_they_save(key: str, frame: str) -> None:
+    async with bed("sleepys_elite_app:box15", model=True) as made:
+        ordinary = await made.sent(stop)
+
+        async def save_position(controller: Any) -> None:
+            spec = next(
+                spec for spec in controller.controller_button_specs if spec.key == key
+            )
+            await spec.press_fn(controller)
+
+        writes = await made.sent(save_position)
+        assert len(writes) > 20
+        assert writes == [bytes.fromhex(frame)] * (len(writes) - 1) + ordinary
+        assert made.recorder.events[-1][0] - made.recorder.events[0][0] == pytest.approx(3)
+        assert await made.sent(stop) == ordinary
+        await interrupt_save(made, save_position)
+        assert await made.sent(stop) == [bytes.fromhex("e6fe16010000000004")] * 2 + ordinary
+
+
 async def test_mline_marks_a_demo_but_not_an_anti_snore_setting() -> None:
     async with bed("mline", model=True) as made:
         ordinary = await made.sent(stop)

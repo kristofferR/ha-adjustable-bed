@@ -22,7 +22,7 @@ import csv
 from functools import cache
 from pathlib import Path
 
-from scripts.wire_calls import cover, method, set_value, steps
+from scripts.wire_calls import cover, method, press, set_value, steps, stop
 
 from . import FiniteProbe, Notify, ReadDenied, Recipe, Route
 
@@ -490,6 +490,9 @@ def build(route: Route) -> Recipe | None:
     )
     if app and selector == "BOX15":
         extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+        save = press("sleepys_app_save_zero_gravity")
+        extra["stop_during_save"] = stop(save, scheduled=True, after_s=1)
+        extra["stop_after_save"] = steps(save, method("stop_all"))
     return Recipe(
         bed,
         startup=("async_read_device_info",) if app else (),
