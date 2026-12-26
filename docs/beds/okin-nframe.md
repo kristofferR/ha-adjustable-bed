@@ -5562,8 +5562,9 @@ MEMORY action, exposed as slot 1; the app method called m5 does not mean slot 5.
 Save buttons stream the matching recall frame. Reset streams FLAT+ZG. Motion
 sensor buttons stream the corresponding ZG/LIGHT or ANTI-SNORE/LIGHT chord.
 Under-bed lighting is a toggle, with no readable light state or discrete on/off.
-A press ends with the button STOP, as when the finger lifts in the app. The spoken
-"light" has no STOP.
+A press ends with a STOP, as when the finger lifts in the app. Home Assistant always
+sends the button STOP here, also while the source is set to speech, because the
+speech STOP would end a running position. The spoken "light" has no STOP.
 
 Disabled-by-default **Voice action** entities expose all actions of the app's
 common dispatcher, including actions absent from one product's screen.
