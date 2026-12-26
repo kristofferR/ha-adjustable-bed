@@ -40,6 +40,7 @@ class Electric(Receiver):
             for zone, default in _DEFAULT_LEVELS.items()
         }
         self.timer = -1
+        self._program_massage = False
         self._expiry: asyncio.TimerHandle | None = None
         self._stopping = False
         self._settled: set[str] = set()
@@ -119,6 +120,11 @@ class Electric(Receiver):
     async def read_positions(self, motor_count: int = 2) -> None:
         await self.send(self.live(), aidi.query(), track=False)
 
+    @property
+    def _app_timer(self) -> int:
+        """The timer as the app keeps it, which has none for a program's own massage."""
+        return -1 if self._program_massage else self.timer
+
     async def _stop(
         self, link: Link, *, cleanup: bool, timer: int | None = None, track: bool = False
     ) -> None:
@@ -141,7 +147,7 @@ class Electric(Receiver):
             await self.send(
                 link,
                 aidi.massage(
-                    0, 0, self.levels["frequency"], self.timer if timer is None else timer
+                    0, 0, self.levels["frequency"], self._app_timer if timer is None else timer
                 ),
                 cleanup=cleanup,
                 track=track,
@@ -178,7 +184,7 @@ class Electric(Receiver):
                     ctx.cleanup_stop_sent = True
 
         async with self.releasing(release):
-            if axis is None or self.timer < 0:
+            if axis is None or self._app_timer < 0:
                 await self._stop(link, cleanup=False, timer=stop_timer)
             if program_frequency is not None:
                 await self.pause(link, start + 0.4 - asyncio.get_running_loop().time())
@@ -186,15 +192,10 @@ class Electric(Receiver):
                 def started() -> None:
                     if self.owns(link):
                         self._stopping = False
-                        self.levels.update(back=1, legs=1, frequency=program_frequency)
-                        self._set_timer(0)
+                        self._set_timer(0, program=True)
 
                 with self.sent_state(
-                    _LEVELS["back"](1),
-                    _LEVELS["legs"](1),
-                    _LEVELS["frequency"](program_frequency),
-                    MASSAGE_TIMER_MINUTES(app.TIMERS[0]),
-                    is_current=lambda: self.owns(link),
+                    MASSAGE_TIMER_MINUTES(app.TIMERS[0]), is_current=lambda: self.owns(link)
                 ):
                     await self.send(
                         link,
@@ -309,7 +310,8 @@ class Electric(Receiver):
     def _publish_levels(self) -> None:
         self.forward_controller_state_updates(*(_LEVELS[k](v) for k, v in self.levels.items()))
 
-    def _set_timer(self, timer: int) -> None:
+    def _set_timer(self, timer: int, *, program: bool = False) -> None:
+        self._program_massage = program
         if self._expiry:
             self._expiry.cancel()
             self._expiry = None
@@ -326,8 +328,11 @@ class Electric(Receiver):
         self.forward_controller_state_update(MASSAGE_TIMER_MINUTES, 0)
 
     def _expired(self) -> None:
-        """Only a timer that runs out puts the levels back."""
+        """Only a timer that the owner set and that runs out puts the levels back."""
+        program = self._program_massage
         self._massage_ended()
+        if program:
+            return
         self.levels.update(_DEFAULT_LEVELS)
         self._publish_levels()
 
@@ -353,7 +358,7 @@ class Electric(Receiver):
                 return
             self.levels[zone] = value
             if self.timer == 0 and zone != "frequency":
-                self._set_timer(0)
+                self._set_timer(0, program=self._program_massage)
 
         if self.timer >= 0 and value != 4:
             with self.sent_state(_LEVELS[zone](value), is_current=lambda: self.owns(link)):

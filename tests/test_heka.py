@@ -433,7 +433,7 @@ async def test_program_retires_timer_only_after_zero_strengths(model, program, f
     ("model", "program", "frequency"),
     [("l5", "Relax", 1), ("l7", "Leisure", 1), ("l7", "Health", 2)],
 )
-async def test_program_starts_timed_massage_and_enables_live_adjustments(model, program, frequency):
+async def test_program_starts_its_own_massage_and_keeps_the_owners_levels(model, program, frequency):
     co, mattress = receiver()
     bed = Electric(co, model)
     co.controller = co.capability_controller = bed
@@ -446,17 +446,33 @@ async def test_program_starts_timed_massage_and_enables_live_adjustments(model, 
         await bed.program(program)
         assert write.await_args_list[2].args[1] == aidi.massage(1, 1, frequency, 0)
         assert bed.timer == 0 and bed._expiry is not None
-        assert bed.levels == {"back": 1, "legs": 1, "frequency": frequency}
+        assert bed.levels == {"back": 3, "legs": 0, "frequency": 4}
         updates = co.handle_controller_state_updates.call_args.args
-        assert {update.key: update.value for update in updates} == {
-            MASSAGE_TIMER_MINUTES: 10,
-            "heka_back": 1,
-            "heka_legs": 1,
-            "heka_frequency": frequency,
-        }
+        assert {update.key: update.value for update in updates} == {MASSAGE_TIMER_MINUTES: 10}
         await bed.set_level("back", 2)
         assert write.await_args.args[1] == aidi.massage_level("back", 2)
         await asyncio.sleep(601)
+        assert bed.timer == -1
+        assert bed.levels == {"back": 2, "legs": 0, "frequency": 4}
+
+
+async def test_moving_a_motor_after_a_program_with_massage_stops_first():
+    co, mattress = receiver()
+    bed = Electric(co, "l5")
+    co.controller = co.capability_controller = bed
+    bed._link = mattress._link
+    write = co.client.write_gatt_char
+    with virtual_clock():
+        await bed.set_level("frequency", 3)
+        await bed.program("Relax")
+        write.reset_mock()
+        with pytest.raises(ServiceValidationError):  # This bed never reports its angle.
+            await bed.set_motor_position("back", 30)
+        assert [c.args[1] for c in write.await_args_list[:3]] == [
+            aidi.fixed("stop"),
+            aidi.massage(0, 0, 3, -1),
+            aidi.target(app.AXES["back"][0], app.SPEED, 30),
+        ]
         assert bed.timer == -1
 
 

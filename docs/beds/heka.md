@@ -292,10 +292,11 @@ the only memory. Massage starts with back and leg strengths 1 and frequency
 2. Pick the levels, then start the timer. Changes during a timer take effect
 immediately except frequency 4, which is sent with the next timed packet.
 On L5 and L7, Relax, Leisure and Health start a 10-minute massage with
-both strengths set to 1. Relax and Leisure select frequency 1, and Health
-selects frequency 2. The timer and selected levels are local estimates. The
-levels stay as chosen after Stop, Flat, massage off and a new connection. Only a
-timer that runs out puts them back. A new strength during a 10-minute massage
+both strengths at 1. Relax and Leisure use frequency 1, and Health uses
+frequency 2. Your own levels stay as chosen for the next timer, and the next
+angle you set ends that massage. The timer and selected levels are local
+estimates. The levels also stay as chosen after Stop, Flat, massage off and a
+new connection. Only a timer you started that runs out puts them back. A new strength during a 10-minute massage
 starts the ten minutes again, a new frequency does not.
 
 On an active mattress, **Refresh mattress** reads the version and settings.
