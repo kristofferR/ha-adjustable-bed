@@ -251,6 +251,8 @@ async def test_stop_presses_latched_direction_once(
 
 # Short position gestures that outlive their ordinary release.
 @pytest.mark.parametrize(("scenario", "tap", "release", "interval"), [
+    ("alya", "a55ade00002001", ("a55adf00002000",), 0.3),
+    ("alya:dacheng_5", "05020000000101", ("05020000000001",), 0.3),
     ("amada:a", "050200000001aa", ("050200000000aa",), 0.1),
     ("avanti_motion", "f1f1010101037e", ("f1f14e004e7e",), 0.1),
     ("avanti_motion:livposition_split", "f1f123020000257e", ("f1f14e004e7e",), 0.1),
@@ -337,6 +339,24 @@ async def test_short_position_recall_stops_with_the_app_direction(
         assert refreshed[0] - started[0] == pytest.approx(interval)
         await made.sent(head_up)
         assert await made.sent(stop) == ordinary
+
+
+@pytest.mark.parametrize(
+    ("scenario", "left_tap", "right_zero", "both_zero"),
+    [
+        ("alya:dacheng_5", "05020000000101", "05020000000002", "05020000000000"),
+    ],
+)
+async def test_first_section_stop_taps_only_the_side_with_a_recent_recall(
+    scenario: str, left_tap: str, right_zero: str, both_zero: str,
+) -> None:
+    async with bed(scenario) as made:
+        with made.controller.side_scope("left"):
+            await made.sent(flat)
+        with made.controller.side_scope("right"):
+            assert await made.sent(stop) == [bytes.fromhex(right_zero)]
+        with made.controller.side_scope("both"):
+            assert await made.sent(stop) == [bytes.fromhex(left_tap)] * 2 + [bytes.fromhex(both_zero)]
 
 
 @pytest.mark.parametrize("key", ["vitapur_sleep", "vitapur_wake_up"])
@@ -1504,6 +1524,7 @@ async def interrupt_save(made: Bed, save_step: Step) -> None:
 @pytest.mark.parametrize(
     ("scenario", "hold_key", "hold_ms"),
     [
+        ("alya:dacheng_5", None, 0),
         ("amada:a", None, 0),
         ("glideaway_motion", None, 0),
         ("hugel", None, 0),

@@ -596,7 +596,7 @@ P1 preserves Java's signed opcode arithmetic: canonical high low-bytes can miss 
 
 ## Command Timing
 
-A held action refreshes at the profile cadence. HA bounds normal taps by pulse count and supports timed and renewable holds through the scheduler. Release waits before each STOP submission: axis and union gestures release twice; presets, light and massage once. Special massage releases query state after the app's follow-up delay. Public STOP is one delayed submission; a cancelled active gesture owns its cleanup, so an existing release suppresses another STOP only for the same connection and covered side.
+A held action refreshes at the profile cadence. HA bounds normal taps by pulse count and supports timed and renewable holds through the scheduler. Release waits before each STOP submission: axis and union gestures release twice; presets, light and massage once. Special massage releases query state after the app's follow-up delay. Public STOP normally sends one delayed zero. During the 45 seconds after a recall, it sends two Back up writes 300 ms apart on the applicable side before that zero. A confirmed save that completes clears the recall marker. Otherwise, a cancelled active gesture's cleanup can acknowledge STOP only for the same connection and covered side.
 
 An expired or cancelled queued command sends no first movement. An admitted write settles within a bounded write timeout before release. Cleanup captures the original client, characteristic, layout and side; it never writes to a replacement connection. Concurrent independent motor streams are unavailable.
 

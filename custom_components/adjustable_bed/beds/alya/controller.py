@@ -40,6 +40,7 @@ from ..entity_specs import (
     MotorCommandCallable,
     MotorControlSpec,
 )
+from ..running_position import BOTH_SIDES, RunningPosition
 from .protocol import TRANSPORTS, alarm_frame, alarm_types, clock_frame, parse, query, require_roles
 
 if TYPE_CHECKING:
@@ -86,7 +87,7 @@ def save(name: str) -> MotorCommandCallable:
     return execute
 
 
-class AlyaController(ProfileExecution[AlyaProfile], BedController):
+class AlyaController(ProfileExecution[AlyaProfile], RunningPosition):
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
@@ -108,6 +109,17 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
         self._fragment = b""
         self._fragment_deadline = 0.0
         self._last_release: tuple[CommandContext, Session, int] | None = None
+        sides = (0, 1, 2) if self.profile.side_controls else (0,)
+        self.position_frames = frozenset(
+            self.profile.commands[key].encode(self.profile.protocol, side)
+            for side in sides for key in (*SAVED_POSITIONS, "flat") if key in self.profile.commands
+        )
+        self.motor_frames = frozenset(
+            self.profile.commands[key].encode(self.profile.protocol, side)
+            for side in sides for prefix in (*_AXIS.values(), "union")
+            for direction in ("up", "down")
+            if (key := prefix + direction) in self.profile.commands
+        )
 
     def _unavailable(self, reason: str) -> ServiceValidationError:
         return invalid("alya_control_invalid", reason=reason)
@@ -406,6 +418,14 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
             raise self._unavailable("This layout has no independent side controls")
         return {"both": 0, "left": 1, "right": 2}.get(side, self._side) if side else self._side
 
+    def _scoped_side(self) -> int:
+        side = self._side_now()
+        return side - 1 if side else BOTH_SIDES
+
+    def _frame_side(self, frame: bytes) -> int:
+        side = frame[-1] if self.profile.side_controls else 0
+        return side - 1 if side else BOTH_SIDES
+
     def _live(self, expected: Session | None = None) -> Session:
         session = self._session
         if (
@@ -468,9 +488,11 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
 
             async def deliver() -> None:
                 async with asyncio.timeout(5):
+                    self._frame_submitted(frame)
                     await operation.session.client.write_gatt_char(
                         operation.session.write, frame, response=operation.session.response
                     )
+                    self._frame_written(frame)
                     note_frame_written(cancel)
 
             await settled(deliver(), eager_start=True)
@@ -624,6 +646,8 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
                     if i < count - 1:
                         note_frame_skipped()
                     break
+            if save and op.started and loop.time() >= deadline:
+                self._position_saved(cancel, self._frame_side(frame))
         finally:
             if op.started:
                 try:
@@ -668,6 +692,20 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
         if CONTROLLER_GESTURE_RELEASE.get():
             return
         op = Operation(self._live(), self._side_now())
+        if self._position_may_run:
+            async def tap() -> None:
+                direction = self.profile.commands["headup"]
+                side = self._side_now()
+                await self._send(
+                    Operation(op.session, side), direction.encode(self.profile.protocol, side),
+                    asyncio.Event(),
+                )
+
+            await self._press_then_stop(
+                tap, lambda: self._release(Operation(self._live(), op.side), 1),
+                repeat=True, interval_s=self.profile.refresh_ms / 1000,
+            )
+            return
         context = current_command_context()
         if context is not None and self._last_release is not None:
             released, session, side = self._last_release
