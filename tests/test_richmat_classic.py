@@ -641,6 +641,7 @@ async def test_a_nordic_beds_extra_motor_arrows_are_no_memory_keys(instant, layo
     ("layout", "keys"),
     [
         ("A3RM", {15: ("46", "Underbed light on/off")}),
+        ("BERM", {15: ("36", "Underbed light on/off")}),
         ("MMRM", {16: ("49", "Massage off")}),
         ("R2RM", {
             16: ("49", "Massage 1 intensity up"), 17: ("46", "Underbed light on/off"),
