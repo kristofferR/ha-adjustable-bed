@@ -243,8 +243,10 @@ class MovitaController(KeesonController):
             )
             if on_submit is not None:
                 on_submit()
+            self._frame_submitted(command)
             async with asyncio.timeout(WRITE_TIMEOUT):
                 await link.client.write_gatt_char(link.write, command, response=False)
+            self._frame_written(command)
             note_frame_written(cancel)
 
     async def write_command(
@@ -267,10 +269,10 @@ class MovitaController(KeesonController):
         link = self._link
 
         async def stop() -> None:
-            if link is None:
+            if link is None or not self._current(link):
                 raise BedNotConnectedError
             try:
-                await settled(self._release(link))
+                await self._end_position(lambda: settled(self._release(link)))
             except _SessionChanged as err:
                 raise BedNotConnectedError from err
 
@@ -446,14 +448,16 @@ class MovitaController(KeesonController):
         loop = asyncio.get_running_loop()
         deadline = loop.time() + duration_ms / 1000
         interval = app.REFRESH_MS / 1000
+        save_ms = app.SAVE_HOLD_MS if word in self._position_words else None
         async with self.releasing(release_submitted):
-            for _ in range(0, max(1, duration_ms), app.REFRESH_MS):
-                next_tick = loop.time() + interval
-                await settled(self._write(link, command, cancel, on_submit=mark_submitted))
-                await _wait_unless_cancelled(cancel, min(next_tick, deadline) - loop.time())
-                if cancel.is_set() or loop.time() >= deadline:
-                    return
-            await _wait_unless_cancelled(cancel, deadline - loop.time())
+            with self._save_hold(save_ms):
+                for _ in range(0, max(1, duration_ms), app.REFRESH_MS):
+                    next_tick = loop.time() + interval
+                    await settled(self._write(link, command, cancel, on_submit=mark_submitted))
+                    await _wait_unless_cancelled(cancel, min(next_tick, deadline) - loop.time())
+                    if cancel.is_set() or loop.time() >= deadline:
+                        return
+                await _wait_unless_cancelled(cancel, deadline - loop.time())
 
     async def stop_all(self) -> None:
         await self.capture_stop()()

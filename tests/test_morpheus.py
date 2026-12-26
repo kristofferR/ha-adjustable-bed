@@ -433,7 +433,8 @@ async def test_public_stop_stays_on_the_admitted_link(hass, monkeypatch, active_
         assert isinstance(result, BedNotConnectedError)
     else:
         assert result is None
-        expected.append(app.STOP)
+        # A position runs on after its release, so Stop taps Head up first.
+        expected += [app.STOP] if active_hold else [app.control_frame("Head up"), app.STOP]
     assert _writes(client) == expected
     coordinator.async_ensure_connected.assert_not_awaited()
 

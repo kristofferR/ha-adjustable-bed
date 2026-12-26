@@ -71,6 +71,13 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         super().__init__(coordinator)
         self.variant = variant
         self.profile = app.PROFILES[variant]
+        self.tap_frame = codec.frame40(app.MOTORS["back"][0])
+        self.position_frames = frozenset(
+            codec.frame40(app.PRESETS[key]) for key in app.PRESETS_BY_BOX[variant]
+        )
+        self.motor_frames = frozenset(
+            codec.frame40(word) for axis in self.profile.axes for word in app.MOTORS[axis]
+        )
         self._massage_version = self._alarm_version = 0
         self._massage_reply: asyncio.Event | None = None
         self._raw_report: codec.MassageReport | codec.ShortAlarmReport | None = None
@@ -297,6 +304,7 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         await self._held(
             codec.frame40(app.PRESETS[preset]), duration_ms or app.REFRESH_MS,
             initial_writes=initial_writes, max_writes=initial_writes if duration_ms is None else None,
+            save_ms=app.SAVE_MS if preset != "flat" else None,
         )
 
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:

@@ -479,6 +479,7 @@ def jd_jingzao_layout_for_name(name: str | None) -> str | None:
 
 
 JD_JINGZAO_STRETCH: Final = 0x00040000
+JD_JINGZAO_STRETCH_S: Final = 600.0
 JD_JINGZAO_PLUS_MASSAGE: Final = (
     ("massage_head_cycle", "Cycle head massage level", K.MASSAGE_HEAD_UP),
     ("massage_foot_cycle", "Cycle foot massage level", K.MASSAGE_FOOT_UP),
@@ -494,6 +495,7 @@ JD_JINGZAO: Final = KeesonProfile(
     fixed_write=True,
     hold=(1, 100),
     refresh_ms=100,
+    preset_stop_ms=100,
     release=Release(guarded=True),
     presets={**_BASE_PRESETS, "anti_snore": K.PRESET_ANTI_SNORE, "tv": K.PRESET_TV},
     held_controls=MappingProxyType({
@@ -660,6 +662,7 @@ COMFORT_ENHANCEMENTS: Final = KeesonProfile(
 COMFORTBASE: Final = KeesonProfile(
     key="comfortbase", execution=STREAM_HOLD, header=0xE6, side=0,
     hold=(10, comfortbase_app.REFRESH_MS), refresh_ms=comfortbase_app.REFRESH_MS, fixed_write=True,
+    preset_stop_ms=comfortbase_app.REFRESH_MS,
     release=Release(guarded=True),
     presets=comfortbase_app.PRESETS,
     memory=comfortbase_app.MEMORY, memory_slots=2,
@@ -671,7 +674,7 @@ COMFORTBASE: Final = KeesonProfile(
 JALON_13: Final = KeesonProfile(
     key="jalon_13", execution=STREAM_HOLD, header=0xE6, side=0,
     release=Release(steps=((0, 0), (300, 0))),
-    fixed_write=True, hold=(10, 300), refresh_ms=300,
+    fixed_write=True, hold=(10, 300), refresh_ms=300, preset_stop_ms=300,
     presets={"flat": 0x08000000, "zero_g": 0x1000, "lounge": 0x2000,
              "tv": 0x4000, "anti_snore": 0x8000},
     memory={1: 0x10000, 2: 0x40000}, memory_slots=2,

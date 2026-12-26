@@ -370,7 +370,9 @@ async def test_p2_status_power_and_preset_hold_release(
         await target.async_execute_controller_command(lambda c: c.hold_control("memory_1", 250))
         assert written(client) == [app.frame("p2", 0x10000)] * 3
         await target.async_stop_command()
-        assert written(client) == [app.frame("p2", 0x10000)] * 3 + [app.frame("p2", 0)] * 3
+        assert written(client) == [
+            *[app.frame("p2", 0x10000)] * 3, *[app.frame("p2", 1)] * 2, *[app.frame("p2", 0)] * 3
+        ]
         ctrl.validate_hold_control("memory_1", 8001)
     await target.async_shutdown()
 
@@ -669,7 +671,7 @@ async def test_cancelled_or_skipped_write_does_not_read_status(
     await target.async_shutdown()
 
 
-async def test_stop_of_active_preset_ends_only_that_gesture(
+async def test_stop_of_a_held_preset_ends_the_position_it_started(
     hass, mock_coordinator_connected, mock_bleak_client
 ):
     client = mock_bleak_client
@@ -681,9 +683,9 @@ async def test_stop_of_active_preset_ends_only_that_gesture(
         await asyncio.sleep(0.15)
         await target.async_stop_command()
         await active
-        assert set(written(client)) == {app.frame("p1", 0x08000000)}
-        await target.async_stop_command()
-        assert written(client)[-3:] == [app.frame("p1", 0)] * 3
+        assert written(client) == [
+            *[app.frame("p1", 0x08000000)] * 2, *[app.frame("p1", 1)] * 2, *[app.frame("p1", 0)] * 3
+        ]
     await target.async_shutdown()
 
 

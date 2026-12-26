@@ -59,6 +59,7 @@ async def bed(layout="2", response=True):
     client.stop_notify = AsyncMock()
     state = ControllerState()
     coordinator = SimpleNamespace(
+        position_started_at=None, position_sides={},
         client=client,
         address="AA:BB:CC:DD:EE:FF",
         motor_count=int(layout),

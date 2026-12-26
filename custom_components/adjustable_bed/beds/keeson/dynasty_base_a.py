@@ -312,6 +312,30 @@ class DynastyBaseAController(KeesonController):
         if interrupted:
             raise asyncio.CancelledError
 
+    @property
+    def _position_words(self) -> tuple[int, ...]:
+        return (*super()._position_words, app.CHORD)
+
+    @property
+    def _motor_words(self) -> tuple[int, ...]:
+        return tuple(word for axis in app.LAYOUTS[self.layout] for word in app.AXES[axis])
+
+    async def stop_all(self) -> None:
+        if not self._position_may_run:
+            await self._release_motion(delay=False)
+            return
+        link = self._live()
+        self._preset_cleanup = None
+
+        async def tap(frame: bytes) -> None:
+            # A slow status read must not keep the key down.
+            await self.write_command(
+                frame, cancel_event=asyncio.Event(), _expected=link,
+                _status_deadline=asyncio.get_running_loop().time() + app.REFRESH_MS / 1000,
+            )
+
+        await self._end_position(lambda: self._zeros(link, 3), tap)
+
     async def _release_motion(self, *, delay: bool = True) -> None:
         link, context = self._live(), current_command_context()
         cleanup, self._preset_cleanup = self._preset_cleanup, None

@@ -38,6 +38,7 @@ PROFILES: Final = {
         fixed_write=True,
         hold=(10, REFRESH_MS),
         refresh_ms=REFRESH_MS,
+        preset_stop_ms=REFRESH_MS,
         presets={
             "flat": 0x08000000,
             "zero_g": 0x1000,

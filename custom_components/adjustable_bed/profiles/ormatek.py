@@ -48,6 +48,7 @@ PROFILES: Final = {
         no_response=True,
         hold=(1, HOLD_INTERVAL_MS),
         refresh_ms=HOLD_INTERVAL_MS,
+        preset_stop_ms=HOLD_INTERVAL_MS,
         execution=STREAM_HOLD,
         release=Release(steps=((RELEASE_DELAY_MS, 0), (STOP_INTERVAL_MS, 0)), after_tap=True),
         presets={
