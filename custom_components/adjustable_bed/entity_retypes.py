@@ -29,6 +29,7 @@ from .const import (
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_DREAMSENSE,
     BED_TYPE_KAIDI,
+    BED_TYPE_NERUM,
     BED_TYPE_OCTO,
     BED_TYPE_ORTHO_FALCON,
     BED_TYPE_ORTHO_FALCON_102,
@@ -92,6 +93,12 @@ def _smart_base_layout(controller: BedController, *, product: str) -> bool:
     return isinstance(controller, SmartBaseController) and controller.product == product
 
 
+def _nerum_own_page(controller: BedController) -> bool:
+    from .beds.nerum.controller import NerumController
+
+    return isinstance(controller, NerumController) and controller.supports_preset_reading
+
+
 _SMART_BASE_APPS: Final = frozenset(
     {BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST, BED_TYPE_SMART_BASE}
 )
@@ -107,6 +114,11 @@ def _maxprime_light(controller: BedController, *, color: bool) -> bool:
 
 
 RETYPES: Final[tuple[Retype, ...]] = (
+    # The app's own page calls this position Reading.
+    Retype(
+        "button", "preset_lounge", "button", "preset_reading",
+        only_on=frozenset({BED_TYPE_NERUM}), applies=_nerum_own_page, identity_only=True,
+    ),
     # GVRM and BERM reuse codes that these apps' catalogs named after an earlier remote.
     *(
         Retype(

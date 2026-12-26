@@ -164,6 +164,7 @@ the saved positions by holding Reading with ZG.
 |---------|-------|-------------|
 | Light on / off | key `0x03103073` / `0x03103074` | Twice, then STOP. Brightness 0 sends light off |
 | Brightness 1-6 | extended key `0x00`, value = level | |
+| Color mode | key `0x0310308A` | Once, then STOP, before every color. A light in white mode takes no color. The app sends it whenever the bed reports that mode |
 | Light color 1-7 | extended key `0x01`, value = swatch | White, red, orange, yellow, green, blue, purple |
 
 ### Sonic Massage

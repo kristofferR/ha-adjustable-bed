@@ -164,7 +164,8 @@ bed.
 
 ### Presets
 
-Flat, zero gravity, anti-snore, read/lounge and memory recall share held execution.
+Flat, zero gravity, anti-snore, Reading and memory recall share held execution. The
+2/3/4 pages call Reading "Lounge".
 TV belongs to the explicit 2/3/4 pages. The initial page's P1 M2 button produces
 no packet; HA omits it. A finite hold can also use the public `hold_control`
 action. A short positive hold still submits its initial command.

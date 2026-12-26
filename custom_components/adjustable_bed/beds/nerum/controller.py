@@ -343,6 +343,9 @@ class NerumController(ProfileExecution[app.NerumProfile], RunningPosition):
     async def preset_lounge(self) -> None:
         await self._press("lounge")
 
+    # The app's own page calls the same position Reading.
+    preset_reading = preset_lounge
+
     async def preset_tv(self) -> None:
         await self._press("tv")
 
@@ -381,14 +384,18 @@ class NerumController(ProfileExecution[app.NerumProfile], RunningPosition):
 
     @property
     def supports_preset_lounge(self) -> bool:
-        return True
+        return self.layout != "nerum"
+
+    @property
+    def supports_preset_reading(self) -> bool:
+        return self.layout == "nerum"
 
     @property
     def supports_preset_tv(self) -> bool:
         return self.layout != "nerum"
 
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
-        control = key.removeprefix("preset_")
+        control = "lounge" if key == "preset_reading" else key.removeprefix("preset_")
         return ControllerHoldSpec(control) if control in self._held() else None
 
     @property

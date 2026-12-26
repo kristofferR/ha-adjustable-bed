@@ -99,6 +99,7 @@ class SleepStar:
 
     def __init__(self) -> None:
         self.positions = [10, 30, 50, 70, 20]
+        self.white_light = True  # It ignores colors until the app's color mode key.
         self.poses = dict(_POSES)
         self.alarms = [
             bytes.fromhex("ff040163630001160f0000"),
@@ -200,11 +201,15 @@ class SleepStar:
             key, value, second, tail = inner[2:]
             if value not in _EXTENDED.get(key, ()) or second != (value if key == 17 else 0) or tail:
                 raise ValueError("Invalid SLEEPSTAR extended value")
+            if key == 1 and self.white_light:
+                raise ValueError("A color for a SLEEPSTAR light in white mode")
             self.held = data
         elif len(inner) == 5 and inner.startswith(b"\x01\x03\x10"):
             key = int.from_bytes(inner[3:])
             if key in _AUDIO_RELEASE:
                 self.held = data
+            elif key == 0x308A:
+                self.white_light, self.held = False, data
             elif key in _NO_RELEASE:
                 return
             elif inner[3] == 0x30:

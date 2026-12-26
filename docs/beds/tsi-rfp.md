@@ -36,7 +36,7 @@ orientation and the receiver's internal topology need hardware verification.
 | Receiver status | One explicit refresh per Bluetooth connection |
 | Under-bed light | One toggle per connection after a fresh status report |
 | Motor control | Hold or tap to move the head, feet and lumbar |
-| Presets | Flat, Zero gravity and the selected layout's memory recalls |
+| Presets | Flat, Zero gravity and the selected layout's fixed positions: TV, Anti-snore, a star and coloured dots, named after the app's pictures |
 | Massage | Zone steps, mode and frequency, depending on the layout |
 | Routines | Yoga, Sleep aid and Interrupt bed routine |
 
@@ -101,13 +101,13 @@ entry. The controller stamps the channel selected in setup on each command.
 | Start yoga | `08 01 04 00 00 40 00 00` | Three writes, then three status queries |
 | Start sleep aid | `08 01 04 00 00 00 01 00` | Three writes, then three status queries |
 | Interrupt routine | `08 01 04 00 02 00 00 03` | Three writes, then three status queries |
-| Memory 2 | `08 01 04 00 00 00 20 00` | Picker: one write. Direct button: three writes, then three status queries |
-| Memory 3 | `08 01 04 00 00 00 40 00` | Three writes, then three status queries |
-| Memory 4 | `08 01 04 00 00 00 80 00` | Three writes, then three status queries |
-| Memory 5 | `08 01 04 00 00 01 00 00` | Three writes, then three status queries |
-| Memory 6 | `08 01 04 00 40 00 00 00` | One write from the picker |
-| Memory 7 | `08 01 04 00 80 00 00 00` | One write from the picker |
-| Memory 8 | `08 01 04 00 10 00 00 00` | One write from the picker |
+| Memory 2: White or green dot position | `08 01 04 00 00 00 20 00` | Picker: one write. Direct button: three writes, then three status queries |
+| Memory 3: TV | `08 01 04 00 00 00 40 00` | Three writes, then three status queries |
+| Memory 4: Anti-snore | `08 01 04 00 00 00 80 00` | Three writes, then three status queries |
+| Memory 5: Star position | `08 01 04 00 00 01 00 00` | Three writes, then three status queries |
+| Memory 6: Red dot position | `08 01 04 00 40 00 00 00` | One write from the picker |
+| Memory 7: Yellow dot position | `08 01 04 00 80 00 00 00` | One write from the picker |
+| Memory 8: Purple dot position | `08 01 04 00 10 00 00 00` | One write from the picker |
 | Cycle massage mode | `08 01 04 00 04 00 00 00` | Held, every 100 ms, then three status queries |
 | Set massage frequency | `09 01 04 00 04 00 00 00 23` | Three writes, then three status queries |
 <!-- /generated -->
