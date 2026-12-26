@@ -125,6 +125,10 @@ class ComfortBaseController(KeesonController):
     def motor_pulse_settings(self) -> tuple[int, int]:
         return self._coordinator.motor_pulse_count, app.REFRESH_MS
 
+    @property
+    def _motor_words(self) -> tuple[int, ...]:
+        return tuple(word for axis in self.product.axes for word in app.AXES[axis][1:])
+
     def _get_move_command(self) -> int:
         return next(
             ((app.AXES[axis][1] if direction else app.AXES[axis][2])
@@ -164,7 +168,8 @@ class ComfortBaseController(KeesonController):
         budget = asyncio.timeout(app.SAVE_SECONDS)
         try:
             async with budget:
-                await self.write_command(self._build_command(word), 1_000_000, app.REFRESH_MS)
+                with self._save_hold(app.SAVE_SECONDS * 1000):
+                    await self.write_command(self._build_command(word), 1_000_000, app.REFRESH_MS)
         except TimeoutError:
             if not budget.expired():
                 raise

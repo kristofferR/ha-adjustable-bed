@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from struct import pack
 
-from scripts.wire_calls import set_value
+from scripts.wire_calls import method, set_value, steps
 
 from . import FiniteProbe, Notify, Recipe, Route
 
@@ -104,6 +104,7 @@ def build(route: Route) -> Recipe | None:
         return Recipe(
             Base(**route.receiver_options),
             connect=hooks,
+            extra={"stop:running_flat": steps(method("preset_flat"), method("stop_all"))},
         )
     return Recipe(
         Pump(),

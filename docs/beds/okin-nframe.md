@@ -1156,6 +1156,7 @@ Okimat angles are `raw / max_raw × max_angle`, clamped:
 | Sleeptone | Back up, then STOP 200 ms later | The app's spoken "stop" |
 | Superior sleep, Rize Home | Head up and Head down together, then STOP | The apps' spoken "stop", `05 02 00 00 00 03 00` |
 | eShine | Head up, then STOP 200 ms later | The app has neither a STOP button nor an interrupt; an owner saw STOP do nothing ([discussion #1011](https://github.com/kristofferR/ha-adjustable-bed/discussions/1011)) |
+| MattressPoint, Morpheus Bed, Sleeptime | Back up, then STOP | The apps have neither a STOP button nor an interrupt, and send STOP right after every position key themselves |
 | Calma, Easy Rest, except CB37 and Elevate | Head up, then STOP | The apps' library has an interrupt, but nothing in the apps sends it |
 
   On CB37, STOP is a command of its own that ends a motor started by one key, so Stop

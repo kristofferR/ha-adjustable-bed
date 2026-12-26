@@ -87,6 +87,7 @@ PROFILES: Final = {
         no_response=True,
         hold=(10, REFRESH_MS),
         refresh_ms=REFRESH_MS,
+        preset_stop_ms=REFRESH_MS,
         release=Release(guarded=True),
         presets={"flat": 0x08000000, "zero_g": 0x1000},
         massage="none",

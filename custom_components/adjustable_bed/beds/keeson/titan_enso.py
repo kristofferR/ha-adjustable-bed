@@ -42,12 +42,6 @@ class TitanEnsoController(EnsoController):
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, "3")
         self.profile = app.TITAN
-        self.position_frames = frozenset(self._build_command(word) for word in self.profile.presets.values())
-        # Held memory keys also replace a preceding one-shot position.
-        self.motor_frames = frozenset(
-            self._build_command(word)
-            for key, word in app.TITAN_HELD_WORDS.items() if key != "timer_memory_page"
-        )
 
     @property
     def requires_notification_channel(self) -> bool:

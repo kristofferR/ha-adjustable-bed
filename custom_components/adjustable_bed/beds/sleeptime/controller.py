@@ -63,6 +63,13 @@ class SleeptimeController(ProfileExecution[OkinNFrameProfile], OkinUartControlle
         self._write_with_response = False
         self.selector = selector
         self.layout = app.LAYOUTS[selector]
+        self.tap_frame = codec.frame40(app.MOTORS["back"][0], 1)
+        self.position_frames = frozenset(
+            codec.frame40(app.PRESETS[key], 1) for key in self.layout.presets
+        )
+        self.motor_frames = frozenset(
+            codec.frame40(word, 1) for axis in self.layout.axes for word in app.MOTORS[axis]
+        )
         self._alarm_reply: asyncio.Future[codec.ShortAlarmReport] | None = None
 
     @property
@@ -144,7 +151,9 @@ class SleeptimeController(ProfileExecution[OkinNFrameProfile], OkinUartControlle
     async def _save(self, preset: str) -> None:
         if preset == "flat" or preset not in self.layout.presets:
             raise self.not_supported(preset)
-        await self._held(codec.frame40(app.PRESETS[preset], 1), app.SAVE_MS)
+        await self._held(
+            codec.frame40(app.PRESETS[preset], 1), app.SAVE_MS, save_ms=app.SAVE_MS
+        )
 
     async def _reset(self) -> None:
         if not self.supports_preset_flat:

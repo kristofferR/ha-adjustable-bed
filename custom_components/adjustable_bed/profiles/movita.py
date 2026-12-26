@@ -67,6 +67,7 @@ PROFILE: Final = KeesonProfile(
     header=0xE6,
     side=0,
     hold=None,
+    preset_stop_ms=REFRESH_MS,
     fixed_write=True,
     no_response=True,
     presets=PRESETS,

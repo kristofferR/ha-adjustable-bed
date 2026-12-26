@@ -1242,6 +1242,10 @@ scheduled tick whenever the link is free. Letting go or reaching the deadline
 ends the hold. A submitted write can finish before the release goes out on the
 same subscribed link. The link's loss ends the hold.
 
+A position runs on after its release, so for 45 seconds a pressed Stop first sends
+Head up twice, 100 ms apart, and then the release. After
+**Stretch**, which the app runs for ten minutes, it does so for ten minutes.
+
 #### Notifications
 
 The receiver must accept the fixed RX subscription before Home Assistant sends
@@ -5408,6 +5412,9 @@ Massage exposes timer cycle, wave next/previous and overall intensity up/down. T
 
 The generated table gives the refresh and save duration. Movement refreshes while held and sends an immediate zero STOP on release or cancellation. A tap recall sends once without STOP. Each save owns its bounded gesture and completes STOP before another command runs; no delayed callback can stop a subsequent movement. A local completed save is not a firmware acknowledgement.
 
+A position runs on after its release, so for 45 seconds a pressed Stop first sends
+Head up twice, 100 ms apart, and then the release.
+
 #### Notifications
 
 The app's timer display uses the low nibble at offset 8 for length 10, 14 for length 16 and 19 for length 23. Values 1/2/3 show 10/20/30 minutes; other values show zero. Other lengths show zero, without header or checksum checks. No position, light state, wave, intensity, alarm or acknowledgement parser exists.
@@ -5722,6 +5729,9 @@ the release pair before another command can use the receiver.
 | Alarm query | After 100 ms: P2 twice at 300 ms; P3 once |
 | Alarm set | One write; query after 100 ms: P2 twice, P3 three times at 350 ms |
 <!-- /generated -->
+
+A position runs on after its release, so for 45 seconds a pressed Stop first sends
+Head up twice, 300 ms apart, and then the release.
 
 #### Timing
 
@@ -6508,6 +6518,10 @@ seek. Position shortcuts wait for status and send reset two seconds before
 the preset. Identification polls at 250 ms until status, then waits 900 ms
 before Zero G. Finish sends Flat and disconnects after 200 ms.
 
+The base finishes Flat, TV and Zero G by itself. For 45 seconds after one of
+them a pressed Stop sends Head up twice, 150 ms apart. The app has no release
+frame, so a key ends when its refresh ends.
+
 Head and foot massage use separate steps with limits 0 and 6. Cycle timer
 sends reset after 100 ms. Massage off cycles every two seconds while time
 remains. The model string `base.i5` enables status bursts and a shorter
@@ -6726,6 +6740,9 @@ query state after the UI's 200 ms delay plus the helper's 100 ms delay, nominall
 300 ms from press. Home Assistant retains its required STOP repeat and captured
 command ownership while querying. A delayed operation cannot stop a newer
 command or move to a replacement connection.
+
+A position runs on after its release, so for 45 seconds a pressed Stop first sends
+Head up twice, 200 ms apart, and then the release.
 
 #### Limitations
 
@@ -7644,9 +7661,11 @@ refresh at that interval until
 release, cancellation or the bounded hold expires. Each sends the zero-key
 release in `finally` using a fresh cancellation event. Flat/Zero Gravity send
 one nonzero frame followed by release; massage-page and light actions send one
-nonzero frame only. STOP sends the native zero-key release, not a separate
-emergency-stop opcode. Cleanup stays bound to its original link and cannot be
+nonzero frame only. The app has no separate stop command. Cleanup stays bound to its original link and cannot be
 sent through a reconnected bed. Physical stopping after link loss is unverified.
+
+A position runs on after its release, so for 45 seconds a pressed Stop first sends
+Head up twice, 100 ms apart, and then the release.
 
 #### Notifications
 
@@ -7748,7 +7767,7 @@ until a new report arrives.
 Held controls start immediately and wait the refresh interval after each write
 returns. Releasing a hold, pressing STOP during a hold, or reaching the hold
 limit ends refresh. A hold that started writing sends the delayed zero frame
-on its original link. A pressed Stop during a recent Flat or Zero gravity
+on its original link. A pressed Stop during a recent Flat, Zero gravity or memory
 recall sends two Back up writes 100 ms apart, then the same delayed zero.
 An idle Stop sends no frame. Flat, Zero gravity, the massage-page buttons
 and the light toggle each send one delayed frame. The app sends the light toggle on touch-up.
@@ -8274,6 +8293,9 @@ the wait and still attempts release on the original connection. Disconnect
 invalidates pending writes and callbacks; cleanup never reaches a replacement
 connection. Reset has no renewable hold gesture.
 
+A position runs on after its release, so for 45 seconds a pressed Stop first sends
+Head up twice, 100 ms apart, and then the release.
+
 #### Notifications
 
 A complete notification of length 16 or 20 reads byte 14. Length 19 reads byte
@@ -8536,6 +8558,9 @@ controls refresh until released. STOP/release uses a fresh cancellation event. C
 on the captured link before the next operation takes the wire; disconnect or
 controller replacement invalidates it. HA never redirects delayed STOPs to a
 newly selected receiver. No hardware idle-stop behavior is assumed.
+
+A position runs on after its release, so for 45 seconds a pressed Stop first sends
+Head up twice, 300 ms apart, and then the release.
 
 #### Notifications
 
@@ -9071,6 +9096,9 @@ refreshing on release and after their maximum duration. Ordinary Flat uses the
 memory page's tap sequence; the app also has a shorter duplicate Flat tap on its
 position page.
 
+A position runs on after its release, so for 45 seconds a pressed Stop first sends
+Head up twice, 100 ms apart, and then the release.
+
 #### Notifications
 
 P1 combines a retained header fragment with a later continuation. Its timer
@@ -9200,6 +9228,9 @@ submitted. Save and confirmed reset use a six-second hold. Clock calibration
 repeats once after 500 ms. Alarm writes are followed by a query after 300 ms,
 with one retry if no matching reply arrives in three seconds. Massage status
 refresh sends three queries 300 ms apart and shares the movement command lane.
+
+A position runs on after its release, so for 45 seconds a pressed Stop first sends
+Head up twice, 300 ms apart, and then the release.
 
 #### Notifications
 

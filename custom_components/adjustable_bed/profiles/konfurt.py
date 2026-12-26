@@ -38,7 +38,7 @@ LAYOUTS: Final = {
     str(count): Layout(
         KeesonProfile(
             key=f"konfurt_{count}", header=0xE6, side=0, execution=STREAM_HOLD,
-            hold=(4, REFRESH_MS), refresh_ms=REFRESH_MS,
+            hold=(4, REFRESH_MS), refresh_ms=REFRESH_MS, preset_stop_ms=REFRESH_MS,
             release=Release(steps=tuple((at, codec.frame(0, header=0xE6, side=0))
                                         for at in (300, 300))),
             presets={cast(Preset, key): WORDS[key] for key in presets if key != "reading"}, memory={1: WORDS["memory_1"]},
