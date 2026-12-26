@@ -8415,6 +8415,8 @@ bed's fields; all targets pass that check before a combined action writes.
 The profile table lists refresh and batch schedules. HA serializes commands and
 settles an admitted write before cancellation cleanup. STOP uses the captured
 link and fixed selector, so cleanup cannot migrate to a replacement connection.
+For 45 seconds after a recall, an explicit Stop sends two Back up writes 100 ms
+apart and then the selector's ordinary STOP.
 Normal motor holds are renewable. Preset holds stay finite below the save
 threshold; confirmed save and reset controls own their full gestures. Interrupted
 save/reset operations send STOP. Successful save ends refresh without claiming

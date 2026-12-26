@@ -64,6 +64,13 @@ def test_selector_batches_and_releases(sid: str, side: str, instant: int) -> Non
     memory = "050200010000" + side
     assert writes["memory_recall_1"] == [*((t, memory) for t in range(0, 400, 100)), (400, stop)]
     assert writes["memory_program_1"] == [(t, memory) for t in range(0, 6000, 100)]
+    assert writes["stop_after_flat"] == [
+        *((t, "050208000000" + side) for t in range(0, 400, 100)),
+        (400, stop),
+        (407, up),
+        (507, up),
+        (514, stop),
+    ]
     assert writes["button:amada_reset"] == [
         *((t, "050208001000" + side) for t in range(0, 6000, 100)),
         (6000, stop),

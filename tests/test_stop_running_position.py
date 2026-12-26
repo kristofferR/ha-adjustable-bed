@@ -250,6 +250,7 @@ async def test_stop_presses_latched_direction_once(
 
 # Short position gestures that outlive their ordinary release.
 @pytest.mark.parametrize(("scenario", "tap", "release", "interval"), [
+    ("amada:a", "050200000001aa", ("050200000000aa",), 0.1),
     ("berun:v6", "e6fe16010000000004", ("e6fe16000000000005",), 0.2),
     ("berun:v7", "a55ade00002001", ("a55adf00002000",), 0.2),
     ("berun:v8", "05020000000100", ("05020000000000",), 0.2),

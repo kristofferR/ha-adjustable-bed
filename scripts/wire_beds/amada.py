@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, cover, method, press
+from scripts.wire_calls import Description, cover, method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -220,6 +220,7 @@ def build(route: Route) -> Recipe | None:
                 "after_reconnect:back_down": cover("back", "close"),
             }
         )
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         Amada(selector),
         lease_control="head_up",
