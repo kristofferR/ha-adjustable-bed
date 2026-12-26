@@ -863,8 +863,9 @@ B section, the rows the app labels only A and B. On S300Y and S500Y, A section
 and B section are the app's A and B head rows, Back moves both together as
 the app's Head row does, and Legs is the Foot row. A and B are the app's
 labels; their physical positions need checking on the bed. All layouts can
-recall Flat and Zero gravity. Movie, Reading, and Anti-snore are available
-where the app shows them. The SFD layout recalls Memory 1 and Memory 2. R4160
+recall Flat and Zero gravity. Movie, Reading, Anti-snore, Soothing position and
+Music position are available where the app shows them. The last two are the app's
+舒缓模式 and 音乐模式, which stand among its positions and move the bed. The SFD layout recalls Memory 1 and Memory 2. R4160
 and R500 each offer one memory recall. The app provides no memory save or
 bed position reading.
 
@@ -1132,7 +1133,9 @@ head and foot massage, under-bed light toggle and the under-bed light colour
 slider. The positions carry the marks of the app's remote: **Position I**, **II** and
 **III** on Renew, **Position I** and **II** on Rewind, **Position M** on Relax. The
 table below has the app's own names for them: music, reading and TV. Only Restore's
-remote shows a book and a television. Use **Bed side** to send controls to A, B or both halves of the same
+remote shows a book and a television. Renew's UP and DOWN keys are the **Motors 3 and
+4** cover: one key raises or lowers both, and the app does not say what they move.
+Use **Bed side** to send controls to A, B or both halves of the same
 receiver. The colour slider has the app's 0–210 range and applies to the
 receiver as a whole.
 

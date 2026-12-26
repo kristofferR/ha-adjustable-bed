@@ -149,6 +149,8 @@ MASSAGE_FOOT: Final = aa_key(0x400)
 MASSAGE_HEAD: Final = aa_key(0x800)
 MASSAGE_STOP: Final = aa_key(0x02000000)
 MASSAGE_TIMER: Final = aa_key(0x200)
+# The remotes show these two among the positions, outside the massage section. On the
+# maker's other beds both keys recall a memory.
 SOOTHING_MODE: Final = aa_key(0x40000)
 SOOTHING_LAYOUTS: Final = frozenset({"IQ3", "R314", "R639", FALLBACK_LAYOUT})
 MASSAGE_MODES: Final = {
