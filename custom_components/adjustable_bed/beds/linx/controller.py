@@ -20,7 +20,7 @@ from ...command_scheduler import current_command_context
 from ...const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...profiles import linx as app
-from ..base import BedController, ProfileExecution
+from ..base import ProfileExecution
 from ..builder import BuildContext
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -30,6 +30,7 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from ..lifecycle import ControllerSession
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -68,7 +69,7 @@ class _HoldExpired(Exception):
     """A queued refresh lost its elapsed-time allowance before transmission."""
 
 
-class LinxController(ProfileExecution[app.LinxProfile], BedController):
+class LinxController(ProfileExecution[app.LinxProfile], RunningPosition):
     """One physical receiver, no inferred ctrm/bedmd side addressing."""
 
     def __init__(
@@ -201,6 +202,8 @@ class LinxController(ProfileExecution[app.LinxProfile], BedController):
         status: bool = False,
         uart: bool = False,
         before: Callable[[], None] | None = None,
+        on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
     ) -> None:
         self._live(link)
         destination = (
@@ -238,10 +241,13 @@ class LinxController(ProfileExecution[app.LinxProfile], BedController):
                     characteristic=char,
                     expected_client=link.client,
                     before_write=admit,
+                    on_submit=on_submit if offset == 0 else None,
                     on_write=acknowledged,
                 )
                 if not written:
                     return
+            if on_write is not None:
+                on_write()
 
         if len(frame) > app.WRITE_CHUNK_SIZE:
             await self._finish(asyncio.create_task(chunks()))
@@ -437,7 +443,9 @@ class LinxController(ProfileExecution[app.LinxProfile], BedController):
             while not event.is_set():
                 if deadline is not None and loop.time() >= deadline:
                     break
-                await self._send(link, frame, event, before=admit_refresh)
+                await self._send(
+                    link, frame, event, before=admit_refresh, on_write=self._position_ended,
+                )
                 if event.is_set():
                     break
                 assert deadline is not None
@@ -515,20 +523,32 @@ class LinxController(ProfileExecution[app.LinxProfile], BedController):
     move_feet_stop = move_head_stop
 
     async def stop_all(self) -> None:
-        if (context := current_command_context()) is not None:
+        pending = self._position_may_run
+        if not pending and (context := current_command_context()) is not None:
             for preempted in context.preempted_contexts:
                 if preempted.cleanup_stop_sent:
                     preempted.cleanup_stop_sent = False
                     return
         link = self._live()
-        # An active gesture owns its model/axis-specific release. Without one,
-        # the explicit combined-axis STOP is the app's JSON zero command.
-        await self._release(link, app.release(self.profile, link.device))
+        if not pending:
+            await self._release(link, app.release(self.profile, link.device))
+            return
+        frame = codec.control(link.device, app.AXES["head"][0], km=self._touch(), held=True)
+        await self._press_then_stop(
+            lambda: self._send(link, frame, asyncio.Event()),
+            lambda: self._release(link, app.release(self.profile, link.device, "head")),
+            repeat=True,
+            interval_s=self.profile.refresh_ms / 1000,
+        )
 
     async def _tap(self, word: int) -> None:
         self._touch()
         link = self._live()
-        await self._send(link, codec.control(link.device, word), self._coordinator.cancel_command)
+        starts_position = word in app.PRESETS.values() or word in app.MEMORY.values()
+        await self._send(
+            link, codec.control(link.device, word), self._coordinator.cancel_command,
+            on_submit=self._position_started if starts_position else None,
+        )
 
     async def preset_flat(self) -> None:
         await self._tap(app.PRESETS["flat"])
@@ -612,6 +632,7 @@ class LinxController(ProfileExecution[app.LinxProfile], BedController):
             codec.alarm_recall(link.device, word, uart=uart),
             self._coordinator.cancel_command,
             uart=uart,
+            on_submit=self._position_started,
         )
 
     def validate_snore_intervention(self) -> None:

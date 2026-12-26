@@ -479,6 +479,19 @@ async def test_meise_motion_stops_a_recent_preset() -> None:
         assert await made.sent(stop) == [ordinary]
 
 
+@pytest.mark.parametrize("scenario", ["linx", "linx:orbes:a00a"])
+async def test_linx_stops_recalled_positions_with_the_model_specific_release(scenario: str) -> None:
+    async with bed(scenario, model=True) as made:
+        ordinary = await made.sent(stop)
+        assert len(ordinary) == 1 and b'"00000000"' in ordinary[0]
+        await made.sent(flat)
+        taps = await made.sent(stop)
+        assert len(taps) == 3 and taps[0] == taps[1] and b'"00000001"' in taps[0]
+        assert taps[2:] == (
+            [bytes.fromhex("aa03000a0004010000000000faf355")] if "orbes" in scenario else ordinary
+        )
+
+
 async def test_leva_ascent_taps_the_same_transport_as_the_recall() -> None:
     tap = bytes.fromhex("05020000000100")
     ordinary = bytes.fromhex("05020000000000")
