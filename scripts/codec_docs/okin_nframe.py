@@ -1226,7 +1226,7 @@ def render_dandy_home() -> str:
 
     controls = [
         (f"{label} {direction}", _hex(okin_codec.frame40(word)))
-        for axis, label in (("back", "Back"), ("legs", "Legs"), ("head", "Head"))
+        for axis, label in (("back", "Left head"), ("legs", "Legs"), ("head", "Right head"))
         for direction, word in zip(("up", "down"), p.MOVEMENT[axis], strict=True)
     ]
     controls.append(("Stop", _hex(okin_codec.frame40(p.STOP))))

@@ -824,7 +824,7 @@ standalone bed.
 |---|---|---|
 | Binny | 63, 206, 410 | Back, Legs |
 | Dormitory | 72 | Back, Legs |
-| Double Star | 43 | Back, Legs, A section, B section |
+| Double Star | 43 | Back, Legs, Head section A, Head section B |
 | IQ3 | 48 | Back, Legs |
 | Olympics | 79 | Back, Legs |
 | Peak | 54 | Back, Legs |
@@ -834,9 +834,9 @@ standalone bed.
 | R639 | 40 | Back, Legs, Lumbar |
 | S100 | 58, 68, 69, 80, 202, 203, 209, 406, 407, 409 | Back, Legs |
 | S300 | 59, 61, 70, 74, 76, 77, 204, 400, 401, 405, 408 | Back, Legs |
-| S300Y | 60, 62, 71, 78, 205, 402, 413 | Back, Legs, A section, B section |
+| S300Y | 60, 62, 71, 78, 205, 402, 413 | Back, Legs, Head section A, Head section B |
 | S500 | 200, 403 | Back, Legs |
-| S500Y | 201, 404 | Back, Legs, A section, B section |
+| S500Y | 201, 404 | Back, Legs, Head section A, Head section B |
 | S700 | 64, 65, 66, 67, 207, 208, 411, 412 | Back, Legs, Head, Lumbar |
 | SFD | 38 | Back, Legs |
 | SFD1 | 44 | Back, Legs |
@@ -858,13 +858,14 @@ standalone bed.
 
 Each remote row the app shows is a held cover. Back and Legs are the app's
 Head and Foot rows. R639 adds its waist row as Lumbar. S700 adds Lumbar and
-Head, the row with the app's upper-head icon. Double Star adds A section and
-B section, the rows the app labels only A and B. On S300Y and S500Y, A section
-and B section are the app's A and B head rows, Back moves both together as
-the app's Head row does, and Legs is the Foot row. A and B are the app's
-labels; their physical positions need checking on the bed. All layouts can
-recall Flat and Zero gravity. Movie, Reading, and Anti-snore are available
-where the app shows them. The SFD layout recalls Memory 1 and Memory 2. R4160
+Head, the row with the app's upper-head icon. Double Star, S300Y and S500Y add
+Head section A and Head section B, the app's A and B rows. The app's code calls
+both of them heads. On S300Y and S500Y, Back moves both together as the app's Head
+row does, and Legs is the Foot row. Which side of the bed is A needs checking on
+the bed. All layouts can
+recall Flat and Zero gravity. Movie, Reading, Anti-snore, Soothing position and
+Music position are available where the app shows them. The last two are the app's
+舒缓模式 and 音乐模式, which stand among its positions and move the bed. The SFD layout recalls Memory 1 and Memory 2. R4160
 and R500 each offer one memory recall. The app provides no memory save or
 bed position reading.
 
@@ -899,20 +900,20 @@ model, enable Yoga during setup only if it appears in the app.
 | Back down (other layouts) | `AA 03 00 0A 00 04 01 02 00 00 00 F8 F3 55` | Immediate, then every 300 ms while held |
 | Legs up (other layouts) | `AA 03 00 0A 00 04 01 04 00 00 00 F6 F3 55` | Immediate, then every 300 ms while held |
 | Legs down (other layouts) | `AA 03 00 0A 00 04 01 08 00 00 00 F2 F3 55` | Immediate, then every 300 ms while held |
-| A section up (Double Star) | `AA 03 00 0A 00 04 01 40 00 00 00 BA F3 55` | Immediate, then every 300 ms while held |
-| A section down (Double Star) | `AA 03 00 0A 00 04 01 80 00 00 00 7A F3 55` | Immediate, then every 300 ms while held |
-| B section up (Double Star) | `AA 03 00 0A 00 04 01 10 00 00 00 EA F3 55` | Immediate, then every 300 ms while held |
-| B section down (Double Star) | `AA 03 00 0A 00 04 01 20 00 00 00 DA F3 55` | Immediate, then every 300 ms while held |
+| Head section A up (Double Star) | `AA 03 00 0A 00 04 01 40 00 00 00 BA F3 55` | Immediate, then every 300 ms while held |
+| Head section A down (Double Star) | `AA 03 00 0A 00 04 01 80 00 00 00 7A F3 55` | Immediate, then every 300 ms while held |
+| Head section B up (Double Star) | `AA 03 00 0A 00 04 01 10 00 00 00 EA F3 55` | Immediate, then every 300 ms while held |
+| Head section B down (Double Star) | `AA 03 00 0A 00 04 01 20 00 00 00 DA F3 55` | Immediate, then every 300 ms while held |
 | Lumbar up (R639, S700) | `AA 03 00 0A 00 04 01 40 00 00 00 BA F3 55` | Immediate, then every 300 ms while held |
 | Lumbar down (R639, S700) | `AA 03 00 0A 00 04 01 80 00 00 00 7A F3 55` | Immediate, then every 300 ms while held |
 | Back up (S300Y, S500Y) | `AA 03 00 0A 00 04 01 05 00 00 00 F5 F3 55` | Immediate, then every 300 ms while held |
 | Back down (S300Y, S500Y) | `AA 03 00 0A 00 04 01 0A 00 00 00 F0 F3 55` | Immediate, then every 300 ms while held |
 | Legs up (S300Y, S500Y) | `AA 03 00 0A 00 04 01 10 00 00 00 EA F3 55` | Immediate, then every 300 ms while held |
 | Legs down (S300Y, S500Y) | `AA 03 00 0A 00 04 01 20 00 00 00 DA F3 55` | Immediate, then every 300 ms while held |
-| A section up (S300Y, S500Y) | `AA 03 00 0A 00 04 01 01 00 00 00 F9 F3 55` | Immediate, then every 300 ms while held |
-| A section down (S300Y, S500Y) | `AA 03 00 0A 00 04 01 02 00 00 00 F8 F3 55` | Immediate, then every 300 ms while held |
-| B section up (S300Y, S500Y) | `AA 03 00 0A 00 04 01 04 00 00 00 F6 F3 55` | Immediate, then every 300 ms while held |
-| B section down (S300Y, S500Y) | `AA 03 00 0A 00 04 01 08 00 00 00 F2 F3 55` | Immediate, then every 300 ms while held |
+| Head section A up (S300Y, S500Y) | `AA 03 00 0A 00 04 01 01 00 00 00 F9 F3 55` | Immediate, then every 300 ms while held |
+| Head section A down (S300Y, S500Y) | `AA 03 00 0A 00 04 01 02 00 00 00 F8 F3 55` | Immediate, then every 300 ms while held |
+| Head section B up (S300Y, S500Y) | `AA 03 00 0A 00 04 01 04 00 00 00 F6 F3 55` | Immediate, then every 300 ms while held |
+| Head section B down (S300Y, S500Y) | `AA 03 00 0A 00 04 01 08 00 00 00 F2 F3 55` | Immediate, then every 300 ms while held |
 | Head up (S700) | `AA 03 00 0A 00 04 01 10 00 00 00 EA F3 55` | Immediate, then every 300 ms while held |
 | Head down (S700) | `AA 03 00 0A 00 04 01 20 00 00 00 DA F3 55` | Immediate, then every 300 ms while held |
 | Flat | `AA 03 00 0A 00 04 01 00 00 00 08 F2 F3 55` | Once per press |
@@ -1132,7 +1133,9 @@ head and foot massage, under-bed light toggle and the under-bed light colour
 slider. The positions carry the marks of the app's remote: **Position I**, **II** and
 **III** on Renew, **Position I** and **II** on Rewind, **Position M** on Relax. The
 table below has the app's own names for them: music, reading and TV. Only Restore's
-remote shows a book and a television. Use **Bed side** to send controls to A, B or both halves of the same
+remote shows a book and a television. Renew's UP and DOWN keys are the **Motors 3 and
+4** cover: one key raises or lowers both, and the app does not say what they move.
+Use **Bed side** to send controls to A, B or both halves of the same
 receiver. The colour slider has the app's 0–210 range and applies to the
 receiver as a whole.
 

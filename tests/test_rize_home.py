@@ -137,8 +137,28 @@ async def test_all_39_semantic_rows_execute_production_routes(row):
         "button-source held recall frame for6s",
     ) or action.startswith("program "):
         assert [at for at, frame in writes if frame == literal] == list(range(0, 6000, 200))
-    if action == "confirmationResponse" or action == "underbedLighting":
+    if action == "confirmationResponse":
         assert [at for at, _ in writes] == [0, 200, 400]
+    if action == "underbedLighting":
+        # The app sends its STOP when the finger lifts.
+        stop = p.FRAMES["stop"]
+        assert writes == [
+            *((at, literal) for at in (0, 200, 400)), *((at, stop) for at in (400, 600, 800))
+        ]
+
+
+async def test_the_spoken_light_has_no_stop():
+    c, _, client = bed()
+    with virtual_clock():
+        await c.async_discover_capabilities()
+        client.write_gatt_char.reset_mock()
+        await c.action("voice_light")
+        # The app's source stays on speech, and its STOP would end a running position.
+        await c.lights_toggle()
+    light, stop = p.FRAMES["light"], p.FRAMES["stop"]
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+        *[light] * 3, *[light] * 3, *[stop] * 3
+    ]
 
 
 @pytest.mark.parametrize(

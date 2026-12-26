@@ -400,7 +400,7 @@ class EnsoController(KeesonController):
 
     async def stop_all(self) -> None:
         link, context = self._live(), current_command_context()
-        if self._cleanup is not None and context is not None:
+        if self._cleanup is not None and context is not None and not self._position_may_run:
             owner_link, owner = self._cleanup
             if (
                 owner_link is link
@@ -412,7 +412,7 @@ class EnsoController(KeesonController):
                 owner.cleanup_stop_sent = False
                 return
         self._cleanup = None
-        await self._release(link)
+        await self._end_position(lambda: self._release(link))
 
     def validate_device_rename(self, name: str) -> None:
         name = app.trim_name(name)

@@ -335,8 +335,7 @@ def build(route: Route) -> Recipe | None:
         extra["timer:next"] = steps(timer, timer)
         extra["fault:link_loss"] = method("hold_control", "back_down", 1000)
         extra["after_reconnect:timer"] = timer
-        if route.variant == "suta_500i":
-            extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
+    extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
 
     return Recipe(
         bed,

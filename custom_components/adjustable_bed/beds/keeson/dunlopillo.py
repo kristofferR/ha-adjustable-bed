@@ -203,8 +203,15 @@ class DunlopilloController(KeesonController):
         else:
             await self._held(f"{motor}_{'up' if direction else 'down'}")
 
+    @property
+    def _position_words(self) -> tuple[int, ...]:
+        rows = app.CONTROLS[self.layout]
+        contours = (rows[key].word for key in ("reclined", "raised") if key in rows)
+        return (*super()._position_words, *contours)
+
     async def stop_all(self) -> None:
-        await self._release(self._live())
+        link = self._live()
+        await self._end_position(lambda: self._release(link))
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:

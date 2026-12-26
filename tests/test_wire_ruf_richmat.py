@@ -221,7 +221,10 @@ def test_app_session_and_selected_control_vectors(sid: str, instant: int, vector
     end = "6e01016ede" if sid == _RESTORED else "6e01006edd"
     assert writes["stop_all"] == [(0, end)]
     release = 0 if app == "ruf" else 120
-    for code, axis in _MOTORS.items():
+    motors = dict(_MOTORS)
+    if sid == _LDRM:  # Its Pillow and Lumbar tabs open each other's keys.
+        motors[0x3F], motors[0x41] = motors[0x41], motors[0x3F]
+    for code, axis in motors.items():
         if code not in frames:
             assert f"cover:{axis}_open" not in rows
             continue

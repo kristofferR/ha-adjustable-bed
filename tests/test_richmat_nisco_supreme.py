@@ -342,7 +342,7 @@ def test_aliases_and_entity_metadata_are_owned_by_each_catalog() -> None:
         for model in models(app):
             controller = make(app, model)
             assert [(c.route, c.kind, c.area, c.group, c.label, c.code, c.keep_ms)
-                    for c in controller.model.controls] == [tuple(row) for row in contract[app]["models"][model]["controls"]]
+                    for c in details(app, model).model.controls] == [tuple(row) for row in contract[app]["models"][model]["controls"]]
             assert details(app, model).model.app == app
             for version in ("0000", "0001"):
                 controller._version, controller._call_page = version, version == "0001"

@@ -82,9 +82,9 @@ def test_alarm_editor_retains_bit_seven_when_days_are_selected():
 @pytest.mark.parametrize(
     ("selector", "packet", "expected"),
     [
-        (1, "a5 0b 0e 01 02 58 04 06 00 00 00 00 00 00 00 00 00", app.MassageStatus(1, 1, 4, 3)),
-        (1, "a5 0b 0e 02 07 09 01 00 00 00 01 04 b1 05 03 00 00", app.MassageStatus(1, 3, 5, 2)),
-        (2, "a5 0b 0e 01 02 58 04 06 00 00 00 00 00 00 00 00 00", app.MassageStatus(1, 1, 4, 3)),
+        (1, "a5 0b 0e 01 02 58 04 06 00 00 00 00 00 00 00 00 00", app.MassageStatus(1, 1, 3, 4)),
+        (1, "a5 0b 0e 02 07 09 01 00 00 00 01 04 b1 05 03 00 00", app.MassageStatus(1, 3, 2, 5)),
+        (2, "a5 0b 0e 01 02 58 04 06 00 00 00 00 00 00 00 00 00", app.MassageStatus(1, 1, 3, 4)),
         (
             1,
             "a5 0c 0e 01 04 03 07 1e 00 01 00 00 00 00 00 00 00",
@@ -124,10 +124,10 @@ def test_received_records_without_synthesized_display_state(selector, packet, ex
         ("01 01 10 03 03 00 00 02 02 10 03 03 00 00", None),
         ("01 01 10 03 03 00 00 02 03 10 03 03 00 00", None),
         ("01 01 10 03 03 00 00 02 02 11 03 03 00 00", None),
-        ("01 01 10 03 03 00 00 02 01 11 03 03 00 00", app.MassageStatus(1, 1, 3, 2)),
+        ("01 01 10 03 03 00 00 02 01 11 03 03 00 00", app.MassageStatus(1, 1, 2, 3)),
         ("01 02 58 03 03 00 00 02 02 59 03 03 00 00", None),
         ("01 01 10 03 03 00 00 02 01 10 03 03 00 01", None),
-        ("02 01 10 03 03 00 00 01 01 10 03 03 00 00", app.MassageStatus(2, 1, 3, 2)),
+        ("02 01 10 03 03 00 00 01 01 10 03 03 00 00", app.MassageStatus(2, 1, 2, 3)),
         ("01 01 10 03 03 00 00 01 01 10 03 03 00 00", None),
     ],
     ids=[
@@ -169,7 +169,7 @@ def test_fragment_consumes_one_eligible_chunk_and_rejects_truncated_report():
     assert parser.feed(fragment) is None
     assert parser.feed(bytes.fromhex("a5 0b")) is None
     assert parser.feed(report) is None
-    assert parser.feed(report) == app.MassageStatus(1, 1, 4, 3)
+    assert parser.feed(report) == app.MassageStatus(1, 1, 3, 4)
 
 
 def test_other_uart_apps_share_requests_and_accept_morpheus_status_headers():
@@ -185,4 +185,4 @@ def test_other_uart_apps_share_requests_and_accept_morpheus_status_headers():
     parser = SmartBedParser("cb24")
     assert parser.profile_only(packet)
     assert parser.state.head_intensity == 2
-    assert app.StatusParser().feed(packet) == app.MassageStatus(1, 1, 3, 2)
+    assert app.StatusParser().feed(packet) == app.MassageStatus(1, 1, 2, 3)

@@ -25,6 +25,7 @@ from ...profiles.keeson import (
     JD_JINGZAO_PLUS_MASSAGE,
     JD_JINGZAO_STATUS_POLL_MS,
     JD_JINGZAO_STRETCH,
+    JD_JINGZAO_STRETCH_S,
     encode,
 )
 from ...state_keys import MASSAGE_TIMER_MINUTES, massage_intensity
@@ -54,6 +55,7 @@ _IO_TIMEOUT: Final = 5.0
 _PRESET_FRAMES: Final = frozenset(
     encode(PROFILE, word) for word in (*PROFILE.presets.values(), JD_JINGZAO_STRETCH)
 )
+_STRETCH_FRAME: Final = encode(PROFILE, JD_JINGZAO_STRETCH)
 _POLL_INTERVAL: Final = JD_JINGZAO_STATUS_POLL_MS / 1000
 _HEAD_LEVEL: Final = massage_intensity("head")
 _FOOT_LEVEL: Final = massage_intensity("foot")
@@ -323,13 +325,18 @@ class JingzaoController(KeesonController):
             if on_submit is not None:
                 on_submit()
 
+        def native_submitted() -> None:
+            if on_submit is not None:
+                on_submit()
+            self._frame_submitted(frame)
+
         backend = native_bluez_backend(link.client)
 
         async def guarded_write(outbound: bytes) -> None:
             assert backend is not None
             await write_bluez_with_admission(
                 link.client, backend, link.tx, outbound,
-                response=link.response, admit=admit, on_submit=on_submit,
+                response=link.response, admit=admit, on_submit=native_submitted,
                 disconnected_key="jd_jingzao_notify",
                 track_command_write=not background, retry_in_progress=not background,
             )
@@ -437,12 +444,29 @@ class JingzaoController(KeesonController):
                 )
             await _wait_unless_cancelled(cancel, deadline - loop.time())
 
+    @property
+    def _position_words(self) -> tuple[int, ...]:
+        return (*super()._position_words, JD_JINGZAO_STRETCH)
+
+    def _frame_submitted(self, frame: bytes) -> None:
+        super()._frame_submitted(frame)
+        if frame == _STRETCH_FRAME:
+            # The app's Stretch goes on for ten minutes, so it also counts as running that long.
+            self._coordinator.position_sides = {
+                side: started + JD_JINGZAO_STRETCH_S - self.position_window_s
+                for side, started in self._coordinator.position_sides.items()
+            }
+
     async def stop_all(self) -> None:
-        if (context := current_command_context()) is not None:
+        if not self._position_may_run and (context := current_command_context()) is not None:
             if any(previous.cleanup_stop_sent for previous in context.preempted_contexts):
                 return
         link, subscription = self._ready_link()
-        await self._send(link, subscription, self._build_command(codec.RELEASE), asyncio.Event())
+
+        async def send(frame: bytes) -> None:
+            await self._send(link, subscription, frame, asyncio.Event())
+
+        await self._end_position(lambda: send(self._build_command(codec.RELEASE)), send)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

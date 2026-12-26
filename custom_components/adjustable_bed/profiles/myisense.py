@@ -27,6 +27,7 @@ BASE: Final = KeesonProfile(
     fixed_write=True,
     hold=(1, INTERVAL_MS),
     refresh_ms=INTERVAL_MS,
+    preset_stop_ms=INTERVAL_MS,
     release=Release(steps=(), on_stop=False),
     presets={
         "flat": K.PRESET_FLAT,

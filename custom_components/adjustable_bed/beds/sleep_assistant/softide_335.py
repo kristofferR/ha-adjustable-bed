@@ -839,9 +839,9 @@ class Softide335Controller(RunningPosition):
         if self._massage_group in (3, 4):
             add("head_foot_massage", "Head and foot massage", app.MASSAGE_BOTH, Kind.MASSAGE)
         if self._layout in app.SOOTHING_LAYOUTS:
-            add("soothing", "Soothing mode", app.SOOTHING_MODE, Kind.MASSAGE)
+            add("soothing", "Soothing position", app.SOOTHING_MODE, Kind.PRESET)
         if self._layout in app.MUSIC_MODE_LAYOUTS:
-            add("music_mode", "Music massage mode", app.MUSIC_MODE, Kind.MASSAGE)
+            add("music_mode", "Music position", app.MUSIC_MODE, Kind.PRESET)
         if self._massage_group == 2:
             buttons.extend(
                 massage_button(

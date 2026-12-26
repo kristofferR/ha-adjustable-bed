@@ -3124,16 +3124,16 @@
         "name": "Refresh bed features"
       },
       "softide_section_a_up": {
-        "name": "A section up"
+        "name": "Head section A up"
       },
       "softide_section_a_down": {
-        "name": "A section down"
+        "name": "Head section A down"
       },
       "softide_section_b_up": {
-        "name": "B section up"
+        "name": "Head section B up"
       },
       "softide_section_b_down": {
-        "name": "B section down"
+        "name": "Head section B down"
       },
       "konfurt_massage": {
         "name": "Toggle massage"
@@ -6990,10 +6990,10 @@
         "name": "Combined movement"
       },
       "softide_section_a": {
-        "name": "A section"
+        "name": "Head section A"
       },
       "softide_section_b": {
-        "name": "B section"
+        "name": "Head section B"
       },
       "head_feet": {
         "name": "Head + feet"

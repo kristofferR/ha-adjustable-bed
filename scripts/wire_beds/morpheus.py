@@ -9,7 +9,7 @@ drop are synthetic. The app supplies neither timer units nor a position parser.
 
 from datetime import datetime
 
-from scripts.wire_calls import method, press
+from scripts.wire_calls import method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -32,7 +32,7 @@ _HELD = {
     "05020002000000",
     "05020800100000",
 }
-_MODES = (1, 3, 6)
+_LEVELS = (1, 3, 6)  # The report's codes for the three strengths.
 
 
 class _Receiver:
@@ -43,7 +43,7 @@ class _Receiver:
         self.two_records = two_records
         self.subscribed = self.clocked = self.lost_hold = False
         self.held: bytes | None = None
-        self.timer, self.intensity, self.mode = (1201, 5, 3) if two_records else (600, 4, 6)
+        self.timer, self.mode, self.intensity = (1201, 5, 3) if two_records else (600, 4, 6)
         self.alarm = bytes.fromhex("01 04 03 07 1e 00 01")
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
@@ -82,7 +82,7 @@ class _Receiver:
         elif data == b"\x00\xb0":
             # Every control addresses both sides, so their records match. The other
             # record appears first here, and last on alarm reports.
-            state = self.timer.to_bytes(2, "big") + bytes((self.intensity, self.mode, 0, 0))
+            state = self.timer.to_bytes(2, "big") + bytes((self.mode, self.intensity, 0, 0))
             records = (
                 b"\x02" + state + b"\x01" + state
                 if self.two_records
@@ -116,13 +116,13 @@ class _Receiver:
             case "05020000020000":
                 self.timer = next((t for t in (600, 1200, 1201) if t > self.timer), 0)
             case "050200000c0000":
-                self.intensity = min(255, self.intensity + 1)
+                self.intensity = next((v for v in _LEVELS if v > self.intensity), _LEVELS[-1])
             case "05020180000000":
-                self.intensity = max(0, self.intensity - 1)
+                self.intensity = max((v for v in _LEVELS if v < self.intensity), default=_LEVELS[0])
             case "05021000000000":
-                self.mode = _MODES[(_MODES.index(self.mode) + 1) % len(_MODES)]
+                self.mode += 1
             case "05020400000000":
-                self.mode = _MODES[_MODES.index(self.mode) - 1]
+                self.mode -= 1
             case _:
                 raise ValueError(f"Unexpected Morpheus key {key}")
 
@@ -171,6 +171,7 @@ def build(route: Route) -> Recipe | None:
             "alarm:once": method("configure_alarm", {"alarm": once}),
             "fault:link_loss": method("hold_control", "back_up", 1200),
             "after_reconnect:alarm": press("morpheus_refresh_alarm"),
+            "stop:running_flat": steps(method("preset_flat"), method("stop_all")),
         },
         loss_after_ms=450,
     )

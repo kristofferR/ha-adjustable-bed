@@ -433,7 +433,8 @@ async def test_public_stop_stays_on_the_admitted_link(hass, monkeypatch, active_
         assert isinstance(result, BedNotConnectedError)
     else:
         assert result is None
-        expected.append(app.STOP)
+        # A position runs on after its release, so Stop taps Head up first.
+        expected += [app.STOP] if active_hold else [app.control_frame("Head up"), app.STOP]
     assert _writes(client) == expected
     coordinator.async_ensure_connected.assert_not_awaited()
 
@@ -500,8 +501,8 @@ async def test_massage_followups_decode_state_without_a_stop_write(hass, monkeyp
     assert _writes(client) == [bytes.fromhex("05 02 01 80 00 00 00"), *([app.MASSAGE_QUERY] * 3)]
     publish.assert_called_with(
         runtime.MASSAGE_ACTIVE(True),
-        runtime.MASSAGE_INTENSITY(4),
-        runtime.MASSAGE_MODE(3),
+        runtime.MASSAGE_INTENSITY(3),
+        runtime.MASSAGE_MODE(4),
         runtime.MASSAGE_TIMER_MINUTES(10),
     )
 

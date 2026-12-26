@@ -225,7 +225,9 @@ class KonfurtController(KeesonController):
                 admit_frame(cancel)
                 self._record_command_trace(link.write.uuid, frame, response=link.response,
                                            characteristic=link.write)
+                self._frame_submitted(frame)
                 await link.client.write_gatt_char(link.write, frame, response=link.response)
+                self._frame_written(frame)
                 note_frame_written(cancel)
         await settled(send())
 
@@ -332,8 +334,14 @@ class KonfurtController(KeesonController):
             raise invalid("konfurt_control")
         await self.perform("memory_1")
 
+    @property
+    def _position_words(self) -> tuple[int, ...]:
+        reading = (app.WORDS["reading"],) if "reading" in self.layout.controls else ()
+        return (*super()._position_words, *reading)
+
     async def stop_all(self) -> None:
-        await self._release(self._live())
+        link = self._live()
+        await self._end_position(lambda: self._release(link))
 
     async def lights_toggle(self) -> None:
         await self.perform("light")
