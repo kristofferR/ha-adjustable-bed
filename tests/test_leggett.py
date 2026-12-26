@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
@@ -1032,7 +1033,7 @@ class TestLeggettGen2Capabilities:
         assert (state["massage_head_intensity"], state["massage_foot_intensity"]) == (2, None)
 
     @pytest.mark.parametrize(("reports", "expected"), [(True, b"MMODE 0:2"), (False, b"MMODE 0:1")])
-    async def test_a_mode_step_waits_for_the_first_report(
+    async def test_a_mode_step_waits_for_the_reported_mode(
         self,
         hass: HomeAssistant,
         mock_leggett_gen2_config_entry,
@@ -1047,16 +1048,33 @@ class TestLeggettGen2Capabilities:
         controller = coordinator.controller
         mock_bleak_client.write_gatt_char.reset_mock()
         with patch(
-            "custom_components.adjustable_bed.beds.leggett.gen2._FIRST_REPORT_WAIT_S",
+            "custom_components.adjustable_bed.beds.leggett.gen2._MODE_REPORT_WAIT_S",
             60 if reports else 0,
         ):
             pressed = asyncio.create_task(controller.massage_mode_step())
             await asyncio.sleep(0)
             assert not mock_bleak_client.write_gatt_char.called
-            if reports:  # Pulse, both zones off
+            if reports:
+                # The first frame has no massage data, the second says Pulse, both zones off.
+                controller._handle_state_notification(None, bytearray(13))
+                await asyncio.sleep(0)
+                assert not mock_bleak_client.write_gatt_char.called
                 controller._handle_state_notification(None, bytearray.fromhex("01004040"))
             await pressed
         assert mock_bleak_client.write_gatt_char.call_args[0][1] == expected
+
+    @pytest.mark.parametrize("product", [10013, 7])
+    async def test_only_a_light_needs_the_state_subscription(
+        self, hass, mock_leggett_gen2_config_entry, product
+    ):
+        """A model without a light moved before the subscription, so it still does without."""
+        controller = self._controller(hass, mock_leggett_gen2_config_entry, product)
+        client = MagicMock(is_connected=True)
+        client.start_notify = AsyncMock(side_effect=BleakError("refused"))
+        controller._coordinator._client = client
+        with contextlib.nullcontext() if product == 10013 else pytest.raises(BleakError):
+            await controller.start_notify()
+        assert client.start_notify.await_count == 1
 
     @pytest.mark.parametrize(
         ("product", "code", "option"),
