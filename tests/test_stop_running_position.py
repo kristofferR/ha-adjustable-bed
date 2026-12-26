@@ -219,12 +219,7 @@ async def test_a_refused_sleepease_preset_sends_no_release_after_the_interrupt()
     ("power_bob_plus", "", "ab010101ba", ["ab0101c1ba"], [200]),
     ("kingtronic", "", "ab010101ba", ["ab0101c1ba", "ab0101c1ba"], [500, 1000]),
     ("suta_intretech:legacy_500i", "0100000000", "0100000040", ["0100000000"], [120]),
-    ("sinca_comfort", "05020000000000", "05020000000100", ["05020000000000"], [100]),
     ("zinus:b800_b900", "0100000000", "0100000040", ["0100000000"], [200]),
-    (
-        "sinca_comfort:okin:four", "e6fe16000000000005", "e6fe16010000000004",
-        ["e6fe16000000000005"], [300],
-    ),
 ])
 async def test_stop_presses_latched_direction_once(
     scenario: str, idle: str, tap: str, release: list[str], timing: list[int],
@@ -257,6 +252,8 @@ async def test_stop_presses_latched_direction_once(
     ("alya:dacheng_5", "05020000000101", ("05020000000001",), 0.3),
     ("mline", "05020000000100", ("05020000000000",), 0.2),
     ("mline:okin:two", "e6fe16010000000004", ("e6fe16000000000005",), 0.2),
+    ("sinca_comfort", "05020000000100", ("05020000000000",), 0.2),
+    ("sinca_comfort:okin:four", "e6fe16010000000004", ("e6fe16000000000005",), 0.2),
     ("nerum", "e6fe16010000000004", ("e6fe16000000000005",) * 2, 0.3),
     ("smart_sleep", "05020000000100", ("05020000000000",), 0.1),
     ("smartbed:cb", "e6fe16010000000004", ("e6fe16000000000005",), 0.3),
@@ -1058,8 +1055,7 @@ async def test_stop_interrupts_a_position_demo(scenario: str) -> None:
         else:
             await made.sent(lambda c: c.run_sequence("little_swallow"))
             tap = bytes.fromhex("aa03000a00040101000000f9f355")
-        presses = 1 if scenario == "sinca_comfort" else 2
-        assert await made.sent(stop) == [tap] * presses + idle
+        assert await made.sent(stop) == [tap] * 2 + idle
 
 
 async def test_softide_stop_interrupts_the_pose_inside_a_program() -> None:
@@ -1648,6 +1644,7 @@ async def interrupt_save(made: Bed, save_step: Step, *, after_s: float = 1) -> N
         ("simmons:ffe", None, 0),
         ("simmons:ffe", "memory", 5500),
         ("simmons_blue", None, 0),
+        ("sinca_comfort", None, 0),
         ("symphony_sleep:400E:box2", None, 0),
         ("yamada:p2", None, 0),
     ],

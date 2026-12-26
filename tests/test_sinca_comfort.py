@@ -129,7 +129,7 @@ async def test_setup_selects_layout_and_profile_without_granting_single_address_
         assert controller.alarm_capability.wake_actions == ("zero_g", "memory_1", "memory_2")
         assert controller.standard_button_hold_spec("program_memory_1") is None
         assert controller.supports_memory_programming
-        assert controller.execution.hold == "latched"
+        assert controller.execution.hold == "stream"
 
 
 @pytest.mark.parametrize(
@@ -283,7 +283,7 @@ async def test_early_sleep_status_waits_only_for_privacy_metadata(bed):
         ("okin", "e6fe161000000000f5", "e6fe16000000000005", 300),
     ],
 )
-async def test_one_motor_press_and_release_after_external_cancel(
+async def test_a_held_motor_repeats_until_an_external_cancel_releases_it(
     bed, variant, press, release, release_ms
 ):
     c, _, client = bed
@@ -297,12 +297,24 @@ async def test_one_motor_press_and_release_after_external_cancel(
     client.write_gatt_char.side_effect = record
     with virtual_clock():
         move = asyncio.create_task(c.hold_control("lumbar_up", 2000))
-        await asyncio.sleep(0.15)
+        await asyncio.sleep(0.35)
         move.cancel()
         with pytest.raises(asyncio.CancelledError):
             await move
-    assert frames(client) == [press, release]
-    assert round((times[1] - times[0]) * 1000) == 150 + release_ms
+    assert frames(client) == [press, press, release]
+    assert [round((at - times[0]) * 1000) for at in times] == [0, 200, 350 + release_ms]
+
+
+async def test_a_save_whose_release_loses_the_link_fails(bed):
+    c, co, client = bed
+    await c.async_discover_capabilities()
+    with virtual_clock():
+        saving = asyncio.create_task(c.program_memory(1))
+        await asyncio.sleep(5.55)
+        co.client = None
+        with pytest.raises(BedNotConnectedError):
+            await saving
+    assert set(frames(client)) == {"05020001000000"}
 
 
 async def test_replaced_same_client_session_cannot_receive_old_release_or_alarm_repeat(bed):
@@ -317,10 +329,7 @@ async def test_replaced_same_client_session_cannot_receive_old_release_or_alarm_
             waiting = asyncio.create_task(run())
             await asyncio.sleep(0.05)
             await c.async_discover_capabilities()
-            if expected == "00c0":
-                with pytest.raises(BedNotConnectedError):
-                    await waiting
-            else:
+            with pytest.raises(BedNotConnectedError):
                 await waiting
         assert frames(client) == [expected]
 

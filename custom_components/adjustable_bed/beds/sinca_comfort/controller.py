@@ -76,7 +76,7 @@ class HistoryTransfer:
 class SincaComfortController(
     ProfileExecution[app.SincaProfile], MLineTransportController, RunningPosition,
 ):
-    """A single press followed by release, with independent settings replies."""
+    """Keys repeated while held, then released, with independent settings replies."""
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, profile: app.SincaProfile, layout: str
@@ -296,8 +296,6 @@ class SincaComfortController(
     async def _release(self, link: Link, *, delay_ms: int) -> None:
         if delay_ms:
             await asyncio.sleep(delay_ms / 1000)
-        if self._link is not link or self.client is not link.client or not link.client.is_connected:
-            return
         await self._write(link, self.profile.control(0), asyncio.Event())
         if (context := current_command_context()) is not None:
             context.cleanup_stop_sent = True
@@ -319,15 +317,22 @@ class SincaComfortController(
             released_at = loop.time()
             await self._release(link, delay_ms=self.profile.release_ms)
 
+        frame = self.profile.control(word)
         async with self.releasing(release):
-            recall = duration_ms == 0 and word in app.PRESETS.values()
-            await self._write(
-                link, self.profile.control(word), cancel, deadline,
-                on_submit=self._position_started if recall else None,
-                on_write=self._position_ended if motor else None,
-            )
-            if deadline is not None and (remaining := deadline - loop.time()) > 0:
-                await self._pause(remaining, cancel)
+            if deadline is None or massage:
+                await self._write(
+                    link, frame, cancel, deadline,
+                    on_submit=self._position_started if word in app.PRESETS.values() else None,
+                )
+                if deadline is not None and (remaining := deadline - loop.time()) > 0:
+                    await self._pause(remaining, cancel)
+            else:
+                with self._save_hold(None if motor else app.MEMORY_SAVE_PRESS_MS):
+                    await self._stream(
+                        link, frame, cancel, deadline, app.REFRESH_MS / 1000,
+                        on_submit=None if motor else self._position_started,
+                        on_write=self._position_ended if motor else None,
+                    )
 
         if massage and not cancel.is_set():
             remaining = released_at + app.QUERY_MS / 1000 - loop.time()
@@ -390,9 +395,9 @@ class SincaComfortController(
             link = self._live()
             await self._press_then_stop(
                 lambda: self._write(link, self.profile.control(app.MOTORS["back"][0]), asyncio.Event()),
-                lambda: self._release(link, delay_ms=0),
-                repeat=False,
-                interval_s=self.profile.release_ms / 1000,
+                lambda: self._release(link, delay_ms=self.profile.release_ms),
+                repeat=True,
+                interval_s=app.REFRESH_MS / 1000,
             )
             return
         if (context := current_command_context()) is not None:
