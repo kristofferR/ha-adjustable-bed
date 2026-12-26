@@ -716,9 +716,11 @@ and the next connection starts with that STOP.
 
 Pressing Stretch or Cradle sleep marks calibrated position estimates unknown.
 
-SensAI and AI MATTRESS send a target or preset once. Cancelling an action can prevent a
-pending write. The app provides no STOP or release command for a target
-already sent. Home Assistant cannot interrupt that movement.
+SensAI and AI MATTRESS send a target or preset once, and the bed goes there by
+itself. Their apps have no button that ends this. Stareep's **End running** button
+does it on the same receiver, with the MI four-slot `92` frame, so **Stop** sends
+that one on the models with motors. Models without motors have no Stop: cancelling
+an action only prevents a write that is still pending.
 
 ### Vectors
 
@@ -1088,10 +1090,11 @@ name selects factory reset. Check the device before confirming.
 The [connection table](#ai-mattress-models) lists the feedback delays.
 Writes use consecutive fragments that fit the live link. A receiver that
 rejects a long fragment can fall back to 20 bytes. Each adjustment sends
-one message. There is no movement release command. Cancelling a queued
-adjustment prevents submission. Once submitted, its fragments finish on
-the same connection or time out. The `stop_all` action cancels pending
-commands and returns an error because it cannot stop a submitted target.
+one message. Cancelling a queued adjustment prevents submission. Once
+submitted, its fragments finish on the same connection or time out. **Stop**
+also ends a movement on the way, see [STOP](#stop-and-release-behavior). On a
+model without motors the `stop_all` action cancels pending commands and
+returns an error, because the mattress has no stop command.
 Turning on a pad and setting a temperature together sends power first,
 then the temperature on that connection.
 

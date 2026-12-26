@@ -3,7 +3,7 @@
 import asyncio
 from datetime import UTC, datetime, time, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from bleak.exc import BleakError
@@ -296,7 +296,7 @@ async def live(
     coordinator = entry_runtime(hass, entry.entry_id)
     bed = coordinator.controller
     assert isinstance(bed, AiMattressController)
-    assert not bed.supports_motor_control and not bed.supports_stop_all
+    assert not bed.supports_motor_control and bed.supports_stop_all is bed.profile.motors
     assert all(
         b.enforce_confirmation and not b.entity_registry_enabled_default
         for b in bed.controller_button_specs
@@ -889,7 +889,40 @@ async def test_independent_pad_edits_and_linked_deletion(live, monkeypatch):
     ]
 
 
-async def test_explicit_stop_reports_cancellation_only(live, hass):
+async def test_stop_ends_a_movement_the_bed_makes_by_itself(live, hass):
+    # Stareep's "End running" frame for the same receiver: all four motors.
+    await hass.services.async_call(
+        const.DOMAIN, "stop_all", {"device_id": live.device_id}, blocking=True
+    )
+    assert live.sent.await_args.args[1] == stareep_mi.STRETCH_STOP
+
+
+async def test_stop_reconnects_because_the_movement_goes_on_without_the_link(live):
+    await live.coordinator.async_disconnect()
+    live.sent.reset_mock()
+    out_of_reach = patch.object(
+        live.coordinator, "async_ensure_connected", AsyncMock(return_value=False)
+    )
+    with out_of_reach, pytest.raises(BedNotConnectedError):
+        await live.coordinator.async_stop_command()
+    # Before the first connection of a session, the saved name tells which model it is.
+    with patch.object(live.coordinator, "_offline_controller", None):
+        assert live.coordinator.capability_controller is None
+        assert live.coordinator.reconnect_for_explicit_stop
+    assert not live.sent.await_count
+    await live.coordinator.async_stop_command()
+    frames = [call.args[1] for call in live.sent.await_args_list]
+    assert frames.count(stareep_mi.STRETCH_STOP) == 1
+
+
+@pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
+async def test_explicit_stop_without_motors_reports_cancellation_only(live, hass):
+    live.sent.reset_mock()
+    with (
+        patch.object(live.coordinator, "_controller", None),
+        patch.object(live.coordinator, "_offline_controller", None),
+    ):
+        assert not live.coordinator.reconnect_for_explicit_stop
     before = live.coordinator.cancel_counter
     with pytest.raises(ServiceValidationError) as error:
         await hass.services.async_call(

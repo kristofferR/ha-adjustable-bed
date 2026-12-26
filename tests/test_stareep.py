@@ -64,6 +64,14 @@ WRITE = "00000000-0000-0000-0000-000000000126"
 NOTIFY = "00000000-0000-0000-0000-000000000127"
 
 
+@pytest.fixture(autouse=True)
+def _no_owed_stops():
+    """A Stop that a bed is still owed outlives its connection, and so a test."""
+    runtime._OWED_STOPS.clear()
+    yield
+    runtime._OWED_STOPS.clear()
+
+
 def _surface(controller):
     return (
         [spec.key for spec in controller.controller_button_specs],
