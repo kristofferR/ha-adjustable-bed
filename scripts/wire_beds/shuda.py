@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from ..wire_calls import method
+from ..wire_calls import method, steps
 from . import Notify, Recipe, Route
 
 _SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
@@ -124,6 +124,7 @@ def build(route: Route) -> Recipe | None:
         extra={
             "fault:link_loss": method("move_back_up"),
             "after_reconnect:refresh": method("refresh_alarms"),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
         },
         loss_after_ms=3,
     )

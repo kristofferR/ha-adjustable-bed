@@ -7498,6 +7498,8 @@ The controller refreshes the held key at the interval above and sends STOP
 when the press ends or is cancelled. The dashboard can renew holds for motor
 directions, Flat and Toggle light. A normal recall sends one press and release.
 The controls shared with a save gesture have a bounded recall duration.
+Within 45 seconds of recall, a pressed Stop sends two Head up writes 200 ms
+apart and then the usual STOP.
 Clock and alarm settings go out as bare Okin setting records, without the `05 02`
 head and the zero trailer of a key. Query frames are standalone. These frames
 carry no checksum.

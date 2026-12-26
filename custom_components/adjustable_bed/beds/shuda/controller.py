@@ -37,6 +37,7 @@ from ..entity_specs import (
 )
 from ..lifecycle import ControllerSession
 from ..okin_nframe import OkinNFrameController
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -87,10 +88,14 @@ class _HoldEnded(Exception):
     """The hold expired while waiting for the GATT write lane."""
 
 
-class ShudaController(ProfileExecution[OkinNFrameProfile], OkinNFrameController):
+class ShudaController(ProfileExecution[OkinNFrameProfile], OkinNFrameController, RunningPosition):
     """Operate a single ready receiver using its exact discovered handles."""
 
     profile = p.SHUDA
+    position_frames = frozenset(codec.frame40(p.KEYS[key]) for key in p.SAVE_KEYS | {"flat"})
+    motor_frames = frozenset(
+        codec.frame40(p.KEYS[key]) for key in ("head_up", "head_down", "feet_up", "feet_down")
+    )
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, *, manufacturer_identity: str | None = None
@@ -301,6 +306,17 @@ class ShudaController(ProfileExecution[OkinNFrameProfile], OkinNFrameController)
 
     async def stop_all(self) -> None:
         link = self._live()
+        direction = self._build_command(p.KEYS["head_up"])
+        await self._press_then_stop(
+            lambda: self._write(
+                link, direction, asyncio.Event(), before_write=lambda: self._arm_stop(link),
+            ),
+            lambda: self._ordinary_stop(link),
+            repeat=True,
+            interval_s=p.REFRESH_MS / 1000,
+        )
+
+    async def _ordinary_stop(self, link: _Link) -> None:
         context, released = current_command_context(), self._released_command
         if context is not None and released is not None and released.cleanup_stop_sent:
             if any(released is preempted for preempted in context.preempted_contexts):
@@ -459,7 +475,11 @@ class ShudaController(ProfileExecution[OkinNFrameProfile], OkinNFrameController)
 
     async def program_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
-        await self._press("memory_1", p.SAVE_HOLD_MS)
+        await self._save("memory_1")
+
+    async def _save(self, key: str) -> None:
+        with self._no_recall():
+            await self._press(key, p.SAVE_HOLD_MS)
 
     async def lights_toggle(self) -> None:
         await self._tap("light")
@@ -476,9 +496,7 @@ class ShudaController(ProfileExecution[OkinNFrameProfile], OkinNFrameController)
                 save_button(
                     f"shuda_save_{control}",
                     label,
-                    lambda ctrl, key=control: require_controller(ctrl, ShudaController)._press(
-                        key, p.SAVE_HOLD_MS
-                    ),
+                    lambda ctrl, key=control: require_controller(ctrl, ShudaController)._save(key),
                     scheduler_resource="*",
                 )
                 for control, label in (("zero_g", "Save zero gravity"), ("tv", "Save TV"))

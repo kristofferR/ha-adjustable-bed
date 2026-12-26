@@ -106,7 +106,7 @@ def _client(*, write_props=("write",), notify_props=("indicate",), service_uuid=
 
 @pytest.fixture
 def bed():
-    coordinator = MagicMock()
+    coordinator = MagicMock(position_started_at=None, position_sides={})
     coordinator.client = _client()
     coordinator.cancel_command = asyncio.Event()
     coordinator.motor_count = 4  # Stale data cannot grant extra axes.
