@@ -917,23 +917,22 @@ async def test_simon_memory_recall_is_bounded_by_elapsed_time(
 ):
     """The recall ends at its time limit even when every write takes time."""
     limit_ms = SIMON_MEMORY_RECALL_MAX_MS
-    loop = asyncio.get_running_loop()
     starts: list[tuple[float, str]] = []
 
     async def slow_write(_char: Any, data: bytes, response: bool = False) -> None:
-        starts.append((loop.time(), data.hex()))
+        starts.append((asyncio.get_running_loop().time(), data.hex()))
         await asyncio.sleep(latency_s)
 
     mock_bleak_client.write_gatt_char = AsyncMock(side_effect=slow_write)
     controller = _ctrl(coordinator, KEESON_VARIANT_SIMON_LI)
     controller.motor_pulse_settings = lambda: pulses
     with virtual_clock():
-        begin = loop.time()
+        begin = asyncio.get_running_loop().time()
         await controller.preset_memory(1)
     keys = [at - begin for at, frame in starts if frame == "e5fe1600000040c6"]
     capped = min(pulses[0], limit_ms // max(pulses[1], 1) + 1)
     assert 1 <= len(keys) < capped  # The deadline, not the write cap, ended the stream.
-    assert max(keys) < limit_ms / 1000
+    assert limit_ms / 1000 - 0.2 < max(keys) < limit_ms / 1000
     assert starts[-1][1] == ZERO  # The shielded release still follows.
 
 
