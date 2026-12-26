@@ -1,7 +1,8 @@
 """The Comfort Bed App 1.0.2 (5), com.okin.bedding.sincacomfortbed.
 
 Corrected A44 ANALYSIS, FINAL-SCOPE and TX/RX vectors. Its GATT roles, clocks
-and control envelopes match M Line's. Presses latch without periodic writes.
+and control envelopes match M Line's. Its image buttons run their key again every
+200 ms while held (XCImageButtonState.touchAction 0x67838c), as M Line's do.
 The massage cycles, metadata, history, response timing and link loss are
 synthetic. The report calls the alarm setter broken, but setAlarm (0x61a058)
 stores the looked-up number before it builds the frame. No motor position
@@ -23,6 +24,7 @@ from .mline import (
     select_link,
 )
 
+_MOTORS = {1, 2, 4, 8, 16, 32}
 _PRESETS = {0x08000000, 0x2000, 0x8000, 0x4000, 0x1000, 0x10000, 0x40000}
 _ALARM_OFF = bytes.fromhex("070500000000000000")
 _OKIN_ALARM_OFF = bytes.fromhex("ed80030000000000000000000000008f")
@@ -30,6 +32,7 @@ _OKIN_ALARM_OFF = bytes.fromhex("ed80030000000000000000000000008f")
 
 @dataclass(kw_only=True)
 class _Sinca(Receiver):
+    loss_deadline_ms = 300  # Next refresh and the delayed Sleep release.
     head: int = 1
     foot: int = 2
     wave: int = 2
@@ -118,9 +121,10 @@ class _Sinca(Receiver):
             self.timer = (self.timer + 1) % 5
         elif word == 0x10000000:
             self.wave = (self.wave + 1) % 5
-        elif word not in {1, 2, 4, 8, 16, 32} and word not in _PRESETS:
+        elif word not in _MOTORS and word not in _PRESETS:
             raise ValueError(f"Unknown Sinca control {word:08x}")
-        self.press(data, now_ms)
+        # Massage buttons send once and only wait for the release.
+        self.press(data, now_ms, 200 if word in _MOTORS or word in _PRESETS else None)
 
     def command(self, data: bytes, now_ms: int, notify: Notify) -> None:
         if data == b"\x00\xb0":
@@ -149,6 +153,12 @@ class _Sinca(Receiver):
             self._control(data, now_ms, notify)
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            declared
+            and self.lost == bytes.fromhex("05020000000100")
+            and (name, error) == ("fault:link_loss", "BedNotConnectedError")
+        ):
+            return "The link dropped with back-up held, before the next refresh and release."
         if error != "ServiceValidationError":
             return None
         if not declared and detail == (

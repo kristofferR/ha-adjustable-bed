@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from ..codec import mline as wire
-from ..execution import ExecutionCapabilities
+from ..execution import STREAM_HOLD, ExecutionCapabilities
 
 LAYOUTS: Final = {
     "two": ("back", "legs"),
@@ -58,13 +58,13 @@ HISTORY_IDLE_SECONDS: Final = 2.0
 HISTORY_TRANSFER_SECONDS: Final = 30.0
 HISTORY_RECORD_LIMIT: Final = 16384
 
-EXECUTION: Final = ExecutionCapabilities(hold="latched")
+REFRESH_MS: Final = 200
 
 
 @dataclass(frozen=True, slots=True)
 class SincaProfile:
     key: wire.Protocol
-    execution: ExecutionCapabilities = EXECUTION
+    execution: ExecutionCapabilities = STREAM_HOLD
 
     @property
     def release_ms(self) -> int:

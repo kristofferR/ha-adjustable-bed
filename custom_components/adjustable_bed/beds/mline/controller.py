@@ -119,13 +119,12 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
     async def _release(self, link: Link) -> None:
         async def release() -> None:
             await asyncio.sleep(self.profile.release_ms / 1000)
-            if self._link is link and self.client is link.client and link.client.is_connected:
-                await self._write(
-                    link, codec.control("stopCommand", self.profile.key), asyncio.Event()
-                )
-                context = current_command_context()
-                if context is not None:
-                    context.cleanup_stop_sent = True
+            await self._write(
+                link, codec.control("stopCommand", self.profile.key), asyncio.Event()
+            )
+            context = current_command_context()
+            if context is not None:
+                context.cleanup_stop_sent = True
 
         await settled(release())
 
@@ -154,28 +153,15 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
         link = self._live()
         command = codec.control(self._held()[control], self.profile.key)
         cancel = self._coordinator.cancel_command
-        loop = asyncio.get_running_loop()
         duration_ms = self.leased_hold_ms(duration_ms)
-        deadline = loop.time() + duration_ms / 1000
-        try:
+        deadline = asyncio.get_running_loop().time() + duration_ms / 1000
+        async with self.releasing(lambda: self._release(link)):
             with self._save_hold(app.MEMORY_SAVE_MS if control in ("memory_1", "memory_2") else None):
-                while not cancel.is_set() and loop.time() < deadline - 1e-9:
-                    started = loop.time()
-                    await self._write(
-                        link, command, cancel, deadline,
-                        on_submit=lambda: self._frame_submitted(command),
-                        on_write=lambda: self._frame_written(command),
-                    )
-                    # No latency backfill and no write beginning beyond the finite ceiling.
-                    remaining = deadline - loop.time()
-                    interval = self.profile.refresh_ms / 1000
-                    next_tick = started + (int((loop.time() - started) / interval) + 1) * interval
-                    if remaining <= 0 or await self._pause(
-                        min(max(0, next_tick - loop.time()), remaining), cancel
-                    ):
-                        break
-        finally:
-            await self._release(link)
+                await self._stream(
+                    link, command, cancel, deadline, self.profile.refresh_ms / 1000,
+                    on_submit=lambda: self._frame_submitted(command),
+                    on_write=lambda: self._frame_written(command),
+                )
 
     async def move_axis(self, axis: str, up: bool) -> None:
         await self.hold_control(

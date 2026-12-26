@@ -133,6 +133,31 @@ class MLineTransportController(BedController):
             await settled(write(), eager_start=True)
             self._live(link)
 
+    async def _stream(
+        self,
+        link: Link,
+        data: bytes,
+        cancel: asyncio.Event,
+        deadline: float,
+        interval_s: float,
+        *,
+        on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
+    ) -> None:
+        """Repeat a held key until ``deadline``, without catching up on late writes."""
+        loop = asyncio.get_running_loop()
+        while not cancel.is_set() and loop.time() < deadline - 1e-9:
+            started = loop.time()
+            await self._write(
+                link, data, cancel, deadline, on_submit=on_submit, on_write=on_write
+            )
+            remaining = deadline - loop.time()
+            next_tick = started + (int((loop.time() - started) / interval_s) + 1) * interval_s
+            if remaining <= 0 or await self._pause(
+                min(max(0, next_tick - loop.time()), remaining), cancel
+            ):
+                break
+
     async def write_command(
         self,
         command: bytes,
