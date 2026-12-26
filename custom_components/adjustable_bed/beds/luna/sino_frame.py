@@ -23,12 +23,18 @@ _TARGETS: Final = {axis: StateKey[int | None](f"luna_{axis}_target") for axis in
 
 
 class LunaSinoFrameController(LunaFrameController):
+    tap_interrupts_position = True
     presets = app.SINO_FRAME_PRESETS
     release_only_active_key = True
     extra_presets = (("lullaby", "Lullaby"), ("sleep", "Sleep"), ("leisure", "Leisure"), ("pregnancy", "Pregnancy"))
 
     def __init__(self, coordinator: AdjustableBedCoordinator, route: app.Route) -> None:
         super().__init__(coordinator, route)
+        self.position_frames = frozenset((
+            *(sino.control(2, 2, mode) for mode in (*app.SINO_FRAME_PRESETS.values(), *app.SINO_FRAME_MEMORY)),
+            *(sino.control(10, axis, value) for axis in _AXES.values() for value in range(101)),
+        ))
+        self.motor_frames = frozenset(self._motor_frames(control)[0] for control in self.held_control_options)
         self._parser = sino.Replies()
         self._target_reply: tuple[int, int, asyncio.Future[None]] | None = None
 

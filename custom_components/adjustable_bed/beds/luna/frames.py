@@ -14,15 +14,17 @@ from ...errors import invalid
 from ..base import require_controller
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
+from ..running_position import RunningPosition
 from .transport import Link, LunaController
 
 
-class LunaFrameController(LunaController):
+class LunaFrameController(LunaController, RunningPosition):
     """Bind movement and cleanup to a single receiver throughout a gesture."""
 
     presets: Collection[str] = ()
     extra_presets: tuple[tuple[str, str], ...] = ()
     release_only_active_key = False
+    tap_interrupts_position = False
     _pending_release: tuple[Link, bytes] | None = None
 
     def _motor_frames(self, control: str) -> tuple[bytes, bytes | None]:
@@ -134,13 +136,42 @@ class LunaFrameController(LunaController):
         """Send one frame, after a release the previous hold could not deliver."""
         if track and not self._motion:
             await self._finish_pending_release(link)
+        def frame_written() -> None:
+            self._frame_written(frame)
+            if on_written is not None:
+                on_written()
+
+        fragmented = self.tap_interrupts_position and self.profile.chunked
         await super()._send(
             link, frame, cancel,
             track=track, delay_ms=delay_ms, idle_only=idle_only, on_submit=on_submit,
-            on_written=on_written,
+            on_written=frame_written if fragmented else on_written,
+            on_frame_submitted=(lambda: self._frame_submitted(frame)) if fragmented else None,
         )
 
+    async def _interrupt_running_position(self) -> bool:
+        if not self.tap_interrupts_position or not self._position_may_run:
+            return False
+        link = self._live()
+        tap, stop = self._motor_frames("back_up")
+
+        async def release() -> None:
+            if stop is not None:
+                # The queued gesture has already waited for its release.
+                await self._send(link, stop, asyncio.Event(), delay_ms=-self.profile.queue_ms)
+
+        refresh = self.profile.refresh_ms
+        await self._press_then_stop(
+            lambda: self._send(link, tap, asyncio.Event()),
+            release if stop is not None else None,
+            repeat=refresh is not None,
+            interval_s=refresh / 1000 if refresh is not None else 0.2,
+        )
+        return True
+
     async def stop_all(self) -> None:
+        if await self._interrupt_running_position():
+            return
         context = current_command_context()
         if context and any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
             return

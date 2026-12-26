@@ -240,6 +240,7 @@ class LunaController(ProfileExecution[Profile], BedController):
         idle_only: bool = False,
         on_submit: Callable[[], None] | None = None,
         on_written: Callable[[], None] | None = None,
+        on_frame_submitted: Callable[[], None] | None = None,
     ) -> None:
         """Write one frame; ``on_written`` runs once all of it is out, also if Stop lands then."""
         self._check(link)
@@ -256,6 +257,12 @@ class LunaController(ProfileExecution[Profile], BedController):
             if size <= 0:
                 raise BedNotConnectedError("luna_payload_too_long")
             completed = False
+
+            def chunk_submitted() -> None:
+                if on_submit is not None:
+                    on_submit()
+                if on_frame_submitted is not None and end == len(frame):
+                    on_frame_submitted()
 
             def chunk_written() -> None:
                 nonlocal completed
@@ -277,7 +284,7 @@ class LunaController(ProfileExecution[Profile], BedController):
                     await self._write_gatt_with_retry(
                         link.tx.uuid, frame[offset:end], response=link.response,
                         expected_client=link.client, characteristic=link.tx, cancel_event=cancel,
-                        before_write=lambda: self._check(link), on_submit=on_submit, on_write=chunk_written,
+                        before_write=lambda: self._check(link), on_submit=chunk_submitted, on_write=chunk_written,
                         track_command_write=track, settle_write=True, write_timeout=2,
                         skip_if_busy=idle_only,
                     )

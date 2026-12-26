@@ -26,6 +26,7 @@ _DURATION_KEYS: Final = {
 
 
 class LunaJinyatuController(LunaFrameController):
+    tap_interrupts_position = True
     presets = app.JINYATU_PRESETS
     extra_presets = (
         ("lullaby", "Lullaby"), ("circulation", "Circulation"), ("yoga", "Yoga"),
@@ -34,6 +35,8 @@ class LunaJinyatuController(LunaFrameController):
 
     def __init__(self, coordinator: AdjustableBedCoordinator, route: app.Route) -> None:
         super().__init__(coordinator, route)
+        self.position_frames = frozenset(jinyatu.command(key) for key, _ in app.JINYATU_PRESETS.values())
+        self.motor_frames = frozenset(self._motor_frames(control)[0] for control in self.held_control_options)
         self._duration = dict.fromkeys(_DURATION_KEYS, app.JINYATU_DEFAULT_MINUTES)
         self._countdown: asyncio.Task[None] | None = None
         self._parser = jinyatu.Replies()
@@ -78,6 +81,7 @@ class LunaJinyatuController(LunaFrameController):
 
     async def stop_all(self) -> None:
         self._end_countdown()
+        await self._interrupt_running_position()
 
     move_back_stop = move_head_stop = move_legs_stop = move_feet_stop = stop_all
 

@@ -822,6 +822,8 @@ def build(route: Route) -> Recipe | None:
     }
     if product == "sino_frame":
         extra["target:ack"] = method("set_motor_position", "back", 42)
+    if product in ("jinyatu", "sino_frame", "xiaomeng"):
+        extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     if endpoint.rx is not None:
         extra["session:unsubscribe"] = method("stop_notify")
     return Recipe(

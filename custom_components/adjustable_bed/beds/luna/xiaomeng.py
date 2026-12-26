@@ -24,6 +24,7 @@ class _Cradle:
 
 
 class LunaXiaomengController(LunaFrameController):
+    tap_interrupts_position = True
     presets = app.XIAOMENG_PRESETS
     release_only_active_key = True
     extra_presets = (
@@ -32,6 +33,8 @@ class LunaXiaomengController(LunaFrameController):
 
     def __init__(self, coordinator: AdjustableBedCoordinator, route: app.Route) -> None:
         super().__init__(coordinator, route)
+        self.position_frames = frozenset(xiaomeng.key_frame(key) for key in app.XIAOMENG_PRESETS.values())
+        self.motor_frames = frozenset(self._motor_frames(control)[0] for control in self.held_control_options)
         self._cradle = app_session(
             coordinator.hass, coordinator.address, ("luna", route), _Cradle
         )
@@ -41,6 +44,12 @@ class LunaXiaomengController(LunaFrameController):
     def _motor_frames(self, control: str) -> tuple[bytes, bytes]:
         key = app.XIAOMENG_KEYS[control]
         return xiaomeng.key_frame(key, pressed=True), xiaomeng.key_frame(key, pressed=False)
+
+    async def stop_all(self) -> None:
+        interrupted = self._position_may_run
+        await super().stop_all()
+        if interrupted:
+            self._cradle.until = 0.0
 
     async def _startup(self, link: Link) -> None:
         await self._send(link, xiaomeng.IDENTITY_QUERY, asyncio.Event(), delay_ms=1500, track=False)
