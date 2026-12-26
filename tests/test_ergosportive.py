@@ -62,12 +62,11 @@ async def native(hass, client, variant="remote", controls=None):
     return entry, hass.data[const.DOMAIN][entry.entry_id]
 
 
-@pytest.mark.parametrize("variant", app.VARIANTS)
-async def test_native_setup_requires_explicit_release_and_optional_sensor(hass, variant):
+async def test_native_setup_selects_sensor_without_asking_for_firmware(hass):
     from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
     from custom_components.adjustable_bed.detection import BED_TYPE_DISPLAY_NAMES
     from custom_components.adjustable_bed.profile_id import resolve_profile_id
-    from tests.form_helpers import finish_new_bed
+    from tests.form_helpers import finish_new_bed, form_fields
 
     flow = AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {}
@@ -77,9 +76,9 @@ async def test_native_setup_requires_explicit_release_and_optional_sensor(hass, 
     await flow.async_step_select_app({const.CONF_BED_TYPE: BED_TYPE_DISPLAY_NAMES["ergosportive"]})
     result = await flow.async_step_manual_entry({"address": ADDRESS})
     assert result["step_id"] == "profile_questions"
+    assert const.CONF_PROTOCOL_VARIANT not in form_fields(result["data_schema"])
     result = await flow.async_step_profile_questions(
         {
-            const.CONF_PROTOCOL_VARIANT: variant,
             const.CONF_PRODUCT_TYPE: "old_dsp_normal",
             app.CONF_CONTROLS: ["head", "tilt", "lamp"],
         }
@@ -88,7 +87,7 @@ async def test_native_setup_requires_explicit_release_and_optional_sensor(hass, 
     saved = flow._finish_with_verify.await_args.args[0]
     assert app.selected(saved).controls == {"head", "tilt", "lamp"}
     assert app.selected(saved).sensor == "old_dsp_normal"
-    assert resolve_profile_id(saved) == f"ergosportive:{variant}"
+    assert resolve_profile_id(saved) == "ergosportive"
 
 
 @pytest.mark.parametrize("sensor", app.SENSORS)
@@ -201,6 +200,29 @@ async def connected(
     await controller.async_discover_capabilities()
     await controller.start_notify()
     return coordinator, controller
+
+
+@pytest.mark.parametrize(("variant", "firmware", "secondary"), [
+    ("auto", None, False),
+    ("auto", "8b00000221000001050209", True),
+    ("auto", "8b00000220000001050209", False),
+    ("auto", "8b00000221000001050208", False),
+    ("remote", "8b00000221000001050209", False),
+    ("hardware221", "8b00000220000001050208", True),
+])
+async def test_stop_selects_secondary_release_from_firmware_or_saved_override(
+    hass, mock_bleak_client, variant, firmware, secondary,
+):
+    _, controller = await connected(hass, mock_bleak_client, variant)
+    if firmware is not None:
+        sender, receive = mock_bleak_client.start_notify.await_args.args
+        receive(sender, bytearray.fromhex(firmware))
+    with virtual_clock():
+        await controller.stop_all()
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        codec.instruction(0),
+        *([codec.ergosportive_secondary_release()] if secondary else []),
+    ]
 
 
 @pytest.mark.parametrize(("mode", "tag", "side", "old"), [

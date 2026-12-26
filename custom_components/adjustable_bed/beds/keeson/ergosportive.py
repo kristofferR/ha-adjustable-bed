@@ -28,6 +28,7 @@ from ...codec.sleep_assist_pro import (
     mcu_capacity_marker,
 )
 from ...command_scheduler import current_command_context
+from ...const import VARIANT_AUTO
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import ergosportive as app
@@ -343,6 +344,13 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         )
 
     @property
+    def _secondary_release(self) -> bool:
+        if self.profile.key != VARIANT_AUTO:
+            return self.profile.secondary_release
+        bt, mcu = self._stored.bluetooth, self._stored.mcu
+        return bt is not None and mcu is not None and float(bt) >= 2.21 and float(mcu) >= 2.09
+
+    @property
     def _hardware_218(self) -> bool:
         return self._alarm_edition is app.AlarmEdition.FADE
 
@@ -566,7 +574,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 # neutral write must neither overlap it nor shift its deadline.
                 if (
                     secondary
-                    and self.profile.secondary_release
+                    and self._secondary_release
                     and self._subscription is token
                 ):
                     await asyncio.sleep(
@@ -743,7 +751,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                     continue
                 sent.add(frame)
             stop = {codec.instruction(0)} | (
-                {codec.ergosportive_secondary_release()} if self.profile.secondary_release else set()
+                {codec.ergosportive_secondary_release()} if self._secondary_release else set()
             )
             if (
                 stop <= sent
@@ -760,7 +768,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
     async def run_sequence(self, name: str) -> None:
         if name not in app.SEQUENCES or name not in self.profile.controls:
             raise invalid("ergosportive_control")
-        hardware_221 = self.profile.secondary_release
+        hardware_221 = self._secondary_release
         frames = {"zero": codec.instruction(0)}
         if name == "little_swallow":
             frames["key"] = codec.instruction(app.LITTLE_SWALLOW)
@@ -806,7 +814,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self.validate_massage_timer(zone, minutes)
         timer = codec.ergosportive_massage_timer(minutes)
         secondary = codec.ergosportive_secondary_release()
-        hardware_221 = self.profile.secondary_release
+        hardware_221 = self._secondary_release
         if self._massaging(zone):
             steps = [(0, timer)]
             if hardware_221:
@@ -1143,7 +1151,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                     stop_scope="side",
                     press_is_native=True,
                     release_delay_ms=app.SECONDARY_MS
-                    if self.profile.secondary_release
+                    if self._secondary_release
                     else app.RELEASE_MS,
                 ),
             )
@@ -1322,7 +1330,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             "self_diagnosis": asdict(self._diagnosis) if self._diagnosis is not None else None,
             "control_box_version": self._control_box[1] if self._control_box is not None else None,
             "remote_report": dict(self._remote_status),
-            "automatic_firmware_model_selection": False,
+            "automatic_firmware_model_selection": self.profile.key == VARIANT_AUTO,
         }
 
 

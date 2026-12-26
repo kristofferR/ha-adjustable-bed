@@ -746,7 +746,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_RESTONIC: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "konfurt": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "ergoguest": _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
-    "ergosportive": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
+    "ergosportive": _APP_DEFINED,
     "softide": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "kingkoil": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_JUNASLEEP: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -6131,8 +6131,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     "ergosportive": _asking(
         "ergosportive",
-        questions=(Question(CONF_PROTOCOL_VARIANT, ergosportive_app.VARIANTS),
-                   Question(CONF_PRODUCT_TYPE, ergosportive_app.SENSORS, "remote_only"),
+        questions=(Question(CONF_PRODUCT_TYPE, ergosportive_app.SENSORS, "remote_only"),
                    Question(ergosportive_app.CONF_CONTROLS, ergosportive_app.CONTROLS,
                             list(ergosportive_app.DEFAULT_CONTROLS), multiple=True)),
         derive=_ergosportive_settings, validate=_ergosportive_validate,

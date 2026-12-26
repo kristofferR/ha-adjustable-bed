@@ -281,7 +281,9 @@ class Keeson:
         elif self.kind == "ergosportive" and data == b"79031602016A":
             # Guide's firmware fields. The initial versions are test identities
             # for the two hardware branches, as in the original capture.
-            hardware221 = self.route.variant == "hardware221"
+            hardware221 = (
+                self.route.variant == "hardware221" or self.route.receiver_options.get("hardware221")
+            )
             version = bytes.fromhex(
                 "8b00000221000001050209" if hardware221 else "8b00000216000001050200"
             )
