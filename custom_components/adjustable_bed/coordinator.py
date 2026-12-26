@@ -42,6 +42,7 @@ from .beds.vibradorm.app_state import (
     ControlType,
     VibradormAppSessionIntent,
     get_vibradorm_app_session_intent,
+    stored_floor_default,
 )
 from .ble_auth import is_ble_authentication_error
 from .bluetooth_transport import (
@@ -152,8 +153,6 @@ from .const import (
     CONF_VIBRADORM_APP_PROFILE,
     CONF_VIBRADORM_CONTROL_TYPE,
     CONF_VIBRADORM_FLOOR_DEFAULT,
-    CONF_VIBRADORM_LIGHT_EXTENSION,
-    CONF_VIBRADORM_RESTORED,
     CONF_VIBRADORM_VMAT_REMOTE,
     CONF_VMATBASIC_FLOOR_LEVEL,
     CONF_VMATBASIC_FLOOR_MINUTES,
@@ -1449,14 +1448,9 @@ class AdjustableBedCoordinator(
         else:
             raise ValueError("Invalid retained Vibradorm control type")
         app_profile = self.entry.data[CONF_VIBRADORM_APP_PROFILE]
-        fallback = 6
-        if (
-            app_profile == "caresse" and self.entry.data.get(CONF_VIBRADORM_RESTORED) is True
-        ) or app_profile in ("vmat", "froli"):
-            fallback = 6 if self.entry.data.get(CONF_VIBRADORM_LIGHT_EXTENSION) else 8
         return get_vibradorm_app_session_intent(
             self.hass, self._address, app_profile=app_profile, control_type=control_type,
-            remembered_floor_default=self.entry.data.get(CONF_VIBRADORM_FLOOR_DEFAULT, fallback),
+            remembered_floor_default=stored_floor_default(self.entry.data),
             remote=self.entry.data.get(CONF_VIBRADORM_VMAT_REMOTE),
         )
 

@@ -282,7 +282,7 @@ def test_normalization_uses_remote_not_submitted_capability_flags(remote):
     assert data[const.CONF_VIBRADORM_CONTROL_TYPE] == str(profile.control_type)
     assert data[const.CONF_HAS_MASSAGE] is profile.massage
     assert data[const.CONF_VIBRADORM_FLOOR_LIGHT] is profile.floor_light
-    assert data[const.CONF_VIBRADORM_FLOOR_DEFAULT] == (6 if profile.light_extension else 8)
+    assert data[const.CONF_VIBRADORM_FLOOR_DEFAULT] == 6
 
 
 @pytest.mark.parametrize("app", ["caresse", "werkmeister"])

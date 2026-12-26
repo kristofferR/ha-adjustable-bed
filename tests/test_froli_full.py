@@ -23,8 +23,8 @@ from custom_components.adjustable_bed.const import BED_TYPE_VIBRADORM_APP
 from custom_components.adjustable_bed.controller_state import ControllerState
 from custom_components.adjustable_bed.number import _number_entities_for
 from custom_components.adjustable_bed.profiles.vibradorm import (
-    FROLI_MOOD_PALETTE,
     FROLI_QUERY_STAGES,
+    MOOD_PALETTE,
 )
 from custom_components.adjustable_bed.switch import _switch_entities_for
 from tests.test_froli import make_froli
@@ -50,7 +50,7 @@ def test_full_setup_parser_preserves_advancement_and_safe_wrapper_failures(v):
 
 @pytest.mark.parametrize("v", [v for v in VECTORS if v["kind"] == "palette"], ids=lambda v: v["id"])
 def test_full_independent_palette_literals(v):
-    rgb = tuple(FROLI_MOOD_PALETTE.values())[int(v["id"].split("-")[1])]
+    rgb = tuple(MOOD_PALETTE.values())[int(v["id"].split("-")[1])]
     assert bytes(rgb).hex() == v["expected"]
 
 

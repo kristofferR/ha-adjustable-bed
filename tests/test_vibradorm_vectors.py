@@ -110,7 +110,7 @@ def _app(app: str) -> Iterator[tuple[str, bytes]]:
             yield CBI, profiles.ARTICLE_REQUEST
         if layout.rgb:
             word = profiles.MOOD if layout.basic else profiles.MOOD | profiles.EXTENSION
-            palette = profiles.VMAT_MOOD_PALETTE if app == "vmat" else profiles.MOOD_PALETTE
+            palette = profiles.MOOD_PALETTE
             parameters = [b"\x01\x00" + bytes(color) for color in palette.values()]
             parameters += [bytes((8, index + 1)) for index in range(len(profiles.MOOD_EFFECTS))]
             yield from ((CBI, codec.command(word, p, t)) for p in parameters for t in TOGGLES)

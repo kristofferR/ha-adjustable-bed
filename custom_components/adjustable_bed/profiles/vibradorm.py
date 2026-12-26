@@ -118,12 +118,13 @@ EXTENSION: Final = 0x1000
 """Set on the mood and massage words of CBI layouts and on every mood toggle."""
 MOOD_EFFECTS: Final = ("sunrise", "rainbow", "disco")
 MASSAGE_WAVES: Final = ("1", "2", "3", "4")
-# The shipped fixed-100 HSV conversion has truncation, so retain its outputs.
+# Caresse, VMAT and Froli ship the same fixed-100 HSV conversion, which cuts fractions off,
+# so these are its outputs and not the raw colors.
 MOOD_PALETTE: Final = {
     "#008a00": (0, 138, 0),
-    "#00aba9": (0, 171, 169),
+    "#00aba9": (0, 170, 168),
     "#1ba1e2": (26, 161, 226),
-    "#0050ef": (0, 80, 239),
+    "#0050ef": (0, 80, 238),
     "#6a00ff": (106, 0, 255),
     "#aa00ff": (170, 0, 255),
     "#f472d0": (244, 114, 208),
@@ -131,7 +132,7 @@ MOOD_PALETTE: Final = {
     "#a20025": (162, 0, 36),
     "#e51400": (229, 19, 0),
     "#fa6800": (250, 104, 0),
-    "#f0a30a": (240, 163, 9),
+    "#f0a30a": (239, 162, 9),
     "#e3c800": (227, 200, 0),
     "#825a2c": (130, 90, 44),
     "#6d8764": (109, 135, 100),
@@ -280,55 +281,8 @@ def get_app_remote(app: str, remote: str | None) -> VmatRemote:
     return remotes[remote]
 
 
-def fresh_floor_default(app: str, remote: VmatRemote) -> int:
-    """The brightness the app's light button uses before the user picks one."""
-    return 6 if app == "riposa" or remote.light_extension else 8
-
-# Froli's original-DEX ColorConversion and fixed-brightness palette caller.
-# This independent table retains the app's truncation, not raw RGB colors.
-FROLI_MOOD_PALETTE: Final = {
-    "#008a00": (0, 138, 0),
-    "#00aba9": (0, 170, 168),
-    "#1ba1e2": (26, 161, 226),
-    "#0050ef": (0, 80, 238),
-    "#6a00ff": (106, 0, 255),
-    "#aa00ff": (170, 0, 255),
-    "#f472d0": (244, 114, 208),
-    "#d80073": (216, 0, 115),
-    "#a20025": (162, 0, 36),
-    "#e51400": (229, 19, 0),
-    "#fa6800": (250, 104, 0),
-    "#f0a30a": (239, 162, 9),
-    "#e3c800": (227, 200, 0),
-    "#825a2c": (130, 90, 44),
-    "#6d8764": (109, 135, 100),
-    "#647687": (100, 118, 135),
-    "#76708a": (118, 112, 138),
-    "#ffffff": (255, 255, 255),
-}
 FROLI_MOOD_EFFECTS: Final = ("sunrise", "rainbow", "disco")
 
-# VMAT's shipped floating-point conversion has its own truncation results.
-VMAT_MOOD_PALETTE: Final = {
-    "#008a00": (0, 138, 0),
-    "#00aba9": (0, 170, 168),
-    "#1ba1e2": (26, 161, 226),
-    "#0050ef": (0, 80, 238),
-    "#6a00ff": (106, 0, 255),
-    "#aa00ff": (170, 0, 255),
-    "#f472d0": (244, 114, 208),
-    "#d80073": (216, 0, 115),
-    "#a20025": (162, 0, 36),
-    "#e51400": (229, 19, 0),
-    "#fa6800": (250, 104, 0),
-    "#f0a30a": (239, 162, 9),
-    "#e3c800": (227, 200, 0),
-    "#825a2c": (130, 90, 44),
-    "#6d8764": (109, 135, 100),
-    "#647687": (100, 118, 135),
-    "#76708a": (118, 112, 138),
-    "#ffffff": (255, 255, 255),
-}
 
 
 def get_vmat_remote(remote: str | None) -> VmatRemote:
