@@ -60,7 +60,7 @@ _COLOR = re.compile(rb"RGBSET 0:([0-9A-F]{8})")
 
 
 class Gen2:
-    """LP Control on a four-motor base. Only the .103 light status is consumed."""
+    """LP Control on a four-motor base. The .103 status has the light, massage and lock."""
 
     def __init__(self, *, early_status: bool = False) -> None:
         self.subscribed = False
@@ -69,10 +69,40 @@ class Gen2:
         self.motion = b""
         self.light = True
         self.rgba = bytes.fromhex("ffffffff")
+        self.levels = [0, 0]  # head, foot
+        self.mode = self.speed = 0
+        self.locked = False
 
     def _report(self, notify: Notify) -> None:
-        notify(_STATE, bytes(6) + bytes((1 if self.light else 4,)) + self.rgba)
+        zones = bytes(0xC0 | level - 1 if level else 0x40 for level in self.levels)
+        notify(
+            _STATE,
+            bytes((self.speed << 4 | self.mode, 0)) + zones + bytes(2)
+            + bytes((1 if self.light else 4,)) + self.rgba + bytes((0, 0x80 * self.locked)),
+        )
         self.pending = False
+
+    def _massage(self, data: bytes) -> bool:
+        """Apply a massage or lock command. The bed reports the result."""
+        if match := re.fullmatch(rb"MVI ([0-3]):([0-3])", data):
+            if (zone := int(match[1])) < 2:
+                self.levels[zone] = int(match[2])
+        elif match := re.fullmatch(rb"VII (?::(0|1|0123)|(0|1|0123)::)", data):
+            step = 1 if match[1] else -1
+            for zone in (0, 1):
+                if str(zone).encode() in (match[1] or match[2]):
+                    self.levels[zone] = min(3, max(0, self.levels[zone] + step))
+        elif match := re.fullmatch(rb"(MMODE|WSP) 0:([0-2])", data):
+            if match[1] == b"WSP":
+                self.speed = int(match[2])
+            else:
+                self.mode = int(match[2])
+        elif match := re.fullmatch(rb"LOCK (ON|OFF)", data):
+            self.locked = match[1] == b"ON"
+        else:
+            return False
+        self.pending = True
+        return True
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if action == "subscribe" and uuid == _STATE:
@@ -111,11 +141,7 @@ class Gen2:
         elif data.startswith(b"RGD 0,"):
             if data != b"RGD 0," + str(int.from_bytes(self.rgba, "big")).encode():
                 raise ValueError("Gen2 saved a different light default")
-        elif not re.fullmatch(
-            rb"MEM [0-4]|SMEM [1-4]|SNR|LOCK (?:ON|OFF)|WVE TOGGLE|VII (?::(?:0|1|0123)|(?:0|1|0123)::)"
-            rb"|MVI (?:[01]:[0-3]|[23]:0)|(?:MMODE|WSP) 0:[0-2]",
-            data,
-        ):
+        elif not self._massage(data) and not re.fullmatch(rb"MEM [0-4]|SMEM [1-4]|SNR|WVE TOGGLE", data):
             raise ValueError(f"unknown Gen2 command {data!r}")
         return b""
 

@@ -988,6 +988,57 @@ class TestLeggettGen2Capabilities:
             sent.append(mock_bleak_client.write_gatt_char.call_args[0][1])
         assert sent == [b"MMODE 0:1", b"MMODE 0:2", b"MMODE 0:0", b"MMODE 0:1"]
 
+    async def test_the_bed_reports_massage_and_lock(
+        self,
+        hass: HomeAssistant,
+        mock_leggett_gen2_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """One STATE frame has the levels, the wave speed, the mode and the lock."""
+        coordinator = AdjustableBedCoordinator(hass, mock_leggett_gen2_config_entry)
+        await coordinator.async_connect()
+        controller, state = coordinator.controller, coordinator.controller_state
+
+        def report(frame: str) -> None:
+            controller._handle_state_notification(None, bytearray.fromhex(frame))
+
+        # Fast pulse, head on high, foot off, locked, light off.
+        report("2100c2400000040000000000" + "80")
+        assert (state["massage_head_intensity"], state["massage_foot_intensity"]) == (3, 0)
+        assert state["leggett_gen2_wave_speed"] == "fast"
+        assert state["remote_control_lock"] is True
+        # The next step goes on from the mode the bed is in.
+        await controller.massage_mode_step()
+        assert mock_bleak_client.write_gatt_char.call_args[0][1] == b"MMODE 0:2"
+
+        # A zone byte without bit 6 holds no level, and byte 0 then says nothing.
+        report("00000000000004000000000000")
+        assert (state["massage_head_intensity"], state["leggett_gen2_wave_speed"]) == (3, "fast")
+        assert state["remote_control_lock"] is False
+
+        # A step makes the level unknown, unless the bed reports it meanwhile.
+        await controller.massage_head_down()
+        assert state["massage_head_intensity"] is None
+
+        async def send(command: bytes) -> None:
+            report("0000c1400000040000000000" + "00")
+
+        with patch.object(controller, "write_command", side_effect=send):
+            await controller.massage_head_down()
+        assert state["massage_head_intensity"] == 2
+
+    @pytest.mark.parametrize(
+        ("product", "code", "option"),
+        [(10, 1, "medium"), (10, 4, "low"), (10, 5, "high"), (12, 1, "medium_high"), (12, 5, "off")],
+    )
+    async def test_the_bed_reports_the_sensor_sensitivity(
+        self, hass, mock_leggett_gen2_config_entry, mock_coordinator_connected, product, code, option
+    ):
+        controller = self._controller(hass, mock_leggett_gen2_config_entry, product)
+        controller._handle_state_notification(None, bytearray(12) + bytes((code,)))
+        assert controller._coordinator.controller_state["leggett_gen2_lp_sense"] == option
+
     async def test_lights_on_off_idempotent_and_optimistic(
         self,
         hass: HomeAssistant,

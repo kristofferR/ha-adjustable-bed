@@ -312,8 +312,8 @@ Under-bed light (LightID `0`). The toggle is the only on/off primitive.
 | Set brightness | `RGBBRT 0:AA` | Set brightness (2 hex) |
 | Default colour | `RGD 0[,<decimal>]` | Get/set the stored default colour |
 
-Live light state (on/off + colour) is reported in the `45e25103` STATE frame via a
-mode byte (`OperatingMode` `CONSTANT_COLOR`/`OFF`) with RGBA bytes.
+Live light state (on/off + colour) is reported in the `45e25103` STATE frame, see
+[Notifications](#notifications).
 
 On models with a brightness slider, the light's brightness and the **Light level**
 number send `RGBSET` with the shown colour and the brightness as its alpha byte,
@@ -329,6 +329,21 @@ the light to have shown a colour since the bed connected.
 | **Remote control lock** | `LOCK ON` / `LOCK OFF` | every model except 10027 |
 | **Sensor sensitivity**: high, medium, low, off | `LPSENS 0:{0..3}` | 10, 11, 10036 |
 | **Sensor sensitivity**: high, medium high, medium, medium low, low, off | `LPSENS 0:{0..5}` | 12, 13, 15, 16, 10029 |
+
+### Notifications
+
+The bed reports its state on `45e25103`. `GET STATE` asks for it once per
+connection.
+
+| Byte | Meaning |
+|------|---------|
+| 0 | Massage: wave speed in the high four bits (0 slow, 1 medium, 2 fast), mode in the low four (0 wave, 1 pulse, 2 always-on) |
+| 2, 3 | Head and foot massage: bit 6 set when the byte holds a level, bit 7 on, low four bits 0 to 2 for level 1 to 3 |
+| 6 | Light: `0x01` on, `0x04` off |
+| 7 to 10 | Light colour: red, green, blue, brightness |
+| 12 | Bit 7 the lock, low four bits the sensor sensitivity (the order in [Settings](#settings); on the older scale 4 is low and 5 is high) |
+
+Byte 0 counts only when byte 2 or 3 holds a level.
 
 ### Per-model capabilities
 
