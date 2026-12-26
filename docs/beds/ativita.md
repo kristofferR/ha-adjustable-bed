@@ -256,9 +256,10 @@ Pending writes and releases belong to the connection that started them.
 
 These rules also apply to Vida Mais, Haiflex, Damie, Trinomio, Plenosono,
 7Connect, Baroni and Ativitá Lite. If the bed reports a motor running, Home Assistant
-stops it before it starts another direction. A stop that fails is sent once more.
-If the link is lost before the stop, Home Assistant reconnects and sends the stop
-first.
+stops it before it starts another direction. A failed stop for reported motion
+or motion Home Assistant started is retried once on the same link. If the link
+drops before Home Assistant can stop a move it started, it reconnects and
+sends the stop first.
 
 ### Vectors
 
