@@ -103,6 +103,8 @@ _APP_REFRESH_MS = 100
 _APP_HOLD_MIN_MS = 100
 _APP_HOLD_MAX_MS = 60_000
 _MOTION_SENSOR_REFRESH_MS = 5_000
+_MASSAGE_STARTS: Final = frozenset({"massageOn", "massageMode1", "massageMode2", "massageMode3"})
+_MASSAGE_QUERY_S: Final = 0.3
 _DEADLINE_EPSILON_SECONDS = 1e-9
 
 # Control boxes whose massage and light controls follow the app's MassageView36
@@ -1296,6 +1298,22 @@ class SleepysEliteAppController(RunningPosition):
                 context.cleanup_stop_sent = False
         if recall:
             await self.follow_autonomous_move()
+        elif self.selector in _BOX25_SELECTORS and builder in _MASSAGE_STARTS:
+            await self._ask_for_massage()
+
+    async def _ask_for_massage(self) -> None:
+        """Ask the bed for its massage state, as the app does after choosing a mode.
+
+        Strength and timer wait for a report that massage runs.
+        """
+        due = self._monotonic() + _MASSAGE_QUERY_S
+        cancel = self._coordinator.cancel_command
+        if not await self._wait_until_or_cancel(due, due + 1, cancel):
+            return
+        try:
+            await self.send("queryMassage")
+        except (BleakError, ConnectionError, TimeoutError):
+            _LOGGER.debug("Sleepy's massage state was not refreshed", exc_info=True)
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
