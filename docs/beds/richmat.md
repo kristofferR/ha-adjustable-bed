@@ -28217,7 +28217,7 @@ audio, anti-snore settings switch or motor position feedback is exposed.
 | memory1 | `2E` | `6E 01 00 2E 9D` | `2B` |
 | memory2 | `2F` | `6E 01 00 2F 9E` | `2C` |
 | memory3 | `30` | `6E 01 00 30 9F` | `2D` |
-| coaxing mode | `86` | `6E 01 00 86 F5` | None |
+| coaxing mode | `76` | `6E 01 00 76 E5` | None |
 | massage head strengthen | `4C` | `6E 01 00 4C BB` | None |
 | massage foot strengthen | `4E` | `6E 01 00 4E BD` | None |
 | massage mode change | `48` | `6E 01 00 48 B7` | None |
