@@ -296,7 +296,7 @@ sends is in its own guide.
 | Bed | A pressed Stop sends | Read in |
 |---|---|---|
 | [AdjustableM5X5](starcode-m5x5.md), [Adjustable Comfort M1X12](starcode-m1x12.md) | STOP, then the interrupt `5A 01 03 10 30 1F A5` | `CB25BaseBleDevice.interruptMotor`, which the app sends before a light, massage or lift action |
-| [Sleepy's BOX25 Star](sleepys.md) | The same two frames | `ControlCommand.voiceStop`, the spoken "stop" |
+| [Sleepy's BOX25 Star](sleepys.md) | The same two frames, then `5A F0 03 07 00 00 A5` while a position may run | `ControlCommand.voiceStop`, the spoken "stop" |
 | DewertOkin ELEVATE lift | STOP, then its own interrupt `5A 01 03 10 30 4F A5` | `StarElevateBleDevice.interruptMotor`, which the apps send before another part of the group moves |
 | Sealy Posturematic app | STOP twice, then the interrupt twice | The app's one-touch STOP, its spoken "stop" |
 | [AdjustableM5X4](okin-nframe.md#adjustablem5x4) on a star box | Head up, then STOP, while a preset may run | The app has no interrupt: its `voiceStop` is STOP |

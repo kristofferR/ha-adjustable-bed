@@ -154,7 +154,8 @@ preview. Combined massage intensity spans `0..7` and maps to builder value
 `0` or `2..8`. The **Massage timer** select offers 10, 20 and 30 minutes
 (timer codes `1`, `2` and `3`) and no off. Intensity and timer commits require
 a positive reported massage intensity, independent of the light and remaining
-time. Timer selection also skips the already-selected code. The source sends
+time. After Massage on and the three mode buttons Home Assistant asks for that
+report 300 ms later, as the app does after its mode buttons. Timer selection also skips the already-selected code. The source sends
 brightness after slider end/active cancellation, timer choices on button up/cancel, and
 intensity on slider end/active cancellation or button up/cancel; its intensity
 down callback is inert. HA numbers/selects are single commits, each sending
@@ -521,13 +522,15 @@ Stop, also a single cover's, ends it as
 
 | Control box | A pressed Stop sends |
 |---|---|
-| BOX25 Star | STOP, then the app's `voiceStop`, `5A 01 03 10 30 1F A5` |
+| BOX25 Star | STOP, then the app's `voiceStop`, `5A 01 03 10 30 1F A5`, then, while a position may run, `5A F0 03 07 00 00 A5` |
 | BOX25 | STOP, then the app's `voiceStop`, `03 F0 07 00 00`, while a position may run |
 | BOX24, BOX1221, BOX2422, BOX2442, BOX3633, None | Head up, then STOP, while a position may run |
 | BOX15, BOX1220 | STOP |
 
 The app's `voiceStop` has a frame for every box, but only the two BOX25 screens
-send it. On the others a spoken "stop" is the ordinary STOP.
+send it. On the others a spoken "stop" is the ordinary STOP. `F0 03 07 00 00` is
+how the app itself ends a section on its way to a number before it sends the
+next number, on both BOX25 screens.
 
 ## Checksum Calculation (BOX15 only)
 
