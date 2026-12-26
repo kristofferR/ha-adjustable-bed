@@ -13,6 +13,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
@@ -1274,6 +1275,8 @@ async def test_letting_go_of_a_held_massage_key_asks_for_its_state(hass: HomeAss
     async def writer(command: bytes, **_kwargs: Any) -> None:
         sent.append(bytes(command))
         coordinator.cancel_command.set()  # The dashboard button was let go.
+        if command == query_packet("star"):
+            raise BleakError("the question was lost")  # The key itself arrived.
 
     controller.write_command = writer
     await controller.hold_control("massage_head_up", 5000)

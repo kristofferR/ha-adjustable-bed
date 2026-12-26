@@ -8,6 +8,7 @@ select this controller only through the explicit M1X12 variant.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import contextvars
 import logging
 import math
@@ -1000,7 +1001,9 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
 
     async def _massage_released(self, action: str) -> None:
         if action in _MASSAGE_KEYS:
-            await self.write_command(query_packet(self.dialect), cancel_event=asyncio.Event())
+            # The bed has the key already, so a lost question does not fail the press.
+            with contextlib.suppress(BleakError, ConnectionError):
+                await self.write_command(query_packet(self.dialect), cancel_event=asyncio.Event())
 
     async def query_status(self) -> None:
         dialect = "star" if self.profile in ("f23", "kneading") else self.dialect

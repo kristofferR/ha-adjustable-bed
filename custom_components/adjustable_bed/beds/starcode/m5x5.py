@@ -7,11 +7,13 @@ groups through ``accessory_group.py``.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import math
 from collections.abc import Callable, Coroutine
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Final
 
+from bleak.exc import BleakError
 from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
@@ -826,7 +828,11 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
         finally:
             await self._send_stop()
             if held and action.startswith("massage_"):
-                await self.write_command(query_packet(self.dialect), cancel_event=asyncio.Event())
+                # The bed has the key already, so a lost question does not fail the press.
+                with contextlib.suppress(BleakError, ConnectionError):
+                    await self.write_command(
+                        query_packet(self.dialect), cancel_event=asyncio.Event()
+                    )
         if recall:
             # The recall runs on after its neutral frame; its reports say when it ends.
             await self.follow_autonomous_move()
