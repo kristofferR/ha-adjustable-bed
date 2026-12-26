@@ -269,18 +269,12 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         "massage_foot_up": "massage_foot_up",
         "massage_foot_down": "massage_foot_down",
     }
-    _USERIES_HELD_CONTROLS = {
-        "memory_1": "memory_1",
-        "memory_2": "memory_2",
-        "store": "memory_store",
-    }
-
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        options = tuple(self._HELD_CONTROLS)
-        if self._app_profile == "useries":
-            options += tuple(self._USERIES_HELD_CONTROLS)
-        return options
+        # A base set to "press and hold" reaches a memory only while its key is held.
+        memories = tuple(f"memory_{slot}" for slot in range(1, self.profile.memory_slots + 1))
+        store = ("store",) if self._app_profile == "useries" else ()
+        return (*self._HELD_CONTROLS, *memories, *store)
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         """Reproduce a bounded app button hold with its ordinary zero release."""
@@ -292,7 +286,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
             or not 100 <= duration_ms <= 60000
         ):
             raise ValueError("Held duration must be an integer from 100 to 60000 ms")
-        key = self._HELD_CONTROLS.get(control) or self._USERIES_HELD_CONTROLS[control]
+        key = "memory_store" if control == "store" else self._HELD_CONTROLS.get(control, control)
         command = self.profile.keys[key]
         completed = False
         deadline = asyncio.get_running_loop().time() + duration_ms / 1000

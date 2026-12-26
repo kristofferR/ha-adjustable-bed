@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
@@ -28,6 +29,11 @@ from custom_components.adjustable_bed.button import (
 )
 from custom_components.adjustable_bed.codec.okin_nframe import (
     parse_status as parse_leggett_okin_feedback,
+)
+from custom_components.adjustable_bed.command_scheduler import (
+    _CURRENT_COMMAND_CONTEXT,
+    CommandContext,
+    CommandKind,
 )
 from custom_components.adjustable_bed.const import (
     BED_TYPE_LEGGETT_GEN2,
@@ -60,6 +66,7 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.profiles.okin_nframe import LEGGETT_PROFILES
+from tests.hold_lease_wire import virtual_clock
 
 
 @pytest.fixture
@@ -982,11 +989,207 @@ class TestLeggettGen2Capabilities:
         assert mock_bleak_client.write_gatt_char.call_args[0][1] == b"VII 0123::"
 
         # Mode step cycles wave -> pulse -> always-on -> wave (fallback profile has wave).
+        controller._handle_state_notification(None, bytearray.fromhex("0000c0c0"))
         sent = []
         for _ in range(4):
             await controller.massage_mode_step()
             sent.append(mock_bleak_client.write_gatt_char.call_args[0][1])
         assert sent == [b"MMODE 0:1", b"MMODE 0:2", b"MMODE 0:0", b"MMODE 0:1"]
+
+    async def test_the_bed_reports_massage_and_lock(
+        self,
+        hass: HomeAssistant,
+        mock_leggett_gen2_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """One STATE frame has the levels, the wave speed, the mode and the lock."""
+        coordinator = AdjustableBedCoordinator(hass, mock_leggett_gen2_config_entry)
+        await coordinator.async_connect()
+        controller, state = coordinator.controller, coordinator.controller_state
+
+        def report(frame: str) -> None:
+            controller._handle_state_notification(None, bytearray.fromhex(frame))
+
+        # Fast pulse, head on high, foot off, locked, light off.
+        report("2100c2400000040000000000" + "80")
+        assert (state["massage_head_intensity"], state["massage_foot_intensity"]) == (3, 0)
+        assert state["leggett_gen2_wave_speed"] == "fast"
+        assert state["remote_control_lock"] is True
+        # The next step goes on from the mode the bed is in.
+        await controller.massage_mode_step()
+        assert mock_bleak_client.write_gatt_char.call_args[0][1] == b"MMODE 0:2"
+
+        # A zone byte without bit 6 holds no level, and byte 0 then says nothing.
+        report("00000000000004000000000000")
+        assert (state["massage_head_intensity"], state["leggett_gen2_wave_speed"]) == (3, "fast")
+        assert state["remote_control_lock"] is False
+
+        # A step makes the level unknown, unless the bed reports that zone meanwhile.
+        await controller.massage_head_down()
+        assert state["massage_head_intensity"] is None
+
+        async def send(command: bytes) -> None:
+            await write(command)
+            report("0000c1000000040000000000" + "00")
+
+        write = controller.write_command
+        with patch.object(controller, "write_command", side_effect=send):
+            await controller.massage_intensity_down()
+        assert (state["massage_head_intensity"], state["massage_foot_intensity"]) == (2, None)
+
+    @pytest.mark.parametrize(("reports", "expected"), [(True, b"MMODE 0:2"), (False, b"MMODE 0:1")])
+    async def test_a_mode_step_waits_for_the_reported_mode(
+        self,
+        hass: HomeAssistant,
+        mock_leggett_gen2_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        reports: bool,
+        expected: bytes,
+    ):
+        """A press can open the link itself: the bed's report comes a moment later."""
+        coordinator = AdjustableBedCoordinator(hass, mock_leggett_gen2_config_entry)
+        await coordinator.async_connect()
+        controller = coordinator.controller
+        mock_bleak_client.write_gatt_char.reset_mock()
+        with patch(
+            "custom_components.adjustable_bed.beds.leggett.gen2._MODE_REPORT_WAIT_S",
+            60 if reports else 0,
+        ):
+            # This frame has no massage data, so it does not end the wait.
+            controller._handle_state_notification(None, bytearray(13))
+            pressed = asyncio.create_task(controller.massage_mode_step())
+            await asyncio.sleep(0)
+            assert not mock_bleak_client.write_gatt_char.called
+            if reports:  # Pulse, both zones low
+                controller._handle_state_notification(None, bytearray.fromhex("0100c0c0"))
+            await pressed
+        assert mock_bleak_client.write_gatt_char.call_args[0][1] == expected
+
+    @pytest.mark.parametrize(
+        ("write_s", "expected"),
+        [
+            (0.04, [
+                (0, b"MVI 0:0"), (190, b"MVI 1:0"),
+                (230, b"MVI 2:0"), (270, b"MVI 3:0"), (310, b"MMODE 0:2"), (350, b"STOP"),
+            ]),
+            # On a link this slow, Stop waits no longer than a second.
+            (0.7, [(0, b"MVI 0:0"), (700, b"MVI 1:0"), (1200, b"STOP")]),
+        ],
+    )
+    async def test_a_stop_during_massage_off_still_turns_every_channel_off(
+        self,
+        write_s,
+        expected,
+        hass: HomeAssistant,
+        mock_leggett_gen2_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_leggett_gen2_config_entry)
+        await coordinator.async_connect()
+        sent = []
+
+        async def write(_uuid, data, **_kwargs):
+            sent.append((round(clock.elapsed * 1000), bytes(data)))
+            await asyncio.sleep(write_s)
+
+        mock_bleak_client.write_gatt_char.side_effect = write
+        with virtual_clock() as clock:
+            off = asyncio.create_task(
+                coordinator.async_execute_controller_command(lambda ctrl: ctrl.massage_off())
+            )
+            await asyncio.sleep(0.2)
+            await coordinator.async_stop_command()
+            await off
+        assert sent[: len(expected)] == expected
+
+    async def test_a_mode_starts_a_still_bed_and_off_resets_the_mode(
+        self,
+        hass: HomeAssistant,
+        mock_leggett_gen2_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_leggett_gen2_config_entry)
+        await coordinator.async_connect()
+        controller, state = coordinator.controller, coordinator.controller_state
+        controller._handle_state_notification(None, bytearray.fromhex("02004040"))
+        sent = []
+
+        async def write(_uuid, data, **_kwargs):
+            sent.append((round(clock.elapsed * 1000), bytes(data)))
+
+        mock_bleak_client.write_gatt_char.side_effect = write
+        with virtual_clock() as clock:
+            await controller.massage_mode_step()
+            assert sent == [
+                (0, b"MVI 0:2"), (150, b"MVI 1:2"), (300, b"MVI 2:2"), (450, b"MVI 3:2"),
+                (650, b"MMODE 0:0"),
+            ]
+            assert (state["massage_head_intensity"], state["massage_foot_intensity"]) == (2, 2)
+            sent.clear()
+            await controller.massage_mode_step()  # It runs now.
+            assert sent == [(650, b"MMODE 0:1")]
+            sent.clear()
+            await controller.massage_off()
+            assert [data for _, data in sent] == [
+                b"MVI 0:0", b"MVI 1:0", b"MVI 2:0", b"MVI 3:0", b"MMODE 0:2"
+            ]
+            assert sent[-1][0] - sent[0][0] == 650
+            assert (state["massage_head_intensity"], state["massage_foot_intensity"]) == (0, 0)
+
+            # A step on one zone keeps what the bed said about the other.
+            await controller.massage_head_up()
+            controller._handle_state_notification(None, bytearray.fromhex("02004000"))
+            sent.clear()
+            await controller.massage_mode_step()
+            assert (len(sent), sent[0][1]) == (5, b"MVI 0:2")
+            await controller.massage_off()
+
+            # An "off" from an earlier connection says nothing about the massage now.
+            controller._known_zones.clear()
+            sent.clear()
+            await controller.massage_mode_step()
+            assert [data for _, data in sent] == [b"MMODE 0:0"]
+            # A press that Stop cut short did not change the mode.
+            stopped = asyncio.Event()
+            stopped.set()
+            scheduler = coordinator.command_scheduler
+            context = CommandContext(
+                scheduler_token=scheduler.token, cancel_event=stopped,
+                admitted_stop_epoch=scheduler.stop_epoch, intent_id="mode",
+                kind=CommandKind.COMMAND, group_id=None, resources=frozenset(),
+            )
+            with _CURRENT_COMMAND_CONTEXT.set(context):
+                await controller.massage_mode_step()
+            await controller.massage_mode_step()
+            assert [data for _, data in sent] == [b"MMODE 0:0", b"MMODE 0:1"]
+
+    @pytest.mark.parametrize("product", [10013, 7])
+    async def test_only_a_light_needs_the_state_subscription(
+        self, hass, mock_leggett_gen2_config_entry, product
+    ):
+        """A model without a light moved before the subscription, so it still does without."""
+        controller = self._controller(hass, mock_leggett_gen2_config_entry, product)
+        client = MagicMock(is_connected=True)
+        client.start_notify = AsyncMock(side_effect=BleakError("refused"))
+        controller._coordinator._client = client
+        with contextlib.nullcontext() if product == 10013 else pytest.raises(BleakError):
+            await controller.start_notify()
+        assert client.start_notify.await_count == 1
+
+    @pytest.mark.parametrize(
+        ("product", "code", "option"),
+        [(10, 1, "medium"), (10, 4, "low"), (10, 5, "high"), (12, 1, "medium_high"), (12, 5, "off")],
+    )
+    async def test_the_bed_reports_the_sensor_sensitivity(
+        self, hass, mock_leggett_gen2_config_entry, mock_coordinator_connected, product, code, option
+    ):
+        controller = self._controller(hass, mock_leggett_gen2_config_entry, product)
+        controller._handle_state_notification(None, bytearray(12) + bytes((code,)))
+        assert controller._coordinator.controller_state["leggett_gen2_lp_sense"] == option
 
     async def test_lights_on_off_idempotent_and_optimistic(
         self,

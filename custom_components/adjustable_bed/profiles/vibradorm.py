@@ -23,6 +23,10 @@ from ..const import VIBRADORM_NORDIC_APPS
 from ..controller_state import StateKey
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
+# How long a STOP or another button waits for a save that has begun, on every app. A
+# STORE without its slot could save to the slot that is pressed next.
+SAVE_FINISH_S: Final = 1.5
+
 # ---------------------------------------------------------------------------
 # Generic route (``vibradorm`` bed type)
 # ---------------------------------------------------------------------------
