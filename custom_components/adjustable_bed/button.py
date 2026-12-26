@@ -149,6 +149,18 @@ def _shown_spec(buttons: Iterable[tuple[ControllerButtonSpec, KeyNames | None]])
     return first if same or all(names is not None and names.fans for _spec, names in pairs) else pairs[0][0]
 
 
+def _enabled_as_offered(
+    description: AdjustableBedButtonEntityDescription, runtimes: Iterable[EntityRuntime]
+) -> AdjustableBedButtonEntityDescription:
+    """The same button, disabled for new owners where a bed has nothing for it to do."""
+    if any(
+        controller is not None and description.key in controller.buttons_off_by_default
+        for controller in (runtime.capability_controller for runtime in runtimes)
+    ):
+        return replace(description, entity_registry_enabled_default=False)
+    return description
+
+
 def _shown_description(
     description: AdjustableBedButtonEntityDescription, remotes: Sequence[KeyNames | None]
 ) -> AdjustableBedButtonEntityDescription:
@@ -1030,6 +1042,7 @@ def _button_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
             continue
         if not _should_add_button(description, controller, has_massage):
             continue
+        description = _enabled_as_offered(description, (coordinator,))
         entities.append(AdjustableBedButton(coordinator, _shown_description(description, remotes)))
 
     if controller is not None:
@@ -1092,6 +1105,7 @@ def _combined_button_entities_for(
             )
         ):
             continue
+        description = _enabled_as_offered(description, eligible)
         entities.append(PairedBedCombinedButton(coordinator, _shown_description(description, remotes)))
 
     # Cover-based pairs (e.g. Linak) move via covers, not discrete up/down
