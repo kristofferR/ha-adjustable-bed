@@ -78,6 +78,8 @@ def connected(
         motor_pulse_count=2,
         address=ADDRESS,
         controller_state=state,
+        position_started_at=None,
+        position_sides={},
         record_command_trace=Mock(),
         handle_controller_state_updates=lambda *updates: state.update(
             (update.key, update.value) for update in updates

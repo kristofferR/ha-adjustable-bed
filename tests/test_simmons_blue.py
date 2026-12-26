@@ -387,7 +387,8 @@ async def test_sequential_stop_reconnects_for_e_balance_flat(hass):
             await pair.async_stop_command(side="left")
         assert [_frames(client) for client in clients] == [
             [bytes.fromhex("05 02 08 00 00 00 00")],
-            [STOP],
+            # Flat runs on by itself, so Stop presses a motor key first.
+            [app.control("first_up"), app.control("first_up"), STOP],
         ]
         assert not bed.is_connected
         assert not made.items[1].is_connected
