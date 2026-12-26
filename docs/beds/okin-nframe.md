@@ -2371,6 +2371,8 @@ is **Rest** (レスト), a position; its mask equals zero gravity.
   both from one release origin with fresh cancellation events, even if the
   movement was cancelled or a write failed.
 - Every release is global, so all axes share one command resource.
+- For 45 seconds after recall, a pressed Stop sends two Head up writes 300 ms
+  apart, then the ordinary release.
 - App taps have no 300 ms refresh because the press is already released. The app
   enforces no minimum preset hold. Whether a tap completes a preset on the bed,
   or the bed needs a hold, is unverified.

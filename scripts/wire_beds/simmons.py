@@ -365,6 +365,7 @@ def build(route: Route) -> Recipe | None:
             extra["alarm:custom_two"] = _monday_custom(2)
             extra["alarm:clear_custom_two"] = _alarm(2, "off")
     extra["alarm:anti_snore"] = _alarm(2, "anti_snore", 6, 15, weekdays=(2,))
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     extra["session:unsubscribe"] = method("stop_notify")
     return Recipe(
         _Receiver(okin, inclined, writer, reader, notify_target, seed),
