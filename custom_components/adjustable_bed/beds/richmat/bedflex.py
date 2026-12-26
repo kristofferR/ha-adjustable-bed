@@ -11,7 +11,7 @@ from ...profiles.richmat import Button
 from ...profiles.richmat_stop import StopKeys
 from ..base import require_controller
 from ..catalog_buttons import save_button
-from ..entity_specs import ControllerButtonSpec
+from ..entity_specs import ControllerButtonSpec, MotorControlSpec
 from .controller import RichmatProfileController
 
 if TYPE_CHECKING:
@@ -46,6 +46,12 @@ class BedflexController(RichmatProfileController):
         # A motor key is one frame, and the app sends nothing to release it.
         return True
 
+    @property
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        # One press is one frame. A Stop on release would undo it with a Head up
+        # while a position may still run.
+        return tuple(replace(spec, single_press=True) for spec in super().motor_control_specs)
+
     async def _move(self, button: Button) -> None:
         await self._send(button)
 
@@ -58,10 +64,15 @@ class BedflexController(RichmatProfileController):
 
     @property
     def stop_keys(self) -> StopKeys | None:
-        # Nothing in the app rules out that its zero gravity key also moves the bed.
         if (keys := super().stop_keys) is None:
             return None
-        return replace(keys, positions=keys.positions | {self._code("save_zero_g")})
+        return replace(
+            keys,
+            # Nothing in the app rules out that its zero gravity key also moves the bed.
+            positions=keys.positions | {self._code("save_zero_g")},
+            # A motor key is a single frame the box can miss, so a position may run on after it.
+            motors=frozenset(),
+        )
 
     # The app has no massage, and False is what ``supports_massage`` already answers.
     supports_massage_toggle_control = RichmatProfileController.supports_massage

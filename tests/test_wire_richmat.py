@@ -719,11 +719,13 @@ def test_bedflex_sends_one_frame_for_each_press(
     for name, frames in {
         "back_up": [head_up],
         "back_stop": [],
-        "stop:back_open": [head_up],
         "lease:expire": [head_up],
-        "lease:stop": [head_up],
+        # A position started earlier in the scenario may still run, so Stop acts.
+        "stop:legs_open": ["6e01002695", head_up, head_up, _STOP],
+        "lease:stop": [head_up, head_up, head_up, _STOP],
         "button:bedflex_save_zero_g": ["6e010066d5"],
         "stop:running_flat": ["6e010031a0", head_up, head_up, _STOP],
+        "stop:flat_then_motor": ["6e010031a0", "6e01002695", head_up, head_up, _STOP],
         "stop:after_save": ["6e010066d5", head_up, head_up, _STOP],
     }.items():
         assert _frames(timeline, name) == frames, name

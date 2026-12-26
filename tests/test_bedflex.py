@@ -12,17 +12,23 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed import _async_ensure_paired_device_registry, const
 from custom_components.adjustable_bed.button import ControllerActionButton, _button_entities_for
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.cover import _cover_entities_for
 from custom_components.adjustable_bed.detection import (
     detect_bed_type_detailed,
     detect_new_bed,
     get_bed_type_options,
 )
 from custom_components.adjustable_bed.fitting_apps import fitting_app_choices
+from custom_components.adjustable_bed.paired_coordinator import (
+    PairedBedCoordinator,
+    entity_runtimes,
+)
+from custom_components.adjustable_bed.pairing import build_pair_entry_data
 from custom_components.adjustable_bed.profile_recommendations import recommend_profile
 from custom_components.adjustable_bed.profiles.bedflex import PROFILE
 from scripts import wire_inputs
@@ -164,8 +170,7 @@ async def link(hass):
     """Connect a bed as its config entry sets it up."""
     created = []
 
-    async def connect(client=None):
-        address = "AA:BB:CC:DD:EE:01"
+    async def connect(client=None, address="AA:BB:CC:DD:EE:01"):
         entry = MockConfigEntry(
             domain=const.DOMAIN,
             title="BedFlex",
@@ -298,3 +303,37 @@ async def test_stop_only_acts_while_a_position_may_run(link, press, stops) -> No
     client.write_gatt_char.reset_mock()
     await coordinator.async_stop_command()
     assert _frames(client) == stops
+
+
+async def test_a_motor_press_does_not_hide_a_running_position_from_stop(link) -> None:
+    """The press is one frame, and the box can miss it."""
+    coordinator, client = await link()
+    for press in (lambda ctrl: ctrl.preset_flat(), lambda ctrl: ctrl.move_feet_up()):
+        await coordinator.async_execute_controller_command(press)
+    assert _frames(client) == [FRAMES["flat"], FRAMES["feet_up"]]
+    client.write_gatt_char.reset_mock()
+    await coordinator.async_stop_command()
+    assert _frames(client) == [FRAMES["head_up"], FRAMES["head_up"], RELEASE]
+
+
+async def test_the_card_presses_a_motor_once_and_sends_no_stop_on_release(hass, link) -> None:
+    """Its Stop would answer a Head down with two Head ups while a position may run."""
+    children = {
+        "left": (await link())[0],
+        "right": (await link(address="AA:BB:CC:DD:EE:02"))[0],
+    }
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        data=build_pair_entry_data(
+            children["left"].entry.data, children["right"].entry.data, name="Pair"
+        ),
+    )
+    pair = PairedBedCoordinator(
+        hass, entry, children, connection_mode=const.PAIR_CONNECTION_MODE_CONCURRENT
+    )
+    entry.add_to_hass(hass)
+    _async_ensure_paired_device_registry(hass, entry, pair)
+    for runtime in (children["left"], *entity_runtimes(pair)):
+        covers = _cover_entities_for(hass, runtime)
+        assert [cover.entity_description.key for cover in covers] == ["back", "legs"]
+        assert all(cover.extra_state_attributes["single_press"] is True for cover in covers)

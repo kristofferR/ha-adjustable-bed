@@ -280,10 +280,12 @@ controls by choosing None. Each receiver of a two-address pair answers for itsel
 ### Fixed-table routes
 
 Movement repeats the code at the entry's pulse count and delay, whose defaults are
-listed, then always sends STOP with a fresh cancel event. Every other button is
-one write. Under a [renewable hold](../SERVICES.md#renewable-holds), movement
-repeats at the same delay until the lease ends or STOP arrives, up to 30 s, then
-sends STOP.
+listed, then always sends STOP with a fresh cancel event. A profile without a STOP
+frame only ends the repeats, and one that lists one frame never repeats. Every
+other button is one write. Under a [renewable
+hold](../SERVICES.md#renewable-holds), movement repeats at the same delay until
+the lease ends or STOP arrives, up to 30 s, then sends STOP where the profile has
+one.
 
 | Profile | Bed type | Framing | STOP | Default pulses | Presets and recall | Memory | Hold until release |
 |---|---|---|---|---|---|---|---|
@@ -847,7 +849,7 @@ other use for it. Everywhere else Stop taps a motor key.
 | BedTech 7.1.3's BT6500 | `5E`, while a position may run | The same bed |
 
 `47` also ends a massage, whoever started it. A position may run for 45 seconds after the
-recall, or until a motor key follows it. Nothing confirms a motor key, so it goes out
+recall, or until a motor key follows it, except on [BedFlex](#bedflex). Nothing confirms a motor key, so it goes out
 twice, 100 or 150 ms apart, as the app repeats a held key. A bed without a head motor gets
 the first key that raises a section, and GVRM its Head up `31` on Nordic UART. On a bed
 with two sides, the motor key only goes to a side whose position may run, and `6E` to every
@@ -24455,12 +24457,14 @@ button for it.
 
 One press sends one frame, as one tap does in the app. The app does not repeat a
 button you hold, so there is no **Movement per tap** setting and `timed_move` is
-refused. Holding a motor button on the card presses it again and again.
+refused. Holding a motor button on the card is also one press, so tap it again to move
+further.
 
-The app has no stop command, so **Stop** sends nothing after a motor button. For 45
-seconds after Flat, a memory or **Save zero gravity**, it sends Head up twice and then the
-key release that other Richmat apps use, which should end a movement the bed is still
-making. See [How Stop ends a position](#how-stop-ends-a-position).
+The app has no stop command. For 45 seconds after Flat, a memory or **Save zero gravity**,
+**Stop** sends Head up twice and then the key release that other Richmat apps use, which
+should end a movement the bed is still making. A motor button does not shorten those 45
+seconds, because the bed can miss its single frame. At any other time **Stop** sends
+nothing. See [How Stop ends a position](#how-stop-ends-a-position).
 
 Every write asks the bed for a response, where the characteristic allows it.
 

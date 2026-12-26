@@ -17,12 +17,13 @@ _MOTORS = bytes.fromhex("24252627")
 _POSITIONS = bytes.fromhex("312e2f30")
 _ZERO_GRAVITY = 0x66
 _RELEASE = 0x6E
+_POSITION_MS = 46_000  # The 45 s a position may run, and the Stop itself.
 
 
 class BedFlex:
     def __init__(self) -> None:
-        # The extra Head up and release only come from Home Assistant's Stop.
-        self.stopping = False
+        # The release only comes from Home Assistant's Stop, while a position may run.
+        self.position_at_ms: int | None = None
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if action in ("before", "disconnect"):
@@ -33,11 +34,10 @@ class BedFlex:
             raise ValueError(f"Invalid BedFlex frame {data.hex()}")
         key = data[3]
         if key == _RELEASE:
-            if not self.stopping:
+            if self.position_at_ms is None or now_ms - self.position_at_ms > _POSITION_MS:
                 raise ValueError("The app never releases a key")
-            self.stopping = False
         elif key in _POSITIONS or key == _ZERO_GRAVITY:
-            self.stopping = True
+            self.position_at_ms = now_ms
         elif key not in _MOTORS:
             raise ValueError(f"No BedFlex button sends {data.hex()}")
         return b""
@@ -72,6 +72,9 @@ def build(route: Route) -> Recipe | None:
         finite=FiniteProbe(cover("back", "open"), 5, 3),
         extra={
             "stop:running_flat": steps(method("preset_flat"), method("stop_all")),
+            "stop:flat_then_motor": steps(
+                method("preset_flat"), cover("legs", "open"), method("stop_all")
+            ),
             "stop:after_save": steps(press("bedflex_save_zero_g"), method("stop_all")),
         },
     )

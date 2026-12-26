@@ -422,10 +422,11 @@ def render_richmat_profiles() -> str:
     return _block(
         "### Fixed-table routes",
         "Movement repeats the code at the entry's pulse count and delay, whose defaults "
-        "are listed, then always sends STOP with a fresh cancel event. Every other "
-        "button is one write. Under a [renewable hold](../SERVICES.md#renewable-holds), "
+        "are listed, then always sends STOP with a fresh cancel event. A profile without "
+        "a STOP frame only ends the repeats, and one that lists one frame never repeats. "
+        "Every other button is one write. Under a [renewable hold](../SERVICES.md#renewable-holds), "
         "movement repeats at the same delay until the lease ends or STOP arrives, up to "
-        "30 s, then sends STOP.",
+        "30 s, then sends STOP where the profile has one.",
         fixed,
         "### Catalog apps",
         catalog,
