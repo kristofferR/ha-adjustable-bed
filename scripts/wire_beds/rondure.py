@@ -91,6 +91,7 @@ def build(route: Route) -> Recipe | None:
         extra["after_reconnect:back_close"] = cover("back", "close")
         extra["after_reconnect:light"] = method("lights_toggle")
     extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    extra["stop_after_anti_snore"] = steps(method("preset_anti_snore"), method("stop_all"))
     return Recipe(
         Rondure(side),
         finite=FiniteProbe(cover("back", "open"), expire_ms=550, stop_ms=250),

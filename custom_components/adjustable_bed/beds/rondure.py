@@ -160,7 +160,11 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], Running
         return codec.frame(command & 0xFFFFFFFF, header=0xE6, side=selector)
 
     def _starts_position(self, frame: bytes) -> bool:
-        return int.from_bytes(frame[3:7], "little") in (RondureCommands.FLAT, RondureCommands.ZERO_G)
+        return int.from_bytes(frame[3:7], "little") in (
+            RondureCommands.FLAT,
+            RondureCommands.ZERO_G,
+            RondureCommands.ANTI_SNORE,
+        )
 
     def _supersedes_position(self, frame: bytes) -> bool:
         key = int.from_bytes(frame[3:7], "little")

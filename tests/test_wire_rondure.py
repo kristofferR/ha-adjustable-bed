@@ -138,6 +138,9 @@ def test_all_side_frames_finite_moves_and_rejections(
     assert writes.pop("stop_after_flat") == [
         (0, frames[0x08000000]), (7, frames[1]), (107, frames[1]), (114, frames[0]),
     ]
+    assert writes.pop("stop_after_anti_snore") == [
+        (0, frames[0x8000]), (7, frames[1]), (107, frames[1]), (114, frames[0]),
+    ]
     rejected = {"memory_recall_1", "memory_program_1"}
     for name in rejected:
         row = rows[name]
