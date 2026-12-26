@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 from zoneinfo import ZoneInfo
@@ -13,6 +14,7 @@ import pytest
 from bleak.exc import BleakError
 from homeassistant.exceptions import ServiceValidationError
 
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.sinca_comfort import controller as runtime
 from custom_components.adjustable_bed.codec import mline as wire
 from custom_components.adjustable_bed.const import (
@@ -124,7 +126,7 @@ async def test_setup_selects_layout_and_profile_without_granting_single_address_
         assert tuple(spec.key for spec in controller.motor_control_specs) == axes
         assert not controller.supports_single_address_pairing
         assert not controller.supports_position_feedback
-        assert controller.alarm_capability is None
+        assert controller.alarm_capability.wake_actions == ("zero_g", "memory_1", "memory_2")
         assert controller.standard_button_hold_spec("program_memory_1") is None
         assert controller.supports_memory_programming
         assert controller.execution.hold == "latched"
@@ -321,6 +323,34 @@ async def test_replaced_same_client_session_cannot_receive_old_release_or_alarm_
             else:
                 await waiting
         assert frames(client) == [expected]
+
+
+@pytest.mark.parametrize(
+    ("variant", "wake_action", "weekly", "once", "query"),
+    [
+        ("sleep", "anti_snore", "07058604072a000101", "07054004020f000101", "00c0"),
+        ("smartsainuo", "memory_2", "070586030742000101", "070540030215000101", "00c0"),
+        (
+            "okin", "massage", "ed8003072a86090000000000000000cf",
+            "ed8003020f4009000000000000000035", "e180039b",
+        ),
+    ],
+)
+async def test_the_alarm_page_sets_weekly_and_one_time_alarms(
+    bed, variant, wake_action, weekly, once, query
+):
+    c, _, client = bed
+    c.profile = app.PROFILES[variant]
+    await c.async_discover_capabilities()
+    assert "flat" not in c.alarm_capability.wake_actions  # The page has no button for it.
+    friday = datetime(2026, 12, 4, 23, 0, tzinfo=ZoneInfo("Europe/Oslo"))
+    with virtual_clock():
+        for hour, minute, weekdays in ((7, 42, (0, 1)), (2, 15, ())):
+            await c.configure_alarm(AlarmRequest(
+                enabled=True, hour=hour, minute=minute, weekdays=weekdays,
+                wake_action=wake_action, reference_time=friday,
+            ))
+    assert frames(client) == [weekly, *[query] * 3, once, *[query] * 3]
 
 
 @pytest.mark.parametrize(

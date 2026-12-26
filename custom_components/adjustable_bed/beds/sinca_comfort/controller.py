@@ -12,6 +12,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
+from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE
 from ...codec import mline as wire
 from ...codec import sinca_comfort as codec
@@ -633,11 +634,35 @@ class SincaComfortController(
             link, self.profile.alarm_frame(), count=3, interval_ms=app.QUERY_MS, cancel=cancel
         )
 
+    @property
+    def alarm_capability(self) -> AlarmCapability:
+        return AlarmCapability(
+            wake_actions=tuple(codec.alarm_modes(self.profile.key)), weekdays=True, resource="*"
+        )
+
+    def _alarm_frame(self, alarm: AlarmRequest) -> bytes:
+        if not alarm.enabled:
+            return self.profile.alarm_frame(disable=True)
+        return codec.set_alarm(
+            self.profile.key,
+            alarm.hour,
+            alarm.minute,
+            wire.wake_mask(alarm.weekdays, alarm.hour, alarm.minute, alarm.reference_time),
+            alarm.wake_action,
+        )
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        await self._change_alarm(self._alarm_frame(alarm))
+
     async def disable_alarm(self) -> None:
+        await self._change_alarm(self.profile.alarm_frame(disable=True))
+
+    async def _change_alarm(self, frame: bytes) -> None:
+        """Write the alarm, then read it back 300 ms later, as the app's page does."""
         link, cancel = self._live(), self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         refresh_at = loop.time() + app.QUERY_MS / 1000
-        await self._write(link, self.profile.alarm_frame(disable=True), cancel)
+        await self._write(link, frame, cancel)
         remaining = refresh_at - loop.time()
         if remaining <= 0 or not await self._pause(remaining, cancel):
             await self._query_alarm(link, cancel)
