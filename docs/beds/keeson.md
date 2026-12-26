@@ -7868,10 +7868,10 @@ Other actions write once. Status polling runs every 500 ms on an already-live id
 connection, serialized and preemptible through HA. It never opens a connection.
 
 Both live app release paths only cancel refresh and send no STOP/release packet.
-HA STOP fences pending refreshes and waits for a submitted write to settle on
-its original connection. It does not abort a recalled preset. Firmware watchdog
-and physical stopping time remain unverified; keep the physical remote available
-for initial testing. No neutral frame is invented.
+HA Stop fences pending refreshes and waits for a submitted write to settle on
+its original connection. Within 45 seconds of a recall, a pressed Stop sends
+two Head up writes 300 ms apart, then ends refresh. Firmware watchdog and
+physical stopping time remain unverified.
 
 ### Notes
 
