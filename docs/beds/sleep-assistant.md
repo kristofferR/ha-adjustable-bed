@@ -338,8 +338,9 @@ the release sequence and alarm format.
 Choose **ErgoSportive app** and the receiver's address. The app's new-bed list
 matches names that start with uppercase `KSBT` and are exactly 13 characters
 long. Home Assistant offers ErgoSportive as a candidate because other beds
-share the prefix. The standard release applies until the receiver reports
-both firmware versions. Control box 2.09 or newer and Bluetooth 2.21 or newer
+share the prefix. On automatic setups, Home Assistant requests both firmware
+versions after subscribing. Commands can run while the reply is pending using
+the standard release. Later connections reuse versions already reported. Control box 2.09 or newer and Bluetooth 2.21 or newer
 enable the secondary release. An explicit release choice saved by an earlier
 setup remains in effect.
 

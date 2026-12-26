@@ -54,6 +54,7 @@ from .clock_reply import queue_clock_reply
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
+    from ..lifecycle import ControllerSession
 
 HEART: Final = StateKey[int | None]("ergosportive_heart_rate")
 BREATHING: Final = StateKey[int | None]("ergosportive_breathing_rate")
@@ -286,6 +287,29 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             if self._subscription is token:
                 self._subscription = None
             raise
+
+    async def async_after_connect(self, session: ControllerSession) -> None:
+        if self.profile.key != VARIANT_AUTO or self._release_firmware_known:
+            return
+        link, token = self._live(), self._subscription
+
+        def current() -> bool:
+            return session.is_current() and self._owns_link(link, token) and not self._release_firmware_known
+
+        async def query(controller: BedController) -> None:
+            if controller is self and current():
+                # My Bed reads the version with this query after connecting.
+                # Let the notification update the release policy when it arrives.
+                await self._send(
+                    link, codec.ANTI_SNORE_QUERY, self._coordinator.cancel_command,
+                    subscription=token, track=False,
+                )
+
+        queue_clock_reply(self._coordinator, current, query)
+
+    @property
+    def _release_firmware_known(self) -> bool:
+        return self._stored.bluetooth is not None and self._stored.mcu is not None
 
     async def stop_notify(self) -> None:
         link, subscribed = self._link, self._subscription is not None

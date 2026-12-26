@@ -1,4 +1,4 @@
-"""Serialize a receiver-requested clock reply on its original connection."""
+"""Serialize background queries and clock replies on their original connection."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def queue_clock_reply(
                     # Release the query lock before waiting for the safety operation.
                     await coordinator.command_scheduler.async_drain_admitted_stops()
         except asyncio.CancelledError, OSError, BleakError:
-            _LOGGER.debug("Receiver clock reply did not complete", exc_info=True)
+            _LOGGER.debug("Receiver query did not complete", exc_info=True)
 
     # Notifications can arrive during a command's write. The new operation
     # needs its own admission instead of inheriting the writer's reservation.

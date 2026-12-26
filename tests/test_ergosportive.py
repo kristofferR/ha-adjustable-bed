@@ -202,6 +202,40 @@ async def connected(
     return coordinator, controller
 
 
+@pytest.mark.parametrize("answers", [True, False])
+async def test_automatic_connection_queries_firmware_without_waiting_for_the_reply(
+    hass, enable_custom_integrations, mock_coordinator_connected, mock_bleak_client, answers
+):
+    query = asyncio.Event()
+
+    async def write(_characteristic, frame, **_kwargs):
+        if frame != codec.ANTI_SNORE_QUERY:
+            return
+        query.set()
+        if answers:
+            sender, receive = mock_bleak_client.start_notify.await_args.args
+            receive(sender, bytearray.fromhex("8b00000221000001050209"))
+
+    mock_bleak_client.write_gatt_char.side_effect = write
+    entry, coordinator = await native(hass, mock_bleak_client, "auto", ["head"])
+    try:
+        with virtual_clock() as clock:
+            assert await coordinator.async_connect()
+            async with asyncio.timeout(0.5):
+                await query.wait()
+            start = clock.now
+            await coordinator.async_execute_controller_command(lambda c: c.move_head_up(), pulse_count=1)
+            await coordinator.async_stop_command()
+        writes = [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list]
+        assert writes[0] == codec.ANTI_SNORE_QUERY
+        assert writes.count(codec.instruction(0)) == 2
+        assert writes.count(codec.ergosportive_secondary_release()) == (2 if answers else 0)
+        if not answers:
+            assert clock.now - start < 1.5
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
 @pytest.mark.parametrize(("variant", "firmware", "secondary"), [
     ("auto", None, False),
     ("auto", "8b00000221000001050209", True),
