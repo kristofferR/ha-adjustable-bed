@@ -55,6 +55,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..lifecycle import ControllerSession
+from ..richmat_stop import RichmatStop, ends_position
 from .receive import Receiver, decode
 
 if TYPE_CHECKING:
@@ -118,7 +119,7 @@ def select_link(
     return Link(client, write, notify, route.single, owner, product)
 
 
-class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController):
+class ThriveSleepController(ProfileExecution[ThriveSleepProfile], RichmatStop):
     def __init__(self, coordinator: AdjustableBedCoordinator, *, product: str) -> None:
         super().__init__(coordinator)
         if product not in PROFILES:
@@ -448,7 +449,9 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
             if count:
                 admit_frame(cancel)
             submitted = True
+            self._frame_submitted(packet)
             await link.client.write_gatt_char(link.write, packet, response=response)
+            self._frame_written(packet)
             self._live(link)
             self._last_write = monotonic()
             if count:
@@ -705,6 +708,12 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
                     context.cleanup_stop_sent = True
                     self._cleanup_context = context
 
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._live()
+        frame = self.profile.frame(code, raw=link.raw)
+        await self._send(link, frame, asyncio.Event(), count=False)
+
+    @ends_position
     async def stop_all(self) -> None:
         """A scheduler STOP cancels/drains its owner; local STOP never cancels a pair."""
         link = self._live()

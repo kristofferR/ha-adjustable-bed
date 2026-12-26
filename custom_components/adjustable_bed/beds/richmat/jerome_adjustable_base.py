@@ -41,6 +41,7 @@ from ..entity_specs import (
 )
 from ..richmat_app import protocol
 from ..richmat_app.receive import EXACT, FrameBuffer, Value
+from ..richmat_stop import RichmatStop, ends_position
 from .jerome_alarm import RepeatAlarm
 from .jerome_diagnostics import decode_report
 from .transport import AppLink, select_app_link
@@ -92,7 +93,7 @@ class PreparedRepeatAlarm:
     record: RepeatAlarm | None
 
 
-class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedController):
+class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatStop):
     """One explicitly selected product and one physical BLE session."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, product: str) -> None:
@@ -214,7 +215,9 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
 
             async def write() -> None:
                 # Cancellation can arrive while the backend still owns the write.
+                self._frame_submitted(frame)
                 await link.client.write_gatt_char(link.tx, frame, response=response)
+                self._frame_written(frame)
                 if cancel is None:
                     note_write_not_counted()
                 else:
@@ -396,7 +399,8 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
         return self._side if self.profile.split_head else None
 
     def _wire_side(self, link: AppLink) -> int:
-        side = admitted_command_target(self._coordinator) or self._side
+        # A Stop scopes itself to each side that runs.
+        side = self.command_side or admitted_command_target(self._coordinator) or self._side
         if link.query_single and side == "right":
             raise invalid("jerome_select_left")
         return int(side == "right")
@@ -454,6 +458,19 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
             after_write=acknowledge,
         )
 
+    @property
+    def _stopped_side(self) -> int | None:
+        link = self._link
+        if link is None or link.query_single or not self.profile.split_head:
+            return None
+        return self._wire_side(link)
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._current_link()
+        frame = codec.function(code, self._wire_side(link), single=link.query_single)
+        await self._send(link, frame, None)
+
+    @ends_position
     async def stop_all(self) -> None:
         link = self._current_link()
         context = current_command_context()

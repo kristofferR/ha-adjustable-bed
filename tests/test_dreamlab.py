@@ -32,6 +32,7 @@ from tests.state_helpers import state_writer
 def controller(layout="6BRM", wire="FRAMED"):
     coord = MagicMock()
     coord.cancel_command = asyncio.Event()
+    coord.position_started_at = None
     coord.entry.data = {
         "protocol_variant": "dreamlab2",
         "product_type": layout,

@@ -190,7 +190,7 @@ def create(monkeypatch):
     monkeypatch.setattr(bed.dt_util, "now", lambda: NOW)
 
     async def build(product, transport):
-        coordinator = MagicMock(controller_state={}, cancel_command=asyncio.Event())
+        coordinator = MagicMock(controller_state={}, cancel_command=asyncio.Event(), position_started_at=None)
         coordinator.handle_controller_state_updates.side_effect = state_writer(
             coordinator.controller_state
         )

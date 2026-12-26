@@ -328,6 +328,16 @@ class FixedRichmatAppController(RichmatProfileController):
             track_command_write=False,
         )
 
+    def _key_frame(self, link: _Link, code: int) -> bytes:
+        """One key, given as the byte this box takes."""
+        return self._encode(link, code)
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._current_link()
+        await self._write_on(
+            link, self._key_frame(link, code), asyncio.Event(), track_command_write=False
+        )
+
     async def _send_stop(self) -> None:
         link = self._current_link()
         context = current_command_context()

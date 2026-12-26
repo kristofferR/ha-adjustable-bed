@@ -134,6 +134,8 @@ def test_no_cover_or_button_contradicts_the_picture(name: str) -> None:
             shown = _name(domain, entity)
             key = getattr(entity, "entity_description", None) or entity._spec
             rows.append((domain, key.key, shown))
+            if key.key == "stop":
+                continue  # It presses the key that ends a position.
             if domain == "button":
                 pressed = {"": first.get(f"button:{key.key}:press")}
             else:

@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from scripts.wire_calls import Description, method, set_value, steps
 
 from . import Notify, Recipe, Route
-from ._richmat_layouts import Link, endpoint
+from ._richmat_layouts import ALL_OFF, Link, endpoint
 
 _WHEEL = frozenset({0xFFFF, *range(60, 901, 60)})
 _EIGHT_COLORS = frozenset(
@@ -201,7 +201,9 @@ class RemoteApp:
         elif code in self.product.held or code in self.product.taps:
             self.pressed = code, side
         elif code not in self.product.once:
-            raise ValueError(f"{self.code} has no key {code:02x}")
+            if code != ALL_OFF:
+                raise ValueError(f"{self.code} has no key {code:02x}")
+            self.pressed = code, side
 
     def _color(self, data: bytes) -> None:
         if self.pressed:

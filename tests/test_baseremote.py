@@ -18,6 +18,7 @@ def controller(layout="6BRM", wire="FRAMED", **settings):
     coordinator = MagicMock()
     coordinator.address = "AA:BB:CC:DD:EE:66"
     coordinator.cancel_command = asyncio.Event()
+    coordinator.position_started_at = None
     coordinator.entry.data = {
         "protocol_variant": "baseremote",
         "product_type": layout,
@@ -314,7 +315,9 @@ def test_capability_parser_accepts_fragments_but_no_desk_motor_state():
     assert ctrl._receive.aroma_capable
 
 
-@pytest.mark.parametrize("raw,expected", [(False, ["6e01006edd", "6e01016ede"]), (True, ["6e"])])
+@pytest.mark.parametrize("raw,expected", [
+    (False, ["6e010047b6", "6e010147b7", "6e01006edd", "6e01016ede"]), (True, ["47", "6e"]),
+])
 async def test_explicit_stop_fans_out_only_to_modes_the_layout_owns(raw, expected):
     ctrl, coordinator = controller("DHRM", "RAW" if raw else "FRAMED")
     with virtual_clock():
@@ -423,7 +426,7 @@ async def test_one_base_has_each_control_once_and_never_addresses_the_right_side
     with virtual_clock():
         await ctrl.motor_control_specs[1].open_fn(ctrl)
         await ctrl.stop_all()
-    assert packets(coordinator) == ["6e01002695", "6e01006edd", "6e01006edd"]
+    assert packets(coordinator) == ["6e01002695", "6e01006edd", "6e010047b6", "6e01006edd"]
     # A layout without sides has nothing to merge.
     ctrl, _ = controller("BTRM", baseremote_single_base=True)
     assert "Mode 3 Flat" in {s.name for s in ctrl.controller_button_specs}

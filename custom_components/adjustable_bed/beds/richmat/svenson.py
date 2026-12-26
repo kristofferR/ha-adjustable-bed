@@ -17,6 +17,7 @@ from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import svenson as p
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import MASSAGE_TIMER_MINUTES, SYNCHRO_MODE
 from ..base import BedController, require_controller
 from ..cancellation import cancellable, settled
@@ -86,6 +87,8 @@ def select_link(client: BleakClient, address: str) -> _Link:
 
 class SvenSonController(FixedRichmatAppController):
     """Use the selected handset's controls with the connected receiver's wire format."""
+
+    tap_repeat_s = 0.15
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, device_name: str | None) -> None:
         layout = coordinator.entry.data.get(CONF_PRODUCT_TYPE)
@@ -195,6 +198,23 @@ class SvenSonController(FixedRichmatAppController):
         if link.single:
             return codec.encode("nordic", self._raw_overrides.get(command_byte, command_byte))
         return codec.command(command_byte, self._mode)
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        panel, single = self.panel, self._link is not None and self._link.single
+        presets = (panel.zero_g, panel.anti_snore, panel.tv, panel.lounge, *panel.memory)
+        codes = {
+            *(code for _axis, *pair in panel.motors for code in pair),
+            *(preset[0] for preset in presets if preset is not None),
+            *(() if panel.flat is None else (panel.flat,)),
+        }
+        return stop_keys(
+            {code: self._raw_overrides.get(code, code) for code in codes} if single else codes,
+            sends_all_off=True, remote=self.layout, one_byte=single,
+        )
+
+    def _key_frame(self, link: _Link, code: int) -> bytes:
+        return codec.encode("nordic", code) if link.single else codec.command(code, self._mode)
 
     def _off_route(self, extra: p.Extra) -> Exception:
         if extra.framed is None:
@@ -399,10 +419,6 @@ class SvenSonController(FixedRichmatAppController):
             "lamp_on": self._lamp_on,
             "aroma_capable": self._receive.aroma_capable,
         }
-
-    @property
-    def reconnect_for_explicit_stop(self) -> bool:
-        return False
 
     @property
     def stop_on_active_sequential_link(self) -> bool:

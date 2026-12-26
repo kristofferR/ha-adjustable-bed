@@ -162,11 +162,18 @@ def test_product_86_exchange(sid: str, instant: int) -> None:
         call = row["call"]
         assert (call["mode"], call["duration_ms"], call["renew_after_ms"]) == ("stream", 1200, 800)
         assert row["ended_ms"] == call["end_after_ms"] == deadline
+        # The plan started a position on each side of this bed. The held key ended the left
+        # one, so Stop ends the right one and lets both keys go.
+        ends = [
+            (1500, vector("24", 1)), (1600, vector("24", 1)), (1707, vector("6e", 1)),
+            (1807, vector("6e", 0)),
+        ] if (sid, end) == (_W1, "stop") else []
         assert writes[name] == [
             *((t, vector("25")) for t in range(100, release, 100)),
             (release, stop),
+            *ends,
         ]
-        assert row["before_release"] == len(writes[name]) - 1
+        assert row["before_release"] == len(writes[name]) - len(ends) - 1
 
     assert {k for k, row in commands.items() if row.get("intended")} == (
         {"fault:link_loss"} if sid == _RIGHT else set()

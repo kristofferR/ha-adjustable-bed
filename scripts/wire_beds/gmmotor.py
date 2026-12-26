@@ -19,6 +19,7 @@ from datetime import datetime
 from scripts.wire_calls import method
 
 from . import FiniteProbe, Notify, Recipe, Route
+from ._richmat_layouts import ALL_OFF
 
 BED_TYPES = ("gmmotor", "gmmotor_sleep_mm", "gmmotor_sleep_sxb")
 _SERVICE = "0000e0ff-3c17-d293-8e48-14fe2e4da212"
@@ -142,7 +143,7 @@ class GMControl:
             self.positions[index] = min(25500, max(0, updated))
         if code == 0x6E:
             report_key, self.held = self.held, None
-        elif self.kbrn and (code in _MOTION or code in _SHORT):
+        elif code == ALL_OFF or self.kbrn and (code in _MOTION or code in _SHORT):
             report_key = self.held = code
         elif self.kbrn and code in _RECALL | _SAVE:
             return  # The combined short/long gesture has no release callback.

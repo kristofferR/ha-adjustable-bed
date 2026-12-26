@@ -265,6 +265,7 @@ def app_profiles() -> dict[str, LegacyProfile]:
             tuple(screen["routes"]),
             ((screen["code"], screen["initial_ms"], screen["period_ms"]),),
             actions,
+            stop_control=next((a.key for a in actions if a.label.lower() == "stop"), None),
         )
     for app in _LEGACY_APP_NAMES:
         primary, massage = result[f"{app}:BE"], result.pop(f"{app}:BE_massage")

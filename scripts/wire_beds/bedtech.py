@@ -80,11 +80,12 @@ class BedTech:
             or len(data) != 5
             or data[:2] != b"\x6e\x01"
             or data[2] > 1
-            or data[3] not in self.banks[data[2]]
+            # 6E lets go of the key that ended a position. The app sends none.
+            or data[3] not in self.banks[data[2]] and (legacy or data[3] != 0x6E)
             or _sum(data[:4]) != data
         ):
             raise ValueError(f"bad BedTech {self.model} command {data.hex()}")
-        if legacy and data[3] == 0x5E:
+        if data[3] == (0x5E if legacy else 0x6E):
             self.refresh = None
         elif self.refresh or data[3] in _REPEATING:
             if self.refresh and self.refresh != (data, now_ms):

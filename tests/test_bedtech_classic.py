@@ -30,7 +30,7 @@ from tests.test_richmat_mh import sleeps as sleeps
 
 
 def make(model="5i", *, variant=None, snapshot=None, receiver=BedTechClassicController):
-    c = MagicMock()
+    c = MagicMock(position_started_at=None)
     c.cancel_command = asyncio.Event()
     c.stop_epoch = 0
     c.motor_count = 2

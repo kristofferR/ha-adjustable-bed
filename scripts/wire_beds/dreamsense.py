@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from scripts.wire_beds import FiniteProbe, Notify, Recipe, Route
+from scripts.wire_beds._richmat_layouts import ALL_OFF
 from scripts.wire_calls import Description, method, press, steps
 
 BED_TYPES = (
@@ -470,6 +471,9 @@ class _Bed:
                 self.zen = not self.zen
             if self.app != "flexx_link" and code in (0xD8, 0xC4):
                 notify(self.rx, self._music_status())
+            return
+        if code == ALL_OFF and self.app == "xpbase":
+            self.active = side, code
             return
         if code not in self.keys:
             raise ValueError(f"unknown {self.app} {self.product} key {code:02x}")

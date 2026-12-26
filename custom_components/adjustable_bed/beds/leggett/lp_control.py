@@ -213,7 +213,7 @@ class LpControlRichmatController(RichmatProfileController):
         await self._move_with_stop(lp_control.SECOND_HEAD_DOWN)
 
     async def move_second_head_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def program_memory(self, memory_num: int) -> None:
         """Repeat the slot's save key for about six seconds, as the app does."""

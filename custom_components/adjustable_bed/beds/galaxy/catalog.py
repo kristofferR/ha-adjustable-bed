@@ -87,6 +87,7 @@ CATALOG = Catalog(
     PRODUCTS,
     {},
     notification_menus=True,
+    sends_all_off=True,
     runtimes=RUNTIMES,
 )
 del _DATA

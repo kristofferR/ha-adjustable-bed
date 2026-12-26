@@ -50,6 +50,7 @@ def coordinator():
     c = MagicMock()
     c.entry = SimpleNamespace(data={})
     c.cancel_command = asyncio.Event()
+    c.position_started_at = None
     c.motor_pulse_count = 2
     c.connection_generation = 1
     c.controller_state = {}

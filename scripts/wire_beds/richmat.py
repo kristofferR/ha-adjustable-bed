@@ -20,7 +20,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from scripts.wire_beds import FiniteProbe, Notify, Recipe, Route, _diamond_mattress
-from scripts.wire_beds._richmat_layouts import Link, Remote, endpoint, handset
+from scripts.wire_beds._richmat_layouts import ALL_OFF, Link, Remote, endpoint, handset
 from scripts.wire_beds._richmat_rejections import rejection
 from scripts.wire_calls import Description, method, press, set_value
 
@@ -334,6 +334,8 @@ class Richmat:
                 self.light_on = not self.light_on
                 if self.lamp_seen:
                     self._report_light(notify)
+        elif key == ALL_OFF:
+            self.active = side, key
         else:
             raise ValueError(f"{self.app} {self.product} has no key {key:02x}")
 

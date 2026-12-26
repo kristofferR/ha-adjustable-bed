@@ -23,6 +23,7 @@ from ...profiles.richmat_resource_apps import APPS, worker_interval
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
 from ..entity_specs import ControllerButtonSpec, ControllerNumberSpec
+from ..richmat_stop import ends_position
 from . import resource_protocol as p
 from .caller import Selection, selected_operand
 from .controller import APP, LAYOUT, PREFERENCES, REJECTION, STATE, STATUS, control_node
@@ -237,6 +238,7 @@ class ResourceBedController(SessionController):
                 self._deadline = None
                 self._worker.cancel()
 
+    @ends_position
     async def stop_all(self) -> None:
         self._worker.cancel()
         if not CONTROLLER_GESTURE_RELEASE.get():

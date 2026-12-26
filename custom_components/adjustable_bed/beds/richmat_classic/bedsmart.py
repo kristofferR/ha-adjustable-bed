@@ -29,10 +29,12 @@ from ...const import (
 from ...controller_state import StateKey
 from ...errors import failed, invalid
 from ...profiles.bedsmart import ALARM_COMBINATIONS, EXCLUDED_LAYOUTS, MODE_LABELS
+from ...profiles.richmat_stop import ALL_OFF
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..cancellation import cancellable, settled
 from ..entity_specs import ControllerButtonSpec, ControllerNumberSpec, ControllerSelectSpec
+from ..richmat_stop import ends_position
 from .caller import Selection
 from .controller import RichmatClassicController
 from .lp2 import Gesture, Lp2Controller
@@ -215,7 +217,7 @@ class BedSmartController(Lp2Controller):
         stop: bool = False,
     ) -> None:
         with self._transaction(stop=stop) as session:
-            if stop and packet not in {release(session.wire, mode) for mode in self._model.modes}:
+            if stop and packet not in self._stop_frames(session):
                 raise invalid("bedsmart_control")
             scope = _SCOPE.get()
             assert scope is not None
@@ -241,6 +243,22 @@ class BedSmartController(Lp2Controller):
             # Drain an ATT write before STOP can take its lane and record delivery
             # even when cancellation arrives while Bleak is completing the write.
             await settled(write())
+
+    def _stop_frames(self, session: Transport) -> set[bytes]:
+        """What Stop may still send after the bed's settings changed: a release and its key."""
+        keys = self.stop_keys
+        key = None if keys is None else ALL_OFF if keys.all_off else keys.tap
+        codes = {codec.STOP} if key is None else {codec.STOP, key}
+        return {
+            control(bytes((code,)), session.wire, mode)
+            for mode in self._model.modes
+            for code in codes
+        }
+
+    async def _write_stop_key(self, code: int) -> None:
+        self._worker.cancel()
+        with self._transaction(stop=True) as session:
+            await self._send(control(bytes((code,)), session.wire, self._ui_mode), stop=True)
 
     async def _iteration(self, cancel: asyncio.Event, mode: int) -> bool:
         session = self._session
@@ -375,6 +393,7 @@ class BedSmartController(Lp2Controller):
             else gesture
         )
 
+    @ends_position
     async def stop_all(self) -> None:
         self._worker.cancel()
         if not CONTROLLER_GESTURE_RELEASE.get():

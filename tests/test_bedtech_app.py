@@ -32,6 +32,7 @@ def controller(model: str) -> BedTechController:
     coordinator.entry.data = {CONF_PROTOCOL_VARIANT: model.lower()}
     coordinator.motor_pulse_count = 2
     coordinator.motor_pulse_delay_ms = 777
+    coordinator.position_started_at = None
     return BedTechController(coordinator)
 
 

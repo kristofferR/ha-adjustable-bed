@@ -69,7 +69,7 @@ async def test_public_stop_preserves_selected_mode(hass, runtime):
         await hass.services.async_call(
             const.DOMAIN, "stop_all", {"device_id": ["bed"]}, blocking=True
         )
-    assert packets(double) == ["6e01026edf"]
+    assert packets(double) == ["6e010247b8", "6e01026edf"]
 
 
 @pytest.mark.parametrize(
@@ -209,7 +209,8 @@ async def test_standalone_stop_captures_mode_and_originating_session(monkeypatch
         ctrl._session = replace(ctrl._session)
     finish.set()
     await task
-    assert packets(double) == ([] if reconnect else ["6e01026edf"])
+    # A replaced session gets only the closing release, whose key went to the old one.
+    assert packets(double) == ["6e010247b8", "6e01016ede" if reconnect else "6e01026edf"]
 
 
 async def test_gesture_release_guard_avoids_duplicate_stop():

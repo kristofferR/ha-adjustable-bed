@@ -26,6 +26,7 @@ from ..builder import BuildContext
 from ..casper_base.controller import CasperBaseController
 from ..casper_base.protocol import ALARM_MODES, Event, Request, alarm_countdown
 from ..entity_specs import ControllerButtonSpec, ControllerStateSensorSpec
+from ..richmat_stop import ends_position
 from .protocol import decode
 
 if TYPE_CHECKING:
@@ -215,6 +216,7 @@ class LuunaController(CasperBaseController):
                 break
             await self._opcode(code)
 
+    @ends_position
     async def stop_all(self) -> None:
         """The coordinator cancels the running refresh before calling STOP."""
 

@@ -48,6 +48,8 @@ class Catalog:
     # Entity names by action key (``<key>_long`` for a long press). Without one
     # the app identifier is spelled out.
     labels: Mapping[str, str] = field(default_factory=dict)
+    # Whether one of the app's remotes ends a movement with 47 (profiles/richmat_stop.py).
+    sends_all_off: bool = False
     record: Record = record_20_len
     notification_menus: bool = False
     runtimes: Mapping[str, Runtime] = field(default_factory=dict)

@@ -330,7 +330,9 @@ class MotionFlexController(RichmatProfileController):
 
             async def write_and_record() -> None:
                 self._next_write = asyncio.get_running_loop().time() + REFRESH_MS / 1000
+                self._frame_submitted(packet)
                 await link.client.write_gatt_char(link.tx, packet, response=response)
+                self._frame_written(packet)
                 if own:
                     note_frame_written(asyncio.Event() if cleanup else cancel)
                 else:

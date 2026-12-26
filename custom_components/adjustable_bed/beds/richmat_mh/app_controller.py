@@ -30,6 +30,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat.labels import MH_CODES, MUSIC, preset_name
+from ..richmat_stop import ends_position
 from ..ruf_richmat.controller import RufRichmatController, waist_init
 from . import protocol
 from .app_catalog import catalog, details
@@ -456,6 +457,7 @@ class RichmatMHAppController(RufRichmatController):
                 else:
                     await self._release_in_mode(delay, mode)
 
+    @ends_position
     async def stop_all(self) -> None:
         await self._release(0)
 

@@ -37,6 +37,7 @@ def make(model="casperpro", *, transport=1, kind=None):
     c = MagicMock()
     c._protocol_variant = model
     c.cancel_command = asyncio.Event()
+    c.position_started_at = None
     c.motor_pulse_count = 3
 
     def discard_background_task(coro, _name):
