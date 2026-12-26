@@ -1146,6 +1146,11 @@ receiver as a whole.
 
 #### Timing
 
+**Stop all** sends Head up twice at the app's 200 ms interval while a one-shot
+position may still run. The tap and its zero release use only the recalled side
+or sides within the selected target.
+
+
 Movement repeats every 200 ms during the hold. The massage timer key can
 repeat every 300 ms. Releasing a key sends the same side's zero key after
 200 ms, or 300 ms for the light toggle and massage timer. The integration

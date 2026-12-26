@@ -37,6 +37,7 @@ from ..entity_specs import (
 )
 from ..keeson.clock_reply import queue_clock_reply
 from ..lifecycle import ControllerSession
+from ..running_position import BOTH_SIDES, RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -80,7 +81,19 @@ async def _reply_clock(controller: BedController, *, link: _Link) -> None:
     await require_controller(controller, WellnessRetreatController).reply_clock(link)
 
 
-class WellnessRetreatController(BedController):
+class WellnessRetreatController(RunningPosition):
+    position_frames = frozenset(
+        app.frame(app.COMMANDS[action], side)
+        for action in ("flat", "zero_g", "reading", "tv", "anti_snore", "demo")
+        for side in app.SIDES.values()
+    )
+    motor_frames = frozenset(
+        app.frame(app.COMMANDS[f"{axis}_{direction}"], side)
+        for axis in ("head", "feet", "tilt")
+        for direction in ("up", "down")
+        for side in app.SIDES.values()
+    )
+
     def __init__(self, coordinator: AdjustableBedCoordinator, layout: str, name: str) -> None:
         super().__init__(coordinator)
         self._layout = layout
@@ -370,9 +383,23 @@ class WellnessRetreatController(BedController):
     move_legs_up = move_feet_up
     move_legs_down = move_feet_down
 
+    def _frame_side(self, frame: bytes) -> int:
+        return frame[11] - 1 if frame[11] else BOTH_SIDES
+
+    def _scoped_side(self) -> int:
+        return self._target - 1 if self._target else BOTH_SIDES
+
     async def stop_all(self) -> None:
-        await self._write(
-            self._live(), app.frame(app.COMMANDS["stop"], self._target), asyncio.Event()
+        link, side = self._live(), self._target
+        pending = self._running_sides
+        if self._position_may_run and side == 0 and len(pending) == 1:
+            side = next(iter(pending)) + 1
+        cancel = asyncio.Event()
+        await self._press_then_stop(
+            partial(self._write, link, app.frame(app.COMMANDS["head_up"], side), cancel),
+            partial(self._write, link, app.frame(app.COMMANDS["stop"], side), cancel),
+            repeat=True,
+            interval_s=app.REFRESH_MS / 1000,
         )
 
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = move_tilt_stop = stop_all

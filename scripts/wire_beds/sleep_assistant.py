@@ -973,7 +973,7 @@ def build(route: Route) -> Recipe | None:
     if bed.loss_deadline_ms:
         extra["fault:link_loss"] = method("hold_control", control, 1000)
         extra["after_loss:head_up"] = method("move_head_up")
-    if isinstance(bed, _Assist):
+    if isinstance(bed, (_Assist, _Wellness)):
         extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     if bed.reports:
         extra["session:unsubscribe"] = method("stop_notify")

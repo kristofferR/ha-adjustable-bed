@@ -479,6 +479,21 @@ async def test_meise_motion_stops_a_recent_preset() -> None:
         assert await made.sent(stop) == [ordinary]
 
 
+async def test_wellness_retreat_stop_taps_only_the_side_with_a_recall() -> None:
+    async with bed("wellness_retreat", model=True) as made:
+        made.controller.select_side("side_b")
+        await made.sent(flat)
+        made.controller.select_side("side_a")
+        assert await made.sent(stop) == [bytes.fromhex("aa03000b0004010000000001f9f355")]
+        made.controller.select_side("both")
+        tap = bytes.fromhex("aa03000b0004010100000002f7f355")
+        assert await made.sent(stop) == [tap, tap, bytes.fromhex("aa03000b0004010000000002f8f355")]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.2)
+        await made.sent(head_up)
+        assert await made.sent(stop) == [bytes.fromhex("aa03000b0004010000000000faf355")]
+
+
 @pytest.mark.parametrize(("scenario", "head", "zero"), [
     ("malouf_legacy_okin", "e6fe16010000000004", "e6fe16000000000005"),
     ("malouf_new_okin", "0502000000010000", "0502000000000000"),
