@@ -255,6 +255,7 @@ async def test_stop_presses_latched_direction_once(
     ("berun:v7", "a55ade00002001", ("a55adf00002000",), 0.2),
     ("berun:v8", "05020000000100", ("05020000000000",), 0.2),
     ("berun:v9", "05020000000100", ("05020000000000",), 0.2),
+    ("n32_motion_bed", "05020000000500", ("05020000000000",), 0.2),
 ])
 async def test_short_position_recall_stops_with_the_app_direction(
     scenario: str, tap: str, release: tuple[str, ...], interval: float,

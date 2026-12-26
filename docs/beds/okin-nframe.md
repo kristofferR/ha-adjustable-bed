@@ -5889,7 +5889,10 @@ stop at their app threshold. Cover pulse counts and renewable card leases are
 independent. Missed refresh ticks are skipped after a slow acknowledged write;
 write latency never adds another refresh period to the requested duration.
 Captured link/characteristic ownership prevents old cleanup from writing into
-a new connection. HA schedules commands per selected physical target.
+a new connection. HA schedules commands per selected physical target. An
+explicit Stop within 45 seconds of recall sends two Upper up writes 200 ms
+apart, then the ordinary STOP. A completed memory-save hold clears the
+recall window.
 
 Connection startup subscribes before querying all three of the app's slots,
 then calibrates the clock. The generated session table gives the roles and

@@ -53,6 +53,7 @@ from ..entity_specs import (
 )
 from ..lifecycle import ControllerSession
 from ..okin_64bit import Okin64BitController
+from ..running_position import RunningPosition
 from .state import ALARM_KEYS, AlarmRow, callback_row
 
 if TYPE_CHECKING:
@@ -81,7 +82,7 @@ _ALARM_MODES: Final = {
 }
 
 
-class N32MotionBedController(Okin64BitController):
+class N32MotionBedController(Okin64BitController, RunningPosition):
     """No inferred individual upper motors, angles, accessories or side routing."""
 
     def __init__(
@@ -91,6 +92,12 @@ class N32MotionBedController(Okin64BitController):
         manufacturer_data: Mapping[int, bytes] | None = None,
     ) -> None:
         super().__init__(coordinator, char_uuid=NORDIC_UART_WRITE_CHAR_UUID, profile=N32)
+        self.position_frames = frozenset(self._build_command(N32.keys[key]) for key in PRESET_LABELS)
+        self.motor_frames = frozenset(
+            self._build_command(word)
+            for key, word in N32.keys.items()
+            if key not in PRESET_LABELS and key != "stop"
+        )
         self._manufacturer_identity = manufacturer_identity(manufacturer_data or {})
         self._link: _Link | None = None
         self._notifying = False
@@ -372,7 +379,9 @@ class N32MotionBedController(Okin64BitController):
             self._record_command_trace(
                 link.write.uuid, frame, response=True, characteristic=link.write
             )
+            self._frame_submitted(frame)
             await link.client.write_gatt_char(link.write, frame, response=True)
+            self._frame_written(frame)
             note_frame_written(cancel)
         return True
 
@@ -437,6 +446,19 @@ class N32MotionBedController(Okin64BitController):
     async def _send_stop(self) -> None:
         await self._release(self._live())
 
+    async def stop_all(self) -> None:
+        link = self._live()
+        direction = self._build_command(N32.keys["head_up"])
+        await self._press_then_stop(
+            lambda: self._write(link, direction, asyncio.Event()),
+            lambda: self._release(link),
+            repeat=True,
+            interval_s=REFRESH_MS / 1000,
+        )
+
+    async def move_head_stop(self) -> None:
+        await self.stop_all()
+
     def motor_pulse_settings(self) -> tuple[int, int]:
         return self._coordinator.motor_pulse_count, REFRESH_MS
 
@@ -493,6 +515,8 @@ class N32MotionBedController(Okin64BitController):
                 REFRESH_MS,
                 duration,
             )
+            if duration == FRAME_HOLD_MS and control.startswith("memory_"):
+                self._position_saved(cancel)
         finally:
             await self._release(link)
 
