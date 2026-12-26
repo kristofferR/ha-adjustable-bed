@@ -459,17 +459,20 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         try:
             await self._send(link, stop, asyncio.Event(), due=due)
         except Exception:
-            if bank not in self._owed or self._link is not link:
+            owed = bank in self._owed
+            if self._link is not link or not (owed or self.status.running.get(bank)):
                 raise
-            # Try once more, then end the link as the app does. The coordinator
-            # reconnects for the owed stop, whether or not the link reports its end.
+            # The absolute clear is safe to repeat on this link, including for
+            # motion reported after it was started by the physical remote.
             try:
                 await self._send(link, stop, asyncio.Event())
             except Exception:
-                with suppress(Exception):
-                    await self._coordinator.async_disconnect(
-                        expected_session=lambda: self._link is link
-                    )
+                if owed:
+                    # The coordinator reconnects for the integration's owed stop.
+                    with suppress(Exception):
+                        await self._coordinator.async_disconnect(
+                            expected_session=lambda: self._link is link
+                        )
                 raise
         self._owed.pop(bank, None)
         if self.profile.settles_motion:

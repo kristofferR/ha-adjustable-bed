@@ -10,6 +10,7 @@ from ...card import CARD_PRESETS
 from ...codec import keeson as codec
 from ...command_scheduler import note_frame_skipped
 from ...const import BED_TYPE_SMARTREST
+from ...execution import ExecutionCapabilities
 from ...profiles import smartrest as app
 from ...profiles.keeson_qualified import RECEIVERS, TAP_MS
 from ..catalog_buttons import PRESET_KEY, save_button
@@ -24,6 +25,10 @@ class SmartrestController(QualifiedPresetStopController):
     moves = app.MOVES
     presets = app.PRESETS
     word_order = "big"
+
+    @property
+    def execution(self) -> ExecutionCapabilities:
+        return app.EXECUTION
 
     @property
     def supports_clock_sync(self) -> bool:

@@ -25,6 +25,7 @@ from ...const import (
     BED_MOTOR_PULSE_DEFAULTS,
     BED_TYPE_KEESON,
     CB1322_MANUFACTURER_MARKERS,
+    ERGOMOTION_SYNC_CHOICES,
     KEESON_BETTERLIVING_SERVICE_UUIDS,
     KEESON_FALLBACK_GATT_PAIRS,
     KEESON_JSON_SERVICE_UUID,
@@ -166,6 +167,7 @@ _APP_MASSAGE: Final[dict[str, frozenset[str]]] = {
     "none": frozenset(),
     "zone_steps": frozenset({"zone_steps", "mode_step"}),
     "zone_keys": frozenset({"toggle", "head_toggle", "foot_toggle", "mode_step"}),
+    "zone_keys_only": frozenset({"head_toggle", "foot_toggle", "mode_step"}),
 }
 
 _MOTOR_BITS: dict[str, tuple[int, int]] = {
@@ -1252,17 +1254,26 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
         if save is None or word is None:
             raise self.not_supported(f"saving memory preset {memory_num}")
         command = self._build_command(word)
-        if not save.wait_first:
-            await self.write_command(
-                command, repeat_count=save.repeats, repeat_delay_ms=save.repeat_ms
-            )
-            return
-        cancel_event = self._coordinator.cancel_command
-        for _ in range(save.repeats):
-            if cancel_event.is_set():
+        attempted = False
+
+        async def release() -> None:
+            if save.release and attempted:
+                await self._release_motion(delay=False)
+
+        async with self.releasing(release):
+            if not save.wait_first:
+                attempted = True
+                await self.write_command(
+                    command, repeat_count=save.repeats, repeat_delay_ms=save.repeat_ms
+                )
                 return
-            await asyncio.sleep(save.repeat_ms / 1000)
-            await self.write_command(command, cancel_event=cancel_event)
+            cancel_event = self._coordinator.cancel_command
+            for _ in range(save.repeats):
+                await asyncio.sleep(save.repeat_ms / 1000)
+                if cancel_event.is_set():
+                    return
+                attempted = True
+                await self.write_command(command, cancel_event=cancel_event)
 
     # Light methods
     def _require_lights(self) -> None:
@@ -1515,7 +1526,10 @@ _NAMED_VARIANTS = frozenset(
 )
 # Variants whose controller takes no BLE name.
 _UNNAMED_VARIANTS = frozenset(
-    {KEESON_VARIANT_JSON, KEESON_VARIANT_ERGOMOTION, KEESON_VARIANT_MMKDT}
+    {
+        KEESON_VARIANT_JSON, KEESON_VARIANT_ERGOMOTION,
+        *ERGOMOTION_SYNC_CHOICES, KEESON_VARIANT_MMKDT,
+    }
 )
 
 

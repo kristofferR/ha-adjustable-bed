@@ -334,14 +334,19 @@ Based on Sleep Assist 2.5.5 (`com.keeson.sleepassistant`).
 
 **Status:** Not yet tested
 
-Select the controls and release mode that match your receiver. Reported firmware determines the alarm format.
+Select the controls that match your receiver. Reported firmware determines
+the release sequence and alarm format.
 
 #### Setup
 
 Choose **ErgoSportive app** and the receiver's address. The app's new-bed list
 matches names that start with uppercase `KSBT` and are exactly 13 characters
 long. Home Assistant offers ErgoSportive as a candidate because other beds
-share the prefix. Choose the release mode that matches your receiver.
+share the prefix. On automatic setups, Home Assistant requests both firmware
+versions after subscribing. Commands can run while the reply is pending using
+the standard release. Later connections reuse versions already reported. Control box 2.09 or newer and Bluetooth 2.21 or newer
+enable the secondary release. An explicit release choice saved by an earlier
+setup remains in effect.
 
 Enable the controls your remote offers. The head, foot and tilt labels are the
 app's control labels; they do not establish a universal physical layout.
@@ -354,8 +359,8 @@ The rates and presence come from the bed's control connection. Choose
 
 | Release selection | Bed type | Movement refresh | Release |
 |---|---|---|---|
-| Remote subset: standard release (not Hardware221) | ergosportive | 100 ms | 500 ms neutral |
-| Remote subset: confirmed Hardware221 release | ergosportive | 100 ms | 500 ms neutral, 800 ms secondary |
+| Saved standard release | ergosportive | 100 ms | 500 ms neutral |
+| Saved Hardware221 release | ergosportive | 100 ms | 500 ms neutral, 800 ms secondary |
 
 | Sensor layout | Side tag at byte 15 |
 |---|---|

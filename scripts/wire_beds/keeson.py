@@ -281,7 +281,9 @@ class Keeson:
         elif self.kind == "ergosportive" and data == b"79031602016A":
             # Guide's firmware fields. The initial versions are test identities
             # for the two hardware branches, as in the original capture.
-            hardware221 = self.route.variant == "hardware221"
+            hardware221 = (
+                self.route.variant == "hardware221" or self.route.receiver_options.get("hardware221")
+            )
             version = bytes.fromhex(
                 "8b00000221000001050209" if hardware221 else "8b00000216000001050200"
             )
@@ -427,8 +429,7 @@ def build(route: Route) -> Recipe | None:
         else:
             finite = FiniteProbe(method("preset_flat"), 5, 2, cancel_only=True)
     elif kind == "smartrest":
-        # This route clamps named movement to the same finite tap.
-        finite = FiniteProbe(cover("back", "open"), 90, 40)
+        control = "back_up"
     elif kind == "keeson" and bed.kind in {
         "json",
         "base",
@@ -478,4 +479,7 @@ def build(route: Route) -> Recipe | None:
         lease_control=control,
         renew=(1200, 800) if finite is None else None,
         observe_after=observe_after,
+        omit_undeclared_prefixes=(
+            ("massage_",) if bed.kind in {"ergomotion_sync_mancini", "ergomotion_sync_rio_6"} else ()
+        ),
     )

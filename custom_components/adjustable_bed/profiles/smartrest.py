@@ -3,6 +3,9 @@
 from typing import Final
 
 from ..codec import keeson as codec
+from ..execution import ExecutionCapabilities
+
+EXECUTION: Final = ExecutionCapabilities(hold="latched")
 
 NAME_FRAGMENT: Final = "FWH"
 MOVES: Final = {

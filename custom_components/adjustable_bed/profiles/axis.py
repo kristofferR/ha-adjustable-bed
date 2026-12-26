@@ -70,6 +70,11 @@ MODELS: Final = {
 }
 
 
+def model_for_name(name: str) -> str | None:
+    """Match the Bluetooth prefix used by the app's three remote choices."""
+    return next((key for key, model in MODELS.items() if name.startswith(model.prefix)), None)
+
+
 def valid_id(name: str) -> bool:
     """Match the stock manual ID after trim, with Java's BMP decimal digits."""
     return (

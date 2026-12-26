@@ -251,6 +251,8 @@ only through **Reconfigure**, and the app review in Repairs opens it.
 | KSBT03C | `keeson` `ksbt`: name starts with `KSBT03C`, not `KSBT03CR` | P2 6-byte | KSBT | toggle | step | renewable lease |
 | KSBT03CR | `keeson` `ksbt_cr` | P2 7-byte (`05`) | KSBT | toggle | step | no |
 | KSBT04C | `keeson` `ksbt04c` | P2 7-byte, checksum end | KSBT | none | step | no |
+| Ergomotion Sync (Mancini) | `keeson` `ergomotion_sync_mancini` | P2 6-byte | KSBT (fixed) | toggle | zone_keys_only | renewable lease |
+| Ergomotion Sync (Rio 6.0) | `keeson` `ergomotion_sync_rio_6` | P2 6-byte | KSBT (fixed) | toggle | zone_keys_only | renewable lease |
 | Sleep Harmony (KSBT04C) | `keeson` `sleep_harmony` | P2 7-byte, checksum end | KSBT | none | step | no |
 | Sleep Harmony (base-i5) | `keeson` `sleep_harmony`: name starts with `base-i5.` | K1 `E6`, little-endian, side `00` | BASE | none | step | no |
 | Purple Premium | `keeson` `purple` | K1 `E5`, little-endian | BASE | toggle | step | no |
@@ -326,10 +328,12 @@ release refreshes at its app interval until the lease ends or STOP arrives, up t
 | KSBT03C | 4 × 300 ms | same | none | none | no | none |
 | KSBT03CR | 4 × 300 ms | same | +0 ms `05 02 00 00 00 00 00` | `05 02 00 00 00 00 00` | no | none |
 | KSBT04C | 4 × 300 ms | same | +0 ms `04 02 00 00 00 00 F9` | `04 02 00 00 00 00 F9` | no | none |
+| Ergomotion Sync (Mancini) | 4 × 300 ms | same | none | none | no | none |
+| Ergomotion Sync (Rio 6.0) | 4 × 300 ms | same | none | none | no | none |
 | Sleep Harmony (KSBT04C) | 4 × 300 ms | same | +200 ms `04 02 00 00 00 00 F9` | `04 02 00 00 00 00 F9` | yes | none |
 | Sleep Harmony (base-i5) | 4 × 300 ms | same | +200 ms `E6 FE 16 00 00 00 00 00 05` | `E6 FE 16 00 00 00 00 00 05` | yes | none |
-| Purple Premium | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | yes | none |
-| Purple Premium Plus | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | yes | none |
+| Purple Premium | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | no | none |
+| Purple Premium Plus | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | no | none |
 | Adjustable Lite (KSBT01C) | 4 × 300 ms | same | none | none | no | none |
 | Adjustable Lite (KSBT03C) | 4 × 300 ms | same | none | none | no | none |
 | Member's Mark MMKDT | 3 × 400 ms | same | none | none | no | none |
@@ -377,6 +381,8 @@ sections.
 | KSBT03C | `0x08000000` | `0x00001000` | `0x00002000` | `0x00004000` | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000`<br>3: `0x00010000` | none |
 | KSBT03CR | `0x08000000` | `0x00001000` | `0x00002000` | `0x00004000` | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000`<br>3: `0x00008000`<br>4: `0x00010000` | none |
 | KSBT04C | `0x08000000` | `0x00001000` | `0x00002000` | `0x00004000` | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000`<br>3: `0x00010000` | none |
+| Ergomotion Sync (Mancini) | `0x08000000` | `0x00001000` | no | no | no | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | none |
+| Ergomotion Sync (Rio 6.0) | `0x08000000` | `0x00001000` | no | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | none |
 | Sleep Harmony (KSBT04C) | `0x08000000` | `0x00001000` | `0x00002000` | `0x00004000` | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000`<br>3: `0x00008000` | none |
 | Sleep Harmony (base-i5) | `0x08000000` | `0x00001000` | `0x00002000` | `0x00004000` | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000`<br>3: `0x00008000` | none |
 | Purple Premium | `0x08000000` | `0x00001000` | `0x00002000` | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00004000` | 1: `0x00010000`<br>2: `0x00004000`<br>26 × 200 ms, waiting first |
@@ -459,7 +465,7 @@ query, the `EF 02` rename frame and the Ergomotion status parser.
 | Transport | Service | Write | Notify | Fallbacks (service / write) | Profiles |
 |---|---|---|---|---|---|
 | BASE | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` | `0000fff0-0000-1000-8000-00805f9b34fb` / `0000fff2-0000-1000-8000-00805f9b34fb`<br>`0000ffb0-0000-1000-8000-00805f9b34fb` / `0000ffb2-0000-1000-8000-00805f9b34fb` | Base (BaseI4/I5), Ergomotion, OKIN FFE, BetterLiving CB1322, Sino, BetterLiving, Sleep Harmony (base-i5), Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Simon Li, OKIN-Seating, Heal Every Night, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una, 芝华仕 (CHEERS) |
-| KSBT | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `6e400020-b5a3-f393-e0a9-e50e24dcca9e` / `6e400021-b5a3-f393-e0a9-e50e24dcca9e`<br>`0000ffe5-0000-1000-8000-00805f9b34fb` / `0000ffe9-0000-1000-8000-00805f9b34fb`<br>`0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | KSBT, KSBT03C, KSBT03CR, KSBT04C, Sleep Harmony (KSBT04C), Purple Premium Plus, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT, JD Jingzao |
+| KSBT | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `6e400020-b5a3-f393-e0a9-e50e24dcca9e` / `6e400021-b5a3-f393-e0a9-e50e24dcca9e`<br>`0000ffe5-0000-1000-8000-00805f9b34fb` / `0000ffe9-0000-1000-8000-00805f9b34fb`<br>`0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | KSBT, KSBT03C, KSBT03CR, KSBT04C, Ergomotion Sync (Mancini), Ergomotion Sync (Rio 6.0), Sleep Harmony (KSBT04C), Purple Premium Plus, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT, JD Jingzao |
 | DYNASTY_P2 | `62741523-52f9-8864-b1ab-3b3a8d65950b` | `62741525-52f9-8864-b1ab-3b3a8d65950b` | `62741625-52f9-8864-b1ab-3b3a8d65950b` | none | none |
 | JSON | `0000a00a-0000-1000-8000-00805f9b34fb` | `0000b002-0000-1000-8000-00805f9b34fb` | `0000b004-0000-1000-8000-00805f9b34fb` | none | JSON/A00A |
 
@@ -495,7 +501,7 @@ family's codec exists.
 | K1 `E6`, little-endian | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 04` | OKIN FFE, BetterLiving CB1322 |
 | K1 `E5`, big-endian | `header FE 16` + word + checksum | `E5 FE 16 00 00 00 01 05` | Sino, BetterLiving, Simon Li, OKIN-Seating, Heal Every Night, OKIN Comfort Bed, ComfortFurniture, ORE Ultramatic, Leva Sleep, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una, SIALIY, 芝华仕 (CHEERS), AdjustaMattress P2, BF, Cherish, OkimattMotion, Comfort Enhancements, BetterLiving2 P1, 2 motors, BetterLiving2 P1, 3 motors |
 | JSON | JSON envelope, see below | see JSON envelope | JSON/A00A |
-| P2 6-byte | `04 02` + big-endian word | `04 02 00 00 00 01` | KSBT, KSBT03C, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT |
+| P2 6-byte | `04 02` + big-endian word | `04 02 00 00 00 01` | KSBT, KSBT03C, Ergomotion Sync (Mancini), Ergomotion Sync (Rio 6.0), Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT |
 | P2 7-byte (`05`) | `05 02` + big-endian word + `00` | `05 02 00 00 00 01 00` | KSBT03CR |
 | P2 7-byte, checksum end | `04 02` + big-endian word + checksum | `04 02 00 00 00 01 F8` | KSBT04C, Sleep Harmony (KSBT04C) |
 | P2 7-byte, `00` end | `04 02` + big-endian word + `00` | `04 02 00 00 00 01 00` | Purple Premium Plus, JD Jingzao |
@@ -663,12 +669,13 @@ profile.
 
 #### Setup
 
-Choose **Axis Adjustable Base**, select your Bluetooth device, then choose the model
-shown in the app. If several devices are nearby, match the exact Bluetooth ID shown
-in the app. You can also enter the receiver's Bluetooth address directly and leave
+Choose **Axis Adjustable Base** and select your Bluetooth device. Setup prefills
+the layout when it recognizes the Bluetooth name. If several devices are nearby,
+compare their exact IDs in the app and choose the layout with the matching prefix. You can also enter the receiver's Bluetooth address directly and leave
 the ID blank. A typed ID must match the name reported by the connected receiver,
 including capitalization. Home Assistant checks the name from the adapter or
-proxy that opened the link. Model selection is independent of the ID. The shared `KSBT0BC`
+proxy that opened the link. A layout you already selected stays selected.
+The shared `KSBT0BC`
 prefix can also match [Sleep Assist Pro](sleep-assist-pro.md). Choose the app you
 use for this bed.
 
@@ -929,26 +936,29 @@ burst until an on-air capture provides a device-independent interval.
 
 KSBT on an Ergomotion Rio 6.0 in [#297](https://github.com/kristofferR/ha-adjustable-bed/issues/297); KSBT03C on an Ergomotion Rio 5.0 in [#408](https://github.com/kristofferR/ha-adjustable-bed/issues/408).
 
-Profiles: KSBT, KSBT03C, KSBT03CR and KSBT04C.
+Profiles: KSBT, KSBT03C, KSBT03CR, KSBT04C and Ergomotion Sync (Mancini / Rio 6.0).
 
 #### Setup
 
 Detection: the Nordic UART service, and the name for KSBT03CR (`ksbt03cr`) and
 the generic KSBT04C route. A `KSBT03C` name selects KSBT03C inside the `ksbt`
-variant. Some Ergomotion-branded beds also use this variant: a confirmed Rio 6.0
-support bundle advertises as `KSBT04...` and works with the standard KSBT 6-byte
-protocol. Juna's `LVrestore` and `LVrelax` remotes also use this direct 6-byte
+variant. For the Mancini or Rio 6.0 remote, choose **Ergomotion Sync app: Mancini**
+or **Ergomotion Sync app: Rio 6.0**, matching your remote. A confirmed Rio 6.0
+advertises as `KSBT04C` and accepts six-byte commands. The name also occurs on
+other receivers, so automatic setup keeps the legacy checksummed route. Juna's `LVrestore` and `LVrelax` remotes also use this direct 6-byte
 framing rather than the JSON/A00A path.
 
 #### Controls
 
-Read, TV and M are memory slots 1-3 (KSBT03CR: slots 1-2). **Ergomotion Sync
+Both Ergomotion Sync choices provide Back, Legs, Head tilt and Lumbar controls.
+
+Read, TV and M are memory slots 1-3 (KSBT03CR: slots 1-2). On the two Ergomotion
+Sync choices, slots 1-3 are M, Read and TV, which the app draws as 1, 2 and 3. **Ergomotion Sync
 remotes (from `cn.com.mancini` APK):** the app has three remote layouts: A and C
-target `KSBT04C` devices, B targets `KSBT03C` (e.g. Rio 5.0). All three share the
-same preset buttons: Read, TV, M, Zero-G, Flat, light toggle and the head, foot
-and timer massage steps (no all-off command). The Anti-Snore button appears on
-layouts B/C only; that describes the remote UIs, not command support. The
-integration exposes anti-snore on all KSBT variants.
+target `KSBT04C` devices, B targets `KSBT03C` (e.g. Rio 5.0). All three share
+Read, TV, M, Zero-G, Flat and a light toggle. The Mancini and Rio 6.0 remotes
+have three massage keys: head, foot and timer, which cycle the respective
+settings. Anti-snore appears on layouts B and C, including the Rio 6.0 remote.
 
 **KSBT03C motor layout:** the KSBT03C remote (layout B) drives only three motors:
 head/back, feet/legs and lumbar. There are no head-tilt buttons, so the KSBT03C
@@ -960,8 +970,9 @@ foot, tilt/EJ and lumbar controls. Member's Mark's MMKDT remote drives head tilt
 and no lumbar on its `KSBT03C` boxes; choose the
 [Member's Mark MMKDT](#members-mark-mmkdt) profile for those.
 
-KSBT04C light, sound, light+sound and therapy controls are not mapped: the guessed
-mappings were unverified and field reports showed they were wrong or unsafe.
+The explicit Sync route offers the app's three memory keys, light toggle,
+and head and foot massage and timer keys. The legacy checksummed KSBT04C
+route has no verified light, sound or therapy mappings.
 
 #### Timing
 
@@ -977,8 +988,9 @@ unchanged, so detected `KSBT03C` beds use unacknowledged writes when the
 characteristic supports them. This prevents a BLE proxy acknowledgement round
 trip from stretching every refresh interval. Explicit per-device pulse settings
 remain authoritative. No KSBT03C release frame was found in the app, so the integration does not guess or substitute a zero-key
-frame. Sync's KSBT04C layouts use their separate profile, including its existing
-zero-frame release. KSBT03CR (SomosBeds) keeps its independently derived release.
+frame. On the explicit Sync Mancini / Rio 6.0 route, the held command is
+six bytes and refreshes every 300 ms. Releasing or pressing Stop ends the
+refresh. KSBT03CR (SomosBeds) keeps its independently derived release.
 See [Hold and release timing](#hold-and-release-timing).
 
 #### Evidence
@@ -1140,10 +1152,10 @@ write role.
 
 #### Timing
 
-Both repeat movement on a fixed-delay scheduler. On release, and after every
-one-shot action, the app writes the Premium Plus zero-mask frame
-`04 02 00 00 00 00 00`, including when Premium's FFE9 target is selected. The
-dedicated save flow waits before each write; see
+Both repeat movement on a fixed-delay scheduler. A movement or memory save
+releases with `04 02 00 00 00 00 00`, including when Premium's FFE9 target is
+selected. Explicit Stop uses the same frame. Preset recalls, light and massage
+taps send one command each. The memory save waits before each write; see
 [Presets and memory](#presets-and-memory).
 
 #### Notifications
@@ -6063,8 +6075,8 @@ All five models and fifteen dispatch outcomes are implemented; physical checks s
 #### Setup
 
 Choose **BetterLiving / BetterLiving2 app**, then **P1 control box**, **P2 control
-box** or **P3 control box** and **2 motors: back and feet** or **3 motors: back, feet and all
-sections**, the app's two- or three-motor screen. Reconfigure asks the same
+box** or **P3 control box** and **2 motors: back and feet** or **3 motors: back, feet and bed
+height**, the app's two-motor or Hi-Lo screen. Reconfigure asks the same
 questions. These are independent choices, kept per side when combining two
 physical beds.
 An unknown route or layout has no offline controls. The names `okin*` and
@@ -6076,9 +6088,8 @@ P1/P2 use separate write and notification services; P3 uses Nordic UART. HA
 validates their live properties and prefers write-with-response when supported.
 No explicit Android write mode is known.
 
-Only back and feet are known separate axes. The two-motor HF controls and
-three-motor ALL controls use distinct words; the latter does not mean a
-separately controllable third axis. Two-address native pairing is supported.
+The two-motor layout can raise or lower the back and feet together.
+The Hi-Lo layout uses its last pair of arrows to raise or lower the whole bed. Two-address native pairing is supported.
 There is no one-address side selector, concurrent motor mask or speed
 setting.
 
@@ -6095,8 +6106,8 @@ setting.
 | feet down | `E5 FE 16 00 00 00 08 FE` | `E6 FE 16 08 00 00 00 00 FD` | `05 02 00 00 00 08 00` |
 | 2-motor back and feet up | `E5 FE 16 00 00 00 05 01` | `E6 FE 16 05 00 00 00 00 00` | `05 02 00 00 00 05 00` |
 | 2-motor back and feet down | `E5 FE 16 00 00 00 0A FC` | `E6 FE 16 0A 00 00 00 00 FB` | `05 02 00 00 00 0A 00` |
-| 3-motor all sections up | `E5 FE 16 00 00 00 10 F6` | `E6 FE 16 10 00 00 00 00 F5` | `05 02 00 00 00 10 00` |
-| 3-motor all sections down | `E5 FE 16 00 00 00 20 E6` | `E6 FE 16 20 00 00 00 00 E5` | `05 02 00 00 00 20 00` |
+| 3-motor bed height up | `E5 FE 16 00 00 00 10 F6` | `E6 FE 16 10 00 00 00 00 F5` | `05 02 00 00 00 10 00` |
+| 3-motor bed height down | `E5 FE 16 00 00 00 20 E6` | `E6 FE 16 20 00 00 00 00 E5` | `05 02 00 00 00 20 00` |
 | STOP | `E5 FE 16 00 00 00 00 06` | `E6 FE 16 00 00 00 00 00 05` | `05 02 00 00 00 00 00` |
 
 | Preset | P1 | P2 | P3 |
@@ -6150,7 +6161,7 @@ setting.
 | Operation | Schedule |
 |---|---|
 | 2 motors: back and feet | refresh every 100 ms |
-| 3 motors: back, feet and all sections | refresh every 200 ms |
+| 3 motors: back, feet and bed height | refresh every 200 ms |
 | Movement cleanup | 2 zero words, 100 ms apart |
 | Recall | one key, owned zero release after 100 ms |
 | Program P1 | 6000 ms, every 5000 ms |
@@ -6198,6 +6209,7 @@ numbers, and the massage page's **Massage timer** button. Like the app's timer
 button, it sends timer input -1 on its first press after Home Assistant starts,
 then 0, 1 and 2; the press after input 2 stops massage instead, writing foot,
 head and wave level 0 twice each, 100 ms apart, and the cycle restarts at 0.
+The **Stop massage** button sends the same three zones' off frames.
 P2/P3 expose named step/toggle actions
 and head/foot intensity state. Both services accept native child
 device targets and optional `side`, reject conflicts and validate every target
@@ -6736,11 +6748,9 @@ controls on one receiver.
 ### Capabilities
 
 A/C expose head and feet. B additionally exposes the app's lumbar/tilt control.
-D/E expose **Lift 1**, **Lift 2** and **Lift 3** (motors `axis_1`–`axis_3` in
-`timed_move`, and `axis_1_up`/`axis_1_down` and so on in `hold_control`). These are neutral app control identities: physical
-anatomy and side still need testing. Both first rockers use head artwork; the third
-uses separate leg-arrow artwork. Neither the product name nor a Java field name
-assigns an axis to a side or body part.
+D/E expose **Side A back**, **Side B back** and shared **Legs**, matching the
+split-head remote artwork. The motors keep the keys `axis_1`–`axis_3` in
+`timed_move` and corresponding up and down controls in `hold_control`.
 
 Native covers, bounded moves and renewable held controls use only the selected
 product's axes. Preset and memory buttons are single writes; memory programming
@@ -8495,9 +8505,10 @@ level/timer setter, brightness or color control.
 
 #### Timing
 
-All motion, presets, light and massage controls are held keys, using the refresh
-and release offsets above. HA taps use a finite press, while card holds refresh
-until released. STOP/release uses a fresh cancellation event. Cleanup finishes
+All motion, presets, light and massage controls use the app's held keys. A Home
+Assistant tap on light or massage sends the key once, then the two release
+frames. Motion and preset taps use the configured finite press, and held
+controls refresh until released. STOP/release uses a fresh cancellation event. Cleanup finishes
 on the captured link before the next operation takes the wire; disconnect or
 controller replacement invalidates it. HA never redirects delayed STOPs to a
 newly selected receiver. No hardware idle-stop behavior is assumed.
@@ -10411,21 +10422,22 @@ and how the bed returns after 40 minutes is unverified.
 | Timing | Value |
 |---|---|
 | Home Assistant movement start deadline | 100 ms |
+| Home Assistant maximum hold | 10000 ms |
 <!-- /generated -->
 
 #### Timing
 
-Home Assistant admits one movement start during the press, with a 100 ms
-deadline from the start of the controller operation. Ending the press cancels
-its own operation. If a write was submitted, it settles under the write timeout
+A movement sends one start at the beginning of the press and one release at
+the end. Home Assistant gives the start 100 ms to reach the write lane.
+The card renews the press while held, up to 10 seconds. If a write was
+submitted, it settles under the write timeout
 before Home Assistant attempts release on the original connection. Settlement
 and release can extend beyond the deadline. Actual travel time remains
 unverified.
 
-Releasing an already completed press ends the card gesture. A separately
-requested STOP uses the current connection. For 45 seconds after a recall,
-Stop sends Back up once, holds it for 200 ms, and sends the ordinary zero
-release. Starting a manual movement clears the recall window. Recalls and
+A separately requested STOP uses the current connection. For 45 seconds after a
+recall, Stop sends Back up once, holds it for 200 ms, and sends the ordinary
+zero release. Starting a manual movement clears the recall window. Recalls and
 saves each send one frame.
 
 #### Notifications

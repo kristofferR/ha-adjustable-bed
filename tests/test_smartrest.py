@@ -348,7 +348,7 @@ async def test_exact_frames_including_combined_motion_and_confirmed_saves(runtim
     assert await coordinator.async_connect()
     controller = coordinator.controller
     assert isinstance(controller, SmartrestController)
-    assert controller.execution.hold is None
+    assert controller.execution.hold == "latched"
     assert controller.memory_slot_count == 2
     assert not controller.supports_clock_sync
     assert controller.alarm_capability is None
@@ -446,7 +446,7 @@ async def test_explicit_stop_releases_after_preempting_unsubmitted_hold(runtime)
 
 
 @pytest.mark.skipif(shutil.which("bun") is None, reason="Cross-runtime card test requires Bun")
-@pytest.mark.parametrize("phase", ["before-admission", "active", "completed-pending", "completed-known"])
+@pytest.mark.parametrize("phase", ["before-admission", "active", "completed-known"])
 async def test_card_press_reaches_registered_services_and_releases_only_its_generation(
     hass, enable_custom_integrations, runtime, phase,
 ):
@@ -465,6 +465,7 @@ async def test_card_press_reaches_registered_services_and_releases_only_its_gene
     stop = next(row for row in entities if row.domain == "button" and row.translation_key == "stop")
     state = hass.states.get(cover.entity_id)
     assert state is not None and state.attributes["hold_scoped_release"] is True
+    assert state.attributes["hold_lease_mode"] == "latched"
     driver = (
         Path(__file__).parents[1]
         / "custom_components/adjustable_bed/frontend/src/fixtures/smartrest-press-driver.ts"
@@ -480,10 +481,7 @@ async def test_card_press_reaches_registered_services_and_releases_only_its_gene
          cover.device_id, stop.entity_id],
         check=True, capture_output=True, text=True,
     )).stdout)
-    assert [call["service"] for call in calls] == (
-        ["hold_control", "press"] if phase == "completed-known" else
-        ["hold_control", "stop_all", "press"]
-    )
+    assert [call["service"] for call in calls] == ["hold_control", "stop_all", "press"]
 
     async def call(data):
         await hass.services.async_call(
@@ -513,27 +511,24 @@ async def test_card_press_reaches_registered_services_and_releases_only_its_gene
             await call({**calls[1], "data": {
                 **release_payload, "hold_generation": release_payload["hold_generation"] - 1,
             }})
-            owner = release_payload["hold_owner"]
-            press = coordinator.hold_windows.get(const.SIDE_BOTH, owner)
-            assert press is not None and not press.lapsed
+            assert not start.done()
             # An early release for the next press must retain the active press's identity.
             await call({**calls[1], "data": {
                 **release_payload, "hold_generation": release_payload["hold_generation"] + 1,
             }})
-            assert not press.lapsed
-            await call(calls[1])
-            assert press.lapsed
+            settle.set()
+            await asyncio.sleep(0.15)
+            assert not start.done()
             assert written(client) == [MOVES["back_up"]]
             now = clock.time()
-            settle.set()
+            await call(calls[1])
             await start
             assert clock.time() - now < 0.08
         assert written(client) == [MOVES["back_up"], RELEASE]
     else:
         with virtual_clock():
             await call(calls[0])
-        if phase == "completed-pending":
-            await call(calls[1])
+        await call(calls[1])
         assert written(client) == [MOVES["back_up"], RELEASE]
 
     previous = written(client)
@@ -623,3 +618,20 @@ async def test_smart_sleep_schedules_the_return_then_recalls_zero_gravity(runtim
     assert written(client) == [
         bytes.fromhex("EAFE1638220C0E0D000000027E"), bytes.fromhex("E5FE1621000001E4"),
     ]
+
+
+@pytest.mark.parametrize("duration_ms,expected_s", [(750, 0.75), (30_000, 10)])
+async def test_held_arrow_sends_one_start_and_releases_at_the_deadline(
+    runtime, duration_ms, expected_s,
+):
+    coordinator, client = runtime
+    _configure_client(client)
+    assert await coordinator.async_connect()
+
+    with virtual_clock() as clock:
+        start = clock.time()
+        await coordinator.async_execute_controller_command(
+            lambda ctrl: ctrl.hold_control("back_up", duration_ms),
+        )
+        assert clock.time() - start == pytest.approx(expected_s)
+    assert written(client) == [MOVES["back_up"], RELEASE]

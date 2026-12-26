@@ -15,8 +15,8 @@ def render_betterliving2() -> str:
         {
             "2-motor back and feet up": 5,
             "2-motor back and feet down": 10,
-            "3-motor all sections up": 16,
-            "3-motor all sections down": 32,
+            "3-motor bed height up": 16,
+            "3-motor bed height down": 32,
             "STOP": 0,
         }
     )

@@ -1009,6 +1009,27 @@ async def test_failed_stop_is_retried_and_then_ends_the_link(bed, failures):
     assert bed.sent() == [b"MCC1CB0PC0PB0", stop, stop]
 
 
+@pytest.mark.parametrize("bed", ["ativita"], indirect=True)
+@pytest.mark.parametrize("bank", ["M", "ME"])
+async def test_stop_retries_for_motion_reported_by_the_bed(bed, bank):
+    bed.receive(f"{bank}CC1CB0PC0PB0")
+    stop = f"{bank}CC0CB0PC0PB0".encode()
+    attempts = 0
+
+    def write(_endpoint, frame, **_kwargs):
+        nonlocal attempts
+        if frame == stop:
+            attempts += 1
+            if attempts == 1:
+                raise TimeoutError
+
+    bed.client.write_gatt_char.side_effect = write
+    await bed.ctrl.stop_all()
+
+    assert attempts == 2
+    assert not bed.ctrl.owes_stop
+
+
 @pytest.mark.parametrize("live", [*SETTLED_APPS, "ativita_lite"], indirect=True)
 async def test_next_link_sends_the_stop_a_lost_link_could_not(live, monkeypatch):
     monkeypatch.setattr(coordinator_connection, "_AUTO_RECONNECT_DELAY_SECONDS", 0)

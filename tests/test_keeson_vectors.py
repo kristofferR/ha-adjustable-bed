@@ -74,6 +74,8 @@ APP_REPORTED = frozenset(
         *E6_CONTROLLERS,
         "adjustable_lite",
         "adjustable_lite_ksbt03c",
+        "ergomotion_sync_mancini",
+        "ergomotion_sync_rio_6",
         "mmkdt",
         "restonic_a",
         "restonic_b",
@@ -167,6 +169,8 @@ def _keeson_census(profile: KeesonProfile, *, exposed: bool) -> set[bytes]:
         words |= {S.MASSAGE_HEAD_WAVE_BASE + pattern for pattern in range(1, 11)}
     elif profile.massage == "zone_keys" and exposed:
         words |= {K.MASSAGE_STEP, K.MASSAGE_HEAD_UP, K.MASSAGE_FOOT_UP, K.MASSAGE_TIMER_STEP}
+    elif profile.massage == "zone_keys_only" and exposed:
+        words |= {K.MASSAGE_HEAD_UP, K.MASSAGE_FOOT_UP, K.MASSAGE_TIMER_STEP}
     elif profile.massage == "zone_steps" or not exposed or profile.massage == "step":
         words |= {*_STEP_MASSAGE, K.MASSAGE_TIMER_STEP}
         if profile.massage != "zone_steps" or not exposed:

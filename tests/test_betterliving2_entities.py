@@ -133,6 +133,27 @@ async def test_real_p1_intensity_number_can_send_its_zero_minimum(hass, zone):
         await child.async_shutdown()
 
 
+async def test_p1_stop_massage_clears_feet_head_and_wave(hass):
+    child, controller, client, _ = await bed(hass)
+    spec = next(
+        spec for spec in controller.controller_button_specs
+        if spec.key == "betterliving2_massage_off"
+    )
+    button = ControllerActionButton(child, spec)
+    button.hass = hass
+    try:
+        with ready(child), virtual_clock():
+            await startup(controller)
+            client.write_gatt_char.reset_mock()
+            await button.async_press()
+        assert writes(client) == [
+            wire.command("P1", wire.P1_MASSAGE_BASES[zone])
+            for zone in ("feet", "feet", "head", "head", "wave", "wave")
+        ]
+    finally:
+        await child.async_shutdown()
+
+
 async def test_real_p1_massage_timer_cycles_as_the_app_page_does(hass):
     child, controller, client, _ = await bed(hass)
     spec = next(
@@ -186,7 +207,9 @@ async def test_native_names_types_exposure_and_retained_ids(hass, protocol, layo
             assert entity.unique_id == view.entity_unique_id(spec.key)
             entities.append(("cover", entity))
             if spec.key == "both":
-                assert entity.translation_key == "betterliving2_all_sections"
+                assert entity.translation_key == (
+                    "bed_height" if layout == "3" else "betterliving2_all_sections"
+                )
         for spec in controller.controller_button_specs:
             entity = ControllerActionButton(view, spec)
             assert entity.unique_id == view.entity_unique_id(spec.key)
@@ -212,7 +235,8 @@ async def test_native_names_types_exposure_and_retained_ids(hass, protocol, layo
             for domain, entity in entities
         ]
         assert len(names) == len(set(names))
-        assert "All sections" in names and "Save zero gravity" in names
+        assert ("Bed height" if layout == "3" else "All sections") in names
+        assert "Save zero gravity" in names
         assert not {(domain, entity.translation_key) for domain, entity in entities} & set(REMOVED)
         if protocol == "p1":
             assert "Cycle massage timer" not in names

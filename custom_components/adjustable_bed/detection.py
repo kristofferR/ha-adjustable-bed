@@ -407,6 +407,7 @@ from .const import (
     DORSAL_ROOMI_S655_PLUS,
     DORSAL_ROUTES,
     ERGOMOTION_NAME_PATTERNS,
+    ERGOMOTION_SYNC_CHOICES,
     ESHINE_OKIN_PROFILES,
     GLAMOUR_BED_TYPES,
     GLIDEAWAY_MOTION_MODELS,
@@ -1408,6 +1409,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
+    **{(BED_TYPE_KEESON, key): label for key, label in ERGOMOTION_SYNC_CHOICES.items()},
     **{(BED_TYPE_SMARTLIFE, key): name for key, name in SMARTLIFE_APPS.items()},
     **{
         (BED_TYPE_BTVIBRO, key): f"{item.label} app (massage {'bed' if item.movement else 'mattress'})"

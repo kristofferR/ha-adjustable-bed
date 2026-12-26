@@ -23,7 +23,19 @@ import json as _json
 from pathlib import Path
 from pathlib import Path as _Path
 
+# Ergomotion Sync 1.0.5, command matrix for remotes A (Mancini) and C (Rio 6.0).
+_SYNC_MANCINI = frozenset({
+    "00b0",
+    "040200000001", "040200000002", "040200000004", "040200000008",
+    "040200000010", "040200000020", "040200000040", "040200000080",
+    "040200000200", "040200000400", "040200000800", "040200001000",
+    "040200002000", "040200004000", "040200010000", "040200020000",
+    "040208000000",
+})
+
 FROZEN_FRAMES: dict[str, frozenset[str]] = {
+    "ergomotion_sync_mancini": _SYNC_MANCINI,
+    "ergomotion_sync_rio_6": _SYNC_MANCINI | {"040200008000"},
     # 芝华仕 1.0 (1), com.ore.jalon.cheersandroid. Its 32 live orders, V01 to V32.
     "cheers_remote": frozenset({
         "e5fe160000000006", "e5fe160000000105", "e5fe160000000204",

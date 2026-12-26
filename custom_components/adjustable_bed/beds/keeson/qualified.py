@@ -22,7 +22,6 @@ from ...const import (
     KEESON_BASE_WRITE_CHAR_UUID,
 )
 from ...errors import BedNotConnectedError
-from ...execution import HOLD_CEILING_MS
 from ...profiles import keeson_qualified as qualified
 from ...profiles.keeson import PRESET_NAMES
 from ...profiles.keeson_qualified import Receiver, Roles
@@ -313,11 +312,17 @@ class QualifiedKeesonController(BedController):
         link = self._connection()
         data = self._control_frame(word)
         loop = asyncio.get_running_loop()
-        streaming = self.execution.hold == "stream"
-        duration_ms = min(duration_ms, HOLD_CEILING_MS if streaming else qualified.TAP_MS)
+        execution = self.execution
+        streaming = execution.hold == "stream"
+        duration_ms = min(duration_ms, execution.hold_ceiling_ms or qualified.TAP_MS)
         interval = qualified.REFRESH_MS / 1000
         started = loop.time()
         deadline = started + duration_ms / 1000
+        # Long latched presses still have a short window for admitting the start.
+        write_deadline = (
+            min(deadline, started + qualified.TAP_MS / 1000)
+            if execution.hold == "latched" else deadline
+        )
         next_tick = started
         possibly_delivered = False
 
@@ -340,7 +345,7 @@ class QualifiedKeesonController(BedController):
                 earlier_delivery_possible = possibly_delivered
                 try:
                     await self._write(
-                        link, data, cancel, deadline=deadline, on_submit=mark_submitted,
+                        link, data, cancel, deadline=write_deadline, on_submit=mark_submitted,
                         skip_bluez_busy=self._skip_busy_refreshes,
                     )
                 except _RefreshRejected:
