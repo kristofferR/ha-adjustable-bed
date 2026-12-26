@@ -157,21 +157,16 @@ def positions(report: tuple[int, ...], lift: Lift, *, plain: bool) -> dict[str, 
 
     The encrypted report repeats the command's order (head, foot, head, foot) on a
     split bed. On a whole bed the app reads the head from the second value all the
-    same, which in that order is the foot. When the two readings disagree the head
-    is unknown, so a foot command can never move the head to the foot's position.
+    same, which in that order is the foot. The foot is the last value on every page,
+    so in a report that repeats its first half the other value is the head.
     """
     order = (PLAIN_REPORT if plain else ENCRYPTED_REPORT)[lift]
+    if not plain and lift is Lift.WHOLE and report[:2] == report[2:]:
+        order = {**order, "back": 0}
     found: dict[str, int | None] = {
         axis: value * LIFT_STEP if (value := report[index]) <= 20 else None
         for axis, index in order.items()
     }
-    if not plain and lift is Lift.WHOLE and report[:2] == report[2:] and report[0] != report[1]:
-        found["back"] = None
     return found
-
-
-def command_order(report: tuple[int, ...]) -> tuple[int, int]:
-    """Head and foot in the command's order, to recognise our own target."""
-    return report[0] * LIFT_STEP, report[1] * LIFT_STEP
 
 

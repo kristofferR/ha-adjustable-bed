@@ -16256,8 +16256,8 @@ on every second press.
 | MMRM | Bed position 2 | none | `34` / `6E` | none | none |
 | MMRM | Bed position 3 | none | `32` / `6E` | none | none |
 | MMRM, R2RM | Memory A | none | `42` / `6E` | none | none |
-| MMRM, R2RM | Recall memory B | none | `45` / `6E` | none | none |
-| MMRM, R2RM | Recall memory A | none | `43` / `6E` | none | none |
+| MMRM, R2RM | Save memory B | none | `45` / `6E` | none | none |
+| MMRM, R2RM | Save memory A | none | `43` / `6E` | none | none |
 | MMRM | Timer / all off | none | `49` / `6E` | none | none |
 | MMRM, R2RM | Memory B | none | `44` / `6E` | none | none |
 | MRRM | Bed position 1 | none | `45` / `45` / `45` / `6E` | `66` / `66` / `66` / `6E` | none |

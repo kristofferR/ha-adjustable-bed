@@ -11465,9 +11465,9 @@
           "memory_2": "Memory 2",
           "sleep": "Sleep",
           "leisure": "Leisure",
-          "get_up": "Get-up assist",
+          "get_up": "Assisted stand",
           "gaming": "Gaming",
-          "sleep_aid": "Sleep aid",
+          "sleep_aid": "Sleep assist",
           "yoga": "Yoga"
         }
       },

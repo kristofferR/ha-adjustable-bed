@@ -206,7 +206,8 @@ def _roles(client: BleakClient) -> tuple[BleakGATTCharacteristic, BleakGATTChara
         or not _NOTIFY_PROPERTIES.intersection(notifier.properties)
     ):
         raise BedNotConnectedError("suta_intretech_gatt")
-    # Android BluetoothGatt uses WRITE_TYPE_DEFAULT whenever PROPERTY_WRITE is present.
+    # The app sets no write type, so Android writes without a response where it can. Asking
+    # for the response tells us when a key did not arrive.
     return writer, notifier, "write" in writer.properties
 
 
