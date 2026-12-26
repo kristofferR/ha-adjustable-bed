@@ -950,7 +950,8 @@ framing rather than the JSON/A00A path.
 
 Both Ergomotion Sync choices provide Back, Legs, Head tilt and Lumbar controls.
 
-Read, TV and M are memory slots 1-3 (KSBT03CR: slots 1-2). **Ergomotion Sync
+Read, TV and M are memory slots 1-3 (KSBT03CR: slots 1-2). On the two Ergomotion
+Sync choices, slots 1-3 are M, Read and TV, which the app draws as 1, 2 and 3. **Ergomotion Sync
 remotes (from `cn.com.mancini` APK):** the app has three remote layouts: A and C
 target `KSBT04C` devices, B targets `KSBT03C` (e.g. Rio 5.0). All three share
 Read, TV, M, Zero-G, Flat and a light toggle. The Mancini and Rio 6.0 remotes
