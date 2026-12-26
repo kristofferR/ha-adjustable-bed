@@ -6734,11 +6734,9 @@ controls on one receiver.
 ### Capabilities
 
 A/C expose head and feet. B additionally exposes the app's lumbar/tilt control.
-D/E expose **Lift 1**, **Lift 2** and **Lift 3** (motors `axis_1`–`axis_3` in
-`timed_move`, and `axis_1_up`/`axis_1_down` and so on in `hold_control`). These are neutral app control identities: physical
-anatomy and side still need testing. Both first rockers use head artwork; the third
-uses separate leg-arrow artwork. Neither the product name nor a Java field name
-assigns an axis to a side or body part.
+D/E expose **Side A back**, **Side B back** and shared **Legs**, matching the
+split-head remote artwork. The motors keep the keys `axis_1`–`axis_3` in
+`timed_move` and corresponding up and down controls in `hold_control`.
 
 Native covers, bounded moves and renewable held controls use only the selected
 product's axes. Preset and memory buttons are single writes; memory programming

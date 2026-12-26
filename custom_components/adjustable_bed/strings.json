@@ -5911,22 +5911,22 @@
         "name": "Lumbar / tilt down"
       },
       "somos_axis_1_up": {
-        "name": "Lift 1 up"
+        "name": "Side A back up"
       },
       "somos_axis_1_down": {
-        "name": "Lift 1 down"
+        "name": "Side A back down"
       },
       "somos_axis_2_up": {
-        "name": "Lift 2 up"
+        "name": "Side B back up"
       },
       "somos_axis_2_down": {
-        "name": "Lift 2 down"
+        "name": "Side B back down"
       },
       "somos_axis_3_up": {
-        "name": "Lift 3 up"
+        "name": "Legs up"
       },
       "somos_axis_3_down": {
-        "name": "Lift 3 down"
+        "name": "Legs down"
       },
       "nerum_light": {
         "name": "Toggle light"
@@ -7524,13 +7524,13 @@
         "name": "Lumbar / tilt"
       },
       "somos_axis_1": {
-        "name": "Lift 1"
+        "name": "Side A back"
       },
       "somos_axis_2": {
-        "name": "Lift 2"
+        "name": "Side B back"
       },
       "somos_axis_3": {
-        "name": "Lift 3"
+        "name": "Legs"
       },
       "ormatek_both": {
         "name": "Head + feet"
