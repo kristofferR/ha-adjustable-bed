@@ -37,6 +37,7 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from ..lifecycle import ControllerSession
+from ..running_position import RunningPosition
 from . import state
 
 if TYPE_CHECKING:
@@ -55,7 +56,7 @@ class Link:
 ALARM_REPLY_TIMEOUT_S: Final = 3.0
 
 
-class NerumController(ProfileExecution[app.NerumProfile], BedController):
+class NerumController(ProfileExecution[app.NerumProfile], RunningPosition):
     def __init__(
         self, coordinator: AdjustableBedCoordinator, protocol: app.Protocol = "p2"
     ) -> None:
@@ -64,6 +65,13 @@ class NerumController(ProfileExecution[app.NerumProfile], BedController):
         self.layout = str(coordinator.entry.data.get(CONF_PRODUCT_TYPE, "nerum"))
         if self.layout not in app.LAYOUTS:
             raise ValueError("Choose a Nerum motor layout")
+        controls = self._held()
+        self.position_frames = frozenset(
+            app.build(protocol, *control) for name, control in controls.items() if name in app.PRESETS
+        )
+        self.motor_frames = frozenset(
+            app.build(protocol, *control) for control in controls.values() if control[1] in (1, 2)
+        )
         self._link: Link | None = None
         self._notifying = False
         self._replies = state.Replies()
@@ -139,11 +147,13 @@ class NerumController(ProfileExecution[app.NerumProfile], BedController):
             self._record_command_trace(
                 link.write.uuid, command, response=link.response, characteristic=link.write
             )
-            await settled(
-                link.client.write_gatt_char(link.write, command, response=link.response),
-                eager_start=True,
-            )
-            note_frame_written(cancel)
+            async def deliver() -> None:
+                self._frame_submitted(command)
+                await link.client.write_gatt_char(link.write, command, response=link.response)
+                self._frame_written(command)
+                note_frame_written(cancel)
+
+            await settled(deliver(), eager_start=True)
             self._live(link)
 
     async def write_command(
@@ -228,7 +238,8 @@ class NerumController(ProfileExecution[app.NerumProfile], BedController):
         command = app.build(self.profile.key, *self._held()[control])
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + self.leased_hold_ms(duration_ms) / 1000
+        duration_ms = self.leased_hold_ms(duration_ms)
+        deadline = loop.time() + duration_ms / 1000
         try:
             while not cancel.is_set() and loop.time() < deadline - 1e-9:
                 started = loop.time()
@@ -239,6 +250,8 @@ class NerumController(ProfileExecution[app.NerumProfile], BedController):
                     min(next_tick, deadline) - loop.time(), cancel
                 ):
                     break
+            if control in ("memory_1", "memory_2") and duration_ms >= app.MEMORY_SAVE_MS:
+                self._position_saved(cancel)
         finally:
             await self._release(link, motor=self._held()[control][0] <= 5)
 
@@ -277,6 +290,15 @@ class NerumController(ProfileExecution[app.NerumProfile], BedController):
         await self._press("lumbar_down")
 
     async def stop_all(self) -> None:
+        if self._position_may_run:
+            link = self._live()
+            tap = app.build(self.profile.key, app.AXES["back"], 1)
+            await self._press_then_stop(
+                lambda: self._write(link, tap, asyncio.Event()),
+                lambda: self._release(self._live(), motor=True),
+                repeat=True, interval_s=self.profile.refresh_ms / 1000,
+            )
+            return
         context = current_command_context()
         if context is not None:
             if context.cleanup_stop_sent:

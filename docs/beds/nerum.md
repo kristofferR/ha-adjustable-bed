@@ -229,8 +229,10 @@ Held controls repeat every 300 ms. A timed hold stops at its time limit, and
 writes already sent finish first. Release sends STOP 300 and 600 ms later, even
 if the command was cancelled. The initial Nerum page sends
 one per offset; explicit motor pages send duplicate STOPs per offset for motor controls. Presets,
-light and a separate STOP send one per offset. Cleanup always uses the
-connection the command started on.
+light and a separate STOP send one per offset. Within 45 seconds of a recall,
+a pressed Stop sends two Head up keys 300 ms apart and the page's ordinary
+motor release. A memory hold that reaches the app's 5.2-second save threshold
+clears the recall marker. Gesture cleanup uses the original connection.
 
 ## Notes
 
