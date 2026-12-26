@@ -10382,20 +10382,21 @@ and how the bed returns after 40 minutes is unverified.
 | Timing | Value |
 |---|---|
 | Home Assistant movement start deadline | 100 ms |
+| Home Assistant maximum hold | 10000 ms |
 <!-- /generated -->
 
 #### Timing
 
-Home Assistant admits one movement start during the press, with a 100 ms
-deadline from the start of the controller operation. Ending the press cancels
-its own operation. If a write was submitted, it settles under the write timeout
+A movement sends one start at the beginning of the press and one release at
+the end. Home Assistant gives the start 100 ms to reach the write lane.
+The card renews the press while held, up to 10 seconds. If a write was
+submitted, it settles under the write timeout
 before Home Assistant attempts release on the original connection. Settlement
 and release can extend beyond the deadline. Actual travel time remains
 unverified.
 
-Releasing an already completed press ends the card gesture. A separately
-requested STOP uses the current connection. Recalls and saves each send one
-frame.
+A separately requested STOP uses the current connection. Recalls and saves
+each send one frame.
 
 #### Notifications
 

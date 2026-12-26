@@ -426,8 +426,7 @@ def build(route: Route) -> Recipe | None:
         else:
             finite = FiniteProbe(method("preset_flat"), 5, 2, cancel_only=True)
     elif kind == "smartrest":
-        # This route clamps named movement to the same finite tap.
-        finite = FiniteProbe(cover("back", "open"), 90, 40)
+        control = "back_up"
     elif kind == "keeson" and bed.kind in {
         "json",
         "base",

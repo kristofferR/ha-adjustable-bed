@@ -1605,13 +1605,16 @@ test("combined ELEVATE without common hold metadata uses the finite parent butto
   ]]);
 });
 
-test("Smartrest releases only the pending press and keeps explicit STOP separate", async () => {
+test("Smartrest renews and releases only its press and keeps explicit STOP separate", async () => {
   const attributes = {
     card_section: "motors", card_motor: "back", held_control_up: "back_up",
     held_control_down: "back_down", hold_start_delay_ms: 0, hold_release_delay_ms: 0,
     held_stop_scope: "side", timed_move: false, hold_scoped_release: true,
+    hold_lease_mode: "latched",
   };
-  const [start, release, explicitStop] = await smartrestPressTrace(attributes, false);
+  const [start, renewal, release, explicitStop] = await smartrestPressTrace(
+    attributes, false, undefined, undefined, true,
+  );
   expect(start).toEqual({
     domain: "adjustable_bed", service: "hold_control",
     data: {
@@ -1619,6 +1622,7 @@ test("Smartrest releases only the pending press and keeps explicit STOP separate
       hold_owner: expect.any(String), hold_generation: expect.any(Number),
     },
   });
+  expect(renewal).toEqual(start);
   expect(release).toEqual({
     domain: "adjustable_bed", service: "stop_all",
     data: {
@@ -1630,7 +1634,7 @@ test("Smartrest releases only the pending press and keeps explicit STOP separate
     domain: "button", service: "press", data: { entity_id: "button.smartrest_stop" },
   });
   const settled = await smartrestPressTrace(attributes, true);
-  expect(settled.map(({ service }) => service)).toEqual(["hold_control", "press"]);
+  expect(settled.map(({ service }) => service)).toEqual(["hold_control", "stop_all", "press"]);
 });
 
 test("M1X12 cover hold starts one bounded shared service window", async () => {
