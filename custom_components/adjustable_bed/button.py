@@ -152,8 +152,8 @@ def _shown_spec(buttons: Iterable[tuple[ControllerButtonSpec, KeyNames | None]])
 def _enabled_as_offered(
     description: AdjustableBedButtonEntityDescription, runtimes: Iterable[EntityRuntime]
 ) -> AdjustableBedButtonEntityDescription:
-    """The same button, disabled for new owners where a bed has nothing for it to do."""
-    if any(
+    """The same button, disabled for new owners where no bed here has anything for it to do."""
+    if all(
         controller is not None and description.key in controller.buttons_off_by_default
         for controller in (runtime.capability_controller for runtime in runtimes)
     ):

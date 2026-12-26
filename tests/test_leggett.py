@@ -23,6 +23,7 @@ from custom_components.adjustable_bed.button import (
     BUTTON_DESCRIPTIONS,
     AdjustableBedButton,
     _button_entities_for,
+    _enabled_as_offered,
     _should_add_button,
 )
 from custom_components.adjustable_bed.codec.okin_nframe import (
@@ -911,6 +912,15 @@ class TestLeggettGen2Capabilities:
         assert steps.keys() == {
             f"massage_{zone}_{step}" for zone in ("head", "foot") for step in ("up", "down")
         }
+        # A pair's button for both sides stays on while one of them has that end.
+        both = SimpleNamespace(
+            capability_controller=self._controller(hass, mock_leggett_gen2_config_entry, 5)
+        )
+        for description in BUTTON_DESCRIPTIONS:
+            if description.key in off:
+                assert _enabled_as_offered(
+                    description, (coordinator, both)
+                ).entity_registry_enabled_default
 
     async def test_manual_disconnect_strands_connection(
         self, hass: HomeAssistant, mock_leggett_gen2_config_entry
