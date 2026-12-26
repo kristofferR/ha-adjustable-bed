@@ -37,7 +37,8 @@ def _command(key: str) -> str:
         return key.replace("foot_", "legs_")
     if key.endswith("_minute_timer"):
         return "massage_timer_" + key.split("_")[0]
-    return "button:gmcontrol_" + key
+    # MMRM and R2RM: the vectors' recall keys C and E are the ones that save.
+    return "button:gmcontrol_" + key.replace("recall_memory", "save_memory")
 
 
 @pytest.mark.parametrize("code", SCREENS)
