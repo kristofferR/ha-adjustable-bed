@@ -206,7 +206,7 @@ async def test_floor_failure_rolls_back_current_and_remembered_intent(remote):
     c.client.write_gatt_char.side_effect = OSError("failed")
     with pytest.raises(OSError):
         await c.lights_off()
-    assert c._floor_level == 3 and c._floor_default == 8
+    assert c._floor_level == 3 and c._floor_default == 6
     c._coordinator.remember_vibradorm_app_floor_default.assert_not_called()
 
 

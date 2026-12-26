@@ -20,11 +20,31 @@ from custom_components.adjustable_bed.bond_verification import (
     BondVerificationStatus,
 )
 from custom_components.adjustable_bed.config_flow import _vibradorm_app_data
+from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.profiles.vibradorm import VMAT_QUERY_STAGES as QUERY_STAGES
 from tests.test_vibradorm_vmat import frames, make_vmat
 
 pytestmark = pytest.mark.usefixtures("instant_vmat_settle")
+
+
+@pytest.mark.parametrize(("app", "remote"), [("vmat", "01"), ("vmat", "07"), ("froli", "01")])
+async def test_first_light_level_is_six_also_without_a_stored_one(hass, app, remote):
+    """Both apps' onboarding stores 6, so their code's fallback of 8 never applies."""
+    data = _vibradorm_app_data({
+        CONF_ADDRESS: "11:22:33:44:55:66",
+        const.CONF_BED_TYPE: const.BED_TYPE_VIBRADORM_APP,
+        const.CONF_VIBRADORM_APP_PROFILE: app,
+    }, {const.CONF_VIBRADORM_VMAT_REMOTE: remote})
+    assert data.pop(const.CONF_VIBRADORM_FLOOR_DEFAULT) == 6
+    assert not data[const.CONF_VIBRADORM_LIGHT_EXTENSION]
+    entry = MockConfigEntry(domain=const.DOMAIN, data=data)
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    controller = await create_controller(coordinator, const.BED_TYPE_VIBRADORM_APP, None, None)
+    assert controller._floor_default == 6
+    assert coordinator.vibradorm_app_session_intent.floor.default_level == 6
+    assert controller._floor_default == 6
 
 
 @pytest.mark.asyncio
