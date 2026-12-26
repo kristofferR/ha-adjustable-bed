@@ -1067,8 +1067,21 @@ class TestLeggettGen2Capabilities:
             await pressed
         assert mock_bleak_client.write_gatt_char.call_args[0][1] == expected
 
+    @pytest.mark.parametrize(
+        ("write_s", "expected"),
+        [
+            (0.04, [
+                (0, b"MVI 0:0"), (190, b"MVI 1:0"),
+                (230, b"MVI 2:0"), (270, b"MVI 3:0"), (310, b"MMODE 0:2"), (350, b"STOP"),
+            ]),
+            # On a link this slow, Stop waits no longer than a second.
+            (0.7, [(0, b"MVI 0:0"), (700, b"MVI 1:0"), (1200, b"STOP")]),
+        ],
+    )
     async def test_a_stop_during_massage_off_still_turns_every_channel_off(
         self,
+        write_s,
+        expected,
         hass: HomeAssistant,
         mock_leggett_gen2_config_entry,
         mock_coordinator_connected,
@@ -1080,6 +1093,7 @@ class TestLeggettGen2Capabilities:
 
         async def write(_uuid, data, **_kwargs):
             sent.append((round(clock.elapsed * 1000), bytes(data)))
+            await asyncio.sleep(write_s)
 
         mock_bleak_client.write_gatt_char.side_effect = write
         with virtual_clock() as clock:
@@ -1089,10 +1103,7 @@ class TestLeggettGen2Capabilities:
             await asyncio.sleep(0.2)
             await coordinator.async_stop_command()
             await off
-        assert sent[:6] == [
-            (0, b"MVI 0:0"), (150, b"MVI 1:0"),
-            (200, b"MVI 2:0"), (200, b"MVI 3:0"), (200, b"MMODE 0:2"), (200, b"STOP"),
-        ]
+        assert sent[: len(expected)] == expected
 
     async def test_a_mode_starts_a_still_bed_and_off_resets_the_mode(
         self,

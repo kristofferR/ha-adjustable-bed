@@ -70,7 +70,7 @@ from ...state_keys import (
 )
 from ..base import BedController, require_controller
 from ..builder import BuildContext
-from ..cancellation import cancellable
+from ..cancellation import cancellable, settled_within
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, ControllerSelectSpec
 from .gen2_profiles import (
@@ -103,6 +103,8 @@ _LP_SENSE_REPORTED: Final = {
 # The app spaces the four channels' levels, and sends the mode after them.
 _MASSAGE_LEVEL_GAP_S: Final = 0.150
 _MASSAGE_MODE_GAP_S: Final = 0.200
+# How long a Stop waits for the rest of Massage off.
+_MASSAGE_OFF_FINISH_S: Final = 1.0
 # How long the first massage mode step waits for the bed's mode.
 _MODE_REPORT_WAIT_S: Final = 1.0
 _MASSAGE_CHANNELS: Final = {"head": 0, "foot": 1}
@@ -779,10 +781,14 @@ class LeggettGen2Controller(BedController):
         A Stop meanwhile only skips the pauses, or the other channels would massage on.
         """
         finish = asyncio.Event()
-        with command_frames_counted():
-            await self._set_massage_levels(0, finish)
-            await self._massage_pause(_MASSAGE_MODE_GAP_S, finish)
-            await self._set_massage_mode(LeggettGen2Commands.MODE_ALWAYS_ON, finish)
+
+        async def off() -> None:
+            with command_frames_counted():
+                await self._set_massage_levels(0, finish)
+                await self._massage_pause(_MASSAGE_MODE_GAP_S, finish)
+                await self._set_massage_mode(LeggettGen2Commands.MODE_ALWAYS_ON, finish)
+
+        await settled_within(off(), _MASSAGE_OFF_FINISH_S)
 
     async def _massage_pause(self, seconds: float, finish: asyncio.Event | None = None) -> None:
         cancel = self._coordinator.cancel_command
