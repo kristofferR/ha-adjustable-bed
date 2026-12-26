@@ -924,6 +924,11 @@ model, enable Yoga during setup only if it appears in the app.
 
 #### Timing and stop
 
+After a recent one-shot position, **Stop all** sends the first section's up
+key twice at the app's 300 ms interval and follows with the two ordinary key
+releases on that same connection.
+
+
 Home Assistant bounds each movement and settles the current write before
 releasing the key. A new movement or STOP ends refreshes. The release frames
 stay on the connection that accepted the press. If a proxy write has no

@@ -44,6 +44,7 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from ..proxy_write import proxy_link, write_proxy_response
+from ..running_position import RunningPosition
 from . import softide_335_heat as heat
 from . import softide_335_link as transport
 
@@ -62,7 +63,7 @@ class _PressEnded(Exception):
     """This key can no longer be sent within its admitted press."""
 
 
-class Softide335Controller(BedController):
+class Softide335Controller(RunningPosition):
     """Run a single key at a time on the explicitly selected receiver."""
 
     def __init__(
@@ -373,6 +374,7 @@ class Softide335Controller(BedController):
         on_submit: Callable[[], None] | None = None,
         on_write: Callable[[], None] | None = None,
         cleanup: bool = False,
+        release_follows: bool = False,
     ) -> None:
         response = self._frame_response(link, len(frame))
         if response is None:
@@ -408,7 +410,7 @@ class Softide335Controller(BedController):
         async def proxy_write(outbound: bytes) -> None:
             await self._proxy_response(
                 link, outbound, submit, release=cleanup,
-                release_follows=cleanup or check_press is not None,
+                release_follows=release_follows or cleanup or check_press is not None,
             )
 
         write_operation = None
@@ -467,6 +469,7 @@ class Softide335Controller(BedController):
         duration_ms: int | None = None,
         *,
         on_press: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
         second_press_ms: int | None = None,
     ) -> None:
         link = self._connected_link()
@@ -531,7 +534,8 @@ class Softide335Controller(BedController):
             for _ in range(repeats):
                 check_press()
                 await self._write(
-                    link, frame, cancel, check_press=check_press, on_submit=submitted_key
+                    link, frame, cancel, check_press=check_press, on_submit=submitted_key,
+                    on_write=on_write,
                 )
                 if second_press_ms is not None and submitted_at is not None:
                     await asyncio.sleep(max(0, submitted_at + second_press_ms / 1000 - loop.time()))
@@ -563,7 +567,9 @@ class Softide335Controller(BedController):
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:
             raise self.not_supported("this movement")
-        await self._press(self._moves[control], self.leased_hold_ms(duration_ms))
+        await self._press(
+            self._moves[control], self.leased_hold_ms(duration_ms), on_write=self._position_ended,
+        )
 
     async def _tap(self, control: str) -> None:
         await self.hold_control(control, self._coordinator.motor_pulse_count * app.REFRESH_MS)
@@ -581,12 +587,25 @@ class Softide335Controller(BedController):
         await self._tap("legs_down")
 
     async def stop_all(self) -> None:
-        """STOP cancels the active press; its release owns the original link.
-
-        Only a release nobody confirmed is left to send, while that link is open.
-        """
+        """Release a fenced press or interrupt a one-shot position."""
         if (link := self._link) is not None and link.fenced:
             await self._release(link)
+            return
+        if not self._position_may_run:
+            return
+        link = self._connected_link()
+        frame = self._moves.get("section_a_up", self._moves["back_up"])
+        cancel = asyncio.Event()
+        try:
+            await self._press_then_stop(
+                lambda: self._write(link, frame, cancel, release_follows=True),
+                lambda: self._release(link),
+                repeat=True,
+                interval_s=app.REFRESH_MS / 1000,
+            )
+        finally:
+            if link.fenced:
+                await self._close_unanswered()
 
     move_back_up = move_head_up
     move_back_down = move_head_down
@@ -595,10 +614,10 @@ class Softide335Controller(BedController):
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
 
     async def preset_flat(self) -> None:
-        await self._press(app.PRESETS["Flat"])
+        await self._press(app.PRESETS["Flat"], on_press=self._position_started)
 
     async def preset_zero_g(self) -> None:
-        await self._press(app.PRESETS["Zero gravity"])
+        await self._press(app.PRESETS["Zero gravity"], on_press=self._position_started)
 
     @property
     def supports_preset_anti_snore(self) -> bool:
@@ -607,7 +626,7 @@ class Softide335Controller(BedController):
     async def preset_anti_snore(self) -> None:
         if not self.supports_preset_anti_snore:
             raise self.not_supported("anti-snore position")
-        await self._press(app.ANTI_SNORE)
+        await self._press(app.ANTI_SNORE, on_press=self._position_started)
 
     @property
     def supports_preset_reading(self) -> bool:
@@ -616,7 +635,7 @@ class Softide335Controller(BedController):
     async def preset_reading(self) -> None:
         if not self.supports_preset_reading:
             raise self.not_supported("reading position")
-        await self._press(app.READING)
+        await self._press(app.READING, on_press=self._position_started)
 
     @property
     def supports_memory_presets(self) -> bool:
@@ -629,7 +648,7 @@ class Softide335Controller(BedController):
     async def preset_memory(self, memory_num: int) -> None:
         if not self.is_memory_slot_recallable(memory_num):
             raise self.not_supported("this memory position")
-        await self._press(app.MEMORY[self._layout][memory_num - 1])
+        await self._press(app.MEMORY[self._layout][memory_num - 1], on_press=self._position_started)
 
     async def program_memory(self, memory_num: int) -> None:
         raise self.not_supported("memory programming")
@@ -805,7 +824,7 @@ class Softide335Controller(BedController):
                 catalog_button(
                     f"softide_335_{key}",
                     label,
-                    partial(_key, frame),
+                    partial(_key, frame, preset=kind is Kind.PRESET),
                     kind=kind,
                 )
             )
@@ -1196,9 +1215,9 @@ async def _tap(control: str, controller: BedController) -> None:
     await controller._tap(control)
 
 
-async def _key(frame: bytes, controller: BedController) -> None:
+async def _key(frame: bytes, controller: BedController, *, preset: bool) -> None:
     assert isinstance(controller, Softide335Controller)
-    await controller._press(frame)
+    await controller._press(frame, on_press=controller._position_started if preset else None)
 
 
 async def _frequency(frame: bytes, controller: BedController) -> None:
