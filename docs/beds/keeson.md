@@ -666,12 +666,13 @@ profile.
 
 #### Setup
 
-Choose **Axis Adjustable Base**, select your Bluetooth device, then choose the model
-shown in the app. If several devices are nearby, match the exact Bluetooth ID shown
-in the app. You can also enter the receiver's Bluetooth address directly and leave
+Choose **Axis Adjustable Base** and select your Bluetooth device. Setup prefills
+the layout when it recognizes the Bluetooth name. If several devices are nearby,
+compare their exact IDs in the app and choose the layout with the matching prefix. You can also enter the receiver's Bluetooth address directly and leave
 the ID blank. A typed ID must match the name reported by the connected receiver,
 including capitalization. Home Assistant checks the name from the adapter or
-proxy that opened the link. Model selection is independent of the ID. The shared `KSBT0BC`
+proxy that opened the link. A layout you already selected stays selected.
+The shared `KSBT0BC`
 prefix can also match [Sleep Assist Pro](sleep-assist-pro.md). Choose the app you
 use for this bed.
 

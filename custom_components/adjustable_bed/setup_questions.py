@@ -3789,9 +3789,13 @@ def _smart_sleep_models(data: Mapping[str, Any]) -> Mapping[str, str]:
 def _axis_seed(
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
-    if discovered is not None and axis_app.valid_id(discovered.name or ""):
-        return {CONF_BLE_DEVICE_NAME: discovered.name, **data}
-    return dict(data)
+    result = dict(data)
+    if discovered is not None and (name := discovered.name):
+        if axis_app.valid_id(name):
+            result.setdefault(CONF_BLE_DEVICE_NAME, name)
+        if (model := axis_app.model_for_name(name)) is not None:
+            result.setdefault(CONF_PRODUCT_TYPE, model)
+    return result
 
 
 def _axis_normalize(previous: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
@@ -5245,7 +5249,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
         },
         questions=(
-            Question(CONF_PRODUCT_TYPE, {key: model.label for key, model in axis_app.MODELS.items()}),
+            Question(CONF_PRODUCT_TYPE, {
+                key: f"{model.prefix} ({model.label})" for key, model in axis_app.MODELS.items()
+            }),
             Question(CONF_BLE_DEVICE_NAME, default="", text=True),
         ),
         seed=_axis_seed,
