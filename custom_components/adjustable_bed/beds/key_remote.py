@@ -163,6 +163,11 @@ class KeyRemoteController(KeyFrameController):
 class PowerBobPlusController(KeyRemoteController):
     """Head and foot lifts, single-click presets and massage on the C002 writer."""
 
+    position_frames = frozenset(
+        codec.frame(POWER_BOB_PLUS.controls[name].press)
+        for name in ("flat", "zero_g", "incline")
+    )
+
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, POWER_BOB_PLUS)
 

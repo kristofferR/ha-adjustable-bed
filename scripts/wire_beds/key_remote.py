@@ -116,7 +116,7 @@ def build(route: Route) -> Recipe | None:
         gatt_properties(route.layout, bed.writer)
     ):
         return None
-    extra = {}
-    if route.bed_type == "kingtronic":
-        extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
-    return Recipe(bed, lease_control="head_up", renew=(1200, 800), extra=extra)
+    return Recipe(
+        bed, lease_control="head_up", renew=(1200, 800),
+        extra={"stop:running_flat": steps(method("preset_flat"), method("stop_all"))},
+    )

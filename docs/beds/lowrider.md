@@ -321,7 +321,9 @@ Head and Feet covers, three presets and the massage buttons.
 #### Timing
 
 A lift direction works as in LowRider: one press, then its release. Presets,
-Massage off, Full body and the waves are single clicks with no release.
+Massage off, Full body and the waves are single clicks with no release. For
+45 seconds after a preset recall, Stop sends one Head up press for 200 ms,
+followed by its C1 release.
 
 In the app, a massage plus or minus stays pressed until you tap any massage
 button again. That second tap only sends the two release frames. Home Assistant

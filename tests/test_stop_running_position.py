@@ -214,6 +214,7 @@ async def test_a_refused_sleepease_preset_sends_no_release_after_the_interrupt()
 @pytest.mark.parametrize(("scenario", "idle", "tap", "release", "timing"), [
     ("smartrest", "e5fe160000000006", "e5fe160000000105", ["e5fe160000000006"], [200]),
     ("lowrider", "", "ab010101ba", ["ab0101c1ba"], [200]),
+    ("power_bob_plus", "", "ab010101ba", ["ab0101c1ba"], [200]),
     ("kingtronic", "", "ab010101ba", ["ab0101c1ba", "ab0101c1ba"], [500, 1000]),
     ("suta_intretech:legacy_500i", "0100000000", "0100000040", ["0100000000"], [120]),
     ("sinca_comfort", "05020000000000", "05020000000100", ["05020000000000"], [100]),
