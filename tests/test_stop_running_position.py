@@ -24,6 +24,7 @@ from custom_components.adjustable_bed.beds.sleepstar import SleepStarCommands
 from custom_components.adjustable_bed.beds.sleeptone import SleeptoneController
 from custom_components.adjustable_bed.beds.sleepys.app import SleepysEliteAppController
 from custom_components.adjustable_bed.beds.starcode.star_elevate import StarElevateController
+from custom_components.adjustable_bed.card import CARD_PRESETS
 from custom_components.adjustable_bed.codec import okin_5a, okin_nframe, silvermotion, smart_comfort
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.paired_coordinator import PairedSideError
@@ -353,7 +354,7 @@ async def test_silvermotion_taps_back_up_and_releases_it(preset: str) -> None:
     ("restonic", "e6fe16010000000004", ("e6fe16000000000005",) * 2, 0.2),
     ("restonic:box1220:lombar", "a55ade00002001", ("a55adf00002000",) * 2, 0.2),
     ("restonic:box24:infinity", "05020000000100", ("05020000000000",) * 2, 0.2),
-    ("dandy_home", "05020000000100", ("05020000000000",) * 3, 0.3),
+    ("dandy_home", "05020000004100", ("05020000000000",) * 3, 0.3),
     # Its manual: in "one touch" mode any other button stops the base.
     ("leggett_okin:prodigy2l_r0", "e5fe160000000105", ("e5fe160000000006",) * 4, 0.1),
     (
@@ -942,6 +943,19 @@ async def test_softide_335_stops_positions_with_its_scheduled_releases(
         assert tail[1][0] - tail[0][0] == pytest.approx(0.6)
 
 
+async def test_softide_335_stop_ends_the_soothing_and_music_positions() -> None:
+    """The IQ3 remote has both among its positions."""
+    tap = bytes.fromhex("aa03000a00040101000000f9f355")
+    release = bytes.fromhex("aa03000a00040100000000faf355")
+    async with bed("softide_335", model=True, product_type="48") as made:
+        specs = {spec.key: spec for spec in made.controller.controller_button_specs}
+        for key, name in (("soothing", "Soothing position"), ("music_mode", "Music position")):
+            spec = specs[f"softide_335_{key}"]
+            assert (spec.name, spec.card) == (name, CARD_PRESETS)
+            await made.sent(spec.press_fn)
+            assert await made.sent(stop) == [tap, tap, release, release]
+
+
 @pytest.mark.parametrize("scenario", ["softide", "softide:-1:care"])
 async def test_softide_stops_one_shot_positions_with_the_route_release(scenario: str) -> None:
     tap = bytes.fromhex("aa03000a00040101000000f9f355")
@@ -1025,6 +1039,10 @@ async def test_wellness_retreat_stop_taps_only_the_side_with_a_recall() -> None:
         assert second[0] - first[0] == pytest.approx(0.2)
         await made.sent(head_up)
         assert await made.sent(stop) == [bytes.fromhex("aa03000b0004010000000000faf355")]
+        # Renew's UP and DOWN drive two motors, and nothing says that they tilt.
+        assert [spec.translation_key for spec in made.controller.motor_control_specs] == [
+            "back", "legs", "motors_3_4"
+        ]
         # The app's code calls Renew's position I "music".
         [position] = [
             spec for spec in made.controller.controller_button_specs

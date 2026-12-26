@@ -674,9 +674,7 @@ class RizeHomeController(RunningPosition, ProfileExecution[p.RizeHomeProfile], O
         )
         # A sensor voice action ends its six-second refresh without inventing
         # a release frame. The UI compound action has its own STOP path.
-        release = (not voice or action in p.MOTOR_ACTIONS) and (
-            not light or duration_ms is not None
-        )
+        release = not voice or action in p.MOTOR_ACTIONS
         massage = action.startswith("massage_")
         deadline = asyncio.timeout(duration / 1000)
         try:
@@ -717,7 +715,8 @@ class RizeHomeController(RunningPosition, ProfileExecution[p.RizeHomeProfile], O
             if self._link is link:
                 self._timer += 1
             if release:
-                await self._release(link, source, massage=massage)
+                # The speech STOP presses two motor keys, so a light press never sends it.
+                await self._release(link, "button" if light else source, massage=massage)
 
     async def program_preset(self, preset: str) -> None:
         if preset not in self.profile.programmable:

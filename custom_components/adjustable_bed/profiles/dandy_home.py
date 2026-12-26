@@ -14,7 +14,9 @@ if TYPE_CHECKING:
 
     from ..alarm import AlarmRequest
 
+# The bed has two heads side by side, "back" on the app's left and "head" on its right.
 MOVEMENT: Final = {"back": (0x01, 0x02), "legs": (0x04, 0x08), "head": (0x40, 0x80)}
+BOTH_HEADS_UP: Final = MOVEMENT["back"][0] | MOVEMENT["head"][0]
 PRESETS: Final = {
     "flat": 0x08000000,
     "zero_g": 0x1000,
