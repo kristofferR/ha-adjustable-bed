@@ -100,6 +100,19 @@ class SymphonyController(KeesonController):
         super().__init__(coordinator, char_uuid=NUS_WRITE)
         self.profile = app.word_profile(profile)
         self.app = profile
+        self._recall_uses_word_frames = (
+            profile.position_wire != "P2" and profile.product.page != "soundwave"
+        )
+        if self._recall_uses_word_frames:
+            sides = (1, 2) if self.supports_single_address_pairing else (profile.side,)
+            axes = (*profile.product.axes, *(("head_foot",) if profile.product.combined else ()))
+            self.position_frames = frozenset(
+                app.preset(profile, key, side) for side in sides for key in profile.presets
+            )
+            self.motor_frames = frozenset(
+                app.movement(profile, axis, up, side)
+                for side in sides for axis in axes for up in (True, False)
+            )
         self.local = app_session(
             coordinator.hass, coordinator.address, ("symphony", profile.key), LocalSession
         )
@@ -200,6 +213,11 @@ class SymphonyController(KeesonController):
             if self.command_side == "right"
             else self.app.side
         )
+
+    def _frame_side(self, frame: bytes) -> int:
+        if self.supports_single_address_pairing:
+            return self._side() - 1
+        return super()._frame_side(frame)
 
     def _admit(self) -> None:
         if self.local.child:
@@ -356,8 +374,25 @@ class SymphonyController(KeesonController):
         )
 
     async def stop_all(self) -> None:
-        releases = app.releases(self.app, self._side(), self.app.product.axes)
-        await self._cleanup(releases, self._generation, self._link)
+        side, generation, client = self._side(), self._generation, self._link
+        releases = app.releases(self.app, side, self.app.product.axes)
+
+        if not self._recall_uses_word_frames or not self._position_may_run:
+            await self._cleanup(releases, generation, client)
+            return
+
+        async def release() -> None:
+            first = releases[0][0]
+            await self._cleanup(
+                tuple((delay - first, frames) for delay, frames in releases), generation, client
+            )
+
+        tap = app.movement(self.app, "head", True, side)
+        await self._press_then_stop(
+            lambda: self.write_command(tap, cancel_event=asyncio.Event()),
+            release,
+            interval_s=0.2,
+        )
 
     async def recall(self, name: str, *, save: bool = False) -> None:
         self._admit()

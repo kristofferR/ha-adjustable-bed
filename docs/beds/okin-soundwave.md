@@ -245,6 +245,11 @@ The [MOBE frames](../../tests/mobe_motionbed_vectors.py) are checked by the
 
 ### Symphony Sleep Sense
 
+After a recent preset recall on the P1 or P3 routes, a pressed Stop sends one
+Back up key before the ordinary release. On shared receivers the key addresses
+the recalled side. SoundWave already sends its separate motor and position
+stop records.
+
 **App:** [Symphony Sleep Sense](https://play.google.com/store/apps/details?id=com.okin.ist) 2.8.0 (194), `com.okin.ist`
 
 **Status:** Not yet tested

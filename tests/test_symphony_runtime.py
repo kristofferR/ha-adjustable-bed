@@ -256,6 +256,20 @@ async def test_single_address_stop_all_stops_both_captured_sides(hass, monkeypat
                 DOMAIN, "stop_all", {"device_id": [device]}, blocking=True
             )
         assert packets(client) == ["e6fe16000000000104", "e6fe16000000000203"]
+        client.write_gatt_char.reset_mock()
+        controller = coordinator.controller
+        assert isinstance(controller, SymphonyController)
+        with virtual_clock():
+            await pair.async_execute_controller_command(
+                lambda active: active.preset_flat(), side="right"
+            )
+            client.write_gatt_char.reset_mock()
+            await hass.services.async_call(
+                DOMAIN, "stop_all", {"device_id": [device]}, blocking=True
+            )
+        assert packets(client) == [
+            "e6fe16000000000104", "e6fe164000000002c3", "e6fe16000000000203",
+        ]
     finally:
         await pair.async_shutdown()
 

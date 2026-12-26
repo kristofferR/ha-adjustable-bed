@@ -623,5 +623,7 @@ def build(route: Route) -> Recipe | None:
     if loss:
         extra["fault:link_loss"] = method("hold_control", "elevation_up", 1000)
         extra["motion:reconnected"] = method("hold_control", "elevation_down", 1000)
+    if receiver.wire != 2 and product not in ("12", "13"):
+        extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     extra["session:unsubscribe"] = method("stop_notify")
     return Recipe(receiver, extra=extra, renew=(1200, 800), loss_after_ms=155 if loss else None)
