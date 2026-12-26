@@ -201,6 +201,7 @@ below.
 |---|---|---|
 | Recalls | Three copies | Neutral |
 | Ordinary light/massage toggle/off | Two | Neutral |
+| Head, foot and wave massage step | One | Neutral, then the base query |
 | Timer, palette and brightness | One | Neutral |
 | F23/kneading light overrides | One | **Star** neutral, independent of the movement dialect |
 | Five named/memory saves and reset | 55 attempts after STOP | Safe release cleanup |

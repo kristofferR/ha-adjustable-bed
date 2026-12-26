@@ -110,7 +110,7 @@ def test_response_replace_first_and_group_member_quirks() -> None:
     with pytest.raises(ValueError, match="expected 0"):
         codec.bamkey_values("PASS:unexpected", 0)
     result = decode_massage(bytes.fromhex("0001020300ffff0080ff7f"), "left")
-    assert [result[f"massage_{name}_timer_left"] for name in ("head", "foot", "mode")] == [
+    assert [result[f"massage_{name}_left"] for name in ("timer", "cool_down", "run_time")] == [
         -1,
         -32768,
         32767,

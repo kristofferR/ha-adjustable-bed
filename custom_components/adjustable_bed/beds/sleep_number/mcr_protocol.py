@@ -102,13 +102,14 @@ def decode_foundation(payload: bytes) -> dict[str, object]:
 
 
 def decode_massage(payload: bytes, side: str) -> dict[str, object]:
+    """Levels and mode, the seconds left, the motors' cool-down (shown as minutes) and run time."""
     require_payload(payload, 11)
     if any(value > 3 for value in payload[1:4]):
         raise ValueError("Unknown MCR massage intensity or mode")
     return {
         f"massage_{name}_{side}": value
         for name, value in zip(
-            ("head", "foot", "mode", "head_timer", "foot_timer", "mode_timer"),
+            ("head", "foot", "mode", "timer", "cool_down", "run_time"),
             (
                 *payload[1:4],
                 *(int.from_bytes(payload[i : i + 2], "little", signed=True) for i in (5, 7, 9)),

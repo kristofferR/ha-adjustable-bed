@@ -1364,6 +1364,14 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         if axis == "foot" and not self._foundation_features.foot:
             raise ValueError("Foundation has no foot actuator")
 
+    @staticmethod
+    def _require_cooled_down(status: dict[str, object], side: str) -> None:
+        """SleepIQ starts no massage while the motors cool down, but shows how long it takes."""
+        minutes = status[f"massage_cool_down_{side}"]
+        running = any(status[f"massage_{field}_{side}"] for field in ("head", "foot", "mode"))
+        if isinstance(minutes, int) and minutes > 0 and not running:
+            raise invalid("sleep_number_massage_cooling_down", minutes=minutes)
+
     async def _change_massage(
         self, field: str, *, step: int | None = None, toggle: bool = False
     ) -> None:
@@ -1377,6 +1385,8 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                 raise ValueError("Invalid massage state")
             level = (0 if current else 1) if toggle else max(0, min(3, current + (step or 0)))
             parameters: dict[str, object] = {"side": side, field: level}
+            if level > 0:
+                self._require_cooled_down(status, side)
             if current == 0 and level > 0:
                 parameters["timer"] = 15
             await self.async_execute_sleep_number_command("massage", parameters)
@@ -1420,6 +1430,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
             mode = status[f"massage_mode_{side}"]
             if not isinstance(mode, int):
                 raise ValueError("Invalid massage mode")
+            self._require_cooled_down(status, side)
             await self.async_execute_sleep_number_command(
                 "massage", {"side": side, "mode": (mode + 1) % 4}
             )

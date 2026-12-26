@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.sleep_number.mcr import SleepNumberMcrController
@@ -24,6 +24,7 @@ from custom_components.adjustable_bed.const import (
     DOMAIN,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 
 
@@ -1010,6 +1011,19 @@ async def test_long_read_select_rejects_error_selector(controller):
     )
     with pytest.raises(ValueError, match="rejected"):
         await controller._mcr_request(0x52, 0x1D, 2, b"SREL")
+
+
+@pytest.mark.parametrize("press", ["massage_head_up", "massage_foot_toggle", "massage_mode_step"])
+async def test_no_massage_starts_while_the_motors_cool_down(controller, press):
+    # Everything off, no time left, 12 minutes of cool-down.
+    controller._mcr_request = AsyncMock(return_value=bytes.fromhex("0000000000 0000 0c00 0000"))
+    with raises_key("sleep_number_massage_cooling_down", ServiceValidationError):
+        await getattr(controller, press)()
+    assert {call.args[1] for call in controller._mcr_request.await_args_list} == {0x1A}
+    # A running massage can still be changed, and everything can be turned off.
+    controller._mcr_request.return_value = bytes.fromhex("0001000000 3c00 0c00 0000")
+    await getattr(controller, press)()
+    assert 0x11 in {call.args[1] for call in controller._mcr_request.await_args_list}
 
 
 async def test_massage_sentinel_preserves_timer(controller):
