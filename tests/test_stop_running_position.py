@@ -259,6 +259,7 @@ async def test_stop_presses_latched_direction_once(
     ("berun:v9", "05020000000100", ("05020000000000",), 0.2),
     ("hugel", "e6fe16010000000004", ("e6fe16000000000005",), 0.3),
     ("kingkoil", "040200000001", (), 0.3),
+    ("junasleep", "040200000001", (), 0.3),
     ("dream_motion", "f1f1010101037e", ("f1f14e004e7e",), 0.1),
     ("dreamotion_smart", "f1f101020000037e", ("f1f14e020000507e",), 0.3),
     ("progressive_sleep", "f1f101020000037e", ("f1f127020000297e",), 0.2),

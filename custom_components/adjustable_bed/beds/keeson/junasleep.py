@@ -177,6 +177,13 @@ class JunaSleepController(KeesonController):
             raise NotImplementedError("Unproven JunaSleep command")
         return super()._build_command(command_value)
 
+    def _supersedes_position(self, frame: bytes) -> bool:
+        return any(
+            frame == self._build_command(word)
+            for _, up, down in app.AXES[self.remote]
+            for word in (up, down)
+        )
+
     def motor_pulse_settings(self) -> tuple[int, int]:
         return self._coordinator.motor_pulse_count, cast(int, self.profile.refresh_ms)
 

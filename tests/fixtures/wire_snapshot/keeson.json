@@ -11205,7 +11205,7 @@
 "lease:stop": {"at_ms":10659,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":58,"writes":[[0,"6e400002",true,"04020000000100",14,100],[1375,"6e400002",true,"04020000000000",1,0]]}
 }},
 "junasleep": {
-"info": {"bed_type":"junasleep","controller":"JunaSleepController","module":"keeson.junasleep","plan_end_ms":60766,"pulse":[10,300],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"KSBT02C000000000","disable_angle_sensing":true,"has_massage":true,"motor_count":2},"environment":{"ble_device_name":"KSBT02C000000000"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"a","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"junasleep","controller":"JunaSleepController","module":"keeson.junasleep","plan_end_ms":61701,"pulse":[10,300],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"KSBT02C000000000","disable_angle_sensing":true,"has_massage":true,"motor_count":2},"environment":{"ble_device_name":"KSBT02C000000000"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"a","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000000000000000000000000000000",0],
 [21870,83,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000000000000000000000000000000",0],
@@ -11287,10 +11287,13 @@
 [52349,236,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000000000000",0],
 [52556,237,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000000000000",0],
 [52763,238,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000000000000",0],
-[60145,251,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000001000000",0],
-[60352,252,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000001000000",0],
-[60559,253,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000001000000",0],
-[60766,254,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000001000000",0]
+[60352,252,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000000000000",0],
+[60559,253,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000000000000",0],
+[60766,254,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000000000000",0],
+[61080,257,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000001000000",0],
+[61287,258,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000001000000",0],
+[61494,259,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000001000000",0],
+[61701,260,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00000004b00000000000000001000000",0]
 ],
 "published": [
 [0,0,"state","under_bed_lights_on",null],
@@ -11537,19 +11540,28 @@
 [52763,80,"state","under_bed_lights_on",false],
 [52763,80,"state","junasleep_timer_seconds",1200],
 [52763,80,"state","junasleep_timer_indicator",20],
-[60145,81,"state","under_bed_lights_on",true],
-[60145,81,"state","junasleep_timer_seconds",1200],
-[60145,81,"state","junasleep_timer_indicator",20],
-[60352,82,"state","under_bed_lights_on",true],
-[60352,82,"state","junasleep_timer_seconds",1200],
-[60352,82,"state","junasleep_timer_indicator",20],
-[60559,83,"state","under_bed_lights_on",true],
-[60559,83,"state","junasleep_timer_seconds",1200],
-[60559,83,"state","junasleep_timer_indicator",20],
-[60766,84,"state","under_bed_lights_on",true],
-[60766,84,"state","junasleep_timer_seconds",1200],
-[60766,84,"state","junasleep_timer_indicator",20],
-[60766,84,"state","under_bed_lights_on",true]
+[60352,81,"state","under_bed_lights_on",false],
+[60352,81,"state","junasleep_timer_seconds",1200],
+[60352,81,"state","junasleep_timer_indicator",20],
+[60559,82,"state","under_bed_lights_on",false],
+[60559,82,"state","junasleep_timer_seconds",1200],
+[60559,82,"state","junasleep_timer_indicator",20],
+[60766,83,"state","under_bed_lights_on",false],
+[60766,83,"state","junasleep_timer_seconds",1200],
+[60766,83,"state","junasleep_timer_indicator",20],
+[61080,84,"state","under_bed_lights_on",true],
+[61080,84,"state","junasleep_timer_seconds",1200],
+[61080,84,"state","junasleep_timer_indicator",20],
+[61287,85,"state","under_bed_lights_on",true],
+[61287,85,"state","junasleep_timer_seconds",1200],
+[61287,85,"state","junasleep_timer_indicator",20],
+[61494,86,"state","under_bed_lights_on",true],
+[61494,86,"state","junasleep_timer_seconds",1200],
+[61494,86,"state","junasleep_timer_indicator",20],
+[61701,87,"state","under_bed_lights_on",true],
+[61701,87,"state","junasleep_timer_seconds",1200],
+[61701,87,"state","junasleep_timer_indicator",20],
+[61701,87,"state","under_bed_lights_on",true]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0]]},
@@ -11619,17 +11631,18 @@
 "preset_lounge": {"at_ms":52763,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"detail":"Contract Test Bed does not support the Lounge preset.","error":"ServiceValidationError","intended":"Selected route does not offer this preset","status":"error","step":64,"writes":[]},
 "lease:expire": {"at_ms":52763,"before_release":7,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":65,"writes":[[0,"6e400002",true,"040200000001",7,300]]},
 "lease:stop": {"at_ms":56763,"before_release":5,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":66,"writes":[[0,"6e400002",true,"040200000001",5,300]]},
-"probe:light_on_after_off": {"at_ms":60138,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"lights_off"},{"args":[],"kwargs":{},"method":"lights_on"}]},"status":"ok","step":67,"step_starts":[[0,0],[0,0]],"writes":[[0,"6e400002",true,"040200020000",1,0],[207,"6e400002",true,"00b0",3,207]]}
+"stop:after_recall": {"at_ms":60138,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":67,"step_starts":[[0,0],[628,4]],"writes":[[0,"6e400002",true,"040208000000",1,0],[207,"6e400002",true,"00b0",3,207],[628,"6e400002",true,"040200000001",2,300]]},
+"probe:light_on_after_off": {"at_ms":61073,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"lights_off"},{"args":[],"kwargs":{},"method":"lights_on"}]},"status":"ok","step":68,"step_starts":[[0,0],[0,0]],"writes":[[0,"6e400002",true,"040200020000",1,0],[207,"6e400002",true,"00b0",3,207]]}
 }},
 "junasleep:b": {
-"info": {"bed_type":"junasleep","controller":"JunaSleepController","module":"keeson.junasleep","plan_end_ms":32650,"pulse":[10,300],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base000000000000","disable_angle_sensing":true,"has_massage":true,"motor_count":4},"environment":{"ble_device_name":"base000000000000"},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"junasleep:b","pair_primary":null,"properties":null,"protocol_variant":"b","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"junasleep","controller":"JunaSleepController","module":"keeson.junasleep","plan_end_ms":32744,"pulse":[10,300],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"base000000000000","disable_angle_sensing":true,"has_massage":true,"motor_count":4},"environment":{"ble_device_name":"base000000000000"},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"junasleep:b","pair_primary":null,"properties":null,"protocol_variant":"b","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","0000000000000000000000000000000000000000",0],
 [8752,125,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","0000000000000000000000000000400000000000",0],
 [8759,126,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","0000000000000000000000000000000000000000",0],
 [14659,218,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","0000000000000000000c72900000000000000000",0],
 [25261,360,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000008f4210000000000000000",0],
-[32650,405,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000008f4210000400000000000",0]
+[32744,408,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","00000000000000000008f4210000400000000000",0]
 ],
 "published": [
 [0,0,"state","under_bed_lights_on",null],
@@ -11651,10 +11664,10 @@
 [25261,5,"state","under_bed_lights_on",false],
 [25261,5,"state","junasleep_timer_seconds",1200],
 [25261,5,"state","junasleep_timer_indicator",20],
-[32650,6,"state","under_bed_lights_on",true],
-[32650,6,"state","junasleep_timer_seconds",1200],
-[32650,6,"state","junasleep_timer_indicator",20],
-[32650,6,"state","under_bed_lights_on",true]
+[32744,6,"state","under_bed_lights_on",true],
+[32744,6,"state","junasleep_timer_seconds",1200],
+[32744,6,"state","junasleep_timer_indicator",20],
+[32744,6,"state","under_bed_lights_on",true]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0]]},
@@ -11736,7 +11749,8 @@
 "preset_lounge": {"at_ms":25261,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"detail":"Contract Test Bed does not support the Lounge preset.","error":"ServiceValidationError","intended":"Selected route does not offer this preset","status":"error","step":76,"writes":[]},
 "lease:expire": {"at_ms":25261,"before_release":26,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":77,"writes":[[0,"0000ffe9",true,"e5fe160100000005",26,80]]},
 "lease:stop": {"at_ms":29268,"before_release":18,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":78,"writes":[[0,"0000ffe9",true,"e5fe160100000005",18,80]]},
-"probe:light_on_after_off": {"at_ms":32643,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"lights_off"},{"args":[],"kwargs":{},"method":"lights_on"}]},"status":"ok","step":79,"step_starts":[[0,0],[0,0]],"writes":[[0,"0000ffe9",true,"e5fe160000020004",1,0]]}
+"stop:after_recall": {"at_ms":32643,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":79,"step_starts":[[0,0],[7,1]],"writes":[[0,"0000ffe9",true,"e5fe1600000008fe",1,0],[7,"0000ffe9",true,"e5fe160100000005",2,80]]},
+"probe:light_on_after_off": {"at_ms":32737,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"lights_off"},{"args":[],"kwargs":{},"method":"lights_on"}]},"status":"ok","step":80,"step_starts":[[0,0],[0,0]],"writes":[[0,"0000ffe9",true,"e5fe160000020004",1,0]]}
 }},
 "keeson": {
 "info": {"bed_type":"keeson","controller":"KeesonController","module":"keeson.controller","no_lease":"Controller declares no renewable hold","plan_end_ms":22582,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["6e400020-b5a3-f393-e0a9-e50e24dcca9e",["6e400021-b5a3-f393-e0a9-e50e24dcca9e"]],["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000b002-0000-1000-8000-00805f9b34fb","0000b004-0000-1000-8000-00805f9b34fb","6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400020-b5a3-f393-e0a9-e50e24dcca9e","6e400021-b5a3-f393-e0a9-e50e24dcca9e","0000ffe5-0000-1000-8000-00805f9b34fb","0000ffe0-0000-1000-8000-00805f9b34fb","0000ffe1-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","0000fff0-0000-1000-8000-00805f9b34fb","0000fff2-0000-1000-8000-00805f9b34fb","0000ffb0-0000-1000-8000-00805f9b34fb","0000ffb2-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]],["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb"]],["0000ffb0-0000-1000-8000-00805f9b34fb",["0000ffb2-0000-1000-8000-00805f9b34fb"]],["0000a00a-0000-1000-8000-00805f9b34fb",["0000b002-0000-1000-8000-00805f9b34fb","0000b004-0000-1000-8000-00805f9b34fb","6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400020-b5a3-f393-e0a9-e50e24dcca9e","6e400021-b5a3-f393-e0a9-e50e24dcca9e","0000ffe5-0000-1000-8000-00805f9b34fb","0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe0-0000-1000-8000-00805f9b34fb","0000ffe1-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","0000fff0-0000-1000-8000-00805f9b34fb","0000fff2-0000-1000-8000-00805f9b34fb","0000ffb0-0000-1000-8000-00805f9b34fb","0000ffb2-0000-1000-8000-00805f9b34fb"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["0000b002-0000-1000-8000-00805f9b34fb","0000b004-0000-1000-8000-00805f9b34fb","6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400020-b5a3-f393-e0a9-e50e24dcca9e","6e400021-b5a3-f393-e0a9-e50e24dcca9e","0000ffe5-0000-1000-8000-00805f9b34fb","0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe0-0000-1000-8000-00805f9b34fb","0000ffe1-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","0000fff0-0000-1000-8000-00805f9b34fb","0000fff2-0000-1000-8000-00805f9b34fb","0000ffb0-0000-1000-8000-00805f9b34fb","0000ffb2-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],

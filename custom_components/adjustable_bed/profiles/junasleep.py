@@ -33,6 +33,7 @@ PROFILES: Final = {
         fixed_write=True,
         hold=(10, refresh),
         refresh_ms=refresh,
+        preset_stop_ms=refresh,
         release=Release(steps=(), on_stop=False),
         presets={"flat": 0x08000000, "zero_g": 0x1000},
         memory={1: 0x2000, 2: 0x4000},

@@ -8400,6 +8400,10 @@ the standard hold action. Refresh bed status requests the current light/timer.
 Two-address pairs retain each side's remote and Bluetooth name; there is no
 proven single-address side selector.
 
+A pressed Stop during a recent position recall sends two Back up writes
+at the remote's normal refresh interval (300 ms on A or 80 ms on B), then
+ends the refresh. The remotes have no separate release frame.
+
 #### Evidence
 
 Based on JunaSleep 1.0.3 (20). The complete outgoing and synthetic parser
