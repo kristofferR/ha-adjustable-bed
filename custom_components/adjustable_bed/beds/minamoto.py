@@ -567,13 +567,6 @@ class MinamotoController(RunningPosition):
                         except TimeoutError:
                             # A lease may have been renewed while we were waiting.
                             continue
-                if (
-                    control in ("memory_1", "memory_2")
-                    and next_refresh is not None
-                    and loop.time() >= deadline
-                    and duration_ms >= app.MEMORY_SAVE_MS
-                ):
-                    self._position_saved(cancel)
 
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
         raise invalid("minamoto_timed_movement")

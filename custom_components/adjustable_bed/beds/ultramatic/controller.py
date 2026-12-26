@@ -436,8 +436,6 @@ class UltramaticController(ProfileExecution[OkinNFrameProfile], OkinNFrameContro
                 except TimeoutError:
                     if not window.expired():
                         raise
-                if duration_ms >= app.SAVE_HOLD_MS and action in SAVE_PRESETS:
-                    self._position_saved(cancel, self._frame_side(frame))
         finally:
             await self._release(link)
 

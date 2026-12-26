@@ -647,8 +647,6 @@ class AlyaController(ProfileExecution[AlyaProfile], RunningPosition):
                         if i < count - 1:
                             note_frame_skipped()
                         break
-                if save and op.started and loop.time() >= deadline:
-                    self._position_saved(cancel, self._frame_side(frame))
         finally:
             if op.started:
                 try:

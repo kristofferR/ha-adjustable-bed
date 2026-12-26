@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 type _Send = Callable[[], Awaitable[object]]
 
 SIDES: Final = ("left", "right")
+# Home Assistant counts a save from the start of its hold, a little before the first key is out.
+_SAVE_SLACK_S: Final = 0.3
 BOTH_SIDES: Final = 2
 
 
@@ -144,7 +146,10 @@ class RunningPosition(BedController):
 
     @contextlib.contextmanager
     def _save_hold(self, save_ms: int | None) -> Generator[None]:
-        """Count a shared save key from submission to cancellation or the end of refresh."""
+        """End the position a recall key started once the key was held until the bed saves.
+
+        Held from its first submission to the end of the refresh, or until it is let go.
+        """
         if save_ms is None:
             yield
             return
@@ -162,7 +167,7 @@ class RunningPosition(BedController):
             ended = asyncio.get_running_loop().time()
             if context is not None and context.cancellation_started_at is not None:
                 ended = min(ended, context.cancellation_started_at)
-            if ended - press.started_at + 1e-6 >= save_ms / 1000:
+            if ended - press.started_at + _SAVE_SLACK_S >= save_ms / 1000:
                 self._position_ended(press.side)
 
         try:

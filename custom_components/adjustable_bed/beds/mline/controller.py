@@ -174,8 +174,6 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
                         min(max(0, next_tick - loop.time()), remaining), cancel
                     ):
                         break
-                if control in ("memory_1", "memory_2") and duration_ms >= app.MEMORY_SAVE_MS:
-                    self._position_saved(cancel)
         finally:
             await self._release(link)
 

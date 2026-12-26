@@ -719,10 +719,7 @@ class SuperiorSleepController(
     async def program_preset(self, preset: str) -> None:
         if preset not in self.profile.programmable:
             raise errors.invalid("superior_sleep_control", control=preset)
-        link, cancel = self._live(), self._coordinator.cancel_command
         await self.action(preset, duration_ms=p.SAVE_MS)
-        if self._current(link):
-            self._position_saved(cancel)
 
     async def sync_clock(self) -> None:
         await self._burst(self._live(), p.clock(dt_util.now()), self._coordinator.cancel_command)

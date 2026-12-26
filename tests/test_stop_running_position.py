@@ -1574,6 +1574,30 @@ async def test_sleepys_box15_holds_shared_save_keys_until_they_save(key: str, fr
         assert await made.sent(stop) == [bytes.fromhex("e6fe16010000000004")] * 2 + ordinary
 
 
+async def test_holding_a_preset_until_the_bed_saves_with_it_is_no_position() -> None:
+    """BOX15 has one key for Zero gravity and for saving it."""
+    async with bed("sleepys_elite_app:box15", model=True) as made:
+        ordinary = await made.sent(stop)
+        for held_ms, taps in ((1000, 2), (4000, 0)):
+            await made.sent(lambda c, ms=held_ms: c.hold_control("zeroGravity", ms))
+            assert await made.sent(stop) == [bytes.fromhex("e6fe16010000000004")] * taps + ordinary
+
+
+async def test_a_save_counts_from_the_first_key_that_goes_out() -> None:
+    async with bed("mline", model=True) as made:
+        ordinary = await made.sent(stop)
+        write = made.controller._write
+        waiting = iter((0.8,))
+
+        async def late(*args: Any, **kwargs: Any) -> Any:
+            await asyncio.sleep(next(waiting, 0))
+            return await write(*args, **kwargs)
+
+        with patch.object(made.controller, "_write", late):
+            await made.sent(lambda c: c.hold_control("memory_1", 5500))
+        assert await made.sent(stop) == [bytes.fromhex("05020000000100")] * 2 + ordinary
+
+
 async def test_mline_marks_a_demo_but_not_an_anti_snore_setting() -> None:
     async with bed("mline", model=True) as made:
         ordinary = await made.sent(stop)

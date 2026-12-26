@@ -428,8 +428,6 @@ class YamadaController(KeesonController):
                     # extra frames after the deadline. In-flight ATT writes settle.
                     if await _pause(max(0, min(next_at, deadline) - loop.time()), cancel):
                         break
-                if duration_ms >= app.SAVE_CONFIRMATION_MS and word in self.profile.memory.values():
-                    self._position_saved(cancel)
         finally:
             await self._release(link, stop, acknowledge=context)
 

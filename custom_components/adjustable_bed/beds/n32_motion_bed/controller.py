@@ -516,8 +516,6 @@ class N32MotionBedController(Okin64BitController, RunningPosition):
                     REFRESH_MS,
                     duration,
                 )
-                if duration == FRAME_HOLD_MS and control.startswith("memory_"):
-                    self._position_saved(cancel)
         finally:
             await self._release(link)
 

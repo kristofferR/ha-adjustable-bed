@@ -251,8 +251,6 @@ class NerumController(ProfileExecution[app.NerumProfile], RunningPosition):
                         min(next_tick, deadline) - loop.time(), cancel
                     ):
                         break
-                if control in ("memory_1", "memory_2") and duration_ms >= app.MEMORY_SAVE_MS:
-                    self._position_saved(cancel)
         finally:
             await self._release(link, motor=self._held()[control][0] <= 5)
 

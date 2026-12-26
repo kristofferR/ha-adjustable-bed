@@ -381,8 +381,6 @@ class SealySmartLifeController(RunningPosition):
                             await cancel.wait()
                     except TimeoutError:
                         if loop.time() >= end:
-                            if duration_ms >= app.PRESET_SAVE_MS and command in app.RECALL.values():
-                                self._position_saved(cancel)
                             return
                         continue
                     if index < count - 1:

@@ -94,13 +94,15 @@ _POSITION_BUILDERS = frozenset(
 )
 # HomeController shows the save message after three seconds of repeating the key.
 _SHARED_SAVE_MS = 3000
+# Where a save sends its recall's own key: both names of it on that box.
 _SHARED_SAVE_KEYS = frozenset(
-    (save, selector)
+    (name, selector)
     for save, recall in (("saveZeroGravity", "zeroGravity"), ("saveLounge", "lounge"), ("saveTv", "tv"))
     for selector in SLEEPYS_ELITE_SELECTORS
     if (route := ROUTES.get((save, selector))) is not None
     and (position := ROUTES.get((recall, selector))) is not None
     and route.payload and route.payload == position.payload
+    for name in (save, recall)
 )
 _MOTOR_BUILDERS = frozenset(
     f"{part}{direction}"
@@ -601,7 +603,6 @@ class SleepysEliteAppController(RunningPosition):
         duration_ms: int,
         *,
         release: bool,
-        saving: bool = False,
     ) -> bool:
         """Refresh at the accepted cadence for an elapsed window, then release once.
 
@@ -615,7 +616,8 @@ class SleepysEliteAppController(RunningPosition):
         failed = False
         written = False
         try:
-            with self._save_hold(_SHARED_SAVE_MS if saving else None):
+            shared = (route.builder, route.selector) in _SHARED_SAVE_KEYS
+            with self._save_hold(_SHARED_SAVE_MS if shared else None):
                 while await self._wait_until_or_cancel(next_refresh, deadline, cancel_event):
                     started = self._monotonic()
                     if started >= deadline - _DEADLINE_EPSILON_SECONDS:
@@ -627,8 +629,6 @@ class SleepysEliteAppController(RunningPosition):
                     if cancel_event.is_set() or now >= deadline - _DEADLINE_EPSILON_SECONDS:
                         break
                     next_refresh = now + _APP_REFRESH_MS / 1000
-                if saving and written and self._monotonic() >= deadline - _DEADLINE_EPSILON_SECONDS:
-                    self._position_saved(cancel_event)
         except BaseException:
             failed = True
             raise
@@ -1321,15 +1321,12 @@ class SleepysEliteAppController(RunningPosition):
         context = current_command_context()
         sent = True
         try:
-            if (builder, self.selector) in _SHARED_SAVE_KEYS:
-                await self._ensure_initialized()
-                await self._run_refresh_window(
-                    self._route(builder), _SHARED_SAVE_MS, release=True, saving=True,
-                )
-            elif key in _REPEATABLE_BUTTONS:
-                sent = await self._run_refresh_window(
-                    self._route(builder), SLEEPYS_ELITE_NATIVE_ACTION_MS, release=True
-                )
+            if key in _REPEATABLE_BUTTONS:
+                duration = SLEEPYS_ELITE_NATIVE_ACTION_MS
+                if key in _SAVE_BUTTONS and (builder, self.selector) in _SHARED_SAVE_KEYS:
+                    await self._ensure_initialized()
+                    duration = _SHARED_SAVE_MS
+                sent = await self._run_refresh_window(self._route(builder), duration, release=True)
             else:
                 await self.send(builder)
         finally:

@@ -722,9 +722,7 @@ class RizeHomeController(RunningPosition, ProfileExecution[p.RizeHomeProfile], O
     async def program_preset(self, preset: str) -> None:
         if preset not in self.profile.programmable:
             raise ValueError("This Rize Home product cannot program that preset")
-        cancel = self._coordinator.cancel_command
         await self.action(preset, duration_ms=p.SAVE_MS, save=True)
-        self._position_saved(cancel)
 
     async def _send_stop(self) -> None:
         await self._release(self._live(), self._source)

@@ -347,8 +347,6 @@ class SimmonsBlueController(
                         if another:
                             note_frame_skipped()
                         return
-                if duration_ms >= app.SAVE_HOLD_MS and action.startswith("memory_"):
-                    self._position_saved(cancel)
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:

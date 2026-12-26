@@ -300,8 +300,6 @@ class SymphonySleepController(KeesonController):
                         self._queries(link, okin_nframe.request(0xB0), (0.3, 0.6), start=write_started)
                         queried = True
                     await _wait_unless_cancelled(event, min(next_write, deadline) - asyncio.get_running_loop().time())
-                if duration_ms >= app.SAVE_MS and word in app.MEMORY.values():
-                    self._position_saved(event)
         finally:
             await self._release(link)
 

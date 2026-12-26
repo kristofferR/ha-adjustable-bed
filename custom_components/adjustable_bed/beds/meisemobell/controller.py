@@ -290,8 +290,6 @@ class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
                     await _pause(
                         cancel, max(0, min(started + app.REFRESH_MS / 1000, deadline) - loop.time())
                     )
-                if duration >= app.SAVE_MS and control in ("memory_1", "memory_2"):
-                    self._position_saved(cancel)
 
     async def _move(self, action: str) -> None:
         await self.hold_control(

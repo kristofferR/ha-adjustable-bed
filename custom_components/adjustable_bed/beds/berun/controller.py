@@ -217,14 +217,13 @@ class BerunController(AppController):
         started = loop.time()
         deadline = started + self.leased_hold_ms(duration_ms) / 1000
         try:
-            with self._save_hold(5500 if action.key != "flat" and self._is_position(action) else None):
-                while not cancel.is_set() and loop.time() < deadline - 1e-9:
-                    start = loop.time()
-                    await self._write(link, frame, cancel, deadline)
-                    interval = self.berun.refresh_ms / 1000
-                    next_tick = start + (int((loop.time() - start) / interval) + 1) * interval
-                    if await self._pause(min(next_tick, deadline) - loop.time(), cancel):
-                        break
+            while not cancel.is_set() and loop.time() < deadline - 1e-9:
+                start = loop.time()
+                await self._write(link, frame, cancel, deadline)
+                interval = self.berun.refresh_ms / 1000
+                next_tick = start + (int((loop.time() - start) / interval) + 1) * interval
+                if await self._pause(min(next_tick, deadline) - loop.time(), cancel):
+                    break
         finally:
             await self._release_link(link)
 

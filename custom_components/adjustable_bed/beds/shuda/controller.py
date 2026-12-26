@@ -374,8 +374,6 @@ class ShudaController(ProfileExecution[OkinNFrameProfile], OkinNFrameController,
                     tick = max(tick + 1, ceil((loop.time() - start) / interval))
                     if await _cancelled(cancel, min(deadline, start + tick * interval) - loop.time()):
                         break
-                if tick and duration_ms >= p.SAVE_HOLD_MS and control in p.SAVE_KEYS:
-                    self._position_saved(cancel)
 
     async def _tap(self, control: str) -> None:
         link = self._live()

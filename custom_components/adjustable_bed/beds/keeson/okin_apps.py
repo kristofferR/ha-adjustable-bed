@@ -352,10 +352,7 @@ class OkinAppKeesonController(KeesonController):
     async def _hold_for(self, key: int, duration_ms: int) -> None:
         writes = -(-duration_ms // self._refresh_ms)
         tail = (duration_ms - (writes - 1) * self._refresh_ms) / 1000
-        cancel_event = self._coordinator.cancel_command
         await self._stream(key, writes, self._refresh_ms, tail_s=tail)
-        if duration_ms >= SIMON_MEMORY_SAVE_HOLD_MS and self._starts_position(self._build_command(key)):
-            self._position_saved(cancel_event)
 
     async def _stream(
         self,

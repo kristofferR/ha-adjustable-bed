@@ -360,11 +360,6 @@ class SmartBedController(RunningPosition):
                     await asyncio.sleep(
                         max(0, min(tick + self.profile.refresh_ms / 1000, deadline) - loop.time())
                     )
-                if (
-                    end is not None and loop.time() >= end and duration_ms >= self.profile.save_ms
-                    and self._starts_position(frame) and function != F.FLAT
-                ):
-                    self._position_saved(cancel, self._frame_side(frame))
         finally:
             if armed:
                 released_at = min(loop.time(), deadline) if deadline is not None else loop.time()

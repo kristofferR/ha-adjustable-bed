@@ -228,10 +228,6 @@ class GlideawayMotionController(ProfileExecution[keeson_profiles.KeesonProfile],
                     delay = (min(next_refresh, deadline) - monotonic_ns()) / 1_000_000_000
                     if delay > 0:
                         await _wait_for_cancel(event, delay)
-                if duration >= MEMORY_HOLD_SECONDS and mask in (
-                    PRESETS["memory_1"], PRESETS["memory_2"]
-                ):
-                    self._position_saved(event)
         finally:
             await self._send_stop()
 

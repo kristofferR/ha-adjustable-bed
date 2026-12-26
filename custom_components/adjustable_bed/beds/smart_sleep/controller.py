@@ -220,8 +220,6 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], RunningPosit
                 except TimeoutError:
                     if not deadline.expired():
                         raise
-                    if save and duration_ms is not None and duration_ms >= self.profile.save_ms:
-                        self._position_saved(cancel)
         finally:
             await self._cleanup(release, session, client, self.profile.release_ms)
 
