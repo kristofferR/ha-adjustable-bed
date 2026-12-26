@@ -1999,6 +1999,31 @@ class TestKsbt03cMotorLayout:
         assert controller.profile.key == "ksbt04c"
         assert "ambiguous name" in caplog.text
 
+    async def test_sync_mancini_and_rio6_use_direct_frames_and_stop_by_ending_refresh(
+        self, hass: HomeAssistant, mock_keeson_config_entry, mock_coordinator_connected,
+    ):
+        from custom_components.adjustable_bed.controller_factory import create_controller
+
+        coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
+        await coordinator.async_connect()
+        controller = await create_controller(
+            coordinator=coordinator,
+            bed_type=BED_TYPE_KEESON,
+            protocol_variant="ergomotion_sync_04c",
+            client=coordinator.client,
+            device_name="KSBT04C020002798",
+        )
+        assert isinstance(controller, KeesonController)
+        controller.write_command = AsyncMock()
+        await controller.move_tilt_up()
+        await controller.stop_all()
+        await controller.preset_memory(1)
+        assert controller.write_command.await_args_list[0].args == (bytes.fromhex("040200000010"),)
+        assert controller.write_command.await_args_list[0].kwargs["repeat_delay_ms"] == 300
+        assert [call.args[0] for call in controller.write_command.await_args_list] == [
+            bytes.fromhex("040200000010"), bytes.fromhex("040200010000"),
+        ]
+
     async def test_factory_selects_sleep_harmony_only_when_explicit(
         self,
         hass: HomeAssistant,

@@ -251,6 +251,7 @@ only through **Reconfigure**, and the app review in Repairs opens it.
 | KSBT03C | `keeson` `ksbt`: name starts with `KSBT03C`, not `KSBT03CR` | P2 6-byte | KSBT | toggle | step | renewable lease |
 | KSBT03CR | `keeson` `ksbt_cr` | P2 7-byte (`05`) | KSBT | toggle | step | no |
 | KSBT04C | `keeson` `ksbt04c` | P2 7-byte, checksum end | KSBT | none | step | no |
+| Ergomotion Sync (Mancini / Rio 6.0) | `keeson` `ergomotion_sync_04c` | P2 6-byte | KSBT (fixed) | toggle | zone_keys_only | renewable lease |
 | Sleep Harmony (KSBT04C) | `keeson` `sleep_harmony` | P2 7-byte, checksum end | KSBT | none | step | no |
 | Sleep Harmony (base-i5) | `keeson` `sleep_harmony`: name starts with `base-i5.` | K1 `E6`, little-endian, side `00` | BASE | none | step | no |
 | Purple Premium | `keeson` `purple` | K1 `E5`, little-endian | BASE | toggle | step | no |
@@ -326,6 +327,7 @@ release refreshes at its app interval until the lease ends or STOP arrives, up t
 | KSBT03C | 4 × 300 ms | same | none | none | no | none |
 | KSBT03CR | 4 × 300 ms | same | +0 ms `05 02 00 00 00 00 00` | `05 02 00 00 00 00 00` | no | none |
 | KSBT04C | 4 × 300 ms | same | +0 ms `04 02 00 00 00 00 F9` | `04 02 00 00 00 00 F9` | no | none |
+| Ergomotion Sync (Mancini / Rio 6.0) | 4 × 300 ms | same | none | none | no | none |
 | Sleep Harmony (KSBT04C) | 4 × 300 ms | same | +200 ms `04 02 00 00 00 00 F9` | `04 02 00 00 00 00 F9` | yes | none |
 | Sleep Harmony (base-i5) | 4 × 300 ms | same | +200 ms `E6 FE 16 00 00 00 00 00 05` | `E6 FE 16 00 00 00 00 00 05` | yes | none |
 | Purple Premium | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | no | none |
@@ -377,6 +379,7 @@ sections.
 | KSBT03C | `0x08000000` | `0x00001000` | `0x00002000` | `0x00004000` | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000`<br>3: `0x00010000` | none |
 | KSBT03CR | `0x08000000` | `0x00001000` | `0x00002000` | `0x00004000` | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000`<br>3: `0x00008000`<br>4: `0x00010000` | none |
 | KSBT04C | `0x08000000` | `0x00001000` | `0x00002000` | `0x00004000` | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000`<br>3: `0x00010000` | none |
+| Ergomotion Sync (Mancini / Rio 6.0) | `0x08000000` | `0x00001000` | no | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | none |
 | Sleep Harmony (KSBT04C) | `0x08000000` | `0x00001000` | `0x00002000` | `0x00004000` | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000`<br>3: `0x00008000` | none |
 | Sleep Harmony (base-i5) | `0x08000000` | `0x00001000` | `0x00002000` | `0x00004000` | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000`<br>3: `0x00008000` | none |
 | Purple Premium | `0x08000000` | `0x00001000` | `0x00002000` | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00004000` | 1: `0x00010000`<br>2: `0x00004000`<br>26 × 200 ms, waiting first |
@@ -459,7 +462,7 @@ query, the `EF 02` rename frame and the Ergomotion status parser.
 | Transport | Service | Write | Notify | Fallbacks (service / write) | Profiles |
 |---|---|---|---|---|---|
 | BASE | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` | `0000fff0-0000-1000-8000-00805f9b34fb` / `0000fff2-0000-1000-8000-00805f9b34fb`<br>`0000ffb0-0000-1000-8000-00805f9b34fb` / `0000ffb2-0000-1000-8000-00805f9b34fb` | Base (BaseI4/I5), Ergomotion, OKIN FFE, BetterLiving CB1322, Sino, BetterLiving, Sleep Harmony (base-i5), Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Simon Li, OKIN-Seating, Heal Every Night, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una, 芝华仕 (CHEERS) |
-| KSBT | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `6e400020-b5a3-f393-e0a9-e50e24dcca9e` / `6e400021-b5a3-f393-e0a9-e50e24dcca9e`<br>`0000ffe5-0000-1000-8000-00805f9b34fb` / `0000ffe9-0000-1000-8000-00805f9b34fb`<br>`0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | KSBT, KSBT03C, KSBT03CR, KSBT04C, Sleep Harmony (KSBT04C), Purple Premium Plus, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT, JD Jingzao |
+| KSBT | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `6e400020-b5a3-f393-e0a9-e50e24dcca9e` / `6e400021-b5a3-f393-e0a9-e50e24dcca9e`<br>`0000ffe5-0000-1000-8000-00805f9b34fb` / `0000ffe9-0000-1000-8000-00805f9b34fb`<br>`0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | KSBT, KSBT03C, KSBT03CR, KSBT04C, Ergomotion Sync (Mancini / Rio 6.0), Sleep Harmony (KSBT04C), Purple Premium Plus, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT, JD Jingzao |
 | DYNASTY_P2 | `62741523-52f9-8864-b1ab-3b3a8d65950b` | `62741525-52f9-8864-b1ab-3b3a8d65950b` | `62741625-52f9-8864-b1ab-3b3a8d65950b` | none | none |
 | JSON | `0000a00a-0000-1000-8000-00805f9b34fb` | `0000b002-0000-1000-8000-00805f9b34fb` | `0000b004-0000-1000-8000-00805f9b34fb` | none | JSON/A00A |
 
@@ -495,7 +498,7 @@ family's codec exists.
 | K1 `E6`, little-endian | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 04` | OKIN FFE, BetterLiving CB1322 |
 | K1 `E5`, big-endian | `header FE 16` + word + checksum | `E5 FE 16 00 00 00 01 05` | Sino, BetterLiving, Simon Li, OKIN-Seating, Heal Every Night, OKIN Comfort Bed, ComfortFurniture, ORE Ultramatic, Leva Sleep, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una, SIALIY, 芝华仕 (CHEERS), AdjustaMattress P2, BF, Cherish, OkimattMotion, Comfort Enhancements, BetterLiving2 P1, 2 motors, BetterLiving2 P1, 3 motors |
 | JSON | JSON envelope, see below | see JSON envelope | JSON/A00A |
-| P2 6-byte | `04 02` + big-endian word | `04 02 00 00 00 01` | KSBT, KSBT03C, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT |
+| P2 6-byte | `04 02` + big-endian word | `04 02 00 00 00 01` | KSBT, KSBT03C, Ergomotion Sync (Mancini / Rio 6.0), Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT |
 | P2 7-byte (`05`) | `05 02` + big-endian word + `00` | `05 02 00 00 00 01 00` | KSBT03CR |
 | P2 7-byte, checksum end | `04 02` + big-endian word + checksum | `04 02 00 00 00 01 F8` | KSBT04C, Sleep Harmony (KSBT04C) |
 | P2 7-byte, `00` end | `04 02` + big-endian word + `00` | `04 02 00 00 00 01 00` | Purple Premium Plus, JD Jingzao |
@@ -927,15 +930,16 @@ burst until an on-air capture provides a device-independent interval.
 
 KSBT on an Ergomotion Rio 6.0 in [#297](https://github.com/kristofferR/ha-adjustable-bed/issues/297); KSBT03C on an Ergomotion Rio 5.0 in [#408](https://github.com/kristofferR/ha-adjustable-bed/issues/408).
 
-Profiles: KSBT, KSBT03C, KSBT03CR and KSBT04C.
+Profiles: KSBT, KSBT03C, KSBT03CR, KSBT04C and Ergomotion Sync (Mancini / Rio 6.0).
 
 #### Setup
 
 Detection: the Nordic UART service, and the name for KSBT03CR (`ksbt03cr`) and
 the generic KSBT04C route. A `KSBT03C` name selects KSBT03C inside the `ksbt`
-variant. Some Ergomotion-branded beds also use this variant: a confirmed Rio 6.0
-support bundle advertises as `KSBT04...` and works with the standard KSBT 6-byte
-protocol. Juna's `LVrestore` and `LVrelax` remotes also use this direct 6-byte
+variant. For the Mancini or Rio 6.0 remote in Ergomotion Sync, choose
+**Ergomotion Sync app (Mancini / Rio 6.0)** explicitly. A confirmed Rio 6.0
+advertises as `KSBT04C` and accepts six-byte commands. The name also occurs on
+other receivers, so automatic setup keeps the legacy checksummed route. Juna's `LVrestore` and `LVrelax` remotes also use this direct 6-byte
 framing rather than the JSON/A00A path.
 
 #### Controls
@@ -958,8 +962,9 @@ foot, tilt/EJ and lumbar controls. Member's Mark's MMKDT remote drives head tilt
 and no lumbar on its `KSBT03C` boxes; choose the
 [Member's Mark MMKDT](#members-mark-mmkdt) profile for those.
 
-KSBT04C light, sound, light+sound and therapy controls are not mapped: the guessed
-mappings were unverified and field reports showed they were wrong or unsafe.
+The explicit Sync route offers the app's three memory keys, light toggle,
+and head and foot massage and timer keys. The legacy checksummed KSBT04C
+route has no verified light, sound or therapy mappings.
 
 #### Timing
 
@@ -975,8 +980,9 @@ unchanged, so detected `KSBT03C` beds use unacknowledged writes when the
 characteristic supports them. This prevents a BLE proxy acknowledgement round
 trip from stretching every refresh interval. Explicit per-device pulse settings
 remain authoritative. No KSBT03C release frame was found in the app, so the integration does not guess or substitute a zero-key
-frame. Sync's KSBT04C layouts use their separate profile, including its existing
-zero-frame release. KSBT03CR (SomosBeds) keeps its independently derived release.
+frame. On the explicit Sync Mancini / Rio 6.0 route, the held command is
+six bytes and refreshes every 300 ms. Releasing or pressing Stop ends the
+refresh. KSBT03CR (SomosBeds) keeps its independently derived release.
 See [Hold and release timing](#hold-and-release-timing).
 
 #### Evidence

@@ -28,7 +28,7 @@ from . import betterliving2 as betterliving2_app
 from . import comfortbase as comfortbase_app
 
 Preset = Literal["flat", "zero_g", "lounge", "reading", "tv", "anti_snore"]
-Massage = Literal["step", "absolute", "zone_steps", "zone_keys", "none"]
+Massage = Literal["step", "absolute", "zone_steps", "zone_keys", "zone_keys_only", "none"]
 """``zone_steps``: head and foot + and - with the timer; ``zone_keys``: one key each for
 all zones, head, foot and the timer."""
 Lights = Literal["toggle", "discrete"]
@@ -326,6 +326,17 @@ KSBT04C: Final = KeesonProfile(
     memory=_KSBT_MEMORY,
     memory_slots=3,
     lights=None,
+)
+# Ergomotion Sync 1.0.5 (cn.com.mancini), Mancini and Rio 6.0 remotes A/C.
+# The shared KSBT04C name does not distinguish this from the checksum profile.
+ERGOMOTION_SYNC_04C: Final = replace(
+    KSBT03C,
+    key="ergomotion_sync_04c",
+    tilt=True,
+    fixed_write=True,
+    presets={**_BASE_PRESETS, "anti_snore": K.PRESET_ANTI_SNORE},
+    memory={1: K.PRESET_MEMORY_4, 2: K.PRESET_MEMORY_1, 3: K.PRESET_MEMORY_2},
+    massage="zone_keys_only",
 )
 # Sleep Harmony (com.keeson.ssbaudio) labels Reading/TV/Snore as M1/M2/M3.
 SLEEP_HARMONY: Final = replace(
@@ -752,6 +763,7 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
         KSBT03C,
         KSBT_CR,
         KSBT04C,
+        ERGOMOTION_SYNC_04C,
         SLEEP_HARMONY,
         SLEEP_HARMONY_BASE_I5,
         PURPLE,

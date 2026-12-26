@@ -33,6 +33,7 @@ from ...const import (
     KEESON_VARIANT_CHEERS_REMOTE,
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_ERGOMOTION,
+    KEESON_VARIANT_ERGOMOTION_SYNC_04C,
     KEESON_VARIANT_HEAL_EVERY_NIGHT,
     KEESON_VARIANT_INNOVA,
     KEESON_VARIANT_JSON,
@@ -166,6 +167,7 @@ _APP_MASSAGE: Final[dict[str, frozenset[str]]] = {
     "none": frozenset(),
     "zone_steps": frozenset({"zone_steps", "mode_step"}),
     "zone_keys": frozenset({"toggle", "head_toggle", "foot_toggle", "mode_step"}),
+    "zone_keys_only": frozenset({"head_toggle", "foot_toggle", "mode_step"}),
 }
 
 _MOTOR_BITS: dict[str, tuple[int, int]] = {
@@ -1524,7 +1526,10 @@ _NAMED_VARIANTS = frozenset(
 )
 # Variants whose controller takes no BLE name.
 _UNNAMED_VARIANTS = frozenset(
-    {KEESON_VARIANT_JSON, KEESON_VARIANT_ERGOMOTION, KEESON_VARIANT_MMKDT}
+    {
+        KEESON_VARIANT_JSON, KEESON_VARIANT_ERGOMOTION,
+        KEESON_VARIANT_ERGOMOTION_SYNC_04C, KEESON_VARIANT_MMKDT,
+    }
 )
 
 
