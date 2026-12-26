@@ -5,13 +5,14 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant.config_entries import SOURCE_RECONFIGURE
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.detection import get_bed_type_options
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
-from tests.form_helpers import options_of
+from tests.form_helpers import finish_new_bed, form_fields, options_of
 
 ADDRESS = "11:22:33:44:55:66"
 
@@ -66,6 +67,37 @@ async def test_generic_row_asks_the_app_and_keep_saves_the_detected_route(hass):
         const.BED_TYPE_KEESON,
         const.VARIANT_AUTO,
     )
+
+
+@pytest.mark.parametrize("variant", const.ERGOMOTION_SYNC_CHOICES)
+async def test_sync_setup_fixes_four_motors_and_registers_all_covers(
+    hass, enable_custom_integrations, mock_coordinator_connected, variant,
+):
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    flow._app_after_device = "manual_entry"
+    flow._finish_with_verify = AsyncMock(return_value={"type": "create_entry"})
+    await flow.async_step_select_app()
+    label = f"{const.ERGOMOTION_SYNC_CHOICES[variant]} · Keeson"
+    await flow.async_step_select_app({const.CONF_BED_TYPE: label})
+    result = await flow.async_step_manual_entry({CONF_ADDRESS: ADDRESS})
+    assert result["step_id"] == "finish_settings"
+    assert const.CONF_MOTOR_COUNT not in form_fields(result["data_schema"])
+    await finish_new_bed(flow, result)
+    saved = flow._finish_with_verify.await_args.args[0]
+    assert saved[const.CONF_MOTOR_COUNT] == 4
+    entry = entry_for(hass, saved)
+    try:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        covers = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        assert {
+            state.name.rsplit(" ", 1)[-1]
+            for row in covers
+            if row.domain == "cover" and (state := hass.states.get(row.entity_id)) is not None
+        } == {"Back", "Legs", "Head", "Lumbar"}
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_ore_app_asks_its_screen_for_the_motor_count(hass):

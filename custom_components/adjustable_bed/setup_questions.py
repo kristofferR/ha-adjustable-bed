@@ -442,6 +442,7 @@ from .const import (
     CONF_VMATBASIC_PROFILE,
     CONF_ZINUS_RECEIVER,
     DEFAULT_OCTO_PIN,
+    ERGOMOTION_SYNC_CHOICES,
     HAS_LIGHT_DEFAULTS,
     JALON_LAYOUTS,
     JIECANG_APP_LAYOUTS,
@@ -5668,6 +5669,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     f"{BED_TYPE_KEESON}:{KEESON_VARIANT_MMKDT}": SetupProfile(
         owns={CONF_MOTOR_COUNT: 3, CONF_HAS_MASSAGE: True},
     ),
+    **{
+        f"{BED_TYPE_KEESON}:{variant}": SetupProfile(owns={CONF_MOTOR_COUNT: 4})
+        for variant in ERGOMOTION_SYNC_CHOICES
+    },
     f"{BED_TYPE_KEESON}:{KEESON_VARIANT_SIALIY}": _asking(
         f"{BED_TYPE_KEESON}:{KEESON_VARIANT_SIALIY}",
         owns={CONF_HAS_MASSAGE: True, CONF_DISABLE_ANGLE_SENSING: True,
