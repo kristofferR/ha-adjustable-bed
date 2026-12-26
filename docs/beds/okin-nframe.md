@@ -6746,6 +6746,10 @@ completion toast is not a device acknowledgement; the reset is not claimed to
 erase EEPROM or factory settings. TV and Read are
 not exposed because the app has no command for them.
 
+For 45 seconds after a recall, a pressed Stop sends two Head up writes
+300 ms apart to the applicable side, then the ordinary global STOP. A
+completed six-second save clears that side's recall marker.
+
 Massage offers head/foot intensity steps, wave steps, timer cycling and a
 master toggle. No absolute intensity or wave setter is claimed. Light is a
 toggle button without assumed on/off state or brightness.

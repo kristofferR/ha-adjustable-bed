@@ -32,6 +32,7 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from ..okin_nframe import OkinNFrameController
+from ..running_position import BOTH_SIDES, RunningPosition
 from .state import SIDES, AlarmSettings
 
 # The app's wake choices: Vibrate, ZG and M1 (types 1 to 3). Days are a weekday mask.
@@ -100,7 +101,7 @@ async def _pause(cancel: asyncio.Event, seconds: float) -> bool:
     return True
 
 
-class UltramaticController(ProfileExecution[OkinNFrameProfile], OkinNFrameController):
+class UltramaticController(ProfileExecution[OkinNFrameProfile], OkinNFrameController, RunningPosition):
     """One physical UART, one command stream, independent A/AB/B addressing."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, selector: int = 0) -> None:
@@ -108,6 +109,12 @@ class UltramaticController(ProfileExecution[OkinNFrameProfile], OkinNFrameContro
         if isinstance(selector, bool) or selector not in (0, 1, 2):
             raise ValueError("Ultramatic selector must be AB (0), A (1) or B (2)")
         self.profile = app.PROFILE
+        self.position_frames = frozenset(
+            app.control(action, side) for side in app.SELECTORS for action in PRESETS
+        )
+        self.motor_frames = frozenset(
+            app.control(action, side) for side in app.SELECTORS for action in MOVEMENT
+        )
         self._default_side = {0: "AB", 1: "A", 2: "B"}[selector]
         self._write_with_response = False
         self._link: Link | None = None
@@ -147,6 +154,14 @@ class UltramaticController(ProfileExecution[OkinNFrameProfile], OkinNFrameContro
 
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True  # This app performs no Device Information reads.
+
+    def _scoped_side(self) -> int:
+        selector = app.SELECTORS[self._side()]
+        return selector - 1 if selector else BOTH_SIDES
+
+    def _frame_side(self, frame: bytes) -> int:
+        selector = frame[-1]
+        return selector - 1 if selector else BOTH_SIDES
 
     def _side(self) -> str:
         if self.command_side is None:
@@ -338,7 +353,9 @@ class UltramaticController(ProfileExecution[OkinNFrameProfile], OkinNFrameContro
             self._record_command_trace(
                 link.write.uuid, command, response=False, characteristic=link.write
             )
+            self._frame_submitted(command)
             await link.client.write_gatt_char(link.write, command, response=False)
+            self._frame_written(command)
             note_frame_written(cancel)
             self._live(link)
 
@@ -401,21 +418,25 @@ class UltramaticController(ProfileExecution[OkinNFrameProfile], OkinNFrameContro
         interval = self.profile.hold.repeat_ms
         assert interval is not None
         window = asyncio.timeout_at(deadline)
+        frame = app.control(action, side)
         try:
-            async with window:
-                while not cancel.is_set() and loop.time() + 1e-9 < deadline:
-                    try:
-                        await self._write(
-                            link, app.control(action, side), cancel, deadline=deadline
-                        )
-                    except _Elapsed:
-                        break
-                    # Pace from completion. Slow writes never create backfill bursts.
-                    if await _pause(cancel, min(interval / 1000, max(0, deadline - loop.time()))):
-                        break
-        except TimeoutError:
-            if not window.expired():
-                raise
+            try:
+                async with window:
+                    while not cancel.is_set() and loop.time() + 1e-9 < deadline:
+                        try:
+                            await self._write(
+                                link, frame, cancel, deadline=deadline
+                            )
+                        except _Elapsed:
+                            break
+                        # Pace from completion. Slow writes never create backfill bursts.
+                        if await _pause(cancel, min(interval / 1000, max(0, deadline - loop.time()))):
+                            break
+            except TimeoutError:
+                if not window.expired():
+                    raise
+            if duration_ms >= app.SAVE_HOLD_MS and action in SAVE_PRESETS:
+                self._position_saved(cancel, self._frame_side(frame))
         finally:
             await self._release(link)
 
@@ -794,8 +815,17 @@ class UltramaticController(ProfileExecution[OkinNFrameProfile], OkinNFrameContro
 
     async def stop_all(self) -> None:
         self._operation_generation += 1
-        if not CONTROLLER_GESTURE_RELEASE.get():
-            await self._release(self._live())
+        if CONTROLLER_GESTURE_RELEASE.get():
+            return
+        link = self._live()
+        interval = self.profile.hold.repeat_ms
+        assert interval is not None
+        await self._press_then_stop(
+            lambda: self._write(link, app.control("HEADUP", self._side()), asyncio.Event()),
+            lambda: self._release(self._live()),
+            repeat=True,
+            interval_s=interval / 1000,
+        )
 
     async def preset_flat(self) -> None:
         await self._press("FLAT")

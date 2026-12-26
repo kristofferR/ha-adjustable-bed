@@ -259,6 +259,7 @@ async def test_stop_presses_latched_direction_once(
     ("smart_sleep", "05020000000100", ("05020000000000",), 0.1),
     ("smartbed:cb", "e6fe16010000000004", ("e6fe16000000000005",), 0.3),
     ("smartbed:cb24_ab_right", "050200000001bb", ("050200000000bb",), 0.3),
+    ("ultramatic_smart_bed", "05020000000100", ("05020000000000",), 0.3),
     ("amada:a", "050200000001aa", ("050200000000aa",), 0.1),
     ("avanti_motion", "f1f1010101037e", ("f1f14e004e7e",), 0.1),
     ("avanti_motion:livposition_split", "f1f123020000257e", ("f1f14e004e7e",), 0.1),
@@ -352,6 +353,7 @@ async def test_short_position_recall_stops_with_the_app_direction(
     [
         ("alya:dacheng_5", "05020000000101", "05020000000002", "05020000000000"),
         ("smartbed:cb24_ab", "050200000001aa", "050200000000bb", "05020000000000"),
+        ("ultramatic_smart_bed", "05020000000101", "05020000000000", "05020000000000"),
     ],
 )
 async def test_first_section_stop_taps_only_the_side_with_a_recent_recall(
@@ -1543,6 +1545,7 @@ async def interrupt_save(made: Bed, save_step: Step) -> None:
         ("nerum", "memory_1", 5200),
         ("smart_sleep", "preset_memory_1", 5500),
         ("smartbed:cb24_ab", None, 0),
+        ("ultramatic_smart_bed", None, 0),
         ("amada:a", None, 0),
         ("glideaway_motion", None, 0),
         ("hugel", None, 0),
