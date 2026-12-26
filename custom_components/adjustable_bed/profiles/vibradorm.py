@@ -281,9 +281,6 @@ def get_app_remote(app: str, remote: str | None) -> VmatRemote:
     return remotes[remote]
 
 
-# The level of the first Light on: every app stores it before the owner picks a remote.
-FRESH_FLOOR_DEFAULT: Final = 6
-
 FROLI_MOOD_EFFECTS: Final = ("sunrise", "rainbow", "disco")
 
 

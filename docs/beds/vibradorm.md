@@ -1202,8 +1202,9 @@ Late replies cannot restart released movement. There is no partner selector.
 | Basic floor remotes (01, 04–06) | LIGHT `1529`: `level 00 timer` (three bytes, with response) |
 | CBI floor remotes (07–10) | CBI: `0011`\|T + `level timer` |
 
-- Floor levels 0–8 map to `0,32,64,96,128,160,192,224,250`. Off is 0;
-  remembered default is 8 for selectable floor remotes.
+- Floor levels 0–8 map to `0,32,64,96,128,160,192,224,250`. Off is 0. The first
+  Light on after a new setup uses level 6, as the app's onboarding stores it.
+  Later it uses the last level. A bed that was set up earlier keeps its stored level.
 - Timer minutes 1–60 and enabled state apply to the next floor packet;
   timer-only changes send nothing.
 - Cold current level 0 is assumed local state, not measured physical off state.

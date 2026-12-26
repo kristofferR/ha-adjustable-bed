@@ -40,7 +40,6 @@ from ...const import (
     CONF_HAS_MASSAGE,
     CONF_VIBRADORM_APP_PROFILE,
     CONF_VIBRADORM_CONTROL_TYPE,
-    CONF_VIBRADORM_FLOOR_DEFAULT,
     CONF_VIBRADORM_FLOOR_LIGHT,
     CONF_VIBRADORM_LIGHT_EXTENSION,
     CONF_VIBRADORM_RESTORED,
@@ -55,7 +54,6 @@ from ...profiles.vibradorm import (
     EXTENSION,
     FLOOR,
     FLOOR_MAX_RAW,
-    FRESH_FLOOR_DEFAULT,
     MASSAGE,
     MASSAGE_OFF,
     MASSAGE_WAVES,
@@ -426,9 +424,7 @@ class VibradormAppController(BedController):
         )
         self._session = session or VibradormAppSessionIntent()
         self._next_write_at = 0.0
-        self._floor_intent = floor_intent or VibradormAppFloorIntent(
-            level=0, default_level=FRESH_FLOOR_DEFAULT
-        )
+        self._floor_intent = floor_intent or VibradormAppFloorIntent()
         self._timer_intent = timer_intent or VibradormAppTimerIntent(enabled=False, minutes=0)
         if not isinstance(self._floor_intent, VibradormAppFloorIntent) or not isinstance(
             self._timer_intent, VibradormAppTimerIntent
@@ -1625,7 +1621,7 @@ def _integer(value: float, minimum: int, maximum: int, label: str) -> int:
 
 async def build_controller(ctx: BuildContext) -> VibradormAppController:
     """Build the controller for the stored app profile and session intent."""
-    from .app_state import get_vibradorm_app_session_intent
+    from .app_state import get_vibradorm_app_session_intent, stored_floor_default
 
     coordinator = ctx.coordinator
     data = ctx.data
@@ -1645,15 +1641,12 @@ async def build_controller(ctx: BuildContext) -> VibradormAppController:
         # The controller's writes and subscriptions resolve V-MAT characteristics.
         await ctx.preload("vibradorm.vmat_setup")
     restored = data.get(CONF_VIBRADORM_RESTORED, False)
-    light_extension = data.get(CONF_VIBRADORM_LIGHT_EXTENSION)
-    # A restored Caresse without a stored level gets the app's own fallback.
-    missing_default = 8 if restored and not light_extension else FRESH_FLOOR_DEFAULT
     intent = get_vibradorm_app_session_intent(
         coordinator.hass,
         coordinator.address,
         app_profile=app_profile,
         control_type=control_type,
-        remembered_floor_default=data.get(CONF_VIBRADORM_FLOOR_DEFAULT, missing_default),
+        remembered_floor_default=stored_floor_default(data),
         remote=data.get(CONF_VIBRADORM_VMAT_REMOTE),
     )
     controller = VibradormAppController

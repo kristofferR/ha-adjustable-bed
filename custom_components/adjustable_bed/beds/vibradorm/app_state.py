@@ -3,16 +3,25 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from ...app_session import app_session, drop_app_sessions
-from ...const import VIBRADORM_NORDIC_APPS
+from ...const import (
+    CONF_VIBRADORM_APP_PROFILE,
+    CONF_VIBRADORM_FLOOR_DEFAULT,
+    CONF_VIBRADORM_LIGHT_EXTENSION,
+    CONF_VIBRADORM_RESTORED,
+    VIBRADORM_NORDIC_APPS,
+)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 ControlType = int | Literal["other"]
+# The level of the first Light on: every app stores it before the owner picks a remote.
+FRESH_FLOOR_DEFAULT: Final = 6
 
 
 def _integer(value: int, minimum: int, maximum: int) -> None:
@@ -25,7 +34,7 @@ class VibradormAppFloorIntent:
     """Current process intent and remembered brightness, independent of BLE state."""
 
     level: int = 0
-    default_level: int = 6
+    default_level: int = FRESH_FLOOR_DEFAULT
 
     def __post_init__(self) -> None:
         _integer(self.level, 0, 8)
@@ -163,6 +172,15 @@ def _key(
     if app_profile == "werkmeister" and control_type not in (5, 7):
         raise ValueError("Invalid Werkmeister control type")
     return (_address(address), app_profile, control_type, remote)
+
+
+def stored_floor_default(data: Mapping[str, Any]) -> int:
+    """The level of the next Light on. A restored Caresse without one gets the app's fallback."""
+    restored = data[CONF_VIBRADORM_APP_PROFILE] == "caresse" and data.get(CONF_VIBRADORM_RESTORED)
+    fallback = (
+        8 if restored and not data.get(CONF_VIBRADORM_LIGHT_EXTENSION) else FRESH_FLOOR_DEFAULT
+    )
+    return data.get(CONF_VIBRADORM_FLOOR_DEFAULT, fallback)
 
 
 def get_vibradorm_app_session_intent(

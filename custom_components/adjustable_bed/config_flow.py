@@ -2206,7 +2206,8 @@ def _vibradorm_app_data(
     restored = data.get(CONF_VIBRADORM_RESTORED, False) if app == "caresse" else False
     data[CONF_VIBRADORM_RESTORED] = restored
     if app in VIBRADORM_NORDIC_APPS:
-        from .profiles.vibradorm import FRESH_FLOOR_DEFAULT, app_remotes
+        from .beds.vibradorm.app_state import FRESH_FLOOR_DEFAULT
+        from .profiles.vibradorm import app_remotes
 
         remotes = app_remotes(app)
 
