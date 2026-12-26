@@ -344,6 +344,8 @@ class _Jinyatu(_Luna):
             duration = {17: 113, 21: 114, 20: 115, 22: 116, 23: 117, 29: 118, 30: 119}.get(code)
             if duration is not None and self.previous != (duration, now_ms - 127):
                 raise ValueError("Jinyatu preset missing its duration")
+            if code != 127:
+                self.previous = None
         else:
             raise ValueError("unknown Jinyatu action")
 
