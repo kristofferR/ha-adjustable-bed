@@ -5304,22 +5304,10 @@
   "card_section": "hidden"
  },
  "button:truemotion_timer_foot": {
-  "card_section": "massage",
-  "card_role": "timer"
+  "card_section": "massage"
  },
  "button:truemotion_timer_head": {
-  "card_section": "massage",
-  "card_role": "timer"
- },
- "button:truemotion_tl_down": {
-  "card_section": "motors",
-  "card_role": "down",
-  "card_motor": "truemotion_tl"
- },
- "button:truemotion_tl_up": {
-  "card_section": "motors",
-  "card_role": "up",
-  "card_motor": "truemotion_tl"
+  "card_section": "massage"
  },
  "button:truemotion_version": {
   "card_section": "hidden"
@@ -6549,6 +6537,10 @@
   "card_section": "motors",
   "card_motor": "starcode_union"
  },
+ "cover:storage_lift": {
+  "card_section": "motors",
+  "card_motor": "storage_lift"
+ },
  "cover:storage_platform": {
   "card_section": "motors",
   "card_motor": "storage_platform"
@@ -6592,10 +6584,6 @@
  "cover:truemotion_combined": {
   "card_section": "motors",
   "card_motor": "truemotion_combined"
- },
- "cover:truemotion_tl": {
-  "card_section": "motors",
-  "card_motor": "truemotion_tl"
  },
  "cover:tv_lift": {
   "card_section": "motors",

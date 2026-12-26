@@ -707,7 +707,7 @@
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "fitbed_extras": "Adjustment speed and sleep records",
-          "sleepys_elite_selector": "Control box the app lists",
+          "sleepys_elite_selector": "Control box",
           "logicdata_app_profile": "Bed app",
           "logicdata_app_family": "Command family",
           "logicdata_app_layout": "Physical actuator layout",
@@ -843,7 +843,7 @@
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
           "has_massage": "Show the massage controls.",
-          "sleepys_elite_selector": "The control box the MFRM Sleepy's Elite app shows for this bed. Choose none if it names none.",
+          "sleepys_elite_selector": "The app picks this from the bed's Bluetooth name and never shows it. Star names are BOX25_STAR, or BOX25 if the bed doesn't respond. BLE names are BOX1220, and all others BOX3633. The base you choose in the app, SS350 or SS650, makes no difference.",
           "logicdata_app_profile": "The app you use with this bed.",
           "logicdata_app_family": "The P1 or P2 setting in the app.",
           "logicdata_app_layout": "The layout set in the app. Sleep Smart beds use the two-motor standard or split-series layout.",
@@ -1748,7 +1748,7 @@
           "sleeptracker_snapshot_side": "Side the processor reports",
           "sleeptracker_restricted": "Restricted session",
           "sleeptracker_processor_type": "Processor type",
-          "sleepys_elite_selector": "Control box the app lists",
+          "sleepys_elite_selector": "Control box",
           "kaidi_sofa_acu_no": "Actuator number",
           "kaidi_room_id": "Room number",
           "gmmotor_side": "App bed side",
@@ -1861,7 +1861,7 @@
           "sleeptracker_unit_number": "Leave at 0 unless the bed has more than one processor. Then use the number the app shows for this one.",
           "sleeptracker_snapshot_side": "The part of the bed this processor reports on. Leave at Left side for a single bed.",
           "sleeptracker_processor_type": "Leave at 0. Change it only if the app cannot save presets on this bed: types 5, 6 and 7 turn preset saving off here too.",
-          "sleepys_elite_selector": "The control box the MFRM Sleepy's Elite app shows for this bed. Choose none if it names none.",
+          "sleepys_elite_selector": "The app picks this from the bed's Bluetooth name and never shows it. Star names are BOX25_STAR, or BOX25 if the bed doesn't respond. BLE names are BOX1220, and all others BOX3633. The base you choose in the app, SS350 or SS650, makes no difference.",
           "richmat_classic_third_service": "Turn on only if the bed offers none of the app's usual Bluetooth services. The app then uses another one it finds.",
           "octo_motor_count_override": "Automatic uses the number of motors the bed reports.",
           "starcode_m1x12_profile": "The profile that matches the bed's Bluetooth name.",
@@ -2074,7 +2074,7 @@
           "shus_lift_layout": "Lift layout",
           "fitbed_extras": "Adjustment speed and sleep records",
           "protocol_variant": "Bed model or remote",
-          "sleepys_elite_selector": "Control box the app lists",
+          "sleepys_elite_selector": "Control box",
           "vibradorm_control_type": "App control layout",
           "vibradorm_floor_default": "Floor light level",
           "vibradorm_floor_light": "Floor lighting",
@@ -2194,7 +2194,7 @@
           "lp_legacy_write_uuid": "The app does not show this. Connect to the bed in a Bluetooth scanner app such as nRF Connect, find the characteristic whose properties include Write or Write Without Response, and copy its full ID.",
           "motor_count": "How many motors the bed has. If the app has 2M, 3M and 4M screens, choose the screen you use.",
           "protocol_variant": "The remote code, the model or layout the app shows, or the side this entry controls. Keep Automatic if you are not sure.",
-          "sleepys_elite_selector": "The control box the MFRM Sleepy's Elite app shows for this bed. Choose none if it names none.",
+          "sleepys_elite_selector": "The app picks this from the bed's Bluetooth name and never shows it. Star names are BOX25_STAR, or BOX25 if the bed doesn't respond. BLE names are BOX1220, and all others BOX3633. The base you choose in the app, SS350 or SS650, makes no difference.",
           "vibradorm_control_type": "The control layout your app shows.",
           "vibradorm_floor_default": "The floor light level your app remembers, from 1 to 8.",
           "vibradorm_restored": "Turn on only if you set the bed up earlier in the Caresse app and want the same controls here.",
@@ -2396,7 +2396,7 @@
           "shus_lift_layout": "Lift layout",
           "fitbed_extras": "Adjustment speed and sleep records",
           "protocol_variant": "Bed model or remote",
-          "sleepys_elite_selector": "Control box the app lists",
+          "sleepys_elite_selector": "Control box",
           "vibradorm_control_type": "App control layout",
           "vibradorm_floor_default": "Floor light level",
           "vibradorm_floor_light": "Floor lighting",
@@ -2516,7 +2516,7 @@
           "lp_legacy_write_uuid": "The app does not show this. Connect to the bed in a Bluetooth scanner app such as nRF Connect, find the characteristic whose properties include Write or Write Without Response, and copy its full ID.",
           "motor_count": "How many motors the bed has. If the app has 2M, 3M and 4M screens, choose the screen you use.",
           "protocol_variant": "The remote code, the model or layout the app shows, or the side this entry controls. Keep Automatic if you are not sure.",
-          "sleepys_elite_selector": "The control box the MFRM Sleepy's Elite app shows for this bed. Choose none if it names none.",
+          "sleepys_elite_selector": "The app picks this from the bed's Bluetooth name and never shows it. Star names are BOX25_STAR, or BOX25 if the bed doesn't respond. BLE names are BOX1220, and all others BOX3633. The base you choose in the app, SS350 or SS650, makes no difference.",
           "vibradorm_control_type": "The control layout your app shows.",
           "vibradorm_floor_default": "The floor light level your app remembers, from 1 to 8.",
           "vibradorm_restored": "Turn on only if you set the bed up earlier in the Caresse app and want the same controls here.",
@@ -6210,12 +6210,6 @@
       "truemotion_combined_down": {
         "name": "Combined movement down"
       },
-      "truemotion_tl_up": {
-        "name": "T/L movement up"
-      },
-      "truemotion_tl_down": {
-        "name": "T/L movement down"
-      },
       "truemotion_release": {
         "name": "Release motion"
       },
@@ -6226,10 +6220,10 @@
         "name": "Enable beep"
       },
       "truemotion_timer_head": {
-        "name": "Head massage timer"
+        "name": "Next head massage level"
       },
       "truemotion_timer_foot": {
-        "name": "Foot massage timer"
+        "name": "Next foot massage level"
       },
       "kingkoil_light": {
         "name": "Under-bed light"
@@ -7556,9 +7550,6 @@
       "truemotion_combined": {
         "name": "Combined movement"
       },
-      "truemotion_tl": {
-        "name": "T/L movement"
-      },
       "ergobq_motor_1": {
         "name": "Head"
       },
@@ -7738,6 +7729,9 @@
       },
       "richmat_remote_right_lumbar": {
         "name": "Right lumbar"
+      },
+      "storage_lift": {
+        "name": "Storage lift"
       }
     },
     "sensor": {
@@ -12114,7 +12108,7 @@
         "name": "Privacy mode"
       },
       "truemotion_lock": {
-        "name": "Child lock"
+        "name": "Storage lock"
       },
       "ergobq_child_lock": {
         "name": "Child lock"
@@ -18201,7 +18195,7 @@
           "name": "Foot position"
         },
         "bed_height": {
-          "name": "Bed height"
+          "name": "Bed tilt"
         }
       }
     },
@@ -26712,7 +26706,7 @@
       "message": "This trueMotion layout does not offer the {control} control or the requested duration."
     },
     "truemotion_massage_off": {
-      "message": "Start a massage timer before changing the massage level."
+      "message": "Turn on head or foot massage before changing the massage mode."
     },
     "bevmarks_control_unavailable": {
       "message": "Choose a control and value offered by the selected Bevmarks layout (holds must be 1 to 30,000 milliseconds)."
@@ -28470,7 +28464,7 @@
     },
     "sleepys_family_choice": {
       "options": {
-        "app": "MFRM Sleepy's Elite app: the control box it lists",
+        "app": "MFRM Sleepy's Elite app",
         "box25": "No app: control box labelled BOX25",
         "box24": "No app: control box labelled BOX24",
         "box15": "No app: control box labelled BOX15",

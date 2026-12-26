@@ -279,7 +279,11 @@ def test_lease_session_and_feedback(sid: str, instant: int) -> None:
             if name.startswith("hold_"):
                 builder = name.removeprefix("hold_")
                 raw = bytes.fromhex(rows[builder]["wire_hex"]).hex()
-                assert frames[name] == [*((t, raw) for t in range(0, 1000, 107)), (1000, stop)]
+                expected = [*((t, raw) for t in range(0, 1000, 107)), (1000, stop)]
+                if sid == _STAR and builder.startswith("massageMode"):
+                    # The app asks for the massage state 300 ms after a mode.
+                    expected.append((1307, rows["queryMassage"]["wire_hex"].replace(" ", "").lower()))
+                assert frames[name] == expected
         for direction, payload in (("on", "05020002100000"), ("off", "05020002800000")):
             assert frames[f"switch:sleepys_app_motion_sensor={direction}"] == [
                 (t, payload) for t in range(0, 5000, 107)
