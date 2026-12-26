@@ -135,6 +135,7 @@ _WAKE_MODES = bytes.fromhex("2e2f45465859")
 _LONG_RESET = {"BJRN", "HZRM", "JGRM", "JHRM", "JJRM", "KZRM", "L2RM"}
 _CAPABILITY = "The bed must report support for this feature on the current connection first."
 _PRODUCT = "Choose a control or setting offered by this bed product."
+_ALARM_NUMBER = "Refresh the bed alarm list and choose a current alarm number."
 _REFUSED = {
     "error": "ServiceValidationError",
     "detail": "This product and connection do not offer that side.",
@@ -579,6 +580,8 @@ class _Bed:
                 return "Split Head requires a side byte, absent on the raw Nordic route"
             if declared and name == "button:dreamsense_refresh_alarms" and detail == _CAPABILITY:
                 return "A refused connection cannot report clock support"
+            if name == "sync_clock" and detail == _PRODUCT:
+                return "Clock support is only known on an accepted connection"
             if (
                 detail == "The bed connection or selected product changed. Try the action again."
                 and (name in (_RAW_SPLIT_CONTROLS if declared else _RAW_SPLIT_PROBES))
@@ -603,6 +606,12 @@ class _Bed:
             and detail == _CAPABILITY
         ):
             return "ABM10 requires a light capability reply for the dedicated off command"
+        if (
+            self.app == "flexx_link"
+            and name in {"set_alarm:True", "set_alarm:False"}
+            and detail == _ALARM_NUMBER
+        ):
+            return "The app only changes an alarm that is in the bed's own list"
         if declared:
             return None
         if name == "sync_clock" and not self.feature.sync:

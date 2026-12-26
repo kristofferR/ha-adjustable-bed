@@ -23,7 +23,7 @@ _SMART_MISSING = {
     "D1RM": _NO_TV,
     "D9RM": _NO_TV,
     "E3RM": _NO_PRESETS,
-    "GVRM": {"preset_zero_g", "preset_anti_snore", "preset_tv", "lights_toggle"},
+    "GVRM": {"preset_zero_g", "preset_anti_snore", "preset_tv", "lights_toggle"} | _MEMORY,
     "Y6RM": _NO_TV,
 }
 _GV_NORDIC = {
