@@ -6029,7 +6029,9 @@ All motor and utility gestures share one physical scheduling resource. Cleanup
 captures the admitted frame, characteristic, client and session. STOPs are
 awaited inside that lane and cannot migrate to a new target or later gesture.
 P2 massage queries are serialized independently of release and fenced to the
-same session. P1 never sends the dead massage-query branch.
+same session. P1 never sends the dead massage-query branch. After a recent
+recall, pressing Stop sends two Back up writes 300 ms apart and then the usual
+three release frames.
 
 #### Notifications
 

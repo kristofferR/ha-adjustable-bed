@@ -270,6 +270,7 @@ async def test_stop_presses_latched_direction_once(
     ),
     ("somos:e", "05020000000100", (), 0.3),
     ("yamada:p2", "05020000000100", ("05020000000000",), 0.3),
+    ("symphony_sleep:400E:box2", "05020000000100", ("05020000000000",) * 3, 0.3),
     ("beyosa:rgb", "f1f1010101037e", ("f1f14e020000507e", "f1f14e020000507e"), 0.1),
     (
         "logicdata_app:phone:p2:middle:t1", "f1f101020000037e",

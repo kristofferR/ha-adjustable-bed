@@ -473,6 +473,8 @@ def build(route: Route) -> Recipe | None:
         extra["stop:during_flat"] = {
             **stop(method("preset_flat"), scheduled=True, after_s=0.1), "expect": "write",
         }
+    if kind == "symphony_sleep":
+        extra["stop:after_recall"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         bed,
         extra=extra,
