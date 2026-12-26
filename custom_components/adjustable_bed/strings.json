@@ -6303,6 +6303,9 @@
       "alya_massage_action": {
         "name": "{action}"
       },
+      "ergobq_restore_default": {
+        "name": "Restore default {preset}"
+      },
       "ergobq_motor_1_up": {
         "name": "Head up"
       },

@@ -2064,6 +2064,10 @@
   "card_role": "up",
   "card_motor": "ergobq_motor_4"
  },
+ "button:ergobq_restore_default": {
+  "card_section": "presets",
+  "card_role": "save"
+ },
  "button:ergoguest_anti_snore_query": {
   "card_section": "hidden"
  },
