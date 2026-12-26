@@ -60,8 +60,6 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-FIRMWARE_QUERY_S: Final = 1.0
-
 HEART: Final = StateKey[int | None]("ergosportive_heart_rate")
 BREATHING: Final = StateKey[int | None]("ergosportive_breathing_rate")
 PRESENCE: Final = StateKey[bool | None]("ergosportive_presence")
@@ -307,8 +305,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             context=copy_context_without_command(),
         )
         try:
-            async with asyncio.timeout(FIRMWARE_QUERY_S):
-                await query
+            await query
         except (BleakError, ConnectionError, TimeoutError):
             _LOGGER.debug("Could not ask for the firmware version", exc_info=True)
 
