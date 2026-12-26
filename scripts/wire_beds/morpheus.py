@@ -9,7 +9,7 @@ drop are synthetic. The app supplies neither timer units nor a position parser.
 
 from datetime import datetime
 
-from scripts.wire_calls import method, press
+from scripts.wire_calls import method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -171,6 +171,7 @@ def build(route: Route) -> Recipe | None:
             "alarm:once": method("configure_alarm", {"alarm": once}),
             "fault:link_loss": method("hold_control", "back_up", 1200),
             "after_reconnect:alarm": press("morpheus_refresh_alarm"),
+            "stop:running_flat": steps(method("preset_flat"), method("stop_all")),
         },
         loss_after_ms=450,
     )

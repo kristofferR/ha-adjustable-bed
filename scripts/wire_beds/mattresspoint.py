@@ -212,6 +212,7 @@ def build(route: Route) -> Recipe | None:
             }
         )
     extra["massage:timer_while_off"] = press("mattresspoint_timer")
+    extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         MattressPoint(box),
         # Let the regular On hold precede the timer, level and mode controls.
