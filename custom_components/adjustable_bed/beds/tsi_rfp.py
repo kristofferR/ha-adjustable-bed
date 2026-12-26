@@ -237,6 +237,11 @@ class TsiRfpController(RunningPosition):
         return self._layout is not None and memory_num in self._layout.slots
 
     @property
+    def memory_slot_names(self) -> tuple[str | None, ...]:
+        names = app.PICKER_NAMES if self._layout and self._layout.picker else app.POSITION_NAMES
+        return tuple(names.get(slot) for slot in range(1, self.memory_slot_count + 1))
+
+    @property
     def supports_massage(self) -> bool:
         return self._layout is not None and self._layout.massage
 

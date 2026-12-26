@@ -18,6 +18,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.base import BedController
 from custom_components.adjustable_bed.beds.leggett.gen2 import LeggettGen2Commands
+from custom_components.adjustable_bed.beds.nerum.controller import NerumController
 from custom_components.adjustable_bed.button import (
     BUTTON_DESCRIPTIONS,
     _button_translation_key,
@@ -1478,6 +1479,22 @@ class TestButtonEntities:
 
         assert len(massage_buttons) > 0
         assert all(desc.cancel_movement for desc in massage_buttons)
+
+    @pytest.mark.parametrize(
+        ("left", "right", "name"),
+        [("nerum", "nerum", "preset_reading"), ("nerum", "3", "preset_lounge")],
+    )
+    def test_nerum_names_the_lounge_button_after_its_page(self, left, right, name):
+        """A pair shows the app page's own name only if both sides use that page."""
+        description = next(d for d in BUTTON_DESCRIPTIONS if d.key == "preset_lounge")
+
+        def side(layout):
+            coordinator = MagicMock()
+            coordinator.entry.data = {"product_type": layout}
+            controller = NerumController(coordinator, "p3")
+            return SimpleNamespace(controller_side=None, capability_controller=controller)
+
+        assert _button_translation_key(description, (side(left), side(right))) == name
 
     def test_massage_timer_label_requires_every_controller_to_report_timer(self):
         """Combined mode actions are timers only when every side agrees."""

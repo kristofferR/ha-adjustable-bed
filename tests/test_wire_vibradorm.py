@@ -385,7 +385,8 @@ def test_werkmeister_floor_sync_and_link_loss(snapshot: wire_store.Snapshot, ins
         ("hold_sync", "803d3f", "3f0000", "0018", 1000, 0),
         ("button:vibradorm_app_sync", "803d3f", "203f40", "0019", 1000, 0),
         ("sync:again", "003d3f", "3f0000", "8018", 350, 0),
-        ("sync:reconnect", "003d3f", "203f40", "8019", 350, 1),
+        # The alternating bit goes on over the reconnect.
+        ("sync:reconnect", "803d3f", "203f40", "0019", 350, 1),
     ):
         assert _traffic(trace, key) == [
             (0, _CBI, True, query),
@@ -422,7 +423,7 @@ def test_werkmeister_floor_sync_and_link_loss(snapshot: wire_store.Snapshot, ins
     ] in trace.device
     assert commands["reconnect:fault:link_loss"]["handles"][:2] == [[258, _CBI], [259, _RX]]
     assert _traffic(trace, "reconnect:fault:link_loss") == [(0, _RX, "notify", "")]
-    assert _traffic(trace, "feet:retry") == [(0, _CBI, True, "0005"), (100, _CBI, True, "00ff")]
+    assert _traffic(trace, "feet:retry") == [(0, _CBI, True, "8005"), (100, _CBI, True, "00ff")]
 
 
 @pytest.mark.parametrize(

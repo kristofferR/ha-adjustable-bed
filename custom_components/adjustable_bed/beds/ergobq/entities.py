@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER, CARD_UTILITY, motor_card
+from ...card import (
+    CARD_MASSAGE,
+    CARD_MASSAGE_TIMER,
+    CARD_PRESET_SAVE,
+    CARD_UTILITY,
+    motor_card,
+)
 from ...codec import ergobq as codec
 from ...profiles import ergobq as app
 from ..base import require_controller
@@ -57,27 +63,36 @@ def motor_specs(controller: ErgoBQController) -> tuple[MotorControlSpec, ...]:
 def buttons(_controller: ErgoBQController) -> tuple[ControllerButtonSpec, ...]:
     result = []
     for scene in app.SCENES:
+        name = app.SCENE_NAMES.get(scene, scene.replace("_", " ").title())
         # Standard flat and local memories already have their own entities.
         if scene not in ("flat", "memory_1", "memory_2"):
             result.append(
                 catalog_button(
                     f"ergobq_recall_{scene}",
-                    scene.replace("_", " ").title(),
+                    name,
                     lambda c, scene=scene: require_controller(c, ErgoBQController).scene(scene),
                     kind=Kind.PRESET,
                 )
             )
-        for operation, label in ((7, "Save"), (8, "Restore default")):
-            result.append(
+        result.extend(
+            (
                 catalog_button(
-                    f"ergobq_scene_{operation}_{scene}",
-                    f"{label} {scene.replace('_', ' ')}",
-                    lambda c, scene=scene, operation=operation: require_controller(
-                        c, ErgoBQController
-                    ).scene(scene, operation),
+                    f"ergobq_scene_7_{scene}",
+                    f"Save {name.lower()}",
+                    lambda c, scene=scene: require_controller(c, ErgoBQController).scene(scene, 7),
                     kind=Kind.SAVE,
-                )
+                ),
+                ControllerButtonSpec(
+                    f"ergobq_scene_8_{scene}",
+                    f"Restore default {name.lower()}",
+                    lambda c, scene=scene: require_controller(c, ErgoBQController).scene(scene, 8),
+                    translation_key="ergobq_restore_default",
+                    translation_placeholders={"preset": name},
+                    card=CARD_PRESET_SAVE,
+                    requires_confirmation=True,
+                ),
             )
+        )
     result.extend(
         (
             catalog_button(

@@ -185,9 +185,9 @@ once, so an arriving notification cannot change an active gesture's cleanup.
 Quest's `data.apld` reports off or 10/20/30-minute timer indicators (the
 **Massage timer** sensor), and `data.mgmd` reports the mode indicator (**Active
 massage mode**). These are reported state, not success acknowledgements for
-commands. The app ignores `blsw` for the light, so its meaning is unknown; it stays in the
-support bundle's raw notification capture. The bed
-mode cache only selects command parameters and is not an entity. No angle or
+commands. `blsw` is the light, on or off. The app shows it only on a remote that its
+picker does not offer, so whether these beds fill it in is unknown. It stays in the
+support bundle's raw notification capture. The bed mode cache only selects command parameters and is not an entity. No angle or
 position is inferred.
 Valid updates are shown as they arrive during a connection; the app's screen
 freeze after 15 fields is not copied.

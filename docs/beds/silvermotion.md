@@ -167,8 +167,10 @@ controls, without a held save gesture.
 
 Massage Form Two sends wire program 2, while Form Three sends wire program 1. These
 names follow the visible controls. Intensity is relative, without an absolute level
-or zone claim. The local timer offers 1–40 minutes, initially 10, and sends off when
-it expires while connected. The active countdown retains its BLE link and restores
+or zone claim. The bed has no massage timer. As in the app, a massage runs until it is
+turned off, unless a timer is chosen: 1–40 minutes, counted from then. It sends off when
+it expires while connected, and Off cancels it. A pair whose sides connect one after the
+other lets go of the link at once, so there the off waits for the next movement. The active countdown retains its BLE link and restores
 the configured handoff after expiry or off. An expired timer retries off before the next movement;
 with 1–30 seconds left, movement first sends off and waits 500 ms. It is not a timer
 packet. Toggle and explicit-off are the only light controls.

@@ -676,6 +676,11 @@ async def test_successful_first_selection_and_later_cold_start_use_distinct_inte
     assert second.vibradorm_app_session_intent is first.vibradorm_app_session_intent
     assert reconnected._floor_level == 0 and reconnected._timer_minutes == 12
     assert reconnected._timer_enabled is True
+    assert reconnected._massage is controller._massage
+    # The next key differs in bit 15 from the last one before the reconnect.
+    before = int(written(controller)[-1][:4], 16) & 0x8000
+    await reconnected.lights_toggle()
+    assert int(written(reconnected)[0][:4], 16) & 0x8000 != before
     previous_session = first.vibradorm_app_session_intent
     clear_vibradorm_app_session_intent(hass, ADDRESS)
     cold, restarted = await construct()

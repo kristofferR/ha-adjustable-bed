@@ -91,6 +91,7 @@ from ..entity_specs import (
 from .app_state import (
     VibradormAppFloorIntent,
     VibradormAppMassageIntent,
+    VibradormAppSessionIntent,
     VibradormAppTimerIntent,
 )
 
@@ -408,6 +409,7 @@ class VibradormAppController(BedController):
         remote: str | None = None,
         massage_intent: VibradormAppMassageIntent | None = None,
         mood_intent: dict[str, str | int] | None = None,
+        session: VibradormAppSessionIntent | None = None,
     ) -> None:
         super().__init__(coordinator)
         self.profile = validate_vibradorm_app_profile(
@@ -420,7 +422,7 @@ class VibradormAppController(BedController):
             light_extension=light_extension,
             remote=remote,
         )
-        self._toggle = 0
+        self._session = session or VibradormAppSessionIntent()
         self._next_write_at = 0.0
         self._floor_intent = floor_intent or VibradormAppFloorIntent(
             level=0, default_level=8 if app_profile in ("vmat", "froli") and not light_extension else 6,
@@ -815,7 +817,7 @@ class VibradormAppController(BedController):
     def protocol_diagnostics(self) -> dict[str, object]:
         return {
             "profile": asdict(self.profile),
-            "toggle": self._toggle,
+            "toggle": self._session.toggle,
             "metadata": dict(self._metadata_values) or None,
             "sync_observed": self._sync_observed,
             "state_source": "local_intent",
@@ -826,8 +828,8 @@ class VibradormAppController(BedController):
         }
 
     def _consume_toggle(self) -> int:
-        current = self._toggle
-        self._toggle ^= codec.TOGGLE
+        current = self._session.toggle
+        self._session.toggle ^= codec.TOGGLE
         return current
 
     def _header(self, word: int, parameters: bytes = b"") -> bytes:
@@ -1665,6 +1667,7 @@ async def build_controller(ctx: BuildContext) -> VibradormAppController:
         floor_intent=intent.floor,
         timer_intent=intent.timer,
         remote=data.get(CONF_VIBRADORM_VMAT_REMOTE),
-        massage_intent=intent.massage if nordic else None,
+        massage_intent=intent.massage,
         mood_intent=intent.mood if nordic else None,
+        session=intent,
     )

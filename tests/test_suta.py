@@ -146,6 +146,27 @@ async def test_short_valid_hold_first_frame_and_proven_stop(clock):
     assert written(c) == [codec.text("AT+CTRL=BOTH TWO UP"), *([codec.text("AT+CTRL=BOTH STOP")] * 4)]
 
 
+async def test_swing_goes_on_after_its_press_on_every_layout(clock):
+    """The app's own release leaves Stop out for Swing, as for the memories and presets."""
+    layouts = set()
+    for row in ROUTE_ROWS:
+        if not row["id"].startswith("SUTA-") or not row["controller"]:
+            continue
+        controller, c = make(row["id"].split("*")[0])
+        if "mode_swing" not in controller.commands:
+            continue
+        layouts.add(controller.profile.key)
+        assert "mode_swing" not in controller.held_control_options
+        await controller.start_notify()
+        [swing] = [s for s in controller.controller_button_specs if s.key == "suta_mode_swing"]
+        assert swing.hold is None
+        await swing.press_fn(controller)
+        # M510D sends every mode three times.
+        count = 3 if controller.profile.key == "MattressControllerM510DFragment" else 1
+        assert written(c) == [codec.text("AT+MODE=BOTH SWING")] * count, row["id"]
+    assert len(layouts) == 8
+
+
 async def test_slow_write_does_not_backfill_movement(clock):
     controller, c = make("SUTA-B803")
     await controller.start_notify()

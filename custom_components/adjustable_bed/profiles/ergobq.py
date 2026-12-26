@@ -24,6 +24,7 @@ SCENES: Final = {
     "yoga": 6,
     "reading": 7,
 }
+SCENE_NAMES: Final = {"sleep_aid": "Anti-snore"}  # The app's screens. Its code says sleep aid.
 MODES: Final = ("wave", "pulse", "continuous", "intermittent")
 AXES: Final = {1: ("head", 65), 2: ("legs", 45), 3: ("motor_3", 35), 4: ("waist", 145)}
 # Frozen P1 action bounds: DP12/14 countdown 0..60, DP53 auto-off 0..120.

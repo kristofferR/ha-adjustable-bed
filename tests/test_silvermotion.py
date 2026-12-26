@@ -140,7 +140,7 @@ async def test_startup_subscribes_without_pair_or_control_writes(hass):
     client.start_notify.assert_awaited_once()
     client.pair.assert_not_called()
     assert writes(client) == []
-    assert co.controller_state[MASSAGE_TIMER_MINUTES] == 10
+    assert co.controller_state[MASSAGE_TIMER_MINUTES] == 0
     await ctrl.stop_notify()
     client.stop_notify.assert_awaited_once_with(char)
 
@@ -250,11 +250,18 @@ async def test_timer_and_reset_native_actions(hass):
     ctrl, co, client, char = bed(hass)
     await ctrl.async_discover_capabilities()
     with virtual_clock():
-        await ctrl.set_massage_timer(1)
-        assert writes(client) == []
+        # A massage runs until somebody ends it. Only a chosen timer counts down.
         await ctrl.press("massage_form_two")
         assert writes(client) == frame("massage_form_two")
+        assert ctrl._owner.deadline is None
+        await ctrl.set_massage_timer(1)
         assert ctrl._owner.deadline is not None
+        assert co.controller_state[MASSAGE_TIMER_MINUTES] == 1
+        await ctrl.set_massage_timer(0)
+        assert (ctrl._owner.deadline, ctrl._timer) == (None, None)
+        assert co.controller_state[MASSAGE_TIMER_MINUTES] == 0
+        await ctrl.set_massage_timer(1)
+        assert writes(client) == frame("massage_form_two")
         await ctrl.massage_off()
         assert writes(client) == frame("massage_form_two") + frame("massage_off")
         assert ctrl._owner.deadline is None
@@ -468,7 +475,7 @@ async def test_stale_teardown_cannot_unsubscribe_new_owner(hass):
     client.stop_notify.assert_not_called()
 
 
-async def test_sent_massage_intent_survives_cancellation_after_complete_frame(hass):
+async def test_massage_off_ends_the_timer_when_cancelled_after_its_last_frame(hass):
     ctrl, co, client, char = bed(hass)
     await ctrl.async_discover_capabilities()
     context = CommandContext(
@@ -483,15 +490,16 @@ async def test_sent_massage_intent_survives_cancellation_after_complete_frame(ha
     token = _CURRENT_COMMAND_CONTEXT.set(context)
 
     async def cancel_last(*args, **kwargs):
-        if len(writes(client)) == len(frame("massage_form_one")):
+        if len(writes(client)) == len(frame("massage_off")):
             co.cancel_command.set()
 
     client.write_gatt_char.side_effect = cancel_last
     try:
         with virtual_clock(), pytest.raises(asyncio.CancelledError):
-            await ctrl.press("massage_form_one")
-        assert writes(client) == frame("massage_form_one")
-        assert ctrl._owner.deadline is not None
+            await ctrl.set_massage_timer(10)
+            await ctrl.massage_off()
+        assert writes(client) == frame("massage_off")
+        assert ctrl._owner.deadline is None
     finally:
         _CURRENT_COMMAND_CONTEXT.reset(token)
         ctrl._clear_timer()
@@ -923,6 +931,11 @@ async def test_cancelled_disconnect_settles_retained_or_released_session(
         else:
             assert co.controller is None and not co.is_connected
             assert ctrl._link is None and ctrl._timer is None
+            # The time still runs out without the link. Its massage off waits for a movement.
+            assert co.controller_state[MASSAGE_TIMER_MINUTES] == 1
+            await asyncio.sleep(61)
+            assert co.controller_state[MASSAGE_TIMER_MINUTES] == 0
+            assert ctrl._owner.deadline is not None and ctrl._owner.unlinked_expiry is None
 
 
 @pytest.mark.parametrize("intervention", ["stop", "shutdown"])
