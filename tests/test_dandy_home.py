@@ -79,10 +79,8 @@ RECALLS = (
 
 def test_the_two_heads_have_the_apps_sides():
     """The app's guide: left head, foot, right head."""
-    names = {
-        spec.key: spec.translation_key for spec in DandyHomeController(Mock()).motor_control_specs
-    }
-    assert names == {"back": "left_head", "legs": "legs", "head": "right_head"}
+    specs = DandyHomeController(Mock(motor_count=2)).motor_control_specs
+    assert {spec.key: spec.translation_key for spec in specs} == {"back": "left_head", "legs": "legs", "head": "right_head"}
 
 
 def _client():
