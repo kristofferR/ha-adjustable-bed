@@ -479,6 +479,17 @@ async def test_meise_motion_stops_a_recent_preset() -> None:
         assert await made.sent(stop) == [ordinary]
 
 
+async def test_leva_ascent_taps_the_same_transport_as_the_recall() -> None:
+    tap = bytes.fromhex("05020000000100")
+    ordinary = bytes.fromhex("05020000000000")
+    async with bed("leva", model=True) as made:
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.1)
+
+
 @pytest.mark.parametrize(("scenario", "side"), [("tsi_rfp", 0), ("tsi_rfp:best_b", 2)])
 async def test_tsi_rfp_stops_a_preset_with_two_channel_scoped_refreshes(
     scenario: str, side: int,

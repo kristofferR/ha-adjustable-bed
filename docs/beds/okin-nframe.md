@@ -7383,6 +7383,11 @@ packed BCD from Home Assistant's local time.
 
 #### Timing
 
+After a one-shot recall on the Nordic Remote, **Stop all** refreshes Head up
+twice at the app's 100 ms interval, then sends that route's ordinary zero.
+Home-only receivers have no direction key on that route.
+
+
 Movement refreshes for the duration of a hold and sends the selected route's
 release frames on finish, Stop or cancellation. Ascent initializes the clock
 before the first action on a connection and again after STOP. Cancellation

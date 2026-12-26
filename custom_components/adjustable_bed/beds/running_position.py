@@ -143,11 +143,13 @@ class RunningPosition(BedController):
     async def _press_then_stop(
         self, tap: _Send, stop: _Send | None, *, repeat: bool = False,
         interval_s: float | None = None,
+        prepare: _Send | None = None,
     ) -> None:
         """While a position may run, end it with a key press, which ``stop`` then releases.
 
         The key also replaces a position still waiting for its release. Pass no
-        release writer if the app only ends the key's refresh.
+        release writer if the app only ends the key's refresh. Prepare the
+        transport before timing the first refresh when the app requires it.
         """
         if not self._position_may_run:
             if stop is not None:
@@ -162,6 +164,8 @@ class RunningPosition(BedController):
 
         async def press() -> None:
             with self._no_recall():
+                if prepare is not None:
+                    await prepare()
                 if repeat:
                     next_tick = asyncio.get_running_loop().time() + interval
                     await _send_both(tap, lambda: refresh(next_tick))
