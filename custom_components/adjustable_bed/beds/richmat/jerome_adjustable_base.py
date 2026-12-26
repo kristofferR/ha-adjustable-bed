@@ -420,7 +420,12 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         if delay_s and not await self._wait(delay_s, cancel):
             note_frame_skipped()
             return
-        await self._send(link, codec.function(code, side, single=link.query_single), cancel)
+        frame = codec.function(code, side, single=link.query_single)
+        if code not in profile.PRESSED:
+            await self._send(link, frame, cancel)
+            return
+        async with self.releasing(partial(self._stop, link, side, owner=current_command_context())):
+            await self._send(link, frame, cancel)
 
     async def _hold(self, code: int, duration_ms: int = 1000) -> None:
         link = self._current_link()
@@ -645,6 +650,10 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         self._require_light()
         await self.press(profile.LIGHT_TOGGLE)
 
+    async def light_off(self) -> None:
+        self._require_light()
+        await self.press(profile.LIGHT_OFF)
+
     async def white_light(self) -> None:
         self._require_light()
         await self.write_command(codec.rgb(255, 255, 255))
@@ -687,6 +696,12 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
                     PREFIX + "light_white",
                     "Select white light",
                     lambda controller: require_controller(controller, type(self)).white_light(),
+                    kind=Kind.LIGHT,
+                ),
+                catalog_button(
+                    PREFIX + "light_off",
+                    "Light off",
+                    lambda controller: require_controller(controller, type(self)).light_off(),
                     kind=Kind.LIGHT,
                 ),
             ]

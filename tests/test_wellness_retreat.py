@@ -10,11 +10,50 @@ from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.sleep_assistant.wellness_retreat import (
     WellnessRetreatController,
 )
+from custom_components.adjustable_bed.button import (
+    BUTTON_DESCRIPTIONS,
+    PairedBedCombinedButton,
+    _own_button_name,
+)
 from custom_components.adjustable_bed.codec import sleep_assistant as codec
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
 from tests.hold_lease_wire import _tool, virtual_clock
 from tests.test_controller_contract import _FactoryCoordinator
+
+
+def _side(layout: str) -> SimpleNamespace:
+    bed = WellnessRetreatController(_FactoryCoordinator(), layout, "Bed12345678")
+    return SimpleNamespace(controller=bed, capability_controller=bed, controller_side=None)
+
+
+@pytest.mark.parametrize(("layouts", "reading", "tv"), [
+    (["relax"], "Position M", None),
+    (["renew"], "Position II", "Position III"),
+    (["restore"], None, None),
+    (["rewind"], "Position I", "Position II"),
+    (["rewind", "rewind"], "Position I", "Position II"),
+    # A pair of two layouts keeps the shared button, and its ordinary name.
+    (["restore", "rewind"], None, None),
+    (["relax", "rewind"], None, None),
+])
+def test_positions_carry_the_marks_of_the_remote(layouts, reading, tv) -> None:
+    sides = [_side(layout) for layout in layouts]
+    names = []
+    for key in ("preset_reading", "preset_tv"):
+        [description] = [item for item in BUTTON_DESCRIPTIONS if item.key == key]
+        if len(sides) == 1:
+            names.append(_own_button_name(sides[0], description))
+            continue
+        # Both sides offer the shared button, so the pair combines it.
+        assert not any(side.controller.replaced_standard_button_keys for side in sides)
+        pair = Mock(children=dict(zip(("left", "right"), sides, strict=True)))
+        button = PairedBedCombinedButton(pair, description)
+        button.platform_data = Mock(platform_translations={})
+        names.append(name if isinstance(name := button.name, str) else None)
+    assert names == [reading, tv]
+    labels = {spec.key: spec.name for spec in sides[0].controller.controller_button_specs}
+    assert labels.get("wellness_retreat_music") == ("Position I" if layouts[0] == "renew" else None)
 
 
 @pytest.mark.parametrize("without_response", (True, False))

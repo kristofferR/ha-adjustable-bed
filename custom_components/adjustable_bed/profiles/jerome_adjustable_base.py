@@ -35,8 +35,11 @@ WAVE_MASSAGE: Final = {
     "Next massage pattern": 0x48,
     "Massage off": 0x5E,
 }
+# The app lets go of these two with STOP; its other massage keys go out alone.
+PRESSED: Final = frozenset({0x4C, 0x4E})
 MASSAGE_TIMERS: Final = {10: 0x5F, 20: 0x63, 30: 0x61}
 LIGHT_TOGGLE: Final = 0x50
+LIGHT_OFF: Final = 0x75
 LIGHT_TIMERS: Final = {"Always On": 0, "5 min": 300, "10 min": 600, "15 min": 900}
 
 EXIT_MODE: Final = ("deviceFunctionItemExitLimit", 0)

@@ -328,7 +328,9 @@ class Richmat:
                 self._sample_motion(now_ms, notify)
             self.active = side, key
         elif key in self.remote.taps:
-            if self.app in _CLASSIC | {"aeroflex_bed", "sven"}:
+            if self.app in _CLASSIC | {"aeroflex_bed", "sven"} or (
+                self.app == _JEROME and key in (0x4C, 0x4E)
+            ):
                 self.active = side, key
             if self.lamp and key == 0x3C and self.app in _SETTINGS:
                 self.light_on = not self.light_on

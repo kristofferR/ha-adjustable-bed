@@ -16,7 +16,7 @@ from custom_components.adjustable_bed.beds.fsm_relax.controller import FsmRelaxC
 from custom_components.adjustable_bed.button import (
     BUTTON_DESCRIPTIONS,
     ControllerActionButton,
-    _discovered_memory_slot_name,
+    _own_button_name,
     _should_add_button,
 )
 from custom_components.adjustable_bed.codec import limoss as codec
@@ -34,7 +34,7 @@ def test_all_eight_memory_buttons_truthful_capability_gating_and_names():
     for description in memory:
         assert _should_add_button(description, ctrl, False)
         assert (
-            _discovered_memory_slot_name(c, description)
+            _own_button_name(c, description)
             == ("Save " if description.is_program_button else "") + f"M{description.memory_slot}"
         )
     ctrl._accept_body(bytes.fromhex("0208000006"))

@@ -91,7 +91,8 @@ class ComfortBed:
             self.held = None
         elif self.held is not None and self.held != (side, code):
             raise ValueError("Comfort Bed control changed before STOP")
-        elif code in _MOVE:
+        elif code in _MOVE or code in (0x4C, 0x4E):
+            # The app lets go of the head and foot massage keys as well.
             self.held = (side, code)
         elif code not in _TAPS:
             raise ValueError("unknown Comfort Bed control")

@@ -229,6 +229,34 @@ async def test_sealy_sequence_chunks(chunk_limit, lengths):
     assert b"".join(frames(client)) == TX["sealy-sequence-save"]
 
 
+@pytest.mark.parametrize("answer", [0xAA, 0x00, None])
+async def test_only_a_wrong_password_answer_stops_startup(answer):
+    controller, co, client = await transport(taly.BEDSTEAD)
+    co.entry.data = {taly.CONF_TALY_PIN: "123456"}
+    if answer is not None:
+        reply = SCOPE + bytes.fromhex("01 00 2B 14 AF 00 00 00 00 00 00") + bytes((answer, 0, 0, 0, 0))
+        client.write_gatt_char.side_effect = lambda *_a, **_kw: emit(client, reply)
+    with virtual_clock():
+        await controller._admit(controller.live())
+
+
+async def test_a_bed_that_never_says_what_it_holds_has_nothing_saved():
+    controller, _co, client = await transport(taly.BEDSTEAD)
+
+    async def pressed(press):
+        client.write_gatt_char.reset_mock()
+        with virtual_clock():
+            await press
+        return frames(client)[-1]
+
+    # Its built-in positions, as after "restore".
+    assert await pressed(controller.preset_tv()) == wire.bed_move(SCOPE, 5)
+    assert await pressed(controller.preset_zero_g()) == wire.bed_move(SCOPE, 9)
+    assert await pressed(controller.preset_anti_snore()) == wire.bed_move(SCOPE, 0x0F)
+    with pytest.raises(TimeoutError):  # A memory has none.
+        await pressed(controller.preset_memory(1))
+
+
 async def test_explicit_password_rejection_stops_startup():
     controller, _co, client = await transport(taly.BEDSTEAD)
     rejection = SCOPE + bytes.fromhex("01 00 2B 14 AF 00 00 00 00 00 00 BB 00 00 00 00")

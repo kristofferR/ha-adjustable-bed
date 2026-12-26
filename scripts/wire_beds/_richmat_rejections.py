@@ -39,6 +39,7 @@ _WAVE_LIGHT = {
     "light_timer_5 min",
     "light_timer_10 min",
     "light_timer_15 min",
+    "button:jerome_adjustable_base_light_off",
     "button:jerome_adjustable_base_light_toggle",
     "button:jerome_adjustable_base_light_white",
 }

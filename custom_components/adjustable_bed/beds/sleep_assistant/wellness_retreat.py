@@ -84,7 +84,7 @@ async def _reply_clock(controller: BedController, *, link: _Link) -> None:
 class WellnessRetreatController(RunningPosition):
     position_frames = frozenset(
         app.frame(app.COMMANDS[action], side)
-        for action in ("flat", "zero_g", "reading", "tv", "anti_snore", "demo")
+        for action in ("flat", "zero_g", "reading", "tv", "anti_snore", "demo", "music")
         for side in app.SIDES.values()
     )
     motor_frames = frozenset(
@@ -454,6 +454,13 @@ class WellnessRetreatController(RunningPosition):
     program_memory = preset_memory
 
     @property
+    def preset_button_names(self) -> dict[str, str]:
+        return {
+            f"preset_{key}": f"Position {mark}"
+            for key, mark in app.POSITIONS[self._layout].items()
+        }
+
+    @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         return unique_buttons(
             catalog_button(
@@ -470,7 +477,8 @@ class WellnessRetreatController(RunningPosition):
                 ("foot_massage", "Foot massage", Kind.MASSAGE),
                 ("massage_mode", "Cycle massage mode", Kind.MASSAGE),
                 ("massage_timer", "Cycle massage timer", Kind.MASSAGE),
-                ("music", "Music", Kind.EXTRA),
+                # A position as well, and only Renew has it.
+                ("music", "Position I", Kind.PRESET),
             )
             if self._has(key)
         )
