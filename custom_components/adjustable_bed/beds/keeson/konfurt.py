@@ -275,23 +275,31 @@ class KonfurtController(KeesonController):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
+        await self._perform_control(control, duration_ms)
+
+    async def _perform_control(self, control: str, duration_ms: int | None) -> None:
         link, frame = self._live(), app.frame(control, self.layout)
         cancel = self._coordinator.cancel_command
         if cancel.is_set():
             note_frame_skipped()
             return
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + duration_ms / 1000
+        deadline = loop.time() + duration_ms / 1000 if duration_ms is not None else None
         key = UNDER_BED_LIGHTS_ON if control == "light" else MASSAGE if control.startswith("massage") else None
         revision = self._revision
         state = (self.sent_state(key(None), is_current=lambda: self._current_revision(link, revision))
                  if key is not None else nullcontext())
         with state:
             try:
-                while not cancel.is_set() and loop.time() < deadline:
-                    next_at = loop.time() + app.REFRESH_MS / 1000
+                if deadline is None:
                     await self._write(link, frame, cancel)
-                    await cancellable(asyncio.sleep(max(0, min(next_at, deadline) - loop.time())), cancel)
+                else:
+                    while not cancel.is_set() and loop.time() < deadline:
+                        next_at = loop.time() + app.REFRESH_MS / 1000
+                        await self._write(link, frame, cancel)
+                        await cancellable(
+                            asyncio.sleep(max(0, min(next_at, deadline) - loop.time())), cancel
+                        )
             finally:
                 await self._release(link)
 
@@ -299,7 +307,12 @@ class KonfurtController(KeesonController):
         return self._coordinator.motor_pulse_count, app.REFRESH_MS
 
     async def perform(self, control: str) -> None:
-        await self.hold_control(control, max(1, self._coordinator.motor_pulse_count * app.REFRESH_MS))
+        if control == "light" or control.startswith("massage"):
+            await self._perform_control(control, None)
+        else:
+            await self.hold_control(
+                control, max(1, self._coordinator.motor_pulse_count * app.REFRESH_MS)
+            )
 
     async def _move_motor(self, motor: str, direction: bool | None) -> None:
         if direction is None:

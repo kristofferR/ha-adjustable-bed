@@ -8490,9 +8490,10 @@ level/timer setter, brightness or color control.
 
 #### Timing
 
-All motion, presets, light and massage controls are held keys, using the refresh
-and release offsets above. HA taps use a finite press, while card holds refresh
-until released. STOP/release uses a fresh cancellation event. Cleanup finishes
+All motion, presets, light and massage controls use the app's held keys. A Home
+Assistant tap on light or massage sends the key once, then the two release
+frames. Motion and preset taps use the configured finite press, and held
+controls refresh until released. STOP/release uses a fresh cancellation event. Cleanup finishes
 on the captured link before the next operation takes the wire; disconnect or
 controller replacement invalidates it. HA never redirects delayed STOPs to a
 newly selected receiver. No hardware idle-stop behavior is assumed.

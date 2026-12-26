@@ -350,6 +350,23 @@ async def test_raw_toggle_invalidates_only_delivered_state_without_a_newer_repor
     await coordinator.async_shutdown()
 
 
+@pytest.mark.parametrize("control", ("light", "massage", "massage_head", "massage_timer"))
+async def test_native_toggle_tap_writes_one_key_then_releases(hass, mock_bleak_client, control):
+    coordinator, controller = await connected(hass, mock_bleak_client)
+    try:
+        with virtual_clock():
+            await coordinator.async_execute_controller_command(
+                lambda _: controller.perform(control), pulse_count=4,
+            )
+        assert written(mock_bleak_client) == [
+            app.frame(control, controller.layout).hex(),
+            app.frame("stop", controller.layout).hex(),
+            app.frame("stop", controller.layout).hex(),
+        ]
+    finally:
+        await coordinator.async_shutdown()
+
+
 async def test_native_cover_tap_uses_the_configured_single_repeat(hass, mock_bleak_client, monkeypatch):
     coordinator, c = await connected(hass, mock_bleak_client)
     hass.config_entries.async_update_entry(
