@@ -134,6 +134,12 @@ _MASSAGE_ZONES: Final[dict[int, tuple[str, ...]]] = {
     10016: ("head",),
     10017: ("foot",),
 }
+# Products whose ``savedPositions`` list has Relax, the app's ``MEM 4``. The memory
+# column holds ``userMemoryCount``, which only opens the page.
+_RELAX: Final = frozenset({
+    5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 10000, 10002, 10010, 10012, 10018, 10022, 10027,
+    10029, 10034, 10036,
+})
 _NO_LOCK: Final = frozenset({10027})
 _LP_SENSE: Final[dict[int, LpSense]] = {
     10: "legacy",
@@ -149,6 +155,7 @@ GEN2_PROFILES.update(
     {
         product: replace(
             caps,
+            memory_slots=4 if product in _RELAX else caps.memory_slots,
             massage_zones=_MASSAGE_ZONES.get(product, caps.massage_zones),
             lock=product not in _NO_LOCK,
             lp_sense=_LP_SENSE.get(product, "none"),

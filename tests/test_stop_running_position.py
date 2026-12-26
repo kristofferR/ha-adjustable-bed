@@ -350,6 +350,12 @@ async def test_silvermotion_taps_back_up_and_releases_it(preset: str) -> None:
         "simmons:ffe", "e6fe16010000000004",
         ("e6fe16000000000005", "e6fe16000000000005"), 0.3,
     ),
+    ("restonic", "e6fe16010000000004", ("e6fe16000000000005",) * 2, 0.2),
+    ("restonic:box1220:lombar", "a55ade00002001", ("a55adf00002000",) * 2, 0.2),
+    ("restonic:box24:infinity", "05020000000100", ("05020000000000",) * 2, 0.2),
+    ("dandy_home", "05020000000100", ("05020000000000",) * 3, 0.3),
+    # Its manual: in "one touch" mode any other button stops the base.
+    ("leggett_okin:prodigy2l_r0", "e5fe160000000105", ("e5fe160000000006",) * 4, 0.1),
     (
         "resident", "08020000000100000000",
         ("08020000000000000000", "08020000000000000000"), 0.3,

@@ -72,6 +72,7 @@ _COMMON: Final = (
     "zeroGravity",
     "underbedLighting",
 )
+POSITIONS: Final = ("flatPosition", "zeroGravity", "anti", "lounge", "tv", "m1")
 MASSAGE: Final = ("headStrengthAdd", "footStrengthAdd", "massageTimer", "waveAdd", "massageSwitch")
 AXES: Final = {
     "prime": ("head", "feet"),

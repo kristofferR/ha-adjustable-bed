@@ -829,7 +829,7 @@ class TestLeggettGen2Capabilities:
         c = self._controller(hass, mock_leggett_gen2_config_entry, 5)
         assert c.supports_lights and c.supports_light_color_control
         assert c.has_pillow_support and c.has_lumbar_support
-        assert c.memory_slot_count == 3  # not the old hardcoded 4
+        assert c.memory_slot_count == 4  # Unwind, Sleep, Wake up and Relax
 
     async def test_palette_light_bed_without_pillow_lumbar(
         self, hass: HomeAssistant, mock_leggett_gen2_config_entry

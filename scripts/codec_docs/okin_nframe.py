@@ -343,7 +343,7 @@ def render_okin_nframe_profiles() -> str:
         "Entry pulse settings are the configured motor pulse count and delay.",
         "### One-shot timing",
         one_shot,
-        f"Leggett Okin profiles also stream Flat for {okin_profiles.LEGGETT_FLAT_HOLD_MS} ms "
+        f"Leggett Okin profiles also stream Flat for {okin_profiles.LEGGETT_POSITION_HOLD_MS} ms "
         f"and program a favorite by holding the store key {store_ms} ms, then the slot "
         f"{slot_ms} ms. Customatic named memory controls hold "
         f"{okin_profiles.CUSTOMATIC_APP_HOLD_MS} ms with no STOP. SIMMONS saves Custom "

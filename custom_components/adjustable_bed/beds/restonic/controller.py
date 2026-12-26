@@ -76,6 +76,14 @@ class RestonicController(KeesonController):
             raise self.not_supported("an unspecified Restonic layout or BLE branch")
         self.profile = app.PROFILES[layout]
         self.branch, self.layout = branch, layout
+        self.position_frames = frozenset(
+            app.encode(branch, action) for action in app.POSITIONS if action in app.ACTIONS[layout]
+        )
+        self.motor_frames = frozenset(
+            app.encode(branch, action)
+            for axis in app.AXES[layout]
+            for action in _AXIS_ACTIONS[axis]
+        )
         self._link: Link | None = None
         self._cleanup: tuple[Link, CommandContext] | None = None
         self._subscribed = False
@@ -93,10 +101,6 @@ class RestonicController(KeesonController):
     @property
     def commands_share_timer(self) -> bool:
         return True
-
-    @property
-    def reconnect_for_explicit_stop(self) -> bool:
-        return False
 
     @property
     def has_neck_support(self) -> bool:
@@ -213,11 +217,13 @@ class RestonicController(KeesonController):
                     route.write, frame, response=route.response, characteristic=press.link.write
                 )
                 press.started = True
+                self._frame_submitted(frame)
                 # A stuck transport gets a bounded settlement before cleanup.
                 async with asyncio.timeout(WRITE_TIMEOUT_S):
                     await press.link.client.write_gatt_char(
                         press.link.write, frame, response=route.response
                     )
+                self._frame_written(frame)
                 note_frame_written(None if cleanup else press.cancel)
                 return True
 
@@ -325,10 +331,25 @@ class RestonicController(KeesonController):
         await self.stop_all()
 
     async def stop_all(self) -> None:
+        """Release, after a motor key while a position runs: the app sends the release
+        after every position key too, and the bed goes on."""
         link = self._link
         if link is None or not self._current(link):
             return
         context = current_command_context()
+        release = Press(link, b"", app.encode(self.branch, "stop"), 0, asyncio.Event())
+        if self._position_may_run:
+            self._cleanup = None
+            tap = Press(
+                link, app.encode(self.branch, "headUp"), release.stop, float("inf"), asyncio.Event()
+            )
+            await self._press_then_stop(
+                partial(self._send, tap),
+                partial(self._release, release),
+                repeat=True,
+                interval_s=app.REFRESH_MS / 1000,
+            )
+            return
         if self._cleanup is not None and context is not None:
             owner_link, owner = self._cleanup
             if (
@@ -339,8 +360,7 @@ class RestonicController(KeesonController):
                 self._cleanup = None
                 owner.cleanup_stop_sent = False
                 return
-        press = Press(link, b"", app.encode(self.branch, "stop"), 0, asyncio.Event())
-        await self._release(press)
+        await self._release(release)
 
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
         action = {

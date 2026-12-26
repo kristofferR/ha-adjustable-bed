@@ -112,7 +112,7 @@ class Gen2:
             if data != b"RGD 0," + str(int.from_bytes(self.rgba, "big")).encode():
                 raise ValueError("Gen2 saved a different light default")
         elif not re.fullmatch(
-            rb"MEM [0-3]|SMEM [1-3]|SNR|LOCK (?:ON|OFF)|WVE TOGGLE|VII (?::(?:0|1|0123)|(?:0|1|0123)::)"
+            rb"MEM [0-4]|SMEM [1-4]|SNR|LOCK (?:ON|OFF)|WVE TOGGLE|VII (?::(?:0|1|0123)|(?:0|1|0123)::)"
             rb"|MVI (?:[01]:[0-3]|[23]:0)|(?:MMODE|WSP) 0:[0-2]",
             data,
         ):
