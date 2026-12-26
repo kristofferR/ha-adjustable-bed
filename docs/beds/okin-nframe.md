@@ -6023,6 +6023,8 @@ pulse count; renewable holds end on release or the integration's lease limit.
 Only the explicit combined-axis keys are supported, without arbitrary motor
 composition. Massage releases interleave a query with each STOP. Both STOPs
 are attempted after cancellation or a write failure, using a fresh cancel event.
+Within 45 seconds of a position recall, a pressed Stop sends two Back up
+writes 300 ms apart before that same two-STOP release.
 
 Startup awaits notification enablement and its retries, the clock sequence,
 model read and massage queries before admitting commands. It runs once per

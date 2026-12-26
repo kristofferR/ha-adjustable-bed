@@ -42,6 +42,7 @@ from ..entity_specs import (
 from ..lifecycle import ControllerSession
 from ..okin_64bit import CLOCK_QUERY as QUERY_CLOCK
 from ..okin_64bit import Okin64BitController, clock_record
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -67,11 +68,20 @@ class _Link:
     info: BleakGATTCharacteristic
 
 
-class ResidentController(Okin64BitController):
+class ResidentController(Okin64BitController, RunningPosition):
     """Drive the shared 64-bit controller with Resident's own profile/session."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, char_uuid=codec.WRITE_UUID, profile=RESIDENT)
+        self.position_frames = frozenset(
+            self._build_command(RESIDENT.keys[key])
+            for key in ("flat", "zero_g", "tv_pc", "lounge", "anti_snore", "memory_1", "memory_2")
+        )
+        self.motor_frames = frozenset(
+            self._build_command(RESIDENT.keys[f"{axis}_{direction}"])
+            for axis in ("head", "foot", "head_foot")
+            for direction in ("up", "down")
+        )
         self._link: _Link | None = None
         self._notifying = False
         self._parser = codec.MassageTimerParser()
@@ -218,7 +228,9 @@ class ResidentController(Okin64BitController):
             self._record_command_trace(
                 link.write.uuid, command, response=True, characteristic=link.write
             )
+            self._frame_submitted(command)
             await link.client.write_gatt_char(link.write, command, response=True)
+            self._frame_written(command)
             note_frame_written(cancel)
 
     async def write_command(
@@ -367,6 +379,19 @@ class ResidentController(Okin64BitController):
 
     async def _send_stop(self) -> None:
         await self._release(self._live())
+
+    async def stop_all(self) -> None:
+        link = self._live()
+        direction = self._build_command(RESIDENT.keys["head_up"])
+        await self._press_then_stop(
+            lambda: self._write(link, direction, asyncio.Event()),
+            lambda: self._release(link),
+            repeat=True,
+            interval_s=RESIDENT.hold.repeat_ms / 1000,
+        )
+
+    async def move_head_stop(self) -> None:
+        await self.stop_all()
 
     async def _move_with_stop(self, command: bytes, *, count: int | None = None) -> None:
         link = self._live()

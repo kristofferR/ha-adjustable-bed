@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from scripts.wire_calls import method
+from scripts.wire_calls import method, steps
 
 from . import Notify, Recipe, Route
 
@@ -240,5 +240,6 @@ def build(route: Route) -> Recipe | None:
             "combined:opposed": method("move_simultaneously", "back", True, "legs", False),
             "fault:link_loss": method("hold_control", "head_foot_down", 1000),
             "after_reconnect:timer": method("massage_mode_step"),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
         },
     )
