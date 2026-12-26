@@ -18195,7 +18195,7 @@
           "name": "Foot position"
         },
         "bed_height": {
-          "name": "Bed height"
+          "name": "Bed tilt"
         }
       }
     },

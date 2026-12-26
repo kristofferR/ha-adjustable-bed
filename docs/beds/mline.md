@@ -578,7 +578,7 @@ readings.
 | Raw alarm clear | `07 05 00 00 00 00 00 00 00` |
 | OKIN alarm clear | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` |
 | Raw alarm set (M1, Monday and Tuesday at 07:42) | `07 05 86 05 07 2A 00 01 01` |
-| OKIN alarm set (M1, Monday and Tuesday at 07:42) | `ED 80 03 86 11 07 2A 00 00 00 00 00 00 00 00 C7` |
+| OKIN alarm set (M1, Monday and Tuesday at 07:42) | `ED 80 03 07 2A 86 11 00 00 00 00 00 00 00 00 C7` |
 | Enable automatic anti-snore (head, medium) | `04 0B 01 03 01` |
 | Disable automatic anti-snore | `04 0B 00 00 00` |
 | Test anti-snore head | `04 0B 02 01 01` |

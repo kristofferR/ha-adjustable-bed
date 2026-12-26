@@ -142,7 +142,7 @@ class Profile:
     def alarm(self, mask: int, action: str, hour: int, minute: int) -> bytes:
         if self.protocol == "okin":
             mode = 17 if action == "memory_1" else 19
-            return keeson.alarm_table(3, bytes((mask, mode, hour, minute)))
+            return keeson.alarm_table(3, bytes((hour, minute, mask, mode)))
         if self.protocol == "smartsainuo":
             mode = 2 if action == "memory_1" else 3
             minute = wire.bcd(minute)
