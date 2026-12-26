@@ -22,7 +22,7 @@ import csv
 from functools import cache
 from pathlib import Path
 
-from scripts.wire_calls import cover, method, set_value
+from scripts.wire_calls import cover, method, set_value, steps
 
 from . import FiniteProbe, Notify, ReadDenied, Recipe, Route
 
@@ -431,7 +431,13 @@ def build(route: Route) -> Recipe | None:
     if route.bed_type in {"sleepys_box15", "sleepys_box24"} and route.variant in (None, "auto"):
         service, writer = (_BOX15, _FFE9) if route.bed_type == "sleepys_box15" else (_BOX24, _1525)
         if has(service, writer, "write"):
-            return Recipe(WriteOnly(writer), finite=FiniteProbe(cover("back", "open"), 550, 260))
+            extra = {}
+            if route.bed_type == "sleepys_box15":
+                extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+            return Recipe(
+                WriteOnly(writer), finite=FiniteProbe(cover("back", "open"), 550, 260),
+                extra=extra,
+            )
         return None
     app = route.bed_type == "sleepys_elite_app"
     if app:

@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from ...codec import okin_nframe
 from ...const import KEESON_BASE_WRITE_CHAR_UUID, SLEEPYS_BOX24_WRITE_CHAR_UUID
 from ...profiles import keeson as keeson_profiles
-from ..base import BedController, ProfileExecution
+from ..base import ProfileExecution
 from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
@@ -62,7 +62,7 @@ class SleepysBox24Commands:
     ZERO_G = 0x00001000
 
 
-class SleepysBox15Controller(ProfileExecution[keeson_profiles.KeesonProfile], BedController):
+class SleepysBox15Controller(ProfileExecution[keeson_profiles.KeesonProfile], RunningPosition):
     """Controller for Sleepy's Elite beds using BOX15 protocol.
 
     Protocol characteristics:
@@ -77,6 +77,17 @@ class SleepysBox15Controller(ProfileExecution[keeson_profiles.KeesonProfile], Be
         """Initialize the Sleepy's BOX15 controller."""
         super().__init__(coordinator)
         self.profile = keeson_profiles.SLEEPYS_BOX15
+        keys = SleepysBox15Commands
+        self.position_frames = frozenset({
+            self._build_preset_command(keys.FLAT_BYTE4, keys.FLAT_BYTE6),
+            self._build_preset_command(keys.ZERO_G_BYTE4, keys.ZERO_G_BYTE6),
+        })
+        self.motor_frames = frozenset(
+            self._build_motor_command(key) for key in (
+                keys.HEAD_UP, keys.HEAD_DOWN, keys.FOOT_UP, keys.FOOT_DOWN,
+                keys.LUMBAR_UP, keys.LUMBAR_DOWN,
+            )
+        )
         _LOGGER.debug("SleepysBox15Controller initialized")
 
     @property
@@ -140,10 +151,7 @@ class SleepysBox15Controller(ProfileExecution[keeson_profiles.KeesonProfile], Be
 
     async def move_head_stop(self) -> None:
         """Stop head movement."""
-        await self.write_command(
-            self._build_motor_command(SleepysBox15Commands.STOP),
-            cancel_event=asyncio.Event(),
-        )
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         """Move back up (same as head)."""
@@ -179,10 +187,7 @@ class SleepysBox15Controller(ProfileExecution[keeson_profiles.KeesonProfile], Be
 
     async def move_feet_stop(self) -> None:
         """Stop feet movement."""
-        await self.write_command(
-            self._build_motor_command(SleepysBox15Commands.STOP),
-            cancel_event=asyncio.Event(),
-        )
+        await self.stop_all()
 
     # Lumbar control
     async def move_lumbar_up(self) -> None:
@@ -195,16 +200,17 @@ class SleepysBox15Controller(ProfileExecution[keeson_profiles.KeesonProfile], Be
 
     async def move_lumbar_stop(self) -> None:
         """Stop lumbar movement."""
-        await self.write_command(
-            self._build_motor_command(SleepysBox15Commands.STOP),
-            cancel_event=asyncio.Event(),
-        )
+        await self.stop_all()
 
     async def stop_all(self) -> None:
-        """Stop all movement."""
-        await self.write_command(
-            self._build_motor_command(SleepysBox15Commands.STOP),
-            cancel_event=asyncio.Event(),
+        """Interrupt a running preset, then release the key."""
+        direction = self._build_motor_command(SleepysBox15Commands.HEAD_UP)
+        release = self._build_motor_command(SleepysBox15Commands.STOP)
+        await self._press_then_stop(
+            lambda: self.write_command(direction, cancel_event=asyncio.Event()),
+            lambda: self.write_command(release, cancel_event=asyncio.Event()),
+            repeat=True,
+            interval_s=0.1,
         )
 
     # Preset methods
