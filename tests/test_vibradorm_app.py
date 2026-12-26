@@ -224,6 +224,20 @@ async def test_failed_save_stops_four_times_preserves_error_and_consumed_intent(
 
 
 @pytest.mark.asyncio
+async def test_a_save_that_is_cancelled_still_sends_its_slot():
+    # The apps queue a save's nine writes; a key or STOP pressed meanwhile comes after them.
+    c = make_controller(7)
+    with virtual_clock():
+        save = asyncio.create_task(c.program_memory(1))
+        await asyncio.sleep(0.15)
+        c._coordinator.cancel_command.set()
+        save.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await save
+    assert written(c) == ["000d", "800d", "000d", "800d", "000e", *(["00ff"] * 4)]
+
+
+@pytest.mark.asyncio
 async def test_real_hold_deadline_release_and_external_task_cancellation():
     c = make_controller(7)
     times = []
@@ -1723,21 +1737,6 @@ async def test_sync_release_before_reply_and_caresse_dead_sync_gate():
         with pytest.raises(ValueError):
             await c.hold_control("sync", 100)
         assert written(c) == []
-
-
-@pytest.mark.asyncio
-async def test_save_cancel_stops_four_with_fresh_event_no_late_slot():
-    c = make_controller(7)
-
-    async def deliver(_char, data, **_kwargs):
-        if data == b"\x00\x0d":
-            c._coordinator.cancel_command.set()
-
-    c.client.write_gatt_char.side_effect = deliver
-    with patch("asyncio.sleep", new=AsyncMock()), pytest.raises(asyncio.CancelledError):
-        await c.program_memory(6)
-    assert written(c) == ["000d", *(["00ff"] * 4)]
-    assert c._session.toggle == 0x8000
 
 
 @pytest.mark.asyncio

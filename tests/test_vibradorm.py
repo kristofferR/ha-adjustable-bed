@@ -31,6 +31,7 @@ from custom_components.adjustable_bed.const import (
     VIBRADORM_SERVICE_UUID,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from tests.hold_lease_wire import virtual_clock
 
 # -----------------------------------------------------------------------------
 # Test Fixtures
@@ -1136,11 +1137,40 @@ class TestVibradormPresets:
             coordinator.async_execute_controller_command(lambda c: c.program_memory(1))
         )
         await submitted.wait()
-        await coordinator.async_stop_command()
-        await asyncio.gather(save, return_exceptions=True)
+        with virtual_clock():  # Stop waits a moment for the save.
+            await coordinator.async_stop_command()
+            await asyncio.gather(save, return_exceptions=True)
         await coordinator.async_execute_controller_command(lambda c: c.program_memory(1))
 
         assert [frame[0] >> 7 for frame in sent[:7]] == [0, 1] * 3 + [0]
+
+    async def test_a_recall_during_a_save_waits_for_the_slot(
+        self,
+        hass: HomeAssistant,
+        mock_vibradorm_config_entry,
+        mock_coordinator_connected,
+    ):
+        """STORE alone would leave the bed waiting for a slot, and the recall presses one."""
+        coordinator = AdjustableBedCoordinator(hass, mock_vibradorm_config_entry)
+        await coordinator.async_connect()
+        sent = []
+
+        async def write(_char, data, **_kwargs):
+            sent.append(bytes(data).hex())
+            await asyncio.sleep(0.04)
+
+        coordinator._client.write_gatt_char.side_effect = write
+        with virtual_clock():
+            save = asyncio.create_task(
+                coordinator.async_execute_controller_command(lambda c: c.program_memory(1))
+            )
+            await asyncio.sleep(0.06)
+            await coordinator.async_execute_controller_command(
+                lambda c: c.preset_memory(2), cancel_running=True
+            )
+            await save
+
+        assert sent[:10] == ["000d", "800d", "000d", "800d", "000e", *["ff"] * 4, "0f"]
 
     async def test_program_memory_6_sends_selected_slot(
         self,
