@@ -84,9 +84,8 @@ class Gen2:
 
     def _massage(self, data: bytes) -> bool:
         """Apply a massage or lock command. The bed reports the result."""
-        if match := re.fullmatch(rb"MVI ([0-3]):([0-3])", data):
-            if (zone := int(match[1])) < 2:
-                self.levels[zone] = int(match[2])
+        if match := re.fullmatch(rb"MVI ([01]):([0-3])", data):
+            self.levels[int(match[1])] = int(match[2])
         elif match := re.fullmatch(rb"VII (?::(0|1|0123)|(0|1|0123)::)", data):
             step = 1 if match[1] else -1
             for zone in (0, 1):
@@ -141,7 +140,7 @@ class Gen2:
         elif data.startswith(b"RGD 0,"):
             if data != b"RGD 0," + str(int.from_bytes(self.rgba, "big")).encode():
                 raise ValueError("Gen2 saved a different light default")
-        elif not self._massage(data) and not re.fullmatch(rb"MEM [0-4]|SMEM [1-4]|SNR|WVE TOGGLE", data):
+        elif not self._massage(data) and not re.fullmatch(rb"MEM [0-4]|SMEM [1-4]|SNR|WVE TOGGLE|MVI [23]:0", data):
             raise ValueError(f"unknown Gen2 command {data!r}")
         return b""
 

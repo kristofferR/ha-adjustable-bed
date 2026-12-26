@@ -40,7 +40,6 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Generator
-from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Any, Final
 
 from ...card import CARD_MASSAGE
@@ -69,6 +68,7 @@ from ...state_keys import (
 )
 from ..base import BedController, require_controller
 from ..builder import BuildContext
+from ..cancellation import cancellable
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, ControllerSelectSpec
 from .gen2_profiles import (
@@ -98,6 +98,8 @@ _LP_SENSE_REPORTED: Final = {
     "legacy": ("high", "medium", "low", "off", "low", "high"),
     "levels": _LP_SENSE_LEVELS["levels"],
 }
+# How long a massage mode step waits for the bed's first report.
+_FIRST_REPORT_WAIT_S: Final = 1.0
 _MASSAGE_CHANNELS: Final = {"head": 0, "foot": 1}
 _ZONES_BY_CHANNEL: Final = {channel: zone for zone, channel in _MASSAGE_CHANNELS.items()}
 
@@ -136,7 +138,8 @@ class LeggettGen2Controller(BedController):
         self._notify_started = False
         # Index into the model's massage-mode cycle for massage_mode_step().
         self._massage_mode_idx = 0
-        self._massage_reports = 0
+        self._zones_reported: set[str] = set()
+        self._first_report = asyncio.Event()
         _LOGGER.debug(
             "LeggettGen2Controller initialized (product_id=%s, caps=%s)",
             product_id,
@@ -675,6 +678,7 @@ class LeggettGen2Controller(BedController):
     def _handle_state_notification(self, _sender: Any, data: bytearray) -> None:
         """Publish what a Gen2 STATE frame reports, as the app's StateChangeParser reads it."""
         self.forward_raw_notification(LEGGETT_GEN2_READ_CHAR_UUID, bytes(data))
+        self._first_report.set()
         if updates := [
             *self._reported_massage(data),
             *self._reported_settings(data),
@@ -694,7 +698,7 @@ class LeggettGen2Controller(BedController):
         }
         if not reported:
             return []
-        self._massage_reports += 1
+        self._zones_reported.update(reported)
         updates: list[StateUpdate] = [
             massage_intensity(zone)(lp_comfort_massage_level(value))
             for zone, value in reported.items()
@@ -762,13 +766,20 @@ class LeggettGen2Controller(BedController):
             with self.sent_state(*((massage_intensity(zone)(0),) if zone and shown else ())):
                 await self.write_command(LeggettGen2Commands.massage_set(channel, 0))
 
-    def _stepped(self, *zones: str) -> AbstractContextManager[None]:
-        """A relative step leaves the zone's level unknown until the bed reports it."""
-        reports = self._massage_reports
-        return self.sent_state(
-            *(massage_intensity(zone)(None) for zone in zones if zone in self.massage_intensity_zones),
-            is_current=lambda: self._massage_reports == reports,
-        )
+    @contextlib.contextmanager
+    def _stepped(self, *zones: str) -> Generator[None]:
+        """A relative step leaves a zone's level unknown until the bed reports it."""
+        self._zones_reported.clear()
+        with contextlib.ExitStack() as steps:
+            for zone in zones:
+                if zone in self.massage_intensity_zones:
+                    steps.enter_context(
+                        self.sent_state(
+                            massage_intensity(zone)(None),
+                            is_current=lambda zone=zone: zone not in self._zones_reported,
+                        )
+                    )
+            yield
 
     async def massage_head_up(self) -> None:
         """Increase head massage intensity (relative)."""
@@ -814,6 +825,14 @@ class LeggettGen2Controller(BedController):
 
     async def massage_mode_step(self) -> None:
         """Step to the next massage mode (MMODE), cycling the model's modes."""
+        if self._notify_started and not self._first_report.is_set():
+            # A press that opened the link can be faster than the bed's first report.
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(_FIRST_REPORT_WAIT_S):
+                    await cancellable(
+                        self._first_report.wait(), self._coordinator.cancel_command
+                    )
+            self._first_report.set()
         modes = self._massage_modes()
         self._massage_mode_idx = (self._massage_mode_idx + 1) % len(modes)
         await self.write_command(LeggettGen2Commands.massage_mode(modes[self._massage_mode_idx]))

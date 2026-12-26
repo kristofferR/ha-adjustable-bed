@@ -982,6 +982,7 @@ class TestLeggettGen2Capabilities:
         assert mock_bleak_client.write_gatt_char.call_args[0][1] == b"VII 0123::"
 
         # Mode step cycles wave -> pulse -> always-on -> wave (fallback profile has wave).
+        controller._handle_state_notification(None, bytearray.fromhex("00004040"))
         sent = []
         for _ in range(4):
             await controller.massage_mode_step()
@@ -1017,16 +1018,45 @@ class TestLeggettGen2Capabilities:
         assert (state["massage_head_intensity"], state["leggett_gen2_wave_speed"]) == (3, "fast")
         assert state["remote_control_lock"] is False
 
-        # A step makes the level unknown, unless the bed reports it meanwhile.
+        # A step makes the level unknown, unless the bed reports that zone meanwhile.
         await controller.massage_head_down()
         assert state["massage_head_intensity"] is None
 
         async def send(command: bytes) -> None:
-            report("0000c1400000040000000000" + "00")
+            await write(command)
+            report("0000c1000000040000000000" + "00")
 
+        write = controller.write_command
         with patch.object(controller, "write_command", side_effect=send):
-            await controller.massage_head_down()
-        assert state["massage_head_intensity"] == 2
+            await controller.massage_intensity_down()
+        assert (state["massage_head_intensity"], state["massage_foot_intensity"]) == (2, None)
+
+    @pytest.mark.parametrize(("reports", "expected"), [(True, b"MMODE 0:2"), (False, b"MMODE 0:1")])
+    async def test_a_mode_step_waits_for_the_first_report(
+        self,
+        hass: HomeAssistant,
+        mock_leggett_gen2_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        reports: bool,
+        expected: bytes,
+    ):
+        """A press can open the link itself: the bed's report comes a moment later."""
+        coordinator = AdjustableBedCoordinator(hass, mock_leggett_gen2_config_entry)
+        await coordinator.async_connect()
+        controller = coordinator.controller
+        mock_bleak_client.write_gatt_char.reset_mock()
+        with patch(
+            "custom_components.adjustable_bed.beds.leggett.gen2._FIRST_REPORT_WAIT_S",
+            60 if reports else 0,
+        ):
+            pressed = asyncio.create_task(controller.massage_mode_step())
+            await asyncio.sleep(0)
+            assert not mock_bleak_client.write_gatt_char.called
+            if reports:  # Pulse, both zones off
+                controller._handle_state_notification(None, bytearray.fromhex("01004040"))
+            await pressed
+        assert mock_bleak_client.write_gatt_char.call_args[0][1] == expected
 
     @pytest.mark.parametrize(
         ("product", "code", "option"),
