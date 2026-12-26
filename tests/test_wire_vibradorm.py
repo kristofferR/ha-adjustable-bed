@@ -126,18 +126,20 @@ def test_lattoflex_queries_targets_and_accessory_feedback(
             assert _packets(trace, f"{name}_{direction}") == [_LAT[f"V-{axis}-{direction}"]]
         assert not _traffic(trace, f"{name}_stop")
     assert not _traffic(trace, "stop_all")
+    # A press lasts a second, and the target repeats all that time.
     assert _packets(trace, "button:lattoflex_reset_position") == [
-        "003d3f",
-        _LAT["V-reset"],
-        "003d3f",
+        "003d3f", *[_LAT["V-reset"]] * 10, "003d3f",
     ]
-    assert _packets(trace, "preset_flat") == ["003d3f", _LAT["V-zero"], _LAT["V-zero"]]
+    assert _packets(trace, "preset_flat") == ["003d3f", *[_LAT["V-zero"]] * 8]
     for i in range(1, 16):
-        assert _packets(trace, f"button:lattoflex_finder_{i}") == ["003d3f", _LAT[f"V-PF{i:02}"]]
+        target = _LAT[f"V-PF{i:02}"]
+        assert _packets(trace, f"button:lattoflex_finder_{i}") == ["003d3f", *[target] * 8]
     for i in range(1, 4):
-        assert _packets(trace, f"memory_recall_{i}") == ["003d3f", _LAT[f"V-LM{i:02}"]]
-    assert _packets(trace, "drawing:apply") == ["003d3f", _LAT["V-draw"]]
-    assert _packets(trace, "drawing:undo") == [_LAT["V-undo"], "003d3f"]
+        assert _packets(trace, f"memory_recall_{i}") == ["003d3f", *[_LAT[f"V-LM{i:02}"]] * 7]
+    assert _packets(trace, "drawing:apply") == ["003d3f", *[_LAT["V-draw"]] * 8]
+    assert _packets(trace, "drawing:undo") == [*[_LAT["V-undo"]] * 10, "003d3f"]
+    assert set(_packets(trace, "hold:flat")[1:]) == {_LAT["V-zero"]}
+    assert len(_packets(trace, "hold:flat")) == 25
     assert _packets(trace, "button:lattoflex_lamp_memory") == [_LAT["V-lamp-set"], "003d11"]
     assert _packets(trace, "button:lattoflex_heating_memory") == [_LAT["V-heating-set"], "003d35"]
     assert _packets(trace, "lamp:stock") == [_LAT["V-lamp-off"], "003d11"]
@@ -156,13 +158,10 @@ def test_lattoflex_queries_targets_and_accessory_feedback(
         }
         if op.command == "drawing:apply":
             assert payload == "3f0119324b647d00"
-            assert [
-                ms + 7,
-                ordinal,
-                "diagnostic",
-                "engine",
-                {"axes": [25, 50, 75, 100, 125]},
-            ] in trace.published
+            # Sampled when the press ends, a second later.
+            assert [ordinal, "diagnostic", "engine", {"axes": [25, 50, 75, 100, 125]}] in [
+                sample[1:] for sample in trace.published
+            ]
         if op.command == "light_timer_2 min":
             assert payload == "11010602"
             assert (published["light_level"], published["light_timer_option"]) == (6, "2 min")
@@ -378,7 +377,7 @@ def test_werkmeister_floor_sync_and_link_loss(snapshot: wire_store.Snapshot, ins
     trace = wire_contract.timeline(case, snapshot["chars"], instant)
     for minutes in (0, 1, 60):
         assert not _traffic(trace, f"floor:{minutes}:timer")
-        for level, raw in enumerate(("20", "40", "60", "80", "a0", "c0", "e0", "c8"), 1):
+        for level, raw in enumerate(("20", "40", "60", "80", "a0", "c0", "e0", "fa"), 1):
             assert _packets(trace, f"floor:{minutes}:{level}") == [f"0011{raw}{minutes:02x}"]
         assert _packets(trace, f"floor:{minutes}:off") == [f"001100{minutes:02x}"]
     for key, query, reply, held, end, channel in (

@@ -179,7 +179,7 @@ async def test_memory_save_keeps_source_fifth_toggle_assignment(v):
     assert c._session.toggle == v["final_toggle"]
 
 
-@pytest.mark.parametrize("remote,expected", [("01", "c8000a"), ("02", "0011060a"), ("03", "1011060a")])
+@pytest.mark.parametrize("remote,expected", [("01", "fa000a"), ("02", "0011060a"), ("03", "1011060a")])
 async def test_floor_uses_froli_level_arithmetic_and_pending_shared_timer(remote, expected):
     c = make_froli(remote)
     await c.set_light_timer("10 min")

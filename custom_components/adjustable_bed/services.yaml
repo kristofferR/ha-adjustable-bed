@@ -6635,6 +6635,15 @@ lattoflex_apply_position:
     bed_height:
       required: true
       selector: *lattoflex_drawing_percent
+    duration_ms:
+      default: 1000
+      selector:
+        number:
+          min: 100
+          max: 30000
+          step: 100
+          unit_of_measurement: ms
+          mode: box
 
 vibradorm_set_mood_color:
   name: Set mood light color
