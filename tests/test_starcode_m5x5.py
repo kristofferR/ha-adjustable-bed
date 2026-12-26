@@ -84,7 +84,7 @@ async def test_all_command_vectors(hass: HomeAssistant, case: dict[str, object])
     controller.device_name = "STAR252201123456" if action == "mode_special" else "STAR259999123456"
     with patch.object(controller, "write_command", AsyncMock()) as writes:
         if action == "stop":
-            await controller.stop_all()
+            await controller._send_stop()
         elif action == "interrupt":
             await controller.interrupt()
         elif action == "light_on":

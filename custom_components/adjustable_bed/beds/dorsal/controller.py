@@ -20,6 +20,7 @@ from ...const import CONF_PRODUCT_TYPE, DORSAL_ROOMI_S655_PLUS
 from ...errors import failed, invalid
 from ...execution import STREAM_HOLD, ExecutionCapabilities
 from ...profiles import dorsal as app
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import (
     FAN_LEVEL,
     MASSAGE_ACTIVE,
@@ -47,6 +48,7 @@ from ..entity_specs import (
 )
 from ..richmat.key_names import KeyNames, key_names
 from ..richmat.transport import AppLink
+from ..richmat_stop import RichmatStop, ends_position
 from . import controls
 from .receive import Alarm, Status, Stream, decode
 from .transport import select_link, validate_name
@@ -97,7 +99,12 @@ async def _stop(controller: BedController) -> None:
     await controller.stop_all()
 
 
-class DorsalController(BedController):
+def _framed(opcode: app.Opcode | None) -> int | None:
+    """The framed code of a key, which names it on either connection."""
+    return None if opcode is None else opcode[1]
+
+
+class DorsalController(RichmatStop):
     """Use only the controls declared for the selected product or Roomi page."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, route: str, code: str | None) -> None:
@@ -124,7 +131,7 @@ class DorsalController(BedController):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.code)
+        return key_names(self.code, words=True)
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -259,6 +266,7 @@ class DorsalController(BedController):
                 )
                 if self._held(up) and self._held(down)
                 else None,
+                key_codes=(_framed(up.sustain or up.short), _framed(down.sustain or down.short)),
             )
             for axis, directions in self._motors.items()
             for up, down in [(directions["up"], directions["down"])]
@@ -484,7 +492,8 @@ class DorsalController(BedController):
             if controls.tap_saves(item) and not swapped:
                 result.append(
                     save_button(
-                        item.key, f"Save {name.lower()}", _call(item), requires_confirmation=True
+                        item.key, f"Save {name.lower()}", _call(item), requires_confirmation=True,
+                        key_code=_framed(item.short or item.sustain),
                     )
                 )
             elif item.key not in represented and (item.short or item.sustain):
@@ -495,6 +504,8 @@ class DorsalController(BedController):
                             name,
                             _call(item, save=swapped),
                             kind=controls.kind(item),
+                            locks=controls.speaker_lock(item),
+                            key_code=_framed(item.long if swapped else item.short or item.sustain),
                             hold=ControllerHoldSpec(item.key) if self._held(item) else None,
                             invalidates_position=bool(
                                 item.sustain
@@ -517,16 +528,19 @@ class DorsalController(BedController):
                             f"Save {name.lower()}",
                             _call(item, save=not swapped),
                             requires_confirmation=True,
+                            key_code=_framed(item.short if swapped else item.long),
                         )
                     )
                 elif item.key not in represented or item.short is not None:
                     result.append(
                         catalog_button(
                             item.key + "_long",
-                            f"{name} (alternate)" if item.short else name,
+                            controls.BED_LOCK if controls.speaker_lock(item)
+                            else f"{name} (alternate)" if item.short else name,
                             _call(item, save=True),
                             kind=controls.kind(item),
                             requires_confirmation=True,
+                            key_code=_framed(item.long),
                         )
                     )
         return unique_buttons(result)
@@ -679,6 +693,23 @@ class DorsalController(BedController):
             and controls.is_directional(item)
         )
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        single = self._link is not None and self._link.query_single
+        keys = (item.sustain or item.short for item in self.controls)
+        return stop_keys(
+            {key[1]: key[0] if single else key[1] for key in keys if key is not None},
+            # Roomi's own app has no all-off key.
+            sends_all_off=self.route not in ("roomi", DORSAL_ROOMI_S655_PLUS),
+            remote=self.code or "", one_byte=single,
+        )
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._live()
+        frame = self._wire((code, code), link, fixed=self.route == "roomi")
+        await self._send(link, frame, asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         link = self._live()
         await self._send(

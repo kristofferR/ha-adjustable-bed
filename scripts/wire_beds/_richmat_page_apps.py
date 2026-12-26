@@ -20,6 +20,7 @@ from pathlib import Path
 from scripts.wire_calls import Description, method
 
 from . import Notify, Recipe, Route
+from ._richmat_layouts import ALL_OFF
 
 _KEYS = Path(__file__).parents[2] / "tests/fixtures/richmat_page_apps/keys.json.gz"
 _FRAMED = "0000fee9-0000-1000-8000-00805f9b34fb"
@@ -128,7 +129,7 @@ class PageRemote:
             raise ValueError("this remote has no such tab")
         if code == _END:
             self.pressed = None
-        elif code not in self.codes:
+        elif code not in self.codes and code != ALL_OFF:
             raise ValueError(f"not a key of {self.layout}: {code:02x}")
         else:
             if code == 0x3C and self.pressed != (tab, code):

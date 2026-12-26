@@ -18,6 +18,7 @@ from ...codec import richmat as codec
 from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...controller_state import StateKey
 from ...profiles.richmat import GARVEE_VARIANT, RICHMAT_APP, RichmatProfile
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import HEAT_LEVEL, MASSAGE_TIMER_MINUTES, massage_intensity
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
@@ -49,6 +50,7 @@ from ..richmat.labels import (
     screen_label,
 )
 from ..richmat.transport import select_app_link
+from ..richmat_stop import RichmatStop, ends_position
 from . import protocol as p
 from .catalog import (
     ACTIONS,
@@ -139,7 +141,7 @@ async def _release(_controller: BedController) -> None:
     return
 
 
-class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
+class RichmatAppController(ProfileExecution[RichmatProfile], RichmatStop):
     """An explicit product identity, never inferred from a shared service or scalar alias."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, product: str) -> None:
@@ -176,7 +178,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.product_key)
+        return key_names(self.product_key, words=True)
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -290,7 +292,9 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                 controller_class=type(self).__name__,
             )
             async def write() -> None:
+                self._frame_submitted(data)
                 await link.client.write_gatt_char(link.tx, data, response=response)
+                self._frame_written(data)
                 note_frame_written(cancel)
 
             if admit is None:
@@ -698,6 +702,26 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
         self.validate_hold_control(control, duration_ms)
         await self.press(control.removeprefix("richmat_app_"), duration_ms=duration_ms)
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        return stop_keys(
+            (ACTIONS[detail]["short"] for detail in self._allowed()),
+            # A version 1 bed has keys of its own.
+            sends_all_off=self.version != 1,
+            remote=self.product_key,
+            one_byte=self._link is not None and self._link.single,
+        )
+
+    @property
+    def _stopped_side(self) -> int | None:
+        return None if self._link is None or self._link.single else self._side()
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._current_link()
+        frame = codec.function(code, self._side(), single=link.single)
+        await self._send(frame, link, asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         if CONTROLLER_GESTURE_RELEASE.get():
             return
@@ -923,6 +947,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                 meaning=meaning,
                 combine_sides=not lock,
                 enabled=clear and not lock,
+                key_code=ACTIONS[detail]["short"],
             )
             rows.append(spec if clear or spec is None else own_label(spec))
             if spec is not None and self._saves(detail):
@@ -936,6 +961,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                         partial(_press, detail=detail, save=True),
                         kind=Kind.SAVE,
                         meaning="Save " + meaning,
+                        key_code=ACTIONS[detail]["long"],
                     )
                 )
         rows.append(
@@ -969,6 +995,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                     press_is_native=True,
                 ),
                 opens_only=ACTIONS[str(down)]["enum"] == _NONE,
+                key_codes=(ACTIONS[str(up)]["short"], ACTIONS[str(down)]["short"]),
             )
             for menu, up, down, *_ in self.route["motors"]
         )

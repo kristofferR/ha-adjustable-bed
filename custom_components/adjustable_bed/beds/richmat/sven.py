@@ -110,10 +110,6 @@ class SvenController(FixedRichmatAppController):
             raise BedNotConnectedError
         return link
 
-    @property
-    def reconnect_for_explicit_stop(self) -> bool:
-        return False
-
     async def async_on_connect(self, session: ControllerSession) -> None:
         self.on_disconnect()
         if session.client is None or not session.is_current():

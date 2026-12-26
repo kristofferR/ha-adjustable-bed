@@ -13,6 +13,7 @@ from datetime import datetime
 from scripts.wire_calls import Description, method
 
 from . import Notify, Recipe, Route, gatt_properties
+from ._richmat_layouts import ALL_OFF
 
 _NORDIC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 _WRITERS = {
@@ -145,7 +146,7 @@ class Okimiki:
             self.active = None
         elif self.active is not None and (code != self.active or code not in _HELD):
             raise ValueError("Missing Okimiki release")
-        elif code in _HELD or code == 0x31:
+        elif code in _HELD or code in (0x31, ALL_OFF):
             self.active = code
         elif not (code in _PRESETS and self.product != "IPRM" or code == 0x75 and self.light):
             raise ValueError(f"Unsupported {self.product} control {code:02x}")

@@ -55,6 +55,7 @@ def make_controller(hass, key="premium", transport=0):
     client.stop_notify = AsyncMock()
     owner = MagicMock(hass=hass, client=client, address="AA:BB:CC:DD:EE:75")
     owner.cancel_command = asyncio.Event()
+    owner.position_started_at = None
     owner.motor_pulse_count = 3
     state = {}
     owner.handle_controller_state_updates.side_effect = state_writer(state)

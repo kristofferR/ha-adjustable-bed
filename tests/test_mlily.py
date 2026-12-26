@@ -63,7 +63,8 @@ def test_all_12354_control_occurrences_and_catalog_gates():
     assert len(rows) == 12354
     occurrences = {}
     for _ordinal, code, key, expected in rows:
-        assert list(astuple(app.actions[key])) == expected
+        # Field 9 only drops the padding above and below a key.
+        assert list(astuple(app.actions[key])) == expected[:9] + expected[10:]
         occurrences.setdefault(code, []).append(key)
     assert len([key for key in app.products if "/" not in key]) == 808
     assert set(PROFILE_CHOICES) == {*app.products, "sleep_rm", "sleep_hj"}
@@ -239,7 +240,7 @@ async def test_masks_latches_side_routing_and_cancellation(hass):
     c = runtime(hass, "brrm")
     obj = c.controller
     assert obj.choices.release is True
-    detail = next(key for key in obj.control_actions if obj.catalog.actions[key].force_long and not obj.catalog.actions[key].hidden)
+    detail = next(key for key in obj.control_actions if obj.catalog.actions[key].force_long)
     with patch.object(obj, "_delay", AsyncMock(return_value=True)):
         await obj.press(detail, 10)
     assert c._client.write_gatt_char.call_args_list[0].args[1] == bytes.fromhex("6e0100006f")
@@ -427,8 +428,20 @@ async def test_motor_reset_is_the_flat_preset(hass):
     assert c._client.write_gatt_char.await_args_list[0].args[1][3] == 0x31
 
 
+@pytest.mark.parametrize(("model", "gesture"), (("aerm", "shortPress"), ("djrm", "shortPress"), ("jgrm", "sustainPress")))
+async def test_a_flat_key_drawn_without_padding_is_still_a_button(hass, model, gesture):
+    """The app gives this key no space above and below; it draws it all the same."""
+    c = runtime(hass, model)
+    ctrl = c._controller
+    detail, = (d for d in ctrl.control_actions if ctrl.actions[d].label == "deviceFunctionItemMotorReset")
+    assert ctrl.actions[detail].gesture == gesture
+    spec, = (s for s in ctrl.controller_button_specs if s.key == "goodvibe_" + detail)
+    assert spec.translation_key == "preset_flat"
+    await spec.press_fn(ctrl)
+    assert c._client.write_gatt_char.await_args_list[0].args[1] == codec.command(0x31)
+
+
 def test_startup_enables_only_the_flat_buttons_a_model_shows(hass):
-    # A9RN hides its MotorReset; only a shown Flat button is enabled at startup.
     c = runtime(hass)
     for model in PROFILE_CHOICES:
         c._controller = ctrl = GoodVibeController(c, profile=model, catalog=catalog())

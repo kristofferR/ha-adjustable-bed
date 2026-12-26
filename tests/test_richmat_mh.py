@@ -59,6 +59,7 @@ def make(
     coordinator = MagicMock()
     coordinator.address = "AA:BB:CC:DD:EE:FF"
     coordinator.cancel_command = asyncio.Event()
+    coordinator.position_started_at = None
     coordinator.motor_pulse_count = 3
     coordinator.controller_state = {}
     coordinator.handle_controller_state_update.side_effect = lambda key, value: (

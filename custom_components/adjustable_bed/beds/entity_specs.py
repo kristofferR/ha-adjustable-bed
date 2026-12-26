@@ -361,6 +361,8 @@ class MotorControlSpec:
     # The end of travel the motor rests at: closed, open, or None for in between.
     closed_state: StateKey[bool | None] | None = field(default=None, kw_only=True)
     icon: str | None = field(default=None, kw_only=True)
+    # The Richmat codes that raise and lower it, which decide its name on some remotes (``KeyNames``).
+    key_codes: tuple[int | None, int | None] | None = field(default=None, kw_only=True)
     # Fills a translated name template, e.g. ``{number}``. Such motors share one
     # translation key, so the card tells them apart by ``key``.
     translation_placeholders: Mapping[str, str] | None = field(default=None, kw_only=True)
@@ -731,6 +733,16 @@ POSITION_AXIS_COMMANDS: Final[
         lambda ctrl: ctrl.move_lumbar_down(),
         lambda ctrl: ctrl.move_lumbar_stop(),
     ),
+    "pillow": (
+        lambda ctrl: ctrl.move_pillow_up(),
+        lambda ctrl: ctrl.move_pillow_down(),
+        lambda ctrl: ctrl.move_pillow_stop(),
+    ),
+    "tilt": (
+        lambda ctrl: ctrl.move_tilt_up(),
+        lambda ctrl: ctrl.move_tilt_down(),
+        lambda ctrl: ctrl.move_tilt_stop(),
+    ),
 }
 
 POSITION_AXIS_ICONS: Final[dict[str, str]] = {
@@ -739,6 +751,7 @@ POSITION_AXIS_ICONS: Final[dict[str, str]] = {
     "head": "mdi:head",
     "feet": "mdi:foot-print",
     "lumbar": "mdi:human-handsup",
+    "pillow": "mdi:pillow",
 }
 
 

@@ -28,6 +28,7 @@ from tests.test_baseremote_runtime import radios  # noqa: F401
 def controller(layout="6BRM", wire="FRAMED"):
     coord = MagicMock()
     coord.cancel_command = asyncio.Event()
+    coord.position_started_at = None
     coord.entry.data = {
         "protocol_variant": "jerome2",
         "product_type": layout,
@@ -1092,7 +1093,9 @@ async def test_native_both_movement_and_stop_emit_both_source_side_modes(hass, c
         client.write_gatt_char.reset_mock()
         await pair.async_stop_command(side="both")
         assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+            "6e010047b6",
             "6e01006edd",
+            "6e010147b7",
             "6e01016ede",
         ]
     inner._cancel_disconnect_timer()
@@ -1112,6 +1115,9 @@ async def test_stop_reaches_every_base_an_action_can_name(hass, clock):
         client.write_gatt_char.reset_mock()
         await inner.async_stop_command()
     assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "6e010047b6",
+        "6e010147b7",
+        "6e010247b8",
         "6e01006edd",
         "6e01016ede",
         "6e01026edf",
@@ -1387,7 +1393,7 @@ async def test_batch_stop_during_inspection_rejects_before_any_action(hass, cloc
         )
     clients[0].write_gatt_char.assert_not_awaited()
     assert [call.args[1].hex() for call in clients[1].write_gatt_char.await_args_list] == [
-        "6e01006edd"
+        "6e010047b6", "6e01006edd"
     ]
     assert second.stop_epoch == 1
     for inner, client in zip((first, second), clients, strict=True):
@@ -1456,7 +1462,7 @@ async def test_stop_during_connection_inspection_is_translated_unless_caller_can
         await stop
     clients[0].write_gatt_char.assert_not_awaited()
     assert [call.args[1].hex() for call in clients[1].write_gatt_char.await_args_list] == [
-        "6e01006edd"
+        "6e010047b6", "6e01006edd"
     ]
     for inner, client in zip((first, second), clients, strict=True):
         assert not inner._command_connection_holds

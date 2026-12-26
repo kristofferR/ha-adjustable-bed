@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from scripts.wire_beds import FiniteProbe, Notify, Recipe, Route
+from scripts.wire_beds._richmat_layouts import ALL_OFF
 from scripts.wire_calls import Description, method, press, steps
 
 BED_TYPES = (
@@ -112,7 +113,7 @@ _CATALOGS = {
     "likimio": {"ABM10": _MENUS["ABM10"], "no_product": ""},
     "muuegm": {
         "ABF03": _MENUS["ABF03"],
-        "ABF07": "24252627292a31 484c4e5f6163 2b2e4546585964656669",
+        "ABF07": _MENUS["ABF07"],
         "NUPG400": _MENUS["NUPG400"],
     },
     "flexx_link": _LINK,
@@ -194,12 +195,13 @@ def _features(app: str, product: str) -> _Features:
     if app == "nordic_ergo":
         return _Features(sync=product == "AFEG200", single=product == "AFEG200")
     if app == "flexx_link":
-        # The December correction leaves RFRN on countdown. The other three
-        # can list repeat records but have no wake modes for programming.
-        repeat = product != "RFRN"
+        # `tbnz w0, #4` at 0x6d921c skips the clock when product field 0x38 is
+        # false, and the same test at 0x6ddcc4 picks the weekday alarm page.
+        # Both fields are true for RFRN alone. The other products open the
+        # countdown page with no wake positions, which refuses every save.
+        repeat = product == "RFRN"
         return _Features(
             sync=repeat,
-            single=not repeat,
             repeat=repeat,
             light=product in {"QSRN", "QSRN-SH"},
             music=product in {"QSRN", "QSRN-SH"},
@@ -383,14 +385,14 @@ class _Bed:
             for row in self.records.values():
                 notify(self.rx, _frame(bytes.fromhex("6e200d050102") + row))
             return
-        if len(data) != 13 or data[:6] != bytes.fromhex("6e200d050101") or self.app == "flexx_link":
+        if len(data) != 13 or data[:6] != bytes.fromhex("6e200d050101"):
             raise ValueError("invalid repeat alarm operation")
         row = data[6:12]
         slot, reserved, hour, minute, mode, _ = row
-        if self.app == "dreamsense" and slot not in self.records and any(
+        if self.app in {"dreamsense", "flexx_link"} and slot not in self.records and any(
             n not in self.records for n in range(1, slot)
         ):
-            raise ValueError("expected lowest free Dream Sense alarm slot")
+            raise ValueError("expected the lowest free alarm slot")
         if reserved:
             raise ValueError("invalid repeat alarm reserved byte")
         if not (
@@ -469,6 +471,9 @@ class _Bed:
                 self.zen = not self.zen
             if self.app != "flexx_link" and code in (0xD8, 0xC4):
                 notify(self.rx, self._music_status())
+            return
+        if code == ALL_OFF and self.app == "xpbase":
+            self.active = side, code
             return
         if code not in self.keys:
             raise ValueError(f"unknown {self.app} {self.product} key {code:02x}")
@@ -646,7 +651,9 @@ def _alarm_call(
             "confirm_custom_position": wake == "memory_1",
             "weekdays": [0, 1, 2, 3, 4] if weekdays else [],
             "slot": 1,
-            "slot_provided": not (enabled and repeat and bed.app == "dreamsense"),
+            "slot_provided": not (
+                enabled and repeat and bed.app in {"dreamsense", "flexx_link"}
+            ),
         }
     }
     save = method("configure_alarm", request)
@@ -656,8 +663,6 @@ def _alarm_call(
 
 
 def _alarms(bed: _Bed) -> dict[str, Description]:
-    if bed.app == "flexx_link" and bed.feature.repeat:
-        return {}
     if bed.feature.repeat:
         extra = {
             "alarm:enable": _alarm_call(
@@ -676,10 +681,9 @@ def _alarms(bed: _Bed) -> dict[str, Description]:
         return extra
     if not bed.feature.single:
         return {}
-    # Preserve the shared plan's naive wall-time calls on RFRN and AFEG200.
+    # Preserve the shared plan's naive wall-time calls on AFEG200.
     # Repeat those same targets with the aware local start used by the service.
     hour, minute, wake = {
-        "RFRN": (7, 30, "zero_g"),
         "AFEG200": (8, 4, "memory_1"),
         "blue": (8, 4, "zero_g"),
         "HC800": (4, 4, "zero_g"),

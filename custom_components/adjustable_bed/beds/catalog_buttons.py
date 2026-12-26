@@ -92,8 +92,10 @@ MUSIC_KEYS: Final[Mapping[int, str]] = {
     0xD8: "Bluetooth music on/off",
 }
 # The speaker's music lock key: what its tap does is unknown, so no family
-# offers it. The bed lock its long press sends on some remotes stays.
+# offers it. The bed lock its long press sends on some remotes stays. Where an
+# earlier release did offer the tap, that button is called SPEAKER_LOCK.
 MUSIC_LOCK_CODE: Final = 0xD9
+SPEAKER_LOCK: Final = "Speaker lock"
 # The audio controls the card's media row lays out.
 _MEDIA_ROLES: Final[Mapping[str, CardRole]] = {
     MUSIC_KEYS[0xD2]: CardRole.PREVIOUS,

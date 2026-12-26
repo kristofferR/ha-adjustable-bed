@@ -9,6 +9,7 @@ from scripts import wire_contract, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.richmat import Richmat, build
 from scripts.wire_inputs import case
+from tests.richmat_key_tables import all_off
 
 _SIG = "-0000-1000-8000-00805f9b34fb"
 _N1 = ("6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e")
@@ -176,7 +177,9 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
         move: str,
         release: str,
         timing: tuple[int, int, int, int, int, int],
+        pressed: tuple[int, int] | None = None,
     ) -> None:
+        """``pressed`` is when a Stop sends all-off and its release, after the hold's own."""
         first, interval, expiry_count, stop_count, expired, stopped = timing
         for sid in routes.split():
             seen.add(sid)
@@ -218,6 +221,12 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
                     if explicit_stop and sid.split(":")[0] == "richmat":
                         # The historical controller sends cleanup and an explicit STOP.
                         expected.append((end + 7, release))
+                    elif explicit_stop and sid == "smart_base:gvrm-nordic":
+                        # A position still runs, and this remote's Head up is 31 on this box.
+                        expected += [(end + 7, "31"), (end + 157, "31"), (end + 314, release)]
+                    elif explicit_stop and pressed:
+                        key, let_go = pressed
+                        expected += [(end + key, all_off(release)), (end + let_go, release)]
                 assert writes == expected, (sid, name)
 
     # Aeroflex 1.1.0 ends refresh. Aeroflex Bed 1.0.7 uses a timed release.
@@ -225,6 +234,7 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
     # Diamond Mattress 17 has no release key either.
     for sid, response in (("diamond_mattress", False), ("diamond_mattress:af_dm06", True)):
         check(sid, (_W1[0], ""), response, "6e01002594", "", (0, 150, 14, 10, 0, 0))
+    java, flutter, after_queue = (7, 164), (7, 114), (100, 207)
     aero = (0, 107, 19, 13, 2083, 1441)
     check(
         "aeroflex_bed aeroflex_bed:OTRM:w1 aeroflex_bed:U3RM:w1 aeroflex_bed:W3RM:w1",
@@ -233,14 +243,15 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
         "6e01002493",
         _STOP,
         aero,
+        java,
     )
-    check("aeroflex_bed:6BRM:w2", _W2, True, "6e01002493", _STOP, aero)
+    check("aeroflex_bed:6BRM:w2", _W2, True, "6e01002493", _STOP, aero, java)
     check("aeroflex_bed:6BRM:n1", _N1, False, "34", "6e", aero)
     check("aeroflex_bed:A3RM:n1", _N1, False, "35", "6e", aero)
-    check("aeroflex_bed:OTRM:n1", _N1, False, "24", "6e", aero)
+    check("aeroflex_bed:OTRM:n1", _N1, False, "24", "6e", aero, java)
     fixed = (100, 100, 20, 13, 2007, 1375)
-    check("aminach_control", _N1, False, "24", "6e", fixed)
-    check("aminach_control:w4", _W4, True, "6e01002493", _STOP, fixed)
+    check("aminach_control", _N1, False, "24", "6e", fixed, flutter)
+    check("aminach_control:w4", _W4, True, "6e01002493", _STOP, fixed, flutter)
     check("atlas_lift", _N1, False, "25", "6e", fixed)
     check("atlas_lift:w1", _W1, False, "6e01002594", _STOP, fixed)
 
@@ -248,12 +259,13 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
     check(
         "bedtech_bed_control bedtech_bed_control:led richmat_easy_rest richmat_easy_rest:d1rm "
         "richmat_easy_rest:led smart_base smart_base:alarm smart_base:d9rm "
-        "smart_base:led smart_base:y6rm svenson:a8rm-w1 svenson:bnrm svenson:d7rm svenson:e3rm",
+        "smart_base:led smart_base:y6rm svenson:a8rm-w1 svenson:bnrm svenson:e3rm",
         _W1,
         True,
         "6e01002594",
         _STOP,
         classic,
+        java,
     )
     check(
         "richmat_easy_rest:a9rm smart_base:a8rm-w2 svenson:a8rm-w2",
@@ -262,8 +274,10 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
         "6e01002594",
         _STOP,
         classic,
+        java,
     )
-    check("smart_base:a8rm-w4 svenson:a8rm-w4", _W4, True, "6e01002594", _STOP, classic)
+    check("smart_base:a8rm-w4 svenson:a8rm-w4", _W4, True, "6e01002594", _STOP, classic, java)
+    check("svenson:d7rm", _W1, True, "6e01002594", _STOP, classic)
     check(
         "richmat_easy_rest:bcrm richmat_easy_rest:d9rm smart_base:a8rm-nordic svenson:a8rm-raw",
         _N1,
@@ -271,16 +285,17 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
         "25",
         "6e",
         classic,
+        java,
     )
     slower = (170, 170, 11, 8, 2050, 1425)
     check("svenson:6brm-raw", _N1, False, "37", "6e", slower)
     # Smart Base holds its layout's own keys too: here, both motors down.
     check("smart_base:6brm-nordic", _N1, False, "39", "6e", slower)
-    check("smart_base:e3rm", _W1, True, "6e01002a99", _STOP, classic)
+    check("smart_base:e3rm", _W1, True, "6e01002a99", _STOP, classic, java)
     check("smart_base:gvrm-nordic", _N1, False, "38", "6e", (150, 150, 8, 2, 1257, 450))
-    check("smart_base:j7rm", _W1, True, "6e01012595", "6e01016ede", classic)
-    check("svenson:btrm", _W1, True, "6e01022596", "6e01026edf", classic)
-    check("svenson:gvrm-w1", _W1, True, "6e010032a1", _STOP, classic)
+    check("smart_base:j7rm", _W1, True, "6e01012595", "6e01016ede", classic, java)
+    check("svenson:btrm", _W1, True, "6e01022596", "6e01026edf", classic, java)
+    check("svenson:gvrm-w1", _W1, True, "6e010032a1", _STOP, classic, java)
     check("svenson:gvrm-raw", _N1, False, "32", "6e", classic)
 
     queued = (100, 100, 19, 13, 2000, 1400)
@@ -293,6 +308,7 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
         "6e01002594",
         _STOP,
         queued,
+        after_queue,
     )
     check(
         "purely_sleep:JLRN:n1 purely_sleep:VJRM:n1 purely_sleep:VERM:n1",
@@ -301,8 +317,9 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
         "25",
         "6e",
         queued,
+        after_queue,
     )
-    check("purely_sleep:JNRN:w1", _W1, False, "6e01012595", "6e01016ede", queued)
+    check("purely_sleep:JNRN:w1", _W1, False, "6e01012595", "6e01016ede", queued, after_queue)
 
     generic = (0, 157, 13, 9, 2000, 1375)
     legacy = (_W1[0], "")
@@ -323,8 +340,18 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
     )
     top = (100, 100, 19, 13, 2000, 1375)
     check("avocado_plus", _N1, False, "25", "6e", top)
-    check("avocado_2 avocado_2:UTRM:n1 avocado_2:URRM:n1", _N1, False, "25", "6e", top)
-    check("avocado_2:P4RN:w1 avocado_2:UTRM:w1 avocado_2:URRM:w1", _W1, False, "6e01002594", _STOP, top)
+    check(
+        "avocado_2 avocado_2:UTRM:n1 avocado_2:URRM:n1", _N1, False, "25", "6e", top, flutter
+    )
+    check(
+        "avocado_2:P4RN:w1 avocado_2:UTRM:w1 avocado_2:URRM:w1",
+        _W1,
+        False,
+        "6e01002594",
+        _STOP,
+        top,
+        flutter,
+    )
     check("topcare", _N1, False, "25", "6e", top)
     for i, link in enumerate((_W1, _W2, _W3, _W4, _W5), start=1):
         check(f"avocado_plus:w{i}", link, False, "6e01002594", _STOP, top)
@@ -368,7 +395,7 @@ def test_handset_labels_change_which_keys_reach_the_wire(
         assert frames("smart_base:gvrm-nordic", f"preset_{key}") == [code] * 10 + ["6e"]
     gv = _timeline(snapshot, "smart_base:gvrm-nordic", instant)
     assert _published(gv, "smart_base_head_or_foot")[-2:] == ["foot", "head"]
-    assert _frames(gv, "lease:stop") == ["38", "38", "6e"]
+    assert _frames(gv, "lease:stop") == ["38", "38", "6e", "31", "31", "6e"]
     assert frames("smart_base:j7rm", "preset_lounge") == ["6e010159c9", "6e01016ede"]
     rejected("svenson:bnrm", "memory_recall_2")
     assert frames("svenson:bnrm", "preset_flat") == ["6e01002f9e", _STOP]
@@ -594,8 +621,8 @@ def test_purely_sleep_detection_motion_and_new_connection(
     assert _frames(t, "switch:purely_sleep_detection=on") == ["6e88c210c8"]
     assert _frames(t, "light_color") == ["6e0cffff78", "6e0d8000fb"]
     assert _frames(t, "sync_clock") == [
-        ("6e200c080201695735b90053", "6e200c0802016a57ef04055e")[instant],
-        ("6e200d08030138010203041902", "6e200d0803013807100214101c")[instant],
+        ("6e200c080201695735ba0054", "6e200c0802016a57ef05055f")[instant],
+        ("6e200d08030138010203041a03", "6e200d0803013807100214111d")[instant],
     ]
     assert _replies(t, "head_up") == [(_STOP, "6e200a010302010034d3")]
     assert _replies(t, "head_down") == [(_STOP, "6e200a01030201002ac9")]

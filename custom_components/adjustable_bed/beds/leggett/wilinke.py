@@ -45,6 +45,10 @@ _RELEASE_S: Final = 0.15
 class LeggettWilinkeController(RichmatProfileController):
     """Controller for Leggett & Platt beds using the WiLinke protocol."""
 
+    # L&P Adjustable Base 2.3.25 sends it for the spoken "stop".
+    sends_all_off = True
+    tap_hold_s = _RELEASE_S
+
     def __init__(self, coordinator: AdjustableBedCoordinator, char_uuid: str | None = None) -> None:
         super().__init__(
             coordinator, LEGGETT_WILINKE, char_uuid=char_uuid or LEGGETT_RICHMAT_CHAR_UUID

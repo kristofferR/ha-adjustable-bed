@@ -922,6 +922,7 @@ class CstRemoteCommands:
     MASSAGE_FOOT_DOWN = 0x01000000
     MASSAGE_TIMER_STEP = 0x00000200
     MEMORY_M = 0x00010000
+    MEMORY_2 = 0x00040000
     SAVE_MEMORY_M = FLAT | MEMORY_M
 
 
@@ -959,6 +960,8 @@ class CstProduct:
     memory_slots: tuple[CstMemorySlot, ...]
     massage_style: Literal["none", "global", "zoned", "increase_only"]
     motors: tuple[str, ...] = ("head", "feet")
+    lumbar_name: str = "lumbar"
+    """Translation key of the motor behind the lumbar keys."""
     lounge: bool = True
     incline: bool = True
     lights: bool = True
@@ -1028,6 +1031,9 @@ CST_PRODUCTS: Final[dict[str, CstProduct]] = {
     OKIN_CST_VARIANT_AVIADA: CstProduct(
         key=OKIN_CST_VARIANT_AVIADA,
         motors=("head", "feet", "lumbar"),
+        # Of the Rize apps only this one calls these keys "Leg", and the bed is
+        # sold without a lumbar motor.
+        lumbar_name="legs",
         memory_slots=_THREE_MEMORIES,
         massage_style="global",
     ),
@@ -1489,7 +1495,7 @@ JOBS_PROFILES: Final[Mapping[str, OkinNFrameProfile]] = MappingProxyType(
             CstProduct(
                 key=f"jobs_{mode}", memory_slots=(_M1, _M2), massage_style="global", lights=False
             ),
-            f"JobsAI {mode}",
+            f"JobsAI {model}",
             BED_TYPE_JOBS,
             {action: cst_word(*fields) for action, fields in JOBS_ACTIONS.items()},
             write="characteristic",
@@ -1497,7 +1503,7 @@ JOBS_PROFILES: Final[Mapping[str, OkinNFrameProfile]] = MappingProxyType(
             recall=Tap(releases=2),
             tap=Tap(releases=2),
         )
-        for mode in ("mode1", "mode2")
+        for mode, model in (("mode1", "Model X / Y"), ("mode2", "Model Z"))
     }
 )
 

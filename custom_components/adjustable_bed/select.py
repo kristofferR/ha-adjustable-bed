@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -432,8 +432,8 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
     _attr_should_poll = False
 
     entity_description: SelectEntityDescription
-    # The remote whose timer keys print other times than the app names, if this is one.
-    _names: KeyNames | None = None
+    # The times the remote prints, by the minutes the app calls them; 0 is its off key.
+    _printed: Mapping[int, int] = {}
 
     def __init__(
         self,
@@ -451,19 +451,23 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
         self._attr_unique_id = coordinator.entity_unique_id(description.key)
         controller = coordinator.capability_controller
         self._attr_assumed_state = bool(controller and controller.massage_timer_is_assumed)
-        self._timer_options = timer_options
         self._has_off = has_off
         self._names = names
-
-        # The durations, after "Off" when the bed has an off command.
-        self._attr_options = (["Off"] if has_off else []) + [self._option(m) for m in timer_options]
+        self._offer(timer_options)
         self._unregister_callback: Callable[[], None] | None = None
+
+    def _offer(self, timer_options: list[int]) -> None:
+        self._timer_options = timer_options
+        self._printed = self._names.printed_minutes(timer_options) if self._names else {}
+        # The durations, after "Off" when the bed has an off command.
+        self._attr_options = (["Off"] if self._has_off else []) + [
+            self._option(m) for m in timer_options
+        ]
 
     def _option(self, minutes: int | str | None) -> str:
         """The option for a timer: the time the remote prints on its key."""
-        if self._names is not None and isinstance(minutes, int):
-            minutes = self._names.printed_minutes(minutes)
-        return f"{minutes} min"
+        printed = self._printed.get(minutes) if isinstance(minutes, int) else None
+        return "Off" if printed == 0 else f"{printed or minutes} min"
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -478,6 +482,12 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
 
     @callback
     def _handle_controller_state_update(self, state: ControllerState) -> None:
+        # A bed can name its product during the first command, and with it its timers.
+        controller = self._coordinator.capability_controller
+        if controller is not None and (
+            (options := controller.massage_timer_options) not in ([], self._timer_options)
+        ):
+            self._offer(options)
         self.async_write_ha_state()
 
     @property

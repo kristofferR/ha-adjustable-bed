@@ -31,6 +31,7 @@ def make(hass, product="79", routes=("w1",), address="AA:BB:CC:DD:EE:67"):
     c.hass = hass
     c.address = address
     c.cancel_command = asyncio.Event()
+    c.position_started_at = None
     c.controller_state = {}
     c.handle_controller_state_updates.side_effect = state_writer(c.controller_state)
     c.client.is_connected = True

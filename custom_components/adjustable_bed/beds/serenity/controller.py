@@ -37,6 +37,7 @@ from ...profiles.okin_nframe import (
     TRANQUIL_ACTIONS,
     ZSERIES_Z230_ACTIONS,
     ZSERIES_Z280_ACTIONS,
+    CstMotorCommands,
     OkinNFrameProfile,
 )
 from ..base import BedController
@@ -194,10 +195,10 @@ APPS: Final[dict[str, OkinBeddingApp]] = {
         save_codes=SERENITY_SAVE_CODES,
         buttons=(
             ("refresh_manufacturer", "Refresh manufacturer"),
-            ("selector_4_up", "Control 4 up"),
-            ("selector_4_down", "Control 4 down"),
-            ("selector_5_up", "Control 5 up"),
-            ("selector_5_down", "Control 5 down"),
+            ("selector_4_up", "Lumbar up"),
+            ("selector_4_down", "Lumbar down"),
+            ("selector_5_up", "Head tilt up"),
+            ("selector_5_down", "Head tilt down"),
             ("save_zero_g", "Save zero gravity"),
             ("save_tv", "Save TV"),
             ("light_toggle", "Toggle light"),
@@ -217,10 +218,10 @@ APPS: Final[dict[str, OkinBeddingApp]] = {
         save_codes={"save_zero_g": 5, "save_lounge": 3, "save_memory_1": 4, "save_memory_2": 8},
         buttons=(
             ("refresh_manufacturer", "Refresh manufacturer"),
-            ("selector_4_up", "Control 4 up"),
-            ("selector_4_down", "Control 4 down"),
-            ("selector_5_up", "Control 5 up"),
-            ("selector_5_down", "Control 5 down"),
+            ("selector_4_up", "Lumbar up"),
+            ("selector_4_down", "Lumbar down"),
+            ("selector_5_up", "Head tilt up"),
+            ("selector_5_down", "Head tilt down"),
             ("save_zero_g", "Save zero gravity"),
             ("save_lounge", "Save lounge"),
             ("light_toggle", "Toggle light"),
@@ -254,8 +255,8 @@ APPS: Final[dict[str, OkinBeddingApp]] = {
         save_codes={"save_zero_g": 5, "save_memory_1": 4, "save_tv": 6, "save_memory_2": 8},
         buttons=(
             ("refresh_manufacturer", "Refresh manufacturer"),
-            ("selector_5_up", "Control 5 up"),
-            ("selector_5_down", "Control 5 down"),
+            ("selector_5_up", "Head tilt up"),
+            ("selector_5_down", "Head tilt down"),
             *_ZSERIES_BUTTONS_TAIL,
             ("massage_head_cycle", "Cycle head massage"),
             ("massage_foot_cycle", "Cycle foot massage"),
@@ -609,6 +610,11 @@ class OkinBeddingAppController(OkinCstController):
     async def _release_after_press(self, write: _BeddingWriter) -> None:
         await self._send_stop_sequence(write)
 
+    async def _tap_head_up(self) -> None:
+        await self._press_writer()(
+            codec.frame96(CstMotorCommands.HEAD_UP), cancel_event=asyncio.Event()
+        )
+
     async def _send_stop_sequence(self, write: _BeddingWriter | None = None) -> None:
         if write is None:
             write = self._press_writer()
@@ -749,14 +755,17 @@ class SessionBeddingAppController(OkinBeddingAppController):
 
     async def _move_motor(self, motor: str, command_value: int | None) -> None:
         if command_value is None:
-            await self._send_explicit_stop_sequence()
+            await self.stop_all()
             return
         action = next(key for key, fields in self._app.actions.items() if fields == (command_value, 0))
         pulses, interval = self.motor_pulse_settings()
         await self.hold_control(action, self.leased_hold_ms(min(max(pulses * interval, interval), 60_000)))
 
     async def stop_all(self) -> None:
-        await self._send_explicit_stop_sequence()
+        if self._position_may_run:
+            await self._stop_running_position()
+        else:
+            await self._send_explicit_stop_sequence()
 
     async def _release_after_press(self, write: _BeddingWriter) -> None:
         await super()._release_after_press(write)

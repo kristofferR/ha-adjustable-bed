@@ -539,7 +539,10 @@ Wrapped names leave out its `$z`.
 | I, J | None | None |
 | Any other, with wrapped keys | As for [Power Bob](#power-bob) | As for Power Bob; WR1140, Five New and Six New also sync |
 
-- MotoSleep opens its colour page only for names with `B` as character 10.
+- MotoSleep has no light page for names with `B` as character 10, the colour wheel,
+  brightness and motion sensor timer for `D`, and only the timer for the rest. The
+  others keep the color light that earlier releases offered; it may do nothing.
+  Its color steps are 100 ms apart, Power Bob's 20 ms.
 - Panel J draws three bars with the binary commands `0x0002`/`0x0001`,
   `0x000A`/`0x0005` and `0x0008`/`0x0004`. The app does not name what they move,
   so they have no control.
@@ -738,7 +741,7 @@ connection retries. No application PIN, authentication or startup query is sent.
 |---|---|---|---|---|
 | 15 | PanelA | head, foot, lumbar | 2 | flat, anti_snore, tv, zero_g |
 | 35 | PanelD | head, foot, neck | 2 | flat |
-| E1 | PanelE | actuator | 0 | anti_snore |
+| E1 | PanelE | actuator | 0 | flat, anti_snore |
 | 81 | PanelEight | head, foot | 2 | flat, anti_snore, tv, zero_g |
 | 51 | PanelFive | actuator | 0 | flat |
 | 44 | PanelFour | neck, head, lumbar, foot | 2 | flat, anti_snore, tv, zero_g |
@@ -1937,9 +1940,9 @@ Panel A uses its other lumbar command when character 13 is `H`.
 | `44` | Four | neck, head, lumbar, foot | flat, anti snore, tv, zero g | 2 | head, foot, stop | Yes |
 | `4` and any other | Four | head, foot | flat, anti snore, tv, zero g | 2 | head, foot, stop | Yes |
 | `45` | D | head, foot, lumbar | flat | 2 | head, foot, stop | Yes |
-| `5` and any other | Five | head | None | 0 | None | No |
+| `5` and any other | Five | head | flat | 0 | None | No |
 | `55` | Four | neck, head, foot, tilt | flat, anti snore, tv, zero g | 2 | head, foot, stop | Yes |
-| `6` and any other | Six | head, foot | None | 0 | None | No |
+| `6` and any other | Six | head, foot | flat | 0 | None | No |
 | `65` | Three | head, lumbar, foot | flat, anti snore, tv, zero g | 2 | None | Yes |
 | `7` and any other | Seven | head, foot | flat | 2 | head, foot, stop | Yes |
 | `75` | Three | neck, head, lumbar, foot | flat, anti snore, tv, zero g | 2 | None | Yes |
@@ -1953,8 +1956,8 @@ Panel A uses its other lumbar command when character 13 is `H`.
 | `A` and any other | A | head, foot, lumbar | flat, anti snore, tv, zero g | 2 | None | Yes |
 | `B` and any other | Four | head, foot | flat, anti snore, tv, zero g | 2 | head, foot, stop | Yes |
 | `C` and any other | D | head, foot, neck | flat | 2 | head, foot, stop | Yes |
-| `D` and any other | SixZG | head, foot | None | 0 | None | No |
-| `E` and any other | E | head | anti snore | 0 | None | Yes |
+| `D` and any other | SixZG | head, foot | zero g | 0 | None | No |
+| `E` and any other | E | head | flat, anti snore | 0 | None | Yes |
 | Any other | One | neck, head, foot | flat | 0 | None | No |
 <!-- /generated -->
 

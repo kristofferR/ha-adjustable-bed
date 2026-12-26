@@ -32,11 +32,14 @@ from ..entity_specs import (
     MotorCommandCallable,
     MotorControlSpec,
 )
+from ..running_position import RunningPosition
 from .protocol import (
     ALARM_TYPES,
     COMMANDS,
     HELD,
+    MOTORS,
     NOTIFY_UUID,
+    POSITIONS,
     SERVICE_UUID,
     WRITE_UUID,
     StateValue,
@@ -78,8 +81,12 @@ def _group_data_key(group: str) -> StateKey[dict[str, StateValue] | None]:
     return StateKey[dict[str, StateValue] | None](f"eshine_okin_{group}_data")
 
 
-class EshineOkinController(BedController):
+class EshineOkinController(RunningPosition):
     """App-selected capabilities with connection-bound writes and receive state."""
+
+    position_frames = frozenset(COMMANDS[key] for key in POSITIONS)
+    motor_frames = frozenset(COMMANDS[key] for key in MOTORS)
+    tap_hold_s = 0  # The app's STOP follows its key by 200 ms anyway.
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, profile: str) -> None:
         super().__init__(coordinator)
@@ -124,7 +131,7 @@ class EshineOkinController(BedController):
                 axis,
                 _action(f"{axis}_up"),
                 _action(f"{axis}_down"),
-                _action("stop"),
+                lambda c: c.stop_all(),
                 scheduler_resource="*",
                 hold=ControllerMotorHoldSpec(f"{axis}_up", f"{axis}_down"),
             )
@@ -377,8 +384,10 @@ class EshineOkinController(BedController):
                     note_frame_skipped()
                     return
                 admit_frame(cancel)
+                self._frame_submitted(command)
                 await session.client.write_gatt_char(session.write, command, response=False)
                 note_frame_written(cancel)
+                self._frame_written(command)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         self._notify_callback = callback
@@ -652,7 +661,15 @@ class EshineOkinController(BedController):
         raise NotImplementedError("Use a sustained named preset; no separate save packet is proven")
 
     async def stop_all(self) -> None:
-        await self._send_stop()
+        """Stop, and end a position the bed runs by itself.
+
+        The app has no STOP button and no interrupt. Its STOP only lets a key go: an
+        owner saw no effect on a moving bed (discussion #1011). So a motor key goes first.
+        """
+        await self._press_then_stop(
+            lambda: self.write_command(COMMANDS["head_up"], cancel_event=asyncio.Event()),
+            self._send_stop,
+        )
 
     async def lights_toggle(self) -> None:
         await self.execute_action("light")

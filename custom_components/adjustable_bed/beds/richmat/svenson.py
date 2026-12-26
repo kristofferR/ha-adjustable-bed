@@ -17,6 +17,7 @@ from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import svenson as p
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import MASSAGE_TIMER_MINUTES, SYNCHRO_MODE
 from ..base import BedController, require_controller
 from ..cancellation import cancellable, settled
@@ -87,6 +88,8 @@ def select_link(client: BleakClient, address: str) -> _Link:
 class SvenSonController(FixedRichmatAppController):
     """Use the selected handset's controls with the connected receiver's wire format."""
 
+    tap_repeat_s = 0.15
+
     def __init__(self, coordinator: AdjustableBedCoordinator, *, device_name: str | None) -> None:
         layout = coordinator.entry.data.get(CONF_PRODUCT_TYPE)
         if not isinstance(layout, str) or layout not in p.LAYOUTS:
@@ -115,7 +118,15 @@ class SvenSonController(FixedRichmatAppController):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.layout, drawn=True)
+        panel = self.panel
+        presets: dict[str, int | None] = {"preset_flat": panel.flat}
+        for key, pair in (
+            ("zero_g", panel.zero_g), ("anti_snore", panel.anti_snore), ("tv", panel.tv),
+            ("lounge", panel.lounge),
+            *((f"memory_{slot}", pair) for slot, pair in enumerate(panel.memory, 1)),
+        ):
+            presets[f"preset_{key}"] = pair[0] if pair is not None else None
+        return key_names(self.layout, drawn=True, presets=tuple(presets.items()))
 
     @property
     def persisted_app_state_key(self) -> str:
@@ -187,6 +198,23 @@ class SvenSonController(FixedRichmatAppController):
         if link.single:
             return codec.encode("nordic", self._raw_overrides.get(command_byte, command_byte))
         return codec.command(command_byte, self._mode)
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        panel, single = self.panel, self._link is not None and self._link.single
+        presets = (panel.zero_g, panel.anti_snore, panel.tv, panel.lounge, *panel.memory)
+        codes = {
+            *(code for _axis, *pair in panel.motors for code in pair),
+            *(preset[0] for preset in presets if preset is not None),
+            *(() if panel.flat is None else (panel.flat,)),
+        }
+        return stop_keys(
+            {code: self._raw_overrides.get(code, code) for code in codes} if single else codes,
+            sends_all_off=True, remote=self.layout, one_byte=single,
+        )
+
+    def _key_frame(self, link: _Link, code: int) -> bytes:
+        return codec.encode("nordic", code) if link.single else codec.command(code, self._mode)
 
     def _off_route(self, extra: p.Extra) -> Exception:
         if extra.framed is None:
@@ -393,10 +421,6 @@ class SvenSonController(FixedRichmatAppController):
         }
 
     @property
-    def reconnect_for_explicit_stop(self) -> bool:
-        return False
-
-    @property
     def stop_on_active_sequential_link(self) -> bool:
         return True
 
@@ -422,6 +446,7 @@ class SvenSonController(FixedRichmatAppController):
                 lambda controller: controller.stop_all(),
                 timed_move_fn=partial(self._move_axis_timed, up_code=up, down_code=down),
                 stop_scope="side",
+                key_codes=(up, down),
             )
             for key, up, down in self.panel.motors
         )
@@ -768,6 +793,7 @@ class SvenSonController(FixedRichmatAppController):
                 f"Save {label}",
                 partial(self._button, code=preset[1], save=True),
                 enforce_confirmation=True,
+                key_code=preset[1],
             )
             for key, label, preset in (
                 ("zero_g", "zero gravity", self.panel.zero_g),
@@ -797,11 +823,13 @@ class SvenSonController(FixedRichmatAppController):
             label = "Alternate flat position" if self.layout == "BLRM" else "Yoga"
             recall = catalog_button(
                 "svenson_alternate_preset", label, partial(self._button, code=0x2F), kind=Kind.PRESET,
+                key_code=0x2F,
             )
             assert recall is not None
             buttons.extend((recall, save_button(
                 "svenson_save_alternate_preset", f"Save {label.lower()}",
                 partial(self._button, code=0x2C, save=True), enforce_confirmation=True,
+                key_code=0x2C,
             )))
         buttons.extend(
             ControllerButtonSpec(
@@ -813,6 +841,7 @@ class SvenSonController(FixedRichmatAppController):
                 enforce_confirmation=True,
                 icon="mdi:content-save",
                 card=memory_card(slot, save=True),
+                key_code=pair[1],
             )
             for slot, pair in enumerate(self.panel.memory, 1)
             if pair is not None and pair[1] is not None

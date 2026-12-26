@@ -49,11 +49,12 @@ from ..profiles.okin_nframe import (
     OkinNFrameProfile,
     Tap,
 )
-from .base import BedController, ProfileExecution
+from .base import ProfileExecution
 from .builder import BuildContext
 from .cancellation import attempt_all, settled
 from .entity_specs import ControllerStateBinarySensorSpec, MotorControlSpec
 from .furnimove.repair import CONF_OKIMAT_MODEL_ON_CST, async_refresh_furnimove_layout_issues
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ..coordinator import AdjustableBedCoordinator
@@ -70,12 +71,27 @@ def _product(profile: OkinNFrameProfile) -> CstProduct:
 MEMORY_SAVE_RESPONSE_OBSERVED: Final = StateKey[bool]("memory_save_response_observed")
 
 
-class OkinCstController(ProfileExecution[OkinNFrameProfile], BedController):
+class OkinCstController(ProfileExecution[OkinNFrameProfile], RunningPosition):
     """Controller for OKIN CSTProtocol beds (Rize MF900, etc.).
 
     Uses 14-byte packets with separate motor and control fields.
     Pairing requirements and available controls vary by app profile.
     """
+
+    position_frames = frozenset(
+        codec.frame96(word)
+        for word in (
+            CstRemoteCommands.FLAT,
+            CstRemoteCommands.ZERO_G,
+            CstRemoteCommands.LOUNGE,
+            CstRemoteCommands.INCLINE,
+            CstRemoteCommands.ANTI_SNORE,
+            CstRemoteCommands.MEMORY_M,
+            CstRemoteCommands.MEMORY_2,
+        )
+    )
+    # The low byte of the first field holds the motor keys, alone or together.
+    motor_frames = frozenset(codec.frame96(word) for word in range(1, 0x100))
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, variant: str = VARIANT_AUTO
@@ -268,7 +284,7 @@ class OkinCstController(ProfileExecution[OkinNFrameProfile], BedController):
             ),
             MotorControlSpec(
                 key="lumbar",
-                translation_key="lumbar",
+                translation_key=self._profile.lumbar_name,
                 open_fn=lambda ctrl: ctrl.move_lumbar_up(),
                 close_fn=lambda ctrl: ctrl.move_lumbar_down(),
                 stop_fn=lambda ctrl: ctrl.move_lumbar_stop(),
@@ -380,6 +396,9 @@ class OkinCstController(ProfileExecution[OkinNFrameProfile], BedController):
         return command
 
     async def _move_motor(self, motor: str, command_value: int | None) -> None:
+        if command_value is None and self._position_may_run:
+            await self.stop_all()
+            return
         if self._profile.key == OKIN_CST_VARIANT_NECTAR_MOVE:
             if command_value is None:
                 self._motor_state.pop(motor, None)
@@ -424,6 +443,20 @@ class OkinCstController(ProfileExecution[OkinNFrameProfile], BedController):
         self._cleanup_stop_cancel_counter = (
             self._coordinator.cancel_counter if self._coordinator.cancel_command.is_set() else None
         )
+
+    async def _tap_head_up(self) -> None:
+        await self.write_command(
+            codec.frame96(CstMotorCommands.HEAD_UP), cancel_event=asyncio.Event()
+        )
+
+    async def _stop_running_position(self) -> None:
+        """The apps' spoken "stop": Head up, then motorStop() 100 ms later.
+
+        motorStop() waits another 100 ms before each of its two STOPs, as every release here.
+        STOP alone only lets a key go, which ends no position the box runs by itself.
+        """
+        self._cleanup_stop_cancel_counter = None
+        await self._press_then_stop(self._tap_head_up, self._send_stop_sequence)
 
     async def _send_explicit_stop_sequence(self) -> None:
         """Avoid duplicating STOPs already sent by the canceled command's finally."""
@@ -563,6 +596,9 @@ class OkinCstController(ProfileExecution[OkinNFrameProfile], BedController):
 
     async def stop_all(self) -> None:
         self._motor_state = {}
+        if self._position_may_run:
+            await self._stop_running_position()
+            return
         if self._profile.key == OKIN_CST_VARIANT_NECTAR_MOVE:
             await self._send_explicit_stop_sequence()
             return

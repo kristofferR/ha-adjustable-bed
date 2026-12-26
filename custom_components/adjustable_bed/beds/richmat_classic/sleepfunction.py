@@ -46,6 +46,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
 )
 from ..richmat.labels import remote_music_name, resource_label
+from ..richmat_stop import ends_position, release_held_key
 from . import resource_controller as resource_runtime
 from .caller import Selection, nordic_label, selected_operand
 from .controller import RichmatClassicController
@@ -233,9 +234,11 @@ class SleepFunctionController(ResourceBedController):
                     response=session.response,
                     characteristic=session.write,
                 )
+                self._frame_submitted(packet)
                 await session.client.write_gatt_char(
                     session.write, packet, response=session.response
                 )
+            self._frame_written(packet)
             note_frame_written(cancel)
 
         await settled(write())
@@ -445,6 +448,12 @@ class SleepFunctionController(ResourceBedController):
         if context is not None and context.kind is not CommandKind.STOP:
             context.cleanup_stop_sent = True
 
+    def _stop_modes(self, session: Transport) -> tuple[int, ...]:
+        # A native global STOP releases every exposed target. Raw P1 has no mode
+        # operand, so it needs only one END.
+        return (0,) if session.wire == "RAW" else self._model.modes
+
+    @ends_position
     async def stop_all(self) -> None:
         self._worker.cancel()
         if CONTROLLER_GESTURE_RELEASE.get():
@@ -460,10 +469,8 @@ class SleepFunctionController(ResourceBedController):
                 if context is not None and context.kind is CommandKind.STOP
                 else nullcontext()
             ):
-                # A native global STOP releases every exposed target. Raw P1
-                # has no mode operand, so it needs only one END.
                 error: Exception | None = None
-                for mode in (0,) if session.wire == "RAW" else self._model.modes:
+                for mode in self._stop_modes(session):
                     if not self._owned(session):
                         if context is not None and context.kind is CommandKind.STOP:
                             note_frame_skipped()
@@ -754,7 +761,7 @@ class SleepFunctionController(ResourceBedController):
             ControllerButtonSpec(
                 "richmat_classic_release",
                 "Release",
-                lambda c: c.stop_all(),
+                release_held_key,
                 translation_key="richmat_classic_release",
                 release_only=True,
                 card=CARD_HIDDEN,

@@ -17,6 +17,7 @@ _TX = "00000002-3c17-d293-8e48-14fe2e4da212"
 _RX = "00000003-3c17-d293-8e48-14fe2e4da212"
 _UP = "6e01012494"
 _STOP = "6e01016ede"
+_ALL_OFF = "6e010147b7"
 _QUERY = "6e2008050100009c"
 _ALARM = "6e200d0501020500062d580134"
 _RECONNECT = "reconnect:fault:link_loss"
@@ -122,13 +123,13 @@ def test_kbrn_right_startup_clock_and_reconnect(instant: int) -> None:
     start, sync, reconnect = (
         (
             ("6e200c080201695735a5003f", "6e200d080301380102030405ee"),
-            ("6e200c080201695735d5006f", "6e200d0803013801020304351e"),
-            ("6e200c080201695735db0075", "6e200d08030138010203043b24"),
+            ("6e200c080201695735d60070", "6e200d0803013801020304361f"),
+            ("6e200c080201695735dc0076", "6e200d080301380102030500ea"),
         ),
         (
             ("6e200c0802016a57eef00549", "6e200d08030138071002133843"),
-            ("6e200c0802016a57ef20057a", "6e200d08030138071002142c38"),
-            ("6e200c0802016a57ef260580", "6e200d0803013807100214323e"),
+            ("6e200c0802016a57ef21057b", "6e200d08030138071002142d39"),
+            ("6e200c0802016a57ef270581", "6e200d0803013807100214333f"),
         ),
     )[instant]
     for name, clock in (("connect", start), (_RECONNECT, reconnect)):
@@ -167,7 +168,7 @@ def test_kbrn_buttons_and_holds_follow_frozen_materials(instant: int) -> None:
     }
     commands = case["commands"]
     for name in _STOPS:
-        assert _writes(stream, name) == [_STOP]
+        assert _writes(stream, name) == [_ALL_OFF, _STOP]
     for index, vector in enumerate(vectors["profiles"]["KBRN"]):
         material, _ = vectors["ui_vectors"][vector]
         item, gesture = tuple(material[:-1]), material[-1]
@@ -205,8 +206,8 @@ def test_finite_expiry_and_stop_publish_travel_until_release(instant: int) -> No
     case, stream = _capture(_KBRN, instant)
     assert case["commands"]["head:sub_tick"]["status"] == "no_writes"
     for name, end, ticks, stops, first_angle in (
-        ("lease:expire", 585, 5, (628,), 3),
-        ("lease:stop", 350, 3, (414, 514), 8),
+        ("lease:expire", 585, 5, ((628, _STOP),), 3),
+        ("lease:stop", 350, 3, ((414, _STOP), (514, _ALL_OFF), (621, _STOP)), 8),
     ):
         row = case["commands"][name]
         call = row["call"]
@@ -221,7 +222,7 @@ def test_finite_expiry_and_stop_publish_travel_until_release(instant: int) -> No
             if op.command == name
         ] == [
             *((100 + tick * 107, _UP) for tick in range(ticks)),
-            *((offset, _STOP) for offset in stops),
+            *stops,
         ]
         # The first STOP releases the key. An explicit scheduler STOP adds no travel.
         assert [
@@ -300,7 +301,7 @@ def test_empty_fallback_has_stop_but_no_clock_sync(instant: int) -> None:
     assert stream.operations[0].kind == "notify" and stream.operations[0].characteristic == _RX
     assert all(op.kind is False and op.characteristic == _TX for op in stream.operations[1:])
     assert _writes(stream, "connect") == ["6e02010071", "6e08010178", "6e0a000179"]
-    assert all(_writes(stream, name) == ["6e01006edd"] for name in _STOPS)
+    assert all(_writes(stream, name) == ["6e010047b6", "6e01006edd"] for name in _STOPS)
     assert case["commands"]["sync_clock"]["intended"] and not case["info"]["time_controls"]
 
 

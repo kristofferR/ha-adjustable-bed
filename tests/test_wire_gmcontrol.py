@@ -54,7 +54,7 @@ def test_each_remote_gesture(snapshot, code, instant):
         assert len(op.payload) == 1
         writes[op.command] += op.payload
 
-    stop = b"Pn" if code == "R2RM" else b"n"
+    stop = {"R2RM": b"Pn", "V6RM": b"Gn"}.get(code, b"n")
     assert writes["stop_all"] == stop
     assert writes["lease:expire"].endswith(b"n")
     if code == "R2RM":

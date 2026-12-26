@@ -401,7 +401,7 @@ async def test_control_surface_and_discrete_writes(hass, monkeypatch, mock_estab
             FRAMES[action] for action in (
                 "light_on", "light_color", "light_off", "massage_on",
                 "massage_head_down_held", "massage_head_down_held",
-                "massage_off", "stop", "teardown",
+                "massage_off", "head_up", "stop", "teardown",
             )
         ]
         assert all(call.kwargs["response"] for call in client.write_gatt_char.await_args_list)

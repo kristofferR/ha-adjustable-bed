@@ -29,6 +29,7 @@ from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, failed, invalid
 from ...import_executor import async_import_modules
 from ...profiles import smart_base as p
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import (
     MASSAGE_TIMER_MINUTES,
     SYNCHRO_MODE,
@@ -67,6 +68,12 @@ FAN_TIMER: Final = StateKey[int | None]("smart_base_fan_timer")
 EASY_REST_TIMER: Final = StateKey[str | None]("richmat_easy_rest_timer")
 
 _PRESETS: Final = ("flat", "zero_g", "anti_snore", "tv", "lounge")
+# The shared buttons that send these actions.
+_SHARED_KEYS: Final = {
+    **{action: f"preset_{action}" for action in _PRESETS},
+    **{f"memory_{slot}": f"preset_memory_{slot}" for slot in range(1, 6)},
+    **{f"save_memory_{slot}": f"program_memory_{slot}" for slot in range(1, 6)},
+}
 _BUTTON_LABELS: Final = {
     "flat_2": "Second flat position",
     "zero_g_2": "Second zero gravity position",
@@ -202,6 +209,8 @@ def select_link(client: BleakClient, app: p.A8rmApp, *, address: str = "") -> _L
 class SmartBaseController(AtlasLiftController):
     """One selected product, with optional settings admitted by this connection."""
 
+    tap_repeat_s = 0.15
+
     def __init__(
         self, coordinator: AdjustableBedCoordinator, *, app: p.A8rmApp = p.SMART_BASE,
         device_name: str | None = None,
@@ -229,7 +238,12 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.product, drawn=True)
+        bindings = self._layout.bindings if self._layout else {}
+        return key_names(self.product, drawn=True, presets=tuple(
+            (key, binding.framed)
+            for action, binding in bindings.items()
+            if (key := _SHARED_KEYS.get(action)) is not None
+        ))
 
     @property
     def persisted_app_state_key(self) -> str:
@@ -397,6 +411,10 @@ class SmartBaseController(AtlasLiftController):
                     partial(self._layout_button, action=f"motor_{index}_up"),
                     partial(self._layout_button, action=f"motor_{index}_down"),
                     lambda c: c.stop_all(), stop_scope="side",
+                    key_codes=(
+                        self._layout.bindings[f"motor_{index}_up"].framed,
+                        self._layout.bindings[f"motor_{index}_down"].framed,
+                    ),
                 )
                 for index in self._layout.motors
             )
@@ -422,6 +440,22 @@ class SmartBaseController(AtlasLiftController):
 
     def _encode(self, link: _Link, command_byte: int) -> bytes:
         return codec.encode("nordic", command_byte) if link.single else codec.command(command_byte, self._mode)
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        single = self._link is not None and self._link.single
+        if self._layout is None:
+            codes = (*(self.profile.codes or {}).values(), *(code for pair in p.MOTORS for code in pair))
+            return stop_keys(codes, sends_all_off=True, remote=self.product, one_byte=single)
+        bindings = self._layout.bindings.values()
+        return stop_keys(
+            {
+                binding.framed: binding.raw if single else binding.framed
+                for binding in bindings
+                if binding.framed is not None and (not single or binding.raw is not None)
+            },
+            sends_all_off=True, remote=self.product, one_byte=single,
+        )
 
     def motor_pulse_settings(self) -> tuple[int, int]:
         return self._coordinator.motor_pulse_count, self._worker_ms
@@ -755,8 +789,7 @@ class SmartBaseController(AtlasLiftController):
                     enforce_confirmation=action == "reset",
                     hold=ControllerHoldSpec(key) if binding.held else None,
                     invalidates_position=binding.held,
-                    # The save of a shared preset goes by that preset's name.
-                    key_code=None if action.removeprefix("save_") in _PRESETS else binding.framed,
+                    key_code=binding.framed,
                 ):
                     specs.append(spec)
         if self.supports_child_lock:

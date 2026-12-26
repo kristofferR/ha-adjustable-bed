@@ -375,7 +375,7 @@ async def test_real_command_context_renews_e3rm_hold_past_finite_pulse_count():
     assert {write.data for write in result.held} == {bytes.fromhex("2e")}
     # The fake ATT write takes 7 ms; the source poll waits 150 ms after it.
     assert set(intervals(result.held)) == {157}
-    assert result.after and all(write.data == bytes.fromhex("6e") for write in result.after)
+    assert [write.data.hex() for write in result.after] == ["6e", "47", "6e"]
 
 
 @pytest.mark.parametrize("app", ["luunarise2", "powercool"])

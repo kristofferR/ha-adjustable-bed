@@ -572,6 +572,9 @@
  "binary_sensor:sophie_zero_g_saved": {
   "card_section": "hidden"
  },
+ "binary_sensor:stagehands_emergency_stop": {
+  "card_section": "utility"
+ },
  "binary_sensor:starcode_abm5_4_massage_active": {
   "card_section": "massage"
  },
@@ -1508,16 +1511,6 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "comfy_head"
- },
- "button:comfy_waist_down": {
-  "card_section": "motors",
-  "card_role": "down",
-  "card_motor": "comfy_waist"
- },
- "button:comfy_waist_up": {
-  "card_section": "motors",
-  "card_role": "up",
-  "card_motor": "comfy_waist"
  },
  "button:comfy_zero": {
   "card_section": "presets"
@@ -2903,6 +2896,16 @@
   "card_role": "down",
   "card_motor": "lumbar"
  },
+ "button:lumbar_height_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "lumbar_height"
+ },
+ "button:lumbar_height_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "lumbar_height"
+ },
  "button:lumbar_in_out_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2971,19 +2974,19 @@
   "card_section": "massage"
  },
  "button:massage_circulation_full_body": {
-  "card_section": "massage"
+  "card_section": "presets"
  },
  "button:massage_circulation_head": {
-  "card_section": "massage"
+  "card_section": "presets"
  },
  "button:massage_circulation_hip": {
-  "card_section": "massage"
+  "card_section": "presets"
  },
  "button:massage_circulation_leg": {
-  "card_section": "massage"
+  "card_section": "presets"
  },
  "button:massage_circulation_lumbar": {
-  "card_section": "massage"
+  "card_section": "presets"
  },
  "button:massage_foot_down": {
   "card_section": "massage"
@@ -4985,6 +4988,9 @@
  "button:sophie_refresh": {
   "card_section": "hidden"
  },
+ "button:stagehands_refresh_status": {
+  "card_section": "hidden"
+ },
  "button:stair_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -5254,16 +5260,6 @@
  },
  "button:sync_positions": {
   "card_section": "utility"
- },
- "button:t_flat_down": {
-  "card_section": "motors",
-  "card_role": "down",
-  "card_motor": "t_flat"
- },
- "button:t_flat_up": {
-  "card_section": "motors",
-  "card_role": "up",
-  "card_motor": "t_flat"
  },
  "button:teralife_a_timer": {
   "card_section": "massage"
@@ -5799,10 +5795,6 @@
   "card_section": "motors",
   "card_motor": "comfy_head"
  },
- "cover:comfy_waist": {
-  "card_section": "motors",
-  "card_motor": "comfy_waist"
- },
  "cover:cosyworld_lift": {
   "card_section": "motors",
   "card_motor": "cosyworld_lift"
@@ -6118,6 +6110,10 @@
  "cover:lumbar": {
   "card_section": "motors",
   "card_motor": "lumbar"
+ },
+ "cover:lumbar_height": {
+  "card_section": "motors",
+  "card_motor": "lumbar_height"
  },
  "cover:lumbar_in_out": {
   "card_section": "motors",
@@ -7522,6 +7518,10 @@
  "number:personal_comfort_right_firmness": {
   "card_section": "firmness"
  },
+ "number:pillow_position": {
+  "card_section": "motors",
+  "card_motor": "pillow"
+ },
  "number:power_bob_motion_sensor_timer": {
   "card_section": "lighting"
  },
@@ -7545,7 +7545,7 @@
  },
  "number:reverie_body_tilt": {
   "card_section": "motors",
-  "card_motor": "lumbar"
+  "card_motor": "tilt"
  },
  "number:reverie_remote_back_target": {
   "card_section": "utility"
@@ -7864,6 +7864,15 @@
  },
  "number:smatic_shoulder_firmness": {
   "card_section": "firmness"
+ },
+ "number:stagehands_head_light_brightness": {
+  "card_section": "lighting"
+ },
+ "number:stagehands_main_light_brightness": {
+  "card_section": "lighting"
+ },
+ "number:stagehands_mood_light_brightness": {
+  "card_section": "lighting"
  },
  "number:starcode_abm5_4_light_level": {
   "card_section": "lighting",
@@ -9015,6 +9024,10 @@
  },
  "select:solace_music_track": {
   "card_section": "audio"
+ },
+ "select:stagehands_mood_preset": {
+  "card_section": "lighting",
+  "card_role": "mood"
  },
  "select:starcode_color": {
   "card_section": "lighting",
@@ -11669,6 +11682,15 @@
  "sensor:sophie_wave": {
   "card_section": "hidden"
  },
+ "sensor:stagehands_fault": {
+  "card_section": "utility"
+ },
+ "sensor:stagehands_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:stagehands_registered_users": {
+  "card_section": "hidden"
+ },
  "sensor:starcode_abm5_4_firmware": {
   "card_section": "hidden"
  },
@@ -12996,6 +13018,15 @@
  },
  "switch:solaire_auto_fill": {
   "card_section": "utility"
+ },
+ "switch:stagehands_head_light": {
+  "card_section": "lighting"
+ },
+ "switch:stagehands_main_light": {
+  "card_section": "lighting"
+ },
+ "switch:stagehands_mood_light": {
+  "card_section": "lighting"
  },
  "switch:stareep_back_massage": {
   "card_section": "massage"

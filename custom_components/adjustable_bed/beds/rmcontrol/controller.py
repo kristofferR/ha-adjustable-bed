@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable, Mapping
+from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Final, Literal, cast
 
@@ -22,6 +23,7 @@ from ...command_scheduler import note_release_failed
 from ...const import RICHMAT_PROTOCOL_SINGLE, RICHMAT_PROTOCOL_WILINKE, RichmatFeatures
 from ...controller_state import StateKey
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import (
     LIGHT_TIMER_OPTION,
     MASSAGE_TIMER_MINUTES,
@@ -263,7 +265,12 @@ class RmcontrolController(RichmatController):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.product_profile.code)
+        # On ONRM and THRM the first memory is the key that other remotes have for Zero gravity.
+        memory = self._lookup("MemoryPosition1")
+        return key_names(
+            self.product_profile.code, words=True,
+            presets=(("preset_memory_1", memory.short_opcode if memory else None),),
+        )
 
     @property
     def rmcontrol_product(self) -> str:
@@ -295,6 +302,25 @@ class RmcontrolController(RichmatController):
 
     def _build_stop_command(self) -> bytes:
         return self._build_command(codec.STOP)
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        nordic = self._nordic
+        return stop_keys(
+            {
+                action.short_opcode: action.nordic_short_opcode if nordic else action.short_opcode
+                for action in self.product_profile.actions
+            },
+            sends_all_off=self._app_sends_all_off, remote=self.product_profile.code, one_byte=nordic,
+        )
+
+    @property
+    def _stopped_side(self) -> int | None:
+        return None if self._nordic else self._side_value
+
+    @property
+    def _app_sends_all_off(self) -> bool:
+        return True
 
     async def write_command(
         self,
@@ -536,6 +562,7 @@ class RmcontrolController(RichmatController):
                         f"_{'long' if button_long else 'short'}".lower(),
                         name,
                         press,
+                        key_code=action.long_opcode if long_press else action.short_opcode,
                         kind=Kind.SAVE if saves else Kind.EXTRA if others else None,
                         # Another long operand's effect is unnamed: there to enable.
                         enabled=not (others or other_save)
@@ -555,11 +582,13 @@ class RmcontrolController(RichmatController):
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        return tuple(
-            spec
-            for spec in super().motor_control_specs
-            if all(self._has(n) for n in _MOTOR_ACTIONS[spec.key])
-        )
+        specs = []
+        for spec in super().motor_control_specs:
+            names = _MOTOR_ACTIONS[spec.key]
+            up, down = (self._lookup(name) for name in names)
+            if up is not None and down is not None and all(self._has(name) for name in names):
+                specs.append(replace(spec, key_codes=(up.short_opcode, down.short_opcode)))
+        return tuple(specs)
 
     @property
     def execution(self) -> ExecutionCapabilities:

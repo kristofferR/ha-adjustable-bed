@@ -16,10 +16,10 @@ from .richmat_catalog import Action, Catalog, Product
 
 
 def _action(n: Node) -> Action:
-    label, gesture, local, force, toggle, flagged, short, long, nordic, hidden, enabled, recovered = n.row(12)
+    label, gesture, local, force, toggle, flagged, short, long, nordic, enabled, recovered = n.row(11)
     return Action(
         label.text(), gesture.text(), local.flag(), force.flag(), toggle.flag(), flagged.flag(),
-        short.integer(), long.integer(), nordic.integer(), hidden.flag(), enabled.flag(),
+        short.integer(), long.integer(), nordic.integer(), enabled.flag(),
         None if recovered.value is None else recovered.integer(),
     )
 
@@ -50,5 +50,5 @@ def catalog() -> Catalog:
     return Catalog(
         "mlily", "MLILY Control", MLILY, actions, products,
         {key: _strings(row) for key, row in data["expansions"].entries().items()},
-        reply_gated_menus=True,
+        reply_gated_menus=True, sends_all_off=True,
     )

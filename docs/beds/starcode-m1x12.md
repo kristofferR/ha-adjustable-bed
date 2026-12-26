@@ -269,6 +269,10 @@ reported positions have been unchanged for 2 seconds, so the connection is not
 handed back while the bed is still moving. Stop, a newer command or a lost link
 end it at once. Held movement, saves, lights and massage are not followed.
 
+On a star box a pressed Stop sends STOP and then the app's interrupt
+(`0310301F`), because STOP alone only lets a key go. A legacy box has one key for
+both.
+
 ### Internal progress targets
 
 The internal progress-target helper encodes Part selectors 0–4 and a target

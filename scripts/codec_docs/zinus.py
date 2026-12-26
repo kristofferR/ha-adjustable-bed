@@ -24,7 +24,7 @@ def _transport(model: str) -> str:
 
 def _name(key: str) -> str:
     return (key.replace("head_", "head_tilt_") if key in {"head_up", "head_down"} else key
-            ).replace("feet_", "foot_tilt_").replace("_", " ").capitalize()
+            ).replace("feet_", "lumbar_").replace("pilates", "yoga").replace("_", " ").capitalize()
 
 
 def _p1_commands() -> str:
@@ -42,13 +42,13 @@ def _p1_commands() -> str:
 
     for zone in ("HEAD", "FOOT"):
         rows.extend(
-            (f"{zone.capitalize()} timer {label}",
+            (f"{zone.capitalize()} massage {label}",
              _hex(app.massage_frame(zone, timer=True, code=code)),
              f"{app.M666_TIMER_COUNT} × {app.BURST_MS} ms")
-            for label, code in zip(("off", "+1", "+2", "+3"), app.TIMER_CODES, strict=True)
+            for label, code in zip(("off", "1", "2", "3"), app.TIMER_CODES, strict=True)
         )
         rows.extend(
-            (f"{zone.capitalize()} level {index}",
+            (f"{zone.capitalize()} massage mode {index}",
              _hex(app.massage_frame(zone, timer=False, code=code)),
              f"Once after {app.REFRESH_MS} ms" if zone == "FOOT" else "Once")
             for index, code in enumerate(app.LEVEL_CODES)

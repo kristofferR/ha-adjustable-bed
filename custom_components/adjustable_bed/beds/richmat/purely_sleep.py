@@ -26,6 +26,7 @@ from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import purely_sleep as app
 from ...profiles.richmat import Button
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_RGB
 from ..base import BedController, require_controller
 from ..builder import BuildContext
@@ -274,13 +275,27 @@ class PurelySleepController(RichmatSessionController):
         return self._side if self.product.split else None
 
     def _target_side(self) -> str:
-        return admitted_command_target(self._coordinator) or self._side
+        # A Stop scopes itself to each side that runs.
+        return self.command_side or admitted_command_target(self._coordinator) or self._side
+
+    @property
+    def _stopped_side(self) -> int | None:
+        if self._link is None or self._link.single or not self.product.split:
+            return None
+        return int(self._target_side() == "right")
 
     def _encode(self, link: _Link, command_byte: int) -> bytes:
         side = self._target_side()
         if link.single and side == "right":
             raise invalid("side_unavailable")
         return codec.function(command_byte, int(side == "right"), single=link.single)
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        # A version 1 bed takes none of the app's other keys.
+        codes = (self.profile.codes or {}).values()
+        recalls = (recall for recall, _save in self.profile.memory)
+        return stop_keys((*codes, *recalls), sends_all_off=self._version != 1)
 
     async def _release_on(self, link: _Link) -> None:
         side = self._target_side()
@@ -340,7 +355,9 @@ class PurelySleepController(RichmatSessionController):
                 self._next_write = asyncio.get_running_loop().time() + 0.1
 
                 async def write() -> None:
+                    self._frame_submitted(command)
                     await link.client.write_gatt_char(link.tx, command, response=response)
+                    self._frame_written(command)
                     if track_command_write:
                         note_frame_written(cancel)
                     else:

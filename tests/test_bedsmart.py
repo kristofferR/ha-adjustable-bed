@@ -29,6 +29,7 @@ from tests.test_richmat_classic_transport import Services, route
 def controller(layout="6BRM", wire="FRAMED"):
     co = MagicMock()
     co.cancel_command = asyncio.Event()
+    co.position_started_at = None
     co.connection_generation = co.cancel_counter = 0
     co.entry.options = {}
     co.address = "AA:BB:CC:DD:EE:71"
@@ -633,7 +634,7 @@ async def test_stop_and_cleanup_survive_timing_change_but_new_actions_do_not(clo
     assert packets(co)[-1] == "6e01006edd"
     with pytest.raises(HomeAssistantError):
         await c.execute_action(1)
-    assert len(packets(co)) == 3
+    assert packets(co)[2:] == ["6e010047b6", "6e01006edd"]
 
 
 @pytest.mark.parametrize(
@@ -658,7 +659,8 @@ async def test_explicit_stop_never_crosses_a_retired_physical_route(clock, chang
         with c._transaction():
             token = c._command_side.set("right")
             try:
-                await c.stop_all()
+                with pytest.raises(HomeAssistantError):
+                    await c.stop_all()
             finally:
                 c._command_side.reset(token)
         assert not packets(co)

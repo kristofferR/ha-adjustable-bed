@@ -36,6 +36,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..lifecycle import ControllerSession
+from ..richmat_stop import RichmatStop, ends_position
 from .protocol import (
     LINK_NAME,
     LIST_ALARMS,
@@ -90,7 +91,7 @@ class PreparedRequest:
     records: tuple[Alarm, ...]
 
 
-class SonicSleepController(ProfileExecution[SonicSleepProfile], BedController):
+class SonicSleepController(ProfileExecution[SonicSleepProfile], RichmatStop):
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
         if coordinator.entry.data.get(CONF_PRODUCT_TYPE, "one") != "one":
@@ -275,9 +276,9 @@ class SonicSleepController(ProfileExecution[SonicSleepProfile], BedController):
         name = self.observations.get("link_name")
         self.forward_controller_state_updates(MODEL(self.profile.label), OBSERVATIONS(dict(self.observations)), ALARMS([asdict(a) for a in self.alarms]), LINK_NAME_STATE(name if isinstance(name, str) else None))
 
-    async def _send(self, link: Link, packet: bytes, *, deadline: float | None = None, plan: PreparedRequest | None = None) -> None:
-        cancel = self._coordinator.cancel_command
-        delay = TICK_S if deadline is None else min(TICK_S, max(0, deadline - monotonic()))
+    async def _send(self, link: Link, packet: bytes, *, deadline: float | None = None, plan: PreparedRequest | None = None, stop: bool = False) -> None:
+        cancel = asyncio.Event() if stop else self._coordinator.cancel_command
+        delay = 0 if stop else TICK_S if deadline is None else min(TICK_S, max(0, deadline - monotonic()))
         if await _pause(delay, cancel):
             note_frame_skipped()
             return
@@ -301,9 +302,11 @@ class SonicSleepController(ProfileExecution[SonicSleepProfile], BedController):
                         self._stale_alarm_ids.add(packet[6])
                 response = "write-without-response" not in link.write.properties
                 self._record_command_trace(link.write.uuid, packet, response=response, characteristic=link.write)
+                self._frame_submitted(packet)
                 async with asyncio.timeout(WRITE_TIMEOUT_S):
                     await link.client.write_gatt_char(link.write, packet, response=response)
                     note_frame_written(cancel)
+                self._frame_written(packet)
 
         # A cancelled owner must settle the write already handed to BLE. There
         # is no pending FIFO and no retry/backfill after a slow radio write.
@@ -336,6 +339,11 @@ class SonicSleepController(ProfileExecution[SonicSleepProfile], BedController):
         while not self._coordinator.cancel_command.is_set() and monotonic() < deadline:
             await self._send(link, packet, deadline=deadline)
 
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._live()
+        await self._send(link, codec.function(code, single=link.single), stop=True)
+
+    @ends_position
     async def stop_all(self) -> None:
         """Scheduler cancellation already ended and drained the held refresh."""
 

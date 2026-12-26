@@ -35,9 +35,11 @@ from ...controller_state import StateKey, StateUpdate
 from ...errors import invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.richmat import RICHMAT_CLASSIC
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import DESK_HEIGHT
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
 from ..builder import BuildContext
+from ..cancellation import attempt_all
 from ..catalog_buttons import MUSIC_LOCK_CODE, Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
     DESK_HEIGHT_SENSOR,
@@ -50,6 +52,7 @@ from ..entity_specs import (
 )
 from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import remote_music_name, resource_label
+from ..richmat_stop import RichmatStop, ends_position, release_held_key
 from . import rise
 from .caller import RETAIN, Selection, effective_status, nordic_label, transition
 from .profiles import RISE_APPS, Control, controls, load_catalog
@@ -129,7 +132,7 @@ LAMP_SECONDS: Final = StateKey[int | None]("richmat_rise_lamp_seconds")
 
 # Ends a held key; the card's hold gesture presses it.
 RELEASE_BUTTON: Final = ControllerButtonSpec(
-    "richmat_classic_release", "Release", lambda c: c.stop_all(),
+    "richmat_classic_release", "Release", release_held_key,
     translation_key="richmat_classic_release", release_only=True, card=CARD_HIDDEN,
 )
 
@@ -138,8 +141,10 @@ def _selection_key(kind: str) -> StateKey[str | None]:
     return StateKey[str | None]("richmat_classic_" + kind)
 
 
-class RichmatClassicController(BedController):
+class RichmatClassicController(RichmatStop):
     """One selected package/layout and one current physical BLE session."""
+
+    tap_repeat_s = 0.15
 
     def __init__(
         self,
@@ -512,8 +517,34 @@ class RichmatClassicController(BedController):
                     note_frame_skipped()
                     return
             admit_frame(cancel)
+            self._frame_submitted(packet)
             await session.client.write_gatt_char(session.write, packet, response=session.response)
+        self._frame_written(packet)
         note_frame_written(cancel)
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        raw = self._resolved_wire == "RAW"
+        codes = {
+            int(button.short, 16): int(raw and button.short_old or button.short, 16)
+            for button in self._controls
+            if button.short is not None and len(button.short) == 2
+        }
+        # These apps answer the spoken "stop" with 47, whichever remote is open.
+        return stop_keys(codes, sends_all_off=True, remote=self.layout, one_byte=raw)
+
+    def _stop_modes(self, session: Transport) -> tuple[int, ...]:
+        """The bases Stop releases, as the frame's mode byte."""
+        return (self._mode,)
+
+    async def _write_stop_key(self, code: int) -> None:
+        self._worker.cancel()
+        if (session := self._session) is not None:
+            key = bytes((code,))
+            await attempt_all(
+                partial(self._send, control(key, session.wire, mode))
+                for mode in self._stop_modes(session)
+            )
 
     async def write_command(self, command: bytes, repeat_count: int = 1, repeat_delay_ms: int = TICK_MS, cancel_event: asyncio.Event | None = None) -> None:
         cancel = cancel_event if cancel_event is not None else self._coordinator.cancel_command
@@ -713,6 +744,7 @@ class RichmatClassicController(BedController):
         if cancelled:
             raise asyncio.CancelledError
 
+    @ends_position
     async def stop_all(self) -> None:
         self._worker.cancel()
         if CONTROLLER_GESTURE_RELEASE.get():
@@ -801,10 +833,15 @@ class RichmatClassicController(BedController):
                     # The long press is this button's only action.
                     result.append(catalog_button(key + "_long", label, long, key_code=long_code))
                 elif control is not None and control.kind in (Kind.PRESET, Kind.MEMORY):
-                    # A preset's long press saves the position there.
-                    # K2RM's Flat locks the control box instead.
-                    locks = button.resource_keys.get("press_long") == "@string/k_lock"
-                    result.append(catalog_button(key + "_long", "Save " + label, long, kind=Kind.SAVE, requires_confirmation=locks, locks=locks, key_code=long_code))
+                    if button.resource_keys.get("press_long") == "@string/k_lock":
+                        # K2RM's Flat locks the control box instead of saving.
+                        lock = catalog_button(key + "_long", "Lock", long, requires_confirmation=True, key_code=long_code)
+                        assert lock is not None
+                        # It was released enabled, as a save.
+                        result.append(replace(lock, entity_registry_enabled_default=True))
+                    else:
+                        # A preset's long press saves the position there.
+                        result.append(catalog_button(key + "_long", "Save " + label, long, kind=Kind.SAVE, key_code=long_code))
                 elif button.long != button.short:
                     # Another long operand's effect is unnamed: there to enable.
                     result.append(catalog_button(key + "_long", self._long_press_label(button, label), long, enabled=False, key_code=long_code))
@@ -1120,10 +1157,11 @@ class RichmatClassicController(BedController):
     move_legs_down = _unsupported
     move_feet_up = _unsupported
     move_feet_down = _unsupported
-    move_head_stop = stop_all
-    move_back_stop = stop_all
-    move_legs_stop = stop_all
-    move_feet_stop = stop_all
+    async def move_back_stop(self) -> None:
+        """A class that extends Stop extends this one too."""
+        await self.stop_all()
+
+    move_head_stop = move_legs_stop = move_feet_stop = move_back_stop
     preset_flat = _unsupported
 
     async def preset_memory(self, memory_num: int) -> None:

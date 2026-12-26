@@ -35,6 +35,7 @@ from ...profiles.malouf import (
     MaloufAppProfile,
     Route,
 )
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_TOGGLED
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
@@ -46,6 +47,7 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
+from ..richmat_stop import RichmatStop, ends_position
 from . import state as malouf_state
 from .first_report import FirstReport
 from .state import MASSAGE_REMAINING_MINUTES
@@ -68,9 +70,10 @@ def _app_callback(action: str) -> MotorCommandCallable:
     return invoke
 
 
-class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
+class MaloufAppController(ProfileExecution[MaloufAppProfile], RichmatStop):
     """Keep retail model, physical role, and GATT transport independent."""
 
+    tap_repeat_s = 0.15
     _profiles = {key: profile for key, profile in APP_PROFILES.items() if key != APP_PROFILE_DR_OZ}
     _models = MALOUF_APP_MODELS
 
@@ -232,6 +235,19 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         selector = int(not self._primary) if action in self.profile.selector_actions else 0
         return codec.command(transport, commands[action], selector=selector)
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        if self._transport is None or TRANSPORTS[self._transport].family != "richmat":
+            return None
+        return stop_keys(self.profile.richmat.values(), sends_all_off=False)
+
+    def _frame_side(self, frame: bytes) -> int:
+        return 2  # The selector is the receiver's role, and only some of the keys carry it.
+
+    async def _write_stop_key(self, code: int) -> None:
+        frame = codec.command(self._resolve_transport(), code, selector=int(not self._primary))
+        await self.write_command(frame, cancel_event=asyncio.Event())
+
     async def _action(self, action: str) -> None:
         massage = action in {"massage_head", "massage_foot", "massage_timer_step", "massage_wave"}
         with delivered(self._hold_link_for_report) if massage else contextlib.nullcontext():
@@ -328,7 +344,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         await self._motion("head_down")
 
     async def move_head_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         await self.move_head_up()
@@ -337,7 +353,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         await self.move_head_down()
 
     async def move_back_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         self._require_manual("legs")
@@ -348,7 +364,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         await self._motion("foot_down")
 
     async def move_feet_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_legs_up(self) -> None:
         await self.move_feet_up()
@@ -357,7 +373,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         await self.move_feet_down()
 
     async def move_legs_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_tilt_up(self) -> None:
         self._require_manual("tilt")
@@ -368,7 +384,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         await self._motion("tilt_down")
 
     async def move_tilt_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_lumbar_up(self) -> None:
         self._require_manual("lumbar")
@@ -379,7 +395,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         await self._motion("lumbar_down")
 
     async def move_lumbar_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_tilt_head_up(self) -> None:
         self._require_manual("tilt_head")
@@ -397,6 +413,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         self._require_manual("full_tilt")
         await self._motion("full_tilt_down")
 
+    @ends_position
     async def stop_all(self) -> None:
         await self._send_stop()
 

@@ -380,7 +380,9 @@ async def test_native_stop_after_idle_setting_change_keeps_physical_session(runt
     client.write_gatt_char.reset_mock()
     await coordinator.async_stop_command()
     assert coordinator.controller is original
-    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == ["6e01006edd"]
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "6e010047b6", "6e01006edd"
+    ]
 
 
 async def test_command_format_survives_a_restart_before_the_first_connection(hass, runtime):

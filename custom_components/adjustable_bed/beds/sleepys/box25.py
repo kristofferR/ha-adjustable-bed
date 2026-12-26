@@ -63,6 +63,7 @@ from ..entity_specs import (
     PositionNumberSpec,
     build_position_number_spec,
 )
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -85,6 +86,8 @@ class Box25Commands:
     QUERY_STATUS = star.request(0xB0)
 
     MOTOR_STOP = star.command(0x0F)
+    # The app's voiceStop, its spoken "stop". It moves nothing.
+    INTERRUPT = star.command(0x1F)
     HEAD_UP = star.command(0x00)
     HEAD_DOWN = star.command(0x01)
     FOOT_UP = star.command(0x02)
@@ -147,7 +150,7 @@ _MEMORY_STORE_REPEAT_COUNT = SLEEPYS_BOX25_STORE.repeats
 _DEFAULT_LIGHT_RGB = (255, 255, 255)
 
 
-class SleepysBox25Controller(BedController):
+class SleepysBox25Controller(RunningPosition):
     """Controller for Sleepy's Elite BOX25 Star beds.
 
     Uses the OEM app's BOX25_STAR command family over Nordic UART. All controls
@@ -161,6 +164,30 @@ class SleepysBox25Controller(BedController):
     _HEAD_MAX_ANGLE: float = 100.0
     _FEET_MAX_ANGLE: float = 100.0
     _LUMBAR_MAX_ANGLE: float = 100.0
+
+    position_frames = frozenset(
+        (
+            Box25Commands.STAR_PRESET_FLAT,
+            Box25Commands.STAR_PRESET_TV,
+            Box25Commands.STAR_PRESET_ZERO_GRAVITY,
+            Box25Commands.STAR_PRESET_ANTI_SNORE,
+            Box25Commands.STAR_PRESET_LOUNGE,
+            *Box25Commands.STAR_MEMORY_PRESETS,
+            *(star.position_target(zone, target) for zone in range(3) for target in range(101)),
+        )
+    )
+    motor_frames = frozenset(
+        (
+            Box25Commands.HEAD_UP,
+            Box25Commands.HEAD_DOWN,
+            Box25Commands.FOOT_UP,
+            Box25Commands.FOOT_DOWN,
+            Box25Commands.LUMBAR_UP,
+            Box25Commands.LUMBAR_DOWN,
+            Box25Commands.NECK_TILT_UP,
+            Box25Commands.NECK_TILT_DOWN,
+        )
+    )
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -519,6 +546,8 @@ class SleepysBox25Controller(BedController):
 
     async def _send_stop(self) -> None:
         """Send motor stop command with a fresh cancel event."""
+        if self._interrupted:
+            return
         stop_event = asyncio.Event()
         await self.write_command(Box25Commands.MOTOR_STOP, cancel_event=stop_event)
 
@@ -529,7 +558,7 @@ class SleepysBox25Controller(BedController):
         await self._move_with_stop(Box25Commands.HEAD_DOWN)
 
     async def move_head_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         await self._move_with_stop(Box25Commands.HEAD_UP)
@@ -538,7 +567,7 @@ class SleepysBox25Controller(BedController):
         await self._move_with_stop(Box25Commands.HEAD_DOWN)
 
     async def move_back_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_legs_up(self) -> None:
         await self._move_with_stop(Box25Commands.FOOT_UP)
@@ -547,7 +576,7 @@ class SleepysBox25Controller(BedController):
         await self._move_with_stop(Box25Commands.FOOT_DOWN)
 
     async def move_legs_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         await self._move_with_stop(Box25Commands.FOOT_UP)
@@ -556,10 +585,13 @@ class SleepysBox25Controller(BedController):
         await self._move_with_stop(Box25Commands.FOOT_DOWN)
 
     async def move_feet_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
+
+    async def _interrupt(self) -> None:
+        await self.write_command(Box25Commands.INTERRUPT, cancel_event=asyncio.Event())
 
     async def stop_all(self) -> None:
-        await self._send_stop()
+        await self._stop_then_interrupt(self._send_stop, self._interrupt)
 
     # ─── Lumbar Motor ────────────────────────────────────────────────────
 
@@ -570,7 +602,7 @@ class SleepysBox25Controller(BedController):
         await self._move_with_stop(Box25Commands.LUMBAR_DOWN)
 
     async def move_lumbar_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     # ─── Neck Motor ──────────────────────────────────────────────────────
 
@@ -581,7 +613,7 @@ class SleepysBox25Controller(BedController):
         await self._move_with_stop(Box25Commands.NECK_TILT_DOWN)
 
     async def move_neck_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_tilt_up(self) -> None:
         """Expose the neck motor through the integration's standard tilt surface."""
@@ -619,11 +651,7 @@ class SleepysBox25Controller(BedController):
         # of the arm frames before it stays the error the user sees.
         # Fresh cancel event so a pending Stop All can't suppress the commit
         # packet — without it the preset never executes.
-        async with self.releasing(
-            lambda: self.write_command(
-                Box25Commands.STAR_PRESET_TERMINATOR, cancel_event=asyncio.Event()
-            )
-        ):
+        async with self.releasing(self._send_stop):
             await self.write_command(
                 preset_cmd,
                 repeat_count=_PRESET_REPEAT_COUNT,
@@ -798,6 +826,8 @@ _LEGACY_BY_STAR_ACTION: dict[bytes, bytes] = {
     **{_star_action(n): codec.frame(w, 8) for n, w in SLEEPYS_BOX25_LEGACY.long_keys.items()},
     Box25Commands.LIGHT_ON_WHITE: codec.extended(0x01, 0x01),
     Box25Commands.LIGHT_OFF: codec.extended(0x01, 0x00),
+    # The app's voiceStop for this box is a position frame.
+    Box25Commands.INTERRUPT: codec.position_target(0x07, 0x00),
 }
 
 
@@ -835,6 +865,17 @@ class SleepysBox25LegacyController(SleepysBox25Controller):
     """
 
     profile = SLEEPYS_BOX25_LEGACY
+    position_frames = frozenset(
+        _translate_star_to_legacy(frame) for frame in SleepysBox25Controller.position_frames
+    )
+    motor_frames = frozenset(
+        _translate_star_to_legacy(frame) for frame in SleepysBox25Controller.motor_frames
+    )
+
+    async def stop_all(self) -> None:
+        # A position frame could move a bed that stands still.
+        interrupt = self._interrupt if self._position_may_run else None
+        await self._stop_then_interrupt(self._send_stop, interrupt)
 
     async def write_command(
         self,

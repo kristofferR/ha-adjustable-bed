@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import replace
-from functools import partial
+from functools import cached_property, partial
 from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.util import dt as dt_util
@@ -17,6 +17,7 @@ from ...command_scheduler import current_command_context, note_frame_skipped
 from ...const import BED_TYPE_RICHMAT_CLASSIC_APPS, CONF_PRODUCT_TYPE
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import richmat_early as p
+from ...profiles.richmat_stop import StopKeys
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController, require_controller
 from ..cancellation import cancellable
@@ -162,6 +163,18 @@ class EarlyRemoteController(FixedRichmatAppController):
         }
 
     # Presses
+
+    @cached_property
+    def stop_keys(self) -> StopKeys:
+        # These apps only name 47 "massage off", and none of them stops the bed with it.
+        axes, presets = self.remote.axes, self.remote.presets.values()
+        ups = [axes[axis][0] for axis in p.AXES if axis in axes]
+        return StopKeys(
+            all_off=False,
+            tap=ups[0] if ups else None,
+            motors=frozenset(code for pair in axes.values() for code in pair if code is not None),
+            positions=frozenset(preset.recall.code for preset in presets),
+        )
 
     async def _write_on(
         self,

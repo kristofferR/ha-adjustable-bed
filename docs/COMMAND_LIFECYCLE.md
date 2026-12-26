@@ -67,6 +67,20 @@ ahead of it, and what happens when the bed cannot be reached.
 - A STOP or release of several writes, one per motor or side or the same frame
   repeated, attempts every one of them. The first failure is reported after
   the last attempt. Only a lost link ends it early.
+- Some boxes finish a preset by themselves and ignore the ordinary STOP meanwhile
+  (`beds/running_position.py`). Where the app has an interrupt command, a pressed
+  Stop sends the ordinary STOP and then the interrupt. On those boxes the STOP is
+  also what sets a recalled position moving, so the interrupt goes last. Where the
+  app has none, Stop taps a motor key first and the STOP lets it go. The tap, and
+  an interrupt that could move a bed standing still, go out only within 45 seconds
+  of a recall that no motor key has followed. A hold's release, the end of a seek or
+  timed move, the release after a pair's failed movement, a save and closing the
+  link never interrupt, and after an interrupt none of them sends a STOP before the
+  next key. A pair reconnects a side for Stop in the same window. While a position
+  may run, no movement's release stands in for a pressed Stop.
+- A Richmat box finishes a preset the same way. Where the app uses the box's all-off
+  key to end a movement, a pressed Stop sends that key and then lets it go, at any
+  time. The rest get the motor key (`beds/richmat_stop.py`).
 - A movement fails when its STOP or release could not be sent, also when the
   link dropped before it went out. A movement that failed by itself reports its
   own error instead. Letting go of a hold sends no STOP of its own, so a lost

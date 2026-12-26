@@ -31,6 +31,7 @@ def coordinator(hass):
     c.hass = hass
     c.address = "AA:BB:CC:DD:EE:16"
     c.cancel_command = asyncio.Event()
+    c.position_started_at = None
     c.client.is_connected = True
     c.client.mtu_size = 23
     c.client.write_gatt_char = AsyncMock()
@@ -608,6 +609,21 @@ async def test_inline_countdown_and_light_close_have_public_controller_paths(coo
     button = next(s for s in obj.controller_button_specs if s.key == "goodvibe_light_off")
     await button.press_fn(obj)
     assert writes(coordinator)[-1] == (b"\x75" if legacy else bytes.fromhex("6e010075e4"))
+
+
+async def test_d9rm_turns_its_timer_off_with_its_own_code(coordinator):
+    # Good Vibe Sleep 2.0.1, slider callback 0x7ff038: D9RM sends 0x8B at zero.
+    obj = controller(coordinator, next(k for k, v in PRODUCTS.items() if v.label == "D9RM"))
+    await obj.set_massage_timer(0)
+    assert writes(coordinator)[-1] == codec.function(0x8B)
+
+
+def test_the_models_with_the_apps_anti_snore_page_have_its_settings(coordinator):
+    # isShowSleepSnoreSettingWidget (0x740550) is true for these models.
+    for key, product in PRODUCTS.items():
+        if product.label in ("HNRN", "HQRN", "HSRN", "HURN", "M7RN", "MJRN"):
+            keys = {spec.key for spec in controller(coordinator, key).controller_number_specs}
+            assert keys == {"goodvibe_snore_count", "goodvibe_snore_time"}, key
 
 
 @pytest.mark.parametrize("model,seconds", (("FMRM", 900), ("RNRN", 14400), ("6BRM", 300)))

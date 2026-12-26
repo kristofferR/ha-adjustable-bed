@@ -44,6 +44,7 @@ def coordinator():
     c.address = "AA:BB:CC:DD:EE:21"
     c.capability_controller = None
     c.cancel_command = asyncio.Event()
+    c.position_started_at = None
     c.motor_pulse_count = 3
     c.motor_pulse_delay_ms = 999  # Not protocol evidence and must not affect cadence.
     c.client.is_connected = True
@@ -520,7 +521,9 @@ async def test_side_bound_action_and_both_control(coordinator, instant):
     coordinator.client.write_gatt_char.reset_mock()
     with c.side_scope("both"):
         await c.stop_all()
-    assert written(coordinator) == ["6e01006edd", "6e01016ede"]
+    # Flat still runs, so Head up ends it first.
+    head_up = ["6e01002493", "6e01012494"]
+    assert written(coordinator) == [*head_up, *head_up, "6e01006edd", "6e01016ede"]
 
 
 def test_safety_and_valid_product_service_limits(coordinator):
@@ -606,10 +609,12 @@ async def test_startup_source_order_and_response_policy(
     await c.start_notify()
     frames = written(coordinator)
     assert frames[0] == "6e02010071"
-    assert [bytes.fromhex(f)[4] for f in frames[1:3]] == [2, 3]
-    menu = 4 if queries else 3
+    # The app sets the clock of the products with alarms only.
+    menu = 3 if c.product.alarms else 1
+    assert [bytes.fromhex(f)[3:5] for f in frames[1:menu]] == ([b"\x08\x02", b"\x08\x03"] if c.product.alarms else [])
     if queries:
-        assert frames[3] == "6e20080b020000a3"
+        assert frames[menu] == "6e20080b020000a3"
+        menu += 1
     assert frames[menu:] == ["6e08010178", "6e0a000179", "6e15010185"]
     assert all(
         call.kwargs["response"] is False

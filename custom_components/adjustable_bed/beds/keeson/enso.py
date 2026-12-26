@@ -81,7 +81,15 @@ class EnsoController(KeesonController):
 
     @property
     def motor_translation_keys(self) -> dict[str, str]:
-        return {"head": "keeson_back", "feet": "feet", "tilt": "waist", "lumbar": "lumbar"}
+        # The third motor's keys are called lumbar in the code, but the 3-motor
+        # screen shows them raising the pillow end. On the 4-motor screen they
+        # push the lumbar support in and out, and the waist keys slide it.
+        return {
+            "head": "keeson_back",
+            "feet": "feet",
+            "tilt": "lumbar_height",
+            "lumbar": "lumbar_in_out" if "waist" in self.profile.motors else "head",
+        }
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:

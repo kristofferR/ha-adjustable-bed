@@ -21,6 +21,7 @@ from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles import mlily_classic as app
 from ...profiles.mlily_classic import Action, Faceplate, Preset
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import MASSAGE_TIMER_MINUTES, SYNCHRO_MODE
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..builder import BuildContext
@@ -44,6 +45,7 @@ from ..entity_specs import (
 from ..richmat.key_names import KeyNames, key_names
 from ..richmat_classic import protocol, rise
 from ..richmat_classic.transport import Transport
+from ..richmat_stop import RichmatStop, ends_position
 from .receive import SettingsReplies
 from .transport import select_link
 
@@ -61,8 +63,10 @@ _AUX_PRESETS: Final = {"head_lumbar": 0, "zero_g": 1, "tv": 1, "anti_snore": 1, 
 _LED_REPLIES: Final = ("led_on", "led_off")
 
 
-class MlilyClassicController(BedController):
+class MlilyClassicController(RichmatStop):
     """Faceplate choices and GATT encoding are independent."""
+
+    tap_repeat_s = 0.15
 
     def __init__(
         self,
@@ -89,7 +93,14 @@ class MlilyClassicController(BedController):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.faceplate, drawn=True)
+        saves = {
+            f"program_memory_{slot}": preset.save
+            for slot, preset in enumerate(self.profile.memories, 1) if preset is not None
+        }
+        actions = {f"preset_{key}": action for key, action in self._preset_actions().items()} | saves
+        return key_names(self.faceplate, drawn=True, presets=tuple(
+            (key, action.opcode) for key, action in actions.items() if action is not None
+        ))
 
     @property
     def _p1_choices(self) -> Mapping[str, int]:
@@ -390,6 +401,31 @@ class MlilyClassicController(BedController):
     async def move_legs_down(self) -> None:
         await self._press(self.profile.legs[1])
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        profile, raw = self.profile, self._link is not None and self._link.wire == "RAW"
+        presets = (profile.zero_g, profile.anti_snore, profile.tv, profile.lounge, *profile.memories)
+        actions = (
+            *profile.back, *profile.legs, *(profile.both or ()), profile.flat,
+            *(preset.recall for preset in presets if preset is not None),
+            *(action for _name, action in profile.additional),
+        )
+        return stop_keys(
+            {
+                action.opcode: action.payload(raw=raw)[0]
+                for action in actions
+                if action is not None and not action.raw_only
+            },
+            # The app's spoken "stop" is 47, whichever remote is open.
+            sends_all_off=True, remote=self.faceplate, one_byte=raw,
+        )
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._current()
+        frame = protocol.control(bytes((code,)), link.wire, self._p1_mode)
+        await self._write(link, frame, asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         context = current_command_context()
         if CONTROLLER_GESTURE_RELEASE.get() or (
@@ -414,16 +450,18 @@ class MlilyClassicController(BedController):
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         # A numbered motor only gets a cover when the faceplate names its role.
         axes = [
-            replace(axis, stop_scope="side")
-            for axis, actions in zip(super().motor_control_specs[:2], (self.profile.back, self.profile.legs), strict=True)
-            if None not in actions
+            replace(axis, stop_scope="side", key_codes=(up.opcode, down.opcode))
+            for axis, (up, down) in zip(super().motor_control_specs[:2], (self.profile.back, self.profile.legs), strict=True)
+            if up is not None and down is not None
         ]
-        if self.profile.both is not None and None not in self.profile.both:
+        up, down = self.profile.both or (None, None)
+        if up is not None and down is not None:
             axes.append(MotorControlSpec(
                 key="back_legs", translation_key="back_legs",
                 open_fn=lambda controller: require_controller(controller, MlilyClassicController)._move_both(True),
                 close_fn=lambda controller: require_controller(controller, MlilyClassicController)._move_both(False),
                 stop_fn=lambda controller: controller.stop_all(), scheduler_resource="motor:*", stop_scope="side",
+                key_codes=(up.opcode, down.opcode),
             ))
         extras = dict(self.profile.additional)
         for key in app.EXTRA_AXES:
@@ -433,6 +471,7 @@ class MlilyClassicController(BedController):
                     partial(self._extra_press, key=f"{key}_up"),
                     partial(self._extra_press, key=f"{key}_down"),
                     lambda controller: controller.stop_all(), scheduler_resource="motor:*", stop_scope="side",
+                    key_codes=(extras[f"{key}_up"].opcode, extras[f"{key}_down"].opcode),
                 ))
         if self.faceplate == "U3RM":
             axes.append(MotorControlSpec(
@@ -809,7 +848,10 @@ class MlilyClassicController(BedController):
             ("lounge", "Save lounge position", self.profile.lounge),
         ):
             if preset is not None and preset.save is not None:
-                specs.append(save_button(f"mlily_classic_save_{key}", label, partial(save, preset=preset, key=key)))
+                specs.append(save_button(
+                    f"mlily_classic_save_{key}", label, partial(save, preset=preset, key=key),
+                    key_code=preset.save.opcode,
+                ))
         if self.faceplate == "U3RM":
             async def head_lumbar(controller: BedController) -> None:
                 target = require_controller(controller, MlilyClassicController)

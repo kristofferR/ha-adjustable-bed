@@ -36,6 +36,7 @@ class XPReceive(NordicErgoReceive):
 
 class XPBaseController(SingleAlarmController):
     _selection_namespace = "xpbase_selection"
+    sends_all_off = True
     _routes = app.ROUTES
     _menu_queries = app.PROBES
     _receive_type = XPReceive
@@ -84,6 +85,8 @@ class XPBaseController(SingleAlarmController):
         return self._selection.side
 
     def _side(self) -> int:
+        if self.command_side is not None:
+            return super()._side()
         target = admitted_command_target(self._coordinator) or self.selected_command_target
         if target == SIDE_RIGHT and (not self.profile.side or self._live().single):
             raise invalid("dreamsense_side")

@@ -196,9 +196,11 @@ async def test_real_scheduler_keeps_two_countdown_frames_atomic(hass):
         assert len(writes) == 1
         release.set()
         await asyncio.gather(first, second)
-    assert len(writes) == 3
+    assert len(writes) == 4
     assert writes[0] == bytes.fromhex("6e05020075")
-    assert writes[1][1] == 6 and writes[2] == bytes.fromhex("6e01006edd")
+    assert writes[1][1] == 6 and writes[2:] == [
+        bytes.fromhex("6e010047b6"), bytes.fromhex("6e01006edd")
+    ]
     c._cancel_disconnect_timer()
 
 

@@ -207,6 +207,9 @@ class DynastyController(SessionController):
             self._worker.cancel()
             await super().execute_action(node, long=long, hold_ms=hold_ms)
 
+    def _stop_modes(self, session: Transport) -> tuple[int, ...]:
+        return (self._mode,)
+
     async def _release(self, delay_ms: int = 0, *, mode: int | None = None) -> None:
         session = self._captured_session()
         admitted_mode = self._mode if mode is None else mode

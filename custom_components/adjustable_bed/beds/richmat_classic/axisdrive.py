@@ -30,6 +30,7 @@ from ..cancellation import cancellable, settled
 from ..catalog_buttons import massage_button
 from ..entity_specs import ControllerButtonSpec, ControllerSelectSpec
 from ..richmat.labels import resource_label
+from ..richmat_stop import ends_position
 from . import protocol as p
 from . import rise
 from .caller import Selection, effective_status, nordic_label, transition
@@ -279,6 +280,7 @@ class AxisDriveController(SessionController):
 
         await settled(cleanup())
 
+    @ends_position
     async def stop_all(self) -> None:
         if CONTROLLER_GESTURE_RELEASE.get():
             return

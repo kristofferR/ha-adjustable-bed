@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from ...codec import richmat as codec
 from ...const import BEDTECH_WRITE_CHAR_UUID, CONF_PROTOCOL_VARIANT, SIDE_LEFT, SIDE_RIGHT
 from ...profiles.richmat import BEDTECH, BEDTECH_APP_PROFILES, Button
+from ...profiles.richmat_stop import StopKeys
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..builder import BuildContext
 from ..entity_specs import MotorControlSpec
@@ -51,6 +53,27 @@ class BedTechController(RichmatProfileController):
     def auto_stops_on_idle(self) -> bool:
         # The app ends the refresh, with no release frame. Hardware is unverified.
         return self.profile.stop is None
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        keys = super().stop_keys
+        if keys is None or not self.app_model:
+            return None  # ``5E``, which already ends a position on a real bed (#194).
+        if self.model == "bt6500":
+            return replace(keys, tap=codec.COMPAT_STOP)
+        return replace(keys, motors=keys.motors | {0x29, 0x2A})  # Both heads of a split bed.
+
+    @property
+    def _stopped_side(self) -> int | None:
+        # An action for one sleeper can move one head, also on an entry without sides.
+        both = self.command_side is None and self.supports_single_address_pairing
+        return 2 if both else super()._stopped_side
+
+    def _frame_side(self, frame: bytes) -> int:
+        # Only the head keys, and BT3000FH's presets, address one head. The rest go out as
+        # the left side's for both.
+        one_head = {0x24, 0x25} | ({0x31, 0x45, 0x46, 0x58} if self.model == "bt3000fh" else set())
+        return super()._frame_side(frame) if len(frame) == 5 and frame[3] in one_head else 2
 
     def _build_command(self, command_byte: int) -> bytes:
         if not self.supports_single_address_pairing:

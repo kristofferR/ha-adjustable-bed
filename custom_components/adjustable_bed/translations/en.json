@@ -2654,6 +2654,9 @@
           "legs": "Legs",
           "head": "Head",
           "feet": "Feet",
+          "left_head": "Left head",
+          "right_head": "Right head",
+          "lp_control_second_head": "Second head",
           "measure": "Measure travel times now",
           "acknowledge": "I understand that positions are estimated",
           "tv_lift": "TV lift",
@@ -2673,6 +2676,9 @@
           "legs": "Legs",
           "head": "Head",
           "feet": "Feet",
+          "left_head": "Left head",
+          "right_head": "Right head",
+          "lp_control_second_head": "Second head",
           "measure": "Measure travel times now",
           "acknowledge": "I understand that positions are estimated",
           "tv_lift": "TV lift"
@@ -2690,6 +2696,9 @@
           "legs": "Legs",
           "head": "Head",
           "feet": "Feet",
+          "left_head": "Left head",
+          "right_head": "Right head",
+          "lp_control_second_head": "Second head",
           "measure": "Measure travel times now",
           "acknowledge": "I understand that positions are estimated",
           "tv_lift": "TV lift"
@@ -2752,6 +2761,12 @@
           "head_down": "Head, full travel down",
           "feet_up": "Feet, full travel up",
           "feet_down": "Feet, full travel down",
+          "left_head_up": "Left head, full travel up",
+          "left_head_down": "Left head, full travel down",
+          "right_head_up": "Right head, full travel up",
+          "right_head_down": "Right head, full travel down",
+          "lp_control_second_head_up": "Second head, full travel up",
+          "lp_control_second_head_down": "Second head, full travel down",
           "tv_lift_up": "TV lift, full travel up",
           "tv_lift_down": "TV lift, full travel down"
         }
@@ -3739,19 +3754,19 @@
         "name": "Massage intensity level 3"
       },
       "massage_circulation_full_body": {
-        "name": "Massage full body loop"
+        "name": "Whole bed movement loop"
       },
       "massage_circulation_head": {
-        "name": "Massage head loop"
+        "name": "Head movement loop"
       },
       "massage_circulation_leg": {
-        "name": "Massage leg loop"
+        "name": "Leg movement loop"
       },
       "massage_circulation_hip": {
-        "name": "Massage hip loop"
+        "name": "Hip movement loop"
       },
       "massage_circulation_lumbar": {
-        "name": "Massage lumbar loop"
+        "name": "Lumbar movement loop"
       },
       "shuda_release": {
         "name": "Release held control"
@@ -3848,6 +3863,12 @@
       },
       "feet_down": {
         "name": "Feet down"
+      },
+      "feet_2_up": {
+        "name": "Feet 2 up"
+      },
+      "feet_2_down": {
+        "name": "Feet 2 down"
       },
       "lumbar_up": {
         "name": "Lumbar up"
@@ -4224,6 +4245,12 @@
       "bed_tilt_down": {
         "name": "Bed tilt down"
       },
+      "lumbar_height_up": {
+        "name": "Lumbar height up"
+      },
+      "lumbar_height_down": {
+        "name": "Lumbar height down"
+      },
       "lumbar_in_out_up": {
         "name": "Lumbar in/out up"
       },
@@ -4414,13 +4441,13 @@
         "name": "Reapply saved alarm"
       },
       "simmons_inclined_left": {
-        "name": "Inclined left"
+        "name": "Bed tilt up"
       },
       "simmons_inclined_middle": {
-        "name": "Inclined middle"
+        "name": "Rest"
       },
       "simmons_inclined_right": {
-        "name": "Inclined right"
+        "name": "Bed tilt down"
       },
       "simmons_refresh_alarms": {
         "name": "Refresh alarms"
@@ -4661,6 +4688,15 @@
       },
       "set_feet_reference": {
         "name": "Set feet reference"
+      },
+      "set_left_head_reference": {
+        "name": "Set left head reference"
+      },
+      "set_right_head_reference": {
+        "name": "Set right head reference"
+      },
+      "set_lp_control_second_head_reference": {
+        "name": "Set second head reference"
       },
       "estimate_remote_used": {
         "name": "I used the remote"
@@ -5459,12 +5495,6 @@
       },
       "comfy_foot_down": {
         "name": "Foot down"
-      },
-      "comfy_waist_up": {
-        "name": "Waist up"
-      },
-      "comfy_waist_down": {
-        "name": "Waist down"
       },
       "smart_sleep_refresh": {
         "name": "Refresh bed state"
@@ -6935,6 +6965,9 @@
       },
       "suta_intretech_refresh_diagnostics": {
         "name": "Refresh electronic diagnostics"
+      },
+      "stagehands_refresh_status": {
+        "name": "Refresh status"
       }
     },
     "cover": {
@@ -7073,6 +7106,9 @@
       "feet": {
         "name": "Feet"
       },
+      "feet_2": {
+        "name": "Feet 2"
+      },
       "lp_control_second_head": {
         "name": "Second head"
       },
@@ -7102,6 +7138,9 @@
       },
       "headrest": {
         "name": "Headrest"
+      },
+      "lumbar_height": {
+        "name": "Lumbar height"
       },
       "lumbar_in_out": {
         "name": "Lumbar in/out"
@@ -7396,9 +7435,6 @@
       },
       "comfy_foot": {
         "name": "Foot"
-      },
-      "comfy_waist": {
-        "name": "Waist"
       },
       "smart_sleep_head": {
         "name": "Head"
@@ -9117,10 +9153,10 @@
         "name": "Current massage timer"
       },
       "bedsense_circulation": {
-        "name": "Circulation mode"
+        "name": "Movement loop"
       },
       "qms_trimix_circulation": {
-        "name": "Circulation mode"
+        "name": "Movement loop"
       },
       "bedsense_head_steps": {
         "name": "Head massage level"
@@ -11503,6 +11539,27 @@
       },
       "suta_intretech_massage_timer": {
         "name": "Massage timer"
+      },
+      "stagehands_fault": {
+        "name": "Fault",
+        "state": {
+          "none": "None",
+          "not_initialized": "Not initialized",
+          "device_error": "Device error",
+          "torque_outlier": "Torque anomaly",
+          "object_detected": "Object detected",
+          "estop_activated": "Emergency stop active",
+          "max_torque_exceeded": "Maximum torque exceeded",
+          "start_env_error": "Start environment error",
+          "slip_detected": "Slip detected",
+          "angle_sensor_error": "Angle sensor error"
+        }
+      },
+      "stagehands_firmware": {
+        "name": "Firmware version"
+      },
+      "stagehands_registered_users": {
+        "name": "Registered users"
       }
     },
     "light": {
@@ -12541,6 +12598,15 @@
       },
       "stareep_key_tone": {
         "name": "Remote button sound"
+      },
+      "stagehands_main_light": {
+        "name": "Main light"
+      },
+      "stagehands_mood_light": {
+        "name": "Mood light"
+      },
+      "stagehands_head_light": {
+        "name": "Head light"
       }
     },
     "binary_sensor": {
@@ -13266,6 +13332,9 @@
       },
       "suta_intretech_right_foot_actuator": {
         "name": "Right foot actuator"
+      },
+      "stagehands_emergency_stop": {
+        "name": "Emergency stop"
       }
     },
     "number": {
@@ -13698,6 +13767,9 @@
       "lumbar_position": {
         "name": "Lumbar position"
       },
+      "pillow_position": {
+        "name": "Pillow position"
+      },
       "richmat_remote_knee_position": {
         "name": "Knee position"
       },
@@ -13862,6 +13934,15 @@
       },
       "feet_position_estimated": {
         "name": "Feet position (estimated)"
+      },
+      "left_head_position_estimated": {
+        "name": "Left head position (estimated)"
+      },
+      "right_head_position_estimated": {
+        "name": "Right head position (estimated)"
+      },
+      "lp_control_second_head_position_estimated": {
+        "name": "Second head position (estimated)"
       },
       "goodvibe_snore_count": {
         "name": "Snore intervention count"
@@ -14750,6 +14831,15 @@
       },
       "stareep_breathing_interval": {
         "name": "Breathing light interval"
+      },
+      "stagehands_main_light_brightness": {
+        "name": "Main light brightness"
+      },
+      "stagehands_mood_light_brightness": {
+        "name": "Mood light brightness"
+      },
+      "stagehands_head_light_brightness": {
+        "name": "Head light brightness"
       }
     },
     "select": {
@@ -17491,6 +17581,14 @@
           "both": "Both",
           "left": "Left",
           "right": "Right"
+        }
+      },
+      "stagehands_mood_preset": {
+        "name": "Mood preset",
+        "state": {
+          "white": "White",
+          "warm": "Warm",
+          "custom": "Custom"
         }
       }
     },
@@ -23676,6 +23774,24 @@
           "description": "Required when deleting a stored alarm."
         }
       }
+    },
+    "stagehands_register_user": {
+      "name": "Stagehands: register user",
+      "description": "Send a registration user name (up to 32 UTF-8 bytes) to one Stagehands unit.",
+      "fields": {
+        "device_id": {
+          "name": "Unit",
+          "description": "The Stagehands unit to register with."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Side of a paired entry. On a two-receiver paired entry, choose left or right (or target one child device); calls selecting both receivers are rejected."
+        },
+        "name": {
+          "name": "User name",
+          "description": "User name to write during registration (up to 32 UTF-8 bytes)."
+        }
+      }
     }
   },
   "exceptions": {
@@ -24046,7 +24162,7 @@
       "message": "The selected receiver does not offer the Bluetooth write and notification channels required by this Zinus智能 model."
     },
     "zinus_massage_timer_required": {
-      "message": "Start a head or foot massage timer before cycling intensity."
+      "message": "Start the head or foot massage before cycling its mode."
     },
     "aeroflex_receiver": {
       "message": "Aeroflex requires the confirmed receiver with a Bluetooth name containing 6BR and a compatible write-without-response characteristic."
@@ -27629,6 +27745,24 @@
     },
     "suta_intretech_alarm_slot_invalid": {
       "message": "Alarm slot must be 1, 2 or 3."
+    },
+    "stagehands_gatt_missing": {
+      "message": "This Stagehands unit did not expose the required Bluetooth control characteristics."
+    },
+    "stagehands_notify_failed": {
+      "message": "Could not subscribe to required Stagehands Bluetooth notifications."
+    },
+    "stagehands_auth_failed": {
+      "message": "Stagehands Bluetooth authentication failed."
+    },
+    "stagehands_invalid_brightness": {
+      "message": "Brightness must be between 0 and 100."
+    },
+    "stagehands_invalid_rgb": {
+      "message": "RGB color values must each be between 0 and 255."
+    },
+    "stagehands_invalid_user_name": {
+      "message": "User name must be non-empty and at most 32 UTF-8 bytes."
     }
   },
   "issues": {
@@ -28609,6 +28743,7 @@
         "head": "Head",
         "feet": "Feet",
         "lumbar": "Lumbar",
+        "pillow": "Pillow",
         "left_back": "Left back",
         "right_back": "Right back",
         "left_legs": "Left legs",

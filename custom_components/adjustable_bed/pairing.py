@@ -117,6 +117,7 @@ from .const import (
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
+    BED_TYPE_STAGEHANDS,
     BED_TYPE_STAREEP,
     BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_SYMPHONY,
@@ -366,6 +367,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_VIBRASONIC: "vibrasonic",
     BED_TYPE_BTVIBRO: "BTvibro",
     BED_TYPE_LENART_WALL_BED: "Lenart Electric Bed Concept",
+    BED_TYPE_STAGEHANDS: "Stagehands",
 }
 SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
     {

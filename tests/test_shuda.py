@@ -42,7 +42,7 @@ VECTORS = json.loads((Path(__file__).parent / "fixtures/shuda_vectors.json").rea
 KEYS = {control: bytes.fromhex(literal) for control, literal in VECTORS["keys"].items()}
 STOP = KEYS["stop"]
 NOW = datetime(2026, 11, 24, 14, 37, 42)
-CLOCK = bytes.fromhex("05 02 07 04 1A 0B 18 02 0E 25 2A 00")
+CLOCK = bytes.fromhex("07 04 1A 0B 18 02 0E 25 2A")
 
 
 def test_fixed_frames_match_named_actions():
@@ -205,11 +205,11 @@ async def test_edited_alarm_conflict_and_disable_preserve_distinct_week_fields(b
         await controller.configure_alarm(request)
     assert not _frames(client)
     await controller.configure_alarm(_alarm(enabled=False, slot=2))
-    assert _frames(client) == [bytes.fromhex("05 02 07 06 BE 01 07 1E 00 00 00 00"), b"\x00\xd0"]
+    assert _frames(client) == [bytes.fromhex("07 06 BE 01 07 1E 00 00 00"), b"\x00\xd0"]
     client.write_gatt_char.reset_mock()
     receive("A5 0D 00 FF BE 01 07 1E 00 00")
     await controller.configure_alarm(request)
-    assert _frames(client) == [bytes.fromhex("05 02 07 05 BE 05 07 1E 00 01 00 00"), b"\x00\xc0"]
+    assert _frames(client) == [bytes.fromhex("07 05 BE 05 07 1E 00 01 00"), b"\x00\xc0"]
 
     # Do not disable a guessed alarm from old storage or fall back to slot 1.
     await controller.stop_notify()

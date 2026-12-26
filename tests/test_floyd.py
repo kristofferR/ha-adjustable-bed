@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.beds.kaidi.floyd import FloydController
@@ -40,9 +41,9 @@ def floyd(mock_bleak_client: MagicMock) -> FloydController:
     # Queue pacing is tested independently, never wait on protocol timers here.
     original_send = controller._send
 
-    async def send(packet: bytes, cancel_event: asyncio.Event | None = None) -> None:
+    async def send(packet: bytes, cancel_event: asyncio.Event | None = None, **link) -> None:
         controller._next_write_at = 0
-        await original_send(packet, cancel_event)
+        await original_send(packet, cancel_event, **link)
 
     controller._send = send
     return controller
@@ -80,7 +81,7 @@ def test_profile_selection_and_capability_boundaries(floyd: FloydController) -> 
     ("program_memory", (1,), 0x25), ("program_memory", (2,), 0x26),
     ("program_memory", (3,), 0x27),
     ("lights_on", (), 0x5C), ("lights_off", (), 0x5D),
-    ("stop_all", (), 9), ("move_head_stop", (), 3), ("move_legs_stop", (), 6),
+    ("move_head_stop", (), 3), ("move_legs_stop", (), 6),
 ])
 async def test_normal_command_vectors(floyd: FloydController, method: str, args: tuple, opcode: int) -> None:
     await getattr(floyd, method)(*args)
@@ -141,6 +142,13 @@ async def test_cancel_and_write_failure_still_release(floyd: FloydController) ->
     assert [call.args[1][11] for call in floyd._write_gatt_with_retry.call_args_list] == [8, 9]
 
 
+async def test_stop_releases_the_back_the_legs_and_both(floyd: FloydController) -> None:
+    floyd.client.write_gatt_char.side_effect = [BleakError("lost"), None, None]
+    with pytest.raises(BleakError):
+        await floyd.stop_all()
+    assert [p[11] for p in writes(floyd)] == [3, 6, 9]
+
+
 async def test_battery_event_gates_up_but_never_release(floyd: FloydController) -> None:
     notify(floyd, "0300000000200403020101a60100")
     assert floyd._battery_mode is True
@@ -149,7 +157,7 @@ async def test_battery_event_gates_up_but_never_release(floyd: FloydController) 
         await floyd.hold_control("head_feet_up", 1)
     await floyd.hold_control("head_down", 1)
     await floyd.stop_all()
-    assert [p[11] for p in writes(floyd)] == [2, 3, 9]
+    assert [p[11] for p in writes(floyd)] == [2, 3, 3, 6, 9]
     notify(floyd, "0300000000200403020101a60000")
     assert floyd._battery_mode is False
 
@@ -158,7 +166,7 @@ async def test_authentication_ping_identity_and_zero_target(floyd: FloydControll
     floyd.on_disconnect()
     packets: list[bytes] = []
 
-    async def send(packet: bytes, cancel_event=None) -> None:
+    async def send(packet: bytes, cancel_event=None, **_link) -> None:
         packets.append(packet)
         if packet[:2] == b"\x01\x16":
             notify(floyd, "010a00000000")
@@ -246,11 +254,24 @@ async def test_factory_selects_floyd_from_advertisement(hass, mock_bleak_client)
     assert isinstance(result, FloydController)
 
 
+async def test_a_release_never_moves_to_another_link(floyd: FloydController) -> None:
+    started, other = floyd._coordinator.client, MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+
+    async def reconnect(*_args, **_kwargs) -> None:
+        floyd._coordinator.client = other
+
+    started.write_gatt_char.side_effect = reconnect
+    with pytest.raises(ConnectionError):
+        await floyd.hold_control("head_up", 1)
+    assert [call.args[1][11] for call in started.write_gatt_char.await_args_list] == [1]
+    other.write_gatt_char.assert_not_awaited()
+
+
 async def test_release_uses_started_target_after_topology_change(floyd: FloydController) -> None:
     original_send = floyd._send
 
-    async def send(packet: bytes, cancel_event=None) -> None:
-        await original_send(packet, cancel_event)
+    async def send(packet: bytes, cancel_event=None, **link) -> None:
+        await original_send(packet, cancel_event, **link)
         if packet[11] == 1:
             notify(floyd, "01020000000000000200")
 

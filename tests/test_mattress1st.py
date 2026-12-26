@@ -376,9 +376,7 @@ async def test_live_writes_use_exact_characteristic_and_send_no_startup_frames(r
     client.read_gatt_char.assert_not_awaited()
 
     bounded = "write-without-response" in props
-    relative_and_lift = (
-        "move_back_up", "massage_foot_down", "preset_zero_g",
-    )
+    relative_and_lift = ("move_back_up", "massage_foot_down")
     with virtual_clock():
         for name in relative_and_lift:
             def call(ctrl, name=name):
@@ -390,7 +388,9 @@ async def test_live_writes_use_exact_characteristic_and_send_no_startup_frames(r
                 with pytest.raises(BedNotConnectedError) as err:
                     await coordinator.async_execute_controller_command(call)
                 assert err.value.translation_key == "mattress1st_bounded_release_required"
-    bounded_frames = ["550154", "55ffaa", "553461", "550055", "551540", "55ffaa"] if bounded else []
+    bounded_frames = ["550154", "55ffaa", "553461", "550055"] if bounded else []
+    # One frame runs Flat, Zero gravity and Anti-snore all the way, without a release.
+    await coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_zero_g())
     await coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_flat())
     await coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_anti_snore())
     await coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_memory(2))
@@ -401,16 +401,16 @@ async def test_live_writes_use_exact_characteristic_and_send_no_startup_frames(r
     await coordinator.async_execute_controller_command(lambda ctrl: ctrl.lights_toggle())
     await coordinator.async_execute_controller_command(lambda ctrl: ctrl.massage_off())
     assert [frame.hex() for frame in written(client)] == [
-        *bounded_frames, "550550", "551643", "551247", "552277", "5555", "553560",
+        *bounded_frames, "551540", "550550", "551643", "551247", "552277", "5555", "553560",
     ]
     calls = client.write_gatt_char.await_args_list
     assert all(call.args[0] is writer for call in calls)
-    assert [call.kwargs["response"] for call in calls] == [False] * len(bounded_frames) + [response] * 6
+    assert [call.kwargs["response"] for call in calls] == [False] * len(bounded_frames) + [response] * 7
     buttons = {spec.key: spec for spec in controller.controller_button_specs}
     assert all(buttons[f"program_memory_{slot}"].enforce_confirmation for slot in range(1, 5))
     assert "massage_full" in buttons
     assert controller.controller_button_available("massage_full") is response
-    assert controller.controller_button_available("preset_zero_g") is bounded
+    assert controller.controller_button_available("preset_zero_g")
     covers = _cover_entities_for(coordinator.hass, coordinator)
     assert len(covers) == 2
     assert all(cover.available is bounded for cover in covers)
@@ -890,7 +890,7 @@ async def test_existing_compound_buttons_follow_new_runtime_mode(runtime, monkey
     assert states[-3:] == [not initial_response] * 3
     assert cover_states[-2:] == [initial_response] * 2
     assert all(cover.available is initial_response for cover in covers)
-    assert coordinator.controller.controller_button_available("preset_zero_g") is initial_response
+    assert coordinator.controller.controller_button_available("preset_zero_g")
 
     if initial_response:
         with pytest.raises(ServiceValidationError):

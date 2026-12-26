@@ -56,7 +56,7 @@ def packet(code, route="w1"):
 async def test_exact_service_roles_first_notify_write_mode_and_paced_startup(route, no_response, product):
     gatt = service(route, *("write", "write-without-response") if no_response else ("write",))
     client = client_on(gatt)
-    ctrl = PurelySleepController(MagicMock(client=client), product=product)
+    ctrl = PurelySleepController(MagicMock(client=client, position_started_at=None), product=product)
     timed = []
     with virtual_clock() as clock:
         client.write_gatt_char.side_effect = lambda *args, **kwargs: timed.append(clock.now)
@@ -85,7 +85,7 @@ async def test_exact_service_roles_first_notify_write_mode_and_paced_startup(rou
 @pytest.mark.parametrize("roles", (("n1", "w1"), ("w1", "n1"), ()))
 async def test_ambiguous_or_missing_service_fails_before_writes(roles):
     client = client_on(*(service(route, "write") for route in roles))
-    ctrl = PurelySleepController(MagicMock(client=client), product="VJRM")
+    ctrl = PurelySleepController(MagicMock(client=client, position_started_at=None), product="VJRM")
     with raises_key("purely_sleep_gatt"):
         await ctrl.async_on_connect(session_for(ctrl, client))
     assert not frames(client)
@@ -97,7 +97,7 @@ async def test_a_usable_gatt_link_is_required(missing):
     if missing == "notify":
         gatt.characteristics = gatt.characteristics[:1]
     client = client_on(gatt)
-    ctrl = PurelySleepController(MagicMock(client=client), product="VJRM")
+    ctrl = PurelySleepController(MagicMock(client=client, position_started_at=None), product="VJRM")
     with raises_key("purely_sleep_gatt"):
         await ctrl.async_on_connect(session_for(ctrl, client))
     assert not frames(client)
@@ -648,7 +648,7 @@ async def test_inflight_write_settles_before_cancel_stop_and_no_retry(runtime):
     assert not stop.done()
     finish.set()
     await asyncio.gather(running, stop)
-    assert frames(client) == [packet(0x24, route), packet(0x6E, route)]
+    assert frames(client) == [packet(n, route) for n in (0x24, 0x6E, 0x47, 0x6E)]
 
 
 async def test_stop_waits_for_an_inflight_write_then_sends_one_fifo_release(runtime):
@@ -673,12 +673,12 @@ async def test_stop_waits_for_an_inflight_write_then_sends_one_fifo_release(runt
     assert frames(client) == [packet(0x24, route)]
     finish.set()
     await asyncio.gather(movement, stop)
-    assert frames(client) == [packet(n, route) for n in (0x24, 0x6E)]
+    assert frames(client) == [packet(n, route) for n in (0x24, 0x6E, 0x47, 0x6E)]
 
 
 async def test_replaced_link_cannot_receive_a_queued_preset():
     old = client_on(service("w1", "write"))
-    coordinator = MagicMock(client=old, cancel_command=asyncio.Event())
+    coordinator = MagicMock(position_started_at=None, client=old, cancel_command=asyncio.Event())
     ctrl = PurelySleepController(coordinator, product="JLRN")
     with virtual_clock():
         await ctrl.async_on_connect(session_for(ctrl, old))
@@ -772,7 +772,7 @@ async def test_sequential_pair_routes_only_the_target_side_and_reconnects_for_st
             assert [product for product, _, _ in sessions] == ["VJRM", "VJRM"]
             assert [frames(client) for _, route, client in sessions] == [
                 [packet(0x2E)],
-                [packet(0x6E)],
+                [packet(0x47), packet(0x6E)],
             ]
             assert not any(bed.is_connected for bed in made.items)
 
@@ -925,7 +925,7 @@ async def test_queued_native_timed_axis_cannot_cross_a_replacement(selection, mo
     old = client_on(service(route, "write"))
     coordinator = MagicMock(
         client=old,
-        cancel_command=asyncio.Event(),
+        cancel_command=asyncio.Event(), position_started_at=None,
         motor_count=2,
         motor_pulse_count=2,
         motor_pulse_delay_ms=100,

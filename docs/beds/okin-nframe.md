@@ -218,7 +218,7 @@ The 96-bit profiles:
 
 | Feature | Okin CST | Jordan's Serenity | Jordan's Tranquil | Customatic Z-Series |
 |---|---|---|---|---|
-| Motor control | ✅ Head, foot; lumbar on Aviada, Contempo, MF900 and Support | ✅ Head, foot, remote selectors 4 and 5 | ✅ Head, foot, remote selectors 4 and 5 | ✅ Head, foot; Z-230 head and foot together, Z-280 selector 5 |
+| Motor control | ✅ Head, foot; lumbar on Contempo, MF900 and Support, legs on Aviada | ✅ Head, foot, lumbar, head tilt | ✅ Head, foot, lumbar, head tilt | ✅ Head, foot; Z-230 head and foot together, Z-280 head tilt |
 | Presets | ✅ Flat, Zero-G, Anti-snore; Lounge, Incline, Reading per product | ✅ Flat, Zero-G, TV, Leisure, Anti-snore | ✅ Flat, Zero-G, Lounge, Anti-snore | ✅ Flat, Zero-G, TV, Anti-snore |
 | Memory presets | ✅ One to four per product, with save | ✅ M1, M2 with save | ✅ M1, M2 with save | ✅ M1 (Z-230) or M1, M2 (Z-280), with save |
 | Massage | ⚠️ Per product | ✅ Head, foot, mode, timer, waves, off | ✅ Head, foot, mode, timer, waves, off | ✅ Toggle, mode, timer; zones or intensity per page |
@@ -361,8 +361,8 @@ are unchanged.
 | Support | `cst_support` | `okin_cst` | 96-bit | plain frame | with response | head, feet, lumbar | 3 |
 | Nectar Move | `cst_nectar_move` | `okin_cst` | 96-bit | plain frame | with response | head, feet | 2 |
 | Independence (Customatic Demo) | `customatic_demo` | `customatic_demo` | 96-bit | plain frame | from the characteristic's properties | back, legs, seat, rotation | 0 |
-| JobsAI mode1 | `jobs_mode1` | `jobs` | 96-bit | plain frame | from the characteristic's properties | head, feet | 2 |
-| JobsAI mode2 | `jobs_mode2` | `jobs` | 96-bit | plain frame | from the characteristic's properties | head, feet | 2 |
+| JobsAI Model X / Y | `jobs_mode1` | `jobs` | 96-bit | plain frame | from the characteristic's properties | head, feet | 2 |
+| JobsAI Model Z | `jobs_mode2` | `jobs` | 96-bit | plain frame | from the characteristic's properties | head, feet | 2 |
 | Jordan's Serenity | `serenity` | `serenity` | 96-bit | plain frame | from the characteristic's properties | head, feet | 2 |
 | Jordan's Tranquil | `tranquil` | `tranquil` | 96-bit | plain frame | from the characteristic's properties | head, feet | 2 |
 | Customatic Z-230 | `zseries_z230` | `customatic_zseries` | 96-bit | plain frame | from the characteristic's properties | head, feet | 1 |
@@ -452,8 +452,8 @@ are unchanged.
 | Support | entry pulse delay | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
 | Nectar Move | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
 | Independence (Customatic Demo) | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after release |
-| JobsAI mode1 | 200 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
-| JobsAI mode2 | 200 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
+| JobsAI Model X / Y | 200 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
+| JobsAI Model Z | 200 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
 | Jordan's Serenity | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
 | Jordan's Tranquil | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
 | Customatic Z-230 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
@@ -545,8 +545,8 @@ Entry pulse settings are the configured motor pulse count and delay.
 | Support | 6 × 100 ms, 2 STOP | 6 × 100 ms, 2 STOP | n/a | n/a | 6 × 100 ms, 2 STOP | n/a |
 | Nectar Move | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | Independence (Customatic Demo) | once, 2 STOP | n/a | n/a | n/a | once, 2 STOP | n/a |
-| JobsAI mode1 | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
-| JobsAI mode2 | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
+| JobsAI Model X / Y | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
+| JobsAI Model Z | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
 | Jordan's Serenity | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
 | Jordan's Tranquil | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
 | Customatic Z-230 | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
@@ -1143,6 +1143,22 @@ Okimat angles are `raw / max_raw × max_angle`, clamped:
 - Shuda releases its held keys with one zero-word STOP on the same connection.
 - Every cleanup runs with a fresh cancel event, so a stop request cannot
   suppress it.
+- STOP only lets a key go, so a position the box runs by itself runs on. A pressed
+  Stop, also a single cover's, ends it as
+  [Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes. The key
+  goes out only while a preset may run:
+
+| App | A pressed Stop sends | Read in |
+|---|---|---|
+| CST products, Serenity, Tranquil, Restful, JobsAI, Customatic Z-Series, Rize Remedy II | Head up, then STOP 200 and 300 ms after it | The apps' spoken "stop": `headUp()`, then `delayStop(100)` in `FunctionActivity`, whose `motorStop()` waits another 100 ms before each STOP. Nothing reaches that code in Rize Resident and Z-Series, and Nectar Move has none: they follow their sibling apps |
+| Independence | The same, for 120 seconds | The same |
+| Sleeptone | Back up, then STOP 200 ms later | The app's spoken "stop" |
+| Superior sleep, Rize Home | Head up and Head down together, then STOP | The apps' spoken "stop", `05 02 00 00 00 03 00` |
+| eShine | Head up, then STOP 200 ms later | The app has neither a STOP button nor an interrupt; an owner saw STOP do nothing ([discussion #1011](https://github.com/kristofferR/ha-adjustable-bed/discussions/1011)) |
+| Calma, Easy Rest, except CB37 and Elevate | Head up, then STOP | The apps' library has an interrupt, but nothing in the apps sends it |
+
+  On CB37, STOP is a command of its own that ends a motor started by one key, so Stop
+  sends no key there.
 
 The [hold and release timing](#hold-and-release-timing) table has the counts
 and intervals.
@@ -2277,7 +2293,7 @@ Choose **SIMMONS app** manually. OKIN and SmartBed names and the shared Bluetoot
 | Position Feedback | ❌ (does not exist in the app) |
 | Memory Presets | ✅ (Custom Mode recall; **Save Custom Mode** by a 5.5 s hold) |
 | Presets | ✅ Flat; Zero gravity, TV/PC and Anti-snore on a regular bed |
-| Inclined controls | ✅ **Inclined Left/Middle/Right** on an inclined bed |
+| Inclined controls | ✅ **Bed tilt** and **Rest** on an inclined bed |
 | Massage | ❌ (does not exist in the app) |
 | Under-bed Light | ✅ |
 | Alarms and clock | ✅ (two alarm slots, clock sync) |
@@ -2325,12 +2341,13 @@ There is no separate save frame; **Save Custom Mode** holds the recall frame
 
 | Control | Mask | OKIN frame | SmartBed frame |
 |---|---|---|---|
-| Inclined left / middle / right | `0x10` / `0x1000` / `0x20` | SmartBed frame, written with response | `05 02 00 00 00 10 00` / `05 02 00 00 10 00 00` / `05 02 00 00 00 20 00` |
+| Bed tilt up / Rest / Bed tilt down | `0x10` / `0x1000` / `0x20` | SmartBed frame, written with response | `05 02 00 00 00 10 00` / `05 02 00 00 10 00 00` / `05 02 00 00 00 20 00` |
 
 The inclined controls always send the SmartBed frame, even with the OKIN format
-selected; the profile reproduces this. Their physical roles are unknown, so they
-are exposed as **Inclined Left/Middle/Right** buttons. The middle mask equals
-zero gravity.
+selected; the profile reproduces this. The app's Up and Down (アップ, ダウン) tilt the
+whole bed with the head end up, and its bed type is called back, legs and diagonal
+lift. They are the **Bed tilt** cover, and buttons for a short tap. The third button
+is **Rest** (レスト), a position; its mask equals zero gravity.
 
 #### Timing
 
@@ -2463,7 +2480,6 @@ For real users:
 - Whether each name prefix matches the bed's actual protocol
 - Which GATT roles the bed exposes
 - Whether a preset tap completes the motion or needs a hold
-- What the inclined controls move
 - Whether the bed accepts SmartBed inclined frames in OKIN mode
 - How the light responds to a hold
 - How alarm replies report one-off alarms (HA re-sends the reported weekday for
@@ -3291,6 +3307,7 @@ domains below.
 |---|---|---|
 | Movement and Memory A recall | Immediate frame, repeat every 100 ms while held; immediate STOP on up/cancel | Bounded cancellable held action; fresh-event STOP |
 | Other preset hold | 100 ms stream; release STOP only for U8/9 | Preserve U-dependent release, serialized by target |
+| Stop while a preset may run | No interrupt: nothing calls the app's `voiceStop` builders | BOX15 and BOX1220: STOP. Every other box: Head up, then STOP |
 | Flat | Starts on release, runs 600 ms; cleanup follows U; save/reset combination suppresses Flat | Expose the complete release-triggered operation |
 | Save/reset combination | Exact C frame starts immediately and streams through the 6 s local confirmation interval | Await bounded writes; preserve safety cleanup without claiming a device ACK |
 | Massage strength step | Single shot | Relative head/foot increase/decrease only |
@@ -3643,7 +3660,7 @@ column lists the products that expose it.
 | Massage on, off | `massage_on`, `massage_off` | One write, then a state query |
 | Head and Foot strength, timer | `massage_head_strength`, `massage_foot_strength`, `massage_timer` | One increment or cycle, then a state query |
 | Massage wave | `massage_wave` | One increment, only while massage is reported on |
-| STOP | `stop` | Ends a movement Home Assistant is running; the bed's remote has no Stop key and massage keeps running |
+| STOP | `stop` | Ends a movement, also a preset that runs by itself: Head up, then STOP. The bed's remote has no Stop key and massage keeps running |
 
 | Request | Bytes | Description |
 |---|---|---|
@@ -4271,7 +4288,7 @@ Choose the **Serenity, Tranquil and Restful apps · Jordan's** row, then **Jorda
 
 | Feature | Supported |
 |---------|-----------|
-| Motor Control | ✅ Head/back and foot/legs covers; Remote Selector 4/5 as literal buttons |
+| Motor Control | ✅ Head/back and foot/legs covers; lumbar and head tilt buttons |
 | Position Feedback | ❌ |
 | Memory Presets | ✅ (M1, M2; plus Save Zero Gravity and Save TV) |
 | Presets | ✅ Flat, Zero Gravity, TV, Leisure (exposed through Lounge), Anti-Snore |
@@ -4295,14 +4312,10 @@ held-control service (`hold_control`) uses these exact `control` values.
 | Remote Selector 5 up, down | `selector_5_up`, `selector_5_down` | `0x40`, `0x80` | 0 |
 | Release/Stop | | 0 | 0 |
 
-Touch labels and voice labels conflict for the extra selectors:
-
-- Remote lumbar controls send selector 4, while the presenter calls that tilt.
-- Remote tilt controls send selector 5, while its presenter calls that lumbar.
-- Voice lumbar selects 4 and headtilt selects 5.
-
-HA therefore exposes **Control 4 up/down** and **Control 5 up/down** buttons
-rather than guessing whether they move the lumbar or the head tilt. Only the known head/feet
+Selector 4 is the lumbar support (**Lumbar up/down**) and selector 5 tilts the
+pillow end (**Head tilt up/down**). The app's lumbar button and voice word both
+send selector 4, and its H TILT button and voice word both send selector 5. Only the
+names of two functions inside the app are the other way round. Only the head and feet
 controls create covers. All covers share the global scheduler resource because
 every release zeros the whole command.
 
@@ -4444,9 +4457,7 @@ HA-specific handling:
 
 ###### Safety adaptations
 
-- The app's voice Stop briefly emits head-up before scheduling Stop. HA excludes
-  that unsafe branch and sends the two zero frames only.
-- HA also excludes indefinite voice motion, delayed stops interrupting
+- HA excludes indefinite voice motion, delayed stops interrupting
   replacement commands, stale callbacks writing to a newly selected bed, and
   command callbacks surviving disconnect/background/destruction.
 - HA serializes commands per physical bed and finishes cleanup before
@@ -4541,7 +4552,7 @@ Choose the **Serenity, Tranquil and Restful apps · Jordan's** row, then **Jorda
 
 | Feature | Supported |
 |---------|-----------|
-| Motor Control | ✅ Head and Feet covers; Remote Selector 4/5 as literal buttons |
+| Motor Control | ✅ Head and Feet covers; lumbar and head tilt buttons |
 | Position Feedback | ❌ |
 | Memory Presets | ✅ (M1, M2; plus Save Zero Gravity and Save Lounge) |
 | Presets | ✅ Flat, Zero Gravity, Lounge, Anti-Snore (voice only); no TV |
@@ -4567,9 +4578,8 @@ Values occupy the primary field unless a secondary value is listed. The
 
 The lumbar-icon and H TILT buttons send builder operations 4 and 5, while the
 app's presenter method names are swapped. Voice labels agree with the touch
-labels. As with Serenity, HA exposes literal **Remote Selector 4/5 Up/Down**
-buttons and creates covers only for Head and Feet. The physical actuator behind
-each selector is unverified.
+labels. As with Serenity, HA has **Lumbar up/down** and **Head tilt up/down**
+buttons and creates covers only for Head and Feet.
 
 ###### Presets
 
@@ -4662,15 +4672,12 @@ repeats the app's on-resume read.
 
 Excluded app behavior:
 
-- The voice "stop" branch sends Head Up before scheduling STOP, so HA sends STOP
-  only.
 - Unbounded voice motion, remote touch-mask replay, delayed stops that overlap
   newer commands, and streams that survive disconnect or device changes.
 
 ###### Deferred validation
 
-For real users after a release: actuator mapping of selectors 4 and 5, ATT write
-mode, repeat and STOP arrival, save persistence and minimum hold time, massage
+For real users after a release: ATT write mode, repeat and STOP arrival, save persistence and minimum hold time, massage
 and light semantics, and notification contents.
 
 ###### Tranquil analysis provenance
@@ -4808,7 +4815,7 @@ For `com.okin.bedding.glory` 1.0.4 (5), choose the **Clarity (Rize Clarity), Jer
 
 | Feature | Z-230 | Z-280 |
 |---------|-------|-------|
-| Motor Control | ✅ Head, Foot, Head and Foot together | ✅ Head, Foot; Remote Selector 5 as literal buttons |
+| Motor Control | ✅ Head, Foot, Head and Foot together | ✅ Head, Foot; head tilt buttons |
 | Position Feedback | ❌ | ❌ |
 | Memory Presets | ✅ (M1; plus Save Zero Gravity and Save TV) | ✅ (M1, M2; plus Save Zero Gravity and Save TV) |
 | Presets | ✅ Flat, Anti-Snore, Zero Gravity, TV | ✅ Flat, Anti-Snore, Zero Gravity, TV |
@@ -4835,9 +4842,9 @@ Values occupy the primary field; the secondary field is always zero. The
 | Remote Selector 5 up/down (`selector_5_up`, `selector_5_down`) | `0x10`, `0x20` | | yes |
 | Release/Stop | 0 | yes | yes |
 
-The Z-280 extra control shows neck artwork, while the presenter calls it lumbar
-and this app's builder operation 5 emits `0x10`/`0x20`. HA exposes
-**Control 5 up** and **Control 5 down** buttons; which part they move still needs testing.
+The Z-280's extra control is its powered head tilt (**Head tilt up/down**): the
+app's buttons show the pillow end bending up, and Customatic sells the Z-280 with
+a powered head tilt. Only a function name inside the app calls it lumbar.
 
 ###### Presets
 
@@ -5245,6 +5252,8 @@ The generated schedule gives refresh and release intervals. Home Assistant seria
 
 Speech movement has a bounded window from the entry's pulse count. P2 sends one speech start, then voice STOP and ordinary release at the deadline or cancellation. A held P2 lumbar control uses its requested duration, bounded by the latched ceiling for a renewable lease. The whole P2 profile uses that conservative ceiling; its head/feet touch controls still refresh throughout the lease. This deliberate safety limit replaces the app's otherwise unbounded speech movement. Speech preset, light and massage buttons retain the finite two-write route, with pre-STOP and no post-STOP. Touch massage off sends its initial command followed by ordinary release, which replaces the app's scheduled extra copy.
 
+A pressed Stop, also a single cover's and the **Voice: Stop** button, ends a position the bed runs by itself, as [Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes. P2 sends voice STOP right after each ordinary STOP. P1 and P3 have no interrupt, so Stop taps Head up first while a preset may run.
+
 #### Notifications
 
 Notifications are subscribed on the selected transport and preserved as raw diagnostics. No position, massage, alarm, battery or command-acknowledgement state is inferred. The app's massage matcher builds a four- or five-byte rule but requires exactly two bytes, so it never parses a reply. Its declared wave/strength decoder cases are also absent. Alarm packets only log; network callbacks have no bed-feature consumer. The broken fragment-buffer and parser paths do not establish usable feedback.
@@ -5415,7 +5424,7 @@ are always attempted.
 | Save Zero Gravity / Lounge / Incline / Anti-Snore | Holds the Flat+preset save frame for 6 s, when the app reports "Setup" (its help text says 5 s), then the release STOPs. Whether the bed stores the position is unverified. |
 | Massage On | The app's voice route: one pre-STOP, then the massage-on frame twice, 100 ms apart. It is the only path to this frame. |
 | Check Massage | The massage page's raw query, written once. No reply is parsed. |
-| Stop | The release STOPs. STOP has no side parameter; its physical scope is unverified. |
+| Stop | The release STOPs. On the star table the app's `stopVoice` follows each of them, as [Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes. On the other tables Stop taps Head up first while a preset may run, because the app has no interrupt for them. STOP has no side parameter; its physical scope is unverified. |
 
 #### Notifications
 
@@ -5553,6 +5562,9 @@ already submitted writes remain serialized. Button presets and massage refresh
 while held. Speech presets/massage use the once burst without an automatic STOP;
 voice motors remain held, bounded and released by HA. Button STOP has six bytes,
 speech STOP seven. Changing source during an operation does not redirect cleanup.
+While a preset may run, a pressed Stop sends the speech STOP for one refresh
+interval and then the button STOP, whichever source is selected; see
+[Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop).
 Programming retains the source-dependent sender and the full save duration.
 
 Intensity holds poll while the gesture is active. Remedy's second query replaces
@@ -5759,9 +5771,9 @@ button still need to be confirmed on a bed. The bed sends alarm reports.
 | Query alarm 1 | `00 C0` |
 | Query alarm 2 | `00 D0` |
 | Query alarm 3 | `00 E0` |
-| Alarm 1, Monday 07:30, Memory 1 | `05 02 07 05 82 05 07 1E 00 01 00 00` |
-| Turn off alarm 2 at 08:15 | `05 02 07 06 00 09 08 0F 00 00 00 00` |
-| Clock (2026-11-24 13:45:06 local) | `05 02 07 04 1A 0B 18 02 0D 2D 06 00` |
+| Alarm 1, Monday 07:30, Memory 1 | `07 05 82 05 07 1E 00 01 00` |
+| Turn off alarm 2 at 08:15 | `07 06 00 09 08 0F 00 00 00` |
+| Clock (2026-11-24 13:45:06 local) | `07 04 1A 0B 18 02 0D 2D 06` |
 
 | Behavior | Value |
 |---|---|
@@ -5792,7 +5804,7 @@ connection and keeps the last reported settings across reconnects.
 
 | Action | Simmons Blue fields |
 |--------|---------------------|
-| [Set alarm](../SERVICES.md#set_alarm) | `slot` 1–3, `enabled`, local `time`, optional `weekdays` and `wake_action`. Omit weekdays for a one-time alarm. Turning off keeps the time reported by the bed. |
+| [Set alarm](../SERVICES.md#set_alarm) | `slot` 1–3, `enabled`, local `time`, optional `weekdays` and `wake_action`. Omit weekdays for a one-time alarm. Turning off keeps the time, days and wake action the bed reported. |
 | [Set bed clock](../SERVICES.md#sync_clock) | Use the target and optional `side`. The integration also sets the local clock when it connects. |
 | [Hold control](../SERVICES.md#hold_control) | Use a `control` supported by the layout and a `duration`. |
 | [Go to preset and Save preset](../SERVICES.md#movement-and-memory) | Set `preset` to 1 or 2. |
@@ -6636,7 +6648,8 @@ and includes the weekday, with Monday as 1.
 The table gives the intended write times. Home Assistant waits for an
 outstanding write to settle before sending the next one. A tap that ends
 before the first motor tick sends only STOP. The same applies to massage.
-Each hold owns its command and its connection. STOP never starts a motor.
+Each hold owns its command and its connection. A STOP that ends a hold never starts a motor. A pressed Stop
+sends Back up first while a preset may run, as the app does for a spoken "stop".
 A dropped link ends the hold and connecting again cannot replay it.
 
 Use **Refresh alarm** on either connection or **Refresh massage** on BOX24.
@@ -7210,6 +7223,10 @@ only for the active press, then run its release. A regular tap is bounded by
 the timer alive until its delayed query, including a refresh due in that window.
 Other held movement, preset and light controls release with STOP.
 
+STOP only lets a key go. While a preset may run, a pressed Stop first sends the
+app's spoken "stop", `speech_stop`, for one refresh interval; see
+[Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop).
+
 Save buttons require confirmation and hold the existing recall frame. Reset
 saved presets is a disabled, confirmed maintenance button for the app's
 Flat + Zero gravity chord. Neither operation has a separate save opcode, and
@@ -7439,9 +7456,9 @@ long-press save gesture. Physical memory retention still needs testing.
 
 | Alarm and clock operation | Example frame |
 |---|---|
-| Sync local clock (2026-11-24 14:37:42) | `05 02 07 04 1A 0B 18 02 0E 25 2A 00` |
-| Set slot 1, weekdays at 07:30, memory 1 | `05 02 07 05 BE 05 07 1E 00 01 00 00` |
-| Turn off the same slot, retaining its schedule | `05 02 07 05 BE 05 07 1E 00 00 00 00` |
+| Sync local clock (2026-11-24 14:37:42) | `07 04 1A 0B 18 02 0E 25 2A` |
+| Set slot 1, weekdays at 07:30, memory 1 | `07 05 BE 05 07 1E 00 01 00` |
+| Turn off the same slot, retaining its schedule | `07 05 BE 05 07 1E 00 00 00` |
 | Query slot 1 | `00 C0` |
 | Query slot 2 | `00 D0` |
 | Query slot 3 | `00 E0` |
@@ -7461,9 +7478,9 @@ The controller refreshes the held key at the interval above and sends STOP
 when the press ends or is cancelled. The dashboard can renew holds for motor
 directions, Flat and Toggle light. A normal recall sends one press and release.
 The controls shared with a save gesture have a bounded recall duration.
-Clock and alarm settings wrap an Okin setting record in the fixed
-`05 02` prefix and a zero trailer. Query frames are standalone. These
-frames carry no checksum.
+Clock and alarm settings go out as bare Okin setting records, without the `05 02`
+head and the zero trailer of a key. Query frames are standalone. These frames
+carry no checksum.
 
 #### Notifications
 
@@ -7888,18 +7905,18 @@ you can retry turning it off. Remote 13 offers scheduled massage only.
 |---|---|---|---|---|---|---|---|---|
 | 1 | 89746, 90882, 91334 | none | Flat, Zero-G, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, M1, M2, None |
 | 2 | 92063, 91751 | none | Flat, Zero-G | no | no | no | no | Zero Gravity, M1, M2, None |
-| 3 | 89925, 90568 | Extra section | Flat, Zero-G, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, M1, M2, None |
+| 3 | 89925, 90568 | Bed height | Flat, Zero-G, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, M1, M2, None |
 | 4 | 90566, 89927, 92169 | none | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 5 | 90188, 92177 | Lumbar | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
-| 6 | 90192 | Extra section | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
-| 7 | 91869, 91871, 92379 | Extra section, Tilt | Flat, Zero-G, Memory 1 | yes | yes | yes | yes | Zero Gravity, M1, None |
+| 6 | 90192 | Bed height | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
+| 7 | 91869, 91871, 92379 | Bed height, Tilt | Flat, Zero-G, Memory 1 | yes | yes | yes | yes | Zero Gravity, M1, None |
 | 8 | 93567 | Head and foot | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, TV, M1, M2, None |
 | 9 | 93372 | Head and foot | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 10 | 93375 | Mid-body | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | no | yes | Zero Gravity, TV, M1, M2, None |
-| 11 | 93379 | Extra section, Upper section | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
+| 11 | 93379 | Bed height, Bed tilt | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 12 | PMT-5019 | Mid-body | Memory 1, Memory 2 | no | yes | no | no | M1, M2, None |
 | 13 | PMT-5020 | Head tilt | Memory 1, Memory 2 | no | yes | no | yes | M1, M2, None |
-| 14 | 95563 | Mid-body, Upper section | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
+| 14 | 95563 | Mid-body, Bed tilt | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 15 | PMT-5024 | Mid-body, Head tilt | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 
 | Command | Word | Profiles | Frame |
@@ -8018,7 +8035,8 @@ Select the explicit Alya BLE type and motor layout. The [Alya app guide](alya.md
 
 #### Setup
 
-Choose **JobsAI智能助眠床 / Jobs AI app**, then the mode selected in the app.
+Choose **JobsAI智能助眠床 / Jobs AI app**, then the model selected in the app:
+**Model X / Model Y** or **Model Z**. The app has no massage page for Model Z.
 Automatic uses mode 1. Both modes use the same command table; mode 2 hides
 its massage page but its live voice handler still sends those controls.
 
@@ -8060,8 +8078,8 @@ below generates the Jobs setting encoders and available alarm actions.
 | Clear wake |  | `07 07 00 00 00 00 00 00 00` |
 | wake | none | `07 07 FF 00 08 00 00 01 00` |
 | wake | memory_2 | `07 07 FF 08 08 00 00 01 00` |
-| wake | automatic mode1 | `07 07 FF 0C 08 00 00 01 00` |
-| wake | automatic mode2 | `07 07 FF 07 08 00 00 01 00` |
+| wake | automatic, Model X or Y | `07 07 FF 0C 08 00 00 01 00` |
+| wake | automatic, Model Z | `07 07 FF 07 08 00 00 01 00` |
 <!-- /generated -->
 
 #### Timing

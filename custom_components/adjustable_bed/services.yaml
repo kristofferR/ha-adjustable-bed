@@ -112,7 +112,7 @@ set_position:
       required: true
       selector:
         select:
-          options: [back, legs, head, feet, lumbar, left_back, right_back, left_legs, right_legs]
+          options: [back, legs, head, feet, lumbar, pillow, left_back, right_back, left_legs, right_legs]
           translation_key: set_position_motor
     position:
       required: true
@@ -8043,3 +8043,26 @@ suta_intretech_alarm:
       default: false
       selector:
         boolean:
+
+stagehands_register_user:
+  name: "Stagehands: register user"
+  description: Send a registration user name (up to 32 UTF-8 bytes) to one Stagehands unit.
+  fields:
+    device_id:
+      name: Unit
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      name: Side
+      description: Side of a paired entry. On a two-receiver paired entry, choose left or right (or target one child device); calls selecting both receivers are rejected.
+      selector:
+        select:
+          options: [left, right]
+          translation_key: side
+    name:
+      name: User name
+      required: true
+      selector:
+        text:

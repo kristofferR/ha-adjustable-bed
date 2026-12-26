@@ -55,6 +55,7 @@ from ...profiles.dreamsense import (
     Action,
     DreamSenseProfile,
 )
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_RGB
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..builder import BuildContext
@@ -72,6 +73,7 @@ from ..entity_specs import (
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
 from ..richmat.alarms import alarm_list_settled, next_repeat_alarm_slot
+from ..richmat_stop import RichmatStop, ends_position, release_held_key
 from . import protocol as p
 from .receive import Alarm, Receive
 from .transport import ROUTES, GattRoute, Session, select
@@ -132,7 +134,7 @@ class Selection:
     music_bluetooth_reports: int = 0
 
 
-class DreamSenseController(BedController):
+class DreamSenseController(RichmatStop):
     """No retained FIFO intent can cross a connection or product change."""
 
     _selection_namespace: ClassVar[str] = "dreamsense_selection"
@@ -142,6 +144,8 @@ class DreamSenseController(BedController):
     _menu_queries: ClassVar[tuple[str, ...]] = ("CheckClock", "CheckLight", "CheckMusic")
     _cleanup_after_attempt: ClassVar[bool] = False
     _pace_all_writes: ClassVar[bool] = True
+    # Whether the app sends 47 to end a movement (profiles/richmat_stop.py).
+    sends_all_off: ClassVar[bool] = False
     _held_release_button_key: ClassVar[str] = "dreamsense_release"
     # The app's music page buttons beside vibration mode: key -> (label, opcode).
     _music_page: ClassVar[Mapping[str, tuple[str, int]]] = MUSIC_PAGE
@@ -386,10 +390,12 @@ class DreamSenseController(BedController):
                 )
                 if on_attempt is not None:
                     on_attempt()
+                self._frame_submitted(frame)
                 async with asyncio.timeout(self._io_timeout_s):
                     await session.client.write_gatt_char(
                         session.write, frame, response=session.response
                     )
+                self._frame_written(frame)
                 if on_write is not None:
                     on_write()
                 if own:
@@ -705,6 +711,28 @@ class DreamSenseController(BedController):
 
         await settled(cleanup())
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        codes = (action.code for action in self.profile.controls)
+        return stop_keys(codes, sends_all_off=self.sends_all_off)
+
+    @property
+    def _stopped_side(self) -> int | None:
+        return None if self._session is None or self._session.single else self._side()
+
+    async def _write_stop_key(self, code: int) -> None:
+        if self._active_action:
+            return
+        with self._transaction() as session:
+            side = 0 if session.single else self._side()
+            await self._send(
+                codec.function(code, single=session.single, side=side),
+                asyncio.Event(),
+                own=False,
+                release_session=session,
+            )
+
+    @ends_position
     async def stop_all(self) -> None:
         self._local_stop.set()
         if not self._active_action and not CONTROLLER_GESTURE_RELEASE.get():
@@ -771,7 +799,7 @@ class DreamSenseController(BedController):
             ControllerButtonSpec(
                 "dreamsense_release",
                 "Release",
-                lambda c: c.stop_all(),
+                release_held_key,
                 translation_key="richmat_classic_release",
                 release_only=True,
                 card=CARD_HIDDEN,
@@ -1226,9 +1254,7 @@ class DreamSenseController(BedController):
         def begin() -> None:
             self._alarm_event.clear()
             self._alarm_allocation = None
-            self._receive.alarms.clear()
-            self._receive.alarm_record_revisions.clear()
-            self._receive.alarm_revision += 1
+            self._receive.clear_alarms()
 
         if not await self._send(
             p.alarm_list(), self._coordinator.cancel_command, own=own, on_attempt=begin,
@@ -1332,9 +1358,7 @@ class DreamSenseController(BedController):
     def _retire_alarms(self, session: Session, delivery: Delivery) -> None:
         if self._current(session) and self.profile.repeat and delivery is not Delivery.NONE:
             # A modifying command is not a readback, including on interruption.
-            self._receive.alarms.clear()
-            self._receive.alarm_record_revisions.clear()
-            self._receive.alarm_revision += 1
+            self._receive.clear_alarms()
             self._alarm_allocation = None
             self.forward_controller_state_updates(ALARMS({}))
 
@@ -1385,10 +1409,11 @@ class DreamSenseController(BedController):
 
     move_back_up = move_head_up
     move_back_down = move_head_down
-    move_head_stop = stop_all
-    move_back_stop = stop_all
-    move_legs_stop = stop_all
-    move_feet_stop = stop_all
+    async def move_back_stop(self) -> None:
+        """A class that extends Stop extends this one too."""
+        await self.stop_all()
+
+    move_head_stop = move_legs_stop = move_feet_stop = move_back_stop
 
     async def move_feet_up(self) -> None:
         await self.press("FootUp")

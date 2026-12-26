@@ -103,6 +103,16 @@ _FOLLOW_BOUND_SECONDS = 90.0
 _RELEASE_ANSWER_SECONDS = 0.5
 
 CONTROLLER_GESTURE_RELEASE: ContextVar[bool] = ContextVar("controller_gesture_release", default=False)
+MOVEMENT_RELEASE: ContextVar[bool] = ContextVar("movement_release", default=False)
+
+
+async def end_movement(stop: Callable[[], Awaitable[None]]) -> None:
+    """End a movement with its motor's Stop method. Nobody pressed Stop, so it only lets go."""
+    token = MOVEMENT_RELEASE.set(True)
+    try:
+        await stop()
+    finally:
+        MOVEMENT_RELEASE.reset(token)
 
 # The standard motor layout: axis -> motor_count needed before it is exposed.
 _STANDARD_POSITION_AXES: Final[tuple[tuple[str, int], ...]] = (
@@ -3197,9 +3207,15 @@ class BedController(GattWriter):
     def key_names(self) -> KeyNames | None:
         """What the keys of this bed's Richmat remote show, where that is not their usual name.
 
-        It decides only how the buttons and the massage timer read.
+        It decides only how the buttons, the motors and the massage timer read.
         """
         return None
+
+    @property
+    def shown_motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        """``motor_control_specs``, named after the part this remote's keys move."""
+        specs = self.motor_control_specs
+        return specs if (names := self.key_names) is None else names.motors(specs)
 
     @property
     def supports_fan_control(self) -> bool:
@@ -3248,62 +3264,63 @@ class BedController(GattWriter):
         """
         raise NotImplementedError("Fan control not supported on this bed")
 
-    # Circulation massage control (optional - for beds with loop massage modes)
+    # Movement loops (optional): the bed raises and lowers a section until Stop. The
+    # names are older than that reading; the entities' keys follow them.
 
     @property
     def supports_circulation_massage(self) -> bool:
-        """Return True if bed supports full body, head and leg circulation massage."""
+        """Return True if the bed has whole-bed, head and leg movement loops."""
         return False
 
     @property
     def supports_hip_circulation_massage(self) -> bool:
-        """Return True if the bed's fourth circulation zone is the hip."""
+        """Return True if the bed\'s fourth loop moves the hip."""
         return self.supports_circulation_massage
 
     @property
     def supports_lumbar_circulation_massage(self) -> bool:
-        """Return True if the bed's fourth circulation zone is the lumbar."""
+        """Return True if the bed\'s fourth loop moves the lumbar."""
         return False
 
     async def massage_circulation_full_body(self) -> None:
-        """Start full body circulation massage.
+        """Start the full body movement loop.
 
         Raises:
-            NotImplementedError: If the bed doesn't support circulation massage
+            NotImplementedError: If the bed has no movement loops
         """
-        raise NotImplementedError("Circulation massage not supported on this bed")
+        raise NotImplementedError("This bed has no movement loops")
 
     async def massage_circulation_head(self) -> None:
-        """Start head circulation massage.
+        """Start the head movement loop.
 
         Raises:
-            NotImplementedError: If the bed doesn't support circulation massage
+            NotImplementedError: If the bed has no movement loops
         """
-        raise NotImplementedError("Circulation massage not supported on this bed")
+        raise NotImplementedError("This bed has no movement loops")
 
     async def massage_circulation_leg(self) -> None:
-        """Start leg circulation massage.
+        """Start the leg movement loop.
 
         Raises:
-            NotImplementedError: If the bed doesn't support circulation massage
+            NotImplementedError: If the bed has no movement loops
         """
-        raise NotImplementedError("Circulation massage not supported on this bed")
+        raise NotImplementedError("This bed has no movement loops")
 
     async def massage_circulation_hip(self) -> None:
-        """Start hip circulation massage.
+        """Start the hip movement loop.
 
         Raises:
-            NotImplementedError: If the bed doesn't support circulation massage
+            NotImplementedError: If the bed has no movement loops
         """
-        raise NotImplementedError("Circulation massage not supported on this bed")
+        raise NotImplementedError("This bed has no movement loops")
 
     async def massage_circulation_lumbar(self) -> None:
-        """Start lumbar circulation massage.
+        """Start the lumbar movement loop.
 
         Raises:
-            NotImplementedError: If the bed doesn't support circulation massage
+            NotImplementedError: If the bed has no movement loops
         """
-        raise NotImplementedError("Circulation massage not supported on this bed")
+        raise NotImplementedError("This bed has no movement loops")
 
     # --- Connection lifecycle ---------------------------------------------
     # The coordinator calls these, in this order, on every connection once the

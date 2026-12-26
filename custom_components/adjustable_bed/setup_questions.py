@@ -282,6 +282,7 @@ from .const import (
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
     BED_TYPE_SS_SLEEP,
+    BED_TYPE_STAGEHANDS,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
@@ -571,6 +572,7 @@ from .profiles import roewa as roewa_app
 from .profiles import sleep_assist_pro as sleep_assist_pro_app
 from .profiles import sleep_assistant as sleep_assistant_app
 from .profiles import softide as softide_app
+from .profiles import stagehands as stagehands_app
 from .profiles import stareep as stareep_app
 from .profiles import suta_intretech as suta_intretech_app
 from .profiles import taly as taly_app
@@ -3010,6 +3012,20 @@ def _xpbase_seed(
     return {**data, CONF_PROTOCOL_VARIANT: prefix} if prefix in xpbase.PROFILES else dict(data)
 
 
+def _stagehands_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    """Capture the advertised name and seed Ceily/Wally from it when unset."""
+    seeded = _discovered_name_seed(hass, data, discovered)
+    if seeded.get(CONF_PROTOCOL_VARIANT) in (None, "", VARIANT_AUTO):
+        ble_name = seeded.get(CONF_BLE_DEVICE_NAME) or (discovered.name if discovered else None)
+        if isinstance(ble_name, str) and ble_name:
+            detected = stagehands_app.classify_domain_name(ble_name)
+            if detected is not None:
+                seeded[CONF_PROTOCOL_VARIANT] = detected
+    return seeded
+
+
 def _discovered_name_seed(
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
@@ -5431,7 +5447,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_COUNT: 10,
               CONF_MOTOR_PULSE_DELAY_MS: 100},
         questions=(Question(CONF_PRODUCT_TYPE, {
-            "2": "2 motors: back and feet", "3": "3 motors: back, feet and lumbar",
+            "2": "2 motors: back and feet", "3": "3 motors: back, feet and head",
             "4": "4 motors: back, feet, waist and lumbar",
         }, "2"),),
         derive=lambda data: {CONF_MOTOR_COUNT: int(data.get(CONF_PRODUCT_TYPE, "2"))},
@@ -6298,6 +6314,23 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda data: {CONF_HAS_MASSAGE: data.get(CONF_PRODUCT_TYPE) in ("A3RM", "U3RM")},
         validate=_aeroflex_bed_errors,
         title=lambda _data: aeroflex_bed.NAME,
+    ),
+    BED_TYPE_STAGEHANDS: SetupProfile(
+        questions=(
+            Question(
+                CONF_PROTOCOL_VARIANT,
+                stagehands_app.MODEL_CHOICES,
+            ),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: 1,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: False,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 0,
+        },
+        seed=_stagehands_seed,
+        title=lambda _data: stagehands_app.APP_NAME,
     ),
     BED_TYPE_SUTA_INTRETECH: _asking(
         BED_TYPE_SUTA_INTRETECH,

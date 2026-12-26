@@ -55,6 +55,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
+from ..richmat_stop import ends_position, release_held_key
 from ..settings_link import SettingsErrors, Writer, async_write_settings
 from . import protocol as p
 from .caller import Selection, selected_operand, short_operand
@@ -218,9 +219,11 @@ class JeromeController(RichmatClassicController):
                     response=session.response,
                     characteristic=session.write,
                 )
+                self._frame_submitted(packet)
                 await session.client.write_gatt_char(
                     session.write, packet, response=session.response
                 )
+                self._frame_written(packet)
                 if cancel is None:
                     note_write_not_counted()
                 else:
@@ -522,20 +525,26 @@ class JeromeController(RichmatClassicController):
 
         await settled(cleanup())
 
+    def _stop_modes(self, session: Transport) -> tuple[int, ...]:
+        # An action can name another base, which nothing remembers.
+        if (
+            session.wire == "FRAMED"
+            and self.command_side not in (SIDE_LEFT, SIDE_RIGHT)
+            and self.layout not in SIDE_LAYOUTS
+        ):
+            return self._model.modes
+        return (self._mode_for(),)
+
+    @ends_position
     async def stop_all(self) -> None:
         self._worker.cancel()
         if CONTROLLER_GESTURE_RELEASE.get():
             return
         with self._transaction() as session:
-            modes = (self._mode_for(),)
-            # An action can name another base, which nothing remembers.
-            if (
-                session.wire == "FRAMED"
-                and self.command_side not in (SIDE_LEFT, SIDE_RIGHT)
-                and self.layout not in SIDE_LAYOUTS
-            ):
-                modes = self._model.modes
-            await attempt_all(partial(self._release, p.HELD_RELEASE_MS, mode=mode) for mode in modes)
+            await attempt_all(
+                partial(self._release, p.HELD_RELEASE_MS, mode=mode)
+                for mode in self._stop_modes(session)
+            )
             if self._session is not session:
                 raise BedNotConnectedError  # A release after the lost link was left out.
 
@@ -750,7 +759,7 @@ class JeromeController(RichmatClassicController):
             ControllerButtonSpec(
                 "jerome_release",
                 "Release",
-                lambda c: c.stop_all(),
+                release_held_key,
                 translation_key="richmat_classic_release",
                 release_only=True,
                 card=CARD_HIDDEN,

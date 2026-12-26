@@ -106,7 +106,7 @@ def writes(target):
 
 
 def model_controller(target, layout, route="w1"):
-    coordinator = MagicMock(address=ADDRESS, client=target, cancel_command=asyncio.Event(), motor_pulse_count=1)
+    coordinator = MagicMock(address=ADDRESS, client=target, cancel_command=asyncio.Event(), position_started_at=None, motor_pulse_count=1)
     coordinator.entry.data = settings(route, layout)
     return aeroflex.AeroflexBedController(coordinator)
 
@@ -736,6 +736,7 @@ async def test_in_flight_write_settles_before_release_and_release_stays_on_origi
     coordinator.entry.options = {}
     coordinator.client = original
     coordinator.cancel_command = asyncio.Event()
+    coordinator.position_started_at = None
     controller = aeroflex.AeroflexBedController(coordinator)
     with patch.object(bluetooth, "async_last_service_info", return_value=advertisement()):
         await controller.start_notify()
@@ -871,6 +872,7 @@ async def test_stalled_write_retires_its_link_for_everything_but_stop(hass):
     coordinator.entry.options = {}
     coordinator.client = original
     coordinator.cancel_command = asyncio.Event()
+    coordinator.position_started_at = None
     controller = aeroflex.AeroflexBedController(coordinator)
     sent, allow_reply, finished = asyncio.Event(), asyncio.Event(), asyncio.Event()
 
@@ -912,7 +914,8 @@ async def test_stalled_write_retires_its_link_for_everything_but_stop(hass):
             assert unconfirmed.value.translation_key == "aeroflex_write_unconfirmed"
             with pytest.raises(BedNotConnectedError):
                 await controller.hold_control("back_up", 50)
-            assert writes(original) == [(W[1], "6e01002493", False), stop, stop]
+            all_off = (W[1], "6e010047b6", False)
+            assert writes(original) == [(W[1], "6e01002493", False), stop, all_off, stop]
             await controller.stop_notify()
             with pytest.raises(BedNotConnectedError):
                 await controller.start_notify()
@@ -927,7 +930,7 @@ async def test_stalled_write_retires_its_link_for_everything_but_stop(hass):
             allow_reply.set()
             await asyncio.gather(moving, return_exceptions=True)
         await finished.wait()
-        assert len(writes(original)) == 3
+        assert len(writes(original)) == 4
 
     assert writes(replacement) == [(W[1], "6e02010071", False)]
 
@@ -975,6 +978,7 @@ async def test_u3rm_tilt_buttons_follow_artwork_and_require_save_confirmation(
         address=ADDRESS,
         client=target,
         cancel_command=asyncio.Event(),
+        position_started_at=None,
         entry=SimpleNamespace(data=settings(route, "U3RM"), options={}),
     )
     controller = aeroflex.AeroflexBedController(coordinator)
@@ -1020,6 +1024,7 @@ async def test_cancelled_movement_waits_for_a_late_reply_before_releasing(hass):
         address=ADDRESS,
         client=target,
         cancel_command=asyncio.Event(),
+        position_started_at=None,
         entry=SimpleNamespace(data=settings("w2"), options={}),
     )
     controller = aeroflex.AeroflexBedController(coordinator)

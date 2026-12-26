@@ -826,6 +826,26 @@ harness covers all 203 accepted final frames and 56 constructor literals.
 Names, timing and capability gates stay in profile/catalog data. The historical
 standalone SUTA inventory does not describe this expanded route.
 
+### Stagehands (`com.rovothome.stagehandss` 1.0.0)
+
+Stagehands 1.0.0 (12) supports two GATT-selected wire transports for Ceily
+(ceiling lift) and Wally (wall bed): legacy P1 direct writes (1-byte motor
+opcodes on `0000ff21` and 2- to 5-byte compact LED commands on
+`07ecc81b...0001`) and v2 P2 multiplexed writes (`LE32(1)` motor and `LE32(2)`
+LED prefixes on `c09827c2`) paired with challenge-response authentication
+(`HMAC-SHA256` with key `"v2istheanswer"` over `UTF8(DIS_Serial) || nonce16B`),
+plus firmware-selected LED on/off status parsing (`NONE`, `ON_BIT`,
+`LED_STATE`), 13-byte/23-byte LED telemetry, TLV device status (`501a8cf5`),
+big-endian event log notifications (`2201`), and TLV user lists (`0402`). No
+existing codec reproduces these unframed 1-byte/compact payloads, `LE32`
+multiplex headers, or HMAC challenge-response exchange byte for byte.
+`codec/stagehands.py` owns all encoders, HMAC derivation, and parsers;
+`profiles/stagehands.py` owns the Ceily and Wally models, Ceily main-light
+position coupling, name classifiers, and timeouts; and `beds/stagehands/` owns
+the handshake, notification subscriptions, entity specs, and registration
+service. All frozen vectors are verified by `tests/test_stagehands_vectors.py`.
+See the [Stagehands guide](../beds/stagehands.md).
+
 ### SUTA (Intretech) (`com.intretech.app.suta` 1.0.3)
 
 SUTA 1.0.3 (3) uses two MAC-selected protocols on `0000ff00` / `0000fff1` /

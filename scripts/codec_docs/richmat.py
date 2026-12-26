@@ -563,16 +563,17 @@ def render_richmat_fans() -> str:
 
 
 def render_richmat_corrected() -> str:
-    keys: dict[tuple[str, int], list[str]] = {}
+    keys: dict[tuple[str, int], tuple[list[str], list[str]]] = {}
     for remote in sorted({key[:4] for key in CORRECTED.split()}):
+        everywhere = corrected_names(remote, words=True)
         for code, name in corrected_names(remote).items():
-            keys.setdefault((name, code), []).append(remote)
+            keys.setdefault((name, code), ([], []))[code not in everywhere].append(remote)
     return _block(
         _table(
-            ("Key", "Code", "Remotes"),
+            ("Key", "Code", "All apps", "Pictures only"),
             (
-                (name, f"`{code:02X}`", ", ".join(remotes))
-                for (name, code), remotes in sorted(keys.items())
+                (name, f"`{code:02X}`", *(", ".join(remotes) or "-" for remotes in groups))
+                for (name, code), groups in sorted(keys.items())
             ),
         )
     )
@@ -1083,7 +1084,7 @@ def render_hjbed_startup() -> str:
                     _hex(hjbed_frames.function("deviceFunctionItemExitLimit", 0, 0, False)),
                     _hex(hjbed_frames.function("deviceFunctionItemExitLimit", 0, 0, True)),
                 ),
-                ("Time sync", "next, two frames", "extended `08 02 01` then `08 03 01`", "same"),
+                ("Time sync", "next, two frames, on products with alarms", "extended `08 02 01` then `08 03 01`", "same"),
                 (
                     "Control mode query",
                     "blue, green and orange; green and orange only in the Motion layout",
@@ -1618,7 +1619,7 @@ def render_mlily_commands() -> str:
         ((key, goodvibe_bed.label(action), action.gesture,
           _hex(codec.function(action.short)) + " / " + _hex(codec.function(action.long)),
           _hex(codec.function(action.legacy_short, single=True)) + " / " + _hex(codec.function(action.long, single=True)),
-          ", ".join(name for name, active in (("local",action.local), ("hidden",action.hidden),
+          ", ".join(name for name, active in (("local",action.local),
             ("disabled",not action.interactive), ("force long",action.force_long),
             ("toggle latch",action.memory_toggle)) if active))
          for key, action in catalog().actions.items()),

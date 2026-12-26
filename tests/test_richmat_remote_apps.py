@@ -96,7 +96,7 @@ def service(route: str, *, notify: bool = True) -> SimpleNamespace:
 def controller(product: str, app_key: str = "longlife", *, route: str = "w1", **kwargs):
     client = client_on(service(route, **kwargs))
     coordinator = MagicMock(
-        client=client, cancel_command=asyncio.Event(), controller_state={}, address="AA:BB:CC:DD:EE:01"
+        client=client, cancel_command=asyncio.Event(), position_started_at=None, controller_state={}, address="AA:BB:CC:DD:EE:01"
     )
     coordinator.handle_controller_state_updates.side_effect = state_writer(coordinator.controller_state)
     return bed.RemoteAppController(coordinator, app_key, product), client
@@ -538,7 +538,7 @@ async def test_setup_explains_the_hardware_pairing(hass, product, shown):
 
 @pytest.mark.parametrize("app_key", APPS)
 async def test_the_factory_builds_each_app_offline(hass, app_key):
-    coordinator = MagicMock(hass=hass, client=None, cancel_command=asyncio.Event(), controller_state={})
+    coordinator = MagicMock(hass=hass, client=None, cancel_command=asyncio.Event(), position_started_at=None, controller_state={})
     coordinator.entry.data = {}
     built = await create_controller(coordinator, app_key, "A6RN", None)
     assert isinstance(built, bed.RemoteAppController) and built.supports_motor_control

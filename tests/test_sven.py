@@ -65,7 +65,7 @@ def service(index=0, *, notify=True, props=("write", "write-without-response")):
 
 def make_controller(model="bliss", *services):
     client = client_on(*(services or (service(),)))
-    coordinator = MagicMock(client=client, cancel_command=asyncio.Event(), motor_count=4)
+    coordinator = MagicMock(client=client, cancel_command=asyncio.Event(), position_started_at=None, motor_count=4)
     coordinator.entry.data = {"protocol_variant": model}
     controller = SvenController(coordinator)
     coordinator.controller = controller

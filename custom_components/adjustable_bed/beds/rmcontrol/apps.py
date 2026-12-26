@@ -45,6 +45,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..goodvibe.controller import light_option
+from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import function_label, tap_saves
 from ..richmat.transport import AppLink, select_app_link
 from .controller import WRITE_SPACING_MS, RmcontrolController
@@ -470,7 +471,12 @@ class RemoteAppController(RmcontrolController):
                 if loop.time() + 1e-6 >= until:
                     break
 
-    async def stop_all(self) -> None:
+    @property
+    def _app_sends_all_off(self) -> bool:
+        # The brands with products of their own never send 47 to end a movement.
+        return self._app.own is None
+
+    async def _send_stop(self) -> None:
         if CONTROLLER_GESTURE_RELEASE.get():
             return
         link = self._current_link()
@@ -479,9 +485,6 @@ class RemoteAppController(RmcontrolController):
             codec.function(codec.STOP, self._side_value, single=link.query_single),
             asyncio.Event(),
         )
-
-    async def _send_stop(self) -> None:
-        await self.stop_all()
 
     # --- Motors -----------------------------------------------------------
 
@@ -572,6 +575,11 @@ class RemoteAppController(RmcontrolController):
     @property
     def memory_programming_requires_confirmation(self) -> bool:
         return True
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        """These apps lay each remote out by itself, so their own words stay."""
+        return key_names(self.product_profile.code)
 
     @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:

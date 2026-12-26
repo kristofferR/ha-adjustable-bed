@@ -37,6 +37,7 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from ..okin_nframe import OkinNFrameController
+from ..running_position import RunningPosition
 from . import state_keys as s
 
 if TYPE_CHECKING:
@@ -59,8 +60,14 @@ class _Window:
     started: bool = False
 
 
-class SuperiorSleepController(ProfileExecution[p.SuperiorSleepProfile], OkinNFrameController):
+class SuperiorSleepController(
+    RunningPosition, ProfileExecution[p.SuperiorSleepProfile], OkinNFrameController
+):
     """One explicit SS350/SS650 product, never inferred from its transport."""
+
+    position_frames = frozenset(p.FRAMES[action] for action in p.POSITIONS)
+    motor_frames = frozenset(p.FRAMES[action] for action in p.MOTORS)
+    tap_hold_s = p.REFRESH_MS / 1000
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, product: str = "ss350", name: str = ""
@@ -505,7 +512,9 @@ class SuperiorSleepController(ProfileExecution[p.SuperiorSleepProfile], OkinNFra
                         dispatched = True
                         if window is not None:
                             window.started = True
+                        self._frame_submitted(frame)
                         await link.client.write_gatt_char(link.write, frame, response=False)
+                        self._frame_written(frame)
                         if count_delivery:
                             note_frame_written(cancel)
                         else:
@@ -709,7 +718,10 @@ class SuperiorSleepController(ProfileExecution[p.SuperiorSleepProfile], OkinNFra
     async def program_preset(self, preset: str) -> None:
         if preset not in self.profile.programmable:
             raise errors.invalid("superior_sleep_control", control=preset)
+        link, cancel = self._live(), self._coordinator.cancel_command
         await self.action(preset, duration_ms=p.SAVE_MS)
+        if self._current(link):
+            self._position_saved(cancel)
 
     async def sync_clock(self) -> None:
         await self._burst(self._live(), p.clock(dt_util.now()), self._coordinator.cancel_command)
@@ -739,10 +751,18 @@ class SuperiorSleepController(ProfileExecution[p.SuperiorSleepProfile], OkinNFra
 
     async def stop_all(self) -> None:
         # The scheduler owns cancellation. This local STOP never sets its event.
-        await self._release(self._live())
+        link = self._live()
+        # STOP only lets a key go. The app's spoken "stop" presses Head up and Head down
+        # together, which ends a position the bed runs by itself.
+        await self._press_then_stop(
+            lambda: self._send(
+                link, p.FRAMES["speech_stop"], asyncio.Event(), count_delivery=False
+            ),
+            lambda: self._release(link),
+        )
 
     async def _send_stop(self) -> None:
-        await self.stop_all()
+        await self._release(self._live())
 
     async def move_back_up(self) -> None:
         await self.action("head_up")

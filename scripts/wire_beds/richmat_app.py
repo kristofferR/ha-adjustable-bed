@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from scripts.wire_calls import method, press, set_value, steps
 
 from . import Notify, Recipe, Route
-from ._richmat_layouts import Link, endpoint
+from ._richmat_layouts import ALL_OFF, Link, endpoint
 
 BED_TYPES = ("richmat_app", "richmat_app_sleep")
 
@@ -243,7 +243,7 @@ class RichmatApp:
             held, taps = b"", b"\x31\x3c"
         if self.active and self.active != (side, opcode):
             raise ValueError("Direction changed without STOP")
-        if opcode in held:
+        if opcode in held or opcode == ALL_OFF:
             self.active = side, opcode
         elif opcode not in taps:
             raise ValueError(f"Key {opcode:02x} absent from the {self.product} menu")

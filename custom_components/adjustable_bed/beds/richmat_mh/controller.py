@@ -47,6 +47,7 @@ from ...errors import invalid
 from ...profiles import doctor_sleep, fafacasa, rmbed
 from ...profiles.posh_lavish import APP as POSH_LAVISH
 from ...profiles.richmat import RICHMAT_MH, RichmatProfile
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...profiles.richmat_thomas import APP as THOMAS_APP
 from ...profiles.richmat_thomas import LAYOUTS as THOMAS_LAYOUTS
 from ...profiles.richmat_thomas import MOTOR_GROUP as THOMAS_MOTOR_GROUP
@@ -66,6 +67,7 @@ from ..entity_specs import (
 from ..family_actions import YogaPresetActions
 from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import MH_CODES, preset_name, richmat_mh_name, richmat_mh_timer_minutes
+from ..richmat_stop import RichmatStop, ends_position
 from ..ruf_richmat.models import MODEL_IDS as RUF_RICHMAT_MODEL_IDS
 from . import catalog
 from .models import RICHMAT_MH_MODEL_CHOICES
@@ -512,7 +514,7 @@ _ALARM_MASSAGE_ZONES: Final = {
 }
 
 
-class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaPresetActions):
+class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPresetActions):
     """Faithful Richmat MH app controls for one selected model."""
 
     _alarm_positions: Mapping[str, str] = _ALARM_POSITIONS
@@ -571,7 +573,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self._model.model_id if self._model else None)
+        return key_names(self._model.model_id if self._model else None, words=True, flat=self._flat() is not None)
 
     @property
     def app(self) -> str:
@@ -957,6 +959,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                 close_fn=lambda ctrl, k=axis.key: _invoke(ctrl, "move_axis", k, "down"),
                 stop_fn=lambda ctrl: _invoke(ctrl, "stop_all"),
                 scheduler_resource="*",
+                key_codes=(axis.up.code, axis.down.code),
             )
             for axis in self._axes()
         )
@@ -1056,6 +1059,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                         _tap_action(save.code),
                         kind=Kind.SAVE,
                         icon="mdi:content-save",
+                        key_code=save.code,
                     )
                 )
         for tap in self._taps():
@@ -1067,6 +1071,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                 icon="mdi:content-save" if tap.translation_key == "richmat_mh_save" else "mdi:gesture-tap",
                 # The speaker's keys start disabled, as they did under the app's labels.
                 enabled=tap.clear and tap.code not in MUSIC_KEYS,
+                key_code=tap.code,
             )
             # A control the catalogs do not explain keeps the app's words, never a shared name.
             specs.append(spec if tap.clear or spec is None else own_label(spec))
@@ -2207,6 +2212,19 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
     async def move_feet_stop(self) -> None:
         await self.stop_all()
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        # These apps only name 47 "massage off", and none of them stops the bed with it.
+        model = self.model.model_id if self.model else ""
+        codes = (control.code for control in self._controls())
+        return stop_keys(codes, sends_all_off=False, remote=model.removesuffix("_mattress"))
+
+    async def _write_stop_key(self, code: int) -> None:
+        await self.write_command(
+            control_frame(code, self._legacy_mode), cancel_event=asyncio.Event()
+        )
+
+    @ends_position
     async def stop_all(self) -> None:
         await self.write_command(stop_frame(self._legacy_mode), cancel_event=asyncio.Event())
 

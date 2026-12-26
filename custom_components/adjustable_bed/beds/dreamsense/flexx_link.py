@@ -20,7 +20,6 @@ from ...const import BED_TYPE_FLEXX_LINK, CONF_BED_TYPE, CONF_PROTOCOL_VARIANT
 from ...controller_state import StateKey, StateUpdate
 from ...errors import invalid
 from ...profiles.flexx_link import (
-    ALARM_SLOTS,
     COLORS,
     LIGHT_TIMER_SECONDS,
     MUSIC_PAGE,
@@ -37,6 +36,7 @@ from ..entity_specs import (
     PositionNumberSpec,
 )
 from ..lifecycle import ControllerSession
+from ..richmat.alarms import next_repeat_alarm_slot
 from . import protocol
 from .controller import ALARMS, DreamSenseController
 from .flexx_receive import decode
@@ -101,14 +101,13 @@ class LinkReceive(Receive):
 
     def clear_alarms(self) -> None:
         self.alarm_rows.clear()
-        self.alarms.clear()
-        self.alarm_record_revisions.clear()
-        self.alarm_revision += 1
+        super().clear_alarms()
 
     def forget_alarm(self, number: int) -> None:
         self.alarm_rows[:] = [record for record in self.alarm_rows if record.id != number]
         del self.alarms[number]
         del self.alarm_record_revisions[number]
+        self.occupied_alarm_slots.pop(number, None)
         self.alarm_revision += 1
 
     def _accept_alarm(self, event: str, row: RepeatAlarm) -> None:
@@ -127,6 +126,7 @@ class LinkReceive(Receive):
             self.alarms[row.id] = Alarm(*astuple(row))
         self.alarm_record_revisions[row.id] = next(_ALARM_RECORD_TOKENS)
         self.alarm_revision += 1
+        self.occupied_alarm_slots[row.id] = self.alarm_revision
 
     def _record(self, frame: bytes) -> None:
         if (event := decode(frame)) is None:
@@ -214,12 +214,12 @@ class FlexxLinkController(DreamSenseController):
         return super().controller_button_available(key)
 
     @property
-    def supports_clock_sync(self) -> bool:
+    def _allocates_repeat_alarms(self) -> bool:
         return self.profile.repeat
 
     @property
     def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
-        # Preserve an existing RFRN registry entry for the old repeat-list button.
+        # Earlier releases gave S5RN and QSRN the repeat-list button.
         return frozenset({("button", "dreamsense_refresh_alarms")})
 
     async def _start_session(self, selected: Session) -> None:
@@ -237,6 +237,10 @@ class FlexxLinkController(DreamSenseController):
                 _LOGGER.debug("Could not request the FLEXX LINK repeat alarms", exc_info=True)
 
     async def query_alarms(self, *, own: bool = True, number: int | None = None) -> None:
+        if number is not None:
+            # Editing an alarm needs its record, so this waits for the reply.
+            await super().query_alarms(own=own, number=number)
+            return
         self._physical()
         if not self.profile.repeat or not self._gate("clock"):
             raise invalid("dreamsense_capability")
@@ -370,9 +374,8 @@ class FlexxLinkController(DreamSenseController):
             },
             "alarm_slots": sorted(receive.alarms) if self.profile.repeat else [],
             "alarm_rows": [asdict(row) for row in receive.alarm_rows] if self.profile.repeat else [],
-            "next_alarm_number": next(
-                (number for number in range(1, ALARM_SLOTS + 1) if number not in receive.alarms), None
-            ) if self.profile.repeat else None,
+            "next_alarm_number": next_repeat_alarm_slot(receive.occupied_alarm_slots)
+            if self.profile.repeat else None,
         }
 
 

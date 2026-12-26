@@ -24,7 +24,7 @@ def models() -> str:
                 (
                     str(m.number),
                     m.label,
-                    ", ".join(app.axes(m)),
+                    ", ".join(app.motor_name(m, axis).replace("_", " ") for axis in app.axes(m)),
                     str(m.presets),
                     ", ".join(
                         zone
@@ -100,7 +100,8 @@ def commands() -> str:
         ("P2", "flat", _hex(codec.normal(0x08000000))),
         ("P2 model 500", "memory 1 recall", _hex(codec.normal(0x10000))),
         ("P2 model 500", "memory 1 save", _hex(codec.extra(6, 0x050000))),
-        ("P2", "release", _hex(codec.P2_RELEASE)),
+        ("P2", "Stop and end of a hold", _hex(codec.P2_STOP)),
+        ("P2", "after a preset or a save", _hex(codec.P2_RELEASE)),
     ]
     return _block(_table(("Format / qualification", "Command", "Bytes (q=1)"), rows))
 

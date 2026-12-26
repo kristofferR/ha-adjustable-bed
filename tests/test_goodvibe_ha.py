@@ -309,7 +309,6 @@ async def test_public_configuration_and_dynamic_entities_use_real_scheduler(hass
     from custom_components.adjustable_bed.beds.goodvibe import services as service
     from custom_components.adjustable_bed.beds.goodvibe.catalog import PRODUCTS
     from custom_components.adjustable_bed.beds.goodvibe.protocol import (
-        SNORE_MENU_EXCLUDED_MODELS,
         light_duration,
         snore_config,
     )
@@ -324,9 +323,7 @@ async def test_public_configuration_and_dynamic_entities_use_real_scheduler(hass
     key = next(
         k
         for k, v in PRODUCTS.items()
-        if v.light
-        and v.sleep != "deviceSleepMonitoringNone"
-        and v.label not in SNORE_MENU_EXCLUDED_MODELS
+        if v.light and v.label == "HNRN"
     )
     c = runtime(hass, key)
     obj = c._controller

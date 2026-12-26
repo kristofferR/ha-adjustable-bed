@@ -175,6 +175,9 @@ async def test_legacy_layout_uses_stock_fallback_and_sends_release(version):
         RELEASE,
         "6e010031a0",
         RELEASE,
+        "6e01002493",  # Flat still runs.
+        "6e01002493",
+        RELEASE,
     ]
 
 

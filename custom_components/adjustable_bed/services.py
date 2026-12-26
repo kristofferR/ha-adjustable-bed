@@ -59,7 +59,7 @@ from .alarm import OPTIONAL_FIELDS as ALARM_OPTIONAL_FIELDS
 from .alarm import WEEKDAYS as ALARM_WEEKDAYS
 from .app_profiles import pair_profile
 from .bed_traits import bed_type_has_position_feedback
-from .beds.base import BedController, controller_as
+from .beds.base import BedController, controller_as, end_movement
 from .beds.entity_specs import POSITION_UNIT_DEGREES, POSITION_UNIT_PERCENT
 from .command_scheduler import (
     ALL_COMMAND_RESOURCES,
@@ -270,6 +270,7 @@ POSITION_MOTOR_OPTIONS = (
     "head",
     "feet",
     "lumbar",
+    "pillow",
     "left_back",
     "right_back",
     "left_legs",
@@ -1796,7 +1797,7 @@ async def _timed_move_plan(
                     # Leave a completed controller release for its admitted
                     # external STOP owner to consume after this wrapper returns.
                     if context is None or not context.cleanup_stop_sent:
-                        stop_task = asyncio.create_task(_stop_fn(ctrl))
+                        stop_task = asyncio.create_task(end_movement(lambda: _stop_fn(ctrl)))
                         try:
                             await asyncio.shield(stop_task)
                         except asyncio.CancelledError:
@@ -3844,6 +3845,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.sleepyq.services import register_services as register_sleepyq_services
     from .beds.smartlife.services import register_services as register_smartlife_services
     from .beds.sonicsleep.services import async_register_sonicsleep_services
+    from .beds.stagehands.services import register_services as register_stagehands_services
     from .beds.starcode.accessory_group import register_group_services
     from .beds.stareep.services import register_services as register_stareep_services
     from .beds.superior_sleep.services import register_services as register_superior_sleep_services
@@ -3939,6 +3941,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_majestichome_services,
         register_ai_bed_services,
         register_suta_services,
+        register_stagehands_services,
         async_register_suta_intretech_services,
         register_suta_king_koil_services,
         async_register_leggett_okin_services,

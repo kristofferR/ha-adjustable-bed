@@ -82,13 +82,18 @@ class SessionController(RichmatClassicController):
                 self._record_command_trace(
                     destination.uuid, packet, response=response, characteristic=destination
                 )
+                self._frame_submitted(packet)
                 await session.client.write_gatt_char(destination, packet, response=response)
+            self._frame_written(packet)
             note_frame_written(cancel)
             if on_written is not None:
                 # Publish the delivered effect before settled() propagates cancellation.
                 on_written()
 
         await settled(write())
+
+    def _stop_modes(self, session: Transport) -> tuple[int, ...]:
+        return (0,)
 
     async def _release(self, delay_ms: int = 0, *, mode: int | None = None) -> None:
         session = self._captured_session()

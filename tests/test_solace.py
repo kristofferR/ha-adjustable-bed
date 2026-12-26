@@ -690,6 +690,12 @@ class TestSolaceProfiles:
             mock_bleak_client.write_gatt_char.assert_any_call(
                 SOLACE_CHAR_UUID, bytes.fromhex(frame), response=True
             )
+            # The app's cycles raise and lower the bed. They were released as massage.
+            entity_id = registry.async_get_entity_id("button", DOMAIN, f"AA:BB:CC:DD:EE:FF_{key}")
+            assert entity_id is not None
+            state = hass.states.get(entity_id)
+            assert state is not None and state.attributes["card_section"] == "presets"
+            assert str(state.attributes["friendly_name"]).endswith("movement loop")
 
     async def test_homekobo_app_exposes_massage_on_common_names(
         self,

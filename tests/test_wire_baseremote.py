@@ -15,6 +15,7 @@ from scripts import wire_contract, wire_inputs, wire_snapshot, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.baseremote import BaseRemote, build
 from scripts.wire_contract import Timeline
+from tests.richmat_key_tables import all_off
 
 _SIX = "richmat_classic_apps:baseremote:6BRM"
 _NORDIC = _SIX + ":nordic"
@@ -224,10 +225,14 @@ def test_product_menu_and_release(
                 command = f"button:{key}{'_save' if save else ''}_53"
                 assert _writes(stream, commands, command) == [(delay, data), (delay + 157, end)]
 
-    for name in ("head_stop", "feet_stop", "back_stop", "legs_stop"):
-        assert _writes(stream, commands, name) == [(50, ends[0])]
-    for name in ("stop_all", "button:baseremote_release"):
-        assert _writes(stream, commands, name) == [(50 + 57 * i, end) for i, end in enumerate(ends)]
+    # All-off on each mode, and 150 ms later a release on each. The remote has none on Nordic.
+    keys = [] if sid == _NORDIC else [(7 * i, all_off(end)) for i, end in enumerate(ends)]
+    start = keys[-1][0] + 107 if keys else 0
+    stop = [*keys, *((start + 50 + 57 * i, end) for i, end in enumerate(ends))]
+    for name in ("head_stop", "feet_stop", "back_stop", "legs_stop", "stop_all"):
+        assert _writes(stream, commands, name) == stop
+    # Home Assistant's own gesture end sends this button's release.
+    assert _writes(stream, commands, "button:baseremote_release") == []
     first = {_NORDIC: "34", _SIX: "6e01002493", _BURM: "6e01022495"}[sid]
     for name, deadline in (("lease:expire", 2000), ("lease:stop", 1375)):
         row = commands[name]
@@ -239,10 +244,10 @@ def test_product_menu_and_release(
         refresh = [(ms, first) for ms in range(0, deadline, tick)]
         assert row["before_release"] == len(refresh)
         # Gesture cleanup always uses its own mode. Explicit STOP then visits each mode.
-        releases = [ends[-1], *(ends if name == "lease:stop" else ())]
         assert _writes(stream, commands, name) == [
             *refresh,
-            *((deadline + 50 + 57 * i, end) for i, end in enumerate(releases)),
+            (deadline + 50, ends[-1]),
+            *(((deadline + 57 + ms, frame) for ms, frame in stop) if name == "lease:stop" else ()),
         ]
 
 

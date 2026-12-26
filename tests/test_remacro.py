@@ -12,10 +12,12 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.components.repairs import repairs_flow_manager
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.remacro import protocol
@@ -934,8 +936,6 @@ async def test_model_another_app_lists_offers_switching_to_that_app(
     from homeassistant.data_entry_flow import FlowResultType
     from homeassistant.helpers import issue_registry as ir
 
-    from custom_components.adjustable_bed.repairs import async_create_fix_flow
-
     address = "AA:BB:CC:DD:EE:62"
     entry = _remacro_entry(hass, address, **{CONF_PROTOCOL_VARIANT: "jeromes"})
     issue_id = f"remacro_model_{address}"
@@ -951,12 +951,16 @@ async def test_model_another_app_lists_offers_switching_to_that_app(
         assert issue.translation_placeholders is not None
         assert issue.translation_placeholders["apps"] == "Slumberland or The Brick"
 
-        flow = await async_create_fix_flow(hass, issue_id, issue.data)
-        flow.hass = hass
-        form = await flow.async_step_init()
+        assert await async_setup_component(hass, "repairs", {})
+        manager = repairs_flow_manager(hass)
+        assert manager is not None
+        form = await manager.async_init(DOMAIN, context={"issue_id": issue_id})
         assert form["type"] is FlowResultType.FORM
         assert form["description_placeholders"]["apps"] == "Slumberland or The Brick"
-        result = await flow.async_step_init({CONF_PROTOCOL_VARIANT: "the_brick"})
+        assert entry.data[CONF_PROTOCOL_VARIANT] == "jeromes"
+        result = await manager.async_configure(
+            form["flow_id"], {CONF_PROTOCOL_VARIANT: "the_brick"}
+        )
         assert result["type"] is FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
 
@@ -1354,7 +1358,6 @@ async def test_pair_mixes_a_recognized_side_with_a_fallback_side(
     from homeassistant.helpers import issue_registry as ir
 
     from custom_components.adjustable_bed.const import CONF_PAIR_CHILDREN
-    from custom_components.adjustable_bed.repairs import async_create_fix_flow
 
     left, right = "AA:BB:CC:DD:EE:71", "AA:BB:CC:DD:EE:72"
     entry, _children = _remacro_pair(hass, None, None)
@@ -1387,9 +1390,11 @@ async def test_pair_mixes_a_recognized_side_with_a_fallback_side(
         assert issue is not None and issue.is_fixable is True
         assert issue.data == {"entry_id": entry.entry_id, "side": "right", "company_id": "54"}
 
-        flow = await async_create_fix_flow(hass, issue_id, issue.data)
-        flow.hass = hass
-        await flow.async_step_init({CONF_PROTOCOL_VARIANT: "auto"})
+        assert await async_setup_component(hass, "repairs", {})
+        manager = repairs_flow_manager(hass)
+        assert manager is not None
+        form = await manager.async_init(DOMAIN, context={"issue_id": issue_id})
+        await manager.async_configure(form["flow_id"], {CONF_PROTOCOL_VARIANT: "auto"})
         await hass.async_block_till_done()
         variants = [child[CONF_PROTOCOL_VARIANT] for child in entry.data[CONF_PAIR_CHILDREN]]
         assert variants == ["auto", "auto"]
@@ -1454,6 +1459,47 @@ async def test_leaving_remacro_clears_its_model_issues(hass: HomeAssistant) -> N
     issues = ir.async_get(hass)
     assert issues.async_get_issue(DOMAIN, "remacro_model_AA:BB:CC:DD:EE:80") is None
     assert issues.async_get_issue(DOMAIN, "remacro_model_AA:BB:CC:DD:EE:81") is None
+
+
+@pytest.mark.parametrize(
+    ("side", "swapped"), [(None, False), ("right", False), ("right", True)]
+)
+async def test_app_repair_left_open_refuses_a_bed_that_moved(
+    hass: HomeAssistant, enable_custom_integrations, side: str | None, swapped: bool
+) -> None:
+    from homeassistant.data_entry_flow import FlowResultType
+
+    from custom_components.adjustable_bed.beds.remacro.discovery import (
+        async_refresh_remacro_issues,
+    )
+    from custom_components.adjustable_bed.pairing import swap_pair_sides, with_updated_child
+
+    assert await async_setup_component(hass, DOMAIN, {})
+    address = "AA:BB:CC:DD:EE:72"
+    if side is None:
+        entry = _remacro_entry(hass, address, **{CONF_PROTOCOL_VARIANT: "jeromes"})
+    else:
+        entry, _children = _remacro_pair(hass, None, None)
+        _set_side_variants(hass, entry, "jeromes", "jeromes")
+    assert await async_setup_component(hass, "repairs", {})
+    manager = repairs_flow_manager(hass)
+    assert manager is not None
+    with patch(_HISTORY, return_value=MagicMock(manufacturer_data={54: b""})):
+        async_refresh_remacro_issues(hass, entry)
+    form = await manager.async_init(DOMAIN, context={"issue_id": f"remacro_model_{address}"})
+    assert (form["type"], form["step_id"]) == (FlowResultType.FORM, "init")
+
+    if side is None:
+        moved = {**entry.data, CONF_BED_TYPE: "linak"}
+    elif swapped:
+        moved = swap_pair_sides(entry.data)
+    else:
+        moved = with_updated_child(entry.data, side, {CONF_BED_TYPE: "linak"})
+    hass.config_entries.async_update_entry(entry, data=moved)
+    result = await manager.async_configure(form["flow_id"], {CONF_PROTOCOL_VARIANT: "auto"})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "entry_missing"
+    assert entry.data == moved
 
 
 async def test_light_starts_unknown_and_side_select_needs_no_link(
