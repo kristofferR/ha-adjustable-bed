@@ -247,6 +247,14 @@ class LeggettGen2Controller(BedController):
         return self._caps.light != "none"
 
     @property
+    def buttons_off_by_default(self) -> frozenset[str]:
+        # Some models massage only one end. The other end's steps do nothing.
+        if not (self._caps.has_massage and self._caps.massage_zones):
+            return frozenset()
+        missing = {"head", "foot"}.difference(self._caps.massage_zones)
+        return frozenset(f"massage_{zone}_{step}" for zone in missing for step in ("up", "down"))
+
+    @property
     def supports_head_massage_intensity_step_control(self) -> bool:
         return self._caps.has_massage
 

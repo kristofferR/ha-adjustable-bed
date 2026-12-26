@@ -6155,9 +6155,12 @@ recent advertisement to choose the probe order, then qualifies the dialect
 with a reply on the same link. The Legacy query runs before any clock write
 so a previously armed alarm can be checked first.
 
-If movement ends without a confirmed STOP, alarm queries stay blocked across
-reconnects. To clear the block, send STOP on a qualified local BlueZ connection
-while the receiver's advertisement or saved alarm profile qualifies it.
+If the STOP after a movement fails or the connection drops before it is sent,
+alarm queries stay blocked across reconnects until a later STOP goes through.
+On a local BlueZ connection where the receiver's advertisement or saved alarm
+profile qualifies it, the receiver must acknowledge that STOP. Through an
+ESPHome proxy, or while the alarm dialect is only a guess, no acknowledgment
+can be trusted, so sending STOP without an error is enough.
 
 #### Services
 

@@ -285,7 +285,8 @@ Combined moves put codes in two fields, e.g. head down + feet up = `M 0:1:`.
 
 The massage page sets each zone's level with `MVI`: **Head massage intensity** and
 **Foot massage intensity** (0 to 3, 0 is off), for the zones the model has. The
-step buttons use the relative `VII`. Channel: 0=head, 1=foot, `0123`=all. Mode
+step buttons use the relative `VII`. On 10012, 10016 and 10017 the step buttons
+for the end without massage are disabled by default. Channel: 0=head, 1=foot, `0123`=all. Mode
 codes: 0=wave, 1=pulse, 2=always-on. **Wave speed** (slow, medium, fast) is `WSP`
 on models with wave massage.
 

@@ -19,7 +19,13 @@ from custom_components.adjustable_bed.beds.leggett.gen2 import (
 from custom_components.adjustable_bed.beds.leggett.okin import (
     LeggettOkinController,
 )
-from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS, _should_add_button
+from custom_components.adjustable_bed.button import (
+    BUTTON_DESCRIPTIONS,
+    AdjustableBedButton,
+    _button_entities_for,
+    _enabled_as_offered,
+    _should_add_button,
+)
 from custom_components.adjustable_bed.codec.okin_nframe import (
     parse_status as parse_leggett_okin_feedback,
 )
@@ -879,6 +885,42 @@ class TestLeggettGen2Capabilities:
         assert not c.supports_head_massage_intensity_step_control
         assert not c.supports_foot_massage_intensity_step_control
         assert not c.supports_massage_off_control
+
+    @pytest.mark.parametrize(
+        ("product", "off"),
+        [
+            (5, set()),
+            (10012, {"massage_foot_up", "massage_foot_down"}),
+            (10016, {"massage_foot_up", "massage_foot_down"}),
+            (10017, {"massage_head_up", "massage_head_down"}),
+        ],
+    )
+    async def test_massage_steps_for_a_missing_end_start_disabled(
+        self, hass: HomeAssistant, mock_leggett_gen2_config_entry, product: int, off: set[str]
+    ):
+        """They shipped in a release, so they stay, but a new owner has no use for them."""
+        c = self._controller(hass, mock_leggett_gen2_config_entry, product)
+        coordinator = c._coordinator
+        coordinator._controller = c
+        steps = {
+            entity.entity_description.key: entity.entity_registry_enabled_default
+            for entity in _button_entities_for(hass, coordinator)
+            if isinstance(entity, AdjustableBedButton)
+            and entity.entity_description.key.startswith(("massage_head_", "massage_foot_"))
+        }
+        assert {key for key, enabled in steps.items() if not enabled} == off
+        assert steps.keys() == {
+            f"massage_{zone}_{step}" for zone in ("head", "foot") for step in ("up", "down")
+        }
+        # A pair's button for both sides stays on while one of them has that end.
+        both = SimpleNamespace(
+            capability_controller=self._controller(hass, mock_leggett_gen2_config_entry, 5)
+        )
+        for description in BUTTON_DESCRIPTIONS:
+            if description.key in off:
+                assert _enabled_as_offered(
+                    description, (coordinator, both)
+                ).entity_registry_enabled_default
 
     async def test_manual_disconnect_strands_connection(
         self, hass: HomeAssistant, mock_leggett_gen2_config_entry
