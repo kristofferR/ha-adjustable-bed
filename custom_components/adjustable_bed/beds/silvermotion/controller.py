@@ -43,7 +43,8 @@ _LOGGER = logging.getLogger(__name__)
 @dataclass(slots=True)
 class _Owner:
     publisher: object | None = None
-    minutes: int = 10
+    # The massage timer the owner chose, and when it runs out. The bed has none itself.
+    minutes: int = 0
     deadline: float | None = None
 
 
@@ -391,16 +392,15 @@ class SilvermotionController(ProfileExecution[app.SilvermotionProfile], RunningP
                 return
             if action == "massage_off":
                 self._clear_timer()
-            elif action.startswith("massage_"):
-                self._owner.deadline = asyncio.get_running_loop().time() + self._owner.minutes * 60
-                self._arm_timer(op.link)
 
         with delivered(completed):
             await self._action(op, action)
         return sent
 
     def _clear_timer(self) -> None:
-        self._owner.deadline = None
+        if self._owner.deadline is not None:
+            self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(0))
+        self._owner.minutes, self._owner.deadline = 0, None
         if self._timer is not None and self._timer is not asyncio.current_task():
             self._timer.cancel()
         self._timer = None
@@ -480,17 +480,20 @@ class SilvermotionController(ProfileExecution[app.SilvermotionProfile], RunningP
 
     @property
     def massage_timer_can_turn_off(self) -> bool:
-        return False
+        return True
 
     async def set_massage_timer(self, minutes: int) -> None:
-        if not self.supports_massage or isinstance(minutes, bool) or minutes not in range(1, 41):
-            raise ValueError("Choose a massage timer from 1 to 40 minutes")
+        """Start the countdown to massage off, or cancel it with 0. The app's dialogs do the same."""
+        if not self.supports_massage or isinstance(minutes, bool) or minutes not in range(41):
+            raise ValueError("Choose a massage timer from 0 to 40 minutes")
         link = self._live()
+        if not minutes:
+            self._clear_timer()
+            return
         self._owner.minutes = minutes
+        self._owner.deadline = asyncio.get_running_loop().time() + minutes * 60
         self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(minutes))
-        if self._owner.deadline is not None:
-            self._owner.deadline = asyncio.get_running_loop().time() + minutes * 60
-            self._arm_timer(link)
+        self._arm_timer(link)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         link = self._live()
@@ -506,12 +509,15 @@ class SilvermotionController(ProfileExecution[app.SilvermotionProfile], RunningP
             )
         self._live(link)
         self._notifying = True
-        self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(self._owner.minutes))
-        if (
+        running = (
             self._massage
             and self._owner.deadline is not None
             and self._owner.deadline > asyncio.get_running_loop().time()
-        ):
+        )
+        self.forward_controller_state_updates(
+            MASSAGE_TIMER_MINUTES(self._owner.minutes if running else 0)
+        )
+        if running:
             self._arm_timer(link)
 
     def _notification(self, link: _Link, sender: BleakGATTCharacteristic, data: bytearray) -> None:
