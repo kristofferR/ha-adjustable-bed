@@ -139,7 +139,7 @@ class Gen2:
         elif data.startswith(b"RGD 0,"):
             if data != b"RGD 0," + str(int.from_bytes(self.rgba, "big")).encode():
                 raise ValueError("Gen2 saved a different light default")
-        elif not self._massage(data) and not re.fullmatch(rb"MEM [0-4]|SMEM [1-4]|SNR|WVE TOGGLE|MVI [23]:0", data):
+        elif not self._massage(data) and not re.fullmatch(rb"MEM [0-4]|SMEM [1-4]|SNR|WVE TOGGLE|MVI [23]:[02]", data):
             raise ValueError(f"unknown Gen2 command {data!r}")
         return b""
 

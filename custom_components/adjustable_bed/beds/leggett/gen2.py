@@ -143,7 +143,8 @@ class LeggettGen2Controller(BedController):
         self._notify_started = False
         # Index into the model's massage-mode cycle for massage_mode_step().
         self._massage_mode_idx = 0
-        self._zones_reported: set[str] = set()
+        # Zones whose level came from this connection, not from an earlier one.
+        self._known_zones: set[str] = set()
         self._mode_reported = asyncio.Event()
         _LOGGER.debug(
             "LeggettGen2Controller initialized (product_id=%s, caps=%s)",
@@ -712,7 +713,7 @@ class LeggettGen2Controller(BedController):
         }
         if not reported:
             return []
-        self._zones_reported.update(reported)
+        self._known_zones.update(reported)
         updates: list[StateUpdate] = [
             massage_intensity(zone)(lp_comfort_massage_level(value))
             for zone, value in reported.items()
@@ -789,22 +790,28 @@ class LeggettGen2Controller(BedController):
             shown = zone in self.massage_intensity_zones
             with self.sent_state(*((massage_intensity(zone)(level),) if zone and shown else ())):
                 await self.write_command(LeggettGen2Commands.massage_set(channel, level))
+            if zone:
+                self._known_zones.add(zone)
 
     async def _set_massage_mode(self, mode: int) -> None:
-        await self.write_command(LeggettGen2Commands.massage_mode(mode))
-        self._massage_mode_idx = self._massage_modes().index(mode)
+        def sent(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT:
+                self._massage_mode_idx = self._massage_modes().index(mode)
+
+        with delivered(sent):
+            await self.write_command(LeggettGen2Commands.massage_mode(mode))
 
     @contextlib.contextmanager
     def _stepped(self, *zones: str) -> Generator[None]:
         """A relative step leaves a zone's level unknown until the bed reports it."""
-        self._zones_reported.clear()
+        self._known_zones.clear()
         with contextlib.ExitStack() as steps:
             for zone in zones:
                 if zone in self.massage_intensity_zones:
                     steps.enter_context(
                         self.sent_state(
                             massage_intensity(zone)(None),
-                            is_current=lambda zone=zone: zone not in self._zones_reported,
+                            is_current=lambda zone=zone: zone not in self._known_zones,
                         )
                     )
             yield
@@ -864,7 +871,10 @@ class LeggettGen2Controller(BedController):
         modes = self._massage_modes()
         mode = modes[(self._massage_mode_idx + 1) % len(modes)]
         levels = self._coordinator.controller_state
-        if all(levels.get(massage_intensity(zone)) == 0 for zone in self.massage_intensity_zones):
+        if all(
+            zone in self._known_zones and levels.get(massage_intensity(zone)) == 0
+            for zone in self.massage_intensity_zones
+        ):
             # A mode alone does nothing on a still bed, so the app starts it at medium first.
             await self._set_massage_levels(2)
             await self._massage_pause(_MASSAGE_MODE_GAP_S)

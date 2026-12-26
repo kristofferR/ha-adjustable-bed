@@ -30,6 +30,11 @@ from custom_components.adjustable_bed.button import (
 from custom_components.adjustable_bed.codec.okin_nframe import (
     parse_status as parse_leggett_okin_feedback,
 )
+from custom_components.adjustable_bed.command_scheduler import (
+    _CURRENT_COMMAND_CONTEXT,
+    CommandContext,
+    CommandKind,
+)
 from custom_components.adjustable_bed.const import (
     BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEGGETT_OKIN,
@@ -1052,14 +1057,12 @@ class TestLeggettGen2Capabilities:
             "custom_components.adjustable_bed.beds.leggett.gen2._MODE_REPORT_WAIT_S",
             60 if reports else 0,
         ):
+            # This frame has no massage data, so it does not end the wait.
+            controller._handle_state_notification(None, bytearray(13))
             pressed = asyncio.create_task(controller.massage_mode_step())
             await asyncio.sleep(0)
             assert not mock_bleak_client.write_gatt_char.called
-            if reports:
-                # The first frame has no massage data, the second says Pulse, both zones low.
-                controller._handle_state_notification(None, bytearray(13))
-                await asyncio.sleep(0)
-                assert not mock_bleak_client.write_gatt_char.called
+            if reports:  # Pulse, both zones low
                 controller._handle_state_notification(None, bytearray.fromhex("0100c0c0"))
             await pressed
         assert mock_bleak_client.write_gatt_char.call_args[0][1] == expected
@@ -1097,7 +1100,26 @@ class TestLeggettGen2Capabilities:
                 b"MVI 0:0", b"MVI 1:0", b"MVI 2:0", b"MVI 3:0", b"MMODE 0:2"
             ]
             assert sent[-1][0] - sent[0][0] == 650
-        assert (state["massage_head_intensity"], state["massage_foot_intensity"]) == (0, 0)
+            assert (state["massage_head_intensity"], state["massage_foot_intensity"]) == (0, 0)
+
+            # An "off" from an earlier connection says nothing about the massage now.
+            controller._known_zones.clear()
+            sent.clear()
+            await controller.massage_mode_step()
+            assert [data for _, data in sent] == [b"MMODE 0:0"]
+            # A press that Stop cut short did not change the mode.
+            stopped = asyncio.Event()
+            stopped.set()
+            scheduler = coordinator.command_scheduler
+            context = CommandContext(
+                scheduler_token=scheduler.token, cancel_event=stopped,
+                admitted_stop_epoch=scheduler.stop_epoch, intent_id="mode",
+                kind=CommandKind.COMMAND, group_id=None, resources=frozenset(),
+            )
+            with _CURRENT_COMMAND_CONTEXT.set(context):
+                await controller.massage_mode_step()
+            await controller.massage_mode_step()
+            assert [data for _, data in sent] == [b"MMODE 0:0", b"MMODE 0:1"]
 
     @pytest.mark.parametrize("product", [10013, 7])
     async def test_only_a_light_needs_the_state_subscription(
