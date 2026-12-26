@@ -603,9 +603,11 @@ class SleepysEliteAppController(RunningPosition):
         duration_ms: int,
         *,
         release: bool,
+        from_first_key: bool = False,
     ) -> bool:
         """Refresh at the accepted cadence for an elapsed window, then release once.
 
+        A save's window runs ``from_first_key``: the box counts only the keys it gets.
         Return whether any refresh frame was written.
         """
         now = self._monotonic()
@@ -624,8 +626,10 @@ class SleepysEliteAppController(RunningPosition):
                         break
                     if not await self._write_route_before_deadline(route, deadline, cancel_event):
                         break
-                    written = True
                     now = self._monotonic()
+                    if from_first_key and not written:
+                        deadline = now + duration_ms / 1000
+                    written = True
                     if cancel_event.is_set() or now >= deadline - _DEADLINE_EPSILON_SECONDS:
                         break
                     next_refresh = now + _APP_REFRESH_MS / 1000
@@ -1322,11 +1326,13 @@ class SleepysEliteAppController(RunningPosition):
         sent = True
         try:
             if key in _REPEATABLE_BUTTONS:
-                duration = SLEEPYS_ELITE_NATIVE_ACTION_MS
-                if key in _SAVE_BUTTONS and (builder, self.selector) in _SHARED_SAVE_KEYS:
-                    await self._ensure_initialized()
-                    duration = _SHARED_SAVE_MS
-                sent = await self._run_refresh_window(self._route(builder), duration, release=True)
+                saving = key in _SAVE_BUTTONS and (builder, self.selector) in _SHARED_SAVE_KEYS
+                sent = await self._run_refresh_window(
+                    self._route(builder),
+                    _SHARED_SAVE_MS if saving else SLEEPYS_ELITE_NATIVE_ACTION_MS,
+                    release=True,
+                    from_first_key=saving,
+                )
             else:
                 await self.send(builder)
         finally:

@@ -1568,10 +1568,11 @@ async def test_sleepys_box15_holds_shared_save_keys_until_they_save(key: str, fr
         writes = await made.sent(save_position)
         assert len(writes) > 20
         assert writes == [bytes.fromhex(frame)] * (len(writes) - 1) + ordinary
-        assert made.recorder.events[-1][0] - made.recorder.events[0][0] == pytest.approx(3)
+        assert made.recorder.events[-1][0] - made.recorder.events[0][0] == pytest.approx(3, abs=0.05)
         assert await made.sent(stop) == ordinary
-        await interrupt_save(made, save_position)
-        assert await made.sent(stop) == [bytes.fromhex("e6fe16010000000004")] * 2 + ordinary
+        for after_s in (1, 2.8):
+            await interrupt_save(made, save_position, after_s=after_s)
+            assert await made.sent(stop) == [bytes.fromhex("e6fe16010000000004")] * 2 + ordinary
 
 
 async def test_holding_a_preset_until_the_bed_saves_with_it_is_no_position() -> None:

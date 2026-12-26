@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 type _Send = Callable[[], Awaitable[object]]
 
 SIDES: Final = ("left", "right")
-# Home Assistant counts a save from the start of its hold, a little before the first key is out.
+# Home Assistant's own saves run from the start of the hold, a little before the first key is out.
 _SAVE_SLACK_S: Final = 0.3
 BOTH_SIDES: Final = 2
 
@@ -156,6 +156,7 @@ class RunningPosition(BedController):
 
         client = self.client
         context = current_command_context()
+        cancel = self._coordinator.cancel_command
         press = _SavePress(self)
         token = _SAVE_PRESS.set(press)
 
@@ -167,7 +168,8 @@ class RunningPosition(BedController):
             ended = asyncio.get_running_loop().time()
             if context is not None and context.cancellation_started_at is not None:
                 ended = min(ended, context.cancellation_started_at)
-            if ended - press.started_at + _SAVE_SLACK_S >= save_ms / 1000:
+            slack = 1e-6 if cancel.is_set() else _SAVE_SLACK_S
+            if ended - press.started_at + slack >= save_ms / 1000:
                 self._position_ended(press.side)
 
         try:
