@@ -269,6 +269,19 @@ async def test_short_position_recall_stops_with_the_app_direction(
         assert await made.sent(stop) == ordinary
 
 
+async def test_powerlayer_uses_one_key_through_long_position_travel() -> None:
+    async with bed("bedjet_powerlayer", model=True) as made:
+        assert await made.sent(stop) == []
+        await made.sent(flat)
+        await asyncio.sleep(120)
+        assert await made.sent(stop) == [bytes.fromhex("0102")]
+        await made.sent(head_up)
+        assert await made.sent(stop) == []
+        await made.sent(flat)
+        await asyncio.sleep(150)
+        assert await made.sent(stop) == []
+
+
 async def test_smartrest_single_tap_releases_when_a_write_is_refused() -> None:
     tap = bytes.fromhex("e5fe160000000105")
     release = bytes.fromhex("e5fe160000000006")

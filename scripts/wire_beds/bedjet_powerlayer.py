@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 
-from scripts.wire_calls import cover, method
+from scripts.wire_calls import cover, method, steps
 
 from . import FiniteProbe, Notify, Recipe, Route
 
@@ -63,6 +63,17 @@ class PowerLayer:
         self.timers.clear()
 
     def _press(self, key: int, now_ms: int, notify: Notify) -> None:
+        if now_ms - self.started >= self.duration:
+            self.key = None
+        if self.key in _TARGETS and key in _MOVES:
+            self._cancel_reports()
+            self.origin = self.target = self._counts(now_ms)
+            self.started = now_ms
+            self.duration = 1
+            self.key = None
+            if self.subscribed:
+                notify(_STATUS, self._status(now_ms))
+            return
         if self.key is not None and (key != self.key or key not in _MOVES):
             raise ValueError("Only a held PowerLayer direction may repeat")
         self._cancel_reports()
@@ -160,5 +171,9 @@ def build(route: Route) -> Recipe | None:
             "fault:link_loss": cover("back", "open"),
             "after_reconnect:back_close": cover("back", "close"),
             "after_reconnect:status": method("read_positions"),
+            "stop_after_flat": {
+                **steps(method("preset_flat"), method("stop_all")),
+                "before": {"wait_ms": 1350},
+            },
         },
     )

@@ -26,6 +26,7 @@ comparisons in https://github.com/natekspencer/ha-bedjet/issues/49:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -35,8 +36,9 @@ from bleak.exc import BleakError
 
 from ..codec import bedjet_powerlayer as codec
 from ..profiles.bedjet_powerlayer import POWERLAYER, PowerLayerProfile, raw_count_to_angle
-from .base import BedController, ProfileExecution
+from .base import ProfileExecution
 from .entity_specs import POSITION_UNIT_DEGREES, PositionNumberSpec, build_position_number_spec
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ..coordinator import AdjustableBedCoordinator
@@ -44,10 +46,12 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class BedJetPowerLayerController(ProfileExecution[PowerLayerProfile], BedController):
+class BedJetPowerLayerController(ProfileExecution[PowerLayerProfile], RunningPosition):
     """Controller for the BedJet PowerLayer adjustable frame."""
 
     _write_with_response = False
+    # Full travel can take about two minutes on the owner's frame.
+    position_window_s = 150.0
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, profile: PowerLayerProfile = POWERLAYER
@@ -55,6 +59,10 @@ class BedJetPowerLayerController(ProfileExecution[PowerLayerProfile], BedControl
         """Initialize the PowerLayer controller."""
         super().__init__(coordinator)
         self.profile = profile
+        self.position_frames = frozenset(
+            codec.command(key) for key in (*profile.presets.values(), *profile.memory.values())
+        )
+        self.motor_frames = frozenset(codec.command(key) for key in profile.movement.values())
         self._notifications_started = False
         self._head_angle: float | None = None
         self._foot_angle: float | None = None
@@ -76,8 +84,7 @@ class BedJetPowerLayerController(ProfileExecution[PowerLayerProfile], BedControl
 
     @property
     def supports_stop_all(self) -> bool:
-        """Return False - there is no stop key to expose."""
-        return False
+        return True
 
     @property
     def supports_preset_zero_g(self) -> bool:
@@ -301,7 +308,7 @@ class BedJetPowerLayerController(ProfileExecution[PowerLayerProfile], BedControl
 
     async def move_back_stop(self) -> None:
         """Release the head section."""
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_head_up(self) -> None:
         """Raise the head section (the frame has a single head axis)."""
@@ -313,7 +320,7 @@ class BedJetPowerLayerController(ProfileExecution[PowerLayerProfile], BedControl
 
     async def move_head_stop(self) -> None:
         """Release the head section."""
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_legs_up(self) -> None:
         """Raise the foot section."""
@@ -325,7 +332,7 @@ class BedJetPowerLayerController(ProfileExecution[PowerLayerProfile], BedControl
 
     async def move_legs_stop(self) -> None:
         """Release the foot section."""
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         """Raise the foot section (the frame has a single foot axis)."""
@@ -337,11 +344,16 @@ class BedJetPowerLayerController(ProfileExecution[PowerLayerProfile], BedControl
 
     async def move_feet_stop(self) -> None:
         """Release the foot section."""
-        await self._send_stop()
+        await self.stop_all()
 
     async def stop_all(self) -> None:
-        """Release every motor."""
-        await self._send_stop()
+        """Replace a running preset with one brief direction press."""
+        frame = codec.command(self.profile.movement["head_up"])
+        await self._press_then_stop(
+            lambda: self.write_command(frame, cancel_event=asyncio.Event()),
+            None,
+            interval_s=0.2,
+        )
 
     # Presets
     async def preset_flat(self) -> None:

@@ -130,6 +130,7 @@ def test_powerlayer_keys_stop_by_silence_and_confirm_each_latched_move_once(inst
         assert reads.pop(name) == [(3007, "read", _STATUS)]
         following = list(rows.values())[rows[name]["step"] + 1]
         assert following["at_ms"] - rows[name]["at_ms"] == 4007
+    assert reads.pop("stop_after_flat") == [(3007, "read", _STATUS)]
     assert not reads
     saves = {f"memory_program_{i}" for i in (1, 2, 3)}
     assert {name for name, row in rows.items() if row.get("intended")} == saves | {
@@ -160,6 +161,7 @@ def test_powerlayer_keys_stop_by_silence_and_confirm_each_latched_move_once(inst
         assert writes.pop(name) == pulses("0102", count)
     assert writes.pop("fault:link_loss") == pulses("0102", 3)
     assert writes.pop("after_reconnect:back_close") == pulses("0103", 10)
+    assert writes.pop("stop_after_flat") == [(0, "0110"), (4007, "0102")]
     assert not writes
 
 
@@ -221,7 +223,7 @@ async def test_follow_callbacks_removed_and_stale_confirmation_changes_replay(
         wire_snapshot.Coordinator, "register_position_callback", autospec=True, side_effect=register
     ) as registrations:
         assert await wire_snapshot.replay(snapshot, require_full=True) == {}
-    assert registrations.call_count == 2 * len(_PRESETS)
+    assert registrations.call_count == 2 * (len(_PRESETS) + 1)
     assert all(not call.args[0]._position_callbacks for call in registrations.call_args_list)
 
     case = snapshot["scenarios"][_FAMILY]

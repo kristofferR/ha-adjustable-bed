@@ -88,8 +88,11 @@ Every command is two bytes:
 
 **The protocol defines no STOP command.** A movement key starts the motor and the
 frame stops on its own shortly afterwards, so a release is simply the absence of
-further writes. The controller declares `auto_stops_on_idle`, and the integration
-never fabricates a stop write: writing anything else would start a new movement.
+further writes. The controller declares `auto_stops_on_idle`. After a
+position recall, an explicit **Stop** sends the Head up key once and ends the
+refresh. The recall window lasts 150 seconds to cover full travel.
+[BedJet's product page](https://bedjet.com/products/bedjet-powerlayer) explains
+that a remote key interrupts a frame while it is lowering.
 
 Measured from the captures, across writes separated by at least 2.8 s:
 
