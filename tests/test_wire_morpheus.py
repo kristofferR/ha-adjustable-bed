@@ -97,10 +97,10 @@ def test_selector_clock_holds_and_reports(sid: str, instant: int) -> None:
     # Both sides follow every control, so two-record reports repeat the same values.
     if sid == _TWO:
         start = "a50b0e0204b1050300000104b105030000"
-        timer, strength, mode = 30, 5, 2
+        timer, strength, mode = 30, 2, 5
     else:
         start = "a50b0e0102580406000000000000000000"
-        timer, strength, mode = 10, 4, 3
+        timer, strength, mode = 10, 3, 4
     initial = {
         "massage_active": True,
         "massage_timer": timer,
@@ -108,19 +108,19 @@ def test_selector_clock_holds_and_reports(sid: str, instant: int) -> None:
         "massage_mode": mode,
     }
     assert reports["connect"] == [(start, initial)] * 2
-    for name, key, single, paired, minutes, delta, new_mode in (
-        ("massage_toggle", "05020000010000", "00000406", "00000503", 0, 0, mode),
-        ("massage_intensity_down", "05020180000000", "00000306", "00000403", 0, -1, mode),
-        ("massage_intensity_up", "050200000c0000", "00000406", "00000503", 0, 0, mode),
-        ("button:morpheus_massage_timer", "05020000020000", "02580406", "02580503", 10, 0, mode),
+    for name, key, single, paired, minutes, strength_step, mode_step in (
+        ("massage_toggle", "05020000010000", "00000406", "00000503", 0, 0, 0),
+        ("massage_intensity_down", "05020180000000", "00000403", "00000501", 0, -1, 0),
+        ("massage_intensity_up", "050200000c0000", "00000406", "00000503", 0, 0, 0),
+        ("button:morpheus_massage_timer", "05020000020000", "02580406", "02580503", 10, 0, 0),
         (
             "button:morpheus_massage_mode_next",
             "05021000000000",
-            "02580401",
             "02580506",
+            "02580603",
             10,
             0,
-            3 if sid == _TWO else 1,
+            1,
         ),
         (
             "button:morpheus_massage_mode_previous",
@@ -129,7 +129,7 @@ def test_selector_clock_holds_and_reports(sid: str, instant: int) -> None:
             "02580503",
             10,
             0,
-            mode,
+            0,
         ),
     ):
         assert writes[name] == [(0, key), (300, "00b0"), (600, "00b0"), (900, "00b0")]
@@ -141,8 +141,8 @@ def test_selector_clock_holds_and_reports(sid: str, instant: int) -> None:
         state = {
             "massage_active": bool(minutes),
             "massage_timer": minutes,
-            "massage_intensity": strength + delta,
-            "massage_mode": new_mode,
+            "massage_intensity": strength + strength_step,
+            "massage_mode": mode + mode_step,
         }
         assert reports[name] == [(report, state)] * 3
     assert reports[_RECONNECT] == reports["button:morpheus_refresh_massage"] * 2
