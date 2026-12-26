@@ -54,7 +54,7 @@ from ...profiles.vibradorm import (
     EXTENSION,
     FLOOR,
     FLOOR_MAX_RAW,
-    FROLI_MOOD_PALETTE,
+    FRESH_FLOOR_DEFAULT,
     MASSAGE,
     MASSAGE_OFF,
     MASSAGE_WAVES,
@@ -67,7 +67,6 @@ from ...profiles.vibradorm import (
     SYNC_INACTIVE,
     SYNC_REQUEST,
     VMAT_METADATA_FIELDS,
-    VMAT_MOOD_PALETTE,
     ControlType,
     VibradormAppProfile,
     get_app_remote,
@@ -426,7 +425,7 @@ class VibradormAppController(BedController):
         self._session = session or VibradormAppSessionIntent()
         self._next_write_at = 0.0
         self._floor_intent = floor_intent or VibradormAppFloorIntent(
-            level=0, default_level=8 if app_profile in ("vmat", "froli") and not light_extension else 6,
+            level=0, default_level=FRESH_FLOOR_DEFAULT
         )
         self._timer_intent = timer_intent or VibradormAppTimerIntent(enabled=False, minutes=0)
         if not isinstance(self._floor_intent, VibradormAppFloorIntent) or not isinstance(
@@ -1352,9 +1351,7 @@ class VibradormAppController(BedController):
 
     @property
     def mood_palette(self) -> dict[str, tuple[int, int, int]]:
-        if self.profile.app_profile == "froli":
-            return FROLI_MOOD_PALETTE if self.profile.rgb else {}
-        return VMAT_MOOD_PALETTE if self.profile.app_profile == "vmat" else MOOD_PALETTE
+        return {} if self.profile.app_profile == "froli" and not self.profile.rgb else MOOD_PALETTE
 
     async def set_mood_color(self, rgb: tuple[int, int, int]) -> None:
         if self.profile.app_profile != "froli" or not self.profile.rgb:
@@ -1643,9 +1640,8 @@ async def build_controller(ctx: BuildContext) -> VibradormAppController:
         await ctx.preload("vibradorm.vmat_setup")
     restored = data.get(CONF_VIBRADORM_RESTORED, False)
     light_extension = data.get(CONF_VIBRADORM_LIGHT_EXTENSION)
-    missing_default = (
-        6 if (not restored and not nordic) or light_extension or app_profile == "riposa" else 8
-    )
+    # A restored Caresse without a stored level gets the app's own fallback.
+    missing_default = 8 if restored and not light_extension else FRESH_FLOOR_DEFAULT
     intent = get_vibradorm_app_session_intent(
         coordinator.hass,
         coordinator.address,

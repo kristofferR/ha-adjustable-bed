@@ -175,16 +175,14 @@ def render_vibradorm_app_commands() -> str:
 
 
 def render_vibradorm_mood_palettes() -> str:
-    vmat = list(profiles.VMAT_MOOD_PALETTE.values())
     return _block(
         _table(
-            ("Palette index", "HA option", "Caresse packet RGB", "VMAT packet RGB"),
+            ("Palette index", "HA option", "Packet RGB"),
             (
                 (
                     str(index),
                     f"`{option}`",
                     ", ".join(map(str, rgb)),
-                    ", ".join(map(str, vmat[index])),
                 )
                 for index, (option, rgb) in enumerate(profiles.MOOD_PALETTE.items())
             ),
@@ -292,7 +290,7 @@ def render_vibradorm_froli() -> str:
     )
     palette = _table(
         ("Palette choice", "Packet RGB"),
-        ((option, ", ".join(map(str, rgb))) for option, rgb in profiles.FROLI_MOOD_PALETTE.items()),
+        ((option, ", ".join(map(str, rgb))) for option, rgb in profiles.MOOD_PALETTE.items()),
     )
     return _block(
         remotes, commands, accessories, palette,
