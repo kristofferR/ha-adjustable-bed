@@ -466,7 +466,7 @@ def build(route: Route) -> Recipe | None:
     if fault:
         extra["fault:link_loss"] = cover("back", "open")
         extra["after_reconnect:back_up"] = cover("back", "open")
-    if profile in ("phone", "tablet"):
+    if profile in ("phone", "tablet") and not bed.replace:
         extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         bed,
