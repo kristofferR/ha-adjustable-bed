@@ -333,9 +333,10 @@ async def test_raw_controls_name_the_effective_operand_and_reject_stale_buttons(
         await framed.press_fn(c)
     with pytest.raises(ValueError, match="control this bed offers"):
         await c.hold_control(framed.key, 150)
-    combined = next(s for s in c.controller_button_specs if s.key == "richmat_classic_15_raw")
-    assert combined.name == "Motor 1+2 up"
-    await combined.press_fn(c)
+    # And "motor 1+2 up" is its light.
+    light = next(s for s in c.controller_button_specs if s.key == "richmat_classic_15_raw")
+    assert light.name == "Underbed light on/off"
+    await light.press_fn(c)
     assert packets(co) == ["36", "6e"]
 
 

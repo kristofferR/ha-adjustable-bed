@@ -672,13 +672,13 @@ def test_aroma_times_are_settings_that_start_disabled():
 async def test_a_nordic_connection_names_each_control_by_what_it_sends():
     from tests.error_helpers import raises_key
 
-    framed, _ = controller("BERM", "FRAMED")
+    framed, _ = controller("MMRM", "FRAMED")
     light = framed._light_toggle()
     assert framed.supports_lights and framed._button(light).short == "3C"
     listed_for_framed = next(g for g in framed._contexts() if g.node == light and not g.long)
 
-    ctrl, coordinator = controller("BERM", "RAW")
-    # Over Nordic UART this layout's light control sends the legacy "motor 1+2 up" operand.
+    ctrl, coordinator = controller("MMRM", "RAW")
+    # Over Nordic UART this layout's light control sends the operand of its motor 1+2 up key.
     assert not ctrl.supports_lights
     gesture = next(g for g in ctrl._contexts() if g.node == light and not g.long)
     assert gesture.label == "Motor 1+2 up" and gesture.key.endswith("_raw")

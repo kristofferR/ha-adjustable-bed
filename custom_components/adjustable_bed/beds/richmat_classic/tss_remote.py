@@ -152,8 +152,8 @@ class TssRemoteController(DreamlabController):
         self, button: Control, *, long: bool, raw: bool
     ) -> ControllerButtonSpec | None:
         spec = super()._button_spec(button, long=long, raw=raw)
-        # A one-shot binding with a motor name (ACRM's Legs up, BERM's Nordic
-        # node 15) is an action tile: a card motor row would repeat it while held.
+        # A one-shot binding with a motor name (ACRM's Legs up) is an action
+        # tile: a card motor row would repeat it while held.
         if spec is not None and spec.hold is None and spec.card.section is CardSection.MOTORS:
             return replace(spec, card=CARD_UTILITY)
         return spec
