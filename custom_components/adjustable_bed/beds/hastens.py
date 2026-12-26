@@ -29,7 +29,7 @@ from ..profiles.okin_nframe import (
     HASTENS_SAVE_KEY,
     OkinNFrameProfile,
 )
-from .base import BedController, ProfileExecution, require_controller
+from .base import ProfileExecution, require_controller
 from .builder import BuildContext
 from .catalog_buttons import save_button
 from .entity_specs import (
@@ -38,6 +38,7 @@ from .entity_specs import (
     ControllerStateBinarySensorSpec,
     MotorControlSpec,
 )
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ..command_scheduler import StreamMember
@@ -124,7 +125,7 @@ async def qualify_receiver(
     return _Link(client, tx, rx, "write" in tx.properties, plain, is_current)
 
 
-class HastensController(ProfileExecution[OkinNFrameProfile], BedController):
+class HastensController(ProfileExecution[OkinNFrameProfile], RunningPosition):
     """Send ordinary key masks on the qualified connection."""
 
     profile = HASTENS
@@ -311,12 +312,18 @@ class HastensController(ProfileExecution[OkinNFrameProfile], BedController):
             self._live(link)
             if mask:
                 link.pending_release = True
+            if mask in HASTENS_PRESET_KEYS:
+                self._position_started()
+
+        def written() -> None:
+            if mask in self.profile.keys.values():
+                self._position_ended()
 
         await self._write_gatt_with_retry(
             codec.WRITE_UUID, link.encode(mask), repeats, delay_ms, cancel,
             response=link.response, characteristic=link.tx, expected_client=link.client,
             command_factory=encode_at_dispatch if mask_at_dispatch is not None else None,
-            on_submit=submitted, settle_write=True,
+            on_submit=submitted, on_write=written, settle_write=True,
             write_timeout=_WRITE_TIMEOUT_S, track_command_write=True,
         )
 
@@ -410,12 +417,20 @@ class HastensController(ProfileExecution[OkinNFrameProfile], BedController):
 
     async def stop_all(self) -> None:
         link = self._live()
-        if link.pending_release:
-            await self._release(link)
-            return
-        context = current_command_context()
-        if context is None or not any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
-            await self._write_mask(link, 0, asyncio.Event())
+        async def release() -> None:
+            if link.pending_release:
+                await self._release(link)
+                return
+            context = current_command_context()
+            if context is None or not any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
+                await self._write_mask(link, 0, asyncio.Event())
+
+        await self._press_then_stop(
+            lambda: self._write_mask(link, self.profile.keys["back_up"], asyncio.Event()),
+            release,
+            repeat=True,
+            interval_s=self.stream_tick_s,
+        )
 
     move_head_stop = move_back_stop = move_feet_stop = move_legs_stop = stop_all
 

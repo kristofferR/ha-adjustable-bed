@@ -168,7 +168,12 @@ def test_model_mask_changes_and_release(
         rejects.update(f"memory_program_{slot}" for slot in range(2, 5))
         for name in ("button:save_position", *(f"memory_recall_{i}" for i in range(1, 5))):
             assert frames(name) == [(0, keys[name]), (97, keys[name])] + release(104)
-        assert frames("probe:reconnected_slot") == frames("memory_recall_1")
+        assert frames("probe:reconnected_slot") == [
+            *frames("memory_recall_1"),
+            (1081, keys["back_up"]),
+            (1171, keys["back_up"]),
+            *release(1178),
+        ]
         _assert_indicators(trace, keys, rev)
     else:
         rejects.add("memory_recall_1")

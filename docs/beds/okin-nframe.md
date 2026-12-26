@@ -9162,6 +9162,8 @@ direction share one mask. Releasing one of those sections immediately removes
 its bits while refreshing the remaining section. The final release sends the
 neutral sequence on the originating connection before another command can write.
 A lost connection ends the hold and none of its writes are replayed after reconnect.
+For 45 seconds after an HE150 recall, a pressed Stop sends two Head up writes
+90 ms apart before that receiver's full neutral sequence.
 
 #### Services
 

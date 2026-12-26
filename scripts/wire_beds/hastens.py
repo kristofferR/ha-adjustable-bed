@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from scripts.wire_beds import Notify, Recipe, Route
-from scripts.wire_calls import method
+from scripts.wire_calls import method, steps
 
 CONTROL = "62741523-52f9-8864-b1ab-3b3a8d65950b"
 TX = "62741525-52f9-8864-b1ab-3b3a8d65950b"
@@ -145,7 +145,7 @@ def build(route: Route) -> Recipe | None:
         "probe:reconnected": method("hold_control", "legs_up", 200),
     }
     if route.variant == "HE150":
-        extra["probe:reconnected_slot"] = method("preset_memory", 1)
+        extra["probe:reconnected_slot"] = steps(method("preset_memory", 1), method("stop_all"))
     return Recipe(
         Hastens(route.variant, MARKER in services[CONTROL]),
         renew=(1200, 800),
