@@ -557,7 +557,7 @@ class ErgoGuestController(RunningPosition):
         return self._coordinator.motor_pulse_count, app.REFRESH_MS
 
     async def stop_all(self) -> None:
-        if (context := current_command_context()) is not None:
+        if not self._position_may_run and (context := current_command_context()) is not None:
             for previous in context.preempted_contexts:
                 if previous.cleanup_stop_sent:
                     previous.cleanup_stop_sent = False

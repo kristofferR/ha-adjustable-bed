@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import json
 
-from scripts.wire_calls import cover, method, press, set_value, steps
+from scripts.wire_calls import cover, method, press, set_value, steps, stop
 
 from . import FiniteProbe, Notify, Recipe, Route, _cheers_remote
 from ._keeson_coway import CowayBed
@@ -462,6 +462,10 @@ def build(route: Route) -> Recipe | None:
         "sherwood", "sleep_assist_pro", "soflier",
     }:
         extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if kind == "ergoguest":
+        extra["stop:during_flat"] = {
+            **stop(method("preset_flat"), scheduled=True, after_s=0.1), "expect": "write",
+        }
     return Recipe(
         bed,
         extra=extra,
