@@ -267,6 +267,7 @@ _COVER_TEMPLATES: dict[str, AdjustableBedCoverEntityDescription] = {
 }
 # Beds name the feet motor "Foot" as often as "Feet".
 _COVER_TEMPLATES["foot"] = _COVER_TEMPLATES["feet"]
+_COVER_TEMPLATES["lumbar_2"] = _COVER_TEMPLATES["lumbar"]
 
 
 def _cover_template(spec: MotorControlSpec) -> AdjustableBedCoverEntityDescription | None:

@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from custom_components.adjustable_bed.beds.bedtech.classic import BedTechClassicController
 from custom_components.adjustable_bed.beds.richmat_mh import catalog, protocol
 from custom_components.adjustable_bed.beds.richmat_mh.controller import (
     APP_GROUPS,
@@ -19,6 +20,7 @@ from custom_components.adjustable_bed.beds.richmat_mh.controller import (
     resolve_model,
     selectable_models,
 )
+from custom_components.adjustable_bed.beds.richmat_mh.doctor_sleep import DoctorSleepController
 from custom_components.adjustable_bed.beds.richmat_mh.models import (
     RICHMAT_MH_MODEL_CHOICES,
     RICHMAT_MH_VARIANTS_BY_APP,
@@ -28,9 +30,8 @@ from custom_components.adjustable_bed.beds.richmat_mh.protocol import (
     control_frame,
     stop_frame,
 )
-from custom_components.adjustable_bed.const import (
-    RICHMAT_MH_APPS,
-)
+from custom_components.adjustable_bed.beds.ruf_richmat.controller import RufRichmatController
+from custom_components.adjustable_bed.const import RICHMAT_MH_APPS, RUF_RICHMAT_APPS
 from tests.state_helpers import state_writer
 
 NUS, W1, W2, W3, W4 = protocol.GATT_MAPS
@@ -1051,3 +1052,47 @@ async def test_only_one_frame_moves_on_the_ver1_pages_are_followed() -> None:
     assert controller._follows_moves()
     # The legacy page shows no angle and gets no arrival frame.
     assert not make(snapshot=vers0("7irm"))._follows_moves()
+
+
+# The sections a remote's motor page shows, by the keys their arrows send.
+@pytest.mark.parametrize(
+    ("app", "model", "sections"),
+    [
+        ("thomas", "a5rn", {"pillow": ("pillow", 0x41), "lumbar": ("lumbar", 0x3F)}),
+        ("bedtech_classic", "a5rn_mattress", {"pillow": ("pillow", 0x41), "lumbar": ("lumbar", 0x3F)}),
+        ("americanstar", "a5rn", {"pillow": ("pillow", 0x41), "lumbar": ("lumbar", 0x3F)}),
+        ("harmony", "eerm", {"pillow": ("pillow", 0x41), "lumbar": ("lumbar", 0x3F)}),
+        # One tab, and before this fix keys that the app never sends.
+        ("thomas", "c5rn", {"pillow": ("pillow", 0x41)}),
+        ("wsilver2", "bfrn", {"lumbar": ("lumbar", 0x3F)}),
+        # The keys were right and only the name was not. The entity keeps its key.
+        ("tx", "hlrm", {"pillow": ("lumbar", 0x3F)}),
+        ("thomas", "a6rn", {"pillow": ("lumbar", 0x3F)}),
+        ("doctor_sleep", "hlrm", {"pillow": ("lumbar", 0x3F)}),
+        ("americanstar", "n4rm", {"lumbar": ("pillow", 0x41)}),
+        ("thomas", "cern", {"lumbar": ("lumbar", 0x41), "pillow": ("richmat_mh_lumbar_2", 0x3F)}),
+        ("wsilver2", "cern", {"lumbar": ("lumbar", 0x41), "pillow": ("richmat_mh_lumbar_2", 0x3F)}),
+        # Other sources contradict the exchange on GARM and BHRN, and on 7I in this app.
+        ("mlily_supreme", "7i", {"pillow": ("pillow", 0x3F), "lumbar": ("lumbar", 0x41)}),
+        ("thomas", "garm", {"pillow": ("pillow", 0x3F), "lumbar": ("lumbar", 0x41)}),
+        ("tx", "bhrn", {"pillow": ("pillow", 0x3F), "lumbar": ("lumbar", 0x41)}),
+    ],
+)
+def test_pillow_and_lumbar_send_the_keys_of_their_own_tab(
+    app: str, model: str, sections: dict[str, tuple[str, int]]
+) -> None:
+    loaded = load_model(app, model)
+    assert loaded is not None
+    kind = {
+        "bedtech_classic": BedTechClassicController,
+        "doctor_sleep": DoctorSleepController,
+        **dict.fromkeys(RUF_RICHMAT_APPS.values(), RufRichmatController),
+    }.get(app, RichmatMhController)
+    controller = kind.__new__(kind)
+    controller._controls = lambda: tuple(c for c in loaded.controls if c.route == "L")
+    axes = {
+        axis.key: (axis.translation_key, axis.up.code, axis.down.code)
+        for axis in controller._axes()
+        if axis.key in ("pillow", "lumbar")
+    }
+    assert axes == {key: (name, up, up + 1) for key, (name, up) in sections.items()}

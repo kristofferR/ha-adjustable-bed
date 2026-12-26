@@ -1,6 +1,7 @@
 """Selected Richmat MH controls and ranges from each app's own catalog."""
 
 from custom_components.adjustable_bed.beds.richmat_mh.app_catalog import catalog
+from custom_components.adjustable_bed.beds.richmat_mh.controller import load_model
 from custom_components.adjustable_bed.codec.richmat import command
 
 from ._common import _block, _table
@@ -12,7 +13,8 @@ def render(app: str = "bedtech_classic") -> str:
     controls = sorted(
         {
             (c.route, c.kind, c.label, c.code, c.keep_ms)
-            for model in records.values()
+            for name in records
+            if (model := load_model(app, name)) is not None
             for c in model.controls
         }
     )
