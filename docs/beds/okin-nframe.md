@@ -7825,7 +7825,9 @@ ends. HA serializes all resources for this app and captures the target session,
 then awaits fresh-event STOP cleanup. A denied or stale gesture cannot schedule
 a later STOP against another movement or physical bed.
 
-Presets and memories recall once and release. **Tilt** (`0x90`) is a motor key: it
+Presets and memories recall once and release. Within 45 seconds of a recall,
+a pressed Stop sends two Head up writes 100 ms apart before the two ordinary
+release writes. **Tilt** (`0x90`) is a motor key: it
 raises section 3 and lowers section 4, and repeats every 100 ms while held, like
 the other motor keys. In Favorites, Zero Gravity's
 first callback writes, then a case mismatch makes subsequent callbacks reject

@@ -13,7 +13,7 @@ from functools import cache
 from pathlib import Path
 from typing import TypedDict
 
-from scripts.wire_calls import cover, method
+from scripts.wire_calls import cover, method, steps
 
 from . import Notify, ReadDenied, Recipe, Route
 
@@ -161,6 +161,10 @@ class _Receiver:
             self._press(words, times)
 
     def _press(self, words: list[int], times: list[int]) -> None:
+        if words[0] in self.presets and words[1:] == [0, 0, 1, 1, 0, 0]:
+            self._press(words[:3], times[:3])
+            self._press(words[3:], [at - times[3] for at in times[3:]])
+            return
         n = words.index(0) if 0 in words else len(words)
         if n and not (
             words[0] in self.motors
@@ -343,6 +347,7 @@ def build(route: Route) -> Recipe | None:
     if loss:
         extra["fault:link_loss"] = cover("back", "open")
         extra["after_reconnect:move"] = cover("back", "open")
+    extra["stop_after_memory"] = steps(method("preset_memory", 1), method("stop_all"))
     extra["session:unsubscribe"] = method("stop_notify")
     return Recipe(
         _Receiver(remote, startup, loss=loss),

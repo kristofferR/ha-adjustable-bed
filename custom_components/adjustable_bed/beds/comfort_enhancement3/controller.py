@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
@@ -54,6 +54,7 @@ from ..okin_wake import (
 from ..okin_wake import (
     SERVICE_CHANGED as SERVICE_CHANGED,
 )
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -101,7 +102,10 @@ def wake_frames(
                        intensity=intensity, kind=kind, light=light, preset=preset)
 
 
-class ComfortEnhancement3Controller(OkinWakeController):
+_POSITION_KEYS: Final = frozenset({"memory_1", "memory_2", "zero_g", "tv", "qs", "flat"})
+
+
+class ComfortEnhancement3Controller(OkinWakeController, RunningPosition):
     """Reuse the shared family movement/preset API, with this app's own session."""
 
     session_changed_message = "Comfort Enhancement 3 BLE session changed"
@@ -111,6 +115,10 @@ class ComfortEnhancement3Controller(OkinWakeController):
         self.index = index
         self.remote = REMOTES[index]
         self.profile = PROFILES[f"apex_{index}"]
+        self.position_frames = frozenset(
+            self._key(key) for key in _POSITION_KEYS.intersection(self.profile.keys)
+        )
+        self.motor_frames = frozenset(self._key(key) for key in self.held_control_options)
         self._timers: dict[str, asyncio.TimerHandle] = {}
         self._callbacks: set[asyncio.Task[None]] = set()
         self._wakes: dict[str, dict[str, Any]] = {}
@@ -347,15 +355,47 @@ class ComfortEnhancement3Controller(OkinWakeController):
             task.cancel()
         self._callbacks.clear()
 
+    async def _write(
+        self,
+        link: _Link,
+        data: bytes | Callable[[], bytes],
+        cancel: asyncio.Event,
+        *,
+        admit: Callable[[], None] | None = None,
+    ) -> bool:
+        frame = b""
+
+        def build() -> bytes:
+            nonlocal frame
+            frame = data if isinstance(data, bytes) else data()
+            self._frame_submitted(frame)
+            return frame
+
+        written = await super()._write(link, build, cancel, admit=admit)
+        if written:
+            self._frame_written(frame)
+        return written
+
+    async def stop_all(self) -> None:
+        if not self._position_may_run:
+            await self._send_stop()
+            return
+        link = self._live()
+        direction = self._key("head_up")
+        await self._press_then_stop(
+            lambda: self._write(link, direction, asyncio.Event()),
+            lambda: self._release(link),
+            repeat=True,
+        )
+
+    move_head_stop = move_legs_stop = move_feet_stop = stop_all
+
+    async def program_memory(self, memory_num: int) -> None:
+        with self._no_recall():
+            await super().program_memory(memory_num)
+
     async def _preset(self, name: str) -> None:
-        if name not in self.profile.keys or name not in (
-            "memory_1",
-            "memory_2",
-            "zero_g",
-            "tv",
-            "qs",
-            "flat",
-        ):
+        if name not in self.profile.keys or name not in _POSITION_KEYS:
             raise ValueError("Unsupported preset")
         link = self._live()
         if name == "flat":

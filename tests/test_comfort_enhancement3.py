@@ -252,6 +252,8 @@ def bed():
         ),
     ]
     coordinator = MagicMock(
+        position_started_at=None,
+        position_sides={},
         client=client, motor_pulse_count=3, motor_pulse_delay_ms=17, motor_count=4
     )
     coordinator.cancel_command = asyncio.Event()
