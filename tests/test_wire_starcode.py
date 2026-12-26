@@ -373,11 +373,11 @@ def test_cb25_startup_and_control_sequences(sid: str, instant: int) -> None:
                 (1093, _STOP), (1193, "00b0"),
             ]
     else:
-        # Head and foot strength go out in an S frame. The query follows the neutral
-        # even for wave.
+        # One press is one step, so its frame goes out once. Head and foot strength go
+        # out in an S frame. The query follows the neutral even for wave.
         framed = {name: f"5a01{frame[4:12]}a5" for name, frame in _STEPS.items()}
         for name, frame in (framed | _WAVES).items():
-            assert writes[name] == _series(frame, 10, 93) + [(1093, _STOP), (1193, "00b0")]
+            assert writes[name] == [(93, frame), (193, _STOP), (293, "00b0")]
     assert {k for k, row in commands.items() if row.get("intended")} == {"fault:link_loss"}
 
 
@@ -399,11 +399,7 @@ def test_cb25_link_loss_rebinds_and_preserves_bed_state(sid: str, instant: int) 
     reconnect = commands["reconnect:fault:link_loss"]
     assert reconnect["at_ms"] == fault["at_ms"] + 293
     assert reconnect["handles"] == [[258, _REV], [259, _MAKER], [261, _WRITE], [262, _NOTIFY]]
-    expected = (
-        "a50b000007083223010123420900610000000000"
-        if sid == _M1
-        else "a50b0000070832bb010123420900610000000000"
-    )
+    expected = "a50b000007083223010123420900610000000000"
     for name in ("status:latest", "reconnect:fault:link_loss"):
         status = _feedback(run, name, "00b0", expected)
         assert status["massage_time_raw"] == 1800 and status["light_brightness"] == 6

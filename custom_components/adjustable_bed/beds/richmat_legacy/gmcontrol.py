@@ -180,9 +180,10 @@ class GMControlController(SingleByteController[Screen]):
                     control.save
                     and not key.startswith("memory_")
                     or key in {"memory", "memory_a", "memory_b", "set"}
-                    or key.startswith("recall_memory_")
                 ):
                     kind = Kind.PRESET
+                elif key.startswith("save_memory_"):
+                    kind = Kind.SAVE
                 buttons.append(
                     catalog_button(
                         "gmcontrol_" + key + ("_save" if save else ""),
@@ -206,8 +207,10 @@ class GMControlController(SingleByteController[Screen]):
                                 "relax",
                                 "lounge",
                                 "memory",
+                                "memory_a",
+                                "memory_b",
                             }
-                            or key.startswith(("position_", "bed_position", "recall_memory_"))
+                            or key.startswith(("position_", "bed_position"))
                         ),
                         scheduler_resource="*",
                     )

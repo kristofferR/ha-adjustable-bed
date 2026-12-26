@@ -272,9 +272,9 @@ accepted is reported as failed.
 
 #### Notifications
 
-On a bed with one head, the app reads the head from the value that holds the foot in
-the command's order. When that reading and the command's order disagree, the head
-position is unknown, unless the report repeats the last target Home Assistant sent.
+On a bed with one head, the app reads the head from the second value and the foot from
+the last. In a report that repeats its first half, both are the foot, so Home Assistant
+reads the head from the first value there.
 
 #### Services
 

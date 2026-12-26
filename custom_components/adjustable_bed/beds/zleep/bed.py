@@ -60,8 +60,8 @@ _STOP_TRIES: Final = 5
 _TIMER_OPTIONS: Final = tuple(f"{minutes} min" for minutes in range(1, 31))
 # Every other preset has a shared button.
 _EXTRA_PRESETS: Final = {
-    "sleep": "Sleep", "leisure": "Leisure", "get_up": "Get-up assist",
-    "gaming": "Gaming", "sleep_aid": "Sleep aid", "yoga": "Yoga",
+    "sleep": "Sleep", "leisure": "Leisure", "get_up": "Assisted stand",
+    "gaming": "Gaming", "sleep_aid": "Sleep assist", "yoga": "Yoga",
 }
 _LIGHT_TIMER_CARD: Final = CardPlacement(CardSection.LIGHTING, CardRole.TIMER_MINUTES)
 

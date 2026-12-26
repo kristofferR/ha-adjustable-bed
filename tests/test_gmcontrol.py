@@ -411,5 +411,11 @@ async def test_memory_recalls_and_confirmed_long_presses_are_enabled(code):
             assert long.enforce_confirmation and long.hold is None
     else:
         for slot in ("a", "b"):
-            assert buttons[f"gmcontrol_recall_memory_{slot}"].entity_registry_enabled_default
-            assert buttons[f"gmcontrol_memory_{slot}"].enforce_confirmation
+            recall, save = buttons[f"gmcontrol_memory_{slot}"], buttons[f"gmcontrol_save_memory_{slot}"]
+            assert recall.entity_registry_enabled_default and not recall.requires_confirmation
+            assert recall.invalidates_position and not save.invalidates_position
+            assert save.enforce_confirmation and save.name == f"Save memory {slot.upper()}"
+            # The app's keys: a tap on A3RM's Memory 1 sends B, and holding it saves with C.
+            memory = controller.profile.controls
+            assert memory[f"memory_{slot}"].token == {"a": "B", "b": "D"}[slot]
+            assert memory[f"save_memory_{slot}"].token == {"a": "C", "b": "E"}[slot]

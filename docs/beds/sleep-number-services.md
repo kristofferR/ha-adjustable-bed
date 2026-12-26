@@ -194,10 +194,14 @@ Parameter values:
 - `side`: `left` or `right`; `axis`: `head` or `foot`.
 - `position`: 0–100; `firmness`: 5–100 in steps of 5.
 - `head`, `foot`, `mode`, `level`: 0–3.
-- `duration`, `timer`: 0–32767. Massage and outlet timers use seconds.
-  Foot-warming durations use minutes. Preset timers accept the raw protocol value,
+- `duration`, `timer`: 0–32767. Outlet timers use seconds. Massage timers and
+  foot-warming durations use minutes. Preset timers accept the raw protocol value,
   with zero cancelling the timer; the time unit is unknown.
   Massage timer 255 preserves the existing timer.
+  `massage_status` returns `massage_timer` (seconds left), `massage_cool_down` and
+  `massage_run_time` for the side. While the motors cool down, the massage
+  buttons and `massage` start nothing and say how long it takes, as SleepIQ does.
+  Turning the massage off and changing only its timer still work.
 - `outlet`: 1–4 (right/left nightstand 1/2, right/left nightlight 3/4; outlet 3 is the under-bed light on models with that feature); `device`: 0 (the app's single local outlet/light).
 - `intensity`: 1, 30, 45, 75 or 100.
 - `enabled`, `outlet_on`, `light_on`: true or false.

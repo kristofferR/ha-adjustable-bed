@@ -436,29 +436,19 @@ async def test_one_part_never_moves_while_the_others_are_unknown(
 
 
 async def test_a_whole_bed_s_report_in_the_command_order(hass, mock_bleak_client, monkeypatch):
-    """The app reads the head from the second value, where a split bed has the foot."""
+    """The app reads the head from the second value, where this order has the foot."""
     bed = Bed("whole")
     monkeypatch.setattr(bed, "lift_report", lambda: bytes((12, 3, 12, 3)))
     home = await attach(hass, mock_bleak_client, monkeypatch, "whole", bed=bed)
-    assert home.state("number", "back_position").state == "unknown"
+    assert float(home.state("number", "back_position").state) == 60
     assert float(home.state("number", "legs_position").state) == 15
-    with pytest.raises(ServiceValidationError, match="where its other parts are"):
-        await home.number("legs_position", 50)
-    assert not home.writes
-    # A report that repeats our own target is no contradiction.
-    monkeypatch.setattr(
-        bed, "lift_report", lambda: bytes(target // 1000 for target in bed.target)
-    )
-    assert await home.press("preset_zero_g") == [lift(10, 20, 10, 20)]
-    assert float(home.state("number", "back_position").state) == 50
-    assert await home.number("legs_position", 40) == [lift(10, 8, 10, 8)]
-    # The remote moved the head, which this report cannot tell from the foot.
+    # A foot command keeps the head where the bed says it is.
+    assert await home.number("legs_position", 50) == [lift(12, 10, 12, 10)]
+    # Another order is read as the app reads it.
     monkeypatch.setattr(app, "TARGET_SECONDS", -1)
-    home.push(b"\x18\x10\x08\x10\x08")
-    with pytest.raises(ServiceValidationError, match="where its other parts are"):
-        await home.number("legs_position", 0)
-    assert not home.writes
-    assert home.state("number", "back_position").state == "unknown"
+    home.push(b"\x18\x10\x08\x00\x04")
+    assert float(home.state("number", "back_position").state) == 40
+    assert float(home.state("number", "legs_position").state) == 20
 
 
 async def test_the_remote_takes_over_from_an_older_target(hass, mock_bleak_client, monkeypatch):

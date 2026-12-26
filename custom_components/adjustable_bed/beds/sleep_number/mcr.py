@@ -1364,6 +1364,13 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         if axis == "foot" and not self._foundation_features.foot:
             raise ValueError("Foundation has no foot actuator")
 
+    async def _send_massage(
+        self, status: dict[str, object], parameters: Mapping[str, object]
+    ) -> None:
+        """Send a massage command from the ``status`` that was just read."""
+        with self._link.operation(self, self.profile):
+            await self._execute_command("massage", parameters, massage_status=status)
+
     async def _change_massage(
         self, field: str, *, step: int | None = None, toggle: bool = False
     ) -> None:
@@ -1379,7 +1386,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
             parameters: dict[str, object] = {"side": side, field: level}
             if current == 0 and level > 0:
                 parameters["timer"] = 15
-            await self.async_execute_sleep_number_command("massage", parameters)
+            await self._send_massage(status, parameters)
             await self._read_massage(side)
 
     async def massage_toggle(self) -> None:
@@ -1420,9 +1427,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
             mode = status[f"massage_mode_{side}"]
             if not isinstance(mode, int):
                 raise ValueError("Invalid massage mode")
-            await self.async_execute_sleep_number_command(
-                "massage", {"side": side, "mode": (mode + 1) % 4}
-            )
+            await self._send_massage(status, {"side": side, "mode": (mode + 1) % 4})
 
     async def massage_off(self) -> None:
         for side in (self.command_side,) if self.command_side else self._massage_sides:
@@ -1572,7 +1577,11 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
             return await self._execute_command(command, parameters)
 
     async def _execute_command(
-        self, command: str, parameters: Mapping[str, object]
+        self,
+        command: str,
+        parameters: Mapping[str, object],
+        *,
+        massage_status: dict[str, object] | None = None,
     ) -> dict[str, object]:
         """Execute an allowlisted semantic operation inside coordinator locking."""
         self.validate_sleep_number_command(command, parameters)
@@ -1640,6 +1649,12 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
             )
             return result
         elif command == "massage":
+            if any(parameters.get(name) in (1, 2, 3) for name in ("head", "foot", "mode")):
+                # SleepIQ sends none while the motors cool down, but shows how long it takes.
+                status = massage_status or await self._read_massage(side)
+                minutes = status[f"massage_cool_down_{side}"]
+                if isinstance(minutes, int) and minutes > 0:
+                    raise invalid("sleep_number_massage_cooling_down", minutes=minutes)
             payload = bytearray(b"\xff" * 12)
             for name, offset in (("head", 4), ("foot", 5), ("mode", 6)):
                 if name in parameters:

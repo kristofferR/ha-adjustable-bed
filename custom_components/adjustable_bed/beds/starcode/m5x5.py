@@ -814,20 +814,21 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
             finally:
                 await self._send_stop()
             return
-        held = action.endswith(("_up", "_down"))
+        massage = action.startswith("massage_")
+        step = massage and action.endswith(("_up", "_down"))
+        held = not massage and action.endswith(("_up", "_down"))
         recall = action in _RECALLS
-        if (held and not action.startswith("massage_")) or recall:
+        if held or recall:
             from .accessory_group import interrupt_conflicting_group
 
             await interrupt_conflicting_group(self._coordinator)
-        count = (
-            self.motor_pulse_settings()[0] if held else 2 if action.startswith("massage_") else 3
-        )
+        # The app repeats a massage step only while a finger stays on it.
+        count = self.motor_pulse_settings()[0] if held else 1 if step else 2 if massage else 3
         try:
             await self.write_command(self.packet(action), repeat_count=count)
         finally:
             await self._send_stop()
-            if held and action.startswith("massage_"):
+            if step:
                 # The bed has the key already, so a lost question does not fail the press.
                 with contextlib.suppress(BleakError, ConnectionError):
                     await self.write_command(

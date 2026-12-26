@@ -73,8 +73,8 @@ class Control:
 
 
 # The positions of the remotes with codes of their own, whose artwork names them. The
-# vendor's later apps have ONRM's and THRM's "Set" as zero gravity, and "Recall memory"
-# as the save.
+# vendor's later apps have ONRM's and THRM's "Set" as zero gravity. MMRM's and R2RM's
+# "Rem Memory A" remembers: on A3RM the same C is what holding Memory 1 saves with.
 _POSITION_KEYS: Final = frozenset({
     "flat", "tv", "zero_gravity", "anti_snore", "lounge", "memory", "memory_1", "memory_2",
     "memory_a", "memory_b", "position_1", "position_2", "position_3", "set", "bed_position_1",
@@ -489,9 +489,9 @@ SCREENS: Final = {
             Control("Foot up", "7", move=True),
             Control("Bed position 3", "2"),
             Control("Double down", "9", move=True),
-            Control("Memory A", "B", confirm=True),
-            Control("Recall memory B", "E"),
-            Control("Recall memory A", "C"),
+            Control("Memory A", "B"),
+            Control("Save memory B", "E", confirm=True),
+            Control("Save memory A", "C", confirm=True),
             Control("Timer / all off", "I"),
             Control("Under-bed light", "F"),
             Control("Plus", "H"),
@@ -500,7 +500,7 @@ SCREENS: Final = {
             Control("10-minute timer", "L", minutes=10),
             Control("20-minute timer", "M", minutes=20),
             Control("30-minute timer", "N", minutes=30),
-            Control("Memory B", "D", confirm=True),
+            Control("Memory B", "D"),
         ),
         _screen(
             "MRRM",
@@ -570,9 +570,9 @@ SCREENS: Final = {
             Control("Foot up", "7", move=True),
             Control("Lounge", "2"),
             Control("Double down", "9", move=True),
-            Control("Memory A", "B", confirm=True),
-            Control("Recall memory B", "E"),
-            Control("Recall memory A", "C"),
+            Control("Memory A", "B"),
+            Control("Save memory B", "E", confirm=True),
+            Control("Save memory A", "C", confirm=True),
             Control("Back up 2", "I", move=True),
             Control("Under-bed light", "F"),
             Control("Foot up 2", "H", move=True),
@@ -582,7 +582,7 @@ SCREENS: Final = {
             Control("Smaller wave", "L"),
             Control("Wave", "M"),
             Control("Larger wave", "N"),
-            Control("Memory B", "D", confirm=True),
+            Control("Memory B", "D"),
         ),
         _screen(
             "R5RM",

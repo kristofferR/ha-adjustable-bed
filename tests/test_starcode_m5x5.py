@@ -118,7 +118,9 @@ async def test_all_command_vectors(hass: HomeAssistant, case: dict[str, object])
         expected = [bytes.fromhex(v.strip()) for v in raw.split(";")]
     source_count = int(case["source_count"])
     if source_count in (-1, 35, 55):
-        count = 2 if source_count == -1 else source_count
+        # A held key repeats at the pulse count (2 here), a massage step goes out once.
+        held = 1 if action.startswith("massage_") else 2
+        count = held if source_count == -1 else source_count
         # Save preflight and safe release are intentional repairs to the app's cleanup.
         offset = 1 if action.startswith("save_") or action == "reset" else 0
         assert expanded[offset : offset + count] == [expected[0]] * count

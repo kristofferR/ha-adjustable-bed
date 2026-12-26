@@ -292,7 +292,6 @@ class SleepyQController(SleepyQLink):
             nonlocal out
             out = True
             now = asyncio.get_running_loop().time()
-            link.sent = (head * app.LIFT_STEP, foot * app.LIFT_STEP)
             link.targets = {axis: (steps[axis] * app.LIFT_STEP, now) for axis in self.axes}
 
         frame = shus.motor_vector(*target) if link.plain else wire.lift(*target)

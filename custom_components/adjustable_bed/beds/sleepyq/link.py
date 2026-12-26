@@ -67,8 +67,6 @@ class Link:
     positions: dict[str, int | None] = field(default_factory=dict)
     # Accepted targets the bed has not reported yet, and when they were sent.
     targets: dict[str, tuple[int, float]] = field(default_factory=dict)
-    # The last head and foot sent, to recognise a report that repeats them.
-    sent: tuple[int, int] | None = None
     firmness: tuple[int, ...] | None = None
     automatic: tuple[int, int] | None = None
     snore: tuple[wire.Snore, wire.Snore] | None = None
@@ -426,10 +424,6 @@ class SleepyQLink(MattressController):
             return
         link.lift = report
         found = app.positions(report, self.lift, plain=link.plain)
-        if "back" in found and found["back"] is None and report[0] <= 20:
-            ordered = app.command_order(report)
-            if ordered == link.sent:
-                found["back"] = ordered[0]
         link.positions = found
         link.targets = {
             axis: target for axis, target in link.targets.items() if target[0] != found.get(axis)
