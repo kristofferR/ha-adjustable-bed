@@ -6196,6 +6196,7 @@ numbers, and the massage page's **Massage timer** button. Like the app's timer
 button, it sends timer input -1 on its first press after Home Assistant starts,
 then 0, 1 and 2; the press after input 2 stops massage instead, writing foot,
 head and wave level 0 twice each, 100 ms apart, and the cycle restarts at 0.
+The **Stop massage** button sends the same three zones' off frames.
 P2/P3 expose named step/toggle actions
 and head/foot intensity state. Both services accept native child
 device targets and optional `side`, reject conflicts and validate every target

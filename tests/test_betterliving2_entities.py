@@ -133,6 +133,27 @@ async def test_real_p1_intensity_number_can_send_its_zero_minimum(hass, zone):
         await child.async_shutdown()
 
 
+async def test_p1_stop_massage_clears_feet_head_and_wave(hass):
+    child, controller, client, _ = await bed(hass)
+    spec = next(
+        spec for spec in controller.controller_button_specs
+        if spec.key == "betterliving2_massage_off"
+    )
+    button = ControllerActionButton(child, spec)
+    button.hass = hass
+    try:
+        with ready(child), virtual_clock():
+            await startup(controller)
+            client.write_gatt_char.reset_mock()
+            await button.async_press()
+        assert writes(client) == [
+            wire.command("P1", wire.P1_MASSAGE_BASES[zone])
+            for zone in ("feet", "feet", "head", "head", "wave", "wave")
+        ]
+    finally:
+        await child.async_shutdown()
+
+
 async def test_real_p1_massage_timer_cycles_as_the_app_page_does(hass):
     child, controller, client, _ = await bed(hass)
     spec = next(

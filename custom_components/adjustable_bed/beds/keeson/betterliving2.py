@@ -240,7 +240,7 @@ class BetterLiving2Controller(KeesonController):
                     massage_button(
                         "betterliving2_massage_off",
                         "Stop massage",
-                        lambda c: require(c).massage_pair(0, 0),
+                        lambda c: require(c)._stop_massage(),
                     ),
                     massage_button(
                         "betterliving2_massage_timer",
@@ -800,6 +800,9 @@ class BetterLiving2Controller(KeesonController):
             raise ValueError("Choose head and feet massage levels from 0 to 3")
         await self._zone_levels((("head", head), ("feet", feet)))
 
+    async def _stop_massage(self) -> None:
+        await self._zone_levels((("feet", 0), ("head", 0), ("wave", 0)))
+
     async def cycle_massage_timer(self) -> None:
         """Tap the P1 massage page's timer: three timer levels, then massage off.
 
@@ -820,7 +823,7 @@ class BetterLiving2Controller(KeesonController):
 
         with delivered(advance):
             if closing:
-                await self._zone_levels((("feet", 0), ("head", 0), ("wave", 0)))
+                await self._stop_massage()
             else:
                 await self.set_level("timer", level)
 
