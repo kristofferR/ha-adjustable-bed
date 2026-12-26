@@ -35,6 +35,7 @@ from custom_components.adjustable_bed.beds.richmat_classic import (
 from custom_components.adjustable_bed.beds.richmat_classic import rise as rise_frames
 from custom_components.adjustable_bed.beds.richmat_classic.profiles import APP_NAMES as CLASSIC_APPS
 from custom_components.adjustable_bed.beds.richmat_classic.profiles import load_catalog
+from custom_components.adjustable_bed.beds.richmat_mh import controller as mh_bed
 from custom_components.adjustable_bed.beds.richmat_mh import protocol as mh_frames
 from custom_components.adjustable_bed.beds.richmat_mh import thomas as thomas_bed
 from custom_components.adjustable_bed.beds.rmcontrol import controller as rmcontrol_bed
@@ -692,7 +693,7 @@ def render_thomas_controls() -> str:
         if key == thomas_profile.WAIST_ONLY:
             continue
         layout = thomas_profile.LAYOUTS[key]
-        model = thomas_bed.load_model(key)
+        model = mh_bed.load_model(thomas_profile.APP, key)
         assert model is not None
         for control in model.controls:
             name = (
