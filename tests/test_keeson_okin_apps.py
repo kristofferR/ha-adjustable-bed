@@ -30,6 +30,7 @@ from custom_components.adjustable_bed.app_session import app_session, drop_app_s
 from custom_components.adjustable_bed.app_state_store import app_state_store
 from custom_components.adjustable_bed.beds.keeson.controller import KeesonController
 from custom_components.adjustable_bed.beds.keeson.okin_apps import (
+    SIMON_MEMORY_RECALL_MAX_MS,
     HealSession,
     OkinAppKeesonController,
     heal_movement_key,
@@ -62,6 +63,7 @@ from custom_components.adjustable_bed.profiles.keeson import (
 )
 from tests.app_state_helpers import stored_app_state
 from tests.error_helpers import raises_key
+from tests.hold_lease_wire import virtual_clock
 
 Action = Callable[[OkinAppKeesonController], Awaitable[None]]
 ZERO = "e5fe160000000006"
@@ -904,44 +906,33 @@ async def test_heal_settings_survive_a_profile_change_and_end_with_the_entry(
 
 
 @pytest.mark.parametrize(
-    ("limit_ms", "pulses", "latency_s"),
+    ("pulses", "latency_s"),
     [
-        (100, (10_000, 0), 0.02),  # Delay 0: the write cap alone would allow 101 writes.
-        (300, (30, 100), 0.04),  # Each interval is latency + delay, so 4 capped writes overrun.
+        ((10_000, 0), 0.03),  # Delay 0: the write cap alone would allow 2001 writes.
+        ((30, 100), 0.04),  # Each interval is latency + delay, so 21 capped writes overrun.
     ],
 )
 async def test_simon_memory_recall_is_bounded_by_elapsed_time(
-    coordinator,
-    mock_bleak_client: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
-    limit_ms,
-    pulses,
-    latency_s,
+    coordinator, mock_bleak_client: MagicMock, pulses, latency_s
 ):
-    """The recall ends at its time limit even when every write takes time.
-
-    The limit is scaled down from 2000 ms so the test runs on a short real clock.
-    """
-    monkeypatch.setattr(
-        "custom_components.adjustable_bed.beds.keeson.okin_apps.SIMON_MEMORY_RECALL_MAX_MS",
-        limit_ms,
-    )
-    loop = asyncio.get_running_loop()
+    """The recall ends at its time limit even when every write takes time."""
+    limit_ms = SIMON_MEMORY_RECALL_MAX_MS
     starts: list[tuple[float, str]] = []
 
     async def slow_write(_char: Any, data: bytes, response: bool = False) -> None:
-        starts.append((loop.time(), data.hex()))
+        starts.append((asyncio.get_running_loop().time(), data.hex()))
         await asyncio.sleep(latency_s)
 
     mock_bleak_client.write_gatt_char = AsyncMock(side_effect=slow_write)
     controller = _ctrl(coordinator, KEESON_VARIANT_SIMON_LI)
     controller.motor_pulse_settings = lambda: pulses
-    begin = loop.time()
-    await controller.preset_memory(1)
+    with virtual_clock():
+        begin = asyncio.get_running_loop().time()
+        await controller.preset_memory(1)
     keys = [at - begin for at, frame in starts if frame == "e5fe1600000040c6"]
     capped = min(pulses[0], limit_ms // max(pulses[1], 1) + 1)
     assert 1 <= len(keys) < capped  # The deadline, not the write cap, ended the stream.
-    assert max(keys) < limit_ms / 1000
+    assert limit_ms / 1000 - 0.2 < max(keys) < limit_ms / 1000
     assert starts[-1][1] == ZERO  # The shielded release still follows.
 
 

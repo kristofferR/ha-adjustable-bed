@@ -45,16 +45,14 @@ def test_every_base_program_and_interrupt(cases, sid):
         "assist",
         "comfort",
     )
-    frequency = 2
     for name in names:
         run = writes(case, f"button:heka_{name}")
         assert run[0] == (0, vector(1))
         with_massage = name in ("relax", "leisure", "health")
         if massage:
             assert run[1][0] == 200
-            assert bytes.fromhex(run[1][1])[9:13] == bytes((0, 0, frequency, 0xFF))
-            if with_massage:
-                frequency = 2 if name == "health" else 1
+            # The owner's frequency, not the one of the program before.
+            assert bytes.fromhex(run[1][1])[9:13] == bytes((0, 0, 2, 0xFF))
         offsets = [400, 600, 800, 1200 if name == "anti_snore" else 1000]
         if with_massage:
             offsets.append(1200)
