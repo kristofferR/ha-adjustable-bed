@@ -4,7 +4,7 @@
 "chars": {"00002001": "00002001-bed0-0080-aa55-4265644a6574", "00002006": "00002006-bed0-0080-aa55-4265644a6574", "00002007": "00002007-bed0-0080-aa55-4265644a6574"},
 "scenarios": {
 "bedjet_powerlayer": {
-"info": {"bed_type":"bedjet_powerlayer","controller":"BedJetPowerLayerController","interrupted_writes":[[161,45994]],"module":"bedjet_powerlayer","no_lease":"Controller declares no renewable hold","plan_end_ms":46964,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"environment":{"disable_angle_sensing":false,"queue_empty":true},"factory_kwargs":{},"gatt":{"properties":{"00002001-bed0-0080-aa55-4265644a6574":["read","write"],"00002006-bed0-0080-aa55-4265644a6574":["read","notify"],"00002007-bed0-0080-aa55-4265644a6574":["write-without-response"]},"services":[["00001001-bed0-0080-aa55-4265644a6574",["00002001-bed0-0080-aa55-4265644a6574","00002006-bed0-0080-aa55-4265644a6574","00002007-bed0-0080-aa55-4265644a6574"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"bedjet_powerlayer","controller":"BedJetPowerLayerController","interrupted_writes":[[161,45994]],"module":"bedjet_powerlayer","no_lease":"Controller declares no renewable hold","plan_end_ms":52528,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"environment":{"disable_angle_sensing":false,"queue_empty":true},"factory_kwargs":{},"gatt":{"properties":{"00002001-bed0-0080-aa55-4265644a6574":["read","write"],"00002006-bed0-0080-aa55-4265644a6574":["read","notify"],"00002007-bed0-0080-aa55-4265644a6574":["write-without-response"]},"services":[["00001001-bed0-0080-aa55-4265644a6574",["00002001-bed0-0080-aa55-4265644a6574","00002006-bed0-0080-aa55-4265644a6574","00002007-bed0-0080-aa55-4265644a6574"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"value","00002001-bed0-0080-aa55-4265644a6574","42454446524d"],
 [0,2,"notify","00002006-bed0-0080-aa55-4265644a6574","014716010010012a00000008004e00000001ffff",0],
@@ -169,7 +169,11 @@
 [46857,172,"notify","00002006-bed0-0080-aa55-4265644a6574","014716010010012a00000008063801d40001ffff",1],
 [46964,173,"notify","00002006-bed0-0080-aa55-4265644a6574","014716010010012a00000008063601d40001ffff",1],
 [46964,174,"value","00002006-bed0-0080-aa55-4265644a6574","014716010010012a00000008063601d40001ffff"],
-[48304,173,"notify","00002006-bed0-0080-aa55-4265644a6574","014716010010012a00000008061e01d40001ffff",1]
+[48304,173,"notify","00002006-bed0-0080-aa55-4265644a6574","014716010010012a00000008061e01d40001ffff",1],
+[48721,175,"notify","00002006-bed0-0080-aa55-4265644a6574","014716010010012a00000008033600ea0001ffff",1],
+[49121,175,"notify","00002006-bed0-0080-aa55-4265644a6574","014716010010012a00000008004e00000001ffff",1],
+[51321,176,"value","00002006-bed0-0080-aa55-4265644a6574","014716010010012a00000008004e00000001ffff"],
+[53668,177,"notify","00002006-bed0-0080-aa55-4265644a6574","014716010010012a00000008006600000001ffff",1]
 ],
 "published": [
 [0,2,"position","back",0.5],
@@ -495,7 +499,15 @@
 [46964,163,"position","legs",16.0],
 [46964,163,"diagnostic","frame_name","BEDFRM"],
 [48304,164,"position","back",30.4],
-[48304,164,"position","legs",16.0]
+[48304,164,"position","legs",16.0],
+[48721,165,"position","back",12.6],
+[48721,165,"position","legs",8.7],
+[49121,166,"position","back",0.5],
+[49121,166,"position","legs",0],
+[51321,167,"position","back",0.5],
+[51321,167,"position","legs",0],
+[53668,168,"position","back",0.8],
+[53668,168,"position","legs",0]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify","settle_notifications"]},"status":"ok","step":0,"writes":[[0,"00002001","read","",1,0],[0,"00002006","notify","",1,0]]},
@@ -511,7 +523,7 @@
 "feet_up": {"at_ms":5820,"call":{"args":[],"kwargs":{},"method":"move_feet_up"},"status":"ok","step":10,"writes":[[0,"00002007",false,"0104",10,107]]},
 "feet_down": {"at_ms":6790,"call":{"args":[],"kwargs":{},"method":"move_feet_down"},"status":"ok","step":11,"writes":[[0,"00002007",false,"0105",10,107]]},
 "feet_stop": {"at_ms":7760,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"status":"no_writes","step":12},
-"stop_all": {"at_ms":7760,"call":{"args":[],"kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
+"stop_all": {"at_ms":7760,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
 "preset_flat": {"at_ms":7760,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_flat"},"status":"ok","step":14,"writes":[[0,"00002007",false,"0110",1,0],[3007,"00002006","read","",1,0]]},
 "preset_zero_g": {"at_ms":11767,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_zero_g"},"status":"ok","step":15,"writes":[[0,"00002007",false,"0112",1,0],[3007,"00002006","read","",1,0]]},
 "preset_anti_snore": {"at_ms":15774,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_anti_snore"},"status":"ok","step":16,"writes":[[0,"00002007",false,"0111",1,0],[3007,"00002006","read","",1,0]]},
@@ -538,6 +550,7 @@
 "fault:link_loss": {"at_ms":45773,"call":{"action":"open","entity":"cover","expect":"supported","key":"back"},"detail":"GATT link lost during write","elapsed_ms":221,"error":"ConnectionError","intended":"The link dropped during a head-up refresh before it reached the frame.","status":"error","step":37,"writes":[[0,"00002007",false,"0102",3,107]]},
 "reconnect:fault:link_loss": {"at_ms":45994,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify","settle_notifications"]},"handles":[[258,"00002001-bed0-0080-aa55-4265644a6574"],[259,"00002006-bed0-0080-aa55-4265644a6574"],[260,"00002007-bed0-0080-aa55-4265644a6574"]],"status":"ok","step":38,"writes":[[0,"00002001","read","",1,0],[0,"00002006","notify","",1,0]]},
 "after_reconnect:back_close": {"at_ms":45994,"call":{"action":"close","entity":"cover","expect":"supported","key":"back"},"status":"ok","step":39,"writes":[[0,"00002007",false,"0103",10,107]]},
-"after_reconnect:status": {"at_ms":46964,"call":{"args":[],"expect":"supported","kwargs":{},"method":"read_positions","observe_after":["frame_name"]},"status":"ok","step":40,"writes":[[0,"00002006","read","",1,0]]}
+"after_reconnect:status": {"at_ms":46964,"call":{"args":[],"expect":"supported","kwargs":{},"method":"read_positions","observe_after":["frame_name"]},"status":"ok","step":40,"writes":[[0,"00002006","read","",1,0]]},
+"stop_after_flat": {"at_ms":48314,"call":{"before":{"wait_ms":1350},"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":41,"step_starts":[[0,0],[4007,2]],"writes":[[0,"00002007",false,"0110",1,0],[3007,"00002006","read","",1,0],[4007,"00002007",false,"0102",1,0]]}
 }}
 }}

@@ -692,6 +692,8 @@ def _dream_recipe(route: Route) -> Recipe | None:
         extra={
             **({"fault:link_loss": method("move_back_up")} if bed.drop_motion else {}),
             **({"alarm:enabled": _alarm_call(app)} if bed.time else {}),
+            **({"stop_after_flat": steps(method("preset_flat"), method("stop_all"))}
+               if app in (*_DREAM, "beyosa", "duroflex_wave", "neomotion") else {}),
         },
         observe_after={"alarm:enabled": ("alarm",)} if bed.time and app not in _DREAM else {},
     )
@@ -825,7 +827,10 @@ def _avanti_recipe(route: Route) -> Recipe | None:
     bed = Avanti(link, route.variant)
     return Recipe(
         bed, renew=(1200, 800), stop_ms=1350, timed_lease=True,
-        extra={"alarm:enabled": _alarm_call("avanti_motion" if bed.massage else "avanti_plain")},
+        extra={
+            "alarm:enabled": _alarm_call("avanti_motion" if bed.massage else "avanti_plain"),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
+        },
         observe_after={"alarm:enabled": ("alarm",)},
     )
 
@@ -990,7 +995,12 @@ def _vitapur_recipe(route: Route) -> Recipe | None:
     )
     return Recipe(
         bed, renew=(1200, 800), stop_ms=1350, timed_lease=True,
-        extra={"alarm:enabled": _alarm_call("vitapur_risepro" if bed.massage else "vitapur_plain")},
+        extra={
+            "alarm:enabled": _alarm_call("vitapur_risepro" if bed.massage else "vitapur_plain"),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
+            "stop_after_sleep": steps(press("vitapur_sleep"), method("stop_all")),
+            "stop_after_wake_up": steps(press("vitapur_wake_up"), method("stop_all")),
+        },
         observe_after={"alarm:enabled": ("alarm",)},
     )
 
@@ -1130,7 +1140,10 @@ def _dream_motion_recipe(route: Route) -> Recipe | None:
     )
     return Recipe(
         bed, renew=(1200, 800), stop_ms=1350, timed_lease=True,
-        extra={"alarm:enabled": _alarm_call("dream_motion" if bed.massage else "dream_motion_plain")},
+        extra={
+            "alarm:enabled": _alarm_call("dream_motion" if bed.massage else "dream_motion_plain"),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
+        },
         observe_after={"alarm:enabled": ("alarm",)},
     )
 
@@ -1226,9 +1239,7 @@ class DreamComfort(Receiver):
                 raise ValueError("Without massage the app returns the stored alarm levels")
             self.alarm = fields
             notify(rx, _report(0x51, self.alarm))
-        elif op in (0x07, 0x08, 0x09) and fields == self.payload or op in (0x0B, 0x0D) and fields == b"\0\0":
-            self._expect(key, LONG)
-        elif key == b"\x28\0\0" and self.yoga:
+        elif op in (0x07, 0x08, 0x09) and fields == self.payload or op in (0x0B, 0x0D) and fields == b"\0\0" or key == b"\x28\0\0" and self.yoga:
             self._expect(key, LONG)
         elif op in (0x0A, 0x0C) and fields == b"\0\0":
             return
@@ -1549,6 +1560,7 @@ def build(route: Route) -> Recipe | None:
             renew=(1200, 800),
             stop_ms=1350,
             observe_after_notify=("lamp_on", "motor_tokens", "massage_tokens"),
+            extra={"stop_after_flat": steps(method("preset_flat"), method("stop_all"))},
         )
     if route.bed_type == "dreamotion_smart" and _SMART.present(route):
         return Recipe(
@@ -1561,6 +1573,7 @@ def build(route: Route) -> Recipe | None:
                 "audio:readback": press("dreamotion_smart_refresh"),
                 "fault:link_loss": method("move_back_up"),
                 "after_reconnect:light": method("lights_off"),
+                "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
             },
         )
     return _dream_recipe(route)

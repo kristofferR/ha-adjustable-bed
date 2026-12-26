@@ -65,6 +65,14 @@ class A80Controller(JiecangProfileController):
     def __init__(self, coordinator: AdjustableBedCoordinator, *, model: A80Model) -> None:
         super().__init__(coordinator, A80, model.layout)
         self._model = model
+        self.position_frames = frozenset(
+            codec.preset(preset, codec.BILATERAL) for preset in codec.PRESET_OPCODES
+        ) | frozenset(memory_command(A80, slot) for slot in range(1, A80.memory_slots + 1))
+        self.motor_frames = frozenset(
+            codec.motion(axis, up, codec.BILATERAL)
+            for axis in A80.layouts[model.layout]
+            for up in (True, False)
+        )
         self._link: _Link | None = None
         self._subscription: object | None = None
         self._notifying = False
@@ -259,7 +267,9 @@ class A80Controller(JiecangProfileController):
                 async with asyncio.timeout(_GATT_TIMEOUT):
                     if on_submit is not None:
                         on_submit()
+                    self._frame_submitted(command)
                     await link.client.write_gatt_char(link.write, command, response=link.response)
+                    self._frame_written(command)
                 if command_frame:
                     note_frame_written(cancel)
                 else:
@@ -311,8 +321,19 @@ class A80Controller(JiecangProfileController):
         return True
 
     async def stop_all(self) -> None:
-        if not await self._write(self._live(), A80_STOP, asyncio.Event(), command_frame=False):
-            raise BedNotConnectedError()
+        link = self._live()
+        direction = codec.motion("back", True, codec.BILATERAL)
+
+        async def release() -> None:
+            if not await self._write(link, A80_STOP, asyncio.Event(), command_frame=False):
+                raise BedNotConnectedError()
+
+        await self._press_then_stop(
+            lambda: self._write(link, direction, asyncio.Event()),
+            release,
+            repeat=True,
+            interval_s=A80.hold.repeat_ms / 1000,
+        )
 
     @property
     def paired_abort_requires_registered_stop(self) -> bool:

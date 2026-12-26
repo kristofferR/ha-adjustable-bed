@@ -50,6 +50,7 @@ class DuroflexWaveController(AccessoryController[_DuroflexSession]):
     layout_error = "duroflex_layout"
     readiness_error = "duroflex_layout_report"
     name_notify_ms = DUROFLEX_NAME_NOTIFY_MS
+    tap_to_stop_recall = True
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, layout: Layout = DUROFLEX_STANDARD, *,

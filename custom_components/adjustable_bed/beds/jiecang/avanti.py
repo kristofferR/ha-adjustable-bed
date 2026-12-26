@@ -44,6 +44,7 @@ def select_avanti_receiver(client: BleakClient, address: str) -> Receiver:
 
 class AvantiController(ToggleLightController):
     app_profile = AVANTI_MOTION
+    tap_to_stop_recall = True
     address_error = "avanti_address"
     gatt_error = "avanti_gatt"
     layout_error = "avanti_model"

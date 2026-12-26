@@ -139,6 +139,8 @@ class MLineTransportController(BedController):
         repeat_count: int = 1,
         repeat_delay_ms: int = 200,
         cancel_event: asyncio.Event | None = None,
+        *,
+        on_submit: Callable[[], None] | None = None,
     ) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command if cancel_event is None else cancel_event
@@ -146,7 +148,7 @@ class MLineTransportController(BedController):
             if index and await self._pause(repeat_delay_ms / 1000, cancel):
                 note_frame_skipped()
                 return
-            await self._write(link, bytes(command), cancel)
+            await self._write(link, bytes(command), cancel, on_submit=on_submit)
 
     @staticmethod
     async def _pause(seconds: float, cancel: asyncio.Event) -> bool:

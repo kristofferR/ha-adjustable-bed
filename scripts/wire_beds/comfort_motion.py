@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from scripts.wire_calls import method
+from scripts.wire_calls import method, steps
 
 from . import FiniteProbe, Notify, Recipe, Route
 from .jiecang import G1, G2, SHORT, STANDARD, Link, Receiver, axis_refusal
@@ -109,5 +109,6 @@ def build(route: Route) -> Recipe | None:
             "wake:massage": method(
                 "execute_wake_routine", preset="zero_g", head_level=1, foot_level=3
             ),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
         },
     )

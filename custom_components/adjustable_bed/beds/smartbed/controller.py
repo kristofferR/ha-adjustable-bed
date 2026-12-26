@@ -48,6 +48,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
+from ..running_position import BOTH_SIDES, RunningPosition
 from .discovery import legacy_marker, select_profile
 from .receive import Parser
 from .setup import receiver_variant
@@ -95,7 +96,7 @@ class _HoldEnded(Exception):
     """A queued refresh outlived the held gesture, so it must not dispatch."""
 
 
-class SmartBedController(BedController):
+class SmartBedController(RunningPosition):
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
@@ -170,6 +171,27 @@ class SmartBedController(BedController):
         if side and not self.supports_single_address_pairing:
             raise invalid("single_address_pair_unsupported")
         return side
+
+    def _scoped_side(self) -> int:
+        side = self._side()
+        return side - 1 if side else BOTH_SIDES
+
+    def _frame_side(self, frame: bytes) -> int:
+        if self.supports_single_address_pairing:
+            return {0xAA: 0, 0xBB: 1}.get(frame[-1], BOTH_SIDES)
+        return BOTH_SIDES
+
+    def _starts_position(self, frame: bytes) -> bool:
+        return self.protocol != 5 and any(
+            frame == self._frame(app.PRESETS[name]) for name in self._presets
+        )
+
+    def _supersedes_position(self, frame: bytes) -> bool:
+        return self.protocol != 5 and any(
+            frame == self._frame(function, direction)
+            for function in (F.HEAD, F.FOOT, F.BOTH, F.TILT, F.LUMBAR, F.HIPS)
+            for direction in (1, 2)
+        )
 
     def _parser(self) -> Parser:
         return self._parsers[self._side() if self.profile.key in ("cb24_ab", "dacheng") else 0]
@@ -299,6 +321,7 @@ class SmartBedController(BedController):
             self._frame(F.STOP),
         )
         loop, context = asyncio.get_running_loop(), current_command_context()
+        cancel = self._coordinator.cancel_command
         end: float | None = None
         armed = False
         deadline: float | None = None
@@ -321,21 +344,22 @@ class SmartBedController(BedController):
             )
 
         try:
-            while not self._coordinator.cancel_command.is_set():
-                deadline = (
-                    context.hold_deadline if context and context.hold_deadline is not None else end
-                )
-                if deadline is not None and loop.time() >= deadline:
-                    break
-                try:
-                    if not await self._write(link, frame, before_dispatch=arm_release):
+            with self._save_hold(self.profile.save_ms if function != F.FLAT and self._starts_position(frame) else None):
+                while not cancel.is_set():
+                    deadline = (
+                        context.hold_deadline if context and context.hold_deadline is not None else end
+                    )
+                    if deadline is not None and loop.time() >= deadline:
                         break
-                except _HoldEnded:
-                    break
-                assert deadline is not None
-                await asyncio.sleep(
-                    max(0, min(tick + self.profile.refresh_ms / 1000, deadline) - loop.time())
-                )
+                    try:
+                        if not await self._write(link, frame, before_dispatch=arm_release):
+                            break
+                    except _HoldEnded:
+                        break
+                    assert deadline is not None
+                    await asyncio.sleep(
+                        max(0, min(tick + self.profile.refresh_ms / 1000, deadline) - loop.time())
+                    )
         finally:
             if armed:
                 released_at = min(loop.time(), deadline) if deadline is not None else loop.time()
@@ -588,7 +612,17 @@ class SmartBedController(BedController):
         await self._send_stop()
 
     async def _send_stop(self) -> None:
-        await self._write(self._capture_link(), self._frame(F.STOP), cleanup=True)
+        async def tap() -> None:
+            await self._write(
+                self._capture_link(), self._frame(F.HEAD, 1), cancel_event=asyncio.Event(),
+            )
+
+        async def release() -> None:
+            await self._write(self._capture_link(), self._frame(F.STOP), cleanup=True)
+
+        await self._press_then_stop(
+            tap, release, repeat=True, interval_s=self.profile.refresh_ms / 1000,
+        )
 
     async def stop_all(self) -> None:
         await self._send_stop()

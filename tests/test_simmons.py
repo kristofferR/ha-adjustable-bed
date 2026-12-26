@@ -93,7 +93,7 @@ def make_controller(
     state: dict[str, object] | None = None,
     stored_name: str | None = None,
 ) -> SimmonsController:
-    coordinator = MagicMock()
+    coordinator = MagicMock(position_started_at=None, position_sides={})
     # The display name must never feed the name rule; only the raw BLE name does.
     coordinator.ble_device_name = "Bedroom"
     coordinator.entry = SimpleNamespace(

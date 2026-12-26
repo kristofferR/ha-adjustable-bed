@@ -579,7 +579,11 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
     def _supersedes_position(self, frame: bytes) -> bool:
         if self.profile.preset_stop_ms is None:
             return super()._supersedes_position(frame)
-        return any(frame == self._build_command(word) for pair in _MOTOR_BITS.values() for word in pair)
+        axes = (
+            *_MOTOR_BITS.values(),
+            (codec.HEAD_UP | codec.FOOT_UP, codec.HEAD_DOWN | codec.FOOT_DOWN),
+        )
+        return any(frame == self._build_command(word) for pair in axes for word in pair)
 
     def _step_frame(self, step: int | bytes) -> bytes:
         return step if isinstance(step, bytes) else self._build_command(step)
@@ -985,7 +989,7 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
 
     async def _move_motor(self, motor: str, direction: bool | None) -> None:
         """Move a motor and always run the profile's release."""
-        if direction is None and self.profile.preset_stop_ms is not None:
+        if direction is None and self.profile.preset_stop_ms is not None and self._position_may_run:
             await self.stop_all()
             return
         self._motor_state[motor] = direction
@@ -1254,6 +1258,7 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
         if save is None or word is None:
             raise self.not_supported(f"saving memory preset {memory_num}")
         command = self._build_command(word)
+        cancel_event = self._coordinator.cancel_command
         attempted = False
 
         async def release() -> None:
@@ -1261,19 +1266,21 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
                 await self._release_motion(delay=False)
 
         async with self.releasing(release):
-            if not save.wait_first:
+            if save.wait_first:
+                for _ in range(save.repeats):
+                    await asyncio.sleep(save.repeat_ms / 1000)
+                    if cancel_event.is_set():
+                        return
+                    attempted = True
+                    await self.write_command(command, cancel_event=cancel_event)
+            else:
                 attempted = True
                 await self.write_command(
-                    command, repeat_count=save.repeats, repeat_delay_ms=save.repeat_ms
+                    command, repeat_count=save.repeats,
+                    repeat_delay_ms=save.repeat_ms, cancel_event=cancel_event,
                 )
-                return
-            cancel_event = self._coordinator.cancel_command
-            for _ in range(save.repeats):
-                await asyncio.sleep(save.repeat_ms / 1000)
-                if cancel_event.is_set():
-                    return
-                attempted = True
-                await self.write_command(command, cancel_event=cancel_event)
+            if self._starts_position(command):
+                self._position_saved(cancel_event, self._frame_side(command))
 
     # Light methods
     def _require_lights(self) -> None:

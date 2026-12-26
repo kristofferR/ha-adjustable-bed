@@ -2146,8 +2146,10 @@ buttons to hold the corresponding key for five seconds and then release it.
 #### Timing
 
 Held controls repeat the press at the interval in the table. Release schedules
-two STOP attempts on the original Bluetooth connection. STOP alone uses the
-same schedule. Travel-time calibration and the `timed_move` action are unavailable.
+two STOP attempts on the original Bluetooth connection. An explicit Stop
+within 45 seconds of recall sends two Head up writes 300 ms apart before
+that release. An idle Stop uses the usual schedule. Travel-time calibration
+and the `timed_move` action are unavailable.
 
 #### Notifications
 
@@ -2369,6 +2371,8 @@ is **Rest** (レスト), a position; its mask equals zero gravity.
   both from one release origin with fresh cancellation events, even if the
   movement was cancelled or a write failed.
 - Every release is global, so all axes share one command resource.
+- For 45 seconds after recall, a pressed Stop sends two Head up writes 300 ms
+  apart, then the ordinary release.
 - App taps have no 300 ms refresh because the press is already released. The app
   enforces no minimum preset hold. Whether a tap completes a preset on the bed,
   or the bed needs a hold, is unverified.
@@ -5791,9 +5795,9 @@ button still need to be confirmed on a bed. The bed sends alarm reports.
 
 E Balance sends Flat once. On iD Motion you can hold Flat like a movement
 button. On release, the integration sends STOP on the same connection.
-Stop can reopen a released E Balance connection. For up to 45 seconds after
-Flat, it sends two presses of the first direction key 200 ms apart, then
-releases. A direction key ends that window.
+Stop can reopen a released connection after a recall. For up to 45 seconds
+after a position recall, it sends two presses of the first direction key
+200 ms apart, then releases. A direction key ends that window.
 Use the card's memory save mode or **Save preset** to request programming.
 The integration uses the app's longer memory press. Check the recalled
 position on your bed to confirm it saved.
@@ -5889,7 +5893,10 @@ stop at their app threshold. Cover pulse counts and renewable card leases are
 independent. Missed refresh ticks are skipped after a slow acknowledged write;
 write latency never adds another refresh period to the requested duration.
 Captured link/characteristic ownership prevents old cleanup from writing into
-a new connection. HA schedules commands per selected physical target.
+a new connection. HA schedules commands per selected physical target. An
+explicit Stop within 45 seconds of recall sends two Upper up writes 200 ms
+apart, then the ordinary STOP. A completed memory-save hold clears the
+recall window.
 
 Connection startup subscribes before querying all three of the app's slots,
 then calibrates the clock. The generated session table gives the roles and
@@ -6020,6 +6027,8 @@ pulse count; renewable holds end on release or the integration's lease limit.
 Only the explicit combined-axis keys are supported, without arbitrary motor
 composition. Massage releases interleave a query with each STOP. Both STOPs
 are attempted after cancellation or a write failure, using a fresh cancel event.
+Within 45 seconds of a position recall, a pressed Stop sends two Back up
+writes 300 ms apart before that same two-STOP release.
 
 Startup awaits notification enablement and its retries, the clock sequence,
 model read and massage queries before admitting commands. It runs once per
@@ -6740,6 +6749,10 @@ completion toast is not a device acknowledgement; the reset is not claimed to
 erase EEPROM or factory settings. TV and Read are
 not exposed because the app has no command for them.
 
+For 45 seconds after a recall, a pressed Stop sends two Head up writes
+300 ms apart to the applicable side, then the ordinary global STOP. A
+completed six-second save clears that side's recall marker.
+
 Massage offers head/foot intensity steps, wave steps, timer cycling and a
 master toggle. No absolute intensity or wave setter is claimed. Light is a
 toggle button without assumed on/off state or brightness.
@@ -7109,6 +7122,8 @@ subscription has at most two attempts. There are no background command timers.
 100 ms after setting a slot. Turning both off spaces its two writes by 100 ms.
 Reset settings closes alarms, then starts the memory-reset stream at two seconds.
 Normal memory reset ends by ending refresh; cancellation sends the route STOP.
+Within 45 seconds of recall, a pressed Stop sends Head up twice at 300 ms,
+then the route's two ordinary STOP writes.
 Cleanup and delayed writes remain bound to the originating connection.
 
 #### State and notifications
@@ -7494,6 +7509,8 @@ The controller refreshes the held key at the interval above and sends STOP
 when the press ends or is cancelled. The dashboard can renew holds for motor
 directions, Flat and Toggle light. A normal recall sends one press and release.
 The controls shared with a save gesture have a bounded recall duration.
+Within 45 seconds of recall, a pressed Stop sends two Head up writes 200 ms
+apart and then the usual STOP.
 Clock and alarm settings go out as bare Okin setting records, without the `05 02`
 head and the zero trailer of a key. Query frames are standalone. These frames
 carry no checksum.
@@ -7817,7 +7834,9 @@ ends. HA serializes all resources for this app and captures the target session,
 then awaits fresh-event STOP cleanup. A denied or stale gesture cannot schedule
 a later STOP against another movement or physical bed.
 
-Presets and memories recall once and release. **Tilt** (`0x90`) is a motor key: it
+Presets and memories recall once and release. Within 45 seconds of a recall,
+a pressed Stop sends two Head up writes 100 ms apart before the two ordinary
+release writes. **Tilt** (`0x90`) is a motor key: it
 raises section 3 and lowers section 4, and repeats every 100 ms while held, like
 the other motor keys. In Favorites, Zero Gravity's
 first callback writes, then a case mismatch makes subsequent callbacks reject
@@ -8418,6 +8437,8 @@ bed's fields; all targets pass that check before a combined action writes.
 The profile table lists refresh and batch schedules. HA serializes commands and
 settles an admitted write before cancellation cleanup. STOP uses the captured
 link and fixed selector, so cleanup cannot migrate to a replacement connection.
+For 45 seconds after a recall, an explicit Stop sends two Back up writes 100 ms
+apart and then the selector's ordinary STOP.
 Normal motor holds are renewable. Preset holds stay finite below the save
 threshold; confirmed save and reset controls own their full gestures. Interrupted
 save/reset operations send STOP. Successful save ends refresh without claiming
@@ -9158,6 +9179,8 @@ direction share one mask. Releasing one of those sections immediately removes
 its bits while refreshing the remaining section. The final release sends the
 neutral sequence on the originating connection before another command can write.
 A lost connection ends the hold and none of its writes are replayed after reconnect.
+For 45 seconds after an HE150 recall, a pressed Stop sends two Head up writes
+90 ms apart before that receiver's full neutral sequence.
 
 #### Services
 

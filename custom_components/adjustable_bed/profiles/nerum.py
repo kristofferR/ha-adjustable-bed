@@ -22,6 +22,7 @@ LAYOUTS: Final = {
     "3": ("back", "legs", "both", "head"),
     "4": ("back", "legs", "both", "head", "lumbar"),
 }
+MEMORY_SAVE_MS: Final = 5200
 PRESETS: Final = {
     "flat": 7,
     "anti_snore": 8,

@@ -305,7 +305,9 @@ acknowledgement at its time limit. The release is always sent, on the same
 connection, even if the command was cancelled, and finishes before the next
 command starts. P2 has a motor release that differs from the global STOP.
 STOP from Home Assistant always works, even with **Child mode** on or turned on
-during a command.
+during a command. A pressed Stop during a recent P1 recall sends two Head
+up writes 100 ms apart, followed by the usual 100 ms release. P2 uses its
+separate global STOP.
 
 The app's delayed STOP, which a later press can change, and its receive
 subscriptions that are never cancelled are not copied. Late callbacks, fragments
@@ -335,10 +337,16 @@ and model.
 ### P1 legacy
 
 - Movement and recall repeat while held and release after the profile's delay.
-- AI zero sends its second frame after the query interval and always sends the
-  release afterwards, also when interrupted or when a write fails.
-- A long press on a memory has no separate save frame, so memory programming is
-  not offered.
+- AI Zero sends `01 B6 01` twice, 300 ms apart on a tap. The app shows a
+  loading indicator and receives a status and score. The app code gives no
+  target or evidence of continued travel after release, so Stop sends the
+  ordinary release. A tap or hold always sends that release, even when
+  interrupted or when a write fails.
+- A pressed Stop after a P1 anti-snore demonstration also sends the two
+  Head up keys before release.
+- A 5.5-second hold keeps sending the same memory key through the app's
+  save message. A completed hold clears the recall marker. Separate memory
+  programming remains unavailable for P1.
 - Massage controls release with the global STOP and the usual repeat settings.
 - A light press sends STOP, then one toggle.
 - Privacy and anti-snore settings ask for the status afterwards. Sensitivity

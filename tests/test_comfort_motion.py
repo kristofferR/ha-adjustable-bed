@@ -108,6 +108,8 @@ def make_controller(monkeypatch):
             address=ADDRESS,
             cancel_command=asyncio.Event(),
             motor_pulse_count=2,
+            position_started_at=None,
+            position_sides={},
             controller_state={},
             has_massage=True,
             record_command_trace=MagicMock(),

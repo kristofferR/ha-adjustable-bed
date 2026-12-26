@@ -100,7 +100,10 @@ def written(client) -> list[str]:
 @pytest.mark.parametrize("route", FRAMES)
 async def test_each_layout_writes_only_the_frozen_motor_commands(model, route):
     client = make_client(route, model.encode())
-    ctrl = HastensController(MagicMock(client=client, cancel_command=asyncio.Event()), ADDRESS, model)
+    coordinator = MagicMock(
+        client=client, cancel_command=asyncio.Event(), position_started_at=None, position_sides={},
+    )
+    ctrl = HastensController(coordinator, ADDRESS, model)
     with pytest.raises(BedNotConnectedError):
         await ctrl.hold_control("back_up", 1)
     await ctrl.async_on_connect(session(client))
@@ -137,7 +140,10 @@ async def test_each_layout_writes_only_the_frozen_motor_commands(model, route):
 @pytest.mark.parametrize("route", PRESETS)
 async def test_he150_recall_and_save_use_isolated_app_keys(route):
     client = make_client(route)
-    ctrl = HastensController(MagicMock(client=client, cancel_command=asyncio.Event()), ADDRESS, "HE150")
+    coordinator = MagicMock(
+        client=client, cancel_command=asyncio.Event(), position_started_at=None, position_sides={},
+    )
+    ctrl = HastensController(coordinator, ADDRESS, "HE150")
     await ctrl.async_on_connect(session(client))
     (save,) = ctrl.controller_button_specs
     assert save.requires_confirmation and save.hold is None
@@ -155,7 +161,10 @@ async def test_he150_recall_and_save_use_isolated_app_keys(route):
 @pytest.mark.parametrize(("answer_s", "fails"), [(0.4, False), (None, True)])
 async def test_a_recall_nobody_answered_is_a_failure(answer_s, fails):
     client = make_client()
-    ctrl = HastensController(MagicMock(client=client, cancel_command=asyncio.Event()), ADDRESS, "HE150")
+    coordinator = MagicMock(
+        client=client, cancel_command=asyncio.Event(), position_started_at=None, position_sides={},
+    )
+    ctrl = HastensController(coordinator, ADDRESS, "HE150")
     await ctrl.async_on_connect(session(client))
 
     async def write(_char, data, **_kwargs):
@@ -171,7 +180,10 @@ async def test_a_recall_nobody_answered_is_a_failure(answer_s, fails):
 
 async def test_rf_eco_rejects_he150_keys():
     client = make_client(model=b"RF eco BT")
-    ctrl = HastensController(MagicMock(client=client, cancel_command=asyncio.Event()), ADDRESS, "RF eco BT")
+    coordinator = MagicMock(
+        client=client, cancel_command=asyncio.Event(), position_started_at=None, position_sides={},
+    )
+    ctrl = HastensController(coordinator, ADDRESS, "RF eco BT")
     await ctrl.async_on_connect(session(client))
     assert not ctrl.controller_button_specs
     assert not ctrl.controller_state_binary_sensor_specs
@@ -316,7 +328,9 @@ async def until_written(client, frame):
 @pytest.mark.parametrize("ending", ["while_held", "during_release"])
 async def test_reconnect_cannot_inherit_motion_or_cleanup(ending):
     old, replacement = make_client("p1"), make_client("p2")
-    coordinator = MagicMock(client=old, cancel_command=asyncio.Event())
+    coordinator = MagicMock(
+        client=old, cancel_command=asyncio.Event(), position_started_at=None, position_sides={},
+    )
     ctrl = HastensController(coordinator, ADDRESS, "HE150")
     await ctrl.async_on_connect(session(old))
     with virtual_clock():

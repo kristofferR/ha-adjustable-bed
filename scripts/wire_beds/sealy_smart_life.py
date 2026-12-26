@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 
-from scripts.wire_calls import method
+from scripts.wire_calls import method, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -191,5 +191,9 @@ def build(route: Route) -> Recipe | None:
         extra={
             "fault:link_loss": method("hold_control", "back_up", 1200),
             "after_reconnect:lights_off": method("lights_off"),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
+            **({
+                "stop_during_save": stop(method("program_memory_confirmed", 1), scheduled=True, after_s=1),
+            } if route.sid == "sealy_smart_life" else {}),
         },
     )

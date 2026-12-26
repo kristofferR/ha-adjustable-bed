@@ -100,6 +100,18 @@ class SymphonyController(KeesonController):
         super().__init__(coordinator, char_uuid=NUS_WRITE)
         self.profile = app.word_profile(profile)
         self.app = profile
+        sides = (1, 2) if self.supports_single_address_pairing else (profile.side,)
+        self.position_frames = frozenset(
+            app.preset(profile, key, side)
+            for key in profile.presets if profile.preset_wire(key) != "P2"
+            for side in sides
+        )
+        if self.position_frames:
+            axes = (*profile.product.axes, *(("head_foot",) if profile.product.combined else ()))
+            self.motor_frames = frozenset(
+                app.movement(profile, axis, up, side)
+                for side in sides for axis in axes for up in (True, False)
+            )
         self.local = app_session(
             coordinator.hass, coordinator.address, ("symphony", profile.key), LocalSession
         )
@@ -201,6 +213,11 @@ class SymphonyController(KeesonController):
             else self.app.side
         )
 
+    def _frame_side(self, frame: bytes) -> int:
+        if self.supports_single_address_pairing:
+            return self._side() - 1
+        return super()._frame_side(frame)
+
     def _admit(self) -> None:
         if self.local.child:
             raise ValueError("Symphony local child mode is on")
@@ -249,6 +266,8 @@ class SymphonyController(KeesonController):
         repeat_count: int = 1,
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
+        *,
+        on_submit: Callable[[], None] | None = None,
     ) -> None:
         if not self._ready or self._writer is None or self._link is None:
             raise ConnectionError("Symphony session is unavailable")
@@ -268,6 +287,7 @@ class SymphonyController(KeesonController):
             characteristic=self._writer,
             expected_client=self._link,
             before_write=current,
+            on_submit=on_submit,
         )
 
     async def _cleanup(
@@ -356,8 +376,25 @@ class SymphonyController(KeesonController):
         )
 
     async def stop_all(self) -> None:
-        releases = app.releases(self.app, self._side(), self.app.product.axes)
-        await self._cleanup(releases, self._generation, self._link)
+        side, generation, client = self._side(), self._generation, self._link
+        releases = app.releases(self.app, side, self.app.product.axes)
+
+        if not self._position_may_run:
+            await self._cleanup(releases, generation, client)
+            return
+
+        async def release() -> None:
+            first = releases[0][0]
+            await self._cleanup(
+                tuple((delay - first, frames) for delay, frames in releases), generation, client
+            )
+
+        tap = app.movement(self.app, "head", True, side)
+        await self._press_then_stop(
+            lambda: self.write_command(tap, cancel_event=asyncio.Event()),
+            release,
+            interval_s=0.2,
+        )
 
     async def recall(self, name: str, *, save: bool = False) -> None:
         self._admit()
@@ -563,12 +600,17 @@ class SymphonyController(KeesonController):
         self._admit()
         generation = self._generation
         frame = app.anti_snore(self.app, enabled=enabled, axis=axis, strength=strength, demo=demo)
-        await self.write_command(frame)
+
+        def mark_demo() -> None:
+            self._position_started(self._frame_side(frame))
+
+        on_submit = mark_demo if demo and not self.app.sonic else None
+        await self.write_command(frame, on_submit=on_submit)
         if not self.app.sonic:
             await _wait_unless_cancelled(self._coordinator.cancel_command, 0.3)
             if generation != self._generation:
                 return
-            await self.write_command(frame)
+            await self.write_command(frame, on_submit=on_submit)
         if generation == self._generation:
             await self.write_command(self._state_query())
 

@@ -86,6 +86,10 @@ class KingKoilController(KeesonController):
         super().__init__(coordinator, variant="base", char_uuid=app.TRANSPORT.write_uuid)
         self.layout = app.LAYOUTS[variant]
         self.profile = self.layout.profile
+        self.position_frames = frozenset(self._build_command(word) for word in self.profile.presets.values())
+        self.motor_frames = frozenset(
+            self._build_command(word) for _, up, down in self.layout.axes for word in (up, down)
+        )
         self._variant = variant
         self._link: Link | None = None
         self._address = coordinator.address.upper()
@@ -98,7 +102,6 @@ class KingKoilController(KeesonController):
 
     @property
     def supports_stop_all(self) -> bool:
-        # Fences refresh only. Preset abort is not established by the artifact.
         return True
 
     @property
@@ -303,6 +306,14 @@ class KingKoilController(KeesonController):
     async def stop_all(self) -> None:
         self._stop_generation += 1
         self._motor_state.clear()
+        _, head_up, _ = self.layout.axes[0]
+        direction = self._build_command(head_up)
+        await self._press_then_stop(
+            lambda: self.write_command(direction, cancel_event=asyncio.Event()),
+            None,
+            repeat=True,
+            interval_s=app.REFRESH_MS / 1000,
+        )
 
     @property
     def diagnostic_poll_interval(self) -> float | None:
@@ -318,7 +329,7 @@ class KingKoilController(KeesonController):
             "saved_selector": self._variant,
             "layout": self.layout.label,
             "hardware": "UNVERIFIED",
-            "stop": "ends refresh only; preset abort and watchdog timing unverified",
+            "stop": "ends refresh; after recall presses Head up",
         }
 
     @property

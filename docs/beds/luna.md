@@ -209,6 +209,11 @@ refreshes until the hold ends and has a separate stop-and-lower action. Okin
 refreshes while held and sends neutral after a long hold. Xiaomeng refreshes
 at its own interval and releases the specific active key.
 
+During a recent recall, pressing Stop on Jinyatu or Xiaomeng sends two
+Back up writes at 400 ms. Jinyatu ends the refresh, and Xiaomeng releases
+that key. On a Sino frame, Stop sends one Back up and releases it after
+about 200 ms.
+
 Home Assistant limits a continuous hold to 10 seconds on AiDi and Sino
 frames and 30 seconds on Jinyatu, Okin and Xiaomeng. Releasing the control
 or letting its lease expire ends movement sooner.

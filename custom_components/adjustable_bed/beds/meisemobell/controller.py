@@ -35,6 +35,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..okin_nframe import OkinNFrameController
+from ..running_position import RunningPosition
 from . import state_keys as s
 
 if TYPE_CHECKING:
@@ -61,11 +62,18 @@ async def _pause(cancel: asyncio.Event, seconds: float) -> None:
         pass
 
 
-class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameController):
+class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameController, RunningPosition):
     def __init__(self, coordinator: AdjustableBedCoordinator, route: app.Route) -> None:
         super().__init__(coordinator)
         self.route: app.Route = route
         self.profile = app.PROFILES[route]
+        self.position_frames = frozenset(
+            app.control(route, key)
+            for key in ("flat", "zero_g", "anti_snore", "tv", "memory_1", "memory_2")
+        )
+        self.motor_frames = frozenset(
+            app.control(route, key) for key in ("head_up", "head_down", "foot_up", "foot_down")
+        )
         self._link: _Link | None = None
         self._alarms: dict[int, app.Alarm] = {}
         self._reply = asyncio.Event()
@@ -239,8 +247,16 @@ class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
             context.cleanup_stop_sent = True
 
     async def stop_all(self) -> None:
-        if not CONTROLLER_GESTURE_RELEASE.get():
-            await self._release_link(self._current())
+        if CONTROLLER_GESTURE_RELEASE.get():
+            return
+        link = self._current()
+        direction = app.control(self.route, "head_up")
+        await self._press_then_stop(
+            lambda: self._write(link, direction, asyncio.Event()),
+            lambda: self._release_link(link),
+            repeat=True,
+            interval_s=app.REFRESH_MS / 1000,
+        )
 
     move_back_stop = move_head_stop = move_feet_stop = move_legs_stop = stop_all
 
@@ -264,14 +280,16 @@ class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
             return
         link = self._current()
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + self.leased_hold_ms(duration_ms) / 1000
+        duration = self.leased_hold_ms(duration_ms)
+        deadline = loop.time() + duration / 1000
         async with self.releasing(lambda: self._release_link(link)):
-            while not cancel.is_set() and loop.time() < deadline:
-                started = loop.time()
-                await self._write(link, app.control(self.route, control), cancel)
-                await _pause(
-                    cancel, max(0, min(started + app.REFRESH_MS / 1000, deadline) - loop.time())
-                )
+            with self._save_hold(app.SAVE_MS if control in ("memory_1", "memory_2") else None):
+                while not cancel.is_set() and loop.time() < deadline:
+                    started = loop.time()
+                    await self._write(link, app.control(self.route, control), cancel)
+                    await _pause(
+                        cancel, max(0, min(started + app.REFRESH_MS / 1000, deadline) - loop.time())
+                    )
 
     async def _move(self, action: str) -> None:
         await self.hold_control(

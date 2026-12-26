@@ -292,5 +292,6 @@ def build(route: Route) -> Recipe | None:
             "fault:link_loss": method("hold_control", "head_up", 1000),
             "after_reconnect:read_alarm": method("refresh_alarm"),
             "alarm:disable": _alarm("none"),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
         },
     )

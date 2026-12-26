@@ -84,7 +84,7 @@ class OkinUartController(RunningPosition, OkinNFrameController):
     def _needs_release(self, frame: bytes) -> bool:
         return super()._needs_release(frame) if self.interrupt_frame is None else holds_key(frame)
     tap_frame: bytes | None = None
-    """The motor key Stop presses to end a position, where STOP only lets a key go."""
+    """The key explicit Stop uses to interrupt a position before releasing."""
     gatt_error_key = "sleeptime_gatt"
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
@@ -398,6 +398,7 @@ class OkinUartController(RunningPosition, OkinNFrameController):
         wait_for_release_after_write: bool = False,
         first_tick_ms: int = 0,
         lead: tuple[bytes, ...] = (),
+        save_ms: int | None = None,
     ) -> None:
         """Refresh ``frame`` until the hold ends, then release it.
 
@@ -487,46 +488,47 @@ class OkinUartController(RunningPosition, OkinNFrameController):
             context.paired_abort_stop = stop_on_original
 
         async with self.releasing(release):
-            now = loop.time()
-            first = now + first_tick_ms / 1000
-            if await wait_for_refresh(now + self._refresh_delay(now, first)):
-                note_frame_skipped()
-                return
-            while not cancel.is_set() and (started := loop.time()) + 1e-9 < deadline():
-                submitted_at = started
-                try:
-                    dispatched = await self._write(
-                        link, lead[writes] if writes < len(lead) else frame,
-                        cancel, deadline=deadline, before_send=mark_attempt,
-                        on_write=mark_written, skip_if_busy=self.skip_busy_ticks,
-                        on_submit=mark_submitted if self.pace_from_submission else None,
-                    )
-                except _HoldEnded:
-                    if not self.skip_busy_ticks:
-                        note_frame_skipped()
-                    break
-                if dispatched:
-                    writes += 1
-                    if latched:
-                        await wait_for_refresh(end_at)
-                        break
-                    if single or writes == max_writes:
-                        if wait_for_release_after_write:
-                            while not cancel.is_set() and loop.time() + 1e-9 < deadline():
-                                await _wait(cancel, deadline() - loop.time())
-                        break
-                    if writes < initial_writes:
-                        continue
+            with self._save_hold(save_ms):
                 now = loop.time()
-                if await wait_for_refresh(
-                    now + self._refresh_delay(now, submitted_at + self.refresh_ms / 1000)
-                ):
+                first = now + first_tick_ms / 1000
+                if await wait_for_refresh(now + self._refresh_delay(now, first)):
                     note_frame_skipped()
                     return
+                while not cancel.is_set() and (started := loop.time()) + 1e-9 < deadline():
+                    submitted_at = started
+                    try:
+                        dispatched = await self._write(
+                            link, lead[writes] if writes < len(lead) else frame,
+                            cancel, deadline=deadline, before_send=mark_attempt,
+                            on_write=mark_written, skip_if_busy=self.skip_busy_ticks,
+                            on_submit=mark_submitted if self.pace_from_submission else None,
+                        )
+                    except _HoldEnded:
+                        if not self.skip_busy_ticks:
+                            note_frame_skipped()
+                        break
+                    if dispatched:
+                        writes += 1
+                        if latched:
+                            await wait_for_refresh(end_at)
+                            break
+                        if single or writes == max_writes:
+                            if wait_for_release_after_write:
+                                while not cancel.is_set() and loop.time() + 1e-9 < deadline():
+                                    await _wait(cancel, deadline() - loop.time())
+                            break
+                        if writes < initial_writes:
+                            continue
+                    now = loop.time()
+                    if await wait_for_refresh(
+                        now + self._refresh_delay(now, submitted_at + self.refresh_ms / 1000)
+                    ):
+                        note_frame_skipped()
+                        return
 
-            if self.require_movement_write and not written and not cancel.is_set():
-                note_frame_skipped()
-                raise BedCommandTimedOutError()
+                if self.require_movement_write and not written and not cancel.is_set():
+                    note_frame_skipped()
+                    raise BedCommandTimedOutError()
 
 
 class PeriodicOkinUartController(OkinUartController):

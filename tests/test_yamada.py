@@ -138,6 +138,8 @@ async def bed(version="p1", services=None):
     client.stop_notify = AsyncMock()
     client.write_gatt_char = AsyncMock()
     coordinator = MagicMock()
+    coordinator.position_started_at = None
+    coordinator.position_sides = {}
     coordinator.client = client
     coordinator.address = ADDRESS
     coordinator.motor_count = 4  # Saved generic fields cannot invent more actuators.

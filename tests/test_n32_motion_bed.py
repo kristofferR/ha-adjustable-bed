@@ -324,7 +324,10 @@ async def test_frame_button_threshold_is_not_an_unbounded_save(bed):
     with virtual_clock() as clock:
         await c.hold_control("memory_3", 15000)
         assert clock.elapsed == pytest.approx(5.3)
-    assert writes(client) == [frame("memory_3")] * 27 + [frame("stop")]
+        assert writes(client) == [frame("memory_3")] * 27 + [frame("stop")]
+        client.write_gatt_char.reset_mock()
+        await c.stop_all()
+        assert writes(client) == [frame("stop")]
 
 
 async def test_cancelled_queue_sends_only_fresh_event_release(bed):

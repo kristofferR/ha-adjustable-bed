@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, time
 
-from scripts.wire_calls import Description, method, press
+from scripts.wire_calls import Description, method, press, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -204,6 +204,12 @@ def build(route: Route) -> Recipe | None:
     if drop:
         extra["fault:link_loss"] = method("hold_control", "HEADUP", 1000)
         extra["after_reconnect:alarm"] = press("ultramatic_query_alarm")
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if route.sid == "ultramatic_smart_bed":
+        extra["stop_during_save"] = stop(method("program_memory", 1), scheduled=True, after_s=1)
+        extra["stop_after_save_threshold"] = stop(
+            method("hold_control", "M1", 12000), scheduled=True, after_s=6.5,
+        )
     return Recipe(
         bed,
         connect=("async_discover_capabilities", "async_on_connect"),

@@ -379,7 +379,9 @@ def build(route: Route) -> Recipe | None:
     bed = Keeson(route)
     kind = route.bed_type
     extra = {}
-    if kind == "tempur_china" or kind == "keeson" and route.variant in {"base", "mmkdt"}:
+    if kind in {"junasleep", "somos", "tempur_china", "titan_enso", "yamada"} or (
+        kind == "keeson" and route.variant in {"base", "mmkdt"}
+    ):
         extra["stop:after_recall"] = steps(method("preset_flat"), method("stop_all"))
     if wake := _ALARM_WAKE.get(kind):
         if kind == "ormatek" and route.entry_data.get("product_type") == "lite":
@@ -459,7 +461,7 @@ def build(route: Route) -> Recipe | None:
         extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
         extra["fault:recovered"] = method("hold_control", "back_down", 300)
     if kind in {
-        "axis", "ergo_wellness", "ergoguest", "ergosportive", "gardaflex",
+        "axis", "ergo_wellness", "ergoguest", "ergosportive", "gardaflex", "hugel", "kingkoil",
         "sherwood", "sleep_assist_pro", "smartrest", "soflier",
     }:
         extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
@@ -471,6 +473,20 @@ def build(route: Route) -> Recipe | None:
         extra["stop:during_flat"] = {
             **stop(method("preset_flat"), scheduled=True, after_s=0.1), "expect": "write",
         }
+    if kind == "symphony_sleep" or kind == "keeson" and route.variant in {
+        "adjustable_lite", "ergomotion_sync_mancini", "ergomotion_sync_rio_6",
+        "purple", "restonic_a", "restonic_b", "sleep_harmony",
+    }:
+        extra["stop:after_recall"] = steps(method("preset_flat"), method("stop_all"))
+    if route.sid == "keeson:simon_li":
+        extra["stop:after_memory"] = steps(method("preset_memory", 1), method("stop_all"))
+        extra["stop:during_save"] = stop(method("program_memory", 1), scheduled=True, after_s=1)
+        extra["stop_after_save_threshold"] = stop(
+            method("hold_control", "memory_1", 12000), scheduled=True, after_s=6.5,
+        )
+    if route.sid in {"hugel", "keeson:purple", "symphony_sleep:400E:box2", "yamada:p2"}:
+        save = "program_memory_confirmed" if kind == "hugel" else "program_memory"
+        extra["stop:during_save"] = stop(method(save, 1), scheduled=True, after_s=1)
     return Recipe(
         bed,
         extra=extra,

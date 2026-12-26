@@ -443,6 +443,10 @@ HA hold ends. Cleanup sends STOP after the profile's release delay with a fresh
 cancellation event. Disconnects invalidate every callback and pending write; an
 old operation cannot send STOP to a replacement connection.
 
+For 45 seconds after a P1 through P4 recall, a pressed Stop sends the first
+section's Up key twice, 300 ms apart, then the ordinary STOP. A complete
+5.2-second save clears that recall marker. P5 uses its separate global STOP.
+
 ### Vectors
 
 `tests/test_smartbed_vectors.py` compares all frozen builder and profile parser

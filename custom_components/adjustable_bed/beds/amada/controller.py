@@ -43,6 +43,7 @@ from ..entity_specs import (
     PositionNumberSpec,
 )
 from ..okin_64bit import Okin64BitController
+from ..running_position import RunningPosition
 from . import state as s
 from .receive import Alarm, Massage, parse
 
@@ -61,7 +62,7 @@ class _Link:
     notify: BleakGATTCharacteristic
 
 
-class AmadaController(Okin64BitController):
+class AmadaController(Okin64BitController, RunningPosition):
     """Explicit app selector, one serialized stream, no physical side inference."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, selector: str) -> None:
@@ -69,6 +70,8 @@ class AmadaController(Okin64BitController):
             raise ValueError("Choose the Amada app target A, AB or B")
         super().__init__(coordinator, char_uuid=WRITE_UUID, profile=AMADA)
         self._selector = SELECTORS[selector]
+        self.position_frames = frozenset(self._build_command(AMADA.keys[key]) for key in PRESETS)
+        self.motor_frames = frozenset(self._build_command(AMADA.keys[key]) for key in MOTOR_KEYS)
         self._link: _Link | None = None
         self._is_current: Callable[[], bool] = lambda: True
         self._notifying = False
@@ -286,6 +289,19 @@ class AmadaController(Okin64BitController):
     async def _send_stop(self) -> None:
         await self._release(self._live())
 
+    async def stop_all(self) -> None:
+        link = self._live()
+        direction = self._build_command(AMADA.keys["head_up"])
+        await self._press_then_stop(
+            lambda: self._write(link, direction, asyncio.Event()),
+            lambda: self._release(link),
+            repeat=True,
+            interval_s=REFRESH_MS / 1000,
+        )
+
+    async def move_head_stop(self) -> None:
+        await self.stop_all()
+
     async def _stream(self, key: str, duration_ms: int, *, save: bool = False) -> None:
         link, cancel = self._live(), self._coordinator.cancel_command
         completed = False
@@ -296,17 +312,18 @@ class AmadaController(Okin64BitController):
                 await self._release(link)
 
         async with self.releasing(cleanup):
-            started = asyncio.get_running_loop().time()
-            for _ in range(math.ceil(duration_ms / REFRESH_MS)):
-                tick = asyncio.get_running_loop().time()
-                if cancel.is_set() or not await self._write(link, self._build_command(AMADA.keys[key]), cancel):
-                    return
-                delay = max(0, min(started + duration_ms / 1000, tick + REFRESH_MS / 1000) - asyncio.get_running_loop().time())
-                if await self._wait(cancel, delay):
-                    return
-                if asyncio.get_running_loop().time() >= started + duration_ms / 1000:
-                    break
-            completed = not cancel.is_set() and self._current(link)
+            with self._save_hold(SAVE_MS if save else None):
+                started = asyncio.get_running_loop().time()
+                for _ in range(math.ceil(duration_ms / REFRESH_MS)):
+                    tick = asyncio.get_running_loop().time()
+                    if cancel.is_set() or not await self._write(link, self._build_command(AMADA.keys[key]), cancel):
+                        return
+                    delay = max(0, min(started + duration_ms / 1000, tick + REFRESH_MS / 1000) - asyncio.get_running_loop().time())
+                    if await self._wait(cancel, delay):
+                        return
+                    if asyncio.get_running_loop().time() >= started + duration_ms / 1000:
+                        break
+                completed = not cancel.is_set() and self._current(link)
 
     def motor_pulse_settings(self) -> tuple[int, int]:
         return self._coordinator.motor_pulse_count, REFRESH_MS

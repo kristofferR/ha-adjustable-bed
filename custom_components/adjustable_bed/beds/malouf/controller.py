@@ -458,13 +458,14 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], RunningPosit
         # The APK schedules the first write after one interval. Its final
         # "stopCommand" string is not recognized by the dispatcher, so no STOP
         # packet is actually emitted.
+        cancel = self._coordinator.cancel_command
+        frame = malouf_codec.command(self.profile.transport, word)
         await asyncio.sleep(save.interval_ms / 1000)
-        with self._no_recall():
-            await self.write_command(
-                malouf_codec.command(self.profile.transport, word),
-                repeat_count=save.repeats,
-                repeat_delay_ms=save.interval_ms,
-            )
+        await self.write_command(
+            frame, repeat_count=save.repeats, repeat_delay_ms=save.interval_ms, cancel_event=cancel,
+        )
+        if self._starts_position(frame):
+            self._position_saved(cancel)
 
     # Light control (toggle only)
     async def lights_toggle(self) -> None:
@@ -765,11 +766,12 @@ class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile]
             raise self.not_supported(f"saving memory preset {memory_num}")
         # Match the APK's delayed first write and exact repeat count. The APK's
         # trailing "stopCommand" is a dead string, not a STOP transmission.
+        cancel = self._coordinator.cancel_command
+        frame = self._build_command(command_value)
         await asyncio.sleep(0.15)
-        with self._no_recall():
-            await self.write_command(
-                self._build_command(command_value), repeat_count=85, repeat_delay_ms=150
-            )
+        await self.write_command(frame, repeat_count=85, repeat_delay_ms=150, cancel_event=cancel)
+        if self._starts_position(frame):
+            self._position_saved(cancel)
 
     # Light control
     async def lights_toggle(self) -> None:

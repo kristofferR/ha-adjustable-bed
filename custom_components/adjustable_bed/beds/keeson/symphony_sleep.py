@@ -67,6 +67,14 @@ class SymphonySleepController(KeesonController):
             raise ValueError("Choose the Symphony Sleep model and Box 1, Box 2 or fallback transport")
         super().__init__(coordinator, char_uuid=codec.TRANSPORTS[app.PROFILES[self.route].transport].write_uuid)
         self.profile = app.PROFILES[self.route]
+        self.position_frames = frozenset(
+            self._build_command(word) for word in (*app.PRESETS.values(), *app.MEMORY.values())
+        )
+        self.motor_frames = frozenset(
+            self._build_command(word)
+            for axis in app.MODELS[self.model].axes
+            for word in app.AXES[axis][1:]
+        )
         self._char_uuid = codec.TRANSPORTS[self.profile.transport].write_uuid
         self._notify_char_uuid = codec.TRANSPORTS[self.profile.transport].notify_uuid
         self._app_state = app_session(coordinator.hass, coordinator.address,
@@ -283,14 +291,15 @@ class SymphonySleepController(KeesonController):
         deadline = asyncio.get_running_loop().time() + duration_ms / 1000
         queried = False
         try:
-            while not event.is_set() and asyncio.get_running_loop().time() < deadline:
-                write_started = asyncio.get_running_loop().time()
-                next_write = write_started + app.REFRESH_MS / 1000
-                await self._send(link, packet, event)
-                if massage and self.route == "box2" and not queried:
-                    self._queries(link, okin_nframe.request(0xB0), (0.3, 0.6), start=write_started)
-                    queried = True
-                await _wait_unless_cancelled(event, min(next_write, deadline) - asyncio.get_running_loop().time())
+            with self._save_hold(app.SAVE_MS if word in app.MEMORY.values() else None):
+                while not event.is_set() and asyncio.get_running_loop().time() < deadline:
+                    write_started = asyncio.get_running_loop().time()
+                    next_write = write_started + app.REFRESH_MS / 1000
+                    await self._send(link, packet, event)
+                    if massage and self.route == "box2" and not queried:
+                        self._queries(link, okin_nframe.request(0xB0), (0.3, 0.6), start=write_started)
+                        queried = True
+                    await _wait_unless_cancelled(event, min(next_write, deadline) - asyncio.get_running_loop().time())
         finally:
             await self._release(link)
 
@@ -322,6 +331,15 @@ class SymphonySleepController(KeesonController):
 
     async def stop_all(self) -> None:
         link = self._live()
+        if self._position_may_run:
+            tap = self._build_command(app.AXES["head"][1])
+            await self._press_then_stop(
+                lambda: self._send(link, tap, asyncio.Event()),
+                lambda: self._release(link),
+                repeat=True,
+                interval_s=app.REFRESH_MS / 1000,
+            )
+            return
         context = current_command_context()
         if context is not None:
             for preempted in context.preempted_contexts:
@@ -376,7 +394,8 @@ class SymphonySleepController(KeesonController):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        await self._gesture(app.HELD[control], self.leased_hold_ms(duration_ms), massage=control in app.MASSAGE)
+        duration = self.leased_hold_ms(duration_ms)
+        await self._gesture(app.HELD[control], duration, massage=control in app.MASSAGE)
 
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
         control = {"preset_flat": "flat", "preset_zero_g": "zero_g", "preset_anti_snore": "anti_snore",

@@ -514,7 +514,8 @@ class EasyRestController(PeriodicOkinUartController):
             raise self.not_supported(preset)
         cancel = self._coordinator.cancel_command
         await self._held(
-            frame40(app.PRESETS[preset]), app.PRESET_HOLD_MS, max_writes=app.PRESET_ATTEMPTS,
+            frame40(app.PRESETS[preset]), app.PRESET_HOLD_MS,
+            max_writes=app.PRESET_ATTEMPTS, save_ms=app.PRESET_ATTEMPTS * app.TICK_MS,
         )
         self._position_saved(cancel)
 

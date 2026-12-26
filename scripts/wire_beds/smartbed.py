@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from scripts.wire_calls import method, press, steps
+from scripts.wire_calls import method, press, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -759,6 +759,9 @@ def build(route: Route) -> Recipe | None:
             extra["fault:light_unknown"] = method("lights_toggle")
             extra["after_reconnect:light"] = method("lights_toggle")
             extra["after_reconnect:move"] = method("move_head_up")
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if route.sid == "smartbed:cb24_ab":
+        extra["stop_during_save"] = stop(method("save", "memory_1"), scheduled=True, after_s=1)
     return Recipe(
         bed,
         connect=("async_discover_capabilities", "async_on_connect", "settle_notifications"),

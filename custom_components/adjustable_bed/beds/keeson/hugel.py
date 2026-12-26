@@ -22,7 +22,7 @@ from ...profiles import hugel as app
 from ...profiles.hugel import Action
 from ...profiles.keeson_qualified import HUGEL_RECEIVER, HugelRoles
 from ...state_keys import MASSAGE_ACTIVE, MASSAGE_PATTERN, MASSAGE_TIMER_MINUTES, massage_intensity
-from ..base import BedController, require_controller
+from ..base import require_controller
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
@@ -34,6 +34,7 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from ..proxy_write import esphome_peer, write_proxy_response
+from ..running_position import RunningPosition
 from .hugel_status import MassageStatus, MassageStatusAssembler
 
 if TYPE_CHECKING:
@@ -75,8 +76,13 @@ async def _wait_until(at: float, cancel: asyncio.Event) -> bool:
     return True
 
 
-class HugelController(BedController):
+class HugelController(RunningPosition):
     """Run finite Plus gestures and accept status on the admitted connection."""
+
+    position_frames = frozenset(
+        app.encode(action) for action in (Action.FLAT, Action.ZERO_GRAVITY, Action.ANTI_SNORE, *app.MEMORY)
+    )
+    motor_frames = frozenset(app.encode(action) for action in app.HOLD_CONTROLS.values())
 
     _link: _Link | None = None
     _status: MassageStatus | None = None
@@ -265,13 +271,18 @@ class HugelController(BedController):
                 note_frame_skipped()
                 raise _GestureEnded
 
+        def mark_submitted() -> None:
+            self._frame_submitted(frame)
+            if on_submit is not None:
+                on_submit()
+
         async def write(outbound: bytes) -> None:
             if (proxy := link.roles.proxy) is not None:
                 lock = async_get_connect_lock(link.session.hass, link.session.address)
                 try:
                     await write_proxy_response(
                         link.client, proxy, lock, link.roles.writer, outbound,
-                        loop.time() + _IO_TIMEOUT_S, admit=admit, on_submit=on_submit, owner=owner,
+                        loop.time() + _IO_TIMEOUT_S, admit=admit, on_submit=mark_submitted, owner=owner,
                         release=cleanup,
                     )
                 except BedNotConnectedError:
@@ -288,8 +299,7 @@ class HugelController(BedController):
             def submitted() -> None:
                 nonlocal unsettled
                 unsettled = True
-                if on_submit is not None:
-                    on_submit()
+                mark_submitted()
 
             def rejected() -> None:
                 nonlocal unsettled
@@ -384,15 +394,18 @@ class HugelController(BedController):
 
         async with self.releasing(release):
             try:
-                while next_tick < deadline and not await _wait_until(next_tick, cancel):
-                    await self._send(
-                        link, frame, cancel, deadline=deadline, on_submit=submitted,
-                        on_cancel=cancelled,
-                    )
-                    if cancel.is_set():
-                        break
-                if not cancel.is_set() and loop.time() < deadline:
-                    await _wait_until(deadline, cancel)
+                # The app counts from the press, one refresh before the first key is out.
+                save_ms = app.MEMORY_SAVE_MS - app.REFRESH_MS
+                with self._save_hold(save_ms if action in app.MEMORY else None):
+                    while next_tick < deadline and not await _wait_until(next_tick, cancel):
+                        await self._send(
+                            link, frame, cancel, deadline=deadline, on_submit=submitted,
+                            on_cancel=cancelled,
+                        )
+                        if cancel.is_set():
+                            break
+                    if not cancel.is_set() and loop.time() < deadline:
+                        await _wait_until(deadline, cancel)
             except _GestureEnded:
                 pass
             except asyncio.CancelledError:
@@ -401,6 +414,15 @@ class HugelController(BedController):
 
     async def stop_all(self) -> None:
         link = self._live(release=True)
+        if self._position_may_run:
+            self._released = None
+            await self._press_then_stop(
+                lambda: self._send(link, app.encode(Action.BACK_UP), asyncio.Event()),
+                lambda: self._send(link, app.encode(Action.RELEASE), asyncio.Event(), cleanup=True),
+                repeat=True,
+                interval_s=app.REFRESH_MS / 1000,
+            )
+            return
         context = current_command_context()
         if self._released is not None and context is not None:
             owner_link, owner = self._released

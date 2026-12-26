@@ -221,7 +221,10 @@ and P3 release wait 100 ms. P2 sends driver STOP then command STOP immediately.
 The app ends every motor on a page with the same STOP, in the receiver's own
 format. The SS800's elevation (always P2) and HILO's axes 3+4 (P3, or P2 on
 SoundWave receivers) move in a format of their own, so their release and Stop
-send that format's zero frame as well.
+send that format's zero frame as well. A pressed Stop after HILO Reading or
+TV uses the page's Head up key, then its ordinary release. On selectors 8
+and 9 that means a P2 Head up and the P2 STOP pair after a P3 recall.
+A legacy anti-snore demonstration also enables the pressed Stop sequence.
 The controller owns and awaits captured release frames, side and session, even
 after cancellation. It never rereads a mutable command for delayed cleanup.
 The app defines no movement refresh interval. Its own combined moves, such as
@@ -244,6 +247,11 @@ The [MOBE frames](../../tests/mobe_motionbed_vectors.py) are checked by the
 ## Profiles
 
 ### Symphony Sleep Sense
+
+After a recent preset recall on the P1 or P3 routes, a pressed Stop sends one
+Back up key before the ordinary release. On shared receivers the key addresses
+the recalled side. SoundWave already sends its separate motor and position
+stop records.
 
 **App:** [Symphony Sleep Sense](https://play.google.com/store/apps/details?id=com.okin.ist) 2.8.0 (194), `com.okin.ist`
 

@@ -257,7 +257,7 @@ class TestPowerLayerMovement:
         await coordinator.async_connect()
 
         assert coordinator.controller.auto_stops_on_idle is True
-        assert coordinator.controller.supports_stop_all is False
+        assert coordinator.controller.supports_stop_all is True
 
 
 class TestPowerLayerPresets:

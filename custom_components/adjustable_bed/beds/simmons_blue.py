@@ -99,9 +99,13 @@ class SimmonsBlueController(
     def __init__(self, coordinator: AdjustableBedCoordinator, layout: app.Layout) -> None:
         super().__init__(coordinator)
         self._layout = layout
-        self.position_frames = frozenset() if "flat" in layout.held else frozenset({app.control("flat")})
+        self.position_frames = frozenset(
+            app.control(key)
+            for key in ("flat", "memory_1", "memory_2", "relax", "tv", "anti_snore")
+        )
         self.motor_frames = frozenset(
-            app.control(key) for key in layout.held if key.endswith(("_up", "_down"))
+            app.control(key)
+            for key in layout.held if key.endswith(("_up", "_down")) or key == "incline"
         )
         self._link: _Link | None = None
         self._notifying = False
@@ -128,12 +132,6 @@ class SimmonsBlueController(
     @property
     def commands_share_timer(self) -> bool:
         return True
-
-    @property
-    def reconnect_for_explicit_stop(self) -> bool:
-        return (
-            "flat" not in self.held_control_options
-        )  # E Balance's one-shot Flat can outlive its link.
 
     @property
     def supports_preset_flat(self) -> bool:
@@ -335,19 +333,20 @@ class SimmonsBlueController(
         frame = app.control(action)
         pulses = (duration_ms + app.REFRESH_MS - 1) // app.REFRESH_MS
         async with self.releasing(lambda: self._release(link)):
-            for index in range(pulses):
-                start = loop.time()
-                if index and start >= deadline:
-                    note_frame_skipped()
-                    return
-                if not await self._write(link, frame, cancel, deadline=deadline):
-                    return
-                another = index < pulses - 1
-                until = min(deadline, start + app.REFRESH_MS / 1000) if another else deadline
-                if await self._pause(cancel, until - loop.time()):
-                    if another:
+            with self._save_hold(app.SAVE_HOLD_MS if action.startswith("memory_") else None):
+                for index in range(pulses):
+                    start = loop.time()
+                    if index and start >= deadline:
                         note_frame_skipped()
-                    return
+                        return
+                    if not await self._write(link, frame, cancel, deadline=deadline):
+                        return
+                    another = index < pulses - 1
+                    until = min(deadline, start + app.REFRESH_MS / 1000) if another else deadline
+                    if await self._pause(cancel, until - loop.time()):
+                        if another:
+                            note_frame_skipped()
+                        return
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:

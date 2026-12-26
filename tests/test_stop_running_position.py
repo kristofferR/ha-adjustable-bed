@@ -220,6 +220,7 @@ async def test_a_refused_sleepease_preset_sends_no_release_after_the_interrupt()
     ("kingtronic", "", "ab010101ba", ["ab0101c1ba", "ab0101c1ba"], [500, 1000]),
     ("suta_intretech:legacy_500i", "0100000000", "0100000040", ["0100000000"], [120]),
     ("sinca_comfort", "05020000000000", "05020000000100", ["05020000000000"], [100]),
+    ("zinus:b800_b900", "0100000000", "0100000040", ["0100000000"], [200]),
     (
         "sinca_comfort:okin:four", "e6fe16000000000005", "e6fe16010000000004",
         ["e6fe16000000000005"], [300],
@@ -248,6 +249,204 @@ async def test_stop_presses_latched_direction_once(
         await made.sent(flat)
         await asyncio.sleep(45)
         assert await made.sent(stop) == idle_frames
+
+
+# Short position gestures that outlive their ordinary release.
+@pytest.mark.parametrize(("scenario", "tap", "release", "interval"), [
+    ("alya", "a55ade00002001", ("a55adf00002000",), 0.3),
+    ("alya:dacheng_5", "05020000000101", ("05020000000001",), 0.3),
+    ("mline", "05020000000100", ("05020000000000",), 0.2),
+    ("mline:okin:two", "e6fe16010000000004", ("e6fe16000000000005",), 0.2),
+    ("nerum", "e6fe16010000000004", ("e6fe16000000000005",) * 2, 0.3),
+    ("smart_sleep", "05020000000100", ("05020000000000",), 0.1),
+    ("smartbed:cb", "e6fe16010000000004", ("e6fe16000000000005",), 0.3),
+    ("smartbed:cb24_ab_right", "050200000001bb", ("050200000000bb",), 0.3),
+    ("ultramatic_smart_bed", "05020000000100", ("05020000000000",), 0.3),
+    ("amada:a", "050200000001aa", ("050200000000aa",), 0.1),
+    ("avanti_motion", "f1f1010101037e", ("f1f14e004e7e",), 0.1),
+    ("avanti_motion:livposition_split", "f1f123020000257e", ("f1f14e004e7e",), 0.1),
+    ("berun:v6", "e6fe16010000000004", ("e6fe16000000000005",), 0.2),
+    ("berun:v7", "a55ade00002001", ("a55adf00002000",), 0.2),
+    ("berun:v8", "05020000000100", ("05020000000000",), 0.2),
+    ("berun:v9", "05020000000100", ("05020000000000",), 0.2),
+    ("hugel", "e6fe16010000000004", ("e6fe16000000000005",), 0.3),
+    ("kingkoil", "040200000001", (), 0.3),
+    ("junasleep", "040200000001", (), 0.3),
+    ("moodbase:15", "244b", ("2462",) * 5, 0.1),
+    ("vivasleep:15", "244b", ("2462",) * 5, 0.1),
+    ("hollywood_dreams:wrapped", "2423244b520d", ("24232462520d",) * 5, 0.1),
+    ("keeson:adjustable_lite", "040200000001", (), 0.3),
+    ("keeson:ergomotion_sync_rio_6", "040200000001", (), 0.3),
+    ("keeson:restonic_a", "e5fe160100000005", ("e5fe160000000006",), 0.1),
+    ("keeson:purple", "04020000000100", ("04020000000000",), 0.1),
+    ("keeson:sleep_harmony", "040200000001f8", ("040200000000f9",), 0.3),
+    (
+        "jiecang_app:comfort_motion:standard_2:g1", "f1f1010101037e",
+        ("f1f14e004e7e",), 0.1,
+    ),
+    (
+        "jiecang_app:dreamask:standard_2:g1", "f1f1010101037e",
+        ("f1f14e020000507e", "f1f14e020000507e"), 0.1,
+    ),
+    ("somos:e", "05020000000100", (), 0.3),
+    ("yamada:p2", "05020000000100", ("05020000000000",), 0.3),
+    ("symphony_sleep:400E:box2", "05020000000100", ("05020000000000",) * 3, 0.3),
+    ("beyosa:rgb", "f1f1010101037e", ("f1f14e020000507e", "f1f14e020000507e"), 0.1),
+    (
+        "logicdata_app:phone:p2:middle:t1", "f1f101020000037e",
+        ("f1f14e004e7e",), 0.1,
+    ),
+    ("dream_motion", "f1f1010101037e", ("f1f14e004e7e",), 0.1),
+    ("dreamotion_smart", "f1f101020000037e", ("f1f14e020000507e",), 0.3),
+    ("progressive_sleep", "f1f101020000037e", ("f1f127020000297e",), 0.2),
+    ("duroflex_wave", "f1f1010101037e", ("f1f14e004e7e",), 0.1),
+    (
+        "neomotion:g2", "f1f1010101037e",
+        ("f1f14e020000507e", "f1f14e020000507e"), 0.1,
+    ),
+    (
+        "vitapur_risepro", "f1f1010101037e", ("f1f14e004e7e", "f1f14e020000507e"), 0.1,
+    ),
+    (
+        "comfort_enhancement3:apex_1", "040200000001",
+        ("040200000000", "040200000000"), 0.1,
+    ),
+    (
+        "glideaway_motion", "e6fe16010000000004",
+        ("e6fe16000000000005", "e6fe16000000000005"), 0.3,
+    ),
+    (
+        "minamoto", "e6fe16010000000004",
+        ("e6fe16000000000005", "e6fe16000000000005"), 0.3,
+    ),
+    (
+        "meisemobell", "e6fe16010000000004",
+        ("e6fe16000000000005", "e6fe16000000000005"), 0.3,
+    ),
+    ("n32_motion_bed", "05020000000500", ("05020000000000",), 0.2),
+    ("shuda", "05020000000100", ("05020000000000",), 0.2),
+    ("sleepys_box15", "e6fe16010000000004", ("e6fe16000000000005",), 0.1),
+    ("sleepys_elite_app:box15", "e6fe16010000000004", ("e6fe16000000000005",), 0.1),
+    (
+        "simmons:ffe", "e6fe16010000000004",
+        ("e6fe16000000000005", "e6fe16000000000005"), 0.3,
+    ),
+    (
+        "resident", "08020000000100000000",
+        ("08020000000000000000", "08020000000000000000"), 0.3,
+    ),
+])
+async def test_short_position_recall_stops_with_the_app_direction(
+    scenario: str, tap: str, release: tuple[str, ...], interval: float,
+) -> None:
+    async with bed(scenario, model=True) as made:
+        ordinary = [bytes.fromhex(frame) for frame in release]
+        assert await made.sent(stop) == ordinary
+        await made.sent(flat)
+        assert await made.sent(stop) == [bytes.fromhex(tap)] * 2 + ordinary
+        started, refreshed, *_ = made.recorder.events
+        assert refreshed[0] - started[0] == pytest.approx(interval)
+        await made.sent(head_up)
+        assert await made.sent(stop) == ordinary
+
+
+@pytest.mark.parametrize(
+    ("scenario", "left_tap", "right_zero", "both_zero"),
+    [
+        ("alya:dacheng_5", "05020000000101", "05020000000002", "05020000000000"),
+        ("smartbed:cb24_ab", "050200000001aa", "050200000000bb", "05020000000000"),
+        ("ultramatic_smart_bed", "05020000000101", "05020000000000", "05020000000000"),
+    ],
+)
+async def test_first_section_stop_taps_only_the_side_with_a_recent_recall(
+    scenario: str, left_tap: str, right_zero: str, both_zero: str,
+) -> None:
+    async with bed(scenario) as made:
+        with made.controller.side_scope("left"):
+            await made.sent(flat)
+        with made.controller.side_scope("right"):
+            assert await made.sent(stop) == [bytes.fromhex(right_zero)]
+        with made.controller.side_scope("both"):
+            assert await made.sent(stop) == [bytes.fromhex(left_tap)] * 2 + [bytes.fromhex(both_zero)]
+
+
+async def test_smartbed_cbnew_keeps_its_distinct_stop_after_recall() -> None:
+    async with bed("smartbed:cb27new", model=True) as made:
+        await made.sent(flat)
+        assert await made.sent(stop) == [bytes.fromhex("aa0000010200")]
+
+
+@pytest.mark.parametrize("key", ["vitapur_sleep", "vitapur_wake_up"])
+@pytest.mark.parametrize("bilateral", [False, True])
+async def test_vitapur_sleep_and_wake_stop_only_as_presets(key: str, bilateral: bool) -> None:
+    scenario = "vitapur_risepro:standard_4_bilateral" if bilateral else "vitapur_risepro"
+    async with bed(scenario, model=True) as made:
+        ordinary = await made.sent(stop)
+        # On the bilateral path the same button bytes supersede an earlier recall.
+        if bilateral:
+            await made.sent(flat)
+        spec = next(spec for spec in made.controller.controller_button_specs if spec.key == key)
+        await made.sent(spec.press_fn)
+        expected = ordinary if bilateral else [bytes.fromhex("f1f1010101037e")] * 2 + ordinary
+        assert await made.sent(stop) == expected
+
+
+@pytest.mark.parametrize("selector", [8, 9])
+@pytest.mark.parametrize("preset", ["reading", "tv"])
+async def test_symphony_hilo_p3_recall_uses_the_p2_motor_and_release(
+    selector: int, preset: str,
+) -> None:
+    async with bed(f"symphony:20:{selector}", model=True) as made:
+        ordinary = [bytes.fromhex("aa000001010400000000"), bytes.fromhex("aa0000010200")]
+        assert await made.sent(stop) == ordinary
+        await made.sent(flat)
+        assert await made.sent(stop) == ordinary
+        await made.sent(lambda c: c.recall(preset))
+        assert await made.sent(stop) == [bytes.fromhex("aa000001010401000000")] + ordinary
+        await made.sent(head_up)
+        assert await made.sent(stop) == ordinary
+
+
+@pytest.mark.parametrize("scenario", ["dauphin", "banville"])
+async def test_box24_sends_the_distinct_stop_only_after_a_recall(scenario: str) -> None:
+    async with bed(scenario, model=True) as made:
+        ordinary = [WORD_STOP, WORD_STOP]
+        assert await made.sent(stop) == ordinary
+        await made.sent(flat)
+        assert await made.sent(stop) == [bytes.fromhex("05020000000300"), *ordinary]
+        started, released, *_ = made.recorder.events
+        assert 0.1 <= released[0] - started[0] <= 0.11
+        await made.sent(head_up)
+        assert await made.sent(stop) == ordinary
+
+
+async def test_titan_enso_stop_releases_the_key_after_two_presses() -> None:
+    async with bed("titan_enso", model=True) as made:
+        assert await made.sent(stop) == []
+        await made.sent(flat)
+        assert await made.sent(stop) == [
+            bytes.fromhex("e5fe160100000005"),
+            bytes.fromhex("e5fe160100000005"),
+            bytes.fromhex("e5fe160000000006"),
+        ]
+        first, second, release = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.1)
+        assert 0.1 <= release[0] - second[0] <= 0.11
+        await made.sent(head_up)
+        assert await made.sent(stop) == []
+
+
+async def test_powerlayer_uses_one_key_through_long_position_travel() -> None:
+    async with bed("bedjet_powerlayer", model=True) as made:
+        assert await made.sent(stop) == []
+        await made.sent(flat)
+        await asyncio.sleep(120)
+        assert await made.sent(stop) == [bytes.fromhex("0102")]
+        await made.sent(head_up)
+        assert await made.sent(stop) == []
+        await made.sent(flat)
+        await asyncio.sleep(150)
+        assert await made.sent(stop) == []
 
 
 async def test_smartrest_single_tap_releases_when_a_write_is_refused() -> None:
@@ -667,10 +866,18 @@ async def test_meise_motion_stops_a_recent_preset() -> None:
         assert await made.sent(stop) == [ordinary]
 
 
-async def test_langjue_stops_one_shot_flat_on_the_five_motor_comfort_remote() -> None:
-    tap = bytes.fromhex("5591010001058583838383")
-    ordinary = bytes.fromhex("558f010001058383838383")
-    async with bed("langjue:5515", model=True) as made:
+@pytest.mark.parametrize(("scenario", "press", "release"), [
+    ("langjue:5515", "5591010001058583838383", "558f010001058383838383"),
+    ("langjue:head_foot", "5508010001028583", "5506010001028383"),
+    ("langjue:alya_smart_bed", "5508010001028583", "5506010001028383"),
+    ("langjue:rest_assist", "5591010001058583838383", "558f010001058383838383"),
+    ("langjue:rest_assist:4442", "550e0100010485838383", "550c0100010483838383"),
+])
+async def test_langjue_stops_one_shot_flat_on_the_configured_layout(
+    scenario: str, press: str, release: str,
+) -> None:
+    tap, ordinary = bytes.fromhex(press), bytes.fromhex(release)
+    async with bed(scenario, model=True) as made:
         assert await made.sent(stop) == [ordinary]
         await made.sent(flat)
         assert await made.sent(stop) == [tap, tap, ordinary]
@@ -789,6 +996,8 @@ async def test_malouf_okin_stops_presets_and_ignores_memory_save(
     async with bed(scenario, model=True) as made:
         await made.sent(lambda c: c.program_memory(1))
         assert await made.sent(stop) == [ordinary]
+        await interrupt_save(made, save)
+        assert await made.sent(stop) == [tap, tap, ordinary]
         await made.sent(flat)
         assert await made.sent(stop) == [tap, tap, ordinary]
         first, second, *_ = made.recorder.events
@@ -1018,16 +1227,20 @@ async def test_softide_eebb_interrupt_uses_the_receivers_selected_side(
         assert not await made.sent(stop)
 
 
-@pytest.mark.parametrize(("scenario", "repeats_flat"), [("simmons_blue", False), ("simmons_blue:motion2", True)])
-async def test_simmons_blue_only_interrupts_one_shot_flat(scenario: str, repeats_flat: bool) -> None:
+@pytest.mark.parametrize("scenario", ["simmons_blue", "simmons_blue:motion2"])
+async def test_simmons_blue_interrupts_flat_and_memory_recall(scenario: str) -> None:
     tap = bytes.fromhex("05020000000100")
     ordinary = bytes.fromhex("05020000000000")
     async with bed(scenario) as made:
         assert await made.sent(stop) == [ordinary]
         await made.sent(flat)
-        assert await made.sent(stop) == ([ordinary] if repeats_flat else [tap, tap, ordinary])
+        assert await made.sent(stop) == [tap, tap, ordinary]
         await made.sent(lambda c: c.hold_control("first_up", 200))
         assert await made.sent(stop) == [ordinary]
+        await made.sent(lambda c: c.program_memory(1))
+        assert await made.sent(stop) == [ordinary]
+        await made.sent(lambda c: c.preset_memory(1))
+        assert await made.sent(stop) == [tap, tap, ordinary]
 
 
 @pytest.mark.parametrize(("scenario", "release_count", "interval"), [
@@ -1311,12 +1524,155 @@ async def test_a_position_slider_the_app_never_sent_leaves_stop_alone() -> None:
         assert await made.sent(stop) == [WORD_STOP, BOX25_INTERRUPT]
 
 
+@pytest.mark.parametrize(
+    ("scenario", "key"),
+    [
+        ("keeson:simon_li", "memory_1"),
+        ("mline", "memory_1"),
+        ("nerum", "memory_1"),
+        ("smart_sleep", "preset_memory_1"),
+        ("ultramatic_smart_bed", "M1"),
+    ],
+)
+async def test_releasing_a_memory_key_after_it_saved_leaves_only_the_normal_stop(
+    scenario: str, key: str,
+) -> None:
+    async with bed(scenario, model=True) as made:
+        ordinary = await made.sent(stop)
+
+        async def hold(controller: Any) -> None:
+            await controller.hold_control(key, 12000)
+
+        await interrupt_save(made, hold, after_s=6.5)
+        assert await made.sent(stop) == ordinary
+
+
+@pytest.mark.parametrize(
+    ("key", "frame"),
+    [
+        ("sleepys_app_save_zero_gravity", "e6fe160010000000f5"),
+        ("sleepys_app_save_lounge", "e6fe160020000000e5"),
+        ("sleepys_app_save_tv", "e6fe160040000000c5"),
+    ],
+)
+async def test_sleepys_box15_holds_shared_save_keys_until_they_save(key: str, frame: str) -> None:
+    async with bed("sleepys_elite_app:box15", model=True) as made:
+        ordinary = await made.sent(stop)
+
+        async def save_position(controller: Any) -> None:
+            spec = next(
+                spec for spec in controller.controller_button_specs if spec.key == key
+            )
+            await spec.press_fn(controller)
+
+        writes = await made.sent(save_position)
+        assert len(writes) > 20
+        assert writes == [bytes.fromhex(frame)] * (len(writes) - 1) + ordinary
+        assert made.recorder.events[-1][0] - made.recorder.events[0][0] == pytest.approx(3, abs=0.05)
+        assert await made.sent(stop) == ordinary
+        for after_s in (1, 2.8):
+            await interrupt_save(made, save_position, after_s=after_s)
+            assert await made.sent(stop) == [bytes.fromhex("e6fe16010000000004")] * 2 + ordinary
+
+
+async def test_holding_a_preset_until_the_bed_saves_with_it_is_no_position() -> None:
+    """BOX15 has one key for Zero gravity and for saving it."""
+    async with bed("sleepys_elite_app:box15", model=True) as made:
+        ordinary = await made.sent(stop)
+        for held_ms, taps in ((1000, 2), (2800, 2), (4000, 0)):
+            await made.sent(lambda c, ms=held_ms: c.hold_control("zeroGravity", ms))
+            assert await made.sent(stop) == [bytes.fromhex("e6fe16010000000004")] * taps + ordinary
+
+
+async def test_a_save_counts_from_the_first_key_that_goes_out() -> None:
+    async with bed("mline", model=True) as made:
+        ordinary = await made.sent(stop)
+        write = made.controller._write
+        waiting = iter((0.8,))
+
+        async def late(*args: Any, **kwargs: Any) -> Any:
+            await asyncio.sleep(next(waiting, 0))
+            return await write(*args, **kwargs)
+
+        with patch.object(made.controller, "_write", late):
+            await made.sent(lambda c: c.hold_control("memory_1", 5500))
+        assert await made.sent(stop) == [bytes.fromhex("05020000000100")] * 2 + ordinary
+
+
+async def test_mline_marks_a_demo_but_not_an_anti_snore_setting() -> None:
+    async with bed("mline", model=True) as made:
+        ordinary = await made.sent(stop)
+        await made.sent(lambda c: c.configure_anti_snore(True, 1, 1))
+        assert await made.sent(stop) == ordinary
+        await made.sent(lambda c: c.configure_anti_snore(False, 0, 1, demo=True))
+        assert await made.sent(stop) == [bytes.fromhex("05020000000100")] * 2 + ordinary
+
+
 async def save(controller: Any) -> None:
     for spec in controller.controller_button_specs:
         if spec.key == "ifit_save_zero_g":
             await spec.press_fn(controller)
             return
     await controller.program_memory(1)
+
+
+async def interrupt_save(made: Bed, save_step: Step, *, after_s: float = 1) -> None:
+    cancel = made.controller._coordinator.cancel_command
+    asyncio.get_running_loop().call_later(after_s, cancel.set)
+    try:
+        with contextlib.suppress(asyncio.CancelledError):
+            await made.sent(save_step)
+    finally:
+        cancel.clear()
+
+
+@pytest.mark.parametrize(
+    ("scenario", "hold_key", "hold_ms"),
+    [
+        ("alya:dacheng_5", None, 0),
+        ("keeson:simon_li", None, 0),
+        ("mline", "memory_1", 5500),
+        ("nerum", "memory_1", 5200),
+        ("smart_sleep", "preset_memory_1", 5500),
+        ("smartbed:cb24_ab", None, 0),
+        ("ultramatic_smart_bed", None, 0),
+        ("amada:a", None, 0),
+        ("glideaway_motion", None, 0),
+        ("hugel", None, 0),
+        ("keeson:purple", None, 0),
+        ("meisemobell", None, 0),
+        ("meisemobell", "memory_1", 5000),
+        ("minamoto", None, 0),
+        ("sealy_smart_life", None, 0),
+        ("shuda", None, 0),
+        ("simmons:ffe", None, 0),
+        ("simmons:ffe", "memory", 5500),
+        ("simmons_blue", None, 0),
+        ("symphony_sleep:400E:box2", None, 0),
+        ("yamada:p2", None, 0),
+    ],
+)
+async def test_held_memory_key_recalls_only_if_the_save_is_cut_short(
+    scenario: str, hold_key: str | None, hold_ms: int,
+) -> None:
+    async def save_step(controller: Any) -> None:
+        if hold_key is not None:
+            await controller.hold_control(hold_key, hold_ms)
+        elif scenario in ("hugel", "sealy_smart_life"):
+            await controller.program_memory_confirmed(1)
+        elif scenario == "smartbed:cb24_ab":
+            await controller.save("memory_1")
+        else:
+            await controller.program_memory(1)
+
+    async with bed(scenario, model=True) as made:
+        idle = await made.sent(stop)
+        await made.sent(save_step)
+        assert await made.sent(stop) == idle
+        await interrupt_save(made, save_step)
+        first, second, *released = await made.sent(stop)
+        assert first == second and first not in idle
+        assert released == idle
 
 
 # Beds whose save holds a recall key.
@@ -1336,11 +1692,7 @@ async def test_a_save_that_holds_the_recall_key_recalls_only_when_cut_short(scen
         idle = await made.sent(stop)
         await made.sent(save)
         assert await made.sent(stop) == idle
-        cancel = made.controller._coordinator.cancel_command
-        asyncio.get_running_loop().call_later(1, cancel.set)
-        with contextlib.suppress(asyncio.CancelledError):
-            await made.sent(save)
-        cancel.clear()
+        await interrupt_save(made, save)
         tap, *released = await made.sent(stop)
         assert tap not in idle
         assert released == idle

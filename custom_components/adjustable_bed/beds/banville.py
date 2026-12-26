@@ -14,12 +14,13 @@ from homeassistant.util import dt as dt_util
 
 from ..alarm import AlarmCapability, AlarmRequest
 from ..codec import banville as wire
-from ..codec import xiaobao
+from ..codec import okin_nframe, xiaobao
 from ..command_scheduler import copy_context_without_command, note_frame_skipped
 from ..controller_state import StateUpdate
 from ..errors import BedCommandTimedOutError, BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS, STREAM_HOLD, ExecutionCapabilities
 from ..profiles import banville as app
+from ..profiles.harlequin import OKIN_STOP_WORD
 from ..state_keys import (
     MASSAGE_ACTIVE,
     MASSAGE_PATTERN,
@@ -95,13 +96,18 @@ class BanvilleController(OkinUartController):
         self.stop_frame = wire.movement(self.driver, 0)
         if self.driver == "p2":
             self.interrupt_frame = xiaobao.STOP
-            self.position_frames = frozenset(wire.preset(self.driver, preset) for preset in wire.PRESETS)
-            self.motor_frames = frozenset(wire.movement(self.driver, i) for i in range(1, len(wire.P2_MOTOR_KEYS)))
         self._directions = {
             f"{axis}_{direction}": index + offset
             for axis, index in profile.axes
             for offset, direction in enumerate(("up", "down"))
         }
+        self.position_frames = frozenset(wire.preset(self.driver, preset) for preset in wire.PRESETS)
+        if self.driver == "p1":
+            self.tap_frame = okin_nframe.frame40(OKIN_STOP_WORD)
+            motor_indices = self._directions.values()
+        else:
+            motor_indices = range(1, len(wire.P2_MOTOR_KEYS))
+        self.motor_frames = frozenset(wire.movement(self.driver, index) for index in motor_indices)
         self._updates = asyncio.Event()
         self._light_mode = wire.LIGHT_NORMAL
         self._light: wire.LightReport | None = None

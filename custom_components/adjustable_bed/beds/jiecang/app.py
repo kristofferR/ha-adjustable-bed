@@ -132,7 +132,7 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
             raise ValueError("Layout unavailable in Dream Motion HD")
         if transport not in ("auto", *app.transports):
             raise ValueError("Unknown Jiecang app transport")
-        super().__init__(coordinator, app, selected)
+        super().__init__(coordinator, app, selected, stop_recalled_positions=True)
         self._layout: Layout = selected
         self.dreamhd = app is DREAMHD
         self._candidates: tuple[TransportKey, ...] = tuple(

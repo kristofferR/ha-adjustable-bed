@@ -464,7 +464,11 @@ def test_jinyatu_duration_preamble_and_separate_lowering_worker(
         (374, _V["P2-11"]),
     ]
     assert run.writes("preset_tv") == [(120, _V["P2-07"])]
-    assert not run.writes("stop_all") and not run.writes("duration:cancel")
+    assert not run.writes("stop_all")
+    assert run.writes("duration:cancel") == [(120, _V["P2-01"]), (520, _V["P2-01"])]
+    assert run.writes("stop_after_flat") == [
+        (120, _V["P2-06"]), (247, _V["P2-01"]), (647, _V["P2-01"]),
+    ]
     # Floating-point 400 ms ticks put the virtual 30 s tick just before the
     # deadline. This capture includes an extra queued pair at that boundary.
     assert run.writes("button:luna_stop_and_reset") == [
@@ -480,6 +484,11 @@ def test_xiaomeng_cradle_exit_then_link_loss_between_refreshes(
 ) -> None:
     run = _run(snapshot, ":xiaomeng", instant)
     assert run.writes("button:luna_cradle") == [(0, _V["P7-15"])]
+    assert run.writes("stop_after_flat")[1:] == [
+        (7, bytes.fromhex("7365746b65793d303430302c30310d0a")),
+        (407, bytes.fromhex("7365746b65793d303430302c30310d0a")),
+        (414, bytes.fromhex("7365746b65793d303430302c30300d0a")),
+    ]
     assert run.writes("cradle:exit") == [(0, _V["P7-09"]), (20007, _V["P7-16"])]
     failed = run.rows["fault:link_loss"]
     assert failed["error"] == "BedNotConnectedError" and failed["intended"]
@@ -586,6 +595,7 @@ def test_sino_frame_target_acknowledgments(snapshot: wire_store.Snapshot, instan
     name = "button:luna_pregnancy"
     assert run.writes(name) == [(400, _V["P5-11"]), (807, _V["P5-12"])]
     assert run.writes("target:ack") == [(400, _V["P5-11"])]
+    assert run.writes("stop_after_flat")[1:] == [(807, _control(11, 1, 1)), (1014, _V["P5-05"])]
     for (index, event), (axis, prop, value) in zip(
         run.notifications(name) + run.notifications("target:ack"),
         (("back", 1, 42), ("legs", 3, 50), ("back", 1, 42)),

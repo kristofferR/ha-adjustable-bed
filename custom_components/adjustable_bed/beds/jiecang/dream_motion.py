@@ -37,6 +37,7 @@ def select_receiver(client: BleakClient, address: str) -> Receiver:
 
 class DreamMotionController(ToggleLightController, OwnerLayoutController):
     app_profile = DREAM_MOTION
+    tap_to_stop_recall = True
     address_error = "dream_motion_address"
     gatt_error = "dream_motion_gatt"
     layout_error = "dream_motion_layout"

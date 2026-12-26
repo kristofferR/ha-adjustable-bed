@@ -33,7 +33,6 @@ from ...profiles.jiecang import (
 from ...state_keys import UNDER_BED_LIGHTS_ON, StateKey, massage_intensity
 from ..base import require_controller
 from ..entity_specs import ControllerButtonSpec, ControllerStateSensorSpec
-from ..running_position import RunningPosition
 from .qualified import Receiver, RenamesOnce, _Session, receiver_roles
 
 if TYPE_CHECKING:
@@ -62,7 +61,7 @@ def select_receiver(client: BleakClient, address: str) -> Receiver:
     return receivers[-1]
 
 
-class LeaController(RenamesOnce[_Session], RunningPosition):
+class LeaController(RenamesOnce[_Session]):
     address_error = "lea_address"
     gatt_error = "lea_gatt"
     layout_error = "lea_model"

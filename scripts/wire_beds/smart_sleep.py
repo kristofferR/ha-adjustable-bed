@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, cover, method, set_value
+from scripts.wire_calls import Description, cover, method, set_value, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -155,6 +155,8 @@ class Receiver:
             self._p1(data, notify)
 
     def _p1(self, data: bytes, notify: Notify) -> None:
+        if data == b"\x02\x0b\x02\x06\x01":
+            return
         if data == b"\x01\xb6\x01" and self.model == 8:
             self.held = data
             notify(_NOTIFY, bytes.fromhex("a70102002a"))
@@ -351,4 +353,17 @@ def build(route: Route) -> Recipe | None:
         extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
         extra["after_reconnect:back"] = cover("back", "close")
     extra["alarm:off"] = _alarm("flat", enabled=False, flexible=bed.model == 67)
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if route.sid == "smart_sleep":
+        extra["stop_during_save"] = stop(
+            method("hold_control", "preset_memory_1", 5500), scheduled=True, after_s=1,
+        )
+        extra["stop_after_save_threshold"] = stop(
+            method("hold_control", "preset_memory_1", 12000), scheduled=True, after_s=6.5,
+        )
+        extra["stop_after_demo"] = steps(
+            method("select_option", "antisnore", "demo"), method("stop_all"),
+        )
+    if not p2 and bed.model == 8:
+        extra["stop_after_ai_zero"] = steps(method("recall", "ai_zero"), method("stop_all"))
     return Recipe(bed, renew=(1200, 800), extra=extra, loss_after_ms=150 if fault else None)

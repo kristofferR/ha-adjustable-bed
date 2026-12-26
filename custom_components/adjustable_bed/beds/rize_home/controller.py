@@ -680,38 +680,39 @@ class RizeHomeController(RunningPosition, ProfileExecution[p.RizeHomeProfile], O
         massage = action.startswith("massage_")
         deadline = asyncio.timeout(duration / 1000)
         try:
-            try:
-                async with deadline, asyncio.TaskGroup() as tasks:
-                    if held:
-                        tasks.create_task(
-                            self._repeat(
-                                link,
-                                p.FRAMES[action],
-                                max(1, (duration + p.REFRESH_MS - 1) // p.REFRESH_MS),
-                                p.REFRESH_MS,
-                                cancel,
+            with self._save_hold(p.SAVE_MS if held and action in self.profile.programmable else None):
+                try:
+                    async with deadline, asyncio.TaskGroup() as tasks:
+                        if held:
+                            tasks.create_task(
+                                self._repeat(
+                                    link,
+                                    p.FRAMES[action],
+                                    max(1, (duration + p.REFRESH_MS - 1) // p.REFRESH_MS),
+                                    p.REFRESH_MS,
+                                    cancel,
+                                )
                             )
-                        )
-                    else:
-                        tasks.create_task(self._burst(link, p.FRAMES[action], cancel))
-                    if action in p.INTENSITY_ACTIONS and not voice:
-                        tasks.create_task(self._poll(link, cancel))
-                    if (
-                        held
-                        or duration_ms is not None
-                        or action in p.INTENSITY_ACTIONS
-                        and not voice
-                    ):
-                        await _pause(duration / 1000, cancel)
-            except TimeoutError:
-                if not deadline.expired():
+                        else:
+                            tasks.create_task(self._burst(link, p.FRAMES[action], cancel))
+                        if action in p.INTENSITY_ACTIONS and not voice:
+                            tasks.create_task(self._poll(link, cancel))
+                        if (
+                            held
+                            or duration_ms is not None
+                            or action in p.INTENSITY_ACTIONS
+                            and not voice
+                        ):
+                            await _pause(duration / 1000, cancel)
+                except TimeoutError:
+                    if not deadline.expired():
+                        raise
+                except ExceptionGroup as errors:
+                    # A single transport failure remains the error the coordinator
+                    # understands, rather than a TaskGroup implementation detail.
+                    if len(errors.exceptions) == 1:
+                        raise errors.exceptions[0] from None
                     raise
-            except ExceptionGroup as errors:
-                # A single transport failure remains the error the coordinator
-                # understands, rather than a TaskGroup implementation detail.
-                if len(errors.exceptions) == 1:
-                    raise errors.exceptions[0] from None
-                raise
         finally:
             if self._link is link:
                 self._timer += 1
@@ -721,9 +722,7 @@ class RizeHomeController(RunningPosition, ProfileExecution[p.RizeHomeProfile], O
     async def program_preset(self, preset: str) -> None:
         if preset not in self.profile.programmable:
             raise ValueError("This Rize Home product cannot program that preset")
-        cancel = self._coordinator.cancel_command
         await self.action(preset, duration_ms=p.SAVE_MS, save=True)
-        self._position_saved(cancel)
 
     async def _send_stop(self) -> None:
         await self._release(self._live(), self._source)

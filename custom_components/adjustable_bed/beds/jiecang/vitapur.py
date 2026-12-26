@@ -38,6 +38,7 @@ def select_receiver(client: BleakClient, address: str) -> Receiver:
 
 class VitapurController(OwnerLayoutController):
     app_profile = VITAPUR
+    tap_to_stop_recall = True
     address_error = "vitapur_address"
     gatt_error = "vitapur_gatt"
     layout_error = "vitapur_layout"
@@ -62,7 +63,9 @@ class VitapurController(OwnerLayoutController):
         return self._layout_verified
 
     async def _position(self, frame: bytes) -> None:
-        await self._tap(frame, self.profile.recall)
+        # On bilateral layouts these keys are right-foot directions.
+        on_submit = None if is_bilateral(self._configured_layout) else self._position_started
+        await self._tap_with_submit(frame, self.profile.recall, on_submit=on_submit)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

@@ -52,6 +52,7 @@ from tests.test_okin_family_flow import ADDRESS, entry_for
 
 def _char(uuid, handle, properties):
     return SimpleNamespace(
+        position_started_at=None, position_sides={},
         uuid=uuid, handle=handle, properties=properties, max_write_without_response_size=180,
     )
 
@@ -339,7 +340,10 @@ async def test_jinyatu_stop_discards_pending_countdown(hass, lower):
                 await button.press_fn(controller)
             else:
                 await controller.stop_all()
-            assert bool(_writes(client)) is lower
+            if lower:
+                assert _writes(client)
+            else:
+                assert _writes(client) == [bytes.fromhex("eebffa0003000002aa0d0a")] * 2
             client.write_gatt_char.reset_mock()
             await asyncio.sleep(app.JINYATU_DEFAULT_MINUTES * 60 + 31)
             client.write_gatt_char.assert_not_awaited()

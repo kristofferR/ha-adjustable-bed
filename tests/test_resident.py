@@ -108,6 +108,8 @@ def bed(monkeypatch):
     client.stop_notify = AsyncMock()
     client.read_gatt_char = AsyncMock(return_value=b"ignored model")
     coordinator = MagicMock()
+    coordinator.position_started_at = None
+    coordinator.position_sides = {}
     coordinator.client = client
     coordinator.motor_count = 4  # A saved generic setting must not add extra axes.
     coordinator.motor_pulse_count = 3

@@ -78,7 +78,7 @@ VECTORS = [
 
 @pytest.fixture
 def coordinator():
-    coordinator = MagicMock()
+    coordinator = MagicMock(position_started_at=None, position_sides={})
     coordinator.cancel_command = asyncio.Event()
     coordinator.motor_pulse_count = 3
     coordinator.motor_pulse_delay_ms = 17  # Must never replace the proven 300 ms.
@@ -225,7 +225,7 @@ async def test_hold_deadline_includes_write_latency(
     monkeypatch.setattr(gm, "monotonic_ns", lambda: round(clock[0] * 1_000_000_000))
     monkeypatch.setattr(gm, "_wait_for_cancel", wait)
     monkeypatch.setattr(controller, "write_command", write)
-    monkeypatch.setattr(controller, "stop_all", release)
+    monkeypatch.setattr(controller, "_send_stop", release)
     await controller.hold_control("back_up", 600)
     assert writes == pytest.approx(starts)
     assert release_started == pytest.approx([hold_end])

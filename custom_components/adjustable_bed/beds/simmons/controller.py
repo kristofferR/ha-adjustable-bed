@@ -48,6 +48,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..okin_dual_route import timed_release, uart_roles
+from ..running_position import RunningPosition
 from .protocol import (
     ALARM_MODES,
     INCLINED_ACTIONS,
@@ -203,7 +204,7 @@ _WAKE_ACTION: Final[dict[AlarmMode, str]] = {
 _ALARM_MODE: Final = {action: mode for mode, action in _WAKE_ACTION.items()}
 
 
-class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
+class SimmonsController(ProfileExecution[OkinNFrameProfile], RunningPosition):
     """Faithful SIMMONS app controls, clock sync and two-slot alarms."""
 
     def __init__(
@@ -218,6 +219,15 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
         self._inclined = variant in _INCLINED_VARIANTS
         self._protocol: Protocol = _PROTOCOL_BY_VARIANT.get(variant) or resolve_protocol(
             _protocol_name(device_name, _stored_ble_name(coordinator))
+        )
+        presets = ("inclined_middle",) if self._inclined else _REGULAR_CONTROLS
+        tilt_directions = ("inclined_left", "inclined_right") if self._inclined else ()
+        self.position_frames = frozenset(
+            control_frame(self._protocol, key) for key in ("flat", "memory", *presets)
+        )
+        self.motor_frames = frozenset(
+            control_frame(self._protocol, key)
+            for key in ("head_up", "head_down", "legs_up", "legs_down", *tilt_directions)
         )
         self._write_char: BleakGATTCharacteristic | None = None
         self._notify_char: BleakGATTCharacteristic | None = None
@@ -495,22 +505,23 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
         deadline = asyncio.timeout(duration_ms / 1000)
         write_timeout = False
         async with self.releasing(self._release):
-            try:
-                async with deadline:
-                    try:
-                        await self.write_command(
-                            control_frame(self._protocol, control),
-                            repeat_count=self.timed_move_repeat_count(
-                                duration_ms, SIMMONS_REFRESH_MS
-                            ),
-                            repeat_delay_ms=SIMMONS_REFRESH_MS,
-                        )
-                    except TimeoutError:
-                        write_timeout = True
+            with self._save_hold(SIMMONS_SAVE_HOLD_MS if control == "memory" else None):
+                try:
+                    async with deadline:
+                        try:
+                            await self.write_command(
+                                control_frame(self._protocol, control),
+                                repeat_count=self.timed_move_repeat_count(
+                                    duration_ms, SIMMONS_REFRESH_MS
+                                ),
+                                repeat_delay_ms=SIMMONS_REFRESH_MS,
+                            )
+                        except TimeoutError:
+                            write_timeout = True
+                            raise
+                except TimeoutError:
+                    if write_timeout or not deadline.expired():
                         raise
-            except TimeoutError:
-                if write_timeout or not deadline.expired():
-                    raise
 
     async def tap(self, control: str) -> None:
         """Press and release at once, as an app tap: the button-down write, no
@@ -527,7 +538,7 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
         await self._move("head_down")
 
     async def move_head_stop(self) -> None:
-        await self._release()
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         await self._move("head_up")
@@ -536,7 +547,7 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
         await self._move("head_down")
 
     async def move_back_stop(self) -> None:
-        await self._release()
+        await self.stop_all()
 
     async def move_legs_up(self) -> None:
         await self._move("legs_up")
@@ -545,7 +556,7 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
         await self._move("legs_down")
 
     async def move_legs_stop(self) -> None:
-        await self._release()
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         await self._move("legs_up")
@@ -554,10 +565,16 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
         await self._move("legs_down")
 
     async def move_feet_stop(self) -> None:
-        await self._release()
+        await self.stop_all()
 
     async def stop_all(self) -> None:
-        await self._release()
+        direction = control_frame(self._protocol, "head_up")
+        await self._press_then_stop(
+            lambda: self.write_command(direction, cancel_event=asyncio.Event()),
+            self._release,
+            repeat=True,
+            interval_s=SIMMONS_REFRESH_MS / 1000,
+        )
 
     async def preset_flat(self) -> None:
         await self.tap("flat")

@@ -301,8 +301,7 @@ def build(route: Route) -> Recipe | None:
         return Recipe(
             bed, finite=FiniteProbe(method("preset_flat"), 5, 3), extra=extra, observe_after=observe
         )
-    if product == "5515" and not bed.rest and not bed.alya:
-        extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     extra["fault:link_loss"] = method("move_head_up")
     extra["after_reconnect:alarm"] = press("langjue_alarm_refresh")
     return Recipe(

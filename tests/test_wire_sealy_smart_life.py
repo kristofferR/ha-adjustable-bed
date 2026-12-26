@@ -159,6 +159,7 @@ def _capture(sid: str, receiver: bytes, instant: int):
     # held key reuses its first timestamp. Follow-ups are built on delivery.
     epoch = (1767323045, 1784147696)[instant]
     frames: dict[str, list[tuple[int, int | str]]] = defaultdict(list)
+    built_at: dict[str, int] = {}
     for op in stream.operations:
         if not op.payload:
             continue
@@ -166,7 +167,9 @@ def _capture(sid: str, receiver: bytes, instant: int):
         event = _EVENT[json.loads(op.payload)["cmd"]]
         start = rows[op.command]["at_ms"]
         sent = frames[op.command]
-        built = start + (sent[-1][0] + 7 if sent and sent[-1][1] != event else 0)
+        if not sent or sent[-1][1] != event:
+            built_at[op.command] = start + (sent[-1][0] + 7 if sent else 0)
+        built = built_at[op.command]
         assert op.payload == _TX_BYTES[event].replace(_KSPS, receiver).replace(
             b"1700000000", str(epoch + built // 1000).encode()
         )
@@ -183,6 +186,11 @@ def test_type_12_remote_and_release_sequences(sid: str, receiver: bytes, instant
     rows, stream, frames = _capture(sid, receiver, instant)
     assert frames["head_up"] == [(0, 10007), (400, 10007), (800, _STOP)]
     assert frames["stop_all"] == [(193, _STOP)]
+    recall_then_stop = frames["stop_after_flat"]
+    assert [command for _, command in recall_then_stop] == [10003, _ZERO, 10007, 10007, _STOP]
+    assert [
+        second[0] - first[0] for first, second in zip(recall_then_stop, recall_then_stop[1:], strict=False)
+    ] == [200, 200, 400, 200]
     for direction, key in (
         ("back_up", 10007),
         ("back_down", 10008),

@@ -9,7 +9,7 @@ reports no motor position.
 
 from __future__ import annotations
 
-from scripts.wire_calls import Description, method
+from scripts.wire_calls import Description, method, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -428,6 +428,9 @@ def build(route: Route) -> Recipe | None:
                 "after_reconnect:massage": method("execute", "query-massage"),
             }
         )
+    calls["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if route.sid == "alya":
+        calls["stop_during_save"] = stop(method("program_memory", 1), scheduled=True, after_s=1)
     return Recipe(
         model,
         extra=calls,

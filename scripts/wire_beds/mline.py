@@ -11,7 +11,7 @@ echoes the current ED record. M Line's alarm page ignores that format.
 from dataclasses import dataclass
 from datetime import datetime
 
-from scripts.wire_calls import method
+from scripts.wire_calls import method, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -429,6 +429,15 @@ def build(route: Route) -> Recipe | None:
     if loss:
         extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
         extra["after:reconnect"] = method("move_back_down")
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if route.sid == "mline":
+        extra["stop_after_demo"] = steps(
+            method("configure_anti_snore", False, 0, 1, demo=True), method("stop_all"),
+        )
+        extra["stop_during_save"] = stop(method("hold_control", "memory_1", 5500), scheduled=True, after_s=1)
+        extra["stop_after_save_threshold"] = stop(
+            method("hold_control", "memory_1", 12000), scheduled=True, after_s=6.5,
+        )
     return Recipe(
         _MLine(
             variant=route.variant,

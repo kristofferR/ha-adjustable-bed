@@ -218,6 +218,11 @@ skipped, and a timed hold never starts a write after its time limit. Unlike the
 app, another action cannot overwrite a pending STOP. A reconnect clears the
 reply parser and callbacks. There is no background polling.
 
+The memory key stays the same through the app's 5.5-second save message.
+For 45 seconds after a recall or an anti-snore demonstration, pressing Stop
+sends two Head up writes 200 ms apart, followed by the profile's delayed zero.
+A completed memory hold clears the recall marker.
+
 ### Vectors
 
 `tests/fixtures/mline/controls.json` and `parameters.json` hold the app's 96

@@ -30,6 +30,8 @@
     "symphony:15:4": {"bed_type": "symphony", "protocol_variant": "4", "entry_data": {"product_type": "15"}, "layout_id": "symphony", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
     "symphony:15:4:right": {"bed_type": "symphony", "protocol_variant": "4", "entry_data": {"product_type": "15", "symphony_side": "right"}, "layout_id": "symphony", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
     "symphony:20:7": {"bed_type": "symphony", "protocol_variant": "7", "entry_data": {"product_type": "20"}, "layout_id": "symphony", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "symphony:20:8": {"bed_type": "symphony", "protocol_variant": "8", "entry_data": {"product_type": "20"}, "layout_id": "symphony", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "symphony:20:9": {"bed_type": "symphony", "protocol_variant": "9", "entry_data": {"product_type": "20"}, "layout_id": "symphony", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
     "symphony:unknown_selector": {"bed_type": "symphony", "protocol_variant": "1", "entry_data": {"product_type": "12"}, "layout_id": "symphony", "rejected_selection": {"detail": "Choose a source-proven Symphony selector", "reason": "The scan matrix has no selector 1. A product ID alone does not determine the driver."}}
   }
 }

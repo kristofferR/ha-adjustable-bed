@@ -8,7 +8,7 @@ no position feedback.
 
 from datetime import datetime
 
-from ..wire_calls import method
+from ..wire_calls import method, steps
 from . import Notify, Recipe, Route
 
 _SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
@@ -198,6 +198,7 @@ def build(route: Route) -> Recipe | None:
             "alarm:delete": method("apply_alarm", 3, "delete", None),
             "fault:link_loss": method("move_back_up"),
             "after_reconnect:refresh": method("refresh_alarms"),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
             "notify:stop": method("stop_notify"),
         },
         loss_after_ms=3,

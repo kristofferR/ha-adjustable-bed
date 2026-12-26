@@ -58,7 +58,7 @@ class ComfortMotionController(JiecangProfileController):
         )
         if selected is None or transport not in ("auto", *COMFORT_MOTION.transports):
             raise ValueError("Comfort Motion supports 2/3/4-motor layouts and G1/G2 only")
-        super().__init__(coordinator, COMFORT_MOTION, selected)
+        super().__init__(coordinator, COMFORT_MOTION, selected, stop_recalled_positions=True)
         self._preference = transport
         self._has_light = has_light
         self._name_uuid: str | None = None
@@ -344,14 +344,14 @@ class ComfortMotionController(JiecangProfileController):
                     await self.set_massage_intensity(zone, level)
                     if await self._pause(100, cancel):
                         return
-                    await self.stop_all()
+                    await self._stop_motion()
             elapsed = (asyncio.get_running_loop().time() - started) * 1000
             if not await self._pause(500 - elapsed, cancel):
                 await self.write_command(self._wake_command(preset))
                 completed = True
         finally:
             if not completed:
-                await self.stop_all()
+                await self._stop_motion()
 
     async def stop_wake_routine(self) -> None:
         await self.massage_off()

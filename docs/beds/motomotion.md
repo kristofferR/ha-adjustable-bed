@@ -1240,6 +1240,10 @@ envelope.
 
 #### Timing
 
+If the panel sends a short tail after a preset tap, pressing Stop during
+a recent recall sends two Back up writes 100 ms apart and then the five
+ordinary Stop writes.
+
 Motion sends periodic pulses and uses STOP on release or cancellation where
 the layout defines it. Panel Zero tilt-down refreshes while held and can send
 the short-release repeat, without an automatic STOP for that direction.
@@ -1823,6 +1827,10 @@ bed applied it.
 
 #### Timing
 
+If the panel sends a short tail after a preset tap, pressing Stop during
+a recent recall sends two Back up writes 100 ms apart and then the five
+ordinary Stop writes.
+
 The release column above is per control. PanelZero tilt-down and the listed
 presets use their same-command short tail; motor controls with a stop policy
 send the stop sequence. Presets with a UI-only release callback simply stop
@@ -1962,6 +1970,10 @@ Panel A uses its other lumbar command when character 13 is `H`.
 <!-- /generated -->
 
 #### Controls
+
+If the panel sends a short tail after a preset tap, pressing Stop during
+a recent recall sends two Back up writes 100 ms apart and then the five
+ordinary Stop writes.
 
 - **Motors, presets and memories** repeat while held. Releasing a motor sends the
   stop command; a preset or memory only stops repeating. On panels A, D, Seven,

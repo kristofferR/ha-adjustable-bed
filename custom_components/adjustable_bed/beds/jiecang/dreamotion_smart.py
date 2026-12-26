@@ -19,7 +19,7 @@ from ...const import DEVICE_INFO_READ_TIMEOUT
 from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import dreamotion_smart as app
-from ...profiles.jiecang import Schedule
+from ...profiles.jiecang import Schedule, memory_command
 from ...state_keys import (
     LIGHT_LEVEL,
     MASSAGE_TIMER_MINUTES,
@@ -72,6 +72,15 @@ class _Link:
 
 class DreamotionSmartController(JiecangProfileController):
     """One explicit app, with session-owned writes and notification state."""
+
+    position_frames = frozenset(
+        codec.preset(preset, codec.BILATERAL) for preset in codec.PRESET_OPCODES
+    ) | frozenset(
+        memory_command(app.PROFILE, slot) for slot in range(1, app.PROFILE.memory_slots + 1)
+    )
+    motor_frames = frozenset(
+        codec.motion(axis, up, codec.BILATERAL) for axis in app.AXES for up in (True, False)
+    )
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, app.PROFILE)
@@ -278,7 +287,9 @@ class DreamotionSmartController(JiecangProfileController):
                 return
 
             async def send() -> None:
+                self._frame_submitted(data)
                 await link.client.write_gatt_char(link.write, data, response=link.response)
+                self._frame_written(data)
                 note_frame_written(cancel)
                 if on_sent is not None:
                     on_sent()
@@ -402,7 +413,14 @@ class DreamotionSmartController(JiecangProfileController):
         await self.stop_all()
 
     async def stop_all(self) -> None:
-        await self._write(self._live(), codec.LONG_RELEASE, asyncio.Event())
+        link = self._live()
+        direction = codec.motion("back", True, codec.BILATERAL)
+        await self._press_then_stop(
+            lambda: self._write(link, direction, asyncio.Event()),
+            lambda: self._write(link, codec.LONG_RELEASE, asyncio.Event()),
+            repeat=True,
+            interval_s=self.profile.hold.repeat_ms / 1000,
+        )
 
     async def _preset(self, preset: codec.Preset) -> None:
         await self._tap(codec.preset(preset, codec.BILATERAL), self.profile.recall)

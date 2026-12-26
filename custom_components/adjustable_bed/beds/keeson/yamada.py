@@ -88,6 +88,12 @@ class YamadaController(KeesonController):
         if version not in app.PROFILES:
             raise ValueError("Choose the アシステック P1 or P2 protocol explicitly")
         super().__init__(coordinator, variant=app.PROFILES[version].key)
+        self.position_frames = frozenset(
+            self._build_command(word) for word in (*self.profile.presets.values(), *self.profile.memory.values())
+        )
+        self.motor_frames = frozenset(
+            self._build_command(app.WORDS[key]) for key in ("head_up", "head_down", "foot_up", "foot_down")
+        )
         self._link: _Link | None = None
         self._notifying: list[BleakGATTCharacteristic] = []
         self._alarms: dict[int, app.Alarm] = {}
@@ -254,7 +260,9 @@ class YamadaController(KeesonController):
             self._record_command_trace(
                 link.write.uuid, frame, response=link.response, characteristic=link.write
             )
+            self._frame_submitted(frame)
             await link.client.write_gatt_char(link.write, frame, response=link.response)
+            self._frame_written(frame)
             note_frame_written(cancel)
 
     async def write_command(
@@ -412,13 +420,14 @@ class YamadaController(KeesonController):
         loop = asyncio.get_running_loop()
         deadline = loop.time() + duration_ms / 1000
         try:
-            while not cancel.is_set() and loop.time() < deadline:
-                next_at = loop.time() + interval_ms / 1000
-                await self._write(link, frame, cancel)
-                # Elapsed time bounds fast AND slow ACKs; never catch up with
-                # extra frames after the deadline. In-flight ATT writes settle.
-                if await _pause(max(0, min(next_at, deadline) - loop.time()), cancel):
-                    break
+            with self._save_hold(app.SAVE_CONFIRMATION_MS if word in self.profile.memory.values() else None):
+                while not cancel.is_set() and loop.time() < deadline:
+                    next_at = loop.time() + interval_ms / 1000
+                    await self._write(link, frame, cancel)
+                    # Elapsed time bounds fast AND slow ACKs; never catch up with
+                    # extra frames after the deadline. In-flight ATT writes settle.
+                    if await _pause(max(0, min(next_at, deadline) - loop.time()), cancel):
+                        break
         finally:
             await self._release(link, stop, acknowledge=context)
 
@@ -459,6 +468,16 @@ class YamadaController(KeesonController):
 
     async def stop_all(self) -> None:
         link, frame = self._live(), self._build_command(0)
+        if self._position_may_run:
+            tap = self._build_command(app.WORDS["head_up"])
+            await self._press_then_stop(
+                lambda: self._write(link, tap, asyncio.Event()),
+                lambda: self._release(link, frame, once=True),
+                repeat=True,
+                interval_s=app.REFRESH_MS / 1000,
+            )
+            return
+
         context = current_command_context()
         if self._cleanup is not None and context is not None:
             owner_link, owner = self._cleanup
@@ -484,7 +503,8 @@ class YamadaController(KeesonController):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        await self._hold(app.WORDS[control], self.leased_hold_ms(duration_ms))
+        duration = self.leased_hold_ms(duration_ms)
+        await self._hold(app.WORDS[control], duration)
 
     async def _queries(
         self,

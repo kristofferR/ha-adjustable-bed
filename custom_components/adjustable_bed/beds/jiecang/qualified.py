@@ -31,6 +31,7 @@ from ...profiles.jiecang import (
     Tap,
     memory_command,
     motion_command,
+    preset_command,
 )
 from ..cancellation import cancellable, settled
 from ..entity_specs import ControllerButtonSpec, ControllerHoldSpec
@@ -175,6 +176,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
     name_notify_ms = MOTION_NAME_NOTIFY_MS
     startup_timeout = _STARTUP_TIMEOUT
     use_android_write_type = False
+    tap_to_stop_recall = False
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, profile: JiecangProfile, layout: Layout,
@@ -182,6 +184,17 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
     ) -> None:
         super().__init__(coordinator, profile, layout)
         self._configured_layout = layout
+        if self.tap_to_stop_recall:
+            self.position_frames = frozenset(
+                preset_command(layout, preset) for preset in codec.PRESET_OPCODES
+            ) | frozenset(
+                memory_command(profile, slot) for slot in range(1, profile.memory_slots + 1)
+            )
+            self.motor_frames = frozenset(
+                motion_command(profile, layout, axis, up)
+                for axis in profile.layouts[layout]
+                for up in (True, False)
+            )
         self._session_type = session_type
         self._session: SessionT | None = None
         self._layout_verified = False
@@ -435,8 +448,12 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                 self._record_command_trace(char.uuid, frame, response=response, characteristic=char)
                 if on_submit is not None:
                     on_submit()
+                if self.tap_to_stop_recall:
+                    self._frame_submitted(frame)
                 async with asyncio.timeout(_GATT_TIMEOUT):
                     await session.client.write_gatt_char(char, frame, response=response)
+                if self.tap_to_stop_recall:
+                    self._frame_written(frame)
                 if command_frame:
                     note_frame_written(cancel)
                 else:
@@ -519,11 +536,26 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
         await settled(release_all(), eager_start=True)
 
     async def stop_all(self) -> None:
-        context = current_command_context()
-        if context is None or not any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
+        async def release(session: _Session) -> None:
             releases = self.profile.hold.releases
             start = asyncio.get_running_loop().time() - releases[0][0] / 1000
-            await self._release_schedule(self._live(), releases, start, None)
+            await self._release_schedule(session, releases, start, None)
+
+        if self.tap_to_stop_recall and self._position_may_run:
+            session = self._live()
+            axes = self.profile.layouts[self._configured_layout]
+            axis = "both_backs" if "both_backs" in axes else "back"
+            direction = motion_command(self.profile, self._configured_layout, axis, True)
+            await self._press_then_stop(
+                lambda: self._write(session, direction, asyncio.Event()),
+                lambda: release(session),
+                repeat=True,
+                interval_s=self.profile.hold.repeat_ms / 1000,
+            )
+            return
+        context = current_command_context()
+        if context is None or not any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
+            await release(self._live())
 
     def on_gesture_release(self) -> bool:
         return True
@@ -605,6 +637,11 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
             )
 
     async def _tap(self, command: bytes, tap: Tap) -> None:
+        await self._tap_with_submit(command, tap)
+
+    async def _tap_with_submit(
+        self, command: bytes, tap: Tap, *, on_submit: Callable[[], None] | None = None,
+    ) -> None:
         session = self._live()
         cancel = self._coordinator.cancel_command
         submitted_at: float | None = None
@@ -612,6 +649,8 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
         def mark_submitted(at: float) -> None:
             nonlocal submitted_at
             submitted_at = at
+            if on_submit is not None:
+                on_submit()
 
         try:
             await self._repeat(

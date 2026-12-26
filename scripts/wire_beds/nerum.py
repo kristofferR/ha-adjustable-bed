@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press, steps
+from scripts.wire_calls import Description, method, press, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -296,6 +296,12 @@ def build(route: Route) -> Recipe | None:
         extra["alarm:disable"] = _alarm(3, 0, 0, "none", [], enabled=False)
         if protocol == "p2":
             extra["alarm:readback"] = press("nerum_alarm_refresh")
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if route.sid == "nerum":
+        extra["stop_during_save"] = stop(method("hold_control", "memory_1", 5200), scheduled=True, after_s=1)
+        extra["stop_after_save_threshold"] = stop(
+            method("hold_control", "memory_1", 12000), scheduled=True, after_s=6.5,
+        )
     return Recipe(
         Nerum(protocol, layout, loss=loss),
         lease_control="back_up",

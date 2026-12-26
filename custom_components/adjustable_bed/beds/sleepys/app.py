@@ -88,9 +88,21 @@ _POSITION_SLIDER_SELECTORS = frozenset(
 )
 _POSITION_UI_SELECTORS = _POSITION_SLIDER_SELECTORS | _BOX25_SELECTORS
 # Boxes whose STOP is a command of its own. On the others STOP only lets a key go.
-_DISTINCT_STOP_SELECTORS = frozenset({"BOX15", "BOX1220"})
+_DISTINCT_STOP_SELECTOR = "BOX1220"
 _POSITION_BUILDERS = frozenset(
     {"flatPosition", "anti", "zeroGravity", "lounge", "tv", "m1", "m2", "changePosition"}
+)
+# HomeController shows the save message after three seconds of repeating the key.
+_SHARED_SAVE_MS = 3000
+# Where a save sends its recall's own key: both names of it on that box.
+_SHARED_SAVE_KEYS = frozenset(
+    (name, selector)
+    for save, recall in (("saveZeroGravity", "zeroGravity"), ("saveLounge", "lounge"), ("saveTv", "tv"))
+    for selector in SLEEPYS_ELITE_SELECTORS
+    if (route := ROUTES.get((save, selector))) is not None
+    and (position := ROUTES.get((recall, selector))) is not None
+    and route.payload and route.payload == position.payload
+    for name in (save, recall)
 )
 _MOTOR_BUILDERS = frozenset(
     f"{part}{direction}"
@@ -451,7 +463,10 @@ class SleepysEliteAppController(RunningPosition):
             characteristic=characteristic,
             wall_clock_pacing=wall_clock_pacing,
             track_command_write=not own_question,
-            on_submit=self._position_started if route.builder in _POSITION_BUILDERS else None,
+            on_submit=self._position_started if (
+                route.builder in _POSITION_BUILDERS
+                or (route.builder, route.selector) in _SHARED_SAVE_KEYS
+            ) else None,
             on_write=self._position_ended if route.builder in _MOTOR_BUILDERS else None,
         )
 
@@ -588,9 +603,11 @@ class SleepysEliteAppController(RunningPosition):
         duration_ms: int,
         *,
         release: bool,
+        from_first_key: bool = False,
     ) -> bool:
         """Refresh at the accepted cadence for an elapsed window, then release once.
 
+        A save's window runs ``from_first_key``: the box counts only the keys it gets.
         Return whether any refresh frame was written.
         """
         now = self._monotonic()
@@ -601,17 +618,21 @@ class SleepysEliteAppController(RunningPosition):
         failed = False
         written = False
         try:
-            while await self._wait_until_or_cancel(next_refresh, deadline, cancel_event):
-                started = self._monotonic()
-                if started >= deadline - _DEADLINE_EPSILON_SECONDS:
-                    break
-                if not await self._write_route_before_deadline(route, deadline, cancel_event):
-                    break
-                written = True
-                now = self._monotonic()
-                if cancel_event.is_set() or now >= deadline - _DEADLINE_EPSILON_SECONDS:
-                    break
-                next_refresh = now + _APP_REFRESH_MS / 1000
+            shared = (route.builder, route.selector) in _SHARED_SAVE_KEYS
+            with self._save_hold(_SHARED_SAVE_MS if shared else None):
+                while await self._wait_until_or_cancel(next_refresh, deadline, cancel_event):
+                    started = self._monotonic()
+                    if started >= deadline - _DEADLINE_EPSILON_SECONDS:
+                        break
+                    if not await self._write_route_before_deadline(route, deadline, cancel_event):
+                        break
+                    now = self._monotonic()
+                    if from_first_key and not written:
+                        deadline = now + duration_ms / 1000
+                    written = True
+                    if cancel_event.is_set() or now >= deadline - _DEADLINE_EPSILON_SECONDS:
+                        break
+                    next_refresh = now + _APP_REFRESH_MS / 1000
         except BaseException:
             failed = True
             raise
@@ -1305,8 +1326,12 @@ class SleepysEliteAppController(RunningPosition):
         sent = True
         try:
             if key in _REPEATABLE_BUTTONS:
+                saving = key in _SAVE_BUTTONS and (builder, self.selector) in _SHARED_SAVE_KEYS
                 sent = await self._run_refresh_window(
-                    self._route(builder), SLEEPYS_ELITE_NATIVE_ACTION_MS, release=True
+                    self._route(builder),
+                    _SHARED_SAVE_MS if saving else SLEEPYS_ELITE_NATIVE_ACTION_MS,
+                    release=True,
+                    from_first_key=saving,
                 )
             else:
                 await self.send(builder)
@@ -1685,8 +1710,9 @@ class SleepysEliteAppController(RunningPosition):
         The app sends voiceStop to a star box and a BOX25 one only. On the star box it
         moves nothing, so it goes out at any time; on BOX25 it is a position frame, so
         only while a position may run. The app ends a section on its way to a number with
-        that position frame on both boxes, so the star box gets it too while one may run. The other boxes get the app's ordinary STOP, which
-        only lets a key go: a motor key ends the position there, as on their sibling apps.
+        that position frame on both boxes, so the star box gets it too while one may run.
+        The other boxes get the app's ordinary STOP, which only lets a key go: a motor key
+        ends the position there, as on their sibling apps.
         """
 
         def send(builder: str) -> Callable[[], Awaitable[object]]:
@@ -1713,8 +1739,15 @@ class SleepysEliteAppController(RunningPosition):
         if self.selector in _BOX25_SELECTORS and self._position_may_run:
             await self._stop_then_interrupt(send("stop"), send("voiceStop"))
             return
-        if self.selector not in _DISTINCT_STOP_SELECTORS and self._position_may_run:
-            await self._press_then_stop(send("headUp"), send("stop"))
+        if self.selector != _DISTINCT_STOP_SELECTOR and self._position_may_run:
+            # BOX15 answers no write, so its key goes out twice.
+            keeson = self.selector == "BOX15"
+            await self._press_then_stop(
+                send("headUp"),
+                send("stop"),
+                repeat=keeson,
+                interval_s=_APP_REFRESH_MS / 1000 if keeson else None,
+            )
             return
         context = current_command_context()
         if context is not None:

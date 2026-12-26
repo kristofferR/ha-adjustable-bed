@@ -610,6 +610,8 @@ def build(route: Route) -> Recipe | None:
     if bed.link_loss:
         extra["fault:link_loss"] = method("hold_control", control, 500)
         extra["probe:after_reconnect"] = method("hold_control", control, 500)
+    if app in {"moodbase", "vivasleep", "hollywood_dreams"} and bed.panel in {"a", "zero"}:
+        extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     extra["release_subscription"] = method("stop_notify")
     return Recipe(
         bed,

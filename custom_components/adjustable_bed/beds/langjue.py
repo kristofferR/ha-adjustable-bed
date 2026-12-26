@@ -481,7 +481,7 @@ class LangjueController(RunningPosition):
             )
             await link.client.write_gatt_char(link.writer, frame, response=False)
             note_frame_written(event)
-            if frame[4] == Op.MOTION and self._product == "5515":
+            if frame[4] == Op.MOTION:
                 self._position_ended()
 
         try:
@@ -661,7 +661,10 @@ class LangjueController(RunningPosition):
                     preempted.cleanup_stop_sent = False
                     return
         axis = self._axes.get("back")
-        if not pending or axis is None or axis >= link.motor_count:
+        if (
+            not pending or axis is None or axis >= link.motor_count
+            or self._layout is None and not self._rest_assist and link.motor_count != 2
+        ):
             await settled(self._release(link))
             return
         frame = codec.motion(link.motor_count, axis, up=True)
@@ -704,7 +707,7 @@ class LangjueController(RunningPosition):
                 self._admit_quick_tap(link, "flat_light" if mode == app.PRESETS["flat"] else "preset")
             self._bind_paired_abort_stop(link)
             submitted = True
-            if self._profile is app.COMFORT and self._product == "5515":
+            if "back" in self._axes:
                 self._position_started()
 
         completed = False

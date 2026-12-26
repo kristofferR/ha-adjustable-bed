@@ -41,6 +41,7 @@ MASSAGE: Final = {
     "timer": "timerSwitch",
 }
 CHILD_MODE: Final = CONF_MLINE_CHILD_MODE
+MEMORY_SAVE_MS: Final = 5500
 
 
 @dataclass(frozen=True)

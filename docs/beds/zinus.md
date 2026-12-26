@@ -110,7 +110,9 @@ Each movement starts with one write. Back and legs release uses two writes on
 normal gesture release and one on cancellation or lease expiry. Head tilt and lumbar use three
 writes on either outcome. The release writes wait for acknowledgement between
 frames and stay on the connection that started the movement. Save actions
-require confirmation before sending a single frame.
+require confirmation before sending a single frame. Within 45 seconds of
+recall, a pressed Stop sends one Back up write, waits 200 ms and then sends
+the ordinary release.
 
 ## Notes
 

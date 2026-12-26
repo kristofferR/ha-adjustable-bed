@@ -33,6 +33,7 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -115,8 +116,11 @@ def alarm_frame(enabled: bool, hour: int, minute: int, wake: str, now: datetime)
     return codec.alarm_table(codec.ALARM_WEEKLY, fields)
 
 
-class GlideawayMotionController(ProfileExecution[keeson_profiles.KeesonProfile], BedController):
+class GlideawayMotionController(ProfileExecution[keeson_profiles.KeesonProfile], RunningPosition):
     """Manually selected app model, with bounded holds and serialized releases."""
+
+    position_frames = frozenset(command_frame(mask) for mask in PRESETS.values())
+    motor_frames = frozenset(command_frame(mask) for pair in AXES.values() for mask in pair)
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, model: str | None) -> None:
         super().__init__(coordinator)
@@ -191,6 +195,15 @@ class GlideawayMotionController(ProfileExecution[keeson_profiles.KeesonProfile],
             raise error
 
     async def stop_all(self) -> None:
+        direction = command_frame(AXES["back"][0])
+        await self._press_then_stop(
+            lambda: self.write_command(direction, cancel_event=asyncio.Event()),
+            self._send_stop,
+            repeat=True,
+            interval_s=HOLD_INTERVAL,
+        )
+
+    async def _send_stop(self) -> None:
         """Await both delayed releases while retaining the command lane on cancellation."""
         release = asyncio.create_task(self._release_frames())
         interrupted = False
@@ -208,14 +221,15 @@ class GlideawayMotionController(ProfileExecution[keeson_profiles.KeesonProfile],
         event = self._coordinator.cancel_command
         deadline = monotonic_ns() + round(duration * 1_000_000_000)
         try:
-            while monotonic_ns() < deadline and not event.is_set():
-                next_refresh = monotonic_ns() + round(HOLD_INTERVAL * 1_000_000_000)
-                await self.write_command(command_frame(mask))
-                delay = (min(next_refresh, deadline) - monotonic_ns()) / 1_000_000_000
-                if delay > 0:
-                    await _wait_for_cancel(event, delay)
+            with self._save_hold(round(MEMORY_HOLD_SECONDS * 1000) if mask in (PRESETS["memory_1"], PRESETS["memory_2"]) else None):
+                while monotonic_ns() < deadline and not event.is_set():
+                    next_refresh = monotonic_ns() + round(HOLD_INTERVAL * 1_000_000_000)
+                    await self.write_command(command_frame(mask))
+                    delay = (min(next_refresh, deadline) - monotonic_ns()) / 1_000_000_000
+                    if delay > 0:
+                        await _wait_for_cancel(event, delay)
         finally:
-            await self.stop_all()
+            await self._send_stop()
 
     def motor_pulse_settings(self) -> tuple[int, int]:
         return self._coordinator.motor_pulse_count, 300
