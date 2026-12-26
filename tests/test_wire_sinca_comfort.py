@@ -82,7 +82,7 @@ def test_clock_alarm_and_leases_on_both_instants(
     info = captured["info"]
     variant = info["setup"]["protocol_variant"]
     extended = variant == "okin"
-    assert info["time_controls"] == ["clock"]
+    assert info["time_controls"] == ["clock", "alarm"]
     assert info["receiver"] == "model" and not info.get("gaps")
     press = "e6fe16010000000004" if extended else "05020000000100"
     stop = "e6fe16000000000005" if extended else "05020000000000"
@@ -233,6 +233,8 @@ def test_clock_alarm_and_leases_on_both_instants(
         assert _state(run, disable, "sinca_alarm_enabled") == [False] * 3
         assert _state(run, refresh, "sinca_alarm_time") == ["07:37"] * 3
         assert _state(run, disable, "sinca_alarm_time") == [None] * 3
+        assert set(_state(run, "alarm:weekdays", "sinca_alarm_time")) == {"07:42"}
+        assert set(_state(run, "alarm:one_shot", "sinca_alarm_time")) == {"02:15"}
         assert [(k, v) for _, _, kind, k, v in run.published if kind == "diagnostic"] == [
             ("alarm_action", "memory_1"),
             ("alarm_repeat", 133),
@@ -340,10 +342,13 @@ def test_altered_extended_clock_checksum_is_rejected() -> None:
         bed.respond(
             "write", _UART_TX, bytes.fromhex("e7 80 01 7e 0a 18 0d 25 2b 9b"), 1000, no_reply
         )
-    # FINAL-SCOPE excludes alarm setting. Even a valid M Line ED setter is invalid here.
-    with pytest.raises(ValueError, match="Invalid control frame"):
+    # The alarm table starts with the time. With the days first it is no alarm.
+    bed.respond(
+        "write", _UART_TX, bytes.fromhex("ed8003071182110000000000000000e4"), 1001, no_reply
+    )
+    with pytest.raises(ValueError, match="Invalid Sinca alarm days"):
         bed.respond(
-            "write", _UART_TX, bytes.fromhex("ed8003071182110000000000000000e4"), 1001, no_reply
+            "write", _UART_TX, bytes.fromhex("ed8003821107110000000000000000e4"), 1002, no_reply
         )
 
 

@@ -80,7 +80,7 @@ def test_cb37_only_and_held_key_boundaries() -> None:
     with pytest.raises(ValueError, match="without STOP"):
         bed.respond("before", "-", b"", 100, notify)
     write(HEAD_UP, 107)
-    notify.assert_called_with(RX, bytes.fromhex("aa000009020ba5000d000b141e28323c46"))
+    notify.assert_called_with(RX, bytes.fromhex(_positions("0b141e28323c46")))
     write(STOP, 114)
     # Store, change zone 0, then recall the retained pose.
     save = "aa00000902075a0103103094a5"
@@ -90,11 +90,11 @@ def test_cb37_only_and_held_key_boundaries() -> None:
     for step in range(1, 55):
         write(save, 120 + step * 107)
     write("aa00000902075af003003200a5", 6100)
-    notify.assert_called_with(RX, bytes.fromhex("aa000009020ba5000d0032141e28323c46"))
+    notify.assert_called_with(RX, bytes.fromhex(_positions("32141e28323c46")))
     for step in range(3):
         write("aa00000902075a010310301aa5", 6200 + step * 107)
     write(STOP, 6521)
-    notify.assert_called_with(RX, bytes.fromhex("aa000009020ba5000d000b141e28323c46"))
+    notify.assert_called_with(RX, bytes.fromhex(_positions("0b141e28323c46")))
     assert not bed.intended(
         "alarm:same_time",
         "ServiceValidationError",
@@ -309,12 +309,17 @@ def _check_lights_sonic_and_audio(writes: Writes) -> None:
     assert writes["switch:sleepstar_usb_music=off"] == _repeated("aa00000902075a0103104031a5", 2)
 
 
+def _positions(fields: str) -> str:
+    """A position report in the box's own envelope."""
+    return f"2a0000090212a50d0000{fields}" + "00" * 7
+
+
 def _check_notifications(trace: wire_contract.Timeline) -> None:
-    assert trace.device[0][4] == "a5000d000a141e28323c46"
-    assert trace.device[1][4] == "a5160cff040163630001160f0000ff006303630003071e0000"
-    assert trace.device[-5][4] == "a5160cff636363630001160f0001ff000102630002071e0001"
-    assert trace.device[-6][4] == trace.device[-8][4][12:]
-    assert trace.device[-1][4] == trace.device[-2][4][12:]
+    assert trace.device[0][4] == _positions("0a141e28323c46")
+    assert trace.device[1][4] == "2a0000090219a50c16ff040163630001160f0000ff006303630003071e0000"
+    assert trace.device[-5][4] == "2a0000090219a50c16ff636363630001160f0001ff000102630002071e0001"
+    assert trace.device[-6][4] == trace.device[-8][4]
+    assert trace.device[-1][4] == trace.device[-2][4]
     previous = {}
     movement = set()
     for index, (ms, trigger, kind, uuid, payload, subscription) in enumerate(trace.device, 1):
@@ -324,14 +329,17 @@ def _check_notifications(trace: wire_contract.Timeline) -> None:
         assert (
             ms == op.at_ms + 7 and uuid == RX and subscription == int(index > len(trace.device) - 6)
         )
+        repeated = index > 1 and trace.device[index - 2][4] == payload
+        if repeated and ms - trace.device[index - 2][0] < 200:
+            continue  # The app ignores an identical report too.
         states = {
             key: value
             for at, event, _, key, value in trace.published
             if at == ms and event == index
         }
-        if payload.startswith("a5160c"):
+        if payload.startswith("2a0000090219a50c"):
             assert op.payload.hex() == "aa00000902045ac000a5"
-            assert states["sleepstar_alarm_response"] == payload
+            assert states["sleepstar_alarm_response"] == payload[12:]
             assert (
                 states["sleepstar_sleep_alarm"]
                 is states["sleepstar_wake_up_alarm"]
@@ -344,13 +352,10 @@ def _check_notifications(trace: wire_contract.Timeline) -> None:
             assert states["sleepstar_wake_up_alarm_time"] == "07:30"
             assert states["sleepstar_wake_up_alarm_wake_action"] == "flat"
             continue
-        if op.payload.hex() == MOTORS:
-            raw = bytes.fromhex(payload)
-        else:
-            assert payload.startswith("aa000009020b")
-            raw = bytes.fromhex(payload[12:])
-            assert op.payload != bytes.fromhex(STOP)
-        assert raw[:4] == b"\xa5\x00\x0d\x00"
+        assert payload.startswith("2a0000090212")
+        raw = bytes.fromhex(payload[12:])
+        assert op.payload != bytes.fromhex(STOP)
+        assert raw[:4] == b"\xa5\x0d\x00\x00"
         positions = {axis: raw[offset] for axis, offset in zip(AXES, (4, 6, 8, 10, 5), strict=True)}
         assert states["sleepstar_positions"] == positions
         assert states["sleepstar_part6_position"] == 40

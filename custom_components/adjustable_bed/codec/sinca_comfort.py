@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Final
 
-from .mline import Protocol
+from . import keeson, okin_nframe
+from .mline import Protocol, bcd
 
 _COMPACT_LEVELS: Final = {0: 0, 1: 1, 3: 2, 6: 3}
 _ANGLES: Final = {1: "low", 3: "medium", 6: "high"}
@@ -129,6 +130,22 @@ class AlarmState:
     @property
     def repeat(self) -> int:
         return self.week if self.enabled and self.week >= 128 else 0
+
+
+def alarm_modes(protocol: Protocol) -> dict[str, int]:
+    """What the app's alarm page can wake with. Flat has a number, but no button there."""
+    modes = _ALARM_ACTIONS.get(protocol, _ALARM_ACTIONS["legacy"])
+    return {action: mode for mode, action in modes.items() if action != "flat"}
+
+
+def set_alarm(protocol: Protocol, hour: int, minute: int, days: int, action: str) -> bytes:
+    """``BleManager.setAlarm``. ``days`` comes from ``mline.wake_mask``."""
+    mode = alarm_modes(protocol)[action]
+    if protocol == "okin":
+        return keeson.alarm_table(3, bytes((hour, minute, days, mode)))
+    if protocol == "smartsainuo":
+        minute = bcd(minute)
+    return okin_nframe.alarm((days, mode, hour, minute, 0, 1, 1))
 
 
 def alarm(data: bytes) -> AlarmState | None:
