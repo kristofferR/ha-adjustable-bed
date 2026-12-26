@@ -284,6 +284,7 @@ from .const import (
     CONF_STARCODE_UI_SELECTOR,
     CONF_VIBRADORM_APP_METADATA,
     CONF_VIBRADORM_APP_PROFILE,
+    ERGOMOTION_SYNC_CHOICES,
     KAIDI_VARIANT_FLOYD,
     KEESON_VARIANT_AMERICANSTAR,
     KEESON_VARIANT_AVANTI_BASES,
@@ -873,6 +874,10 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_KEESON, KEESON_VARIANT_MMKDT): SideProfile(
         "Member's Mark MMKDT remote", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})
     ),
+    **{
+        (BED_TYPE_KEESON, variant): SideProfile(label, frozenset({CONF_MOTOR_COUNT}))
+        for variant, label in ERGOMOTION_SYNC_CHOICES.items()
+    },
 }
 
 

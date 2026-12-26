@@ -370,6 +370,25 @@ def test_outside_names_supply_no_axis_candidate(name):
     assert const.BED_TYPE_AXIS not in {result.bed_type, *(result.ambiguous_types or ())}
 
 
+@pytest.mark.parametrize(("prefix", "model"), [
+    ("KSBT0BCC", "mancini"), ("KSBT0BCD", "rio_5"), ("KSBT0BCB", "rio_6"),
+])
+async def test_discovered_axis_prefills_the_model_choice(hass, prefix, model):
+    from custom_components.adjustable_bed.setup_questions import setup_profile_for
+    from tests.test_detection import _make_service_info
+
+    data = {const.CONF_BED_TYPE: const.BED_TYPE_AXIS}
+    profile = setup_profile_for(data)
+    assert profile is not None and profile.seed is not None
+    discovered = _make_service_info(name=f"{prefix}12345678")
+    question = next(q for q in profile.questions if q.key == const.CONF_PRODUCT_TYPE)
+    assert question.default_for(profile.seed(hass, data, discovered)) == model
+    choices = question.options(data)
+    assert choices is not None and prefix in choices[model]
+    saved = {**data, const.CONF_PRODUCT_TYPE: "rio_6"}
+    assert question.default_for(profile.seed(hass, saved, discovered)) == "rio_6"
+
+
 async def test_setup_chooses_device_and_model_explicitly(hass):
     flow = config_flow.AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {}

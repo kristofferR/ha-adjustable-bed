@@ -223,7 +223,10 @@ def render_smartrest() -> str:
         ),
         _table(
             ("Timing", "Value"),
-            [("Home Assistant movement start deadline", f"{keeson_qualified.TAP_MS} ms")],
+            [
+                ("Home Assistant movement start deadline", f"{keeson_qualified.TAP_MS} ms"),
+                ("Home Assistant maximum hold", f"{smartrest.EXECUTION.hold_ceiling_ms} ms"),
+            ],
         ),
     )
 

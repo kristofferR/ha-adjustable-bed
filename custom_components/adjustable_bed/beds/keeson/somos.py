@@ -1,4 +1,4 @@
-"""Somos's session and neutral UI axes over the proven Keeson controller."""
+"""Somos's session and product layouts over the proven Keeson controller."""
 
 from __future__ import annotations
 

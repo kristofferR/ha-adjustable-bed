@@ -87,14 +87,19 @@ async def test_real_setup_native_entities_and_every_accepted_caller(
     for axis, _, _ in app.PRODUCTS[variant].axes:
         entity_id = registry.async_get_entity_id("cover", const.DOMAIN, f"{ADDRESS}_{axis}")
         assert entity_id is not None
-        assert hass.states.get(entity_id).attributes["hold_lease_mode"] == "stream"
+        state = hass.states.get(entity_id)
+        assert state is not None
+        assert state.attributes["hold_lease_mode"] == "stream"
+        if variant in ("d", "e"):
+            label = {"axis_1": "Side A back", "axis_2": "Side B back", "axis_3": "Legs"}[axis]
+            assert state.name.endswith(label)
     assert not c.supports_single_address_pairing
     assert not c.supports_memory_programming
     device = next(
         item.device_id for item in registry.entities.values() if item.config_entry_id == e.entry_id
     )
     # Every frozen row reaches a real registered caller, including the D/E
-    # neutral-axis holds. No direct controller-only vector can hide a missing UI.
+    # split-head holds. No direct controller-only vector can hide a missing UI.
     controls = {"foot": "feet", "lumbar_tilt": "lumbar_tilt"}
     aliases = {
         "zero_gravity": "zero_g",
@@ -284,7 +289,7 @@ async def test_session_parser_polling_burst_and_physical_ownership(
     await target.async_shutdown()
 
 
-async def test_card_renewable_neutral_axis_survives_finite_batch_then_stop(
+async def test_card_renewable_split_head_axis_survives_finite_batch_then_stop(
     hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
 ):
     client = mock_bleak_client

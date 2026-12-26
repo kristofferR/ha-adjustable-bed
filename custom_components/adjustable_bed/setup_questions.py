@@ -442,6 +442,7 @@ from .const import (
     CONF_VMATBASIC_PROFILE,
     CONF_ZINUS_RECEIVER,
     DEFAULT_OCTO_PIN,
+    ERGOMOTION_SYNC_CHOICES,
     HAS_LIGHT_DEFAULTS,
     JALON_LAYOUTS,
     JIECANG_APP_LAYOUTS,
@@ -746,7 +747,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_RESTONIC: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "konfurt": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "ergoguest": _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
-    "ergosportive": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
+    "ergosportive": _APP_DEFINED,
     "softide": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "kingkoil": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_JUNASLEEP: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -3789,9 +3790,13 @@ def _smart_sleep_models(data: Mapping[str, Any]) -> Mapping[str, str]:
 def _axis_seed(
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
-    if discovered is not None and axis_app.valid_id(discovered.name or ""):
-        return {CONF_BLE_DEVICE_NAME: discovered.name, **data}
-    return dict(data)
+    result = dict(data)
+    if discovered is not None and (name := discovered.name):
+        if axis_app.valid_id(name):
+            result.setdefault(CONF_BLE_DEVICE_NAME, name)
+        if (model := axis_app.model_for_name(name)) is not None:
+            result.setdefault(CONF_PRODUCT_TYPE, model)
+    return result
 
 
 def _axis_normalize(previous: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
@@ -5245,7 +5250,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
         },
         questions=(
-            Question(CONF_PRODUCT_TYPE, {key: model.label for key, model in axis_app.MODELS.items()}),
+            Question(CONF_PRODUCT_TYPE, {
+                key: f"{model.prefix} ({model.label})" for key, model in axis_app.MODELS.items()
+            }),
             Question(CONF_BLE_DEVICE_NAME, default="", text=True),
         ),
         seed=_axis_seed,
@@ -5662,6 +5669,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     f"{BED_TYPE_KEESON}:{KEESON_VARIANT_MMKDT}": SetupProfile(
         owns={CONF_MOTOR_COUNT: 3, CONF_HAS_MASSAGE: True},
     ),
+    **{
+        f"{BED_TYPE_KEESON}:{variant}": SetupProfile(owns={CONF_MOTOR_COUNT: 4})
+        for variant in ERGOMOTION_SYNC_CHOICES
+    },
     f"{BED_TYPE_KEESON}:{KEESON_VARIANT_SIALIY}": _asking(
         f"{BED_TYPE_KEESON}:{KEESON_VARIANT_SIALIY}",
         owns={CONF_HAS_MASSAGE: True, CONF_DISABLE_ANGLE_SENSING: True,
@@ -6131,8 +6142,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     "ergosportive": _asking(
         "ergosportive",
-        questions=(Question(CONF_PROTOCOL_VARIANT, ergosportive_app.VARIANTS),
-                   Question(CONF_PRODUCT_TYPE, ergosportive_app.SENSORS, "remote_only"),
+        questions=(Question(CONF_PRODUCT_TYPE, ergosportive_app.SENSORS, "remote_only"),
                    Question(ergosportive_app.CONF_CONTROLS, ergosportive_app.CONTROLS,
                             list(ergosportive_app.DEFAULT_CONTROLS), multiple=True)),
         derive=_ergosportive_settings, validate=_ergosportive_validate,

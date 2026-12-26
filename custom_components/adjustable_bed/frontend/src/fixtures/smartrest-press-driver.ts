@@ -5,7 +5,7 @@ import type { HassEntityAttributes, HomeAssistant } from "../types";
 
 export async function smartrestPressTrace(
   attributes: HassEntityAttributes, completed: boolean,
-  deviceId = "bed", stop = "button.smartrest_stop",
+  deviceId = "bed", stop = "button.smartrest_stop", renew = false,
 ) {
   let finish!: () => void;
   const pending = new Promise<void>((resolve) => { finish = resolve; });
@@ -25,6 +25,7 @@ export async function smartrestPressTrace(
   };
   const motor = bedEntitiesForDevice(hass, deviceId).motors[0];
   if (!motor) throw new Error("Missing Smartrest cover placement");
+  let renewal: (() => void) | undefined;
   const hold = new MotorHold({
     pulse: () => { throw new Error("Smartrest should start through hold_control"); },
     lease: (m, direction, lease) => movementLease(hass, m, direction, lease),
@@ -34,10 +35,16 @@ export async function smartrestPressTrace(
     stopCover: (id) => { void hass.callService("cover", "stop_cover", { entity_id: id }); },
     stopBed: (id) => { void hass.callService("button", "press", { entity_id: id }); },
   }, {
-    setTimeout() { throw new Error("Smartrest presses must not renew"); },
-    clearTimeout() {},
+    setTimeout(callback) {
+      renewal = callback;
+      const handle = setTimeout(() => {}, 0);
+      clearTimeout(handle);
+      return handle;
+    },
+    clearTimeout() { renewal = undefined; },
   });
   hold.start(motor, "up", 1, stop);
+  if (renew) renewal?.();
   if (completed) {
     finish();
     await pending;

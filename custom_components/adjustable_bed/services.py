@@ -105,6 +105,7 @@ from .const import (
     BED_TYPE_SERTA_MP_REMOTE,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_ELITE_APP,
+    BED_TYPE_SMARTREST,
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_SVANE,
@@ -155,6 +156,7 @@ from .position_estimate import (
 )
 from .profile_id import entry_profile_id, profile_route
 from .profiles.hugel import EXECUTION as HUGEL_EXECUTION
+from .profiles.smartrest import EXECUTION as SMARTREST_EXECUTION
 from .runtime_data import loaded_runtime
 from .support_logs import async_setup_support_logs
 
@@ -2618,6 +2620,8 @@ def _declares_hold(targets: list[tuple[BedTarget, str]], control: str) -> bool:
         if target.bed_type == BED_TYPE_HUGEL:
             # The explicit profile's controls remain fixed on a cold connection.
             return HUGEL_EXECUTION.hold_for(control) is not None
+        if target.bed_type == BED_TYPE_SMARTREST:
+            return SMARTREST_EXECUTION.hold_for(control) is not None
         return (
             target.bed_type == BED_TYPE_LINAK
             and profile_route(entry_profile_id(target.entry.data)).variant == LINAK_VARIANT_TEMPUR_RELAX

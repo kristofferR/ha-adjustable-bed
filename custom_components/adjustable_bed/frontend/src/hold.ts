@@ -656,7 +656,7 @@ export class MotorHold {
     const starting = this.actions.lease?.(motor, dir, lease, true);
     if (!starting) return;
     void starting.then(settled, settled);
-    if (scoped) return;
+    if (scoped && !declared) return;
     const renew = (): void => {
       this._renewTimer = undefined;
       // A side Stop of a Both hold blocks repeats but keeps the release owner.

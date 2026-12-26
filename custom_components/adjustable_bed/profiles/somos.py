@@ -1,7 +1,7 @@
 """Somos 1.0.0/code1: five explicit UI profiles.
 
-Hand-transcribed accepted report data. D/E axes identify UI groups only;
-physical anatomy and side are unverified. No generated catalog or runtime fetch.
+Hand-transcribed app data. D/E keep their original axis keys for the app's
+Side A and Side B back controls and their shared legs.
 """
 
 from dataclasses import dataclass
@@ -29,7 +29,7 @@ class Product:
 
 
 _HEAD_FOOT = (("head", 1, 2), ("feet", 4, 8))
-_NEUTRAL = (("axis_1", 1, 2), ("axis_2", 4, 8), ("axis_3", 16, 32))
+_SPLIT_HEAD = (("axis_1", 1, 2), ("axis_2", 4, 8), ("axis_3", 16, 32))
 PROFILES: Final = {
     key: KeesonProfile(
         key=f"somos_{key}",
@@ -85,11 +85,11 @@ PRODUCTS: Final = {
         codec.frame(0, header=0xE6, side=0),
         True,
     ),
-    "d": Product("Signature Split Head (D)", PROFILES["d"], _NEUTRAL, "KSBT03CR", 0),
+    "d": Product("Signature Split Head (D)", PROFILES["d"], _SPLIT_HEAD, "KSBT03CR", 0),
     "e": Product(
         "Ultra Split Head (E)",
         PROFILES["e"],
-        _NEUTRAL,
+        _SPLIT_HEAD,
         "KSBT03CR",
         0,
         codec.SOMOS_SPLIT_STATUS_QUERY,

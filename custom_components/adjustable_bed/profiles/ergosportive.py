@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 from typing import Final, Literal
 
-from ..const import CONF_PRODUCT_TYPE, CONF_PROTOCOL_VARIANT
+from ..const import CONF_PRODUCT_TYPE, CONF_PROTOCOL_VARIANT, VARIANT_AUTO
 from ..execution import STREAM_HOLD, ExecutionCapabilities
 
 CONF_CONTROLS: Final = "ergosportive_controls"
@@ -20,8 +20,8 @@ MEMORY_FIRST_MS: Final = 300
 MEMORY_REFRESH_MS: Final = 300
 MEMORY_CONTROLS: Final = ("position_1", "position_2")
 VARIANTS: Final = {
-    "remote": "Remote subset: standard release (not Hardware221)",
-    "hardware221": "Remote subset: confirmed Hardware221 release",
+    "remote": "Saved standard release",
+    "hardware221": "Saved Hardware221 release",
 }
 
 
@@ -177,9 +177,11 @@ class Profile:
 
 def selected(data: Mapping[str, object]) -> Profile:
     variant = data.get(CONF_PROTOCOL_VARIANT)
+    if variant is None:
+        variant = VARIANT_AUTO
     sensor = data.get(CONF_PRODUCT_TYPE)
     controls = data.get(CONF_CONTROLS, DEFAULT_CONTROLS)
-    if not isinstance(variant, str) or variant not in VARIANTS:
+    if not isinstance(variant, str) or (variant != VARIANT_AUTO and variant not in VARIANTS):
         raise ValueError(CONF_PROTOCOL_VARIANT)
     if not isinstance(sensor, str) or sensor not in SENSORS:
         raise ValueError(CONF_PRODUCT_TYPE)

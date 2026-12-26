@@ -57,6 +57,8 @@ _KEESON_NAMES: dict[str, str] = {
     "ksbt03c": "KSBT03C",
     "ksbt_cr": "KSBT03CR",
     "ksbt04c": "KSBT04C",
+    "ergomotion_sync_mancini": "Ergomotion Sync (Mancini)",
+    "ergomotion_sync_rio_6": "Ergomotion Sync (Rio 6.0)",
     "sleep_harmony": "Sleep Harmony (KSBT04C)",
     "sleep_harmony_base_i5": "Sleep Harmony (base-i5)",
     "purple": "Purple Premium",

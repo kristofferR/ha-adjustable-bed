@@ -3203,6 +3203,11 @@ async def _capture(
                 controller, stop_during_timed_move=scenario.stop_during_timed_move,
                 local_time=clock.local_start,
             )
+            if recipe is not None and recipe.omit_undeclared_prefixes:
+                plan = [
+                    command for command in plan
+                    if command.declared or not command.name.startswith(recipe.omit_undeclared_prefixes)
+                ]
             indexed = _index_plan(plan)
             if scenario.bed_type == "suta" and controller.light_state_is_assumed:
                 # Preserve the original movement deadlines when adding the light bursts.

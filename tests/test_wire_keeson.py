@@ -28,6 +28,23 @@ def _run(snapshot: dict, sid: str, instant: int) -> wire_contract.Timeline:
     return wire_contract.timeline(snapshot["scenarios"][sid], snapshot["chars"], instant)
 
 
+@pytest.mark.parametrize("variant", ["ergomotion_sync_mancini", "ergomotion_sync_rio_6"])
+def test_sync_records_only_the_three_massage_keys(snapshot: dict, variant: str) -> None:
+    sid = f"keeson:{variant}"
+    keys = {
+        "massage_head_toggle": "040200000800",
+        "massage_foot_toggle": "040200000400",
+        "massage_mode_step": "040200000200",
+    }
+    commands = snapshot["scenarios"][sid]["commands"]
+    assert {name for name in commands if name.startswith("massage_")} == keys.keys()
+    assert sorted(
+        (op.command, op.payload.hex())
+        for op in _run(snapshot, sid, 0).operations
+        if op.command.startswith("massage_")
+    ) == sorted(keys.items())
+
+
 @pytest.mark.parametrize("instant", [0, 1])
 def test_simon_li_requires_write_even_when_notifications_work(snapshot: dict, instant: int) -> None:
     # Simon Li 1.0.1 E17 checks PROPERTY_WRITE before submitting any control.
