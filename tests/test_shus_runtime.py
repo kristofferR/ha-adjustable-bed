@@ -236,7 +236,7 @@ async def test_shus_paired_lift_setting_uses_the_sides_position_choice(
     ("lift", "position", "flat", "tv", "memory"),
     [
         (app.LiftLayout.WHOLE, "aa08c70a0a0a0a1412", "aa08c7000000001412",
-         "aa08c7140914091412", "aa08c7030a030a1412"),
+         "aa08c7140914091412", "aa08c7070a070a1412"),
         (app.LiftLayout.SPLIT, "aa08c70a0a070a1412", "aa08c7000007001412",
          "aa08c7140907091412", "aa08c7030a070a1412"),
     ],
@@ -246,7 +246,8 @@ async def test_lift_targets_presets_and_local_memory(rig, lift, position, flat, 
     feedback = Mock()
     await bed.start_notify(feedback)
     client.report(_settings())
-    feedback.assert_any_call("back", 15)
+    # The app's page for one lift reads byte 5, beside the foot. Byte 4 is a left half.
+    feedback.assert_any_call("back", 35 if lift is app.LiftLayout.WHOLE else 15)
     feedback.assert_any_call("legs", 50)
     assert [spec.native_max_value for spec in bed.position_number_specs] == (
         [100, 90] if lift is app.LiftLayout.WHOLE else [100, 100, 90]
@@ -295,10 +296,10 @@ async def test_timed_move_releases_on_deadline_with_slow_writes(rig, monkeypatch
 @pytest.mark.parametrize(
     ("positions", "correction"),
     [
-        ((12, 7, 9, 14), "aa08c70a0a0a0a1412"),
-        ((12, 7, 9, 8), "aa08c70a080a081412"),
-        ((8, 7, 9, 14), "aa08c7080a080a1412"),
-        ((10, 7, 9, 14), None),
+        ((7, 12, 9, 14), "aa08c70a0a0a0a1412"),
+        ((7, 12, 9, 8), "aa08c70a080a081412"),
+        ((7, 8, 9, 14), "aa08c7080a080a1412"),
+        ((7, 10, 9, 14), None),
     ],
 )
 async def test_pregnancy_correction_respects_the_app_branches(rig, positions, correction):
