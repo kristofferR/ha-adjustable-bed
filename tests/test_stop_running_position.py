@@ -329,6 +329,24 @@ async def test_rondure_stop_does_not_repeat_a_motor_key_on_a_replacement_link(lo
         assert all(call.args[1] == release for call in replacement.write_gatt_char.await_args_list)
 
 
+async def test_a_stop_that_waits_for_its_turn_presses_no_key_on_a_replacement_link() -> None:
+    async with bed("rondure") as made:
+        await made.sent(flat)
+        owner = made.controller._coordinator
+        original, replacement = owner.client, AsyncMock(is_connected=True)
+        try:
+            async with made.controller._ble_lock:
+                stopping = asyncio.create_task(made.controller.stop_all())
+                await asyncio.sleep(0.05)
+                owner.client = replacement
+            with pytest.raises(BedNotConnectedError):
+                await stopping
+        finally:
+            owner.client = original
+        written = [call.args[1] for call in replacement.write_gatt_char.await_args_list]
+        assert written == [bytes.fromhex("e5fe160000000006")]
+
+
 async def test_suta_legacy_500i_stops_only_the_side_with_a_recall() -> None:
     async with bed("suta_intretech:legacy_500i", model=True) as made:
         with made.controller.side_scope("left"):

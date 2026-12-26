@@ -45,6 +45,8 @@ class RunningPosition(BedController):
     shortest_key: int = 5
     # A key is going out that neither starts nor supersedes a position.
     _position_untouched: bool = False
+    # The link a Stop's motor key belongs to, while that key goes out.
+    _tap_client: BleakClient | None = None
     # The link whose last key was the app's interrupt.
     _interrupted_client: BleakClient | None = None
 
@@ -147,6 +149,9 @@ class RunningPosition(BedController):
         if kwargs.get("write_operation") is None:
             kwargs["on_submit"] = _both(kwargs.get("on_submit"), self._frame_submitted, command)
         kwargs["on_write"] = _both(kwargs.get("on_write"), self._frame_written, command)
+        if kwargs.get("expected_client") is None:
+            # The writer picks the link only once it is its turn.
+            kwargs["expected_client"] = self._tap_client
         await super()._write_gatt_with_retry(char_uuid, command, *args, **kwargs)
 
     async def _press_then_stop(
@@ -178,11 +183,14 @@ class RunningPosition(BedController):
 
         async def press_key() -> None:
             require_original_link()
+            self._tap_client = client
             try:
                 await tap()
             except Exception:
                 require_original_link()
                 raise
+            finally:
+                self._tap_client = None
 
         async def refresh(at: float) -> None:
             await asyncio.sleep(max(0, at - asyncio.get_running_loop().time()))
