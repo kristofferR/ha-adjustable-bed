@@ -792,7 +792,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], RunningPosition
                     with suppress(TimeoutError):
                         await asyncio.wait_for(cancel.wait(), delay)
         finally:
-            await self._settle_release(self.execute(1, cancel=asyncio.Event()))
+            await self._release_keys()
 
     async def read_positions(self, motor_count: int = 2) -> None:
         return  # This app reports sensor data, never measured motor positions.
@@ -924,6 +924,12 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], RunningPosition
                     except TimeoutError:
                         pass
         finally:
+            await self._release_keys()
+
+    async def _release_keys(self) -> None:
+        # A refused key leaves none down, and after the interrupt a release could still
+        # start the position it ended.
+        if not self._interrupted:
             await self._settle_release(self.execute(1, cancel=asyncio.Event()))
 
     async def _preset(self, index: int) -> None:
@@ -935,7 +941,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], RunningPosition
         try:
             await self.execute(index)
         finally:
-            await self._settle_release(self.execute(1, cancel=asyncio.Event()))
+            await self._release_keys()
 
     async def move_head_up(self) -> None:
         await self._move(2)
@@ -1018,7 +1024,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], RunningPosition
         try:
             await self.execute(index)
         finally:
-            await self._settle_release(self.execute(1, cancel=asyncio.Event()))
+            await self._release_keys()
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
