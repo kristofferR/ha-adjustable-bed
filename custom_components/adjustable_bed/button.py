@@ -1386,24 +1386,32 @@ def _should_add_button(
     return True
 
 
+# Buttons whose name depends on the bed: the controller property that says so, and the name.
+_RENAMED_BUTTONS: Final = {
+    "massage_mode_step": ("massage_mode_step_is_timer", "massage_timer_step"),
+    "preset_lounge": ("lounge_is_named_reading", "preset_reading"),
+}
+
+
 def _button_translation_key(
     description: AdjustableBedButtonEntityDescription,
     runtimes: Iterable[EntityRuntime],
 ) -> str:
     """Return the action label shared by every participating runtime."""
+    capability, renamed = _RENAMED_BUTTONS.get(description.key, (None, ""))
 
-    def timer_step(runtime: EntityRuntime) -> bool:
+    def applies(runtime: EntityRuntime) -> bool:
         with controller_side_scope(runtime):
             controller = runtime.capability_controller
-            return controller is not None and controller.massage_mode_step_is_timer
+            return (
+                capability is not None
+                and controller is not None
+                and getattr(controller, capability) is True
+            )
 
     resolved_runtimes = tuple(runtimes)
-    if (
-        description.key == "massage_mode_step"
-        and resolved_runtimes
-        and all(timer_step(runtime) for runtime in resolved_runtimes)
-    ):
-        return "massage_timer_step"
+    if resolved_runtimes and all(applies(runtime) for runtime in resolved_runtimes):
+        return renamed
     return description.translation_key or description.key
 
 

@@ -136,24 +136,6 @@ async def test_smart_base_buttons_follow_what_the_app_draws(
     assert row.entity_id.endswith(".bed_old")
 
 
-@pytest.mark.parametrize(("layout", "name"), [("nerum", "reading"), ("3", "lounge")])
-async def test_nerum_calls_the_position_what_the_page_calls_it(
-    hass: HomeAssistant, layout: str, name: str
-) -> None:
-    from custom_components.adjustable_bed.beds.nerum.controller import NerumController
-
-    registry = er.async_get(hass)
-    entry = _entry(hass)
-    _row(registry, entry, "button", "preset_lounge", "bed_lounge")
-    runtime = _runtime("nerum")
-    coordinator = MagicMock()
-    coordinator.entry.data = {"product_type": layout}
-    runtime.capability_controller = NerumController(coordinator, "p3")
-    async_carry_over_retyped_entities(hass, entry, runtime)
-    (row,) = er.async_entries_for_config_entry(registry, entry.entry_id)
-    assert (row.entity_id, row.unique_id) == ("button.bed_lounge", f"{ADDRESS}_preset_{name}")
-
-
 @pytest.mark.parametrize("layout", ["ONRM", "THRM"])
 @pytest.mark.parametrize("color", [False, True])
 async def test_maxprime_light_button_becomes_the_light_control_the_bed_gets(
