@@ -13,7 +13,7 @@ from typing import ClassVar, NamedTuple
 from scripts.wire_calls import method, press, set_value, steps
 
 from . import Notify, Recipe, Route
-from ._richmat_layouts import Link, Remote
+from ._richmat_layouts import ALL_OFF, Link, Remote
 
 # Utils$4 checks this order, including when the first service is incomplete.
 _SIG = "-0000-1000-8000-00805f9b34fb"
@@ -239,7 +239,7 @@ class _Bed:
         held = key.code in self.remote.held or (
             self.layout == "U3RM" and key.code in (self.selected_up, self.selected_up + 1)
         )
-        if not held and key.code not in self.remote.taps:
+        if not held and key.code != ALL_OFF and key.code not in self.remote.taps:
             raise ValueError("Key unavailable on this ENSO layout or motor")
         if self.active is not None and (not held or self.active != key):
             raise ValueError("ENSO key changed before END")

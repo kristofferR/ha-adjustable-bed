@@ -4,9 +4,11 @@ import asyncio
 
 import pytest
 
+from custom_components.adjustable_bed.profiles.richmat_stop import OWN_ONE_BYTE_CODES
 from scripts import wire_contract, wire_inputs, wire_snapshot, wire_store
 from scripts.wire_beds import Bed, Route
 from scripts.wire_beds.enso2 import build
+from tests.richmat_key_tables import all_off
 
 _SIG = "-0000-1000-8000-00805f9b34fb"
 _W1_TX = "d44bc439-abfd-45a2-b575-925416129600"
@@ -197,7 +199,12 @@ def test_transports_startup_and_renewed_motion(instant: int) -> None:
             assert row["ended_ms"] == elapsed
             ticks = list(range(0, elapsed, tick))
             assert row["before_release"] == len(ticks)
-            assert writes[name] == [(ms, up) for ms in ticks] + [(elapsed + 50, end)]
+            moved = len(ticks) + 1
+            assert writes[name][:moved] == [(ms, up) for ms in ticks] + [(elapsed + 50, end)]
+            # The scheduler's Stop presses all off, except on a remote with codes of its own.
+            after = [frame for _, frame in writes[name][moved:]]
+            own = model in OWN_ONE_BYTE_CODES and not framed
+            assert after == ([] if own or name == "lease:expire" else [all_off(end), end])
         if model == "BTRM":
             assert writes["mode:2"] == [(ms, "6e01012494") for ms in range(0, 500, 150)] + [
                 (550, "6e01016ede")
@@ -292,7 +299,7 @@ def test_alarm_gates_countdowns_and_acknowledgments(instant: int) -> None:
             "6e052c009f" if instant else "6e05a00013",
             "6e060045b9" if instant else "6e060545be",
         ),
-        ("enso2:property", "6e05fa006d" if instant else "6e05ce0041", "6e060045b9"),
+        ("enso2:property", "6e05fa006d" if instant else "6e05cd0040", "6e060045b9"),
         ("enso2:w4", "6e05fa006d" if instant else "6e05cd0040", "6e060045b9"),
     ):
         rows, wire, writes = _run(sid, instant)

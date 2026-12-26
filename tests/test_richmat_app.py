@@ -34,6 +34,7 @@ def coordinator():
     c.address = "AA:BB:CC:DD:EE:73"
     c.capability_controller = None
     c.cancel_command = asyncio.Event()
+    c.position_started_at = None
     c.client.is_connected = True
     c.client.write_gatt_char = AsyncMock()
     c.client.start_notify = AsyncMock()
@@ -109,7 +110,7 @@ async def test_held_tick_cancel_and_release_uses_captured_side(coordinator, cloc
         CONTROLLER_GESTURE_RELEASE.reset(token)
     assert written(c) == []
     await c.stop_all()
-    assert written(c) == ["6e01006edd"]
+    assert written(c) == ["6e010047b6", "6e01006edd"]
 
 
 async def test_release_even_when_write_fails_and_no_retry(coordinator, clocked):

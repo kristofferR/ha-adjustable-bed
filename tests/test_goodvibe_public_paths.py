@@ -65,7 +65,8 @@ async def test_early_public_card_release_runs_short_but_explicit_stop_aborts(has
             await c.async_stop_command()
         await asyncio.wait_for(task, 1)
     frames = [x.args[1] for x in c._client.write_gatt_char.await_args_list]
-    assert frames == [bytes.fromhex("6e010046b5" if release else "6e01006edd")]
+    expected = ["6e010046b5"] if release else ["6e010047b6", "6e01006edd"]
+    assert [frame.hex() for frame in frames] == expected
     c._client.is_connected = False
     await c.async_shutdown()
 
@@ -189,8 +190,8 @@ async def test_safety_stop_supersedes_deferred_short_while_wire_is_busy(hass):
         assert c._command_scheduler.stop_epoch == 2
         obj._ble_lock.release()
         await asyncio.wait_for(asyncio.gather(task, release, stop), 1)
-    assert [x.args[1] for x in c._client.write_gatt_char.await_args_list] == [
-        bytes.fromhex("6e01006edd")
+    assert [x.args[1].hex() for x in c._client.write_gatt_char.await_args_list] == [
+        "6e010047b6", "6e01006edd"
     ]
     c._client.is_connected = False
     await c.async_shutdown()
@@ -348,7 +349,7 @@ async def test_single_address_paired_card_release_keeps_its_short_callback_and_s
     with patch.object(c, "async_ensure_connected", AsyncMock(return_value=True)):
         await proxy.async_stop_command()
     assert [x.args[1] for x in c._client.write_gatt_char.await_args_list] == [
-        bytes.fromhex("6e01016ede")
+        bytes.fromhex("6e010147b7"), bytes.fromhex("6e01016ede")
     ]
     c._client.is_connected = False
     await pair.async_shutdown()
@@ -414,7 +415,7 @@ async def test_combined_pair_uses_only_sides_admitted_by_the_product(hass, nativ
     with patch.object(c, "async_ensure_connected", AsyncMock(return_value=True)):
         await pair.async_stop_command(side="both")
     assert [x.args[1] for x in c._client.write_gatt_char.await_args_list] == [
-        bytes([110, 1, side, 110, (221 + side) & 255]) for side in sides
+        bytes([110, 1, side, code, (111 + side + code) & 255]) for side in sides for code in (0x47, 0x6E)
     ]
     c._client.is_connected = False
     await pair.async_shutdown()
@@ -466,7 +467,7 @@ async def test_public_safety_stop_then_pointer_release_does_not_revive_short(has
     frames = [x.args[1].hex() for x in c._client.write_gatt_char.await_args_list]
     c._client.is_connected = False
     await c.async_shutdown()
-    assert frames == ["6e01006edd"], frames
+    assert frames == ["6e010047b6", "6e01006edd"], frames
 
 
 async def test_public_caller_abort_then_release_cannot_revive_short_during_cleanup(hass):

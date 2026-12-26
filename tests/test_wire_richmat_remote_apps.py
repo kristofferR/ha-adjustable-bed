@@ -10,6 +10,7 @@ from scripts import wire_contract, wire_inputs, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.rmcontrol import build
 from scripts.wire_contract import Timeline
+from tests.richmat_key_tables import all_off
 
 QKRN, BURM, RNRN = "longlife", "longlife:BURM:w4", "longlife:RNRN:w2"
 HNRN, MMRM = "sleepmor", "sleepmor:MMRM:n1"
@@ -60,7 +61,11 @@ def test_startup_follows_the_settings_page_and_the_clock(instant):
 def test_a_renewed_hold_repeats_until_it_expires_or_stops(sid, key, stop):
     _, stream = capture(sid)
     assert sent(stream, "lease:expire") == [key] * 19 + [stop]
-    assert sent(stream, "lease:stop") == [key] * 13 + [stop] * 2
+    # MMRM has codes of its own on this box, so Stop cannot press all off there.
+    pressed = [stop] if sid == MMRM else [all_off(stop), stop]
+    if sid == BURM:  # Both sides had a position, so the bed's Stop ends the left one too.
+        pressed = [all_off(STOP), STOP, *pressed]
+    assert sent(stream, "lease:stop") == [key] * 13 + [stop, *pressed]
 
 
 def test_each_gesture_ends_as_its_button_does():

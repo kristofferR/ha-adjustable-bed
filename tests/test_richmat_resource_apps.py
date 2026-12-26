@@ -28,6 +28,7 @@ def controller(app="lady_americana", layout="O0RM", wire="FRAMED"):
     coordinator = MagicMock()
     coordinator.address = "AA:BB:CC:DD:EE:71"
     coordinator.cancel_command = asyncio.Event()
+    coordinator.position_started_at = None
     coordinator.entry.data = {
         "protocol_variant": app,
         "product_type": layout,
@@ -119,7 +120,7 @@ async def test_generic_memory_three_and_47_do_not_expand_xml_or_stop_capabilitie
     assert packets(coordinator) == ["6e010047b6", "6e01006edd"]
     coordinator.client.write_gatt_char.reset_mock()
     await ctrl.stop_all()
-    assert packets(coordinator) == ["6e01006edd"]
+    assert packets(coordinator) == ["6e010047b6", "6e01006edd"]
 
 
 @pytest.mark.parametrize("app", APPS)

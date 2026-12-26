@@ -18,6 +18,7 @@ from ...profiles import homezone as profile
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import CONTROLLER_GESTURE_RELEASE
 from ..entity_specs import ControllerButtonSpec
+from ..richmat_stop import ends_position
 from . import resource_protocol as p
 from . import rise
 from .caller import Selection
@@ -45,7 +46,7 @@ from .protocol import (
 from .receive import MalformedFrame, ReceiveState
 from .resource_controller import LAMP_TIMEOUT, ResourceBedController
 from .resource_receive import ResourceReceiveState
-from .transport import select
+from .transport import Transport, select
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -217,6 +218,10 @@ class HomeZoneController(ResourceBedController):
         self._selection = Selection()
         self._mode = 0
 
+    def _stop_modes(self, session: Transport) -> tuple[int, ...]:
+        return (self._mode,)
+
+    @ends_position
     async def stop_all(self) -> None:
         self._worker.cancel()
         if CONTROLLER_GESTURE_RELEASE.get() or self._session is None:

@@ -67,6 +67,7 @@ class _FactoryCoordinator(SimpleNamespace):
             capability_controller=None,
             starcode_app_retained_state=None,
             position_started_at=None,
+            position_sides={},
             furnimove_widget_state=(False, None, None),
             rize_home_source="button",
             hass=SimpleNamespace(

@@ -566,7 +566,8 @@ def test_the_older_apps_keep_their_released_behaviour():
             profile.app == "wsilver_legacy" and profile.code not in NEW_WSILVER
         ):
             assert not profile.strict and not profile.single_tick_press
-            assert not profile.prefer_unacknowledged and profile.stop_control is None
+            assert not profile.prefer_unacknowledged
+            assert profile.stop_control == ("stop" if profile.code == "LP" else None)
             assert not any(action.destructive for action in profile.actions)
 
 

@@ -44,6 +44,7 @@ def coordinator():
     c.address = "AA:BB:CC:DD:EE:21"
     c.capability_controller = None
     c.cancel_command = asyncio.Event()
+    c.position_started_at = None
     c.motor_pulse_count = 3
     c.motor_pulse_delay_ms = 999  # Not protocol evidence and must not affect cadence.
     c.client.is_connected = True
@@ -520,7 +521,9 @@ async def test_side_bound_action_and_both_control(coordinator, instant):
     coordinator.client.write_gatt_char.reset_mock()
     with c.side_scope("both"):
         await c.stop_all()
-    assert written(coordinator) == ["6e01006edd", "6e01016ede"]
+    # Flat still runs, so Head up ends it first.
+    head_up = ["6e01002493", "6e01012494"]
+    assert written(coordinator) == [*head_up, *head_up, "6e01006edd", "6e01016ede"]
 
 
 def test_safety_and_valid_product_service_limits(coordinator):

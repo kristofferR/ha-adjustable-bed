@@ -39,6 +39,7 @@ FRAMED_SERVICE = "0000fee9-0000-1000-8000-00805f9b34fb"
 def controller(layout, *, wire="FRAMED", fallback=False):
     coordinator = MagicMock()
     coordinator.cancel_command = asyncio.Event()
+    coordinator.position_started_at = None
     coordinator.motor_pulse_count = 2
     coordinator.entry.data = {
         const.CONF_PRODUCT_TYPE: layout,
@@ -194,7 +195,7 @@ async def test_optional_probe_failure_keeps_bed_command_session():
         await ctrl.async_after_connect(SimpleNamespace(is_current=lambda: True))
         assert ctrl.protocol_diagnostics["rejection"] == "Settings probe failed"
         await ctrl.stop_all()
-    assert packets(coordinator) == ["6e02010071", "6e0a000179", "6e1a000088", "6e01006edd"]
+    assert packets(coordinator) == ["6e02010071", "6e0a000179", "6e1a000088", "6e010047b6", "6e01006edd"]
 
 
 async def test_notification_teardown_respects_pairing_cancellation():
@@ -302,7 +303,6 @@ async def test_wrapped_mode_hold_cleanup_uses_admitted_mode_through_public_stop(
                 release_fails = False
                 raise BleakError("release did not reach the bed")
 
-        retry = release_fails
         client.write_gatt_char.side_effect = blocked_write
 
         async def hold(current):
@@ -319,7 +319,8 @@ async def test_wrapped_mode_hold_cleanup_uses_admitted_mode_through_public_stop(
         await stop
         with suppress(asyncio.CancelledError, BleakError):
             await move
-        assert packets(coordinator) == ["6e01012494", *(["6e01016ede"] * (2 if retry else 1))]
+        # The base the hold moved, although base 0 is chosen by now.
+        assert packets(coordinator) == ["6e01012494", "6e01016ede", "6e010147b7", "6e01016ede"]
         await coordinator.async_stop_command()
         assert packets(coordinator)[-1] == "6e01006edd"
     await coordinator.async_shutdown()
@@ -614,7 +615,7 @@ async def test_settings_rechecks_peer_after_waiting_for_the_gatt_lock(
             else:
                 await call
         assert not packets(left)
-        assert packets(right) == (["6e01006edd"] if invalidate == "stop" else [])
+        assert packets(right) == (["6e010047b6", "6e01006edd"] if invalidate == "stop" else [])
     await left.async_shutdown()
     await right.async_shutdown()
 

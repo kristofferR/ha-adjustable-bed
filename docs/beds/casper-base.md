@@ -176,7 +176,9 @@ For a detector supplied by another HA integration, call `snore_detector` with
   revive an old timer.
 - HA deliberately does not reproduce the app's leaked timers, late
   post-disposal sends or overlapping poll/write callbacks.
-- No extra STOP packet is added to this preset trigger.
+- No extra STOP packet is added to this preset trigger. A pressed **Stop** ends the
+  preset with a motor key, see
+  [How Stop ends a position](richmat.md#how-stop-ends-a-position).
 
 ## Separate sleep sensors and remote finder
 

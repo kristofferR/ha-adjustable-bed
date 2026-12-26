@@ -21,6 +21,7 @@ from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles import mlily_classic as app
 from ...profiles.mlily_classic import Action, Faceplate, Preset
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import MASSAGE_TIMER_MINUTES, SYNCHRO_MODE
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..builder import BuildContext
@@ -44,6 +45,7 @@ from ..entity_specs import (
 from ..richmat.key_names import KeyNames, key_names
 from ..richmat_classic import protocol, rise
 from ..richmat_classic.transport import Transport
+from ..richmat_stop import RichmatStop, ends_position
 from .receive import SettingsReplies
 from .transport import select_link
 
@@ -61,8 +63,10 @@ _AUX_PRESETS: Final = {"head_lumbar": 0, "zero_g": 1, "tv": 1, "anti_snore": 1, 
 _LED_REPLIES: Final = ("led_on", "led_off")
 
 
-class MlilyClassicController(BedController):
+class MlilyClassicController(RichmatStop):
     """Faceplate choices and GATT encoding are independent."""
+
+    tap_repeat_s = 0.15
 
     def __init__(
         self,
@@ -397,6 +401,31 @@ class MlilyClassicController(BedController):
     async def move_legs_down(self) -> None:
         await self._press(self.profile.legs[1])
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        profile, raw = self.profile, self._link is not None and self._link.wire == "RAW"
+        presets = (profile.zero_g, profile.anti_snore, profile.tv, profile.lounge, *profile.memories)
+        actions = (
+            *profile.back, *profile.legs, *(profile.both or ()), profile.flat,
+            *(preset.recall for preset in presets if preset is not None),
+            *(action for _name, action in profile.additional),
+        )
+        return stop_keys(
+            {
+                action.opcode: action.payload(raw=raw)[0]
+                for action in actions
+                if action is not None and not action.raw_only
+            },
+            # The app's spoken "stop" is 47, whichever remote is open.
+            sends_all_off=True, remote=self.faceplate, one_byte=raw,
+        )
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._current()
+        frame = protocol.control(bytes((code,)), link.wire, self._p1_mode)
+        await self._write(link, frame, asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         context = current_command_context()
         if CONTROLLER_GESTURE_RELEASE.get() or (

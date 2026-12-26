@@ -224,7 +224,10 @@ Audio replies: `BB .. 23 04` (at least 14 bytes) carries play state (byte 4, `01
 
 Primary motor holds emit first at 500 ms, refresh every 500 ms and finish with two `AA080800000000AA` writes. Cancel and task cancellation use fresh cleanup events and the captured original session. Reconnection never redirects release to another link.
 
-Limos and HJ/QRRM stop by ending refresh. They never receive a fabricated release frame.
+Limos and HJ/QRRM end a held movement by ending its refresh, without a release frame.
+HJ/QRRM beds have a Richmat box, which finishes a recalled position by itself: a pressed
+**Stop** taps Head up and sends `6E`. See
+[How Stop ends a position](richmat.md#how-stop-ends-a-position).
 
 ### Vectors
 

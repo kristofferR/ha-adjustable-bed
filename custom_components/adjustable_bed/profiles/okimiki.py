@@ -130,6 +130,7 @@ CATALOG: Final = Catalog(
     {},
     reply_gated_menus=True,
     startup=(("", 0), ("deviceFunctionItemCheckClock", 1), ("deviceFunctionItemCheckLight", 1)),
+    sends_all_off=True,
 )
 TICK_S: Final = 0.1
 QUERY_S: Final = 0.3

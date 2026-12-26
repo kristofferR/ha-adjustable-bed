@@ -25,6 +25,7 @@ from ..base import BedController, require_controller
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec
+from ..richmat_stop import ends_position
 from . import protocol as wire
 from .controller import (
     ALARM_STATUS_KEY,
@@ -616,6 +617,21 @@ class ThomasController(RichmatMhController):
                 Control("L", "press", "motor_btn", "LOCK", "Child lock", code, 0), repeat_count=1,
             )
 
+    async def _write_stop_key(self, code: int) -> None:
+        link, mode = self._ready_link(), self._transmit_mode
+
+        async def release() -> None:
+            await self._write_on(
+                link, wire.stop_frame(mode), cancel=asyncio.Event(), count_write=False
+            )
+            self._unreleased = None
+
+        self._unreleased = release
+        await self._write_on(
+            link, wire.control_frame(code, mode), cancel=asyncio.Event(), count_write=False
+        )
+
+    @ends_position
     async def stop_all(self) -> None:
         # The coordinator cancels the current gesture, which owns its release.
         # This frame has no verified meaning as a free-standing global STOP, so
@@ -1204,7 +1220,7 @@ class ThomasController(RichmatMhController):
                 outbound,
                 response=link.response,
                 admit=check,
-                on_submit=on_submit,
+                on_submit=self._submits(frame, on_submit),
                 retry_in_progress=retry_in_progress,
             )
 

@@ -70,7 +70,7 @@ def test_discovery_uses_only_case_sensitive_packet_substrings():
 
 
 def controller(client, model="P4RN"):
-    return Avocado2Controller(MagicMock(client=client, cancel_command=asyncio.Event()), model)
+    return Avocado2Controller(MagicMock(client=client, cancel_command=asyncio.Event(), position_started_at=None), model)
 
 
 @pytest.mark.parametrize("model", ["UTRM", "URRM", "P4RN"])

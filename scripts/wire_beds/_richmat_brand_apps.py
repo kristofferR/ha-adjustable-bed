@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from scripts.wire_calls import Description, method, set_value, steps
 
 from . import Notify, Recipe, Route
-from ._richmat_layouts import Link, endpoint
+from ._richmat_layouts import ALL_OFF, Link, endpoint
 from ._richmat_remote_apps import _alarm, _checked
 
 BED_TYPES = ("nisco_base", "velocity_sleep", "perdormire", "position_beds")
@@ -248,7 +248,9 @@ class BrandApp:
         elif code in product.held or code in product.taps:
             self.pressed = code, side
         elif code not in product.once:
-            raise ValueError(f"{self.code} has no key {code:02x}")
+            if code != ALL_OFF:
+                raise ValueError(f"{self.code} has no key {code:02x}")
+            self.pressed = code, side
         if code in product.travel:
             motor, step = product.travel[code]
             self.travel[motor] = min(106, max(0, self.travel[motor] + 4 * step))

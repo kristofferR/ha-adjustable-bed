@@ -23,6 +23,7 @@ READ_UUID = "00000002-0000-0000-0000-000000000000"
 def coordinator() -> MagicMock:
     coordinator = MagicMock()
     coordinator.cancel_command = asyncio.Event()
+    coordinator.position_started_at = None
     coordinator.motor_pulse_count = 2
     coordinator.client.is_connected = True
     coordinator.client.write_gatt_char = AsyncMock()

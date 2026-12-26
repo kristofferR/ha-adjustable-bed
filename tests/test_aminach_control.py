@@ -111,7 +111,7 @@ def receiver(transport="n1", *, response=False):
 
 
 def create(client):
-    coordinator = MagicMock(client=client, cancel_command=asyncio.Event())
+    coordinator = MagicMock(client=client, cancel_command=asyncio.Event(), position_started_at=None)
     controller = AminachControlController(coordinator)
     return coordinator, controller
 
@@ -323,7 +323,7 @@ async def test_card_lease_and_stop_through_home_assistant(hass, monkeypatch, end
     elif ending == "replace":
         assert writes(client) == ["24", "6e", "25", "6e"]
     else:
-        assert writes(client) == ["24", "6e"]
+        assert writes(client) == ["24", "6e", "47", "6e"]
 
 
 async def test_notifications_and_old_gesture_do_not_cross_connections():

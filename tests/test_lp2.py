@@ -19,6 +19,7 @@ from tests.test_lp2_vectors import vectors
 def controller(layout="APRM", wire="FRAMED"):
     co = MagicMock()
     co.cancel_command = asyncio.Event()
+    co.position_started_at = None
     co.entry.data = {
         "product_type": layout,
         "protocol_variant": "lp2",
@@ -764,6 +765,8 @@ async def test_stop_reaches_the_base_a_service_call_moved(hass, clock):
         write.reset_mock(side_effect=True)
         await coordinator.async_stop_command()
     # The base that missed its release gets one now.
-    assert packets(mocked) == ["6e01006edd", "6e01016ede", "6e01026edf"]
+    assert packets(mocked) == [
+        "6e010047b6", "6e010147b7", "6e010247b8", "6e01006edd", "6e01016ede", "6e01026edf"
+    ]
     mocked.client.is_connected = False
     await coordinator.async_shutdown()

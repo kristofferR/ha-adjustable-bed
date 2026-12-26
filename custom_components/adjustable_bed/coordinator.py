@@ -552,6 +552,8 @@ class AdjustableBedCoordinator(
         self._position_callbacks: set[Callable[[dict[str, float]], None]] = set()
         # When a position the bed finishes by itself last started (beds/running_position.py).
         self.position_started_at: float | None = None
+        # The same for each side of a bed that has two on one link.
+        self.position_sides: dict[int, float] = {}
         self._controller_state = ControllerState()
         # App command source belongs to this physical bed, beyond one BLE link.
         self.rize_home_source: Literal["button", "speak"] = "button"

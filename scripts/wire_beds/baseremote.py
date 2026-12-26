@@ -10,7 +10,7 @@ from __future__ import annotations
 from scripts.wire_calls import Description, method
 
 from . import Notify, Recipe, Route
-from ._richmat_layouts import Link, endpoint
+from ._richmat_layouts import ALL_OFF, Link, endpoint
 
 BED_TYPES = ("richmat_classic_apps",)
 
@@ -38,6 +38,7 @@ class BaseRemote:
         self.subscribed = False
         self.startup: list[bytes] = []
         self.active: tuple[int, int] | None = None
+        self.all_off: set[int] = set()
         self.low: int | None = None
         self.alarm: tuple[int, int] | None = None
         self.lamp_on = False
@@ -47,6 +48,7 @@ class BaseRemote:
         if action == "disconnect":
             self.subscribed = False
             self.active = self.low = None
+            self.all_off.clear()
             self.startup.clear()
         elif action == "subscribe" and uuid == self.link.rx and not self.subscribed:
             self.subscribed = True
@@ -56,7 +58,7 @@ class BaseRemote:
                 self.startup.append(_ALARM)
             self.startup.extend((_LED, _AROMA))
         elif action == "before":
-            if self.startup or self.active or self.low is not None:
+            if self.startup or self.active or self.all_off or self.low is not None:
                 raise ValueError("Missing Base Remote query, release or alarm high frame")
         elif action == "write" and uuid == self.link.tx and self.subscribed:
             self._write(data, notify)
@@ -116,6 +118,12 @@ class BaseRemote:
     def _key(self, mode: int, key: int) -> None:
         if mode > (2 if self.burm else 0):
             raise ValueError("Unknown Base Remote mode")
+        if key == ALL_OFF:
+            self.all_off.add(mode)  # Stop presses it for every mode, then lets each go.
+            return
+        if key == 0x6E and mode in self.all_off:
+            self.all_off.remove(mode)
+            return
         if key == 0x6E:
             if self.active and self.active[0] != mode:
                 raise ValueError("Base Remote release on another mode")

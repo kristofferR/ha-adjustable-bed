@@ -36,7 +36,7 @@ N1, W1, *_ = protocol.GATT_MAPS
 
 
 def make(model="a7rm", *, services=None):
-    coordinator = MagicMock()
+    coordinator = MagicMock(position_started_at=None)
     coordinator.entry = SimpleNamespace(data={CONF_PROTOCOL_VARIANT: f"model_{model}"})
     coordinator.cancel_command = asyncio.Event()
     coordinator.motor_pulse_count = 2

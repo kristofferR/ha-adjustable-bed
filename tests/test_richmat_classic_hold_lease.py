@@ -207,8 +207,8 @@ async def test_stop_preempts_a_lease_with_the_release() -> None:
     wire = await leased_hold(SCENARIO, _hold(HEAD_UP), end_after_s=1, end="stop")
 
     assert wire.held and {write.data for write in wire.held} == {FRAME}
-    # The held task's own release, then the explicit STOP: the same frame.
-    assert wire.after and {write.data for write in wire.after} == {RELEASE}
+    # The held task's own release, then the explicit STOP.
+    assert [write.data for write in wire.after] == [RELEASE, bytes.fromhex("6e010047b6"), RELEASE]
 
 
 async def test_a_selector_change_after_admission_refuses_the_lease_without_writing() -> None:

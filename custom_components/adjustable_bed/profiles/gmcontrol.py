@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Final, Literal
 
 from ..execution import ExecutionCapabilities
+from .richmat_stop import OWN_ONE_BYTE_CODES, StopKeys, stop_keys
 
 SERVICE_INDEX: Final = 2
 CHARACTERISTIC_INDEX: Final = 1
@@ -19,6 +20,7 @@ WORKER_LIMIT: Final = 30
 TIMER_LIMIT: Final = 20
 RELEASE: Final = "n"
 PREFIX: Final = "m"
+PREFIX_MODE: Final = 7
 
 
 def batch(
@@ -70,6 +72,17 @@ class Control:
         )
 
 
+# The positions of the remotes with codes of their own, whose artwork names them. The
+# vendor's later apps have ONRM's and THRM's "Set" as zero gravity, and "Recall memory"
+# as the save.
+_POSITION_KEYS: Final = frozenset({
+    "flat", "tv", "zero_gravity", "anti_snore", "lounge", "memory", "memory_1", "memory_2",
+    "memory_a", "memory_b", "position_1", "position_2", "position_3", "set", "bed_position_1",
+    "bed_position_2", "bed_position_3", "bed_symbol_1", "bed_symbol_2", "bed_symbol_3",
+    "bed_symbol_4",
+})
+
+
 @dataclass(frozen=True, slots=True)
 class Screen:
     code: str
@@ -79,6 +92,23 @@ class Screen:
     def execution(self) -> ExecutionCapabilities:
         holds = frozenset(key for key, control in self.controls.items() if control.move)
         return ExecutionCapabilities(hold="stream", hold_controls=holds)
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        """R2RM's Stop key sits where other remotes turn the massage off, so it is not here."""
+        codes = [ord(control.token) for control in self.controls.values()]
+        keys = stop_keys(codes, sends_all_off=False, remote=self.code, one_byte=True)
+        if keys is None or self.code not in OWN_ONE_BYTE_CODES:
+            return keys
+        motors = {key: ord(c.token) for key, c in self.controls.items() if c.move}
+        return StopKeys(
+            all_off=False,
+            tap=motors.get("back_up") or motors["head_up"],
+            motors=frozenset(motors.values()),
+            positions=frozenset(
+                ord(c.token) for key, c in self.controls.items() if key in _POSITION_KEYS
+            ),
+        )
 
 
 def _screen(code: str, *controls: Control) -> Screen:
@@ -1160,3 +1190,9 @@ SCREENS: Final = {
 }
 
 CHOICES: Final = {code: code for code in SCREENS}
+
+
+def one_byte_stop_keys(remote: str) -> StopKeys | None:
+    """Another app's stop keys for a remote with its own codes on the older box."""
+    # GMRM has 6BRM's six motor keys, and no screen here.
+    return SCREENS["6BRM" if remote == "GMRM" else remote].stop_keys

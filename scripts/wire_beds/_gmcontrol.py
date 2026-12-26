@@ -55,6 +55,8 @@ class Receiver:
             self.pending = b""
         elif self.pending in self.streams and data == self.pending[-1:]:
             pass  # Continued hold, without another prefix.
+        elif self.pending in self.streams and data in self.streams:
+            self.pending = data  # R2RM's Stop key, after the motor key that ends a position.
         else:
             self.pending += data
             if not any(seq.startswith(self.pending) for seq in self.allowed | self.streams):

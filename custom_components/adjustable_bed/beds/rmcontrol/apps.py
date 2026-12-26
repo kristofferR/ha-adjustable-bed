@@ -471,7 +471,12 @@ class RemoteAppController(RmcontrolController):
                 if loop.time() + 1e-6 >= until:
                     break
 
-    async def stop_all(self) -> None:
+    @property
+    def _app_sends_all_off(self) -> bool:
+        # The brands with products of their own never send 47 to end a movement.
+        return self._app.own is None
+
+    async def _send_stop(self) -> None:
         if CONTROLLER_GESTURE_RELEASE.get():
             return
         link = self._current_link()
@@ -480,9 +485,6 @@ class RemoteAppController(RmcontrolController):
             codec.function(codec.STOP, self._side_value, single=link.query_single),
             asyncio.Event(),
         )
-
-    async def _send_stop(self) -> None:
-        await self.stop_all()
 
     # --- Motors -----------------------------------------------------------
 

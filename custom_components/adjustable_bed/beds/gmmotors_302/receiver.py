@@ -16,8 +16,8 @@ from ...command_scheduler import note_frame_skipped
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, failed, invalid
 from ...profiles import gmmotors_302 as app
-from ..base import BedController
 from ..entity_specs import ControllerStateBinarySensorSpec
+from ..richmat_stop import RichmatStop
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -51,7 +51,7 @@ class Link:
     raw: bool
 
 
-class Receiver(BedController):
+class Receiver(RichmatStop):
     """One selected peripheral. A command and its cleanup share the original Link."""
 
     layout: str

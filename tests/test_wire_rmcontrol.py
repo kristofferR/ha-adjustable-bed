@@ -192,9 +192,11 @@ def test_queue_and_renewed_holds(
         assert (row["call"]["duration_ms"], row["call"]["renew_after_ms"]) == (1200, 800)
         assert (row["ended_ms"], row["before_release"]) == (deadline, count)
         # Expiry sends cleanup. An explicit STOP also sends the requested stop.
-        assert _frames(stream, command) == [down] * count + [stop] * releases
+        explicit = releases - 1
+        all_off = {"6e": "47", "6e01006edd": "6e010047b6"}.get(stop, "6e010147b7")
+        assert _frames(stream, command) == [down] * count + [stop] + [all_off, stop] * explicit
         assert [op.at_ms - row["at_ms"] for op in stream.operations if op.command == command] == [
-            start + 100 * i for i in range(count + releases)
+            *(start + 100 * i for i in range(count + releases)), *([start + 100 * count + 207] * explicit)
         ]
         replies = _replies(stream, command)
         assert [tx for tx, _, _ in replies] == [down] * count + [stop]
@@ -239,8 +241,8 @@ def test_adrm_right_clock_light_and_countdown(instant: int) -> None:
     assert (
         _frames(stream, "sync_clock")
         == [
-            ["6e200c080201695735b5004f", "6e200d080301380102030415fe"],
-            ["6e200c0802016a57ef00055a", "6e200d08030138071002140c18"],
+            ["6e200c080201695735b60050", "6e200d080301380102030416ff"],
+            ["6e200c0802016a57ef01055b", "6e200d08030138071002140d19"],
         ][instant]
     )
     assert commands["rmcontrol_sync_alarm_time"]["call"]["args"] == [{"time": "local_wall"}]
@@ -273,8 +275,8 @@ def test_mxrn_repeat_records_survive_loss_and_selective_delete(instant: int) -> 
     assert (
         _frames(stream, "sync_clock")
         == [
-            ["6e200c080201695735b4004e", "6e200d080301380102030414fd"],
-            ["6e200c0802016a57eeff0558", "6e200d08030138071002140b17"],
+            ["6e200c080201695735b5004f", "6e200d080301380102030415fe"],
+            ["6e200c0802016a57ef00055a", "6e200d08030138071002140c18"],
         ][instant]
     )
     assert _frames(stream, "lumbar_up") == ["6e01003fae"] * 7 + ["6e01006edd"]
@@ -312,8 +314,8 @@ def test_mxrn_repeat_records_survive_loss_and_selective_delete(instant: int) -> 
     assert commands[reconnect]["handles"] == [[258, _W1_TX], [259, _W1_RX]]
     assert _frames(stream, reconnect) == [
         "6e02010071",
-        ("6e200c080201695735c2005c", "6e200c0802016a57ef0d0567")[instant],
-        ("6e200d0803013801020304220b", "6e200d08030138071002141925")[instant],
+        ("6e200c080201695735c3005d", "6e200c0802016a57ef0e0568")[instant],
+        ("6e200d0803013801020304230c", "6e200d08030138071002141a26")[instant],
         "6e08010178",
         "6e0a000179",
     ]

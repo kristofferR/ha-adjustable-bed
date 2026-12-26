@@ -34,6 +34,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
 )
 from ..richmat.labels import MUSIC_RESOURCE_NAMES, resource_label
+from ..richmat_stop import ends_position, release_held_key
 from .caller import Selection, effective_status, selected_operand, transition
 from .controller import RichmatClassicController
 from .profiles import Control
@@ -316,16 +317,19 @@ class Lp2Controller(RichmatClassicController):
 
         await settled(cleanup())
 
+    def _stop_modes(self, session: Transport) -> tuple[int, ...]:
+        """Every base: an action names its own, and nothing remembers it."""
+        return self._model.modes if session.wire == "FRAMED" else (0,)
+
+    @ends_position
     async def stop_all(self) -> None:
-        """Release every base: an action names its own, and nothing remembers it."""
         self._worker.cancel()
         if CONTROLLER_GESTURE_RELEASE.get():
             return
-        session = self._session
-        framed = session is not None and session.wire == "FRAMED"
+        if (session := self._session) is None:
+            return
         await attempt_all(
-            partial(self._release, HELD_RELEASE_MS, mode=mode)
-            for mode in (self._model.modes if framed else (0,))
+            partial(self._release, HELD_RELEASE_MS, mode=mode) for mode in self._stop_modes(session)
         )
         if self._session is not session:
             raise BedNotConnectedError  # A release after the lost link was left out.
@@ -670,7 +674,7 @@ class Lp2Controller(RichmatClassicController):
             ControllerButtonSpec(
                 "richmat_classic_release",
                 "Release",
-                lambda c: c.stop_all(),
+                release_held_key,
                 translation_key="richmat_classic_release",
                 release_only=True,
                 card=CARD_HIDDEN,

@@ -155,7 +155,8 @@ async def test_every_button_of_the_layout_is_an_entity(layout) -> None:
     frames = FRAMES[layout]
     for source, row in ENTITIES.items():
         assert sent.get(source) == ({frames[row]} if row in frames else None), source
-    assert set().union(*sent.values()) == set(frames.values())
+    # Stop lets go of the Head up that ends a running position. The app has no such frame.
+    assert set().union(*sent.values()) - {bytes.fromhex("6e01006edd")} == set(frames.values())
 
 
 def _client(properties=("write", "write-without-response"), *, layout="atlas_lift:w1"):

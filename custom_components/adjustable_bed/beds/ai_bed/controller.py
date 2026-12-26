@@ -27,6 +27,7 @@ from ...card import (
     CardSection,
 )
 from ...codec import ai_bed as codec
+from ...codec import richmat
 from ...command_scheduler import (
     admit_frame,
     current_command_context,
@@ -51,6 +52,7 @@ from ...profiles.ai_bed import (
 )
 from ...profiles.mpe_v2 import COMFORT_COMMANDS, COMFORT_MODELS, SETTINGS_MODELS
 from ...profiles.mpe_v2 import MODEL_PROFILES as MPE_MODEL_PROFILES
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController, require_controller
 from ..builder import BuildContext
@@ -64,6 +66,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
 )
 from ..lifecycle import ControllerSession
+from ..richmat_stop import RichmatStop, ends_position
 from .mpe_v2 import select_receiver
 from .qc import Runner, Verdict
 from .requests import Request
@@ -234,7 +237,7 @@ async def select_massage_mode(controller: BedController, option: str) -> None:
         await bed.action(f"massage_mode_{option}")
 
 
-class AiBedController(BedController):
+class AiBedController(RichmatStop):
     def __init__(
         self, coordinator: AdjustableBedCoordinator, route: str | Profile, name: str = "",
         *, live_name: str | None = None,
@@ -785,8 +788,10 @@ class AiBedController(BedController):
                         admit_frame(cancel)
                         if on_attempt is not None:
                             on_attempt()
+                        self._frame_submitted(packet)
                         async with asyncio.timeout(2 if reliable else 10):
                             await link.client.write_gatt_char(link.write, packet, response=response)
+                        self._frame_written(packet)
                         note_frame_written(cancel)
                         if on_written is not None and self._current(link):
                             on_written()
@@ -1459,6 +1464,17 @@ class AiBedController(BedController):
                 if attempted:
                     await settled(cleanup())
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        if self.profile.codec != "richmat":
+            return None
+        codes = (action.code for action in self.profile.actions.values())
+        return stop_keys(codes, sends_all_off=False)
+
+    async def _write_stop_key(self, code: int) -> None:
+        await self._send(self._live(), richmat.command(code), asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         # Only the running hold owns cleanup, never a newly connected replacement.
         self._coordinator.cancel_command.set()
