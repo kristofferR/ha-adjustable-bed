@@ -100,15 +100,14 @@ class SymphonyController(KeesonController):
         super().__init__(coordinator, char_uuid=NUS_WRITE)
         self.profile = app.word_profile(profile)
         self.app = profile
-        self._recall_uses_word_frames = (
-            profile.position_wire != "P2" and profile.product.page != "soundwave"
+        sides = (1, 2) if self.supports_single_address_pairing else (profile.side,)
+        self.position_frames = frozenset(
+            app.preset(profile, key, side)
+            for key in profile.presets if profile.preset_wire(key) != "P2"
+            for side in sides
         )
-        if self._recall_uses_word_frames:
-            sides = (1, 2) if self.supports_single_address_pairing else (profile.side,)
+        if self.position_frames:
             axes = (*profile.product.axes, *(("head_foot",) if profile.product.combined else ()))
-            self.position_frames = frozenset(
-                app.preset(profile, key, side) for side in sides for key in profile.presets
-            )
             self.motor_frames = frozenset(
                 app.movement(profile, axis, up, side)
                 for side in sides for axis in axes for up in (True, False)
@@ -377,7 +376,7 @@ class SymphonyController(KeesonController):
         side, generation, client = self._side(), self._generation, self._link
         releases = app.releases(self.app, side, self.app.product.axes)
 
-        if not self._recall_uses_word_frames or not self._position_may_run:
+        if not self._position_may_run:
             await self._cleanup(releases, generation, client)
             return
 

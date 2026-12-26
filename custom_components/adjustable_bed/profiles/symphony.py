@@ -243,6 +243,13 @@ class SymphonyProfile:
             return "P2" if self.sonic else "P3"
         return self.position_wire
 
+    def preset_wire(self, name: str) -> Wire:
+        if self.product.page == "soundwave":
+            return "P2"
+        if self.product.page == "hilo" and name in ("reading", "tv"):
+            return "P3"
+        return self.position_wire
+
     @property
     def presets(self) -> tuple[str, ...]:
         if self.product.page == "st800":
@@ -335,10 +342,8 @@ def preset(profile: SymphonyProfile, name: str, side: int, *, save: bool = False
         return okin_soundwave.preset(P2_PRESETS[name] + (32 if save else 0), save=save)
     if save:  # HILO's Save modifier invokes fixed P3 builders.
         return encode_word("P3", WORDS[name] | 0x40000)
-    if profile.product.page == "hilo" and name in ("reading", "tv"):
-        return encode_word("P3", WORDS[name])
     return encode_word(
-        profile.position_wire,
+        profile.preset_wire(name),
         WORDS[name],
         side if profile.product.page in ("split_p1", "split_p3") else 0,
     )

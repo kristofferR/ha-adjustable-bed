@@ -354,6 +354,22 @@ async def test_vitapur_sleep_and_wake_stop_only_as_presets(key: str, bilateral: 
         assert await made.sent(stop) == expected
 
 
+@pytest.mark.parametrize("selector", [8, 9])
+@pytest.mark.parametrize("preset", ["reading", "tv"])
+async def test_symphony_hilo_p3_recall_uses_the_p2_motor_and_release(
+    selector: int, preset: str,
+) -> None:
+    async with bed(f"symphony:20:{selector}", model=True) as made:
+        ordinary = [bytes.fromhex("aa000001010400000000"), bytes.fromhex("aa0000010200")]
+        assert await made.sent(stop) == ordinary
+        await made.sent(flat)
+        assert await made.sent(stop) == ordinary
+        await made.sent(lambda c: c.recall(preset))
+        assert await made.sent(stop) == [bytes.fromhex("aa000001010401000000")] + ordinary
+        await made.sent(head_up)
+        assert await made.sent(stop) == ordinary
+
+
 @pytest.mark.parametrize("scenario", ["dauphin", "banville"])
 async def test_box24_sends_the_distinct_stop_only_after_a_recall(scenario: str) -> None:
     async with bed(scenario, model=True) as made:

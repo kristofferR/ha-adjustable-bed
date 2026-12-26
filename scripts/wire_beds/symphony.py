@@ -159,7 +159,7 @@ class _Receiver:
                 return  # Diagnostic query has no evidence-backed reply for these routes.
             case b"\x00\xb0" if self.wire == 3:
                 reply = self._legacy_massage()
-            case b"\x00\xc0" if self.wire == 3:
+            case b"\x00\xc0" if self.wire == 3 or self.product == 20:
                 reply = self._alarm_reply()
             case b"\xe1\x80\x03\x9b" if self.wire == 1 and not self.soundwave:
                 reply = self._alarm_reply()
@@ -177,7 +177,10 @@ class _Receiver:
                 return
             case _ if data[:3] == _ALARM_P1 and self.wire == 1 and not self.soundwave:
                 self._store_p1_alarm(data)
-            case _ if len(data) == 9 and data[:2] == b"\x07\x05" and self.wire == 3:
+            case _ if (
+                len(data) == 9 and data[:2] == b"\x07\x05"
+                and (self.wire == 3 or self.product == 20)
+            ):
                 week, mode, hour, minute, reserved, enabled, side = data[2:]
                 if (
                     reserved
@@ -205,7 +208,10 @@ class _Receiver:
             date, time = data[3:5], data[6:9]
             if not 1 <= data[5] <= 7:
                 raise ValueError("invalid Symphony P3 weekday")
-        elif self.soundwave and len(data) == 13 and data[:6] == b"\xaa\0\0\x03\x01\x07":
+        elif (
+            (self.soundwave or self.wire == 2)
+            and len(data) == 13 and data[:6] == b"\xaa\0\0\x03\x01\x07"
+        ):
             date, time = bytes((data[7] - 1, data[8])), data[10:13]
             if not 1 <= data[9] <= 7:
                 raise ValueError("invalid Symphony P2 weekday")
@@ -226,6 +232,12 @@ class _Receiver:
             return
         if wire == self.wire and not side and word == 0x20000 and self.product in (0, 10, 15):
             return  # The split models also send a generic, blind light toggle.
+        if self.product == 20 and self.wire == 2 and wire == 3 and side == 0 and word in (
+            0x2000, 0x4000, 0x41000, 0x42000, 0x44000, 0x48000, 0x50000,
+        ):
+            # Reading, TV and the Save modifier use fixed P3 builders.
+            self.movement = (2, 0)
+            return
         expected_side = self.side if self.split else 0
         if wire != self.wire or side != expected_side:
             raise ValueError(f"wrong Symphony legacy driver or side: {wire}/{side}")
@@ -336,7 +348,7 @@ class _Receiver:
     def _soundwave(self, data: bytes) -> bytes | None:
         if data == _CONFIRM and self.wire == 2:
             return None
-        if self.soundwave:
+        if self.soundwave or self.product == 20 and self.wire == 2:
             match data:
                 case b"\x2a\0\0\x03\x81\x01\x01":
                     return self._alarm_reply()
@@ -370,9 +382,11 @@ class _Receiver:
                     return None
                 case _ if data[:6] == b"\xaa\0\0\x01\x01\x04" and len(data) == 10:
                     axis, fifth, low, high = data[6:]
-                    motor = (
-                        self.wire == 2 and not fifth and axis in (0, 1, 2, 4, 8, 16, 32, 64, 128)
+                    masks = (
+                        _MOTOR_MASKS[(20, 0)] | {0}
+                        if self.product == 20 else {0, 1, 2, 4, 8, 16, 32, 64, 128}
                     )
+                    motor = self.wire == 2 and not fifth and axis in masks
                     lift = self.product == 13 and not axis and fifth in (0, 1, 2)
                     if low or high or not (motor or lift):
                         raise ValueError("invalid Symphony P2 movement mask for this route")
@@ -541,6 +555,8 @@ def build(route: Route) -> Recipe | None:
         ("13", "8"),
         ("15", "4"),
         ("20", "7"),
+        ("20", "8"),
+        ("20", "9"),
     }:
         return None
     assert variant is not None
@@ -612,7 +628,7 @@ def build(route: Route) -> Recipe | None:
         extra["snore:disable"] = method("configure_snore", enabled=False, axis=axis, strength=1)
     if receiver.missing_status:
         extra["light:explicit"] = method("set_light", color=7, brightness=80)
-    elif receiver.wire == 2:
+    elif receiver.soundwave and receiver.wire == 2:
         # Exercise a cold restart and the next timer step after the off switch.
         extra["massage:restart"] = steps(
             press("symphony_massage_head_strength"),
@@ -625,5 +641,8 @@ def build(route: Route) -> Recipe | None:
         extra["motion:reconnected"] = method("hold_control", "elevation_down", 1000)
     if receiver.wire != 2 and product not in ("12", "13"):
         extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if product == "20" and receiver.wire == 2:
+        for preset in ("reading", "tv"):
+            extra[f"stop_after_{preset}"] = steps(method("recall", preset), method("stop_all"))
     extra["session:unsubscribe"] = method("stop_notify")
     return Recipe(receiver, extra=extra, renew=(1200, 800), loss_after_ms=155 if loss else None)
