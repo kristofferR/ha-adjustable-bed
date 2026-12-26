@@ -915,7 +915,8 @@ async def test_stalled_write_retires_its_link_for_everything_but_stop(hass):
             with pytest.raises(BedNotConnectedError):
                 await controller.hold_control("back_up", 50)
             all_off = (W[1], "6e010047b6", False)
-            assert writes(original) == [(W[1], "6e01002493", False), stop, all_off, stop]
+            # Nothing confirms the release, and the link is still up, so it goes out twice.
+            assert writes(original) == [(W[1], "6e01002493", False), stop, all_off, stop, stop]
             await controller.stop_notify()
             with pytest.raises(BedNotConnectedError):
                 await controller.start_notify()
@@ -930,7 +931,7 @@ async def test_stalled_write_retires_its_link_for_everything_but_stop(hass):
             allow_reply.set()
             await asyncio.gather(moving, return_exceptions=True)
         await finished.wait()
-        assert len(writes(original)) == 4
+        assert len(writes(original)) == 5
 
     assert writes(replacement) == [(W[1], "6e02010071", False)]
 
