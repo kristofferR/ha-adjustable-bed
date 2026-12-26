@@ -64,6 +64,7 @@ _WWR_PROBES = {
     "lumbar_stop",
     "memory_recall_1",
     "memory_program_1",
+    "async_refresh_diagnostics",
     "sync_clock",
     "lights_toggle",
     "lights_on",
@@ -280,6 +281,12 @@ class MaloufBed:
             )
             if (error, detail) == expected:
                 return "The link dropped after head down, before the first refresh and release."
+        if (
+            not self.app
+            and name in {"lights_on", "lights_off"}
+            and detail.startswith("The light's state is not known yet.")
+        ):
+            return "Only a light toggle is available without a light feedback channel."
         if not self.app or error != "ValueError":
             return None
         if self.refusal and name in _WWR_PROBES and detail == _WWR_DETAIL:

@@ -7,10 +7,11 @@ timing and app gates from ``profiles/malouf.py``. See ``docs/beds/malouf.md``.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Callable, Mapping, Sequence
 from datetime import timedelta
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, Final, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
@@ -19,7 +20,7 @@ from ...alarm import AlarmCapability
 from ...card import CARD_PRESET_SAVE
 from ...codec import malouf as codec
 from ...codec.malouf import TRANSPORTS, TransportKey
-from ...command_scheduler import recheck_next_frame
+from ...command_scheduler import Delivery, delivered, recheck_next_frame
 from ...const import (
     APP_PROFILE_DR_OZ,
     CONF_MALOUF_APP_MODEL,
@@ -27,7 +28,7 @@ from ...const import (
     CONF_MALOUF_APP_PROFILE,
     CONF_MALOUF_APP_TRANSPORT,
 )
-from ...controller_state import StateKey, StateUpdate
+from ...controller_state import StateUpdate
 from ...profiles.malouf import (
     APP_PROFILES,
     MALOUF_APP_MODELS,
@@ -35,7 +36,7 @@ from ...profiles.malouf import (
     Route,
 )
 from ...profiles.richmat_stop import StopKeys, stop_keys
-from ...state_keys import UNDER_BED_LIGHTS_ON
+from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_TOGGLED
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
 from ..catalog_buttons import SAVE_KEY
@@ -47,11 +48,15 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from ..richmat_stop import RichmatStop, ends_position
+from . import state as malouf_state
+from .first_report import FirstReport
+from .state import MASSAGE_REMAINING_MINUTES
 
 if TYPE_CHECKING:
     from bleak import BleakClient
 
     from ...coordinator import AdjustableBedCoordinator
+    from ..lifecycle import ControllerSession
 
 
 def _app_callback(action: str) -> MotorCommandCallable:
@@ -63,9 +68,6 @@ def _app_callback(action: str) -> MotorCommandCallable:
         await controller.execute_app_control(action)
 
     return invoke
-
-
-MASSAGE_REMAINING_MINUTES: Final = StateKey[int | None]("massage_remaining_minutes")
 
 
 class MaloufAppController(ProfileExecution[MaloufAppProfile], RichmatStop):
@@ -103,6 +105,13 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], RichmatStop):
         self._notify_uuid: str | None = None
         self._massage_remaining: int | None = None
         self._light_status: int | None = None
+        self._light_state_generation = 0
+        self._light_toggle_settle_until = 0.0
+        self._light_toggled_to: bool | None = None
+        self._light_disputed = False
+        self._legacy_assembler = codec.LegacyOkinNotificationAssembler()
+        self._first_report = FirstReport(coordinator)
+        self._connect_query_at = float("-inf")
 
     @property
     def transport(self) -> TransportKey | None:
@@ -240,9 +249,20 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], RichmatStop):
         await self.write_command(frame, cancel_event=asyncio.Event())
 
     async def _action(self, action: str) -> None:
-        await self.write_command(self._frame(action))
+        massage = action in {"massage_head", "massage_foot", "massage_timer_step", "massage_wave"}
+        with delivered(self._hold_link_for_report) if massage else contextlib.nullcontext():
+            await self.write_command(self._frame(action))
         if self._route.status_query and action in self.profile.status_actions:
             await self.write_command(codec.STATUS_QUERY)
+
+    def _hold_link_for_report(self, delivery: Delivery) -> None:
+        """Keep a passive link until the bed reports what the action changed."""
+        if (
+            delivery is not Delivery.NONE
+            and self._transport == "okin_legacy"
+            and self.light_state_retention_seconds is not None
+        ):
+            self._first_report.hold_link()
 
     async def _send_stop(self) -> None:
         await self.write_command(self._frame("stop"), cancel_event=asyncio.Event())
@@ -644,9 +664,31 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], RichmatStop):
         return self.supports_lights and self._transport in {"okin_legacy", "okin_new"}
 
     @property
+    def exposes_light_toggle_with_feedback(self) -> bool:
+        return True
+
+    @property
+    def light_state_retention_seconds(self) -> float | None:
+        # Some models report massage time without having a light.
+        if self._transport in {"okin_legacy", "okin_new"}:
+            return malouf_state.LIGHT_STATE_RETENTION_SECONDS
+        return None
+
+    @staticmethod
+    def _loop_time() -> float:
+        try:
+            return asyncio.get_running_loop().time()
+        except RuntimeError:
+            return 0.0
+
+    @property
     def requires_notification_channel(self) -> bool:
         """Keep massage/light telemetry active with angle sensing disabled."""
         return self._family == "okin"
+
+    def _light_report_wait_seconds(self) -> float | None:
+        """Use a longer passive wait on legacy OKIN links without a status query."""
+        return None if self._route.status_query else malouf_state.LEGACY_LIGHT_REPORT_WAIT_SECONDS
 
     async def _light_known(self) -> bool:
         """Get the light report, asking on routes with a status query; False on STOP."""
@@ -655,15 +697,23 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], RichmatStop):
             async def ask() -> None:
                 await self.write_command(codec.STATUS_QUERY)
 
+            query = ask if self._route.status_query else None
+            if self._light_disputed:
+                # What the bed reports from here on cannot predate the toggle.
+                await asyncio.sleep(max(0.0, self._light_toggle_settle_until - self._loop_time()))
             if (
                 not await self.await_report(
-                    lambda: self._light_status is not None,
-                    ask if self._route.status_query else None,
+                    lambda: self._light_status is not None and not self._light_disputed,
+                    query,
+                    timeout=self._light_report_wait_seconds(),
                 )
                 and self._coordinator.cancel_command.is_set()
             ):
                 return False
-        if self._light_status is None:
+            if query is None:
+                # It cannot be asked, so its last report stands if no newer one came.
+                self._light_disputed = False
+        if self._light_status is None or self._light_disputed:
             raise ValueError("Light state is unknown; use the native light toggle")
         return True
 
@@ -679,7 +729,62 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], RichmatStop):
 
     async def lights_toggle(self) -> None:
         self._require_function("light")
-        await self._action("light")
+        frame = self._frame("light")
+        query_after = self._route.status_query and "light" in self.profile.status_actions
+        previous = None if self._light_disputed else self._light_status
+        target = None if previous is None else not previous
+        generation = self._light_state_generation
+        client = self.client
+        conn_generation = getattr(self._coordinator, "connection_generation", None)
+
+        def same_link() -> bool:
+            return (
+                self.client is client
+                and (client is None or client.is_connected)
+                and getattr(self._coordinator, "connection_generation", None) == conn_generation
+            )
+
+        def is_current() -> bool:
+            return self._light_state_generation == generation and same_link()
+
+        def settle(result: bool | None) -> None:
+            """Expect reports from before the toggle; None if they cannot be told apart."""
+            self._light_toggled_to = result
+            self._light_toggle_settle_until = (
+                self._loop_time() + malouf_state.LIGHT_TOGGLE_SETTLE_SECONDS
+            )
+
+        updates: tuple[StateUpdate, ...]
+        if target is not None:
+            updates = (UNDER_BED_LIGHTS_ON(target),)
+        elif self.light_state_retention_seconds is not None:
+            prev_seq = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_TOGGLED)
+            next_seq = prev_seq + 1 if type(prev_seq) is int else 1
+            updates = (UNDER_BED_LIGHTS_TOGGLED(next_seq),)
+        else:
+            updates = ()
+
+        def remember(delivery: Delivery) -> None:
+            if not same_link():
+                return
+            self._hold_link_for_report(delivery)
+            # A report against the target during the write leaves the result open,
+            # and so does an interrupted write, which may still reach the bed.
+            current = is_current()
+            agreed = current or bool(self._light_status) is target
+            result = target if agreed and delivery is Delivery.SENT else None
+            settle(result)
+            self._light_disputed = result is None
+            if current and target is not None and delivery is not Delivery.NONE:
+                # A partly sent toggle publishes the light as unknown.
+                self._light_status = None if result is None else int(result)
+
+        if target is None:
+            settle(None)  # A known target leaves the last toggle's window in place.
+        with self.sent_state(*updates, is_current=is_current), delivered(remember):
+            await self.write_command(frame)
+        if query_after:
+            await self.write_command(codec.STATUS_QUERY)
 
     @property
     def supports_massage(self) -> bool:
@@ -839,11 +944,18 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], RichmatStop):
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         if self.supports_massage and self._family == "okin":
+            retention = self.light_state_retention_seconds
             return (
                 massage_timer_sensor_spec(
                     "malouf_massage_remaining",
                     "malouf_massage_remaining",
                     MASSAGE_REMAINING_MINUTES,
+                    retention_seconds=retention,
+                    countdown_bucket_minutes=(
+                        malouf_state.MASSAGE_COUNTDOWN_BUCKET_MINUTES
+                        if retention is not None
+                        else None
+                    ),
                 ),
             )
         return ()
@@ -857,6 +969,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], RichmatStop):
         client = self.client
         if client is None:
             raise ConnectionError("Not connected to bed")
+        self._legacy_assembler.reset()
         async with self.ble_lock:
             await client.start_notify(uuid, self._notification_handler)
         self._notify_uuid = uuid
@@ -869,30 +982,80 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], RichmatStop):
                 await client.stop_notify(uuid)
         self._notify_callback = None
 
+    @property
+    def _can_query_status(self) -> bool:
+        return self._transport is not None and self.profile.routes[self._transport].status_query
+
+    @property
+    def diagnostic_poll_interval(self) -> float | None:
+        """Follow the remote and the app while a link is already open."""
+        return malouf_state.STATUS_QUERY_INTERVAL_SECONDS if self._can_query_status else None
+
+    async def async_refresh_diagnostics(self) -> None:
+        """Interrogate light and massage timer state on OKIN new transports."""
+        if self._loop_time() - self._connect_query_at < 1:
+            return  # Polling starts right after the connect query.
+        if self._can_query_status:
+            await self.write_command(codec.STATUS_QUERY, cancel_event=asyncio.Event())
+
+    async def async_on_connect(self, session: ControllerSession) -> None:
+        """Subscribe to telemetry and interrogate initial state on OKIN new transports."""
+        await session.async_start_notify()
+        if self._notify_uuid is not None:
+            await self.async_refresh_diagnostics()
+            self._connect_query_at = self._loop_time()
+
     def _notification_handler(self, sender: BleakGATTCharacteristic, data: bytearray) -> None:
-        self.forward_raw_notification(sender.uuid, bytes(data))
+        raw = bytes(data)
+        self.forward_raw_notification(sender.uuid, raw)
         if self._transport is None:
             return
-        state = codec.parse_notification(self._transport, bytes(data))
+        payload: bytes | None = raw
+        if self._transport == "okin_legacy":
+            payload = self._legacy_assembler.feed(raw)
+            if payload is None:
+                return
+        state = codec.parse_notification(self._transport, payload)
         if state is None:
             return
+        self._first_report.arrived()
         updates: list[StateUpdate] = []
         if state.massage_remaining_minutes != self._massage_remaining:
             self._massage_remaining = state.massage_remaining_minutes
             updates.append(MASSAGE_REMAINING_MINUTES(self._massage_remaining))
-        if self.supports_light_state_feedback and state.light_status != self._light_status:
-            self._light_status = state.light_status
-            # RemoteFragment.setLightStatus selects the light for every
-            # nonzero integer, including signed legacy notification values.
-            updates.append(UNDER_BED_LIGHTS_ON(bool(self._light_status)))
+        if self.supports_light_state_feedback:
+            old_light = self._light_status
+            passive = not self._can_query_status
+            disputed = (
+                self._loop_time() < self._light_toggle_settle_until
+                and bool(state.light_status) != self._light_toggled_to
+            )
+            if not (disputed and passive and self._light_toggled_to is not None):
+                self._light_disputed = disputed
+                self._light_status = state.light_status
+                if old_light is None or bool(self._light_status) != bool(old_light):
+                    self._light_state_generation += 1
+                    # RemoteFragment.setLightStatus selects the light for every
+                    # nonzero integer, including signed legacy notification values.
+                    updates.append(UNDER_BED_LIGHTS_ON(bool(self._light_status)))
         if updates:
             self.forward_controller_state_updates(*updates)
 
     def on_disconnect(self) -> None:
-        """Forget the light report of the dropped link."""
+        """Forget the light and massage timer reports of the dropped link."""
+        self._legacy_assembler.reset()
+        self._first_report.link_lost()
+        self._light_toggle_settle_until = 0.0
+        self._light_state_generation += 1
+        updates: list[StateUpdate] = []
         if self.supports_light_state_feedback and self._light_status is not None:
             self._light_status = None
-            self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, None)
+            updates.append(UNDER_BED_LIGHTS_ON(None))
+        if self._massage_remaining is not None:
+            self._massage_remaining = None
+            updates.append(MASSAGE_REMAINING_MINUTES(None))
+        if updates:
+            self.forward_controller_state_updates(*updates)
 
 
 def require_app_transport(

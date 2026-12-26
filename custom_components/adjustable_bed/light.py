@@ -43,6 +43,7 @@ from .state_keys import (
     UNDER_BED_LIGHTS_ON,
     UNDER_BED_LIGHTS_RGB,
     UNDER_BED_LIGHTS_RGBW,
+    UNDER_BED_LIGHTS_TOGGLED,
 )
 
 if TYPE_CHECKING:
@@ -223,7 +224,13 @@ class AdjustableBedAssumedLight(AdjustableBedEntity, RestoreEntity, LightEntity)
         """Check and update the estimate inside the coordinator's command lock."""
 
         async def set_state(ctrl: BedController) -> None:
-            if (
+            if ctrl.supports_light_state_feedback:
+                # This bed reports its light after all. The feedback light
+                # replaces this one once the link closes.
+                await (ctrl.lights_on() if is_on else ctrl.lights_off())
+                self._attr_is_on = is_on
+                self.async_write_ha_state()
+            elif (
                 ctrl.supports_explicit_light_on_control is True
                 and ctrl.supports_explicit_light_off_control is True
             ):
@@ -859,6 +866,16 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         self._attr_is_on: bool | None = None
         controller = coordinator.capability_controller
         self._feedback_only = controller is not None and controller.supports_light_state_feedback
+        raw_retention = (
+            controller.light_state_retention_seconds if controller is not None else None
+        )
+        self._retention_seconds: float | None = (
+            float(raw_retention)
+            if isinstance(raw_retention, (int, float))
+            and not isinstance(raw_retention, bool)
+            and raw_retention > 0
+            else None
+        )
         self._initialize_off = controller is not None and controller.light_state_starts_off
         # The app's intended level stands in for a readback the bed never sends.
         self._level_intent = (
@@ -871,6 +888,10 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             self._attr_is_on = self._level_is_on(coordinator.controller_state.get(LIGHT_LEVEL))
         self._auto_off_timer: asyncio.TimerHandle | None = None
         self._auto_off_seconds: int | None = None
+        self._retention_timer: asyncio.TimerHandle | None = None
+        self._reported_on_link = False
+        raw_toggle_seq = coordinator.controller_state.get(UNDER_BED_LIGHTS_TOGGLED)
+        self._seen_light_toggle_seq: int = raw_toggle_seq if type(raw_toggle_seq) is int else 0
         # Counts published light state, so a command's assumed result never
         # overwrites state the bed published while the command ran.
         self._state_generation = 0
@@ -909,6 +930,8 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             self._unregister_connection = self._coordinator.register_connection_state_callback(
                 self._handle_connection_state_update
             )
+            if self._coordinator.controller is not None:
+                self._handle_controller_state_update(self._coordinator.controller_state)
         if self._initialize_off:
             # Establish a known physical state once per entity load, not on BLE
             # reconnects. A failed write must leave the light unknown.
@@ -925,6 +948,7 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
 
     async def async_will_remove_from_hass(self) -> None:
         """Clean up controller-state callback registration."""
+        self._cancel_retention_timer()
         self._cancel_auto_off()
         if self._unregister_callback is not None:
             self._unregister_callback()
@@ -934,10 +958,51 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             self._unregister_connection = None
         await super().async_will_remove_from_hass()
 
+    def _reported_light_state(self, state: ControllerState) -> object:
+        key = sided(UNDER_BED_LIGHTS_ON, self._coordinator.controller_side)
+        if key not in state:
+            key = UNDER_BED_LIGHTS_ON
+        return state.get(key)
+
+    def _cancel_retention_timer(self) -> None:
+        if self._retention_timer is not None:
+            self._retention_timer.cancel()
+            self._retention_timer = None
+
+    def _arm_retention_timer(self) -> None:
+        self._cancel_retention_timer()
+        if self._retention_seconds is None or self._attr_is_on is None:
+            return
+        hass = getattr(self, "hass", None)
+        if hass is None:
+            return
+
+        def expire() -> None:
+            self._retention_timer = None
+            if self._coordinator.controller is not None and isinstance(
+                self._reported_light_state(self._coordinator.controller_state), bool
+            ):
+                self._arm_retention_timer()
+                return
+            if self._attr_is_on is not None:
+                self._attr_is_on = None
+                self.async_write_ha_state()
+
+        self._retention_timer = hass.loop.call_later(self._retention_seconds, expire)
+
+    def _retained_across_disconnect(self) -> bool:
+        return (
+            self._retention_seconds is not None
+            and self._attr_is_on is not None
+            and self._retention_timer is not None
+        )
+
     @callback
     def _handle_connection_state_update(self, connected: bool) -> None:
-        """Invalidate feedback across both clean and unexpected disconnects."""
+        """Invalidate feedback across disconnects unless retained with a staleness TTL."""
         if not connected:
+            if self._retained_across_disconnect():
+                return
             self._attr_is_on = None
             self.async_write_ha_state()
         else:
@@ -947,23 +1012,57 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
     def _handle_controller_state_update(self, state: ControllerState) -> None:
         """Update state from published light state.
 
-        Feedback controllers publish what the bed reported on the current link,
-        so the light is unknown while no controller is connected.
+        Feedback controllers publish what the bed reported on the current link;
+        controllers with a retention TTL keep the last reported state until the
+        TTL expires without a fresh report.
         """
         if self._level_intent:
             if LIGHT_LEVEL not in state or (is_on := self._level_is_on(state[LIGHT_LEVEL])) is None:
                 return
             self._attr_is_on = is_on
         else:
+            toggle_key = sided(UNDER_BED_LIGHTS_TOGGLED, self._coordinator.controller_side)
+            if toggle_key not in state:
+                toggle_key = UNDER_BED_LIGHTS_TOGGLED
+            raw_toggle_seq = state.get(toggle_key)
+            toggled_now = (
+                type(raw_toggle_seq) is int and raw_toggle_seq != self._seen_light_toggle_seq
+            )
+            if toggled_now:
+                assert type(raw_toggle_seq) is int
+                self._seen_light_toggle_seq = raw_toggle_seq
+
             key = sided(UNDER_BED_LIGHTS_ON, self._coordinator.controller_side)
             if key not in state:
                 key = UNDER_BED_LIGHTS_ON
-            if key not in state:
+            if key not in state and not toggled_now:
                 return
-            value = state[key]
+            value = state.get(key)
             if self._feedback_only and self._coordinator.controller is None:
                 value = None
-            self._attr_is_on = None if value is None else bool(value)
+            if value is None:
+                if (
+                    toggled_now
+                    and self._feedback_only
+                    and self._coordinator.controller is not None
+                    and self._retained_across_disconnect()
+                ):
+                    assert self._attr_is_on is not None
+                    self._attr_is_on = not self._attr_is_on
+                    self._arm_retention_timer()
+                elif self._retained_across_disconnect():
+                    if self._reported_on_link:
+                        self._reported_on_link = False
+                        self._arm_retention_timer()  # Counts from the link's end.
+                    return
+                else:
+                    self._cancel_retention_timer()
+                    self._attr_is_on = None
+            else:
+                self._attr_is_on = bool(value)
+                self._reported_on_link = True
+                if self._feedback_only and self._retention_seconds is not None:
+                    self._arm_retention_timer()
         self._state_generation += 1
         self._schedule_auto_off()
         self.async_write_ha_state()

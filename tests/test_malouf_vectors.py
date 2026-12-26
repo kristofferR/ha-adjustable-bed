@@ -60,7 +60,10 @@ def _save_words(words: SaveWords) -> set[int]:
 def _census(profile: MaloufAppProfile | MaloufRouteProfile) -> set[str]:
     if isinstance(profile, MaloufRouteProfile):
         words = {*profile.words.values(), *_save_words(profile.save_words)}
-        return {codec.command(profile.transport, word).hex() for word in words}
+        frames = {codec.command(profile.transport, word).hex() for word in words}
+        if profile.status_query:
+            frames.add(codec.STATUS_QUERY.hex())
+        return frames
     census: set[str] = set()
     for transport, route in profile.routes.items():
         if codec.TRANSPORTS[transport].family == "richmat":

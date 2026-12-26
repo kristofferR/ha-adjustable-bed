@@ -122,7 +122,7 @@ class Route:
     settings_repeats: int = 1
     """Clock and alarm writes, sent back to back."""
     status_query: bool = False
-    """Send ``00 B0`` after light and massage actions."""
+    """Send ``00 B0`` on connect and after light and massage actions."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -357,6 +357,8 @@ class MaloufRouteProfile:
     recall: Recall
     save: Save
     save_words: SaveWords
+    status_query: bool = False
+    """Send ``00 B0`` on connect and after light and massage actions."""
 
 
 NEW_OKIN: Final = MaloufRouteProfile(
@@ -380,4 +382,5 @@ NEW_OKIN: Final = MaloufRouteProfile(
     recall=Recall(stop=True),
     save=Save(repeats=55, interval_ms=100),
     save_words=_SAVE_WORDS,
+    status_query=True,
 )

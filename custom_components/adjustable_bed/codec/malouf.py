@@ -133,7 +133,39 @@ class Notification:
     light_status: int
 
 
-_LEGACY_OFFSETS: Final = {10: (7, 8), 16: (13, 14), 20: (18, 19)}
+_LEGACY_OFFSETS: Final = {10: (7, 8), 16: (13, 14), 20: (18, 19), 23: (18, 19)}
+_LEGACY_F4_PREFIX: Final = b"\xf4\xfe\x16"
+_LEGACY_F4_LENGTH: Final = 23
+
+
+class LegacyOkinNotificationAssembler:
+    """Reassemble split 23-byte ``F4 FE 16`` FFE4 frames without stale carry-over.
+
+    Legacy OKIN control boxes stream 23-byte ``F4 FE 16`` status frames over FFE4.
+    Under BLE MTU 23 (20-byte ATT payload), frames arrive as either ``20 + 3``
+    bytes (the 20-byte chunk already carries bytes 18 and 19) or ``19 + 4`` bytes
+    (byte 19 is in the 4-byte tail). Higher-MTU links deliver all 23 bytes at once.
+    """
+
+    def __init__(self) -> None:
+        self._prefix: bytes | None = None
+
+    def reset(self) -> None:
+        """Clear any buffered prefix on disconnect or resubscription."""
+        self._prefix = None
+
+    def feed(self, data: bytes) -> bytes | None:
+        """Return a complete legacy notification frame ready to parse, or None."""
+        if 3 < len(data) < 20 and data.startswith(_LEGACY_F4_PREFIX):
+            self._prefix = data
+            return None
+        if self._prefix is not None:
+            prefix, self._prefix = self._prefix, None
+            if len(prefix) + len(data) == _LEGACY_F4_LENGTH:
+                return prefix + data
+        if len(data) in _LEGACY_OFFSETS:
+            return data
+        return None
 
 
 def parse_notification(transport: TransportKey, data: bytes) -> Notification | None:

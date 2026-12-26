@@ -162,7 +162,7 @@ def render_malouf_profiles() -> str:
                 recall(new.recall),
                 save(new.save),
                 "n/a",
-                "no",
+                "yes" if new.status_query else "no",
             ),
         ),
     )
