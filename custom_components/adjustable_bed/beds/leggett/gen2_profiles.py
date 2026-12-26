@@ -56,6 +56,8 @@ class Gen2Capabilities:
     has_massage: bool
     has_massage_wave: bool
     memory_slots: int
+    # What the app calls ``MEM 1`` to ``MEM 4``. None is a slot it doesn't show.
+    memory_names: tuple[str | None, ...] = ()
     is_chair: bool = False
     # The massage page's zone sliders (``modesEnabled`` Head / Foot).
     massage_zones: tuple[str, ...] = ("head", "foot")
@@ -134,12 +136,20 @@ _MASSAGE_ZONES: Final[dict[int, tuple[str, ...]]] = {
     10016: ("head",),
     10017: ("foot",),
 }
-# Products whose ``savedPositions`` list has Relax, the app's ``MEM 4``. The memory
-# column holds ``userMemoryCount``, which only opens the page.
-_RELAX: Final = frozenset({
-    5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 10000, 10002, 10010, 10012, 10018, 10022, 10027,
-    10029, 10034, 10036,
-})
+# The memories of each profile's ``savedPositions`` list, ``MEM 1`` to ``MEM 4``. The memory
+# column holds ``userMemoryCount``, which only opens the page. A slot that the list lacks
+# stays, because it was released, under its ordinary name.
+_ALL_MEMORIES: Final = ("Unwind", "Sleep", "Wake up", "Relax")
+_FEWER_MEMORIES: Final[dict[int, tuple[str | None, ...]]] = {
+    14: ("Unwind", "Sleep", None, "Relax"),
+    10011: ("Unwind",),
+    10013: (None, "Sleep"),
+    10014: (),
+    10015: (),
+    10016: (None, "Sleep"),
+    10017: (),
+    10019: ("Unwind",),
+}
 _NO_LOCK: Final = frozenset({10027})
 _LP_SENSE: Final[dict[int, LpSense]] = {
     10: "legacy",
@@ -155,12 +165,14 @@ GEN2_PROFILES.update(
     {
         product: replace(
             caps,
-            memory_slots=4 if product in _RELAX else caps.memory_slots,
+            memory_slots=max(caps.memory_slots, len(names)),
+            memory_names=names,
             massage_zones=_MASSAGE_ZONES.get(product, caps.massage_zones),
             lock=product not in _NO_LOCK,
             lp_sense=_LP_SENSE.get(product, "none"),
         )
         for product, caps in GEN2_PROFILES.items()
+        for names in ((() if caps.is_chair else _FEWER_MEMORIES.get(product, _ALL_MEMORIES)),)
     }
 )
 

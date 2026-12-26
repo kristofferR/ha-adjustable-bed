@@ -33,6 +33,17 @@ class TestComputeProductId:
         assert compute_product_id(data) == 5
 
 
+def test_memories_have_the_names_of_the_models_own_list():
+    names = {product: caps.memory_names for product, caps in GEN2_PROFILES.items()}
+    every = ("Unwind", "Sleep", "Wake up", "Relax")
+    assert sum(name == every for name in names.values()) == 20
+    assert names[14] == ("Unwind", "Sleep", None, "Relax")  # Its list has no Wake up.
+    assert names[10011] == ("Unwind",) and names[10013] == (None, "Sleep")
+    # A slot that the list lacks was released, so it stays.
+    slots = {product: caps.memory_slots for product, caps in GEN2_PROFILES.items()}
+    assert (slots[14], slots[10011], slots[10015], slots[10030]) == (4, 3, 3, 0)
+
+
 class TestCapabilityLookup:
     """Capability gating differs per product (the whole point of the table)."""
 

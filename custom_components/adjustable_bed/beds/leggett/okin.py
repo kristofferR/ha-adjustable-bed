@@ -769,6 +769,9 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         if motor == "lumbar" and not self.has_lumbar_support:
             raise NotImplementedError("This Leggett app profile has no lumbar control")
         if direction == MotorDirection.STOP:
+            if self._holds_positions and self._position_may_run:
+                await self.stop_all()
+                return
             self._motor_state.pop(motor, None)
         else:
             self._motor_state[motor] = direction
@@ -1051,7 +1054,8 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
                 return
             # The app resets and selects the slot in the same callback. Any
             # intervening zero is a scheduling race, not a required pause.
-            await self._hold_keycode(command, slot_ms)
+            with self._no_recall():  # The armed box saves with this key.
+                await self._hold_keycode(command, slot_ms)
             completed = True
         finally:
             # On the success path this release ends the sequence, so a failure

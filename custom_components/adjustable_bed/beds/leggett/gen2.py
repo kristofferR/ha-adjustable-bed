@@ -231,9 +231,9 @@ class LeggettGen2Controller(BedController):
         return self._caps.memory_slots
 
     @property
-    def memory_slot_names(self) -> tuple[str, ...]:
-        """The app's names for its four positions, which an owner can save over."""
-        return ("Unwind", "Sleep", "Wake up", "Relax")[: self.memory_slot_count]
+    def memory_slot_names(self) -> tuple[str | None, ...]:
+        """The app's names for the model's positions, which an owner can save over."""
+        return self._caps.memory_names
 
     @property
     def supports_memory_programming(self) -> bool:
