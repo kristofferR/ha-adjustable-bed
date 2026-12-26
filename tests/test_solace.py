@@ -492,6 +492,18 @@ class TestSolaceProfiles:
         assert alarm_state.attributes["solace_alarm_massage"] is True
         assert alarm_state.attributes["solace_alarm_sound"] == "music_5"
 
+        # 0F: this bed has no speaker, so nothing of the music panel works.
+        music = [track, speaker] + [
+            registry.async_get_entity_id("button", DOMAIN, f"AA:BB:CC:DD:EE:FF_{key}")
+            for key in ("solace_music_toggle", "solace_music_off")
+        ]
+        assert {hass.states.get(entity).state for entity in music} == {"unavailable"}
+        notify_callback(
+            SOLACE_CHAR_UUID,
+            bytearray.fromhex("FF FF FF FF 01 00 04 13 1F 06 45 00 8A 01 02 01 15"),
+        )
+        assert "unavailable" not in {hass.states.get(entity).state for entity in music}
+
         notify_callback(
             SOLACE_CHAR_UUID,
             bytearray.fromhex("FF FF FF FF 05 00 01 07 00 00 00"),

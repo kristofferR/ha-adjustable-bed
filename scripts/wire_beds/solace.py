@@ -376,7 +376,7 @@ class Solace:
             )
         ):
             raise ValueError("invalid Solace alarm fields")
-        # N8 (Sophie) and N7 (FlexiRest). The high digit says whether the bed has a speaker.
+        # N8 (Sophie) and N7 (FlexiRest). 0F and AF say that the bed has no speaker.
         status = 0x1F if self.audio else 0x0F
         self.alarm = bytes((1, 0, 4, 19, status)) + data[9:-2]
         return _HEADER + self.alarm

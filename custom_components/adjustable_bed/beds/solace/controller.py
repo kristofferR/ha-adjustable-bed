@@ -136,6 +136,10 @@ def build_solace_alarm_command(
 _ALARM_MODES: Final = {"none": "no_action", "zero_g": "zero_g", "memory_1": "memory_1"}
 
 
+def _has_speaker(controller: BedController) -> bool:
+    return not require_controller(controller, SolaceController).reports_no_audio
+
+
 class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAudioActions):
     """Controller for Solace beds."""
 
@@ -179,6 +183,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 # Like the music buttons, a track waits for a movement instead of stopping it.
                 cancel_running=False,
                 card=CARD_AUDIO,
+                available_fn=_has_speaker,
             ),
         )
 
@@ -198,7 +203,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 volume_min=1,
                 volume_max=AUDIO_VOLUME_MAX,
                 set_volume_fn=volume,
-                available_fn=lambda c: not require_controller(c, SolaceController).reports_no_audio,
+                available_fn=_has_speaker,
             ),
         )
 
