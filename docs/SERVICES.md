@@ -4488,7 +4488,9 @@ unchanged. Use [Set alarm](#set_alarm) for wake alarms.
 `adjustable_bed.lattoflex_apply_position` takes `device_id` and five whole
 percentages from 0 to 100: `head`, `back`, `legs`, `feet`, and
 `bed_height`. These are the Lattoflex app's drawing values. All selected beds
-must use the Lattoflex Bluetooth profile.
+must use the Lattoflex Bluetooth profile. The bed only moves while the position is
+being sent, as it only moves while you hold the button in the app. Set `duration_ms`
+(100 to 30000, default 1000) long enough for the bed to get there.
 
 <a id="vibradorm_set_mood_color"></a>
 `adjustable_bed.vibradorm_set_mood_color` sets an RGB color on Froli Control

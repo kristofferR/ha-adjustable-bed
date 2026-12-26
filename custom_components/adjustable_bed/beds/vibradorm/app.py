@@ -53,6 +53,7 @@ from ...profiles.vibradorm import (
     ARTICLE_REQUEST,
     EXTENSION,
     FLOOR,
+    FLOOR_MAX_RAW,
     FROLI_MOOD_PALETTE,
     MASSAGE,
     MASSAGE_OFF,
@@ -565,6 +566,12 @@ class VibradormAppController(BedController):
     @property
     def memory_slot_count(self) -> int:
         return self.profile.memory_slots
+
+    @property
+    def memory_slot_names(self) -> tuple[str | None, ...]:
+        if self.profile.app_profile != "werkmeister":
+            return ()
+        return (None, None, None, None, "Anti-snore", "Zero gravity")
 
     @property
     def supports_memory_presets(self) -> bool:
@@ -1267,9 +1274,7 @@ class VibradormAppController(BedController):
         previous = self._floor_level
         if not self.profile.nordic_transport:
             self._floor_level = level
-        raw = level if self.profile.light_extension else level * 32 if level * 32 <= 255 else (
-            self.profile.floor_overflow
-        )
+        raw = level if self.profile.light_extension else level * 32 if level * 32 <= 255 else FLOOR_MAX_RAW
         timer = self._timer_minutes if self._timer_enabled else 0
         basic_light = self.profile.basic and not self.profile.light_extension
         if basic_light:
