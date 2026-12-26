@@ -32,6 +32,7 @@ from ..entity_specs import (
     MotorCommandCallable,
     MotorControlSpec,
 )
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -77,8 +78,13 @@ def _press(action: str) -> MotorCommandCallable:
     return press
 
 
-class SilvermotionController(ProfileExecution[app.SilvermotionProfile], BedController):
+class SilvermotionController(ProfileExecution[app.SilvermotionProfile], RunningPosition):
     """One receiver with two movement groups, without measured position state."""
+
+    position_frames = frozenset(
+        app.COMMANDS[action] for action in (*app.PRESETS, "memory_1", "memory_2")
+    )
+    motor_frames = frozenset(app.COMMANDS[action] for action in app.MOVEMENTS)
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
@@ -225,6 +231,7 @@ class SilvermotionController(ProfileExecution[app.SilvermotionProfile], BedContr
                     note_frame_skipped()
                     return False
                 chunks = codec.chunks(frame)
+                self._frame_submitted(payload)
                 for index, chunk in enumerate(chunks):
                     self._live(op.link)
                     char = op.link.characteristic
@@ -235,6 +242,7 @@ class SilvermotionController(ProfileExecution[app.SilvermotionProfile], BedContr
                     note_frame_written(op.cancel)
                     self._live(op.link)
                     if index == len(chunks) - 1:
+                        self._frame_written(payload)
                         if on_sent is not None:
                             on_sent()
                         await self._coordinator.async_note_control_access_succeeded()
@@ -344,7 +352,12 @@ class SilvermotionController(ProfileExecution[app.SilvermotionProfile], BedContr
 
     async def stop_all(self) -> None:
         self._generation += 1
-        await self._release(self._live())
+        link = self._live()
+        await self._press_then_stop(
+            lambda: self._action(self._operation(asyncio.Event()), "back_up"),
+            lambda: self._release(link),
+            interval_s=self.profile.refresh_ms / 1000,
+        )
 
     async def press(self, action: str) -> None:
         if action not in app.COMMANDS or action in (*app.MOVEMENTS, "release", "any_key"):

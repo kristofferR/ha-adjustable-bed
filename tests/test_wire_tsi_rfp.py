@@ -186,10 +186,7 @@ def test_layout_buttons_bursts_and_cessation(sid: str, instant: int) -> None:
     assert rows["fault:link_loss"]["elapsed_ms"] == 200
     assert writes.pop("preset_flat") == burst("flat-1")
     assert writes.pop("preset_zero_g") == burst("zero-g-1")
-    assert writes.pop("stop_after_flat") == burst("flat-1") + [
-        (414, holds("head-up-1", 1)[0][1]),
-        (514, holds("head-up-1", 1)[0][1]),
-    ]
+    assert writes.pop("stop_after_flat") == burst("flat-1") + burst("interrupt-burst-1", 414)
     rejected = {"fault:link_loss": ("BedNotConnectedError", _LOST)}
     for slot in range(1, max(slots) + 1):
         rejected[f"memory_program_{slot}"] = ("ServiceValidationError", _UNAVAILABLE)
@@ -229,7 +226,9 @@ def test_layout_buttons_bursts_and_cessation(sid: str, instant: int) -> None:
         assert writes.pop(name) == burst("light-1")
     yoga = [(1993, _QUERY), *burst("yoga-1", 7000)]
     assert writes.pop("button:tsi_rfp_yoga") == yoga
-    assert writes.pop("button:tsi_rfp_sleep_aid") == [(1993, _QUERY), *burst("sleep-aid-1", 2000)]
+    sleep_aid = [(1993, _QUERY), *burst("sleep-aid-1", 2000)]
+    assert writes.pop("button:tsi_rfp_sleep_aid") == sleep_aid
+    assert writes.pop("stop_after_sleep_aid") == sleep_aid + burst("interrupt-burst-1", 2414)
     assert writes.pop("button:tsi_rfp_interrupt_routine") == burst("interrupt-burst-1")
     if sid == "tsi_rfp:best_b":  # BEST gates on head and foot only.
         assert writes.pop("probe:raised_yoga") == yoga
@@ -280,7 +279,7 @@ def test_each_poll_reports_current_light_frequency_and_signed_counters(
         assert report[12] == int(light)
         assert report[13] == (frequency if sid == "tsi_rfp:best_b" else 3)
         assert report[-3] == (frequency if sid == _APP else 35)
-        raised = link and op.command != "stop_after_flat"
+        raised = link and not op.command.startswith("stop_after_")
         counters = ((0, 0, -64) if best else (-64, 0, 0)) if raised else (0, 0, 0)
         assert unpack_from("<hhh", report, 20) == counters
         if massage:
