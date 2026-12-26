@@ -479,6 +479,20 @@ async def test_meise_motion_stops_a_recent_preset() -> None:
         assert await made.sent(stop) == [ordinary]
 
 
+@pytest.mark.parametrize("scenario", ["softide", "softide:-1:care"])
+async def test_softide_stops_one_shot_positions_with_the_route_release(scenario: str) -> None:
+    tap = bytes.fromhex("aa03000a00040101000000f9f355")
+    async with bed(scenario, model=True) as made:
+        ordinary = await made.sent(stop)
+        assert len(ordinary) == (0 if scenario.endswith(":care") else 1)
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, *ordinary]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.3)
+        await made.sent(head_up)
+        assert await made.sent(stop) == ordinary
+
+
 async def test_lea_taps_after_a_recall_and_sends_the_touch_up_query() -> None:
     tap = bytes.fromhex("f1f1010101037e")
     query = bytes.fromhex("f1f10000007e")

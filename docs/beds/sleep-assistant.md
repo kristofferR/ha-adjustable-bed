@@ -727,8 +727,10 @@ There are no direct light, heating, clock or onboard alarm controls.
 <!-- /generated -->
 
 Movement sends an immediate frame and refreshes while held. Named presets send
-once and release when the gesture ends. Ordinary release sends STOP; care
-release ends refresh without inventing a packet. All Home Assistant holds are
+once and release when the gesture ends. While a preset may still run,
+**Stop all** refreshes the first section's up key twice at the app's 300 ms
+interval. The ordinary remote then sends its zero release. The care remote
+ends the refresh without a release frame. All Home Assistant holds are
 bounded. A button press ends its own gesture, including cancellation and failed
 writes. STOP does not substitute for the advanced Rest pose program.
 
