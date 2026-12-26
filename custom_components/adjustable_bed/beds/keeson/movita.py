@@ -272,7 +272,10 @@ class MovitaController(KeesonController):
             if link is None or not self._current(link):
                 raise BedNotConnectedError
             try:
-                await self._end_position(lambda: settled(self._release(link)))
+                await self._end_position(
+                    lambda: settled(self._release(link)),
+                    lambda frame: self._write(link, frame, asyncio.Event()),
+                )
             except _SessionChanged as err:
                 raise BedNotConnectedError from err
 

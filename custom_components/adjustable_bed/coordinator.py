@@ -2140,6 +2140,8 @@ class AdjustableBedCoordinator(
             and not CONTROLLER_GESTURE_RELEASE.get()
         )
 
+        movita_stop = self._bed_type == BED_TYPE_MOVITA and not opens_link
+
         if self._bed_type in STARCODE_GROUP_BED_TYPES:
             from .beds.starcode.accessory_group import cancel_group_operations
 
@@ -2181,7 +2183,7 @@ class AdjustableBedCoordinator(
                 admitted_aviada_stop = self._controller.capture_stop()
 
         admitted_movita_stop = None
-        movita_connected_at_admission = self._bed_type == BED_TYPE_MOVITA and self.is_connected
+        movita_connected_at_admission = movita_stop and self.is_connected
         if movita_connected_at_admission:
             from .beds.keeson.movita import MovitaController
 
@@ -2205,11 +2207,13 @@ class AdjustableBedCoordinator(
                 ):
                     await admitted_aviada_stop()
                 return
-            if self._bed_type == BED_TYPE_MOVITA:
-                for owner in context.preempted_contexts:
-                    if (stop := owner.paired_abort_stop) is not None:
-                        await stop(owner)
-                        return
+            if movita_stop:
+                # The release of the key that started a position does not end it.
+                if not self.position_may_run:
+                    for owner in context.preempted_contexts:
+                        if (stop := owner.paired_abort_stop) is not None:
+                            await stop(owner)
+                            return
                 if admitted_movita_stop is not None:
                     if (
                         self._controller is not controller
@@ -2290,7 +2294,7 @@ class AdjustableBedCoordinator(
                         if original_stop is not None:
                             with bluetooth_errors_translated():
                                 await original_stop()
-                elif self._bed_type == BED_TYPE_MOVITA:
+                elif movita_stop:
                     with bluetooth_errors_translated():
                         await self._async_fence_refresh_stop(lambda: stop_current_session(context))
                 elif aviada_stop:
