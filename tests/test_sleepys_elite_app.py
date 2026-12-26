@@ -20,6 +20,7 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.adjustable_bed.app_profiles import per_side_profile
 from custom_components.adjustable_bed.bed_traits import reads_positions, store_read_positions
+from custom_components.adjustable_bed.beds.sleepys import app as app_module
 from custom_components.adjustable_bed.beds.sleepys.app import SleepysEliteAppController
 from custom_components.adjustable_bed.beds.sleepys.app_routes import (
     CANONICAL_ROUTE_SHA256,
@@ -1009,3 +1010,31 @@ async def test_starting_massage_asks_the_bed_for_its_state(
             (last, before), (query, at) = sent[-2:]
             assert query == "queryMassage" and last != query
             assert at == pytest.approx(before + 0.3)
+
+
+async def test_the_massage_question_is_no_part_of_the_button(monkeypatch) -> None:
+    """It must not undo the button's STOP, and a key that never went out asks nothing."""
+    controller = _controller("BOX25_STAR", connected=True)
+    controller._initialized = True
+    controller._characteristic = MagicMock()
+    controller._write_gatt_with_retry = AsyncMock()
+    context = SimpleNamespace(cleanup_stop_sent=True)
+    monkeypatch.setattr(app_module, "current_command_context", lambda: context)
+    clock = _VirtualClock()
+    with (
+        patch.object(controller, "_monotonic", clock.monotonic),
+        patch.object(controller, "_sleep", clock.sleep),
+    ):
+        await clock.run(controller._ask_for_massage("massageMode1"))
+        controller._write_gatt_with_retry.assert_awaited_once()
+        assert controller._write_gatt_with_retry.await_args.kwargs["track_command_write"] is False
+        assert context.cleanup_stop_sent
+
+        sent: list[str] = []
+        controller._write_route = AsyncMock(side_effect=lambda route, **_: sent.append(route.builder))
+        controller._write_route_before_deadline = AsyncMock(return_value=False)
+        await clock.run(controller.hold_control("massageMode1", 100))
+        await clock.run(
+            controller._press_app_action("sleepys_app_massage_mode_1", "massageMode1")
+        )
+        assert sent == ["stop", "stop"]

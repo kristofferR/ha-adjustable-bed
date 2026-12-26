@@ -425,7 +425,9 @@ class SleepysEliteAppController(RunningPosition):
         repeat_delay_ms: int = _APP_REFRESH_MS,
         cancel_event: asyncio.Event | None = None,
         wall_clock_pacing: bool = False,
+        own_question: bool = False,
     ) -> None:
+        """Write one route. ``own_question`` reads state after a command and is no part of it."""
         client = self.client
         if client is None or not client.is_connected:
             raise ConnectionError("Not connected to bed")
@@ -433,7 +435,7 @@ class SleepysEliteAppController(RunningPosition):
         characteristic = self._characteristic(
             client, route.write_service, route.write_characteristic
         )
-        if route.builder != "stop":
+        if route.builder != "stop" and not own_question:
             context = current_command_context()
             if context is not None:
                 # A later value frame means an earlier STOP no longer releases
@@ -448,6 +450,7 @@ class SleepysEliteAppController(RunningPosition):
             response=route.write_with_response,
             characteristic=characteristic,
             wall_clock_pacing=wall_clock_pacing,
+            track_command_write=not own_question,
             on_submit=self._position_started if route.builder in _POSITION_BUILDERS else None,
             on_write=self._position_ended if route.builder in _MOTOR_BUILDERS else None,
         )
@@ -626,8 +629,8 @@ class SleepysEliteAppController(RunningPosition):
     async def hold_control(self, control: str, duration_ms: int) -> None:
         """Refresh one held app action until its elapsed deadline, then send STOP."""
         self.validate_hold_control(control, duration_ms)
-        await self._run_refresh_window(self._route(control), duration_ms, release=True)
-        await self._ask_for_massage(control)
+        if await self._run_refresh_window(self._route(control), duration_ms, release=True):
+            await self._ask_for_massage(control)
 
     async def set_motion_sensor(self, *, enabled: bool) -> None:
         """Run the app's cancellable five-second sensor refresh without STOP."""
@@ -1299,9 +1302,10 @@ class SleepysEliteAppController(RunningPosition):
             ("sleepys_app_preset_", "sleepys_app_memory_")
         )
         context = current_command_context()
+        sent = True
         try:
             if key in _REPEATABLE_BUTTONS:
-                await self._run_refresh_window(
+                sent = await self._run_refresh_window(
                     self._route(builder), SLEEPYS_ELITE_NATIVE_ACTION_MS, release=True
                 )
             else:
@@ -1312,7 +1316,8 @@ class SleepysEliteAppController(RunningPosition):
                 context.cleanup_stop_sent = False
         if recall:
             await self.follow_autonomous_move()
-        await self._ask_for_massage(builder)
+        if sent:
+            await self._ask_for_massage(builder)
 
     async def _ask_for_massage(self, builder: str) -> None:
         """Ask the bed for its massage state, as the app does after choosing a mode.
@@ -1325,7 +1330,7 @@ class SleepysEliteAppController(RunningPosition):
         if not await self._wait_until_or_cancel(due, math.inf, self._coordinator.cancel_command):
             return
         try:
-            await self.send("queryMassage")
+            await self._write_route(self._route("queryMassage"), own_question=True)
         except (BleakError, ConnectionError, TimeoutError):
             _LOGGER.debug("Sleepy's massage state was not refreshed", exc_info=True)
 
