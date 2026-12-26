@@ -306,10 +306,10 @@ async def test_a_light_command_without_a_status_reply_sends_no_toggle(hass, live
     assert [frame for _, _, frame, _ in client.writes] == [W["actuator_status_query"]]
 
 
-async def test_nothing_claims_to_stop_the_bed(hass, live, monkeypatch):
+async def test_stop_button_and_held_release(hass, live, monkeypatch):
     client, _ = live
     registry = er.async_get(hass)
-    assert registry.async_get_entity_id("button", const.DOMAIN, f"{ADDRESS}_stop_all") is None
+    assert registry.async_get_entity_id("button", const.DOMAIN, f"{ADDRESS}_stop") is not None
     entry, = hass.config_entries.async_entries(const.DOMAIN)
     co = entry_runtime(hass, entry.entry_id)
     monkeypatch.setattr(services, "_resolve_sided_targets", lambda *_args, **_kwargs: ([(co, "both")], []))

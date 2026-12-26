@@ -479,6 +479,20 @@ async def test_meise_motion_stops_a_recent_preset() -> None:
         assert await made.sent(stop) == [ordinary]
 
 
+async def test_lea_taps_after_a_recall_and_sends_the_touch_up_query() -> None:
+    tap = bytes.fromhex("f1f1010101037e")
+    query = bytes.fromhex("f1f10000007e")
+    async with bed("smart_bed_lea", model=True) as made:
+        assert made.controller.supports_stop_all
+        assert not await made.sent(stop)
+        await made.sent(flat)
+        assert await made.sent(stop) == [tap, tap, query]
+        first, second, *_ = made.recorder.events
+        assert second[0] - first[0] == pytest.approx(0.2)
+        await made.sent(lambda c: c.move_back_up())
+        assert not await made.sent(stop)
+
+
 @pytest.mark.parametrize("scenario", ["linx", "linx:orbes:a00a"])
 async def test_linx_stops_recalled_positions_with_the_model_specific_release(scenario: str) -> None:
     async with bed(scenario, model=True) as made:

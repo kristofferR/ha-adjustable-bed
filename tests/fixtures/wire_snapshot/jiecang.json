@@ -21987,7 +21987,7 @@
 "lease:stop": {"at_ms":19567,"before_release":7,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1350,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1350,"status":"ok","step":53,"writes":[[0,"0000ff01",false,"f1f102020000047e",7,200],[1350,"0000ff01",false,"f1f127020000297e",2,7]]}
 }},
 "smart_bed_lea": {
-"info": {"bed_type":"smart_bed_lea","controller":"LeaController","module":"jiecang.lea","plan_end_ms":12211,"pulse":[1,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":true,"has_massage":true,"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"0000ff01-0000-1000-8000-00805f9b34fb":["write","write-without-response"],"0000ff02-0000-1000-8000-00805f9b34fb":["notify"],"0000ff06-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ff12-0000-1000-8000-00805f9b34fb",["0000ff01-0000-1000-8000-00805f9b34fb","0000ff02-0000-1000-8000-00805f9b34fb","0000ff06-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"beyosa","pair_primary":null,"properties":null,"protocol_variant":"ecstasy","stop_during_timed_move":true},"time_controls":[],
+"info": {"bed_type":"smart_bed_lea","controller":"LeaController","module":"jiecang.lea","plan_end_ms":12439,"pulse":[1,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":true,"has_massage":true,"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"0000ff01-0000-1000-8000-00805f9b34fb":["write","write-without-response"],"0000ff02-0000-1000-8000-00805f9b34fb":["notify"],"0000ff06-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ff12-0000-1000-8000-00805f9b34fb",["0000ff01-0000-1000-8000-00805f9b34fb","0000ff02-0000-1000-8000-00805f9b34fb","0000ff06-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"beyosa","pair_primary":null,"properties":null,"protocol_variant":"ecstasy","stop_during_timed_move":true},"time_controls":[],
 "device": [
 [7,2,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [107,3,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
@@ -22055,7 +22055,9 @@
 [9461,116,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [9661,117,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [9861,118,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
-[10061,119,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0]
+[10061,119,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
+[12232,123,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050200010000097e",0],
+[12432,124,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f2010503000100000a7e",0]
 ],
 "published": [
 [7,1,"state","lea_back_step",1],
@@ -22241,7 +22243,13 @@
 [9861,66,"state","under_bed_lights_on",false],
 [10061,67,"state","lea_back_step",1],
 [10061,67,"state","lea_legs_step",1],
-[10061,67,"state","under_bed_lights_on",false]
+[10061,67,"state","under_bed_lights_on",false],
+[12232,68,"state","lea_back_step",2],
+[12232,68,"state","lea_legs_step",1],
+[12232,68,"state","under_bed_lights_on",false],
+[12432,69,"state","lea_back_step",3],
+[12432,69,"state","lea_legs_step",1],
+[12432,69,"state","under_bed_lights_on",false]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect","async_after_connect"]},"status":"ok","step":0,"writes":[[0,"0000ff02","notify","",1,0],[0,"0000ff01",false,"f1f1000101027e",3,100],[207,"0000ff01",false,"f1f1000101027e",2,7],[257,"0000ff01",false,"f1f1000108097e",3,100],[507,"0000ff01",false,"f1f1000102037e",2,200]]},
@@ -22257,7 +22265,7 @@
 "feet_up": {"at_ms":1956,"call":{"args":[],"kwargs":{},"method":"move_feet_up"},"status":"ok","step":10,"writes":[[0,"0000ff01",false,"f1f1030101057e",1,0],[200,"0000ff01",false,"f1f10000007e",1,0]]},
 "feet_down": {"at_ms":2163,"call":{"args":[],"kwargs":{},"method":"move_feet_down"},"status":"ok","step":11,"writes":[[0,"0000ff01",false,"f1f1040101067e",1,0],[200,"0000ff01",false,"f1f10000007e",1,0]]},
 "feet_stop": {"at_ms":2370,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"status":"no_writes","step":12},
-"stop_all": {"at_ms":2370,"call":{"args":[],"kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
+"stop_all": {"at_ms":2370,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
 "preset_flat": {"at_ms":2370,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_flat"},"status":"ok","step":14,"writes":[[0,"0000ff01",false,"f1f10000007e",1,0],[7,"0000ff01",false,"f1f10801010a7e",1,0]]},
 "preset_zero_g": {"at_ms":2384,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_zero_g"},"status":"ok","step":15,"writes":[[0,"0000ff01",false,"f1f10000007e",1,0],[7,"0000ff01",false,"f1f1070101097e",1,0]]},
 "preset_anti_snore": {"at_ms":2398,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_anti_snore"},"status":"ok","step":16,"writes":[[0,"0000ff01",false,"f1f10000007e",1,0],[7,"0000ff01",false,"f1f10901010b7e",1,0]]},
@@ -22310,10 +22318,11 @@
 "button:lea_massage_start": {"at_ms":4733,"call":{"action":"press","entity":"button","expect":"supported","key":"lea_massage_start"},"status":"ok","step":63,"writes":[[0,"0000ff01",false,"f1f1100108197e",1,0]]},
 "button:lea_massage_timer": {"at_ms":4740,"call":{"action":"press","entity":"button","expect":"supported","key":"lea_massage_timer"},"status":"ok","step":64,"writes":[[0,"0000ff01",false,"f1f10e000e7e",1,0],[100,"0000ff01",false,"f1f1000102037e",1,0]]},
 "lease:expire": {"at_ms":4847,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":65,"writes":[[0,"0000ff01",false,"f1f1020101047e",10,200],[2000,"0000ff01",false,"f1f10000007e",1,0]]},
-"lease:stop": {"at_ms":8854,"before_release":7,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1350,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":1350,"status":"ok","step":66,"writes":[[0,"0000ff01",false,"f1f1020101047e",7,200],[1350,"0000ff01",false,"f1f10000007e",1,0]]}
+"lease:stop": {"at_ms":8854,"before_release":7,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1350,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":1350,"status":"ok","step":66,"writes":[[0,"0000ff01",false,"f1f1020101047e",7,200],[1350,"0000ff01",false,"f1f10000007e",1,0]]},
+"stop_after_flat": {"at_ms":12211,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":67,"step_starts":[[0,0],[14,2]],"writes":[[0,"0000ff01",false,"f1f10000007e",1,0],[7,"0000ff01",false,"f1f10801010a7e",1,0],[14,"0000ff01",false,"f1f1010101037e",2,200],[221,"0000ff01",false,"f1f10000007e",1,0]]}
 }},
 "smart_bed_lea:base": {
-"info": {"bed_type":"smart_bed_lea","controller":"LeaController","module":"jiecang.lea","plan_end_ms":11436,"pulse":[1,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":false,"has_massage":false,"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"0000ff01-0000-1000-8000-00805f9b34fb":["write","write-without-response"],"0000ff02-0000-1000-8000-00805f9b34fb":["notify"],"0000ff06-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ff12-0000-1000-8000-00805f9b34fb",["0000ff01-0000-1000-8000-00805f9b34fb","0000ff02-0000-1000-8000-00805f9b34fb","0000ff06-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"beyosa","pair_primary":null,"properties":null,"protocol_variant":"base","stop_during_timed_move":true},"time_controls":[],
+"info": {"bed_type":"smart_bed_lea","controller":"LeaController","module":"jiecang.lea","plan_end_ms":11664,"pulse":[1,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":false,"has_massage":false,"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"0000ff01-0000-1000-8000-00805f9b34fb":["write","write-without-response"],"0000ff02-0000-1000-8000-00805f9b34fb":["notify"],"0000ff06-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ff12-0000-1000-8000-00805f9b34fb",["0000ff01-0000-1000-8000-00805f9b34fb","0000ff02-0000-1000-8000-00805f9b34fb","0000ff06-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"beyosa","pair_primary":null,"properties":null,"protocol_variant":"base","stop_during_timed_move":true},"time_controls":[],
 "device": [
 [7,2,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [107,3,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
@@ -22354,7 +22363,9 @@
 [8686,84,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [8886,85,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [9086,86,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
-[9286,87,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0]
+[9286,87,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
+[11457,91,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050200010000097e",0],
+[11657,92,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f2010503000100000a7e",0]
 ],
 "published": [
 [7,1,"state","lea_back_step",1],
@@ -22436,7 +22447,11 @@
 [9086,39,"state","lea_back_step",1],
 [9086,39,"state","lea_legs_step",1],
 [9286,40,"state","lea_back_step",1],
-[9286,40,"state","lea_legs_step",1]
+[9286,40,"state","lea_legs_step",1],
+[11457,41,"state","lea_back_step",2],
+[11457,41,"state","lea_legs_step",1],
+[11657,42,"state","lea_back_step",3],
+[11657,42,"state","lea_legs_step",1]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect","async_after_connect"]},"status":"ok","step":0,"writes":[[0,"0000ff02","notify","",1,0],[0,"0000ff01",false,"f1f1000101027e",3,100]]},
@@ -22452,7 +22467,7 @@
 "feet_up": {"at_ms":1449,"call":{"args":[],"kwargs":{},"method":"move_feet_up"},"status":"ok","step":10,"writes":[[0,"0000ff01",false,"f1f1030101057e",1,0],[200,"0000ff01",false,"f1f10000007e",1,0]]},
 "feet_down": {"at_ms":1656,"call":{"args":[],"kwargs":{},"method":"move_feet_down"},"status":"ok","step":11,"writes":[[0,"0000ff01",false,"f1f1040101067e",1,0],[200,"0000ff01",false,"f1f10000007e",1,0]]},
 "feet_stop": {"at_ms":1863,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"status":"no_writes","step":12},
-"stop_all": {"at_ms":1863,"call":{"args":[],"kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
+"stop_all": {"at_ms":1863,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
 "preset_flat": {"at_ms":1863,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_flat"},"status":"ok","step":14,"writes":[[0,"0000ff01",false,"f1f10000007e",1,0],[7,"0000ff01",false,"f1f10801010a7e",1,0]]},
 "preset_zero_g": {"at_ms":1877,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_zero_g"},"status":"ok","step":15,"writes":[[0,"0000ff01",false,"f1f10000007e",1,0],[7,"0000ff01",false,"f1f1070101097e",1,0]]},
 "preset_anti_snore": {"at_ms":1891,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_anti_snore"},"status":"ok","step":16,"writes":[[0,"0000ff01",false,"f1f10000007e",1,0],[7,"0000ff01",false,"f1f10901010b7e",1,0]]},
@@ -22487,10 +22502,11 @@
 "button:program_memory_2": {"at_ms":4044,"call":{"action":"press","entity":"button","expect":"supported","key":"program_memory_2"},"status":"ok","step":45,"writes":[[0,"0000ff01",false,"f1f10c01010e7e",1,0],[7,"0000ff01",false,"f1f10000007e",1,0]]},
 "button:program_memory_3": {"at_ms":4058,"call":{"action":"press","entity":"button","expect":"supported","key":"program_memory_3"},"status":"ok","step":46,"writes":[[0,"0000ff01",false,"f1f1170101197e",1,0],[7,"0000ff01",false,"f1f10000007e",1,0]]},
 "lease:expire": {"at_ms":4072,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":47,"writes":[[0,"0000ff01",false,"f1f1020101047e",10,200],[2000,"0000ff01",false,"f1f10000007e",1,0]]},
-"lease:stop": {"at_ms":8079,"before_release":7,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1350,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":1350,"status":"ok","step":48,"writes":[[0,"0000ff01",false,"f1f1020101047e",7,200],[1350,"0000ff01",false,"f1f10000007e",1,0]]}
+"lease:stop": {"at_ms":8079,"before_release":7,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1350,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":1350,"status":"ok","step":48,"writes":[[0,"0000ff01",false,"f1f1020101047e",7,200],[1350,"0000ff01",false,"f1f10000007e",1,0]]},
+"stop_after_flat": {"at_ms":11436,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":49,"step_starts":[[0,0],[14,2]],"writes":[[0,"0000ff01",false,"f1f10000007e",1,0],[7,"0000ff01",false,"f1f10801010a7e",1,0],[14,"0000ff01",false,"f1f1010101037e",2,200],[221,"0000ff01",false,"f1f10000007e",1,0]]}
 }},
 "smart_bed_lea:base_massage": {
-"info": {"bed_type":"smart_bed_lea","controller":"LeaController","module":"jiecang.lea","plan_end_ms":12183,"pulse":[1,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":false,"has_massage":true,"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"0000ff01-0000-1000-8000-00805f9b34fb":["write"],"0000ff02-0000-1000-8000-00805f9b34fb":["notify"],"0000ff06-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ff12-0000-1000-8000-00805f9b34fb",["0000ff01-0000-1000-8000-00805f9b34fb","0000ff02-0000-1000-8000-00805f9b34fb","0000ff06-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"jiecang_app:g1","pair_primary":null,"properties":null,"protocol_variant":"base_massage","stop_during_timed_move":true},"time_controls":[],
+"info": {"bed_type":"smart_bed_lea","controller":"LeaController","module":"jiecang.lea","plan_end_ms":12411,"pulse":[1,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":false,"has_massage":true,"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"0000ff01-0000-1000-8000-00805f9b34fb":["write"],"0000ff02-0000-1000-8000-00805f9b34fb":["notify"],"0000ff06-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ff12-0000-1000-8000-00805f9b34fb",["0000ff01-0000-1000-8000-00805f9b34fb","0000ff02-0000-1000-8000-00805f9b34fb","0000ff06-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"jiecang_app:g1","pair_primary":null,"properties":null,"protocol_variant":"base_massage","stop_during_timed_move":true},"time_controls":[],
 "device": [
 [7,2,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [107,3,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
@@ -22556,7 +22572,9 @@
 [9433,112,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [9633,113,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [9833,114,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
-[10033,115,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0]
+[10033,115,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
+[12204,119,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050200010000097e",0],
+[12404,120,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f2010503000100000a7e",0]
 ],
 "published": [
 [7,1,"state","lea_back_step",1],
@@ -22677,7 +22695,11 @@
 [9833,64,"state","lea_back_step",1],
 [9833,64,"state","lea_legs_step",1],
 [10033,65,"state","lea_back_step",1],
-[10033,65,"state","lea_legs_step",1]
+[10033,65,"state","lea_legs_step",1],
+[12204,66,"state","lea_back_step",2],
+[12204,66,"state","lea_legs_step",1],
+[12404,67,"state","lea_back_step",3],
+[12404,67,"state","lea_legs_step",1]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect","async_after_connect"]},"status":"ok","step":0,"writes":[[0,"0000ff02","notify","",1,0],[0,"0000ff01",true,"f1f1000101027e",3,100],[207,"0000ff01",true,"f1f1000101027e",2,7],[257,"0000ff01",true,"f1f1000108097e",3,100],[507,"0000ff01",true,"f1f1000102037e",2,200]]},
@@ -22693,7 +22715,7 @@
 "feet_up": {"at_ms":1956,"call":{"args":[],"kwargs":{},"method":"move_feet_up"},"status":"ok","step":10,"writes":[[0,"0000ff01",true,"f1f1030101057e",1,0],[200,"0000ff01",true,"f1f10000007e",1,0]]},
 "feet_down": {"at_ms":2163,"call":{"args":[],"kwargs":{},"method":"move_feet_down"},"status":"ok","step":11,"writes":[[0,"0000ff01",true,"f1f1040101067e",1,0],[200,"0000ff01",true,"f1f10000007e",1,0]]},
 "feet_stop": {"at_ms":2370,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"status":"no_writes","step":12},
-"stop_all": {"at_ms":2370,"call":{"args":[],"kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
+"stop_all": {"at_ms":2370,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
 "preset_flat": {"at_ms":2370,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_flat"},"status":"ok","step":14,"writes":[[0,"0000ff01",true,"f1f10000007e",1,0],[7,"0000ff01",true,"f1f10801010a7e",1,0]]},
 "preset_zero_g": {"at_ms":2384,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_zero_g"},"status":"ok","step":15,"writes":[[0,"0000ff01",true,"f1f10000007e",1,0],[7,"0000ff01",true,"f1f1070101097e",1,0]]},
 "preset_anti_snore": {"at_ms":2398,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_anti_snore"},"status":"ok","step":16,"writes":[[0,"0000ff01",true,"f1f10000007e",1,0],[7,"0000ff01",true,"f1f10901010b7e",1,0]]},
@@ -22746,10 +22768,11 @@
 "button:lea_massage_start": {"at_ms":4705,"call":{"action":"press","entity":"button","expect":"supported","key":"lea_massage_start"},"status":"ok","step":63,"writes":[[0,"0000ff01",true,"f1f1100108197e",1,0]]},
 "button:lea_massage_timer": {"at_ms":4712,"call":{"action":"press","entity":"button","expect":"supported","key":"lea_massage_timer"},"status":"ok","step":64,"writes":[[0,"0000ff01",true,"f1f10e000e7e",1,0],[100,"0000ff01",true,"f1f1000102037e",1,0]]},
 "lease:expire": {"at_ms":4819,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":65,"writes":[[0,"0000ff01",true,"f1f1020101047e",10,200],[2000,"0000ff01",true,"f1f10000007e",1,0]]},
-"lease:stop": {"at_ms":8826,"before_release":7,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1350,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":1350,"status":"ok","step":66,"writes":[[0,"0000ff01",true,"f1f1020101047e",7,200],[1350,"0000ff01",true,"f1f10000007e",1,0]]}
+"lease:stop": {"at_ms":8826,"before_release":7,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1350,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":1350,"status":"ok","step":66,"writes":[[0,"0000ff01",true,"f1f1020101047e",7,200],[1350,"0000ff01",true,"f1f10000007e",1,0]]},
+"stop_after_flat": {"at_ms":12183,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":67,"step_starts":[[0,0],[14,2]],"writes":[[0,"0000ff01",true,"f1f10000007e",1,0],[7,"0000ff01",true,"f1f10801010a7e",1,0],[14,"0000ff01",true,"f1f1010101037e",2,200],[221,"0000ff01",true,"f1f10000007e",1,0]]}
 }},
 "smart_bed_lea:base_massage_lamp": {
-"info": {"bed_type":"smart_bed_lea","controller":"LeaController","module":"jiecang.lea","plan_end_ms":12211,"pulse":[1,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":true,"has_massage":true,"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"0000ff01-0000-1000-8000-00805f9b34fb":["write"],"0000ff02-0000-1000-8000-00805f9b34fb":["notify"],"0000ff06-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ff12-0000-1000-8000-00805f9b34fb",["0000ff01-0000-1000-8000-00805f9b34fb","0000ff02-0000-1000-8000-00805f9b34fb","0000ff06-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"jiecang_app:g1","pair_primary":null,"properties":null,"protocol_variant":"base_massage_lamp","stop_during_timed_move":true},"time_controls":[],
+"info": {"bed_type":"smart_bed_lea","controller":"LeaController","module":"jiecang.lea","plan_end_ms":12439,"pulse":[1,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":true,"has_massage":true,"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"0000ff01-0000-1000-8000-00805f9b34fb":["write"],"0000ff02-0000-1000-8000-00805f9b34fb":["notify"],"0000ff06-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ff12-0000-1000-8000-00805f9b34fb",["0000ff01-0000-1000-8000-00805f9b34fb","0000ff02-0000-1000-8000-00805f9b34fb","0000ff06-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"jiecang_app:g1","pair_primary":null,"properties":null,"protocol_variant":"base_massage_lamp","stop_during_timed_move":true},"time_controls":[],
 "device": [
 [7,2,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [107,3,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
@@ -22817,7 +22840,9 @@
 [9461,116,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [9661,117,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [9861,118,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
-[10061,119,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0]
+[10061,119,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
+[12232,123,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050200010000097e",0],
+[12432,124,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f2010503000100000a7e",0]
 ],
 "published": [
 [7,1,"state","lea_back_step",1],
@@ -23003,7 +23028,13 @@
 [9861,66,"state","under_bed_lights_on",false],
 [10061,67,"state","lea_back_step",1],
 [10061,67,"state","lea_legs_step",1],
-[10061,67,"state","under_bed_lights_on",false]
+[10061,67,"state","under_bed_lights_on",false],
+[12232,68,"state","lea_back_step",2],
+[12232,68,"state","lea_legs_step",1],
+[12232,68,"state","under_bed_lights_on",false],
+[12432,69,"state","lea_back_step",3],
+[12432,69,"state","lea_legs_step",1],
+[12432,69,"state","under_bed_lights_on",false]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect","async_after_connect"]},"status":"ok","step":0,"writes":[[0,"0000ff02","notify","",1,0],[0,"0000ff01",true,"f1f1000101027e",3,100],[207,"0000ff01",true,"f1f1000101027e",2,7],[257,"0000ff01",true,"f1f1000108097e",3,100],[507,"0000ff01",true,"f1f1000102037e",2,200]]},
@@ -23019,7 +23050,7 @@
 "feet_up": {"at_ms":1956,"call":{"args":[],"kwargs":{},"method":"move_feet_up"},"status":"ok","step":10,"writes":[[0,"0000ff01",true,"f1f1030101057e",1,0],[200,"0000ff01",true,"f1f10000007e",1,0]]},
 "feet_down": {"at_ms":2163,"call":{"args":[],"kwargs":{},"method":"move_feet_down"},"status":"ok","step":11,"writes":[[0,"0000ff01",true,"f1f1040101067e",1,0],[200,"0000ff01",true,"f1f10000007e",1,0]]},
 "feet_stop": {"at_ms":2370,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"status":"no_writes","step":12},
-"stop_all": {"at_ms":2370,"call":{"args":[],"kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
+"stop_all": {"at_ms":2370,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
 "preset_flat": {"at_ms":2370,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_flat"},"status":"ok","step":14,"writes":[[0,"0000ff01",true,"f1f10000007e",1,0],[7,"0000ff01",true,"f1f10801010a7e",1,0]]},
 "preset_zero_g": {"at_ms":2384,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_zero_g"},"status":"ok","step":15,"writes":[[0,"0000ff01",true,"f1f10000007e",1,0],[7,"0000ff01",true,"f1f1070101097e",1,0]]},
 "preset_anti_snore": {"at_ms":2398,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_anti_snore"},"status":"ok","step":16,"writes":[[0,"0000ff01",true,"f1f10000007e",1,0],[7,"0000ff01",true,"f1f10901010b7e",1,0]]},
@@ -23072,10 +23103,11 @@
 "button:lea_massage_start": {"at_ms":4733,"call":{"action":"press","entity":"button","expect":"supported","key":"lea_massage_start"},"status":"ok","step":63,"writes":[[0,"0000ff01",true,"f1f1100108197e",1,0]]},
 "button:lea_massage_timer": {"at_ms":4740,"call":{"action":"press","entity":"button","expect":"supported","key":"lea_massage_timer"},"status":"ok","step":64,"writes":[[0,"0000ff01",true,"f1f10e000e7e",1,0],[100,"0000ff01",true,"f1f1000102037e",1,0]]},
 "lease:expire": {"at_ms":4847,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":65,"writes":[[0,"0000ff01",true,"f1f1020101047e",10,200],[2000,"0000ff01",true,"f1f10000007e",1,0]]},
-"lease:stop": {"at_ms":8854,"before_release":7,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1350,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":1350,"status":"ok","step":66,"writes":[[0,"0000ff01",true,"f1f1020101047e",7,200],[1350,"0000ff01",true,"f1f10000007e",1,0]]}
+"lease:stop": {"at_ms":8854,"before_release":7,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1350,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":1350,"status":"ok","step":66,"writes":[[0,"0000ff01",true,"f1f1020101047e",7,200],[1350,"0000ff01",true,"f1f10000007e",1,0]]},
+"stop_after_flat": {"at_ms":12211,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":67,"step_starts":[[0,0],[14,2]],"writes":[[0,"0000ff01",true,"f1f10000007e",1,0],[7,"0000ff01",true,"f1f10801010a7e",1,0],[14,"0000ff01",true,"f1f1010101037e",2,200],[221,"0000ff01",true,"f1f10000007e",1,0]]}
 }},
 "smart_bed_lea:opulence": {
-"info": {"bed_type":"smart_bed_lea","controller":"LeaController","module":"jiecang.lea","plan_end_ms":12183,"pulse":[1,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":false,"has_massage":true,"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"0000ff01-0000-1000-8000-00805f9b34fb":["write"],"0000ff02-0000-1000-8000-00805f9b34fb":["notify"],"0000ff06-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ff12-0000-1000-8000-00805f9b34fb",["0000ff01-0000-1000-8000-00805f9b34fb","0000ff02-0000-1000-8000-00805f9b34fb","0000ff06-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"jiecang_app:g1","pair_primary":null,"properties":null,"protocol_variant":"opulence","stop_during_timed_move":true},"time_controls":[],
+"info": {"bed_type":"smart_bed_lea","controller":"LeaController","module":"jiecang.lea","plan_end_ms":12411,"pulse":[1,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":false,"has_massage":true,"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"0000ff01-0000-1000-8000-00805f9b34fb":["write"],"0000ff02-0000-1000-8000-00805f9b34fb":["notify"],"0000ff06-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ff12-0000-1000-8000-00805f9b34fb",["0000ff01-0000-1000-8000-00805f9b34fb","0000ff02-0000-1000-8000-00805f9b34fb","0000ff06-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"jiecang_app:g1","pair_primary":null,"properties":null,"protocol_variant":"opulence","stop_during_timed_move":true},"time_controls":[],
 "device": [
 [7,2,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [107,3,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
@@ -23141,7 +23173,9 @@
 [9433,112,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [9633,113,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
 [9833,114,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
-[10033,115,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0]
+[10033,115,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050100010000087e",0],
+[12204,119,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f201050200010000097e",0],
+[12404,120,"notify","0000ff02-0000-1000-8000-00805f9b34fb","f2f2010503000100000a7e",0]
 ],
 "published": [
 [7,1,"state","lea_back_step",1],
@@ -23262,7 +23296,11 @@
 [9833,64,"state","lea_back_step",1],
 [9833,64,"state","lea_legs_step",1],
 [10033,65,"state","lea_back_step",1],
-[10033,65,"state","lea_legs_step",1]
+[10033,65,"state","lea_legs_step",1],
+[12204,66,"state","lea_back_step",2],
+[12204,66,"state","lea_legs_step",1],
+[12404,67,"state","lea_back_step",3],
+[12404,67,"state","lea_legs_step",1]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect","async_after_connect"]},"status":"ok","step":0,"writes":[[0,"0000ff02","notify","",1,0],[0,"0000ff01",true,"f1f1000101027e",3,100],[207,"0000ff01",true,"f1f1000101027e",2,7],[257,"0000ff01",true,"f1f1000108097e",3,100],[507,"0000ff01",true,"f1f1000102037e",2,200]]},
@@ -23278,7 +23316,7 @@
 "feet_up": {"at_ms":1956,"call":{"args":[],"kwargs":{},"method":"move_feet_up"},"status":"ok","step":10,"writes":[[0,"0000ff01",true,"f1f1030101057e",1,0],[200,"0000ff01",true,"f1f10000007e",1,0]]},
 "feet_down": {"at_ms":2163,"call":{"args":[],"kwargs":{},"method":"move_feet_down"},"status":"ok","step":11,"writes":[[0,"0000ff01",true,"f1f1040101067e",1,0],[200,"0000ff01",true,"f1f10000007e",1,0]]},
 "feet_stop": {"at_ms":2370,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"status":"no_writes","step":12},
-"stop_all": {"at_ms":2370,"call":{"args":[],"kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
+"stop_all": {"at_ms":2370,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"no_writes","step":13},
 "preset_flat": {"at_ms":2370,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_flat"},"status":"ok","step":14,"writes":[[0,"0000ff01",true,"f1f10000007e",1,0],[7,"0000ff01",true,"f1f10801010a7e",1,0]]},
 "preset_zero_g": {"at_ms":2384,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_zero_g"},"status":"ok","step":15,"writes":[[0,"0000ff01",true,"f1f10000007e",1,0],[7,"0000ff01",true,"f1f1070101097e",1,0]]},
 "preset_anti_snore": {"at_ms":2398,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_anti_snore"},"status":"ok","step":16,"writes":[[0,"0000ff01",true,"f1f10000007e",1,0],[7,"0000ff01",true,"f1f10901010b7e",1,0]]},
@@ -23331,7 +23369,8 @@
 "button:lea_massage_start": {"at_ms":4705,"call":{"action":"press","entity":"button","expect":"supported","key":"lea_massage_start"},"status":"ok","step":63,"writes":[[0,"0000ff01",true,"f1f1100108197e",1,0]]},
 "button:lea_massage_timer": {"at_ms":4712,"call":{"action":"press","entity":"button","expect":"supported","key":"lea_massage_timer"},"status":"ok","step":64,"writes":[[0,"0000ff01",true,"f1f10e000e7e",1,0],[100,"0000ff01",true,"f1f1000102037e",1,0]]},
 "lease:expire": {"at_ms":4819,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":65,"writes":[[0,"0000ff01",true,"f1f1020101047e",10,200],[2000,"0000ff01",true,"f1f10000007e",1,0]]},
-"lease:stop": {"at_ms":8826,"before_release":7,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1350,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":1350,"status":"ok","step":66,"writes":[[0,"0000ff01",true,"f1f1020101047e",7,200],[1350,"0000ff01",true,"f1f10000007e",1,0]]}
+"lease:stop": {"at_ms":8826,"before_release":7,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1350,"expect":"write","lease":"stop","mode":"stream","move":{"action":"timed_move","duration_ms":30000,"entity":"cover","key":"back","up":false},"renew_after_ms":800},"ended_ms":1350,"status":"ok","step":66,"writes":[[0,"0000ff01",true,"f1f1020101047e",7,200],[1350,"0000ff01",true,"f1f10000007e",1,0]]},
+"stop_after_flat": {"at_ms":12183,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":67,"step_starts":[[0,0],[14,2]],"writes":[[0,"0000ff01",true,"f1f10000007e",1,0],[7,"0000ff01",true,"f1f10801010a7e",1,0],[14,"0000ff01",true,"f1f1010101037e",2,200],[221,"0000ff01",true,"f1f10000007e",1,0]]}
 }},
 "vitapur_risepro": {
 "info": {"bed_type":"vitapur_risepro","controller":"VitapurController","module":"jiecang.vitapur","plan_end_ms":52129,"pulse":[1,100],"receiver":"model","second":{"commands":{"connect":{"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect","async_after_connect"]},"status":"ok","step":0,"writes":[[1000,"0000fe62-0000-1000-8000-00805f9b34fb","notify","",1,0],[1000,"0000fe61-0000-1000-8000-00805f9b34fb",true,"f1f100024000427e",2,100],[1800,"0000fe61-0000-1000-8000-00805f9b34fb",true,"f1f100020100037e",2,100],[2000,"0000fe61-0000-1000-8000-00805f9b34fb",true,"f1f1000150517e",2,100],[2200,"0000fe61-0000-1000-8000-00805f9b34fb",true,"f1f1000140417e",2,100],[2400,"0000fe61-0000-1000-8000-00805f9b34fb",true,"f1f1000108097e",2,100],[2600,"0000fe61-0000-1000-8000-00805f9b34fb",true,"f1f1000110117e",2,100],[2800,"0000fe61-0000-1000-8000-00805f9b34fb",true,"f1f100024000427e",2,100],[2907,"0000fe61-0000-1000-8000-00805f9b34fb",true,"f1f150073807100402133af97e",1,0],[4000,"0000fe63-0000-1000-8000-00805f9b34fb","notify","",1,0]]},"sync_clock":{"at_ms":29997,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":39,"writes":[[0,"0000fe61-0000-1000-8000-00805f9b34fb",true,"f1f1500738071004021419d97e",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":true,"has_massage":true,"motor_count":4},"factory_kwargs":{},"gatt":{"properties":{"0000fe61-0000-1000-8000-00805f9b34fb":["write"],"0000fe62-0000-1000-8000-00805f9b34fb":["notify"],"0000fe63-0000-1000-8000-00805f9b34fb":["write","notify"]},"services":[["0000fe60-0000-1000-8000-00805f9b34fb",["0000fe61-0000-1000-8000-00805f9b34fb","0000fe62-0000-1000-8000-00805f9b34fb","0000fe63-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"jiecang_app:g3","pair_primary":null,"properties":null,"protocol_variant":"standard_4_legacy","stop_during_timed_move":true},"time_controls":["clock","alarm"],

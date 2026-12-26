@@ -459,6 +459,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
     async def _repeat(
         self, session: _Session, frame: bytes, count: int, interval_ms: int, cancel: asyncio.Event,
         *, on_submit: Callable[[float], None] | None = None, deadline: float | None = None,
+        on_written: Callable[[], None] | None = None,
     ) -> bool:
         loop = asyncio.get_running_loop()
         last: float | None = None
@@ -477,7 +478,9 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                 if await self._pause((next_at - loop.time()) * 1000, cancel):
                     note_frame_skipped()
                     return False
-            if not await self._write(session, frame, cancel, on_submit=submitted, deadline=deadline):
+            if not await self._write(
+                session, frame, cancel, on_submit=submitted, deadline=deadline, on_written=on_written,
+            ):
                 return False
         return True
 
@@ -533,7 +536,10 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
         frame = motion_command(self.profile, self._configured_layout, axis, up)
         await self._hold_frame(frame, self.profile.hold, duration_ms)
 
-    async def _hold_frame(self, frame: bytes, hold: Hold, duration_ms: int | None) -> None:
+    async def _hold_frame(
+        self, frame: bytes, hold: Hold, duration_ms: int | None,
+        *, on_written: Callable[[], None] | None = None,
+    ) -> None:
         """Repeat one frame for a press, a set time or a lease, then always release it."""
         session = self._live()
         loop = asyncio.get_running_loop()
@@ -558,7 +564,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
         try:
             await self._repeat(
                 session, frame, count, hold.repeat_ms, cancel,
-                on_submit=mark_submitted, deadline=deadline,
+                on_submit=mark_submitted, deadline=deadline, on_written=on_written,
             )
             if deadline is not None and self._current(session) and session.mismatch is None:
                 await self._pause((deadline - loop.time()) * 1000, cancel)

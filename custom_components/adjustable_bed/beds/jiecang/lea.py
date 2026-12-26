@@ -28,10 +28,12 @@ from ...profiles.jiecang import (
     LeaModel,
     Tap,
     memory_command,
+    motion_command,
 )
 from ...state_keys import UNDER_BED_LIGHTS_ON, StateKey, massage_intensity
 from ..base import require_controller
 from ..entity_specs import ControllerButtonSpec, ControllerStateSensorSpec
+from ..running_position import RunningPosition
 from .qualified import Receiver, RenamesOnce, _Session, receiver_roles
 
 if TYPE_CHECKING:
@@ -60,7 +62,7 @@ def select_receiver(client: BleakClient, address: str) -> Receiver:
     return receivers[-1]
 
 
-class LeaController(RenamesOnce[_Session]):
+class LeaController(RenamesOnce[_Session], RunningPosition):
     address_error = "lea_address"
     gatt_error = "lea_gatt"
     layout_error = "lea_model"
@@ -148,18 +150,28 @@ class LeaController(RenamesOnce[_Session]):
 
     # Movement, presets and memory
 
-    @property
-    def supports_stop_all(self) -> bool:
-        # A Stop button would write nothing: the app has no stop frame.
-        return False
-
     async def stop_all(self) -> None:
-        """The scheduler ends the refresh, whose cleanup writes the touch-up frame."""
+        if not self._position_may_run:
+            return
+        session = self._live()
+        frame = motion_command(self.profile, self._configured_layout, "back", True)
+        await self._press_then_stop(
+            lambda: self._write(session, frame, asyncio.Event()),
+            lambda: self._write(session, LEA_TOUCH_UP, asyncio.Event(), command_frame=False),
+            repeat=True,
+            interval_s=self.profile.hold.repeat_ms / 1000,
+        )
 
     async def _move_axis(self, axis: codec.Axis, up: bool, *, duration_ms: int | None = None) -> None:
         # A press lifts one refresh after its last frame, like a finger holding the button.
+        if axis not in self.profile.layouts[self._configured_layout]:
+            raise invalid(self.layout_error)
         held = self._coordinator.motor_pulse_count * self.profile.hold.repeat_ms
-        await super()._move_axis(axis, up, duration_ms=held if duration_ms is None else duration_ms)
+        frame = motion_command(self.profile, self._configured_layout, axis, up)
+        await self._hold_frame(
+            frame, self.profile.hold, held if duration_ms is None else duration_ms,
+            on_written=self._position_ended,
+        )
 
     async def move_head_up(self) -> None:
         await self.move_back_up()
@@ -172,7 +184,7 @@ class LeaController(RenamesOnce[_Session]):
         session = self._live()
         cancel = self._coordinator.cancel_command
         await self._write(session, LEA_TOUCH_UP, cancel, command_frame=False)
-        await self._write(session, command, cancel)
+        await self._write(session, command, cancel, on_submit=self._position_started)
 
     async def program_memory_confirmed(self, memory_num: int) -> None:
         # Saving happens during a long press, so here the touch-up follows.
