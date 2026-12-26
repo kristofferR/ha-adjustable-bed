@@ -354,12 +354,15 @@ async def test_failed_release_blocks_lifts_and_presets_until_stop_retries_on_sam
     ]
 
 
-async def test_stop_retries_the_retained_tap_release_before_pressing_another_key(bed):
+@pytest.mark.parametrize("cancelled_press", [False, True])
+async def test_stop_retries_the_retained_tap_release_before_pressing_another_key(bed, cancelled_press):
     coordinator, client, _ = bed
     await press(coordinator, "preset_flat")
     release = WIRE["head_up_release"]
-    client.write_gatt_char.side_effect = [None, BleakError("refused"), BleakError("refused"), None]
-    with virtual_clock(), pytest.raises(HomeAssistantError):
+    press_result = asyncio.CancelledError() if cancelled_press else None
+    client.write_gatt_char.side_effect = [press_result, BleakError("refused"), BleakError("refused"), None]
+    error = asyncio.CancelledError if cancelled_press else HomeAssistantError
+    with virtual_clock(), pytest.raises(error):
         await coordinator.async_stop_command()
     assert coordinator.has_failed_hold_release
     assert coordinator.reconnect_for_explicit_stop

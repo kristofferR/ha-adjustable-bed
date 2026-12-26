@@ -178,7 +178,11 @@ class RunningPosition(BedController):
 
         async def press_key() -> None:
             require_original_link()
-            await tap()
+            try:
+                await tap()
+            except Exception:
+                require_original_link()
+                raise
 
         async def refresh(at: float) -> None:
             await asyncio.sleep(max(0, at - asyncio.get_running_loop().time()))
@@ -206,7 +210,7 @@ class RunningPosition(BedController):
         client = self.client
         try:
             await release()
-        except Exception:
+        except (Exception, asyncio.CancelledError):
             if client is None or self.client is not client or not client.is_connected:
                 raise
             await release()

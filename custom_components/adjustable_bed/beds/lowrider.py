@@ -318,7 +318,7 @@ class KeyFrameController(RunningPosition):
                 repeat=False,
                 interval_s=max(200, self.write_gap_ms) / 1000,
             )
-        except Exception:
+        except (Exception, asyncio.CancelledError):
             if not released and link.is_current():
                 self._coordinator.retain_failed_hold_release(release)
             raise
