@@ -418,9 +418,14 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
         return True
 
     @property
+    def _raises_both(self) -> bool:
+        """Whether "both up" raises: for BOX1220 the app has the foot down key there."""
+        return self.command_selector != "BOX1220"
+
+    @property
     def held_control_options(self) -> tuple[str, ...]:
         return (
-            tuple(_MOVEMENT)
+            tuple(key for key in _MOVEMENT if key != "union_up" or self._raises_both)
             + tuple(_PRESETS)
             + tuple("save_" + key for key in _SAVES)
             + (tuple(_MASSAGE) if self.command_selector in _POSITIVE_SELECTORS else ())
@@ -468,6 +473,8 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
                 entity_registry_enabled_default=action != "reset",
             )
             for action in actions
+            # A UART bed is recognized as C8/9 once it answers, and those raise.
+            if action != "union_up" or self._raises_both or self._transport.wake
         )
         return tuple(
             as_save(spec) if spec.key.removeprefix("starcode_abm5_4_") in saves else spec

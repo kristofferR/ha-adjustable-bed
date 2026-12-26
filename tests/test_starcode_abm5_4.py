@@ -593,6 +593,12 @@ async def test_action_timing_and_release(selector, control):
     from custom_components.adjustable_bed.beds.starcode.abm5_4 import _MOVEMENT, _PRESETS, _SAVES
 
     c = make_controller(selector)
+    if (selector, control) == ("BOX1220", "union_up"):
+        # The app's key for it lowers the feet on this box, so it is not offered.
+        with pytest.raises(ValueError, match="control this bed offers"):
+            await c.hold_control(control, 250)
+        c.client.write_gatt_char.assert_not_awaited()
+        return
     now = 0.0
     writes = []
 
@@ -624,6 +630,18 @@ async def test_action_timing_and_release(selector, control):
     if stop:
         assert writes[-1] == (duration / 1000, build_frame(selector, "stop"))
     assert c._active_release is None
+
+
+@pytest.mark.parametrize("selector", SELECTORS)
+def test_raise_head_and_foot_is_a_button_only_where_it_raises(selector):
+    def keys(device):
+        controller = make_controller(selector, device=device)
+        return {spec.key for spec in controller.controller_button_specs}
+
+    assert ("starcode_abm5_4_union_up" in keys("BOX1220")) == (selector != "BOX1220")
+    assert "starcode_abm5_4_union_down" in keys("BOX1220")
+    # A UART bed becomes BOX25 or BOX25_STAR on connect, so it keeps the button until then.
+    assert "starcode_abm5_4_union_up" in keys("BOX25")
 
 
 async def test_automatic_white_captures_C_refreshes_five_seconds_and_never_stops():

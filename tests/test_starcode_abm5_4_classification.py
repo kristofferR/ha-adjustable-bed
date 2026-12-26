@@ -364,8 +364,12 @@ async def test_actual_HA_adoption_rebuilds_catalog_once_preserves_side_identity_
                 row.unique_id: row.entity_id
                 for row in er.async_entries_for_config_entry(registry, entry.entry_id)
             }
-            removed_light = coordinator.entity_unique_id("under_bed_lights")
-            assert removed_light not in current
+            # BOX1220 has no "raise head and foot": the app's key for it lowers the feet.
+            removed = {
+                coordinator.entity_unique_id(key)
+                for key in ("under_bed_lights", "starcode_abm5_4_union_up")
+            } | {"app-adoption-pair_starcode_abm5_4_union_up_both"}
+            assert not removed & current.keys()
             # The select and number now show the timer and light level.
             replaced = {
                 coordinator.entity_unique_id(f"starcode_abm5_4_{key}")
@@ -374,7 +378,7 @@ async def test_actual_HA_adoption_rebuilds_catalog_once_preserves_side_identity_
             assert all(
                 current.get(key) == value
                 for key, value in original.items()
-                if key != removed_light and key not in replaced
+                if key not in removed and key not in replaced
             )
             assert any(
                 left in row.unique_id and row.translation_key == "toggle_light"

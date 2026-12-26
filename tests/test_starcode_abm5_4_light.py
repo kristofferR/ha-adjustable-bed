@@ -288,6 +288,11 @@ async def test_actual_HA_positive_C_feedback_boundary_reloads_exact_child_catalo
                 ("button", coordinator.entity_unique_id(key))
                 for key in ("toggle_light", "starcode_abm5_4_light_on", "starcode_abm5_4_light_off")
             }
+            if transport == "BOX1220":
+                retired |= {
+                    ("button", coordinator.entity_unique_id("starcode_abm5_4_union_up")),
+                    ("button", "light-boundary-pair_starcode_abm5_4_union_up_both"),
+                }
             assert all(
                 current.get(key) == value for key, value in identities.items() if key not in retired
             )
