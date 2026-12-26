@@ -454,22 +454,15 @@ class WellnessRetreatController(RunningPosition):
     program_memory = preset_memory
 
     @property
-    def replaced_standard_button_keys(self) -> frozenset[str]:
-        return frozenset(f"preset_{key}" for key in app.POSITIONS[self._layout] if key != "music")
+    def preset_button_names(self) -> dict[str, str]:
+        return {
+            f"preset_{key}": f"Position {mark}"
+            for key, mark in app.POSITIONS[self._layout].items()
+        }
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        positions = (
-            catalog_button(
-                "wellness_retreat_music" if key == "music" else f"preset_{key}",
-                f"Position {label}",
-                partial(_press, key=key),
-                kind=Kind.PRESET,
-                invalidates_position=True,
-            )
-            for key, label in app.POSITIONS[self._layout].items()
-        )
-        others = (
+        return unique_buttons(
             catalog_button(
                 f"wellness_retreat_{key}",
                 label,
@@ -484,10 +477,11 @@ class WellnessRetreatController(RunningPosition):
                 ("foot_massage", "Foot massage", Kind.MASSAGE),
                 ("massage_mode", "Cycle massage mode", Kind.MASSAGE),
                 ("massage_timer", "Cycle massage timer", Kind.MASSAGE),
+                # A position as well, and only Renew has it.
+                ("music", "Position I", Kind.PRESET),
             )
             if self._has(key)
         )
-        return unique_buttons((*positions, *others))
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:

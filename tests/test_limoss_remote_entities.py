@@ -106,7 +106,7 @@ async def test_removed_app_actions_are_not_built(hass):
 def test_other_controller_empty_memory_name_keeps_existing_translated_fallback():
     from custom_components.adjustable_bed.button import (
         BUTTON_DESCRIPTIONS,
-        _discovered_memory_slot_name,
+        _own_button_name,
     )
 
     coordinator = runtime(make_controller())
@@ -115,4 +115,4 @@ def test_other_controller_empty_memory_name_keeps_existing_translated_fallback()
         memory_slot_names=("",), memory_slot_names_allow_blank=False
     )
     description = next(row for row in BUTTON_DESCRIPTIONS if row.key == "preset_memory_1")
-    assert _discovered_memory_slot_name(coordinator, description) is None
+    assert _own_button_name(coordinator, description) is None

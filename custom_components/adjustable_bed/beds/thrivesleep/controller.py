@@ -298,6 +298,10 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], RichmatStop):
         )
         return tuple(specs)
 
+    def controller_button_available(self, key: str) -> bool:
+        # The app opens its light page only after the bed's light reply.
+        return key != "thrivesleep_light_off" or "light" in self.features
+
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
         return (
@@ -803,6 +807,7 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], RichmatStop):
             )
 
     async def light_off(self) -> None:
+        self.validate_light()
         link = self._live()
         await self._send(
             link, self.profile.frame(LIGHT_OFF, raw=link.raw), self._coordinator.cancel_command
