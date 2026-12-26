@@ -8,7 +8,7 @@ loss are synthetic. There are no angle reports or massage requests.
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press
+from scripts.wire_calls import Description, method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -222,6 +222,7 @@ def build(route: Route) -> Recipe | None:
             "alarm:once": _set(first, 3, 0, "tv"),
             "alarm:refresh": press("meisemobell_refresh_alarms"),
             "alarm:disable": _set(first, 3, 0, "tv", enabled=False),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
         },
         loss_after_ms=450,
     )

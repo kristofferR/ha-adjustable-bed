@@ -7113,6 +7113,8 @@ subscription has at most two attempts. There are no background command timers.
 100 ms after setting a slot. Turning both off spaces its two writes by 100 ms.
 Reset settings closes alarms, then starts the memory-reset stream at two seconds.
 Normal memory reset ends by ending refresh; cancellation sends the route STOP.
+Within 45 seconds of recall, a pressed Stop sends Head up twice at 300 ms,
+then the route's two ordinary STOP writes.
 Cleanup and delayed writes remain bound to the originating connection.
 
 #### State and notifications

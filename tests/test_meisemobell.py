@@ -33,7 +33,7 @@ def gatt(route):
 
 
 def controller(route="15_22_15a"):
-    coord = MagicMock()
+    coord = MagicMock(position_started_at=None, position_sides={})
     coord.cancel_command = asyncio.Event()
     coord.motor_pulse_count = 2
     coord.client.is_connected = True
