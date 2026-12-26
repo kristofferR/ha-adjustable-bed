@@ -262,6 +262,10 @@ class _Position:
     undo: bool = False
 
 
+def _hold(control: str) -> ControllerHoldSpec:
+    return ControllerHoldSpec(control, app.POSITION_TAP_MS, tap_before_hold=True)
+
+
 class LattoflexController(BedController):
     """Use reported actuator bits and keep every direction refresh on its original link."""
 
@@ -612,7 +616,7 @@ class LattoflexController(BedController):
 
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
         control = key.removeprefix("preset_")
-        return ControllerHoldSpec(control) if control in self._positions() else None
+        return _hold(control) if control in self._positions() else None
 
     async def move_head_up(self) -> None:
         await self._move("head", True)
@@ -895,14 +899,14 @@ class LattoflexController(BedController):
                     lambda ctrl: require_controller(ctrl, LattoflexController).undo_position(),
                     translation_key="lattoflex_undo_position", card=CARD_PRESETS,
                     scheduler_resource="motor:*", invalidates_position=True,
-                    hold=ControllerHoldSpec("undo"),
+                    hold=_hold("undo"),
                 ),
             ))
             specs.extend(
                 catalog_button(
                     f"lattoflex_finder_{index}", position.name, partial(_finder_position, position=position),
                     kind=Kind.PRESET, scheduler_resource="motor:*", invalidates_position=True,
-                    hold=ControllerHoldSpec(f"finder_{index}"),
+                    hold=_hold(f"finder_{index}"),
                 )
                 for index, position in enumerate(app.FINDER_POSITIONS, start=1) if mask & position.mask
             )

@@ -301,6 +301,11 @@ async def test_a_held_position_repeats_its_target_and_ends_with_nothing(
     with virtual_clock():
         await controller.async_on_connect(session)
         assert control in controller.held_control_options
+        # A quick touch on the card is a press: a second, not the time of the touch.
+        key = {"finder_3": "lattoflex_finder_3"}.get(control, f"preset_{control}")
+        specs = {spec.key: spec.hold for spec in controller.controller_button_specs}
+        hold = specs.get(key) or controller.standard_button_hold_spec(key)
+        assert (hold.control, hold.start_delay_ms, hold.tap_before_hold) == (control, 200, True)
         device.sent.clear()
         asyncio.get_running_loop().call_later(3, coordinator.cancel_command.set)
         with contextlib.suppress(asyncio.CancelledError):

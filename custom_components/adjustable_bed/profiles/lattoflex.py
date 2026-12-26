@@ -20,6 +20,7 @@ REFRESH_MS: Final = 100
 POSITION_REFRESH_MS: Final = 120
 MEMORY_REFRESH_MS: Final = 140
 POSITION_PRESS_MS: Final = 1000
+POSITION_TAP_MS: Final = 200  # A shorter touch on the card is a press.
 QUERY_INTERVAL: Final = 0.1
 QUERY_ATTEMPTS: Final = 5
 RESET: Final = codec.command(0)
