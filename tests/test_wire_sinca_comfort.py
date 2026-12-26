@@ -23,6 +23,11 @@ def _window(run: Timeline, command: str) -> list[tuple[int, str]]:
     return [(op.at_ms - writes[0].at_ms, op.payload.hex()) for op in writes]
 
 
+def _held(key: str, stop: str, held_ms: int, delay: int) -> list[tuple[int, str]]:
+    """A key repeated every 200 ms until it is let go, then its delayed release."""
+    return [*((at, key) for at in range(0, held_ms, 200)), (held_ms + delay, stop)]
+
+
 def _notify(run: Timeline, command: str) -> list[str]:
     return [
         event[4]
@@ -104,7 +109,8 @@ def test_clock_alarm_and_leases_on_both_instants(
         commands = dict(
             ordered(captured["commands"], info["second"]["commands"] if instant else {})
         )
-        assert {k for k, v in commands.items() if v["status"] == "error"} == rejected
+        lost = {"fault:link_loss"} if variant == "sleep" else set()
+        assert {k for k, v in commands.items() if v["status"] == "error"} == rejected | lost
         for name in rejected:
             assert commands[name]["error"] == "ServiceValidationError"
             assert commands[name]["intended"]
@@ -151,7 +157,7 @@ def test_clock_alarm_and_leases_on_both_instants(
             [(0, frame), (7, frame)] if extended else [(0, frame)]
         )
 
-        assert _window(run, "neck_up") == ([(0, third_up), (1000 + delay, stop)] if third else [])
+        assert _window(run, "neck_up") == (_held(third_up, stop, 1000, delay) if third else [])
         assert _window(run, "lumbar_up") == (_window(run, "neck_up") if duplicate_axis else [])
         if not duplicate_axis:
             assert commands["lumbar_up"]["intended"].endswith("has no lumbar row in the app.")
@@ -160,16 +166,17 @@ def test_clock_alarm_and_leases_on_both_instants(
         # Even an unavailable axis's STOP probe sends the global release.
         assert _window(run, "lumbar_stop") == [(0, stop)]
         assert _window(run, "memory_recall_1") == [(0, memory), (7 + delay, stop)]
-        assert _window(run, "memory_program_1") == [(0, memory), (5500 + delay, stop)]
+        assert _window(run, "memory_program_1") == _held(memory, stop, 5500, delay)
         assert _window(run, "lights_toggle") == [
             (0, "e6fe16000002000003" if extended else "05020002000000")
         ]
 
         for command, end in (("lease:expire", 2000), ("lease:stop", 1375)):
             row = commands[command]
-            assert (row["call"]["mode"], row["call"]["renew_after_ms"]) == ("latched", 800)
-            assert (row["ended_ms"], row["before_release"]) == (end, 1)
-            assert _window(run, command) == [(0, press), (end + delay, stop)]
+            held = _held(press, stop, end, delay)
+            assert (row["call"]["mode"], row["call"]["renew_after_ms"]) == ("stream", 800)
+            assert (row["ended_ms"], row["before_release"]) == (end, len(held) - 1)
+            assert _window(run, command) == held
 
         if extended:
             assert (
@@ -277,22 +284,24 @@ def test_sleep_settings_and_history_follow_writes(instant: int) -> None:
         ]
 
 
-def test_dropped_latched_press_does_not_release_on_the_replacement_link() -> None:
+def test_dropped_held_key_does_not_go_out_on_the_replacement_link() -> None:
     snapshot = read_json(_SNAPSHOT)
     captured = snapshot["scenarios"]["sinca_comfort"]
     run = timeline(captured, snapshot["chars"], 0)
     fault = captured["commands"]["fault:link_loss"]
-    assert fault["status"] == "ok" and fault["elapsed_ms"] == 1100
+    # The next refresh finds the link gone, and the release has nowhere to go.
+    assert (fault["error"], fault["elapsed_ms"]) == ("BedNotConnectedError", 300)
+    assert fault["intended"]
     assert not captured["info"].get("interrupted_writes")
     assert _window(run, "fault:link_loss") == [(0, "05020000000100")]
     assert [row for row in run.device if row[2] == "disconnect"] == [
         [fault["at_ms"] + 155, "before:fault:link_loss", "disconnect", "-", "", "link_loss"]
     ]
     reconnect = captured["commands"]["reconnect:fault:link_loss"]
-    assert reconnect["at_ms"] == fault["at_ms"] + 1100
+    assert reconnect["at_ms"] == fault["at_ms"] + 300
     assert reconnect["handles"][:2] == [[258, _UART_TX], [259, _UART_RX]]
     assert [x[5] for x in run.device if x[2] == "notify"][-2:] == [1, 1]
-    assert _window(run, "after:reconnect") == [(0, "05020000000200"), (1100, "05020000000000")]
+    assert _window(run, "after:reconnect") == _held("05020000000200", "05020000000000", 1000, 100)
 
 
 def test_altered_product_and_unreleased_press_are_rejected() -> None:
@@ -316,7 +325,8 @@ def test_altered_product_and_unreleased_press_are_rejected() -> None:
             continue
         bed.respond("write", _UART_TX, third_up, 10, no_reply)
         with pytest.raises(ValueError, match="without STOP"):
-            bed.respond("write", _UART_TX, third_up, 210, no_reply)
+            bed.respond("write", _UART_TX, third_up, 110, no_reply)
+        bed.respond("write", _UART_TX, third_up, 210, no_reply)
         with pytest.raises(ValueError, match="left active"):
             bed.respond("before", "-", b"", 3000, no_reply)
         bed.respond("write", _UART_TX, bytes.fromhex("05 02 00 00 00 00 00"), 3001, no_reply)

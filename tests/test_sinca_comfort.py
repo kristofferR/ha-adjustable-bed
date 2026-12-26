@@ -129,7 +129,7 @@ async def test_setup_selects_layout_and_profile_without_granting_single_address_
         assert controller.alarm_capability.wake_actions == ("zero_g", "memory_1", "memory_2")
         assert controller.standard_button_hold_spec("program_memory_1") is None
         assert controller.supports_memory_programming
-        assert controller.execution.hold == "latched"
+        assert controller.execution.hold == "stream"
 
 
 @pytest.mark.parametrize(
@@ -305,6 +305,31 @@ async def test_one_motor_press_and_release_after_external_cancel(
     assert round((times[1] - times[0]) * 1000) == 150 + release_ms
 
 
+@pytest.mark.parametrize(
+    ("run", "word", "held_ms"),
+    [
+        (lambda c: c.hold_control("back_up", 1000), 1, 1000),
+        (lambda c: c.program_memory(1), 0x10000, 5500),
+    ],
+)
+async def test_a_held_key_is_sent_again_every_200_ms(bed, run, word, held_ms):
+    c, _, client = bed
+    await c.async_discover_capabilities()
+    times = []
+
+    async def record(*_args, **_kwargs):
+        times.append(asyncio.get_running_loop().time())
+
+    client.write_gatt_char.side_effect = record
+    with virtual_clock():
+        await run(c)
+    ticks = [round((at - times[0]) * 1000) for at in times]
+    assert ticks == [*range(0, held_ms, 200), held_ms + 100]
+    assert frames(client) == [
+        *[c.profile.control(word).hex()] * (len(ticks) - 1), c.profile.control(0).hex(),
+    ]
+
+
 async def test_replaced_same_client_session_cannot_receive_old_release_or_alarm_repeat(bed):
     c, _, client = bed
     await c.async_discover_capabilities()
@@ -317,10 +342,7 @@ async def test_replaced_same_client_session_cannot_receive_old_release_or_alarm_
             waiting = asyncio.create_task(run())
             await asyncio.sleep(0.05)
             await c.async_discover_capabilities()
-            if expected == "00c0":
-                with pytest.raises(BedNotConnectedError):
-                    await waiting
-            else:
+            with pytest.raises(BedNotConnectedError):
                 await waiting
         assert frames(client) == [expected]
 

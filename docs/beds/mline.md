@@ -406,13 +406,14 @@ the receiver saves on that press is still unverified on hardware.
 
 #### Timing
 
-Motion and presets send one press and then STOP. A timed or held motor uses the
-same one press for the requested interval. For 45 seconds after a recall or
-an anti-snore demonstration, Stop sends one Back up press followed by STOP
-after the app's 100 ms basic or 300 ms extended release delay. Manual movement clears the recall window. Preset and
-save buttons are ordinary card actions. Massage sends a press, a release, and a state refresh. The
-massage toggle waits before starting release. Clock and state read run after
-the startup subscription.
+A held motor or save key is sent again every 200 ms, as the app does while its
+button is down. A preset is one short press. Letting go sends STOP after the
+app's 100 ms basic or 300 ms extended release delay. For 45 seconds after a
+recall or an anti-snore demonstration, Stop sends Back up twice, 200 ms apart,
+followed by that STOP. Manual movement and a completed save clear the recall
+window. Preset and save buttons are ordinary card actions. Massage sends a
+press, a release, and a state refresh. The massage toggle waits before starting
+release. Clock and state read run after the startup subscription.
 
 #### Notifications
 
