@@ -744,7 +744,7 @@ async def test_stop_recovery_rechecks_advertisement_after_bluez_busy(receiver, m
     assert client.write_gatt_char.await_args.kwargs["response"] is True
 
 
-@pytest.mark.parametrize("failure", [None, "refused", "dropped"])
+@pytest.mark.parametrize("failure", [None, "last", "refused", "dropped"])
 async def test_a_stop_sent_through_a_proxy_allows_alarms_again(receiver, monkeypatch, failure):
     """A proxy can't confirm STOP, so sending it without an error has to do."""
     coordinator, controller, client, writer = receiver
@@ -754,19 +754,24 @@ async def test_a_stop_sent_through_a_proxy_allows_alarms_again(receiver, monkeyp
         "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
         lambda *_: (("receiver", OK6),),
     )
-    broken = failure is not None
+    broken = failure in ("refused", "dropped")
+    stops = 0
 
     async def write(_, frame, *, response):
+        nonlocal stops
         if frame.hex() == "e28003009a":
             client.start_notify.await_args.args[1](reader, bytearray.fromhex(ALARM_REPLY))
-        elif frame != STOP and failure == "dropped" and broken:
-            client.is_connected = False
-        elif frame == STOP and broken:
-            raise BleakError("STOP refused")
+        elif frame != STOP:
+            if failure == "dropped":
+                client.is_connected = False
+        else:
+            stops += 1
+            if broken or (failure == "last" and stops == 3):
+                raise BleakError("STOP refused")
 
     client.write_gatt_char.side_effect = write
     with virtual_clock():
-        if failure is None:
+        if not broken:
             await controller.move("back", True, 0.5)
         else:
             with pytest.raises((BleakError, ConnectionError)):
@@ -778,8 +783,8 @@ async def test_a_stop_sent_through_a_proxy_allows_alarms_again(receiver, monkeyp
             client.start_notify.assert_not_awaited()
             broken = False
             await controller.stop_all()
-        stops = [c for c in client.write_gatt_char.await_args_list if c.args[1] == STOP]
-        assert not any(stop.kwargs["response"] for stop in stops)
+        writes = client.write_gatt_char.await_args_list
+        assert not any(call.kwargs["response"] for call in writes if call.args[1] == STOP)
         await controller.refresh_alarm_status()
     assert "alarm_status" in controller.protocol_diagnostics
 

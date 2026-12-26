@@ -641,9 +641,9 @@ class DandyHomeController(BedController):
                 await self._write(link, profile.STOP, cancel, track=track, response=response)
             except (BleakError, TimeoutError, ConnectionError) as err:
                 last_error = err
+                stopped = stopped and not response
             else:
-                wrote = True
-                stopped = offset == profile.STOP_OFFSETS_S[-1]
+                wrote = stopped = True
         if not wrote and last_error is not None:
             raise last_error
         if stopped and self._current(link):
