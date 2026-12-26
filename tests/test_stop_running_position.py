@@ -214,6 +214,7 @@ async def test_a_refused_sleepease_preset_sends_no_release_after_the_interrupt()
 @pytest.mark.parametrize(("scenario", "idle", "tap", "release", "timing"), [
     ("smartrest", "e5fe160000000006", "e5fe160000000105", ["e5fe160000000006"], [200]),
     ("lowrider", "", "ab010101ba", ["ab0101c1ba"], [200]),
+    ("suta_intretech:legacy_500i", "0100000000", "0100000040", ["0100000000"], [120]),
     ("sinca_comfort", "05020000000000", "05020000000100", ["05020000000000"], [100]),
     (
         "sinca_comfort:okin:four", "e6fe16000000000005", "e6fe16010000000004",
@@ -258,6 +259,18 @@ async def test_smartrest_single_tap_releases_when_a_write_is_refused() -> None:
         made.refused = Once({release})
         assert await made.sent(stop) == [tap, release]
         assert not made.refused
+
+
+async def test_suta_legacy_500i_stops_only_the_side_with_a_recall() -> None:
+    async with bed("suta_intretech:legacy_500i", model=True) as made:
+        with made.controller.side_scope("left"):
+            await made.sent(flat)
+        with made.controller.side_scope("right"):
+            assert await made.sent(stop) == [bytes.fromhex("0102000000")]
+        with made.controller.side_scope("both"):
+            assert await made.sent(stop) == [
+                bytes.fromhex("0101000040"), bytes.fromhex("0101000000"),
+            ]
 
 
 # Beds whose app has an interrupt command: scenario, its options, STOP, the interrupt, and

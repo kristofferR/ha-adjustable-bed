@@ -181,7 +181,7 @@ The Bluetooth name selects the model layout automatically when the variant is se
 
 - All commands enforce a `120 ms` minimum inter-frame gap.
 - **Intretech**: Motors send one press frame (`is_action=1`) and release by sending `is_action=0` with the same motor key ID and bed byte. Non-motor buttons send a single press frame with no release frame. There is no global STOP opcode.
-- **Legacy**: Every button sends its 5-byte press frame followed by the 5-byte neutral release frame `01 <bed> 00 00 00`. Explicit STOP sends `01 <bed> 00 00 00`.
+- **Legacy**: Every button sends its 5-byte press frame followed by the 5-byte neutral release frame `01 <bed> 00 00 00`. Explicit STOP sends `01 <bed> 00 00 00`. On the legacy 500i, for 45 seconds after a recall Stop sends Back up once on the side with the pending recall, holds it for 120 ms, then sends that side's neutral release.
 
 ### Vectors
 
