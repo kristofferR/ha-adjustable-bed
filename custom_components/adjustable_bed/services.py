@@ -1149,7 +1149,8 @@ async def _cancel_held_button(entity: Entity, _call: ServiceCall) -> None:
     await entity.async_cancel_hold()
 
 
-# Beds whose app has no Stop command: Stop can cancel what waits, nothing more.
+# Beds whose app has no Stop command: Stop can cancel what waits, nothing more. Some of
+# their models have motors, and those can stop.
 _NO_STOP_COMMAND: Final = {
     BED_TYPE_AI_MATTRESS: "ai_mattress_stop_unavailable",
     "ibedflex": "ibedflex_stop_unavailable",
@@ -1200,7 +1201,10 @@ async def handle_stop_all(call: ServiceCall) -> None:
             await coordinator.async_stop_command(side=side)
         else:
             await coordinator.async_stop_command()
-            if (error := _NO_STOP_COMMAND.get(coordinator.bed_type)) is not None:
+            controller = coordinator.capability_controller
+            if (error := _NO_STOP_COMMAND.get(coordinator.bed_type)) is not None and not (
+                controller is not None and controller.supports_stop_all
+            ):
                 # The scheduler has cancelled queued work. No packet can stop a submitted target.
                 raise invalid(error)
 

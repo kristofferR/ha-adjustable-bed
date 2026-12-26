@@ -180,7 +180,12 @@ async def test_setup_notifications_and_actions(
     coordinator = entry_runtime(hass, entry.entry_id)
     bed = coordinator.controller
     assert isinstance(bed, SensaiController)
-    assert not bed.supports_motor_control and not bed.supports_stop_all
+    assert not bed.supports_motor_control and bed.supports_stop_all is bed.profile.motors
+    if bed.profile.motors:
+        # Stareep's "End running" frame for the same receiver: all four motors.
+        with patch.object(bed, "_send", AsyncMock()) as send:
+            await bed.stop_all()
+        assert send.await_args.args == (stareep_mi.STRETCH_STOP,)
     assert all(
         s.enforce_confirmation and not s.entity_registry_enabled_default
         for s in bed.controller_button_specs

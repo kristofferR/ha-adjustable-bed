@@ -296,7 +296,7 @@ async def live(
     coordinator = entry_runtime(hass, entry.entry_id)
     bed = coordinator.controller
     assert isinstance(bed, AiMattressController)
-    assert not bed.supports_motor_control and not bed.supports_stop_all
+    assert not bed.supports_motor_control and bed.supports_stop_all is bed.profile.motors
     assert all(
         b.enforce_confirmation and not b.entity_registry_enabled_default
         for b in bed.controller_button_specs
@@ -889,7 +889,17 @@ async def test_independent_pad_edits_and_linked_deletion(live, monkeypatch):
     ]
 
 
-async def test_explicit_stop_reports_cancellation_only(live, hass):
+async def test_stop_ends_a_movement_the_bed_makes_by_itself(live, hass):
+    # Stareep's "End running" frame for the same receiver: all four motors.
+    await hass.services.async_call(
+        const.DOMAIN, "stop_all", {"device_id": live.device_id}, blocking=True
+    )
+    assert live.sent.await_args.args[1] == stareep_mi.STRETCH_STOP
+
+
+@pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
+async def test_explicit_stop_without_motors_reports_cancellation_only(live, hass):
+    live.sent.reset_mock()
     before = live.coordinator.cancel_counter
     with pytest.raises(ServiceValidationError) as error:
         await hass.services.async_call(

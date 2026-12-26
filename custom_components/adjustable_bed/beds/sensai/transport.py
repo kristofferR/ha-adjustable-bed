@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
 
-from ...codec.stareep_mi import MattressNotifications, SensaiNotifications
+from ...codec.stareep_mi import STRETCH_STOP, MattressNotifications, SensaiNotifications
 from ...command_scheduler import note_frame_skipped
 from ...errors import BedNotConnectedError
 from ...profiles import sensai as app
@@ -95,7 +95,7 @@ class Transport(ProfileExecution[app.Profile], BedController):
 
     @property
     def supports_stop_all(self) -> bool:
-        return False
+        return self.profile.motors
 
     def _format_command_trace_payload(self, command: bytes) -> dict[str, object]:
         return {"length": len(command)}
@@ -274,8 +274,15 @@ class Transport(ProfileExecution[app.Profile], BedController):
     preset_flat = _unsupported
 
     async def stop_all(self) -> None:
-        # The scheduler cancels pending work. The app has no stop or release frame.
-        note_frame_skipped()
+        """End a movement the bed makes by itself, to a level or a preset.
+
+        These two apps have no button for it. Stareep, for the same receiver, ends its
+        ``18`` movements with this frame ("End running").
+        """
+        if not self.profile.motors:
+            note_frame_skipped()
+            return
+        await self._send(STRETCH_STOP, cancel=asyncio.Event())
 
     async def preset_memory(self, memory_num: int) -> None:
         raise NotImplementedError

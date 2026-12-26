@@ -27372,7 +27372,7 @@
       "message": "The pad zone change was interrupted. Refresh settings, then separate the zones again or link them before changing a side."
     },
     "ai_mattress_stop_unavailable": {
-      "message": "Home Assistant cancelled pending commands. AI MATTRESS has no Stop command. Movement already sent to the bed may continue."
+      "message": "Home Assistant cancelled what had not been sent. This model has no stop command, so a change it has already accepted goes on until it is done."
     },
     "ai_mattress_sync": {
       "message": "Refresh settings and wait for the current schedules from the mattress before making this change."
