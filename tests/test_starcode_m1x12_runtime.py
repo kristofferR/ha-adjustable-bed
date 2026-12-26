@@ -430,17 +430,18 @@ def test_advanced_alarm_first_record_uses_accepted_630_time(profile: str) -> Non
     assert state["alarm_0_details"]["minute"] == 30
 
 
-async def test_cb25_alarm_entities_and_records_are_not_gated_by_outbound_dialect(
-    hass: HomeAssistant,
+@pytest.mark.parametrize("dialect", ("star", "legacy"))
+async def test_the_second_alarm_is_read_only_from_a_star_box(
+    hass: HomeAssistant, dialect: str
 ) -> None:
     coordinator, controller = await _create_controller(hass, client=_GattClient())
-    controller.dialect = "legacy"
+    controller.dialect = dialect
     payload = bytearray(17)
     payload[:2] = b"\xa5\x0c"
     payload[4:10] = bytes((127, 5, 6, 30, 0, 1))
     payload[11:17] = bytes((1, 9, 7, 45, 0, 0))
     controller._apply_notification(bytes(payload))
-    assert "alarm_1_details" in coordinator.controller_state
+    assert ("alarm_1_details" in coordinator.controller_state) is (dialect == "star")
     assert any(spec.state_key == "alarm_1" for spec in controller.controller_state_sensor_specs)
     assert any(
         sensor._spec.state_key == "alarm_1" for sensor in _sensor_entities_for(hass, coordinator)

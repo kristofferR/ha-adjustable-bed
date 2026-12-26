@@ -126,7 +126,7 @@ def parse_notification(
     del previous  # Consumers merge deltas so untouched domains retain their prior values.
     if profile not in PROFILES:
         raise ValueError(f"Unknown Adjustable Comfort M1X12 profile: {profile}")
-    is_star(dialect)  # Rejects unknown dialects.
+    star = is_star(dialect)
     if len(data) < 2 or data[0] != 0xA5:
         return {}
     match data[1]:
@@ -135,7 +135,7 @@ def parse_notification(
         case 0x0B if len(data) >= 20:
             return {**_normal_rgb(data), **_sonic(data)}
         case 0x0C if profile == "cb25" and len(data) >= 17:
-            return basic_alarm(data, (4, 11))
+            return basic_alarm(data, (4, 11) if star else (4,))
         case 0x0C if profile in ("f23", "kneading") and len(data) >= 25:
             return advanced_alarm(data, _ALARM_SLOTS)
         case 0x0E if profile in ("f23", "kneading") and len(data) >= 22:

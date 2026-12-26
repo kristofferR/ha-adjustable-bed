@@ -188,7 +188,7 @@
     "profile": "cb25",
     "dialect": "legacy",
     "action": "massage_head_up",
-    "vector": "05 02 00 00 08 00 00",
+    "vector": "5a 01 00 00 08 00 a5",
     "source_count": -1
   },
   {
@@ -196,7 +196,7 @@
     "profile": "cb25",
     "dialect": "legacy",
     "action": "massage_head_down",
-    "vector": "05 02 00 80 00 00 00",
+    "vector": "5a 01 00 80 00 00 a5",
     "source_count": -1
   },
   {
@@ -204,7 +204,7 @@
     "profile": "cb25",
     "dialect": "legacy",
     "action": "massage_foot_up",
-    "vector": "05 02 00 00 04 00 00",
+    "vector": "5a 01 00 00 04 00 a5",
     "source_count": -1
   },
   {
@@ -212,7 +212,7 @@
     "profile": "cb25",
     "dialect": "legacy",
     "action": "massage_foot_down",
-    "vector": "05 02 01 00 00 00 00",
+    "vector": "5a 01 01 00 00 00 a5",
     "source_count": -1
   },
   {
@@ -1076,7 +1076,7 @@
     "profile": "f23",
     "dialect": "legacy",
     "action": "massage_head_up",
-    "vector": "05 02 00 00 08 00 00",
+    "vector": "5a 01 00 00 08 00 a5",
     "source_count": -1
   },
   {
@@ -1084,7 +1084,7 @@
     "profile": "f23",
     "dialect": "legacy",
     "action": "massage_head_down",
-    "vector": "05 02 00 80 00 00 00",
+    "vector": "5a 01 00 80 00 00 a5",
     "source_count": -1
   },
   {
@@ -1092,7 +1092,7 @@
     "profile": "f23",
     "dialect": "legacy",
     "action": "massage_foot_up",
-    "vector": "05 02 00 00 04 00 00",
+    "vector": "5a 01 00 00 04 00 a5",
     "source_count": -1
   },
   {
@@ -1100,7 +1100,7 @@
     "profile": "f23",
     "dialect": "legacy",
     "action": "massage_foot_down",
-    "vector": "05 02 01 00 00 00 00",
+    "vector": "5a 01 01 00 00 00 a5",
     "source_count": -1
   },
   {
@@ -1628,7 +1628,7 @@
     "profile": "kneading",
     "dialect": "legacy",
     "action": "massage_head_up",
-    "vector": "05 02 00 00 08 00 00",
+    "vector": "5a 01 00 00 08 00 a5",
     "source_count": -1
   },
   {
@@ -1636,7 +1636,7 @@
     "profile": "kneading",
     "dialect": "legacy",
     "action": "massage_head_down",
-    "vector": "05 02 00 80 00 00 00",
+    "vector": "5a 01 00 80 00 00 a5",
     "source_count": -1
   },
   {
@@ -1644,7 +1644,7 @@
     "profile": "kneading",
     "dialect": "legacy",
     "action": "massage_foot_up",
-    "vector": "05 02 00 00 04 00 00",
+    "vector": "5a 01 00 00 04 00 a5",
     "source_count": -1
   },
   {
@@ -1652,7 +1652,7 @@
     "profile": "kneading",
     "dialect": "legacy",
     "action": "massage_foot_down",
-    "vector": "05 02 01 00 00 00 00",
+    "vector": "5a 01 01 00 00 00 a5",
     "source_count": -1
   },
   {

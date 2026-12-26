@@ -80,8 +80,8 @@ class Starcode:
                 raise ValueError("unexpected StarCode subscription")
             self._subscribed = True
             if not self.abm and not self.elevate:
-                # Read-only alarm state on subscription. M5X5 R01 uses the
-                # first record in C mode. M1X12 P1 reads both records.
+                # Read-only alarm state on subscription. Both apps read only the
+                # first record in C mode.
                 alarm = (
                     "a50c00001304061e000000020508140001"
                     if self.m1
@@ -153,8 +153,11 @@ class Starcode:
         if len(data) != 7:
             raise ValueError("unexpected StarCode control length")
         key = int.from_bytes(data[2:6], "big")
-        # M1X12's C branch still uses S frames for Part 16 and intensity.
-        framed = self.m1 and key in (*_STRENGTH, *_BOTH, 0x0310300A, 0x0310300B)
+        # A C box still takes head and foot intensity in S frames, and from M1X12
+        # also both intensities and Part 16.
+        framed = (not self.abm and key in _STRENGTH) or (
+            self.m1 and key in (*_BOTH, 0x0310300A, 0x0310300B)
+        )
         if (data[:2], data[-1]) != ((b"\x5a\x01", 0xA5) if framed else (b"\x05\x02", 0)):
             raise ValueError("wrong StarCode envelope")
         if key in (5, 10) or any(key in pair for pair in self._axes):

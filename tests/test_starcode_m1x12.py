@@ -13,6 +13,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
@@ -319,9 +320,9 @@ async def test_held_entity_metadata_reaches_real_bounded_service_and_controller(
 
     assert writes[0] == normal_packet(expected_key, "star")
     # The hold's own release, then the pressed Stop: a release and the interrupt.
-    assert writes[1:] == [
-        normal_packet(key, "star") for key in (0x0310300F, 0x0310300F, 0x0310301F)
-    ]
+    release, interrupt = (normal_packet(key, "star") for key in (0x0310300F, 0x0310301F))
+    asked = [query_packet("star")] if control in _MASSAGE_CONTROLS.values() else []
+    assert writes[1:] == [release, *asked, release, interrupt]
     assert controller._coordinator is coordinator
 
 
@@ -500,9 +501,7 @@ async def test_light_mode_model_gate_covers_all_three_special_ids_and_other_name
             assert [(packet, count) for packet, count, _event in writes] == [(frame, 35)]
         else:
             key = 0x03103089 if mode == 0 else 0x0310308A
-            expected = [(normal_packet(key, "star"), 1)]
-            if mode == 1:
-                expected.append((normal_packet(0x0310300F, "star"), 1))
+            expected = [(normal_packet(key, "star"), 1), (normal_packet(0x0310300F, "star"), 1)]
             assert [(packet, count) for packet, count, _event in writes] == expected
 
 
@@ -733,9 +732,9 @@ async def _invoke_row(controller: Any, row: dict[str, Any]) -> bool:
         await controller.light_mode(0)
     elif action.startswith("light mode 1, special"):
         await controller.light_mode(1)
-    elif action == "light mode 0, other model":
+    elif action == "light mode 0, other model" or action == "light mode (argument ignored)":
         await controller.light_mode(0)
-    elif action == "light mode 1, other model" or action == "light mode (argument ignored)":
+    elif action == "light mode 1, other model":
         await controller.light_mode(1)
     elif action == "brightness level 1..6":
         await controller.set_brightness(6)
@@ -788,6 +787,8 @@ def _expected_sequence(row: dict[str, Any], dialect: str, profile: str) -> list[
         primary = _expected_main_frame(row, dialect)
         if action.startswith("both-zone") and dialect == "star":
             return []
+        if action in _MASSAGE_CONTROLS:
+            return [primary, stop, query_packet(dialect)]
         return [primary, stop]
 
     if action == "massage duration zero":
@@ -797,7 +798,7 @@ def _expected_sequence(row: dict[str, Any], dialect: str, profile: str) -> list[
     primary = _expected_main_frame(row, dialect)
     count = _row_count(row)
     if action.startswith(("program ", "reset programmed")):
-        return [stop, *([primary] * count)]
+        return [stop, *([primary] * count), stop]
     if action in {
         "flat",
         "recall TV (UI ascent)",
@@ -817,12 +818,11 @@ def _expected_sequence(row: dict[str, Any], dialect: str, profile: str) -> list[
         "clock correction at connection",
         "light mode 0, special model",
         "light mode 1, special model",
-        "light mode 0, other model",
     }:
         return [*([primary] * count)]
     if action == "light mode 1, special model":
         return [*([primary] * count)]
-    if action == "light mode 1, other model":
+    if action in {"light mode 0, other model", "light mode 1, other model"}:
         return [primary, normal_packet(0x0310300F, "star")]
     if action == "light mode (argument ignored)":
         return [primary, normal_packet(0x0310300F, "star")]
@@ -1264,6 +1264,24 @@ async def test_m1x12_held_action_failure_sends_fresh_stop(
     ]
     assert events[-1][1] is not coordinator.cancel_command
     assert events[-1][1] is not None and events[-1][1].is_set() is False
+
+
+async def test_letting_go_of_a_held_massage_key_asks_for_its_state(hass: HomeAssistant) -> None:
+    coordinator, controller = await _create_controller(hass, client=_GattClient())
+    controller._ready = True
+    controller.dialect = "star"
+    sent: list[bytes] = []
+
+    async def writer(command: bytes, **_kwargs: Any) -> None:
+        sent.append(bytes(command))
+        coordinator.cancel_command.set()  # The dashboard button was let go.
+        if command == query_packet("star"):
+            raise BleakError("the question was lost")  # The key itself arrived.
+
+    controller.write_command = writer
+    await controller.hold_control("massage_head_up", 5000)
+
+    assert sent[1:] == [normal_packet(0x0310300F, "star"), query_packet("star")]
 
 
 async def test_brightness_zero_sends_light_off_like_the_app_slider(hass: HomeAssistant) -> None:

@@ -13767,6 +13767,9 @@
       "lumbar_position": {
         "name": "Lumbar position"
       },
+      "neck_position": {
+        "name": "Neck position"
+      },
       "pillow_position": {
         "name": "Pillow position"
       },
