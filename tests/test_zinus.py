@@ -108,6 +108,7 @@ def _runtime(variant: str):
     coordinator = Mock(
         spec=AdjustableBedCoordinator, client=client, address=ADDRESS, name="Zinus",
         connection_generation=1, cancel_command=asyncio.Event(),
+        position_started_at=None, position_sides={},
         handle_controller_state_updates=Mock(),
     )
     profile = replace(app.PROFILES[variant], notify_delay=0)

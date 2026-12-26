@@ -37,6 +37,7 @@ from .entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -166,13 +167,18 @@ async def _cycle_levels(controller: BedController) -> None:
     await require_controller(controller, ZinusController).cycle_levels()
 
 
-class ZinusController(BedController):
+class ZinusController(RunningPosition):
     def __init__(
         self, coordinator: AdjustableBedCoordinator, profile: app.Profile, *,
         cycle: _M666Cycle | None = None,
     ) -> None:
         super().__init__(coordinator)
         self.profile = profile
+        if profile.response:
+            self.position_frames = frozenset(
+                profile.commands[key] for key in ("flat", "zero_g", "memory_1", "memory_2")
+            )
+            self.motor_frames = frozenset(profile.commands[key] for key in self.held_control_options)
         self._address = coordinator.address
         self._link: _Link | None = None
         self._cycle = cycle if cycle is not None else _M666Cycle()
@@ -579,6 +585,14 @@ class ZinusController(BedController):
 
     async def _stop(self, count: int) -> None:
         link = self._live()
+        if self.profile.response and self._position_may_run:
+            direction = self.profile.commands["back_up"]
+            await self._press_then_stop(
+                lambda: self._send(link, direction, asyncio.Event()),
+                lambda: self._release(link, count=count),
+                interval_s=0.2,
+            )
+            return
         context = current_command_context()
         if context and any(
             owner is link.cleanup_context and owner.cleanup_stop_sent

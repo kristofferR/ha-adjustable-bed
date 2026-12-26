@@ -188,6 +188,7 @@ def build(route: Route) -> Recipe | None:
             "timer:next_two": steps(timer, timer),
             **extra,
             "after_reconnect:timer": steps(timer, timer, timer),
+            "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
         }
     else:
         level = press("zinus_massage_levels")

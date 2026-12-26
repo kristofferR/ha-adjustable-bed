@@ -218,6 +218,7 @@ async def test_a_refused_sleepease_preset_sends_no_release_after_the_interrupt()
     ("kingtronic", "", "ab010101ba", ["ab0101c1ba", "ab0101c1ba"], [500, 1000]),
     ("suta_intretech:legacy_500i", "0100000000", "0100000040", ["0100000000"], [120]),
     ("sinca_comfort", "05020000000000", "05020000000100", ["05020000000000"], [100]),
+    ("zinus:b800_b900", "0100000000", "0100000040", ["0100000000"], [200]),
     (
         "sinca_comfort:okin:four", "e6fe16000000000005", "e6fe16010000000004",
         ["e6fe16000000000005"], [300],
