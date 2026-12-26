@@ -336,7 +336,7 @@ def render_vibradorm_riposa() -> str:
         ("Sync: hold when it is on", codec.command(profiles.SYNC_ACTIVE)),
         ("Light brightness 1", codec.command(profiles.FLOOR, bytes((32, 0)))),
         ("Light brightness 8, 30 minutes", codec.command(
-            profiles.FLOOR, bytes((layouts["2"].floor_overflow, 30))
+            profiles.FLOOR, bytes((profiles.FLOOR_MAX_RAW, 30))
         )),
         ("Light off", codec.command(profiles.FLOOR, bytes(2))),
         ("Release", codec.command(codec.STOP)),

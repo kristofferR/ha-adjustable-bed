@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from dataclasses import asdict
+from itertools import groupby, pairwise
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -265,7 +267,7 @@ async def test_confirmed_reset_undo_finder_and_stock_memory(bluez_transport, has
         assert not device.sent
         await entity.async_press_confirmed(True)
         assert [(round((at - start) * 1000), frame) for at, frame in device.sent] == [
-            (100, "003d3f"), (100, "0000"), (200, "003d3f"),
+            (100, "003d3f"), *((100 + at, "0000") for at in range(0, 1000, 100)), (1100, "003d3f"),
         ]
         assert controller.controller_button_available("lattoflex_undo_position")
         assert controller.persisted_app_state == {"undo": [125, 250, 125, 200, 250]}
@@ -275,10 +277,40 @@ async def test_confirmed_reset_undo_finder_and_stock_memory(bluez_transport, has
         await specs["lattoflex_finder_3"].press_fn(controller)
         await controller.preset_memory(2)
         await controller.apply_drawing(app.drawing_targets(20, 40, 60, 20, 100))
-        assert [frame for _, frame in device.sent] == [
-            "000e013f7dfa7dc8fa", "003d3f", "003d3f", "000e013f7d7d4baf00",
-            "003d3f", "000e013f6400eed500", "003d3f", "000e013f326496c8fa",
+        # Each target goes out again while its button is down: 100, 120, 140 and 120 ms.
+        assert [(frame, len(tuple(run))) for frame, run in groupby(f for _, f in device.sent)] == [
+            ("000e013f7dfa7dc8fa", 10), ("003d3f", 2), ("000e013f7d7d4baf00", 9),
+            ("003d3f", 1), ("000e013f6400eed500", 8),
+            ("003d3f", 1), ("000e013f326496c8fa", 9),
         ]
+
+
+@pytest.mark.parametrize(
+    ("control", "frame", "every_ms"),
+    [
+        ("flat", "000e013f0000000000", 120),
+        ("memory_1", "000e013ffaaf8c1e00", 140),
+        ("finder_3", "000e013f7d7d4baf00", 120),
+    ],
+)
+async def test_a_held_position_repeats_its_target_and_ends_with_nothing(
+    bluez_transport, control, frame, every_ms
+):
+    device = receiver(bluez_transport)
+    coordinator, controller, session = await controller_for(device)
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        assert control in controller.held_control_options
+        device.sent.clear()
+        asyncio.get_running_loop().call_later(3, coordinator.cancel_command.set)
+        with contextlib.suppress(asyncio.CancelledError):
+            await controller.hold_control(control, 12000)
+        await asyncio.sleep(5)
+    (_, query), *targets = device.sent
+    assert query == "003d3f" and {sent for _, sent in targets} == {frame}
+    gaps = {round((b - a) * 1000) for (a, _), (b, _) in pairwise(targets)}
+    assert gaps == {every_ms}
+    assert targets[-1][0] - targets[0][0] == pytest.approx(3, abs=0.2)
 
 
 @pytest.mark.parametrize("reply", [True, False])
@@ -297,12 +329,12 @@ async def test_undo_uses_only_the_engine_reply_before_the_latest_target(bluez_tr
             del replies["003d3f"]
         await controller.preset_memory(2)
         requests = ["003d3f"] * (1 if reply else app.QUERY_ATTEMPTS)
-        assert [frame for _, frame in device.sent] == [*requests, "000e013f6400eed500"]
+        assert [frame for _, frame in device.sent] == [*requests, *["000e013f6400eed500"] * 8]
 
         device.sent.clear()
         if reply:
             await controller.undo_position()
-            assert [frame for _, frame in device.sent] == ["000e013ffaaf8c1e00", "003d3f"]
+            assert [frame for _, frame in device.sent] == [*["000e013ffaaf8c1e00"] * 10, "003d3f"]
         else:
             with pytest.raises(ServiceValidationError):
                 await controller.undo_position()

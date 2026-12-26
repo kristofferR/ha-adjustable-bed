@@ -33,6 +33,7 @@ from ..cancellation import cancellable
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
+    ControllerHoldSpec,
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
@@ -251,6 +252,14 @@ async def probe_receiver(client: BleakClient, address: str, data: Mapping[str, o
     finally:
         # The setup operation closes this client. Drop callback ownership now.
         link.subscription = None
+
+
+@dataclass(frozen=True, slots=True)
+class _Position:
+    targets: app.Targets
+    axes: int = app.AXIS_MASK
+    interval_ms: int = app.POSITION_REFRESH_MS
+    undo: bool = False
 
 
 class LattoflexController(BedController):
@@ -510,12 +519,7 @@ class LattoflexController(BedController):
         if (link := self._link) is None:
             raise BedNotConnectedError()
         self._live(link, require_bed=True)
-        cancel = self._coordinator.cancel_command
         frame = codec.command(app.DIRECTIONS[axis][0 if up else 1])
-        loop = asyncio.get_running_loop()
-        due = loop.time()
-        bounded_ms = min(duration_ms, HOLD_CEILING_MS)
-        end = due + bounded_ms / 1000
         before = link.reports.get(app.Family.ENGINE)
         if before is link.used_engine_report:
             before = None
@@ -528,7 +532,20 @@ class LattoflexController(BedController):
                 first = False
             link.used_engine_report = link.reports.get(app.Family.ENGINE)
 
-        for _ in range(0, bounded_ms, app.REFRESH_MS):
+        await self._refresh(link, frame, duration_ms, app.REFRESH_MS, axis=axis, on_write=remember_if_first)
+
+    async def _refresh(
+        self, link: _Link, frame: bytes, duration_ms: int, interval_ms: int, *,
+        axis: str | None = None, validate: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
+    ) -> None:
+        """Repeat a held frame. The bed stops without it, so nothing follows the last one."""
+        cancel = self._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        due = loop.time()
+        bounded_ms = min(duration_ms, HOLD_CEILING_MS)
+        end = due + bounded_ms / 1000
+        for _ in range(0, bounded_ms, interval_ms):
             if cancel.is_set():
                 note_frame_skipped()
                 return
@@ -536,30 +553,66 @@ class LattoflexController(BedController):
                 return
             if (delay := due - loop.time()) > 0:
                 await cancellable(asyncio.sleep(delay), cancel)
-            expires = min(end, due + _REFRESH)
+            expires = min(end, due + interval_ms / 1000)
             try:
-                await self._write(link, frame, cancel, expires, axis=axis, on_write=remember_if_first)
+                await self._write(
+                    link, frame, cancel, expires, axis=axis, validate=validate, on_write=on_write
+                )
             except _DispatchEnded:
                 return
             now = loop.time()
             if now >= expires:
                 return
             # The app waits after the previous attempt. Never bunch late refreshes.
-            due = now + _REFRESH
+            due = now + interval_ms / 1000
+
+    def _positions(self) -> dict[str, _Position]:
+        """The buttons that send a target for as long as they are held."""
+        if not (mask := self._axis_mask):
+            return {}
+        return {
+            "flat": _Position((0, 0, 0, 0, 0)),
+            **{
+                f"memory_{slot}": _Position(targets, interval_ms=app.MEMORY_REFRESH_MS)
+                for slot, targets in enumerate(app.MEMORY_POSITIONS, start=1)
+            },
+            **{
+                f"finder_{index}": _Position(position.targets, axes=position.mask)
+                for index, position in enumerate(app.FINDER_POSITIONS, start=1)
+                if mask & position.mask
+            },
+            **({} if self._undo is None else {
+                "undo": _Position(self._undo, interval_ms=app.REFRESH_MS, undo=True)
+            }),
+        }
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(
-            control
-            for spec in self.motor_control_specs
-            for control in (f"{spec.key}_up", f"{spec.key}_down")
+        return (
+            *(
+                control
+                for spec in self.motor_control_specs
+                for control in (f"{spec.key}_up", f"{spec.key}_down")
+            ),
+            *self._positions(),
         )
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
+        if (position := self._positions().get(control)) is not None:
+            await self._send_position(
+                app.target_frame(position.targets), axes=position.axes,
+                remember=not position.undo, query_after=position.undo,
+                interval_ms=position.interval_ms, duration_ms=self.leased_hold_ms(duration_ms),
+            )
+            return
         if control not in self.held_control_options:
             raise invalid("lattoflex_axis")
         axis, direction = control.rsplit("_", 1)
         await self._move(axis, direction == "up", self.leased_hold_ms(duration_ms))
+
+    def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
+        control = key.removeprefix("preset_")
+        return ControllerHoldSpec(control) if control in self._positions() else None
 
     async def move_head_up(self) -> None:
         await self._move("head", True)
@@ -640,7 +693,8 @@ class LattoflexController(BedController):
 
     async def _send_position(
         self, frame: bytes, *, axes: int = app.AXIS_MASK, remember: bool = True,
-        query_after: bool = False, release_repeat: bool = False,
+        query_after: bool = False, interval_ms: int = app.POSITION_REFRESH_MS,
+        duration_ms: int = app.POSITION_PRESS_MS,
     ) -> None:
         link = self._ready_link()
         before: app.Report | None = None
@@ -658,42 +712,44 @@ class LattoflexController(BedController):
             if report is not previous:
                 before = report
 
-        def record_position_write() -> None:
-            link.used_engine_report = link.reports.get(app.Family.ENGINE)
-            if remember:
-                self._remember_position(before)
+        sent = False
 
-        if not await self._send_control(link, frame, validate, on_write=record_position_write):
-            return
-        if self._coordinator.cancel_command.is_set():
-            return
-        if release_repeat:
-            await cancellable(asyncio.sleep(app.LANDSCAPE_REFRESH_S), self._coordinator.cancel_command)
-            await self._send_control(link, frame, validate, on_write=record_position_write)
-        if query_after:
+        def record_position_write() -> None:
+            nonlocal sent
+            link.used_engine_report = link.reports.get(app.Family.ENGINE)
+            if remember and not sent:
+                self._remember_position(before)
+            sent = True
+
+        await self._refresh(
+            link, frame, duration_ms, interval_ms, validate=validate, on_write=record_position_write
+        )
+        if query_after and sent and not self._coordinator.cancel_command.is_set():
             await self._refresh_report(link, app.Family.ENGINE)
 
     async def preset_flat(self) -> None:
-        await self._send_position(app.target_frame((0, 0, 0, 0, 0)), release_repeat=True)
+        await self.hold_control("flat", app.POSITION_PRESS_MS)
 
     async def preset_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
-        await self._send_position(app.target_frame(app.MEMORY_POSITIONS[memory_num - 1]))
+        await self.hold_control(f"memory_{memory_num}", app.POSITION_PRESS_MS)
 
     async def program_memory(self, memory_num: int) -> None:
         raise NotImplementedError
 
     async def reset_motor_position(self) -> None:
-        await self._send_position(app.RESET, query_after=True)
+        await self._send_position(app.RESET, query_after=True, interval_ms=app.REFRESH_MS)
 
     async def undo_position(self) -> None:
         if self._undo is None:
             note_frame_skipped()
             raise invalid("lattoflex_undo")
-        await self._send_position(app.target_frame(self._undo), remember=False, query_after=True)
+        await self.hold_control("undo", app.POSITION_PRESS_MS)
 
-    async def apply_drawing(self, targets: app.Targets) -> None:
-        await self._send_position(app.target_frame(targets))
+    async def apply_drawing(
+        self, targets: app.Targets, duration_ms: int = app.POSITION_PRESS_MS
+    ) -> None:
+        await self._send_position(app.target_frame(targets), duration_ms=duration_ms)
 
     async def finder_position(self, position: app.FinderPosition) -> None:
         await self._send_position(app.target_frame(position.targets), axes=position.mask)
@@ -839,12 +895,14 @@ class LattoflexController(BedController):
                     lambda ctrl: require_controller(ctrl, LattoflexController).undo_position(),
                     translation_key="lattoflex_undo_position", card=CARD_PRESETS,
                     scheduler_resource="motor:*", invalidates_position=True,
+                    hold=ControllerHoldSpec("undo"),
                 ),
             ))
             specs.extend(
                 catalog_button(
                     f"lattoflex_finder_{index}", position.name, partial(_finder_position, position=position),
                     kind=Kind.PRESET, scheduler_resource="motor:*", invalidates_position=True,
+                    hold=ControllerHoldSpec(f"finder_{index}"),
                 )
                 for index, position in enumerate(app.FINDER_POSITIONS, start=1) if mask & position.mask
             )

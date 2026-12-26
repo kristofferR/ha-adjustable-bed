@@ -724,7 +724,7 @@ carries it.
 
 - CBI opcode `0011` for basic or nonextended; `1011` only nonbasic+extension.
 - `raw` is the logical level with extension, otherwise logical × 32; values > 255
-  return 200.
+  return 250.
 - `timer` is the pending minute value when the timer is enabled, otherwise 0.
 
 ##### Mood light frames
@@ -840,7 +840,7 @@ Group `0000` for basic, `1000` for nonbasic.
 - Missing remembered-preference fallback 6 with extension, otherwise 8 (normal
   first-onboarding/reset remembers 6).
 - Raw conversion extension=logical, nonextension=logical*32, values > 255 return
-  200 (including the missing-preference getter boundary).
+  250 (including the missing-preference getter boundary).
 - Toggle remembers a nonzero default, zero default is normalized to 1.
 - Timer enable/value is local pending state applied to the next floor write;
   provide the exact NumberPickerDialog domain 1–60 minutes, with enable/value
@@ -1425,7 +1425,7 @@ not a flat preset. No sync or position controls are exposed.
 
 Floor lighting uses the shared light, brightness number and light timer select.
 The timer is pending until the next light write. Without XT, brightness is
-multiplied by 32 and values above 255 become 200. XT uses the selected level
+multiplied by 32 and values above 255 become 250. XT uses the selected level
 directly. Basic with XT and CBI with XT retain different command words.
 
 Mood lighting has its own 18-color palette, a toggle, Sunrise/Rainbow/Disco
@@ -1885,6 +1885,12 @@ Use the three stock memory positions or a Position Finder button for the fitted
 actuators. The **Apply Lattoflex drawing position** action takes the five drawing
 percentages from 0 to 100. The drawing scale is specific to the app.
 
+The bed only moves to a position while you hold the button, as in the app: "Press and
+hold the button until the motors have returned." A tap in Home Assistant moves it for
+about a second. Hold the button on the dashboard card, or use `hold_control` with
+`flat`, `memory_1` to `memory_3`, `finder_1` to `finder_15` or `undo` and a
+`duration_ms` that is long enough.
+
 Receivers that report a lamp or heater expose its power, levels 1 to 6, its
 timer, and its stock Memory setting. The Memory button toggles that setting.
 
@@ -1938,7 +1944,9 @@ to 5 times, with a 100 ms delay between attempts.
 #### Timing
 
 All control writes use write without response on the original Bluetooth connection.
-The integration checks each dispatch against the movement deadline. Releasing
+The integration checks each dispatch against the movement deadline. Flat, the
+Position Finder and drawing positions repeat every 120 ms while held, memories every
+140 ms, undo and reset every 100 ms. Releasing
 the control, ending the lease or stopping discards pending refreshes. The app
 sends no direction-release packet. Physical stopping time and the effect of a
 lost connection still need receiver measurements.

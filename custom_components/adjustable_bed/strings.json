@@ -18196,6 +18196,10 @@
         },
         "bed_height": {
           "name": "Bed tilt"
+        },
+        "duration_ms": {
+          "name": "Duration (ms)",
+          "description": "The bed only moves while Home Assistant sends the position, 100 to 30000 milliseconds. Default 1000. It stops by itself once it is there."
         }
       }
     },

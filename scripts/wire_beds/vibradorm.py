@@ -35,13 +35,14 @@ _MANAGEMENT = "00001533" + _VENDOR
 
 
 class Lattoflex:
-    """P1. A direction goes idle as repeat traffic ends. 0000 is Reset."""
+    """P1. A direction or a target goes idle as repeat traffic ends. 0000 is Reset."""
 
     _directions = (3, 2, 11, 10, 9, 8, 5, 4, 7, 6)
 
     def __init__(self) -> None:
         self._subscribed = False
         self._pulse: tuple[int, int] | None = None
+        self._target: tuple[bytes, int] | None = None
         self._axes = bytearray.fromhex("7dfa7dc8fa")
         self._accessories = {0x11: (3, 60), 0x35: (0, 1)}
 
@@ -66,6 +67,12 @@ class Lattoflex:
             value = self._axes[axis] + (delta if index % 2 == 0 else -delta)
             self._axes[axis] = max(0, min(250, value))
             self._pulse = None
+        if self._target is not None:
+            targets, start = self._target
+            step = min(140, now_ms - start) // 4
+            for axis, target in enumerate(targets):
+                self._axes[axis] += max(-step, min(step, target - self._axes[axis]))
+            self._target = None
         if data == b"\x00\x3d\x3d":
             notify(_RESPONSE, bytes.fromhex("3d1f06310000000000"))
         elif data == b"\x00\x3d\x3f":
@@ -76,9 +83,9 @@ class Lattoflex:
         elif len(data) == 2 and data[0] == 0 and data[1] in self._directions:
             self._pulse = self._directions.index(data[1]), now_ms
         elif data == b"\x00\x00":
-            self._axes[:] = bytes(5)
+            self._target = bytes(5), now_ms
         elif len(data) == 9 and data[:4] == b"\x00\x0e\x01\x3f" and max(data[4:]) <= 250:
-            self._axes[:] = data[4:]
+            self._target = data[4:], now_ms
         elif (
             len(data) == 4
             and data[0] == 0
@@ -278,7 +285,7 @@ class Remote(_Buttons):
             self.store(opcode)
             self.toggle ^= 0x80
         elif opcode == 0x11 and high in (group, group | 0x80):
-            levels = (0, 32, 64, 96, 128, 160, 192, 224, 200) if werkmeister else range(7)
+            levels = (0, 32, 64, 96, 128, 160, 192, 224, 250) if werkmeister else range(7)
             if len(data) != 4 or data[2] not in levels or data[3] > 60:
                 raise ValueError("Invalid floor light level or timer")
             # A floor toggle advances before construction, a level does not.
@@ -523,9 +530,11 @@ def _lattoflex() -> Recipe:
         },
         extra={
             # V-undo's source positions, followed by V-draw with inverted foot.
-            "drawing:initial": method("apply_drawing", (25, 50, 75, 100, 125)),
+            # Long enough to get there: this bed only moves while the target repeats.
+            "drawing:initial": method("apply_drawing", (25, 50, 75, 100, 125), 9000),
             "drawing:apply": method("apply_drawing", (50, 100, 150, 200, 250)),
             "drawing:undo": press("lattoflex_undo_position"),
+            "hold:flat": method("hold_control", "flat", 3000),
             "lamp:stock": press("lattoflex_lamp_memory"),
             "heat:stock_off": press("lattoflex_heating_memory"),
         },
