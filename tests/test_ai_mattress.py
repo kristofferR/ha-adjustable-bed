@@ -3,7 +3,7 @@
 import asyncio
 from datetime import UTC, datetime, time, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from bleak.exc import BleakError
@@ -895,6 +895,20 @@ async def test_stop_ends_a_movement_the_bed_makes_by_itself(live, hass):
         const.DOMAIN, "stop_all", {"device_id": live.device_id}, blocking=True
     )
     assert live.sent.await_args.args[1] == stareep_mi.STRETCH_STOP
+
+
+async def test_stop_reconnects_because_the_movement_goes_on_without_the_link(live):
+    await live.coordinator.async_disconnect()
+    live.sent.reset_mock()
+    out_of_reach = patch.object(
+        live.coordinator, "async_ensure_connected", AsyncMock(return_value=False)
+    )
+    with out_of_reach, pytest.raises(BedNotConnectedError):
+        await live.coordinator.async_stop_command()
+    assert not live.sent.await_count
+    await live.coordinator.async_stop_command()
+    frames = [call.args[1] for call in live.sent.await_args_list]
+    assert frames.count(stareep_mi.STRETCH_STOP) == 1
 
 
 @pytest.mark.parametrize("live", ["NEX_012"], indirect=True)

@@ -14,7 +14,7 @@ from ...codec.stareep_mi import STRETCH_STOP, MattressNotifications, SensaiNotif
 from ...command_scheduler import note_frame_skipped
 from ...errors import BedNotConnectedError
 from ...profiles import sensai as app
-from ..base import BedController, ProfileExecution
+from ..base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution
 from ..bluez_write import native_bluez_backend
 from . import protocol
 
@@ -96,6 +96,11 @@ class Transport(ProfileExecution[app.Profile], BedController):
     @property
     def supports_stop_all(self) -> bool:
         return self.profile.motors
+
+    @property
+    def reconnect_for_explicit_stop(self) -> bool:
+        """The bed goes on to a level or a preset without its link."""
+        return self.profile.motors and not CONTROLLER_GESTURE_RELEASE.get()
 
     def _format_command_trace_payload(self, command: bytes) -> dict[str, object]:
         return {"length": len(command)}

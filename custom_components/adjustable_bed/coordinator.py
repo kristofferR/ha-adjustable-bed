@@ -73,6 +73,7 @@ from .command_target import capture_command_targets, command_target_scope
 from .const import (
     ADAPTER_AUTO,
     BED_MOTOR_PULSE_DEFAULTS,
+    BED_TYPE_AI_MATTRESS,
     BED_TYPE_AMBIENT,
     BED_TYPE_BEDTECH,
     BED_TYPE_CALMA,
@@ -111,6 +112,7 @@ from .const import (
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_RICHMAT,
     BED_TYPE_RIZE_AVIADA,
+    BED_TYPE_SENSAI,
     BED_TYPE_SHUS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
@@ -1221,7 +1223,10 @@ class AdjustableBedCoordinator(
         if (controller := self.capability_controller) is not None:
             return controller.reconnect_for_explicit_stop is True
         return (
-            self._profile_id == "linak:tempur_relax" or self._bed_type in IFLEX_RECEIVER_KEYS
+            self._profile_id == "linak:tempur_relax"
+            or self._bed_type in IFLEX_RECEIVER_KEYS
+            # Only the connected model says whether it has motors to stop.
+            or self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI)
         ) and not CONTROLLER_GESTURE_RELEASE.get()
 
     @property

@@ -1202,8 +1202,8 @@ async def handle_stop_all(call: ServiceCall) -> None:
         else:
             await coordinator.async_stop_command()
             controller = coordinator.capability_controller
-            if (error := _NO_STOP_COMMAND.get(coordinator.bed_type)) is not None and not (
-                controller is not None and controller.supports_stop_all
+            if (error := _NO_STOP_COMMAND.get(coordinator.bed_type)) is not None and (
+                controller is None or not controller.supports_stop_all
             ):
                 # The scheduler has cancelled queued work. No packet can stop a submitted target.
                 raise invalid(error)

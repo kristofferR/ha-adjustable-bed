@@ -181,6 +181,8 @@ async def test_setup_notifications_and_actions(
     bed = coordinator.controller
     assert isinstance(bed, SensaiController)
     assert not bed.supports_motor_control and bed.supports_stop_all is bed.profile.motors
+    # The bed goes on without the link, so Stop opens a new one for it.
+    assert bed.reconnect_for_explicit_stop is bed.profile.motors
     if bed.profile.motors:
         # Stareep's "End running" frame for the same receiver: all four motors.
         with patch.object(bed, "_send", AsyncMock()) as send:
