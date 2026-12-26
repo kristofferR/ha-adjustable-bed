@@ -57,12 +57,13 @@ def motor_specs(controller: ErgoBQController) -> tuple[MotorControlSpec, ...]:
 def buttons(_controller: ErgoBQController) -> tuple[ControllerButtonSpec, ...]:
     result = []
     for scene in app.SCENES:
+        name = app.SCENE_NAMES.get(scene, scene.replace("_", " ").title())
         # Standard flat and local memories already have their own entities.
         if scene not in ("flat", "memory_1", "memory_2"):
             result.append(
                 catalog_button(
                     f"ergobq_recall_{scene}",
-                    scene.replace("_", " ").title(),
+                    name,
                     lambda c, scene=scene: require_controller(c, ErgoBQController).scene(scene),
                     kind=Kind.PRESET,
                 )
@@ -71,7 +72,7 @@ def buttons(_controller: ErgoBQController) -> tuple[ControllerButtonSpec, ...]:
             result.append(
                 catalog_button(
                     f"ergobq_scene_{operation}_{scene}",
-                    f"{label} {scene.replace('_', ' ')}",
+                    f"{label} {name.lower()}",
                     lambda c, scene=scene, operation=operation: require_controller(
                         c, ErgoBQController
                     ).scene(scene, operation),

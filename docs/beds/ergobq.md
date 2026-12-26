@@ -19,7 +19,7 @@ The shared Nordic UART service alone does not identify an ErgoBQ bed.
 
 | Feature | Supported |
 |---------|-----------|
-| Motor Control | Head, legs, and serial-selected motor 3 and waist |
+| Motor Control | Head, legs, and serial-selected headrest and waist |
 | Position Feedback | Reported native target values, without inferred degrees or percentages |
 | Memory Presets | Two memories; recall, save and scene-default restore |
 | Massage | Head and legs, intensity, mode, timer and parameter-dependent synchronization |
@@ -29,9 +29,9 @@ The shared Nordic UART service alone does not identify an ErgoBQ bed.
 | Split Controls | A/B/AB route and directional force sync on one receiver; no HA paired conversion |
 | Diagnostics | Named fault flags, bed identity and sync partner state |
 
-The app's third motor has conflicting back/headrest labels. The integration
-calls it **Motor 3**. Target limits are app UI bounds, not calibrated hardware
-travel. Do not interpret unitless targets as degrees or percentages.
+The third motor is the app's **Headrest**. Scene `sleep_aid` is its **Anti-snore**
+position. Target limits are app UI bounds, not calibrated hardware travel. Do not
+interpret unitless targets as degrees or percentages.
 
 ## Choosing a profile
 

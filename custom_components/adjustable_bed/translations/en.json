@@ -6316,10 +6316,10 @@
         "name": "Legs down"
       },
       "ergobq_motor_3_up": {
-        "name": "Motor 3 up"
+        "name": "Headrest up"
       },
       "ergobq_motor_3_down": {
-        "name": "Motor 3 down"
+        "name": "Headrest down"
       },
       "ergobq_motor_4_up": {
         "name": "Waist up"
@@ -7557,7 +7557,7 @@
         "name": "Legs"
       },
       "ergobq_motor_3": {
-        "name": "Motor 3"
+        "name": "Headrest"
       },
       "ergobq_motor_4": {
         "name": "Waist"
@@ -14299,7 +14299,7 @@
         "name": "Legs target"
       },
       "ergobq_target_3": {
-        "name": "Motor 3 target"
+        "name": "Headrest target"
       },
       "ergobq_target_4": {
         "name": "Waist target"
