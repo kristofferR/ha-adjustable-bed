@@ -539,7 +539,10 @@ Wrapped names leave out its `$z`.
 | I, J | None | None |
 | Any other, with wrapped keys | As for [Power Bob](#power-bob) | As for Power Bob; WR1140, Five New and Six New also sync |
 
-- MotoSleep opens its colour page only for names with `B` as character 10.
+- MotoSleep has no light page for names with `B` as character 10, the colour wheel,
+  brightness and motion sensor timer for `D`, and only the timer for the rest. The
+  others keep the color light that earlier releases offered; it may do nothing.
+  Its color steps are 100 ms apart, Power Bob's 20 ms.
 - Panel J draws three bars with the binary commands `0x0002`/`0x0001`,
   `0x000A`/`0x0005` and `0x0008`/`0x0004`. The app does not name what they move,
   so they have no control.

@@ -13,6 +13,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.exc import BleakError
 
 from ..codec import okin_nframe as codec
+from ..codec.okin_cb37 import holds_key
 from ..command_scheduler import (
     command_frames_counted,
     current_command_context,
@@ -79,6 +80,9 @@ class OkinUartController(RunningPosition, OkinNFrameController):
     notify_retry_ms = 1000
     stop_frame = codec.frame40(0)
     interrupt_frame: bytes | None = None
+
+    def _needs_release(self, frame: bytes) -> bool:
+        return super()._needs_release(frame) if self.interrupt_frame is None else holds_key(frame)
     tap_frame: bytes | None = None
     """The motor key Stop presses to end a position, where STOP only lets a key go."""
     gatt_error_key = "sleeptime_gatt"

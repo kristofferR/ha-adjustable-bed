@@ -103,6 +103,8 @@ async def bed(layout="0", *, start=True):
         cancel_command=asyncio.Event(),
         cancel_counter=0,
         connection_generation=0,
+        position_started_at=None,
+        position_sides={},
         command_scheduler=SimpleNamespace(token=object(), stop_epoch=0),
         record_command_trace=MagicMock(),
         name="Bed",
@@ -130,7 +132,10 @@ def frames(client):
 async def test_layout_and_startup(layout):
     c, _, client, _ = await bed(layout)
     assert frames(client) == [
-        COMMANDS["initialize"], LOCAL_CLOCK, COMMANDS["query_anti_pinch"], COMMANDS["query_massage"],
+        COMMANDS["initialize"],
+        LOCAL_CLOCK,
+        COMMANDS["query_anti_pinch"],
+        COMMANDS["query_massage"],
     ]
     assert [call.kwargs["response"] for call in client.write_gatt_char.await_args_list] == [
         True,

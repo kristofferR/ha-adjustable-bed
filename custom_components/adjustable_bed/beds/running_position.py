@@ -12,6 +12,7 @@ from collections.abc import Awaitable, Callable, Generator
 from typing import TYPE_CHECKING, Any, ClassVar, Final
 
 from ..command_scheduler import PAIRED_CLEANUP_STOP
+from ..errors import BedNotConnectedError
 from .base import CONTROLLER_GESTURE_RELEASE, MOVEMENT_RELEASE, BedController
 from .cancellation import settled
 
@@ -58,7 +59,7 @@ class RunningPosition(BedController):
 
     def _frame_submitted(self, frame: bytes) -> None:
         """A recall counts from here: a failed write may still have reached the bed."""
-        if len(frame) >= self.shortest_key:
+        if self._needs_release(frame):
             self._interrupted_client = None
         if self._starts_position(frame):
             self._position_started(self._frame_side(frame))
@@ -66,6 +67,9 @@ class RunningPosition(BedController):
     def _frame_written(self, frame: bytes) -> None:
         if self._supersedes_position(frame):
             self._position_ended(self._frame_side(frame))
+
+    def _needs_release(self, frame: bytes) -> bool:
+        return len(frame) >= self.shortest_key
 
     def _starts_position(self, frame: bytes) -> bool:
         return frame in self.position_frames
@@ -107,6 +111,11 @@ class RunningPosition(BedController):
             if now - started < self.position_window_s
         )
 
+    @property
+    def _stops_both_sides(self) -> bool:
+        """Whether this Stop is for both sides of a bed with two on one link."""
+        return self.command_side == "both"
+
     @contextlib.contextmanager
     def _no_recall(self) -> Generator[None]:
         """Leave the time alone for a key that neither starts nor supersedes a position."""
@@ -147,9 +156,10 @@ class RunningPosition(BedController):
     ) -> None:
         """While a position may run, end it with a key press, which ``stop`` then releases.
 
-        The key also replaces a position still waiting for its release. Pass no
-        release writer if the app only ends the key's refresh. Prepare the
-        transport before timing the first refresh when the app requires it.
+        The key also replaces a position still waiting for its release. A Stop for both
+        sides of a bed only presses it on the one that runs. Pass no ``stop`` if the app
+        only ends the key's refresh, and ``prepare`` for a transport that needs waking
+        before the first press.
         """
         if not self._position_may_run:
             if stop is not None:
@@ -157,13 +167,15 @@ class RunningPosition(BedController):
             return
 
         interval = self.tap_hold_s if interval_s is None else interval_s
+        running = self._running_sides
+        alone = len(running) == 1 and self._stops_both_sides
 
         async def refresh(at: float) -> None:
             await asyncio.sleep(max(0, at - asyncio.get_running_loop().time()))
             await tap()
 
         async def press() -> None:
-            with self._no_recall():
+            with self.side_scope(SIDES[min(running)] if alone else None), self._no_recall():
                 if prepare is not None:
                     await prepare()
                 if repeat:
@@ -173,7 +185,22 @@ class RunningPosition(BedController):
                     await tap()
                     await asyncio.sleep(interval)
 
-        await settled(press() if stop is None else _send_both(press, stop))
+        if stop is None:
+            await settled(press())
+        else:
+            await settled(_send_both(press, lambda: self._let_go(stop)))
+
+    async def _let_go(self, release: _Send) -> None:
+        """Repeat a failed release once: no key may stay down on a link that is still up."""
+        client = self.client
+        try:
+            await release()
+        except BedNotConnectedError:
+            raise
+        except Exception:
+            if client is None or self.client is not client or not client.is_connected:
+                raise
+            await release()
 
     async def _stop_then_interrupt(self, stop: _Send, interrupt: _Send | None) -> None:
         """Send the app's interrupt command last. None if it could move a bed standing still.

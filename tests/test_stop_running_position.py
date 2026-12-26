@@ -68,6 +68,15 @@ class Bed:
         ]
 
 
+class Once(set[bytes]):
+    """Frames that fail the first time only."""
+
+    def __contains__(self, frame: object) -> bool:
+        failed = super().__contains__(frame)
+        self -= {frame}
+        return failed
+
+
 @contextlib.asynccontextmanager
 async def bed(
     recorded: str | tuple[Any, dict[str, Any]],
@@ -158,6 +167,9 @@ CB37_QUERY_RELEASE = bytes.fromhex("2a000001010400000000")
 async def test_cb37_interrupts_on_explicit_stop_only(scenario: str, ordinary: list[bytes]) -> None:
     async with bed(scenario, model=True) as made:
         assert await made.sent(stop) == [*ordinary, CB37_STOP]
+        # A state query or a save in between holds no key down.
+        made.controller._frame_submitted(bytes.fromhex("2a0000078100"))
+        made.controller._frame_submitted(bytes.fromhex("aa000001050125"))
         release = CONTROLLER_GESTURE_RELEASE.set(True)
         try:
             assert await made.sent(stop) == []
@@ -175,6 +187,28 @@ async def test_cb37_interrupts_on_explicit_stop_only(scenario: str, ordinary: li
         with pytest.raises(BleakError):
             await made.sent(stop)
         assert made.recorder.events[-1][3] == CB37_STOP
+
+
+async def test_the_sleepease_stop_button_stops_like_every_stop() -> None:
+    async with bed("doublesleep:p2", model=True) as made:
+        [button] = [
+            spec for spec in made.controller.controller_button_specs if spec.key == "doublesleep_27"
+        ]
+        assert await made.sent(button.press_fn) == [CB37_RELEASE, CB37_STOP]
+
+
+async def test_a_refused_sleepease_preset_sends_no_release_after_the_interrupt() -> None:
+    async with bed("doublesleep:p2", model=True) as made:
+        await made.sent(flat)
+        made.refused = {CB37_RELEASE}
+        with pytest.raises(BleakError):
+            await made.sent(stop)
+        made.refused = set()
+        # Flat may still wait for its release, so nothing may send one now.
+        made.controller.session.child_lock = True
+        with pytest.raises(ValueError):
+            await made.sent(flat)
+        assert made.recorder.events == []
 
 
 # Beds whose app has an interrupt command: scenario, its options, STOP, the interrupt, and
@@ -821,6 +855,24 @@ async def test_customatic_interrupts_flat_but_not_held_memory(scenario: str) -> 
         assert await made.sent(stop) == [ordinary]
 
 
+async def test_serta_mp_stop_ends_a_drive_to_a_target() -> None:
+    ordinary = bytes.fromhex("e5fe160000000006")
+    key = bytes.fromhex("e5fe160100000005")
+
+    async def memory(controller: Any) -> None:
+        await controller.preset_memory(1)
+
+    async def angle(controller: Any) -> None:
+        await controller.set_motor_position("back", 30)
+
+    async with bed("serta_mp_remote", model=True) as made:
+        for target in (memory, angle):
+            await made.sent(target)
+            assert await made.sent(stop) == [key, key, ordinary]
+            await made.sent(head_up)
+            assert await made.sent(stop) == [ordinary]
+
+
 async def test_tempur_china_stop_ends_a_running_preset_on_its_qualified_link() -> None:
     tap = bytes.fromhex("e5fe160100000005")
     ordinary = bytes.fromhex("04020000000000")
@@ -832,6 +884,45 @@ async def test_tempur_china_stop_ends_a_running_preset_on_its_qualified_link() -
         await made.sent(head_up)
         assert not made.controller.reconnect_for_explicit_stop
         assert await made.sent(stop) == []
+
+
+async def test_tempur_china_remembers_a_preset_that_the_host_adapter_sent() -> None:
+    qualified = "custom_components.adjustable_bed.beds.keeson.qualified."
+
+    async def write(
+        client: Any, _backend: object, writer: Any, frame: bytes, *,
+        response: bool, admit: Callable[[], None], on_submit: Callable[[], None], **_options: Any,
+    ) -> None:
+        admit()
+        on_submit()
+        await client.write_gatt_char(writer, frame, response=response)
+
+    async with bed("tempur_china", model=True) as made:
+        with (
+            patch(qualified + "native_bluez_backend", return_value=object()),
+            patch(qualified + "write_bluez_with_admission", write),
+        ):
+            await made.sent(flat)
+            assert len(await made.sent(stop)) == 3
+
+
+@pytest.mark.parametrize("scenario", ["keeson:base", "qplus_app"])
+async def test_a_stop_for_both_sides_presses_the_key_only_where_a_preset_runs(scenario: str) -> None:
+    async with bed(scenario) as made:
+        with made.controller.side_scope("left"):
+            await made.sent(flat)
+            [tap, again, _release] = await made.sent(stop)
+        assert tap == again
+        with made.controller.side_scope("both"):
+            assert (await made.sent(stop))[:2] == [tap, tap]
+
+
+async def test_a_refused_release_after_a_motor_key_is_sent_again() -> None:
+    async with bed("keeson:base") as made:
+        await made.sent(flat)
+        frames = await made.sent(stop)
+        made.refused = Once({frames[-1]})
+        assert await made.sent(stop) == frames
 
 
 async def test_member_mark_single_link_stop_observes_the_recalled_side() -> None:

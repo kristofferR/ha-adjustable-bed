@@ -98,7 +98,8 @@ async def test_both_modes_are_offline_constructible_and_searchable():
     from custom_components.adjustable_bed.validators import get_variants_for_bed_type
 
     assert any("JobsAI" in option["label"] for option in get_bed_type_options())
-    assert set(get_variants_for_bed_type(BED_TYPE_JOBS)) == {"mode1", "mode2"}
+    # The two buttons of the app's first screen.
+    assert get_variants_for_bed_type(BED_TYPE_JOBS) == {"mode1": "Model X / Model Y", "mode2": "Model Z"}
     assert _motor_count_options(BED_TYPE_JOBS) == [2]
     for mode in JOBS_PROFILES:
         controller = await create_controller(_FactoryCoordinator(), BED_TYPE_JOBS, mode, None)

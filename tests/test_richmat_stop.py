@@ -31,7 +31,7 @@ from tests.richmat_key_tables import Key, keys
 from tests.test_atlas_lift import service, session_for
 from tests.test_richmat_fans import APPS
 from tests.test_shared_action_hardening import beds
-from tests.test_stop_running_position import Bed, bed, stop
+from tests.test_stop_running_position import Bed, Once, bed, stop
 
 # What the app tables call a key that ends every motor, and one that turns off a massage.
 MOTORS_OFF: Final = {"MotorAndMassageAllOff", "STOP"}
@@ -315,32 +315,29 @@ async def test_each_side_has_its_own_time() -> None:
         assert await on("right", stop) == [(1, 0x6E)]
 
 
-class _Once(set[bytes]):
-    """Frames that fail the first time only."""
-
-    def __contains__(self, frame: object) -> bool:
-        failed = super().__contains__(frame)
-        self -= {frame}
-        return failed
-
-
 async def test_a_refused_motor_key_is_pressed_again() -> None:
     async with bed("hjbed") as made:
         await _recall(made)
-        made.refused = _Once({(await made.sent(stop))[0]})
+        made.refused = Once({(await made.sent(stop))[0]})
         with pytest.raises((BleakError, BedNotConnectedError)):
             await made.sent(stop)
         assert _codes([event[3] for event in made.recorder.events]) == [0x24, 0x6E]
 
 
-async def test_a_refused_release_is_sent_again_on_the_same_link() -> None:
-    """The last frame that reached the bed must not be a pressed key."""
-    async with bed("hjbed") as made:
+@pytest.mark.parametrize(
+    "scenario", ["hjbed", "bedtech:btx4", "malouf_app:s755_secondary", "richmat_classic_apps:baseremote:BURM"]
+)
+async def test_a_refused_release_is_sent_again_on_the_same_link(scenario: str) -> None:
+    """No key may stay down, on any side that Stop pressed it."""
+    async with bed(scenario) as made:
         await _recall(made)
-        made.refused = _Once({(await made.sent(stop))[-1]})
-        with pytest.raises((BleakError, BedNotConnectedError)):
-            await made.sent(stop)
-        assert _codes([event[3] for event in made.recorder.events]) == [0x24, 0x24, 0x6E]
+        frames = await made.sent(stop)
+        releases = [frame for frame in frames if _codes([frame]) == [0x6E]]
+        assert releases
+        made.refused = Once({releases[-1]})
+        again = await made.sent(stop)
+        assert set(again) == set(frames)
+        assert _codes(again[-1:]) == [0x6E]
 
 
 async def test_a_remote_chosen_without_an_app_keeps_the_ordinary_keys() -> None:
@@ -350,11 +347,31 @@ async def test_a_remote_chosen_without_an_app_keeps_the_ordinary_keys() -> None:
         assert _codes(await made.sent(stop)) == [0x24, 0x24, 0x6E]
 
 
+@pytest.mark.parametrize("scenario", ["bedtech:bt2000", "bedtech:bt3000fh"])
+async def test_a_motor_key_ends_a_recalled_memory(scenario: str) -> None:
+    async with bed(scenario) as made:
+        await made.sent(lambda c: c.preset_memory(2))
+        await made.sent(lambda c: c.move_head_down())
+        assert not await made.sent(stop)
+
+
+async def test_a_motor_key_ends_a_position_that_was_started_with_a_bare_byte() -> None:
+    async with bed("dorsal:roomi") as made:
+        [snore] = [s for s in made.controller.controller_button_specs if s.key == "roomi_snore_trigger"]
+        assert await made.sent(snore.press_fn) == [b"\x46"]
+        assert 0x24 in _codes(await made.sent(stop))
+        await made.sent(lambda c: c.move_head_down())
+        assert _codes(await made.sent(stop)) == [0x6E]
+
+
 async def test_the_key_for_both_heads_ends_both_positions() -> None:
     async with bed("bedtech:bt3000fh") as made:
         controller = made.controller
         with controller.side_scope("right"):
             await made.sent(lambda c: c.preset_flat())
+        controller._coordinator.cancel_command.clear()
+        # The entry's own Stop moves only the head that runs.
+        assert [(frame[2], frame[3]) for frame in await made.sent(stop)][:2] == [(1, 0x24)] * 2
         controller._coordinator.cancel_command.clear()
         with controller.side_scope("both"):
             assert 0x29 in _codes(await made.sent(lambda c: c.move_head_up()))

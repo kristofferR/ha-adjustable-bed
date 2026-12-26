@@ -679,12 +679,13 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         if not self.profile.tap_preset_stop or not self._position_may_run:
             await self._release()
             return
-        frame = self._frame(self._action("head_up").mask)
-        await self._press_then_stop(
-            lambda: self.write_command(frame, cancel_event=asyncio.Event()),
-            self._release,
-            repeat=True,
-        )
+
+        async def tap() -> None:
+            # The frame carries the side, which the tap may narrow.
+            frame = self._frame(self._action("head_up").mask)
+            await self.write_command(frame, cancel_event=asyncio.Event())
+
+        await self._press_then_stop(tap, self._release, repeat=True)
 
     async def move_head_up(self) -> None:
         await self._run_action("head_up")

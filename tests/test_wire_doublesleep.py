@@ -98,7 +98,9 @@ def _fixed_keys(trace: UartTrace, driver: str, legacy: bool) -> None:
         if not legacy and index in (64, 66):
             assert name not in trace.commands
         else:
-            assert trace.writes(name)[0][1] == row["expected"].replace(" ", ""), name
+            # Stop lets the keys go first, so its own command comes last.
+            frame = trace.writes(name)[-1 if index == 27 else 0][1]
+            assert frame == row["expected"].replace(" ", ""), name
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -177,12 +179,17 @@ def test_binary_driver_and_session(snapshot: wire_store.Snapshot, sid: str, inst
     # The cover waits 300 ms after delivery. Timed control refreshes start-to-start.
     assert trace.writes("head_up") == [*((i * 307, up) for i in range(10)), (2770, stop)]
     assert trace.writes("hold_doublesleep_2") == [*((i * 300, up) for i in range(4)), (1000, stop)]
-    assert trace.writes("stop:head_open") == [(0, up), (300, stop), (307, stop)]
+    interrupt = "aa0000010200"
+    assert trace.writes("stop:head_open") == [(0, up), (300, stop), (307, stop)] + (
+        [] if p1 else [(314, interrupt)]
+    )
     for key, end, count in (("lease:expire", 950, 4), ("lease:stop", 650, 3)):
         row = trace.commands[key]
         assert row["call"]["mode"] == "finite_probe"
         assert (row["ended_ms"], row["before_release"]) == (end, count)
         release = [(end, stop)] if key == "lease:expire" else [(end, stop), (end + 7, stop)]
+        if not p1 and key == "lease:stop":
+            release.append((end + 14, interrupt))
         assert trace.writes(key) == [*((i * 300, up) for i in range(count)), *release]
     blocked = trace.commands["child_lock:blocked"]
     assert blocked["call"]["steps"][0] == {

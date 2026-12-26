@@ -250,6 +250,10 @@ def test_endpoints_triggering_requests_and_renewed_holds(
             expected = [(deadline + 50, end)]
             assert release[:1] == expected, sid
             if ending == "stop":
+                if sid == _FAMILY + "tss_remote:GVRM:n1":
+                    # The held massage key leaves the position running.
+                    assert release[1:] == [(1432, "31"), (1582, "31"), (1739, "6e")]
+                    continue
                 # SleepFunction's Stop is for every mode it exposes.
                 ends = list(_END[:2]) if sid == _FAMILY + "sleepfunction:DHRM" else [end]
                 pressed = [*map(all_off, ends), *ends]
@@ -259,6 +263,8 @@ def test_endpoints_triggering_requests_and_renewed_holds(
                 elif service == _NORDIC and layout in OWN_ONE_BYTE_CODES:
                     # AxisDrive and Maxprime consume the interrupted operation's cleanup.
                     pressed = [] if app in {"axisdrive", "maxprime"} else [end]
+                    if layout == "GVRM":  # A position still runs, and this is its Head up.
+                        pressed = ["31", "31", "6e"]
                 assert [value for _, value in release[1:]] == pressed, sid
             else:
                 assert len(release) == 1, sid

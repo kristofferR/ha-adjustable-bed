@@ -19,7 +19,7 @@
 
 | Feature | Supported |
 |---------|-----------|
-| Motor control | Back, legs, head tilt and foot tilt |
+| Motor control | Back, legs, head tilt and lumbar |
 | Position feedback | Unavailable |
 | Presets | Flat, zero gravity and two saveable memory slots |
 | Massage | Head and foot controls, mode cycle and timer cycle |
@@ -69,8 +69,8 @@ through the same proxy before checking the roles.
 | Legs down | `01 00 00 00 08` |
 | Head tilt up | `01 00 00 00 01` |
 | Head tilt down | `01 00 00 00 02` |
-| Foot tilt up | `01 00 00 00 10` |
-| Foot tilt down | `01 00 00 00 20` |
+| Lumbar up | `01 00 00 00 10` |
+| Lumbar down | `01 00 00 00 20` |
 | Stop | `01 00 00 00 00` |
 | Flat | `01 00 00 10 00` |
 | Light toggle | `01 00 04 00 00` |
@@ -107,7 +107,7 @@ from this connection. Its values match the app's display labels.
 ## Command Timing
 
 Each movement starts with one write. Back and legs release uses two writes on
-normal gesture release and one on cancellation or lease expiry. Head and foot tilt use three
+normal gesture release and one on cancellation or lease expiry. Head tilt and lumbar use three
 writes on either outcome. The release writes wait for acknowledgement between
 frames and stay on the connection that started the movement. Save actions
 require confirmation before sending a single frame.

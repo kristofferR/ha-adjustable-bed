@@ -32,11 +32,14 @@ NAME_LENGTH: Final = 14
 
 # Power Bob's Settings light page. RGB channels are scaled to 0..120; the motion
 # sensor timer takes 0..540 seconds, 0 being Off. The app writes $z before a
-# setting: 20 ms before each colour channel, 50 ms before the timer or alarm.
+# setting: 20 ms before each colour channel (100 ms in MotoSleep), 50 ms before
+# the timer or alarm.
 RGB_REGISTERS: Final = (315, 316, 317)
 MOTION_TIMER_REGISTER: Final = 319
 MOTION_TIMER_MAX_SECONDS: Final = 540
 RGB_STEP_MS: Final = 20
+# It waits as long after the ``$z`` it sends before each channel on unwrapped names.
+MOTOSLEEP_RGB_STEP_MS: Final = 100
 SETTING_DELAY_MS: Final = 50
 # Names with an uppercase E at index 11 add the alarm and set the clock 500 ms
 # after the receiver is found. Alarm strength 0 (Off), 1 or 2 selects its code.
@@ -96,6 +99,7 @@ class MotoSleepProfile:
     memory_save: tuple[Command, ...] = ()
     light_toggle: Command | None = None
     rgb_light: bool = False
+    rgb_step_ms: int = RGB_STEP_MS
     motion_timer: bool = False
     alarm: bool = False
     massage: Mapping[str, Command] = MappingProxyType({})
@@ -367,11 +371,14 @@ def _resolve_hhc(name: str) -> MotoSleepProfile:
         commands=commands,
         # Power Bob's Settings has one light page whatever the model: Night (motion
         # sensor timer only) for an uppercase D, otherwise Mood (colour and timer).
-        rgb_light=name[10] != "D" and panel not in _TOGGLE_LIGHT_PANELS,
+        # MotoSleep has it the other way round: its light page has the colour wheel
+        # for a D. Its other names keep the colour light earlier releases gave them.
+        rgb_light=panel not in _TOGGLE_LIGHT_PANELS if name[10] != "D" else not power_bob,
         wrapped=wrapped,
     )
     return replace(
         profile,
+        rgb_step_ms=RGB_STEP_MS if power_bob else MOTOSLEEP_RGB_STEP_MS,
         motor_labels=_frozen(dict(zip(motors, sections, strict=True))),
         spare_motors=_frozen({k: keys for k, keys in released.items() if k not in motors}),
         stop=None if panel == "j" else profile.stop,

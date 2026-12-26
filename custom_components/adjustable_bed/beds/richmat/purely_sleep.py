@@ -280,8 +280,9 @@ class PurelySleepController(RichmatSessionController):
 
     @property
     def _stopped_side(self) -> int | None:
-        split = self.product.split and not self._current_link().single
-        return int(self._target_side() == "right") if split else None
+        if self._link is None or self._link.single or not self.product.split:
+            return None
+        return int(self._target_side() == "right")
 
     def _encode(self, link: _Link, command_byte: int) -> bytes:
         side = self._target_side()

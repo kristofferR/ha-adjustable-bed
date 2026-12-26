@@ -231,14 +231,17 @@ class KeyNames:
     def printed_minutes(self, offered: Collection[int]) -> dict[int, int]:
         """The time the remote prints on each timer key, by the minutes an app calls it.
 
+        It is 0 for a key that is the remote's Massage off.
         An app can offer the usual 30 minute key on a remote that prints 30 on another
         one. That other key then keeps the app's time, since two choices need two names.
         """
         times = dict.fromkeys(offered, 0)
         for minutes in times:
-            printed = _PRINTED.fullmatch(self.names.get(_TIMERS.get(minutes, -1), ""))
+            name = self.names.get(_TIMERS.get(minutes, -1), "")
+            printed = _PRINTED.fullmatch(name)
             times[minutes] = (
-                minutes if printed is None
+                0 if name == "Massage off"
+                else minutes if printed is None
                 else int(printed[1]) * (60 if printed[2] == "hours" else 1)
             )
         return {

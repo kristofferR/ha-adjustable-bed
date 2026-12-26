@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from collections.abc import Coroutine, Mapping
+from collections.abc import Callable, Coroutine, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -23,7 +23,7 @@ from ..entity_specs import ControllerButtonSpec, MotorCommandCallable
 from ..gatt_write import GattWriteDeadlineExpired, gatt_write_deadline
 from ..lifecycle import ControllerSession
 from ..running_position import RunningPosition
-from .qualified import QualifiedKeesonController, _HoldEnded
+from .qualified import QualifiedKeesonController, _HoldEnded, _Link
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -162,6 +162,18 @@ class TempurChinaController(QualifiedKeesonController, RunningPosition):
 
     async def preset_anti_snore(self) -> None:
         await self._preset("anti_snore")
+
+    async def _write(
+        self, link: _Link, data: bytes, cancel: asyncio.Event, *,
+        on_submit: Callable[[], None] | None = None, **options: Any,
+    ) -> None:
+        def submitted() -> None:
+            if on_submit is not None:
+                on_submit()
+            self._frame_submitted(data)
+
+        # The host adapter has a write of its own, which reports nothing to the shared one.
+        await super()._write(link, data, cancel, on_submit=submitted, **options)
 
     async def _restore_flat(self) -> None:
         link = self._connection()

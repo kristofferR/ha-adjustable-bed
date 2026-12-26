@@ -221,6 +221,9 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
                     if explicit_stop and sid.split(":")[0] == "richmat":
                         # The historical controller sends cleanup and an explicit STOP.
                         expected.append((end + 7, release))
+                    elif explicit_stop and sid == "smart_base:gvrm-nordic":
+                        # A position still runs, and this remote's Head up is 31 on this box.
+                        expected += [(end + 7, "31"), (end + 157, "31"), (end + 314, release)]
                     elif explicit_stop and pressed:
                         key, let_go = pressed
                         expected += [(end + key, all_off(release)), (end + let_go, release)]
@@ -392,7 +395,7 @@ def test_handset_labels_change_which_keys_reach_the_wire(
         assert frames("smart_base:gvrm-nordic", f"preset_{key}") == [code] * 10 + ["6e"]
     gv = _timeline(snapshot, "smart_base:gvrm-nordic", instant)
     assert _published(gv, "smart_base_head_or_foot")[-2:] == ["foot", "head"]
-    assert _frames(gv, "lease:stop") == ["38", "38", "6e"]
+    assert _frames(gv, "lease:stop") == ["38", "38", "6e", "31", "31", "6e"]
     assert frames("smart_base:j7rm", "preset_lounge") == ["6e010159c9", "6e01016ede"]
     rejected("svenson:bnrm", "memory_recall_2")
     assert frames("svenson:bnrm", "preset_flat") == ["6e01002f9e", _STOP]
