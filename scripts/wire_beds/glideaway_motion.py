@@ -216,6 +216,7 @@ def build(route: Route) -> Recipe | None:
         extra["timer:off"] = method("massage_off")
     extra["alarm:disable"] = _alarm(0, 0, "none", enabled=False)
     extra["alarm:read_disabled"] = query
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         Glideaway(
             route.variant, initial_alarm=route.receiver_options.get("initial_alarm", "memory_1")

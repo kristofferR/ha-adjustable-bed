@@ -3101,6 +3101,8 @@ not an acknowledgement.
 
 No held write starts after the deadline. Cancellation sends the same release
 pair with fresh cancel events and keeps the command lane until it finishes.
+For 45 seconds after a preset or memory recall, a pressed Stop sends two
+Back up writes 300 ms apart and then the same two releases.
 
 #### Alarm and clock
 
