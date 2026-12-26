@@ -42,7 +42,10 @@ def _client(first="g3", second="g1"):
 
 
 def _controller(client, *, model="pro"):
-    coordinator = MagicMock(client=client, cancel_command=asyncio.Event(), motor_pulse_count=4)
+    coordinator = MagicMock(
+        client=client, cancel_command=asyncio.Event(), motor_pulse_count=4,
+        position_started_at=None, position_sides={},
+    )
     controller = a80.A80Controller(coordinator, model=A80_MODELS[model])
     controller.leased_hold_refreshes = MagicMock(return_value=None)
     return controller, coordinator

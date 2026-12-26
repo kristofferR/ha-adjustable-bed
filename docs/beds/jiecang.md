@@ -1507,8 +1507,9 @@ The Android Main query train is conditional on its callback owner and only
 addresses the first selected receiver. Home Assistant subscribes and queries
 all supported state on each receiver's own connection, including both light
 records, the acoustic volume and the white noise state. Native cancellation sends release even where
-the Android screen lacks a cancel/lifecycle handler. Explicit STOP releases
-immediately; it does not connect a replacement receiver to send stale cleanup.
+the Android screen lacks a cancel/lifecycle handler. An explicit Stop within
+45 seconds of a recall sends two Back up writes 300 ms apart before the long
+release. Other stops send the release immediately.
 Writes are serialized by Home Assistant and have no app-protocol retry.
 Actual GATT properties choose write-with-response when available, otherwise
 write-without-response. Ambiguous matching roles are rejected.
@@ -1604,8 +1605,9 @@ mode cycle, and three active massage intensities per zone.
 
 #### Timing
 
-Held movement refreshes every 200 ms. STOP is sent when a hold ends and when an
-explicit stop is requested. Memory recall waits 200 ms, then sends the recall
+Held movement refreshes every 200 ms and releases with opcode `0x27`. A
+pressed Stop within 45 seconds of recall sends two Back up writes 200 ms apart
+before the same release. Memory recall waits 200 ms, then sends the recall
 and its release in order. The other presets send a single frame. Home Assistant
 sends one write per tap while native duplicate-write acceptance remains unverified.
 

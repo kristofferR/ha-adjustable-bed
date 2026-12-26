@@ -1560,6 +1560,7 @@ def build(route: Route) -> Recipe | None:
             renew=(1200, 800),
             stop_ms=1350,
             observe_after_notify=("lamp_on", "motor_tokens", "massage_tokens"),
+            extra={"stop_after_flat": steps(method("preset_flat"), method("stop_all"))},
         )
     if route.bed_type == "dreamotion_smart" and _SMART.present(route):
         return Recipe(
@@ -1572,6 +1573,7 @@ def build(route: Route) -> Recipe | None:
                 "audio:readback": press("dreamotion_smart_refresh"),
                 "fault:link_loss": method("move_back_up"),
                 "after_reconnect:light": method("lights_off"),
+                "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
             },
         )
     return _dream_recipe(route)
