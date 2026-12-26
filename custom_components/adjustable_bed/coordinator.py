@@ -2299,7 +2299,9 @@ class AdjustableBedCoordinator(
                             "shus_motion_unavailable" if self._bed_type == BED_TYPE_SHUS
                             else "ambient_stop_unavailable"
                         )
-                elif cancellation_only and not self.reconnect_for_explicit_stop:
+                elif self.has_failed_hold_release or (
+                    cancellation_only and not self.reconnect_for_explicit_stop
+                ):
                     await self._async_fence_refresh_stop(
                         lambda: stop_current_session(context),
                         attempt_stop_after_cleanup_error=traits.stop_after_cleanup_error,
@@ -3131,7 +3133,9 @@ class AdjustableBedCoordinator(
 
         async def stop_operation(context: CommandContext) -> None:
             with command_target_scope(targets):
-                if cancellation_only and (require_current_link or not self.reconnect_for_explicit_stop):
+                if self.has_failed_hold_release or (
+                    cancellation_only and (require_current_link or not self.reconnect_for_explicit_stop)
+                ):
                     await self._async_fence_refresh_stop(
                         lambda: stop_current_link(context),
                         attempt_stop_after_cleanup_error=traits.stop_after_cleanup_error,
