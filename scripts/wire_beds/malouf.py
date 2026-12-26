@@ -410,6 +410,7 @@ def build(route: Route) -> Recipe | None:
     extra = {}
     if route.bed_type in {"malouf_new_okin", "malouf_legacy_okin"}:
         extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+        extra["cover_stop_after_flat"] = steps(method("preset_flat"), method("move_back_stop"))
     if model in {"S755", "Premium"} or (app == "lucid" and model == _PREMIER):
         extra["move_back_legs_down"] = method("move_simultaneously", "back", False, "legs", False)
     if app in {"malouf", "lucid"} and bed.rx:

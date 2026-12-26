@@ -3309,9 +3309,9 @@ still contains but no longer offers, so a bed may not react to them.
 | ✅ | 1500 Tilt Base Remote | `com.sfd.rondure_hump` |
 
 The 1.2.0 app sends Flat, Zero-G and Anti-snore as one BLE key press.
-While one of those recalls may still be running, **Stop all** refreshes Head up twice
-at the app's 100 ms interval on the affected side, then sends the ordinary
-zero release. Releasing an arrow sends only the release.
+While one of those recalls may still be running, **Stop all** and a cover's
+**Stop** refresh Head up twice at the app's 100 ms interval on the affected
+side, then send the ordinary zero release. Releasing an arrow only sends zero.
 
 #### Features
 

@@ -1189,7 +1189,7 @@ class Softide335Controller(RunningPosition):
             await asyncio.sleep(max(0, end - loop.time()))
             await clear_heat()
             await asyncio.sleep(0.8)
-            await self._write(link, app.PRESETS["Flat"], cancel)
+            await self._write(link, app.PRESETS["Flat"], cancel, on_submit=self._position_started)
 
         async with self.releasing(clear_heat):
             await cancellable(run(), cancel, preserve_error=True)
@@ -1204,7 +1204,7 @@ class Softide335Controller(RunningPosition):
             await cancellable(asyncio.sleep(1), cancel)
             await self._set_waist_care_heat(link, False, cancel)
         await cancellable(asyncio.sleep(1 if with_heat else 2), cancel)
-        await self._write(link, app.PRESETS["Flat"], cancel)
+        await self._write(link, app.PRESETS["Flat"], cancel, on_submit=self._position_started)
         if with_heat:
             await cancellable(asyncio.sleep(1), cancel)
             await self._set_waist_care_heat(link, False, cancel)

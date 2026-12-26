@@ -462,6 +462,10 @@ def build(route: Route) -> Recipe | None:
         "sherwood", "sleep_assist_pro", "smartrest", "soflier",
     }:
         extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if kind == "sleep_assist_pro":
+        extra["stop_after_zero_gravity"] = steps(method("preset_zero_g"), method("stop_all"))
+    if kind == "ergosportive":
+        extra["stop_after_little_swallow"] = steps(method("run_sequence", "little_swallow"), method("stop_all"))
     if kind == "ergoguest":
         extra["stop:during_flat"] = {
             **stop(method("preset_flat"), scheduled=True, after_s=0.1), "expect": "write",

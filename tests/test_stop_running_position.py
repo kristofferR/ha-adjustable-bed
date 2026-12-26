@@ -302,7 +302,8 @@ async def test_stop_retries_a_not_connected_error_on_the_same_connected_link() -
         assert failed
 
 
-async def test_rondure_stop_does_not_repeat_a_motor_key_on_a_replacement_link() -> None:
+@pytest.mark.parametrize("lost_reply", [False, True])
+async def test_rondure_stop_does_not_repeat_a_motor_key_on_a_replacement_link(lost_reply: bool) -> None:
     tap = bytes.fromhex("e5fe160100000005")
     release = bytes.fromhex("e5fe160000000006")
     async with bed("rondure") as made:
@@ -316,6 +317,8 @@ async def test_rondure_stop_does_not_repeat_a_motor_key_on_a_replacement_link() 
             await original(char, data, **kwargs)
             if data == tap:
                 owner.client = replacement
+                if lost_reply:
+                    raise BleakError("reply lost")
 
         try:
             with patch.object(original_client, "write_gatt_char", write), pytest.raises(BedNotConnectedError):
@@ -768,6 +771,77 @@ async def test_malouf_okin_stops_presets_and_ignores_memory_save(
         assert second[0] - first[0] == pytest.approx(0.15)
         await made.sent(head_up)
         assert await made.sent(stop) == [ordinary]
+
+
+@pytest.mark.parametrize("action", ["zero_g", "demonstration"])
+async def test_sleep_assist_pro_stop_interrupts_one_shot_positions(action: str) -> None:
+    tap = bytes.fromhex("aa03000a00040101000000f9f355")
+    ordinary = bytes.fromhex("aa03000a00040100000000faf355")
+    async with bed(
+        "sleep_assist_pro", model=True,
+        sleep_assist_pro_controls=["head", "feet", "flat", "zero_g", "demonstration"],
+    ) as made:
+        await made.sent(lambda c: c.run_action(action))
+        assert await made.sent(stop) == [tap, tap, ordinary]
+
+
+@pytest.mark.parametrize(("scenario", "tap", "release"), [
+    ("rondure", "e5fe160100000005", "e5fe160000000006"),
+    ("malouf_legacy_okin", "e6fe16010000000004", "e6fe16000000000005"),
+    ("malouf_new_okin", "0502000000010000", "0502000000000000"),
+])
+async def test_cover_stop_interrupts_a_preset_but_automatic_release_does_not(
+    scenario: str, tap: str, release: str,
+) -> None:
+    from custom_components.adjustable_bed.beds.base import end_movement
+
+    async with bed(scenario) as made:
+        release_frame = bytes.fromhex(release)
+        await made.sent(flat)
+        cover_stop = made.controller.motor_control_specs[0].stop_fn
+        assert await made.sent(lambda c: end_movement(lambda: cover_stop(c))) == [release_frame]
+        assert await made.sent(cover_stop) == [bytes.fromhex(tap)] * 2 + [release_frame]
+
+
+async def test_leva_dual_home_preset_stops_with_the_directional_remote() -> None:
+    async with bed("leva:ascent:dual", model=True) as made:
+        idle = await made.sent(stop)
+        [home_flat] = [spec for spec in made.controller.controller_button_specs if spec.key == "leva_home_flat"]
+        await made.sent(home_flat.press_fn)
+        frames = [frame for frame in await made.sent(stop) if not frame.startswith(b"\x07\x04")]
+        assert frames == [bytes.fromhex("05020000000100")] * 2 + idle
+
+
+@pytest.mark.parametrize("scenario", ["sinca_comfort", "meise_motion", "ergosportive"])
+async def test_stop_interrupts_a_position_demo(scenario: str) -> None:
+    async with bed(scenario, model=True) as made:
+        idle = await made.sent(stop)
+        if scenario == "sinca_comfort":
+            await made.sent(lambda c: c.set_anti_snore(True, 1, 1, demo=True))
+            tap = bytes.fromhex("05020000000100")
+        elif scenario == "meise_motion":
+            await made.sent(lambda c: c.anti_snore_demo(1))
+            tap = bytes.fromhex("05020000000100")
+        else:
+            await made.sent(lambda c: c.run_sequence("little_swallow"))
+            tap = bytes.fromhex("aa03000a00040101000000f9f355")
+        presses = 1 if scenario == "sinca_comfort" else 2
+        assert await made.sent(stop) == [tap] * presses + idle
+
+
+async def test_softide_stop_interrupts_the_pose_inside_a_program() -> None:
+    tap = bytes.fromhex("aa03000a00040101000000f9f355")
+    async with bed("softide", model=True) as made:
+        idle = await made.sent(stop)
+        await made.sent(lambda c: c.perform("reverse_arrow"))
+        assert await made.sent(stop) == [tap, tap, *idle]
+
+
+async def test_softide_335_stop_interrupts_waist_care_flattening() -> None:
+    async with bed("softide_335:heating", model=True) as made:
+        await made.sent(lambda c: c.end_waist_care())
+        presses = await made.sent(stop)
+        assert len(presses) == 4 and presses[0] == presses[1] != presses[2] == presses[3]
 
 
 async def test_sleep_assist_pro_stops_p3_presets() -> None:

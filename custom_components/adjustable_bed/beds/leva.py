@@ -125,6 +125,8 @@ class LevaController(ProfileExecution[app.LevaProfile], RunningPosition):
                 transport.frame(action)
                 for action in (*profile.home_presets, "memory1", "memory2")
                 if profile.allows_tap(action, home=False)
+            ) | frozenset(
+                app.TRANSPORTS[profile.home].frame(action) for action in profile.home_presets
             )
             self.motor_frames = frozenset(
                 transport.frame(action) for action in app.DIRECTIONS.values() if action in transport.words

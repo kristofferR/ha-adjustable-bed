@@ -643,11 +643,11 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
             note_frame_skipped()
             return
         async with self.releasing(lambda: self._release(link, generation)):
-            await self._write(link, frame, cancel)
+            await self._write(link, frame, cancel, on_submit=self._position_started)
             if await self._pause(ANTI_SNORE_REPEAT_SECONDS, cancel):
                 note_frame_skipped()
                 return
-            await self._write(link, frame, cancel)
+            await self._write(link, frame, cancel, on_submit=self._position_started)
 
     async def _write_history_pair(self, link: Link, frame: bytes, cancel: asyncio.Event) -> None:
         await self._write(link, frame, cancel)

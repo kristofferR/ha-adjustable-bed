@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, steps
+from scripts.wire_calls import Description, method, press, steps
 
 from . import FiniteProbe, Notify, Recipe, Route
 
@@ -227,4 +227,6 @@ def build(route: Route) -> Recipe | None:
         extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
         extra["after_reconnect:back"] = method("move_back_down")
     extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if route.variant == "dual" and bed.remote != "P3":
+        extra["stop_after_home_flat"] = steps(press("leva_home_flat"), method("stop_all"))
     return Recipe(bed, renew=(1200, 800), extra=extra, loss_after_ms=50 if drop else None)

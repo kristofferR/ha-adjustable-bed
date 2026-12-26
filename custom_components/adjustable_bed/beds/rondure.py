@@ -200,7 +200,7 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], Running
 
     async def move_head_stop(self) -> None:
         """Stop head motor."""
-        await self._send_command(RondureCommands.STOP)
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         """Move back up (alias for head)."""
@@ -224,7 +224,7 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], Running
 
     async def move_legs_stop(self) -> None:
         """Stop legs motor."""
-        await self._send_command(RondureCommands.STOP)
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         """Move feet up."""
@@ -268,7 +268,7 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], Running
 
     async def move_tilt_stop(self) -> None:
         """Stop tilt motor."""
-        await self._send_command(RondureCommands.STOP)
+        await self.stop_all()
 
     # Lumbar control
     async def move_lumbar_up(self) -> None:
@@ -281,7 +281,7 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], Running
 
     async def move_lumbar_stop(self) -> None:
         """Stop lumbar motor."""
-        await self._send_command(RondureCommands.STOP)
+        await self.stop_all()
 
     # Preset methods
     async def preset_flat(self) -> None:

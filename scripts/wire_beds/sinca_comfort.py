@@ -181,6 +181,10 @@ def build(route: Route) -> Recipe | None:
     if loss:
         extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
         extra["after:reconnect"] = method("move_back_down")
+    if route.variant == "sleep":
+        extra["stop_after_demo"] = steps(
+            method("set_anti_snore", True, 1, 1, demo=True), method("stop_all"),
+        )
     extra["session:unsubscribe"] = method("stop_notify")
     return Recipe(
         _Sinca(variant=route.variant, product=product, link=link),

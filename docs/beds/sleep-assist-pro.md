@@ -178,8 +178,8 @@ to set active hours, intervention parameters or bed movement parameters.
 
 ### Stop
 
-After a one-shot position recall, **Stop all** sends the selected route's Head up
-frame twice at a 200 ms interval. The ordinary follow-up is zero or a status
+After a one-shot position such as Flat, Zero gravity or Demonstration,
+**Stop all** sends the selected route's Head up frame twice at a 200 ms interval. The ordinary follow-up is zero or a status
 request, depending on the route. P5 ends the refresh without a write.
 
 ### Analysis provenance

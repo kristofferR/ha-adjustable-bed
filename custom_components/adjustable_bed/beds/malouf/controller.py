@@ -351,7 +351,7 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], RunningPosit
         await self._move("head_down")
 
     async def move_head_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         await self.move_head_up()
@@ -378,7 +378,7 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], RunningPosit
         await self._move("foot_down")
 
     async def move_feet_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_lumbar_up(self) -> None:
         await self._move("lumbar_up")
@@ -387,7 +387,7 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], RunningPosit
         await self._move("lumbar_down")
 
     async def move_lumbar_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_tilt_up(self) -> None:
         await self._move("tilt_up")
@@ -396,7 +396,7 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], RunningPosit
         await self._move("tilt_down")
 
     async def move_tilt_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_bed_height_up(self) -> None:
         """Raise entire bed by lifting both head and foot columns."""
@@ -407,7 +407,7 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], RunningPosit
         await self._move("bed_height_down")
 
     async def move_bed_height_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def stop_all(self) -> None:
         await self._press_then_stop(
@@ -625,9 +625,7 @@ class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile]
 
     async def move_head_stop(self) -> None:
         """Stop head movement."""
-        await self.write_command(
-            self._build_command(MaloufCommands.STOP), cancel_event=asyncio.Event()
-        )
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         """Move back up (same as head)."""
@@ -663,9 +661,7 @@ class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile]
 
     async def move_feet_stop(self) -> None:
         """Stop feet movement."""
-        await self.write_command(
-            self._build_command(MaloufCommands.STOP), cancel_event=asyncio.Event()
-        )
+        await self.stop_all()
 
     # Lumbar control
     async def move_lumbar_up(self) -> None:
@@ -678,9 +674,7 @@ class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile]
 
     async def move_lumbar_stop(self) -> None:
         """Stop lumbar movement."""
-        await self.write_command(
-            self._build_command(MaloufCommands.STOP), cancel_event=asyncio.Event()
-        )
+        await self.stop_all()
 
     # Tilt control
     async def move_tilt_up(self) -> None:
@@ -693,9 +687,7 @@ class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile]
 
     async def move_tilt_stop(self) -> None:
         """Stop tilt movement."""
-        await self.write_command(
-            self._build_command(MaloufCommands.STOP), cancel_event=asyncio.Event()
-        )
+        await self.stop_all()
 
     # Bed height (Hi-Lo) control
     async def move_bed_height_up(self) -> None:
@@ -708,9 +700,7 @@ class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile]
 
     async def move_bed_height_stop(self) -> None:
         """Stop Hi-Lo movement."""
-        await self.write_command(
-            self._build_command(MaloufCommands.STOP), cancel_event=asyncio.Event()
-        )
+        await self.stop_all()
 
     async def stop_all(self) -> None:
         """Stop all movement, including a recently sent preset."""

@@ -232,6 +232,8 @@ def build(route: Route) -> Recipe | None:
         extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
         extra["after:reconnect"] = method("move_back_down")
     extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if variant == "sleep":
+        extra["stop_after_demo"] = steps(method("anti_snore_demo", 1), method("stop_all"))
     return Recipe(
         _MeiseMotion(
             variant=variant,

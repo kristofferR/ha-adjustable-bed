@@ -451,8 +451,9 @@ no bed-network provisioning.
 #### Timing and release
 
 **Stop all** refreshes Head up twice at a 100 ms interval after a one-shot
-Flat, Zero gravity or short memory recall, then sends the selected remote's
-ordinary release, including the Hardware221 secondary frame where applicable.
+Flat, Zero gravity, short memory recall or Little swallow pose, then sends
+the selected remote's ordinary release, including the Hardware221 secondary
+frame where applicable.
 
 
 A held movement refreshes from its first write at the profile's fixed cadence;
@@ -739,7 +740,8 @@ live reports. Rest pose or a One button sleep ended report returns to the
 configured connection policy.
 
 Each program runs its ordered stages in the shared command lane. Cancellation
-ends remaining stages and cleans up the original session. Massage follow-ups
+ends remaining stages and cleans up the original session. Once a pose command
+has reached the bed, Stop can also interrupt its travel. Massage follow-ups
 also belong to that session. Replacing the connection, profile or subscription
 invalidates pending work and old callbacks. Home Assistant does not retain the
 app's orphan timers or detached jobs after release, teardown or target changes.
@@ -943,7 +945,8 @@ Home Assistant subscribes on models with massage timer or heating feedback.
 The standard route reports both kinds of state. The 14S/20S route reports
 the massage countdown as JSON. Program commands keep their original
 connection. STOP ends the local program schedule, and cancelling Waist care
-turns off heat it enabled when that connection is still available.
+turns off heat it enabled when that connection is still available. Stop can
+interrupt Flat travel after the Waist care program sends the position.
 
 #### Services
 

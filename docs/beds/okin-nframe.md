@@ -7407,6 +7407,9 @@ The link settles for 200 ms after notification setup. Ascent clock sync writes 3
 records at 50 ms gaps and settles for 500 ms.
 <!-- /generated -->
 
+On dual-route models, Stop can also interrupt a recent Home quick preset.
+It uses the directional remote for the Back up tap and releases both routes.
+
 #### Notifications
 
 Nordic receivers can send raw notifications or indications through the standard

@@ -565,6 +565,13 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
                 raise asyncio.CancelledError
             attempted = True
 
+        def target_submitted() -> None:
+            dispatched()
+            if self.profile.axes and action in (
+                "reverse_arrow", "supine_bound_angle", "locust", "bow", "rest",
+            ):
+                self._position_started()
+
         def target_written() -> None:
             nonlocal target_at
             target_at = asyncio.get_running_loop().time()
@@ -602,7 +609,7 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
                         frame,
                         cancel,
                         token,
-                        on_start=dispatched,
+                        on_start=target_submitted if index == 5 else dispatched,
                         on_write=target_written if index == 5 else None,
                     )
                 complete = True

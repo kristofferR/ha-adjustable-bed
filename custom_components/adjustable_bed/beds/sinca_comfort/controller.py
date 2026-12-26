@@ -279,6 +279,7 @@ class SincaComfortController(
         interval_ms: int = 0,
         cancel: asyncio.Event | None = None,
         track: bool = True,
+        on_submit: Callable[[], None] | None = None,
     ) -> None:
         cancel = self._coordinator.cancel_command if cancel is None else cancel
         loop = asyncio.get_running_loop()
@@ -289,7 +290,7 @@ class SincaComfortController(
                 if track:
                     note_frame_skipped()
                 return
-            await self._write(link, data, cancel, track=track)
+            await self._write(link, data, cancel, track=track, on_submit=on_submit)
 
     async def _release(self, link: Link, *, delay_ms: int) -> None:
         if delay_ms:
@@ -656,7 +657,10 @@ class SincaComfortController(
         self.require_sleep()
         link, cancel = self._live(), self._coordinator.cancel_command
         data = wire.anti_snore(enabled, angle, position, demo=demo)
-        await self._sequence(link, data, count=2, interval_ms=app.QUERY_MS, cancel=cancel)
+        await self._sequence(
+            link, data, count=2, interval_ms=app.QUERY_MS, cancel=cancel,
+            on_submit=self._position_started if demo else None,
+        )
         # The refresh is a separate timer starting at the original press.
         if not demo:
             await self._status(link, cancel)

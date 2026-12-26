@@ -691,7 +691,9 @@ class ErgoSportiveController(ProfileExecution[app.Profile], RunningPosition):
             if attempted:
                 await self._release(link, token, secondary=not memory_hold)
 
-    async def _run_steps(self, steps: tuple[tuple[int, bytes], ...]) -> None:
+    async def _run_steps(
+        self, steps: tuple[tuple[int, bytes], ...], *, position_frame: bytes | None = None,
+    ) -> None:
         """Send frames at their times after the press, like the app's posted handlers.
 
         Once a frame that moves or starts something is attempted, an interrupted
@@ -713,9 +715,11 @@ class ErgoSportiveController(ProfileExecution[app.Profile], RunningPosition):
                 if frame not in releases:
                     later = [step for _, step in ordered[index + 1:] if step in releases]
 
-                    def admitted(later: list[bytes] = later) -> None:
+                    def admitted(later: list[bytes] = later, sent: bytes = frame) -> None:
                         # Owed only once the activating frame actually goes out.
                         owed.extend(release for release in later if release not in owed)
+                        if sent == position_frame:
+                            self._position_started()
 
                     on_start = admitted
                 await self._send(link, frame, cancel, subscription=token, on_start=on_start)
@@ -782,7 +786,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], RunningPosition):
             steps = [(at, frames[frame]) for at, frame in app.ONE_KEY_STEPS]
             if hardware_221:
                 steps.insert(0, (0, codec.ergosportive_yoga(*app.ONE_KEY_221)))
-        await self._run_steps(tuple(steps))
+        await self._run_steps(tuple(steps), position_frame=frames.get("key"))
 
     def _massaging(self, zone: str) -> bool:
         """Whether the app would only send the timer: a recent report with this zone running."""

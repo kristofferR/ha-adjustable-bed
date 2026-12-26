@@ -844,6 +844,9 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         event = self._coordinator.cancel_command
         route = self.profile.route
         named_preset = action in app.PRESETS
+        position = named_preset or action in (
+            "flat", "zero_g", "demonstration", "sleep_routine", "bed_in", "bed_out",
+        )
         motion = action in self.held_control_options and not named_preset
         held = motion or (duration_ms is not None and duration_ms > 200)
         start_delay = 0 if motion or action == "flat" else 200 if named_preset else 400
@@ -865,7 +868,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         def started() -> None:
             nonlocal attempted
             attempted = True
-            if not held and (named_preset or action == "flat"):
+            if not held and position and frame != neutral:
                 self._position_started()
             if action == "light_toggle":
                 self._lamp = None
@@ -886,9 +889,9 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             for _ in range(count):
                 if event.is_set():
                     break
-                frame = codec.key(
-                    route, app.WORDS[action], self.profile.device_id, epoch_seconds=int(time.time())
-                )
+                epoch = int(time.time())
+                frame = codec.key(route, app.WORDS[action], self.profile.device_id, epoch_seconds=epoch)
+                neutral = codec.key(route, 0, self.profile.device_id, epoch_seconds=epoch)
                 written = await self._send(link, frame, event, on_start=started)
                 if written and motion:
                     self._position_ended()
