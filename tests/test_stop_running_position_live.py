@@ -20,7 +20,10 @@ from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEAS
 from custom_components.adjustable_bed.beds.running_position import RunningPosition
 from custom_components.adjustable_bed.beds.starcode import accessory_group
 from custom_components.adjustable_bed.beds.starcode.m1x12 import StarcodeM1X12Controller
-from custom_components.adjustable_bed.command_scheduler import PAIRED_CLEANUP_STOP
+from custom_components.adjustable_bed.command_scheduler import (
+    PAIRED_CLEANUP_STOP,
+    current_command_context,
+)
 from custom_components.adjustable_bed.const import DOMAIN, SIDE_LEFT
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.errors import BedNotConnectedError
@@ -236,6 +239,22 @@ async def test_a_stop_whose_tapped_key_never_got_its_release_fails(
         with pytest.raises((BedNotConnectedError, ConnectionError)):
             await bed.coordinator.async_stop_command()
         assert len(bed.frames) == 2 and bed.frames[0] == bed.frames[1]
+
+
+async def test_a_release_that_sends_nothing_keeps_the_note_of_the_tap(hass: HomeAssistant) -> None:
+    """The scheduler blames an interrupted movement's release if a Stop wrote nothing."""
+    async with live(hass, "mline") as bed:
+        wrote: list[bool] = []
+
+        async def tap_then_nothing(controller: Any) -> None:
+            await controller.write_command(bytes.fromhex("05020000000100"))
+            await controller._let_go(AsyncMock())
+            context = current_command_context()
+            assert context is not None
+            wrote.append(context.wrote)
+
+        await bed.coordinator.async_execute_controller_command(tap_then_nothing)
+        assert wrote == [True]
 
 
 @pytest.mark.parametrize("scenario", ["starcode_m5x5", "starcode_m1x12"])
