@@ -3253,7 +3253,7 @@ Choose the **AdjustableM5X4, AdjustableM5X5 and Adjustable Comfort M1X12 apps ·
 
 | Feature | Supported |
 |---------|-----------|
-| Motor Control | ✅ Head/back and foot/legs up/down, native union up/down, STOP |
+| Motor Control | ✅ Head/back and foot/legs up/down, native union up/down (no union up on BOX1220), STOP |
 | Position Feedback | ❌ (raw parsed fields are diagnostics, not calibrated positions) |
 | Presets | ✅ Flat, TV, Lounge, Zero Gravity, Anti-Snore |
 | Memory Presets | ✅ Memory A only (recall/save); named TV/Lounge/Zero Gravity saves and reset |
@@ -3265,7 +3265,7 @@ Choose the **AdjustableM5X4, AdjustableM5X5 and Adjustable Comfort M1X12 apps ·
 ##### Commands
 
 The required public controls are head/back and foot/legs up/down, native union
-up/down, STOP, Flat, TV, Lounge, Zero Gravity, Anti-Snore, Memory A recall/save,
+up/down (no union up on BOX1220), STOP, Flat, TV, Lounge, Zero Gravity, Anti-Snore, Memory A recall/save,
 named TV/Lounge/Zero Gravity saves and reset. Both visual M1 and M2 in the app
 invoke Memory A. There is no independent second memory slot.
 
@@ -3356,6 +3356,9 @@ milliseconds. Its exact 23 control keys are `head_up`, `head_down`, `foot_up`,
 `save_zero_g`, `save_reset`, `head_strength_up`, `head_strength_down`,
 `foot_strength_up`, `foot_strength_down`, `wave_up` and `wave_down`.
 Do not use another application's held-command catalog.
+
+BOX1220 has no `union_up` and no **Raise head and foot** button: the app sends the
+foot down key for it on that box.
 
 Standard preset buttons expose Flat, Zero G, Anti-snore, TV, Lounge and Memory A.
 The `goto_preset` action accepts only slot 1; the named presets also remain
