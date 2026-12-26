@@ -253,9 +253,12 @@ def _check_lights_sonic_and_audio(writes: Writes) -> None:
                 f"aa00000902085ae004{key}0{level}0{second}00a5", 2, 214
             )
     for level in range(1, 8):
-        assert writes[f"select:sleepstar_light_color={level}"] == _repeated(
-            f"aa00000902085ae004010{level}0000a5", 2, 214
-        )
+        # Color mode and STOP first, because a light in white mode takes no color.
+        color = _repeated(f"aa00000902085ae004010{level}0000a5", 2, 214)
+        mode = _repeated("aa00000902075a010310308aa5", 1, 107)
+        assert writes[f"select:sleepstar_light_color={level}"] == [
+            *mode, *((at + 214, frame) for at, frame in color)
+        ]
     for frequency, value in ((30, "05"), (40, "09"), (50, "0d")):
         assert writes[f"select:sleepstar_massage_frequency={frequency}"] == _repeated(
             f"aa00000902085ae00409{value}0000a5", 2, 214

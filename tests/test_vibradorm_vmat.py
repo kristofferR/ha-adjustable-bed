@@ -133,7 +133,7 @@ def test_remote_flags_cannot_be_spoofed(remote):
 @pytest.mark.parametrize("toggle", [0, 0x8000])
 async def test_floor_delivery_full_shipped_range(remote, level, raw, toggle):
     c = make_vmat(remote)
-    c._toggle = toggle
+    c._session.toggle = toggle
     await c.set_pending_floor_timer(30)
     await c.execute_app_action("floor_timer_toggle")
     assert not frames(c)
@@ -143,7 +143,7 @@ async def test_floor_delivery_full_shipped_range(remote, level, raw, toggle):
     call = c.client.write_gatt_char.call_args
     assert call.args[0].uuid == (LIGHT if remote == "01" else CBI)
     assert call.kwargs["response"] is (remote == "01")
-    assert c._toggle == toggle  # construction and P1 execution flips cancel
+    assert c._session.toggle == toggle  # construction and P1 execution flips cancel
     assert c._floor_light_intent()["light_level"] == level
 
 
@@ -151,7 +151,7 @@ async def test_floor_delivery_full_shipped_range(remote, level, raw, toggle):
 @pytest.mark.parametrize("v", [v for v in VECTORS["vectors"] if v["id"].startswith("UI-color-")], ids=lambda v: v["id"])
 async def test_all_shipped_palette_packets(v):
     c = make_vmat("12" if v["inputs"]["basic"] else "13")
-    c._toggle = v["inputs"]["T"]
+    c._session.toggle = v["inputs"]["T"]
     option = tuple(c.mood_palette)[v["inputs"]["palette_index"]]
     await c.set_mood_palette(option)
     assert frames(c) == [bytes.fromhex(v["expected_bytes"]).hex()]
@@ -164,7 +164,7 @@ async def test_all_shipped_palette_packets(v):
 @pytest.mark.parametrize("toggle", [0, 0x8000])
 async def test_all_mood_speed_positions(remote, speed, toggle):
     c = make_vmat(remote)
-    c._toggle = toggle
+    c._session.toggle = toggle
     await c.set_mood_speed(speed)
     opcode = (0x77 if remote == "12" else 0x1077) | toggle
     assert frames(c) == [(opcode.to_bytes(2, "big") + bytes((9, 18 - 2 * speed))).hex()]
@@ -174,7 +174,7 @@ async def test_all_mood_speed_positions(remote, speed, toggle):
 @pytest.mark.parametrize("v", VECTORS["parsers"]["save_sequences"])
 async def test_complete_nine_frame_save_sequence(v):
     c = make_vmat("13")
-    c._toggle = v["toggle"]
+    c._session.toggle = v["toggle"]
     await c.program_memory(v["slot"])
     assert frames(c) == [bytes.fromhex(f["bytes"]).hex() for f in v["frames"]]
     assert all(call.args[0].uuid == CBI and call.kwargs["response"] is False for call in c.client.write_gatt_char.call_args_list)
@@ -189,7 +189,7 @@ async def test_every_reachable_held_control_releases(remote, toggle):
         if control == "sync":
             continue
         c = make_vmat(remote)
-        c._toggle = toggle
+        c._session.toggle = toggle
         c.client.write_gatt_char.reset_mock()
         await c.hold_control(control, 100)
         opcode = MEMORY[int(control[7:]) - 1] if control.startswith("memory_") else MOTORS[control]
@@ -332,7 +332,7 @@ async def test_registered_notifications_are_bound_to_live_role_and_generation():
 async def test_full_massage_state_packets_from_frozen_builder_vectors(v):
     values = v["inputs"]
     c = make_vmat("12" if values["basic"] else "13")
-    c._toggle = values["toggle"]
+    c._session.toggle = values["toggle"]
     c._massage.effect = values["effect"]
     c._massage.speed = values["speed"]
     c._massage.zones = (values["zone1"], values["zone2"])
@@ -352,7 +352,7 @@ async def test_automatic_individual_restore_clamps_and_exact_off_restore_order(r
     for _ in range(6):
         await c.massage_head_down()
     assert c._massage.zones[0] == 1
-    c._toggle = 0
+    c._session.toggle = 0
     await c.execute_app_action("massage_individual")
     assert frames(c)[-2:] == [group + "3400", ("80" if remote == "12" else "90") + "300001000000000000"]
     assert c._massage.effect == 0

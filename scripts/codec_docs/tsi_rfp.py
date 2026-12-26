@@ -67,7 +67,7 @@ def commands() -> str:
                 *((label.replace("_", " ").capitalize(), _hex(codec.frame(1, app.AB, key)),
                    f"Held, every {app.BURST_INTERVAL_MS} ms") for label, key in codec.MOTION.items()),
                 *((label, _hex(codec.frame(1, app.AB, key)), burst) for label, key in finite.items()),
-                *((f"Memory {slot}", _hex(codec.frame(1, app.AB, key)),
+                *((f"Memory {slot}: {'White or green dot position' if slot == 2 else app.POSITION_NAMES[slot]}", _hex(codec.frame(1, app.AB, key)),
                    "One write from the picker" if slot in (6, 7, 8) else
                    "Picker: one write. Direct button: three writes, then three status queries" if slot == 2 else
                    burst) for slot, key in codec.MEMORY.items()),

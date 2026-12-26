@@ -73,6 +73,15 @@ async def test_actual_cover_and_target_entities_share_each_motor_row(hass, nativ
     assert not any("minutes" in key for key in targets)
 
 
+async def test_the_anti_snore_position_has_the_name_from_the_app(native):
+    specs = {spec.key: spec for spec in native[0].controller.controller_button_specs}
+    assert specs["ergobq_recall_sleep_aid"].translation_key == "preset_anti_snore"
+    assert specs["ergobq_scene_7_sleep_aid"].translation_placeholders == {"preset": "Anti-snore"}
+    restore = specs["ergobq_scene_8_sleep_aid"]
+    assert restore.translation_key == "ergobq_restore_default"  # "Save" is another button.
+    assert restore.requires_confirmation
+
+
 async def test_native_timers_use_reported_state_and_proven_per_zone_options(hass, native):
     co, ctrl, client, receive = native
     controls = timers(hass, co)

@@ -364,6 +364,7 @@ class SleepStarCommands:
 
     LIGHT_ON = wrap_control_box(star.normal(0x03103073))
     LIGHT_OFF = wrap_control_box(star.normal(0x03103074))
+    LIGHT_COLOR_MODE = wrap_control_box(star.normal(0x0310308A))
 
     QUERY_LIGHT = wrap_control_box(star.request(0xB0))
     QUERY_MOTORS = wrap_control_box(star.request(0xD0))
@@ -1484,14 +1485,16 @@ class SleepStarController(RunningPosition):
         )
         self._light_level = 0
 
-    async def _send_twice_then_stop(self, command: bytes, *updates: StateUpdate) -> None:
+    async def _send_twice_then_stop(
+        self, command: bytes, *updates: StateUpdate, count: int = 2
+    ) -> None:
         """Send a dynamic control twice, then guarantee STOP.
 
         ``updates`` show once both frames reached the bed, whatever STOP does.
         """
         try:
             with self.sent_state(*updates):
-                await self.write_command(command, repeat_count=2, repeat_delay_ms=100)
+                await self.write_command(command, repeat_count=count, repeat_delay_ms=100)
             await asyncio.sleep(_SENDER_CADENCE_SECONDS)
         finally:
             with contextlib.suppress(BleakError, ConnectionError):
@@ -1511,15 +1514,19 @@ class SleepStarController(RunningPosition):
         """Set one of the app's eight palette indices (0..7)."""
         if not 0 <= index <= 7:
             raise ValueError("Choose a color from 0 to 7")
-        await self._send_twice_then_stop(wrap_control_box(star.extended(0x01, index)))
+        await self._send_color(index)
 
     async def set_light_swatch(self, option: str) -> None:
         """Select one of the light page's seven swatches."""
         if option not in LIGHT_COLORS:
             raise ValueError("Choose a light color from 1 to 7")
-        await self._send_twice_then_stop(
-            wrap_control_box(star.extended(0x01, int(option))), LIGHT_COLOR(option)
-        )
+        await self._send_color(int(option), LIGHT_COLOR(option))
+
+    async def _send_color(self, index: int, *updates: StateUpdate) -> None:
+        """Leave white mode, in which the light takes no color, then send one."""
+        await self._send_twice_then_stop(SleepStarCommands.LIGHT_COLOR_MODE, count=1)
+        await asyncio.sleep(_SENDER_CADENCE_SECONDS)
+        await self._send_twice_then_stop(wrap_control_box(star.extended(0x01, index)), *updates)
 
     async def massage_off(self) -> None:
         """Stop sonic massage by selecting the zero timer value."""

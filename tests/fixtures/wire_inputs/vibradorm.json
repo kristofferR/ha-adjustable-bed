@@ -11,10 +11,10 @@
     "vibradorm": {"bed_type": "vibradorm"},
     "vibradorm:props_write": {"bed_type": "vibradorm", "layout_id": "vibradorm", "properties": ["read", "write", "notify", "indicate"]},
     "vibradorm:props_wwr": {"bed_type": "vibradorm", "layout_id": "vibradorm", "properties": ["read", "write-without-response", "notify", "indicate"]},
-    "vibradorm_app": {"bed_type": "vibradorm_app"},
-    "vibradorm_app:caresse_restored": {"bed_type": "vibradorm_app", "entry_data": {"vibradorm_restored": true, "vibradorm_control_type": "6", "vibradorm_floor_light": true, "vibradorm_rgb": true, "vibradorm_light_extension": true, "has_massage": true}, "layout_id": "vibradorm_app_cbi"},
-    "vibradorm_app:werkmeister_7": {"bed_type": "vibradorm_app", "entry_data": {"vibradorm_app_profile": "werkmeister", "vibradorm_control_type": "7", "vibradorm_floor_light": true}, "layout_id": "vibradorm_app_cbi"},
-    "vibradorm_app:riposa_1": {"bed_type": "vibradorm_app", "entry_data": {"vibradorm_app_profile": "riposa", "vibradorm_control_type": "6", "vibradorm_vmat_remote": "1", "vibradorm_floor_light": false, "vibradorm_floor_default": 6}, "layout_id": "vibradorm_app_riposa"},
-    "vibradorm_app:riposa_2": {"bed_type": "vibradorm_app", "entry_data": {"vibradorm_app_profile": "riposa", "vibradorm_control_type": "7", "vibradorm_vmat_remote": "2", "vibradorm_floor_light": true, "vibradorm_floor_default": 6}, "layout_id": "vibradorm_app_riposa"}
+    "vibradorm_app": {"bed_type": "vibradorm_app", "environment": {"preserve_hass_data": true}},
+    "vibradorm_app:caresse_restored": {"bed_type": "vibradorm_app", "environment": {"preserve_hass_data": true}, "entry_data": {"vibradorm_restored": true, "vibradorm_control_type": "6", "vibradorm_floor_light": true, "vibradorm_rgb": true, "vibradorm_light_extension": true, "has_massage": true}, "layout_id": "vibradorm_app_cbi"},
+    "vibradorm_app:werkmeister_7": {"bed_type": "vibradorm_app", "environment": {"preserve_hass_data": true}, "entry_data": {"vibradorm_app_profile": "werkmeister", "vibradorm_control_type": "7", "vibradorm_floor_light": true}, "layout_id": "vibradorm_app_cbi"},
+    "vibradorm_app:riposa_1": {"bed_type": "vibradorm_app", "environment": {"preserve_hass_data": true}, "entry_data": {"vibradorm_app_profile": "riposa", "vibradorm_control_type": "6", "vibradorm_vmat_remote": "1", "vibradorm_floor_light": false, "vibradorm_floor_default": 6}, "layout_id": "vibradorm_app_riposa"},
+    "vibradorm_app:riposa_2": {"bed_type": "vibradorm_app", "environment": {"preserve_hass_data": true}, "entry_data": {"vibradorm_app_profile": "riposa", "vibradorm_control_type": "7", "vibradorm_vmat_remote": "2", "vibradorm_floor_light": true, "vibradorm_floor_default": 6}, "layout_id": "vibradorm_app_riposa"}
   }
 }

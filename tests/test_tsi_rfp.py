@@ -171,6 +171,14 @@ def test_named_layout_declares_exact_controls(name, slots, massage, frequency):
     assert bool(controller.controller_number_specs) is frequency
 
 
+@pytest.mark.parametrize(("layout", "second"), [("BETTER_BOX", "White"), ("BEST_BOX", "Green")])
+def test_positions_are_named_after_the_apps_pictures(layout, second):
+    controller = runtime.TsiRfpController(_coordinator(_client()), layout=app.LAYOUTS[layout])
+    names = controller.memory_slot_names
+    assert names[:5] == (None, f"{second} dot position", "TV", "Anti-snore", "Star position")
+    assert len(names) == controller.memory_slot_count
+
+
 async def test_held_directions_and_picker_recall_use_the_selected_channel():
     client = _client()
     controller = runtime.TsiRfpController(_coordinator(client), layout=app.LAYOUTS["BEST_BOX"], side=2)

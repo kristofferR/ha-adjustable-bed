@@ -354,8 +354,8 @@ class LinxController(ProfileExecution[app.LinxProfile], RunningPosition):
         reported = payload.get("data")
         if isinstance(reported, dict):
             timer, mode = (reported.get(key) for key in ("apld", "mgmd"))
-            # ``blsw`` has no proven meaning (both Android callbacks are empty),
-            # so it stays in the raw notification capture only.
+            # ``blsw`` is the light, on or off. The app shows it only on a remote that
+            # its picker does not offer, so whether these beds fill it in is unknown.
             if self.profile.massage:
                 if type(timer) is int and 0 <= timer <= 3:
                     self.forward_controller_state_updates(TIMER(timer * 10))

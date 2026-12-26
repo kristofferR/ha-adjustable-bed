@@ -489,21 +489,25 @@ def _frames(coordinator: AdjustableBedCoordinator) -> list[str]:
 
 
 STOP_HEX = "AA00000902075A010310300FA5"
+COLOR_MODE_HEX = "AA00000902075A010310308AA5"
 
 
 @pytest.mark.parametrize(
-    ("key", "option", "frame"),
+    ("key", "option", "frame", "before"),
     [
-        # The light page's third and last swatches (orange, purple).
-        ("sleepstar_light_color", "3", "AA00000902085AE00401030000A5"),
-        ("sleepstar_light_color", "7", "AA00000902085AE00401070000A5"),
+        # The light page's third and last swatches (orange, purple). A light in white
+        # mode takes no color, so the app's key for the color mode goes first.
+        ("sleepstar_light_color", "3", "AA00000902085AE00401030000A5", [COLOR_MODE_HEX, STOP_HEX]),
+        ("sleepstar_light_color", "7", "AA00000902085AE00401070000A5", [COLOR_MODE_HEX, STOP_HEX]),
         # The sonic massage frequency slider's 30, 40 and 50 Hz stops.
-        ("sleepstar_massage_frequency", "30", "AA00000902085AE00409050000A5"),
-        ("sleepstar_massage_frequency", "40", "AA00000902085AE00409090000A5"),
-        ("sleepstar_massage_frequency", "50", "AA00000902085AE004090D0000A5"),
+        ("sleepstar_massage_frequency", "30", "AA00000902085AE00409050000A5", []),
+        ("sleepstar_massage_frequency", "40", "AA00000902085AE00409090000A5", []),
+        ("sleepstar_massage_frequency", "50", "AA00000902085AE004090D0000A5", []),
     ],
 )
-async def test_selects_send_the_app_frame_twice_then_stop(hass, key, option, frame) -> None:
+async def test_selects_send_the_app_frame_twice_then_stop(
+    hass, key, option, frame, before
+) -> None:
     """The light color and massage frequency selects write the app's sequence."""
     coordinator = await _runtime(hass)
     controller = coordinator.controller
@@ -513,7 +517,7 @@ async def test_selects_send_the_app_frame_twice_then_stop(hass, key, option, fra
     select.hass, select.async_write_ha_state = hass, MagicMock()
     with virtual_time(FakeClock()):
         await select.async_select_option(option)
-    assert _frames(coordinator) == [frame, frame, STOP_HEX]
+    assert _frames(coordinator) == [*before, frame, frame, STOP_HEX]
     assert select.current_option == option
 
 
@@ -526,8 +530,11 @@ async def test_light_color_shows_what_reached_the_bed(hass) -> None:
     select = AdjustableBedControllerSelect(coordinator, spec)
     select.hass, select.async_write_ha_state = hass, MagicMock()
 
+    sent: list[str] = []
+
     async def stop_fails(_char, frame, **_kwargs) -> None:
-        if frame.hex().upper() == STOP_HEX:
+        sent.append(frame.hex().upper())
+        if sent[-1] == STOP_HEX and COLOR_MODE_HEX not in sent[-2:]:
             raise RuntimeError("link lost")
 
     with virtual_time(FakeClock()):

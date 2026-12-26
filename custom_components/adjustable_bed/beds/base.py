@@ -1903,6 +1903,11 @@ class BedController(GattWriter):
         return type(self).massage_mode_step is not BedController.massage_mode_step
 
     @property
+    def lounge_is_named_reading(self) -> bool:
+        """Return True when the app calls its lounge position Reading."""
+        return False
+
+    @property
     def massage_mode_step_is_timer(self) -> bool:
         """Return True when the shared mode-step action advances a timer."""
         return False
