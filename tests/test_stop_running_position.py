@@ -1579,7 +1579,7 @@ async def test_holding_a_preset_until_the_bed_saves_with_it_is_no_position() -> 
     """BOX15 has one key for Zero gravity and for saving it."""
     async with bed("sleepys_elite_app:box15", model=True) as made:
         ordinary = await made.sent(stop)
-        for held_ms, taps in ((1000, 2), (4000, 0)):
+        for held_ms, taps in ((1000, 2), (2800, 2), (4000, 0)):
             await made.sent(lambda c, ms=held_ms: c.hold_control("zeroGravity", ms))
             assert await made.sent(stop) == [bytes.fromhex("e6fe16010000000004")] * taps + ordinary
 

@@ -394,7 +394,9 @@ class HugelController(RunningPosition):
 
         async with self.releasing(release):
             try:
-                with self._save_hold(app.MEMORY_SAVE_MS if action in app.MEMORY else None):
+                # The app counts from the press, one refresh before the first key is out.
+                save_ms = app.MEMORY_SAVE_MS - app.REFRESH_MS
+                with self._save_hold(save_ms if action in app.MEMORY else None):
                     while next_tick < deadline and not await _wait_until(next_tick, cancel):
                         await self._send(
                             link, frame, cancel, deadline=deadline, on_submit=submitted,
