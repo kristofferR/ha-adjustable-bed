@@ -6454,7 +6454,7 @@
 "release_subscription": {"at_ms":56260,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":79,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "hollywood_dreams": {
-"info": {"bed_type":"hollywood_dreams","controller":"HollywoodDreamsController","module":"bedgear.hollywood_dreams","plan_end_ms":69965,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000000DE0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"hollywood_dreams","controller":"HollywoodDreamsController","module":"bedgear.hollywood_dreams","plan_end_ms":71206,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000000DE0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","2430203020302030203020302030203020303820313520302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -6770,14 +6770,14 @@
 [69965,56,"state","light_level",255],
 [69965,56,"state","light_timer_option","1439 min"],
 [69965,56,"state","vivasleep_sync_enabled",false],
-[69965,56,"state","bedgear_alarm",null],
-[69965,56,"state","bedgear_alarm_strength",null],
-[69965,56,"state","under_bed_lights_rgb",[255,128,0]],
-[69965,56,"state","under_bed_lights_on",null],
-[69965,56,"state","light_level",255],
-[69965,56,"state","light_timer_option",null],
-[69965,56,"state","vivasleep_sync_enabled",null],
-[69965,56,"state","vivasleep_sync_mode",null]
+[71206,56,"state","bedgear_alarm",null],
+[71206,56,"state","bedgear_alarm_strength",null],
+[71206,56,"state","under_bed_lights_rgb",[255,128,0]],
+[71206,56,"state","under_bed_lights_on",null],
+[71206,56,"state","light_level",255],
+[71206,56,"state","light_timer_option",null],
+[71206,56,"state","vivasleep_sync_enabled",null],
+[71206,56,"state","vivasleep_sync_mode",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -6888,7 +6888,8 @@
 "alarm:2205_2": {"at_ms":69887,"call":{"args":[{"alarm":{"enabled":true,"hour":22,"massage_intensity":2,"minute":5,"record_identity":null,"reference_time":"local_start","time_provided":true,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":105,"writes":[[0,"0000ffe1",false,"247a",1,0],[57,"0000ffe1",false,"2423323230353030303231393030303135520d",1,0]]},
 "sync:confirmed_wireless": {"at_ms":69951,"call":{"args":["wireless"],"expect":"supported","kwargs":{"confirmed":true},"method":"set_sync_mode"},"status":"ok","step":106,"writes":[[0,"0000ffe1",false,"2423333330343930303030303030303133520d",1,0]]},
 "sync:confirmed_wired": {"at_ms":69958,"call":{"args":["wired"],"expect":"supported","kwargs":{"confirmed":true},"method":"set_sync_mode"},"status":"ok","step":107,"writes":[[0,"0000ffe1",false,"2423333330343930303030313030303132520d",1,0]]},
-"release_subscription": {"at_ms":69965,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":108,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":69965,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":108,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"244f",10,100],[1007,"0000ffe1",false,"244b",2,100],[1114,"0000ffe1",false,"2462",5,30]]},
+"release_subscription": {"at_ms":71206,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":109,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "hollywood_dreams:23": {
 "info": {"bed_type":"hollywood_dreams","controller":"HollywoodDreamsController","module":"bedgear.hollywood_dreams","plan_end_ms":45807,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC00000230000"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
@@ -8939,7 +8940,7 @@
 "release_subscription": {"at_ms":39453,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":59,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "hollywood_dreams:wrapped": {
-"info": {"bed_type":"hollywood_dreams","controller":"HollywoodDreamsController","module":"bedgear.hollywood_dreams","plan_end_ms":55101,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015DM0H"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"hollywood_dreams","controller":"HollywoodDreamsController","module":"bedgear.hollywood_dreams","plan_end_ms":56342,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015DM0H"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","24302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020303030363620302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -9295,19 +9296,19 @@
 [55101,34,"state","l2motion_bass",22],
 [55101,34,"state","l2motion_vibration",11],
 [55101,34,"state","l2motion_sound_mode","custom"],
-[55101,34,"state","bedgear_alarm",null],
-[55101,34,"state","bedgear_alarm_strength",null],
-[55101,34,"state","under_bed_lights_rgb",[255,128,0]],
-[55101,34,"state","under_bed_lights_on",null],
-[55101,34,"state","light_level",255],
-[55101,34,"state","light_timer_option",null],
-[55101,34,"state","vivasleep_sync_enabled",null],
-[55101,34,"state","l2motion_volume",null],
-[55101,34,"state","l2motion_treble",null],
-[55101,34,"state","l2motion_bass",null],
-[55101,34,"state","l2motion_vibration",null],
-[55101,34,"state","l2motion_sound_mode",null],
-[55101,34,"state","vivasleep_sync_mode",null]
+[56342,34,"state","bedgear_alarm",null],
+[56342,34,"state","bedgear_alarm_strength",null],
+[56342,34,"state","under_bed_lights_rgb",[255,128,0]],
+[56342,34,"state","under_bed_lights_on",null],
+[56342,34,"state","light_level",255],
+[56342,34,"state","light_timer_option",null],
+[56342,34,"state","vivasleep_sync_enabled",null],
+[56342,34,"state","l2motion_volume",null],
+[56342,34,"state","l2motion_treble",null],
+[56342,34,"state","l2motion_bass",null],
+[56342,34,"state","l2motion_vibration",null],
+[56342,34,"state","l2motion_sound_mode",null],
+[56342,34,"state","vivasleep_sync_mode",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -9406,7 +9407,8 @@
 "lease:stop": {"at_ms":51564,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["hollywood_dreams_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":93,"writes":[[100,"0000ffe1",false,"2423244b520d",13,100],[1375,"0000ffe1",false,"24232462520d",5,30]]},
 "sync:handset_without_mode": {"at_ms":55066,"call":{"args":["wired"],"expect":"supported","kwargs":{"confirmed":true},"method":"set_sync_mode"},"detail":"Confirm the synchronization mode change before sending it to the bed.","error":"ServiceValidationError","intended":"The app exposes synchronization settings only on names ending in X.","status":"error","step":94,"writes":[]},
 "number:custom_tone": {"at_ms":55066,"call":{"expect":"supported","steps":[{"entity":"select","key":"hollywood_dreams_sound_mode","value":"custom"},{"entity":"number","key":"hollywood_dreams_treble","value":0},{"entity":"number","key":"hollywood_dreams_treble","value":22},{"entity":"number","key":"hollywood_dreams_bass","value":0},{"entity":"number","key":"hollywood_dreams_bass","value":22}]},"status":"ok","step":95,"step_starts":[[0,0],[7,1],[14,2],[21,3],[28,4]],"writes":[[0,"0000ffe1",false,"24234d32320d24235431310d24234231310d24235631310d520d",1,0],[7,"0000ffe1",false,"24235430300d520d",1,0],[14,"0000ffe1",false,"24235432320d520d",1,0],[21,"0000ffe1",false,"24234230300d520d",1,0],[28,"0000ffe1",false,"24234232320d520d",1,0]]},
-"release_subscription": {"at_ms":55101,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":96,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":55101,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":96,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"2423244f520d",10,100],[1007,"0000ffe1",false,"2423244b520d",2,100],[1114,"0000ffe1",false,"24232462520d",5,30]]},
+"release_subscription": {"at_ms":56342,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":97,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "l2motion": {
 "info": {"bed_type":"l2motion","controller":"BedgearController","module":"bedgear.controller","plan_end_ms":64104,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000001D00X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
@@ -12560,7 +12562,7 @@
 "release_subscription": {"at_ms":63633,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":81,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "moodbase": {
-"info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":50835,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000001D00X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":52076,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000001D00X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","24302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020303030303020302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -12629,19 +12631,19 @@
 [43206,10,"state","bedgear_sync_state","inactive"],
 [43206,10,"state","moodbase_light_timer_enabled",false],
 [43206,10,"state","moodbase_sync_enabled",false],
-[50835,10,"state","bedgear_rgb",null],
-[50835,10,"state","bedgear_light_minutes",null],
-[50835,10,"state","bedgear_alarm",null],
-[50835,10,"state","bedgear_alarm_strength",null],
-[50835,10,"state","bedgear_sync_type",null],
-[50835,10,"state","bedgear_sync_state",null],
-[50835,10,"state","moodbase_light_timer_enabled",null],
-[50835,10,"state","moodbase_sync_enabled",null],
-[50835,10,"state","moodbase_sync_mode",null],
-[50835,10,"state","moodbase_vibration",null],
-[50835,10,"state","light_level",null],
-[50835,10,"state","under_bed_lights_on",null],
-[50835,10,"state","under_bed_lights_rgb",null]
+[52076,10,"state","bedgear_rgb",null],
+[52076,10,"state","bedgear_light_minutes",null],
+[52076,10,"state","bedgear_alarm",null],
+[52076,10,"state","bedgear_alarm_strength",null],
+[52076,10,"state","bedgear_sync_type",null],
+[52076,10,"state","bedgear_sync_state",null],
+[52076,10,"state","moodbase_light_timer_enabled",null],
+[52076,10,"state","moodbase_sync_enabled",null],
+[52076,10,"state","moodbase_sync_mode",null],
+[52076,10,"state","moodbase_vibration",null],
+[52076,10,"state","light_level",null],
+[52076,10,"state","under_bed_lights_on",null],
+[52076,10,"state","under_bed_lights_rgb",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -12726,7 +12728,8 @@
 "lease:expire": {"at_ms":43206,"before_release":19,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["moodbase_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":79,"writes":[[100,"0000ffe1",false,"244b",19,100],[2000,"0000ffe1",false,"2462",5,30]]},
 "lease:stop": {"at_ms":47333,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["moodbase_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":80,"writes":[[100,"0000ffe1",false,"244b",13,100],[1375,"0000ffe1",false,"2462",5,30]]},
 "sync:already_bound": {"at_ms":50835,"call":{"entity":"select","expect":"supported","key":"moodbase_sync_mode","value":"wireless"},"detail":"Unbind the bases before changing how they synchronize.","error":"ServiceValidationError","intended":"MoodBase blocks mode changes while the bases report that they are bound.","status":"error","step":81,"writes":[]},
-"release_subscription": {"at_ms":50835,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":82,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":50835,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":82,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"244f",10,100],[1007,"0000ffe1",false,"244b",2,100],[1114,"0000ffe1",false,"2462",5,30]]},
+"release_subscription": {"at_ms":52076,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":83,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "moodbase:11": {
 "info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":21107,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000011D000"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
@@ -13065,7 +13068,7 @@
 "release_subscription": {"at_ms":39453,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":59,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "moodbase:15": {
-"info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":51558,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015D000"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":52799,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015D000"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","24302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020303030363620302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -13107,19 +13110,19 @@
 [43929,6,"state","bedgear_sync_state","inactive"],
 [43929,6,"state","moodbase_light_timer_enabled",false],
 [43929,6,"state","moodbase_sync_enabled",false],
-[51558,6,"state","bedgear_rgb",null],
-[51558,6,"state","bedgear_light_minutes",null],
-[51558,6,"state","bedgear_alarm",null],
-[51558,6,"state","bedgear_alarm_strength",null],
-[51558,6,"state","bedgear_sync_type",null],
-[51558,6,"state","bedgear_sync_state",null],
-[51558,6,"state","moodbase_light_timer_enabled",null],
-[51558,6,"state","moodbase_sync_enabled",null],
-[51558,6,"state","moodbase_sync_mode",null],
-[51558,6,"state","moodbase_vibration",null],
-[51558,6,"state","light_level",null],
-[51558,6,"state","under_bed_lights_on",null],
-[51558,6,"state","under_bed_lights_rgb",null]
+[52799,6,"state","bedgear_rgb",null],
+[52799,6,"state","bedgear_light_minutes",null],
+[52799,6,"state","bedgear_alarm",null],
+[52799,6,"state","bedgear_alarm_strength",null],
+[52799,6,"state","bedgear_sync_type",null],
+[52799,6,"state","bedgear_sync_state",null],
+[52799,6,"state","moodbase_light_timer_enabled",null],
+[52799,6,"state","moodbase_sync_enabled",null],
+[52799,6,"state","moodbase_sync_mode",null],
+[52799,6,"state","moodbase_vibration",null],
+[52799,6,"state","light_level",null],
+[52799,6,"state","under_bed_lights_on",null],
+[52799,6,"state","under_bed_lights_rgb",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -13191,7 +13194,8 @@
 "switch:moodbase_sync_enabled=off": {"at_ms":43922,"call":{"entity":"switch","expect":"supported","key":"moodbase_sync_enabled","value":false},"status":"ok","step":66,"writes":[[0,"0000ffe1",false,"2423303030313530303030303030303034520d",1,0]]},
 "lease:expire": {"at_ms":43929,"before_release":19,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["moodbase_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":67,"writes":[[100,"0000ffe1",false,"244b",19,100],[2000,"0000ffe1",false,"2462",5,30]]},
 "lease:stop": {"at_ms":48056,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["moodbase_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":68,"writes":[[100,"0000ffe1",false,"244b",13,100],[1375,"0000ffe1",false,"2462",5,30]]},
-"release_subscription": {"at_ms":51558,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":69,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":51558,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":69,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"244f",10,100],[1007,"0000ffe1",false,"244b",2,100],[1114,"0000ffe1",false,"2462",5,30]]},
+"release_subscription": {"at_ms":52799,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":70,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "moodbase:21": {
 "info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":27191,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000021D000"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
@@ -17529,7 +17533,7 @@
 "release_subscription": {"at_ms":45537,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":69,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "moodbase:rgb": {
-"info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":55479,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015DM0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":56720,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015DM0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","24302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020303030303020302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -18006,24 +18010,24 @@
 [55479,42,"state","l2motion_bass",22],
 [55479,42,"state","moodbase_vibration",11],
 [55479,42,"state","l2motion_sound_mode","custom"],
-[55479,42,"state","l2motion_volume",null],
-[55479,42,"state","l2motion_treble",null],
-[55479,42,"state","l2motion_bass",null],
-[55479,42,"state","moodbase_vibration",null],
-[55479,42,"state","l2motion_sound_mode",null],
-[55479,42,"state","bedgear_rgb",null],
-[55479,42,"state","bedgear_light_minutes",null],
-[55479,42,"state","bedgear_alarm",null],
-[55479,42,"state","bedgear_alarm_strength",null],
-[55479,42,"state","bedgear_sync_type",null],
-[55479,42,"state","bedgear_sync_state",null],
-[55479,42,"state","moodbase_light_timer_enabled",null],
-[55479,42,"state","moodbase_sync_enabled",null],
-[55479,42,"state","moodbase_sync_mode",null],
-[55479,42,"state","moodbase_vibration",null],
-[55479,42,"state","light_level",null],
-[55479,42,"state","under_bed_lights_on",null],
-[55479,42,"state","under_bed_lights_rgb",null]
+[56720,42,"state","l2motion_volume",null],
+[56720,42,"state","l2motion_treble",null],
+[56720,42,"state","l2motion_bass",null],
+[56720,42,"state","moodbase_vibration",null],
+[56720,42,"state","l2motion_sound_mode",null],
+[56720,42,"state","bedgear_rgb",null],
+[56720,42,"state","bedgear_light_minutes",null],
+[56720,42,"state","bedgear_alarm",null],
+[56720,42,"state","bedgear_alarm_strength",null],
+[56720,42,"state","bedgear_sync_type",null],
+[56720,42,"state","bedgear_sync_state",null],
+[56720,42,"state","moodbase_light_timer_enabled",null],
+[56720,42,"state","moodbase_sync_enabled",null],
+[56720,42,"state","moodbase_sync_mode",null],
+[56720,42,"state","moodbase_vibration",null],
+[56720,42,"state","light_level",null],
+[56720,42,"state","under_bed_lights_on",null],
+[56720,42,"state","under_bed_lights_rgb",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -18124,10 +18128,11 @@
 "light:threshold": {"at_ms":55066,"call":{"args":[[22,64,64]],"expect":"supported","kwargs":{},"method":"set_light_color"},"status":"ok","step":95,"writes":[[0,"0000ffe1",false,"2423303033313530303031303030303036520d",1,0],[107,"0000ffe1",false,"2423303033313630303033303030303037520d",1,0],[214,"0000ffe1",false,"2423303033313730303033303030303036520d",1,0]]},
 "light:timer_90": {"at_ms":55387,"call":{"entity":"number","expect":"supported","key":"moodbase_light_timer","value":90},"status":"ok","step":96,"writes":[[50,"0000ffe1",false,"2423303033313930303039303030303032520d",1,0]]},
 "number:custom_tone": {"at_ms":55444,"call":{"expect":"supported","steps":[{"entity":"select","key":"moodbase_sound_mode","value":"custom"},{"entity":"number","key":"moodbase_treble","value":0},{"entity":"number","key":"moodbase_treble","value":22},{"entity":"number","key":"moodbase_bass","value":0},{"entity":"number","key":"moodbase_bass","value":22}]},"status":"ok","step":97,"step_starts":[[0,0],[7,1],[14,2],[21,3],[28,4]],"writes":[[0,"0000ffe1",false,"24234d32320d24235431310d24234231310d24235631310d520d",1,0],[7,"0000ffe1",false,"24235430300d520d",1,0],[14,"0000ffe1",false,"24235432320d520d",1,0],[21,"0000ffe1",false,"24234230300d520d",1,0],[28,"0000ffe1",false,"24234232320d520d",1,0]]},
-"release_subscription": {"at_ms":55479,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":98,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":55479,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":98,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"2423244f520d",10,100],[1007,"0000ffe1",false,"2423244b520d",2,100],[1114,"0000ffe1",false,"24232462520d",5,30]]},
+"release_subscription": {"at_ms":56720,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":99,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "moodbase:timer": {
-"info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":51877,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015CM00"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":53118,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015CM00"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","24302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020303030363620302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -18322,24 +18327,24 @@
 [51877,14,"state","l2motion_bass",22],
 [51877,14,"state","moodbase_vibration",11],
 [51877,14,"state","l2motion_sound_mode","custom"],
-[51877,14,"state","l2motion_volume",null],
-[51877,14,"state","l2motion_treble",null],
-[51877,14,"state","l2motion_bass",null],
-[51877,14,"state","moodbase_vibration",null],
-[51877,14,"state","l2motion_sound_mode",null],
-[51877,14,"state","bedgear_rgb",null],
-[51877,14,"state","bedgear_light_minutes",null],
-[51877,14,"state","bedgear_alarm",null],
-[51877,14,"state","bedgear_alarm_strength",null],
-[51877,14,"state","bedgear_sync_type",null],
-[51877,14,"state","bedgear_sync_state",null],
-[51877,14,"state","moodbase_light_timer_enabled",null],
-[51877,14,"state","moodbase_sync_enabled",null],
-[51877,14,"state","moodbase_sync_mode",null],
-[51877,14,"state","moodbase_vibration",null],
-[51877,14,"state","light_level",null],
-[51877,14,"state","under_bed_lights_on",null],
-[51877,14,"state","under_bed_lights_rgb",null]
+[53118,14,"state","l2motion_volume",null],
+[53118,14,"state","l2motion_treble",null],
+[53118,14,"state","l2motion_bass",null],
+[53118,14,"state","moodbase_vibration",null],
+[53118,14,"state","l2motion_sound_mode",null],
+[53118,14,"state","bedgear_rgb",null],
+[53118,14,"state","bedgear_light_minutes",null],
+[53118,14,"state","bedgear_alarm",null],
+[53118,14,"state","bedgear_alarm_strength",null],
+[53118,14,"state","bedgear_sync_type",null],
+[53118,14,"state","bedgear_sync_state",null],
+[53118,14,"state","moodbase_light_timer_enabled",null],
+[53118,14,"state","moodbase_sync_enabled",null],
+[53118,14,"state","moodbase_sync_mode",null],
+[53118,14,"state","moodbase_vibration",null],
+[53118,14,"state","light_level",null],
+[53118,14,"state","under_bed_lights_on",null],
+[53118,14,"state","under_bed_lights_rgb",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -18428,10 +18433,11 @@
 "lease:expire": {"at_ms":44213,"before_release":19,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["moodbase_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":83,"writes":[[100,"0000ffe1",false,"2423244b520d",19,100],[2000,"0000ffe1",false,"24232462520d",5,30]]},
 "lease:stop": {"at_ms":48340,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["moodbase_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":84,"writes":[[100,"0000ffe1",false,"2423244b520d",13,100],[1375,"0000ffe1",false,"24232462520d",5,30]]},
 "number:custom_tone": {"at_ms":51842,"call":{"expect":"supported","steps":[{"entity":"select","key":"moodbase_sound_mode","value":"custom"},{"entity":"number","key":"moodbase_treble","value":0},{"entity":"number","key":"moodbase_treble","value":22},{"entity":"number","key":"moodbase_bass","value":0},{"entity":"number","key":"moodbase_bass","value":22}]},"status":"ok","step":85,"step_starts":[[0,0],[7,1],[14,2],[21,3],[28,4]],"writes":[[0,"0000ffe1",false,"24234d32320d24235431310d24234231310d24235631310d520d",1,0],[7,"0000ffe1",false,"24235430300d520d",1,0],[14,"0000ffe1",false,"24235432320d520d",1,0],[21,"0000ffe1",false,"24234230300d520d",1,0],[28,"0000ffe1",false,"24234232320d520d",1,0]]},
-"release_subscription": {"at_ms":51877,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":86,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":51877,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":86,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"2423244f520d",10,100],[1007,"0000ffe1",false,"2423244b520d",2,100],[1114,"0000ffe1",false,"24232462520d",5,30]]},
+"release_subscription": {"at_ms":53118,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":87,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "moodbase:vibration": {
-"info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":50835,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000001B000"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":52076,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000001B000"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","24302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020303030363620302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -18475,19 +18481,19 @@
 [43192,6,"state","moodbase_sync_enabled",false],
 [43199,6,"state","moodbase_vibration",0],
 [43206,6,"state","moodbase_vibration",22],
-[50835,6,"state","bedgear_rgb",null],
-[50835,6,"state","bedgear_light_minutes",null],
-[50835,6,"state","bedgear_alarm",null],
-[50835,6,"state","bedgear_alarm_strength",null],
-[50835,6,"state","bedgear_sync_type",null],
-[50835,6,"state","bedgear_sync_state",null],
-[50835,6,"state","moodbase_light_timer_enabled",null],
-[50835,6,"state","moodbase_sync_enabled",null],
-[50835,6,"state","moodbase_sync_mode",null],
-[50835,6,"state","moodbase_vibration",null],
-[50835,6,"state","light_level",null],
-[50835,6,"state","under_bed_lights_on",null],
-[50835,6,"state","under_bed_lights_rgb",null]
+[52076,6,"state","bedgear_rgb",null],
+[52076,6,"state","bedgear_light_minutes",null],
+[52076,6,"state","bedgear_alarm",null],
+[52076,6,"state","bedgear_alarm_strength",null],
+[52076,6,"state","bedgear_sync_type",null],
+[52076,6,"state","bedgear_sync_state",null],
+[52076,6,"state","moodbase_light_timer_enabled",null],
+[52076,6,"state","moodbase_sync_enabled",null],
+[52076,6,"state","moodbase_sync_mode",null],
+[52076,6,"state","moodbase_vibration",null],
+[52076,6,"state","light_level",null],
+[52076,6,"state","under_bed_lights_on",null],
+[52076,6,"state","under_bed_lights_rgb",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -18571,10 +18577,11 @@
 "number:moodbase_vibration=22": {"at_ms":43199,"call":{"entity":"number","expect":"supported","key":"moodbase_vibration","value":22},"status":"ok","step":78,"writes":[[0,"0000ffe1",false,"24235632320d",1,0]]},
 "lease:expire": {"at_ms":43206,"before_release":19,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["moodbase_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":79,"writes":[[100,"0000ffe1",false,"244b",19,100],[2000,"0000ffe1",false,"2462",5,30]]},
 "lease:stop": {"at_ms":47333,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["moodbase_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":80,"writes":[[100,"0000ffe1",false,"244b",13,100],[1375,"0000ffe1",false,"2462",5,30]]},
-"release_subscription": {"at_ms":50835,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":81,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":50835,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":81,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"244f",10,100],[1007,"0000ffe1",false,"244b",2,100],[1114,"0000ffe1",false,"2462",5,30]]},
+"release_subscription": {"at_ms":52076,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":82,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "moodbase:wrapped_vibration": {
-"info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":51140,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000001BM00"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"moodbase","controller":"MoodBaseController","module":"bedgear.moodbase","plan_end_ms":52381,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000001BM00"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","24302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020303030363620302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -18769,24 +18776,24 @@
 [51140,14,"state","l2motion_bass",22],
 [51140,14,"state","moodbase_vibration",11],
 [51140,14,"state","l2motion_sound_mode","custom"],
-[51140,14,"state","l2motion_volume",null],
-[51140,14,"state","l2motion_treble",null],
-[51140,14,"state","l2motion_bass",null],
-[51140,14,"state","moodbase_vibration",null],
-[51140,14,"state","l2motion_sound_mode",null],
-[51140,14,"state","bedgear_rgb",null],
-[51140,14,"state","bedgear_light_minutes",null],
-[51140,14,"state","bedgear_alarm",null],
-[51140,14,"state","bedgear_alarm_strength",null],
-[51140,14,"state","bedgear_sync_type",null],
-[51140,14,"state","bedgear_sync_state",null],
-[51140,14,"state","moodbase_light_timer_enabled",null],
-[51140,14,"state","moodbase_sync_enabled",null],
-[51140,14,"state","moodbase_sync_mode",null],
-[51140,14,"state","moodbase_vibration",null],
-[51140,14,"state","light_level",null],
-[51140,14,"state","under_bed_lights_on",null],
-[51140,14,"state","under_bed_lights_rgb",null]
+[52381,14,"state","l2motion_volume",null],
+[52381,14,"state","l2motion_treble",null],
+[52381,14,"state","l2motion_bass",null],
+[52381,14,"state","moodbase_vibration",null],
+[52381,14,"state","l2motion_sound_mode",null],
+[52381,14,"state","bedgear_rgb",null],
+[52381,14,"state","bedgear_light_minutes",null],
+[52381,14,"state","bedgear_alarm",null],
+[52381,14,"state","bedgear_alarm_strength",null],
+[52381,14,"state","bedgear_sync_type",null],
+[52381,14,"state","bedgear_sync_state",null],
+[52381,14,"state","moodbase_light_timer_enabled",null],
+[52381,14,"state","moodbase_sync_enabled",null],
+[52381,14,"state","moodbase_sync_mode",null],
+[52381,14,"state","moodbase_vibration",null],
+[52381,14,"state","light_level",null],
+[52381,14,"state","under_bed_lights_on",null],
+[52381,14,"state","under_bed_lights_rgb",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -18885,10 +18892,11 @@
 "lease:expire": {"at_ms":43476,"before_release":19,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["moodbase_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":93,"writes":[[100,"0000ffe1",false,"2423244b520d",19,100],[2000,"0000ffe1",false,"24232462520d",5,30]]},
 "lease:stop": {"at_ms":47603,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["moodbase_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":94,"writes":[[100,"0000ffe1",false,"2423244b520d",13,100],[1375,"0000ffe1",false,"24232462520d",5,30]]},
 "number:custom_tone": {"at_ms":51105,"call":{"expect":"supported","steps":[{"entity":"select","key":"moodbase_sound_mode","value":"custom"},{"entity":"number","key":"moodbase_treble","value":0},{"entity":"number","key":"moodbase_treble","value":22},{"entity":"number","key":"moodbase_bass","value":0},{"entity":"number","key":"moodbase_bass","value":22}]},"status":"ok","step":95,"step_starts":[[0,0],[7,1],[14,2],[21,3],[28,4]],"writes":[[0,"0000ffe1",false,"24234d32320d24235431310d24234231310d24235631310d520d",1,0],[7,"0000ffe1",false,"24235430300d520d",1,0],[14,"0000ffe1",false,"24235432320d520d",1,0],[21,"0000ffe1",false,"24234230300d520d",1,0],[28,"0000ffe1",false,"24234232320d520d",1,0]]},
-"release_subscription": {"at_ms":51140,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":96,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":51140,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":96,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"2423244f520d",10,100],[1007,"0000ffe1",false,"2423244b520d",2,100],[1114,"0000ffe1",false,"24232462520d",5,30]]},
+"release_subscription": {"at_ms":52381,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":97,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "vivasleep": {
-"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":70001,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000000DE0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":71242,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000000DE0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","2430203020302030203020302030203020303820313520302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -19195,14 +19203,14 @@
 [70001,54,"state","light_level",255],
 [70001,54,"state","light_timer_option","1439 min"],
 [70001,54,"state","vivasleep_sync_enabled",false],
-[70001,54,"state","bedgear_alarm",null],
-[70001,54,"state","bedgear_alarm_strength",null],
-[70001,54,"state","under_bed_lights_rgb",[255,128,0]],
-[70001,54,"state","under_bed_lights_on",null],
-[70001,54,"state","light_level",255],
-[70001,54,"state","light_timer_option",null],
-[70001,54,"state","vivasleep_sync_enabled",null],
-[70001,54,"state","vivasleep_sync_mode",null]
+[71242,54,"state","bedgear_alarm",null],
+[71242,54,"state","bedgear_alarm_strength",null],
+[71242,54,"state","under_bed_lights_rgb",[255,128,0]],
+[71242,54,"state","under_bed_lights_on",null],
+[71242,54,"state","light_level",255],
+[71242,54,"state","light_timer_option",null],
+[71242,54,"state","vivasleep_sync_enabled",null],
+[71242,54,"state","vivasleep_sync_mode",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -19312,7 +19320,8 @@
 "alarm:2359_2": {"at_ms":69923,"call":{"args":[{"alarm":{"enabled":true,"hour":23,"massage_intensity":2,"minute":59,"record_identity":null,"reference_time":"local_start","time_provided":true,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":104,"writes":[[0,"0000ffe1",false,"247a",1,0],[57,"0000ffe1",false,"2423323335393030303231393030303037520d",1,0]]},
 "sync:confirmed_wireless": {"at_ms":69987,"call":{"args":["wireless"],"expect":"supported","kwargs":{"confirmed":true},"method":"set_sync_mode"},"status":"ok","step":105,"writes":[[0,"0000ffe1",false,"2423333330343930303030303030303133520d",1,0]]},
 "sync:confirmed_wired": {"at_ms":69994,"call":{"args":["wired"],"expect":"supported","kwargs":{"confirmed":true},"method":"set_sync_mode"},"status":"ok","step":106,"writes":[[0,"0000ffe1",false,"2423333330343930303030313030303132520d",1,0]]},
-"release_subscription": {"at_ms":70001,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":107,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":70001,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":107,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"244f",10,100],[1007,"0000ffe1",false,"244b",2,100],[1114,"0000ffe1",false,"2462",5,30]]},
+"release_subscription": {"at_ms":71242,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":108,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "vivasleep:11": {
 "info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":27989,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000011DE0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
@@ -20353,7 +20362,7 @@
 "release_subscription": {"at_ms":46335,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":77,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "vivasleep:15": {
-"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":58440,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015DE0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":59681,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015DE0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","2430203020302030203020302030203020303820313520302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -20616,14 +20625,14 @@
 [58440,46,"state","light_level",255],
 [58440,46,"state","light_timer_option","1439 min"],
 [58440,46,"state","vivasleep_sync_enabled",false],
-[58440,46,"state","bedgear_alarm",null],
-[58440,46,"state","bedgear_alarm_strength",null],
-[58440,46,"state","under_bed_lights_rgb",[255,128,0]],
-[58440,46,"state","under_bed_lights_on",null],
-[58440,46,"state","light_level",255],
-[58440,46,"state","light_timer_option",null],
-[58440,46,"state","vivasleep_sync_enabled",null],
-[58440,46,"state","vivasleep_sync_mode",null]
+[59681,46,"state","bedgear_alarm",null],
+[59681,46,"state","bedgear_alarm_strength",null],
+[59681,46,"state","under_bed_lights_rgb",[255,128,0]],
+[59681,46,"state","under_bed_lights_on",null],
+[59681,46,"state","light_level",255],
+[59681,46,"state","light_timer_option",null],
+[59681,46,"state","vivasleep_sync_enabled",null],
+[59681,46,"state","vivasleep_sync_mode",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -20713,7 +20722,8 @@
 "lease:stop": {"at_ms":54924,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["vivasleep_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":84,"writes":[[100,"0000ffe1",false,"244b",13,100],[1375,"0000ffe1",false,"2462",5,30]]},
 "sync:confirmed_wireless": {"at_ms":58426,"call":{"args":["wireless"],"expect":"supported","kwargs":{"confirmed":true},"method":"set_sync_mode"},"status":"ok","step":85,"writes":[[0,"0000ffe1",false,"2423333330343930303030303030303133520d",1,0]]},
 "sync:confirmed_wired": {"at_ms":58433,"call":{"args":["wired"],"expect":"supported","kwargs":{"confirmed":true},"method":"set_sync_mode"},"status":"ok","step":86,"writes":[[0,"0000ffe1",false,"2423333330343930303030313030303132520d",1,0]]},
-"release_subscription": {"at_ms":58440,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":87,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":58440,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":87,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"244f",10,100],[1007,"0000ffe1",false,"244b",2,100],[1114,"0000ffe1",false,"2462",5,30]]},
+"release_subscription": {"at_ms":59681,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":88,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "vivasleep:19": {
 "info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":46335,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000019DE0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
@@ -31864,7 +31874,7 @@
 "release_subscription": {"at_ms":58461,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":90,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "vivasleep:A0": {
-"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":58440,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC00000A0DE0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":59681,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC00000A0DE0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","2430203020302030203020302030203020303820313520302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -32127,14 +32137,14 @@
 [58440,46,"state","light_level",255],
 [58440,46,"state","light_timer_option","1439 min"],
 [58440,46,"state","vivasleep_sync_enabled",false],
-[58440,46,"state","bedgear_alarm",null],
-[58440,46,"state","bedgear_alarm_strength",null],
-[58440,46,"state","under_bed_lights_rgb",[255,128,0]],
-[58440,46,"state","under_bed_lights_on",null],
-[58440,46,"state","light_level",255],
-[58440,46,"state","light_timer_option",null],
-[58440,46,"state","vivasleep_sync_enabled",null],
-[58440,46,"state","vivasleep_sync_mode",null]
+[59681,46,"state","bedgear_alarm",null],
+[59681,46,"state","bedgear_alarm_strength",null],
+[59681,46,"state","under_bed_lights_rgb",[255,128,0]],
+[59681,46,"state","under_bed_lights_on",null],
+[59681,46,"state","light_level",255],
+[59681,46,"state","light_timer_option",null],
+[59681,46,"state","vivasleep_sync_enabled",null],
+[59681,46,"state","vivasleep_sync_mode",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -32224,7 +32234,8 @@
 "lease:stop": {"at_ms":54924,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["vivasleep_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":84,"writes":[[100,"0000ffe1",false,"244b",13,100],[1375,"0000ffe1",false,"2462",5,30]]},
 "sync:confirmed_wireless": {"at_ms":58426,"call":{"args":["wireless"],"expect":"supported","kwargs":{"confirmed":true},"method":"set_sync_mode"},"status":"ok","step":85,"writes":[[0,"0000ffe1",false,"2423333330343930303030303030303133520d",1,0]]},
 "sync:confirmed_wired": {"at_ms":58433,"call":{"args":["wired"],"expect":"supported","kwargs":{"confirmed":true},"method":"set_sync_mode"},"status":"ok","step":86,"writes":[[0,"0000ffe1",false,"2423333330343930303030313030303132520d",1,0]]},
-"release_subscription": {"at_ms":58440,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":87,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":58440,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":87,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"244f",10,100],[1007,"0000ffe1",false,"244b",2,100],[1114,"0000ffe1",false,"2462",5,30]]},
+"release_subscription": {"at_ms":59681,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":88,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "vivasleep:B0": {
 "info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":50422,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC00000B0DE0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
@@ -33990,7 +34001,7 @@
 "release_subscription": {"at_ms":46335,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":77,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "vivasleep:lumbar_lowercase": {
-"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":58234,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015D00H"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":59475,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015D00H"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","24302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020303030363620302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -34191,14 +34202,14 @@
 [50605,34,"state","light_level",255],
 [50605,34,"state","light_timer_option","1439 min"],
 [50605,34,"state","vivasleep_sync_enabled",false],
-[58234,34,"state","bedgear_alarm",null],
-[58234,34,"state","bedgear_alarm_strength",null],
-[58234,34,"state","under_bed_lights_rgb",[255,128,0]],
-[58234,34,"state","under_bed_lights_on",null],
-[58234,34,"state","light_level",255],
-[58234,34,"state","light_timer_option",null],
-[58234,34,"state","vivasleep_sync_enabled",null],
-[58234,34,"state","vivasleep_sync_mode",null]
+[59475,34,"state","bedgear_alarm",null],
+[59475,34,"state","bedgear_alarm_strength",null],
+[59475,34,"state","under_bed_lights_rgb",[255,128,0]],
+[59475,34,"state","under_bed_lights_on",null],
+[59475,34,"state","light_level",255],
+[59475,34,"state","light_timer_option",null],
+[59475,34,"state","vivasleep_sync_enabled",null],
+[59475,34,"state","vivasleep_sync_mode",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -34282,10 +34293,11 @@
 "lease:expire": {"at_ms":50605,"before_release":19,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["vivasleep_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":78,"writes":[[100,"0000ffe1",false,"244b",19,100],[2000,"0000ffe1",false,"2462",5,30]]},
 "lease:stop": {"at_ms":54732,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["vivasleep_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":79,"writes":[[100,"0000ffe1",false,"244b",13,100],[1375,"0000ffe1",false,"2462",5,30]]},
 "sync:handset_without_mode": {"at_ms":58234,"call":{"args":["wired"],"expect":"supported","kwargs":{"confirmed":true},"method":"set_sync_mode"},"detail":"Confirm the synchronization mode change before sending it to the bed.","error":"ServiceValidationError","intended":"VivaSleep R4 exposes settings only on names ending in X.","status":"error","step":80,"writes":[]},
-"release_subscription": {"at_ms":58234,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":81,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":58234,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":81,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"244f",10,100],[1007,"0000ffe1",false,"244b",2,100],[1114,"0000ffe1",false,"2462",5,30]]},
+"release_subscription": {"at_ms":59475,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":82,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "vivasleep:no_rgb": {
-"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":62863,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000000B000"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":64104,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000000B000"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","24302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020303030363620302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -34326,14 +34338,14 @@
 [55234,6,"state","light_level",null],
 [55234,6,"state","light_timer_option",null],
 [55234,6,"state","vivasleep_sync_enabled",false],
-[62863,6,"state","bedgear_alarm",null],
-[62863,6,"state","bedgear_alarm_strength",null],
-[62863,6,"state","under_bed_lights_rgb",null],
-[62863,6,"state","under_bed_lights_on",null],
-[62863,6,"state","light_level",null],
-[62863,6,"state","light_timer_option",null],
-[62863,6,"state","vivasleep_sync_enabled",null],
-[62863,6,"state","vivasleep_sync_mode",null]
+[64104,6,"state","bedgear_alarm",null],
+[64104,6,"state","bedgear_alarm_strength",null],
+[64104,6,"state","under_bed_lights_rgb",null],
+[64104,6,"state","under_bed_lights_on",null],
+[64104,6,"state","light_level",null],
+[64104,6,"state","light_timer_option",null],
+[64104,6,"state","vivasleep_sync_enabled",null],
+[64104,6,"state","vivasleep_sync_mode",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -34421,10 +34433,11 @@
 "switch:vivasleep_sync_enabled=off": {"at_ms":55227,"call":{"entity":"switch","expect":"supported","key":"vivasleep_sync_enabled","value":false},"status":"ok","step":82,"writes":[[0,"0000ffe1",false,"2423303030313530303030303030303034520d",1,0]]},
 "lease:expire": {"at_ms":55234,"before_release":19,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["vivasleep_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":83,"writes":[[100,"0000ffe1",false,"244b",19,100],[2000,"0000ffe1",false,"2462",5,30]]},
 "lease:stop": {"at_ms":59361,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["vivasleep_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":84,"writes":[[100,"0000ffe1",false,"244b",13,100],[1375,"0000ffe1",false,"2462",5,30]]},
-"release_subscription": {"at_ms":62863,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":85,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":62863,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":85,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"244f",10,100],[1007,"0000ffe1",false,"244b",2,100],[1114,"0000ffe1",false,"2462",5,30]]},
+"release_subscription": {"at_ms":64104,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":86,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "vivasleep:rgb_no_brightness": {
-"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":53740,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015C000"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":54981,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015C000"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","24302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020303030363620302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -34541,14 +34554,14 @@
 [46111,20,"state","light_level",null],
 [46111,20,"state","light_timer_option","1439 min"],
 [46111,20,"state","vivasleep_sync_enabled",false],
-[53740,20,"state","bedgear_alarm",null],
-[53740,20,"state","bedgear_alarm_strength",null],
-[53740,20,"state","under_bed_lights_rgb",[255,128,0]],
-[53740,20,"state","under_bed_lights_on",null],
-[53740,20,"state","light_level",null],
-[53740,20,"state","light_timer_option",null],
-[53740,20,"state","vivasleep_sync_enabled",null],
-[53740,20,"state","vivasleep_sync_mode",null]
+[54981,20,"state","bedgear_alarm",null],
+[54981,20,"state","bedgear_alarm_strength",null],
+[54981,20,"state","under_bed_lights_rgb",[255,128,0]],
+[54981,20,"state","under_bed_lights_on",null],
+[54981,20,"state","light_level",null],
+[54981,20,"state","light_timer_option",null],
+[54981,20,"state","vivasleep_sync_enabled",null],
+[54981,20,"state","vivasleep_sync_mode",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -34624,10 +34637,11 @@
 "switch:vivasleep_sync_enabled=off": {"at_ms":46104,"call":{"entity":"switch","expect":"supported","key":"vivasleep_sync_enabled","value":false},"status":"ok","step":70,"writes":[[0,"0000ffe1",false,"2423303030313530303030303030303034520d",1,0]]},
 "lease:expire": {"at_ms":46111,"before_release":19,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["vivasleep_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":71,"writes":[[100,"0000ffe1",false,"244b",19,100],[2000,"0000ffe1",false,"2462",5,30]]},
 "lease:stop": {"at_ms":50238,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["vivasleep_head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":72,"writes":[[100,"0000ffe1",false,"244b",13,100],[1375,"0000ffe1",false,"2462",5,30]]},
-"release_subscription": {"at_ms":53740,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":73,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":53740,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":73,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"244f",10,100],[1007,"0000ffe1",false,"244b",2,100],[1114,"0000ffe1",false,"2462",5,30]]},
+"release_subscription": {"at_ms":54981,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":74,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }},
 "vivasleep:wrapped": {
-"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":55101,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015DM0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"vivasleep","controller":"VivaSleepController","module":"bedgear.vivasleep","plan_end_ms":56342,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"HHC0000015DM0X"},"factory_kwargs":{},"gatt":{"properties":{"*":["notify","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedgear","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","24302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020302030203020303030363620302030203020302030203020302030203020302030",0],
 [0,1,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","520d",0],
@@ -35013,19 +35027,19 @@
 [55101,38,"state","l2motion_bass",22],
 [55101,38,"state","l2motion_vibration",11],
 [55101,38,"state","l2motion_sound_mode","custom"],
-[55101,38,"state","bedgear_alarm",null],
-[55101,38,"state","bedgear_alarm_strength",null],
-[55101,38,"state","under_bed_lights_rgb",[255,128,0]],
-[55101,38,"state","under_bed_lights_on",null],
-[55101,38,"state","light_level",255],
-[55101,38,"state","light_timer_option",null],
-[55101,38,"state","vivasleep_sync_enabled",null],
-[55101,38,"state","l2motion_volume",null],
-[55101,38,"state","l2motion_treble",null],
-[55101,38,"state","l2motion_bass",null],
-[55101,38,"state","l2motion_vibration",null],
-[55101,38,"state","l2motion_sound_mode",null],
-[55101,38,"state","vivasleep_sync_mode",null]
+[56342,38,"state","bedgear_alarm",null],
+[56342,38,"state","bedgear_alarm_strength",null],
+[56342,38,"state","under_bed_lights_rgb",[255,128,0]],
+[56342,38,"state","under_bed_lights_on",null],
+[56342,38,"state","light_level",255],
+[56342,38,"state","light_timer_option",null],
+[56342,38,"state","vivasleep_sync_enabled",null],
+[56342,38,"state","l2motion_volume",null],
+[56342,38,"state","l2motion_treble",null],
+[56342,38,"state","l2motion_bass",null],
+[56342,38,"state","l2motion_vibration",null],
+[56342,38,"state","l2motion_sound_mode",null],
+[56342,38,"state","vivasleep_sync_mode",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0]]},
@@ -35125,6 +35139,7 @@
 "sync:confirmed_wireless": {"at_ms":55052,"call":{"args":["wireless"],"expect":"supported","kwargs":{"confirmed":true},"method":"set_sync_mode"},"status":"ok","step":94,"writes":[[0,"0000ffe1",false,"2423333330343930303030303030303133520d",1,0]]},
 "sync:confirmed_wired": {"at_ms":55059,"call":{"args":["wired"],"expect":"supported","kwargs":{"confirmed":true},"method":"set_sync_mode"},"status":"ok","step":95,"writes":[[0,"0000ffe1",false,"2423333330343930303030313030303132520d",1,0]]},
 "number:custom_tone": {"at_ms":55066,"call":{"expect":"supported","steps":[{"entity":"select","key":"vivasleep_sound_mode","value":"custom"},{"entity":"number","key":"vivasleep_treble","value":0},{"entity":"number","key":"vivasleep_treble","value":22},{"entity":"number","key":"vivasleep_bass","value":0},{"entity":"number","key":"vivasleep_bass","value":22}]},"status":"ok","step":96,"step_starts":[[0,0],[7,1],[14,2],[21,3],[28,4]],"writes":[[0,"0000ffe1",false,"24234d32320d24235431310d24234231310d24235631310d520d",1,0],[7,"0000ffe1",false,"24235430300d520d",1,0],[14,"0000ffe1",false,"24235432320d520d",1,0],[21,"0000ffe1",false,"24234230300d520d",1,0],[28,"0000ffe1",false,"24234232320d520d",1,0]]},
-"release_subscription": {"at_ms":55101,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":97,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
+"stop_after_flat": {"at_ms":55101,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":97,"step_starts":[[0,0],[1007,10]],"writes":[[100,"0000ffe1",false,"2423244f520d",10,100],[1007,"0000ffe1",false,"2423244b520d",2,100],[1114,"0000ffe1",false,"24232462520d",5,30]]},
+"release_subscription": {"at_ms":56342,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":98,"writes":[[0,"0000ffe1","unnotify","",1,0]]}
 }}
 }}

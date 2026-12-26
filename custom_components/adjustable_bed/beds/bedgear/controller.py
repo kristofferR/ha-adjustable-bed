@@ -57,6 +57,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+from ..running_position import RunningPosition
 from .music import BASS, CHANNEL_NAMES, CHANNELS, MODE, MODES, TREBLE, VIBRATION, VOLUME, Music
 from .protocol import Receiver, color_parameters, reported_color, token_fields
 
@@ -129,7 +130,7 @@ class BedgearController(
         | VivaSleepProfile
         | HollywoodDreamsProfile
     ],
-    BedController,
+    RunningPosition,
 ):
     _receiver_type: ClassVar[type[Receiver]] = Receiver
     _timer_max: ClassVar[int] = 65535
@@ -150,6 +151,19 @@ class BedgearController(
     ) -> None:
         super().__init__(coordinator)
         self.profile = profile if profile is not None else BedgearProfile(name)
+        if isinstance(self.profile, (HollywoodDreamsProfile, MoodBaseProfile, VivaSleepProfile)):
+            self.position_frames = frozenset(
+                frame
+                for control in self.profile.controls
+                if control.key.startswith("preset_") and control.release == "fallback"
+                if (frame := self._letter(control.letter)) is not None
+            )
+            self.motor_frames = frozenset(
+                frame
+                for _, up, down in self.profile.axes
+                for letter in (up, down)
+                if (frame := self._letter(letter)) is not None
+            )
         self._address = coordinator.address
         self._link: Link | None = None
         self._receiver = self._receiver_type()
@@ -1018,6 +1032,16 @@ class BedgearController(
 
     async def stop_all(self) -> None:
         if CONTROLLER_GESTURE_RELEASE.get():
+            return
+        if self.position_frames and self._position_may_run:
+            link = self._current()
+            head = next(control for control in self.profile.controls if control.key == "head_up")
+            await self._press_then_stop(
+                lambda: self._send(self._letter(head.letter), link, asyncio.Event()),
+                lambda: self._stop(link),
+                repeat=True,
+                interval_s=self.profile.refresh_ms / 1000,
+            )
             return
         context = current_command_context()
         if context is not None:
