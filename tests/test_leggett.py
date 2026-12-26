@@ -1067,6 +1067,33 @@ class TestLeggettGen2Capabilities:
             await pressed
         assert mock_bleak_client.write_gatt_char.call_args[0][1] == expected
 
+    async def test_a_stop_during_massage_off_still_turns_every_channel_off(
+        self,
+        hass: HomeAssistant,
+        mock_leggett_gen2_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_leggett_gen2_config_entry)
+        await coordinator.async_connect()
+        sent = []
+
+        async def write(_uuid, data, **_kwargs):
+            sent.append((round(clock.elapsed * 1000), bytes(data)))
+
+        mock_bleak_client.write_gatt_char.side_effect = write
+        with virtual_clock() as clock:
+            off = asyncio.create_task(
+                coordinator.async_execute_controller_command(lambda ctrl: ctrl.massage_off())
+            )
+            await asyncio.sleep(0.2)
+            await coordinator.async_stop_command()
+            await off
+        assert sent[:6] == [
+            (0, b"MVI 0:0"), (150, b"MVI 1:0"),
+            (200, b"MVI 2:0"), (200, b"MVI 3:0"), (200, b"MMODE 0:2"), (200, b"STOP"),
+        ]
+
     async def test_a_mode_starts_a_still_bed_and_off_resets_the_mode(
         self,
         hass: HomeAssistant,

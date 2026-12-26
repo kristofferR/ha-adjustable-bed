@@ -774,30 +774,42 @@ class LeggettGen2Controller(BedController):
 
     # Massage methods. VII raises or lowers a level, MVI sets it.
     async def massage_off(self) -> None:
-        """Set every channel to 0 and the mode back to always-on, as the app does."""
-        await self._set_massage_levels(0)
-        await self._massage_pause(_MASSAGE_MODE_GAP_S)
-        await self._set_massage_mode(LeggettGen2Commands.MODE_ALWAYS_ON)
+        """Set every channel to 0 and the mode back to always-on, as the app does.
 
-    async def _massage_pause(self, seconds: float) -> None:
-        await cancellable(asyncio.sleep(seconds), self._coordinator.cancel_command)
+        A Stop meanwhile only skips the pauses, or the other channels would massage on.
+        """
+        finish = asyncio.Event()
+        await self._set_massage_levels(0, finish)
+        await self._massage_pause(_MASSAGE_MODE_GAP_S, finish)
+        await self._set_massage_mode(LeggettGen2Commands.MODE_ALWAYS_ON, finish)
 
-    async def _set_massage_levels(self, level: int) -> None:
+    async def _massage_pause(self, seconds: float, finish: asyncio.Event | None = None) -> None:
+        cancel = self._coordinator.cancel_command
+        if finish is None:
+            await cancellable(asyncio.sleep(seconds), cancel)
+            return
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(seconds):
+                await cancel.wait()
+
+    async def _set_massage_levels(self, level: int, finish: asyncio.Event | None = None) -> None:
         for channel in (0, 1, 2, 3):
             if channel:
-                await self._massage_pause(_MASSAGE_LEVEL_GAP_S)
+                await self._massage_pause(_MASSAGE_LEVEL_GAP_S, finish)
             zone = _ZONES_BY_CHANNEL.get(channel)
             shown = zone in self.massage_intensity_zones
             with self.sent_state(*((massage_intensity(zone)(level),) if zone and shown else ())):
-                await self.write_command(LeggettGen2Commands.massage_set(channel, level))
+                await self.write_command(
+                    LeggettGen2Commands.massage_set(channel, level), cancel_event=finish
+                )
 
-    async def _set_massage_mode(self, mode: int) -> None:
+    async def _set_massage_mode(self, mode: int, finish: asyncio.Event | None = None) -> None:
         def sent(delivery: Delivery) -> None:
             if delivery is Delivery.SENT:
                 self._massage_mode_idx = self._massage_modes().index(mode)
 
         with delivered(sent):
-            await self.write_command(LeggettGen2Commands.massage_mode(mode))
+            await self.write_command(LeggettGen2Commands.massage_mode(mode), cancel_event=finish)
 
     @contextlib.contextmanager
     def _stepped(self, *zones: str) -> Generator[None]:
