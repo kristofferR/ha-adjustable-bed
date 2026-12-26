@@ -149,8 +149,8 @@ def build(route: Route) -> Recipe | None:
         return Recipe(bed, renew=(1200, 800))
     extra = {"stop_after_flat": steps(method("preset_flat"), method("stop_all"))}
     if bed.massage:
-        extra["timer:one_minute"] = method("set_massage_timer", 1)
         extra["timer:start"] = press("massage_form_two")
+        extra["timer:one_minute"] = method("set_massage_timer", 1)
         extra["timer:after_expiry"] = {**method("lights_toggle"), "before": {"wait_ms": 60_100}}
     extra["fault:link_loss"] = cover("back", "open")
     extra["after_reconnect:back_up"] = cover("back", "open")
