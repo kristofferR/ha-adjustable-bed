@@ -820,6 +820,14 @@ class CoordinatorPositionsMixin:
             if current_angle is None and not supports_direct_position_control:
                 raise PositionFeedbackError("position_feedback_missing", motor=position_key)
 
+            def sends_the_same_number(reported: float) -> bool:
+                try:
+                    return controller.angle_to_native_position(
+                        position_key, reported
+                    ) == controller.angle_to_native_position(position_key, target_angle)
+                except ValueError:
+                    return False  # A report outside the range the bed takes.
+
             # Check if already at target (per the policy's completion band). A bed that
             # takes the number itself can also make a small correction.
             if (
@@ -834,10 +842,9 @@ class CoordinatorPositionsMixin:
                         elapsed=0.0,
                     )
                 )
-                and not (
-                    supports_direct_position_control
-                    and controller.angle_to_native_position(position_key, current_angle)
-                    != controller.angle_to_native_position(position_key, target_angle)
+                and (
+                    not supports_direct_position_control
+                    or sends_the_same_number(current_angle)
                 )
             ):
                 _LOGGER.debug(
