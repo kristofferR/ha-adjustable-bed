@@ -35,6 +35,7 @@ from ..entity_specs import (
     PositionNumberSpec,
 )
 from ..lifecycle import ControllerSession
+from ..running_position import RunningPosition
 from . import state_keys as keys
 
 if TYPE_CHECKING:
@@ -64,7 +65,7 @@ _P2_WAKE: Final = {
 _ALARM_WAKE_ACTIONS: Final = tuple(_P2_WAKE)
 
 
-class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedController):
+class SmartSleepController(ProfileExecution[app.SmartSleepProfile], RunningPosition):
     """One physical receiver; neither format proves paired side addressing."""
 
     def __init__(
@@ -76,6 +77,13 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
         super().__init__(coordinator)
         self.profile = profile
         self.model = 80 if profile.key == "p2" else model if model in app.MODELS else 0
+        if profile.key == "p1":
+            self.position_frames = frozenset(
+                codec.preset("p1", name) for name in self.presets if name != "ai_zero"
+            )
+            self.motor_frames = frozenset(
+                codec.motion("p1", index, up) for index, _ in app.AXES.values() for up in (True, False)
+            )
         self.app = app_session(
             coordinator.hass, coordinator.address, ("smart_sleep", profile.key), AppState
         )
@@ -185,9 +193,11 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
             raise asyncio.CancelledError
 
     async def _held(
-        self, frame: bytes, *, interval: int, duration_ms: int | None = None, motor: bool = False
+        self, frame: bytes, *, interval: int, duration_ms: int | None = None, motor: bool = False,
+        save: bool = False,
     ) -> None:
         self._admit()
+        cancel = self._coordinator.cancel_command
         session, client = self._session, self.client
         release = codec.stop(self.profile.key, motor=motor)
         count = self.leased_hold_refreshes(interval)
@@ -205,10 +215,12 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
                 async with deadline:
                     await self.write_command(frame, count, interval, admit=True)
                     if duration is not None:
-                        await self._coordinator.cancel_command.wait()
+                        await cancel.wait()
             except TimeoutError:
                 if not deadline.expired():
                     raise
+                if save:
+                    self._position_saved(cancel)
         finally:
             await self._cleanup(release, session, client, self.profile.release_ms)
 
@@ -251,8 +263,15 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
 
     async def stop_all(self) -> None:
         # HA safety STOP bypasses UI child admission on both formats (audit A2).
-        await self._cleanup(
-            codec.stop(self.profile.key), self._session, self.client, self.profile.release_ms
+        async def release() -> None:
+            await self._cleanup(
+                codec.stop(self.profile.key), self._session, self.client, self.profile.release_ms
+            )
+
+        tap = codec.motion(self.profile.key, app.AXES["back"][0], True)
+        await self._press_then_stop(
+            lambda: self.write_command(tap, cancel_event=asyncio.Event()), release,
+            repeat=True, interval_s=self.profile.refresh_ms / 1000,
         )
 
     move_head_stop = stop_all
@@ -414,6 +433,7 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
                         codec.preset("p1", name),
                         interval=self.profile.refresh_ms,
                         duration_ms=duration_ms,
+                        save=name != "flat" and duration_ms >= self.profile.save_ms,
                     )
                 return
             # P2's press is empty; SAVE happens at 5.5s, release then STOP/recall.

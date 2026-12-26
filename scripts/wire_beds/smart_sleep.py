@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from scripts.wire_calls import Description, cover, method, set_value
+from scripts.wire_calls import Description, cover, method, set_value, steps, stop
 
 from . import Notify, Recipe, Route
 
@@ -351,4 +351,9 @@ def build(route: Route) -> Recipe | None:
         extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
         extra["after_reconnect:back"] = cover("back", "close")
     extra["alarm:off"] = _alarm("flat", enabled=False, flexible=bed.model == 67)
+    extra["stop_after_flat"] = steps(method("preset_flat"), method("stop_all"))
+    if route.sid == "smart_sleep":
+        extra["stop_during_save"] = stop(
+            method("hold_control", "preset_memory_1", 5500), scheduled=True, after_s=1,
+        )
     return Recipe(bed, renew=(1200, 800), extra=extra, loss_after_ms=150 if fault else None)
