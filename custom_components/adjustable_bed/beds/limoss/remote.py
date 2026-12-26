@@ -388,7 +388,10 @@ class LimossRemoteController(ProfileExecution[LimossProfile], BedController):
             if client is None or not client.is_connected:
                 raise ConnectionError("Not connected")
             char = _characteristic(client)
-            response = "write" in char.properties
+            # The app leaves the write type to Android, which waits for no reply
+            # where the receiver takes writes without one. Waiting for it can slow
+            # down a held key and its release.
+            response = "write-without-response" not in char.properties
             self._coordinator.record_command_trace(
                 payload={"hex": packet.hex(), "length": len(packet)},
                 characteristic_uuid=char.uuid,

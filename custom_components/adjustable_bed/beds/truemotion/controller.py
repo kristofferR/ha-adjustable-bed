@@ -14,7 +14,7 @@ from bleak.exc import BleakError
 from homeassistant.const import EntityCategory
 
 from ...app_session import app_session
-from ...card import CARD_HIDDEN, CARD_MASSAGE_TIMER
+from ...card import CARD_HIDDEN, CARD_MASSAGE
 from ...codec.suta import text
 from ...command_scheduler import (
     admit_frame,
@@ -420,7 +420,7 @@ class TrueMotionController(ProfileExecution[app.Profile], BedController):
         return tuple(
             MotorControlSpec(
                 axis.key,
-                f"truemotion_{axis.key}" if axis.key in ("combined", "tl") else axis.key,
+                axis.label or axis.key,
                 partial(_move, control=f"{axis.key}_up"),
                 partial(_move, control=f"{axis.key}_down"),
                 _motor_stop,
@@ -561,7 +561,7 @@ class TrueMotionController(ProfileExecution[app.Profile], BedController):
 
     async def massage_timer_next(self, zone: app.Zone) -> None:
         if self.profile.massage_schedule is None:
-            raise invalid("truemotion_control", control="massage timer")
+            raise invalid("truemotion_control", control="massage level")
         code = _next(self._state.timers[zone], app.TIMERS)
         await self._run(
             Burst(
@@ -692,20 +692,19 @@ class TrueMotionController(ProfileExecution[app.Profile], BedController):
                 )
         if self.profile.massage_schedule is not None:
             for zone in ZONES:
-                label = f"{zone.title()} massage timer"
                 specs.append(
                     ControllerButtonSpec(
                         f"truemotion_timer_{zone.lower()}",
-                        label,
+                        f"Next {zone.lower()} massage level",
                         partial(_timer, zone=zone),
-                        card=CARD_MASSAGE_TIMER,
+                        card=CARD_MASSAGE,
                         cancel_movement=False,
                         translation_key=f"truemotion_timer_{zone.lower()}",
                     )
                 )
             specs.append(
                 massage_button(
-                    "truemotion_level", "Next massage level", _level, cancel_movement=False
+                    "truemotion_level", "Next massage mode", _level, cancel_movement=False
                 )
             )
         return tuple(specs)

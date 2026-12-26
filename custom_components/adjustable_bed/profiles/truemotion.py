@@ -48,6 +48,8 @@ class Axis:
     key: str
     token: str
     interval_ms: int = 150
+    # What the app's picture shows it move, where that differs from the key.
+    label: str | None = None
 
     def text(self, direction: str) -> str:
         return f"AT+CTRL=BOTH {self.token} {direction.upper()}"
@@ -82,10 +84,12 @@ class Profile:
         return ExecutionCapabilities(hold="stream", hold_controls=frozenset(self.controls))
 
 
-TWO = Axis("combined", "TWO")
+# Back and legs together, except where the app draws something else.
+TWO = Axis("combined", "TWO", label="truemotion_combined")
+STORAGE = replace(TWO, label="storage_lift")
 HEAD = Axis("head", "HEAD", 100)
 STANDARD_AXES = (Axis("back", "BACK"), Axis("legs", "FOOT"), TWO)
-TILT = Axis("tl", "T/L", 100)
+TILT = Axis("tl", "T/L", 100, "foot_end_tilt")
 STANDARD_PRESETS = ("FLAT", "M1", "M2", "SNORE", "TV", "ZEROG")
 STANDARD_SAVES = ("M1", "M2", "SNORE", "TV", "ZEROG")
 
@@ -109,13 +113,22 @@ PROFILES: Final = {
         dedicated_stop=True,
     ),
     "B207": Profile(
-        "B207", STANDARD_AXES, ("FLAT", "M1", "SNORE", "TV", "ZEROG"), ("M1",), lock=True
+        "B207",
+        (*STANDARD_AXES[:2], STORAGE),
+        ("FLAT", "M1", "SNORE", "TV", "ZEROG"),
+        ("M1",),
+        lock=True,
     ),
-    "B301": Profile("B301", (replace(TWO, interval_ms=100),), ("FLAT", "TV")),
-    "B402": Profile("B402", (replace(TWO, interval_ms=100),)),
+    "B301": Profile(
+        "B301", (replace(TWO, interval_ms=100, label="hjbed_sofa_travel"),), ("FLAT", "TV")
+    ),
+    "B402": Profile("B402", (replace(STORAGE, interval_ms=100),)),
     "B603": Profile(
         "B603",
-        (*STANDARD_AXES, HEAD, TILT),
+        (
+            *STANDARD_AXES[:2], replace(TWO, label="bed_height"),
+            replace(HEAD, label="head_end_tilt"), TILT,
+        ),
         ("FLAT", "M1", "TV", "ZEROG"),
         ("M1", "TV", "ZEROG"),
         "b603",
@@ -123,7 +136,7 @@ PROFILES: Final = {
     ),
     "B903": Profile(
         "B903",
-        (*STANDARD_AXES[:2], HEAD, replace(TILT, interval_ms=150)),
+        (*STANDARD_AXES[:2], HEAD, replace(TILT, interval_ms=150, label="waist")),
         ("FLAT", "M1", "M2", "TV", "ZEROG"),
         ("M1", "M2"),
         "delayed_foot",

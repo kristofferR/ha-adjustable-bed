@@ -366,7 +366,10 @@ async def test_only_reported_axes_are_exposed_and_stale_notifications_cannot_res
     with virtual_clock():
         await controller.async_on_connect(session)
         assert controller.capability_snapshot() == {"axis_mask": 0x12}
-        assert [spec.key for spec in controller.motor_control_specs] == ["back", "bed_height"]
+        # The app's "Angled positioning" motor tilts the bed; its released key stays.
+        assert [(spec.key, spec.translation_key) for spec in controller.motor_control_specs] == [
+            ("back", "back"), ("bed_height", "bed_tilt"),
+        ]
         assert [frame for _, frame in device.sent] == ["003d3d", "003d3f"]
         with pytest.raises(ServiceValidationError):
             await controller.move_head_up()

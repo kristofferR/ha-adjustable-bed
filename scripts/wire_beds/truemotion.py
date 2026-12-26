@@ -187,7 +187,7 @@ class TrueMotion:
             and self.split
             and declared
             and not self.active
-            and detail == "Start a massage timer before changing the massage level."
+            and detail == "Turn on head or foot massage before changing the massage mode."
         ):
             return "B206A requires an active timer to set a level."
         if (

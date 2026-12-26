@@ -366,6 +366,23 @@ def _labels(controller):
     return {spec.key: (spec.translation_placeholders or {}).get("action", spec.name) for spec in controller.controller_button_specs}
 
 
+@pytest.mark.parametrize(
+    ("name", "two", "motors"),
+    [
+        ("SUTA-B207", "Storage lift up", {"back": "back", "legs": "legs"}),
+        ("SUTA-B301", "Sofa travel up", {}),
+        (
+            "SUTA-B603", "Bed height up",
+            {"back": "back", "legs": "legs", "head": "head_end_tilt", "lumbar": "foot_end_tilt"},
+        ),
+    ],
+)
+def test_a_key_is_named_after_what_the_app_draws_beside_it(name, two, motors):
+    controller, _ = make(name)
+    assert _labels(controller)["suta_ctrl_two_up"] == two
+    assert {spec.key: spec.translation_key for spec in controller.motor_control_specs} == motors
+
+
 def test_entity_labels_follow_the_app_buttons():
     b702, _ = make("SUTA-B702")
     labels = _labels(b702)
@@ -377,7 +394,7 @@ def test_entity_labels_follow_the_app_buttons():
     assert labels["suta_release"] == "Release held control"
     assert {s.key for s in b702.controller_switch_specs} == {"suta_lock"}
     b402, _ = make("SUTA-B402")
-    assert _labels(b402)["suta_ctrl_two_up"] == "Whole bed up"
+    assert _labels(b402)["suta_ctrl_two_up"] == "Storage lift up"
     assert "suta_snore_cycle" not in _labels(b402)
     b905, _ = make("SUTA-B905")
     labels = _labels(b905)

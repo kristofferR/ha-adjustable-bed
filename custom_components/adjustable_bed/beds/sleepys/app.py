@@ -103,6 +103,10 @@ _APP_REFRESH_MS = 100
 _APP_HOLD_MIN_MS = 100
 _APP_HOLD_MAX_MS = 60_000
 _MOTION_SENSOR_REFRESH_MS = 5_000
+_MASSAGE_STARTS: Final = frozenset(
+    {"massageOn", "massageMode", "massageMode1", "massageMode2", "massageMode3"}
+)
+_MASSAGE_QUERY_S: Final = 0.3
 _DEADLINE_EPSILON_SECONDS = 1e-9
 
 # Control boxes whose massage and light controls follow the app's MassageView36
@@ -190,6 +194,17 @@ _REPEATABLE_BUTTONS = {
     "sleepys_app_preset_lounge": "lounge",
     "sleepys_app_preset_tv": "tv",
 }
+
+
+def suggested_selector(name: str) -> str:
+    """The control box the app picks from a Bluetooth name. It never shows its choice.
+
+    The app starts a "Star" name on BOX25 and moves it to BOX25_STAR once the bed names
+    its maker; the beds seen so far are all BOX25_STAR.
+    """
+    if name.startswith("Star"):
+        return _STAR_CODE_SELECTOR
+    return "BOX1220" if name.startswith("BLE") else "BOX3633"
 
 
 def _normalize_uuid(value: str) -> str:
@@ -410,7 +425,9 @@ class SleepysEliteAppController(RunningPosition):
         repeat_delay_ms: int = _APP_REFRESH_MS,
         cancel_event: asyncio.Event | None = None,
         wall_clock_pacing: bool = False,
+        own_question: bool = False,
     ) -> None:
+        """Write one route. ``own_question`` reads state after a command and is no part of it."""
         client = self.client
         if client is None or not client.is_connected:
             raise ConnectionError("Not connected to bed")
@@ -418,7 +435,7 @@ class SleepysEliteAppController(RunningPosition):
         characteristic = self._characteristic(
             client, route.write_service, route.write_characteristic
         )
-        if route.builder != "stop":
+        if route.builder != "stop" and not own_question:
             context = current_command_context()
             if context is not None:
                 # A later value frame means an earlier STOP no longer releases
@@ -433,6 +450,7 @@ class SleepysEliteAppController(RunningPosition):
             response=route.write_with_response,
             characteristic=characteristic,
             wall_clock_pacing=wall_clock_pacing,
+            track_command_write=not own_question,
             on_submit=self._position_started if route.builder in _POSITION_BUILDERS else None,
             on_write=self._position_ended if route.builder in _MOTOR_BUILDERS else None,
         )
@@ -611,7 +629,8 @@ class SleepysEliteAppController(RunningPosition):
     async def hold_control(self, control: str, duration_ms: int) -> None:
         """Refresh one held app action until its elapsed deadline, then send STOP."""
         self.validate_hold_control(control, duration_ms)
-        await self._run_refresh_window(self._route(control), duration_ms, release=True)
+        if await self._run_refresh_window(self._route(control), duration_ms, release=True):
+            await self._ask_for_massage(control)
 
     async def set_motion_sensor(self, *, enabled: bool) -> None:
         """Run the app's cancellable five-second sensor refresh without STOP."""
@@ -1283,9 +1302,10 @@ class SleepysEliteAppController(RunningPosition):
             ("sleepys_app_preset_", "sleepys_app_memory_")
         )
         context = current_command_context()
+        sent = True
         try:
             if key in _REPEATABLE_BUTTONS:
-                await self._run_refresh_window(
+                sent = await self._run_refresh_window(
                     self._route(builder), SLEEPYS_ELITE_NATIVE_ACTION_MS, release=True
                 )
             else:
@@ -1296,6 +1316,23 @@ class SleepysEliteAppController(RunningPosition):
                 context.cleanup_stop_sent = False
         if recall:
             await self.follow_autonomous_move()
+        if sent:
+            await self._ask_for_massage(builder)
+
+    async def _ask_for_massage(self, builder: str) -> None:
+        """Ask the bed for its massage state, as the app does after choosing a mode.
+
+        Strength and timer wait for a report that massage runs.
+        """
+        if self.selector not in _BOX25_SELECTORS or builder not in _MASSAGE_STARTS:
+            return
+        due = self._monotonic() + _MASSAGE_QUERY_S
+        if not await self._wait_until_or_cancel(due, math.inf, self._coordinator.cancel_command):
+            return
+        try:
+            await self._write_route(self._route("queryMassage"), own_question=True)
+        except (BleakError, ConnectionError, TimeoutError):
+            _LOGGER.debug("Sleepy's massage state was not refreshed", exc_info=True)
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
@@ -1580,6 +1617,7 @@ class SleepysEliteAppController(RunningPosition):
         if not self.supports_massage:
             await super().massage_toggle()
         await self.send("massageOn")
+        await self._ask_for_massage("massageOn")
 
     async def massage_off(self) -> None:
         if self.selector in _VIEW36_SELECTORS:
@@ -1594,6 +1632,7 @@ class SleepysEliteAppController(RunningPosition):
         if not self.supports_massage:
             await super().massage_toggle()
         await self.send("massageMode")
+        await self._ask_for_massage("massageMode")
 
     async def move_head_up(self) -> None:
         await self.send("headUp")
@@ -1645,16 +1684,33 @@ class SleepysEliteAppController(RunningPosition):
 
         The app sends voiceStop to a star box and a BOX25 one only. On the star box it
         moves nothing, so it goes out at any time; on BOX25 it is a position frame, so
-        only while a position may run. The other boxes get the app's ordinary STOP, which
+        only while a position may run. The app ends a section on its way to a number with
+        that position frame on both boxes, so the star box gets it too while one may run. The other boxes get the app's ordinary STOP, which
         only lets a key go: a motor key ends the position there, as on their sibling apps.
         """
 
         def send(builder: str) -> Callable[[], Awaitable[object]]:
             return lambda: self._send_with_cleanup(builder)
 
-        if self.selector == _STAR_CODE_SELECTOR or (
-            self.selector in _BOX25_SELECTORS and self._position_may_run
-        ):
+        if self.selector == _STAR_CODE_SELECTOR:
+            reset = self._position_may_run
+
+            async def interrupt() -> None:
+                try:
+                    await self._send_with_cleanup("voiceStop")
+                finally:
+                    if reset:
+                        await self._write_route(
+                            replace(
+                                self._route("voiceStop"),
+                                payload=okin_5a.position_target(0x07, 0x00),
+                            ),
+                            cancel_event=asyncio.Event(),
+                        )
+
+            await self._stop_then_interrupt(send("stop"), interrupt)
+            return
+        if self.selector in _BOX25_SELECTORS and self._position_may_run:
             await self._stop_then_interrupt(send("stop"), send("voiceStop"))
             return
         if self.selector not in _DISTINCT_STOP_SELECTORS and self._position_may_run:

@@ -13,15 +13,19 @@ from typing import TypeVar
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from homeassistant.const import CONF_NAME
+import voluptuous as vol
+from bleak.exc import BleakError
+from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 
 from custom_components.adjustable_bed.app_profiles import per_side_profile
 from custom_components.adjustable_bed.bed_traits import reads_positions, store_read_positions
+from custom_components.adjustable_bed.beds.sleepys import app as app_module
 from custom_components.adjustable_bed.beds.sleepys.app import SleepysEliteAppController
 from custom_components.adjustable_bed.beds.sleepys.app_routes import (
     CANONICAL_ROUTE_SHA256,
     ROUTES,
+    SleepysAppRoute,
 )
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
@@ -39,6 +43,7 @@ from custom_components.adjustable_bed.detection import BED_TYPE_DISPLAY_NAMES
 from custom_components.adjustable_bed.setup_questions import setup_profile
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.state_helpers import published, state_writer
+from tests.test_detection import _make_service_info
 
 FIXTURES = Path(__file__).parent / "fixtures"
 _ROUTE_FIXTURE = FIXTURES / "sleepys_elite_routes_v2.tsv"
@@ -286,15 +291,27 @@ async def test_app_selector_belongs_to_each_physical_side_and_factory_does_not_i
         await make(None)
 
 
+@pytest.mark.parametrize(
+    ("name", "box"),
+    [
+        ("Star252201154718", "BOX25_STAR"),
+        ("BLE-1", "BOX1220"),
+        ("OKIN-123456", "BOX3633"),
+        (None, None),
+    ],
+)
 async def test_manual_app_profile_is_findable_and_persists_selector_capabilities(
-    hass: HomeAssistant,
+    hass: HomeAssistant, name: str | None, box: str | None
 ) -> None:
+    """The app never shows its control box, so setup suggests the one it picks by name."""
     flow = AdjustableBedConfigFlow()
     flow.hass = hass
     flow._manual_data = {
         CONF_NAME: "Sleepy's test bed",
         CONF_BED_TYPE: BED_TYPE_SLEEPYS_ELITE_APP,
     }
+    if name is not None:
+        flow._discovery_info = _make_service_info(name=name)
     finish = AsyncMock(return_value={"step_id": "verify_connection"})
 
     with patch.object(flow, "_finish_with_verify", finish):
@@ -307,7 +324,10 @@ async def test_manual_app_profile_is_findable_and_persists_selector_capabilities
             if marker.schema == CONF_SLEEPYS_ELITE_SELECTOR
         )
         selector = form["data_schema"].schema[marker]
-        assert marker.default() == "none"
+        if box is None:
+            assert isinstance(marker, vol.Required) and marker.default is vol.UNDEFINED
+        else:
+            assert marker.default() == box
         assert set(selector.container) == set(SLEEPYS_ELITE_SELECTORS)
         assert BED_TYPE_DISPLAY_NAMES[BED_TYPE_SLEEPYS_ELITE_APP] == (
             "MFRM Sleepy's Elite app"
@@ -321,6 +341,20 @@ async def test_manual_app_profile_is_findable_and_persists_selector_capabilities
     assert saved[CONF_HAS_MASSAGE] is True
     assert saved[CONF_DISABLE_ANGLE_SENSING] is False
     assert saved[CONF_MOTOR_PULSE_USER_SET] is False
+
+
+async def test_changing_an_existing_beds_app_suggests_its_box_too(hass: HomeAssistant) -> None:
+    """Reconfigure starts without an advertisement, but Home Assistant has the last one."""
+    seed = setup_profile(BED_TYPE_SLEEPYS_ELITE_APP).seed
+    assert seed is not None
+    data = {CONF_ADDRESS: "AA:BB:CC:DD:EE:FF"}
+    with patch(
+        "homeassistant.components.bluetooth.async_last_service_info",
+        return_value=_make_service_info(name="Star252201154718"),
+    ):
+        assert seed(hass, data, None)[CONF_SLEEPYS_ELITE_SELECTOR] == "BOX25_STAR"
+        chosen = {**data, CONF_SLEEPYS_ELITE_SELECTOR: "BOX25"}
+        assert seed(hass, chosen, None)[CONF_SLEEPYS_ELITE_SELECTOR] == "BOX25"
 
 
 @pytest.mark.parametrize(
@@ -935,3 +969,72 @@ async def test_massage_switch_presses_the_app_massage_buttons(selector: str) -> 
         ("sleepys_app_massage_on", "massageOn"),
         ("sleepys_app_massage_off", "massageOff"),
     ]
+
+
+@pytest.mark.parametrize("selector", _VOICE_SELECTORS)
+@pytest.mark.parametrize(
+    ("key", "builder"),
+    [
+        ("sleepys_app_massage_on", "massageOn"),
+        ("sleepys_app_massage_toggle", "massageMode"),
+        ("sleepys_app_massage_mode_1", "massageMode1"),
+        ("sleepys_app_massage_mode_2", "massageMode2"),
+        ("sleepys_app_massage_mode_3", "massageMode3"),
+    ],
+)
+async def test_starting_massage_asks_the_bed_for_its_state(
+    selector: str, key: str, builder: str
+) -> None:
+    """The strength and timer are refused until the bed reports that massage runs."""
+    controller = _controller(selector, connected=True)
+    clock = _VirtualClock()
+    sent: list[tuple[str, float]] = []
+
+    async def write(route: SleepysAppRoute, **_kwargs: object) -> None:
+        sent.append((route.builder, clock.now))
+        if route.builder == "queryMassage":
+            raise BleakError("gone")  # Massage already started, so this fails nothing.
+
+    with (
+        patch.object(controller, "_write_route", write),
+        patch.object(controller, "_monotonic", clock.monotonic),
+        patch.object(controller, "_sleep", clock.sleep),
+    ):
+        starts = [controller._press_app_action(key, builder)]
+        if builder != "massageOn":  # The switch can't be held.
+            starts.append(controller.hold_control(builder, 300))
+        for start in starts:
+            sent.clear()
+            await clock.run(start)
+            assert sent[0][0] == builder
+            (last, before), (query, at) = sent[-2:]
+            assert query == "queryMassage" and last != query
+            assert at == pytest.approx(before + 0.3)
+
+
+async def test_the_massage_question_is_no_part_of_the_button(monkeypatch) -> None:
+    """It must not undo the button's STOP, and a key that never went out asks nothing."""
+    controller = _controller("BOX25_STAR", connected=True)
+    controller._initialized = True
+    controller._characteristic = MagicMock()
+    controller._write_gatt_with_retry = AsyncMock()
+    context = SimpleNamespace(cleanup_stop_sent=True)
+    monkeypatch.setattr(app_module, "current_command_context", lambda: context)
+    clock = _VirtualClock()
+    with (
+        patch.object(controller, "_monotonic", clock.monotonic),
+        patch.object(controller, "_sleep", clock.sleep),
+    ):
+        await clock.run(controller._ask_for_massage("massageMode1"))
+        controller._write_gatt_with_retry.assert_awaited_once()
+        assert controller._write_gatt_with_retry.await_args.kwargs["track_command_write"] is False
+        assert context.cleanup_stop_sent
+
+        sent: list[str] = []
+        controller._write_route = AsyncMock(side_effect=lambda route, **_: sent.append(route.builder))
+        controller._write_route_before_deadline = AsyncMock(return_value=False)
+        await clock.run(controller.hold_control("massageMode1", 100))
+        await clock.run(
+            controller._press_app_action("sleepys_app_massage_mode_1", "massageMode1")
+        )
+        assert sent == ["stop", "stop"]

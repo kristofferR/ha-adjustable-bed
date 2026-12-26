@@ -379,7 +379,7 @@ def render_lattoflex_commands() -> str:
         _table(
             ("Actuator", "Report mask bit", "Up", "Down"),
             (
-                (axis.replace("_", " ").capitalize(), f"`0x{lattoflex.AXIS_BITS[axis]:02x}`",
+                ("Bed tilt" if axis == "bed_height" else axis.capitalize(), f"`0x{lattoflex.AXIS_BITS[axis]:02x}`",
                  _hex(codec.command(up)), _hex(codec.command(down)))
                 for axis, (up, down) in lattoflex.DIRECTIONS.items()
             ),

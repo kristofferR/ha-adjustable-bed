@@ -662,7 +662,7 @@ async def test_changed_motor_layout_rejects_stale_memory_before_any_write():
     [
         (["write", "notify"], True),
         (["write-without-response", "notify"], False),
-        (["write", "write-without-response", "notify"], True),
+        (["write", "write-without-response", "notify"], False),
     ],
 )
 async def test_property_based_write_policy_binds_actual_selected_characteristic(

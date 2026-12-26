@@ -437,7 +437,7 @@ async def test_six_save_uses_raw_words_and_alarm_uses_checked_field_order(bed):
         "05020000000300", "05020005000000",
         "05020000000300", "05020004400000",
         "05020000000300", "05020004100000",
-        "ed80038611072a0000000000000000c7", "e180039b",
+        "ed8003072a86110000000000000000c7", "e180039b",
     ]
 
 
@@ -453,7 +453,7 @@ async def test_receive_offsets_and_session_fenced_fragment(bed):
     callback(sender, bytes.fromhex("edfe16") + bytes(17))
     callback(sender, bytes.fromhex("a50c0e008605072a0001"))
     assert co.controller_state[runtime.ALARM_TIME] is None
-    callback(sender, bytes.fromhex("ed80038611072a0000000000000000c7"))
+    callback(sender, bytes.fromhex("ed8003072a86110000000000000000c7"))
     assert co.controller_state[runtime.ALARM_TIME] is None
     await c.stop_notify()
     await c.start_notify()

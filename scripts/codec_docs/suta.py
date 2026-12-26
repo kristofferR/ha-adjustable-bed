@@ -67,9 +67,9 @@ def truemotion_commands() -> str:
                         f"3 × {tm.REPEAT_MS} ms after {tm.SAVE_DELAY_MS} ms") for mode in profile.saves)
         if profile.massage_schedule:
             for zone in ("HEAD", "FOOT"):
-                entries.extend((f"{zone} timer {code}", tm.massage(zone, "DT", code),
+                entries.extend((f"{zone} level {code}", tm.massage(zone, "DT", code),
                                 f"3 × {tm.REPEAT_MS} ms") for code in tm.TIMERS)
-                entries.extend((f"{zone} level {code}", tm.massage(zone, "LV", code),
+                entries.extend((f"{zone} mode {code}", tm.massage(zone, "LV", code),
                                 {"b202": "Paired zone bursts", "delayed_foot": "Delayed Foot write",
                                  "b603": "Active-zone bursts"}[profile.massage_schedule]) for code in tm.LEVELS)
         if profile.light:
@@ -79,7 +79,7 @@ def truemotion_commands() -> str:
             entries.extend((f"Lock {'on' if enabled else 'off'}", tm.lock(enabled),
                             f"3 × {tm.REPEAT_MS} ms") for enabled in (True, False))
         if profile.dedicated_stop:
-            entries.append(("Stop all", tm.STOP, "Once, then both timers off"))
+            entries.append(("Stop all", tm.STOP, "Once, then both massage zones off"))
         if profile.has_beep:
             entries.append(("Enable beep", tm.BEEP, "Once"))
         rows.extend((model, label, _hex(codec.text(frame)), timing) for label, frame, timing in entries)

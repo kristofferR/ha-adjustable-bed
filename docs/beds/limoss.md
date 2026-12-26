@@ -60,7 +60,7 @@ The tables below come from the profile data.
 | Profile | Bed type | Counter | Write mode | Key tables |
 |---|---|---|---|---|
 | Legacy route | `limoss` | per controller; repeats resend one frame | with response when the characteristic has `write` | none (motor count) |
-| Limoss Remote | `limoss_remote` | one process-wide app counter; one value per frame | with response when the characteristic has `write` | 29 |
+| Limoss Remote | `limoss_remote` | one process-wide app counter; one value per frame | without response when the characteristic allows it, else with response | 29 |
 | FSM Relax | `fsm_relax` | per bed, kept across reconnects; one value per frame | always without response | 20 |
 | Caresse | `caresse_limoss` | one process-wide app counter; one value per frame | always without response | 20 |
 | stawett Remote and PM Control | `stawett_remote` | one process-wide app counter; one value per frame | always without response | 20 |

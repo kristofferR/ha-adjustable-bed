@@ -42,6 +42,7 @@ _LIMOSS_COUNTERS = {
 }
 _LIMOSS_WRITE_MODES = {
     "property": "with response when the characteristic has `write`",
+    "android": "without response when the characteristic allows it, else with response",
     "without_response": "always without response",
 }
 _LIMOSS_RELEASES = {
