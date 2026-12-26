@@ -9805,8 +9805,9 @@ dashboard press renews its lease until release or the five-second
 controller limit. Releasing the press waits for that hold's cleanup result.
 
 Presets, memory recalls, the under-bed light and relative massage buttons use
-a short finite press. Massage on/off, off and timer cycle each send one immediate
-frame.
+a short finite press. For 45 seconds after a recall, a pressed Stop sends
+two Head up writes 300 ms apart before the ordinary release. Massage on/off,
+off and timer cycle each send one immediate frame.
 
 #### Notifications
 
