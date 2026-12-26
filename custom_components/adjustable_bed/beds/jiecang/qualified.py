@@ -35,7 +35,6 @@ from ...profiles.jiecang import (
 )
 from ..cancellation import cancellable, settled
 from ..entity_specs import ControllerButtonSpec, ControllerHoldSpec
-from ..running_position import RunningPosition
 from .controller import JiecangProfileController
 
 if TYPE_CHECKING:
@@ -165,7 +164,7 @@ class _Session:
     """Why the bed is not the model chosen in setup, by its own report."""
 
 
-class QualifiedJiecangController[SessionT: _Session](JiecangProfileController, RunningPosition):
+class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
     """Admit commands only after this connection's data channel reports layout."""
 
     address_error: str

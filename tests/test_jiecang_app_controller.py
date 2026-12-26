@@ -76,6 +76,8 @@ def make_controller(monkeypatch):
             client=client,
             cancel_command=asyncio.Event(),
             motor_pulse_count=3,
+            position_started_at=None,
+            position_sides={},
             has_massage=True,
             controller_state=(state := {}),
             handle_controller_state_updates=MagicMock(side_effect=state_writer(state)),

@@ -37,7 +37,6 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..lifecycle import ControllerSession
-from ..running_position import RunningPosition
 from .controller import JiecangProfileController
 
 if TYPE_CHECKING:
@@ -71,7 +70,7 @@ class _Link:
     readback_changed: asyncio.Event
 
 
-class DreamotionSmartController(JiecangProfileController, RunningPosition):
+class DreamotionSmartController(JiecangProfileController):
     """One explicit app, with session-owned writes and notification state."""
 
     position_frames = frozenset(

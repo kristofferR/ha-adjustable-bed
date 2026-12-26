@@ -51,6 +51,7 @@ from ..base import BedController, ProfileExecution
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable, settled
 from ..entity_specs import ControllerButtonSpec, MotorControlSpec
+from ..running_position import RunningPosition
 from .qualified import ordered_receivers
 
 if TYPE_CHECKING:
@@ -123,7 +124,7 @@ def select_link(client: BleakClient | None, data: Mapping[str, object]) -> _Link
     )
 
 
-class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
+class BeyosaController(ProfileExecution[BeyosaProfile], RunningPosition):
     """Keep all control sequences on their originating subscription."""
 
     profile = BEYOSA
@@ -136,6 +137,11 @@ class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
             raise invalid("beyosa_receiver")
         self._layout = layout
         self._directions = self.profile.directions(layout)
+        self.motor_frames = frozenset(self._directions.values())
+        self.position_frames = frozenset((
+            *(self.profile.preset(key, layout) for key in ("flat", "zero_g", "anti_snore", "tv", "yoga")),
+            *(self.profile.memory(slot) for slot in (1, 2, 3)),
+        ))
         self._bilateral = layout == "standard_4_bilateral"
         self._split = self._bilateral or layout in {"standard_3_split_upper", "split_series"}
         self._has_massage = data.get(CONF_HAS_MASSAGE) is True
@@ -431,13 +437,18 @@ class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
             if on_submit is not None:
                 on_submit()
 
+        def native_submitted() -> None:
+            if on_submit is not None:
+                on_submit()
+            self._frame_submitted(frame)
+
         backend = native_bluez_backend(link.client)
 
         async def bluez_write(outbound: bytes) -> None:
             assert backend is not None
             await write_bluez_with_admission(
                 link.client, backend, char, outbound, response=response,
-                admit=admit, on_submit=on_submit,
+                admit=admit, on_submit=native_submitted,
             )
 
         await self._write_gatt_with_retry(
@@ -559,15 +570,26 @@ class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
         await self._direction(control, self.leased_hold_ms(duration_ms))
 
     async def stop_all(self) -> None:
-        if (context := current_command_context()) is not None and any(
+        context = current_command_context()
+        running_position = self._position_may_run
+        if not running_position and context is not None and any(
             owner.cleanup_stop_sent for owner in context.preempted_contexts
         ):
             return
-        await self._release(
-            self._ready(),
-            self.profile.hold.releases,
-            asyncio.get_running_loop().time(),
-            cleanup=False,
+        session = self._ready()
+
+        async def release() -> None:
+            await self._release(
+                session, self.profile.hold.releases, asyncio.get_running_loop().time(),
+                cleanup=False,
+            )
+
+        tap = self._directions.get("both_backs_up", self._directions["back_up"])
+        await self._press_then_stop(
+            lambda: self._send(session, tap, asyncio.Event()),
+            release,
+            repeat=True,
+            interval_s=self.profile.hold.repeat_ms / 1000,
         )
 
     async def move_back_up(self) -> None:

@@ -37,7 +37,6 @@ from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
 from ..base import LIGHT_REPORT_WAIT_SECONDS, BedController
 from ..cancellation import cancellable, settled
 from ..entity_specs import ControllerButtonSpec, MotorControlSpec
-from ..running_position import RunningPosition
 from .controller import JiecangProfileController
 
 if TYPE_CHECKING:
@@ -60,7 +59,7 @@ class _Link:
     response: bool
 
 
-class A80Controller(JiecangProfileController, RunningPosition):
+class A80Controller(JiecangProfileController):
     """Use the first matching route in GATT enumeration order."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, model: A80Model) -> None:

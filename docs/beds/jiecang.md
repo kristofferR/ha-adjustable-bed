@@ -671,8 +671,9 @@ Reconfigure's bed-type list, which then asks the app, packet family and layout.
 - Light on/off actions toggle only when the last reported state differs and refuse
   unknown state. The native toggle remains available before feedback. Neither
   writes nor disconnects fabricate feedback.
-- Every hold ends with its release, including on cancellation and exceptions, and
-  no movement frame follows a release.
+- Each hold ends with its release, including on cancellation and exceptions.
+- When a position recall is recent, pressing Stop sends two Back up writes
+  100 ms apart and then the ordinary short release.
 
 #### Timing
 
@@ -881,6 +882,11 @@ preset replaces the memory recall.
 
 #### Evidence
 
+
+After a recent recall in ERGOBALANCE, Dream Motion, Dream Motion HD or
+Beyosa, pressing Stop sends two Back up writes 100 ms apart and then the
+app's ordinary releases. Split-back layouts with a combined Back up command
+use it because their recalls address the whole base.
 
 ### ERGOBALANCE (Dreamask)
 

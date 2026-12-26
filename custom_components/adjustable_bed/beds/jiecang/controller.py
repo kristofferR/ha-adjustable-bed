@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from ...codec import jiecang as codec
 from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...const import JIECANG_CHAR_UUID
+from ...errors import BedNotConnectedError
 from ...profiles.jiecang import (
     LEGACY,
     JiecangProfile,
@@ -31,6 +32,7 @@ from ...profiles.jiecang import (
 from ..base import BedController, ProfileExecution
 from ..cancellation import attempt_all, settled
 from ..entity_specs import MotorControlSpec
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...codec.jiecang import Axis, Preset
@@ -39,7 +41,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class JiecangProfileController(ProfileExecution[JiecangProfile], BedController):
+class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition):
     """Drive the Jiecang codec from a profile; subclasses select the transport."""
 
     def __init__(
@@ -47,6 +49,8 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], BedController):
         coordinator: AdjustableBedCoordinator,
         profile: JiecangProfile,
         layout: Layout | None = None,
+        *,
+        stop_recalled_positions: bool = False,
     ) -> None:
         super().__init__(coordinator)
         if profile.layouts and layout not in profile.layouts:
@@ -54,6 +58,18 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], BedController):
         self.profile = profile
         self.layout: Layout | None = layout
         self._write_uuid = ""
+        self._recall_stop_frame: bytes | None = None
+        if stop_recalled_positions and layout is not None:
+            axes = profile.layouts[layout]
+            self.position_frames = frozenset((
+                *(preset_command(layout, key) for key in ("flat", "zero_g", "anti_snore", "yoga")),
+                *(memory_command(profile, slot) for slot in range(1, profile.memory_slots + 1)),
+            ))
+            self.motor_frames = frozenset(
+                motion_command(profile, layout, axis, up) for axis in axes for up in (True, False)
+            )
+            axis = "both_backs" if "both_backs" in axes else "back"
+            self._recall_stop_frame = motion_command(profile, layout, axis, True)
 
     def _select_transport(self) -> None:
         """Set ``_write_uuid`` and the write mode from the discovered GATT roles."""
@@ -103,10 +119,17 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], BedController):
                 note_frame_skipped()
                 return
             async with self._ble_lock:
+                client = self.client
+                if client is None or not client.is_connected or (
+                    self._tap_client is not None and client is not self._tap_client
+                ):
+                    raise BedNotConnectedError
                 admit_frame(cancel)
-                await self.client.write_gatt_char(
+                self._frame_submitted(command)
+                await client.write_gatt_char(
                     self._write_uuid, command, response=self._write_with_response
                 )
+                self._frame_written(command)
                 note_frame_written(cancel)
 
     @staticmethod
@@ -208,6 +231,18 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], BedController):
             await self._send_releases(hold.releases, self._hold_interrupted())
 
     async def stop_all(self) -> None:
+        tap = self._recall_stop_frame
+        if tap is None:
+            await self._stop_motion()
+            return
+        await self._press_then_stop(
+            lambda: self.write_command(tap, cancel_event=asyncio.Event()),
+            self._stop_motion,
+            repeat=True,
+            interval_s=self.profile.hold.repeat_ms / 1000,
+        )
+
+    async def _stop_motion(self) -> None:
         # An explicit stop has no release delay before its first frame.
         releases = self.profile.hold.releases
         await self._send_releases(

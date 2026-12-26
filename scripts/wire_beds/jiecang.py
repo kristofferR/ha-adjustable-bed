@@ -693,7 +693,7 @@ def _dream_recipe(route: Route) -> Recipe | None:
             **({"fault:link_loss": method("move_back_up")} if bed.drop_motion else {}),
             **({"alarm:enabled": _alarm_call(app)} if bed.time else {}),
             **({"stop_after_flat": steps(method("preset_flat"), method("stop_all"))}
-               if app in ("duroflex_wave", "neomotion") else {}),
+               if app in (*_DREAM, "beyosa", "duroflex_wave", "neomotion") else {}),
         },
         observe_after={"alarm:enabled": ("alarm",)} if bed.time and app not in _DREAM else {},
     )

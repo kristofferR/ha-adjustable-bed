@@ -333,6 +333,7 @@ async def test_affected_proxy_requires_device_cache_clear_and_same_source_reconn
 
 def controller_for(client, data=DATA):
     coordinator = SimpleNamespace(
+        position_started_at=None, position_sides={},
         address=ADDRESS,
         name="Beyosa",
         client=client,
