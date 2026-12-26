@@ -107,6 +107,10 @@ class RestonicController(KeesonController):
         return self.layout == "infinity"
 
     @property
+    def preset_button_names(self) -> dict[str, str]:
+        return app.BUTTON_NAMES[self.layout]
+
+    @property
     def protocol_diagnostics(self) -> dict[str, object]:
         return {
             "restonic_branch": self.branch,

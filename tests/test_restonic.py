@@ -11,10 +11,12 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.restonic import controller as bed
+from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.profiles import restonic as app
 from custom_components.adjustable_bed.setup_questions import _restonic_settings
 from tests.hold_lease_wire import virtual_clock
+from tests.test_controller_contract import _FactoryCoordinator
 
 ADDRESS = "AA:BB:CC:DD:AA:48"
 
@@ -526,3 +528,16 @@ async def test_public_caller_cancel_after_gatt_settles_and_releases_twice(
         await co.async_stop_command()
         assert writes(mock_bleak_client) == [app.encode(branch, "stop")] * 2
     await hass.config_entries.async_unload(e.entry_id)
+
+
+@pytest.mark.parametrize(("layout", "names"), [
+    ("prime", {"preset_memory_1": "Memory M", "preset_anti_snore": "Memory"}),
+    ("lombar", {"preset_lounge": "Memory 2"}),
+    ("infinity", {}),
+])
+def test_buttons_have_the_words_of_the_app(layout, names):
+    controller = bed.RestonicController(_FactoryCoordinator(), branch="box15", layout=layout)
+    assert controller.preset_button_names == names
+    supported = {d.key for d in BUTTON_DESCRIPTIONS if d.is_supported and d.is_supported(controller)}
+    slots = {f"preset_memory_{slot + 1}" for slot in range(controller.memory_slot_count)}
+    assert names.keys() <= supported | slots

@@ -247,6 +247,8 @@ the MlRM cadence, instead of every 100 ms.
 | Anti-Snore | `SNR` |
 | Stop | `STOP` |
 
+The app sends a position once, and the bed goes there by itself. `STOP` ends it.
+
 ### Save Commands
 
 | Command | Text |
@@ -339,7 +341,7 @@ the `XP`/`CP` prefix, reverse, take the first four, parse base-16, for example
 palette name, as on 8, 9 and 10034, is RGB), which actuators are present (**pillow
 and lumbar vary by model**), massage and its zones (10012 and 10016 have head
 massage only, 10017 foot massage only), the lock, the sensor sensitivity scale and
-memory slot count (**typically 3**). Unknown product ids fall back to a
+its saved positions: Unwind, Sleep, Wake up and usually Relax. Unknown product ids fall back to a
 fully-featured profile.
 
 ## LP Comfort (Prodigy HF)
