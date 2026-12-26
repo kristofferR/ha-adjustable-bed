@@ -333,6 +333,7 @@ KSBT04C: Final = KeesonProfile(
 ERGOMOTION_SYNC_MANCINI: Final = replace(
     KSBT03C,
     key=KEESON_VARIANT_ERGOMOTION_SYNC_MANCINI,
+    preset_stop_ms=300,
     tilt=True,
     fixed_write=True,
     presets=_BASE_PRESETS,
@@ -348,6 +349,7 @@ ERGOMOTION_SYNC_RIO_6: Final = replace(
 SLEEP_HARMONY: Final = replace(
     KSBT04C,
     key="sleep_harmony",
+    preset_stop_ms=300,
     release=Release(steps=((200, codec.RELEASE),), after_tap=True),
     memory={1: K.PRESET_MEMORY_1, 2: K.PRESET_MEMORY_2, 3: K.PRESET_MEMORY_3},
     massage_off=K.MASSAGE_ALL_STOP,
@@ -358,6 +360,7 @@ SLEEP_HARMONY_BASE_I5: Final = replace(
 _PURPLE_RELEASE: Final = Release(steps=((0, codec.p2(codec.RELEASE, "p2_padded")),))
 PURPLE: Final = KeesonProfile(
     key="purple",
+    preset_stop_ms=100,
     hold=(10, 100),
     release=_PURPLE_RELEASE,
     presets={**_BASE_PRESETS, "lounge": K.PRESET_LOUNGE, "anti_snore": K.PRESET_ANTI_SNORE},
@@ -405,6 +408,7 @@ MOTION_LIGHT_HALF_MINUTES: Final = range(1, 21)
 # cancels the 300 ms refresh; both remotes poll 00 B0 every 500 ms.
 ADJUSTABLE_LITE: Final = KeesonProfile(
     key="adjustable_lite",
+    preset_stop_ms=300,
     execution=STREAM_HOLD,
     carrier="p2",
     transport="ksbt",
@@ -528,6 +532,7 @@ RESTONIC_B_CONTROLS: Final[Mapping[str, tuple[int, bool]]] = MappingProxyType(
 )
 RESTONIC_A: Final = KeesonProfile(
     key="restonic_a",
+    preset_stop_ms=100,
     execution=STREAM_HOLD,
     fixed_write=True,
     no_response=True,

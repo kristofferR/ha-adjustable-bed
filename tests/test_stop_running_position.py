@@ -260,6 +260,11 @@ async def test_stop_presses_latched_direction_once(
     ("hugel", "e6fe16010000000004", ("e6fe16000000000005",), 0.3),
     ("kingkoil", "040200000001", (), 0.3),
     ("junasleep", "040200000001", (), 0.3),
+    ("keeson:adjustable_lite", "040200000001", (), 0.3),
+    ("keeson:ergomotion_sync_rio_6", "040200000001", (), 0.3),
+    ("keeson:restonic_a", "e5fe160100000005", ("e5fe160000000006",), 0.1),
+    ("keeson:purple", "04020000000100", ("04020000000000",), 0.1),
+    ("keeson:sleep_harmony", "040200000001f8", ("040200000000f9",), 0.3),
     (
         "jiecang_app:comfort_motion:standard_2:g1", "f1f1010101037e",
         ("f1f14e004e7e",), 0.1,

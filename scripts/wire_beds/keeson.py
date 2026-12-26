@@ -473,7 +473,10 @@ def build(route: Route) -> Recipe | None:
         extra["stop:during_flat"] = {
             **stop(method("preset_flat"), scheduled=True, after_s=0.1), "expect": "write",
         }
-    if kind == "symphony_sleep":
+    if kind == "symphony_sleep" or kind == "keeson" and route.variant in {
+        "adjustable_lite", "ergomotion_sync_mancini", "ergomotion_sync_rio_6",
+        "purple", "restonic_a", "restonic_b", "sleep_harmony",
+    }:
         extra["stop:after_recall"] = steps(method("preset_flat"), method("stop_all"))
     return Recipe(
         bed,

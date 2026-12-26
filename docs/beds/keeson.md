@@ -1084,6 +1084,11 @@ Home Assistant holds the connection.
 Based on Member's Mark Base Remote 1.0.9. The app does not establish whether
 the massage keys toggle or step a level, or the unit of the raw timer value.
 
+A pressed Stop during a recent recall on Adjustable Lite, Ergomotion Sync,
+Purple, Restonic BT or Sleep Harmony sends two Back up writes at the app's
+motor refresh cadence. The configured receiver then uses its ordinary release.
+Adjustable Lite and Ergomotion Sync end the refresh without a release frame.
+
 ### Sleep Harmony Variant
 
 **App:** [Sleep Harmony](https://play.google.com/store/apps/details?id=com.keeson.ssbaudio) 1.0.1, `com.keeson.ssbaudio`
