@@ -85,6 +85,7 @@ class Recipe:
     loss_after_ms: int | None = None
     lease_setup: dict[str, Any] | None = None  # Restore a selectable route before both holds.
     first_command: str | None = None  # Run a prerequisite such as room enrollment before other controls.
+    omit_undeclared_prefixes: tuple[str, ...] = ()  # Omit synthetic probes for these control groups.
 
 
 type Factory = Callable[[Route], Recipe | None]

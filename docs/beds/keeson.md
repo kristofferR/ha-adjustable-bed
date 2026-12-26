@@ -952,11 +952,10 @@ Both Ergomotion Sync choices provide Back, Legs, Head tilt and Lumbar controls.
 
 Read, TV and M are memory slots 1-3 (KSBT03CR: slots 1-2). **Ergomotion Sync
 remotes (from `cn.com.mancini` APK):** the app has three remote layouts: A and C
-target `KSBT04C` devices, B targets `KSBT03C` (e.g. Rio 5.0). All three share the
-same preset buttons: Read, TV, M, Zero-G, Flat, light toggle and the head, foot
-and timer massage steps (no all-off command). The Anti-Snore button appears on
-layouts B/C only. The explicit Rio 6.0 route offers Anti-snore, and the
-Mancini route follows its remote's preset list.
+target `KSBT04C` devices, B targets `KSBT03C` (e.g. Rio 5.0). All three share
+Read, TV, M, Zero-G, Flat and a light toggle. The Mancini and Rio 6.0 remotes
+have three massage keys: head, foot and timer, which cycle the respective
+settings. Anti-snore appears on layouts B and C, including the Rio 6.0 remote.
 
 **KSBT03C motor layout:** the KSBT03C remote (layout B) drives only three motors:
 head/back, feet/legs and lumbar. There are no head-tilt buttons, so the KSBT03C

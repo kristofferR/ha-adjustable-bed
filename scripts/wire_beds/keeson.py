@@ -465,4 +465,7 @@ def build(route: Route) -> Recipe | None:
         lease_control=control,
         renew=(1200, 800) if finite is None else None,
         observe_after=observe_after,
+        omit_undeclared_prefixes=(
+            ("massage_",) if bed.kind in {"ergomotion_sync_mancini", "ergomotion_sync_rio_6"} else ()
+        ),
     )
