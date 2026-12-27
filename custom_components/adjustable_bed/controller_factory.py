@@ -899,6 +899,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     # Keeson layout app profiles.
     "ergo_slim": _BuilderSpec("ergo_slim"),
     "lotus_slimflex": _BuilderSpec("lotus_slimflex"),
+    "emmas_remote": _BuilderSpec("emmas_remote"),
     "ergomotion_app": _BuilderSpec("ergomotion_app"),
     "omazz_adjusto_iii": _BuilderSpec("omazz_adjusto_iii"),
     "qplus_app": _BuilderSpec("qplus_app"),

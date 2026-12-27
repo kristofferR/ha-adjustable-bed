@@ -1026,6 +1026,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     'ergo_slim': 'Ergo Slim app',
     'tempur_au': 'TEMPUR AU app',
     "lotus_slimflex": "Lotus Slimflex III app",
+    "emmas_remote": "Emmas Remote app (Ergomotion bed)",
     BED_TYPE_QMS_TRIMIX: "Adjustable bed app (QMS / Tri-mix)",
     BED_TYPE_BEDSENSE: "BedSense app",
     BED_TYPE_BF: "BF app",

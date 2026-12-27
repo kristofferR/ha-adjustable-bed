@@ -251,6 +251,10 @@ async def rename_targets(hass, monkeypatch, apps):
         ("ergomotion_app", "ABCDEFGHIJKLMNO", "ef024142434445464748494a4b4c4d4e4fd6"),
         ("ergomotion_app", " Bed ", "ef0242656400000000000000000000000003"),
         ("qplus_app", "Bed", "ef0242656400000000000000000000000003"),
+        ("emmas_remote", "Bed", "ef0242656400000000000000000000000003"),
+        ("emmas_remote", "ABCDEFGHIJKLMNO", "ef024142434445464748494a4b4c4d4e4fd6"),
+        # The iPhone app sends every byte of the name, and does not trim it.
+        ("emmas_remote", " é ", "ef0220c3a920000000000000000000000062"),
     ],
 )
 async def test_registered_rename_preserves_profile_caller_domain(
@@ -274,6 +278,9 @@ async def test_registered_rename_preserves_profile_caller_domain(
         ("serta_mp_remote", "A" * 15),
         ("ergo_slim", "A" * 15),
         ("tempur_curve", "A" * 15),
+        ("emmas_remote", ""),
+        ("emmas_remote", "A" * 16),
+        ("emmas_remote", "é" * 8),
     ],
 )
 async def test_registered_rename_rejects_profile_or_unsafe_overflow_before_write(

@@ -1442,6 +1442,19 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "ef025a6fc300000000000000000000000082",
         }
     ),
+    # com.sfd.emmas 1.0.1 (1) for iPhone: report vectors V1 to V8
+    "emmas_remote": frozenset(
+        {
+            "e5fe160000000006",
+            "e5fe1600000008fe",
+            "e5fe160100000005",
+            "e5fe160200000004",
+            "e5fe160400000002",
+            "e5fe1608000000fe",
+            "ef024142434445464748494a4b4c4d4e4fd6",
+            "ef0242656400000000000000000000000003",
+        }
+    ),
     # com.sfd.tempur_au 1.6: report vectors
     "tempur_au": frozenset(
         {

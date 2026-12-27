@@ -266,6 +266,21 @@ async def test_a_replaced_hold_finishes_the_release_it_started(
         assert result.error is None
 
 
+async def test_emmas_remote_repeats_a_release_key_that_failed() -> None:
+    async with connected_bed("emmas_remote") as (controller, client, scheduler):
+        movement = first_hold(controller, None)
+        result = await replace_hold(controller, client, scheduler, movement, fault=_write_fails)
+        assert [frame.hex() for frame in result.sent[-2:]] == ["e5fe160000000006"] * 2
+
+
+async def test_a_replaced_emmas_remote_hold_sends_both_of_its_zero_keys() -> None:
+    async with connected_bed("emmas_remote") as (controller, client, scheduler):
+        movement = first_hold(controller, None)
+        result = await replace_hold(controller, client, scheduler, movement)
+        assert [frame.hex() for frame in result.answered[-2:]] == ["e5fe160000000006"] * 2
+        assert result.error is None
+
+
 async def _never_answers() -> None:
     await asyncio.Event().wait()
 

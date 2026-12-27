@@ -1083,6 +1083,10 @@
       "emma_motion",
       "emma_motion:v1"
     ],
+    "emmas_remote": [
+      "emmas_remote",
+      "emmas_remote:write_only"
+    ],
     "emons": [
       "emons",
       "emons:m1",
@@ -2671,6 +2675,7 @@
       "keeson:avanti_bases",
       "keeson:bedsense_bases",
       "keeson:dynasty_bases",
+      "keeson:dynasty_bases:iphone",
       "keeson:maxcoil_una",
       "keeson:okin_comfort_bed",
       "keeson:okin_comfort_bed:bedding4"

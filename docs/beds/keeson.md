@@ -44,6 +44,7 @@ Brands using Keeson/Ergomotion actuators:
 - Restonic
 - Omazz Adjusto
 - Lotus Slimflex III
+- Emmas, by Ergomotion (Emmas Remote app)
 - King Koil
 - SomosBeds
 - Purple adjustable bases
@@ -112,6 +113,7 @@ Beautyrest bases that use one of the Keeson Bluetooth routes still work.
 | ✅ | Juna Sleep | `com.keeson.junasleep` | [JSON/A00A](#jsona00a-variant-juna-linx-ergo-health) |
 | ✅ | [Purple Smart Base](https://play.google.com/store/apps/details?id=com.keeson.purpleBase) | `com.keeson.purpleBase` | [Purple](#purple-variant) |
 | ✅ | Lotus Slimflex III 1.0 (5), not yet tested on hardware | `com.sfd.LotusRemote` | [Lotus Slimflex III](#lotus-slimflex-iii) |
+| ✅ | Emmas Remote for iPhone 1.0.1 (1), not yet tested on hardware | `com.sfd.emmas` | [Emmas Remote](#emmas-remote) |
 | ✅ | JD Jingzao | `com.keeson.jd_smartbed` | [JD Jingzao](#jd-jingzao) |
 | ✅ | SIMMONS+ 1.1.0 (10), not yet tested on hardware | `com.keeson.ximengsi` | [SIMMONS+](#simmons) |
 | ✅ | [SIMMONS HK](https://play.google.com/store/apps/details?id=com.keeson.ximengsi_hk) 1.1.1 (11), not yet tested on hardware | `com.keeson.ximengsi_hk` | [SIMMONS HK](#simmons-hk) |
@@ -121,7 +123,8 @@ Beautyrest bases that use one of the Keeson Bluetooth routes still work.
 | ✅ | INNOVA | `com.ore.sfm` | [INNOVA](#innova-profile) |
 | ✅ | Simon Li, Heal Every Night, OKIN-Seating | `com.okin.simon`, `com.okin.healeverynight`, `com.okin.minghua.R` | [Okin apps](#simon-li-heal-every-night-and-okin-seating-profiles) |
 | ✅ | [MaxCoil Una](https://play.google.com/store/apps/details?id=com.ore.maxcoil) 1.1.0 (5) | `com.ore.maxcoil` | [ORE comfort-bed](#ore-comfort-bed-profiles) |
-| ✅ | [Dynasty Bases](https://play.google.com/store/apps/details?id=com.ore.Dynasty) 1.0.2 (3) | `com.ore.Dynasty` | [ORE comfort-bed](#ore-comfort-bed-profiles) |
+| ✅ | [Dynasty Bases](https://play.google.com/store/apps/details?id=com.ore.Dynasty) for Android 1.0.2 (3) | `com.ore.Dynasty` | [ORE comfort-bed](#ore-comfort-bed-profiles) |
+| ✅ | [Dynasty Bases](https://apps.apple.com/app/id1322788558) for iPhone 1.0.1 (2) | `com.ore.Dynasty-release` | [ORE comfort-bed](#ore-comfort-bed-profiles) |
 | ✅ | [Bedsense Bases](https://play.google.com/store/apps/details?id=com.ore.sfmc2bedsence) 1.1 (3) | `com.ore.sfmc2bedsence` | [ORE comfort-bed](#ore-comfort-bed-profiles) |
 | ✅ | [Avanti Bases](https://play.google.com/store/apps/details?id=com.ore.AvantiBases) 1.0.5 (7) | `com.ore.AvantiBases` | [ORE comfort-bed](#ore-comfort-bed-profiles) |
 | ✅ | [AMERICANSTAR](https://play.google.com/store/apps/details?id=com.ore.americanstar) 1.0 (1), not yet tested on hardware | `com.ore.americanstar` | [ORE comfort-bed](#ore-comfort-bed-profiles) |
@@ -156,9 +159,9 @@ Bluetooth, so it is not supported. It is a different app from ComfortBase II
 that uses Bluetooth follows its own route, such as [BaseI4/I5](#base-basei4i5)
 for the GlideAway ComfortBase Odessa, which owners have confirmed.
 
-The nine apps of the [Keeson layout app family](#keeson-layout-app-family) (Tempur
+The ten apps of the [Keeson layout app family](#keeson-layout-app-family) (Tempur
 Curve, Q-Plus, Serta MP Remote, Omazz Adjusto III, Ergomotion, ROW Control, Ergo
-Slim, TEMPUR AU and Lotus Slimflex III) are also their own bed types with their app's own keys and
+Slim, TEMPUR AU, Lotus Slimflex III and Emmas Remote) are also their own bed types with their app's own keys and
 layouts; the "also" routes are the generic Keeson variants that drive the same beds.
 
 
@@ -1689,11 +1692,13 @@ stops motion and presets.
 
 ### ORE comfort-bed profiles
 
-**App:** OKIN Comfort Bed 1.1.6 (8), `com.ore.okincomfortbed`; MaxCoil Una 1.1.0 (5), `com.ore.maxcoil`; Dynasty Bases 1.0.2 (3), `com.ore.Dynasty`; Bedsense Bases 1.1 (3), `com.ore.sfmc2bedsence`; Avanti Bases 1.0.5 (7), `com.ore.AvantiBases`; AMERICANSTAR 1.0 (1), `com.ore.americanstar`
+**App:** OKIN Comfort Bed 1.1.6 (8), `com.ore.okincomfortbed`; MaxCoil Una 1.1.0 (5), `com.ore.maxcoil`; Dynasty Bases 1.0.2 (3) for Android, `com.ore.Dynasty`, and 1.0.1 (2) for iPhone, `com.ore.Dynasty-release`; Bedsense Bases 1.1 (3), `com.ore.sfmc2bedsence`; Avanti Bases 1.0.5 (7), `com.ore.AvantiBases`; AMERICANSTAR 1.0 (1), `com.ore.americanstar`
 
 **Status:** Not yet tested
 
 - MaxCoil Una and Dynasty Bases ship the same `com.ore.okincomfortbed` code base.
+- **Dynasty Bases** covers both the Android and the iPhone app. They have the same
+  screens, keys and timing; see [Notifications](#ore-notifications) for the one difference.
 - Bedsense Bases is a separate package, but its app has the same
   frames, screens, timing, release, massage, light and reply handling.
 - The separate Avanti app confirms every command, layout, timing and reply
@@ -1733,7 +1738,8 @@ highlight the pillow end for Waist instead, so there the covers keep the names
 
 The apps write big-endian `E5` frames to the last `0000ffe9-0000-1000-8000-00805f9b34fb`
 found across all services (the service UUID is ignored). Controls stay unavailable
-unless `0000ffe4-0000-1000-8000-00805f9b34fb` exists too. The apps never set a
+unless `0000ffe4-0000-1000-8000-00805f9b34fb` exists too, except with Dynasty Bases,
+whose iPhone app does not need it. The apps never set a
 write type. The effective mode is runtime data; the integration selects from
 the live properties, preferring write without response when offered. There is no PIN, pairing,
 handshake, MTU request or initialization packet.
@@ -1801,10 +1807,21 @@ event so a STOP can never suppress it. The app has one global key, so any STOP
 ends every motion. Every other action sleeps first and is written once. See
 [Hold and release timing](#hold-and-release-timing).
 
+<a id="ore-notifications"></a>
+
 #### Notifications
 
-None. The app accepts any nine-byte FFE4 value, extracts bits from byte 7 and
-discards them. No position, light, massage or acknowledgement state exists.
+The Android apps never turn notifications on at the bed. They accept any nine-byte
+FFE4 value, extract bits from byte 7 and discard them. No position, light, massage
+or acknowledgement state exists.
+
+**Dynasty Bases** is the exception. Its iPhone app turns FFE4 notifications on and
+uses them for one thing: a nine-byte message whose byte 7 is `06`, `07` or `0A` ends
+the repeat of a held movement. The app does not say what the values mean. Home
+Assistant listens for Dynasty Bases only and stops repeating the key, then sends the
+normal release. The iPhone app sends no stop here and repeats the movement key once
+when you let go, which Home Assistant does not copy. If the bed refuses
+notifications or has no FFE4, every control still works.
 
 #### Evidence
 
@@ -2173,6 +2190,7 @@ equivalence between apps.
 | [Ergo Slim](#ergo-slim) | `ergo_slim` | **A**, B, C | K1 `E5`, little-endian | FFE9 / FFE4 | 14 UTF-16 units, trimmed | at connect, and on demand | 4 × `E1 80 04 9A`, 200 ms apart | wake byte `0x03`, marker `0x80`, 3 per table | renewable lease |
 | [TEMPUR AU](#tempur-au) | `tempur_au` | B1, **B2**, C1, D1, E1 | K1 `E5`, little-endian | FFE9 / FFE4 | 14 UTF-16 units, trimmed | 2 s after connect, and on demand | 2 × `E1 80 04 9A`, 400 ms apart | wake byte `0x03`, marker `0x80`, 3 per table | renewable lease |
 | [Lotus Slimflex III](#lotus-slimflex-iii) | `lotus_slimflex` | **standard** | K1 `E5`, little-endian | FFE9 / FFE4 | 14 UTF-16 units, trimmed | none | none | none | renewable lease |
+| [Emmas Remote](#emmas-remote) | `emmas_remote` | **standard** | K1 `E5`, little-endian | FFE9 / FFE4 | 15 UTF-8 bytes, sent as typed | none | none | none | renewable lease |
 <!-- /generated -->
 
 #### Setup
@@ -2193,8 +2211,8 @@ Choose the exact app in the bed-type picker: [Tempur Curve](#tempur-curve),
 [Q-Plus Adjustable Remote](#q-plus-adjustable-remote),
 [Serta MP Remote](#serta-mp-remote), [Omazz Adjusto III](#omazz-adjusto-iii),
 [Ergomotion](#ergomotion-app), [ROW Control](#row-control),
-[Ergo Slim](#ergo-slim), [TEMPUR AU](#tempur-au) or
-[Lotus Slimflex III](#lotus-slimflex-iii).
+[Ergo Slim](#ergo-slim), [TEMPUR AU](#tempur-au),
+[Lotus Slimflex III](#lotus-slimflex-iii) or [Emmas Remote](#emmas-remote).
 Shared Bluetooth names, UUIDs and manufacturer data do not identify these apps.
 Select the bed address manually when automatic discovery cannot disambiguate it.
 
@@ -2220,8 +2238,8 @@ targeting and side conflicts follow the existing
 paired rules. Only Q-Plus has a one-address left and right mapping; the app
 itself gives A and B no physical side.
 
-All nine profiles require both current-session write and notification roles.
-The seven profiles without position feedback keep angle sensing disabled and
+Every profile except Emmas Remote requires both current-session write and
+notification roles. The eight profiles without position feedback keep angle sensing disabled and
 still subscribe for the app's timer state. Q-Plus reports head and foot angles
 on its P1 layouts, and Serta MP exposes calibrated angle feedback and direct
 pulse targets. Hardware behavior remains unverified.
@@ -2256,11 +2274,12 @@ pulse targets. Hardware behavior remains unverified.
 | `held` | Key frame at once, then every 100 ms until release; then the release |
 | `pulse` | Key frame once, then the release after 300 ms |
 | `single` | Key frame once; Q-Plus MX then queries `00 B0` at +500 and +800 ms |
+| `double` | Key frame twice, 100 ms apart |
 | `tap_zeros` | Key frame once, then zero frames at +300, +400 and +500 ms |
 | `held_zeros` | As `held`, plus zero frames scheduled at +300, +400 and +500 ms from the start of the hold, kept after an early release |
 
-- The release is the zero key frame; Q-Plus MX instead queries `00 B0` at +300,
-  +600 and +900 ms. It runs with a fresh cancel event.
+- The release is the zero key frame, for Emmas Remote two of them; Q-Plus MX instead
+  queries `00 B0` at +300, +600 and +900 ms. It runs with a fresh cancel event.
 - A button press holds for the configured pulse count × 100 ms (1-60000 ms); the
   pulse count does not change the 100 ms refresh. `hold_control` accepts only
   the declared held keys, for 1-60000 ms.
@@ -2272,7 +2291,8 @@ pulse targets. Hardware behavior remains unverified.
 
 - The controller matches the write and notify characteristics across all
   services, keeping the last match of each; both are required. Q-Plus also
-  accepts the Nordic UART roles.
+  accepts the Nordic UART roles. [Emmas Remote](#emmas-remote) looks in one service
+  for each and requires the write one only.
 - It writes with response when the write characteristic has the `write`
   property, otherwise without. The apps leave Android's write type unset, which
   does not prove an on-air mode.
@@ -2320,12 +2340,12 @@ else 10, 20 or 30 for timer 1, 2 or 3. Status byte `0xFF` is off; other values
 leave the sensor unchanged. Packets are not reassembled, and nothing else (acknowledgement,
 battery, motor count, light state) is inferred.
 
-| Length | Tempur Curve, ROW Control, TEMPUR AU | Ergomotion app | Omazz | Ergo Slim | Q-Plus | Serta MP Remote, Lotus Slimflex III |
-|---|---|---|---|---|---|---|
-| 16 | byte 14 if byte 13 bit 5 is clear | same | same | byte 14 if byte 13 bit 5 is clear and bytes 7-9 are zero | as Ergo Slim; a frame starting `A5 0B 0D` first maps its big-endian seconds (bytes 3-4) 1-600/601-1200/1201-1800 to 1/2/3, else off | byte 14 if byte 13 bit 5 is clear |
-| 19 | byte 15 if byte 14 bit 5 is clear | byte 14 when byte 0 is `F1`, else byte 15 | ignored | byte 14 (`F1`) or 15 (`F4`); other markers ignored | byte 15 if byte 16 bit 1 is clear and bytes 7-9 are zero | ignored |
-| 20 | byte 14 | byte 14 | byte 14 | byte 14 | byte 14 | ignored |
-| 23 | ignored | ignored | byte 15 | ignored | byte 15 | ignored |
+| Length | Tempur Curve, ROW Control, TEMPUR AU | Ergomotion app | Omazz | Ergo Slim | Q-Plus | Serta MP Remote, Lotus Slimflex III | Emmas Remote |
+|---|---|---|---|---|---|---|---|
+| 16 | byte 14 if byte 13 bit 5 is clear | same | same | byte 14 if byte 13 bit 5 is clear and bytes 7-9 are zero | as Ergo Slim; a frame starting `A5 0B 0D` first maps its big-endian seconds (bytes 3-4) 1-600/601-1200/1201-1800 to 1/2/3, else off | byte 14 if byte 13 bit 5 is clear | byte 14 if byte 13 bit 5 is clear and bytes 7-9 are zero |
+| 19 | byte 15 if byte 14 bit 5 is clear | byte 14 when byte 0 is `F1`, else byte 15 | ignored | byte 14 (`F1`) or 15 (`F4`); other markers ignored | byte 15 if byte 16 bit 1 is clear and bytes 7-9 are zero | ignored | byte 15 if byte 14 bit 5 is clear and bytes 7-9 are zero |
+| 20 | byte 14 | byte 14 | byte 14 | byte 14 | byte 14 | ignored | ignored |
+| 23 | ignored | ignored | byte 15 | ignored | byte 15 | ignored | ignored |
 
 ROW Control's Zero-G Box layout has an empty timer handler, so it has no sensor.
 
@@ -2335,7 +2355,7 @@ ROW Control's Zero-G Box layout has an empty timer handler, so it has no sensor.
   The apps copy as many UTF-8 bytes as the name has UTF-16 units (Android's
   default charset), so a non-ASCII name can end with a partial character. The
   limit and trimming are in the table above; a name that does not fit is
-  rejected before writing.
+  rejected before writing. Emmas Remote sends the whole UTF-8 name.
 - [`adjustable_bed.sync_clock`](../SERVICES.md#sync_clock) writes the `E7 80 01`
   clock frame: year minus 1900, zero-based month, day, hour, minute, second.
 - **Dismiss wake vibration** (`dismiss_alarm`) writes `E1 80 04 9A` as in the
@@ -2368,6 +2388,7 @@ Actual bed effects and firmware interpretation are unverified.
 | Ergo Slim | `com.sfd.slim` | 1.3 |
 | TEMPUR AU | `com.sfd.tempur_au` | 1.6 |
 | Lotus Slimflex III | `com.sfd.LotusRemote` | 1.0 |
+| Emmas Remote for iPhone | `com.sfd.emmas` | 1.0.1 (1) |
 
 ### Tempur Curve
 
@@ -2971,6 +2992,61 @@ massage keys are one frame each, with no release.
 The app reads the massage timer but never turns notifications on at the bed. Home
 Assistant asks for them. If the bed refuses, every control still works and the
 **Massage timer** sensor stays unknown.
+
+### Emmas Remote
+
+**App:** Emmas Remote 1.0.1 (1) for iPhone, `com.sfd.emmas`
+
+**Status:** Not yet tested
+
+Bed type `emmas_remote`, one layout, for Emmas beds by Ergomotion. Behaves as the
+[Keeson layout app family](#keeson-layout-app-family), except as below. It is not
+[Emma Remote Control](emma-motion.md), which controls the Emma Motion mattress.
+
+#### Setup
+
+Choose **Emmas Remote app** and the address of your bed. Detection: none.
+The app lists every Bluetooth device, so nothing in an advertisement points to it.
+
+Commands go to `0000ffe9-0000-1000-8000-00805f9b34fb` in service
+`0000ffe5-0000-1000-8000-00805f9b34fb`. Nothing else is required.
+
+#### Controls
+
+<!-- generated:keeson-app-emmas-remote -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| App label | HA name | Key | Mask | Frame | Behavior |
+|---|---|---|---|---|---|
+| Head up | Back cover | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` |
+| Head down | Back cover | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` |
+| Foot up | Legs cover | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` |
+| Foot down | Legs cover | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` |
+| Flat | Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `double` |
+<!-- /generated -->
+
+- The remote has five buttons: head up and down, foot up and down, and Flat. The
+  app shows no preset, light or massage button.
+- [`adjustable_bed.rename`](../SERVICES.md#rename) sends the name as typed. It holds
+  15 bytes, so accented letters and emoji take more than one place.
+
+#### Timing
+
+- A held key repeats every 100 ms. The release is the zero key 100 ms after the last
+  key and again 100 ms later. When Stop, another command or a let-go button ends the
+  hold, the first zero key goes out at once.
+- Flat is sent twice, 100 ms apart, with no release.
+- If the connection drops during a hold, the hold is over. The app can go on sending
+  the key after it reconnects; Home Assistant does not.
+
+#### Notifications
+
+The app only shows the massage timer. It reads it from
+`0000ffe4-0000-1000-8000-00805f9b34fb` in service `0000ffe0-0000-1000-8000-00805f9b34fb`
+and from `0000ff91-0000-1000-8000-00805f9b34fb` in service
+`0000ff90-0000-1000-8000-00805f9b34fb`, in the same format. The app marks the three
+timer steps 10, 20 and 30 minutes. If the bed has neither, or refuses notifications,
+every control still works and the **Massage timer** sensor stays unknown.
 
 ### Controller profiles
 

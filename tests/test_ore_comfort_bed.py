@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -388,6 +389,73 @@ async def test_notifications_are_never_subscribed(
     await controller.start_notify(lambda _key, _value: None)
     # The app enables FFE4 locally only: no CCCD write, and it discards replies.
     mock_bleak_client.start_notify.assert_not_called()
+
+
+@pytest.mark.parametrize("refusal", [None, BleakError("no CCCD"), TimeoutError()])
+async def test_dynasty_bases_listens_and_works_when_the_bed_refuses(
+    hass: HomeAssistant, mock_coordinator_connected, mock_bleak_client: MagicMock,
+    sleeps: AsyncMock, refusal: Exception | None,
+) -> None:
+    mock_bleak_client.start_notify = AsyncMock(side_effect=refusal)
+    controller = await _controller(hass, mock_bleak_client, KEESON_VARIANT_DYNASTY_BASES)
+    channel = mock_bleak_client.start_notify.await_args.args[0]
+    assert channel.uuid == KEESON_BASE_NOTIFY_CHAR_UUID
+    await controller.move_back_up()
+    count = controller._coordinator.motor_pulse_count
+    assert _written(mock_bleak_client) == ["e5fe160000000105"] * count + [STOP_FRAME]
+    await controller.stop_notify()
+    assert mock_bleak_client.stop_notify.await_count == (refusal is None)
+
+
+async def test_dynasty_bases_works_without_ffe4(
+    hass: HomeAssistant, mock_coordinator_connected, mock_bleak_client: MagicMock,
+    sleeps: AsyncMock,
+) -> None:
+    """The iPhone app needs FFE9 only; the Android apps keep their controls disabled."""
+    controller = await _controller(hass, mock_bleak_client, KEESON_VARIANT_DYNASTY_BASES)
+    controller._write_char = controller._subscription = None
+    mock_bleak_client.start_notify.reset_mock()
+    mock_bleak_client.services = _services(_char(KEESON_BASE_WRITE_CHAR_UUID, ["write"]))
+    await controller.start_notify()
+    mock_bleak_client.start_notify.assert_not_called()
+    await controller.preset_flat()
+    assert _written(mock_bleak_client) == ["e5fe160100000203"]
+
+
+# Frozen iPhone report: nine bytes with 6, 7 or 10 at byte 7, whatever the rest holds.
+@pytest.mark.parametrize(("reply", "ends"), [
+    ("000000000000000600", True),
+    ("ffffffffffffff07ff", True),
+    ("000000000000000a00", True),
+    ("000000000000000500", False),
+    ("000000000000000800", False),
+    ("0000000000000006", False),
+    ("00000000000000060000", False),
+])
+async def test_dynasty_bases_ends_a_hold_when_the_bed_says_so(
+    hass: HomeAssistant, mock_coordinator_connected, mock_bleak_client: MagicMock,
+    sleeps: AsyncMock, reply: str, ends: bool,
+) -> None:
+    controller = await _controller(hass, mock_bleak_client, KEESON_VARIANT_DYNASTY_BASES)
+    _channel, received = mock_bleak_client.start_notify.await_args.args[:2]
+    received(None, bytearray.fromhex("000000000000000600"))  # Nothing is held yet.
+
+    async def write(_char: object, frame: bytes, **_kwargs: object) -> None:
+        if len(_written(mock_bleak_client)) == 2:
+            received(None, bytearray.fromhex(reply))
+
+    mock_bleak_client.write_gatt_char.side_effect = write
+    await controller.move_feet_down()
+    held = 2 if ends else controller._coordinator.motor_pulse_count
+    # The app sends the key once more on let-go here; Home Assistant sends the release.
+    assert _written(mock_bleak_client) == ["e5fe1600000008fe"] * held + [STOP_FRAME]
+    assert not controller._coordinator.cancel_command.is_set()
+
+    # The next press moves again.
+    mock_bleak_client.write_gatt_char = AsyncMock()
+    await controller.move_feet_up()
+    count = controller._coordinator.motor_pulse_count
+    assert _written(mock_bleak_client) == ["e5fe160000000402"] * count + [STOP_FRAME]
 
 
 @pytest.mark.parametrize("variant", APPS)
