@@ -779,8 +779,9 @@ def test_vitapur_risepro_sessions(snapshot, instant, sid):
     flat = "f1f1080200000a7e" if divided else "f1f10801010a7e"
     assert x.writes["preset_flat"] == [(0, flat), (800, _LONG)]
     assert x.writes["hold_flat"] == [(i * 100, flat) for i in range(11)]
-    assert x.writes["button:vitapur_sleep"] == [(0, "f1f12a0200002c7e"), (800, _LONG)]
-    assert x.writes["button:vitapur_wake_up"] == [(0, "f1f12b0200002d7e"), (800, _LONG)]
+    if not divided:
+        assert x.writes["button:vitapur_sleep"] == [(0, "f1f12a0200002c7e"), (800, _LONG)]
+        assert x.writes["button:vitapur_wake_up"] == [(0, "f1f12b0200002d7e"), (800, _LONG)]
     assert x.writes["memory_program_1"] == [(i * 30, "f1f10a0200000c7e") for i in range(3)]
     if fitted:
         assert [frame for _, frame in x.writes["lights_toggle"]][1:] == [_RELAY, _SHORT, _LONG]

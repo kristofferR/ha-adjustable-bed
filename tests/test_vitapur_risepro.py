@@ -135,11 +135,17 @@ async def test_every_layout_reaches_its_movement_presets_and_massage(hass, live)
             assert await service_wire(hass, client, "cover", action, target) == [
                 (0, W[f"{prefix}-{opcode + offset:02X}"]), (100, SHORT), (800, LONG),
             ]
+    # On the four-motor new type these two frames are the right foot's arrows, not positions.
+    own = {"vitapur_sleep": "NEW-2A", "vitapur_wake_up": "NEW-2B"}
+    buttons = {
+        entry.unique_id.removeprefix(f"{ADDRESS}_")
+        for entry in er.async_get(hass).entities.values() if entry.domain == "button"
+    }
+    assert buttons & own.keys() == (set() if divided else own.keys())
     for key, vector in (
         ("preset_flat", f"{prefix}-08"), ("preset_zero_g", f"{prefix}-07"), ("preset_anti_snore", f"{prefix}-09"),
         ("preset_yoga", "OLD-28"), ("preset_memory_1", "ANY-0B"), ("preset_memory_2", "ANY-0D"),
-        # Offered on every layout. On the four-motor new type they equal a right foot press.
-        ("vitapur_sleep", "NEW-2A"), ("vitapur_wake_up", "NEW-2B"),
+        *(() if divided else own.items()),
     ):
         target = {"entity_id": entity_id(hass, "button", key)}
         assert await service_wire(hass, client, "button", "press", target) == tapped(W[vector]), key

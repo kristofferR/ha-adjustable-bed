@@ -334,7 +334,7 @@ def drawn_label(layout: str, code: int | None) -> str | None:
 # These remotes have no massage key: they run fans with codes that are massage on every other
 # remote, as the pictures and the "Fan Function" heading of the apps' pages show. Kept apart from
 # ``REUSED_CODES``, whose corrected keys also take the shape of what they draw: these entities
-# keep their released shape and are only shown as fans (``fans.py``).
+# keep their released shape and are only shown as fans (``key_names.py``).
 _FANS: Final = {0x4C: "Head fan", 0x4E: "Foot fan", 0x5E: "Fan off"}
 _FAN_HOURS: Final = {
     0x5F: "Fan timer 2 hours", 0x63: "Fan timer 3 hours", 0x61: "Fan timer 5 hours",
@@ -345,6 +345,8 @@ FAN_KEYS: Final[dict[str, dict[int, str]]] = {
     "D3RM": {**_FANS, **_FAN_HOURS},
     # Its timer slider has an off code of its own.
     "D9RM": {**_FANS, **_FAN_HOURS, 0x8B: "Fan timer off"},
+    # Sold by name: the Casper Base family of apps draws the fans for this product alone.
+    "NEB300": {**_FANS, **_FAN_HOURS},
     # Some older apps have one "Wave" key here where the others have the two directions.
     "J2RM": {**_FANS, **_FAN_DIRECTIONS, **_FAN_HOURS, 0x39: "Fan wave"},
     "J3RM": {**_FANS, **_FAN_DIRECTIONS, **_FAN_HOURS, 0x39: "Fan wave"},

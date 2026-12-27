@@ -1,4 +1,4 @@
-"""Eight Richmat remotes run fans with codes that are massage on every other remote.
+"""Eight Richmat remotes and the NEB300 run fans with codes that are massage elsewhere.
 
 Every app that offers one of them shows the fans, whatever the app calls the key,
 and a remote with massage keeps its massage under the same codes.
@@ -137,6 +137,12 @@ def apps() -> Iterator[App]:
     remotes = {"D3RM", "D9RM", "ZERM", "D0RM", *corrected}
     yield App("richmat", generic, remotes, "richmat_remote",
               ("richmat", "richmat:nordic"))
+    for name, links in (
+        ("nisco_base", ("rmcontrol:w1", "rmcontrol:n1")),
+        *((name, ("mlily_remote:w1", "mlily_remote:n1")) for name in ("casper_base", "hush_base", "silksnow")),
+    ):
+        product = "NEB300" if name == "nisco_base" else "nisconeb300"
+        yield App(name, scenario(name), {"NEB300": product}, "selector", links)
     for name in ("sleepmor", "longlife"):
         yield App(
             name, replace(scenario("sleepmor"), bed_type=name), richmat_remote_apps.products(name),

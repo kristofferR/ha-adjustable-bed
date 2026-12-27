@@ -435,18 +435,12 @@ async def test_smartbed_cbnew_keeps_its_distinct_stop_after_recall() -> None:
 
 
 @pytest.mark.parametrize("key", ["vitapur_sleep", "vitapur_wake_up"])
-@pytest.mark.parametrize("bilateral", [False, True])
-async def test_vitapur_sleep_and_wake_stop_only_as_presets(key: str, bilateral: bool) -> None:
-    scenario = "vitapur_risepro:standard_4_bilateral" if bilateral else "vitapur_risepro"
-    async with bed(scenario, model=True) as made:
+async def test_vitapur_sleep_and_wake_stop_as_presets(key: str) -> None:
+    async with bed("vitapur_risepro", model=True) as made:
         ordinary = await made.sent(stop)
-        # On the bilateral path the same button bytes supersede an earlier recall.
-        if bilateral:
-            await made.sent(flat)
         spec = next(spec for spec in made.controller.controller_button_specs if spec.key == key)
         await made.sent(spec.press_fn)
-        expected = ordinary if bilateral else [bytes.fromhex("f1f1010101037e")] * 2 + ordinary
-        assert await made.sent(stop) == expected
+        assert await made.sent(stop) == [bytes.fromhex("f1f1010101037e")] * 2 + ordinary
 
 
 @pytest.mark.parametrize("selector", [8, 9])
