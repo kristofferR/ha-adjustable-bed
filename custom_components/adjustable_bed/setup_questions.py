@@ -184,6 +184,7 @@ from .const import (
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_LUNA,
     BED_TYPE_M_FIRM_900,
+    BED_TYPE_M_MOTION,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
@@ -526,6 +527,7 @@ from .profiles import (
     lowrider,
     lp_control,
     luna,
+    m_motion,
     mobe_motionbed,
     moteck_tba3,
     moteck_tba5,
@@ -6520,6 +6522,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda data: {
             CONF_MOTOR_COUNT: len(innova_sleep.BED_TYPES[data[CONF_PRODUCT_TYPE]].motors),
         },
+    ),
+    BED_TYPE_M_MOTION: SetupProfile(
+        questions=(
+            Question(CONF_PRODUCT_TYPE, {key: bed.label for key, bed in m_motion.LAYOUTS.items()}),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        derive=lambda data: {CONF_MOTOR_COUNT: int(data[CONF_PRODUCT_TYPE])},
     ),
     BED_TYPE_SWISS_SENSE: SetupProfile(owns={
         CONF_MOTOR_COUNT: 2,

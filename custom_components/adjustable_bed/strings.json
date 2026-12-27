@@ -5073,6 +5073,12 @@
       "foot_end_tilt_up": {
         "name": "Foot end tilt up"
       },
+      "back_feet_up": {
+        "name": "Back and feet up"
+      },
+      "back_feet_down": {
+        "name": "Back and feet down"
+      },
       "waist_up": {
         "name": "Waist up"
       },
@@ -7240,6 +7246,9 @@
       },
       "both": {
         "name": "Back and legs"
+      },
+      "back_feet": {
+        "name": "Back and feet"
       },
       "right_legs": {
         "name": "Right legs"
@@ -24392,6 +24401,12 @@
     },
     "innova_sleep_bed_type": {
       "message": "Choose the bed type shown in the INNOVA Sleep System app. Open Reconfigure on the bed to set it."
+    },
+    "m_motion_receiver": {
+      "message": "This device does not have the Bluetooth service the M-Motion Bed app uses. Check that you chose the right bed and app."
+    },
+    "m_motion_layout": {
+      "message": "Choose the number of motors you use in the M-Motion Bed app. Open Reconfigure on the bed to set it."
     },
     "dauphin_receiver": {
       "message": "Check the DAUPHIN Bluetooth address and receiver route, then close the phone app and try again."

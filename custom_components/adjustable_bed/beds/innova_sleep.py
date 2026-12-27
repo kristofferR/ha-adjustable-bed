@@ -47,7 +47,12 @@ _ZONES: Final = {
 }
 _WRITE_TIMEOUT_S: Final = 1.0
 # Standard buttons that are not named after their control.
-_BUTTON_CONTROLS: Final = {"toggle_light": "light", "massage_all_off": "massage_off"}
+_BUTTON_CONTROLS: Final = {
+    "toggle_light": "light", "massage_all_off": "massage_off", "massage_mode_step": "massage_mode",
+}
+_SAVE_LABELS: Final = {
+    "zero_g": "Save zero gravity", "tv": "Save TV position", "anti_snore": "Save anti-snore",
+}
 
 
 @dataclass(slots=True)
@@ -66,6 +71,14 @@ async def _press(controller: BedController, control: str) -> None:
     await require_controller(controller, InnovaSleepController).press(control)
 
 
+async def _refuse_save(_controller: BedController) -> None:
+    raise invalid("button_confirmation_required")
+
+
+async def _save_position(controller: BedController, position: str) -> None:
+    await require_controller(controller, InnovaSleepController).save_position_confirmed(position)
+
+
 async def _time_motor(controller: BedController, up: bool, ms: int, axis: str) -> None:
     await controller.hold_control(f"{axis}_{'up' if up else 'down'}", ms)
 
@@ -73,7 +86,14 @@ async def _time_motor(controller: BedController, up: bool, ms: int, axis: str) -
 class InnovaSleepController(OkinUartController):
     """Hold the selected bed type's keys. A two-byte command is a key's opcode."""
 
+    bed_type = BED_TYPE_INNOVA_SLEEP
     gatt_error_key = "innova_sleep_receiver"
+    save_frames = app.SAVE_FRAMES
+    # When a released key's STOP frames go out, and the most sent each time.
+    stop_times_ms: tuple[int, ...] = (0, app.STOP_REPEAT_MS)
+    most_stops = 2
+    # The waits between the clock, the alarm and reading it back.
+    alarm_step_ms = alarm_read_ms = app.ALARM_STEP_MS
     refresh_ms = app.REFRESH_MS
     release_ms = app.RELEASE_MS
     release_from_hold_end = True
@@ -87,7 +107,7 @@ class InnovaSleepController(OkinUartController):
         self._controls = bed.controls()
         self._stops: int = 2
         self._counter = app_session(
-            coordinator.hass, coordinator.address, BED_TYPE_INNOVA_SLEEP, _Counter
+            coordinator.hass, coordinator.address, self.bed_type, _Counter
         )
 
     @property
@@ -113,15 +133,25 @@ class InnovaSleepController(OkinUartController):
             or not {"notify", "indicate"}.intersection(notify.properties)
         ):
             return None
-        # The app leaves the write type to Android, which prefers no response.
+        # INNOVA leaves the write type to Android, which prefers no response.
         self._write_with_response = "write-without-response" not in write.properties
         return write, notify
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         await session.async_start_notify()
-        await self._write(self._live(), codec.ALARM_QUERY, asyncio.Event(), track=False)
+        await self._write(
+            self._live(), codec.alarm_query(self._data_counter()), asyncio.Event(), track=False
+        )
 
     # Keys
+
+    def _key(self, opcode: int) -> bytes:
+        """The frame to hold for a key. Two bytes get a new counter with every write."""
+        return opcode.to_bytes(2, "big")
+
+    def _data_counter(self) -> int:
+        """The counter byte of an alarm or clock frame."""
+        return 0
 
     async def _write(self, link: Link, frame: bytes, cancel: asyncio.Event, **options: Any) -> bool:
         if len(frame) == 2:
@@ -132,19 +162,19 @@ class InnovaSleepController(OkinUartController):
         self, link: Link, *, track: bool, on_submit: Callable[[], None] | None = None,
         stop_at: float | None = None,
     ) -> None:
-        """Send the released key's STOP frames at both of the app's release times."""
+        """Send the released key's STOP frames at each of the app's release times."""
         loop = asyncio.get_running_loop()
         first = loop.time() if stop_at is None else stop_at
         # An explicit Stop does not know which key it ends, so it sends the longer release.
-        copies = 2 if track else self._stops
+        copies = self.most_stops if track else min(self._stops, self.most_stops)
         delivered, error = False, None
-        for when in (first, first + app.STOP_REPEAT_MS / 1000):
-            await asyncio.sleep(max(0, when - loop.time()))
+        for after_ms in self.stop_times_ms:
+            await asyncio.sleep(max(0, first + after_ms / 1000 - loop.time()))
             for _ in range(copies):
                 self._live(link)
                 try:
                     await self._write(
-                        link, codec.STOP.to_bytes(2, "big"), asyncio.Event(),
+                        link, self._key(codec.STOP), asyncio.Event(),
                         track=track, on_submit=on_submit,
                     )
                 except (BleakError, ConnectionError, TimeoutError) as err:
@@ -174,7 +204,7 @@ class InnovaSleepController(OkinUartController):
         key = self._controls[control]
         await self._clear_pending()
         self._stops = key.stops
-        await self._held(key.opcode.to_bytes(2, "big"), duration_ms)
+        await self._held(self._key(key.opcode), duration_ms)
 
     async def _clear_pending(self) -> None:
         """Release a key whose STOP frames were all lost, before the next one is timed."""
@@ -185,8 +215,8 @@ class InnovaSleepController(OkinUartController):
         """Hold a control for as long as one Home Assistant press asks."""
         if control.rpartition("_")[0] in self.bed.motors:
             count, _ = self.motor_pulse_settings()
-            duration = min(count * app.REFRESH_MS, HOLD_CEILING_MS)
-        elif control == "flat" or control.startswith("memory_"):
+            duration = min(count * self.refresh_ms, HOLD_CEILING_MS)
+        elif control == "flat" or control in self.bed.positions():
             duration = app.PRESET_PRESS_MS
         else:
             duration = app.TAP_MS
@@ -277,15 +307,23 @@ class InnovaSleepController(OkinUartController):
         """
         if not 1 <= memory_num <= self.memory_slot_count:
             raise self.not_supported(f"memory {memory_num}")
+        await self._save(self.bed.memories[memory_num - 1])
+
+    async def save_position_confirmed(self, position: str) -> None:
+        await self._save(self.bed.presets[position])
+
+    async def _save(self, memory: app.Memory) -> None:
         await self._clear_pending()
         self._stops = 1
+        settings = self._key(app.SETTINGS)
         await self._held(
-            self.bed.memories[memory_num - 1].save.to_bytes(2, "big"),
+            self._key(memory.save),
             # The frame count ends a save. On a slow link the settings frames may take up to
             # their write timeout, and the save key still gets its full time after them.
-            round(app.SETTINGS_FRAMES * _WRITE_TIMEOUT_S * 1000) + app.SAVE_FRAMES * app.REFRESH_MS,
-            lead=(app.SETTINGS.to_bytes(2, "big"),) * app.SETTINGS_FRAMES,
-            max_writes=app.SETTINGS_FRAMES + app.SAVE_FRAMES,
+            round(app.SETTINGS_FRAMES * _WRITE_TIMEOUT_S * 1000)
+            + self.save_frames * self.refresh_ms,
+            lead=(settings,) * app.SETTINGS_FRAMES,
+            max_writes=app.SETTINGS_FRAMES + self.save_frames,
         )
 
     # Massage and light
@@ -334,6 +372,13 @@ class InnovaSleepController(OkinUartController):
                 requires_confirmation=True, enforce_confirmation=True, combine_sides=False,
             )
 
+        def save_preset(position: str) -> ControllerButtonSpec:
+            return save_button(
+                f"program_{position}", _SAVE_LABELS[position], _refuse_save,
+                confirmed_press_fn=partial(_save_position, position=position),
+                enforce_confirmation=True, combine_sides=False,
+            )
+
         def massage(control: str, label: str) -> ControllerButtonSpec:
             return massage_button(
                 control, label, partial(_press, control=control), hold=self._tap_hold(control)
@@ -342,12 +387,13 @@ class InnovaSleepController(OkinUartController):
         zones = () if self.supports_head_massage_intensity_step_control else self.bed.massage_zones
         return unique_buttons((
             *(save(slot) for slot in sorted(self.memory_slots_programmed_by_presets)),
+            *map(save_preset, self.bed.presets),
             *(
                 massage(f"massage_{zone}_{way}", f"{verb} {zone} massage")
                 for zone in zones
                 for way, verb in (("up", "Increase"), ("down", "Decrease"))
             ),
-            massage("massage_wave", "Massage wave"),
+            *([massage("massage_wave", "Massage wave")] if "massage_wave" in self._controls else ()),
         ))
 
     # Alarm and clock
@@ -359,8 +405,7 @@ class InnovaSleepController(OkinUartController):
         if (state := codec.parse_alarm(data)) is None:
             return
         shown = state.enabled and state.hour < 24 and state.minute < 60
-        slots = {memory.alarm: slot for slot, memory in enumerate(self.bed.memories, 1)}
-        slot = slots.get(state.action & 0x0F)
+        names = {memory.alarm: name for name, memory in self.bed.positions().items()}
         self.forward_controller_state_updates(
             ALARM_TIME(f"{state.hour:02}:{state.minute:02}" if shown else None),
             # A one-time alarm stores the day it goes off, but repeats on none.
@@ -368,7 +413,7 @@ class InnovaSleepController(OkinUartController):
                 day for index, day in enumerate(WEEKDAYS)
                 if state.repeat & codec.WEEKLY and state.repeat >> (index + 1) % 7 & 1
             )),
-            ALARM_WAKE_ACTION(f"memory_{slot}" if shown and slot else None),
+            ALARM_WAKE_ACTION(names.get(state.action & 0x0F) if shown else None),
             ALARM_MASSAGE(tuple(
                 zone for zone in ("head", "feet") if shown and state.action & _ZONES[zone]
             )),
@@ -389,21 +434,20 @@ class InnovaSleepController(OkinUartController):
         return True
 
     async def sync_clock(self) -> None:
-        await self.write_command(codec.clock(dt_util.now()))
+        await self.write_command(codec.clock(dt_util.now(), self._data_counter()))
 
     @property
     def alarm_capability(self) -> AlarmCapability:
-        slots = tuple(f"memory_{slot}" for slot in range(1, self.memory_slot_count + 1))
+        positions = self.bed.positions()
         return AlarmCapability(
-            wake_actions=("none", *slots), confirm_actions=frozenset(slots), weekdays=True,
+            wake_actions=("none", *positions), confirm_actions=frozenset(positions), weekdays=True,
             massage=True, massage_zones=tuple(_ZONES), default_massage_zone=False,
         )
 
     def _alarm_action(self, alarm: AlarmRequest) -> int:
         action = 0
         if alarm.wake_action != "none":
-            slot = int(alarm.wake_action.removeprefix("memory_"))
-            action = self.bed.memories[slot - 1].alarm
+            action = self.bed.positions()[alarm.wake_action].alarm
         if alarm.massage or alarm.massage_zone is not None:
             action |= _ZONES[alarm.massage_zone or "both"]
         return action
@@ -415,22 +459,24 @@ class InnovaSleepController(OkinUartController):
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         """Set the clock, then the alarm, and read the alarm back, as the app's page does."""
         self.validate_alarm(alarm)
-        frame = codec.ALARM_OFF
+        hour = minute = repeat = action = 0
         if alarm.enabled:
+            hour, minute, action = alarm.hour, alarm.minute, self._alarm_action(alarm)
             repeat = codec.day_bit(alarm.occurrence())
             if alarm.weekdays:
                 repeat = codec.WEEKLY | sum(1 << (day + 1) % 7 for day in alarm.weekdays)
-            frame = codec.alarm(alarm.hour, alarm.minute, repeat, self._alarm_action(alarm))
         link, cancel = self._live(), self._coordinator.cancel_command
         # A Stop on another bed of the same call reaches neither frame through ``cancel``.
         admit = ALARM_WRITE_ADMISSION.get()
-        await self._write(link, codec.clock(dt_util.now()), cancel, track=False, before_send=admit)
-        if await _wait(cancel, app.ALARM_STEP_MS / 1000):
+        clock = codec.clock(dt_util.now(), self._data_counter())
+        await self._write(link, clock, cancel, track=False, before_send=admit)
+        if await _wait(cancel, self.alarm_step_ms / 1000):
             note_frame_skipped()
             return
+        frame = codec.alarm(hour, minute, repeat, action, self._data_counter())
         await self._write(link, frame, cancel, before_send=admit)
-        if not await _wait(cancel, app.ALARM_STEP_MS / 1000):
-            await self._write(link, codec.ALARM_QUERY, cancel, track=False)
+        if not await _wait(cancel, self.alarm_read_ms / 1000):
+            await self._write(link, codec.alarm_query(self._data_counter()), cancel, track=False)
 
 
 async def build_controller(ctx: BuildContext) -> InnovaSleepController:

@@ -162,6 +162,12 @@ as its trailer. Innova Control sends Richmat frames and the INNOVA app Keeson
 frames. The profile holds the eight bed types, because the opcodes 1005 to 1008
 change meaning between them.
 
+[M-Motion Bed](../beds/innova-sleep-system.md#m-motion-bed) needs none of its own. All
+44 of its [frames](../../tests/m_motion_vectors.py) reproduce through the same codec,
+which only gained the counter at the end of alarm and clock frames. Its controller
+builds on INNOVA's. The app repeats a held key as one frame, releases it with one Stop
+and names three more stored positions.
+
 TEC MOON and Shindo are one remote: all 31 frames are identical apart from the
 example unit id, so they share one bed type. Their text is the compact record
 Linx and AR Connect build, from `codec/json_record.py`, but no existing codec
@@ -233,6 +239,7 @@ docstring names its routes and their evidence.
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | INNOVA Sleep System `A5 5A 01 01` keys | `codec/innova_sleep.py` | `profiles/innova_sleep.py` | [INNOVA Sleep System](../beds/innova-sleep-system.md) | `tests/innova_sleep_vectors.py` |
+| M-Motion Bed | `codec/innova_sleep.py` | `profiles/m_motion.py` | [M-Motion Bed](../beds/innova-sleep-system.md#m-motion-bed) | `tests/m_motion_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
 | Sleep Smarter (Ormatek) | `codec/sleep_smarter.py` | `profiles/sleep_smarter.py` | [Sleep Smarter](../beds/sleep-smarter.md) | `tests/sleep_smarter_vectors.py` |

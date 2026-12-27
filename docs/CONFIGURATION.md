@@ -518,6 +518,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | LUFFABENZPRO3 app | `luffabenzpro3` | 1 | 100 ms |
 | Luxury 2.0 Remote app | `luxury_20_remote` | 3 | 190 ms |
 | M-Firm 900 app | `m_firm_900` | 3 | 200 ms |
+| M-Motion Bed app | `m_motion` | 5 | 200 ms |
 | Malouf Base / Lucid Base apps | `malouf_app` | 7 | 150 ms |
 | Malouf remote, older receiver | `malouf_legacy_okin` | 7 | 150 ms |
 | Mattress1st Remote app | `mattress1st` | 1 | 100 ms |
@@ -886,6 +887,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | LOGICDATA | One question for the app ([SILVERmotion / SimplicityFrame](beds/logicdata.md), [MOTIONrelax phone or tablet](beds/jiecang.md#motionrelax-phone-and-tablet), or [Sleep Smart](beds/jiecang.md#sleep-smart-air-mattress-bed) bed base or [separate air pump](beds/logicdata-sleep-smart.md)), then the app's command family, the layouts it offers, the light and the connection. Configure keeps the light; another app or layout goes through Reconfigure. |
 | Longlife (朗乐福智能床) | The product, filled in from the Bluetooth name when it says it. See the [setup steps](beds/richmat.md#richmat-remote-apps-family). |
 | M Line | See the [setup steps](beds/mline.md#m-line-family). |
+| M-Motion Bed | Choose the [number of motors](beds/innova-sleep-system.md#m-motion-bed) picked in the app's POSITION menu. |
 | Malouf / Lucid | Answer the [Malouf question](beds/malouf.md#choosing-a-profile) with your app or receiver: the [Malouf Base and Lucid Base apps](beds/malouf.md#malouf-base--lucid-base-family) ask the exact model, primary/secondary role and transport; [Dr Oz Base](beds/malouf.md#dr-oz-base) asks the Good Life model and confirmation of its Bluetooth address; the Nordic UART and FFE5 receivers ask the [layout and memory positions](#malouflucid-layout-and-memory). Change an existing bed's app with **Reconfigure**. |
 | MattressPoint | Select **MattressPoint** and explicitly choose **BOX2422** (back, legs, combined) or **BOX2442** (adds head tilt and lumbar). See [MattressPoint](beds/okin-nframe.md#mattresspoint). |
 | meise.motion | Choose the app manually, then select the Bluetooth device and layout you use in the app. Turn on light and massage controls if your bed has them. See [meise.motion setup](beds/mline.md#meisemotion). |
