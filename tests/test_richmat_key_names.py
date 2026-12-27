@@ -29,7 +29,12 @@ from custom_components.adjustable_bed.position_estimate_entities import (
     SetReferenceButton,
 )
 from custom_components.adjustable_bed.profiles import richmat_page_apps
-from custom_components.adjustable_bed.profiles.richmat_drawn_names import CORRECTED, corrected_names
+from custom_components.adjustable_bed.profiles.richmat_drawn_names import (
+    CORRECTED,
+    MOTORS,
+    corrected_names,
+    motor_names,
+)
 from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
 from tests.entity_sends import entity_sends
 from tests.test_paired_coordinator import _pair
@@ -75,6 +80,8 @@ SHARED_APPS = [
     "smart_base", "svenson",
 ]
 PARTS = ("head", "left head", "right head", "foot", "left foot", "right foot", "motor 3", "whole bed")
+# One remote of each kind in the table of motors.
+MOTOR_REMOTES = {remotes.split()[-1] for remotes in MOTORS.values()}
 
 
 def _words(name: str) -> str:
@@ -82,8 +89,36 @@ def _words(name: str) -> str:
     name = re.sub(r" 2$", "", re.sub(r" \((?:hold|long press)\)$", "", name.lower()))
     name = re.sub(r"^massage (head|foot) up$", r"\1 massage intensity up", name)
     name = name.replace("feet ", "foot ").replace("all motors", "whole bed").replace("-", " ")
-    name = name.replace("second head", "head").replace("legs ", "foot ")
+    name = name.replace("second head", "head").replace("second pillow", "pillow")
+    name = re.sub(r"(head|foot) end tilt", r"tilt \1 end", name.replace("lower legs", "lower leg"))
+    name = name.replace("legs ", "foot ")
     return SAME_THING.get(name, re.sub(r"(?<=zero) g$", " gravity", name))
+
+
+def _wanted(remote: str, code: int) -> set[str]:
+    """What a key may be called. The apps with words call forward and back up and down."""
+    labels = {_words(label) for label in DRAWN[remote, f"{code:02X}"]}
+    turned = {re.sub(r" (forward|back)$", "", label) for label in labels}
+    turned = {f"{part} {way}" for part in turned - labels for way in ("up", "down")}
+    # What tilts or moves there is the pillow, as some apps say.
+    pillow = {re.sub(r"^(tilt|neck) (up|down)$", r"pillow \2", label) for label in labels | turned}
+    return labels | turned | pillow
+
+
+def test_the_table_of_motors_agrees_with_the_pictures() -> None:
+    remotes = " ".join(MOTORS.values()).split()
+    assert len(remotes) == len(set(remotes))
+    unread = set()
+    for remote in remotes:
+        for code, name in motor_names(remote).items():
+            # BERM's own key for its second motor goes by another code there.
+            if (remote, code) == ("BERM", 0x44):
+                continue
+            if not DRAWN[remote, f"{code:02X}"]:
+                unread.add(remote)
+            else:
+                assert _words(name) in _wanted(remote, code), (remote, f"{code:02X}", name)
+    assert unread == {"BBRN", "MCRM", "PLRN"}
 
 
 @pytest.mark.parametrize("name", PICTURE_APPS)
@@ -119,7 +154,7 @@ def test_a_corrected_key_reads_as_its_picture(name: str) -> None:
 def test_no_cover_or_button_contradicts_the_picture(name: str) -> None:
     """Whatever sends a corrected key, a cover and a shared button too, shows its picture."""
     app, checked = APPS[name], 0
-    for remote in sorted(KEYS.keys() & set(app.remotes)):
+    for remote in sorted((KEYS.keys() | MOTOR_REMOTES) & set(app.remotes)):
         codes = set(corrected_names(remote, words=name in WORD_APPS))
         if not codes:
             continue
@@ -146,9 +181,10 @@ def test_no_cover_or_button_contradicts_the_picture(name: str) -> None:
                 if not set(pressed.values()) <= codes:
                     continue  # Only one of its two keys is corrected.
             for way, code in pressed.items():
-                wanted = {_words(label) for label in DRAWN[remote, f"{code or 0:02X}"]}
-                if code not in codes or domain == "cover" and wanted.isdisjoint(
-                    f"{part}{way}" for part in PARTS
+                wanted = _wanted(remote, code or 0)
+                if code not in codes or (
+                    domain == "cover" and code not in motor_names(remote)
+                    and wanted.isdisjoint(f"{part}{way}" for part in PARTS)
                 ):
                     continue
                 if " off" in shown.lower() and remote == "BERM":
