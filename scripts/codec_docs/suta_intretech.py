@@ -23,7 +23,7 @@ def _transport() -> str:
                     f"With response when advertised, {wire.MTU_CHUNK_SIZE}-byte chunks",
                 ),
                 (
-                    f"Other MAC addresses (Legacy 5-byte)",
+                    "Other MAC addresses (Legacy 5-byte)",
                     f"`{wire.SERVICE_UUID}`",
                     f"`{wire.WRITE_CHAR_UUID}`",
                     f"`{wire.NOTIFY_CHAR_UUID}`",

@@ -105,9 +105,9 @@ from scripts.codec_docs import (
     _tss_remote,
 )
 from scripts.codec_docs._awmotion import BLOCKS as AWMOTION_BLOCKS
+from scripts.codec_docs._bedflex import BLOCKS as BEDFLEX_BLOCKS
 from scripts.codec_docs._bedsmart import BLOCKS as BEDSMART_BLOCKS
 from scripts.codec_docs._common import Block, _block, _hex, _table
-from scripts.codec_docs._bedflex import BLOCKS as BEDFLEX_BLOCKS
 from scripts.codec_docs._diamond_mattress import BLOCKS as DIAMOND_MATTRESS_BLOCKS
 from scripts.codec_docs._dreamsense import BLOCKS as DREAMSENSE_BLOCKS
 from scripts.codec_docs._innova_control import render as render_innova_control

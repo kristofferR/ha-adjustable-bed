@@ -392,7 +392,7 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
         kwargs = {key: _decode(value, start) for key, value in call["kwargs"].items()}
         if "side" in call:
             side = call["side"]
-            if side not in ("left", "right") or "bind" in call:
+            if side not in ("left", "right", "both") or "bind" in call:
                 raise ValueError("invalid side-scoped method")
 
             async def on_side(ctrl: Any) -> Any:

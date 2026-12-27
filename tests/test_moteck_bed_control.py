@@ -633,6 +633,18 @@ async def test_both_sides_get_their_own_frames(hass, bed):
     assert not [e for e in er.async_get(hass).entities.values() if e.domain == "light"]
 
 
+async def test_stop_on_one_side_leaves_the_other_ones_position_alone(hass, bed):
+    await split(hass, bed)
+    bed.report(SEPARATE)
+    await press(hass, "preset_zero_g_right")
+    bed.writes.clear()
+    await press(hass, "stop_left")
+    assert bed.writes == STOPS
+    bed.writes.clear()
+    await press(hass, "stop_right")
+    assert bed.writes == [UP_2, *STOPS_2]
+
+
 async def test_a_bed_in_sync_gets_the_frames_of_bed_1_only(hass, bed):
     await split(hass, bed)
     sync = [f"moteck_bed_control_in_sync_{side}" for side in ("left", "right")]

@@ -30,7 +30,7 @@ from ..entity_specs import (
     ControllerStateBinarySensorSpec,
     MotorControlSpec,
 )
-from ..running_position import SIDES, RunningPosition
+from ..running_position import BOTH_SIDES, SIDES, RunningPosition
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -227,17 +227,25 @@ class MoteckBedControlController(RunningPosition):
 
     # Sides
 
+    @property
+    def _separate(self) -> bool:
+        """Whether the bed has two sides now. In sync, Bed 1 is the whole bed."""
+        in_sync = self._report is not None and self._report.in_sync
+        return self._remote.two_sided and not in_sync
+
     def _wire_sides(self, side: str | None) -> tuple[int, ...]:
         """The side bytes of a command for ``side``. The app selects one side at a time,
         so a command for both sends each its own frames."""
-        if not self._remote.two_sided or (self._report is not None and self._report.in_sync):
+        if not self._separate:
             return (1,)
         return {"right": (2,), "both": (1, 2)}.get(side or "left", (1,))
 
     def _frame_side(self, frame: bytes) -> int:
-        if not self._remote.two_sided or (self._report is not None and self._report.in_sync):
-            return super()._frame_side(frame)
-        return frame[6] - 1 if frame[2] != codec.ROUTINE else super()._frame_side(frame)
+        return frame[6] - 1 if self._separate and frame[2] != codec.ROUTINE else BOTH_SIDES
+
+    def _scoped_side(self) -> int:
+        sides = self._wire_sides(self.command_side)
+        return sides[0] - 1 if self._separate and len(sides) == 1 else BOTH_SIDES
 
     def _starts_position(self, frame: bytes) -> bool:
         return super()._starts_position(frame) or (
@@ -344,15 +352,16 @@ class MoteckBedControlController(RunningPosition):
     ) -> None:
         """The app's three STOP frames, for every side in turn."""
         release = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        started = loop.time()
 
-        async def stop(side: int, *, wait: bool) -> None:
-            if wait:
-                await asyncio.sleep(app.REFRESH_MS / 1000)
+        async def stop(side: int, after_ms: int) -> None:
+            await asyncio.sleep(max(0, started + after_ms / 1000 - loop.time()))
             await self._write(client, codec.stop(side), release, counted=counted)
 
         await attempt_all(
-            partial(stop, side, wait=round_ > 0 and side == sides[0])
-            for round_ in range(app.STOP_FRAMES) for side in sides
+            partial(stop, side, index * app.REFRESH_MS)
+            for index in range(app.STOP_FRAMES) for side in sides
         )
 
     async def _release(self, client: BleakClient | None, sides: tuple[int, ...]) -> None:
@@ -581,15 +590,19 @@ class MoteckBedControlController(RunningPosition):
         """Send a massage key, after the time when that side has no massage running."""
         client, cancel = self.client, self._coordinator.cancel_command
         chosen = self._time(self.command_side if self.command_side in SIDES else None)
+        loop = asyncio.get_running_loop()
         for side in self._wire_sides(self.command_side):
             if self._report is None or not any(self._report.massage[side - 1]):
+                due = loop.time() + gap_ms / 1000
                 await self._write(client, codec.massage_time(chosen, side), cancel)
-                if gap_ms and await _wait(cancel, gap_ms / 1000):
+                if gap_ms and await _wait(cancel, due - loop.time()):
                     note_frame_skipped()
                     return
             await self._write(client, frames(side), cancel)
 
     async def _step(self, key: str) -> None:
+        if key.startswith("all_") is not self._remote.two_sided:
+            raise self.not_supported("this massage zone")
         head, legs = app.STEPS[key]
         await self._massage(
             partial(codec.massage, head, legs), gap_ms=app.MASSAGE_TIME_GAP_MS
