@@ -23,7 +23,14 @@ from typing import Final, Literal
 from ..alarm_table import AlarmTableScheduleSpec
 from ..codec import keeson as codec
 from ..codec.keeson import ByteOrder, Carrier, Side, TransportKey
-from ..const import KEESON_VARIANT_ERGOMOTION_SYNC_MANCINI, KEESON_VARIANT_ERGOMOTION_SYNC_RIO_6
+from ..const import (
+    KEESON_BASE_NOTIFY_CHAR_UUID,
+    KEESON_BASE_NOTIFY_SERVICE_UUID,
+    KEESON_BASE_SERVICE_UUID,
+    KEESON_BASE_WRITE_CHAR_UUID,
+    KEESON_VARIANT_ERGOMOTION_SYNC_MANCINI,
+    KEESON_VARIANT_ERGOMOTION_SYNC_RIO_6,
+)
 from ..execution import NO_EXECUTION_CAPABILITIES, STREAM_HOLD, ExecutionCapabilities
 from . import betterliving2 as betterliving2_app
 from . import comfortbase as comfortbase_app
@@ -830,8 +837,8 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
 
 
 # Keeson layout apps (beds/keeson/layout_app.py): the Tempur Curve, Q-Plus, Serta MP Remote,
-# Omazz, Ergomotion, ROW Control, Ergo Slim, TEMPUR AU and Lotus Slimflex III apps, chosen by hand with
-# a layout. Each accepted report proves its own key table; repeated masks are
+# Omazz, Ergomotion, ROW Control, Ergo Slim, TEMPUR AU, Lotus Slimflex III and Emmas Remote apps,
+# chosen by hand with a layout. Each accepted report proves its own key table; repeated masks are
 # separate package receipts, not inferred family equivalence.
 
 
@@ -847,7 +854,18 @@ class AppAction:
     key: str
     name: str
     mask: int
-    mode: Literal["held", "single", "pulse", "held_zeros", "tap_zeros"]
+    mode: Literal["held", "single", "double", "pulse", "held_zeros", "tap_zeros"]
+
+
+@dataclass(frozen=True, slots=True)
+class AppRoles:
+    """The (service, characteristic) pairs of an app that looks in one service for each.
+
+    Only the write one is required; every reply channel found is read.
+    """
+
+    write: tuple[str, str]
+    status: tuple[tuple[str, str], ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -874,7 +892,13 @@ class AppProfile:
     shutdown_count: int = 0
     shutdown_delay_ms: int = 400
     subscription_required: bool = True
-    """False when the app never writes the notification setup: a refused one leaves the keys working."""
+    """False when the keys work without notifications: a refused subscription leaves them working."""
+    roles: AppRoles | None = None
+    """None: the last match in any service, and both characteristics are required."""
+    release_waits_ms: tuple[int, ...] = (0,)
+    """The wait before each zero frame of a release."""
+    rename_utf8: bool = False
+    """The rename caller sends the whole UTF-8 name as typed; its frame holds 15 bytes."""
 
 
 APP_LAYOUTS: Final[dict[str, tuple[str, ...]]] = {
@@ -887,6 +911,7 @@ APP_LAYOUTS: Final[dict[str, tuple[str, ...]]] = {
     "ergo_slim": ("A", "B", "C"),
     "tempur_au": ("B1", "B2", "C1", "D1", "E1"),
     "lotus_slimflex": ("standard",),
+    "emmas_remote": ("standard",),
 }
 DEFAULT_LAYOUTS: Final[dict[str, str]] = {
     "tempur_curve": "standard",
@@ -898,6 +923,7 @@ DEFAULT_LAYOUTS: Final[dict[str, str]] = {
     "ergo_slim": "A",
     "tempur_au": "B2",
     "lotus_slimflex": "standard",
+    "emmas_remote": "standard",
 }
 APP_NAMES: Final[dict[str, str]] = {
     "tempur_curve": "Tempur Curve",
@@ -909,7 +935,16 @@ APP_NAMES: Final[dict[str, str]] = {
     "ergo_slim": "Ergo Slim",
     "tempur_au": "TEMPUR AU",
     "lotus_slimflex": "Lotus Slimflex III",
+    "emmas_remote": "Emmas Remote",
 }
+# Emmas Remote reads its timer from both channels with one parser.
+_EMMAS_ROLES: Final = AppRoles(
+    write=(KEESON_BASE_SERVICE_UUID, KEESON_BASE_WRITE_CHAR_UUID),
+    status=(
+        (KEESON_BASE_NOTIFY_SERVICE_UUID, KEESON_BASE_NOTIFY_CHAR_UUID),
+        ("0000ff90-0000-1000-8000-00805f9b34fb", "0000ff91-0000-1000-8000-00805f9b34fb"),
+    ),
+)
 
 _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {
     ("tempur_curve", "standard"): (
@@ -1354,6 +1389,14 @@ _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {
         AppAction("massage_all", "Massage all", 0x100, "single"),
         AppAction("massage_timer", "Massage timer", 0x200, "single"),
     ),
+    # com.sfd.emmas 1.0.1 (1) for iPhone: Flat goes out twice and sends no zero frame.
+    ("emmas_remote", "standard"): (
+        AppAction("head_up", "Head up", 0x1, "held"),
+        AppAction("head_down", "Head down", 0x2, "held"),
+        AppAction("foot_up", "Foot up", 0x4, "held"),
+        AppAction("foot_down", "Foot down", 0x8, "held"),
+        AppAction("flat", "Flat", 0x8000000, "double"),
+    ),
 }
 # Q-Plus MX's sparse P2 builder.
 _MX_KEYS: Final = frozenset(
@@ -1407,7 +1450,7 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         raise ValueError(f"Unknown {APP_NAMES[app]} layout: {layout}")
     alarm = (
         None
-        if app in ("serta_mp_remote", "lotus_slimflex")
+        if app in ("serta_mp_remote", "lotus_slimflex", "emmas_remote")
         else AlarmTableScheduleSpec(
             0 if app in ("omazz_adjusto_iii", "ergomotion_app") else 128,
             16 if app == "qplus_app" else 3,
@@ -1425,10 +1468,11 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         rename_units=0
         if app == "omazz_adjusto_iii"
         else 15
-        if app in ("row_control", "ergomotion_app")
+        if app in ("row_control", "ergomotion_app", "emmas_remote")
         else 14,
-        rename_trimmed=app != "qplus_app",
-        clock=app not in ("serta_mp_remote", "qplus_app", "lotus_slimflex"),
+        rename_trimmed=app not in ("qplus_app", "emmas_remote"),
+        rename_utf8=app == "emmas_remote",
+        clock=app not in ("serta_mp_remote", "qplus_app", "lotus_slimflex", "emmas_remote"),
         clock_init_delay_ms=2000
         if app in ("tempur_curve", "row_control", "tempur_au")
         else 0
@@ -1440,7 +1484,9 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         if app in ("tempur_curve", "row_control", "tempur_au")
         else 0,
         shutdown_delay_ms=200 if app in ("qplus_app", "ergo_slim") else 400,
-        subscription_required=app != "lotus_slimflex",
+        subscription_required=app not in ("lotus_slimflex", "emmas_remote"),
+        roles=_EMMAS_ROLES if app == "emmas_remote" else None,
+        release_waits_ms=(100, 100) if app == "emmas_remote" else (0,),
     )
 
 

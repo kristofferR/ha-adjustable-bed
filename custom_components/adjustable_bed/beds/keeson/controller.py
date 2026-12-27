@@ -33,6 +33,7 @@ from ...const import (
     KEESON_VARIANT_ADJUSTABLE_LITE,
     KEESON_VARIANT_CHEERS_REMOTE,
     KEESON_VARIANT_COMFORTFURNITURE,
+    KEESON_VARIANT_DYNASTY_BASES,
     KEESON_VARIANT_ERGOMOTION,
     KEESON_VARIANT_HEAL_EVERY_NIGHT,
     KEESON_VARIANT_INNOVA,
@@ -1591,8 +1592,10 @@ async def build_controller(ctx: BuildContext) -> BedController:
     if variant in ORE_COMFORT_BED_VARIANTS:
         # Explicit app profile with its own controller; Auto never selects it.
         await ctx.preload("ore_comfort_bed")
-        from ..ore_comfort_bed import OreComfortBedController
+        from ..ore_comfort_bed import DynastyBasesController, OreComfortBedController
 
+        if variant == KEESON_VARIANT_DYNASTY_BASES:
+            return DynastyBasesController(coordinator)
         return OreComfortBedController(coordinator, app=variant)
 
     betterliving_presets = False

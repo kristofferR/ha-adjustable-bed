@@ -1,7 +1,8 @@
 """ORE comfort-bed app controller for explicitly verified app profiles.
 
 Implements com.ore.maxcoil 1.1.0 (5), com.ore.Dynasty 1.0.2 (3) and
-com.ore.sfmc2bedsence 1.1 (3). MaxCoil Una and Dynasty Bases ship the same
+com.ore.sfmc2bedsence 1.1 (3). ``DynastyBasesController`` adds what the iPhone app
+of Dynasty Bases reads from the bed. MaxCoil Una and Dynasty Bases ship the same
 ``com.ore.okincomfortbed`` code base. Bedsense Bases is a separate package with
 byte-identical frames, screens, timing, release and reply handling. Avanti
 Bases 1.0.5 (7, com.ore.AvantiBases), AMERICANSTAR 1.0 (1) and OKIN Comfort Bed
@@ -20,14 +21,18 @@ Hardware is unverified: the frames come from the artifact, not captures.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Final, cast
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.exc import BleakError
 
 from ..card import CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
+from ..codec.keeson import ends_hold
+from ..command_scheduler import note_frame_skipped
 from ..const import (
     KEESON_BASE_NOTIFY_CHAR_UUID,
     KEESON_BASE_WRITE_CHAR_UUID,
@@ -59,6 +64,7 @@ from .entity_specs import (
 )
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
     from bleak.backends.service import BleakGATTService
 
     from ..coordinator import AdjustableBedCoordinator
@@ -178,6 +184,8 @@ class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
     """Controller for the artifact-verified ORE comfort-bed app profiles."""
 
     default_massage_level: ClassVar[int] = MASSAGE_DEFAULT_LEVEL
+    # The Android apps keep their controls disabled until they found FFE4 too.
+    needs_status_characteristic: ClassVar[bool] = True
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, app: str) -> None:
         super().__init__(coordinator)
@@ -210,7 +218,7 @@ class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
         if client is None or not client.is_connected or client.services is None:
             raise ConnectionError("Not connected to bed")
         write, notify = resolve_roles(client.services)
-        if write is None or notify is None:
+        if write is None or (notify is None and self.needs_status_characteristic):
             self.log_discovered_services(level=logging.INFO)
             raise failed("bed_missing_service")
         props = {prop.lower() for prop in write.properties}
@@ -260,11 +268,14 @@ class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
         # A leased hold (#483) refreshes until its lease ends.
         repeat_count = self.leased_hold_refreshes(repeat_delay_ms) or repeat_count
         try:
-            await self.write_command(
-                self._frame(word), repeat_count=repeat_count, repeat_delay_ms=repeat_delay_ms
-            )
+            await self._repeat_held(word, repeat_count, repeat_delay_ms)
         finally:
             await self._send_release()
+
+    async def _repeat_held(self, word: int, repeat_count: int, repeat_delay_ms: int) -> None:
+        await self.write_command(
+            self._frame(word), repeat_count=repeat_count, repeat_delay_ms=repeat_delay_ms
+        )
 
     async def _move_axis(self, key: str, up: bool) -> None:
         if key not in self._axes:
@@ -557,6 +568,86 @@ class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
             "app_package": f"{self._app.package} {self._app.version}",
             "layout": _LAYOUT_NAMES[self._motor_count],
         }
+
+
+class _HoldEnded(Exception):
+    """The bed ended the running hold, so its key is not repeated."""
+
+
+class DynastyBasesController(OreComfortBedController):
+    """The Dynasty Bases controls, and the bed message that ends a held movement.
+
+    The Android app (com.ore.Dynasty 1.0.2) and the iPhone app (com.ore.Dynasty-release
+    1.0.1) send the same frames. Only the iPhone app subscribes to FFE4, for this message,
+    and its controls work without FFE4. The zero release still follows an ended hold.
+    """
+
+    needs_status_characteristic: ClassVar[bool] = False
+
+    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+        super().__init__(coordinator, app=KEESON_VARIANT_DYNASTY_BASES)
+        self._bed_ended_hold = False
+        self._subscription: tuple[BleakClient, BleakGATTCharacteristic] | None = None
+
+    @property
+    def requires_notification_channel(self) -> bool:
+        """The bed reports no angles, so angle sensing does not decide this subscription."""
+        return True
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        """Subscribe to FFE4. The bed works without it, so a refusal is not an error."""
+        client = self.client
+        if client is None or not client.is_connected or client.services is None:
+            return
+        if self._subscription is not None and self._subscription[0] is client:
+            return
+        _write, status = resolve_roles(client.services)
+        if status is None:
+            return
+
+        def received(_sender: BleakGATTCharacteristic, data: bytearray) -> None:
+            if client is not self.client:
+                return
+            self.forward_raw_notification(KEESON_BASE_NOTIFY_CHAR_UUID, bytes(data))
+            if ends_hold(bytes(data)):
+                self._bed_ended_hold = True
+
+        try:
+            await client.start_notify(status, received)
+        except (BleakError, TimeoutError) as err:
+            if not client.is_connected:
+                raise
+            _LOGGER.debug("The bed refused notifications, so it cannot end a hold early: %s", err)
+        else:
+            self._subscription = client, status
+
+    async def stop_notify(self) -> None:
+        subscription, self._subscription = self._subscription, None
+        if subscription is not None and subscription[0].is_connected:
+            await subscription[0].stop_notify(subscription[1])
+
+    async def _repeat_held(self, word: int, repeat_count: int, repeat_delay_ms: int) -> None:
+        characteristic = self._resolve_write_characteristic()
+        started = False
+
+        def still_held() -> None:
+            nonlocal started
+            if not started:
+                started, self._bed_ended_hold = True, False
+            elif self._bed_ended_hold:
+                note_frame_skipped()
+                raise _HoldEnded
+
+        with contextlib.suppress(_HoldEnded):
+            await self._write_gatt_with_retry(
+                KEESON_BASE_WRITE_CHAR_UUID,
+                self._frame(word),
+                repeat_count=repeat_count,
+                repeat_delay_ms=repeat_delay_ms,
+                response=self._write_with_response,
+                characteristic=characteristic,
+                before_write=still_held,
+            )
 
 
 def _axis_command(key: str, up: bool) -> MotorCommandCallable:

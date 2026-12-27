@@ -35,6 +35,7 @@ from ...command_scheduler import (
     note_frame_written,
 )
 from ...controller_state import StateKey
+from ...errors import invalid
 from ...profiles.keeson import RECALL_LIMIT_MS, AppAction, AppProfile
 from ..base import BedController, ProfileExecution
 from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
@@ -234,7 +235,7 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         self._session_client = None
         self._tx: BleakGATTCharacteristic | None = None
         self._rx: BleakGATTCharacteristic | None = None
-        self._subscribed = False
+        self._subscribed: list[BleakGATTCharacteristic] = []
         self._session_cancel = asyncio.Event()
         self._timer_status: int | None = None
         self._next_query: float | None = None
@@ -420,7 +421,7 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
             or self.client is not self._session_client
             or not self.client.is_connected
             or self._tx is None
-            or self._rx is None
+            or (self._rx is None and self.profile.roles is None)
             or self._session_cancel.is_set()
         ):
             raise ConnectionError("Both current-session app characteristics must be ready")
@@ -473,7 +474,7 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
             self.client is self._session_client
             and self.client is not None
             and self.client.is_connected
-            and self._rx is not None
+            and (self._rx is not None or self.profile.roles is not None)
             and self._tx is not None
             and not self._session_cancel.is_set()
         ):
@@ -483,16 +484,27 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         client = self.client
         if client is None or not client.is_connected:
             raise ConnectionError("App session is disconnected")
-        tx_uuids = {FFE9, NUS_TX} if self._qplus else {FFE9}
-        rx_uuids = {FFE4, NUS_RX} if self._qplus else {FFE4}
-        # Exact source selector: independent last match, with no service filter.
-        for service in client.services:
-            for char in service.characteristics:
-                if char.uuid.lower() in tx_uuids:
-                    self._tx = char
-                if char.uuid.lower() in rx_uuids:
-                    self._rx = char
-        if self._tx is None or self._rx is None:
+        status: list[BleakGATTCharacteristic] = []
+        if (roles := self.profile.roles) is not None:
+            found = {
+                (service.uuid.lower(), char.uuid.lower()): char
+                for service in client.services
+                for char in service.characteristics
+            }
+            self._tx = found.get(roles.write)
+            status = [found[role] for role in roles.status if role in found]
+        else:
+            tx_uuids = {FFE9, NUS_TX} if self._qplus else {FFE9}
+            rx_uuids = {FFE4, NUS_RX} if self._qplus else {FFE4}
+            # Exact source selector: independent last match, with no service filter.
+            for service in client.services:
+                for char in service.characteristics:
+                    if char.uuid.lower() in tx_uuids:
+                        self._tx = char
+                    if char.uuid.lower() in rx_uuids:
+                        status = [char]
+        self._rx = status[0] if status else None
+        if self._tx is None or (self._rx is None and roles is None):
             self.on_disconnect()
             raise ConnectionError(
                 "The selected app requires both write and notification characteristics"
@@ -504,18 +516,26 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
             self._next_query = asyncio.get_running_loop().time() + 5
         session_cancel = self._session_cancel
 
-        def notify(sender: BleakGATTCharacteristic, data: bytearray) -> None:
-            if client is self._session_client and not session_cancel.is_set():
-                self._on_notification(sender, data)
+        for channel in status:
 
-        try:
-            await client.start_notify(self._rx, notify)
-            self._subscribed = True
-        except (BleakError, TimeoutError) as err:
-            if self.profile.subscription_required or not client.is_connected:
-                raise
-            # Only the massage timer arrives this way; the keys work without it.
-            _LOGGER.debug("The bed refused notifications, so its massage timer stays unknown: %s", err)
+            def notify(
+                _sender: BleakGATTCharacteristic,
+                data: bytearray,
+                channel: BleakGATTCharacteristic = channel,
+            ) -> None:
+                if client is self._session_client and not session_cancel.is_set():
+                    self._on_notification(channel, data)
+
+            try:
+                await client.start_notify(channel, notify)
+                self._subscribed.append(channel)
+            except (BleakError, TimeoutError) as err:
+                if self.profile.subscription_required or not client.is_connected:
+                    raise
+                # Only the massage timer arrives this way; the keys work without it.
+                _LOGGER.debug(
+                    "The bed refused notifications, so its massage timer stays unknown: %s", err
+                )
         if self._qplus:
             if self._mx:
                 await self._queries((300, 600, 900))
@@ -529,15 +549,16 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         self._session_cancel.set()
         self._session_client = None
         self._tx = self._rx = None
-        self._subscribed = False
+        self._subscribed = []
         self._notify_callback = None
         self._next_query = None
 
     async def stop_notify(self) -> None:
-        rx, client, subscribed = self._rx, self._session_client, self._subscribed
+        client, subscribed = self._session_client, self._subscribed
         self.on_disconnect()
-        if subscribed and client is not None and client.is_connected and rx is not None:
-            await client.stop_notify(rx)
+        for channel in subscribed:
+            if client is not None and client.is_connected:
+                await client.stop_notify(channel)
 
     async def _queries(self, offsets: tuple[int, ...], *, cleanup: bool = False) -> None:
         previous = 0
@@ -600,9 +621,20 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         if self._mx:
             await self._queries((300, 600, 900), cleanup=True)
         else:
-            await self._settle_release(
-                self.write_command(self._frame(codec.RELEASE), cancel_event=asyncio.Event())
-            )
+            first, *repeats = self.profile.release_waits_ms
+            # A cancelled hold or an expired lease skips the wait before the first zero
+            # frame. The app's
+            # repeat has its own time limit, and goes out even if the first one failed.
+            try:
+                await self._settle_release(self._send_zero(first, cleanup=False))
+            finally:
+                for wait_ms in repeats:
+                    await self._settle_release(self._send_zero(wait_ms, cleanup=True))
+
+    async def _send_zero(self, wait_ms: int, *, cleanup: bool) -> None:
+        if wait_ms:
+            await self._wait(wait_ms, cleanup=cleanup)
+        await self.write_command(self._frame(codec.RELEASE), cancel_event=asyncio.Event())
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
@@ -667,7 +699,9 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
                 if not complete:
                     await self._release()
         else:
-            await self.write_command(self._frame(action.mask))
+            await self.write_command(
+                self._frame(action.mask), repeat_count=2 if action.mode == "double" else 1
+            )
             if self._mx:
                 await self._queries((500, 800))
             if self._is_position(action):
@@ -738,6 +772,11 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
     def _device_name_frame(self, name: str) -> bytes:
         if not self.profile.rename_units:
             raise ValueError("This bed cannot be renamed")
+        if self.profile.rename_utf8:
+            data = name.encode()
+            if not data or len(data) > 15:
+                raise invalid("okin_remote_bts_name", limit=15)
+            return codec.rename(data)
         # Caller domains are package-owned, not inferred from a shared EF02
         # builder. Java trim removes only code points <= U+0020.
         if self.profile.rename_trimmed:
@@ -946,6 +985,11 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
 
     def _timer_byte(self, data: bytes) -> int | None:
         parser = self.profile.key
+        if parser == "emmas_remote":
+            index = {16: 14, 19: 15}.get(len(data))
+            if index is None or data[index - 1] & 32 or any(data[7:10]):
+                return None
+            return data[index]
         if len(data) == 16:
             if parser == "qplus_app" and data[:3] == b"\xa5\x0b\x0d":
                 value = int.from_bytes(data[3:5], "big")
@@ -973,8 +1017,8 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
             return data[15]
         return None
 
-    def _on_notification(self, _sender: BleakGATTCharacteristic, data: bytearray) -> None:
-        self.forward_raw_notification(self._rx.uuid if self._rx is not None else FFE4, bytes(data))
+    def _on_notification(self, channel: BleakGATTCharacteristic, data: bytearray) -> None:
+        self.forward_raw_notification(channel.uuid, bytes(data))
         self._parse_notification(bytes(data))
 
     def _parse_notification(self, data: bytes | None) -> None:

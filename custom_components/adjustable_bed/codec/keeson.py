@@ -832,6 +832,14 @@ class SymphonyParser:
         return alarm if alarm is not None and 0 <= alarm.hour <= 23 and 0 <= alarm.minute <= 59 else None
 
 
+def ends_hold(data: bytes) -> bool:
+    """Whether a nine-byte ORE reply ends the held key's refresh (byte 7 is 6, 7 or 10).
+
+    The apps check no header or checksum and do not say what the values mean.
+    """
+    return len(data) == 9 and data[7] in (6, 7, 10)
+
+
 def comfortfurniture_cancels_hold(data: bytes) -> bool:
     """ComfortFurniture 2.3 BED branch: length nine only, accessory dispatch takes precedence.
 
@@ -839,11 +847,9 @@ def comfortfurniture_cancels_hold(data: bytes) -> bool:
     Accessory replies are ignored rather than reproducing the app's wrong-view
     casts. Only the remaining 07/06/0A byte7 cases cancel a held BED refresh.
     """
-    if len(data) != 9 or data[3] == 0x30:
+    if not ends_hold(data) or data[3] == 0x30:
         return False
-    if data[3] == 0xF0 and (data[7] & 3 == 3 or data[7] & 12 == 12):
-        return False
-    return data[7] in (7, 6, 10)
+    return not (data[3] == 0xF0 and (data[7] & 3 == 3 or data[7] & 12 == 12))
 
 
 @dataclass(frozen=True, slots=True)

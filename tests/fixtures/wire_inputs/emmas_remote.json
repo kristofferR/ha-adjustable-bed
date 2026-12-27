@@ -1,0 +1,30 @@
+{
+  "layouts": {
+    "emmas_remote": {
+      "service_scoped": true,
+      "services": {
+        "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"],
+        "0000ff90-0000-1000-8000-00805f9b34fb": ["0000ff91-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"],
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000ff91-0000-1000-8000-00805f9b34fb": ["read", "write", "notify"]
+      }
+    },
+    "emmas_remote:write_only": {
+      "note": "The app's keys need nothing but FFE9 in FFE5. The later FFE9 is in a service it does not search.",
+      "service_scoped": true,
+      "services": {
+        "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000fff0-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"]}
+    }
+  },
+  "scenarios": {
+    "emmas_remote": {"bed_type": "emmas_remote", "entry_data": {"product_type": "standard"}},
+    "emmas_remote:write_only": {"bed_type": "emmas_remote", "entry_data": {"product_type": "standard"}}
+  }
+}

@@ -1044,6 +1044,8 @@ def _c033_clock(profile: keeson_profiles.AppProfile) -> str:
 def _c033_rename(profile: keeson_profiles.AppProfile) -> str:
     if not profile.rename_units:
         return "none"
+    if profile.rename_utf8:
+        return "15 UTF-8 bytes, sent as typed"
     trim = "trimmed" if profile.rename_trimmed else "outer spaces rejected"
     return f"{profile.rename_units} UTF-16 units, {trim}"
 

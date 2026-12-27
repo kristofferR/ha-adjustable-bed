@@ -1701,7 +1701,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_ERGOBED, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, BED_TYPE_HOLLYWOOD_DREAMS, "l2motion", "bedgear", "bedjet_powerlayer", BED_TYPE_QMS_TRIMIX, "bedsense", "bf", "casper_base", "casper_remote",
      "casper_sleep_mm", "casper_sleep_sxb", "cherish", "comfort_enhancement3",
      "comfortbase", "coolbase", "customatic_clarity", "customatic_jeromes", BED_TYPE_CUSTOMATIC_DEMO,
-     "customatic_remedy", "customatic_zseries", "diagnostic", "doublesleep", "ergo_slim",
+     "customatic_remedy", "customatic_zseries", "diagnostic", "doublesleep", "emmas_remote", "ergo_slim",
      "enso2", "ergomotion_4", "ergomotion_app", "eshine", "fsm_relax", "galaxy", *RICHMAT_REMOTE_APPS,
      BED_TYPE_GMMOTORS_302,
      "glideaway_motion", "gmmotor", "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "goodvibe",

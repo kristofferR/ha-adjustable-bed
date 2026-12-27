@@ -891,6 +891,7 @@ async def test_mybed_base_stop_taps_twice_only_after_a_preset() -> None:
     ("ergo_slim", "e5fe160000000006", "e5fe160100000005", 0.1),
     ("omazz_adjusto_iii", "e5fe160000000006", "e5fe160100000005", 0.1),
     ("lotus_slimflex", "e5fe160000000006", "e5fe160100000005", 0.1),
+    ("emmas_remote", "e5fe160000000006", "e5fe160100000005", 0.1),
     ("scott_living", "", "e6fe16010000000103", 0.1),
     ("coolbase", "e5fe160000000006", "e5fe160100000005", 0.1),
     ("lacloud_pharaoh", "e6fe160000000005", "e6fe161000000000f5", 0.12),
@@ -902,6 +903,8 @@ async def test_keeson_explicit_stop_taps_for_a_running_preset(
     scenario: str, ordinary: str, tap: str, interval: float
 ) -> None:
     released = [bytes.fromhex(ordinary)] if ordinary else []
+    if scenario == "emmas_remote":
+        released *= 2  # The app's release is two zero keys.
     key = bytes.fromhex(tap)
     async with bed(scenario, model=True) as made:
         assert await made.sent(stop) == released
