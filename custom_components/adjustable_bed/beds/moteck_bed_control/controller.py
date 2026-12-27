@@ -21,7 +21,6 @@ from ...execution import HOLD_CEILING_MS, ExecutionCapabilities
 from ...profiles import moteck_bed_control as app
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import BedController, require_controller
-from ..cancellation import attempt_all
 from ..catalog_buttons import Kind, catalog_button, save_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -116,6 +115,10 @@ class MoteckBedControlController(RunningPosition):
 
     @property
     def requires_notification_channel(self) -> bool:
+        return True
+
+    @property
+    def sides_share_motor_timer(self) -> bool:
         return True
 
     @property
@@ -244,8 +247,10 @@ class MoteckBedControlController(RunningPosition):
         return frame[6] - 1 if self._separate and frame[2] != codec.ROUTINE else BOTH_SIDES
 
     def _scoped_side(self) -> int:
-        sides = self._wire_sides(self.command_side)
-        return sides[0] - 1 if self._separate and len(sides) == 1 else BOTH_SIDES
+        """Without a side, a Stop also covers Bed 2: a routine moves both."""
+        return SIDES.index(self.command_side) if (
+            self._separate and self.command_side in SIDES
+        ) else BOTH_SIDES
 
     def _starts_position(self, frame: bytes) -> bool:
         return super()._starts_position(frame) or (
@@ -333,7 +338,10 @@ class MoteckBedControlController(RunningPosition):
 
         async def release() -> None:
             if moving:
-                await self._release(client, sides)
+                # The bed can change its sync mode during the hold. The app then stops the
+                # side it would select now, and the one it was moving must stop too.
+                now = self._wire_sides(self.command_side)
+                await self._end(client, tuple(dict.fromkeys(sides + now)), counted=False)
 
         async with self.releasing(release):
             # Even the shortest movement gets one frame.
@@ -355,44 +363,56 @@ class MoteckBedControlController(RunningPosition):
         release = asyncio.Event()
         loop = asyncio.get_running_loop()
         started = loop.time()
+        failure: BleakError | None = None
+        for index in range(app.STOP_FRAMES):
+            await asyncio.sleep(max(0, started + index * app.REFRESH_MS / 1000 - loop.time()))
+            for side in sides:
+                try:
+                    await self._write(client, codec.stop(side), release, counted=counted)
+                except TimeoutError as err:
+                    # The link stalled, so more writes would only stall too.
+                    raise BedNotConnectedError from err
+                except BleakError as err:
+                    failure = failure or err
+        if failure is not None:
+            raise failure
 
-        async def stop(side: int, after_ms: int) -> None:
-            await asyncio.sleep(max(0, started + after_ms / 1000 - loop.time()))
-            await self._write(client, codec.stop(side), release, counted=counted)
-
-        await attempt_all(
-            partial(stop, side, index * app.REFRESH_MS)
-            for index in range(app.STOP_FRAMES) for side in sides
-        )
-
-    async def _release(self, client: BleakClient | None, sides: tuple[int, ...]) -> None:
-        """Stop a movement, on a new link if its own was lost. The app gives up there."""
+    async def _end(
+        self, client: BleakClient | None, sides: tuple[int, ...], *, counted: bool
+    ) -> None:
+        """Stop these sides, on a new link if theirs was lost. The app gives up there."""
         try:
-            await self._stop_sides(client, sides, counted=False)
+            await self._stop_sides(client, sides, counted=counted)
             return
-        except (BleakError, OSError) as err:
-            alive = client is not None and self.client is client and client.is_connected
-            if alive and not isinstance(err, TimeoutError):
-                raise
+        except OSError:
             _LOGGER.debug("Could not stop on the original link, reconnecting", exc_info=True)
+        except BleakError:
+            if client is not None and self.client is client and client.is_connected:
+                raise
+            _LOGGER.debug("Lost the link while stopping, reconnecting", exc_info=True)
         try:
             bed = _bed(await self.reconnect_to_stop(client))
-            await bed._stop_sides(bed.client, sides, counted=False)
+            await bed._stop_sides(bed.client, sides, counted=counted)
         except (BleakError, OSError) as err:
             raise BedNotConnectedError("bed_stop_unconfirmed") from err
 
     async def stop_all(self) -> None:
         client, sides = self.client, self._wire_sides(self.command_side)
+        running = tuple(sorted(side + 1 for side in self._running_sides))
+        unsided = self._separate and self.command_side is None
+        if unsided:
+            # Controls without a side move Bed 1, but a routine moves both.
+            sides = tuple(sorted({*sides, *running}))
 
         async def tap() -> None:
-            for side in self._wire_sides(self.command_side):
+            for side in running if unsided else self._wire_sides(self.command_side):
                 await self._write(
                     client, self._remote.motors["head"].frame(up=True, side=side),
                     asyncio.Event(), counted=False,
                 )
 
         # The app has no key that stops a position. An owner taps a motor key.
-        await self._press_then_stop(tap, lambda: self._stop_sides(client, sides, counted=True))
+        await self._press_then_stop(tap, lambda: self._end(client, sides, counted=True))
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -402,8 +422,8 @@ class MoteckBedControlController(RunningPosition):
                 partial(_press, control=f"{motor}_up"),
                 partial(_press, control=f"{motor}_down"),
                 lambda ctrl: ctrl.stop_all(),
-                # The app has one timer, so a new key replaces the held one.
-                scheduler_resource="*",
+                # The app has one motor timer for both sides: a new motor key replaces the held one.
+                scheduler_resource="motor:*",
                 hold=ControllerMotorHoldSpec(
                     f"{motor}_up", f"{motor}_down", stop_scope="side", press_hold_ms=None
                 ),
@@ -550,14 +570,20 @@ class MoteckBedControlController(RunningPosition):
         with self.sent_state(UNDER_BED_LIGHTS_ON(None)):
             await self._send(codec.light_trigger)
 
-    async def run_routine(self, *, light: str = "off", **options: Any) -> None:
+    async def run_routine(
+        self, *, light: str = "off", massage: str = "none", **options: Any
+    ) -> None:
         """Set a position, massage and the light with one frame, as the app's reminders do."""
         if self.command_side in SIDES:
             raise invalid("moteck_bed_control_routine_side")
-        shown = None if light == "toggle" else light == "on"
-        with self.sent_state(UNDER_BED_LIGHTS_ON(shown)):
+        updates = [UNDER_BED_LIGHTS_ON(None if light == "toggle" else light == "on")]
+        if massage != "none":
+            # A routine sets a wave's level. The app does not say which wave that is.
+            updates += self._updates(WAVE, None)
+        with self.sent_state(*updates):
             await self._write(
-                self.client, app.routine(light=light, **options), self._coordinator.cancel_command
+                self.client, app.routine(light=light, massage=massage, **options),
+                self._coordinator.cancel_command,
             )
 
     # Massage. The bed reports only which zones run.
@@ -591,12 +617,13 @@ class MoteckBedControlController(RunningPosition):
     async def _massage(self, frames: _Frames, *, gap_ms: int = 0) -> None:
         """Send a massage key, after the time when that side has no massage running."""
         client, cancel = self.client, self._coordinator.cancel_command
-        chosen = self._time(self.command_side if self.command_side in SIDES else None)
         loop = asyncio.get_running_loop()
         for side in self._wire_sides(self.command_side):
             if self._report is None or not any(self._report.massage[side - 1]):
                 due = loop.time() + gap_ms / 1000
-                await self._write(client, codec.massage_time(chosen, side), cancel)
+                # Both sides at once still start with the time each of them shows.
+                chosen = SIDES[side - 1] if self.command_side == "both" else self.command_side
+                await self._write(client, codec.massage_time(self._time(chosen), side), cancel)
                 if gap_ms and await _wait(cancel, due - loop.time()):
                     note_frame_skipped()
                     return

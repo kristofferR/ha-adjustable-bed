@@ -40,6 +40,7 @@ class _Side:
         self.stops = 0
         self.levels = [0, 0]
         self.minutes = 0
+        self.refreshes = 0
 
     def travel(self, now_ms: int) -> None:
         for bits, step in zip(self.moving, (1, -1), strict=True):
@@ -58,6 +59,8 @@ class _Bed:
         self.keys = {code for up, down in _KEYS[remote] for code in ((up, down), (down, up))}
         self.steps = _STEPS.get(remote, _STEPS[None])
         self.in_sync = in_sync
+        # Two holds long enough for it meet a sync change: on, then off again.
+        self.sync_changes = 0 if in_sync or remote != "t1" else 2
         self.sides = {1: _Side(), 2: _Side()} if remote == "t1" else {1: _Side()}
         self.light = False
         self.set_up = False
@@ -103,9 +106,11 @@ class _Bed:
         if opcode == 0x50:
             self._routine(p1, p2, p3, p4, now_ms, notify)
             return
-        if p4 not in self.sides or (self.in_sync and p4 != 1):
+        side = self.sides.get(p4)
+        # A side that was moving when the bed went in sync still gets its frames and STOP.
+        ending = side is not None and (side.moving != (0, 0) or side.stops % 3)
+        if side is None or (self.in_sync and p4 != 1 and not (opcode == 0x10 and ending)):
             raise ValueError(f"no Moteck side {p4}")
-        side = self.sides[p4]
         if opcode == 0x10 and p3 == 0:
             side.travel(now_ms)
             if (p1, p2) == (0, 0):
@@ -115,6 +120,11 @@ class _Bed:
             else:
                 side.stops = 0
             side.moving = (p1, p2)
+            side.refreshes = side.refreshes + 1 if (p1, p2) != (0, 0) else 0
+            if side.refreshes == 12 and self.sync_changes and (p4 == 2) is (self.sync_changes == 2):
+                self.sync_changes -= 1
+                self.in_sync = not self.in_sync
+                self._report(notify)
             return
         if side.moving != (0, 0):
             raise ValueError("a Moteck key came while a motor was held")
@@ -271,6 +281,9 @@ def build(route: Route) -> Recipe | None:
     if remote == "t1":
         for side in ("left", "right", "both"):
             extra |= _sided(side)
+        if not route.receiver_options.get("in_sync"):
+            for name in ("sync_starts", "sync_ends"):
+                extra[f"right:{name}"] = {**method("hold_control", "head_up", 1500), "side": "right"}
     extra["fault:link_loss"] = method("hold_control", "head_up", 1200)
     extra["after_reconnect:move"] = method("move_head_down")
     return Recipe(

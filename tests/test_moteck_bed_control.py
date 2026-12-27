@@ -626,6 +626,31 @@ async def test_every_routine_of_the_app_runs_from_the_action(hass, bed, remote):
         await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", target, blocking=True)
 
 
+async def test_a_routine_leaves_no_stale_wave(hass, bed):
+    await setup(hass, bed)
+    target = {"device_id": [device(hass, "head")]}
+
+    async def routine(**data: Any) -> None:
+        await hass.services.async_call(
+            DOMAIN, "moteck_bed_control_routine", {**target, "light": "on", **data}, blocking=True
+        )
+
+    await act(hass, "select", "select_option", WAVE, option="1")
+    await routine()
+    assert shown(hass, "select", WAVE) == "1"  # It left the massage alone.
+    bed.refuse = lambda _frame: True
+    with pytest.raises(HomeAssistantError):
+        await routine(massage="wave", level=3)
+    assert shown(hass, "select", WAVE) == "1"
+    bed.refuse = lambda _frame: False
+    # The app names a routine's wave by level only, so which wave runs is unknown.
+    await routine(massage="wave", level=3)
+    assert shown(hass, "select", WAVE) == "unknown"
+    # The time select is the choice for the next key, not what a routine sent.
+    await routine(massage="head", duration="30")
+    assert shown(hass, "select", TIME) == "10"
+
+
 async def test_a_routine_that_moves_the_bed_can_be_stopped(hass, bed):
     await setup(hass, bed)
     await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", {
@@ -741,6 +766,132 @@ async def test_a_bed_in_sync_gets_the_frames_of_bed_1_only(hass, bed):
     bed.writes.clear()
     await press(hass, "preset_tv_right")
     assert bed.writes == [v.RECALL["tv"][1]]
+
+
+@pytest.mark.parametrize(("before", "after", "held"), [(SEPARATE, IN_SYNC, UP_2), (IN_SYNC, SEPARATE, UP)])
+@pytest.mark.parametrize("ending", ["let_go", "lease"])
+async def test_a_sync_change_during_a_hold_stops_both_sides(hass, bed, before, after, held, ending):
+    """The app stops the side it would select at release. The side that moved must stop too."""
+    runtime = await split(hass, bed)
+    bed.report(before)
+    lease = HoldLease("card", 1, "head_up", 0.1) if ending == "lease" else None
+    hold = asyncio.create_task(runtime.async_execute_controller_command(
+        lambda c: c.hold_control("head_up", 9_000), side="right", lease=lease
+    ))
+    await bed.has(held)
+    bed.report(after)
+    async with asyncio.timeout(3):
+        if ending == "let_go":
+            hold.cancel()
+        await asyncio.wait((hold,))
+    moves = bed.writes.count(held)
+    order = [STOP_2, STOP] if held == UP_2 else [STOP, STOP_2]
+    assert bed.writes == [held] * moves + order * 3
+
+
+async def test_stop_after_a_routine_reaches_both_sides_without_side_controls(hass, bed):
+    await setup(hass, bed, "t1")
+    bed.report(SEPARATE)
+    target = {"device_id": [device(hass, "head")]}
+    # Bed 2 has no controls here, so an ordinary Stop is only for Bed 1.
+    await press(hass, "preset_flat")
+    await press(hass, "stop")
+    assert bed.writes == [v.RECALL["flat"][0], UP, *STOPS]
+    bed.writes.clear()
+    await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", {
+        **target, "position": "zero_g", "light": "off",
+    }, blocking=True)
+    await press(hass, "stop")
+    assert bed.writes[1:] == [UP, UP_2, *([STOP, STOP_2] * 3)]
+    bed.writes.clear()
+    # A motor key took over on Bed 1. Bed 2 may still be on its way.
+    await act(hass, "cover", "open_cover", "legs")
+    bed.writes.clear()
+    await press(hass, "stop")
+    assert bed.writes == [UP_2, *([STOP, STOP_2] * 3)]
+
+
+@pytest.mark.parametrize("route", ["cover", "timed_move", "hold_control", "lease"])
+async def test_a_motor_key_replaces_a_hold_on_the_other_side(hass, bed, route):
+    """The app has one motor timer. Its light and massage keys leave a hold alone."""
+    await split(hass, bed)
+    bed.report(SEPARATE)
+    right = {"device_id": [device(hass, "head_right")]}
+    left = {"device_id": [device(hass, "head_left")]}
+    hold = asyncio.create_task(hass.services.async_call(DOMAIN, "timed_move", {
+        **right, "motor": "head", "direction": "up", "duration_ms": 5_000,
+    }, blocking=True))
+    await bed.has(UP_2)
+    legs = v.MOTORS["t1"]["legs"][0]
+    async with asyncio.timeout(2):
+        if route == "cover":
+            await act(hass, "cover", "open_cover", "legs_left")
+        elif route == "timed_move":
+            await hass.services.async_call(DOMAIN, "timed_move", {
+                **left, "motor": "legs", "direction": "up", "duration_ms": 100,
+            }, blocking=True)
+        else:
+            renewal = {"hold_owner": "card", "hold_generation": 1} if route == "lease" else {}
+            await hass.services.async_call(DOMAIN, "hold_control", {
+                **left, "control": "legs_up", "duration": 0.25, **renewal,
+            }, blocking=True)
+        await asyncio.wait((hold,))
+    moves = bed.writes.count(UP_2)
+    assert bed.writes[: moves + 3] == [UP_2] * moves + STOPS_2
+    assert set(bed.writes[moves + 3 : -3]) == {legs} and bed.writes[-3:] == STOPS
+
+
+@pytest.mark.parametrize("key", ["toggle_light_left", "massage_all_up_left", "preset_flat_left"])
+async def test_other_keys_leave_a_hold_on_the_other_side_alone(hass, bed, key):
+    await split(hass, bed)
+    bed.report("b0080f0103")
+    hold = asyncio.create_task(hass.services.async_call(DOMAIN, "timed_move", {
+        "device_id": [device(hass, "head_right")], "motor": "head", "direction": "up",
+        "duration_ms": 200,
+    }, blocking=True))
+    await bed.has(UP_2)
+    await press(hass, key)
+    await hold
+    moves = bed.writes.count(UP_2)
+    assert moves > 10 and bed.writes[:-1] == [UP_2] * moves + STOPS_2
+
+
+async def test_both_sides_start_a_massage_with_their_own_time(hass, bed):
+    entry = await setup(hass, bed, "t1")
+    # Chosen before the sides were added, so both sides start from it.
+    await act(hass, "select", "select_option", TIME, option="30")
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "pair_sides"}
+    )
+    await hass.config_entries.options.async_configure(result["flow_id"], {"confirm": True})
+    await hass.async_block_till_done()
+    bed.report(SEPARATE)
+    up = v.STEPS_T1["all_up"]
+    for left, right in ((30, 30), (30, 10), (20, 10)):
+        for side, minutes in (("left", left), ("right", right)):
+            if shown(hass, "select", f"{TIME}_{side}") != str(minutes):
+                await act(hass, "select", "select_option", f"{TIME}_{side}", option=str(minutes))
+        bed.writes.clear()
+        await press(hass, "massage_all_up_both")
+        assert bed.writes == [v.TIME[left][0], up[0], v.TIME[right][1], up[1]]
+
+
+async def test_a_stalled_link_is_replaced_after_one_timeout(hass, bed, monkeypatch):
+    monkeypatch.setattr(controller, "_WRITE_TIMEOUT_S", 0.2)
+    runtime = await split(hass, bed)
+    bed.report(SEPARATE)
+    first = bed.link
+    assert first is not None
+    first.stalls = lambda frame: frame in (STOP, STOP_2)
+    started = asyncio.get_running_loop().time()
+    hold = asyncio.create_task(runtime.async_execute_controller_command(
+        lambda c: c.hold_control("head_up", 25), side="both"
+    ))
+    await bed.has(STOP)
+    assert asyncio.get_running_loop().time() - started < 0.4
+    await hold
+    assert bed.writes[-6:] == [STOP, STOP_2] * 3 and first not in bed.links[-6:]
 
 
 async def test_the_reported_massage_belongs_to_its_side(hass, bed):

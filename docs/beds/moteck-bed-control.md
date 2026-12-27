@@ -190,8 +190,9 @@ The bed sends one message: `B0 08 0F`, a mode byte and a byte with the running m
 | Finish setup | 1 s after the first subscription, once |
 <!-- /generated -->
 
-Home Assistant sends STOP however a movement ends. If Bluetooth drops while a motor moves, it
-reconnects to send STOP. The app does neither when iOS ends a touch or the link is lost.
+Home Assistant sends STOP however a movement ends. If Bluetooth drops or stalls while a motor
+moves, it reconnects to send STOP. If the bed changes its sync mode during a hold, both sides
+get STOP. The app does neither when iOS ends a touch or the link is lost.
 
 ### Vectors
 
@@ -240,16 +241,20 @@ say so.
 - **Massage timer** is a choice for the next massage. Home Assistant sends it when a massage
   starts. The app sends it for a wave, but always starts a step with 10 minutes. The time does
   not change while a massage runs.
-- **Massage wave** shows the wave that was last started from Home Assistant.
+- **Massage wave** shows the wave you last started with it. After a routine with massage it is
+  unknown, because the app gives a routine's wave only a level.
 
 With Left and Right controls on:
 
 - **Both** sends every command to each side. The app can only do one side at a time.
+- The bed moves one side at a time, unless you use **Both**. A motor control on one side
+  replaces a movement on the other, as in the app.
 - When the bed reports that its sides are in sync, every control sends the frame of Bed 1, as
   the app does. The bed then moves as one. **Sides in sync** shows it; the sensor is off by
   default.
-- The frames for light on, light off and routines name no side. Each side has only
-  **Toggle light**, and the action below works on the whole bed.
+- The frames for light on, light off and routines name no side. Adding the sides therefore
+  removes **Under-bed lights**, and each side has only **Toggle light**. Turn the light on or
+  off with the routine action below, which works on the whole bed.
 
 #### Notifications
 

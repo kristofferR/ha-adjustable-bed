@@ -1003,6 +1003,24 @@ def _timed_move_resource(target: BedChild, motor: str) -> str:
     return f"motor:{motor}"
 
 
+def _held_control_resource(target: BedChild, control: str) -> str | None:
+    """The motor a held control moves, where a motor on one side replaces the other side's."""
+    if not isinstance(target, SingleAddressSideCoordinator):
+        return None
+    controller = target.capability_controller
+    if controller is None or controller.sides_share_motor_timer is not True:
+        return None
+    return next(
+        (
+            spec.scheduler_resource or f"motor:{spec.position_key or spec.key}"
+            for spec in controller.motor_control_specs
+            if spec.hold is not None
+            and control in (spec.hold.up_control, spec.hold.down_control)
+        ),
+        None,
+    )
+
+
 def _require_preset_slot(target: BedChild, controller: BedController, preset: int) -> None:
     """Reject a memory preset beyond the controller's slot count."""
     slot_count = controller.memory_slot_count
@@ -2589,7 +2607,7 @@ async def handle_hold_control(call: ServiceCall) -> None:
         await _async_with_hold_lease(
             targets,
             held,
-            lambda _target: None,
+            lambda target: _held_control_resource(target, control),
             (
                 lambda: _hold_limoss_remote(
                     call, control, MAX_HOLD_LEASE_MS, targets=targets, lease=held
@@ -2864,6 +2882,7 @@ async def _hold_targets(
                 side,
                 track_held_control(getattr(coordinator, "hass", None), control, hold),
                 cancel_running=True,
+                resource=_held_control_resource(_command_targets(coordinator, side)[0], control),
                 admission=admission,
                 lease=lease,
             )

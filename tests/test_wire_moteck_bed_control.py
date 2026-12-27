@@ -72,10 +72,20 @@ def test_every_remote(sid: str, instant: int) -> None:
             assert writes[own] == once(frames[0])
     # A motor key goes before STOP only while a position may still run.
     legs, recall = v.MOTORS[remote]["legs"][0], v.RECALL["tv"][0]
-    assert writes["stop:after_position"] == [*once(recall, head), *stops(114)]
-    assert [f for _, f in writes["stop:after_routine"]] == ["b0085002ffff0008", head, *[v.STOP[0]] * 3]
-    assert [f for _, f in writes["stop:after_motor"]] == [recall, *[legs] * 10, *[v.STOP[0]] * 6]
-    assert writes["stop:after_save"] == [*once(v.SAVE["memory_2"][0]), *stops(WRITE_MS)]
+    # The routines before these rows also moved Bed 2 of T1, and no motor key followed there.
+    separate = sid.endswith(":t1")
+    second = [v.MOTORS_BED_2["head"][0]] if separate else []
+    stop = [*(v.STOP if separate else v.STOP[:1])] * 3
+    after = writes["stop:after_position"]
+    assert [f for _, f in after] == [recall, head, *second, *stop]
+    assert after[:2] == once(recall, head)
+    # The STOP rounds are 100 ms apart, from the first.
+    first = after[2 + len(second)][0]
+    assert [at for at, f in after if f == v.STOP[0]] == [first, first + 100, first + 200]
+    assert [f for _, f in writes["stop:after_routine"]] == ["b0085002ffff0008", head, *second, *stop]
+    ended = [recall, *[legs] * 10, *[v.STOP[0]] * 3, *second, *stop]
+    assert [f for _, f in writes["stop:after_motor"]] == ended
+    assert [f for _, f in writes["stop:after_save"]] == [v.SAVE["memory_2"][0], *second, *stop]
 
     assert writes["lights_toggle"] == once(v.LIGHT[0])
     for position, massage, level, minutes, light, frame in v.ROUTINES:
@@ -136,6 +146,15 @@ def test_every_remote(sid: str, instant: int) -> None:
         assert [f for _, f in writes[f"{side}:massage_up"]] == started
         waves = [f for pair in zip(times, pick(v.WAVE["2"]), strict=True) for f in pair]
         assert writes[f"{side}:wave"] == once(*waves)
+
+
+def test_a_sync_change_during_a_hold_stops_both_sides() -> None:
+    commands = SNAPSHOT["scenarios"]["moteck_bed_control:t1"]["commands"]
+    moved = v.MOTORS["t1"]["head"][0], v.MOTORS_BED_2["head"][0]
+    for name, held in (("sync_starts", 2), ("sync_ends", 1)):
+        writes = [(row[3], row[4]) for row in commands[f"right:{name}"]["writes"]]
+        order = [v.STOP[held - 1], v.STOP[2 - held]]
+        assert writes == [(moved[held - 1], 14), *((frame, 1) for frame in order * 3)]
 
 
 def test_the_bed_reports_drive_the_shown_massage() -> None:
