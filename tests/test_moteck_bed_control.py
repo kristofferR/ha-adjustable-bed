@@ -1,0 +1,702 @@
+"""Moteck Bed Control beds, from setup to the frames each control sends."""
+
+import asyncio
+from collections.abc import Callable
+from typing import Any
+from unittest.mock import AsyncMock, patch
+
+import pytest
+import voluptuous as vol
+from bleak.exc import BleakError
+from homeassistant.const import CONF_ADDRESS, CONF_NAME
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.codec import moteck_bed_control as codec
+from custom_components.adjustable_bed.command_scheduler import HoldLease
+from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+from custom_components.adjustable_bed.const import DOMAIN
+from custom_components.adjustable_bed.detection import (
+    detect_bed_type_detailed,
+    detect_new_bed,
+    get_bed_type_options,
+)
+from custom_components.adjustable_bed.paired_coordinator import SingleAddressPairedCoordinator
+from custom_components.adjustable_bed.pairing import supports_single_address_pairing
+from custom_components.adjustable_bed.profiles import moteck_bed_control as app
+from custom_components.adjustable_bed.runtime_data import entry_runtime
+from tests import moteck_bed_control_vectors as v
+from tests.form_helpers import start_new_bed
+from tests.test_detection import _make_service_info
+
+BED = const.BED_TYPE_MOTECK_BED_CONTROL
+ADDRESS = "AA:BB:CC:DD:EE:66"
+UP, DOWN = v.MOTORS["t1"]["head"]
+UP_2, DOWN_2 = v.MOTORS_BED_2["head"]
+STOP, STOP_2 = v.STOP
+STOPS, STOPS_2 = [STOP] * 3, [STOP_2] * 3
+SEPARATE, IN_SYNC = "b0080f0100", "b0080f0000"
+
+
+class Characteristic:
+    def __init__(self, handle: int, uuid: str, *properties: str) -> None:
+        self.handle, self.uuid, self.properties = handle, uuid, list(properties)
+        self.descriptors: list[Any] = []
+        self.description = ""
+
+
+class Service:
+    def __init__(self, uuid: str, *characteristics: Characteristic) -> None:
+        self.uuid, self.characteristics, self.handle = uuid, list(characteristics), 1
+        self.description = ""
+
+    def get_characteristic(self, uuid: str) -> Characteristic | None:
+        return next((char for char in self.characteristics if char.uuid == uuid), None)
+
+
+class Services(list):
+    def get_service(self, uuid: str) -> Service | None:
+        return next((service for service in self if service.uuid == uuid), None)
+
+
+class Link:
+    """One Bluetooth connection to the bed."""
+
+    def __init__(self, bed: Bed, on_disconnect: Callable[[Any], None]) -> None:
+        self.bed, self.on_disconnect = bed, on_disconnect
+        self.is_connected, self.address, self.mtu_size = True, ADDRESS, 185
+        self.services = bed.services
+        self.receive: Callable[[Any, bytearray], None] | None = None
+
+    async def write_gatt_char(self, char, data, response) -> None:
+        assert response is False and char.uuid == codec.WRITE
+        assert self.receive is not None, "the app subscribes before it writes"
+        if not self.is_connected:
+            raise BleakError("Not connected")
+        frame = bytes(data).hex()
+        if self.bed.refuse(frame):
+            raise BleakError("Refused")
+        self.bed.writes.append(frame)
+        self.bed.links.append(self)
+        self.bed.wrote.set()
+
+    async def start_notify(self, char, callback) -> None:
+        assert char.uuid == codec.NOTIFY
+        self.receive = callback
+
+    async def stop_notify(self, char) -> None:
+        self.receive = None
+
+    def drop(self) -> None:
+        self.is_connected = False
+        self.on_disconnect(self)
+
+    async def disconnect(self) -> None:
+        if self.is_connected:
+            self.drop()
+
+    async def read_gatt_char(self, *_args, **_kwargs) -> bytearray:
+        raise AssertionError("The app reads nothing")
+
+
+class Bed:
+    """The receiver, across every connection to it."""
+
+    def __init__(self) -> None:
+        self.services = Services([Service(
+            codec.SERVICE,
+            Characteristic(11, codec.WRITE, "write-without-response"),
+            Characteristic(13, codec.NOTIFY, "notify"),
+        )])
+        self.writes: list[str] = []
+        self.links: list[Link] = []
+        self.link: Link | None = None
+        self.wrote = asyncio.Event()
+        self.reachable = True
+        self.refuse: Callable[[str], bool] = lambda _frame: False
+
+    async def connect(self, *_args, disconnected_callback, **_kwargs) -> Link:
+        if not self.reachable:
+            raise BleakError("Out of range")
+        self.link = Link(self, disconnected_callback)
+        return self.link
+
+    def report(self, data: str) -> None:
+        assert self.link is not None and self.link.receive is not None
+        self.link.receive(None, bytearray.fromhex(data))
+
+    async def has(self, frame: str) -> None:
+        async with asyncio.timeout(5):
+            while frame not in self.writes:
+                self.wrote.clear()
+                await self.wrote.wait()
+
+
+@pytest.fixture
+def bed(mock_coordinator_connected, monkeypatch) -> Bed:
+    receiver = Bed()
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.coordinator_connection.establish_connection",
+        AsyncMock(side_effect=receiver.connect),
+    )
+    monkeypatch.setattr(app, "REFRESH_MS", 10)
+    monkeypatch.setattr(app, "MASSAGE_TIME_GAP_MS", 1)
+    monkeypatch.setattr(app, "SETUP_DELAY_MS", 1)
+    return receiver
+
+
+async def setup(hass: HomeAssistant, bed: Bed, remote: str = "t2") -> MockConfigEntry:
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Bed", unique_id=ADDRESS,
+        data={
+            CONF_ADDRESS: ADDRESS, CONF_NAME: "Bed", const.CONF_BED_TYPE: BED,
+            const.CONF_PRODUCT_TYPE: remote, const.CONF_HAS_MASSAGE: True,
+            const.CONF_MOTOR_COUNT: 2, const.CONF_DISABLE_ANGLE_SENSING: True,
+            const.CONF_MOTOR_PULSE_COUNT: 1, const.CONF_PREFERRED_ADAPTER: "auto",
+        },
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    # The frame the app sends once, when it adds a bed.
+    assert bed.writes == [v.SETUP]
+    bed.writes.clear()
+    bed.links.clear()
+    return entry
+
+
+async def split(hass: HomeAssistant, bed: Bed) -> SingleAddressPairedCoordinator:
+    """Turn on the Left and Right controls from the Configure menu."""
+    entry = await setup(hass, bed, "t1")
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert "pair_sides" in result["menu_options"]
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "pair_sides"}
+    )
+    await hass.config_entries.options.async_configure(result["flow_id"], {"confirm": True})
+    await hass.async_block_till_done()
+    # Another connection to the same bed is no new setup.
+    assert bed.writes == []
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, SingleAddressPairedCoordinator)
+    return runtime
+
+
+def entity(hass: HomeAssistant, domain: str, key: str) -> str:
+    found = er.async_get(hass).async_get_entity_id(domain, DOMAIN, f"{ADDRESS}_{key}")
+    assert found is not None, sorted(e.unique_id for e in er.async_get(hass).entities.values())
+    return found
+
+
+def shown(hass: HomeAssistant, domain: str, key: str) -> str:
+    state = hass.states.get(entity(hass, domain, key))
+    assert state is not None
+    return state.state
+
+
+def device(hass: HomeAssistant, key: str) -> str:
+    row = er.async_get(hass).async_get(entity(hass, "cover", key))
+    assert row is not None and row.device_id is not None
+    return row.device_id
+
+
+async def act(hass: HomeAssistant, domain: str, service: str, key: str, **data: Any) -> None:
+    await hass.services.async_call(
+        domain, service, {"entity_id": entity(hass, domain, key), **data}, blocking=True
+    )
+
+
+async def press(hass: HomeAssistant, key: str) -> None:
+    await act(hass, "button", "press", key)
+
+
+async def confirm(hass: HomeAssistant, key: str) -> None:
+    await hass.services.async_call(
+        DOMAIN, "press_confirmed",
+        {"entity_id": entity(hass, "button", key), "confirmed": True}, blocking=True,
+    )
+
+
+WAVE, TIME = "controller_select_moteck_bed_control_wave", "controller_select_moteck_bed_control_massage_time"
+PRESET_KEYS = {
+    "flat": "preset_flat", "zero_g": "preset_zero_g", "sleep": "moteck_bed_control_sleep",
+    "tv": "preset_tv", "memory_1": "preset_memory_1", "memory_2": "preset_memory_2",
+}
+
+
+def program_key(name: str) -> str:
+    return f"program_{name}" if name.startswith("memory") else f"moteck_bed_control_save_{name}"
+
+
+# Discovery and setup
+
+
+def test_only_the_advertised_service_finds_the_bed():
+    for uuid, found in ((codec.ADVERTISED, BED), (codec.SERVICE, None)):
+        info = _make_service_info(name="Lamp", service_uuids=[uuid])
+        for result in (detect_new_bed(info), detect_bed_type_detailed(info)):
+            assert result.bed_type == found and (found is None or result.confidence == 1.0)
+    for name in ("Moteck Bed Control", "MOTECK", "Moteck T1"):
+        assert detect_new_bed(_make_service_info(name=name)).bed_type != BED
+
+
+def test_the_app_is_found_by_its_name_and_apart_from_the_other_moteck_apps():
+    labels = {option["label"]: option["value"] for option in get_bed_type_options()}
+    named = [label for label in labels if "moteck" in label.lower()]
+    assert labels["Moteck Bed Control app (remotes T1 to T5)"] == BED
+    assert len(named) >= 3 and len({labels[label] for label in named}) == len(named)
+
+
+async def test_setup_asks_for_the_remote_and_explains_pairing_mode(hass):
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    info = _make_service_info(name="Bed", address=ADDRESS, service_uuids=[codec.ADVERTISED])
+    with patch("homeassistant.components.bluetooth.async_last_service_info", return_value=info):
+        form = await start_new_bed(flow, "typed", BED, ADDRESS)
+        fields = {str(key): key for key in form["data_schema"].schema}
+        assert fields[const.CONF_PRODUCT_TYPE].default is vol.UNDEFINED
+        assert const.CONF_MOTOR_COUNT not in fields and not const.requires_pairing(BED)
+        form = await flow.async_step_profile_questions({const.CONF_PRODUCT_TYPE: "t4"})
+    assert form["step_id"] == "finish_settings"
+    assert "**Settings** and **Flashlight**" in form["description_placeholders"]["setup_note"]
+
+
+async def test_the_setup_frame_is_sent_once(hass, bed):
+    entry = await setup(hass, bed)
+    assert bed.link is not None
+    bed.link.drop()
+    await press(hass, "preset_flat")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    await press(hass, "preset_flat")
+    assert bed.writes == [v.RECALL["flat"][0]] * 2
+    # Adding the bed again is a new setup, as it is in the app.
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    bed.writes.clear()
+    await setup(hass, bed)
+
+
+async def test_a_failed_setup_frame_is_sent_on_the_next_connection(hass, bed):
+    bed.refuse = lambda frame: frame == v.SETUP
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=ADDRESS, data={
+        CONF_ADDRESS: ADDRESS, CONF_NAME: "Bed", const.CONF_BED_TYPE: BED,
+        const.CONF_PRODUCT_TYPE: "t2", const.CONF_PREFERRED_ADAPTER: "auto",
+    })
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert not bed.writes
+    bed.refuse = lambda _frame: False
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert bed.writes == [v.SETUP]
+
+
+async def test_a_device_without_the_app_channels_is_refused(hass, bed):
+    bed.services = Services([Service(codec.SERVICE, Characteristic(13, codec.NOTIFY, "notify"))])
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=ADDRESS, data={
+        CONF_ADDRESS: ADDRESS, CONF_NAME: "Bed", const.CONF_BED_TYPE: BED,
+        const.CONF_PRODUCT_TYPE: "t2", const.CONF_PREFERRED_ADAPTER: "auto",
+    })
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert not bed.writes
+
+
+# Every control of every remote
+
+
+@pytest.mark.parametrize("remote", app.REMOTES)
+async def test_every_control_of_a_remote_sends_its_frame(hass, bed, remote):
+    await setup(hass, bed, remote)
+
+    def sent() -> list[str]:
+        frames, bed.writes[:] = list(bed.writes), []
+        return frames
+
+    covers = {e.unique_id for e in er.async_get(hass).entities.values() if e.domain == "cover"}
+    assert covers == {f"{ADDRESS}_{motor}" for motor in v.MOTORS[remote]}
+    for motor, frames in v.MOTORS[remote].items():
+        for service, frame in zip(("open_cover", "close_cover"), frames, strict=True):
+            await act(hass, "cover", service, motor)
+            assert sent() == [frame, *STOPS], (motor, service)
+    for name, (frame, _) in v.RECALL.items():
+        await press(hass, PRESET_KEYS[name])
+        assert sent() == [frame], name
+    for table, key in ((v.SAVE, program_key), (v.RESET, "moteck_bed_control_reset_{}".format)):
+        for name, (frame, _) in table.items():
+            # An ordinary press never overwrites a stored position.
+            with pytest.raises(ServiceValidationError):
+                await press(hass, key(name))
+            assert sent() == []
+            await confirm(hass, key(name))
+            assert sent() == [frame], (key(name))
+    await press(hass, "toggle_light")
+    assert sent() == [v.LIGHT[0]]
+    routine = {row[:5]: row[5] for row in v.ROUTINES}
+    for light in ("on", "off"):
+        await act(hass, "light", f"turn_{light}", "under_bed_lights")
+        assert sent() == [routine[None, "none", 1, 10, light]]
+        assert shown(hass, "light", "under_bed_lights") == light
+    await press(hass, "toggle_light")
+    assert sent() == [v.LIGHT[0]] and shown(hass, "light", "under_bed_lights") == "unknown"
+
+    steps = (
+        {key: frames[0] for key, frames in v.STEPS_T1.items()} if remote == "t1" else v.STEPS
+    )
+    offered = {
+        e.unique_id.removeprefix(f"{ADDRESS}_massage_")
+        for e in er.async_get(hass).entities.values()
+        if f"{ADDRESS}_massage_" in e.unique_id
+    }
+    assert offered == {*steps, "all_off"}
+    for minutes, (time, _) in v.TIME.items():
+        await act(hass, "select", "select_option", TIME, option=str(minutes))
+        assert sent() == []
+        # No massage runs, so the time goes first.
+        for key, frame in steps.items():
+            await press(hass, f"massage_{key}")
+            assert sent() == [time, frame], key
+        for wave, (frame, _) in v.WAVE.items():
+            await act(hass, "select", "select_option", WAVE, option=wave)
+            assert sent() == [time, frame]
+            assert shown(hass, "select", WAVE) == wave
+    await press(hass, "massage_all_off")
+    assert sent() == [v.MASSAGE_OFF[0]] and shown(hass, "select", WAVE) == "unknown"
+    # Once the bed reports a running massage, its time stays as it is.
+    bed.report("b0080f0102")
+    for key, frame in steps.items():
+        await press(hass, f"massage_{key}")
+        assert sent() == [frame]
+    await act(hass, "select", "select_option", WAVE, option="3")
+    assert sent() == [v.WAVE["3"][0]]
+
+
+async def test_the_bed_reports_which_massage_runs(hass, bed):
+    await setup(hass, bed)
+    keys = [f"moteck_bed_control_{zone}_massage" for zone in ("head", "legs")]
+
+    def states() -> list[str]:
+        return [shown(hass, "binary_sensor", key) for key in keys]
+
+    assert states() == ["unknown", "unknown"]
+    for report, expected in (("b0080f0101", ["on", "off"]), ("b0080f0106", ["off", "on"])):
+        bed.report(report)
+        await hass.async_block_till_done()
+        assert states() == expected
+    await act(hass, "select", "select_option", WAVE, option="2")
+    # Bed 2 is not this bed's.
+    bed.report("b0080f010c")
+    await hass.async_block_till_done()
+    assert states() == ["off", "off"] and shown(hass, "select", WAVE) == "unknown"
+    assert bed.link is not None
+    bed.link.drop()
+    await hass.async_block_till_done()
+    assert states() == ["unknown", "unknown"]
+
+
+async def test_the_massage_time_survives_a_reload(hass, bed):
+    entry = await setup(hass, bed)
+    assert shown(hass, "select", TIME) == "10"
+    await act(hass, "select", "select_option", TIME, option="30")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert shown(hass, "select", TIME) == "30"
+    await press(hass, "massage_head_up")
+    assert bed.writes == [v.TIME[30][0], v.STEPS["head_up"]]
+
+
+# Movement
+
+
+async def test_a_hold_refreshes_until_it_is_let_go(hass, bed):
+    entry = await setup(hass, bed)
+    runtime = entry_runtime(hass, entry.entry_id)
+    async with asyncio.timeout(3):
+        await runtime.async_execute_controller_command(
+            lambda c: c.hold_control("head_up", 9_000), lease=HoldLease("card", 1, "head_up", 0.1)
+        )
+    moves = bed.writes[:-3]
+    assert len(moves) > 3 and set(moves) == {UP} and bed.writes[-3:] == STOPS
+
+
+@pytest.mark.parametrize("ending", ["stop", "caller", "unload", "disconnect"])
+async def test_a_hold_that_ends_early_still_sends_stop(hass, bed, ending):
+    """The app sends no stop when the phone cancels a touch."""
+    entry = await setup(hass, bed)
+    runtime = entry_runtime(hass, entry.entry_id)
+    hold = asyncio.create_task(
+        runtime.async_execute_controller_command(lambda c: c.hold_control("head_up", 9_000))
+    )
+    await bed.has(UP)
+    async with asyncio.timeout(3):
+        if ending == "stop":
+            await press(hass, "stop")
+        elif ending == "caller":
+            hold.cancel()
+        elif ending == "unload":
+            await hass.config_entries.async_unload(entry.entry_id)
+        else:
+            await press(hass, "disconnect")
+        await asyncio.wait((hold,))
+    moves = bed.writes.count(UP)
+    assert bed.writes[: moves + 3] == [UP] * moves + STOPS
+    assert set(bed.writes[moves:]) == {STOP}
+
+
+async def test_a_lost_link_is_reopened_to_send_stop(hass, bed):
+    entry = await setup(hass, bed)
+    runtime = entry_runtime(hass, entry.entry_id)
+    hold = asyncio.create_task(
+        runtime.async_execute_controller_command(lambda c: c.hold_control("head_up", 9_000))
+    )
+    await bed.has(UP)
+    lost = bed.link
+    assert lost is not None
+    lost.drop()
+    async with asyncio.timeout(3):
+        with pytest.raises(HomeAssistantError):
+            await hold
+    assert bed.writes[-4:] == [UP, *STOPS] and lost not in bed.links[-3:]
+
+
+async def test_one_lost_stop_frame_does_not_leave_out_the_others(hass, bed):
+    await setup(hass, bed)
+    refused = iter((True, False, False))
+    bed.refuse = lambda frame: frame == STOP and next(refused)
+    with pytest.raises(HomeAssistantError):
+        await act(hass, "cover", "open_cover", "head")
+    assert bed.writes == [UP, STOP, STOP]
+
+
+async def test_stop_ends_a_position_the_bed_runs_by_itself(hass, bed):
+    await setup(hass, bed)
+    await press(hass, "stop")
+    assert bed.writes == STOPS
+    bed.writes.clear()
+    recall = v.RECALL["memory_2"][0]
+    await press(hass, "preset_memory_2")
+    await press(hass, "stop")
+    assert bed.writes == [recall, UP, *STOPS]
+    bed.writes.clear()
+    # A motor key took over from the position, and saving one moves nothing.
+    await press(hass, "preset_memory_2")
+    await act(hass, "cover", "open_cover", "legs")
+    await confirm(hass, "program_memory_2")
+    await press(hass, "stop")
+    legs = v.MOTORS["t2"]["legs"][0]
+    assert bed.writes == [recall, legs, *STOPS, v.SAVE["memory_2"][0], *STOPS]
+
+
+async def test_a_new_key_replaces_the_one_that_is_held(hass, bed):
+    """The app has one timer for every motor."""
+    entry = await setup(hass, bed, "t4")
+    runtime = entry_runtime(hass, entry.entry_id)
+    hold = asyncio.create_task(
+        runtime.async_execute_controller_command(lambda c: c.hold_control("head_up", 9_000))
+    )
+    await bed.has(UP)
+    tilt = v.MOTORS["t4"]["bed_tilt"][1]
+    async with asyncio.timeout(3):
+        await act(hass, "cover", "close_cover", "bed_tilt")
+        await asyncio.wait((hold,))
+    moves = bed.writes.count(UP)
+    assert bed.writes == [UP] * moves + STOPS + [tilt] + STOPS
+
+
+async def test_the_shared_actions_move_and_save(hass, bed):
+    await setup(hass, bed, "t3")
+    target = {"device_id": [device(hass, "head")]}
+    await hass.services.async_call(DOMAIN, "timed_move", {
+        **target, "motor": "mid_body", "direction": "down", "duration_ms": 100,
+    }, blocking=True)
+    down = v.MOTORS["t3"]["mid_body"][1]
+    assert set(bed.writes[:-3]) == {down} and bed.writes[-3:] == STOPS
+    bed.writes.clear()
+    await hass.services.async_call(DOMAIN, "goto_preset", {**target, "preset": 1}, blocking=True)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "save_preset", {**target, "preset": 1}, blocking=True
+        )
+    await hass.services.async_call(
+        DOMAIN, "save_preset", {**target, "preset": 1, "confirmed": True}, blocking=True
+    )
+    assert bed.writes == [v.RECALL["memory_1"][0], v.SAVE["memory_1"][0]]
+
+
+# Routines
+
+
+@pytest.mark.parametrize("remote", app.REMOTES)
+async def test_every_routine_of_the_app_runs_from_the_action(hass, bed, remote):
+    await setup(hass, bed, remote)
+    target = {"device_id": [device(hass, "head")]}
+    for position, massage, level, minutes, light, frame in v.ROUTINES:
+        await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", {
+            **target, **({"position": position} if position else {}), "massage": massage,
+            "level": level, "duration": str(minutes), "light": light,
+        }, blocking=True)
+        assert bed.writes == [frame]
+        bed.writes.clear()
+    # Leaving out everything but the light changes only that.
+    await hass.services.async_call(
+        DOMAIN, "moteck_bed_control_routine", {**target, "light": "on"}, blocking=True
+    )
+    assert bed.writes == ["b00850ffffff0106"]
+    assert shown(hass, "light", "under_bed_lights") == "on"
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", target, blocking=True)
+
+
+async def test_a_routine_that_moves_the_bed_can_be_stopped(hass, bed):
+    await setup(hass, bed)
+    await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", {
+        "device_id": [device(hass, "head")], "position": "zero_g", "light": "off",
+    }, blocking=True)
+    await press(hass, "stop")
+    assert bed.writes[1:] == [UP, *STOPS]
+
+
+# Remote T1: two sides on one receiver
+
+
+@pytest.mark.parametrize("remote", app.REMOTES)
+async def test_only_remote_t1_has_sides(hass, bed, remote):
+    entry = await setup(hass, bed, remote)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert ("pair_sides" in result["menu_options"]) is (remote == "t1")
+    assert supports_single_address_pairing(BED, product_type=remote) is (remote == "t1")
+
+
+async def test_each_side_sends_its_own_side_byte(hass, bed):
+    await split(hass, bed)
+    bed.report(SEPARATE)
+    for side, index in (("left", 0), ("right", 1)):
+        def sent() -> list[str]:
+            frames, bed.writes[:] = list(bed.writes), []
+            return frames
+
+        stops = [v.STOP[index]] * 3
+        for motor, frames in (v.MOTORS["t1"], v.MOTORS_BED_2)[index].items():
+            for service, frame in zip(("open_cover", "close_cover"), frames, strict=True):
+                await act(hass, "cover", service, f"{motor}_{side}")
+                assert sent() == [frame, *stops]
+        await press(hass, f"stop_{side}")
+        assert sent() == stops
+        for name, frames in v.RECALL.items():
+            await press(hass, f"{PRESET_KEYS[name]}_{side}")
+            assert sent() == [frames[index]]
+        for table, key in ((v.SAVE, program_key), (v.RESET, "moteck_bed_control_reset_{}".format)):
+            for name, frames in table.items():
+                with pytest.raises(ServiceValidationError):
+                    await press(hass, f"{key(name)}_{side}")
+                await confirm(hass, f"{key(name)}_{side}")
+                assert sent() == [frames[index]]
+        await press(hass, f"toggle_light_{side}")
+        assert sent() == [v.LIGHT[index]]
+        for minutes, times in v.TIME.items():
+            await act(hass, "select", "select_option", f"{TIME}_{side}", option=str(minutes))
+            for key, frames in v.STEPS_T1.items():
+                await press(hass, f"massage_{key}_{side}")
+                assert sent() == [times[index], frames[index]]
+        for wave, frames in v.WAVE.items():
+            await act(hass, "select", "select_option", f"{WAVE}_{side}", option=wave)
+            assert sent() == [v.TIME[30][index], frames[index]]
+        await press(hass, f"massage_all_off_{side}")
+        assert sent() == [v.MASSAGE_OFF[index]]
+
+
+async def test_both_sides_get_their_own_frames(hass, bed):
+    runtime = await split(hass, bed)
+    bed.report(SEPARATE)
+    await press(hass, "preset_flat_both")
+    assert bed.writes == [*v.RECALL["flat"]]
+    bed.writes.clear()
+    await press(hass, "stop_both")
+    # Each side still runs to its position, so each gets a motor key first.
+    assert bed.writes == [UP, UP_2, *([STOP, STOP_2] * 3)]
+    bed.writes.clear()
+    await runtime.async_execute_controller_command(
+        lambda c: c.hold_control("head_down", 25), side="both"
+    )
+    assert bed.writes == [DOWN, DOWN_2] * 2 + [STOP, STOP_2] * 3
+    bed.writes.clear()
+    # Bed 2 already has a massage, so only Bed 1 gets a time.
+    bed.report("b0080f0104")
+    await press(hass, "massage_all_up_both")
+    up = v.STEPS_T1["all_up"]
+    assert bed.writes == [v.TIME[10][0], *up]
+    bed.writes.clear()
+    # On and off name no side, so a side only has the light key.
+    assert not [e for e in er.async_get(hass).entities.values() if e.domain == "light"]
+
+
+async def test_a_bed_in_sync_gets_the_frames_of_bed_1_only(hass, bed):
+    await split(hass, bed)
+    sync = [f"moteck_bed_control_in_sync_{side}" for side in ("left", "right")]
+    registry = er.async_get(hass)
+    assert all(registry.async_get(entity(hass, "binary_sensor", key)) for key in sync)
+    bed.report(IN_SYNC)
+    for side in ("left", "right", "both"):
+        bed.writes.clear()
+        await press(hass, f"toggle_light_{side}")
+        await press(hass, f"preset_tv_{side}")
+        assert bed.writes == [v.LIGHT[0], v.RECALL["tv"][0]], side
+    bed.writes.clear()
+    await act(hass, "cover", "open_cover", "head_right")
+    assert bed.writes == [UP, *STOPS]
+    # A new connection has not heard it yet. The app then treats the sides as separate.
+    assert bed.link is not None
+    bed.link.drop()
+    bed.writes.clear()
+    await press(hass, "preset_tv_right")
+    assert bed.writes == [v.RECALL["tv"][1]]
+
+
+async def test_the_reported_massage_belongs_to_its_side(hass, bed):
+    await split(hass, bed)
+
+    def states() -> list[str]:
+        return [
+            shown(hass, "binary_sensor", f"moteck_bed_control_{zone}_massage_{side}")
+            for side in ("left", "right") for zone in ("head", "legs")
+        ]
+
+    bed.report("b0080f0109")
+    await hass.async_block_till_done()
+    assert states() == ["on", "off", "off", "on"]
+    # In sync, Bed 1 stands for the whole bed.
+    bed.report("b0080f0009")
+    await hass.async_block_till_done()
+    assert states() == ["on", "off", "on", "off"]
+
+
+async def test_the_other_side_can_stop_a_held_motor(hass, bed):
+    runtime = await split(hass, bed)
+    hold = asyncio.create_task(runtime.async_execute_controller_command(
+        lambda c: c.hold_control("head_up", 9_000), side="right"
+    ))
+    await bed.has(UP_2)
+    async with asyncio.timeout(3):
+        await press(hass, "stop_left")
+        await asyncio.wait((hold,))
+    moves = bed.writes.count(UP_2)
+    assert bed.writes == [UP_2] * moves + STOPS_2 + STOPS
+
+
+async def test_a_routine_is_for_the_whole_bed(hass, bed):
+    await split(hass, bed)
+    with pytest.raises(ServiceValidationError) as error:
+        await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", {
+            "device_id": [device(hass, "head_left")], "light": "on",
+        }, blocking=True)
+    assert error.value.translation_key == "moteck_bed_control_routine_side"
+    assert bed.writes == []
+    row = er.async_get(hass).async_get(entity(hass, "button", "stop_both"))
+    assert row is not None
+    await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", {
+        "device_id": [row.device_id], "massage": "wave", "level": 2, "duration": 30, "light": "off",
+    }, blocking=True)
+    assert bed.writes == ["b00850ffff320038"]

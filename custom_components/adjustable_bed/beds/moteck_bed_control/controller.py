@@ -22,7 +22,7 @@ from ...profiles import moteck_bed_control as app
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import BedController, require_controller
 from ..cancellation import attempt_all
-from ..catalog_buttons import Kind, catalog_button, save_button, unique_buttons
+from ..catalog_buttons import Kind, catalog_button, save_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
@@ -86,7 +86,7 @@ async def _wait(cancel: asyncio.Event, seconds: float) -> bool:
 
 
 class MoteckBedControlController(RunningPosition):
-    """One link, one app timer and a side byte in every frame.
+    """One link, and a side byte in every frame.
 
     Remote T1 has two sides. A command without a side goes to Bed 1, the app's choice
     at start. While the bed reports its sides in sync, every command does.
@@ -119,7 +119,7 @@ class MoteckBedControlController(RunningPosition):
         return True
 
     @property
-    def commands_share_timer(self) -> bool:
+    def side_stop_ends_other_hold(self) -> bool:
         return True
 
     @property
@@ -391,6 +391,8 @@ class MoteckBedControlController(RunningPosition):
                 partial(_press, control=f"{motor}_up"),
                 partial(_press, control=f"{motor}_down"),
                 lambda ctrl: ctrl.stop_all(),
+                # The app has one timer, so a new key replaces the held one.
+                scheduler_resource="*",
                 hold=ControllerMotorHoldSpec(
                     f"{motor}_up", f"{motor}_down", stop_scope="side", press_hold_ms=None
                 ),
@@ -492,23 +494,16 @@ class MoteckBedControlController(RunningPosition):
                 card=CARD_PRESET_SAVE,
             )
 
-        def light(on: bool) -> ControllerButtonSpec | None:
-            return catalog_button(
-                f"moteck_bed_control_light_{'on' if on else 'off'}", f"Light {'on' if on else 'off'}",
-                lambda ctrl: ctrl.lights_on() if on else ctrl.lights_off(),
-                kind=Kind.LIGHT, combined_only=True, cancel_movement=False,
-            )
-
-        return unique_buttons((
-            catalog_button(
-                "moteck_bed_control_sleep", app.POSITION_NAMES["sleep"],
-                partial(_position, name="sleep", action=PositionAction.RECALL),
-                kind=Kind.PRESET, invalidates_position=True,
-            ),
+        sleep = catalog_button(
+            "moteck_bed_control_sleep", app.POSITION_NAMES["sleep"],
+            partial(_position, name="sleep", action=PositionAction.RECALL),
+            kind=Kind.PRESET, invalidates_position=True,
+        )
+        assert sleep is not None
+        return (
+            sleep,
             *(make(name, label) for make in (save, reset) for name, label in app.POSITION_NAMES.items()),
-            # These frames name no side, so only the whole bed offers them.
-            *((light(True), light(False)) if self._remote.two_sided else ()),
-        ))
+        )
 
     # Light. The bed does not report it.
 
@@ -518,6 +513,7 @@ class MoteckBedControlController(RunningPosition):
 
     @property
     def supports_discrete_light_control(self) -> bool:
+        """On and off name no side, so a side only has the light key."""
         return self.command_side not in SIDES
 
     @property
@@ -543,13 +539,10 @@ class MoteckBedControlController(RunningPosition):
         with self.sent_state(UNDER_BED_LIGHTS_ON(None)):
             await self._send(codec.light_trigger)
 
-    def validate_routine(self) -> None:
-        if self.command_side in SIDES:
-            raise invalid("moteck_bed_control_routine_side")
-
     async def run_routine(self, *, light: str = "off", **options: Any) -> None:
         """Set a position, massage and the light with one frame, as the app's reminders do."""
-        self.validate_routine()
+        if self.command_side in SIDES:
+            raise invalid("moteck_bed_control_routine_side")
         shown = None if light == "toggle" else light == "on"
         with self.sent_state(UNDER_BED_LIGHTS_ON(shown)):
             await self._write(

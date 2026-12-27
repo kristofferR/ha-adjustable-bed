@@ -6,8 +6,10 @@ import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 
-from ...const import DOMAIN
+from ...const import DOMAIN, SIDE_BOTH
+from ...errors import invalid
 from ...import_executor import async_import_modules
+from ...paired_coordinator import SingleAddressPairedCoordinator
 from ...profiles import moteck_bed_control as app
 from ...services import (
     DEVICE_IDS,
@@ -23,6 +25,11 @@ SERVICE_ROUTINE = "moteck_bed_control_routine"
 async def handle(call: ServiceCall) -> None:
     data = call.data
     targets = _call_targets(call)
+    if any(
+        side != SIDE_BOTH and isinstance(parent, SingleAddressPairedCoordinator)
+        for parent, side in targets
+    ):
+        raise invalid("moteck_bed_control_routine_side")
     admissions = [_capture_command_admission(parent, side) for parent, side in targets]
     await async_import_modules(call.hass, "beds.moteck_bed_control.controller")
     from .controller import MoteckBedControlController
@@ -35,7 +42,6 @@ async def handle(call: ServiceCall) -> None:
 
     await _preflight_and_execute(
         targets, MoteckBedControlController, run,
-        validate=lambda bed: bed.validate_routine(),
         cancel_running=True, resource="*", admit=True, admissions=admissions,
     )
 
