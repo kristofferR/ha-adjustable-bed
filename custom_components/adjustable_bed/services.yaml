@@ -394,13 +394,31 @@ set_alarm:
       selector:
         number:
           min: 0
-          max: 3
+          max: 10
           mode: slider
     foot_massage_level:
       selector:
         number:
           min: 0
-          max: 3
+          max: 10
+          mode: slider
+    head_position:
+      selector:
+        number:
+          min: 0
+          max: 100
+          mode: slider
+    foot_position:
+      selector:
+        number:
+          min: 0
+          max: 100
+          mode: slider
+    lumbar_position:
+      selector:
+        number:
+          min: -100
+          max: 100
           mode: slider
     massage_duration:
       selector:

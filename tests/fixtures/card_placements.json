@@ -422,6 +422,9 @@
  "binary_sensor:powersbedding_alarm_enabled": {
   "card_section": "utility"
  },
+ "binary_sensor:purple_powerbase_mains_power": {
+  "card_section": "hidden"
+ },
  "binary_sensor:qms_trimix_m1_saved": {
   "card_section": "hidden"
  },
@@ -3777,6 +3780,9 @@
   "card_section": "memory",
   "card_role": "save",
   "card_slot": 8
+ },
+ "button:purple_powerbase_identify": {
+  "card_section": "hidden"
  },
  "button:qms_trimix_back_and_leg_down": {
   "card_section": "motors",

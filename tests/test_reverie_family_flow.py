@@ -12,6 +12,7 @@ from custom_components.adjustable_bed.config_flow import (
     _family_rows,
 )
 from custom_components.adjustable_bed.detection import bed_type_label, get_bed_type_options
+from tests.form_helpers import options_of
 
 ADDRESS = "11:22:33:44:55:66"
 
@@ -120,6 +121,6 @@ async def test_the_model_question_offers_the_apps_models_with_its_other_fallback
     )
     # Nothing detects the model, so no automatic choice that saving would turn into Other.
     assert marker.default() == "Other"
-    assert const.VARIANT_AUTO not in validator.container
-    assert "9T" in validator.container
+    assert const.VARIANT_AUTO not in options_of(validator)
+    assert "9T" in options_of(validator)
 

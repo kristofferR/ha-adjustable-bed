@@ -212,7 +212,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Prodigy 4 | [Leggett & Platt](beds/leggett-platt.md) |
 | Prodigy Comfort Elite | [Leggett & Platt](beds/leggett-platt.md) |
 | Prodigy LBR | [Leggett & Platt](beds/leggett-platt.md) |
-| Purple | [Keeson](beds/keeson.md) |
+| Purple | [Keeson for the Smart Base](beds/keeson.md#purple-variant), [Reverie for the Power Base](beds/reverie.md#purple-powerbase) |
 | QMS | [Solace](beds/ff_frame.md) |
 | Relax Motion | [Relax Motion](beds/relax-motion.md) |
 | RelaxMag | [RelaxMag Infinity](beds/ativita.md#relaxmag-infinity) |

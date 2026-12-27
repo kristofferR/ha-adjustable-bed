@@ -130,6 +130,11 @@ class ReverieCommands:
 class ReverieController(BedController, ReverieComfortActions):
     """Controller for Reverie beds."""
 
+    light_toggle: ClassVar[list[int]] = ReverieCommands.LIGHTS_TOGGLE
+    # Degrees shown for one unit of the module's own 0-100 position.
+    head_scale: ClassVar[float] = 0.6
+    foot_scale: ClassVar[float] = 0.45
+
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
@@ -189,10 +194,6 @@ class ReverieController(BedController, ReverieComfortActions):
         return self.model.presets
 
     @property
-    def supports_preset_flat(self) -> bool:
-        return self.model.presets
-
-    @property
     def supports_memory_presets(self) -> bool:
         """Return True - Reverie beds support memory presets (slots 1-4)."""
         return self.model.memory_positions
@@ -222,13 +223,7 @@ class ReverieController(BedController, ReverieComfortActions):
         return self.model.nightlight
 
     @property
-    def supports_motor_control(self) -> bool:
-        return self.model.positions
-
-    @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        if not self.model.positions:
-            return ()
         return (
             MotorControlSpec(
                 key="back",
@@ -254,13 +249,11 @@ class ReverieController(BedController, ReverieComfortActions):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        if not self.model.positions:
-            return ()
         return ("back_up", "back_down", "legs_up", "legs_down")
 
     @property
     def requires_notification_channel(self) -> bool:
-        return self.model.positions
+        return True
 
     @property
     def supports_direct_position_control(self) -> bool:
@@ -356,13 +349,13 @@ class ReverieController(BedController, ReverieComfortActions):
         """Convert angle to Reverie's native 0-100 position.
 
         Reverses the angle conversion from _parse_position_data:
-        - back: angle = position * 0.6, so position = angle / 0.6
-        - legs: angle = position * 0.45, so position = angle / 0.45
+        - back: angle = position * head_scale
+        - legs: angle = position * foot_scale
         """
         if motor in ("head", "back"):
-            position = angle / 0.6
+            position = angle / self.head_scale
         elif motor in ("feet", "legs"):
-            position = angle / 0.45
+            position = angle / self.foot_scale
         else:
             position = angle  # Fallback: assume 1:1
 
@@ -411,9 +404,6 @@ class ReverieController(BedController, ReverieComfortActions):
     ) -> None:
         """Start listening for position notifications."""
         self._notify_callback = callback
-
-        if not self.model.positions:
-            return
 
         if self._notify_active:
             return
@@ -489,8 +479,8 @@ class ReverieController(BedController, ReverieComfortActions):
         )
 
         if self._notify_callback:
-            self._notify_callback("back", head_position * 0.6)
-            self._notify_callback("legs", foot_position * 0.45)
+            self._notify_callback("back", head_position * self.head_scale)
+            self._notify_callback("legs", foot_position * self.foot_scale)
 
     def _cancel_comfort_progression(self) -> None:
         self._comfort_sequence += 1
@@ -799,16 +789,12 @@ class ReverieController(BedController, ReverieComfortActions):
         Reverie beds report positions via notifications, not direct reads.
         Position updates are handled by _parse_position_data via start_notify.
         """
-        if not self.model.positions:
-            return
 
     async def _move_linear(
         self,
         command_bytes: list[int],
     ) -> None:
         """Send one press frame; explicit STOP is the release frame."""
-        if not self.model.positions:
-            raise ValueError(f"Model {self.model_id} has no motor controls")
         await self.write_command(self._build_command(command_bytes))
 
     async def _send_stop(self) -> None:
@@ -931,7 +917,7 @@ class ReverieController(BedController, ReverieComfortActions):
         """Toggle under-bed lights."""
         if not self.model.nightlight:
             raise ValueError(f"Model {self.model_id} has no under-bed lights")
-        await self.write_command(self._build_command(ReverieCommands.LIGHTS_TOGGLE))
+        await self.write_command(self._build_command(self.light_toggle))
 
     # Massage methods
     async def massage_off(self) -> None:
@@ -1011,7 +997,7 @@ class ReverieController(BedController, ReverieComfortActions):
         await self._write_preset(ReverieCommands.PRESET_ANTI_SNORE)
 
     async def _write_preset(self, command: list[int]) -> None:
-        if not self.model.presets:
+        if command != ReverieCommands.PRESET_FLAT and not self.model.presets:
             raise ValueError(f"Model {self.model_id} has no preset modes")
         await self.write_command(self._build_command(command))
 

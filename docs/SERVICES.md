@@ -657,6 +657,7 @@ refused with a message naming it. An empty `weekdays` list, `massage: false`
 | `wake_action` | What the bed does at the alarm, for example `flat`, `zero_g`, `memory_1`, `massage` or `none`. Leave empty for the bed's usual choice |
 | `slot` | Alarm number on beds that store more than one |
 | `massage`, `massage_zone`, `massage_intensity`, `massage_duration`, `head_massage_level`, `foot_massage_level` | Wake-up massage, where the bed has one |
+| `head_position`, `foot_position`, `lumbar_position` | Where the alarm moves the bed, on Purple Powerbase. `lumbar_position` is the third motor: 0 to 100, or -100 to 100 on a Tilt base, where 0 is level |
 | `sleep_timer` | Sleep-timer choice in minutes, on OkimattMotion. Leave it empty for off |
 | `duration` | Complete wake-routine duration in minutes. Required for AR Connect headboards: 1, 2, 5, 10, 20, 30, 60 or 120 |
 | `light`, `sound` | Turn on the light or play a sound at the alarm, where available |
@@ -735,6 +736,7 @@ data:
 | Malouf / Lucid app | `zero_g`, `lounge`, `tv`, `anti_snore`, memories | `weekdays` |
 | Motion Bed | `none` (rings only), `zero_g`, `memory_1` | `weekdays`, `massage`, `sound` (the alarm tone by default; music 1 by default where the bed has audio) |
 | [Movita AI-1000](beds/keeson.md#movita-ai-1000) | `none`, `zero_g`, `anti_snore`, `massage` | `weekdays` or once at the next occurrence. Supply `time` when enabling or disabling. The action queries the bed after writing |
+| [Purple Powerbase](beds/reverie.md#alarms) | None; give `head_position` and `foot_position` | `lumbar_position`, head and foot massage levels 0–10. Once, at the next occurrence. A 110 module has several alarms (`slot`) and `enabled: false` clears them all; a 108 module has one and cannot turn it off |
 | [Simmons Blue](beds/okin-nframe.md#simmons-blue) | `flat`, `lounge` (Relax), `tv`, `anti_snore`, `memory_1`, `memory_2` | `slot` 1–3, `weekdays`. Turning off keeps the time reported by the bed. |
 | N32 Motion Bed | `none`, `memory_1` … `memory_3`, `flat` | `slot` 1–3, `weekdays`; turning off keeps the slot's time |
 | [Minamoto Bed P2](beds/okin-nframe.md#minamoto-bed) | `memory_1` or `memory_2`, with `confirm_custom_position: true` | Target one receiver and choose `slot` 1 or 2. Setting an alarm requires a time and at least one weekday. Turn off the selected slot with `enabled: false` |
@@ -3598,7 +3600,8 @@ shared massage timer select on P1; P2/P3 expose timer-cycle buttons.
 and `mode`. Each bed checks the values it supports before any bed changes. A
 bed with the Nightstand receiver needs all five position and massage values.
 A bed with the older receiver applies the changed values once its position
-readings settle. Pairlink beds send only the values that changed. `timer_byte`
+readings settle. Purple Powerbase needs a value for every motor and massage
+zone the base has. Pairlink beds send only the values that changed. `timer_byte`
 is the app's timer setting, 0 to 255, not a number of minutes.
 
 `reverie_run_routine` takes `steps` in order, each with a whole number of
@@ -3609,7 +3612,8 @@ need a duration for every step. The `side` field picks the side of a combined
 bed as usual.
 
 Stop ends the routine as well as the movement. On a combined bed with two
-receivers, routines and the older receiver's comfort settings need the bed to
+receivers, routines, the older receiver's comfort settings and those of Purple
+Powerbase need the bed to
 stay connected to both receivers at once.
 
 Use automations to run `reverie_set_comfort`, `reverie_run_routine`,

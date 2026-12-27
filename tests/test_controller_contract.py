@@ -361,6 +361,8 @@ async def _create_controller_for_bed_type(
         return await create_controller(coordinator, bed_type, variant or "k1", client=None)
     if bed_type == const.BED_TYPE_BANVILLE:
         return await create_controller(coordinator, bed_type, variant or "p1_2", client=None)
+    if bed_type == const.BED_TYPE_PURPLE_POWERBASE:
+        return await create_controller(coordinator, bed_type, variant, client=None)
     if bed_type == const.BED_TYPE_LP_COMFORT:
         # The entity contract is static. Live admission is exercised with a
         # product-10000 receiver in test_lp_comfort.

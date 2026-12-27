@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 
 from ...command_scheduler import ALL_COMMAND_RESOURCES, CommandHandle, PreparedCommandInvalidated
 from ...const import (
+    BED_TYPE_PURPLE_POWERBASE,
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_PAIRLINK,
     DOMAIN,
@@ -139,7 +140,7 @@ async def _prepare_reverie_comfort_target(
     """Validate one physical target and prepare P4 against its live generation."""
     if target.bed_type != BED_TYPE_REVERIE_PAIRLINK:
         controller = await _validation_controller(parent, target, preflighted)
-        if target.bed_type == BED_TYPE_REVERIE:
+        if target.bed_type in (BED_TYPE_REVERIE, BED_TYPE_PURPLE_POWERBASE):
             _validate_reverie_deferred_target(parent, controller)
         reverie = _reverie_comfort_controller(target, controller)
         try:
@@ -482,7 +483,7 @@ async def handle_reverie_set_comfort(call: ServiceCall) -> None:
                 selected_side: str = side,
             ) -> None:
                 if any(
-                    target.bed_type == BED_TYPE_REVERIE
+                    target.bed_type in (BED_TYPE_REVERIE, BED_TYPE_PURPLE_POWERBASE)
                     for target in _command_targets(parent, selected_side)
                 ):
                     _validate_reverie_deferred_target(parent, controller)

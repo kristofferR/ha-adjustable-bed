@@ -913,6 +913,14 @@ timer after every brightness change and runs the bed stages of a wake-up
 sequence on demand. America's Sleep Specialists 1.3 has the same app code under
 another brand, so it is a second name on the Serta setup choice.
 
+[Purple Powerbase 2.26](../beds/reverie.md#purple-powerbase) drives the 108 and
+110 modules of the Reverie apps. Its 76 vectors run through this codec's XOR
+frames, the four-frame 108 alarm and the 110 module's setting and alarm slots in
+`tests/test_purple_powerbase.py`. It is a separate setup choice because the same
+base gets other frames: a light toggle without the zero byte, massage in steps
+of six on `RevPLC` and `RevPLB`, and alarms stored in the bed. One profile covers
+both modules, which the connected service tells apart.
+
 ORE Ultramatic 1.0.5 selects the existing Keeson codec only after
 all 81 frozen transmit literals reproduce through its production encoders.
 Both the big-endian P1 and reserved-byte little-endian P2 builders are proven;

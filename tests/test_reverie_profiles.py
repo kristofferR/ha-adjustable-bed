@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
 
 from custom_components.adjustable_bed.bed_traits import bed_type_has_position_feedback
+from custom_components.adjustable_bed.beds.reverie.controller import ReverieController
+from custom_components.adjustable_bed.beds.reverie.nightstand import ReverieNightstandController
 from custom_components.adjustable_bed.beds.reverie.profiles import (
     REVERIE_MODEL_CHOICES,
     REVERIE_MODEL_PROFILES,
@@ -114,7 +120,35 @@ def test_model_selector_is_available_on_both_reverie_protocol_entries() -> None:
         assert get_variants_for_bed_type(bed_type) == REVERIE_MODEL_CHOICES
 
 
-def test_position_feedback_uses_the_selected_app_model() -> None:
-    assert not bed_type_has_position_feedback(BED_TYPE_REVERIE_NIGHTSTAND, "3E")
-    assert bed_type_has_position_feedback(BED_TYPE_REVERIE_NIGHTSTAND, "Other")
-    assert bed_type_has_position_feedback(BED_TYPE_REVERIE, "R650")
+@pytest.mark.parametrize("bed_type", [BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND])
+def test_every_model_reports_positions(bed_type: str) -> None:
+    """The app's home screen shows the head and foot position on every model."""
+    assert all(bed_type_has_position_feedback(bed_type, model) for model in REVERIE_MODEL_CHOICES)
+
+
+@pytest.mark.parametrize(
+    ("controller_type", "up", "stop", "flat"),
+    [
+        (ReverieController, "550154", "55ffaa", "550550"),
+        (ReverieNightstandController, "01", "00", "03"),
+    ],
+)
+@pytest.mark.parametrize(
+    "model", [model for model, row in REVERIE_MODEL_PROFILES.items() if row.category_id == 1]
+)
+async def test_first_category_moves_head_and_foot_and_goes_flat(
+    controller_type, up, stop, flat, model
+) -> None:
+    """These models have no position screen, but their home screen moves the bed."""
+    client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    coordinator = MagicMock(client=client, cancel_command=asyncio.Event(), controller_state={})
+    controller = controller_type(coordinator, model=model)
+    assert [spec.key for spec in controller.motor_control_specs] == ["back", "legs"]
+    assert controller.supports_motor_control and controller.supports_preset_flat
+    assert not controller.supports_preset_zero_g and not controller.position_number_specs
+    await controller.move_back_up()
+    await controller.move_back_stop()
+    await controller.preset_flat()
+    assert [bytes(call.args[1]).hex() for call in client.write_gatt_char.await_args_list] == [
+        up, stop, flat,
+    ]

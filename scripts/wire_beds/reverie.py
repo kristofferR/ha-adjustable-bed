@@ -19,7 +19,7 @@ from scripts.wire_calls import method
 
 from . import FiniteProbe, Notify, Recipe, Route
 
-BED_TYPES = ("mattress1st", "serta_motion_signature", "reverie_remote", "reverie", "reverie_nightstand", "reverie_pairlink")
+BED_TYPES = ("mattress1st", "purple_powerbase", "serta_motion_signature", "reverie_remote", "reverie", "reverie_nightstand", "reverie_pairlink")
 _CHAR = "6af87926-dc79-412e-a3e0-5f85c2d55de2"
 _BASE = "db8010{:02x}-f324-29c3-38d1-85c0c2e86885"
 _POSITIONS = (0x41, 0x42, 0x40)
@@ -28,6 +28,13 @@ _BLOCKED_DETAIL = (
     "Movement, Zero gravity and relative massage require a compatible ESPHome proxy and a receiver that "
     "supports writes without response. Use the bed’s remote for those controls on this connection."
 )
+
+
+def not_offered(detail: str) -> str | None:
+    """Explain a refused control of a base such as the 3E."""
+    if detail.startswith(("Model 3E ", "This model does not support")):
+        return "The app shows this base head and foot movement, Flat and the light only."
+    return None
 
 
 class Motion:
@@ -81,7 +88,7 @@ class Motion:
         self.speed[:] = [0, 0, 0]
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
-        return None
+        return None if declared or error != "ValueError" else not_offered(detail)
 
 
 class Service108(Motion):
@@ -100,7 +107,7 @@ class Service108(Motion):
             and detail == _BLOCKED_DETAIL
         ):
             return "This receiver only offers writes with response. Movement needs bounded release."
-        return None
+        return super().intended(name, error, detail, declared=declared)
 
     def report(self, axis: int, notify: Notify) -> None:
         if self.opaque:
@@ -247,6 +254,10 @@ class LinearGatt(Motion):
 
 
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "purple_powerbase":
+        from . import _purple_powerbase
+
+        return _purple_powerbase.build(route)
     position = {
         "probe:head_position_42": {
             "method": "set_motor_position",
@@ -277,13 +288,13 @@ def build(route: Route) -> Recipe | None:
             },
             loss_after_ms=3,
         )
-    if route.bed_type == "reverie_nightstand" and route.variant in {None, "Other", "7HT", "R650"}:
+    if route.bed_type == "reverie_nightstand" and route.variant in {None, "Other", "7HT", "R650", "3E"}:
         return Recipe(
             LinearGatt(),
             startup=("settle_notifications",),
             finite=hold,
             extra={
-                **position,
+                **(position if route.variant != "3E" else {}),
                 "probe:dim": method("set_light_level", 49),
                 "probe:off": method("lights_off"),
                 "probe:read_off": method("read_light_state"),
@@ -318,6 +329,6 @@ def build(route: Route) -> Recipe | None:
             Service108(feedback=True),
             startup=("settle_notifications",),
             renew=(1200, 800),
-            extra=position,
+            extra=position if route.variant != "3E" else {},
         )
     return None

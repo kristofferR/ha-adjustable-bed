@@ -1157,6 +1157,40 @@ def serta_motion_signature_cases() -> Iterator[Case]:
         yield Case("serta_motion_signature", sid, scenario(sid), rows)
 
 
+def purple_powerbase_cases() -> Iterator[Case]:
+    """Every base of Purple's app on both modules, with the frames its screens send."""
+    from custom_components.adjustable_bed.profiles.purple_powerbase import BASES
+
+    vectors = json.loads((FIXTURES / "purple_powerbase.json").read_text())
+    plain = ("head-up", "head-down", "foot-up", "foot-down", "motor-stop")
+    comfort = ("zero-g", "anti-snore", *(f"{a}-{n}" for a in ("memory", "save") for n in range(1, 5)))
+    massage = ("full-body", "massage-stop", *(f"wave-{n}" for n in range(1, 5)))
+    for sid, prefix in (("purple_powerbase:108", "P1"), ("purple_powerbase", "P2")):
+        for name, base in BASES.items():
+            keys = [*plain, "flat" if base.third_motor != "tilt" else None]
+            if base.comfort:
+                keys += comfort if base.third_motor != "tilt" else comfort[2:]
+            if base.massage:
+                keys += massage
+            if prefix == "P1":
+                keys += ["light", *(("head-massage-5", "foot-massage-5") if base.massage else ())]
+            else:
+                keys += ["light-off", "light-on-default"]
+                keys += ["head-massage-5-cb"] if base.massage else []
+                keys += ["third-up", "third-down"] if base.third_motor else []
+                keys += ["tilt-flat", "tilt-anti-snore", "tilt-zero-g"] if base.third_motor == "tilt" else []
+            rows = {
+                f"{key}:{index}": bytes.fromhex(frame.split(": ")[-1])
+                for key in keys if key
+                for index, frame in enumerate(vectors[f"{prefix}-{key}"].split(" | "))
+            }
+            yield Case(
+                "purple_powerbase", f"{prefix}:{name}",
+                scenario(sid, id=f"{sid}:{name}", protocol_variant=name), rows,
+                layout=layouts()[sid],
+            )
+
+
 def keeson_cases() -> Iterator[Case]:
     """Keeson receivers: each variant's preset, memory and held-control words.
 
@@ -3011,6 +3045,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ormatek_smartbed_cases,
     casper_hush_cases,
     serta_motion_signature_cases,
+    purple_powerbase_cases,
     keeson_cases,
     okin_coway_cases,
 )

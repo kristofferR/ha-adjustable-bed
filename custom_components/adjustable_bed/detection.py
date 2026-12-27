@@ -269,6 +269,7 @@ from .const import (
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
+    BED_TYPE_PURPLE_POWERBASE,
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_REMACRO,
     BED_TYPE_RESIDENT,
@@ -561,6 +562,7 @@ from .profiles import (
     lenart_wall_bed,
     nowsleep,
     pmt,
+    purple_powerbase,
     relax_remote,
     reverie_remote,
     sleep_smarter,
@@ -1330,6 +1332,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_REVERIE_REMOTE: reverie_remote.REVERIE.label,
     BED_TYPE_SERTA_MOTION_SIGNATURE: reverie_remote.SERTA.label,
     BED_TYPE_REVERIE_NIGHTSTAND: "Reverie Nightstand app",
+    BED_TYPE_PURPLE_POWERBASE: purple_powerbase.LABEL,
     BED_TYPE_REVERIE_PAIRLINK: "Reverie Pairlink (R510L / Harmoniq)",
     BED_TYPE_SMART_BASE: "Smart Base app",
     BED_TYPE_BEDTECH_BED_CONTROL: "Bedtech Bed Control app",
@@ -2327,6 +2330,15 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
             ]))
             result.signals.append("hint:mobe_motionbed_app_candidate")
         _offer_nowsleep(service_info, result)
+        if first.service(BED_TYPE_PURPLE_POWERBASE) or service_info.name in purple_powerbase.RECEIVERS:
+            # Purple's app drives the same Reverie modules, so only a new setup asks which app.
+            if result.bed_type is None:
+                result = DetectionResult(BED_TYPE_PURPLE_POWERBASE, 0.3, result.signals)
+            elif result.bed_type != BED_TYPE_PURPLE_POWERBASE:
+                result.ambiguous_types = list(dict.fromkeys([
+                    *(result.ambiguous_types or ()), BED_TYPE_PURPLE_POWERBASE,
+                ]))
+            result.signals.append("app_hint:purple_powerbase")
     return result
 
 

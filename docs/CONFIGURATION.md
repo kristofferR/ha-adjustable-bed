@@ -923,6 +923,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | PowersBedding | Choose **PowersBedding app** for its fixed two-motor screen. The Bluetooth name and manufacturer query select the receiver route automatically; each receiver in a pair keeps its own name and massage levels. See [PowersBedding](beds/keeson.md#powersbedding). |
 | Probel Controle | Choose the [Probel Controle app](beds/ativita.md#probel-controle) and Bluetooth address. The bed reports the available controls. |
 | Purely Sleep | Choose the PS, BT or NXPS product shown in the app. See [controls and limits](beds/richmat.md#purely-sleep). |
+| Purple Powerbase | Choose the base from the [app's list](beds/reverie.md#purple-powerbase). Home Assistant finds the Bluetooth module when it connects. |
 | Relax Motion | Numeric advertisement model, preserved across reconnects, and the exact app page / label language. See [setup](beds/relax-motion.md#detection--setup). |
 | RelaxMag Infinity | Choose the [RelaxMag Infinity app](beds/ativita.md#relaxmag-infinity) and Bluetooth address. The bed reports the available controls. |
 | Remacro | [One question for Slumberland, The Brick or Jerome's](beds/remacro.md#home-assistant-setup), offering the apps that list the model the bed advertises, or all three when none does. Reconfigure changes the app, and checks that it lists the bed's model. |

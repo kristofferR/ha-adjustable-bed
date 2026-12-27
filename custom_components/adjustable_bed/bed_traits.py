@@ -188,6 +188,7 @@ from .const import (
     BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_PMT,
     BED_TYPE_PURELY_SLEEP,
+    BED_TYPE_PURPLE_POWERBASE,
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_RESIDENT,
@@ -1251,6 +1252,14 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         connection_scoped_state=True,
         max_angles=_REVERIE_MAX_ANGLES,
     ),
+    # Either module, shown on the app's 0-100 scale. The live link picks the module.
+    BED_TYPE_PURPLE_POWERBASE: BedTraits(
+        position_feedback=True,
+        percentage_positions=True,
+        angle_sensors=True,
+        connection_scoped_state=True,
+        single_address_native_both=False,
+    ),
     # Positions and the other feedback arrive only on a live mesh session.
     BED_TYPE_REVERIE_PAIRLINK: BedTraits(
         position_feedback=True,
@@ -1356,9 +1365,6 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_ZSERIES: _NO_ANGLES,
 }
 
-_REVERIE_MODEL_BED_TYPES: Final = frozenset(
-    {BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND, BED_TYPE_REVERIE_PAIRLINK}
-)
 # Keeson routes that may resolve to a connection-scoped controller before connecting.
 _KEESON_SCOPED_VARIANTS: Final = frozenset(
     {None, "", VARIANT_AUTO, KEESON_VARIANT_ERGOMOTION, KEESON_VARIANT_SINO, *ORE_GATT_ROUTED_VARIANTS}
@@ -1607,16 +1613,6 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
         return replace(traits, persistent_connection=True)
     if resolved == "bedtech" and protocol_variant not in (None, "", VARIANT_AUTO):
         return _NO_ANGLES
-    if resolved in _REVERIE_MODEL_BED_TYPES:
-        from .beds.reverie.profiles import resolve_reverie_model
-
-        positions = resolve_reverie_model(protocol_variant).positions
-        return replace(
-            traits,
-            position_feedback=positions,
-            angle_sensors=positions,
-            percentage_positions=traits.percentage_positions and positions,
-        )
     if resolved == "askona":
         from .profiles.askona import CONNECT_TIMEOUT_S, PROFILES
 
@@ -1714,7 +1710,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      BED_TYPE_COSYWORLD, "motion_bed", "motomotion", "motosleep", "octo", "okin_motionbed", "okin_rf_eco_bt",
      "air_pedic", "kingsdown", "mianchong_sleep", BED_TYPE_BTVIBRO,
      "sven", "sinca_comfort", "omazz_adjusto_iii", "personal_comfort", "instant_comfort", "roewa", "avek", "bryte", "bryte_sleep", "active_sleep", "paramount", "qplus_app", "remacro", "resident", "reverie",
-     BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE, "reverie_nightstand", "richmat_americanstar", "myside", "richmat_app", "richmat_app_sleep",
+     BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE, "reverie_nightstand", BED_TYPE_PURPLE_POWERBASE, "richmat_americanstar", "myside", "richmat_app", "richmat_app_sleep",
      "richmat_best_mattress", "richmat_blvd_home", "richmat_classic_apps",
      "richmat_harmony", "richmat_idealbed", "richmat_revive", "richmat_sleep_receiver",
      "richmat_tx", "rize_home", "rize_remedy_ii", "row_control", "ruf_betten",
