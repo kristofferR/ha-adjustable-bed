@@ -203,6 +203,7 @@ from .const import (
     BED_TYPE_MOVITA,
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
+    BED_TYPE_M_MOTION,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NEOMOTION,
     BED_TYPE_NEUMA,
@@ -524,6 +525,7 @@ from .profiles import (
     king_care,
     leisi,
     lowrider,
+    m_motion,
     lp_control,
     luna,
     mobe_motionbed,
@@ -6520,6 +6522,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda data: {
             CONF_MOTOR_COUNT: len(innova_sleep.BED_TYPES[data[CONF_PRODUCT_TYPE]].motors),
         },
+    ),
+    BED_TYPE_M_MOTION: SetupProfile(
+        questions=(
+            Question(CONF_PRODUCT_TYPE, {key: bed.label for key, bed in m_motion.LAYOUTS.items()}),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        derive=lambda data: {CONF_MOTOR_COUNT: int(data[CONF_PRODUCT_TYPE])},
     ),
     BED_TYPE_SWISS_SENSE: SetupProfile(owns={
         CONF_MOTOR_COUNT: 2,

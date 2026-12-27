@@ -1,0 +1,11 @@
+{
+  "layouts": {
+    "m_motion": {"services": {"0000fe60-0000-1000-8000-00805f9b34fb": ["0000fe61-0000-1000-8000-00805f9b34fb", "0000fe62-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fe61-0000-1000-8000-00805f9b34fb": ["write-without-response"], "0000fe62-0000-1000-8000-00805f9b34fb": ["notify"]}}
+  },
+  "scenarios": {
+    "m_motion": {"bed_type": "m_motion", "entry_data": {"product_type": "4", "motor_count": 4, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}},
+    "m_motion:1": {"bed_type": "m_motion", "entry_data": {"product_type": "1", "motor_count": 1, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}, "layout_id": "m_motion"},
+    "m_motion:2": {"bed_type": "m_motion", "entry_data": {"product_type": "2", "motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}, "layout_id": "m_motion"},
+    "m_motion:3": {"bed_type": "m_motion", "entry_data": {"product_type": "3", "motor_count": 3, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}, "layout_id": "m_motion"}
+  }
+}

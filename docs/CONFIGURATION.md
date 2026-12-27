@@ -518,6 +518,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | LUFFABENZPRO3 app | `luffabenzpro3` | 1 | 100 ms |
 | Luxury 2.0 Remote app | `luxury_20_remote` | 3 | 190 ms |
 | M-Firm 900 app | `m_firm_900` | 3 | 200 ms |
+| M-Motion Bed app | `m_motion` | 5 | 200 ms |
 | Malouf Base / Lucid Base apps | `malouf_app` | 7 | 150 ms |
 | Malouf remote, older receiver | `malouf_legacy_okin` | 7 | 150 ms |
 | Mattress1st Remote app | `mattress1st` | 1 | 100 ms |
@@ -855,6 +856,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | iLift, ZaoZuo, Fule, Brentwood Base, Platinum by MLILY, Dezzen, MIKA, OHKAWA | [Choose your app, then the four characters of your remote or control box](beds/richmat.md#richmat-download-page-apps). Setup suggests the ones in the Bluetooth name. |
 | Innova Control | Choose **Innova Control app**, then the remote layout or concrete model-picker choice. It is a different app from INNOVA. Mode tabs remain logical modes, not paired bed sides. Optional light and aroma entities require capability replies on the current connection. See [Innova Control](beds/richmat.md#innova-control). |
 | INNOVA Sleep System | Choose the [bed type](beds/innova-sleep-system.md#bed-types) the app shows in its settings. It is a different app from INNOVA and Innova Control. |
+| M-Motion Bed | Choose the [number of motors](beds/innova-sleep-system.md#m-motion-bed) picked in the app's POSITION menu. |
 | Instant Comfort | Select **Instant Comfort app** and the [air-unit or base route](beds/personal-comfort.md#instant-comfort). Air units and bases are separate devices. Base setup asks for its model; ANM V5 asks for its two- or four-channel pressure layout. Combine only two Instant Comfort base entries, each with its own model and route; the air unit stays separate. |
 | INTEX Air Mattress Remote | Confirm the [model detected from the Bluetooth device](beds/intex.md). Both sides of AIRBED-10 share one pump connection. |
 | iOBED | Select your app and confirm the receiver address. The [text in the mattress QR code](beds/smartlife.md#iobed) matches the last seven characters of the Bluetooth name and chooses one or two sleepers. Setup discards the code. |

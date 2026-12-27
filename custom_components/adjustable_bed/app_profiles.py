@@ -156,6 +156,7 @@ from .const import (
     BED_TYPE_MOVITA,
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
+    BED_TYPE_M_MOTION,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NEOMOTION,
     BED_TYPE_NEUMA,
@@ -498,6 +499,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         "SS-Sleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
     ),
     BED_TYPE_INNOVA_SLEEP: SideProfile("INNOVA Sleep System", frozenset({CONF_MOTOR_COUNT})),
+    BED_TYPE_M_MOTION: SideProfile("M-Motion Bed", frozenset({CONF_MOTOR_COUNT})),
     BED_TYPE_SECRET_MOTIONBED: SideProfile("Secret Motion Bed"),
     BED_TYPE_ZINUS: SideProfile("Zinus智能", variant_owned=True),
     BED_TYPE_OKIN_REMOTE_BTS: SideProfile(

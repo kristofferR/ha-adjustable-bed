@@ -65,6 +65,7 @@ from .const import (
     BED_TYPE_MOODBASE,
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
+    BED_TYPE_M_MOTION,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
@@ -387,7 +388,10 @@ def recommend_profile(
     if bed_type == BED_TYPE_SIMMONS_PLUS and detected.bed_type == BED_TYPE_KEESON:
         # SIMMONS+ lists names that detection reads as generic Keeson.
         return None
-    if bed_type == BED_TYPE_INNOVA_SLEEP and detected.bed_type == BED_TYPE_JIECANG:
+    if (
+        bed_type in {BED_TYPE_INNOVA_SLEEP, BED_TYPE_M_MOTION}
+        and detected.bed_type == BED_TYPE_JIECANG
+    ):
         # The app's receiver only shows the service it shares with Jiecang beds.
         return None
     if bed_type == BED_TYPE_PURPLE_POWERBASE and (

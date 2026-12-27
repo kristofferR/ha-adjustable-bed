@@ -233,6 +233,7 @@ from .const import (
     BED_TYPE_MOVITA,
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
+    BED_TYPE_M_MOTION,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NEOMOTION,
     BED_TYPE_NEUMA,
@@ -961,6 +962,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "smart_sleep": "OKIN Smart Sleep app",
     BED_TYPE_CHEERS_SMART_BUTLER: "CHEERS Smart Butler (芝华仕智能管家) app",
     BED_TYPE_INNOVA_SLEEP: "INNOVA Sleep System app",
+    BED_TYPE_M_MOTION: "M-Motion Bed app",
     BED_TYPE_CHEERS_Z_SERIES: "CHEERS Z series, Z007 to Z009 models (芝华仕智能床Z系) app",
     BED_TYPE_NOWSLEEP: (
         "Nowsleep (나우슬립), Nova & Sleep (노바앤슬립), Bed Stay (베드스테이) or Motion Shop (모션샵) app"
@@ -2272,9 +2274,13 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
         result.signals.append("name:customatic_demo_app_candidate")
     _offer_name_rule_apps(service_info, service_uuids, first, result)
     if first.service(BED_TYPE_INNOVA_SLEEP) and result.bed_type == BED_TYPE_JIECANG:
-        # The app has no rule for its beds. Offer it wherever only the shared service led here.
-        result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_INNOVA_SLEEP]
-        result.signals.append("service:innova_sleep_app_candidate")
+        # Neither app has a rule for its beds. Offer both wherever only the shared service led here.
+        result.ambiguous_types = [
+            *(result.ambiguous_types or ()), BED_TYPE_INNOVA_SLEEP, BED_TYPE_M_MOTION,
+        ]
+        result.signals += [
+            "service:innova_sleep_app_candidate", "service:m_motion_app_candidate",
+        ]
     if first.name(BED_TYPE_GHOSTBED_TOPPER) and result.bed_type not in (None, BED_TYPE_GHOSTBED_TOPPER):
         # Another service or name led elsewhere. Only a new setup is offered the topper app.
         result.ambiguous_types = list(dict.fromkeys([

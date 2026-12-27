@@ -167,6 +167,7 @@ from .const import (
     BED_TYPE_MOVITA,
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
+    BED_TYPE_M_MOTION,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NEOMOTION,
     BED_TYPE_NEUMA,
@@ -785,9 +786,12 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_SS_SLEEP: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
     ),
-    BED_TYPE_INNOVA_SLEEP: replace(
-        _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
-        allow_position_estimates=False,
+    **dict.fromkeys(
+        (BED_TYPE_INNOVA_SLEEP, BED_TYPE_M_MOTION),
+        replace(
+            _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
+            allow_position_estimates=False,
+        ),
     ),
     BED_TYPE_OKIN_REMOTE_BTS: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,

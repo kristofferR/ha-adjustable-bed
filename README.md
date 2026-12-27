@@ -153,6 +153,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [LowRider](docs/beds/lowrider.md) | [iFLEX Remote](docs/beds/lowrider.md#iflex-remote), LowRider, [Power Bob Plus / Bob Remote](docs/beds/lowrider.md#power-bob-plus) | Customatic, Kingtronic, Power Bob |
 | [Luna](docs/beds/luna.md) | 智眠Luna | Luna, Yuanfang |
 | [M Line / Sinca Comfort Bed / meise.motion](docs/beds/mline.md) | M Line, [meise.motion](docs/beds/mline.md#meisemotion), [Sinca Comfort Bed / The Comfort Bed App](docs/beds/mline.md#sinca-comfort-bed) | M Line, meise.motion, OKIN, Sinca |
+| [M-Motion Bed](docs/beds/innova-sleep-system.md#m-motion-bed) | M-Motion Bed | M-Motion |
 | [M3 Ambient](docs/beds/ambient.md) | M3 Ambient | M3 Ambient |
 | [Malouf / Lucid](docs/beds/malouf.md) | [Dr Oz Base](docs/beds/malouf.md#dr-oz-base), [Lucid Base](docs/beds/malouf.md#lucid-base), [Malouf Base](docs/beds/malouf.md#malouf-base), [Malouf remotes](docs/beds/malouf.md#choosing-a-profile) | Dr Oz Good Life, Lucid, Malouf, Structures |
 | [Mianchong Sleep](docs/beds/mianchong.md) | 眠虫睡眠 (Mianchong Sleep), bed base and AI air mattress | Ogawa |

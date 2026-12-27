@@ -512,6 +512,7 @@ BED_TYPE_NOWSLEEP: Final = "nowsleep"
 BED_TYPE_WHALE_SLEEP: Final = "whale_sleep"
 BED_TYPE_SS_SLEEP: Final = "ss_sleep"
 BED_TYPE_INNOVA_SLEEP: Final = "innova_sleep"  # INNOVA Sleep System (com.innova.bedding.bt)
+BED_TYPE_M_MOTION: Final = "m_motion"  # M-Motion Bed (com.hdm.bedding.mmotion)
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_RMT_RELAX: Final = "rmt_relax"
 BED_TYPE_CHEERS_RELAX: Final = "cheers_relax"
@@ -1325,6 +1326,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_WHALE_SLEEP,
     BED_TYPE_SS_SLEEP,
     BED_TYPE_INNOVA_SLEEP,
+    BED_TYPE_M_MOTION,
     BED_TYPE_CHEERSSLEEP,
     BED_TYPE_RMT_RELAX,
     BED_TYPE_CHEERS_RELAX,
@@ -3927,6 +3929,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_ORMATEK_SMARTBED: (1, 100),
     BED_TYPE_AMADA: (10, 100),
     BED_TYPE_INNOVA_SLEEP: (10, 100),  # The app refreshes a held key every 100 ms.
+    BED_TYPE_M_MOTION: (5, 200),  # The app refreshes a held key every 200 ms.
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
     BED_TYPE_SECRET_MOTIONBED: (2, 300),
