@@ -56,6 +56,7 @@
           "transport_actual": "Connected over",
           "transport_actual_differs": "Path differed from the prediction",
           "auping_smart_base": "Auping remote",
+          "moteck_bed_control_pairing": "Moteck pairing mode",
           "ergoguest_receiver": "ErgoGuest receiver compatibility",
           "report_misidentified": "Report a misidentified device",
           "read_positions": "Read bed position",
@@ -84,6 +85,7 @@
           "transport_actual": "Connected over: {kind} · {scanner}{signal}",
           "transport_actual_differs": "Home Assistant used a different path than predicted ({predicted}).",
           "auping_smart_base": "Choose this only for Auping's **Smart Base** remote. The Regular and Royal remotes use Wi-Fi and do not work here. If the bed does not connect, press the connect button on the back of the remote for one second and try again.",
+          "moteck_bed_control_pairing": "Before you continue, hold **Settings** and **Flashlight** on the remote together for 3 seconds to put the bed in pairing mode.",
           "ergoguest_receiver": "Continue only if you already know this receiver works with ErgoGuest and you have permission to control it.",
           "report_misidentified": "Wrong device, or not a bed? [Report a misidentified device]({url}). The report opens as a public GitHub issue, so check what it shares before you submit it.",
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
@@ -6309,6 +6311,9 @@
       "ergobq_restore_default": {
         "name": "Restore default {preset}"
       },
+      "moteck_bed_control_reset": {
+        "name": "Reset {preset} to default"
+      },
       "ergobq_motor_1_up": {
         "name": "Head up"
       },
@@ -7429,6 +7434,9 @@
       },
       "motionbed_middle": {
         "name": "Middle section"
+      },
+      "mid_body": {
+        "name": "Mid-body"
       },
       "comfy_head": {
         "name": "Head"
@@ -12727,6 +12735,15 @@
       "banville_massage_active": {
         "name": "Massage running"
       },
+      "moteck_bed_control_head_massage": {
+        "name": "Head massage running"
+      },
+      "moteck_bed_control_legs_massage": {
+        "name": "Leg massage running"
+      },
+      "moteck_bed_control_in_sync": {
+        "name": "Sides in sync"
+      },
       "electrobed_alarm_enabled": {
         "name": "Wake alarm enabled"
       },
@@ -16298,6 +16315,22 @@
           "2": "Wave 2",
           "3": "Wave 3",
           "4": "Wave 4"
+        }
+      },
+      "moteck_bed_control_wave": {
+        "name": "Massage wave",
+        "state": {
+          "1": "Wave 1",
+          "2": "Wave 2",
+          "3": "Wave 3"
+        }
+      },
+      "moteck_bed_control_massage_time": {
+        "name": "Massage timer",
+        "state": {
+          "10": "10 minutes",
+          "20": "20 minutes",
+          "30": "30 minutes"
         }
       },
       "smart_sleep_head_strength": {
@@ -22774,6 +22807,36 @@
         }
       }
     },
+    "moteck_bed_control_routine": {
+      "name": "Moteck Bed Control: run routine",
+      "description": "Set a position, massage and the light at once, as the app's reminders do. Use an automation to choose when it runs.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds used with the Moteck Bed Control app. The routine sets the whole bed, never one side."
+        },
+        "position": {
+          "name": "Position",
+          "description": "Where the bed moves. Leave out to keep the bed where it is."
+        },
+        "massage": {
+          "name": "Massage",
+          "description": "Which massage to start, or whether to turn massage off."
+        },
+        "level": {
+          "name": "Massage level",
+          "description": "How strong the massage is, from 1 to 3. Only used when a massage starts."
+        },
+        "duration": {
+          "name": "Massage time",
+          "description": "How long the massage runs. Only used when a massage starts."
+        },
+        "light": {
+          "name": "Light",
+          "description": "A routine always sets the light. Toggle presses the light key."
+        }
+      }
+    },
     "sinca_comfort_command": {
       "name": "Sinca Comfort Bed controls",
       "description": "Refresh settings, read or disable the alarm, adjust automatic anti-snore, or consume local history.",
@@ -23822,6 +23885,15 @@
     },
     "leisi_gatt_roles": {
       "message": "This device does not have the Bluetooth command channel the Leisi app uses. Check that you chose the right device."
+    },
+    "moteck_bed_control_remote_required": {
+      "message": "Choose which remote this Moteck bed has in Reconfigure before connecting."
+    },
+    "moteck_bed_control_gatt": {
+      "message": "This device does not have the Bluetooth channels the Moteck Bed Control app uses. Check that you chose the right device."
+    },
+    "moteck_bed_control_routine_side": {
+      "message": "This command sets the whole bed. Choose the bed instead of one side."
     },
     "leisi_snore_times_required": {
       "message": "Choose a start and end time to turn the snore response on."
@@ -30575,6 +30647,40 @@
       "options": {
         "list": "List stored alarms",
         "delete": "Delete stored alarm"
+      }
+    },
+    "moteck_bed_control_position": {
+      "options": {
+        "flat": "Flat",
+        "zero_g": "Zero gravity",
+        "sleep": "Sleep",
+        "tv": "TV",
+        "memory_1": "Memory 1",
+        "memory_2": "Memory 2"
+      }
+    },
+    "moteck_bed_control_massage": {
+      "options": {
+        "none": "No change",
+        "head": "Head",
+        "legs": "Legs",
+        "head_and_legs": "Head and legs",
+        "wave": "Wave",
+        "off": "Off"
+      }
+    },
+    "moteck_bed_control_duration": {
+      "options": {
+        "10": "10 minutes",
+        "20": "20 minutes",
+        "30": "30 minutes"
+      }
+    },
+    "moteck_bed_control_light": {
+      "options": {
+        "off": "Off",
+        "on": "On",
+        "toggle": "Toggle"
       }
     }
   }
