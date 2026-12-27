@@ -14,6 +14,7 @@ from custom_components.adjustable_bed import services
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.luna.aidi import LunaAidiController
 from custom_components.adjustable_bed.beds.luna.frames import LunaFrameController
+from custom_components.adjustable_bed.beds.luna.jinyatu import LunaJinyatuController
 from custom_components.adjustable_bed.beds.luna.mattress import FIRMNESS, MODE, SNORE
 from custom_components.adjustable_bed.beds.luna.okin import LunaOkinController
 from custom_components.adjustable_bed.beds.luna.transport import resolve_link
@@ -353,11 +354,13 @@ async def test_jinyatu_stop_discards_pending_countdown(hass, lower):
 
 @pytest.mark.parametrize(("route", "program", "seconds", "position"), [
     (app.Route.XIAOMENG, "cradle", app.XIAOMENG_CRADLE_SECONDS, "yoga"),
-    (app.Route.JINYATU, "lullaby", app.JINYATU_DEFAULT_MINUTES * 60, "movie"),
+    (app.Route.JINYATU, "lullaby", 60 * 60, "movie"),
 ])
 async def test_stop_ends_a_long_program_until_it_is_over(hass, route, program, seconds, position):
     coordinator, controller, client, _, _ = await _attach(hass, route)
     key = controller._motor_frames("back_up")[0]
+    if isinstance(controller, LunaJinyatuController):
+        controller._duration[program] = seconds // 60
 
     async def stop_presses_after(delay: float) -> bool:
         await asyncio.sleep(delay)
