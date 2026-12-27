@@ -5073,6 +5073,12 @@
       "foot_end_tilt_up": {
         "name": "Foot end tilt up"
       },
+      "back_feet_up": {
+        "name": "Back and feet up"
+      },
+      "back_feet_down": {
+        "name": "Back and feet down"
+      },
       "waist_up": {
         "name": "Waist up"
       },
