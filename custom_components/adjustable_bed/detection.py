@@ -64,6 +64,7 @@ from .const import (
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
+    BED_TYPE_BEDFLEX,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
     # Legacy/brand-specific bed types
@@ -1160,6 +1161,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_GHOSTBED: "GhostBed app",
     BED_TYPE_GHOSTBED_TOPPER: "GhostBed Massage Topper app",
     BED_TYPE_BEVMARKS: "Bevmarks app",
+    BED_TYPE_BEDFLEX: "BedFlex app (adjustable bed)",
     BED_TYPE_DIAMOND_MATTRESS: "Diamond Mattress app (AF-DM05 and AF-DM06 bases)",
     "kingkoil": "King Koil Bed app",
     BED_TYPE_DUNLOPILLO: "Dunlopillo Remote app",

@@ -368,8 +368,8 @@ class MotorControlSpec:
     translation_placeholders: Mapping[str, str] | None = field(default=None, kw_only=True)
     # The app draws no Down button for this motor, so close_fn is never offered.
     opens_only: bool = field(default=False, kw_only=True)
-    # One press runs until STOP or the end of travel. The card presses once and
-    # neither repeats it nor stops the motor on release.
+    # One press runs until STOP or the end of travel, or is a single step. The card
+    # presses once and neither repeats it nor stops the motor on release.
     single_press: bool = field(default=False, kw_only=True)
     # A two-link pair may only operate this motor through the parent.
     combined_only: bool = field(default=False, kw_only=True)

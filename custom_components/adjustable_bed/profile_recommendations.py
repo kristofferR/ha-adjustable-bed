@@ -36,6 +36,7 @@ from .const import (
     BED_TYPE_AVOCADO_2,
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
+    BED_TYPE_BEDFLEX,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -359,6 +360,9 @@ def recommend_profile(
     current = bed_type_choice(bed_type, variant if isinstance(variant, str) else None)
     if bed_type == "smartbed" and variant in ("standard", "cb", "headboard126", "headboard265"):
         # Chosen by hand: no advertisement tells these receivers from the Okin routes.
+        return None
+    if bed_type == BED_TYPE_BEDFLEX:
+        # The app takes any name on a service many beds share, and nothing on them names the app.
         return None
     detected = detect_bed_type_detailed(info)
     if bed_type == BED_TYPE_VIBRA_SONIC and detected.bed_type == BED_TYPE_VIBRASONIC:

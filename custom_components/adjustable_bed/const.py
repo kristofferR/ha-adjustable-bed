@@ -843,6 +843,7 @@ BED_TYPE_LINX: Final = "linx"
 BED_TYPE_TALY: Final = "taly"
 BED_TYPE_BEVMARKS: Final = "bevmarks"
 BED_TYPE_DIAMOND_MATTRESS: Final = "diamond_mattress"
+BED_TYPE_BEDFLEX: Final = "bedflex"
 BED_TYPE_GHOSTBED: Final = "ghostbed"
 BED_TYPE_FLEXISPOT: Final = "flexispot"
 BED_TYPE_COMFORT_ENHANCEMENTS: Final = "comfort_enhancements"
@@ -1427,6 +1428,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_TALY,
     BED_TYPE_BEVMARKS,
     BED_TYPE_DIAMOND_MATTRESS,
+    BED_TYPE_BEDFLEX,
     BED_TYPE_GHOSTBED,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_SYMPHONY_SLEEP,
@@ -1768,6 +1770,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_RMCONTROL_LEGACY,
         BED_TYPE_AVOCADO_PLUS,
         BED_TYPE_ATLAS_LIFT,
+        BED_TYPE_BEDFLEX,
         BED_TYPE_TOPCARE,
         BED_TYPE_COMFORT_BED,
         BED_TYPE_SMART_BASE,
@@ -3930,6 +3933,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_VISPRING: (2, 90),
     BED_TYPE_LANGJUE: (2, 500),  # HA tap at the app's refresh rate.
     BED_TYPE_BEVMARKS: (5, 200),  # Finite HA tap; the app refreshes every 200 ms.
+    BED_TYPE_BEDFLEX: (1, 0),  # One frame for each tap, as in the app.
     BED_TYPE_DIAMOND_MATTRESS: (7, 150),  # Finite HA tap; the app refreshes every 150 ms.
     BED_TYPE_GHOSTBED: (5, 200),
     BED_TYPE_GMMOTORS_302: (10, 100),

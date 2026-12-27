@@ -47,6 +47,7 @@ from .const import (
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
+    BED_TYPE_BEDFLEX,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH,
@@ -499,6 +500,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_RESIDENT: _ControllerSpec("resident.controller", "ResidentController"),
     BED_TYPE_SYMPHONY_SLEEP: _ControllerSpec("keeson.symphony_sleep", "SymphonySleepController"),
     BED_TYPE_BEVMARKS: _ControllerSpec("flexispot.bevmarks", "BevmarksController"),
+    BED_TYPE_BEDFLEX: _ControllerSpec("richmat.bedflex", "BedflexController"),
     BED_TYPE_DIAMOND_MATTRESS: _ControllerSpec(
         "richmat.diamond_mattress", "DiamondMattressController"
     ),

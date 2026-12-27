@@ -39,6 +39,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Beautyrest | [Keeson](beds/keeson.md) |
 | Bed Stay | [Nowsleep and whaleSLEEP](beds/nowsleep.md) |
 | Bed Tech | [Bed Tech, older app](beds/richmat.md#bed-tech) |
+| BedFlex | [BedFlex](beds/richmat.md#bedflex) iPhone app |
 | Bedgear | [Bedgear](beds/motomotion.md#bedgear) |
 | BedJet | [BedJet PowerLayer](beds/bedjet-powerlayer.md) (the frame, not the BedJet climate unit) |
 | Bedre Nætter | [Linak](beds/linak.md) |
