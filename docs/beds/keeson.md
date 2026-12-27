@@ -3033,8 +3033,8 @@ Commands go to `0000ffe9-0000-1000-8000-00805f9b34fb` in service
 #### Timing
 
 - A held key repeats every 100 ms. The release is the zero key 100 ms after the last
-  key and again 100 ms later. When Stop, another command or a let-go button ends the
-  hold, the first zero key goes out at once.
+  key and again 100 ms later. When Stop, another command, a let-go button or an expired
+  hold lease ends the hold, the first zero key goes out at once.
 - Flat is sent twice, 100 ms apart, with no release.
 - If the connection drops during a hold, the hold is over. The app can go on sending
   the key after it reconnects; Home Assistant does not.

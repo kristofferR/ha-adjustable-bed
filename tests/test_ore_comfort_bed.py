@@ -16,7 +16,8 @@ import pytest
 from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.keeson.controller import KeesonController
@@ -25,6 +26,11 @@ from custom_components.adjustable_bed.beds.ore_comfort_bed import (
     STATE_LEVEL,
     STATE_TIMER,
     OreComfortBedController,
+)
+from custom_components.adjustable_bed.command_scheduler import (
+    CommandOutcome,
+    Delivery,
+    delivered,
 )
 from custom_components.adjustable_bed.const import (
     BED_TYPE_KEESON,
@@ -456,6 +462,68 @@ async def test_dynasty_bases_ends_a_hold_when_the_bed_says_so(
     await controller.move_feet_up()
     count = controller._coordinator.motor_pulse_count
     assert _written(mock_bleak_client) == ["e5fe160000000402"] * count + [STOP_FRAME]
+
+
+@pytest.mark.parametrize("action", ["cover", "timed_move", "leased timed_move"])
+async def test_a_hold_the_bed_ended_is_no_error_for_the_user(
+    hass: HomeAssistant, mock_coordinator_connected, mock_bleak_client: MagicMock,
+    enable_custom_integrations, action: str,
+) -> None:
+    mock_bleak_client.services = _services(
+        _char(KEESON_BASE_WRITE_CHAR_UUID, ["write"]), _char(KEESON_BASE_NOTIFY_CHAR_UUID, ["notify"])
+    )
+    entry = _entry(hass, KEESON_VARIANT_DYNASTY_BASES, 2)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    await coordinator.async_connect()
+    _channel, received = mock_bleak_client.start_notify.await_args.args[:2]
+    registry = er.async_get(hass)
+    cover = next(
+        item for item in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if item.domain == "cover" and item.translation_key == "back"
+    )
+    mock_bleak_client.write_gatt_char.reset_mock()
+
+    async def write(_char: object, _frame: bytes, **_kwargs: object) -> None:
+        if len(_written(mock_bleak_client)) == 2:
+            received(None, bytearray.fromhex("000000000000000600"))
+
+    mock_bleak_client.write_gatt_char.side_effect = write
+    outcomes: list[Delivery] = []
+    repeat = OreComfortBedController._hold
+
+    async def watched(controller: OreComfortBedController, word: int) -> None:
+        with delivered(outcomes.append):
+            await repeat(controller, word)
+
+    call: dict[str, object] = {
+        "device_id": [cover.device_id], "motor": "back", "direction": "up", "duration_ms": 900,
+    }
+    lease = {"hold_owner": "card", "hold_generation": 1} if action == "leased timed_move" else {}
+    with patch.object(OreComfortBedController, "_hold", watched):
+        if action == "cover":
+            await hass.services.async_call(
+                "cover", "open_cover", {"entity_id": cover.entity_id}, blocking=True
+            )
+        else:
+            await hass.services.async_call(DOMAIN, "timed_move", call | lease, blocking=True)
+
+    # timed_move adds its own closing stop on every bed.
+    sent = ["e5fe160000000105"] * 2 + [STOP_FRAME] * (1 if action == "cover" else 2)
+    assert _written(mock_bleak_client) == sent
+    # The refreshes the bed's reply held back count as unsent, without failing the move.
+    assert outcomes == [Delivery.PARTIAL]
+    assert coordinator.command_scheduler.recent_records[-1].outcome is CommandOutcome.COMPLETED
+    state = hass.states.get(cover.entity_id)
+    assert state is not None and state.state not in ("opening", "closing", "unavailable")
+    if lease:
+        # The card drops this answer to a renewal that was already on its way.
+        with pytest.raises(ServiceValidationError) as late:
+            await hass.services.async_call(DOMAIN, "timed_move", call | lease, blocking=True)
+        assert late.value.translation_key == "hold_ended"
+        assert _written(mock_bleak_client) == sent
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("variant", APPS)

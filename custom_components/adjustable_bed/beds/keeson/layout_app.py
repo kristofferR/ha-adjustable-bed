@@ -35,6 +35,7 @@ from ...command_scheduler import (
     note_frame_written,
 )
 from ...controller_state import StateKey
+from ...errors import invalid
 from ...profiles.keeson import RECALL_LIMIT_MS, AppAction, AppProfile
 from ..base import BedController, ProfileExecution
 from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
@@ -621,7 +622,8 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
             await self._queries((300, 600, 900), cleanup=True)
         else:
             first, *repeats = self.profile.release_waits_ms
-            # A cancelled hold skips the wait before the first zero frame. The app's
+            # A cancelled hold or an expired lease skips the wait before the first zero
+            # frame. The app's
             # repeat has its own time limit, and goes out even if the first one failed.
             try:
                 await self._settle_release(self._send_zero(first, cleanup=False))
@@ -773,9 +775,7 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         if self.profile.rename_utf8:
             data = name.encode()
             if not data or len(data) > 15:
-                raise ValueError(
-                    "Use a name of 1 to 15 characters. Accented letters and emoji count as more"
-                )
+                raise invalid("okin_remote_bts_name", limit=15)
             return codec.rename(data)
         # Caller domains are package-owned, not inferred from a shared EF02
         # builder. Java trim removes only code points <= U+0020.

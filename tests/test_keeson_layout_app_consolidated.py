@@ -287,8 +287,11 @@ async def test_registered_rename_rejects_profile_or_unsafe_overflow_before_write
     hass, monkeypatch, app, name
 ):
     ((_coord, _ctrl, client, device),) = await rename_targets(hass, monkeypatch, [app])
-    with pytest.raises(ServiceValidationError):
+    with pytest.raises(ServiceValidationError) as refused:
         await call(hass, device, "rename", name=name)
+    if app == "emmas_remote":
+        assert refused.value.translation_key == "okin_remote_bts_name"
+        assert refused.value.translation_placeholders == {"limit": "15"}
     assert frames(client) == []
 
 

@@ -32,6 +32,7 @@ from bleak.exc import BleakError
 
 from ..card import CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
 from ..codec.keeson import ends_hold
+from ..command_scheduler import note_frame_skipped
 from ..const import (
     KEESON_BASE_NOTIFY_CHAR_UUID,
     KEESON_BASE_WRITE_CHAR_UUID,
@@ -634,6 +635,7 @@ class DynastyBasesController(OreComfortBedController):
             if not started:
                 started, self._bed_ended_hold = True, False
             elif self._bed_ended_hold:
+                note_frame_skipped()
                 raise _HoldEnded
 
         with contextlib.suppress(_HoldEnded):
