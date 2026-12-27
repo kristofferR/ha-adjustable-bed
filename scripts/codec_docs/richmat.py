@@ -77,7 +77,11 @@ from custom_components.adjustable_bed.profiles.aeroflex_bed_catalog import (
     layout_for as aeroflex_layout,
 )
 from custom_components.adjustable_bed.profiles.okimiki import WIRE as OKIMIKI
-from custom_components.adjustable_bed.profiles.richmat_drawn_names import CORRECTED, corrected_names
+from custom_components.adjustable_bed.profiles.richmat_drawn_names import (
+    CORRECTED,
+    MOTORS,
+    corrected_names,
+)
 from custom_components.adjustable_bed.profiles.richmat_legacy import profiles as legacy_profiles
 from scripts.codec_docs import (
     _aminach_control,
@@ -567,6 +571,16 @@ def render_richmat_fans() -> str:
                 (name, f"`{code:02X}`", _hex(route.frame(code)), ", ".join(remotes))
                 for (name, code), remotes in sorted(keys.items())
             ),
+        )
+    )
+
+
+def render_richmat_motors() -> str:
+    return _block(
+        _table(
+            ("`3F` / `40` moves", "`41` / `42` moves", "Remotes"),
+            ((first or "-", second or "-", remotes.replace(" ", ", "))
+             for (first, second), remotes in MOTORS.items()),
         )
     )
 
@@ -1719,6 +1733,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "richmat-memory", render_richmat_memory),
     (GUIDE, "richmat-fans", render_richmat_fans),
     (GUIDE, "richmat-corrected", render_richmat_corrected),
+    (GUIDE, "richmat-motors", render_richmat_motors),
     (GUIDE, "richmat-ggrm", render_richmat_ggrm),
     (GUIDE, "richmat-lights", render_richmat_lights),
     (GUIDE, "richmat-functions", render_richmat_functions),

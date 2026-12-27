@@ -17,7 +17,7 @@ from typing import Any, Final, NamedTuple
 
 from ...card import CARD_CLIMATE, CardPlacement, CardRole, motor_card
 from ...profiles.richmat import RICHMAT_CODES, RICHMAT_MEMORY
-from ...profiles.richmat_drawn_names import CODE_NAMES, corrected_names
+from ...profiles.richmat_drawn_names import CODE_NAMES, corrected_names, motor_names
 from ..catalog_buttons import CLIMATE_KEY, EXTRA_KEY, Kind, classify
 from ..entity_specs import ControllerButtonSpec, MotorControlSpec
 from .labels import FAN_KEYS
@@ -70,12 +70,30 @@ _EXTRAS: Final = frozenset({
 })
 # One motor. A sofa key that moves two parts in opposite directions stays a tile of its own.
 _MOTOR: Final = re.compile(r"(?P<part>(?!.* and ).+) (?P<way>up|down)(?P<second> 2)?")
-# The cover of each part. A lumbar motor reads "Motor 3" at worst, which is not wrong.
+# The cover of each part.
 _COVERS: Final[Mapping[str, str]] = {
     "Head": "head", "Head 2": "lp_control_second_head", "Left head": "left_head",
     "Right head": "right_head", "Foot": "feet", "Left foot": "left_feet",
     "Right foot": "right_feet", "Motor 3": "motor_3", "Whole bed": "all_motors",
+    "Pillow": "pillow", "Pillow 2": "dorsal_second_pillow", "Lumbar": "lumbar",
+    "Lumbar 2": "richmat_mh_lumbar_2", "Tilt": "tilt", "Tilt head end": "head_end_tilt",
+    "Tilt foot end": "foot_end_tilt", "Neck": "neck", "Back": "back", "Seat": "seat",
+    "Lower leg": "lower_legs",
 }
+# RMControl lists a motor of some remotes twice.
+_SECOND: Final[Mapping[str, str]] = {
+    "feet": "feet_2", "pillow": "dorsal_second_pillow", "lumbar": "richmat_mh_lumbar_2",
+    "tilt": "richmat_app_tilt2",
+}
+# A cover takes the icon of its part. These name none.
+_ICONS: Final[Mapping[str, str]] = {
+    "all_motors": "mdi:bed-outline", "feet_2": "mdi:foot-print", "motor_3": "mdi:bed-outline",
+    "richmat_app_tilt2": "mdi:angle-acute", "seat": "mdi:seat",
+}
+# The motors that some apps rightly call something else than the picture says.
+_SAME_MOTOR: Final = frozenset({
+    ("legs", "feet"), ("pillow", "tilt"), ("pillow", "neck"),
+})
 # The words some apps have for what the picture shows.
 _SAME: Final = frozenset({
     ("press and release", "release mode"), ("press and hold", "hold mode"),
@@ -84,6 +102,8 @@ _SAME: Final = frozenset({
     # RMControl's second off key on ONRM and R2RM.
     ("massage mode all off 2", "massage off"),
     ("head down", "head down, one touch"), ("foot down", "foot down, one touch"),
+    # The pillow end tilts.
+    ("pillow up", "tilt up"), ("pillow down", "tilt down"),
 })
 _GESTURE: Final = re.compile(r" \((?:hold|short press)\)$")
 _SIDE: Final = re.compile(r"\b(?:left|right)\b", re.IGNORECASE)
@@ -113,7 +133,7 @@ def _look(code: int, name: str) -> Look | None:
     kind = (
         Kind.SAVE if name.startswith("Save ")
         else Kind.EXTRA if name in _EXTRAS
-        else Kind.MOTOR if code in _MOTORS or name in ("Head up", "Head down")
+        else Kind.MOTOR if code in _MOTORS or name in ("Head up", "Head down", "Back up")
         else None if "assage" in name
         else Kind.MEMORY if re.fullmatch(r"Memory \d", name)
         else Kind.PRESET
@@ -158,7 +178,7 @@ class KeyNames:
             name = save.removeprefix("Save ").capitalize()
         if name is None:
             return None
-        return _fan(name) if self.fans else _look(code, name)
+        return _fan(name) if self.fans and code not in _MOTORS else _look(code, name)
 
     def shared_button(self, key: str) -> Look | None:
         """How a shared button reads that sends one of the corrected keys."""
@@ -168,27 +188,33 @@ class KeyNames:
     def motors(self, specs: tuple[MotorControlSpec, ...]) -> tuple[MotorControlSpec, ...]:
         """Show each motor as the part its two keys move."""
         shown: list[MotorControlSpec] = []
+        kept = {
+            spec.translation_key for spec in specs
+            if self._motor(spec).translation_key == spec.translation_key
+        }
         for spec in specs:
             motor = self._motor(spec)
-            if motor.translation_key == "feet" and any(m.translation_key == "feet" for m in shown):
-                # RMControl lists WXRM's feet twice.
-                motor = replace(motor, translation_key="feet_2", icon="mdi:foot-print")
+            second = _SECOND.get(motor.translation_key or "")
+            if second and any(m.translation_key == motor.translation_key for m in shown):
+                motor = replace(motor, translation_key=second, icon=_ICONS.get(second))
+            elif second is None and motor.translation_key in kept - {spec.translation_key}:
+                motor = spec  # The app has this name for another motor already.
             shown.append(motor)
         return tuple(shown)
 
     def _motor(self, spec: MotorControlSpec) -> MotorControlSpec:
-        if self.fans or spec.key_codes is None:
+        if spec.key_codes is None:
             return spec
         up, down = (_MOTOR.fullmatch(self.names.get(code, "")) for code in spec.key_codes)
         if up is None or down is None or up["way"] == down["way"]:
             return spec
         part, other = (match["part"] + (match["second"] or "") for match in (up, down))
         shown = _COVERS.get(part)
-        if part != other or shown is None or (spec.translation_key, shown) == ("legs", "feet"):
+        if part != other or shown is None or (spec.translation_key, shown) in _SAME_MOTOR:
             return spec
-        # A cover takes the icon of its part. These two name none.
-        icon = "mdi:bed-outline" if shown in ("motor_3", "all_motors") else None
-        return replace(spec, translation_key=shown, translation_placeholders=None, icon=icon)
+        return replace(
+            spec, translation_key=shown, translation_placeholders=None, icon=_ICONS.get(shown)
+        )
 
     def button(self, spec: ControllerButtonSpec) -> ControllerButtonSpec:
         """Show an app's button as the key it presses; any other button is unchanged."""
@@ -224,7 +250,7 @@ class KeyNames:
             name=look.name,
             translation_key=look.translation_key,
             translation_placeholders=look.placeholders,
-            card=look.card,
+            card=spec.card if gesture else look.card,  # An extra key of a motor gets no row.
             **changes,
         )
 
@@ -268,7 +294,7 @@ def key_names(
     """
     code = remote.upper() if remote else ""
     if (fans := FAN_KEYS.get(code)) is not None:
-        return KeyNames(fans, fans=True, presets={})
+        return KeyNames(fans | (motor_names(code) if words else {}), fans=True, presets={})
     names = corrected_names(code, words=words) if drawn or words else {}
     if flat and 0x31 not in names:
         names = {key: "Flat 2" if name == "Flat" else name for key, name in names.items()}

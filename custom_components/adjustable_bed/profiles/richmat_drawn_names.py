@@ -475,7 +475,7 @@ CORRECTED: Final = (
     "OORM.1.21 OORM.2.23 OORM.3.22 OTRM.20.5F OWRM.3.22 OWRM.6.21 OYRM.20.5F OYRM.22.63 P2RM.14.46 "
     "R2RM.20.5F T5RM.14.5F THRM.1.31 THRM.2.59 THRM.3.58 THRM.4.45 U0RM.12.30 U3RM.2.58 U3RM.12.6B "
     "UARM.15.5F UARM.18.63 UBRM.15.5F UBRM.18.63 UGRM.4.24 UGRM.5.3F UGRM.6.26 UGRM.7.25 UGRM.8.40 "
-    "UGRM.9.27 UJRM.15.5F UJRM.18.63 ULRM.17.5F UYRM.6.3B UZRM.12.30 VERM.17.5F VORM.17.5F "
+    "UGRM.9.27 UJRM.15.5F UJRM.18.63 ULRM.17.5F UYRM.6.3B UZRM.12.30 VDRM.15.5F VERM.17.5F VORM.17.5F "
     "VPRM.18.5E VRRM.2.2E VURM.14.4C VURM.16.4E VVRM.11.4C VVRM.13.4E VWRM.11.4C VWRM.13.4E "
     "VYRM.11.3B W7RM.7.31 WPRM.8.2F WPRM.9.58 WQRM.5.45 WXRM.1.24 WXRM.2.3F WXRM.3.26 WXRM.4.25 "
     "WXRM.5.40 WXRM.6.27 WYRM.1.58 WYRM.5.21 X0RM.12.30 XFRM.6.3D XGRM.9.3D XLRM.5.3D XWRM.2.29 "
@@ -497,6 +497,39 @@ PICTURES_ONLY: Final = (
     "XFRM.6.3D XGRM.9.3D XLRM.5.3D XWRM.2.29 XWRM.5.2A YIRM.11.3D YORM.11.3D ZDRM.1.2E ZVRM.10.5E"
 )
 
+# What the 3F/40 motor and the 41/42 motor of a remote move, for the apps that list every remote in
+# the same words. They call the first Lumbar and the second Pillow, or the other way round, on
+# remotes whose picture shows another part. Left out are the remotes on which the apps' pictures
+# contradict each other. BBRN, MCRM and PLRN go by the name of the picture in the apps.
+MOTORS: Final[dict[tuple[str, str], str]] = {
+    ("Pillow", "Lumbar"): (
+        "BBRN C4RM CPRM CURM CZRM H2RM H3RM HPRM J3RM J9RM TERM U5RM URRM VIRM VURM X9RM XMRM XPRM "
+        "YARM YIRM YORM ZLRM ZR50"
+    ),
+    ("Pillow", ""): (
+        "BGRM CQRM CTRM DPRM EORM F0RM GPRM GZRM HBRM I4RM IGRM JDRM JERM JNRM KPRM KYRM M3RM MCRM "
+        "MRRM O1RM O8RM PLRN UARM UERM V7RM V8RM VSRM VVRM WJRM WNRM X4RM XCRM XLRM XTRM XZRM Y6RM "
+        "YVRM ZARM ZIRM ZKRM ZR51"
+    ),
+    ("Pillow 2", "Pillow"): "BIRM",
+    ("Pillow", "Back"): "BERM I5RM",
+    ("Pillow", "Lower leg"): "GXRM KXRM",
+    ("Pillow", "Seat"): "C2RM U9RM",
+    ("Lumbar", "Lumbar 2"): "BDRM UHRM",
+    ("", "Lumbar"): "JKRM",
+    ("Tilt", "Lumbar"): "D4RM VERM VFRM VPRM VTRM",
+    ("Tilt", ""): (
+        "BLRM EFRM GFRM I0RM I8RM ICRM UBRM V9RM VCRM VDRM VLRM VMRM VNRM WIRM X0RM Y3RM ZR11"
+    ),
+    ("Tilt head end", "Tilt foot end"): "CJRM CKRM P6RM VZRM WHRM WTRM XWRM",
+    ("Tilt head end", ""): "FKRM W9RM",
+    ("Neck", "Lumbar"): "YPRM",
+    ("Neck", ""): "YURM",
+    ("Right head", "Right foot"): "AHRM",
+    ("Right head", ""): "CDRM CGRM KQRM XYRM ZFRM ZGRM",
+    ("Whole bed", ""): "BMRM XORM",
+}
+
 
 @cache
 def _drawn() -> dict[tuple[str, int], str]:
@@ -514,10 +547,26 @@ def drawn_name(layout: str, node: int, code: int | None) -> str | None:
 
 
 @cache
+def motor_names(layout: str) -> dict[int, str]:
+    """What the keys of ``MOTORS`` move on a remote, by code."""
+    names: dict[int, str] = {}
+    for parts, layouts in MOTORS.items():
+        if layout not in layouts.split():
+            continue
+        # BERM raises its second motor with a key of its own.
+        second_motor = (0x44, 0x42) if layout == "BERM" else (0x41, 0x42)
+        for part, codes in zip(parts, ((0x3F, 0x40), second_motor), strict=True):
+            name, second = part.removesuffix(" 2"), " 2" if part.endswith(" 2") else ""
+            if name:
+                names |= {code: f"{name} {way}{second}" for code, way in zip(codes, ("up", "down"), strict=True)}
+    return names
+
+
+@cache
 def corrected_names(layout: str, *, words: bool = False) -> dict[int, str]:
     """What the ``CORRECTED`` keys of a remote show, by the code they send.
 
-    ``words`` leaves out the keys that an app with words of its own keeps.
+    ``words`` is for an app with words of its own. It keeps some keys, and has to correct its motors.
     """
     kept = PICTURES_ONLY.split() if words else ()
     keys = [
@@ -534,4 +583,4 @@ def corrected_names(layout: str, *, words: bool = False) -> dict[int, str]:
         if name == "Legs up":
             name = "Legs up position"  # A pair has "Legs up" as its legs motor's button.
         names[code] = f"{name} 2" if name in names.values() else name
-    return names
+    return names | motor_names(layout) if words else names
