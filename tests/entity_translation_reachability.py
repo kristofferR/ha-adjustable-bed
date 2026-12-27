@@ -485,7 +485,9 @@ async def factory_controllers() -> list[BedController]:
     from custom_components.adjustable_bed.beds.moteck_bed_control.controller import (
         MoteckBedControlController,
     )
-    from custom_components.adjustable_bed.profiles.moteck_bed_control import REMOTES as MOTECK_REMOTES
+    from custom_components.adjustable_bed.profiles.moteck_bed_control import (
+        REMOTES as MOTECK_REMOTES,
+    )
     for remote in MOTECK_REMOTES:
         coordinator = _FactoryCoordinator()
         coordinator.entry.data["product_type"] = remote

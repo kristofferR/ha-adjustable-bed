@@ -1310,8 +1310,9 @@ See [BLE Adapter and UMEC BLE Adapter](../beds/avek.md#ble-adapter-and-umec-ble-
 Moteck Bed Control 1.0.1 for iPhone adds `codec/moteck_bed_control.py`. No other bed sends a
 frame that starts with `B0 08`. The nearest codecs, AVEK and AMINACH, also end in an additive
 checksum, but their keys are `B0 05 10 00`, one fixed byte and a little-endian key word, on
-the Nordic UART service. They build none of the 125 different [frames](../../tests/moteck_bed_control_vectors.py) of this app, which has an opcode,
-four parameters and a side on its own service. The older MOTECK adapter apps use those AVEK
+the Nordic UART service. They build none of the 125 different
+[frames](../../tests/moteck_bed_control_vectors.py) of this app, which has an opcode, four
+parameters and a side on its own service. The older MOTECK adapter apps use those AVEK
 controls. See [Moteck Bed Control](../beds/moteck-bed-control.md).
 
 ## iloom bed control

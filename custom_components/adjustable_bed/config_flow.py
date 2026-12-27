@@ -1846,6 +1846,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_WHALE_SLEEP,
         BED_TYPE_SS_SLEEP,
         BED_TYPE_INNOVA_SLEEP,
+        BED_TYPE_MOTECK_BED_CONTROL,
         BED_TYPE_PMT,
         BED_TYPE_SIMMONS_PLUS,
         BED_TYPE_SECRET_MOTIONBED,
@@ -4109,7 +4110,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             summary += "\n\n" + await self._ergoguest_receiver_note()
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AUPING:
             summary += "\n\n" + await self._auping_note()
-        if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOTECK_BED_CONTROL:
+        if (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOTECK_BED_CONTROL
+            and entry.data.get(CONF_BED_TYPE) != BED_TYPE_MOTECK_BED_CONTROL
+        ):
             summary += "\n\n" + await self._moteck_bed_control_note()
         if needs_hardware_pairing(self._pending_entry):
             summary += "\n\n" + await self._richmat_pairing_note()

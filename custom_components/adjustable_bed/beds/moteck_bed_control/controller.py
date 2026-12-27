@@ -46,7 +46,7 @@ MASSAGE_TIME: Final = StateKey[str | None]("moteck_bed_control_massage_time")
 IN_SYNC: Final = StateKey[bool | None]("moteck_bed_control_in_sync")
 
 _LOGGER = logging.getLogger(__name__)
-_WRITE_TIMEOUT_S: Final = 5.0
+_WRITE_TIMEOUT_S: Final = 2.0
 
 type _Frames = Callable[[int], bytes]
 
@@ -336,7 +336,8 @@ class MoteckBedControlController(RunningPosition):
                 await self._release(client, sides)
 
         async with self.releasing(release):
-            while (due := max(due + app.REFRESH_MS / 1000, loop.time())) + 1e-9 < end:
+            # Even the shortest movement gets one frame.
+            while (due := max(due + app.REFRESH_MS / 1000, loop.time())) + 1e-9 < end or not moving:
                 if await _wait(cancel, due - loop.time()):
                     note_frame_skipped()
                     return
@@ -369,8 +370,9 @@ class MoteckBedControlController(RunningPosition):
         try:
             await self._stop_sides(client, sides, counted=False)
             return
-        except (BleakError, OSError):
-            if client is not None and self.client is client and client.is_connected:
+        except (BleakError, OSError) as err:
+            alive = client is not None and self.client is client and client.is_connected
+            if alive and not isinstance(err, TimeoutError):
                 raise
             _LOGGER.debug("Could not stop on the original link, reconnecting", exc_info=True)
         try:

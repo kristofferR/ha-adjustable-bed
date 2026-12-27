@@ -8,13 +8,16 @@ from unittest.mock import AsyncMock, patch
 import pytest
 import voluptuous as vol
 from bleak.exc import BleakError
+from homeassistant.config_entries import SOURCE_BLUETOOTH
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds.moteck_bed_control import controller
 from custom_components.adjustable_bed.codec import moteck_bed_control as codec
 from custom_components.adjustable_bed.command_scheduler import HoldLease
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
@@ -26,6 +29,7 @@ from custom_components.adjustable_bed.detection import (
 )
 from custom_components.adjustable_bed.paired_coordinator import SingleAddressPairedCoordinator
 from custom_components.adjustable_bed.pairing import supports_single_address_pairing
+from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import moteck_bed_control as app
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from tests import moteck_bed_control_vectors as v
@@ -70,6 +74,7 @@ class Link:
         self.is_connected, self.address, self.mtu_size = True, ADDRESS, 185
         self.services = bed.services
         self.receive: Callable[[Any, bytearray], None] | None = None
+        self.stalls: Callable[[str], bool] = lambda _frame: False
 
     async def write_gatt_char(self, char, data, response) -> None:
         assert response is False and char.uuid == codec.WRITE
@@ -77,6 +82,8 @@ class Link:
         if not self.is_connected:
             raise BleakError("Not connected")
         frame = bytes(data).hex()
+        if self.stalls(frame):
+            await asyncio.Event().wait()
         if self.bed.refuse(frame):
             raise BleakError("Refused")
         self.bed.writes.append(frame)
@@ -262,6 +269,54 @@ async def test_setup_asks_for_the_remote_and_explains_pairing_mode(hass):
         form = await flow.async_step_profile_questions({const.CONF_PRODUCT_TYPE: "t4"})
     assert form["step_id"] == "finish_settings"
     assert "**Settings** and **Flashlight**" in form["description_placeholders"]["setup_note"]
+
+
+@pytest.mark.parametrize("remote", app.REMOTES)
+async def test_a_discovered_bed_is_set_up_with_its_remote(
+    hass, enable_custom_integrations, mock_bluetooth_service_info, remote
+):
+    info = mock_bluetooth_service_info
+    info.name = info.device.name = info.advertisement.local_name = "JMCF"
+    info.service_uuids, info.manufacturer_data = [codec.ADVERTISED], {0x1234: b"\x01\x02"}
+    flow = hass.config_entries.flow
+    seen = []
+    with (
+        patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=False),
+        patch("custom_components.adjustable_bed.async_setup_entry", return_value=True),
+    ):
+        result = await flow.async_init(DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info)
+        while result["type"] is FlowResultType.FORM:
+            seen.append(result["step_id"])
+            answers = {"profile_questions": {const.CONF_PRODUCT_TYPE: remote}}
+            result = await flow.async_configure(
+                result["flow_id"], answers.get(result["step_id"], {})
+            )
+    assert "profile_questions" in seen and result["type"] is FlowResultType.CREATE_ENTRY
+    data = result["data"]
+    assert (data[const.CONF_BED_TYPE], data[const.CONF_PRODUCT_TYPE]) == (BED, remote)
+    assert data[const.CONF_MOTOR_COUNT] == {"t3": 3, "t4": 4, "t5": 4}.get(remote, 2)
+    assert data[const.CONF_HAS_MASSAGE] is True
+    assert data[const.CONF_CONNECTION_MODE] == const.CONNECTION_MODE_IDLE
+
+
+async def test_reconfigure_explains_pairing_mode_only_for_a_new_moteck_bed(hass, bed):
+    for before, remote, explained in (
+        ({const.CONF_BED_TYPE: const.BED_TYPE_LINAK}, "t5", True),
+        ({const.CONF_BED_TYPE: BED, const.CONF_PRODUCT_TYPE: "t2"}, "t3", False),
+    ):
+        entry = MockConfigEntry(domain=DOMAIN, title="Bed", unique_id=remote, data={
+            CONF_ADDRESS: ADDRESS, CONF_NAME: "Bed", **before,
+        })
+        entry.add_to_hass(hass)
+        flow = hass.config_entries.flow
+        result = await flow.async_init(DOMAIN, context=reconfigure_context(entry))
+        if result["step_id"] == "reconfigure_bed_type":
+            result = await flow.async_configure(result["flow_id"], {const.CONF_BED_TYPE: BED})
+        assert result["step_id"] == "profile_questions"
+        result = await flow.async_configure(result["flow_id"], {const.CONF_PRODUCT_TYPE: remote})
+        assert result["step_id"] == "migration_confirm"
+        assert ("Flashlight" in str(result["description_placeholders"])) is explained
+        flow.async_abort(result["flow_id"])
 
 
 async def test_the_setup_frame_is_sent_once(hass, bed):
@@ -460,6 +515,27 @@ async def test_a_lost_link_is_reopened_to_send_stop(hass, bed):
         with pytest.raises(HomeAssistantError):
             await hold
     assert bed.writes[-4:] == [UP, *STOPS] and lost not in bed.links[-3:]
+
+
+async def test_a_link_that_stops_answering_is_replaced_to_send_stop(hass, bed, monkeypatch):
+    monkeypatch.setattr(controller, "_WRITE_TIMEOUT_S", 0.02)
+    await setup(hass, bed)
+    first = bed.link
+    assert first is not None
+    first.stalls = lambda frame: frame == STOP
+    async with asyncio.timeout(3):
+        await act(hass, "cover", "open_cover", "head")
+    assert bed.writes == [UP, *STOPS]
+    assert not first.is_connected and first not in bed.links[1:]
+
+
+async def test_the_shortest_movement_still_moves(hass, bed, monkeypatch):
+    monkeypatch.setattr(app, "REFRESH_MS", 100)
+    await setup(hass, bed)
+    await hass.services.async_call(DOMAIN, "timed_move", {
+        "device_id": [device(hass, "head")], "motor": "head", "direction": "up", "duration_ms": 100,
+    }, blocking=True)
+    assert bed.writes == [UP, *STOPS]
 
 
 async def test_one_lost_stop_frame_does_not_leave_out_the_others(hass, bed):
