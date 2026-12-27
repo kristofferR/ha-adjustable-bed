@@ -289,7 +289,9 @@ class LiteReceiver:
                 raise ValueError("Control this board does not have")
         elif alarm := re.fullmatch(rb"G([0-9]{2})([0-9]{2})", data):
             time(int(alarm[1]), int(alarm[2]))
-        elif DAY.fullmatch(data) or re.fullmatch(rb"W[BGVLOU][01]", data) or re.fullmatch(rb"ES[01]L[01]C[01]P[01]", data) and b"1" in data:
+        elif DAY.fullmatch(data) or re.fullmatch(rb"W[BGVLOU][01]", data):
+            pass
+        elif re.fullmatch(rb"ES[01]L[01]C[01]P[01]", data) and b"1" in data:
             pass
         elif setting := re.fullmatch(rb"([A-Z])(0|[1-9][0-9]*)", data):
             ranges = {
