@@ -745,9 +745,8 @@ also exercise split notifications, setup, actions and cancellation.
 #### Setup
 
 A bed is found by its name, with the model filled in, when the name is the product
-(`Stareep R3 Pro` or `希瑞R3 Pro`), the model after a country (`CNFI11`; Home
-Assistant looks for China and India by itself) or three words
-with the model in the middle (`Stareep FI10 1234`).
+(`Stareep R3 Pro` or `希瑞R3 Pro`), the model after China's or India's code (`CNFI11`)
+or three words with the model in the middle (`Stareep FI10 1234`).
 Otherwise choose the FI model that appears in the Stareep app.
 
 #### Controls
@@ -801,9 +800,9 @@ waist motor and which later versions leave out there.
 #### Setup
 
 A bed is found by its name, with the model filled in, when the name is the product
-(`Stareep S3 Pro` or `希瑞S3 Pro`), the model after a country (`CNMI20`; Home
-Assistant looks for China and India by itself), three words with
-the model in the middle (`Stareep MI20 1234`) or the bed's serial number (`DEE601...`).
+(`Stareep S3 Pro` or `希瑞S3 Pro`), the model after China's or India's code (`CNMI20`),
+three words with the model in the middle (`Stareep MI20 1234`) or the bed's serial
+number (`DEE601...`).
 Otherwise choose the MI model that appears in the Stareep app. If
 Home Assistant reports insufficient write capacity, use a Bluetooth adapter
 or proxy that can send the whole frame. Firmness commands are the longest, at 69 bytes.

@@ -45,14 +45,14 @@ CODE_PREFIXES: Final = (
 def model_from_name(name: str | None) -> str | None:
     """The model a bed's Bluetooth name gives, or None for a name the app does not list.
 
-    The app also takes any other name that starts with DE or DF for an S3 Pro. That would
-    claim unrelated devices.
+    The app also takes any two letters before a model, and any other name that starts with DE
+    or DF for an S3 Pro. That would claim unrelated devices, such as one called WIFI10.
     """
 
     def coded(text: str) -> str | None:
         if match := _SERIAL.fullmatch(text.upper()):
             return _SERIAL_MODELS[match[1]]
-        return text[2:].lower() if re.fullmatch("[A-Za-z]{2}[FfMm][Ii][0-9]{2}", text) else None
+        return text[2:].lower() if re.fullmatch("(CN|IN)[FM]I[0-9]{2}", text, re.IGNORECASE) else None
 
     name = (name or "").strip()
     model = _PRODUCT_NAMES.get(re.sub("^希瑞 ?", "stareep ", name.lower())) or coded(name)
