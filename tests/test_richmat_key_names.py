@@ -111,9 +111,6 @@ def test_the_table_of_motors_agrees_with_the_pictures() -> None:
     unread = set()
     for remote in remotes:
         for code, name in motor_names(remote).items():
-            # BERM's own key for its second motor goes by another code there.
-            if (remote, code) == ("BERM", 0x44):
-                continue
             if not DRAWN[remote, f"{code:02X}"]:
                 unread.add(remote)
             else:
