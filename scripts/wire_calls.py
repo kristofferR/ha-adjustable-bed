@@ -126,6 +126,9 @@ def encode(value: Any, start: datetime.datetime) -> Any:
         # Keep existing alarm calls stable unless they opt into an overwrite.
         if not value.confirm_slot_overwrite:
             del fields["confirm_slot_overwrite"]
+        for axis in ("head_position", "foot_position", "lumbar_position"):
+            if fields[axis] is None:
+                del fields[axis]
         fields["reference_time"] = _reference(value.reference_time, start)
         fields["weekdays"] = list(value.weekdays)
         if value.record_identity is not None:
@@ -241,6 +244,11 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         data["days"] = tuple(data.get("days", ()))
         sonic = SonicSleepRequest(**data)
         return lambda ctrl: ctrl.execute_request(sonic)
+    if name == "purple_powerbase.comfort":
+        from custom_components.adjustable_bed.beds.reverie.comfort import ReverieComfortRequest
+
+        comfort = ReverieComfortRequest(**data)
+        return lambda ctrl: ctrl.async_set_comfort(comfort)
     if name == "bedgear.configure":
         from custom_components.adjustable_bed.beds.bedgear.controller import (
             Request as BedgearRequest,

@@ -2927,6 +2927,7 @@ def _check_alarm(
         ("head_massage_level", alarm.head_massage_level, 0, capability.massage_levels),
         ("foot_massage_level", alarm.foot_massage_level, 0, capability.massage_levels),
         ("massage_intensity", alarm.massage_intensity, 1, capability.massage_intensities),
+        *((axis, getattr(alarm, axis), low, high) for axis, low, high in capability.position_limits),
     )
     for name, value, low, high in limits:
         if name == "slot" and capability.live_slots:
@@ -4161,6 +4162,9 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 vol.Optional(ATTR_MASSAGE): cv.boolean,
                 vol.Optional("head_massage_level"): vol.All(_whole_number, vol.Range(min=0, max=10)),
                 vol.Optional("foot_massage_level"): vol.All(_whole_number, vol.Range(min=0, max=10)),
+                vol.Optional("head_position"): vol.All(_whole_number, vol.Range(min=0, max=100)),
+                vol.Optional("foot_position"): vol.All(_whole_number, vol.Range(min=0, max=100)),
+                vol.Optional("lumbar_position"): vol.All(_whole_number, vol.Range(min=-100, max=100)),
                 vol.Optional("massage_intensity"): vol.All(_whole_number, vol.Range(min=1, max=10)),
                 vol.Optional("massage_duration"): vol.All(_whole_number, vol.Range(min=1, max=120)),
                 vol.Optional("sleep_timer"): vol.All(_whole_number, vol.Range(min=1, max=120)),

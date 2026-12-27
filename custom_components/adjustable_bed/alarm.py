@@ -96,6 +96,9 @@ OPTIONAL_FIELDS: Final = (
     "massage",
     "head_massage_level",
     "foot_massage_level",
+    "head_position",
+    "foot_position",
+    "lumbar_position",
     "massage_intensity",
     "massage_duration",
     "sleep_timer",
@@ -131,6 +134,8 @@ class AlarmCapability:
     # Enabling alarm massage requires a fresh receiver capability report.
     massage_requires_live_check: bool = False
     massage_levels: int = 0
+    # The position fields the bed stores with the alarm, each with its range.
+    position_limits: tuple[tuple[str, int, int], ...] = ()
     massage_intensities: int = 0
     # Some controllers gate the massage fields on intensity itself.
     default_massage_intensity: int | None = None
@@ -189,6 +194,10 @@ class AlarmCapability:
             "massage": self.massage,
             "head_massage_level": self.massage_levels > 0,
             "foot_massage_level": self.massage_levels > 0,
+            **{
+                axis: any(axis == name for name, _low, _high in self.position_limits)
+                for axis in ("head_position", "foot_position", "lumbar_position")
+            },
             "massage_intensity": self.massage_intensities > 0,
             "massage_duration": bool(self.massage_durations),
             "sleep_timer": bool(self.sleep_timers),
@@ -219,6 +228,9 @@ class AlarmRequest:
     massage: bool = False
     head_massage_level: int = 0
     foot_massage_level: int = 0
+    head_position: int | None = None
+    foot_position: int | None = None
+    lumbar_position: int | None = None
     massage_intensity: int = 1
     massage_duration: int | None = None
     sleep_timer: int | None = None

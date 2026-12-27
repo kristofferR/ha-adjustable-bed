@@ -3016,6 +3016,10 @@
       "local_name": "RNRN*"
     },
     {
+      "local_name": "RPLC*",
+      "connectable": true
+    },
+    {
       "local_name": "RPL[Cc]*"
     },
     {

@@ -96,6 +96,9 @@ STK_HEAD2_POSITION: Final = StateKey[int]("reverie_stk_head2_position")
 _STK_STARTED_SIDES: Final = StateKey[tuple[int, ...]]("reverie_stk_started_sides")
 
 
+type NotifyHandler = Callable[[Any, bytearray], None]
+
+
 def _wave_pattern(level: int) -> str:
     """Return the pattern the app highlights for a wave byte read from the bed."""
     return WAVE_PATTERNS[level] if 0 <= level < 4 else "4"
@@ -148,6 +151,9 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
     This protocol uses direct writes to specific characteristics rather than
     a single command characteristic with checksums.
     """
+
+    # The massage byte is this many units per level.
+    massage_step: int = 4
 
     def __init__(
         self,
@@ -207,10 +213,6 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
 
     @property
     def supports_preset_anti_snore(self) -> bool:
-        return self.model.presets
-
-    @property
-    def supports_preset_flat(self) -> bool:
         return self.model.presets
 
     @property
@@ -339,13 +341,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         return 10
 
     @property
-    def supports_motor_control(self) -> bool:
-        return self.model.positions
-
-    @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        if not self.model.positions:
-            return ()
         specs = [
             MotorControlSpec(
                 key="back",
@@ -386,8 +382,6 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        if not self.model.positions:
-            return ()
         controls = ["back_up", "back_down", "legs_up", "legs_down"]
         if (motor := self.model.third_motor) is not None:
             controls.extend((f"{motor}_up", f"{motor}_down"))
@@ -519,9 +513,6 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         """Start listening for position notifications."""
         self._notify_callback = callback
 
-        if not self.model.positions:
-            return
-
         if self.client is None or not self.client.is_connected:
             return
 
@@ -557,14 +548,14 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
 
             def head_wave_handler(_: Any, data: bytearray) -> None:
                 if data:
-                    self._massage_head_level = data[0] // 4
+                    self._massage_head_level = data[0] // self.massage_step
                     self.forward_controller_state_update(
                         MASSAGE_HEAD_INTENSITY, self._massage_head_level
                     )
 
             def foot_wave_handler(_: Any, data: bytearray) -> None:
                 if data:
-                    self._massage_foot_level = data[0] // 4
+                    self._massage_foot_level = data[0] // self.massage_step
                     self.forward_controller_state_update(
                         MASSAGE_FOOT_INTENSITY, self._massage_foot_level
                     )
@@ -582,21 +573,23 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
                     REVERIE_NIGHTSTAND_LUMBAR_UUID, lumbar_handler
                 )
                 started.append(REVERIE_NIGHTSTAND_LUMBAR_UUID)
+            states: list[tuple[str, NotifyHandler]] = []
             if self.model.massage:
-                for char_uuid, wave_handler in (
+                states += (
                     (REVERIE_NIGHTSTAND_HEAD_WAVE_UUID, head_wave_handler),
                     (REVERIE_NIGHTSTAND_FOOT_WAVE_UUID, foot_wave_handler),
-                ):
-                    # Some control boxes (RevCB_A1) offer the massage levels
-                    # as read and write only. They are still read and written.
-                    characteristic = self.client.services.get_characteristic(char_uuid)
-                    if characteristic is not None and not {
-                        "notify",
-                        "indicate",
-                    }.intersection(characteristic.properties):
-                        continue
-                    await self.client.start_notify(char_uuid, wave_handler)
-                    started.append(char_uuid)
+                )
+            for char_uuid, state_handler in (*states, *self.extra_notifications()):
+                # Some control boxes (RevCB_A1) offer the massage levels
+                # as read and write only. They are still read and written.
+                characteristic = self.client.services.get_characteristic(char_uuid)
+                if characteristic is not None and not {
+                    "notify",
+                    "indicate",
+                }.intersection(characteristic.properties):
+                    continue
+                await self.client.start_notify(char_uuid, state_handler)
+                started.append(char_uuid)
             self._active_notify_characteristics = started.copy()
             _LOGGER.debug("Started Reverie Nightstand position notifications")
         except BaseException as subscribe_error:
@@ -616,6 +609,10 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
                     "Reverie notification setup and rollback failed", failures
                 ) from subscribe_error
             raise
+
+    def extra_notifications(self) -> tuple[tuple[str, NotifyHandler], ...]:
+        """Return the other state reports this app follows."""
+        return ()
 
     async def stop_notify(self) -> None:
         """Stop listening for position notifications."""
@@ -828,7 +825,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
 
     async def read_positions(self, motor_count: int = 2) -> None:
         """Read current position data."""
-        if not self.model.positions or self.client is None or not self.client.is_connected:
+        if self.client is None or not self.client.is_connected:
             return
 
         # Read each supported axis independently so a failed read does not hide
@@ -858,8 +855,6 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         direction: int,
     ) -> None:
         """Send the app's one write on press; callers release this same axis."""
-        if not self.model.positions:
-            raise ValueError(f"Model {self.model_id} has no motor controls")
         await self._write_to_char(char_uuid, direction)
 
     @staticmethod
@@ -1000,8 +995,6 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
 
     async def move_head_stop(self) -> None:
         """Stop the selected STK side and every side started before it."""
-        if not self.model.positions:
-            raise ValueError(f"Model {self.model_id} has no motor controls")
         sides = (1,)
         if self.model.tandem:
             sides = tuple(dict.fromkeys((*self._started_sides, int(self._stk_selected_side))))
@@ -1072,8 +1065,6 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
 
     async def move_legs_stop(self) -> None:
         """Stop legs motor."""
-        if not self.model.positions:
-            raise ValueError(f"Model {self.model_id} has no motor controls")
         await self._write_to_char(
             REVERIE_NIGHTSTAND_LINEAR_FOOT_UUID,
             ReverieNightstandCommands.MOTOR_STOP,
@@ -1139,8 +1130,6 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
     async def stop_all(self) -> None:
         """Release each axis exposed by the selected model."""
         self._cancel_routine()
-        if not self.model.positions:
-            raise ValueError(f"Model {self.model_id} has no motor controls")
         stops = [self.move_head_stop, self.move_legs_stop]
         if (motor := self.model.third_motor) is not None:
             stops.append(partial(self._stop_third_motor, motor))
@@ -1225,7 +1214,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
     async def _write_preset_mode(self, mode: int) -> None:
         if isinstance(mode, bool) or not isinstance(mode, int) or mode not in (1, 2, 3):
             raise ValueError("Reverie preset mode must be 1, 2, or 3")
-        if not self.model.presets:
+        if mode != 3 and not self.model.presets:
             raise ValueError(f"Model {self.model_id} has no preset modes")
         if (side := self._start_selected_side()) != 1:
             await self._write_stk_command({1: 0x15, 2: 0x16}.get(mode, 0x05), side=side)
@@ -1274,11 +1263,19 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         await self._write_to_char(REVERIE_NIGHTSTAND_PRESETS_UUID, command)
 
     # Light methods
+    def _light_on_level(self) -> int:
+        """Return the level On sends: the last one seen, else full."""
+        return (
+            self._light_brightness
+            or self._last_nonzero_light_brightness
+            or ReverieNightstandCommands.LED_ON
+        )
+
     async def lights_on(self) -> None:
         """Turn on under-bed lights."""
         if not self.model.nightlight:
             raise ValueError(f"Model {self.model_id} has no under-bed lights")
-        value = self._light_brightness or self._last_nonzero_light_brightness or ReverieNightstandCommands.LED_ON
+        value = self._light_on_level()
 
         def show(delivery: Delivery) -> None:
             if delivery is Delivery.NONE:
@@ -1419,9 +1416,9 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
                     REVERIE_NIGHTSTAND_MASSAGE_WAVE_UUID
                 )
                 if head_data:
-                    self._massage_head_level = head_data[0] // 4
+                    self._massage_head_level = head_data[0] // self.massage_step
                 if foot_data:
-                    self._massage_foot_level = foot_data[0] // 4
+                    self._massage_foot_level = foot_data[0] // self.massage_step
                 if wave_data:
                     self._massage_wave_level = wave_data[0]
                 state += [
@@ -1478,7 +1475,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             raise ValueError(f"Model {self.model_id} does not support massage")
         level = min(10, self._massage_foot_level + 1)
         await self._write_to_char(
-            REVERIE_NIGHTSTAND_FOOT_WAVE_UUID, level * 4
+            REVERIE_NIGHTSTAND_FOOT_WAVE_UUID, level * self.massage_step
         )
         self._massage_foot_level = level
         self.forward_controller_state_update(MASSAGE_FOOT_INTENSITY, self._massage_foot_level)
@@ -1489,7 +1486,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             raise ValueError(f"Model {self.model_id} does not support massage")
         level = max(0, self._massage_foot_level - 1)
         await self._write_to_char(
-            REVERIE_NIGHTSTAND_FOOT_WAVE_UUID, level * 4
+            REVERIE_NIGHTSTAND_FOOT_WAVE_UUID, level * self.massage_step
         )
         self._massage_foot_level = level
         self.forward_controller_state_update(MASSAGE_FOOT_INTENSITY, self._massage_foot_level)
@@ -1503,7 +1500,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             if self.model.tandem and self._stk_selected_side != "1" and zone == "head":
                 await self._write_bytes_to_char(
                     STK_SIDE_DATA_UUID,
-                    bytes((int(self._stk_selected_side), 0x53, level * 4)),
+                    bytes((int(self._stk_selected_side), 0x53, level * self.massage_step)),
                 )
                 self._massage_head_level = level
                 self.forward_controller_state_update(MASSAGE_HEAD_INTENSITY, level)
@@ -1513,7 +1510,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
                 if zone == "head"
                 else REVERIE_NIGHTSTAND_FOOT_WAVE_UUID
             )
-            await self._write_to_char(characteristic, level * 4)
+            await self._write_to_char(characteristic, level * self.massage_step)
             if zone == "head":
                 self._massage_head_level = level
             else:

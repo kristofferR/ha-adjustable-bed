@@ -341,11 +341,13 @@ from .const import (
     BED_TYPE_POWER_BOB_PLUS,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PURELY_SLEEP,
+    BED_TYPE_PURPLE_POWERBASE,
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_REMACRO,
     BED_TYPE_RESIDENT,
     BED_TYPE_RESTFUL,
     BED_TYPE_REVERIE,
+    BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_REVERIE_REMOTE,
     BED_TYPE_RICHMAT,
@@ -752,6 +754,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_CHEERS_SMART_BUTLER,
         BED_TYPE_REVERIE_REMOTE,
         BED_TYPE_SERTA_MOTION_SIGNATURE,
+        BED_TYPE_PURPLE_POWERBASE,
         BED_TYPE_IFIT,
         BED_TYPE_MOBE_MOTIONBED,
         BED_TYPE_SECRET_MOTIONBED,
@@ -1786,6 +1789,7 @@ def _checked_family(migrating: AppFamily, staged: Mapping[str, Any]) -> AppFamil
 # Routes whose app is asked only by declared questions, on the generic step.
 _DECLARED_QUESTION_ROUTES: Final = frozenset(
     {
+        BED_TYPE_PURPLE_POWERBASE,
         BED_TYPE_AXIS,
         BED_TYPE_JD_JINGZAO,
         BED_TYPE_COMFORTBASE_ORE,
@@ -2096,7 +2100,8 @@ def _shared_receiver_choice(result: DetectionResult) -> bool:
         or result.bed_type == BED_TYPE_LINAK and BED_TYPE_VINDO in alternatives
         or result.bed_type == BED_TYPE_OCTO and BED_TYPE_COSYWORLD in alternatives
         or result.bed_type == BED_TYPE_RICHMAT and BED_TYPE_AEROFLEX in alternatives
-        or result.bed_type == BED_TYPE_REVERIE and BED_TYPE_SERTA_MOTION_SIGNATURE in alternatives
+        or result.bed_type in (BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND)
+        and BED_TYPE_PURPLE_POWERBASE in alternatives
     )
 
 
@@ -2717,6 +2722,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_MLILY,
         BED_TYPE_BOBPOWERBASE,
         BED_TYPE_MOTOMOTION,
+        BED_TYPE_PURPLE_POWERBASE,
         BED_TYPE_REVERIE,
         "smartbed",
     }

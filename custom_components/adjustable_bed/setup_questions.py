@@ -225,6 +225,7 @@ from .const import (
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
+    BED_TYPE_PURPLE_POWERBASE,
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_RESIDENT,
     BED_TYPE_RESTFUL,
@@ -534,6 +535,7 @@ from .profiles import (
     ormatek_smartbed,
     orthowell,
     pmt,
+    purple_powerbase,
     relax_remote,
     richmat_early,
     richmat_page_apps,
@@ -2641,31 +2643,6 @@ def _reverie_models(_data: Mapping[str, Any]) -> Mapping[Any, str]:
     from .beds.reverie.profiles import REVERIE_MODEL_CHOICES
 
     return REVERIE_MODEL_CHOICES
-
-
-def _reverie_angle_sensing() -> Question:
-    """Ask angle sensing only for a model whose app reads positions.
-
-    The model is asked on the same form, so the question follows that answer,
-    and a staged answer is the default only for a model that reads positions.
-    """
-    from .beds.reverie.profiles import REVERIE_MODEL_CHOICES, resolve_reverie_model
-
-    reports: FieldCondition = {
-        "field": CONF_PROTOCOL_VARIANT,
-        "operator": ConditionOperator.IN,
-        "value": [model for model in REVERIE_MODEL_CHOICES if resolve_reverie_model(model).positions],
-    }
-    return Question(CONF_DISABLE_ANGLE_SENSING, default=False, when=reports, staged_when=reports)
-
-
-def _reverie_quiet_model(data: Mapping[str, Any]) -> Mapping[str, Any]:
-    """A model whose app reads no positions never reads them."""
-    from .beds.reverie.profiles import resolve_reverie_model
-
-    if resolve_reverie_model(data.get(CONF_PROTOCOL_VARIANT)).positions:
-        return {}
-    return {CONF_DISABLE_ANGLE_SENSING: True}
 
 
 # The RMControl app's standing-desk products run a separate desk protocol.
@@ -6047,20 +6024,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     # The Reverie question confirms the receiver; the model the app shows sets
     # the controls of either one. Nothing detects the model, so the app's own
     # list and its explicit Other fallback are offered, never an automatic one.
-    # Both receivers report positions for most models; the family step resets
-    # angle sensing to the confirmed receiver's default, so each asks it for a
-    # model that reads positions.
+    # Both receivers report positions; the family step resets angle sensing to
+    # the confirmed receiver's default, so each asks it.
     **{
         bed_type: _asking(
             bed_type,
             questions=(
                 Question(CONF_PROTOCOL_VARIANT, _reverie_models, "Other"),
-                _reverie_angle_sensing(),
+                *_angle_sensing(bed_type),
             ),
-            derive=_reverie_quiet_model,
         )
         for bed_type in (BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND)
     },
+    # Purple's app picks the module from the connected service, and its profile asks the base.
+    BED_TYPE_PURPLE_POWERBASE: _asking(
+        BED_TYPE_PURPLE_POWERBASE,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, purple_powerbase.BASE_CHOICES, purple_powerbase.DEFAULT_BASE),
+            *_angle_sensing(BED_TYPE_PURPLE_POWERBASE),
+        ),
+    ),
     # The Richmat question picks RMControl or the remote controls. RMControl
     # names the exact product and the side the app commands; the remote code
     # picks a remote's buttons. Configure asks the same, so an entry can opt in

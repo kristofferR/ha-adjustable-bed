@@ -3483,6 +3483,9 @@
       "vindo_light_dimmer": {
         "name": "Decrease under-bed light"
       },
+      "purple_powerbase_identify": {
+        "name": "Identify bed"
+      },
       "vindo_identify": {
         "name": "Identify bed"
       },
@@ -12820,6 +12823,9 @@
       "ble_connection": {
         "name": "BLE connection"
       },
+      "purple_powerbase_mains_power": {
+        "name": "Mains power"
+      },
       "reverie_pairlink_low_battery": {
         "name": "Low battery"
       },
@@ -19007,11 +19013,23 @@
         },
         "head_massage_level": {
           "name": "Head massage level",
-          "description": "From 0 (off) to 3. On some beds with left and right massage, this sets one of the sides. See the bed's guide."
+          "description": "From 0 (off) to 3, or to 10 on Purple Powerbase. On some beds with left and right massage, this sets one of the sides. See the bed's guide."
         },
         "foot_massage_level": {
           "name": "Foot massage level",
-          "description": "From 0 (off) to 3. On some beds with left and right massage, this sets one of the sides. See the bed's guide."
+          "description": "From 0 (off) to 3, or to 10 on Purple Powerbase. On some beds with left and right massage, this sets one of the sides. See the bed's guide."
+        },
+        "head_position": {
+          "name": "Head position",
+          "description": "Where the alarm moves the head, on beds that store a position with the alarm."
+        },
+        "foot_position": {
+          "name": "Foot position",
+          "description": "Where the alarm moves the feet, on beds that store a position with the alarm."
+        },
+        "lumbar_position": {
+          "name": "Lumbar, pillow or tilt position",
+          "description": "Where the alarm moves the third motor. From 0, or from -100 on a Tilt base, where 0 is level. Leave empty for flat or level."
         },
         "massage_duration": {
           "name": "Massage duration",
@@ -25181,6 +25199,27 @@
     },
     "single_address_pair_unsupported": {
       "message": "This bed has no side selector, so it cannot show separate sides. Open its options and choose Separate to use it as one bed."
+    },
+    "purple_powerbase_receiver": {
+      "message": "This device has no Reverie Bluetooth controls, so the Purple Powerbase app cannot run it. Check that you chose the right device and app."
+    },
+    "purple_powerbase_comfort_none": {
+      "message": "The base chosen for {device_name} has no comfort settings or routines. It only moves the head and foot and goes flat."
+    },
+    "purple_powerbase_comfort_option": {
+      "message": "{device_name} has no {option} setting. Leave it out."
+    },
+    "purple_powerbase_comfort_incomplete": {
+      "message": "A comfort setting for {device_name} needs a value for each of these: {options}."
+    },
+    "purple_powerbase_alarm_positions": {
+      "message": "Set a head position and a foot position: the bed moves there at the alarm."
+    },
+    "purple_powerbase_alarm_no_off": {
+      "message": "This bed's Bluetooth module has no command to turn off a stored alarm. The Purple Powerbase app cannot turn it off either."
+    },
+    "purple_powerbase_alarm_clears_all": {
+      "message": "Turning off clears every alarm stored on this bed. Leave out the alarm number, then set the alarms you want to keep again."
     },
     "alarm_time_required": {
       "message": "Choose an alarm time to turn the alarm on."

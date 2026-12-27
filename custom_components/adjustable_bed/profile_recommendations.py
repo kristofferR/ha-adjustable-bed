@@ -74,7 +74,11 @@ from .const import (
     BED_TYPE_PMT,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_PURELY_SLEEP,
+    BED_TYPE_PURPLE_POWERBASE,
     BED_TYPE_RESIDENT,
+    BED_TYPE_REVERIE,
+    BED_TYPE_REVERIE_NIGHTSTAND,
+    BED_TYPE_REVERIE_REMOTE,
     BED_TYPE_RICHMAT,
     BED_TYPE_RICHMAT_APP,
     BED_TYPE_RICHMAT_APP_SLEEP,
@@ -385,6 +389,11 @@ def recommend_profile(
         return None
     if bed_type == BED_TYPE_INNOVA_SLEEP and detected.bed_type == BED_TYPE_JIECANG:
         # The app's receiver only shows the service it shares with Jiecang beds.
+        return None
+    if bed_type == BED_TYPE_PURPLE_POWERBASE and (
+        detected.bed_type in (BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND, BED_TYPE_REVERIE_REMOTE)
+    ):
+        # Purple's app drives both Reverie modules, which detection names after Reverie's.
         return None
     if bed_type in _APP_HINTS and bed_type in (detected.ambiguous_types or ()):
         return None  # The user's explicit companion app resolves this shared identity.
