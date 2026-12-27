@@ -148,7 +148,7 @@ def _r3_frames(model: str) -> set[str]:
     [(f"Stareep {code.upper()} 1234", code) for code in app.CHOICES]
     + [
         ("Stareep R3", "fi10"), ("Stareep R3 Pro", "fi11"), ("stareep s3 pro+", "mi21"),
-        ("希瑞R3 Pro", "fi11"), ("希瑞S3 Ultra", "mi30"), ("Stareep MI 70", "mi70"), ("希瑞 MI 70", "mi70"),
+        ("希瑞R3 Pro", "fi11"), ("希瑞S3 Ultra", "mi30"), ("Stareep MI 70", "mi70"), ("希瑞 Mi 70", "mi70"),
         ("CNFI11", "fi11"), ("INMI30", "mi30"), ("Stareep mi20 1234", "mi20"), ("Stareep CNFI22 1234", "fi22"),
         ("DEE605A1B2C3", "mi20"), ("DFE980A1B2C3", "mi30"), ("Stareep DEE103A1B2C3 1234", "mi10"),
         ("STAREEP R3 PRO", "fi11"), ("希瑞r3 pro", "fi11"),

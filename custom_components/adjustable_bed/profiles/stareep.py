@@ -35,7 +35,8 @@ _PRODUCT_NAMES: Final = {
 _SERIAL: Final = re.compile(r"D[EF](E[01679])[08][01345][A-Z0-9]{6}")
 _SERIAL_MODELS: Final = {"E0": "mi01", "E1": "mi10", "E6": "mi20", "E7": "mi21", "E9": "mi30"}
 # How the names below start. The app writes China or India before a model.
-BRAND_PREFIXES: Final = ("Stareep ", "希瑞R3", "希瑞S3", "希瑞 MI")
+BRAND_PREFIX: Final = "Stareep "
+CHINESE_PREFIXES: Final = ("希瑞R3", "希瑞S3", "希瑞 MI")
 CODE_PREFIXES: Final = (
     "CNFI", "CNMI", "INFI1", "INFI2", "INMI",
     *(f"{maker}{code}" for maker in ("DE", "DF") for code in _SERIAL_MODELS),
