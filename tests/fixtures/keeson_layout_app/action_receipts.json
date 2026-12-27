@@ -5476,6 +5476,83 @@
       "attempted_frames_300ms_adapter": [
         "e5fe1600080000fe"
       ]
+    },
+    {
+      "id": "emmas_remote/standard/head_up",
+      "app": "emmas_remote",
+      "layout": "standard",
+      "key": "head_up",
+      "label": "Head up",
+      "mask": "0x1",
+      "mode": "held",
+      "attempted_frames_300ms_adapter": [
+        "e5fe160100000005",
+        "e5fe160100000005",
+        "e5fe160100000005",
+        "e5fe160000000006",
+        "e5fe160000000006"
+      ]
+    },
+    {
+      "id": "emmas_remote/standard/head_down",
+      "app": "emmas_remote",
+      "layout": "standard",
+      "key": "head_down",
+      "label": "Head down",
+      "mask": "0x2",
+      "mode": "held",
+      "attempted_frames_300ms_adapter": [
+        "e5fe160200000004",
+        "e5fe160200000004",
+        "e5fe160200000004",
+        "e5fe160000000006",
+        "e5fe160000000006"
+      ]
+    },
+    {
+      "id": "emmas_remote/standard/foot_up",
+      "app": "emmas_remote",
+      "layout": "standard",
+      "key": "foot_up",
+      "label": "Foot up",
+      "mask": "0x4",
+      "mode": "held",
+      "attempted_frames_300ms_adapter": [
+        "e5fe160400000002",
+        "e5fe160400000002",
+        "e5fe160400000002",
+        "e5fe160000000006",
+        "e5fe160000000006"
+      ]
+    },
+    {
+      "id": "emmas_remote/standard/foot_down",
+      "app": "emmas_remote",
+      "layout": "standard",
+      "key": "foot_down",
+      "label": "Foot down",
+      "mask": "0x8",
+      "mode": "held",
+      "attempted_frames_300ms_adapter": [
+        "e5fe1608000000fe",
+        "e5fe1608000000fe",
+        "e5fe1608000000fe",
+        "e5fe160000000006",
+        "e5fe160000000006"
+      ]
+    },
+    {
+      "id": "emmas_remote/standard/flat",
+      "app": "emmas_remote",
+      "layout": "standard",
+      "key": "flat",
+      "label": "Flat",
+      "mask": "0x8000000",
+      "mode": "double",
+      "attempted_frames_300ms_adapter": [
+        "e5fe1600000008fe",
+        "e5fe1600000008fe"
+      ]
     }
   ]
 }

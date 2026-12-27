@@ -40,7 +40,11 @@ from custom_components.adjustable_bed.command_scheduler import (
     CommandContext,
     CommandKind,
 )
-from custom_components.adjustable_bed.const import BED_TYPE_SERTA_MP_REMOTE
+from custom_components.adjustable_bed.const import (
+    BED_TYPE_SERTA_MP_REMOTE,
+    KEESON_BASE_NOTIFY_SERVICE_UUID,
+    KEESON_BASE_SERVICE_UUID,
+)
 from custom_components.adjustable_bed.profiles.keeson import (
     APP_LAYOUTS,
     RECALL_LIMIT_MS,
@@ -52,7 +56,7 @@ from tests.state_helpers import state_writer
 FIXTURES = json.loads((Path(__file__).parent / "fixtures/keeson_layout_app/vectors.json").read_text())
 STRINGS = Path(__file__).parent.parent / "custom_components/adjustable_bed/strings.json"
 APPS = tuple(APP_LAYOUTS)
-ALARM_APPS = tuple(app for app in APPS if app not in ("serta_mp_remote", "lotus_slimflex"))
+ALARM_APPS = tuple(app for app in APPS if app_profile(app).alarm is not None)
 NOW = datetime(2026, 10, 27, 10, 0, tzinfo=ZoneInfo("Europe/Oslo"))
 
 
@@ -70,9 +74,10 @@ def coordinator():
     result.handle_controller_state_updates.side_effect = state_writer(result.controller_state)
     rx = MagicMock(uuid=FFE4, properties=["notify"])
     tx = MagicMock(uuid=FFE9, properties=["write"])
-    service = MagicMock()
-    service.characteristics = [rx, tx]
-    result.client.services = [service]
+    result.client.services = [
+        MagicMock(uuid=KEESON_BASE_NOTIFY_SERVICE_UUID, characteristics=[rx]),
+        MagicMock(uuid=KEESON_BASE_SERVICE_UUID, characteristics=[tx]),
+    ]
     return result
 
 
@@ -482,7 +487,9 @@ async def test_current_session_requires_both_roles_and_ignores_stale_notificatio
     with pytest.raises(ConnectionError):
         await ctrl.write_command(b"x")
     assert packets(coord) == []
-    coord.client.services[0].characteristics = []
+    # Emmas Remote needs its write characteristic only.
+    replies, keys = coord.client.services
+    (keys if app == "emmas_remote" else replies).characteristics = []
     with pytest.raises(ConnectionError):
         await ctrl.start_notify()
 
@@ -532,6 +539,9 @@ async def test_declared_actions_dispatch_exact_event_lifecycle(app, layout):
         elif action.mode == "tap_zeros":
             assert wire[1:] == [codec.frame(0)] * 3
             assert [w.args[0] for w in ctrl._wait.await_args_list] == [300, 100, 100]
+        elif action.mode == "double":
+            assert wire == [ctrl._frame(action.mask)] * 2
+            assert [w.args[0] for w in ctrl._wait.await_args_list] == [100]
         elif app == "qplus_app" and layout == "MX":
             assert wire[1:] == [b"\0\xb0"] * 2
         else:
@@ -810,6 +820,7 @@ async def test_serta_angle_edit_holds_locally_then_sends_one_bounded_target_on_r
         ("ergomotion_app", [], []),
         ("serta_mp_remote", [], []),
         ("lotus_slimflex", [], []),
+        ("emmas_remote", [], []),
     ],
 )
 async def test_initialization_source_frames_and_gates(app, expected, waits):

@@ -1,4 +1,4 @@
-"""Write-only P1 receiver for six ORE comfort-bed apps.
+"""P1 receiver for six ORE comfort-bed apps. Only the iPhone Dynasty Bases app listens to it.
 
 The com.ore reports for okincomfortbed 1.1.6, americanstar 1.0, AvantiBases
 1.0.5, sfmc2bedsence 1.1, Dynasty 1.0.2 and maxcoil 1.1.0 (repair 002)
@@ -6,8 +6,11 @@ independently establish the same words and timing per selected screen.
 Each looks up the last FFE9 and FFE4 across services. The containing
 services, ATT modes and link loss in the fixtures are synthetic.
 
-Notifications are enabled locally only. Each app discards the bits it
-extracts from byte 7 of a nine-byte FFE4 value. No ACK or state report
+The Android apps enable notifications locally only and discard the bits they
+extract from byte 7 of a nine-byte FFE4 value. Dynasty Bases 1.0.1 for iPhone
+(com.ore.Dynasty-release) subscribes, needs no FFE4 for its keys, and stops
+repeating a held key when byte 7 is 6, 7 or 10. What makes a bed send that is
+unknown, so the trigger here is synthetic. No ACK or state report
 is reconstructed. We track requests without predicting physical travel,
 watchdog behavior or whether firmware applied a command.
 """
@@ -38,15 +41,25 @@ _PRESETS = {1: "zero_g", 2: "flat", 8: "a", 9: "b"}
 _LEVELS = {0x10000020: "wave", 0x10000010: "head", 0x11000010: "foot"}
 _TIMERS = {0x10000030: 10, 0x10000031: 20, 0x10000032: 30}
 _DELAY_MS = 100
+# A timer word in the same recorded command picks how the bed ends the hold after it.
+_ENDS = {10: 0x0A, 20: 0x07, 30: 0x06}
+
+
+def _reply(value: int, length: int = 9) -> bytes:
+    return bytes(7) + bytes((value,)) + bytes(length - 8)
 
 
 class OreComfortBed:
     # Two 107 ms ticks and the 100 ms wait before attempting the release.
     loss_deadline_ms = 314
 
-    def __init__(self, app: str, motors: int, writer_service: str) -> None:
+    def __init__(self, app: str, motors: int, writer_service: str, listener: str = "") -> None:
         self.app = app
         self.writer_service = writer_service
+        self.listener = listener
+        self.ends_with: int | None = None
+        self.refreshes = 0
+        self.ended = False
         self.motions = {
             1 << (2 * index + direction): (axis, way)
             for index, axis in enumerate(_AXES[motors])
@@ -64,6 +77,8 @@ class OreComfortBed:
     def respond_gatt(
         self, action: str, service_uuid: str, uuid: str, data: bytes, now_ms: int, notify: Notify
     ) -> bytes:
+        if action == "subscribe" and self.listener == service_uuid and uuid == _RX:
+            return b""
         if service_uuid != self.writer_service:
             raise ValueError("ORE requires the last FFE9 in discovery order")
         return self.respond(action, uuid, data, now_ms, notify)
@@ -73,6 +88,7 @@ class OreComfortBed:
             if self.motion is not None:
                 raise ValueError("movement left running at the next command")
             self._since_ms = now_ms
+            self.ends_with = None
         elif action == "disconnect":
             self.interrupted = self.motion
             self.motion = self.preset = None
@@ -88,11 +104,25 @@ class OreComfortBed:
                 now_ms - self._since_ms < _DELAY_MS
             ):
                 raise ValueError("ORE refresh or single write arrived before 100 ms")
+            if self.ended and word:
+                raise ValueError("ORE key repeated after the bed ended its hold")
             self._apply(word)
+            self._answer_hold(notify)
             self._since_ms = now_ms
         else:
             raise ValueError(f"unexpected ORE operation {action} on {uuid}")
         return b""
+
+    def _answer_hold(self, notify: Notify) -> None:
+        self.refreshes = self.refreshes + 1 if self.motion is not None else 0
+        self.ended = False
+        if self.listener and self.ends_with is not None and self.refreshes == 2:
+            for ignored in (_reply(5), _reply(6, 8), _reply(6, 10)):
+                notify(_RX, ignored)
+        elif self.listener and self.ends_with is not None and self.refreshes == 3:
+            notify(_RX, _reply(self.ends_with))
+            self.ends_with = None
+            self.ended = True
 
     def _apply(self, word: int) -> None:
         family, value = word >> 24, word & 0x00FFFFFF
@@ -109,6 +139,7 @@ class OreComfortBed:
             self.light = bool(value)
         elif word in _TIMERS:
             self.timer_minutes = _TIMERS[word]
+            self.ends_with = _ENDS[self.timer_minutes]
         elif (zone := _LEVELS.get(word & ~3)) is not None:
             self.levels[zone] = word & 3
         else:
@@ -133,7 +164,9 @@ def build(route: Route) -> Recipe | None:
         return None
     services = route.layout.get("services", {})
     writers = [service for service, chars in services.items() if _TX in chars]
-    if not writers or not any(_RX in chars for chars in services.values()):
+    listeners = [service for service, chars in services.items() if _RX in chars]
+    dynasty = route.variant == "dynasty_bases"
+    if not writers or not (listeners or dynasty):
         return None
     if len(writers) > 1 and not route.layout.get("service_scoped"):
         raise ValueError("repeated ORE write UUID requires service-scoped GATT")
@@ -167,6 +200,15 @@ def build(route: Route) -> Recipe | None:
             press("ore_comfort_massage_start"),
         )
 
+    if dynasty and listeners:
+        extra["hold:bed_ends"] = steps(
+            *(
+                call
+                for minutes, move in ((10, "back_up"), (20, "back_down"), (30, "feet_up"))
+                for call in (method("set_massage_timer", minutes), method(f"move_{move}"))
+            )
+        )
+
     diagnostics = ("app_package", "layout")
     observe = {"read_positions": diagnostics}
     fault = route.variant == "okin_comfort_bed" and motors == 4
@@ -175,7 +217,9 @@ def build(route: Route) -> Recipe | None:
         extra["after_reconnect:lumbar_up"] = method("move_lumbar_up")
         observe["after_reconnect:lumbar_up"] = diagnostics
     return Recipe(
-        OreComfortBed(route.variant, motors, writers[-1]),
+        OreComfortBed(
+            route.variant, motors, writers[-1], listeners[-1] if dynasty and listeners else ""
+        ),
         extra=extra,
         observe_after=observe,
         renew=(1200, 800),

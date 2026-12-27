@@ -49,6 +49,7 @@ if TYPE_CHECKING:
     from .dreamsense.awmotion import AwMotionController as AwMotionController
     from .dreamsense.flexx_motion import FlexxMotionController as FlexxMotionController
     from .dreamsense.likimio import LikimioController as LikimioController
+    from .emmas_remote import EmmasRemoteController as EmmasRemoteController
     from .ergo_slim import ErgoSlimController as ErgoSlimController
     from .ergobq.controller import ErgoBQController as ErgoBQController
     from .ergomotion4.controller import Ergomotion4Controller as Ergomotion4Controller
@@ -261,6 +262,7 @@ _EXPORT_MODULES = {
     'ErgoSlimController': 'ergo_slim',
     'TempurAUController': 'tempur_au',
     "LotusSlimflexController": "lotus_slimflex",
+    "EmmasRemoteController": "emmas_remote",
     "CasperBaseController": "casper_base.controller",
     "HushBaseController": "hush_base.controller",
     "SilkSnowController": "casper_base.silksnow",
@@ -425,6 +427,7 @@ __all__ = [
     'ErgoSlimController',
     'TempurAUController',
     "LotusSlimflexController",
+    "EmmasRemoteController",
 
     # Base class
     "BedController",

@@ -19,6 +19,7 @@ RX = "0000ffe4-0000-1000-8000-00805f9b34fb"
 FIRST = "0000ffff-0000-1000-8000-00805f9b34fb"
 LAST = "0000fff0-0000-1000-8000-00805f9b34fb"
 FOUR = "keeson:okin_comfort_bed:bedding4"
+IPHONE = "keeson:dynasty_bases:iphone"
 APPS = {
     "americanstar": "com.ore.americanstar 1.0 (1)",
     "avanti_bases": "com.ore.AvantiBases 1.0.5 (7)",
@@ -32,6 +33,7 @@ CASES = [
     "keeson:americanstar:props_write",
     "keeson:americanstar:props_wwr",
     FOUR,
+    IPHONE,
 ]
 RELEASE = "e5fe160000000006"
 BACK = ("e5fe160000000105", "e5fe160000000204")
@@ -150,24 +152,30 @@ def test_app_commands_and_cleanup(sid: str, instant: int) -> None:
     operations, device, published = wire_contract.timeline(case, snapshot["chars"], instant)
     delta = info["second"] if instant else {}
     commands = {**case["commands"], **delta.get("commands", {})}
-    response = sid in ("keeson:americanstar:props_write", FOUR)
+    response = sid in ("keeson:americanstar:props_write", FOUR, IPHONE)
+    listens = app == "dynasty_bases"
+    assert [(op.command, op.characteristic) for op in operations if op.kind == "notify"] == (
+        [("connect", RX)] if listens else []
+    )
+    operations = [op for op in operations if op.kind != "notify"]
     writes: Writes = defaultdict(list)
     for op in operations:
         assert op.kind is response and op.characteristic == TX
         writes[op.command].append((op.at_ms - commands[op.command]["at_ms"], op.payload.hex()))
     expected = FROZEN_FRAMES[app]
-    if sid != FOUR:
+    four = sid in (FOUR, IPHONE)
+    if not four:
         expected = expected.difference(LUMBAR)
     assert {op.payload.hex() for op in operations} == expected
 
     assert "connect" not in writes and "read_positions" not in writes
     read = commands["read_positions"]["at_ms"]
-    layout = "bedding4 (4M)" if sid == FOUR else "bedding2 (2M)"
+    layout = "bedding4 (4M)" if four else "bedding2 (2M)"
     assert [read, 0, "diagnostic", "app_package", APPS[app]] in published
     assert [read, 0, "diagnostic", "layout", layout] in published
     assert all(row[2] in {"diagnostic", "state"} for row in published)
     axes = {"back": BACK, "feet": FEET}
-    axes.update({"waist": THIRD, "lumbar": LUMBAR} if sid == FOUR else {"both": THIRD})
+    axes.update({"waist": THIRD, "lumbar": LUMBAR} if four else {"both": THIRD})
     assert {name for name in writes if name.startswith("cover:") and name.endswith("_open")} == {
         f"cover:{key}_open" for key in axes
     }
@@ -199,6 +207,9 @@ def test_app_commands_and_cleanup(sid: str, instant: int) -> None:
         assert writes[name] == [*active, *((at, RELEASE) for at in release)]
 
     _check_accessories(app, commands, writes, published)
+    if listens:
+        _check_bed_ends_hold(commands["hold:bed_ends"], writes["hold:bed_ends"], device)
+        return
     if sid != FOUR:
         assert not device
         return
@@ -215,6 +226,22 @@ def test_app_commands_and_cleanup(sid: str, instant: int) -> None:
     ]
     assert commands["reconnect:fault:link_loss"]["handles"] == [[258, TX], [259, RX], [261, TX]]
     assert writes["after_reconnect:lumbar_up"] == writes["cover:lumbar_open"]
+
+
+def _check_bed_ends_hold(command: dict, writes: list[tuple[int, str]], device: list) -> None:
+    """Three holds, ended by 0A, 07 and 06 after the third key. The release still follows."""
+    timers = (SINGLES[f"massage_timer_{minutes}"] for minutes in (10, 20, 30))
+    keys = (BACK[0], BACK[1], FEET[0])
+    assert [frame for _at, frame in writes] == [
+        frame for timer, key in zip(timers, keys, strict=True) for frame in (timer, *[key] * 3, RELEASE)
+    ]
+    replies = [row for row in device if row[2] == "notify"]
+    assert replies == device and {row[3].split("/")[-1] for row in replies} == {RX}
+    ignored = ["000000000000000500", "0000000000000006", "00000000000000060000"]
+    assert [row[4] for row in replies] == [
+        value for end in ("0a", "07", "06") for value in (*ignored, f"00000000000000{end}00")
+    ]
+    assert replies[0][0] > command["at_ms"]
 
 
 def _singles(*frames: str) -> list[tuple[int, str]]:
