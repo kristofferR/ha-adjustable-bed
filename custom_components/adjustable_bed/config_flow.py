@@ -296,6 +296,7 @@ from .const import (
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_LUNA,
     BED_TYPE_M_FIRM_900,
+    BED_TYPE_M_MOTION,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
@@ -1847,6 +1848,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_SS_SLEEP,
         BED_TYPE_INNOVA_SLEEP,
         BED_TYPE_MOTECK_BED_CONTROL,
+        BED_TYPE_M_MOTION,
         BED_TYPE_PMT,
         BED_TYPE_SIMMONS_PLUS,
         BED_TYPE_SECRET_MOTIONBED,
@@ -1984,7 +1986,7 @@ def _motor_count_options(
         BED_TYPE_LENART_WALL_BED, BED_TYPE_SOFASIS_HOME, BED_TYPE_STAGEHANDS,
     }:
         return [1]
-    if bed_type == BED_TYPE_FURNIMOVE:
+    if bed_type in {BED_TYPE_FURNIMOVE, BED_TYPE_M_MOTION}:
         return [1, 2, 3, 4]
     if bed_type == "smartbed":
         if protocol_variant in ("headboard126", "headboard265", "cb1221"):

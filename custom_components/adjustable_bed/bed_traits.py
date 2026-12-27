@@ -151,6 +151,7 @@ from .const import (
     BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_LUNA,
+    BED_TYPE_M_MOTION,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
@@ -786,9 +787,12 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_SS_SLEEP: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
     ),
-    BED_TYPE_INNOVA_SLEEP: replace(
-        _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
-        allow_position_estimates=False,
+    **dict.fromkeys(
+        (BED_TYPE_INNOVA_SLEEP, BED_TYPE_M_MOTION),
+        replace(
+            _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
+            allow_position_estimates=False,
+        ),
     ),
     BED_TYPE_OKIN_REMOTE_BTS: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,

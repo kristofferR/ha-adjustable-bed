@@ -156,6 +156,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Lucid | [Malouf / Lucid](beds/malouf.md), [Okin](beds/okin-nframe.md) |
 | Lunio | [Lunio Smart+](beds/richmat.md#lunio-smart) |
 | Luuna | [Richmat](beds/richmat.md) |
+| M-Motion | [M-Motion Bed](beds/innova-sleep-system.md#m-motion-bed) |
 | M3 Ambient | [M3 Ambient](beds/ambient.md) |
 | Maca Desejo | [Maca Desejo BTvibro](beds/btvibro.md#adjustable-base-apps) |
 | Majestic Home | [Majestic Home](beds/richmat.md#majestic-home) |

@@ -1,9 +1,9 @@
-"""The INNOVA Sleep System frame.
+"""The frame of the INNOVA Sleep System and M-Motion Bed apps.
 
 Every frame is ``A5 5A 01 01 length opcode_hi opcode_lo data checksum``. The
 length counts the bytes after it, checksum included. A key frame's one data byte
-is a running counter. Alarm and clock frames end their data with a zero instead,
-and never use the counter.
+is a running counter. M-Motion Bed ends its alarm and clock data with that counter
+too. INNOVA Sleep System sends a zero there.
 
 An opcode means different things on different beds, so their names belong to
 the profile. Okin ORE frames also start with A5 5A, but carry the checksum
@@ -47,20 +47,27 @@ def day_bit(day: datetime) -> int:
     return 1 << day.isoweekday() % 7
 
 
-def alarm(hour: int, minute: int, repeat: int, action: int) -> bytes:
+def alarm(hour: int, minute: int, repeat: int, action: int, counter: int = 0) -> bytes:
     """Store the alarm. ``repeat`` holds the day bits, plus WEEKLY to repeat them."""
-    return _frame(_ALARM_SET, bytes((hour, minute, repeat, action, 0)))
+    return _frame(_ALARM_SET, bytes((hour, minute, repeat, action, counter & 0xFF)))
 
 
 ALARM_OFF: Final = alarm(0, 0, 0, 0)
-ALARM_QUERY: Final = _frame(_ALARM_QUERY, b"\0")
 
 
-def clock(now: datetime) -> bytes:
+def alarm_query(counter: int = 0) -> bytes:
+    """Ask for the stored alarm."""
+    return key(_ALARM_QUERY, counter)
+
+
+ALARM_QUERY: Final = alarm_query()
+
+
+def clock(now: datetime, counter: int = 0) -> bytes:
     """Set the bed's clock to a local time."""
     return _frame(_CLOCK, bytes((
         now.year - 1900, now.month, now.isoweekday() % 7, now.day,
-        now.hour, now.minute, now.second, 0,
+        now.hour, now.minute, now.second, counter & 0xFF,
     )))
 
 

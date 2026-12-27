@@ -8,7 +8,7 @@ whole frame or the right back, or have no stated effect.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Literal
 
 from ..execution import HOLD_CEILING_MS, STREAM_HOLD, ExecutionCapabilities
@@ -59,6 +59,16 @@ class BedType:
     memories: tuple[Memory, ...]
     # The first zone sends the app's head opcodes, the second its foot opcodes.
     massage_zones: tuple[str, str] = ("head", "foot")
+    # Saved positions with a name of their own.
+    presets: Mapping[str, Memory] = field(default_factory=dict)
+    mode_control: str = "massage_wave"
+
+    def positions(self) -> dict[str, Memory]:
+        """Every position the bed stores, by its Home Assistant name."""
+        return {
+            **{f"memory_{slot}": memory for slot, memory in enumerate(self.memories, 1)},
+            **self.presets,
+        }
 
     def controls(self) -> dict[str, Control]:
         """Every key that can be held, by its Home Assistant name."""
@@ -71,15 +81,15 @@ class BedType:
             },
             "flat": Control(0x1026),
             **{
-                f"memory_{slot}": Control(memory.recall, stops=1)
-                for slot, memory in enumerate(self.memories, 1)
+                name: Control(memory.recall, stops=1)
+                for name, memory in self.positions().items()
             },
             "light": Control(0x1030),
             f"massage_{first}_up": Control(0x1013, stops=1),
             f"massage_{first}_down": Control(0x1019, stops=1),
             f"massage_{second}_up": Control(0x1012, stops=1),
             f"massage_{second}_down": Control(0x1018, stops=1),
-            "massage_wave": Control(MASSAGE_WAVE, stops=1),
+            self.mode_control: Control(MASSAGE_WAVE, stops=1),
             "massage_off": Control(MASSAGE_OFF, stops=1),
         }
 

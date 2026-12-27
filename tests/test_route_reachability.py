@@ -1745,14 +1745,17 @@ def innova_sleep_cases() -> Iterator[Case]:
     """Each bed type's keys. The counter is left out: it runs through every frame sent."""
     from custom_components.adjustable_bed.codec import innova_sleep as codec
     from custom_components.adjustable_bed.profiles import innova_sleep as app
+    from custom_components.adjustable_bed.profiles import m_motion
 
-    for name, bed in app.BED_TYPES.items():
+    beds = [("innova_sleep", "M5W", name, bed) for name, bed in app.BED_TYPES.items()]
+    beds += [("m_motion", "4", name, bed) for name, bed in m_motion.LAYOUTS.items()]
+    for family, first, name, bed in beds:
         codes = {key: control.opcode for key, control in bed.controls().items()}
-        codes.update({f"save_{slot}": memory.save for slot, memory in enumerate(bed.memories, 1)})
+        codes.update({f"save_{key}": memory.save for key, memory in bed.positions().items()})
         codes.update(settings=app.SETTINGS, stop=codec.STOP)
         yield Case(
-            "innova_sleep", name,
-            scenario("innova_sleep" if name == "M5W" else f"innova_sleep:{name.lower()}"),
+            family, name,
+            scenario(family if name == first else f"{family}:{name.lower()}"),
             # Whichever counter value a press happened to use reaches the row.
             {
                 key: tuple(codec.key(opcode, counter) for counter in range(256))
