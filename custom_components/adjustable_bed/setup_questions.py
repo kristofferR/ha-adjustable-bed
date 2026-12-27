@@ -75,6 +75,7 @@ from .const import (
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
+    BED_TYPE_BEDFLEX,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEVMARKS,
@@ -8057,6 +8058,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PRODUCT_TYPE, _leisi_layouts, REQUIRED),),
         validate=lambda data: {} if data.get(CONF_PRODUCT_TYPE) in leisi.LAYOUTS else {CONF_PRODUCT_TYPE: "invalid_product_type"},
         seed=_leisi_seed, derive=_leisi_settings, title=lambda _data: "蕾丝智慧睡眠V8",
+    ),
+    BED_TYPE_BEDFLEX: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0, CONF_PROTOCOL_VARIANT: "auto"},
+        title=lambda _data: "BedFlex",
     ),
     BED_TYPE_DIAMOND_MATTRESS: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,

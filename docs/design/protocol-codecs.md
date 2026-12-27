@@ -1182,6 +1182,13 @@ newer apps' profiles: those always frame, hold at other intervals and find the
 service by UUID. See
 [Early Richmat remote apps](../beds/richmat.md#early-richmat-remote-apps).
 
+## BedFlex
+
+BedFlex 1.0 needs no codec: the Richmat command encoder reproduces its nine frames.
+It is a profile of its own (`profiles/bedflex.py`) because its motor buttons send one
+frame and never repeat, and its zero gravity key is `66`, which the other apps on
+this codec use to save the position that `45` recalls. See [BedFlex](../beds/richmat.md#bedflex).
+
 ## Diamond Mattress
 
 Diamond Mattress 17 needs no codec: the Richmat command encoder reproduces all 17

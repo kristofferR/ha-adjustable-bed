@@ -36,6 +36,7 @@ from .const import (
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
+    BED_TYPE_BEDFLEX,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
@@ -750,6 +751,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
     ),
     BED_TYPE_BEVMARKS: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
+    BED_TYPE_BEDFLEX: replace(
+        _NO_ANGLES, cancellation_only_stop=True, single_address_native_both=False,
+    ),
     BED_TYPE_DIAMOND_MATTRESS: replace(
         _NO_ANGLES, cancellation_only_stop=True, single_address_native_both=False,
     ),
@@ -1696,7 +1700,7 @@ def store_read_positions(data: dict[str, object], read: bool | None = None) -> N
 # keeps this in step with the controllers.
 MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
     {
-     BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS, BED_TYPE_PURELY_SLEEP, BED_TYPE_TOPCARE, BED_TYPE_COMFORT_BED, BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST,
+     BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_BEDFLEX, BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS, BED_TYPE_PURELY_SLEEP, BED_TYPE_TOPCARE, BED_TYPE_COMFORT_BED, BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST,
      "adjustable_bed", "adjustable_lumbar", "adjustamattress", "bailey_bed_control",
      BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_ERGOBED, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, BED_TYPE_HOLLYWOOD_DREAMS, "l2motion", "bedgear", "bedjet_powerlayer", BED_TYPE_QMS_TRIMIX, "bedsense", "bf", "casper_base", "casper_remote",
      "casper_sleep_mm", "casper_sleep_sxb", "cherish", "comfort_enhancement3",

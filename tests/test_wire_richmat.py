@@ -234,6 +234,8 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
     # Diamond Mattress 17 has no release key either.
     for sid, response in (("diamond_mattress", False), ("diamond_mattress:af_dm06", True)):
         check(sid, (_W1[0], ""), response, "6e01002594", "", (0, 150, 14, 10, 0, 0))
+    # BedFlex has no hold to end: see test_bedflex_sends_one_frame_for_each_press.
+    seen.add("bedflex")
     java, flutter, after_queue = (7, 164), (7, 114), (100, 207)
     aero = (0, 107, 19, 13, 2083, 1441)
     check(
@@ -680,6 +682,53 @@ def test_diamond_mattress_receiver_accepts_only_its_layouts_keys() -> None:
         recipe.bed.respond("write", _W1[0], head_up, 0, Mock())
         with pytest.raises(ValueError, match="150 ms"):
             recipe.bed.respond("write", _W1[0], head_up, 100, Mock())
+
+
+def test_bedflex_receiver_accepts_only_the_apps_keys_and_a_stops_release() -> None:
+    from tests.bedflex_vectors import FRAMES
+
+    recipe = build(_route("bedflex"))
+    assert recipe is not None
+
+    def send(frame: bytes) -> None:
+        recipe.bed.respond("write", _W1[0], frame, 0, Mock())
+
+    # A save key and zero gravity recall other apps have, a bad sum, and a release of no key.
+    for frame, error in (
+        ("6e01002b9a", "No BedFlex"),
+        ("6e010045b4", "No BedFlex"),
+        ("6e01002492", "Invalid"),
+        (_STOP, "never releases"),
+    ):
+        with pytest.raises(ValueError, match=error):
+            send(bytes.fromhex(frame))
+    for frame in FRAMES.values():
+        send(frame)
+    send(bytes.fromhex(_STOP))
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_bedflex_sends_one_frame_for_each_press(
+    snapshot: wire_store.Snapshot, instant: int
+) -> None:
+    timeline = _timeline(snapshot, "bedflex", instant)
+    writes = [op for op in timeline.operations if isinstance(op.kind, bool)]
+    assert all(op.kind is True and op.characteristic == _W1[0] for op in writes)
+    assert not [op for op in timeline.operations if op.kind == "notify"]
+    head_up = "6e01002493"
+    for name, frames in {
+        "back_up": [head_up],
+        "back_stop": [],
+        "lease:expire": [head_up],
+        # A position started earlier in the scenario may still run, so Stop acts.
+        "stop:legs_open": ["6e01002695", head_up, head_up, _STOP],
+        "lease:stop": [head_up, head_up, head_up, _STOP],
+        "button:bedflex_save_zero_g": ["6e010066d5"],
+        "stop:running_flat": ["6e010031a0", head_up, head_up, _STOP],
+        "stop:flat_then_motor": ["6e010031a0", "6e01002695", head_up, head_up, _STOP],
+        "stop:after_save": ["6e010066d5", head_up, head_up, _STOP],
+    }.items():
+        assert _frames(timeline, name) == frames, name
 
 
 async def test_replay_rejects_a_valid_but_disabled_wave_alarm_report() -> None:
