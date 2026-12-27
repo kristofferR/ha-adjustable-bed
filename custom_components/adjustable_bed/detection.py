@@ -2546,7 +2546,7 @@ def _detect_with_first_pass(
         service_info.name, service_info.address, first.service(BED_TYPE_TEC_MOON)
     ):
         return DetectionResult(BED_TYPE_TEC_MOON, 1.0, ["name:tec_moon"])
-    if first.name(BED_TYPE_STAREEP) and stareep_model(service_info.name):
+    if stareep_model(service_info.name):
         return DetectionResult(BED_TYPE_STAREEP, 0.9, ["name:stareep"])
     # Both apps accept exactly one name.
     if first.name(BED_TYPE_SLEEP_SMARTER) and service_info.name == sleep_smarter.NAME:

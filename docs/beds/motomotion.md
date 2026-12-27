@@ -615,7 +615,7 @@ shows. Light settings are separate from the panel; see
 | Panel | Presets and memory | Light and massage |
 |---|---|---|
 | A | All four, memory | `$A` only, no RGB |
-| D | Flat, memory; all four on model `36` | `$A`; massage `$C`/`$B`/`$D`, on model `36` none with `H` as character 13 and no `$B` with `H` as character 12 |
+| D | Flat, memory; all four on model `36` | `$A`; massage `$C`/`$B`/`$D`, except on model `36` |
 | Four, WR1140 | All four, memory | `$A`; massage `$C`/`$B`/`$D` |
 | Zero | Flat, memory | `$A`; massage `$J`/`$I`, `$G`/`$H`, `$E`/`$F` |
 | One | Flat; model `46` as panel Four | None |

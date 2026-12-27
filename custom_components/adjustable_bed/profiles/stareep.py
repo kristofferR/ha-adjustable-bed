@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
@@ -24,16 +25,42 @@ CHOICES: Final = {
     "mi70": "Stareep MI 70 (temperature control)",
 }
 THERMAL_MODEL: Final = "mi70"
-# The app lists a bed by its name, "Stareep MI20 1234": three words, the model second.
-NAME_PREFIXES: Final = ("Stareep FI", "Stareep MI")
+# "Stareep R3 Pro (FI11)": the app's product name before the model.
+_PRODUCT_NAMES: Final = {
+    label.partition(" (")[0].lower(): model for model, label in CHOICES.items()
+}
+# An S3's 12-character serial number: DE or DF, the model, the region and the bed's width.
+# The app also takes one with separators, but that is how Home Assistant names a device
+# without a name: by its address.
+_SERIAL: Final = re.compile(r"D[EF](E[01679])[08][01345][A-Z0-9]{6}")
+_SERIAL_MODELS: Final = {"E0": "mi01", "E1": "mi10", "E6": "mi20", "E7": "mi21", "E9": "mi30"}
+# How the names below start. The app writes China or India before a model.
+BRAND_PREFIX: Final = "Stareep "
+CHINESE_PREFIXES: Final = ("希瑞R3", "希瑞S3", "希瑞 MI")
+CODE_PREFIXES: Final = (
+    "CNFI", "CNMI", "INFI1", "INFI2", "INMI",
+    *(f"{maker}{code}" for maker in ("DE", "DF") for code in _SERIAL_MODELS),
+)
 
 
 def model_from_name(name: str | None) -> str | None:
-    """The model a bed's Bluetooth name gives, or None for a name the app does not list."""
-    match (name or "").split(" "):
-        case ["Stareep", code, _] if code.isupper() and code.lower() in CHOICES:
-            return code.lower()
-    return None
+    """The model a bed's Bluetooth name gives, or None for a name the app does not list.
+
+    The app also takes any two letters before a model, and any other name that starts with DE
+    or DF for an S3 Pro. That would claim unrelated devices, such as one called WIFI10.
+    """
+
+    def coded(text: str) -> str | None:
+        if match := _SERIAL.fullmatch(text.upper()):
+            return _SERIAL_MODELS[match[1]]
+        return text[2:].lower() if re.fullmatch("(CN|IN)[FM]I[0-9]{2}", text, re.IGNORECASE) else None
+
+    name = (name or "").strip()
+    model = _PRODUCT_NAMES.get(re.sub("^希瑞 ?", "stareep ", name.lower())) or coded(name)
+    match name.split(" "):
+        case [brand, word, _] if model is None and brand.lower() in ("stareep", "希瑞"):
+            model = coded(word) or next((code for code in CHOICES if code in word.lower()), None)
+    return model if model in CHOICES else None
 
 
 MI_MOTOR_MODELS: Final = frozenset(

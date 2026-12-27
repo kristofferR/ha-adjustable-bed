@@ -88,19 +88,18 @@ class Roles(Channels):
         return codec.frame(mask) if self.plain else codec.gateway_frame(mask)
 
 
-def _write_mode(
-    tx: BleakGATTCharacteristic, rx: BleakGATTCharacteristic, app: profile.GatewayApp,
-) -> bool:
+def _write_mode(tx: BleakGATTCharacteristic, rx: BleakGATTCharacteristic) -> bool:
+    """Whether to write with a response. These apps leave it to Android, which avoids one."""
     modes = {"write", "write-without-response"}.intersection(tx.properties)
     if (
-        tx.handle == rx.handle or not modes or (len(modes) > 1 and not app.default_write_mode)
+        tx.handle == rx.handle or not modes
         or {"notify", "indicate"}.intersection(rx.properties) != {"notify"}
     ):
         raise BedNotConnectedError(RECEIVER_ERROR)
     return "write-without-response" not in modes
 
 
-def _smart_remote_roles(table: BleakGATTServiceCollection, app: profile.GatewayApp) -> Roles:
+def _smart_remote_roles(table: BleakGATTServiceCollection) -> Roles:
     """Select the documented roles within their exact services."""
     def find_service(uuid: str) -> BleakGATTService | None:
         services = [service for service in table if service.uuid.lower() == uuid]
@@ -129,7 +128,7 @@ def _smart_remote_roles(table: BleakGATTServiceCollection, app: profile.GatewayA
         assert tx is not None and rx is not None
         if sum(desc.uuid.lower() == profile.CCCD for desc in rx.descriptors) != 1:
             raise BedNotConnectedError(RECEIVER_ERROR)
-        return Channels(tx, rx, _write_mode(tx, rx, app))
+        return Channels(tx, rx, _write_mode(tx, rx))
 
     control = find_service(codec.SERVICE_UUID)
     if control is None:
@@ -162,7 +161,7 @@ def select_roles(client: BleakClient, address: str, app: profile.GatewayApp) -> 
     if not client.is_connected or client.address.upper() != address.upper():
         raise BedNotConnectedError(RECEIVER_ERROR)
     if app.smart_remote:
-        return _smart_remote_roles(client.services, app)
+        return _smart_remote_roles(client.services)
     chars = [char for service in client.services for char in service.characteristics]
     tx = [char for char in chars if char.uuid.lower() == profile.WRITE_UUID]
     rx = [char for char in chars if char.uuid.lower() == profile.FEEDBACK_UUID]
@@ -172,7 +171,7 @@ def select_roles(client: BleakClient, address: str, app: profile.GatewayApp) -> 
     counts = Counter(char.uuid.lower() for char in info)
     name = [char for char in chars if char.uuid.lower() == profile.NAME_WRITE]
     return Roles(
-        tx[0], rx[0], _write_mode(tx[0], rx[0], app),
+        tx[0], rx[0], _write_mode(tx[0], rx[0]),
         tuple(char for char in info if counts[char.uuid.lower()] == 1 and "read" in char.properties),
         name=name[0] if len(name) == 1 else None,
     )
