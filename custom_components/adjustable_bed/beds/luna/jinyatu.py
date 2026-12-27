@@ -40,6 +40,10 @@ class LunaJinyatuController(LunaFrameController):
         self._duration = dict.fromkeys(_DURATION_KEYS, app.JINYATU_DEFAULT_MINUTES)
         self._countdown: asyncio.Task[None] | None = None
         self._parser = jinyatu.Replies()
+        self._programs = {
+            jinyatu.command(key): name
+            for name, (key, duration) in app.JINYATU_PRESETS.items() if duration is not None
+        }
 
     @property
     def requires_persistent_connection(self) -> bool:
@@ -78,6 +82,11 @@ class LunaJinyatuController(LunaFrameController):
         task, self._countdown = self._countdown, None
         if task is not None and task is not asyncio.current_task():
             task.cancel()
+
+    def _frame_submitted(self, frame: bytes) -> None:
+        super()._frame_submitted(frame)
+        if (program := self._programs.get(frame)) is not None:
+            self._position_lasts(self._duration[program] * 60)
 
     async def stop_all(self) -> None:
         self._end_countdown()

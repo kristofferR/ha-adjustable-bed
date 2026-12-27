@@ -45,6 +45,11 @@ class LunaXiaomengController(LunaFrameController):
         key = app.XIAOMENG_KEYS[control]
         return xiaomeng.key_frame(key, pressed=True), xiaomeng.key_frame(key, pressed=False)
 
+    def _frame_submitted(self, frame: bytes) -> None:
+        super()._frame_submitted(frame)
+        if frame == xiaomeng.key_frame(app.XIAOMENG_PRESETS["cradle"]):
+            self._position_lasts(app.XIAOMENG_CRADLE_SECONDS)
+
     async def stop_all(self) -> None:
         interrupted = self._position_may_run
         await super().stop_all()

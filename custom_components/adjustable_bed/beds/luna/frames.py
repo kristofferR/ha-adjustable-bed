@@ -174,6 +174,12 @@ class LunaFrameController(LunaController, RunningPosition):
             repeat=refresh is not None,
             interval_s=refresh / 1000 if refresh is not None else 0.2,
         )
+        # The bed may have missed the key, so another Stop soon presses it again. For the
+        # rest of a long program it would only raise the back a little each time.
+        now = asyncio.get_running_loop().time()
+        self._coordinator.position_sides = {
+            side: min(started, now) for side, started in self._coordinator.position_sides.items()
+        }
         return True
 
     async def stop_all(self) -> None:
