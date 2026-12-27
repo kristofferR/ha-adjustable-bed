@@ -2330,8 +2330,11 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
             ]))
             result.signals.append("hint:mobe_motionbed_app_candidate")
         _offer_nowsleep(service_info, result)
-        if first.service(BED_TYPE_PURPLE_POWERBASE) or service_info.name in purple_powerbase.RECEIVERS:
-            # Purple's app drives the same Reverie modules, so only a new setup asks which app.
+        if service_info.name in purple_powerbase.RECEIVERS or (
+            first.service(BED_TYPE_PURPLE_POWERBASE) and is_mac_like_name(service_info.name)
+        ):
+            # Purple's app drives the same Reverie modules, so a new setup asks which app. It
+            # connects to exact names only, so any other name settles that the app is Reverie's.
             if result.bed_type is None:
                 result = DetectionResult(BED_TYPE_PURPLE_POWERBASE, 0.3, result.signals)
             elif result.bed_type != BED_TYPE_PURPLE_POWERBASE:

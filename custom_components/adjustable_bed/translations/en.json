@@ -25203,6 +25203,15 @@
     "purple_powerbase_receiver": {
       "message": "This device has no Reverie Bluetooth controls, so the Purple Powerbase app cannot run it. Check that you chose the right device and app."
     },
+    "purple_powerbase_comfort_none": {
+      "message": "The base chosen for {device_name} has no comfort settings or routines. It only moves the head and foot and goes flat."
+    },
+    "purple_powerbase_comfort_option": {
+      "message": "{device_name} has no {option} setting. Leave it out."
+    },
+    "purple_powerbase_comfort_incomplete": {
+      "message": "A comfort setting for {device_name} needs a value for each of these: {options}."
+    },
     "purple_powerbase_alarm_positions": {
       "message": "Set a head position and a foot position: the bed moves there at the alarm."
     },

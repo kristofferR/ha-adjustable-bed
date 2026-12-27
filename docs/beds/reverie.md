@@ -463,7 +463,8 @@ Search for **Purple Powerbase app** and pick your base from the app's list of
 Assistant shows; nothing is written to the bed.
 
 A Reverie bed that Home Assistant finds is offered both this app and Reverie's
-own. The 108 and 110 modules of these bases are the ones Reverie's apps use, and
+own when its Bluetooth name is in the table below or unknown. The app connects to
+those names only, so a bed with another name is set up as a Reverie one. The 108 and 110 modules of these bases are the ones Reverie's apps use, and
 Home Assistant picks the module from the bed's Bluetooth services when it
 connects. The Bluetooth name sets the massage scale:
 
@@ -486,7 +487,7 @@ connects. The Bluetooth name sets the massage scale:
 | `Rev_IOT` | 110 | 4 |
 <!-- /generated -->
 
-Any other name is accepted too, with 4 per level on a 110 module. For a split
+If you add a bed with another name yourself, a 110 module gets 4 per level. For a split
 bed, add each base and combine them.
 
 If your base already works with a Reverie choice, there is no need to change.
@@ -515,7 +516,8 @@ command of a 108 module, and the alarms.
 - Saving a memory needs confirmation and changes only that slot.
 - **Full body massage** runs head and foot at level 5. The wave select's Off is
   the app's Stop massage, so it stops the head and foot too.
-- A 110 module reports whether the bed runs on mains power or its battery.
+- A 110 module reports whether the bed runs on mains power or its battery. The
+  sensor is disabled by default.
 - **Identify bed** is the app's bed test: for two seconds the foot massage runs
   one level higher and the light changes. Massage is off afterwards. The button
   is disabled by default.
@@ -600,6 +602,11 @@ the seconds of its four frames are spread by the time the moves take.
   back first, the legs when the back has arrived, massage after both. A motor
   already in place is left out. Stop, a preset or moving the bed ends the rest. A
   110 module with firmware 1.0 is timed in the same way.
+- These timed settings need the link to stay open. A split bed whose Bluetooth
+  adapter has room for only one side at a time refuses them before anything
+  moves: comfort settings on a 108 module or firmware 1.0, and there also Flat,
+  Zero gravity and Anti-snore on a Tilt base. Newer 110 modules take them in one
+  write and are not affected.
 
 #### Notifications
 

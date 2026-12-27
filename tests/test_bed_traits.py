@@ -220,10 +220,11 @@ def test_keeson_traits_follow_the_variant(
     assert traits.connection_scoped_state is scoped
 
 
-def test_reverie_model_without_positions_has_no_position_traits() -> None:
-    traits = bed_traits(BED_TYPE_REVERIE_NIGHTSTAND, "3E")
-    assert not (traits.position_feedback or traits.angle_sensors or traits.percentage_positions)
-    assert bed_traits(BED_TYPE_REVERIE_NIGHTSTAND, "R650").percentage_positions
+@pytest.mark.parametrize("model", ["3E", "R650"])
+def test_every_reverie_model_has_position_traits(model: str) -> None:
+    """The app's home screen shows the head and foot position, also where it has no slider."""
+    traits = bed_traits(BED_TYPE_REVERIE_NIGHTSTAND, model)
+    assert traits.position_feedback and traits.angle_sensors and traits.percentage_positions
 
 
 @pytest.mark.parametrize(("profile", "expected"), [("sleep_rm", False), ("selector-0001", True)])

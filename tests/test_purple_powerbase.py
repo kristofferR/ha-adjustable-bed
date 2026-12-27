@@ -20,6 +20,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.adapter import AdapterSelectionResult
+from custom_components.adjustable_bed.beds.reverie.purple import MAINS_POWER
 from custom_components.adjustable_bed.config_flow import (
     AdjustableBedConfigFlow,
     _confident_auto_detect,
@@ -30,6 +31,7 @@ from custom_components.adjustable_bed.detection import (
     detect_new_bed,
     get_bed_type_options,
 )
+from custom_components.adjustable_bed.pairing import build_pair_entry_data
 from custom_components.adjustable_bed.profile_recommendations import recommend_profile
 from custom_components.adjustable_bed.profiles import purple_powerbase as app
 from custom_components.adjustable_bed.runtime_data import entry_runtime
@@ -274,10 +276,13 @@ async def test_110_light_and_power_follow_the_bed(add_bed, hass):
     assert written(bed.client) == expect("P2-light-off")
     await hass.services.async_call("light", "turn_on", {"entity_id": light.entity_id}, blocking=True)
     assert written(bed.client) == expect("P2-light-on-default")
-    power = bed.entity("binary_sensor", "purple_powerbase_mains_power")
-    assert hass.states.get(power).state == "on"
+    power = er.async_get(hass).async_get(
+        bed.entity("binary_sensor", "purple_powerbase_mains_power")
+    )
+    assert power.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert bed.runtime.controller_state[MAINS_POWER] is True
     bed.client.handlers[char("10B0")](None, bytearray(b"\x00"))
-    assert hass.states.get(power).state == "off"
+    assert bed.runtime.controller_state[MAINS_POWER] is False
 
 
 async def test_108_light_toggle_and_reports(add_bed, hass):
@@ -327,11 +332,95 @@ async def test_110_comfort_setting_is_one_write(add_bed):
                "head_massage": 3, "foot_massage": 2}
     await bed.act("reverie_set_comfort", comfort=comfort)
     assert written(bed.client) == expect("P2-comfort")
-    for wrong in ({**comfort, "head_position": 101}, {**comfort, "head_massage": 11},
-                  {**comfort, "lumbar_position": -1}, {"head_position": 40}):
-        with pytest.raises(ServiceValidationError):
+    for wrong, key in (
+        ({**comfort, "head_position": 101}, "alarm_value_out_of_range"),
+        ({**comfort, "head_massage": 11}, "alarm_value_out_of_range"),
+        ({**comfort, "lumbar_position": -1}, "alarm_value_out_of_range"),
+        ({"head_position": 40}, "purple_powerbase_comfort_incomplete"),
+        ({**comfort, "timer_byte": 1}, "purple_powerbase_comfort_option"),
+    ):
+        with pytest.raises(ServiceValidationError) as refused:
             await bed.act("reverie_set_comfort", comfort=wrong)
+        assert refused.value.translation_key == key
     assert written(bed.client) == ""
+
+
+async def test_simple_base_refuses_comfort_and_routines(add_bed):
+    bed = await add_bed("RevCB_A1", "3E")
+    comfort = {"head_position": 1, "foot_position": 1}
+    for action, fields in (
+        ("reverie_set_comfort", {"comfort": comfort}),
+        ("reverie_run_routine", {"steps": [{"duration_minutes": 1, "comfort": comfort}]}),
+    ):
+        with pytest.raises(ServiceValidationError) as refused:
+            await bed.act(action, **fields)
+        assert refused.value.translation_key == "purple_powerbase_comfort_none"
+
+
+@pytest.mark.parametrize(("module", "firmware", "flat"), [
+    ("108", None, None),
+    ("110", b"\x00\x01", None),
+    ("110", b"\x03\x01", "P2-tilt-flat"),
+])
+async def test_one_side_at_a_time_pair(
+    hass, monkeypatch, enable_custom_integrations, mock_coordinator_connected,
+    mock_establish_connection, module, firmware, flat,
+):
+    """A setting sent over time needs a link that stays; one write does not."""
+    addresses = (ADDRESS, "AA:BB:CC:DD:EE:22")
+    name = "RPLC" if module == "108" else "RevCB_A1"
+    clients = {address: bed_client(module, firmware=firmware) for address in addresses}
+    data = build_pair_entry_data(
+        *[await setup_data(hass, "R650", address) for address in addresses], name="King"
+    )
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.paired_coordinator.DEFAULT_PAIR_CONNECTION_MODE",
+        const.PAIR_CONNECTION_MODE_SEQUENTIAL,
+    )
+
+    def connect(_cls, device, *_args, **_kwargs):
+        clients[device.address].is_connected = True
+        return clients[device.address]
+
+    mock_establish_connection.side_effect = connect
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.coordinator_connection.select_adapter",
+        AsyncMock(side_effect=lambda _ha, address, *_a, **_k: AdapterSelectionResult(
+            BLEDevice(address, name, {}), "local", -55, True, ["local"]
+        )),
+    )
+    entry = MockConfigEntry(domain=const.DOMAIN, data=data, version=5, minor_version=14)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    pair = entry_runtime(hass, entry.entry_id)
+    device = next(
+        d for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        if d.via_device_id is None
+    )
+    comfort = {"head_position": 0, "foot_position": 0, "head_massage": 0, "foot_massage": 0}
+    if module == "110":
+        comfort["lumbar_position"] = 0
+
+    async def flatten():
+        await pair.async_execute_controller_command(lambda c: c.preset_flat())
+
+    async def set_comfort():
+        await hass.services.async_call(
+            const.DOMAIN, "reverie_set_comfort",
+            {"device_id": device.id, "comfort": comfort}, blocking=True,
+        )
+
+    for action in (flatten, set_comfort):
+        if flat is None:
+            with pytest.raises(HomeAssistantError) as refused:
+                await action()
+            assert "stay connected" in str(refused.value)
+            assert [written(client) for client in clients.values()] == ["", ""]
+        else:
+            await action()
+            assert [written(client) for client in clients.values()] == [expect(flat)] * 2
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def run_for(clock, seconds):
@@ -381,6 +470,45 @@ async def test_108_comfort_setting_is_timed_like_the_app(add_bed):
         await bed.act("goto_preset", preset=1)
         await run_for(clock, 40)
         assert [frame for _, frame in rows] == ["55 51 0A 0E", "55 11 44"]
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+async def test_a_part_that_waits_is_not_lost(add_bed, stopped):
+    """Commands that replace each other in front of a due part must not swallow it."""
+    bed = await add_bed("RPLC")
+    bed.client.handlers[DATA_108](None, bytearray.fromhex("550000000000000000"))
+    with virtual_clock() as clock:
+        rows = []
+
+        async def slow_write(_uuid, data, **_kwargs):
+            rows.append(bytes(data).hex(" ").upper())
+            await asyncio.sleep(0.2)
+
+        bed.client.write_gatt_char.side_effect = slow_write
+        began = clock.elapsed
+        await bed.act("reverie_set_comfort", comfort={
+            "head_position": 40, "foot_position": 30, "head_massage": 3, "foot_massage": 2})
+        while clock.elapsed - began < 14.7:  # The legs are due after 14.87 s.
+            await asyncio.sleep(0.01)
+
+        async def later(delay, action):
+            await asyncio.sleep(delay)
+            await action
+
+        levels = [
+            later(0.08 + index / 8, bed.use(
+                "number", "massage_head_intensity", "set_value", value=index + 1))
+            for index in range(2 if stopped else 4)
+        ]
+        stop = [later(0.24, bed.act("stop_all"))] if stopped else []
+        await asyncio.gather(*levels, *stop)
+        await run_for(clock, 30)
+        assert bed.runtime._command_connection_holds == 0
+    if stopped:
+        assert rows[-1] == "55 FF AA" and "55 52 1E 19" not in rows
+    else:
+        assert "55 52 1E 19" in rows[2:]
+        assert rows[-2:] == ["55 53 03 05", "55 54 02 03"]
 
 
 async def test_108_tilt_base_flat_is_a_timed_setting(add_bed):
@@ -612,7 +740,8 @@ def test_new_bed_is_offered_the_app(name):
     info = _make_service_info(name=name or ADDRESS, service_uuids=[service])
     result = detect_new_bed(info)
     assert result.bed_type == route
-    assert APP in result.ambiguous_types
+    # The app connects to its exact names only, so another name settles the question.
+    assert (APP in (result.ambiguous_types or ())) is (name != "Purple")
     # Only a new bed is asked: a bed already set up keeps its app, whichever it is.
     assert APP not in (detect_bed_type_detailed(info).ambiguous_types or ())
     assert _confident_auto_detect(result) == route
@@ -632,15 +761,19 @@ def test_owners_find_the_app_by_any_of_its_names():
         assert not any(value.startswith("reverie") for value in rows)
 
 
+@pytest.mark.parametrize(("name", "asks"), [("RevCB_A1", True), ("R450", False)])
 async def test_discovered_bed_asks_which_app(
-    hass, enable_custom_integrations, mock_bluetooth_service_info
+    hass, enable_custom_integrations, mock_bluetooth_service_info, name, asks
 ):
     info = mock_bluetooth_service_info
-    info.name, info.service_uuids = "RevCB_A1", [SERVICE_110]
+    info.name, info.service_uuids = name, [SERVICE_110]
     result = await hass.config_entries.flow.async_init(
         const.DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info
     )
-    assert result["step_id"] == "bluetooth_disambiguate"
+    assert result["step_id"] == ("bluetooth_disambiguate" if asks else "bluetooth_confirm")
+    if not asks:
+        hass.config_entries.flow.async_abort(result["flow_id"])
+        return
     choices = options_of(form_fields(result["data_schema"])["bed_type_choice"])
     assert {const.BED_TYPE_REVERIE_NIGHTSTAND, APP} <= set(choices)
     hass.config_entries.flow.async_abort(result["flow_id"])

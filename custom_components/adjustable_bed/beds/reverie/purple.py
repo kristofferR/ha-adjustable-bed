@@ -22,6 +22,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import memory_card
 from ...codec import reverie as codec
+from ...command_scheduler import Delivery, delivered
 from ...const import (
     REVERIE_NIGHTSTAND_FOOT_POSITION_UUID,
     REVERIE_NIGHTSTAND_FOOT_WAVE_UUID,
@@ -54,7 +55,7 @@ from ..entity_specs import (
     build_position_number_spec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
-from .comfort import ReverieComfortActions, ReverieComfortRequest, validate_comfort_request
+from .comfort import ReverieComfortActions, ReverieComfortRequest, RoutineSteps
 from .controller import (
     FOOT_POSITION,
     HEAD_POSITION,
@@ -144,18 +145,28 @@ class _TimedSteps:
             release()
 
     def _fire(self, generation: int, step: Step) -> None:
+        sent = False
+
+        def note(delivery: Delivery) -> None:
+            nonlocal sent
+            sent = delivery is not Delivery.NONE
+
         async def execute(controller: BedController) -> None:
             if controller is self._controller and generation == self._generation:
-                await step()
+                with delivered(note):
+                    await step()
 
         async def run() -> None:
             try:
-                await self._coordinator.async_execute_controller_command(
-                    execute,
-                    cancel_running=False,
-                    resource="reverie:comfort",
-                    read_positions_after_operation=False,
-                )
+                # A command that replaces this one while it waits ends it without an
+                # error, so queue the part again until it went out or was called off.
+                while generation == self._generation and not sent:
+                    await self._coordinator.async_execute_controller_command(
+                        execute,
+                        cancel_running=False,
+                        resource="reverie:comfort",
+                        read_positions_after_operation=False,
+                    )
             except Exception:
                 _LOGGER.exception("The rest of the comfort setting was not sent")
                 if generation == self._generation:
@@ -225,10 +236,10 @@ class PurplePowerbaseControls(BedController, ReverieComfortActions):
         await self._preset(app.TILT_ANTI_SNORE, super().preset_anti_snore)
 
     async def _preset(self, tilt: app.Setting, command: Step) -> None:
-        self._timed.cancel()
         if self.tilt_base:
-            await self._apply_setting(tilt)
+            await self._go_to(tilt)
         else:
+            self._timed.cancel()
             await command()
 
     async def preset_memory(self, memory_num: int) -> None:
@@ -254,21 +265,61 @@ class PurplePowerbaseControls(BedController, ReverieComfortActions):
             return position or 0
         return ReverieNightstandController._body_tilt_to_wire(position or 0)
 
+    @property
+    @abstractmethod
+    def _phone_timed(self) -> bool:
+        """Whether a comfort setting goes out in parts over time, not in one write."""
+
+    def _require_lasting_link(self) -> None:
+        """Refuse a setting whose later parts a one-side-at-a-time pair would cut off."""
+        if self._phone_timed:
+            self._coordinator.require_persistent_command_connection("long_action_needs_connection")
+
+    def validate_comfort_request(self, request: ReverieComfortRequest) -> None:
+        self._validate_composer_values(request)
+        self._require_lasting_link()
+
+    def validate_routine(self, steps: RoutineSteps) -> None:
+        self._require_comfort()
+        super().validate_routine(steps)
+
+    def _require_comfort(self) -> None:
+        if not self.model.comfort_settings:
+            raise invalid("purple_powerbase_comfort_none", device_name=self._coordinator.name)
+
     def _validate_composer_values(self, request: ReverieComfortRequest) -> None:
-        if request.force:
-            raise ValueError("This app has no forced comfort setting")
+        self._require_comfort()
+        device_name = self._coordinator.name
         ranges = {"head_position": (0, 100), "foot_position": (0, 100)}
         if self._third_range is not None:
             ranges["lumbar_position"] = self._third_range
         if self.model.massage:
             ranges |= {"head_massage": (0, 10), "foot_massage": (0, 10)}
-        validate_comfort_request(request, supported_fields=frozenset(ranges), value_ranges=ranges)
-        missing = [name for name in ranges if getattr(request, name) is None]
-        if missing:
-            raise ValueError(f"Set {', '.join(missing)} too: a comfort setting has every value")
+        for name in ("lumbar_position", "head_massage", "foot_massage", "timer_byte", "mode"):
+            if name not in ranges and getattr(request, name) is not None:
+                raise invalid(
+                    "purple_powerbase_comfort_option", device_name=device_name, option=name
+                )
+        for name, (low, high) in ranges.items():
+            value = getattr(request, name)
+            if value is None:
+                raise invalid(
+                    "purple_powerbase_comfort_incomplete",
+                    device_name=device_name, options=", ".join(ranges),
+                )
+            if not low <= value <= high:
+                raise invalid(
+                    "alarm_value_out_of_range",
+                    device_name=device_name, option=name, min=str(low), max=str(high),
+                )
+
+    async def _go_to(self, setting: app.Setting) -> None:
+        self._require_lasting_link()
+        self._timed.cancel()
+        await self._apply_setting(setting)
 
     async def _apply_composer_values(self, request: ReverieComfortRequest) -> None:
-        await self._apply_setting(app.Setting(
+        await self._go_to(app.Setting(
             request.head_position or 0,
             request.foot_position or 0,
             self._third_to_wire(request.lumbar_position),
@@ -374,6 +425,7 @@ class PurplePowerbase108Controller(PurplePowerbaseControls, ReverieController):
     # The app shows the module's own 0-100.
     head_scale = 1.0
     foot_scale = 1.0
+    _phone_timed = True
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, *, base: str | None, receiver_name: str | None
@@ -567,7 +619,6 @@ class PurplePowerbase110Controller(PurplePowerbaseControls, ReverieNightstandCon
                 translation_key="purple_powerbase_mains_power",
                 state_key=MAINS_POWER,
                 icon=None,
-                entity_registry_enabled_default=True,
                 device_class=BinarySensorDeviceClass.PLUG,
             ),
         )
@@ -631,8 +682,11 @@ class PurplePowerbase110Controller(PurplePowerbaseControls, ReverieNightstandCon
         self._timed.cancel()
 
     # Comfort settings
+    @property
+    def _phone_timed(self) -> bool:
+        return self._timed_comfort
+
     async def _apply_setting(self, setting: app.Setting) -> None:
-        self._timed.cancel()
         if self._timed_comfort:
             await self._apply_timed(setting)
             return

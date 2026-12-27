@@ -3612,8 +3612,7 @@ need a duration for every step. The `side` field picks the side of a combined
 bed as usual.
 
 Stop ends the routine as well as the movement. On a combined bed with two
-receivers, routines, the older receiver's comfort settings and those of Purple
-Powerbase need the bed to
+receivers, routines and the older receiver's comfort settings need the bed to
 stay connected to both receivers at once.
 
 Use automations to run `reverie_set_comfort`, `reverie_run_routine`,

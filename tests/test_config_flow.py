@@ -1655,18 +1655,9 @@ class TestBluetoothDiscoveryFlow:
             context={"source": SOURCE_BLUETOOTH},
             data=mock_bluetooth_service_info_reverie,
         )
-        # Purple's app drives the same receiver, so a new bed asks which app; Reverie leads.
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "bluetooth_disambiguate"
-        assert next(iter(select_options(result, "bed_type_choice"))) == BED_TYPE_REVERIE
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"bed_type_choice": BED_TYPE_REVERIE}
-        )
         assert result["type"] == FlowResultType.FORM
         assert result["step_id"] == "bluetooth_confirm"
         assert "Detected supported bed: reverie" in caplog.text
-        hass.config_entries.flow.async_abort(result["flow_id"])
-
     async def test_rtv_octo_setup_form_keeps_auto_layout_selection(
         self,
         hass: HomeAssistant,
