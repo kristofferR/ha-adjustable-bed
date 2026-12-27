@@ -88,27 +88,22 @@ def test_frozen_feedback_vectors(plain, value, before, after, status):
     assert codec.parse_bicoflex_feedback(data[:-1], before, plain=plain) is None
 
 
-@pytest.mark.parametrize("failure", ["peer", "parent", "write", "notify", "cccd", "duplicate selector", "aux mode"])
+@pytest.mark.parametrize("failure", ["peer", "parent", "notify", "cccd", "duplicate selector"])
 def test_role_admission_rejects_ambiguous_routes(failure):
     client = make_client("p2")
     table = client.services
     control = table.get_service(codec.SERVICE_UUID)
-    write = table.get_characteristic(codec.WRITE_UUID)
     notify = table.get_characteristic(codec.STATUS_UUID)
     if failure == "peer":
         client.address = "AA:BB:CC:00:11:22"
     elif failure == "parent":
-        write.service_handle += 1
-    elif failure == "write":
-        write.properties.append("write")
+        table.get_characteristic(codec.WRITE_UUID).service_handle += 1
     elif failure == "notify":
         notify.properties[:] = ["indicate"]
     elif failure == "cccd":
         notify.descriptors.clear()
     elif failure == "duplicate selector":
         control.characteristics.append(table.get_characteristic(codec.REVISION_SELECTOR_UUID))
-    elif failure == "aux mode":
-        table.get_characteristic(codec.SETTINGS_WRITE_UUID).properties.append("write-without-response")
     with pytest.raises(BedNotConnectedError):
         select_roles(client, ADDRESS, app.BICOFLEX)
     client.write_gatt_char.assert_not_called()
@@ -129,7 +124,7 @@ def test_shared_okin_signals_do_not_suggest_bicoflex():
 async def test_setup_requires_owner_confirmation_and_read_only_role_check(hass, enable_custom_integrations, valid):
     client = make_client("p2")
     if not valid:
-        client.services.get_characteristic(codec.WRITE_UUID).properties.append("write")
+        client.services.get_characteristic(codec.WRITE_UUID).properties[:] = ["read"]
     manager = hass.config_entries.flow
     with ExitStack() as stack:
         connect = bluetooth_patches(stack, client)

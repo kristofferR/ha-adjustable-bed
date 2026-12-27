@@ -379,7 +379,7 @@ async def test_expiring_connecting_hold_does_not_interrupt_swissflex_startup(gat
     assert context.frames_written == 0
 
 
-@pytest.mark.parametrize("bad", ["peer", "duplicate_tx", "duplicate_rx", "missing", "mode", "indicate"])
+@pytest.mark.parametrize("bad", ["peer", "duplicate_tx", "duplicate_rx", "missing", "indicate"])
 def test_only_unambiguous_exact_roles(bad):
     client = make_client()
     if bad == "peer":
@@ -394,8 +394,6 @@ def test_only_unambiguous_exact_roles(bad):
         )
     elif bad == "missing":
         client.services.pop(1)
-    elif bad == "mode":
-        client.services[0].characteristics[0].properties.append("write-without-response")
     else:
         client.services[1].characteristics[0].properties.append("indicate")
     with pytest.raises(BedNotConnectedError):
@@ -679,12 +677,13 @@ async def test_grand_luxe_shares_the_swissflex_row_and_reports_its_states(hass, 
         await coordinator.async_shutdown()
 
 
-def test_a_writer_with_both_modes_follows_the_android_default():
+@pytest.mark.parametrize("app", [p.SWISSFLEX, p.RUMMEL_REMOTE])
+def test_a_writer_with_both_modes_follows_the_android_default(app):
     client = make_client(write=("write", "write-without-response"))
-    assert select_roles(client, ADDRESS, p.SWISSFLEX).response is False
+    assert select_roles(client, ADDRESS, app).response is False
     client = make_client(write=("read",))
     with pytest.raises(BedNotConnectedError):
-        select_roles(client, ADDRESS, p.SWISSFLEX)
+        select_roles(client, ADDRESS, app)
 
 
 async def overlapping_holds(hass, client, device_id, second):

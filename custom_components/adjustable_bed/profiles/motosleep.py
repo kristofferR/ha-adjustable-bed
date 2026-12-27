@@ -263,9 +263,10 @@ _PANEL_COMMANDS: Final[Mapping[str, str]] = MappingProxyType(
         "j": "",
     }
 )
-# Models that Power Bob draws on another panel (Three and Four) keep its buttons too.
+# Models that Power Bob draws on another panel (Three and Four) keep its buttons.
+# MotoSleep draws its massage row on every other model of panel D, but never on 36.
 _MODEL_COMMANDS: Final[Mapping[str, str]] = MappingProxyType(
-    {"36": "aABCDORSTUVZ", "46": "aABCDORSTUVZ"}
+    {"36": _PANEL_COMMANDS["three"], "46": _PANEL_COMMANDS["four"]}
 )
 _SYNCHRO_PANELS: Final = frozenset({"f", "g", "h", "wr1140", "five_new", "six_new"})
 _POWER_BOB_MODELS: Final = frozenset("0123456789ABCD")
@@ -354,9 +355,6 @@ def _resolve_hhc(name: str) -> MotoSleepProfile:
     commands = _MODEL_COMMANDS.get(model, _PANEL_COMMANDS[panel])
     if panel == "seven" and options[3] == "Z":
         commands += "T"
-    if model == "36":  # Released without massage; "H" hides the row or its foot key.
-        hidden = "BCD" if options[3] == "H" else "B" if options[2] == "H" else ""
-        commands = "".join(command for command in commands if command not in hidden)
     sections = _hhc_motors(panel, model, options)
     released = _released_motors(panel, model, sections)
     key_of = {keys: key for key, keys in released.items()}

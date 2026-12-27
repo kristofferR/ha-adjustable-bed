@@ -18,7 +18,6 @@ from custom_components.adjustable_bed.detection import (
     detect_bed_type_detailed,
     get_bed_type_options,
 )
-from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import okin_gateway_apps as app
 from scripts import wire_inputs
 from scripts.wire_snapshot import FakeClock, FakeServices, virtual_time
@@ -73,15 +72,14 @@ def test_frozen_feedback_vectors(plain, steps):
         assert codec.parse_bicoflex_feedback(bytes.fromhex("04060400"), 0, plain=True) is None
 
 
-def test_writers_with_both_modes_follow_the_android_default():
+@pytest.mark.parametrize("profile", [app.RUF_BETTEN_MOTOR, app.BICOFLEX])
+def test_writers_with_both_modes_follow_the_android_default(profile):
     client = make_client("p2")
     for uuid in (codec.WRITE_UUID, codec.SETTINGS_WRITE_UUID):
         client.services.get_characteristic(uuid).properties[:] = ["write", "write-without-response"]
-    roles = select_roles(client, ADDRESS, app.RUF_BETTEN_MOTOR)
+    roles = select_roles(client, ADDRESS, profile)
     assert roles.response is False
     assert roles.auxiliary is not None and roles.auxiliary.response is False
-    with pytest.raises(BedNotConnectedError):
-        select_roles(client, ADDRESS, app.BICOFLEX)
 
 
 def test_shared_okin_signals_do_not_suggest_the_app():

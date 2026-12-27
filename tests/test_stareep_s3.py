@@ -147,9 +147,14 @@ def _r3_frames(model: str) -> set[str]:
     ("name", "model"),
     [(f"Stareep {code.upper()} 1234", code) for code in app.CHOICES]
     + [
+        ("Stareep R3", "fi10"), ("Stareep R3 Pro", "fi11"), ("stareep s3 pro+", "mi21"),
+        ("希瑞R3 Pro", "fi11"), ("希瑞S3 Ultra", "mi30"), ("Stareep MI 70", "mi70"), ("希瑞 MI 70", "mi70"),
+        ("CNFI11", "fi11"), ("INMI30", "mi30"), ("Stareep mi20 1234", "mi20"), ("Stareep CNFI22 1234", "fi22"),
+        ("DEE605A1B2C3D4", "mi20"), ("DFE980A1B2C3D4", "mi30"), ("Stareep DEE103A1B2C3D4 1234", "mi10"),
         ("Stareep MI20", None), ("Stareep MI20 12 34", None), ("Stareep  MI20 1234", None),
-        ("Stareep MI99 1234", None), ("Stareep mi20 1234", None), ("Stareep CI08 1234", None),
-        ("Stareep PI31 1234", None), ("Star123", None),
+        ("Stareep MI99 1234", None), ("Stareep CI08 1234", None), ("Stareep PI31 1234", None),
+        ("CNFI99", None), ("INFINITY", None), ("DEE6", None), ("DEE625A1B2C3D4", None),
+        ("DEWERT OKIN", None), ("Star123", None),
     ],
 )
 async def test_a_bed_is_found_and_its_model_set_by_name(hass, name, model):

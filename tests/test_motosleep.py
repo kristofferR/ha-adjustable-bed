@@ -296,15 +296,12 @@ def test_pair_buttons_of_two_different_models(models, labels, enabled) -> None:
     } == enabled
 
 
-def test_the_letter_h_hides_massage_on_model_36() -> None:
-    names = ("HHC0000036CDEF", "HHC0000036CDHF", "HHC0000036CDEH")
-    full, no_foot, none = map(resolve_motosleep_profile, names)
-
-    assert set(full.massage) == {"head_toggle", "foot_toggle", "off"}
-    assert set(no_foot.massage) == {"head_toggle", "off"}
-    assert not none.massage
-    assert full.presets == no_foot.presets == none.presets
-    assert full.memory_save == no_foot.memory_save == none.memory_save
+@pytest.mark.parametrize("name", ["HHC0000036CDEF", "HHC0000036CDHF", "HHC0000036CDEH"])
+def test_neither_app_draws_massage_on_model_36(name: str) -> None:
+    profile, other = resolve_motosleep_profile(name), resolve_motosleep_profile("HHC0000035CDEF")
+    assert not profile.massage
+    assert set(profile.presets) > set(other.presets)
+    assert set(other.massage) == {"head_toggle", "foot_toggle", "off"}
 
 
 def test_panel_j_has_no_stop_and_the_swing_page_has_one_memory() -> None:

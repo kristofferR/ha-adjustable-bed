@@ -902,6 +902,12 @@
       "local_name": "CMR[MN]*"
     },
     {
+      "local_name": "CNFI*"
+    },
+    {
+      "local_name": "CNMI*"
+    },
+    {
       "local_name": "CNR[MN]*"
     },
     {
@@ -1103,7 +1109,13 @@
       "local_name": "DDR[MN]*"
     },
     {
+      "local_name": "DEE[01679]*"
+    },
+    {
       "local_name": "DER[MN]*"
+    },
+    {
+      "local_name": "DFE[01679]*"
     },
     {
       "local_name": "DFR[MN]*"
@@ -1766,6 +1778,15 @@
     },
     {
       "local_name": "IMRM*"
+    },
+    {
+      "local_name": "INFI1*"
+    },
+    {
+      "local_name": "INFI2*"
+    },
+    {
+      "local_name": "INMI*"
     },
     {
       "local_name": "INRM*"
@@ -5698,6 +5719,15 @@
     },
     {
       "local_name": "zrs[01]*"
+    },
+    {
+      "local_name": "希瑞 MI*"
+    },
+    {
+      "local_name": "希瑞R3*"
+    },
+    {
+      "local_name": "希瑞S3*"
     }
   ],
   "categories": [

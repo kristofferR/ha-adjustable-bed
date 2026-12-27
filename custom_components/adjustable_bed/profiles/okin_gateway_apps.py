@@ -66,8 +66,6 @@ class GatewayApp:
     smart_remote: bool = False
     """The OKIN smart remote code base: the control service picks the frame format,
     an optional settings service reports the range, and feedback is a key mask."""
-    default_write_mode: bool = False
-    """Android picks the write mode, so a writer may offer both; without response wins."""
     status_sensors: bool = False
     """Show the light, sync, outlet and child lock states the receiver reports."""
 
@@ -105,7 +103,6 @@ SWISSFLEX: Final = GatewayApp(
     },
     save_lock_icon="child_lock",
     startup_lock_delay_ms=1710,
-    default_write_mode=True,
     status_sensors=True,
 )
 
@@ -172,7 +169,6 @@ RUF_BETTEN_MOTOR: Final = GatewayApp(
     feedback={},
     release_ticks=10,
     smart_remote=True,
-    default_write_mode=True,
 )
 
 PROFILES: Final = {
