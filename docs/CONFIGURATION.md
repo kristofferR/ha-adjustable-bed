@@ -897,6 +897,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | MOBE Motion Bed | Choose **MOBE Motion Bed (MOBE 모션베드) app**. There is one layout, with back and legs. See [MOBE Motion Bed](beds/okin-soundwave.md#mobe-motion-bed). |
 | Mok Planet | Choose **Mok Planet app (莫克星球, SDC100 bed)**. There is one model, with back and legs. See [Mok Planet](beds/mok-planet.md#mok-planet-app). |
 | MoodBase | Choose the MoodBase app and enter its exact Bluetooth name. That name controls which motors, presets and optional features appear. Each Bluetooth receiver keeps its own name when combined. See [MoodBase setup](beds/motomotion.md#moodbase). |
+| Moteck Bed Control | Choose the [remote that looks like yours](beds/moteck-bed-control.md#choosing-a-profile), T1 to T5. It decides the motors and massage controls. First hold **Settings** and **Flashlight** on the remote for 3 seconds. |
 | Motion Bed | [Layout and saved app settings](beds/ff_frame.md#motion-bed), and the bed's exact Bluetooth name. |
 | MotoMotion | [The exact Bluetooth name](beds/motomotion.md#motomotion), which selects the panel and its feature flags; preserve its case. |
 | My Side | Choose **My Side app** and the Deep Relax Smart product (standard, with Sleep, with Coaxing, or with Coaxing and Sleep). Each receiver in a two-address pair keeps its own product choice. See [My Side](beds/richmat.md#my-side). |
@@ -1111,7 +1112,7 @@ Increase **Movement per tap**. Start with +10 and test.
 ## Single-Address Left / Right Controls
 
 Some split beds reach both sides through one Bluetooth address, for example
-Auping, Leisi, Q-Plus, Rondure, SmartBed CB24AB receivers, Sleep Number Fuzion and some Keeson,
+Auping, Leisi, Moteck (Remote T1), Q-Plus, Rondure, SmartBed CB24AB receivers, Sleep Number Fuzion and some Keeson,
 Ergomotion 4.0, Kaidi, CheersSleep, Symphony and Ultramatic beds. If the bed's
 **Configure** menu offers **Add Left, Right and Both controls**, choose it to
 get the same Left, Right and Both controls as two combined beds.

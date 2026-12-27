@@ -482,6 +482,14 @@ async def factory_controllers() -> list[BedController]:
         coordinator.has_massage = True
         coordinator.entry.data["product_type"] = layout
         controllers.append(LeisiController(coordinator))
+    from custom_components.adjustable_bed.beds.moteck_bed_control.controller import (
+        MoteckBedControlController,
+    )
+    from custom_components.adjustable_bed.profiles.moteck_bed_control import REMOTES as MOTECK_REMOTES
+    for remote in MOTECK_REMOTES:
+        coordinator = _FactoryCoordinator()
+        coordinator.entry.data["product_type"] = remote
+        controllers.append(MoteckBedControlController(coordinator))
     return controllers
 
 

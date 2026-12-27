@@ -553,6 +553,9 @@ async def _create_controller_for_bed_type(
     if bed_type == "bevmarks":
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "s5_v2"
 
+    if bed_type == "moteck_bed_control":
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "t2"
+
     if bed_type == "leisi":
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "standard"
 

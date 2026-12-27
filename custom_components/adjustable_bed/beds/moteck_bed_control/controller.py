@@ -657,7 +657,7 @@ class MoteckBedControlController(RunningPosition):
         specs = tuple(
             ControllerStateBinarySensorSpec(
                 key, key, self._state(key), "mdi:vibrate",
-                entity_registry_enabled_default=True, entity_category=None,
+                entity_registry_enabled_default=True, entity_category=None, card=CARD_MASSAGE,
             )
             for key in (HEAD_MASSAGE, LEGS_MASSAGE)
         )

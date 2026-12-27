@@ -126,6 +126,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`mlily`](#mlily) | MLILY: settings | Sets the alarm, light, massage and anti-snore options of an MLILY bed, or reads and sets its separate sleep sensor. |
 | [`mlily_classic_set_led_color`](#mlily_classic_set_led_color) | MLILY app (older): set LED color | Sets the color of the LED accessory reported by the bed. |
 | [`mlily_classic_set_aroma_timers`](#mlily_classic_set_aroma_timers) | MLILY app (older): set aroma timers | Sets run and pause times for the bed's aromatherapy accessory. |
+| [`moteck_bed_control_routine`](#moteck_bed_control_routine) | Moteck Bed Control: run routine | Set a position, massage and the light at once, as the app's reminders do. Use an automation to choose when it runs. |
 | [`motion_bed_action`](#motion_bed_action) | Motion Bed: run control | Run a control by its name, such as kuaijie_k2mfragment_flat. The Motion Bed guide lists the common names; the bed's diagnostics list every name it accepts. Saving, clearing, resetting and changing modules need confirmation. |
 | [`motion_bed_air_setting`](#motion_bed_air_setting) | Motion Bed: air settings | Reads or saves the air strength and optional timer of one air mode. |
 | [`motion_bed_audio`](#motion_bed_audio) | Motion Bed: audio | Select a track, preview a track, or set volume on a target that reports audio support. |
@@ -3119,6 +3120,34 @@ color, the light timer, vibration and base synchronization use their own
 Home Assistant entities when the layout supports them. The synchronization
 controls change how the bases move together. To change the bed's display
 name in Home Assistant, use its device settings. See [MoodBase](beds/motomotion.md#moodbase).
+
+## Moteck Bed Control
+
+<a id="moteck_bed_control_routine"></a>
+
+`adjustable_bed.moteck_bed_control_routine` sets a position, massage and the light of a
+[Moteck Bed Control bed](beds/moteck-bed-control.md) at once, as the app's reminders do. Use an
+automation to choose when it runs.
+
+| Field | Name | Description |
+|-------|------|-------------|
+| `device_id` | Bed | One or more beds used with the Moteck Bed Control app. With Left and Right controls, choose the bed itself: a routine names no side |
+| `position` | Position | `flat`, `zero_g`, `sleep`, `tv`, `memory_1` or `memory_2`. Leave out to keep the bed where it is |
+| `massage` | Massage | `none` (default, no change), `head`, `legs`, `head_and_legs`, `wave` or `off` |
+| `level` | Massage level | 1 (default) to 3, when a massage starts |
+| `duration` | Massage time | 10 (default), 20 or 30 minutes, when a massage starts |
+| `light` | Light | Required: `on`, `off` or `toggle`. The command has no way to leave the light alone, and `toggle` presses the light key |
+
+```yaml
+action: adjustable_bed.moteck_bed_control_routine
+data:
+  device_id: YOUR_BED_DEVICE_ID
+  position: zero_g
+  massage: head_and_legs
+  level: 2
+  duration: "20"
+  light: "off"
+```
 
 ## Motion Bed
 
