@@ -55,6 +55,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import function_label
 from ..richmat_stop import RichmatStop, ends_position
 from .protocol import (
@@ -659,6 +660,11 @@ class CasperBaseController(ProfileExecution[ProductProfile], RichmatStop, Casper
             for group in self.product[1:6]
             for i in group
         }
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        # Only NEB300 has names of its own: it runs fans with the massage codes.
+        return key_names(self.product[0])
 
     @property
     def massage_timer_actions(self) -> dict[int, str]:

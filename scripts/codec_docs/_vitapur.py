@@ -75,10 +75,11 @@ def render() -> str:
         *((preset.replace("_", " ").capitalize(), _hex(preset_command("standard_2", preset)),
            _hex(preset_command("standard_4_bilateral", preset))) for preset in _PRESETS),
         *((label, _hex(frame), "same") for label, frame in (
-            ("Yoga", preset_command("standard_2", "yoga")), ("Sleep", VITAPUR_SLEEP), ("Wake up", VITAPUR_WAKE_UP),
+            ("Yoga", preset_command("standard_2", "yoga")),
             *((f"{action} memory {slot}", memory_command(profile, slot, save=action == "Save"))
               for slot in (1, 2) for action in ("Recall", "Save")),
         )),
+        ("Sleep", _hex(VITAPUR_SLEEP), "not offered"), ("Wake up", _hex(VITAPUR_WAKE_UP), "not offered"),
         ("Stop massage", _hex(codec.massage_stop()), _hex(codec.massage_stop(bilateral=True))),
         ("Change massage mode", _hex(codec.massage_mode()), _hex(codec.massage_mode(bilateral=True))),
         *((label, _hex(frame), "same") for label, frame in (

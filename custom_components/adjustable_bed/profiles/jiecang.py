@@ -381,8 +381,8 @@ VITAPUR: Final = JiecangProfile(
     wake_codes={**codec.WAKE_CODES, "sleep": 7, "wake_up": 8},
 )
 VITAPUR_DATA_NOTIFY_MS: Final = 1000
-# On every layout, including the four-motor new type, where the same bytes are
-# one press of the right foot's up and down arrows.
+# On the four-motor new type the same bytes are one press of the right foot's up and
+# down arrows, so that layout has no buttons for them.
 VITAPUR_SLEEP: Final = codec.motion("right_legs", True, BILATERAL)
 VITAPUR_WAKE_UP: Final = codec.motion("right_legs", False, BILATERAL)
 # The four-motor new type releases after a massage level; the other layouts do not.

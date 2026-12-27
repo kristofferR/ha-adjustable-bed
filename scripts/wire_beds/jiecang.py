@@ -998,8 +998,11 @@ def _vitapur_recipe(route: Route) -> Recipe | None:
         extra={
             "alarm:enabled": _alarm_call("vitapur_risepro" if bed.massage else "vitapur_plain"),
             "stop_after_flat": steps(method("preset_flat"), method("stop_all")),
-            "stop_after_sleep": steps(press("vitapur_sleep"), method("stop_all")),
-            "stop_after_wake_up": steps(press("vitapur_wake_up"), method("stop_all")),
+            # The four-motor new type has no buttons for these two.
+            **({} if route.variant == "standard_4_bilateral" else {
+                "stop_after_sleep": steps(press("vitapur_sleep"), method("stop_all")),
+                "stop_after_wake_up": steps(press("vitapur_wake_up"), method("stop_all")),
+            }),
         },
         observe_after={"alarm:enabled": ("alarm",)},
     )

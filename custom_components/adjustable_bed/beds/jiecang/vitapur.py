@@ -63,9 +63,7 @@ class VitapurController(OwnerLayoutController):
         return self._layout_verified
 
     async def _position(self, frame: bytes) -> None:
-        # On bilateral layouts these keys are right-foot directions.
-        on_submit = None if is_bilateral(self._configured_layout) else self._position_started
-        await self._tap_with_submit(frame, self.profile.recall, on_submit=on_submit)
+        await self._tap_with_submit(frame, self.profile.recall, on_submit=self._position_started)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -78,9 +76,13 @@ class VitapurController(OwnerLayoutController):
                 icon=icon, translation_key=key, invalidates_position=True, card=CARD_PRESETS,
             )
 
-        return (
+        # With separate left and right feet, these two frames only move the right foot.
+        positions = () if is_bilateral(self._configured_layout) else (
             position("vitapur_sleep", "Sleep", VITAPUR_SLEEP, "mdi:bed"),
             position("vitapur_wake_up", "Wake up", VITAPUR_WAKE_UP, "mdi:weather-sunset-up"),
+        )
+        return (
+            *positions,
             *super().controller_button_specs,
             *self._light_button_specs,
         )

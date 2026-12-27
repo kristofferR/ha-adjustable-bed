@@ -2333,11 +2333,12 @@ commands.
 
 - The app's head and foot sections are **Back** and **Legs** in Home Assistant,
   with left, right and both on split layouts.
-- Every layout has Flat, Zero gravity, Anti-snore, Yoga, **Sleep**, **Wake up**
-  and two memory positions. Saving a memory needs confirmation.
-- On the four-motor new type, **Sleep** and **Wake up** send the same bytes as
-  one press of the right foot's up and down arrows. The app shows both buttons on
-  that layout too.
+- Every layout has Flat, Zero gravity, Anti-snore, Yoga and two memory positions.
+  Saving a memory needs confirmation.
+- Every layout except the four-motor new type also has **Sleep** and **Wake up**.
+  The app shows both buttons there too, but on that layout they send the same bytes
+  as one press of the right foot's up and down arrows. The alarm can still use both
+  positions.
 - Massage has three levels per zone, a mode button and a stop button.
 - The light turns on and off on every layout with a light. Color, brightness and
   the light timer appear when the bed reports that it supports them, never on the
@@ -2355,8 +2356,7 @@ let go, and ends with both releases. Holding Flat repeats it without any release
 The app has no stop button. Within 45 seconds of recall, a pressed Stop
 sends two Back up writes 100 ms apart and then the ordinary short and long
 releases. On a split layout it uses the app's combined Back up key. Sleep and
-Wake up count as recalls on standard layouts. Their frames are the right-foot
-directions on the bilateral layout.
+Wake up count as recalls.
 A light change sends the color frame, the toggle after 150 ms and both releases
 80 ms later. On the four-motor new type a massage level is followed by the long
 release after 800 ms. A massage mode change is followed by it after 1000 ms on
@@ -2404,12 +2404,12 @@ every layout.
 | Zero g | `F1 F1 07 01 01 09 7E` | `F1 F1 07 02 00 00 09 7E` |
 | Anti snore | `F1 F1 09 01 01 0B 7E` | `F1 F1 09 02 00 00 0B 7E` |
 | Yoga | `F1 F1 28 02 00 00 2A 7E` | same |
-| Sleep | `F1 F1 2A 02 00 00 2C 7E` | same |
-| Wake up | `F1 F1 2B 02 00 00 2D 7E` | same |
 | Recall memory 1 | `F1 F1 0B 02 00 00 0D 7E` | same |
 | Save memory 1 | `F1 F1 0A 02 00 00 0C 7E` | same |
 | Recall memory 2 | `F1 F1 0D 02 00 00 0F 7E` | same |
 | Save memory 2 | `F1 F1 0C 02 00 00 0E 7E` | same |
+| Sleep | `F1 F1 2A 02 00 00 2C 7E` | not offered |
+| Wake up | `F1 F1 2B 02 00 00 2D 7E` | not offered |
 | Stop massage | `F1 F1 11 01 08 1A 7E` | `F1 F1 11 02 00 00 13 7E` |
 | Change massage mode | `F1 F1 16 01 0A 21 7E` | `F1 F1 16 02 00 00 18 7E` |
 | Light on, white, full brightness, no timer | `F1 F1 52 07 FF FF FF 64 00 00 01 BB 7E` | same |
