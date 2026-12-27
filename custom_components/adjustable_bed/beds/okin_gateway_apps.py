@@ -99,7 +99,7 @@ def _write_mode(tx: BleakGATTCharacteristic, rx: BleakGATTCharacteristic) -> boo
     return "write-without-response" not in modes
 
 
-def _smart_remote_roles(table: BleakGATTServiceCollection, app: profile.GatewayApp) -> Roles:
+def _smart_remote_roles(table: BleakGATTServiceCollection) -> Roles:
     """Select the documented roles within their exact services."""
     def find_service(uuid: str) -> BleakGATTService | None:
         services = [service for service in table if service.uuid.lower() == uuid]
@@ -161,7 +161,7 @@ def select_roles(client: BleakClient, address: str, app: profile.GatewayApp) -> 
     if not client.is_connected or client.address.upper() != address.upper():
         raise BedNotConnectedError(RECEIVER_ERROR)
     if app.smart_remote:
-        return _smart_remote_roles(client.services, app)
+        return _smart_remote_roles(client.services)
     chars = [char for service in client.services for char in service.characteristics]
     tx = [char for char in chars if char.uuid.lower() == profile.WRITE_UUID]
     rx = [char for char in chars if char.uuid.lower() == profile.FEEDBACK_UUID]

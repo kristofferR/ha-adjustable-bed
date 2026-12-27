@@ -29,13 +29,15 @@ THERMAL_MODEL: Final = "mi70"
 _PRODUCT_NAMES: Final = {
     label.partition(" (")[0].lower(): model for model, label in CHOICES.items()
 }
-# An S3's serial number: DE or DF, the model, the region and the bed's width.
-_SERIAL: Final = re.compile(r"D[EF](E[01679])[08][01345]")
+# An S3's 12-character serial number: DE or DF, the model, the region and the bed's width.
+# The app also takes one with separators, but that is how Home Assistant names a device
+# without a name: by its address.
+_SERIAL: Final = re.compile(r"D[EF](E[01679])[08][01345][A-Z0-9]{6}")
 _SERIAL_MODELS: Final = {"E0": "mi01", "E1": "mi10", "E6": "mi20", "E7": "mi21", "E9": "mi30"}
 # How the names below start. The app writes China or India before a model.
-BRAND_PREFIX: Final = "Stareep "
+BRAND_PREFIXES: Final = ("Stareep ", "希瑞R3", "希瑞S3", "希瑞 MI")
 CODE_PREFIXES: Final = (
-    "希瑞R3", "希瑞S3", "希瑞 MI", "CNFI", "CNMI", "INFI1", "INFI2", "INMI",
+    "CNFI", "CNMI", "INFI1", "INFI2", "INMI",
     *(f"{maker}{code}" for maker in ("DE", "DF") for code in _SERIAL_MODELS),
 )
 
@@ -48,7 +50,7 @@ def model_from_name(name: str | None) -> str | None:
     """
 
     def coded(text: str) -> str | None:
-        if match := _SERIAL.match(re.sub("[: -]", "", text).upper()):
+        if match := _SERIAL.fullmatch(text.upper()):
             return _SERIAL_MODELS[match[1]]
         return text[2:].lower() if re.fullmatch("[A-Za-z]{2}[FfMm][Ii][0-9]{2}", text) else None
 

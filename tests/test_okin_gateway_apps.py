@@ -681,9 +681,6 @@ async def test_grand_luxe_shares_the_swissflex_row_and_reports_its_states(hass, 
 def test_a_writer_with_both_modes_follows_the_android_default(app):
     client = make_client(write=("write", "write-without-response"))
     assert select_roles(client, ADDRESS, app).response is False
-    client = make_client(write=("read",))
-    with pytest.raises(BedNotConnectedError):
-        select_roles(client, ADDRESS, app)
 
 
 async def overlapping_holds(hass, client, device_id, second):

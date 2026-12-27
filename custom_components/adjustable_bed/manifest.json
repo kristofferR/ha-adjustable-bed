@@ -5724,10 +5724,19 @@
       "local_name": "希瑞 MI*"
     },
     {
+      "local_name": "希瑞 mi*"
+    },
+    {
       "local_name": "希瑞R3*"
     },
     {
       "local_name": "希瑞S3*"
+    },
+    {
+      "local_name": "希瑞r3*"
+    },
+    {
+      "local_name": "希瑞s3*"
     }
   ],
   "categories": [
