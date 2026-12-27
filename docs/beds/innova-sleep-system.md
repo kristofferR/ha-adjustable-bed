@@ -92,10 +92,10 @@ one Bluetooth connection, so Home Assistant adds it as one device.
 | 7 | variable | Key frames: a counter. Alarm and clock frames: their data, ending in `00` |
 | Last | variable | Checksum: every earlier byte added up, low byte, inverted |
 
-In INNOVA Sleep System one counter runs through every key, save and Stop frame. It starts at 0, goes up by
-one for each frame, also for one that failed to send, and wraps after 255. It keeps
-counting when the bed reconnects and starts over when Home Assistant restarts.
-Alarm and clock frames do not use it.
+In INNOVA Sleep System one counter runs through every key, save and Stop frame. It
+starts at 0, goes up by one for each frame, also for one that failed to send, and wraps
+after 255. It keeps counting when the bed reconnects and starts over when Home
+Assistant restarts. Alarm and clock frames do not use it.
 
 ### Write Mode
 
