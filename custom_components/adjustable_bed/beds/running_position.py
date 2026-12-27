@@ -111,6 +111,13 @@ class RunningPosition(BedController):
         self._coordinator.position_started_at = now
         self._coordinator.position_sides |= dict.fromkeys(sides_of(side), now)
 
+    def _position_lasts(self, seconds: float) -> None:
+        """Count what just started as running this long: a program outlasts any travel."""
+        self._coordinator.position_sides = {
+            side: started + seconds - self.position_window_s
+            for side, started in self._coordinator.position_sides.items()
+        }
+
     def _position_ended(self, side: int = BOTH_SIDES) -> None:
         """A motor key on one side leaves the other side's position running."""
         if self._position_untouched:

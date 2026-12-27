@@ -452,10 +452,7 @@ class JingzaoController(KeesonController):
         super()._frame_submitted(frame)
         if frame == _STRETCH_FRAME:
             # The app's Stretch goes on for ten minutes, so it also counts as running that long.
-            self._coordinator.position_sides = {
-                side: started + JD_JINGZAO_STRETCH_S - self.position_window_s
-                for side, started in self._coordinator.position_sides.items()
-            }
+            self._position_lasts(JD_JINGZAO_STRETCH_S)
 
     async def stop_all(self) -> None:
         if not self._position_may_run and (context := current_command_context()) is not None:

@@ -211,7 +211,8 @@ at its own interval and releases the specific active key.
 
 During a recent recall, pressing Stop on Jinyatu or Xiaomeng sends two
 Back up writes at 400 ms. Jinyatu ends the refresh, and Xiaomeng releases
-that key. On a Sino frame, Stop sends one Back up and releases it after
+that key. Xiaomeng's Cradle counts as running for the app's five minutes, and a
+timed Jinyatu program for the minutes it is set to. On a Sino frame, Stop sends one Back up and releases it after
 about 200 ms.
 
 Home Assistant limits a continuous hold to 10 seconds on AiDi and Sino
