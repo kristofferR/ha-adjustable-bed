@@ -174,6 +174,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | MOBE | [MOBE Motion Bed](beds/okin-soundwave.md#mobe-motion-bed) |
 | Mok Planet | [Mok Planet](beds/mok-planet.md) SDC100 |
 | Morpheus | [Morpheus Bed](beds/okin-nframe.md#morpheus-bed) |
+| MOTECK | [Moteck Bed Control](beds/moteck-bed-control.md) with remotes T1 to T5 |
 | MOTECK TBA5 | [MOTECK TBA5](beds/avek.md#moteck-tba5) |
 | Motion Shop | [Nowsleep and whaleSLEEP](beds/nowsleep.md) |
 | MotionFlex | [MotionFlex](beds/richmat.md#motionflex) |

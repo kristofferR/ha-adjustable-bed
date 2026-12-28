@@ -1003,6 +1003,41 @@ def _timed_move_resource(target: BedChild, motor: str) -> str:
     return f"motor:{motor}"
 
 
+def _held_control_resource(target: BedChild, control: str) -> str | None:
+    """The motor a held control moves, where a motor on one side replaces the other side's."""
+    if not isinstance(target, SingleAddressSideCoordinator):
+        return None
+    controller = target.capability_controller
+    if controller is None or controller.sides_share_motor_timer is not True:
+        return None
+    return next(
+        (
+            spec.scheduler_resource or f"motor:{spec.position_key or spec.key}"
+            for spec in controller.motor_control_specs
+            if spec.hold is not None
+            and control in (spec.hold.up_control, spec.hold.down_control)
+        ),
+        None,
+    )
+
+
+def _capture_hold_admissions(
+    targets: list[tuple[BedTarget, str]], control: str
+) -> list[_CommandAdmission]:
+    """Capture each target under the resource its hold then runs on, or it looks overtaken."""
+    return [
+        _capture_command_admission(
+            coordinator,
+            side,
+            {
+                _held_control_resource(target, control) or "*"
+                for target in _command_targets(coordinator, side)
+            },
+        )
+        for coordinator, side in targets
+    ]
+
+
 def _require_preset_slot(target: BedChild, controller: BedController, preset: int) -> None:
     """Reject a memory preset beyond the controller's slot count."""
     slot_count = controller.memory_slot_count
@@ -2026,7 +2061,8 @@ async def _async_timed_move(
                 if isinstance(coordinator, PairedBedCoordinator):
                     target_side = next(
                         target_side
-                        for target_side, child in coordinator.targets_for(side)
+                        # A one-address bed runs Both through a view of its own, not these children.
+                        for target_side, child in coordinator.children.items()
                         if child is target
                     )
                 else:
@@ -2543,12 +2579,12 @@ async def handle_hold_control(call: ServiceCall) -> None:
     targets = _call_targets(call)
     if str(call.data[ATTR_CONTROL]).startswith("memory_"):
         targets = _primary_app_targets(targets)
-    admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]
     from .beds.limoss.remote_services import _hold_limoss_remote
     from .beds.richmat_classic.profiles import current_control_name
     from .beds.svane.services import _hold_svane
 
     control = current_control_name(call.data[ATTR_CONTROL])
+    admissions = _capture_hold_admissions(targets, control)
     duration_ms = int(call.data[ATTR_DURATION] * 1000)
     route = _profile_route(
         targets,
@@ -2589,7 +2625,7 @@ async def handle_hold_control(call: ServiceCall) -> None:
         await _async_with_hold_lease(
             targets,
             held,
-            lambda _target: None,
+            lambda target: _held_control_resource(target, control),
             (
                 lambda: _hold_limoss_remote(
                     call, control, MAX_HOLD_LEASE_MS, targets=targets, lease=held
@@ -2797,7 +2833,7 @@ async def _hold_targets(
     # A STOP during any per-side capability/connect wait owns the event that
     # was current when the user pressed. Capture before _preflight_each awaits.
     if admissions is None:
-        admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]
+        admissions = _capture_hold_admissions(targets, control)
     live = _LiveCheck(check)
     preflighted = await _preflight_each(
         targets, live.preflight, require_live=lambda c: c.held_control_options_require_live is True,
@@ -2864,6 +2900,7 @@ async def _hold_targets(
                 side,
                 track_held_control(getattr(coordinator, "hass", None), control, hold),
                 cancel_running=True,
+                resource=_held_control_resource(_command_targets(coordinator, side)[0], control),
                 admission=admission,
                 lease=lease,
             )
@@ -3811,6 +3848,9 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.mlily_classic.services import async_register_mlily_classic_settings
     from .beds.mlily_remote.services import register_services as register_mlily_remote_services
     from .beds.mline.services import register_services as register_mline_services
+    from .beds.moteck_bed_control.services import (
+        register_services as register_moteck_bed_control_services,
+    )
     from .beds.motion_bed.services import async_register_motion_bed_services
     from .beds.motionflex.services import async_register_motionflex_services
     from .beds.motomotion.services import async_register_motomotion_services
@@ -3909,6 +3949,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_enso2_services,
         register_gmmotors_302_services,
         register_symphony_sense_services,
+        register_moteck_bed_control_services,
         async_register_motion_bed_services,
         async_register_casper_base_services,
         async_register_gmmotor_services,

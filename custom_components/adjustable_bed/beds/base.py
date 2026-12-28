@@ -300,6 +300,14 @@ class BedController(GattWriter):
         return False
 
     @property
+    def sides_share_motor_timer(self) -> bool:
+        """Whether a motor key on one side replaces motion on the other side of a one-address pair.
+
+        Unlike ``commands_share_timer``, light, massage and other keys leave that motion alone.
+        """
+        return False
+
+    @property
     def side_stop_ends_other_hold(self) -> bool:
         """Whether one side's STOP ends a hold on the other side of a one-address pair.
 

@@ -88,6 +88,7 @@ from .const import (
     BED_TYPE_MLILY,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MORPHEUS,
+    BED_TYPE_MOTECK_BED_CONTROL,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
@@ -396,6 +397,7 @@ SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
         "hush_base",
         "silksnow",
         BED_TYPE_GMMOTOR,
+        BED_TYPE_MOTECK_BED_CONTROL,
         BED_TYPE_MOTOMOTION,
         BED_TYPE_SUTA_INTRETECH,
         BED_TYPE_SYMPHONY,
@@ -458,6 +460,11 @@ def supports_single_address_pairing(
 
         layout = LAYOUTS.get(product_type or "")
         return layout is not None and layout.two_sided
+    if bed_type == BED_TYPE_MOTECK_BED_CONTROL:
+        from .profiles.moteck_bed_control import REMOTES
+
+        remote = REMOTES.get(product_type or "")
+        return remote is not None and remote.two_sided
     if bed_type == BED_TYPE_FITBED:
         return protocol_variant == "double"
     if bed_type == "cheerssleep":

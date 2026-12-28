@@ -158,6 +158,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Malouf / Lucid](docs/beds/malouf.md) | [Dr Oz Base](docs/beds/malouf.md#dr-oz-base), [Lucid Base](docs/beds/malouf.md#lucid-base), [Malouf Base](docs/beds/malouf.md#malouf-base), [Malouf remotes](docs/beds/malouf.md#choosing-a-profile) | Dr Oz Good Life, Lucid, Malouf, Structures |
 | [Mianchong Sleep](docs/beds/mianchong.md) | 眠虫睡眠 (Mianchong Sleep), bed base and AI air mattress | Ogawa |
 | [Mok Planet](docs/beds/mok-planet.md) | 莫克星球 (Mok Planet) | SDC100 |
+| [Moteck Bed Control](docs/beds/moteck-bed-control.md) | Moteck Bed Control for iPhone, remotes T1 to T5 | MOTECK |
 | [MOTECK BLE Adapter / UMEC BLE Adapter](docs/beds/avek.md#ble-adapter-and-umec-ble-adapter) | MOTECK BLE Adapter, UMEC BLE Adapter | MOTECK, UMEC |
 | [MOTECK TBA5](docs/beds/avek.md#moteck-tba5) | MOTECK TBA5, SIGMA BK | MOTECK, SIGMA BK |
 | [MotoMotion](docs/beds/motomotion.md) | [Adjustable Lift Bed](docs/beds/motomotion.md#adjustable-lift-bed), [Bedgear](docs/beds/motomotion.md#bedgear), [CHEERS Z series / 芝华仕智能床Z系](docs/beds/motomotion.md#cheers-z-series), [Dreams by Hollywood](docs/beds/motomotion.md#dreams-by-hollywood), [ErgoBed Control](docs/beds/motomotion.md#ergobed-control), [L2 Motion](docs/beds/motomotion.md#l2-motion), [MoodBase](docs/beds/motomotion.md#moodbase), MotoMotion, [SS-Sleep](docs/beds/motomotion.md#ss-sleep), [VivaSleep](docs/beds/motomotion.md#vivasleep) | Bedgear, Bob Mills Furniture, CHEERS, Hollywood Bed, Leon's, MotoMotion, SS-Sleep |
