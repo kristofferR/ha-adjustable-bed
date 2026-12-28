@@ -653,6 +653,30 @@ async def test_a_stop_that_waits_for_its_turn_presses_no_key_on_a_replacement_li
         assert written == [bytes.fromhex("e5fe160000000006")]
 
 
+@pytest.mark.parametrize(
+    "scenario,model,recall",
+    [
+        ("eshine", False, flat),
+        ("eshine_okin:eshine_e30003100", False, flat),
+        ("suta_intretech:legacy_500i", True, flat),
+        ("smart_comfort_synergy", True, lambda c: c.preset_memory(1)),
+    ],
+)
+async def test_a_stop_stalled_past_the_position_sends_only_its_release(
+    scenario: str, model: bool, recall: Step,
+) -> None:
+    async with bed(scenario, model=model) as made:
+        release = await made.sent(stop)
+        await made.sent(recall)
+        assert made.controller._position_may_run
+        async with made.controller._ble_lock:
+            waiting = asyncio.create_task(made.sent(stop))
+            await asyncio.sleep(0.05)
+            assert not waiting.done()
+            await asyncio.sleep(46)
+        assert await waiting == release
+
+
 async def test_suta_legacy_500i_stops_only_the_side_with_a_recall() -> None:
     async with bed("suta_intretech:legacy_500i", model=True) as made:
         with made.controller.side_scope("left"):
@@ -663,6 +687,44 @@ async def test_suta_legacy_500i_stops_only_the_side_with_a_recall() -> None:
             assert await made.sent(stop) == [
                 bytes.fromhex("0101000040"), bytes.fromhex("0101000000"),
             ]
+
+
+@pytest.mark.parametrize(
+    ("scenario", "first", "target", "stop_side"),
+    [
+        ("suta_intretech:legacy_500i", "left", 2, "both"),
+        ("suta_intretech:legacy_500i", "left", 2, None),
+        ("suta_intretech", "right", 0x21, "both"),
+    ],
+)
+async def test_suta_both_stop_rechecks_each_side_before_the_tap(
+    scenario: str, first: str, target: int, stop_side: str | None,
+) -> None:
+    async with bed(scenario, model=True) as made:
+        controller = made.controller
+        if scenario == "suta_intretech":
+            controller._bed_count = 2
+        with controller.side_scope(first):
+            await made.sent(flat)
+        started = controller._coordinator.position_started_at
+        with controller.side_scope("right" if first == "left" else "left"):
+            await made.sent(flat)
+
+        # Both are running when Stop is requested. Only the second is still in
+        # its travel window when Bluetooth becomes available.
+        await asyncio.sleep(started + 44.9 - asyncio.get_running_loop().time())
+        with controller.side_scope(stop_side):
+            async with controller.ble_lock:
+                stopping = asyncio.create_task(made.sent(stop))
+                await asyncio.sleep(0.2)
+                if stop_side is None:
+                    # A standalone legacy selector is local and never waits for BLE.
+                    controller.controller_select_specs[0].local_select_fn(first)
+            sent = await stopping
+        if scenario == "suta_intretech":
+            assert [frame[4:8] for frame in sent] == [bytes([7, 2, target, 1]), bytes([7, 2, target, 0])]
+        else:
+            assert sent == [bytes([1, target, 0, 0, 0x40]), bytes([1, target, 0, 0, 0])]
 
 
 async def test_suta_framed_box_ends_a_recall_with_back_up_on_its_own_side() -> None:

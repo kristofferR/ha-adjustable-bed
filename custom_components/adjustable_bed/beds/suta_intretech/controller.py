@@ -1351,6 +1351,7 @@ class SutaIntretechController(RunningPosition):
         cancellable_pace: bool = True,
         allow_unready: bool = False,
         on_submit: Callable[[], None] | None = None,
+        key_at_write: Callable[[], bytes] | None = None,
     ) -> None:
         def check_link() -> None:
             if allow_unready:
@@ -1366,6 +1367,7 @@ class SutaIntretechController(RunningPosition):
             return
         check_link()
         chunks = wire.chunk_mtu20(frame)
+        assert key_at_write is None or len(chunks) == 1
         for index, chunk in enumerate(chunks):
             await self._write_gatt_with_retry(
                 link.writer.uuid,
@@ -1377,6 +1379,7 @@ class SutaIntretechController(RunningPosition):
                 characteristic=link.writer,
                 expected_client=link.client,
                 before_write=check_link,
+                command_factory=key_at_write,
                 settle_write=True,
                 write_timeout=_WRITE_TIMEOUT,
                 on_submit=on_submit if index == 0 else None,
@@ -1621,32 +1624,38 @@ class SutaIntretechController(RunningPosition):
 
     async def _stop_position(self, link: _Link) -> None:
         """Tap Back up. The app lets go of a position key at once and the bed goes on."""
-        bed = 0
+        bed: int | None = None
 
         def sent() -> None:
             link.last_write_time = asyncio.get_running_loop().time()
 
-        async def back_up(is_action: bool, on_submit: Callable[[], None] | None = None) -> None:
-            if self._intretech:
-                await self._send_intretech_key(
-                    wire.KEY_BACK_UP, is_action=is_action, bed=bed, cancel=asyncio.Event(),
-                    cancellable_pace=False, on_submit=on_submit,
-                )
-                return
-            key = wire.LEGACY_KEY_BACK_UP if is_action else wire.LEGACY_KEY_STOP
+        async def back_up(press: bool) -> None:
+            index = self._next_package_index(link) if self._intretech else 0
+
+            def key() -> bytes:
+                nonlocal bed
+                # One side may finish while Both waits. Release the actual destination.
+                if press or bed is None:
+                    side = None
+                    if self._stops_both_sides and len(running := self._running_sides) == 1:
+                        side = SIDES[min(running)]
+                    with self.side_scope(side):
+                        bed = self._intretech_bed() if self._intretech else self._legacy_bed()
+                if self._intretech:
+                    return wire.key_frame(wire.KEY_BACK_UP, bed=bed, is_action=press, package_index=index)
+                return wire.legacy_frame(wire.LEGACY_KEY_BACK_UP if press else wire.LEGACY_KEY_STOP, bed=bed)
+
             await self._write_frame(
-                link, wire.legacy_frame(key, bed=bed),
-                asyncio.Event(), cancellable_pace=False, on_submit=on_submit,
+                link, key(), asyncio.Event(), cancellable_pace=False,
+                on_submit=sent if press else None,
+                key_at_write=key if press and self._stops_both_sides else None,
             )
 
-        async def press() -> None:
-            nonlocal bed
-            bed = self._intretech_bed() if self._intretech else self._legacy_bed()
-            await back_up(True, sent)
-
-        await self._press_then_stop(
-            press, lambda: back_up(False), interval_s=app.MIN_INTER_FRAME_MS / 1000,
-        )
+        # A legacy side selection can change locally while this Stop waits for BLE.
+        with self.side_scope(None if self._intretech else self._effective_side()):
+            await self._press_then_stop(
+                lambda: back_up(True), lambda: back_up(False), interval_s=app.MIN_INTER_FRAME_MS / 1000,
+            )
 
     async def stop_all(self) -> None:
         link = self._live()

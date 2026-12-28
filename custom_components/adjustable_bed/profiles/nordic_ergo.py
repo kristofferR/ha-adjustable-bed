@@ -27,11 +27,6 @@ class NordicErgoProfile(DreamSenseProfile):
     def key(self) -> str:
         return "nordic_ergo_" + self.product
 
-    def frame(self, code: int, *, single: bool, side: int = 0, action: str = "") -> bytes:
-        if not single and action in codec.FUNCTION_PREFIXES:
-            return codec.frame(*codec.FUNCTION_PREFIXES[action])
-        return codec.encode("nordic" if single else "wilinke", code)
-
 
 _MOTION: Final = (
     Action("HeadUp", 0x24, None, True, True, 0),

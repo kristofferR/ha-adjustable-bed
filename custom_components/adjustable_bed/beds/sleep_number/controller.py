@@ -2454,7 +2454,6 @@ class SleepNumberController(BedController, SleepNumberActions):
                 note_frame_skipped()
             raise
         self._link.check(self, self.profile, link)
-        self._drain_readback_hint_queue()
         loop = asyncio.get_running_loop()
         session = self._session_uuid
 
@@ -2509,6 +2508,10 @@ class SleepNumberController(BedController, SleepNumberActions):
                         started.set()
                         if bamkey in _MOVEMENT_COMMANDS:
                             self._link.note_control_started()
+                        if offset + len(chunk) == len(frame):
+                            # A hint can arrive while queued or between chunks.
+                            # Only the final chunk can trigger this command's reply.
+                            self._drain_readback_hint_queue()
                         await client.write_gatt_char(
                             SLEEP_NUMBER_BAMKEY_CHAR_UUID, chunk, response=False
                         )

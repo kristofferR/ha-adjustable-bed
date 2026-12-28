@@ -887,10 +887,11 @@ _CHECK_FALLBACKS: Final[dict[str, str]] = {
         "❌ The TSI RFP receiver could not be verified. Wake it, close the app, and check again."
     ),
     "check_pairing_window": (
-        "❌ The bed is advertising but did not accept the connection, which usually means "
-        "it has not paired with this Bluetooth adapter. It pairs only during the first 3 "
-        "minutes after power-on: unplug the bed for 60 seconds, plug it back in, then "
-        "select **Check again** and finish setup within 3 minutes."
+        "❌ The bed is visible but refused the connection. It may need to pair with this adapter. "
+        "It pairs only during the first 3 minutes after power-on. Unplug for 2 minutes when adding "
+        "a device to a TD4 or TD5, or 1 minute for the standard Bed Control procedure. Avoid "
+        "pressing a paired remote on either half. A button press can end pairing. Restore power, "
+        "then select **Check again** within 3 minutes."
     ),
     "check_connected": "✅ Connected",
     "check_connected_via": "✅ Connected through {source}",
@@ -5302,36 +5303,49 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if bed_type == BED_TYPE_SLEEP_NUMBER:
             return await self._get_config_translation(
                 "step.bluetooth_pairing.data_description.pairing_instructions_sleep_number",
-                "1. Put your bed in pairing mode (hold the side pairing button until the blue light blinks)\n"
+                "1. On FlexFit or Climate360, hold **Favorite** on the frame by your hip until it "
+                "flashes blue. If your setup pairs at the pump, hold **Pair** on the pump until it "
+                "flashes yellow.\n"
                 "2. Choose **Pair now**, then select **Submit**.",
             )
         if bed_type == BED_TYPE_LEGGETT_GEN2:
-            # LP Comfort Connect pairing steps, from the LP Control app's
-            # pairing_mode_instructions_gen2 / settings_pair_another_phone_msg.
             return await self._get_config_translation(
                 "step.bluetooth_pairing.data_description.pairing_instructions_leggett_gen2",
-                "1. Unplug your bed's power cord and remove any batteries from the power supply.\n"
-                "2. Plug the bed back in. Wait for a small chime and a pulsing blue light "
-                "under the bed.\n"
-                "3. While the light is pulsing, promptly choose **Pair now** and select **Submit**.",
+                "1. If LP Control still connects, use **Pair Another Phone** or **Re-enable "
+                "Pairing Mode** if available. Close the app and pair within 2 minutes.\n"
+                "2. Otherwise, unplug the LP Comfort Connect base and remove any backup batteries "
+                "from its power supply as directed in the manual. Plug it back in. Listen for the "
+                "chime and watch for a pulsing blue light under the bed.\n"
+                "3. While pairing is open, choose **Pair now** and select **Submit**.",
+            )
+        if (
+            bed_type == BED_TYPE_LEGGETT_OKIN
+            and self._manual_data is not None
+            and self._manual_data.get(CONF_LEGGETT_APP_PROFILE) == "prodigy4"
+        ):
+            return await self._get_config_translation(
+                "step.bluetooth_pairing.data_description.pairing_instructions_prodigy_ce",
+                "1. Follow the Prodigy CE guide to remove any backup batteries from the power "
+                "supply and unplug the base for 3 to 5 minutes.\n"
+                "2. Restore power. The under-bed light stays on for a minute. While the box "
+                "flashes blue during the next minute, choose **Pair now** and select **Submit**.",
             )
         if bed_type in {
             BED_TYPE_OKIN_UUID,
             BED_TYPE_OKIN_CST,
             BED_TYPE_OKIN_RF_ECO_BT,
             BED_TYPE_LEGGETT_OKIN,
-            # Their guides send the user to the same OKIN pairing mode.
             BED_TYPE_OKIN_64BIT,
             BED_TYPE_RESIDENT,
         }:
             return await self._get_config_translation(
                 "step.bluetooth_pairing.data_description.pairing_instructions_okin",
-                "1. Put the OKIN base into Bluetooth pairing mode by power-cycling the control box: "
-                "unplug it for ~30 seconds, then plug it back in. The status light blinks blue, then turns "
-                "green after ~20 seconds. (Some models instead use the under-bed lamp/light button - hold it "
-                "until the light blinks blue.) There is no separate Bluetooth pairing button; any Pair/Learn "
-                "button on the box only syncs the RF remote.\n"
-                "2. While the light is active, choose **Pair now** and select **Submit**.",
+                "1. Follow the [pairing steps for your OKIN "
+                "receiver](https://github.com/kristofferR/ha-adjustable-bed/"
+                "blob/main/docs/SETUP_BY_MODEL.md#okin-and-related-bases). "
+                "Some boxes use two presses of **PAIR**, others need a power cycle. If the light "
+                "goes from blue to green, wait for green.\n"
+                "2. Choose **Pair now** and select **Submit**.",
             )
         return await self._get_config_translation(
             "step.bluetooth_pairing.data_description.pairing_instructions_generic",
@@ -6311,7 +6325,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     async def _richmat_pairing_note(self) -> str:
         return await self._get_config_translation(
             "step.finish_settings.data_description.richmat_hardware_pairing",
-            "Pair this bed's remote, control box and Bluetooth module with each other first.",
+            "Only if your app shows a separate C8 module and the hardware is still unpaired, "
+            "follow its diagram. Hold Head Down and Foot Up on the remote, press Pair on the "
+            "control box, then press Pair on the C8. Skip this if the remote and app already work.",
         )
 
     async def _new_bed_settings_notes(
@@ -6344,6 +6360,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         )
         if octo_split_note is not None:
             notes["setup_note"] = f"\n\n{octo_split_note}"
+        if bed_type == BED_TYPE_LINAK:
+            notes["setup_note"] = "\n\n" + await self._get_config_translation(
+                "step.finish_settings.data_description.linak_pairing",
+                "If this adapter or proxy is new to the bed, follow the [LINAK pairing steps]"
+                "(https://github.com/kristofferR/ha-adjustable-bed/blob/main/docs/"
+                "SETUP_BY_MODEL.md#linak). Leave the paired remote alone on either half "
+                "while the light flashes. A button press can end pairing.",
+            )
         if bed_type == BED_TYPE_ERGOGUEST:
             notes["setup_note"] = "\n\n" + await self._ergoguest_receiver_note()
         if bed_type == BED_TYPE_AUPING:

@@ -64,8 +64,8 @@ def test_frozen_vectors(vector):
     model = profile.PROFILES[profile.AFEG200]
     name = vector["action"]
     match inputs["kind"]:
-        case "opcode" | "direct" if name in STARTUP:
-            result = model.frame(inputs.get("opcode", 0), action=STARTUP[name], single=single)
+        case "opcode" if name in STARTUP:
+            result = model.frame(inputs["opcode"], action=STARTUP[name], single=single)
         case "opcode":
             code = inputs["opcode"]
             assert code == codec.STOP or any(
@@ -169,13 +169,13 @@ async def test_proven_session_order_and_product_surface(hass, model, layout):
     coordinator, controller = await runtime(hass, model, client)
     bare = layout == 0
     assert written(coordinator) == [
-        "00" if bare else "6e020171",
+        "00" if bare else "6e02010071",
         *(
             [frame.hex() for frame in profile.clock_frames(FIXED_TIME)]
             if model == profile.AFEG200
             else []
         ),
-        *(["01", "01"] if bare else ["6e080177", "6e0a0078"]),
+        *(["01", "01"] if bare else ["6e08010178", "6e0a000179"]),
     ]
     client.start_notify.assert_awaited_once()
     assert all(

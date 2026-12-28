@@ -41,6 +41,7 @@ from ..entity_specs import (
 )
 from ..goodvibe.controller import Link
 from ..mlily_remote.controller import LABELS, MlilyRemoteController
+from ..richmat.key_names import KeyNames, key_names
 from .receive import Receiver
 
 if TYPE_CHECKING:
@@ -80,7 +81,13 @@ class MlilyController(MlilyRemoteController):
 
     @property
     def cooling(self) -> bool:
-        return False  # No timer/strength semantics borrowed from other PowerCool apps.
+        # Keep the original button keys and timer select, even on PowerCool.
+        return False
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        # The 3.1.1 PowerCool panel uses D3RM's fan keys and 2/3/5 hour timer.
+        return key_names("D3RM") if self.model == "bedpowercool" else super().key_names
 
     @property
     def actions(self) -> dict[str, tuple[int, int | None]]:

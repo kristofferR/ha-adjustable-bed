@@ -187,7 +187,7 @@ def scan_matches(name: str | None) -> bool:
 
 
 def manufacturer_selector(text: str) -> str:
-    return "BOX25_STAR" if text == "star" else "BOX25"
+    return "BOX25_STAR" if text.lower() == "star" else "BOX25"
 
 
 @dataclass(frozen=True, slots=True)

@@ -190,6 +190,10 @@ No physical STOP-latency or disconnect-failsafe guarantee is established.
 
 #### Setup
 
+For discovery on a matching electric-bed remote, hold **M1** and **PAIR**
+together for 5 seconds when the ErgoBQ wizard asks. A timeout alone does
+not establish an account problem. Keep the existing account association.
+
 Choose **ErgoBQ BED app** and the explicit BED product ID. The app's `BSQ` and
 `MindLax` name tokens are discovery hints. The service-data product ID identifies
 the electric bed. The optional serial is the first six bytes of manufacturer

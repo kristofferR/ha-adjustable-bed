@@ -2740,9 +2740,9 @@ They share one table of products, and each profile below names what differs.
      of remotes. The product list names the picture list each code belongs to.
    - A name starting with **BED-** or **QRRM** says nothing about the product. Use
      the four-character code on the label of the control box or the remote.
-3. **UARM and MLRM only:** pair the remote, the control box and the C8 Bluetooth
-   module once before you add the bed. Without it the app may not control the bed
-   properly:
+3. **UARM in SleepMor or Longlife, MLRM in Longlife only.** If the app shows
+   the matching three-part diagram and you have a separate C8 module, pair
+   the hardware once. Skip this if the handset and app already work.
    1. Hold **Head Down** and **Foot Up** on the remote.
    2. Press the **Pair** button on the control box.
    3. Press the button on the C8 module.
@@ -2800,7 +2800,8 @@ Each product gets exactly the buttons its page draws.
 | Light page: eight colors, on for 5, 10 or 15 minutes or always | `FNRN`, `LCRN`, `PARN`, `V9RM/split` |
 | Light page: eight colors, on for 30 minutes, 1, 4 or 8 hours or always | `RNRN`, `RNRN/split` |
 | Light page: any color, on for up to 15 minutes or always, off | all others |
-| Pairing step on the hardware first | `MLRM`, `UARM` |
+| C8 pairing in Longlife | `MLRM`, `UARM` |
+| C8 pairing in SleepMor | `UARM` |
 | Chair or recliner | `APRN`, `BBRM`, `GXRN`, `J2RN`, `LNRM`, `OVRM`, `R5RN`, `W8RM` |
 | Basketball stand | `BSRM`, `E2RM` |
 <!-- /generated -->
@@ -7528,7 +7529,10 @@ setup, but neither a name nor a shared service selects a product.
 Head and foot movement, optional lumbar and pillow movement, presets and
 memory use the selected product's exact codes. Only a product action with a
 save control gets a Save button. Massage timers offer the listed 10, 20 and
-30-minute actions; the light is a toggle. No side selector or position sliders
+30-minute actions. On **PowerCool** these controls run the head and foot fans.
+The fan timer offers **120, 180 and 300 minutes** (2, 3 and 5 hours). If an
+automation selected 10, 20 or 30 minutes on this model, update it to the
+corresponding fan duration. The light is a toggle. No side selector or position sliders
 are exposed. Integration diagnostics contain the selected motor, light, massage
 and RGB readbacks, along with protocol details. Unknown flags are not entities;
 motor type values do not select an axis or a product.
@@ -31688,9 +31692,9 @@ the last setting sent from Home Assistant.
 | Massage 20 min | AFEG300 | `63` | `6E 01 00 63 D2` |
 | Massage 30 min | AFEG300 | `61` | `6E 01 00 61 D0` |
 | Stop | Both | `6E` | `6E 01 00 6E DD` |
-| Discovery initializer | Both | `00` | `6E 02 01 71` |
-| Check clock capability | Both | `01` | `6E 08 01 77` |
-| Check light capability | Both | `01` | `6E 0A 00 78` |
+| Discovery initializer | Both | `00` | `6E 02 01 00 71` |
+| Check clock capability | Both | `01` | `6E 08 01 01 78` |
+| Check light capability | Both | `01` | `6E 0A 00 01 79` |
 
 | AFEG200 settings writes | Frames on either route |
 |---|---|

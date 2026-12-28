@@ -85,7 +85,10 @@ not inherit the other apps' capability, timing or calibration choices.
 
 - The analyzed BLE applications bond with the controller through
   Android/OS pairing before they use it. Bed Control's help text has the user
-  unplug the bed for 60 seconds to make it ready to connect.
+  unplug the bed for 60 seconds to make it ready to connect. For another
+  device on a TD4 or TD5 Standard or Advanced with built-in Bluetooth,
+  the drive manuals specify 2 minutes. Follow the [drive-specific pairing
+  steps](../SETUP_BY_MODEL.md#linak).
 - Physical testing with two Advanced controllers shows that every read, write
   and subscription is refused with `Insufficient authentication` until the link
   is encrypted.
@@ -115,8 +118,9 @@ not inherit the other apps' capability, timing or calibration choices.
   there. A post-connect readiness retry waits until the link is encrypted.
 - When the bed is advertising but no connection comes up, the setup check, the
   integration's start-up message and the command error explain the pairing
-  window instead of range: unplug the bed for 60 seconds, plug it back in and
-  use it from Home Assistant within 3 minutes.
+  window. Connect from Home Assistant within 3 minutes of restoring power.
+  Pressing any key on a paired handset can close the window. Keep the remote
+  idle on both halves of a split bed until each has connected.
 - A proxy that holds a stored bond only re-encrypts and never pairs again. One
   proxy stayed refused by one controller for that reason: its stored key still
   encrypted a session inside the window, but the controller no longer listed

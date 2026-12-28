@@ -98,16 +98,27 @@ async def test_factory_uses_raw_name_and_preserves_display_title():
     assert c.entry.title == "A friendly bed"
 
 
-async def test_property_selected_last_writer_and_write_precedence(clock):
-    controller, c = make()
+@pytest.mark.parametrize(
+    ("properties", "response"),
+    [
+        (("write",), True),
+        (("write", "write-without-response"), True),
+        (("write-without-response",), False),
+    ],
+)
+async def test_last_writer_mode_applies_to_movement_and_stop(clock, properties, response):
+    controller, c = make("SUTA-B202B")
+    writer = c.client.services.get_service(service_for_name("SUTA-B202B")).characteristics[-1]
+    writer.properties = (*properties, "notify")
     await controller.start_notify()
     assert c.client.start_notify.await_count == 1
     assert c.client.start_notify.call_args.args[0].uuid == "notify-role"
-    await controller.preset_tv()
-    call = c.client.write_gatt_char.call_args
-    assert call.args[0].uuid == "last-writer"
-    assert call.kwargs["response"] is True
-    assert call.args[1] == codec.text("AT+MODE=BOTH TV")
+    await controller.hold_control("ctrl_back_up", 1)
+    assert written(c) == [b"AT+CTRL=BOTH BACK UP\r\n", b"AT+CTRL=BOTH STOP\r\n", b"AT+CTRL=BOTH STOP\r\n"]
+    for call in c.client.write_gatt_char.await_args_list:
+        assert call.args[0] is writer
+        assert call.kwargs["response"] is response
+    assert [call.kwargs["response"] for call in c.record_command_trace.call_args_list] == [response] * 3
 
 
 async def test_missing_gatt_never_falls_back_to_fixed_uuid(clock):

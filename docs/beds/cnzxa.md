@@ -216,7 +216,9 @@ requires confirmation. On classic ZXAA and ZXAH the bed must also be empty.
   control also needs the selected side's waist bag. Set the strength before
   using automatic air adjustment on ZXAI.
 - **P5** sends all three angles together in back, legs, lumbar order.
-  Limits are 60°, 40° and 30°. A preset button selects a different preset.
+  Limits are 60°, 40° and 30°. A partial change needs a recent position
+  report. If the handset moved the bed, wait for fresh readings and try
+  again. A preset button selects a different preset.
   Start or stop selected preset uses the reported scene and falls back to
   the last selection, initially Sleep. During massage a preset button still
   works. The main control stops running massage and leaves completed massage

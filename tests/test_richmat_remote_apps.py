@@ -527,11 +527,20 @@ async def test_setup_asks_for_the_product_and_fills_in_the_name(hass, app_key):
     assert suggested(form, const.CONF_PROTOCOL_VARIANT) == "A6RN"
 
 
-@pytest.mark.parametrize("product,shown", [("UARM", True), ("MLRM", True), ("A6RN", False)])
-async def test_setup_explains_the_hardware_pairing(hass, product, shown):
+@pytest.mark.parametrize(
+    "app,product,shown",
+    [
+        ("longlife", "UARM", True),
+        ("longlife", "MLRM", True),
+        ("longlife", "A6RN", False),
+        ("sleepmor", "UARM", True),
+        ("sleepmor", "MLRM", False),
+    ],
+)
+async def test_setup_explains_the_hardware_pairing(hass, app, product, shown):
     flow = setup_flow(hass)
     flow._discovery_info = None
-    flow._manual_data |= {const.CONF_BED_TYPE: "longlife", const.CONF_PROTOCOL_VARIANT: product}
+    flow._manual_data |= {const.CONF_BED_TYPE: app, const.CONF_PROTOCOL_VARIANT: product}
     notes = await flow._new_bed_settings_notes(None)
     assert ("Pair" in notes["setup_note"]) is shown
 

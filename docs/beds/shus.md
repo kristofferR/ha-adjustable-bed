@@ -145,8 +145,10 @@ lift time, and clock and heat status are available in diagnostics.
 ### STOP and release behavior
 
 Lift movement steps every 300 ms while held. Ending a gesture resends the
-last submitted target on the same connection. The original target can still
-be in progress after release. Canceling the gauge ends its timer and prevents
+last submitted target on the same connection. Child mode blocks new lift
+targets, including queued steps and that final resend. After leaving Child
+mode, press the control again. A target the bed already received can still
+be in progress. Canceling the gauge ends its timer and prevents
 its remaining writes. Traction's explicit End buttons request the next
 alternating end level.
 

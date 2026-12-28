@@ -3,6 +3,10 @@
 This guide explains how to connect your adjustable bed. The integration requires
 Home Assistant 2026.11.0 or newer.
 
+**Looking for the button or light on your bed?** Start with
+[Set up your bed by model](SETUP_BY_MODEL.md) for receiver labels, pairing
+windows, split bases and hardware that needs a separate Bluetooth module.
+
 ## Understanding Bluetooth Connectivity
 
 Most adjustable beds use Bluetooth Low Energy (BLE) to communicate with their remote controls and apps. This integration connects directly to your bed's BLE controller.
@@ -28,7 +32,11 @@ still reports an error. See [Bluetooth best practices](https://developers.home-a
 
 ### Does Your Bed Have Bluetooth?
 
-Not all adjustable beds include Bluetooth: some use only radio frequency (RF) to communicate with their remote. If your bed doesn't have a companion app for your phone, or doesn't appear in any BLE scanner (like [nRF Connect](https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-mobile)), it likely doesn't have Bluetooth at all. Check with your manufacturer to confirm. Known non-Bluetooth models include the GhostBed adjustable base with the Okin CB1522 controller ([discussion](https://github.com/kristofferR/ha-adjustable-bed/discussions/248)).
+A wireless handset can use radio without providing a Bluetooth connection
+for apps. Some beds have a separate plug-in Bluetooth module. Missing a scan
+doesn't settle which you have. Check the [control box, receiver and handset
+labels](SETUP_BY_MODEL.md#does-this-base-have-bluetooth), including the model
+suffix. Even a single family such as OKIN CB1522 has several hardware options.
 
 ### Beds Requiring Bluetooth Pairing
 
@@ -68,9 +76,14 @@ Some beds require OS-level Bluetooth pairing before the integration can communic
 > **Nectar is split across two rows on purpose.** "Nectar" branding covers more than one protocol. Bases that advertise as `OKIN-XXXXXX` are detected as **Okin CST** and **do** require pairing, except with the explicit Nectar Move app profile; older Nectar bases that use the DewertOkin protocol do **not**. The integration picks the right one by GATT signature; the brand on the bed is only a hint.
 
 **How to pair (if required):**
-1. Put your bed in pairing mode. For **OKIN** bases (Okimat, Okin CST, Nectar OKIN-*, Mattress Firm 900-O, Rize MF900), **power-cycle the control box**: unplug it ~30 seconds, then plug it back in; the light blinks blue then turns green after ~20 s. There is **no Bluetooth pairing button**; any Pair/Learn button only syncs the RF remote. For **Sleep Number Climate 360 / FlexFit Fuzion**, hold the side pairing button until the blue light blinks. For a **Leggett & Platt LP Comfort Connect** base (Gen2), unplug the bed, remove any batteries from its power supply and plug it back in: a chime plays and a blue light pulses under the bed. Pair while it pulses, or reopen pairing mode in LP Control (see [Gen2](beds/leggett-platt.md#gen2-variant)).
-2. On the device running Home Assistant's Bluetooth stack (HA host or proxy), let the integration pair, or pair manually in Bluetooth settings.
-3. The bed may appear as `OKIN`, `OKIN-XXXXXX`, `OKIN-Receiver`, `Okimat`, `Smart bed 123456`, or similar.
+1. Close other apps using the bed. Check the steps for your
+   [OKIN receiver](SETUP_BY_MODEL.md#okin-and-related-bases),
+   [Sleep Number frame or pump](SETUP_BY_MODEL.md#sleep-number),
+   [Leggett & Platt base](SETUP_BY_MODEL.md#leggett--platt) or
+   [other model](SETUP_BY_MODEL.md). Buttons and timings vary even within a brand.
+2. Open that receiver's pairing window. A name such as `OKIN-XXXXXX` or
+   `Smart bed 123456` helps locate a receiver but does not identify its layout.
+3. Let the integration pair on the adapter or proxy you intend to use.
 
 Older Sleep Number BAM/MCR bases connect without OS-level pairing.
 
@@ -164,7 +177,7 @@ If your Home Assistant host has a Bluetooth adapter (built-in or USB dongle).
 
 ## Adding Your Adjustable Bed
 
-1. **Power on your bed** and disconnect any manufacturer apps or remove batteries from remotes
+1. **Power on your bed** and disconnect any manufacturer apps. Have the [pairing steps for your model](SETUP_BY_MODEL.md) ready.
 
 2. **Add the integration**: **Settings > Devices & services > Add Integration > Adjustable Bed**
 

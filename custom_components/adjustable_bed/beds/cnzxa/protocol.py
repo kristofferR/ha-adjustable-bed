@@ -205,6 +205,7 @@ class Receiver(ProfileExecution[app.Profile], BedController):
         path: Path | None = None,
         cleanup: bool = False,
         automatic: bool = False,
+        build_data: Callable[[], bytes] | None = None,
         on_submit: Callable[[], None] | None = None,
         on_write: Callable[[], None] | None = None,
     ) -> None:
@@ -216,7 +217,10 @@ class Receiver(ProfileExecution[app.Profile], BedController):
             raise asyncio.CancelledError
 
         def build() -> bytes:
+            nonlocal data
             self.live(link)
+            if build_data is not None:
+                data = build_data()
             seq = link.sequence.get(path, 0) % 100 + 1
             if path == Path.MONITOR and op in (Op.REPORT, Op.SUMMARY):
                 seq = 42

@@ -1,15 +1,17 @@
 # SUTA
 
-**Status:** Partly tested (the original bed frame controls are tested; the app profiles need testing)
+**Status:** Partly tested (movement and presets on SUTA-B201B)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed).
 
 ## Known Models
 
 SUTA bed frames, RBHC, MOON mattresses and TEMP heating controllers. The exact
-Bluetooth name selects the panel. Owners have tested Dreams Sleepmotion /
-SUTA-B202B (WLT8016_S106) bed frames; the other models and the newer controls
-are not yet tested on hardware.
+Bluetooth name selects the panel. An owner confirmed movement and presets
+on [SUTA-B201B](https://github.com/kristofferR/ha-adjustable-bed/issues/223).
+The [Dreams Sleepmotion SUTA-B202B](https://github.com/kristofferR/ha-adjustable-bed/issues/345)
+(WLT8016_S106) connected, but movement remains unconfirmed. The other models
+and newer controls still need testing.
 
 ## Apps
 
@@ -121,7 +123,9 @@ services.
 The final characteristic with write or write-without-response properties is
 the writer. Every other notify/indicate characteristic is subscribed.
 The write branch takes precedence on a characteristic with both properties.
-No fixed characteristic UUID is assumed. Normal BED writes use response mode.
+No fixed characteristic UUID is assumed. Home Assistant requests a response
+when the writer supports it. On a writer that offers only Write Without
+Response, it uses that mode for every command, including Stop.
 Notification setup and MTU negotiation are not an authentication handshake; the app requests MTU 250, without gating the command UI on success.
 
 ### Framing and checksum

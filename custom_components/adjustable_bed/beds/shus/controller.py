@@ -126,10 +126,17 @@ class _Link:
     waist: _Sample[codec.Waist] | None = None
     settings: _Sample[codec.Settings] | None = None
     lift_targets: dict[str, _Sample[int]] = field(default_factory=dict)
+    lift_locked: asyncio.Event = field(default_factory=asyncio.Event)
     status: dict[int, int] = field(default_factory=dict)
     traction_end: list[int] = field(default_factory=lambda: [0, 0])
     gauge_cancel: asyncio.Event | None = None
     task: asyncio.Task[None] | None = None
+
+    def check_lift(self, locked: asyncio.Event) -> None:
+        if locked.is_set() or (
+            self.pending_mode is not None and self.pending_mode.value == codec.Mode.CHILD
+        ):
+            raise invalid("shus_child_mode")
 
 
 def select_gatt(
@@ -179,6 +186,10 @@ def weekday_mask(weekdays: Sequence[int]) -> int:
 
 class _SessionBusy(Exception):
     """A foreground command owns the SHUS lane."""
+
+
+class _AtLimit(Exception):
+    """A held lift key reached its bound before this step."""
 
 
 async def _heat(controller: BedController, value: float) -> None:
@@ -514,6 +525,11 @@ class ShusController(BedController):
                     )
             elif isinstance(event, codec.Settings):
                 link.settings = _Sample(event)
+                # An unlock permits a new gesture, never one blocked earlier in this report.
+                if event.mode == codec.Mode.CHILD:
+                    link.lift_locked.set()
+                elif link.lift_locked.is_set():
+                    link.lift_locked = asyncio.Event()
                 if self.supports_motor_control:
                     for axis, position in self._reported_lift(link).items():
                         if (target := link.lift_targets.get(axis)) is not None and (
@@ -608,12 +624,15 @@ class ShusController(BedController):
         on_write: Callable[[], None] | None = None,
         deadline: float | None = None,
         gauge_cancel: asyncio.Event | None = None,
+        lift_locked: asyncio.Event | None = None,
         cleanup: bool = False,
     ) -> None:
         def check() -> None:
             self._live(link)
             if session_write and not self._command_lane_idle():
                 raise _SessionBusy
+            if lift_locked is not None:
+                link.check_lift(lift_locked)
 
         def submitted() -> None:
             # The lock can open before the gauge's timer or cancellation waiter runs.
@@ -628,11 +647,11 @@ class ShusController(BedController):
             if on_submit is not None:
                 on_submit()
 
+        cancel = link.cancel if session_write else self._coordinator.cancel_command
         await self._write_gatt_with_retry(
             codec.WRITE_UUID,
             frame,
-            cancel_event=(asyncio.Event() if cleanup else link.cancel if session_write
-                          else self._coordinator.cancel_command),
+            cancel_event=lift_locked if cleanup else cancel,
             response=link.response,
             characteristic=link.writer,
             expected_client=link.client,
@@ -739,6 +758,8 @@ class ShusController(BedController):
         for axis, value in positions.items():
             self.validate_position_request(axis, value)
         link = self._live()
+        locked = link.lift_locked
+        link.check_lift(locked)
         missing = set(self._lift_axes).difference(positions)
         if missing:
             await self._wait(link, lambda: missing <= self._lift_targets(link).keys())
@@ -750,7 +771,8 @@ class ShusController(BedController):
             return self._lift_frame(targets)
 
         await self._send(
-            link, b"", build=build, on_write=partial(self._remember_lift_targets, link, positions),
+            link, b"", build=build, lift_locked=locked,
+            on_write=partial(self._remember_lift_targets, link, positions),
         )
 
     async def set_motor_position(self, motor: str, position: int) -> None:
@@ -795,21 +817,52 @@ class ShusController(BedController):
             count = self.timed_move_repeat_count(duration_ms, interval_ms)
         loop = asyncio.get_running_loop()
         deadline = loop.time() + duration_ms / 1000 if duration_ms is not None else None
+        locked = link.lift_locked
+        link.check_lift(locked)
         await self._wait(link, lambda: set(self._lift_axes).issubset(self._lift_targets(link)))
-        targets = self._lift_targets(link)
+        targets: dict[str, int] = {}
+        combined_up = len(axes) == 2 and step > 0
+        changed = False
+        frame = b""
+        new: dict[str, int] = {}
         replay: tuple[bytes, Mapping[str, int]] | None = None
 
         async def release() -> None:
             if replay is not None:
-                frame, positions = replay
+                sent, positions = replay
+                # The release is another lift target, never a physical Stop.
                 await self._send(
-                    link, frame, cleanup=True,
+                    link, sent, cleanup=True, lift_locked=locked,
                     on_write=partial(self._remember_lift_targets, link, positions),
                 )
 
-        def submitted(frame: bytes, positions: Mapping[str, int]) -> None:
+        def advance() -> bytes:
+            nonlocal changed, frame, new, replay
+            # The first step shares all axes. Sample them when the writer is free,
+            # then continue this gesture from its own unrounded target.
+            if not targets:
+                targets.update(self._lift_targets(link))
+                if not set(self._lift_axes).issubset(targets):
+                    raise invalid("shus_feedback_required")
+            new = {
+                axis: min(app.LIFT_LIMITS[axis], max(0, targets[axis] + step))
+                for axis in axes
+            }
+            changed = any(targets[axis] != value for axis, value in new.items())
+            targets.update(new)
+            frame = self._lift_frame(targets)
+            if not changed and not combined_up:
+                if replay is None:
+                    replay = (frame, new)
+                raise _AtLimit
+            return frame
+
+        def submitted() -> None:
             nonlocal replay
-            replay = (frame, positions)
+            replay = (frame, new)
+
+        def remember() -> None:
+            self._remember_lift_targets(link, new)
 
         async with self.releasing(release):
             with suppress(GattWriteDeadlineExpired):
@@ -820,26 +873,16 @@ class ShusController(BedController):
                     next_tick = now + interval_ms / 1000
                     if deadline is not None:
                         next_tick = min(next_tick, deadline)
-                    new = {
-                        axis: min(app.LIFT_LIMITS[axis], max(0, targets[axis] + step))
-                        for axis in axes
-                    }
-                    changed = any(targets[axis] != value for axis, value in new.items())
-                    targets.update(new)
-                    frame = self._lift_frame(targets)
-                    capture = partial(submitted, frame, new)
-                    remember = partial(self._remember_lift_targets, link, new)
+                    with suppress(_AtLimit):
+                        await self._send(
+                            link, b"", build=advance, lift_locked=locked,
+                            on_submit=submitted, on_write=remember, deadline=deadline,
+                        )
                     # Combined UP sends once even at its limit, and twice on a step.
-                    if len(axes) == 2 and step > 0:
+                    if combined_up and changed:
                         await self._send(
-                            link, frame, on_submit=capture, on_write=remember, deadline=deadline,
+                            link, frame, lift_locked=locked, on_write=remember, deadline=deadline,
                         )
-                    if changed:
-                        await self._send(
-                            link, frame, on_submit=capture, on_write=remember, deadline=deadline,
-                        )
-                    elif replay is None:
-                        replay = (frame, new)
                     if index + 1 < count:
                         await cancellable(asyncio.sleep(max(0.0, next_tick - loop.time())), cancel)
 

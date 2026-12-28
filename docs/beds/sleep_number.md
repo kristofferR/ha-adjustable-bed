@@ -87,8 +87,10 @@ pair a connection whose bond is still usable.
   connection. Pairing on the Home Assistant host does not create a bond on a
   separate ESPHome proxy. Use the integration's pairing repair for the active
   transport and close the phone app before connecting.
-- If the bed isn't discoverable, hold the side button until the indicator
-  flashes blue to make it connectable.
+- If the bed needs pairing, [check which button your system uses](../SETUP_BY_MODEL.md#sleep-number).
+  On FlexFit and Climate360, hold **Favorite** on the frame near your hip
+  until it flashes blue. For a system that pairs at the pump, hold **Pair**
+  on the pump until the indicator flashes yellow.
 - An authentication failure through an ESPHome proxy clears both the proxy's
   cached GATT table and Home Assistant's copy of it while the link is still up.
   `use_services_cache=False` does not bypass either cache.
@@ -498,7 +500,12 @@ before accepting a response, and its notification merger emits the first complet
 frame, discarding trailing bytes in that callback. Massage and footwarming reply
 timers use signed shorts; foundation timer fields use unsigned arithmetic.
 
-A fragmented buffer finishes before cancellation can send a STOP buffer.
+A fragmented command finishes before cancellation can send Stop. A Fuzion
+notification or the start of an MCR reply that arrives before the
+last part of Stop goes out cannot confirm it. A complete MCR reply can
+still arrive ahead of a partial one. Some commands have identical replies,
+so a very late reply can still be ambiguous.
+
 Queued work, readback and cleanup are fenced to the original client, controller,
 profile and connection. Queries, binding and release frames do not count as the
 user's control write. Optional thermal hardware must pass the per-side presence

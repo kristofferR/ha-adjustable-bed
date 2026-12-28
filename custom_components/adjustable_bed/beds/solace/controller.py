@@ -28,6 +28,7 @@ from ...const import (
     SOLACE_VARIANT_WOOSA,
 )
 from ...controller_state import StateKey, StateUpdate
+from ...errors import invalid
 from ...profiles.ff_frame import (
     SolaceCommands,
     SolaceProfile,
@@ -148,6 +149,9 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         super().__init__(coordinator)
         self._homekobo = homekobo
         self._query_task: asyncio.Task[None] | None = None
+        # The startup query marks every slot unselected, even before a reply.
+        # Only a real MotionFlex clear echo rules out a numbered recall.
+        self._cleared_memories: set[str] = set()
         _LOGGER.debug("SolaceController initialized")
 
     # ProfileExecution only reads profile; this controller derives it.
@@ -261,8 +265,12 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             _LOGGER.warning("Cannot start Solace notifications: not connected")
             return
 
+        def receive(sender: object, data: bytearray) -> None:
+            if self.client is client and client.is_connected and self._coordinator.controller is self:
+                self._handle_notification(sender, data)
+
         try:
-            await client.start_notify(SOLACE_CHAR_UUID, self._handle_notification)
+            await client.start_notify(SOLACE_CHAR_UUID, receive)
         except BleakError as err:
             _LOGGER.debug("Could not start Solace notifications: %s", err)
             return
@@ -384,6 +392,10 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 if self._coordinator.cancel_counter == preemptions:
                     return
 
+    def on_disconnect(self) -> None:
+        """Only the current receiver session can rule out a recall."""
+        self._cleared_memories.clear()
+
     async def stop_notify(self) -> None:
         """Stop the FFE1 state subscription."""
         client = self.client
@@ -406,6 +418,15 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
     def _parse_notification(self, data: bytes) -> None:
         """Update selected preset flags from Q1/Q2 replies and command echoes."""
         updates: list[StateUpdate] = []
+
+        def selection(key: str, selected: bool) -> None:
+            updates.append(preset_selected(key)(selected))
+            if self.profile.key == "motion_flex" and key in ("memory_1", "memory_2"):
+                if selected:
+                    self._cleared_memories.discard(key)
+                else:
+                    self._cleared_memories.add(key)
+
         if self._query_family == "q1":
             prefix = bytes.fromhex("FF FF FF FF 03 12 00")
             selectors = {
@@ -429,7 +450,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             }
         for selector, key in selectors.items():
             if prefix + bytes([selector]) in data:
-                updates.append(preset_selected(key)(True))
+                selection(key, True)
 
         state_frames = {
             SolaceCommands.PROGRAM_MEMORY_1: ("memory_1", True),
@@ -445,7 +466,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         }
         for frame, (key, selected) in state_frames.items():
             if frame in data:
-                updates.append(preset_selected(key)(selected))
+                selection(key, selected)
 
         volume_prefix = bytes.fromhex("FF FF FF FF 01 00 15 0B")
         if (volume_index := data.find(volume_prefix)) >= 0 and len(data) > volume_index + 8:
@@ -585,7 +606,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         """Send a press command and guarantee its protocol STOP cleanup."""
         async with self.releasing(lambda: self._send_stop()):
             # Send move command once (latched — controller holds motor state)
-            await self.write_command(command, cancel_event=asyncio.Event())
+            await self.write_command(command)
             # Wait for movement duration, interruptible by coordinator's cancel event
             try:
                 await asyncio.wait_for(
@@ -657,12 +678,17 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
 
     async def _send_preset(self, command: bytes) -> None:
         """Send the accepted apps' single-write autonomous preset command."""
-        await self.write_command(command, cancel_event=asyncio.Event())
+        await self.write_command(command)
 
     # Preset methods
     async def preset_flat(self) -> None:
         """Go to flat position (single-shot, bed moves autonomously)."""
         await self._send_preset(self.profile.flat)
+
+    def validate_memory_recall(self, memory_num: int) -> None:
+        super().validate_memory_recall(memory_num)
+        if f"memory_{memory_num}" in self._cleared_memories:
+            raise invalid("memory_slot_empty", device_name=self._coordinator.name, preset=memory_num)
 
     async def preset_memory(self, memory_num: int) -> None:
         """Go to memory preset (single-shot, bed moves autonomously)."""
@@ -670,10 +696,20 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             1: SolaceCommands.PRESET_MEMORY_1,
             2: SolaceCommands.PRESET_MEMORY_2,
         }
-        if command := commands.get(memory_num):
-            await self._send_preset(command)
-        else:
+        command = commands.get(memory_num)
+        if command is None:
             _LOGGER.warning("Invalid memory preset number: %d (valid: 1-2)", memory_num)
+            return
+        if self.profile.key != "motion_flex":
+            await self._send_preset(command)
+            return
+        await self._write_gatt_with_retry(
+            self.control_characteristic_uuid,
+            command,
+            response=self._write_with_response,
+            expected_client=self.client,
+            before_write=partial(self.validate_memory_recall, memory_num),
+        )
 
     async def program_memory(self, memory_num: int) -> None:
         """Program current position to memory."""

@@ -741,10 +741,13 @@ class SutaController(BedController):
                     return
                 admit_frame(cancel)
                 stamp = monotonic()
-                # Normal BED h writes retain Android WRITE_TYPE_DEFAULT (2).
-                self._record_command_trace(link.write.uuid, packet, response=True, characteristic=link.write)
+                # Some receivers offer only Write Without Response on the selected writer.
+                response = "write" in link.write.properties
+                self._record_command_trace(
+                    link.write.uuid, packet, response=response, characteristic=link.write
+                )
                 async with asyncio.timeout(WRITE_TIMEOUT):
-                    await link.client.write_gatt_char(link.write, packet, response=True)
+                    await link.client.write_gatt_char(link.write, packet, response=response)
                     note_frame_written(cancel)
                     if on_written is not None:
                         on_written()

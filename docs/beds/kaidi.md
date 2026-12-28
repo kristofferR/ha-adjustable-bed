@@ -688,8 +688,7 @@ layout, massage, feedback and movement timing. Detection: none.
 ##### Room enrollment
 
 For a genuinely unprovisioned mode 09 bed, set the desired room during setup,
-then press **Enroll unprovisioned bed in selected room** in the device's
-entities.
+then press **Add bed to room** once in the device's entities.
 
 - Requires the selected physical MAC's unprovisioned advertisement and matching
   product.
@@ -700,7 +699,9 @@ entities.
   for this MAC, then sends the acknowledgment (command `0x45`) before the action.
 - Failure, timeout, cancellation or another MAC cannot create a successful
   target.
-- Retry after enrollment if the bed is not yet advertising its room.
+- If the connection drops, wait for a fresh advertisement and check the
+  room. The bed may have accepted the assignment even if the reply was lost.
+  Do not retry enrollment automatically.
 - Setup verification alone never enrolls a device.
 
 ##### Room reset and app infrastructure
@@ -843,7 +844,7 @@ see [Responses](#responses).
 
 #### Services
 
-- **Enroll unprovisioned bed in selected room** (see
+- **Add bed to room** (see
   [Room enrollment](#room-enrollment)), **All up** / **All down** and massage
   pattern buttons.
 - Local phone alarms can be replaced with HA automations using the exposed
@@ -884,7 +885,8 @@ single-address Left/Right controls require product 130 or 141 with descriptor
 other than 2. Other products use the single-node commands. Combine two physical
 entries for two-address side control; each retains its own room and product.
 The room password is local BLE authentication, independent of Wi-Fi or a cloud
-account. The enrollment button accepts only a live unprovisioned mode 09 bed
+account. [Add bed to room](../SETUP_BY_MODEL.md#rize-beds-and-isleep)
+accepts only a live unprovisioned mode 09 bed
 whose product matches setup. Startup leaves such an unprovisioned connection
 available for enrollment; ordinary controls still require room authentication.
 It never resets a foreign room.

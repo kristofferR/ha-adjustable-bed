@@ -224,7 +224,9 @@ For Stareep, Home Assistant follows the app's property-based selection. It uses 
 writer and first notifier within the last discovered service offering both.
 When no service offers both, it uses the first writer and first notifier found
 across the service table. One characteristic can fill both roles. The selected
-writer must support write without response.
+writer must support write without response. If that selection lands on a
+legacy Nordic firmware update control point or packet characteristic, Home
+Assistant refuses the connection before subscribing or sending a command.
 An MI link must report capacity for the entire command in a single write. If
 the native BlueZ writer reports the default 20-byte limit, Home Assistant
 obtains the negotiated MTU before deciding whether the link can send 21 bytes.

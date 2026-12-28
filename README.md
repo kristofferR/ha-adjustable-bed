@@ -262,7 +262,11 @@ directory and restart.
 
 ## Configuration
 
-Your bed should auto-discover via Bluetooth. If not:
+If the bed doesn't appear or won't accept a connection, [find the receiver
+and pairing steps for your model](docs/SETUP_BY_MODEL.md). Check the label
+on the control box or plug-in module, especially if several bases share a name.
+
+To add a bed manually:
 
 1. Go to **Settings > Devices & services > Add Integration**
 2. Search for "Adjustable Bed"

@@ -9,10 +9,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed.beds.base import controller_as
+from custom_components.adjustable_bed.beds.base import BedController, controller_as
 from custom_components.adjustable_bed.beds.family_actions import YogaPresetActions
 from custom_components.adjustable_bed.beds.solace.controller import (
     SolaceCommands,
@@ -903,6 +904,73 @@ class TestSolaceProfiles:
 
 class TestSolacePresets:
     """Test Solace preset commands."""
+
+    @pytest.mark.parametrize("preset", [True, False], ids=["flat", "motor"])
+    async def test_stop_while_waiting_for_bluetooth_sends_only_stop(
+        self, preset: bool, hass: HomeAssistant, mock_solace_config_entry: MockConfigEntry,
+        mock_coordinator_connected: None, mock_bleak_client: MagicMock,
+    ) -> None:
+        coordinator = AdjustableBedCoordinator(hass, mock_solace_config_entry)
+        await coordinator.async_connect()
+        controller = coordinator.controller
+        assert controller is not None
+        started: asyncio.Future[asyncio.Event] = asyncio.get_running_loop().create_future()
+
+        async def move(bed: BedController) -> None:
+            started.set_result(coordinator.cancel_command)
+            await (bed.preset_flat() if preset else bed.move_back_up())
+
+        async with asyncio.timeout(5):
+            async with controller.ble_lock:
+                moving = asyncio.create_task(coordinator.async_execute_controller_command(move))
+                cancel = await started
+                stop = asyncio.create_task(coordinator.async_stop_command())
+                await cancel.wait()
+            await asyncio.gather(moving, stop)
+        writes = [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list]
+        assert writes and set(writes) == {SolaceCommands.MOTOR_STOP}
+
+    @pytest.mark.parametrize(
+        ("slot", "save", "clear", "recall"),
+        [
+            (1, SolaceCommands.PROGRAM_MEMORY_1, SolaceCommands.PROGRAM_MEMORY_1_SELECTED,
+             SolaceCommands.PRESET_MEMORY_1),
+            (2, SolaceCommands.PROGRAM_MEMORY_2, SolaceCommands.PROGRAM_MEMORY_2_SELECTED,
+             SolaceCommands.PRESET_MEMORY_2),
+        ],
+        ids=["M1", "M2"],
+    )
+    async def test_motionflex_drops_only_a_cleared_memory_before_submission(
+        self, slot: int, save: bytes, clear: bytes, recall: bytes, mock_bleak_client: MagicMock,
+    ) -> None:
+        coordinator = MagicMock(ble_device_name="SealyMF Base", client=mock_bleak_client)
+        coordinator.cancel_command = asyncio.Event()
+        coordinator.controller_state = {}
+        coordinator.handle_controller_state_updates = state_writer(coordinator.controller_state)
+        controller = SolaceController(coordinator)
+        controller._parse_notification(save)
+        async with controller.ble_lock:
+            waiting = asyncio.create_task(controller.preset_memory(slot))
+            await asyncio.sleep(0)
+            assert not waiting.done()
+            controller._parse_notification(clear)
+        with pytest.raises(ServiceValidationError):
+            await waiting
+        with pytest.raises(ServiceValidationError):
+            controller.validate_memory_recall(slot)
+        mock_bleak_client.write_gatt_char.assert_not_awaited()
+
+        # No reply for the other slot is not evidence that it was cleared.
+        controller.validate_memory_recall(3 - slot)
+        controller._parse_notification(save)
+        controller._parse_notification(clear[:-1])
+        await controller.preset_memory(slot)
+        mock_bleak_client.write_gatt_char.assert_awaited_once_with(
+            SOLACE_CHAR_UUID, recall, response=True
+        )
+        controller._parse_notification(clear)
+        controller.on_disconnect()
+        controller.validate_memory_recall(slot)
 
     async def test_preset_flat(
         self,

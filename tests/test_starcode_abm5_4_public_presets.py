@@ -97,7 +97,7 @@ async def test_registered_goto_preset_allows_only_Memory_A(hass, selector, slot)
 @pytest.mark.parametrize("initial_D", ["BOX25", "BOX25_STAR"])
 @pytest.mark.parametrize(
     "manufacturer,expected_C_D",
-    [(b"star", "BOX25_STAR"), (b"Star", "BOX25"), (b"star\x00", "BOX25")],
+    [(b"star", "BOX25_STAR"), (b"Star", "BOX25_STAR"), (b"star\x00", "BOX25")],
 )
 @pytest.mark.parametrize("ui", ["BOX15", "BOX25_STAR"])
 async def test_manufacturer_C_D_mutation_preserves_literal_UART_roles_and_independent_U(

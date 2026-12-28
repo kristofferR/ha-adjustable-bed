@@ -799,8 +799,11 @@ sections list what differs.
 
 #### Notifications
 
-The [Dream app parser](#dream-app-parser). Capability replies gate Yoga and the
-light controls; HA answers clock requests with the clock frame.
+The [Dream app parser](#dream-app-parser) reads the two massage levels in a
+`06` report. On ERGOBALANCE and Dream Motion 1 with **Split upper (3 motors)**,
+byte 4 sets the left back level and byte 6 updates both the right back and foot
+sliders. The alarm has its own settings. Capability replies gate Yoga and the
+light controls. HA answers clock requests with the clock frame.
 
 #### Services
 

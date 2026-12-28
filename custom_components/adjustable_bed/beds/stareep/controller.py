@@ -28,7 +28,12 @@ from ...command_scheduler import (
     note_frame_skipped,
     note_write_not_counted,
 )
-from ...const import BED_TYPE_STAREEP, CONF_STAREEP_APP_PROFILE, CONF_STAREEP_RECEIVER
+from ...const import (
+    BED_TYPE_STAREEP,
+    CONF_STAREEP_APP_PROFILE,
+    CONF_STAREEP_RECEIVER,
+    NORDIC_DFU_SERVICE_UUID,
+)
 from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, bluetooth_errors_translated, invalid
 from ...execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
@@ -72,6 +77,10 @@ _LOGGER = logging.getLogger(__name__)
 
 _CCCD: Final = "00002902-0000-1000-8000-00805f9b34fb"
 _FI_WIFI_SERVICE: Final = "00000001-0000-1000-8000-00805f9b34fb"
+_DFU_WRITERS: Final = (
+    "00001531-1212-efde-1523-785feabcd123",  # Legacy DFU control point
+    "00001532-1212-efde-1523-785feabcd123",  # Legacy DFU packet
+)
 _WRITE_TIMEOUT: Final = 1.0
 _BASE_TIMEOUT: Final = 3.0
 _MOTORS: Final = ("back", "legs")
@@ -204,6 +213,9 @@ def _bind(client: BleakClient, address: str) -> _Link:
     # roles are its fallback when no service offers both.
     writer, notify = pair if pair is not None else (first_writer, first_notify)
     if writer is None or notify is None:
+        raise BedNotConnectedError("stareep_gatt")
+    # Reject a selected updater port before subscribing. Do not try another writer.
+    if writer.service_uuid.lower() == NORDIC_DFU_SERVICE_UUID and writer.uuid.lower() in _DFU_WRITERS:
         raise BedNotConnectedError("stareep_gatt")
     link = _Link(client, address, writer, notify, backend)
     if (

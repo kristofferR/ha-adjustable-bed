@@ -331,8 +331,12 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
             mapped = "right" if zone == "legs" and is_bilateral(self._layout) else zone
             if value is not None and mapped in self._massage:
                 self._massage[mapped] = levels.index(value)
-        if self.dreamhd and update.massage_legs is not None and "right" in self._massage:
-            # The app consumes byte 6 for both legs and right back, not a third offset.
+        if (
+            (self.dreamhd or self._layout == "standard_3_split_upper")
+            and update.massage_legs is not None
+            and "right" in self._massage
+        ):
+            # Top Split reports the right back in the foot field even with standard keys.
             self._massage["right"] = levels.index(update.massage_legs)
         self._publish_state()
         if update.clock_requested and (self._clock_task is None or self._clock_task.done()):

@@ -119,6 +119,7 @@ from custom_components.adjustable_bed.const import (
     CONF_KAIDI_SOFA_ACU_NO,
     CONF_KAIDI_TARGET_VADDR,
     CONF_KAIDI_VARIANT_SOURCE,
+    CONF_LEGGETT_APP_PROFILE,
     CONF_MALOUF_LAYOUT,
     CONF_MALOUF_MEMORY_SLOTS,
     CONF_MOTOR_COUNT,
@@ -397,94 +398,34 @@ async def _advance_progress(hass: HomeAssistant, result: Any) -> Any:
 class TestPairingInstructions:
     """Test bed-specific pairing guidance."""
 
-    async def test_sleep_number_pairing_instructions_use_side_button(
-        self, hass: HomeAssistant
-    ) -> None:
-        """Sleep Number should show its side-button pairing guidance."""
-        flow = AdjustableBedConfigFlow()
-        flow.hass = hass
-
-        with patch(
-            "custom_components.adjustable_bed.config_flow.async_get_translations",
-            new=AsyncMock(
-                return_value={
-                    (
-                        "component.adjustable_bed.config.step.bluetooth_pairing."
-                        "data_description.pairing_instructions_sleep_number"
-                    ): (
-                        "1. Put your bed in pairing mode (hold the side pairing button until the blue light blinks)\n"
-                        "2. Click 'Pair Now'"
-                    )
-                }
-            ),
-        ):
-            instructions = await flow._get_pairing_instructions(BED_TYPE_SLEEP_NUMBER)
-
-        assert "side pairing button" in instructions
-        assert "blue light blinks" in instructions
-
-    async def test_default_pairing_instructions_remain_generic(self, hass: HomeAssistant) -> None:
-        """Other pairing-required beds should keep the generic fallback guidance."""
-        flow = AdjustableBedConfigFlow()
-        flow.hass = hass
-
-        with patch(
-            "custom_components.adjustable_bed.config_flow.async_get_translations",
-            new=AsyncMock(
-                return_value={
-                    (
-                        "component.adjustable_bed.config.step.bluetooth_pairing."
-                        "data_description.pairing_instructions_generic"
-                    ): (
-                        "1. Put your bed in pairing mode (hold lamp button until blue light blinks, or unplug for 30+ seconds)\n"
-                        "2. Click 'Pair Now'"
-                    )
-                }
-            ),
-        ):
-            instructions = await flow._get_pairing_instructions(BED_TYPE_VIBRADORM)
-
-        assert "lamp button" in instructions
-        assert "unplug for 30+ seconds" in instructions
-
-
     @pytest.mark.parametrize(
-        "bed_type",
+        "bed_type,profile,cues",
         [
-            BED_TYPE_OKIN_UUID,
-            BED_TYPE_OKIN_CST,
-            BED_TYPE_OKIN_RF_ECO_BT,
-            BED_TYPE_OKIN_64BIT,
-            BED_TYPE_RESIDENT,
+            (BED_TYPE_SLEEP_NUMBER, None, ("Favorite", "blue", "pump", "Pair", "yellow")),
+            (BED_TYPE_LEGGETT_GEN2, None, ("Pair Another Phone", "chime")),
+            (BED_TYPE_LEGGETT_OKIN, "prodigy4", ("3 to 5 minutes", "blue")),
+            (BED_TYPE_LEGGETT_OKIN, "prodigy2l", ("OKIN", "receiver")),
+            (BED_TYPE_OKIN_UUID, None, ("OKIN", "receiver")),
+            (BED_TYPE_OKIN_CST, None, ("OKIN", "receiver")),
+            (BED_TYPE_OKIN_RF_ECO_BT, None, ("OKIN", "receiver")),
+            (BED_TYPE_OKIN_64BIT, None, ("OKIN", "receiver")),
+            (BED_TYPE_RESIDENT, None, ("OKIN", "receiver")),
+            (BED_TYPE_VIBRADORM, None, ("manual",)),
         ],
     )
-    async def test_okin_pairing_instructions_use_power_cycle_guidance(
-        self, hass: HomeAssistant, bed_type: str
+    async def test_pairing_instructions_match_receiver(
+        self, hass: HomeAssistant, bed_type: str, profile: str | None, cues: tuple[str, ...]
     ) -> None:
-        """Okin UUID/CST/RF ECO BT beds should not suggest the RF pairing button."""
+        """Only the selected Prodigy CE gets the two-stage pairing sequence."""
         flow = AdjustableBedConfigFlow()
         flow.hass = hass
+        if profile:
+            flow._manual_data = {CONF_LEGGETT_APP_PROFILE: profile}
 
-        with patch(
-            "custom_components.adjustable_bed.config_flow.async_get_translations",
-            new=AsyncMock(
-                return_value={
-                    (
-                        "component.adjustable_bed.config.step.bluetooth_pairing."
-                        "data_description.pairing_instructions_okin"
-                    ): (
-                        "1. Power-cycle the OKIN control box, or hold the under-bed lamp button "
-                        "until its light blinks. The Pair/Learn button only syncs the RF remote.\n"
-                        "2. While the light is active, click 'Pair Now'."
-                    )
-                }
-            ),
-        ):
-            instructions = await flow._get_pairing_instructions(bed_type)
-
-        assert "Power-cycle the OKIN control box" in instructions
-        assert "under-bed lamp button" in instructions
-        assert "Pair/Learn button only syncs the RF remote" in instructions
+        instructions = await flow._get_pairing_instructions(bed_type)
+        for cue in cues:
+            assert cue in instructions
+        assert ("3 to 5 minutes" in instructions) == (profile == "prodigy4")
 
     async def test_okin_rf_eco_bt_requires_pairing(self) -> None:
         """RF ECO BT should request BLE pairing before authenticated OKIN writes."""
@@ -2040,7 +1981,9 @@ class TestBluetoothDiscoveryFlow:
 
             assert result["step_id"] == "verify_connection"
             capabilities = result["description_placeholders"]["capabilities"]
-            assert "pairs only during the first 3 minutes after power-on" in capabilities
+            assert "first 3 minutes after power-on" in capabilities
+            assert "TD4" in capabilities and "TD5" in capabilities
+            assert "either half" in capabilities
             assert "action" in result["data_schema"].schema
 
             result = await hass.config_entries.flow.async_configure(
