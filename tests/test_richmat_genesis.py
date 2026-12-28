@@ -21,6 +21,7 @@ from custom_components.adjustable_bed.command_scheduler import (
     CommandContext,
     CommandKind,
 )
+from custom_components.adjustable_bed.const import CONF_RICHMAT_CLASSIC_THIRD_SERVICE
 from custom_components.adjustable_bed.profiles import richmat_genesis as data
 from custom_components.adjustable_bed.profiles import richmat_page_apps as profile
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
@@ -29,6 +30,7 @@ from tests.state_helpers import published
 from tests.test_richmat_classic import instant as instant
 from tests.test_richmat_classic import packets
 from tests.test_richmat_classic_transport import Service, Services, channel, route
+from tests.test_richmat_family_flow import answer, fields, setup_flow
 from tests.test_richmat_page_apps import end, frame, frozen, make, reached
 
 APP = profile.APPS["genesis"]
@@ -278,7 +280,7 @@ def test_the_keys_go_to_the_last_writable_characteristic_of_the_first_service():
         # The known services come first, whatever stands between, and keep the app's framing.
         ("A8RM", [0], 0, "FRAMED"), ("A8RM", ["serial", 1], 1, "FRAMED"),
         ("A8RM", [2], 2, "RAW"), ("A8RM", [3], 3, "RAW"), ("GLRM", [3], 3, "FRAMED"),
-        ("A8RM", ["serial"], "serial", "RAW"), ("GLRM", ["serial"], "serial", "FRAMED"),
+        ("KTRM", [2], 2, "FRAMED"), ("A8RM", ["serial"], "serial", "RAW"), ("GLRM", ["serial"], "serial", "FRAMED"),
     ],
 )
 def test_a_first_service_that_takes_no_commands_is_passed_over(layout, after, write, wire):
@@ -639,6 +641,19 @@ def test_the_first_four_letters_of_the_name_pick_the_remote(name, layout):
     assert APP.layout_for_name(name) == layout
     asks = name.upper().startswith(data.ASKS)
     assert APP.scan_matches(name) == (layout is not None or asks)
+
+
+async def test_setup_asks_the_remote_and_not_for_the_third_service(hass):
+    for app, asked in (("genesis", False), ("ohkawa", True)):
+        flow = setup_flow(hass, "A8RM0001")
+        result, _ = await answer(flow, app)
+        advanced = fields(result).get("advanced")
+        names = {str(key) for key in fields(result)}
+        if advanced is not None:
+            schema = result["data_schema"].schema[advanced].schema.schema
+            names |= {str(key) for key in schema}
+        assert "product_type" in names
+        assert (CONF_RICHMAT_CLASSIC_THIRD_SERVICE in names) == asked, app
 
 
 def test_russian_opens_the_russian_page():
