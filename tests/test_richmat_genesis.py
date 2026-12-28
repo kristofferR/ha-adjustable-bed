@@ -11,6 +11,7 @@ from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.richmat_classic import page_app
+from custom_components.adjustable_bed.beds.richmat_classic.controller import STATE
 from custom_components.adjustable_bed.beds.richmat_classic.discovery import matching_apps
 from custom_components.adjustable_bed.beds.richmat_classic.page_app import SAVES, PageAppController
 from custom_components.adjustable_bed.beds.richmat_classic.resource_protocol import Request
@@ -24,7 +25,6 @@ from custom_components.adjustable_bed.command_scheduler import (
 from custom_components.adjustable_bed.const import CONF_RICHMAT_CLASSIC_THIRD_SERVICE
 from custom_components.adjustable_bed.profiles import richmat_genesis as data
 from custom_components.adjustable_bed.profiles import richmat_page_apps as profile
-from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.hold_lease_wire import virtual_clock
 from tests.state_helpers import published
 from tests.test_richmat_classic import instant as instant
@@ -492,6 +492,42 @@ async def test_an_alarm_takes_a_position_or_a_massage_and_two_frames_50_ms_apart
     assert make("genesis", "ABRM")[0].alarm_capability is None
 
 
+async def test_a_failed_end_frame_still_lets_the_lumbar_key_go(instant):
+    ctrl, coord = bed("AERM")
+
+    async def write(_char, packet, response):
+        if packet.hex() == "6e01009200":
+            raise BleakError("busy")
+
+    coord.client.write_gatt_char.side_effect = write
+    with pytest.raises(BleakError):
+        await buttons(ctrl)["Save lumbar memory"].confirmed_press_fn(ctrl)
+    assert packets(coord) == ["6e01009201", "6e01009200", end()]
+
+
+async def test_a_receiver_that_only_groups_gets_no_questions_and_no_keys():
+    def grouping() -> Service:
+        return Service(
+            "0000ffe0-0000-1000-8000-00805f9b34fb",
+            [channel("0000ffe1-0000-1000-8000-00805f9b34fb", "notify"),
+             channel("0000ffe2-0000-1000-8000-00805f9b34fb", "write")],
+        )
+
+    ctrl, coord = make("genesis", "A8RM")
+    coord.client.services = numbered(grouping())
+    with virtual_clock():
+        await ctrl.start_notify()
+    assert packets(coord) == [] and ctrl._group_only
+    assert ctrl.controller_button_specs == () and not ctrl.supports_stop_all
+    with pytest.raises(ServiceValidationError):
+        await ctrl.execute_action(1)
+    ctrl.validate_group_request()
+    assert packets(coord) == []
+    # Beside a command service it is passed over, also when it comes first.
+    coord.client.services = numbered(grouping(), route(0))
+    assert ctrl._bed_transport(coord.client).write.uuid == route(0).characteristics[0].uuid
+
+
 def notify(ctrl: PageAppController, *values: str) -> None:
     for value in values:
         ctrl._notification(ctrl._session, None, bytearray.fromhex(value))
@@ -634,7 +670,17 @@ def test_a_bed_can_answer_the_light_question_by_repeating_it():
     assert not ctrl._receive.light_capable
     notify(ctrl, "6e0a000179")
     assert ctrl._receive.light_capable
-    coord.controller_state = {UNDER_BED_LIGHTS_ON: None}
+    # On the next connection it was offered before, but the entities still have to hear it.
+    after, coord = bed("A8RM")
+    after.restore_persisted_app_state(ctrl.persisted_app_state)
+    notify(after, "6e0a000179")
+    states = [
+        update.value
+        for call in coord.handle_controller_state_updates.call_args_list
+        for update in call.args
+        if update.key == STATE
+    ]
+    assert states[-1]["light_available"] is True
 
 
 # --------------------------------------------------------------------- setup

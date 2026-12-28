@@ -38,9 +38,9 @@ def _exceptions() -> dict[str, dict[int, list[str]]]:
                     continue
                 code = int(text, 16)
                 name = app.key_name(layout, control.node, code)
-                if name is None or (layout, control.node, name) in seen:
+                if name is None or (layout, control.node, name, code) in seen:
                     continue
-                seen.add((layout, control.node, name))
+                seen.add((layout, control.node, name, code))
                 if name != CODE_NAMES.get(code):
                     names[name][code].append(layout)
     return names

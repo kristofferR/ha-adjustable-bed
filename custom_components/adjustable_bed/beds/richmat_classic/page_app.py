@@ -550,8 +550,10 @@ class PageAppController(InnovaControlController):
 
     async def _end_lumbar(self) -> None:
         # The app ends this key with a zero where its other frames have their sum.
-        await self._send(codec.command(_LUMBAR_SAVE)[:4] + b"\0")
-        await self._release(200, mode=0)
+        try:
+            await self._send(codec.command(_LUMBAR_SAVE)[:4] + b"\0")
+        finally:
+            await self._release(200, mode=0)
 
     async def save_position(self, node: int) -> None:
         """Store the current position over the one this key recalls, as the remote does."""
@@ -746,9 +748,6 @@ class PageAppController(InnovaControlController):
             return super()._bed_transport(client)
         return select_first(client, always_framed=self.page_app.always_framed(self.layout))
 
-    def _groups_on(self, session: Transport) -> bool:
-        return not self.page_app.first_service and super()._groups_on(session)
-
     @property
     def stop_keys(self) -> StopKeys | None:
         own = self.page_app.own_codes(self.layout)
@@ -887,10 +886,11 @@ class PageAppController(InnovaControlController):
         super()._notification(session, _sender, data)
         if self._session is not session or not self.page_app.genesis:
             return
-        if data == LAMP_QUERY:
-            # Some beds confirm their light by repeating the question.
+        # Some beds confirm their light by repeating the question.
+        repeated = data == LAMP_QUERY and not self._receive.light_capable
+        if repeated:
             self._receive.light_capable = True
-        if self._receive.light_capable and "light" not in self._offers:
+        if self._receive.light_capable and (repeated or "light" not in self._offers):
             self._offers.add("light")
             self._publish()
         for byte in data:

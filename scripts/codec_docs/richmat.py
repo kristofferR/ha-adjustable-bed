@@ -58,6 +58,7 @@ from custom_components.adjustable_bed.profiles import (
     lp_control,
     mlily_classic,
     muuegm,
+    richmat_page_apps,
     saatva,
     silksnow,
 )
@@ -437,12 +438,21 @@ def render_richmat_profiles() -> str:
     )
 
 
+def _genesis_n1() -> str:
+    genesis = richmat_page_apps.APPS["genesis"]
+    bare = sum(not genesis.always_framed(layout) for layout in genesis.layouts)
+    return f"bare code for {bare} remotes, whole frames for the other {len(genesis.layouts) - bare}, such as 208A"
+
+
 def render_richmat_transports() -> str:
     profiles = _richmat_profiles()
     users: dict[str, list[str]] = {}
     for key, profile in profiles.items():
         for transport in profile.transports:
-            users.setdefault(transport, []).append(_RICHMAT_NAMES[key])
+            name = _RICHMAT_NAMES[key]
+            if key == "richmat_classic_genesis" and transport == "n1":
+                name += f" ({_genesis_n1()})"
+            users.setdefault(transport, []).append(name)
     for app in _LIBRARY_APPS:
         for transport in casper_profiles.TRANSPORTS:
             users.setdefault(transport, []).append(app)

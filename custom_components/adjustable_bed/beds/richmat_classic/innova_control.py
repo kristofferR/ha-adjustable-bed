@@ -90,10 +90,6 @@ class InnovaControlController(HomeZoneController):
             ),
         )
 
-    def _groups_on(self, session: Transport) -> bool:
-        """Whether this app only groups receivers on the characteristic it writes to."""
-        return session.write.uuid.lower() == "0000ffe2-0000-1000-8000-00805f9b34fb"
-
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         client = self.client
         if client is None or not client.is_connected:
@@ -108,7 +104,7 @@ class InnovaControlController(HomeZoneController):
             session = self._group_transport()
             self._group_only = True
         # FFE0 belongs exclusively to grouping, including in a generic G5 slot.
-        if self._groups_on(session):
+        if session.write.uuid.lower() == "0000ffe2-0000-1000-8000-00805f9b34fb":
             session = self._group_transport()
             self._group_only = True
         self._worker.cancel()
