@@ -27,6 +27,7 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
 from probatio import to_field_list
 from pytest_homeassistant.common import MockConfigEntry
@@ -3266,7 +3267,9 @@ class TestUserFlow:
 
         assert result["type"] == FlowResultType.FORM
         assert result["step_id"] == "user"
-        assert result["description_placeholders"]["setup_url"].endswith("/docs/SETUP_BY_MODEL.md")
+        translations = await async_get_translations(hass, "en", "config", {DOMAIN})
+        description = translations[f"component.{DOMAIN}.config.step.user.description"]
+        assert "/docs/SETUP_BY_MODEL.md)" in description.format(**result["description_placeholders"])
 
     async def test_user_flow_can_readd_previously_ignored_device(
         self,
