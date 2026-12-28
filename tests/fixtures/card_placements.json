@@ -362,6 +362,15 @@
  "binary_sensor:morpheus_massage_active": {
   "card_section": "massage"
  },
+ "binary_sensor:moteck_bed_control_head_massage": {
+  "card_section": "massage"
+ },
+ "binary_sensor:moteck_bed_control_in_sync": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:moteck_bed_control_legs_massage": {
+  "card_section": "massage"
+ },
  "binary_sensor:motion_bed_air_module_present": {
   "card_section": "hidden"
  },
@@ -3130,6 +3139,10 @@
   "card_section": "hidden"
  },
  "button:morpheus_reset_memory": {
+  "card_section": "presets",
+  "card_role": "save"
+ },
+ "button:moteck_bed_control_reset": {
   "card_section": "presets",
   "card_role": "save"
  },
@@ -6119,6 +6132,10 @@
   "card_section": "motors",
   "card_motor": "malouf_tilt_head"
  },
+ "cover:mid_body": {
+  "card_section": "motors",
+  "card_motor": "mid_body"
+ },
  "cover:mlily_classic_selected_section": {
   "card_section": "motors",
   "card_motor": "mlily_classic_selected_section"
@@ -8649,6 +8666,13 @@
  },
  "select:moodbase_sync_mode": {
   "card_section": "utility"
+ },
+ "select:moteck_bed_control_massage_time": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
+ "select:moteck_bed_control_wave": {
+  "card_section": "massage"
  },
  "select:motion_bed_active_module": {
   "card_section": "utility"

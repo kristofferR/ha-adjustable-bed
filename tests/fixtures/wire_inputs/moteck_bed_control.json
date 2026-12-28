@@ -1,0 +1,16 @@
+{
+  "layouts": {
+    "moteck_bed_control": {
+      "services": {"46434d4a-2d31-3072-6553-6b6365746f4d": ["46434d4a-2d31-3061-6843-6b6365746f4d", "46434d4a-2d32-3061-6843-6b6365746f4d"]},
+      "properties": {"46434d4a-2d31-3061-6843-6b6365746f4d": ["write-without-response"], "46434d4a-2d32-3061-6843-6b6365746f4d": ["notify"]}
+    }
+  },
+  "scenarios": {
+    "moteck_bed_control": {"bed_type": "moteck_bed_control", "entry_data": {"product_type": "t2", "motor_count": 2, "disable_angle_sensing": true, "has_massage": true}, "environment": {"reconnect_on_disconnect": true}, "layout_id": "moteck_bed_control", "startup": ["async_on_connect"]},
+    "moteck_bed_control:t1": {"bed_type": "moteck_bed_control", "entry_data": {"product_type": "t1", "motor_count": 2, "disable_angle_sensing": true, "has_massage": true}, "environment": {"reconnect_on_disconnect": true}, "layout_id": "moteck_bed_control", "startup": ["async_on_connect"]},
+    "moteck_bed_control:t1_sync": {"bed_type": "moteck_bed_control", "entry_data": {"product_type": "t1", "motor_count": 2, "disable_angle_sensing": true, "has_massage": true}, "environment": {"reconnect_on_disconnect": true}, "layout_id": "moteck_bed_control", "receiver_options": {"in_sync": true}, "startup": ["async_on_connect"]},
+    "moteck_bed_control:t3": {"bed_type": "moteck_bed_control", "entry_data": {"product_type": "t3", "motor_count": 3, "disable_angle_sensing": true, "has_massage": true}, "environment": {"reconnect_on_disconnect": true}, "layout_id": "moteck_bed_control", "startup": ["async_on_connect"]},
+    "moteck_bed_control:t4": {"bed_type": "moteck_bed_control", "entry_data": {"product_type": "t4", "motor_count": 4, "disable_angle_sensing": true, "has_massage": true}, "environment": {"reconnect_on_disconnect": true}, "layout_id": "moteck_bed_control", "startup": ["async_on_connect"]},
+    "moteck_bed_control:t5": {"bed_type": "moteck_bed_control", "entry_data": {"product_type": "t5", "motor_count": 4, "disable_angle_sensing": true, "has_massage": true}, "environment": {"reconnect_on_disconnect": true}, "layout_id": "moteck_bed_control", "startup": ["async_on_connect"]}
+  }
+}

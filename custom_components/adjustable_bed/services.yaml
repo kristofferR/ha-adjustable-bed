@@ -2167,6 +2167,44 @@ mline_command:
       selector:
         text:
 
+moteck_bed_control_routine:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    position:
+      selector:
+        select:
+          options: [flat, zero_g, sleep, tv, memory_1, memory_2]
+          translation_key: moteck_bed_control_position
+    massage:
+      default: none
+      selector:
+        select:
+          options: [none, head, legs, head_and_legs, wave, 'off']
+          translation_key: moteck_bed_control_massage
+    level:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 3
+    duration:
+      default: '10'
+      selector:
+        select:
+          options: ['10', '20', '30']
+          translation_key: moteck_bed_control_duration
+    light:
+      required: true
+      selector:
+        select:
+          options: ['off', 'on', toggle]
+          translation_key: moteck_bed_control_light
+
 motion_bed_action:
   fields:
     device_id:

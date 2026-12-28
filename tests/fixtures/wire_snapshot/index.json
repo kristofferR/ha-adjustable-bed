@@ -2425,6 +2425,14 @@
       "morpheus",
       "morpheus:two_records"
     ],
+    "moteck_bed_control": [
+      "moteck_bed_control",
+      "moteck_bed_control:t1",
+      "moteck_bed_control:t1_sync",
+      "moteck_bed_control:t3",
+      "moteck_bed_control:t4",
+      "moteck_bed_control:t5"
+    ],
     "moteck_tba3": [
       "moteck_tba3",
       "moteck_tba3:class:2",

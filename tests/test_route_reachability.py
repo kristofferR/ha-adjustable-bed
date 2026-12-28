@@ -331,6 +331,43 @@ def leisi_cases() -> Iterator[Case]:
         )
 
 
+def _moteck_bed_control_actions(controller: Any) -> Iterator[Operation]:
+    """The routine action, with every choice it offers."""
+    from tests.moteck_bed_control_vectors import ROUTINES
+
+    for position, massage, level, minutes, light, frame in ROUTINES:
+        yield f"routine {frame}", functools.partial(
+            controller.run_routine, position=position, massage=massage, level=level,
+            minutes=minutes, light=light,
+        )
+
+
+def moteck_bed_control_cases() -> Iterator[Case]:
+    """Every remote against its keys. Bed 2 needs a Right device; test_moteck_bed_control.py has it."""
+    from tests import moteck_bed_control_vectors as v
+
+    for remote, motors in v.MOTORS.items():
+        steps = v.STEPS if remote != "t1" else {key: pair[0] for key, pair in v.STEPS_T1.items()}
+        frames = {
+            "stop": v.STOP[0], "light": v.LIGHT[0], "massage off": v.MASSAGE_OFF[0],
+            **{f"{key} {way}": frame for key, pair in motors.items()
+               for way, frame in zip(("up", "down"), pair, strict=True)},
+            **{f"{action} {name}": pair[0]
+               for action, table in (("recall", v.RECALL), ("save", v.SAVE), ("reset", v.RESET))
+               for name, pair in table.items()},
+            **steps,
+            **{f"wave {wave}": pair[0] for wave, pair in v.WAVE.items()},
+            "massage time": v.TIME[10][0],
+            **{f"routine {row[-1]}": row[-1] for row in v.ROUTINES},
+        }
+        yield Case(
+            "moteck_bed_control", remote,
+            scenario("moteck_bed_control" if remote == "t2" else f"moteck_bed_control:{remote}"),
+            {label: bytes.fromhex(frame) for label, frame in frames.items()},
+            family_actions=_moteck_bed_control_actions,
+        )
+
+
 def mok_planet_cases() -> Iterator[Case]:
     """The bed's one layout. The first piece of a frame holds everything but the checksum's end."""
     from zlib import crc32
@@ -2985,6 +3022,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     leisi_cases,
     mobe_motionbed_cases,
     mok_planet_cases,
+    moteck_bed_control_cases,
     ictrl_x1_cases,
     stawett_cases,
     ativita_cases,

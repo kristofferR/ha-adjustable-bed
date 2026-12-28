@@ -1034,6 +1034,10 @@ class PairedBedCoordinator:
         return unregister
 
 
+# The resource motors of both sides have in common on a receiver with one motor timer.
+_SHARED_MOTOR_TIMER: Final = "motor_timer"
+
+
 class SingleAddressSideCoordinator(EntityRuntimeView):
     """Logical left/right coordinator view over one physical BLE coordinator."""
 
@@ -1268,9 +1272,16 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
         if controller is not None and controller.commands_share_timer is True:
             return command_resources("*")
         sides = PAIR_SIDES if self._single_side == SIDE_BOTH else (self._single_side,)
-        return frozenset(
+        scoped = frozenset(
             f"side:{side}:{item}" for side in sides for item in raw_resources
         )
+        if (
+            controller is not None
+            and controller.sides_share_motor_timer is True
+            and any(item.startswith("motor:") for item in raw_resources)
+        ):
+            scoped |= {_SHARED_MOTOR_TIMER}
+        return scoped
 
     def request_command_cancel(
         self,

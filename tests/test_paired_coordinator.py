@@ -1262,6 +1262,7 @@ class SingleAddressInner(SchedulerSurface):
 
 class _SideScopedController:
     commands_share_timer = False
+    sides_share_motor_timer = False
 
     """Minimal controller whose calls see the side bound by ``side_scope``."""
 

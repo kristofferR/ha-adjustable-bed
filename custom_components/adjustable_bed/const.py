@@ -1161,6 +1161,7 @@ BED_TYPE_AMINACH_CONTROL: Final = "aminach_control"
 BED_TYPE_AEROFLEX_BED: Final = "aeroflex_bed"
 CONF_AEROFLEX_RECEIVER: Final = "aeroflex_receiver"
 CONF_AEROFLEX_TRANSPORT: Final = "aeroflex_transport"
+BED_TYPE_MOTECK_BED_CONTROL: Final = "moteck_bed_control"  # iPhone app, remotes T1 to T5
 BED_TYPE_MOTECK_TBA5: Final = "moteck_tba5"
 BED_TYPE_MOTECK_TBA3: Final = "moteck_tba3"
 BED_TYPE_UMEC_TBA3: Final = "umec_tba3"
@@ -1568,6 +1569,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AUPING,
     BED_TYPE_MOBE_MOTIONBED,
     BED_TYPE_MOK_PLANET,
+    BED_TYPE_MOTECK_BED_CONTROL,
     BED_TYPE_EMONS,
     BED_TYPE_ULTRAMATIC_SMART_BED,
     *OKIN_KEY_REMOTE_BED_TYPES,
@@ -3973,6 +3975,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_AMINACH: (10, 170),
     BED_TYPE_AMINACH_BASIC: (10, 170),
     BED_TYPE_AEROFLEX_BED: (10, 100),
+    BED_TYPE_MOTECK_BED_CONTROL: (10, 100),  # The app refreshes a held key every 100 ms.
     BED_TYPE_MOTECK_TBA5: (10, 80),
     BED_TYPE_MOTECK_TBA3: (1, 80),
     BED_TYPE_UMEC_TBA3: (1, 120),

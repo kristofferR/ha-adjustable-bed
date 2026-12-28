@@ -226,6 +226,7 @@ from .const import (
     BED_TYPE_MOK_PLANET,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
+    BED_TYPE_MOTECK_BED_CONTROL,
     BED_TYPE_MOTECK_TBA3,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
@@ -939,6 +940,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AMINACH_BASIC: "AMINACH Basic",
     BED_TYPE_AMINACH_CONTROL: "Aminach Control app",
     BED_TYPE_AEROFLEX_BED: "Aeroflex Bed app",
+    BED_TYPE_MOTECK_BED_CONTROL: "Moteck Bed Control app (remotes T1 to T5)",
     BED_TYPE_MOTECK_TBA5: "MOTECK TBA5 / SIGMA BK",
     BED_TYPE_MOTECK_TBA3: "BLE Adapter (MOTECK)",
     BED_TYPE_UMEC_TBA3: "UMEC BLE Adapter",
@@ -2544,6 +2546,8 @@ def _detect_with_first_pass(
         if model_key is not None:
             signals.append(f"name:stagehands_{model_key}")
         return DetectionResult(BED_TYPE_STAGEHANDS, 1.0, signals)
+    if first.service(BED_TYPE_MOTECK_BED_CONTROL):
+        return DetectionResult(BED_TYPE_MOTECK_BED_CONTROL, 1.0, ["service:moteck_bed_control"])
     if first.service(BED_TYPE_EMMA_MOTION):
         return DetectionResult(BED_TYPE_EMMA_MOTION, 1.0, ["service:emma_motion"])
     if first.name(BED_TYPE_TERALIFE) and service_info.name == TERALIFE.name:

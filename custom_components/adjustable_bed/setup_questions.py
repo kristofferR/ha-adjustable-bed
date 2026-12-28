@@ -198,6 +198,7 @@ from .const import (
     BED_TYPE_MOK_PLANET,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
+    BED_TYPE_MOTECK_BED_CONTROL,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
@@ -529,6 +530,7 @@ from .profiles import (
     luna,
     m_motion,
     mobe_motionbed,
+    moteck_bed_control,
     moteck_tba3,
     moteck_tba5,
     nowsleep,
@@ -4010,6 +4012,12 @@ def _leisi_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     return {CONF_MOTOR_COUNT: len(layout.motors) if layout else 2}
 
 
+def _moteck_bed_control_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    remote = moteck_bed_control.REMOTES.get(str(data.get(CONF_PRODUCT_TYPE)))
+    # "Both" is a key, not a motor.
+    return {CONF_MOTOR_COUNT: len(remote.motors.keys() - {"head_legs"}) if remote else 2}
+
+
 def _linx_models(_data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.linx import PROFILES
     return {key: profile.label for key, profile in PROFILES.items()}
@@ -6634,6 +6642,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         )
         for bed_type in MOTECK_TBA3_BED_TYPES
     },
+    BED_TYPE_MOTECK_BED_CONTROL: SetupProfile(
+        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
+              CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_DELAY_MS: moteck_bed_control.REFRESH_MS},
+        questions=(Question(CONF_PRODUCT_TYPE, {
+            key: remote.label for key, remote in moteck_bed_control.REMOTES.items()
+        }, REQUIRED),),
+        validate=lambda data: {} if data.get(CONF_PRODUCT_TYPE) in moteck_bed_control.REMOTES else {CONF_PRODUCT_TYPE: "invalid_product_type"},
+        derive=_moteck_bed_control_settings, title=lambda _data: moteck_bed_control.APP_LABEL,
+    ),
     BED_TYPE_MOTECK_TBA5: _asking(
         BED_TYPE_MOTECK_TBA5,
         questions=(

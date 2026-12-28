@@ -187,6 +187,7 @@ from .const import (
     BED_TYPE_MOK_PLANET,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
+    BED_TYPE_MOTECK_BED_CONTROL,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
@@ -549,6 +550,9 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_AMINACH_BASIC: _ControllerSpec("aminach", "AminachController", {"basic": True}),
     BED_TYPE_AMINACH_CONTROL: _ControllerSpec("richmat.aminach_control", "AminachControlController"),
     BED_TYPE_AEROFLEX_BED: _ControllerSpec("richmat.aeroflex", "AeroflexBedController"),
+    BED_TYPE_MOTECK_BED_CONTROL: _ControllerSpec(
+        "moteck_bed_control.controller", "MoteckBedControlController"
+    ),
     BED_TYPE_MOTECK_TBA5: _ControllerSpec("moteck_tba5.controller", "MoteckTba5Controller"),
     "sven": _ControllerSpec("richmat.sven", "SvenController"),
     "avek": _ControllerSpec("avek", "AvekController"),

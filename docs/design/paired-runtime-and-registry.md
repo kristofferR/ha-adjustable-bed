@@ -218,3 +218,8 @@ invalidates queued work on both logical sides when any command replaces it,
 and expands a side or motor STOP to both sides. Side scopes still select the
 wire bank; this declaration does not enable concurrent movement. Other
 single-address profiles retain their independent side resources.
+
+`sides_share_motor_timer` is the narrower case: an app with one motor timer whose light,
+massage and preset keys leave it running, such as Moteck Bed Control. Motor commands of both
+sides then share one scheduler resource, so a motor key on one side replaces motion on the
+other. Everything else keeps its own side's resources.

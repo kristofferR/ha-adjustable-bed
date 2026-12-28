@@ -308,6 +308,7 @@ from .const import (
     BED_TYPE_MOK_PLANET,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
+    BED_TYPE_MOTECK_BED_CONTROL,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTIONFLEX,
@@ -1846,6 +1847,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_WHALE_SLEEP,
         BED_TYPE_SS_SLEEP,
         BED_TYPE_INNOVA_SLEEP,
+        BED_TYPE_MOTECK_BED_CONTROL,
         BED_TYPE_M_MOTION,
         BED_TYPE_PMT,
         BED_TYPE_SIMMONS_PLUS,
@@ -4110,6 +4112,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             summary += "\n\n" + await self._ergoguest_receiver_note()
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AUPING:
             summary += "\n\n" + await self._auping_note()
+        if (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOTECK_BED_CONTROL
+            and entry.data.get(CONF_BED_TYPE) != BED_TYPE_MOTECK_BED_CONTROL
+        ):
+            summary += "\n\n" + await self._moteck_bed_control_note()
         if needs_hardware_pairing(self._pending_entry):
             summary += "\n\n" + await self._richmat_pairing_note()
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST:
@@ -6295,6 +6302,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             "Choose this only for Auping's **Smart Base** remote. The Regular and Royal remotes use Wi-Fi and do not work here. If the bed does not connect, press the connect button on the back of the remote for one second and try again.",
         )
 
+    async def _moteck_bed_control_note(self) -> str:
+        return await self._get_config_translation(
+            "step.finish_settings.data_description.moteck_bed_control_pairing",
+            "Before you continue, hold **Settings** and **Flashlight** on the remote together for 3 seconds to put the bed in pairing mode.",
+        )
+
     async def _richmat_pairing_note(self) -> str:
         return await self._get_config_translation(
             "step.finish_settings.data_description.richmat_hardware_pairing",
@@ -6335,6 +6348,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             notes["setup_note"] = "\n\n" + await self._ergoguest_receiver_note()
         if bed_type == BED_TYPE_AUPING:
             notes["setup_note"] = "\n\n" + await self._auping_note()
+        if bed_type == BED_TYPE_MOTECK_BED_CONTROL:
+            notes["setup_note"] = "\n\n" + await self._moteck_bed_control_note()
         if needs_hardware_pairing(data):
             notes["setup_note"] = "\n\n" + await self._richmat_pairing_note()
         if info is not None and self._new_bed_origin == "discovered":
