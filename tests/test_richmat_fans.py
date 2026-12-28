@@ -104,7 +104,14 @@ def apps() -> Iterator[App]:
         if app != svenson.APP and app not in richmat_early.APPS:
             own = scenario_ids(f"richmat_classic_apps:{app}:")
             base = scenario(own[0]) if own else replace(classic, protocol_variant=app)
-            yield App(app, base, load_catalog(app).models, "product_type")
+            # Genesis Control writes to the last characteristic that takes a write, so it needs a
+            # receiver whose notify channel takes none, as the real ones.
+            links = (
+                ("richmat_genesis", "richmat_genesis_one_byte")
+                if app == "genesis"
+                else (WILINKE, NORDIC)
+            )
+            yield App(app, base, load_catalog(app).models, "product_type", links)
     yield App(
         svenson.APP, scenario("svenson:6brm-raw"), svenson.LAYOUTS, "product_type",
         ("smart_base", "dorsal:n1"),
