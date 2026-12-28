@@ -572,6 +572,21 @@ async def test_stop_ends_a_component_check_after_the_link_was_lost(instant):
     assert "self_test_running" not in after.persisted_app_state
 
 
+async def test_stop_ends_a_check_whose_start_frame_failed(instant):
+    ctrl, coord = bed("A8RM")
+    notify(ctrl, "6e21000202010195")
+    # The link drops during the write: the bed may have the frame.
+    coord.client.write_gatt_char.side_effect = BleakError("lost")
+    with pytest.raises(BleakError):
+        await ctrl.run_self_test(start=True)
+    assert shown(coord) == "running" and ctrl.persisted_app_state["self_test_running"] is True
+    ctrl.on_disconnect()
+    after, coord = bed("A8RM")
+    after.restore_persisted_app_state(ctrl.persisted_app_state)
+    await after.stop_all()
+    assert "6e22ff0190" in packets(coord) and shown(coord) == "stopped"
+
+
 async def test_a_stop_frame_that_was_held_back_leaves_the_check_running(instant):
     ctrl, coord = bed("A8RM")
     notify(ctrl, "6e21000202010195")

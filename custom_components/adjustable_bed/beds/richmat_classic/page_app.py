@@ -845,11 +845,13 @@ class PageAppController(InnovaControlController):
         if "self_test" not in self._offers:
             raise invalid("richmat_classic_control")
         before = self._self_test_running, self._self_test_parts
+        failed_write = False
 
         def remember(delivery: Delivery) -> None:
             if delivery is Delivery.SENT:
                 self._self_test_running = start
-            elif start and delivery is Delivery.NONE:
+            elif start and delivery is Delivery.NONE and not failed_write:
+                # Held back. A write that failed may still have reached the bed.
                 self._self_test_running, self._self_test_parts = before
             self._publish_self_test()
 
@@ -857,7 +859,11 @@ class PageAppController(InnovaControlController):
             if start:
                 # Stop reaches a test that starts while its frame is on its way.
                 self._self_test_running, self._self_test_parts = True, {}
-            await self.write_command(SELF_TEST_START if start else SELF_TEST_STOP)
+            try:
+                await self.write_command(SELF_TEST_START if start else SELF_TEST_STOP)
+            except Exception:
+                failed_write = True
+                raise
 
     @ends_position
     async def stop_all(self) -> None:
