@@ -41,9 +41,12 @@ from tests.test_paired_coordinator import _pair
 from tests.test_richmat_fans import APPS, _code, _name, _section
 
 DRAWN = defaultdict(set)
-for _pages in json.loads(gzip.decompress(
+for _app, _pages in json.loads(gzip.decompress(
     (Path(__file__).parent / "fixtures/richmat_page_apps/keys.json.gz").read_bytes()
-)).values():
+)).items():
+    if _app == "genesis":
+        # It draws some keys as something else than the other apps do.
+        continue
     for _remote, _page in _pages.items():
         for _press, _framed, _raw, _long, _label in _page["keys"]:
             DRAWN[_remote, _framed or _raw].add(_label)

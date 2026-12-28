@@ -55,7 +55,11 @@ _NAVIGATION = frozenset(
 )
 
 
-def effective_status(button: Control, layout: str, selection: Selection) -> int:
+def effective_status(
+    button: Control, layout: str, selection: Selection, wire: Wire | None = None
+) -> int:
+    if button.one_byte_hold and wire == "RAW":
+        return 1
     if selection.hold is not None and layout in _HOLD_RECALL:
         if button.view_id in _HOLD_RECALL[layout]:
             return 1 if selection.hold else 3
@@ -105,7 +109,10 @@ def selected_operand(
     if argument in (2, 5):
         return decode_resource(value)
     if argument == 3:
-        # All accepted constructors leave the legacy-long getter uninitialized.
+        # All accepted constructors leave the legacy-long getter uninitialized. Only
+        # Genesis Control has another long press on a one-byte connection.
+        if wire == "RAW" and button.long_old is not None:
+            return decode_resource(button.long_old)
         return decode_resource(button.long)
     if argument == 10:
         return decode_resource(button.long if button.long is not None else button.short)
@@ -124,7 +131,7 @@ def transition(
     """Call only after entry/type/owner/connection guards permit delivery."""
     if not button.rich_button:
         return Transition(local="type_guard")
-    status = effective_status(button, layout, selection)
+    status = effective_status(button, layout, selection, wire)
     if event == "DOWN":
         if status == 8:
             if selection.voice_permission != "DENIED_REQUEST_RETURNS":

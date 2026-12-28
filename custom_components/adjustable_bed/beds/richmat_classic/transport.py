@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.backends.service import BleakGATTService
 
 from ...codec import richmat as codec
 from ...profiles.richmat import CLASSIC_TRANSPORTS
@@ -57,6 +58,52 @@ def group_lane(client: BleakClient) -> Transport | None:
     ):
         return None
     return Transport(client, write, notify, "RAW")
+
+
+# The framed command characteristics, which the first-service apps know by their UUID.
+_FRAMED_WRITES = frozenset(codec.TRANSPORTS[key].write_uuid for key in ("w1", "w2"))
+_GROUP_WRITE = codec.TRANSPORTS["w3"].write_uuid
+# iPhones keep these to themselves.
+_HIDDEN_SERVICES = frozenset(f"0000{code}-0000-1000-8000-00805f9b34fb" for code in ("1800", "1801"))
+
+
+def _by_handle[T: (BleakGATTService, BleakGATTCharacteristic)](items: Iterable[T]) -> list[T]:
+    """The bed's own order. Bleak can list a cached table in another one each start."""
+    return sorted(items, key=lambda item: item.handle)
+
+
+def select_first(client: BleakClient, *, always_framed: bool) -> Transport:
+    """The last writable characteristic of the bed's first service, as the first-service apps do.
+
+    Where that service takes no commands, such as Device Information, the app has none to
+    send. A known command service is used then, or else the first that takes any. Keys are
+    whole frames on a known command characteristic, and one byte on any other unless the
+    remote ``always_framed`` them, whichever service it is. The service that only groups
+    receivers takes no keys.
+    """
+    services = [
+        service
+        for service in _by_handle(client.services)
+        if service.uuid.lower() not in _HIDDEN_SERVICES
+        and all(c.uuid.lower() != _GROUP_WRITE for c in service.characteristics)
+    ]
+    known = [s for uuid, *_ in ROUTES for s in services if s.uuid.lower() == uuid]
+    for kinds, candidates in (
+        ({"write"}, services[:1]),
+        ({"write", "write-without-response"}, [*known, *services]),
+    ):
+        for service in candidates:
+            characteristics = _by_handle(service.characteristics)
+            writes = [c for c in characteristics if kinds & set(c.properties)]
+            if not writes:
+                continue
+            write = writes[-1]
+            reports = [c for c in characteristics if {"notify", "indicate"} & set(c.properties)]
+            framed = always_framed or write.uuid.lower() in _FRAMED_WRITES
+            return Transport(
+                client, write, reports[-1] if reports else write, "FRAMED" if framed else "RAW"
+            )
+    raise ValueError("No service of this bed takes commands")
 
 
 def select(

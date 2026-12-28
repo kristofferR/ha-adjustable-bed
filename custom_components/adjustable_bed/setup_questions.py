@@ -5861,7 +5861,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                     },
                 ],
             ),
-            Question(CONF_RICHMAT_CLASSIC_THIRD_SERVICE, default=False, advanced=True),
+            Question(
+                CONF_RICHMAT_CLASSIC_THIRD_SERVICE,
+                default=False,
+                advanced=True,
+                # Genesis Control always goes by the order of the bed's services.
+                when={
+                    "field": CONF_PROTOCOL_VARIANT,
+                    "operator": ConditionOperator.NOT_EQ,
+                    "value": "genesis",
+                },
+            ),
             Question(
                 CONF_BLE_DEVICE_NAME,
                 default=OPTIONAL,

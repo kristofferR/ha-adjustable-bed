@@ -999,34 +999,50 @@ def richmat_early_cases() -> Iterator[Case]:
 
 
 def richmat_page_app_cases() -> Iterator[Case]:
-    """Each different page of the eight download-page remotes, and its older codes alone."""
+    """Each different page of the download-page remotes, and its older codes alone.
+
+    Genesis Control comes last: the other apps have most of its pages.
+    """
     from custom_components.adjustable_bed.codec import richmat as codec
     from custom_components.adjustable_bed.profiles.richmat_page_apps import APPS
 
     frozen = json.loads(gzip.decompress((FIXTURES / "richmat_page_apps/keys.json.gz").read_bytes()))
     light = bytes.fromhex("6e0e00037f")
     seen = set()
-    for app in reversed(list(APPS)):
+    genesis = {
+        raw: scenario(f"richmat_classic_apps:genesis:{'BERM:one_byte' if raw else 'AERM'}")
+        for raw in (False, True)
+    }
+    for app in [*(a for a in reversed(list(APPS)) if a != "genesis"), "genesis"]:
         for layout in APPS[app].layouts:
             # GVRM's keys follow its Head and Foot choice, and three locks are hidden or need a
             # press the app never makes: test_richmat_page_apps presses those remotes.
             keys = [key for key in frozen[app][layout]["keys"] if key[1] not in ("84", "D9")]
             for sid, raw in (("", False), (":nordic", True)):
+                bare = frozen[app][layout].get("old_long", {}) if raw else {}
                 codes = {(key[2] or key[1]) if raw else key[1] for key in keys} | {
-                    key[3] for key in keys if key[0] == "long" and key[3] != "84"
+                    bare.get(key[3], key[3])
+                    for key in keys
+                    if key[0] == "long" and key[3] != "84"
                 }
-                rows = frozenset(codes - {""})
+                blocked = APPS[app].framed_only(layout) if raw and app == "genesis" else ()
+                rows = frozenset(code for code in codes if code and int(code, 16) not in blocked)
+                if app == "genesis" and raw and (frozen[app][layout]["framed"]):
+                    # Its keys are whole frames there too.
+                    continue
                 if layout in ("GVRM", "E3RM") or raw and not any(key[2] for key in keys) or (raw, rows) in seen:
                     continue
                 seen.add((raw, rows))
                 yield Case(
                     "richmat_page_apps", f"{app}:{layout}{sid}",
                     scenario(
-                        "richmat_classic_apps:" + ("ilift:A3RM:nordic" if raw else "ilift:W0RM"),
+                        genesis[raw].id
+                        if app == "genesis"
+                        else "richmat_classic_apps:" + ("ilift:A3RM:nordic" if raw else "ilift:W0RM"),
                         protocol_variant=app,
                         entry_data={"product_type": layout, "ble_device_name": layout + "0001"},
                     ),
-                    {code: codec.encode("nordic", int(code, 16)) if raw else codec.command(int(code, 16))
+                    {code: bytes.fromhex(code) if raw else codec.command(int(code, 16))
                      for code in rows},
                     before=(light,),
                 )

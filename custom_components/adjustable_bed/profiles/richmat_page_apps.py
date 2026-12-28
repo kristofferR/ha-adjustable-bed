@@ -1,21 +1,24 @@
 """Richmat's download-page remotes: iLift, 造作新家智能床, 福乐智能, Brentwood Base, Platinum by MLILY,
-Dezzen, MIKA and OHKAWA.
+Dezzen, MIKA and OHKAWA, and Genesis Control from the App Store.
 
 They are builds of one app that draws a page of keys per four-letter remote code.
 Each newer build has every page of the ones before it, so ``_PAGES`` lists what a
 build added. The keys are in the ``innova2`` catalog in ``beds/richmat_classic/data``,
 and those of the newest pages in ``milemont``; ``_CHANGES`` holds the few a build draws
 differently, and
-``richmat_drawn_names.py`` names them. Another build is one more ``APPS`` row.
+``richmat_drawn_names.py`` names them. Another build is one more ``APPS`` row. Genesis Control
+has more remotes of its own, which are in ``richmat_genesis.py``.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import cache
 from typing import Final, Literal, NamedTuple
 
-from . import richmat_drawn_names
+from . import richmat_drawn_names, richmat_genesis
 
 # The catalog that holds these pages, and the one for pages it lacks.
 CATALOG: Final = "innova2"
@@ -35,8 +38,14 @@ class Key(NamedTuple):
 
     node: int
     press: Press
-    code: int
+    # None where only a long press does something.
+    code: int | None
     long: int | None = None
+    # The remote's MEM or SET key makes the next press send ``long``.
+    armed: bool = False
+    # What a one-byte connection takes instead, as hex.
+    old: str | None = None
+    old_long: str | None = None
 
 
 class Change(NamedTuple):
@@ -212,6 +221,89 @@ _NAMES: Final[tuple[tuple[str, str, str], ...]] = (
 )
 
 
+_NOTATION: Final = re.compile(
+    r"(?P<hold>\^?)(?P<code>[0-9A-F]{2}|-)(?:(?P<by>[/+])(?P<long>[0-9A-F]{2}))?"
+    r"(?:=(?P<old>[0-9A-F]+)(?:/(?P<old_long>[0-9A-F]+))?)?"
+)
+
+
+def _key(node: int, text: str) -> Key:
+    """One key in the notation of ``richmat_genesis.py``."""
+    match = _NOTATION.fullmatch(text)
+    if match is None:
+        raise ValueError(f"Not a key: {text}")
+    code, long = match["code"], match["long"]
+    return Key(
+        node,
+        HOLD if match["hold"] else LONG if match["by"] == "/" else TAP,
+        None if code == "-" else int(code, 16),
+        None if long is None else int(long, 16),
+        armed=match["by"] == "+",
+        old=match["old"],
+        old_long=match["old_long"],
+    )
+
+
+@cache
+def _genesis_changes() -> dict[str, tuple[tuple[Key, ...], tuple[int, ...]]]:
+    changes: dict[str, tuple[tuple[Key, ...], tuple[int, ...]]] = {
+        layout: (tuple(_key(node, text) for node, text in enumerate(page.split(), 1)), ())
+        for layout, page in richmat_genesis.PAGES.items()
+    }
+    for layout, text in richmat_genesis.CHANGES.items():
+        keys, without = [], []
+        for word in text.split():
+            node, _, key = word.partition(":")
+            if key:
+                keys.append(_key(int(node), key))
+            else:
+                without.append(-int(node))
+        changes[layout] = tuple(keys), tuple(without)
+    return changes
+
+
+@cache
+def _names(app: str) -> dict[str, str]:
+    """The names a build's own pictures give its keys."""
+    if app == "genesis":
+        return {
+            key: name for name, keys in richmat_genesis.NAMES.items() for key in keys.split()
+        }
+    return {key: name for builds, key, name in reversed(_NAMES) if app in builds.split()}
+
+
+@cache
+def _genesis_layouts() -> tuple[str, ...]:
+    shared = {*" ".join(_PAGES).split(), *richmat_genesis.MORE.split()}
+    return tuple(
+        sorted(
+            shared - set(richmat_genesis.ABSENT.split())
+            | {*richmat_genesis.PAGES, *richmat_genesis.COPIES}
+        )
+    )
+
+
+@cache
+def _genesis_one_byte() -> frozenset[str]:
+    early = set(" ".join(_PAGES[:4]).split()) & set(_genesis_layouts())
+    return frozenset(
+        early - set(richmat_genesis.FRAMED_EARLY.split())
+        | set(richmat_genesis.ONE_BYTE_LATE.split())
+    )
+
+
+class Timing(NamedTuple):
+    """Genesis Control's pace, in milliseconds."""
+
+    # Between the repeats of a held key, whatever the bed's name.
+    tick: int = 100
+    held_release: int = 0
+    tap_release: int = 100
+    query: int = 100
+    alarm: int = 50
+    aroma: int = 200
+
+
 @dataclass(frozen=True, slots=True)
 class PageApp:
     """One build: the pages it has, how it reads a Bluetooth name, and its own timing."""
@@ -224,8 +316,10 @@ class PageApp:
     pages: int
     # Names whose keys repeat every 110 ms instead of 150.
     fast_names: tuple[str, ...] = ()
-    # Wait before the start-up frame.
-    startup_ms: int = 300
+    # Wait before the start-up frame. None sends none.
+    startup_ms: int | None = 300
+    # The build's own pace. None is the family's.
+    timing: Timing | None = None
     # Newer builds list more receivers.
     numbered_names: bool = True
     cool_touch: bool = False
@@ -239,16 +333,32 @@ class PageApp:
     groups: bool = True
     # The speech commands work on ``VOICE_LAYOUTS``.
     voice: bool = True
-    # The light timer counts whole minutes, up to 15, with a code of its own for "stays on".
+    # The light timer counts whole minutes.
     lamp_minutes: bool = False
+    lamp_max_s: int = 300
+    # 0 has a code of its own for "stays on".
+    lamp_stays_on: bool = False
+    # Writes to the last writable characteristic of the bed's first service.
+    first_service: bool = False
+    # Asks the bed for its self test, and starts it.
+    self_test: bool = False
+
+    @property
+    def genesis(self) -> bool:
+        """Whether ``richmat_genesis.py`` has this build's own remotes and keys."""
+        return self.key == "genesis"
 
     @property
     def layouts(self) -> tuple[str, ...]:
+        if self.genesis:
+            return _genesis_layouts()
         return tuple(sorted(" ".join(_PAGES[: self.pages]).split()))
 
     @property
     def aliases(self) -> dict[str, str]:
         """Bluetooth name prefixes and typed codes that open another page."""
+        if self.genesis:
+            return dict(richmat_genesis.ALIASES)
         return {
             "B6RU": "B6RM",
             "ZR90": "S9RM",
@@ -292,14 +402,57 @@ class PageApp:
         upper = (name or "").strip().upper()
         if len(upper) < 4:
             return False
+        if self.genesis:
+            # It reads the name as it is, a leading space too.
+            if (name or "")[:1].isspace():
+                return False
+            return upper.startswith(richmat_genesis.ASKS) or self.layout_for_name(upper) is not None
         asks = ("QRRM", *(("COOL TOUCH", "209A05") if self.cool_touch else ()))
         # The two typed codes are not receiver names.
         return upper.startswith(asks) or (
             upper[:4] not in ("B6RU", "ZR90") and self.layout_for_name(upper) is not None
         )
 
+    def suggested_for(self, name: str) -> bool:
+        """Whether a receiver's name is reason enough to suggest this app."""
+        vague = richmat_genesis.VAGUE_NAMES if self.genesis else ()
+        return self.scan_matches(name) and not name.strip().upper().startswith(vague)
+
+    def page(self, layout: str) -> str:
+        """The remote whose keys and pictures this one has."""
+        return richmat_genesis.COPIES.get(layout, layout) if self.genesis else layout
+
+    def modes(self, layout: str) -> tuple[int, ...]:
+        """The tabs of a remote that no catalog has."""
+        return richmat_genesis.TABS.get(layout, (0,))
+
+    def always_framed(self, layout: str) -> bool:
+        """Whether a remote's keys are whole frames on every connection."""
+        return self.genesis and layout not in _genesis_one_byte()
+
+    def framed_only(self, layout: str) -> frozenset[int]:
+        """Codes this build cannot send on a one-byte connection."""
+        if self.genesis:
+            return richmat_genesis.FRAMED_ONLY.get(self.page(layout), frozenset())
+        return frozenset({0x3C}) if layout in NO_ONE_BYTE_LIGHT else frozenset()
+
+    def one_byte_wake(self, layout: str) -> int | None:
+        """The byte a one-byte connection takes before every key."""
+        return richmat_genesis.ONE_BYTE_WAKE.get(layout) if self.genesis else None
+
+    def one_byte_held(self, layout: str) -> frozenset[int]:
+        """The keys only a one-byte connection repeats while they are held."""
+        nodes = richmat_genesis.ONE_BYTE_HELD.get(layout, "") if self.genesis else ""
+        return frozenset(map(int, nodes.split()))
+
+    def own_codes(self, layout: str) -> Mapping[int, int] | None:
+        """The table of a remote whose framed codes mean something else than usual."""
+        return richmat_genesis.OWN_CODES.get(layout) if self.genesis else None
+
     def keys(self, layout: str) -> tuple[tuple[Key, ...], tuple[int, ...]]:
         """This build's own keys on a page, and the catalog's keys it lacks."""
+        if self.genesis:
+            return _genesis_changes().get(self.page(layout), ((), ()))
         return next(
             (
                 (change.keys, change.without)
@@ -311,6 +464,11 @@ class PageApp:
 
     def alarms(self, layout: str) -> tuple[int, ...] | None:
         """The keys a page offers as alarms, or None for the catalog's own."""
+        if self.genesis:
+            if layout in richmat_genesis.NO_ALARM.split():
+                return ()
+            codes = richmat_genesis.ALARMS.get(self.page(layout))
+            return None if codes is None else tuple(bytes.fromhex(codes))
         return next(
             (
                 codes
@@ -322,15 +480,8 @@ class PageApp:
 
     def key_name(self, layout: str, node: int, code: int | None) -> str | None:
         """What a key of this build shows."""
-        own = next(
-            (
-                name
-                for builds, key, name in _NAMES
-                if key == f"{layout}.{node}" and self.key in builds.split()
-            ),
-            None,
-        )
-        return own or richmat_drawn_names.drawn_name(layout, node, code)
+        own = _names(self.key).get(f"{self.page(layout)}.{node}")
+        return own or richmat_drawn_names.drawn_name(self.page(layout), node, code)
 
 
 APPS: Final[Mapping[str, PageApp]] = {
@@ -379,7 +530,20 @@ APPS: Final[Mapping[str, PageApp]] = {
             groups=False,
             voice=False,
             lamp_minutes=True,
+            lamp_max_s=900,
+            lamp_stays_on=True,
             one_alarm_action=True,
+        ),
+        PageApp(
+            "genesis", "Genesis Control", "com.RMTest", "4.2", 7,
+            startup_ms=None,
+            timing=Timing(),
+            lamp_max_s=900,
+            lamp_stays_on=True,
+            one_alarm_action=True,
+            voice=False,
+            first_service=True,
+            self_test=True,
         ),
     )
 }
@@ -393,12 +557,13 @@ VOICE_KEYS: Final[Mapping[int, bool]] = {
 }
 # "Stop" ends the movement a phrase started, and the massage.
 VOICE_STOP: Final = 0x47
-# Its light key sends the code of its Head and foot up key on a one-byte connection.
+# Its light key sends the code of its Head and foot up key on a one-byte connection,
+# except in Genesis Control.
 NO_ONE_BYTE_LIGHT: Final = frozenset({"MMRM"})
 # Tabs that send the bed's side instead of a numbered mode.
 SIDE_LAYOUTS: Final = frozenset({
     "DHRM", "DIRM", "DQRM", "DWRM", "ECRM", "EPRM", "F5RM", "FNRM", "G4RM", "GHRM", "GSRM",
-    "HKRM", "J7RM", "JMRM", "JQRM", "KARM",
+    "HKRM", "J7RM", "JMRM", "JQRM", "KARM", "KURM",
 })
 # A slider with 0, 2, 3 and 5 hours for the fans these remotes draw.
 FAN_TIMER_LAYOUTS: Final = frozenset({"D1RM", "D9RM"})

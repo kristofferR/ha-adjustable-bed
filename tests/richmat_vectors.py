@@ -2573,6 +2573,32 @@ for _app in ("dezzen", "mika", "ohkawa"):
     FROZEN_FRAMES[f"richmat_classic_{_app}"] |= {"6e01016ede", "6e01026edf"}
 
 
+# Genesis Control 4.2's accepted report: its P1 vectors, and the end code alone. Two of its
+# constants have no valid sum: the end of the lumbar memory key, which test_richmat_genesis
+# presses, and Y4RM's save for reading, which goes out with its sum here.
+FROZEN_FRAMES["richmat_classic_genesis"] = frozenset({
+    "6e", "6e01000170", "6e01000271", "6e01000372", "6e01000473", "6e01000574",
+    "6e01000675", "6e01002190", "6e01002291", "6e01002392", "6e01002493", "6e01002594",
+    "6e01002695", "6e01002796", "6e01002998", "6e01002a99", "6e01002b9a", "6e01002c9b",
+    "6e01002d9c", "6e01002e9d", "6e01002f9e", "6e0100309f", "6e010031a0", "6e010032a1",
+    "6e010033a2", "6e010034a3", "6e010035a4", "6e010036a5", "6e010037a6", "6e010038a7",
+    "6e010039a8", "6e01003aa9", "6e01003baa", "6e01003cab", "6e01003dac", "6e01003ead",
+    "6e01003fae", "6e010040af", "6e010041b0", "6e010042b1", "6e010043b2", "6e010044b3",
+    "6e010045b4", "6e010046b5", "6e010047b6", "6e010048b7", "6e010049b8", "6e01004ab9",
+    "6e01004bba", "6e01004cbb", "6e01004dbc", "6e01004ebd", "6e01004fbe", "6e010050bf",
+    "6e010058c7", "6e010059c8", "6e01005ac9", "6e01005bca", "6e01005ccb", "6e01005dcc",
+    "6e01005ecd", "6e01005fce", "6e010061d0", "6e010062d1", "6e010063d2", "6e010064d3",
+    "6e010065d4", "6e010066d5", "6e010067d6", "6e010068d7", "6e010069d8", "6e01006ad9",
+    "6e01006bda", "6e01006cdb", "6e01006ddc", "6e01006edd", "6e01006fde", "6e010070df",
+    "6e010071e0", "6e010072e1", "6e010073e2", "6e010074e3", "6e010075e4", "6e01008bfa",
+    "6e010090ff", "6e0100a110", "6e0100a211", "6e0100a312", "6e0100a413", "6e0100a514",
+    "6e0100b221", "6e0100b322", "6e0100f05f", "6e0100f160", "6e0100f261", "6e01012494",
+    "6e01012a9a", "6e01016ede", "6e01026edf", "6e05000073", "6e06000074", "6e08010178",
+    "6e0a000179", "6e0bffff77", "6e0cff8b046e0d00ff7a", "6e0cffff786e0da50020", "6e1a000088", "6e2100008f",
+    "6e22010192", "6e22ff0190",
+})
+
+
 FROZEN_FRAMES["richmat_classic_tss_remote"] = _tss_remote_frames()
 FROZEN_FRAMES["richmat_classic_axisdrive"] = _axisdrive_frames()
 

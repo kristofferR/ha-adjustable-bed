@@ -5,7 +5,13 @@ from __future__ import annotations
 from collections import defaultdict
 
 from custom_components.adjustable_bed.beds.richmat_classic import protocol as p
-from custom_components.adjustable_bed.beds.richmat_classic.page_app import LOCK, SAVES
+from custom_components.adjustable_bed.beds.richmat_classic.page_app import (
+    LOCK,
+    SAVES,
+    SELF_TEST_QUERY,
+    SELF_TEST_START,
+    SELF_TEST_STOP,
+)
 from custom_components.adjustable_bed.beds.richmat_classic.profiles import load_catalog
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles import richmat_page_apps as profile
@@ -32,12 +38,24 @@ def _exceptions() -> dict[str, dict[int, list[str]]]:
                     continue
                 code = int(text, 16)
                 name = app.key_name(layout, control.node, code)
-                if name is None or (layout, control.node, name) in seen:
+                if name is None or (layout, control.node, name, code) in seen:
                     continue
-                seen.add((layout, control.node, name))
+                seen.add((layout, control.node, name, code))
                 if name != CODE_NAMES.get(code):
                     names[name][code].append(layout)
     return names
+
+
+def _pace(app: profile.PageApp) -> str:
+    if app.timing is not None:
+        return f"{app.timing.tick} ms"
+    fast = f", {p.FAST_TICK_MS} ms for {' and '.join(app.fast_names)}" if app.fast_names else ""
+    return f"{p.TICK_MS} ms{fast}"
+
+
+def _lamp(app: profile.PageApp) -> str:
+    longest = f"{app.lamp_max_s // 60} minutes" if app.lamp_minutes else f"{app.lamp_max_s} seconds"
+    return f"0 to {longest}{', 0 stays on' if app.lamp_stays_on else ''}"
 
 
 def render() -> str:
@@ -53,10 +71,9 @@ def render() -> str:
             (
                 f"{app.name} {app.version}",
                 str(len(app.layouts)),
-                f"{p.TICK_MS} ms"
-                + (f", {p.FAST_TICK_MS} ms for {' and '.join(app.fast_names)}" if app.fast_names else ""),
-                f"{app.startup_ms} ms",
-                "0 to 15 minutes, 0 stays on" if app.lamp_minutes else "0 to 300 seconds",
+                _pace(app),
+                "no start frame" if app.startup_ms is None else f"{app.startup_ms} ms",
+                _lamp(app),
                 "yes" if app.groups else "no",
                 "yes" if app.voice else "no",
             )
@@ -74,7 +91,11 @@ def render() -> str:
             ("End of a press", f"{_hex(p.release('FRAMED'))}, or `6E` alone on a one-byte connection"),
             ("Alarm in 90 minutes, TV", ", then ".join(map(_hex, codec.countdown(90, 0x58)))),
             ("Light for 5 minutes", _hex(codec.light_timer(1, 44))),
-            ("Light stays on (OHKAWA)", _hex(codec.light_timer(0xFF, 0xFF))),
+            (
+                "Component check (Genesis Control): question, start, stop",
+                ", ".join(map(_hex, (SELF_TEST_QUERY, SELF_TEST_START, SELF_TEST_STOP))),
+            ),
+            ("Light stays on (OHKAWA, Genesis Control)", _hex(codec.light_timer(0xFF, 0xFF))),
             ("Light colour 18, 52, 86", _hex(codec.rgb(18, 52, 86))),
             ("Join group 1234, leave it", f"{_hex(codec.local_group('1234'))}, {_hex(codec.local_group(None))}"),
         ),
@@ -96,7 +117,7 @@ def render() -> str:
     )
     return _block(
         apps,
-        "Raw 6BRM receivers repeat a held key every 170 ms.",
+        "Raw 6BRM receivers repeat a held key every 170 ms, except in Genesis Control.",
         frames,
         codes,
         "<details><summary>Keys that show something other than the usual name</summary>\n",

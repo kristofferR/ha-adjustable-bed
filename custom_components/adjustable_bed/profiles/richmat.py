@@ -395,6 +395,10 @@ RICHMAT_CLASSIC: Final[dict[str, RichmatProfile]] = {
     for app in ("avocadoecobase", "coastersleep", "fortywinks", "milemont", "superior", "dynasty", "luunarise2", "powercool", "sleepfunction", "lp2", "bedsmart", "jerome2", "baseremote", "maxprime", "homezone", "innova2", AXISDRIVE_APP, DREAMLAB_APP, "tss_remote", *RESOURCE_APPS, *PAGE_APPS)
 }
 
+# It takes the bed's first service, and frames its keys on these two only.
+RICHMAT_CLASSIC["genesis"] = RichmatProfile(
+    key="richmat_classic_genesis", transports=("w1", "w2", "n1")
+)
 RICHMAT_CLASSIC["lp2"] = RichmatProfile(key="richmat_classic_lp2", transports=("w0", *CLASSIC_TRANSPORTS))
 
 # Eshine 1.0.1: the E6000's one fixed table, over the app's transports.

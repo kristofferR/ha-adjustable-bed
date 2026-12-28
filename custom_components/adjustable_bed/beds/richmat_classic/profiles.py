@@ -93,6 +93,10 @@ class Control:
     excluded_long: bool = False
     # The app's own names of a key that ``REUSED_CODES`` corrects.
     app_resource_keys: dict[str, str] | None = None
+    # The long press of a one-byte connection, where it differs.
+    long_old: str | None = None
+    # Repeated while held on a one-byte connection, and sent once on a framed one.
+    one_byte_hold: bool = False
 
     @property
     def label(self) -> str:
@@ -200,26 +204,27 @@ _PRESS_STATUS: Final[dict[richmat_page_apps.Press, int]] = {"hold": 1, "tap": 2,
 VOICE_NODE: Final = 0x1000
 
 
-def _page_control(node: int, press: richmat_page_apps.Press, code: int, long: int | None) -> Control:
+def _page_control(key: richmat_page_apps.Key) -> Control:
     return Control(
-        node=node,
-        status=_PRESS_STATUS[press],
+        node=key.node,
+        status=_PRESS_STATUS[key.press],
         threshold_ms=3000,
         tag=None,
         view_id="",
         rich_button=True,
         show_type=0,
         extra=None,
-        short=f"{code:02X}",
-        short_old=None,
-        long=None if long is None else f"{long:02X}",
+        short=None if key.code is None else f"{key.code:02X}",
+        short_old=key.old,
+        long=None if key.long is None else f"{key.long:02X}",
+        long_old=key.old_long,
         visibility="visible",
         alarm_clock=None,
         modes=(0,),
         tv_mem=False,
         select_view=False,
         mem_special=False,
-        select_special=False,
+        select_special=key.armed,
         hold_affected=False,
         resource_keys={},
         ancestor_visibility=(),
@@ -229,13 +234,14 @@ def _page_control(node: int, press: richmat_page_apps.Press, code: int, long: in
 def _page_model(app: richmat_page_apps.PageApp, layout: str, shared: Model) -> Model:
     """The shared page with the keys this build draws differently, and its speech commands."""
     own, without = app.keys(layout)
-    keys = {key.node: _page_control(key.node, key.press, key.code, key.long) for key in own}
+    keys = {key.node: _page_control(key) for key in own}
+    keys_armed = {key.node: key.armed for key in own}
     controls = [
         # A remote's MEM key works on the keys at these places, whatever they send. ``_ALARMS``
         # already holds the pages whose alarm keys differ.
         replace(
             keys.pop(control.node),
-            mem_special=control.mem_special,
+            mem_special=control.mem_special and not keys_armed[control.node],
             tv_mem=control.tv_mem,
             alarm_clock=control.alarm_clock,
         )
@@ -248,10 +254,12 @@ def _page_model(app: richmat_page_apps.PageApp, layout: str, shared: Model) -> M
     if app.voice and layout in richmat_page_apps.VOICE_LAYOUTS:
         shown = {control.short for control in controls}
         controls.extend(
-            _page_control(VOICE_NODE + code, "hold" if held else "tap", code, None)
+            _page_control(richmat_page_apps.Key(VOICE_NODE + code, "hold" if held else "tap", code))
             for code, held in richmat_page_apps.VOICE_KEYS.items()
             if f"{code:02X}" not in shown
         )
+    if held := app.one_byte_held(layout):
+        controls = [replace(c, one_byte_hold=c.node in held) for c in controls]
     return replace(shared, controls=tuple(controls))
 
 
@@ -268,7 +276,13 @@ def load_catalog(app: str) -> Catalog:
         return replace(
             shared,
             models={
-                layout: _page_model(page_app, layout, pages[layout]) for layout in page_app.layouts
+                layout: _page_model(
+                    page_app,
+                    layout,
+                    pages.get(page_app.page(layout))
+                    or Model(controls=(), modes=page_app.modes(layout), views=(), aliases=()),
+                )
+                for layout in page_app.layouts
             },
         )
     data = load(DATA_DIR, "resource_apps" if app in RESOURCE_APPS else app).record("models", "fields", "alarm_allowlist")

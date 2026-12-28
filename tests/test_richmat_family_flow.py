@@ -101,6 +101,7 @@ APPS = [
     "dezzen",
     "mika",
     "ohkawa",
+    "genesis",
     "fafacasa",
     "dreamlab2",
     "enso2",

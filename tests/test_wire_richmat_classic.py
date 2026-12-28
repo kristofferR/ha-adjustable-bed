@@ -190,6 +190,9 @@ def test_endpoints_triggering_requests_and_renewed_holds(
         info, commands = case["info"], case["commands"]
         setup = info["setup"]
         app = setup["protocol_variant"]
+        if app == "genesis":
+            # It has its own endpoints and pace: tests/test_wire_richmat_page_apps.py.
+            continue
         services = dict(setup["gatt"]["services"])
         stream = wire_contract.timeline(case, snapshot["chars"], instant)
         service = _LP if _LP in services else next(iter(services))

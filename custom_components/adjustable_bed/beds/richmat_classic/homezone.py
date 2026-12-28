@@ -33,9 +33,7 @@ from .controller import (
     control_node,
 )
 from .protocol import (
-    ALARM_SPACING_MS,
     INITIALIZE,
-    SETTINGS_SPACING_MS,
     SLIDER_MINUTES,
     STARTUP_MS,
     alarm,
@@ -400,14 +398,14 @@ class HomeZoneController(ResourceBedController):
                 action = rise.alarm_action(self._alarm_actions(), request.actions)
                 assert request.native_alarm is not None
                 delay = min(1440, request.native_alarm.minutes_until(dt_util.now()))
-                frames, spacing = alarm(delay, action), ALARM_SPACING_MS
+                frames, spacing = alarm(delay, action), self.alarm_spacing_ms
             elif request.operation == "aroma":
                 assert request.aroma_times is not None
                 frames = tuple(
                     aroma(op, v)
                     for op, v in zip((0x1B, 0x1C, 0x1D), request.aroma_times, strict=True)
                 )
-                spacing = SETTINGS_SPACING_MS
+                spacing = self.aroma_spacing_ms
             else:
                 assert request.popup is not None
                 frames, spacing = (massage_popup(request.popup),), 0

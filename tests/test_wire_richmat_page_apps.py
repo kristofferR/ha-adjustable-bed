@@ -70,6 +70,25 @@ def test_the_alarm_needs_both_frames_and_ohkawa_counts_the_light_in_minutes():
     send("6e0b005ad3")
 
 
+def test_genesis_controls_bed_needs_no_start_frame_but_berm_a_wake_byte():
+    _, send, replies = bed("genesis", "Y6RM")
+    send("6e01002493")
+    send("6e2100008f")
+    assert replies == ["6e21000202010195"]
+    with pytest.raises(ValueError, match="no start frame"):
+        send("6e02010071")
+    model, send, _ = bed("genesis", "BERM", framed=False)
+    with pytest.raises(ValueError, match="woken"):
+        send("35")
+    send("6d")
+    send("35")
+    send("6e")
+    assert model.pressed is None
+    _, send, _ = bed("genesis", "AERM")
+    with pytest.raises(ValueError, match="not held"):
+        send("6e01009200")
+
+
 def test_every_scenario_is_a_full_two_way_capture(snapshot):
     apps = set()
     for sid, case in snapshot["scenarios"].items():
@@ -93,6 +112,15 @@ def test_every_scenario_is_a_full_two_way_capture(snapshot):
         ("ohkawa:GXRM", "button:richmat_classic_4_long", ["6e01002b9a", "6e01006edd"]),
         ("ohkawa:LQRM", "number:richmat_resource_lamp_timeout=0", ["6e0bffff77"]),
         ("ohkawa:LQRM", "number:richmat_resource_lamp_timeout=900", ["6e0b038400"]),
+        ("genesis:Y6RM", "connect", ["6e08010178", "6e0a000179", "6e1a000088", "6e2100008f"]),
+        ("genesis:AERM", "button:richmat_classic_13", ["6e01009201", "6e01009200", "6e01006edd"]),
+        ("genesis:AERM", "button:richmat_classic_self_test_start", ["6e22010192"]),
+        ("genesis:BERM:one_byte", "button:richmat_classic_1", ["6d", "35", "6e"]),
+        ("genesis:D9RM:one_byte", "button:richmat_classic_19", ["8b", "6e"]),
+        ("genesis:GVRM", "button:richmat_classic_17", ["6e010033a2", "6e01006edd"]),
+        # This remote's keys are whole frames on every connection.
+        ("genesis:KTRM:one_byte", "lease:expire", ["6e01022495", "6e01026edf"]),
+        ("genesis:Y6RM", "lease:expire", ["6e01003fae", "6e01006edd"]),
     ],
 )
 def test_captured_remotes_send_the_reports_literals(snapshot, scenario, command, frames):
@@ -102,11 +130,41 @@ def test_captured_remotes_send_the_reports_literals(snapshot, scenario, command,
 
 
 @pytest.mark.parametrize("instant", [0, 1])
+def test_genesis_control_repeats_a_leased_hold_and_lets_go_at_once(snapshot, instant):
+    seen = 0
+    for sid, case in snapshot["scenarios"].items():
+        if ":genesis:" not in sid:
+            continue
+        seen += 1
+        stream = wire_contract.timeline(case, snapshot["chars"], instant)
+        writes = {uuid for op in stream.operations if op.payload for uuid in [op.characteristic]}
+        assert writes <= {
+            "d44bc439-abfd-45a2-b575-925416129600", "0000fff2-0000-1000-8000-00805f9b34fb",
+        }, sid
+        for ending, deadline in (("expire", 2000), ("stop", 1375)):
+            command = f"lease:{ending}"
+            start = case["commands"][command]["at_ms"]
+            sent = [
+                (op.at_ms - start, op.payload.hex())
+                for op in stream.operations
+                if op.command == command and op.payload
+            ]
+            if sid.endswith("BERM:one_byte"):
+                # Woken once, and every write takes 7 ms.
+                assert sent.pop(0) == (0, "6d")
+            held = [at for at, frame in sent if frame == sent[0][1]]
+            assert all(after - at == 107 for at, after in zip(held, held[1:], strict=False)), sid
+            end = sent[len(held)]
+            assert held[-1] < end[0] == deadline and end[1].startswith("6e"), (sid, end)
+    assert seen == 6
+
+
+@pytest.mark.parametrize("instant", [0, 1])
 def test_an_alarm_counts_the_minutes_from_the_request(snapshot, instant):
     # 6:45 is 221 minutes after the first instant and 265 after the second.
     minutes, high = (("6e05dd0050", 0), ("6e0509007c", 1))[instant]
     codes = {
-        "brentwood:YGRM": 0x45, "dezzen:Y6RM:nordic": 0x46, "ilift:A9RM": 0x45,
+        "genesis:Y6RM": 0x46, "brentwood:YGRM": 0x45, "dezzen:Y6RM:nordic": 0x46, "ilift:A9RM": 0x45,
         "mika:FFRM": 0xF6, "ohkawa:LQRM": 0x85, "platinum:XVRM": 0x2F, "zaozuo:YMRM": 0x58,
     }
     family = {sid.removeprefix("richmat_classic_apps:"): c for sid, c in snapshot["scenarios"].items()}
@@ -123,11 +181,12 @@ def test_an_alarm_counts_the_minutes_from_the_request(snapshot, instant):
                 if op.command == command and op.payload
             ]
 
+        second = 57 if sid.startswith("genesis") else 307
         checksum = (0x6E + 0x06 + high + code) & 0xFF
         assert sent("alarm:set") == [
-            (0, minutes), (307, f"6e06{high:02x}{code:02x}{checksum:02x}"),
+            (0, minutes), (second, f"6e06{high:02x}{code:02x}{checksum:02x}"),
         ], sid
-        assert sent("alarm:cancel") == [(0, "6e05000073"), (307, "6e06000074")], sid
+        assert sent("alarm:cancel") == [(0, "6e05000073"), (second, "6e06000074")], sid
         # The bed answers the second frame of each.
         replies = [
             (event[4], stream.operations[event[1] - 1].command)

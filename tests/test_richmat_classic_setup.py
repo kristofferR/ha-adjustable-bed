@@ -68,7 +68,7 @@ def test_all_app_choices_are_findable_and_model_inventories_are_distinct():
         'innova2': 558,
         **dict.fromkeys(RESOURCE_APPS, 243),
         'ilift': 272, 'zaozuo': 315, 'fule': 345, 'brentwood': 354, 'platinum': 354,
-        'dezzen': 488, 'mika': 546, 'ohkawa': 654,
+        'dezzen': 488, 'mika': 546, 'ohkawa': 654, 'genesis': 701,
     }
     for app, models in MODEL_CHOICES.items():
         # Innova retains this dead resource in evidence, outside its 558 picker entries.

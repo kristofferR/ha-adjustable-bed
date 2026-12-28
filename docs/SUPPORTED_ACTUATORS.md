@@ -103,6 +103,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Flexispot | [Flexispot](beds/flexispot.md) |
 | Floyd | [Kaidi](beds/kaidi.md) |
 | Fule (福乐) | [福乐智能 app](beds/richmat.md#richmat-download-page-apps) |
+| Genesis Control | [Genesis Control app for iPhone](beds/richmat.md#richmat-download-page-apps) |
 | GERBRSI | [GERBRSI](beds/cheerssleep.md#gerbrsi-and-sofaland) |
 | Germany Motions | [GM Bed Control](beds/richmat.md#gm-bed-control) |
 | GhostBed | [Keeson](beds/keeson.md), [GhostBed app](beds/flexispot.md#ghostbed), [Massage Topper](beds/ghostbed-topper.md) |

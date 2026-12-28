@@ -18291,7 +18291,7 @@
         },
         "seconds": {
           "name": "Light duration",
-          "description": "0 keeps the light on. Otherwise choose 1 to 300 seconds, or whole minutes up to 900 seconds with the OHKAWA app."
+          "description": "0 keeps the light on. Otherwise choose 1 to 300 seconds, up to 900 with the Genesis Control app, or whole minutes up to 900 seconds with the OHKAWA app."
         },
         "aroma_times": {
           "name": "Aromatherapy times",
@@ -28822,6 +28822,7 @@
         "dezzen": "Dezzen app",
         "mika": "MIKA control app",
         "ohkawa": "OHKAWA app",
+        "genesis": "Genesis Control app",
         "fafacasa": "花花卡莎 app (Fafacasa)"
       }
     },

@@ -2310,13 +2310,14 @@ automations calling this service should account for the movement.
 
 <a id="innova_control"></a>
 `adjustable_bed.innova_control` accepts `device_id` and paired `side`, with
-`operation`: `query`, `rgb` (`rgb_color`), `lamp_timeout` (`seconds`, 0–300, or whole
-minutes up to 900 in OHKAWA), `aroma` (`aroma_times`, startup 2/startup 3 minutes and pause 3 hours),
+`operation`: `query`, `rgb` (`rgb_color`), `lamp_timeout` (`seconds`, 0–300, up to
+900 in Genesis Control, or whole minutes up to 900 in OHKAWA), `aroma` (`aroma_times`, startup 2/startup 3 minutes and pause 3 hours),
 `massage_timer` (`progress`, exact slider position 0–5), `massage_popup`
 (`popup`, widget ID `15`, `30`, `45` or `toggle`), `join_group` (`group`, four
 printable ASCII characters, requires `confirmed: true`) or `leave_group` (requires `confirmed: true`). Grouping disconnects each receiver
 after writing. Physical timer durations and group synchronization are unverified.
-It also works for [Richmat's download-page apps](beds/richmat.md#richmat-download-page-apps);
+It also works for [Richmat's download-page apps and Genesis Control](beds/richmat.md#richmat-download-page-apps),
+which has no `massage_timer` or `massage_popup`;
 Dezzen, MIKA and OHKAWA have no groups.
 Use Set alarm for the selected layout’s preset/massage alarm combinations.
 
