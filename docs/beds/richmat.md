@@ -26771,6 +26771,7 @@ Raw 6BRM receivers repeat a held key every 170 ms, except in Genesis Control.
 | Foot fan | `4E` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZERM, ZWRM |
 | Foot massage intensity up | `4C` | VURM, VVRM, VWRM |
 | Foot massage on/off | `36` | GVRM |
+| Foot massage on/off | `4E` | ONRM, THRM |
 | Foot up | `33` | GVRM |
 | Foot up | `36` | V3RM |
 | Foot up | `3F` | A9RM, DARM, WXRM, Z6RM, ZRRM, ZSRM |
@@ -26802,6 +26803,7 @@ Raw 6BRM receivers repeat a held key every 170 ms, except in Genesis Control.
 | Head massage intensity up | `4E` | VURM, VVRM, VWRM |
 | Head massage on/off | `33` | B1RM |
 | Head massage on/off | `35` | GVRM |
+| Head massage on/off | `4C` | ONRM, THRM |
 | Head massage on/off | `5D` | T3RM |
 | Head up | `26` | EZRM, ZRRM |
 | Head up | `31` | GVRM |
