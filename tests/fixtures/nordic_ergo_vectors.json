@@ -587,13 +587,11 @@
     "protocol": "P2",
     "action": "Discovery-completion initializer",
     "inputs": {
-      "kind": "direct",
-      "body": [
-        2,
-        1
-      ]
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 0
     },
-    "expected_bytes": "6e 02 01 71"
+    "expected_bytes": "6e 02 01 00 71"
   },
   {
     "id": "V055",
@@ -611,13 +609,11 @@
     "protocol": "P2",
     "action": "Saved-bed clock capability probe",
     "inputs": {
-      "kind": "direct",
-      "body": [
-        8,
-        1
-      ]
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 1
     },
-    "expected_bytes": "6e 08 01 77"
+    "expected_bytes": "6e 08 01 01 78"
   },
   {
     "id": "V057",
@@ -635,13 +631,11 @@
     "protocol": "P2",
     "action": "Saved-bed light capability probe",
     "inputs": {
-      "kind": "direct",
-      "body": [
-        10,
-        0
-      ]
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 1
     },
-    "expected_bytes": "6e 0a 00 78"
+    "expected_bytes": "6e 0a 00 01 79"
   },
   {
     "id": "V059",

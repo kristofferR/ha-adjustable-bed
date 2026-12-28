@@ -26,6 +26,10 @@ You can configure the integration in two places:
 
 ### Initial Setup
 
+Use [Set up your bed by model](SETUP_BY_MODEL.md) to check the receiver,
+pairing button and timing for your equipment. If you're adding a second
+Bluetooth adapter or proxy, it may need its own pairing window.
+
 The first screen lists the discovered beds, each named with its family, then:
 
 - **Set up by app or remote** asks which app controls the bed: one searchable

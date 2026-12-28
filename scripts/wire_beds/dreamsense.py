@@ -289,13 +289,8 @@ class _Bed:
             self._clock(data)
             return
         # Three identical raw 01 requests mean clock, light and music, in order.
-        # Nordic-Ergo has only two, and lacks the fourth byte on framed requests.
-        short = self.app == "nordic_ergo"
-        queries = (
-            ("6e020171", "6e080177", "6e0a0078")
-            if short
-            else ("6e02010071", "6e08010178", "6e0a000179", "6e15010185")
-        )
+        # Nordic-Ergo and XP BASE stop after the light probe.
+        queries = ("6e02010071", "6e08010178", "6e0a000179", "6e15010185")
         expected = (
             bytes.fromhex(queries[self.probe]) if self.framed else bytes([int(self.probe != 0)])
         )
@@ -313,7 +308,10 @@ class _Bed:
             (
                 "clock",
                 "6e09010078",
-                self.feature.single or self.feature.repeat or self.product == "no_product" or short,
+                self.feature.single
+                or self.feature.repeat
+                or self.product == "no_product"
+                or self.app == "nordic_ergo",
             ),
             ("light", "6e0e00037f", self.feature.light),
             ("music", "6e16010186", self.feature.music),

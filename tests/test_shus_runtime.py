@@ -323,6 +323,63 @@ async def test_lift_cancel_replays_only_the_last_submitted_target(rig):
     assert [frame.hex() for frame, _ in client.writes] == ["aa08c7030a060a1412"] * 2
 
 
+@pytest.mark.parametrize("active", [True, False])
+async def test_first_split_arrow_uses_feedback_received_while_queued_and_keeps_live_targets(
+    rig, monkeypatch, active,
+):
+    bed, _, client = rig(lift=app.LiftLayout.SPLIT)
+    monkeypatch.setattr(bed, "motor_pulse_settings", lambda: (1, app.LIFT_STEP_MS))
+    await bed.start_notify()
+    client.report(_settings())
+    if active:
+        await bed.preset_tv()
+        client.writes.clear()
+    bed._ble_lock = lock = _ObservedLock()
+    async with lock:
+        move = asyncio.create_task(bed._move_lift(("right_back",), -1))
+        await lock.queued.wait()
+        client.report(_settings(positions=(12, 9, 1, 6)))
+    await move
+    # TV's left head and foot can still be travelling. Without TV, keep the new readings.
+    expected = "aa08c7140908091412" if active else "aa08c70c0608061412"
+    assert [frame.hex() for frame, _ in client.writes] == [expected, expected]
+
+
+@pytest.mark.parametrize("arrow", [True, False])
+async def test_child_mode_drops_queued_lifts_even_if_unlocked_in_the_same_notification(rig, arrow):
+    bed, _, client = rig(lift=app.LiftLayout.SPLIT)
+    await bed.start_notify()
+    client.report(_settings())
+    bed._ble_lock = lock = _ObservedLock()
+    async with lock:
+        move = asyncio.create_task(bed.move_back_down() if arrow else bed.preset_tv())
+        await lock.queued.wait()
+        client.report(_settings(4) + _settings(1))
+    with pytest.raises(ServiceValidationError, match="Child mode"):
+        await move
+    assert not client.writes
+    await bed.preset_flat()
+    assert [frame.hex() for frame, _ in client.writes] == ["aa08c7000007001412"]
+
+
+async def test_child_mode_holds_back_the_next_step_and_target_replay_but_keeps_a_sent_target(rig):
+    bed, _, client = rig(lift=app.LiftLayout.SPLIT)
+    await bed.start_notify()
+    with virtual_time(FakeClock()):
+        client.report(_settings())
+        client.on_write = lambda _: client.report(_settings(4))
+        with pytest.raises(ServiceValidationError, match="Child mode"):
+            await bed.move_back_down()
+        with pytest.raises(ServiceValidationError, match="Child mode"):
+            await bed.preset_flat()
+        client.on_write = None
+        client.report(_settings(1))
+        await bed._preset("tv", "right_back")
+    assert [frame.hex() for frame, _ in client.writes] == [
+        "aa08c7020a070a1412", "aa08c7020914091412",
+    ]
+
+
 async def test_split_presets_preserve_previous_target_until_feedback_matches(rig):
     bed, _, client = rig(lift=app.LiftLayout.SPLIT)
     await bed.start_notify()

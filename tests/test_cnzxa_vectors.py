@@ -534,6 +534,30 @@ def test_model_name_matters_even_when_routes_are_shared():
     assert not receiver("ZXAN2_1", "ZXAN")
 
 
+@pytest.mark.parametrize("report", ["new_angles", "moving", "expired"])
+async def test_partial_target_checks_the_other_angles_at_the_writer(report):
+    with virtual_clock():
+        bed = await Bed("zxal").start()
+        try:
+            bed.notify(0x0680, {62: 10, 64: 5})
+            async with bed.ctrl.ble_lock:
+                move = asyncio.create_task(bed.ctrl.set_motor_position("legs", 15))
+                await asyncio.sleep(32 if report == "expired" else 0.6)
+                if report == "new_angles":
+                    bed.notify(0x0680, {62: 14, 64: 5, 66: 3})
+                elif report == "moving":
+                    bed.notify(0x0680, {69: 1})
+            if report == "new_angles":
+                await move
+                assert bed.writes[-1][14:] == "0181000E000F000300"
+            else:
+                with pytest.raises(ServiceValidationError):
+                    await move
+                assert not bed.writes
+        finally:
+            bed.ctrl.on_disconnect()
+
+
 async def test_stop_invalidates_pending_frame_angles():
     with virtual_clock():
         bed = await Bed("zxal").start()

@@ -352,6 +352,86 @@ async def test_jinyatu_stop_discards_pending_countdown(hass, lower):
         await coordinator.async_shutdown()
 
 
+@pytest.mark.parametrize(("route", "position", "expected_taps"), [
+    (app.Route.XIAOMENG, "flat", 0),
+    (app.Route.XIAOMENG, "cradle", 2),
+    (app.Route.JINYATU, "flat", 0),
+])
+async def test_stop_waiting_for_bluetooth_rechecks_the_program(hass, route, position, expected_taps):
+    coordinator, controller, client, _, _ = await _attach(hass, route)
+    try:
+        with virtual_clock():
+            await controller._preset(position)
+            client.write_gatt_char.reset_mock()
+            await controller._ble_lock.acquire()
+            asyncio.get_running_loop().call_later(46, controller._ble_lock.release)
+            await controller.stop_all()
+            key = controller._motor_frames("back_up")[0]
+            assert _writes(client).count(key) == expected_taps
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_sino_first_stop_tap_expires_during_its_normal_queue_delay(hass):
+    coordinator, controller, client, _, _ = await _attach(hass, app.Route.SINO_FRAME)
+    try:
+        with virtual_clock():
+            await controller.preset_flat()
+            # Still running when Stop is requested, expired before the 400 ms key.
+            await asyncio.sleep(coordinator.position_started_at + 44.9 - asyncio.get_running_loop().time())
+            assert controller._position_may_run
+            client.write_gatt_char.reset_mock()
+            await controller.stop_all()
+            assert _writes(client) == [controller._motor_frames("back_up")[1]]
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize(("position", "stall", "taps"), [
+    ("flat", 0, 2), ("flat", 46, 1), ("cradle", 46, 1),
+])
+async def test_stop_only_drops_a_stalled_repeat_and_always_releases(hass, position, stall, taps):
+    coordinator, controller, client, _, _ = await _attach(hass, app.Route.XIAOMENG)
+    try:
+        with virtual_clock():
+            await controller._preset(position)
+            await asyncio.sleep(44.9)
+            client.write_gatt_char.reset_mock()
+            tap, release = controller._motor_frames("back_up")
+
+            await asyncio.gather(controller.stop_all(), _block_writes(controller, 0.05, stall))
+            assert _writes(client) == [tap] * taps + [release]
+            if stall:
+                client.write_gatt_char.reset_mock()
+                await controller.stop_all()
+                assert tap not in _writes(client)
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_sino_stop_finishes_a_key_already_started_on_a_small_link(hass):
+    coordinator, controller, client, writer, _ = await _attach(hass, app.Route.SINO_FRAME, response=False)
+    try:
+        with virtual_clock():
+            await controller.preset_flat()
+            writer.max_write_without_response_size = 20
+            client.write_gatt_char.reset_mock()
+            tap, release = controller._motor_frames("back_up")
+
+            # First chunk at 400 ms, next at 430 ms.
+            await asyncio.gather(controller.stop_all(), _block_writes(controller, 0.41, 46))
+            assert _writes(client)[0] == tap[:20]
+            assert b"".join(_writes(client)) == tap + release
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def _block_writes(controller, after, seconds):
+    await asyncio.sleep(after)
+    async with controller._ble_lock:
+        await asyncio.sleep(seconds)
+
+
 @pytest.mark.parametrize(("route", "program", "seconds", "position"), [
     (app.Route.XIAOMENG, "cradle", app.XIAOMENG_CRADLE_SECONDS, "yoga"),
     (app.Route.JINYATU, "lullaby", 60 * 60, "movie"),

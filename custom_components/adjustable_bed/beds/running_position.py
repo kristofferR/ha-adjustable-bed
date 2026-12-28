@@ -13,7 +13,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Final
 
-from ..command_scheduler import PAIRED_CLEANUP_STOP, current_command_context
+from ..command_scheduler import PAIRED_CLEANUP_STOP, current_command_context, note_frame_skipped
 from ..errors import BedNotConnectedError
 from .base import CONTROLLER_GESTURE_RELEASE, MOVEMENT_RELEASE, BedController
 from .cancellation import settled
@@ -39,6 +39,10 @@ class _SavePress:
 _SAVE_PRESS: ContextVar[_SavePress | None] = ContextVar("position_save_press", default=None)
 
 
+class _ExpiredTap(Exception):
+    """A delayed Stop key would start a new movement."""
+
+
 class RunningPosition(BedController):
     """Remembers that a position may still run, and stops it.
 
@@ -61,6 +65,7 @@ class RunningPosition(BedController):
     _position_untouched: bool = False
     # The link a Stop's motor key belongs to, while that key goes out.
     _tap_client: BleakClient | None = None
+    _tap_written_at: float | None = None
     # The link whose last key was the app's interrupt.
     _interrupted_client: BleakClient | None = None
 
@@ -75,6 +80,16 @@ class RunningPosition(BedController):
 
     def _frame_submitted(self, frame: bytes) -> None:
         """A recall counts from here: a failed write may still have reached the bed."""
+        if self._tap_client is not None and self._supersedes_position(frame):
+            # The first tap must still have a position to interrupt. A refresh
+            # belongs to the key already sent, even for a last-second Stop.
+            if self._tap_written_at is None:
+                expired = not self._position_may_run
+            else:
+                expired = asyncio.get_running_loop().time() - self._tap_written_at >= self.position_window_s
+            if expired:
+                note_frame_skipped()
+                raise _ExpiredTap
         if self._needs_release(frame):
             self._interrupted_client = None
         if self._starts_position(frame):
@@ -82,6 +97,8 @@ class RunningPosition(BedController):
 
     def _frame_written(self, frame: bytes) -> None:
         if self._supersedes_position(frame):
+            if self._tap_client is not None:
+                self._tap_written_at = asyncio.get_running_loop().time()
             self._position_ended(self._frame_side(frame))
 
     def _needs_release(self, frame: bytes) -> bool:
@@ -226,6 +243,7 @@ class RunningPosition(BedController):
         only ends the key's refresh, and ``prepare`` for a transport that needs waking
         before the first press.
         """
+        self._tap_written_at = None
         if not self._position_may_run:
             if stop is not None:
                 await stop()
@@ -246,6 +264,8 @@ class RunningPosition(BedController):
             self._tap_client = client
             try:
                 await tap()
+            except _ExpiredTap:
+                return
             except Exception:
                 require_original_link()
                 raise

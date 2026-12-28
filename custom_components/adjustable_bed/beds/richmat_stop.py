@@ -74,10 +74,10 @@ class RichmatStop(RunningPosition):
         return frame[2] if len(frame) == 5 and frame[1] == 1 else self._stopped_side or 0
 
     def _frame_submitted(self, frame: bytes) -> None:
+        super()._frame_submitted(frame)
         # Some apps press another key for it, such as the one for both heads.
         if self._stop_key is not None and _key(frame) not in (None, STOP):
             self._key_pressed = True
-        super()._frame_submitted(frame)
 
     def _frame_written(self, frame: bytes) -> None:
         if _key(frame) == STOP:

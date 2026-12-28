@@ -9,6 +9,7 @@ These guides describe version 5 of the integration. It requires **Home Assistant
 | Guide | Contents |
 |-------|----------|
 | [Project README](../README.md) | Installation, features and the supported beds table |
+| [Set up your bed by model](SETUP_BY_MODEL.md) | Identify the receiver, find the pairing button and light, and check split beds and optional modules |
 | [Dashboard card](DASHBOARD_CARD.md) | Adding the card, holds and tap to move, paired and compact cards, editor and YAML options |
 | [Connection guide](CONNECTION_GUIDE.md) | Discovery, adapters, proxies and Bluetooth bonds |
 | [Configuration](CONFIGURATION.md) | Settings, choosing your app or remote, and combined beds |

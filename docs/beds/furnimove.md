@@ -1,10 +1,10 @@
 # FurniMove / OKIN Smart Remote
 
-**Status:** Partly tested (back and legs on one RF ECO BT receiver; other handsets and features need testing)
+**Status:** Partly tested (back and legs on RF ECO BT with handset layouts 12234 and 82417)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
-**Testing:** Back and legs work on an RF ECO BT receiver with handset 12234 in [#556](https://github.com/kristofferR/ha-adjustable-bed/issues/556); the receiver in [#633](https://github.com/kristofferR/ha-adjustable-bed/issues/633) does not move yet.
+**Testing:** Owners confirmed Back and Legs with [12234](https://github.com/kristofferR/ha-adjustable-bed/issues/556#issuecomment-6051659164) and smooth press-and-hold with [82417 through an ESP32 proxy](https://github.com/kristofferR/ha-adjustable-bed/issues/633#issuecomment-7550893459).
 
 ## Known Models
 
@@ -97,15 +97,13 @@ sets no explicit Android write type.
 - Choose **FurniMove / OKIN Smart Remote app** and select the exact handset ID used
   in the FurniMove app, matching the physical remote. There is no automatic
   handset choice.
-- The owner in #633 uses FurniMove; #556's receiver label alone does not tell
-  which app it uses. For another app, select that app's integration profile.
+- The RF ECO BT label alone cannot identify the layout. Check the bed details
+  in the app, even if you have no handset. See [activation and pairing](../SETUP_BY_MODEL.md#furnimove-and-dunlopillo).
 - Motor count, massage availability and action ordering come from the selected
   table.
 - An unknown/missing handset ID still prevents setup. An unavailable ID requires
   a new verified table; the integration does not contact the cloud or ship the
   app's API credential.
-- The RF ECO BT label alone cannot select `90167` or another layout, including
-  when no physical wireless handset is present.
 - A configured catalog layout loads its control and diagnostic entities even if
   the first BLE connection fails or times out. Commands and **Connect** retry
   the connection on demand. **BLE connection** remains disconnected and live

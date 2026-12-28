@@ -344,13 +344,15 @@ class SmartComfortController(ProfileExecution[SmartComfortProfile], RunningPosit
     def _frame_side(self, frame: bytes) -> int:
         return frame[5].bit_length() - 1
 
-    def _frame_submitted(self, frame: bytes) -> None:
-        if self._starts_position(frame):
-            self.session.recalled_at[self._frame_side(frame)] = asyncio.get_running_loop().time()
+    # These addresses are three individual seats, so keep the per-seat times
+    # here while the shared writer handles the Stop key and its release.
+    def _position_started(self, side: int = 0) -> None:
+        if not self._position_untouched:
+            self.session.recalled_at[side] = asyncio.get_running_loop().time()
 
-    def _frame_written(self, frame: bytes) -> None:
-        if not self._position_untouched and self._supersedes_position(frame):
-            self.session.recalled_at.pop(self._frame_side(frame), None)
+    def _position_ended(self, side: int = 0) -> None:
+        if not self._position_untouched:
+            self.session.recalled_at.pop(side, None)
 
     @property
     def _position_may_run(self) -> bool:

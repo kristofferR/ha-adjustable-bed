@@ -712,6 +712,26 @@ def music_runtime(hass, product, *, nordic=False):
     return c
 
 
+async def test_powercool_fans_and_hours_keep_their_entity_keys_and_commands(hass):
+    c = music_runtime(hass, "bedpowercool")
+    try:
+        buttons = {
+            spec.key: spec.name for e in button._button_entities_for(hass, c)
+            if (spec := getattr(e, "_spec", None)) is not None
+        }
+        assert buttons["mlily0_massageheadinstensitystrengthen"] == "Head fan"
+        assert buttons["mlily0_massagefootinstensitystrengthen"] == "Foot fan"
+        timer = next(e for e in select._select_entities_for(hass, c)
+                     if e.entity_description.key == "massage_timer")
+        assert timer.translation_key == "fan_timer"
+        assert timer.options == ["120 min", "180 min", "300 min"]
+        for option in timer.options:
+            await timer.async_select_option(option)
+        assert ha_frames(c) == ["6e01005fce", "6e010063d2", "6e010061d0"]
+    finally:
+        await shutdown(c)
+
+
 @pytest.mark.parametrize(("product", "nordic"), [("bedm10", False), ("bedm3promusic", True)])
 async def test_music_card_entities_send_the_cards_frames(hass, product, nordic):
     c = music_runtime(hass, product, nordic=nordic)

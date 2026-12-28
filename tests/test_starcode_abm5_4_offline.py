@@ -82,7 +82,7 @@ async def test_actual_offline_factory_only_mints_invariant_selector_catalog(
             await controller.set_app_timer("20")
 
 
-@pytest.mark.parametrize("manufacturer", [b"star", b"Star"])
+@pytest.mark.parametrize("manufacturer", [b"star", b"other"])
 @pytest.mark.parametrize("command", SELECTORS)
 async def test_manufacturer_catalog_mutation_preserves_U_and_proves_offline_boundary(
     command, manufacturer

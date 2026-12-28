@@ -14,7 +14,7 @@ from ...errors import invalid
 from ..base import require_controller
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
-from ..running_position import RunningPosition
+from ..running_position import RunningPosition, _both
 from .transport import Link, LunaController
 
 
@@ -138,22 +138,24 @@ class LunaFrameController(LunaController, RunningPosition):
         if track and not self._motion:
             await self._finish_pending_release(link)
 
-        def frame_submitted() -> None:
-            if on_frame_submitted is not None:
-                on_frame_submitted()
-            self._frame_submitted(frame)
-
         def frame_written() -> None:
             self._frame_written(frame)
             if on_written is not None:
                 on_written()
 
         fragmented = self.tap_interrupts_position and self.profile.chunked
+        if fragmented:
+            # A motor tap must be checked before its first chunk. A position
+            # can only start when its last chunk reaches the bed.
+            if frame in self.motor_frames:
+                on_submit = _both(on_submit, self._frame_submitted, frame)
+            else:
+                on_frame_submitted = _both(on_frame_submitted, self._frame_submitted, frame)
         await super()._send(
             link, frame, cancel,
             track=track, delay_ms=delay_ms, idle_only=idle_only, on_submit=on_submit,
             on_written=frame_written if fragmented else on_written,
-            on_frame_submitted=frame_submitted if fragmented else on_frame_submitted,
+            on_frame_submitted=on_frame_submitted,
         )
 
     async def _interrupt_running_position(self) -> bool:
@@ -176,10 +178,10 @@ class LunaFrameController(LunaController, RunningPosition):
         )
         # The bed may have missed the key, so another Stop soon presses it again. For the
         # rest of a long program it would only raise the back a little each time.
-        now = asyncio.get_running_loop().time()
-        self._coordinator.position_sides = {
-            side: min(started, now) for side, started in self._coordinator.position_sides.items()
-        }
+        if (pressed := self._tap_written_at) is not None:
+            self._coordinator.position_sides = {
+                side: min(started, pressed) for side, started in self._coordinator.position_sides.items()
+            }
         return True
 
     async def stop_all(self) -> None:

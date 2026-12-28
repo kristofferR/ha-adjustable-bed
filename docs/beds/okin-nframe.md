@@ -3217,8 +3217,9 @@ manufacturer result; C is not a transport-readiness barrier.
   Constructors instead use case-sensitive `Star` for D8, `BLE` for D3 and
   otherwise D7. Thus a lowercase `star` name can scan successfully and construct
   D7.
-- The manufacturer characteristic's exact string `star` selects C/D9; another
-  result selects C/D8 in the UART classification path. Both D choices retain the
+- On UART, the complete manufacturer value `star` in any letter case selects
+  C/D9. Any other returned value, including trailing spaces or a NUL, selects
+  C/D8. Both D choices retain the
   same UART role pair and write mode, so the callback changes D without
   reopening a different channel. This callback does not update U.
 - No service or manufacturer-data acceptance filter is supplied to scanning;
@@ -3852,17 +3853,21 @@ The captured MFirm receiver gates its reads and notification characteristics
 negotiates the bond automatically when a client accesses one of those encrypted
 characteristics.
 
-- Pairing is "Just Works": **no PIN** and **no dedicated Bluetooth pairing button**.
+- On this MFirm receiver, Bluetooth pairing uses "Just Works" with no PIN.
 - Before bonding, those characteristics return GATT `error=5` "Insufficient
   authentication". The command characteristic (`62741525-...`) itself was
   readable unbonded, but the integration still establishes the bond so the
   connection matches the official app's full GATT session.
 
-**To enter pairing mode, power-cycle the control box:** unplug it for ~30 seconds,
-then plug it back in. The status light blinks blue, then turns green after ~20 s;
-that window is when the base accepts a new bond. Some models instead use the
-under-bed lamp/light button (hold until it blinks blue). The physical "Pair"/"Learn"
-button found on some OKIN control boxes only syncs the **RF remote**, not Bluetooth.
+On the **OKIN Mattress Firm 900-O**, disconnect and restore power. The light
+changes from blue to green after about 20 seconds. Connect within a minute
+of green.
+
+For a different box, check the [pairing steps for your receiver](../SETUP_BY_MODEL.md#okin-and-related-bases).
+On some boxes two presses of **PAIR** open a Bluetooth window. On others
+**PAIR** only syncs the handset. Only if your receiver's manual specifies
+the **under-bed lamp or light button** for Bluetooth pairing should you
+hold it until it blinks blue.
 
 The integration requests `pair=True` automatically and verifies the bond after
 connecting. If the link connected but did not bond, it clears its cached bond
@@ -8741,8 +8746,10 @@ address and confirm that the app controls that address. The app has one
 layout, so nothing else is asked. Detection: none. Receivers often appear as
 `OKIN` followed by a number, a name many other DewertOkin beds share.
 
-If the bed does not show up, unplug it for about 15 seconds. It then accepts
-new connections for 2 minutes while its blue light blinks.
+If the bed does not show up, unplug the intended system for about 15 seconds.
+The 2-minute window starts when power returns. Connect as soon as the motor
+light flashes blue, which can take about a minute. RUF Betten Motor2 uses a
+different system.
 
 Home Assistant checks the receiver's control channels before it saves the bed
 and again on each connection. The selector characteristic picks the P2 format

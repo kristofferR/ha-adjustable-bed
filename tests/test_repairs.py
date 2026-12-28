@@ -18,6 +18,7 @@ from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.issue_registry import IssueSeverity
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -501,6 +502,7 @@ async def test_proxy_pairing_repair_persists_until_success(
     assert registry.async_get_issue(DOMAIN, issue.issue_id) is None
 
 
+@pytest.mark.usefixtures("enable_custom_integrations")
 async def test_confirm_step_shows_form_first(hass: HomeAssistant) -> None:
     """The first step presents the pairing instructions form."""
     flow = PairingRequiredRepairFlow(TEST_ADDRESS, TEST_NAME, None)
@@ -511,6 +513,11 @@ async def test_confirm_step_shows_form_first(hass: HomeAssistant) -> None:
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "confirm"
     assert result["description_placeholders"]["address"] == TEST_ADDRESS
+    translations = await async_get_translations(hass, "en", "issues", {DOMAIN})
+    description = translations[f"component.{DOMAIN}.issues.pairing_required.fix_flow.step.confirm.description"]
+    rendered = description.format(**result["description_placeholders"])
+    assert "/docs/SETUP_BY_MODEL.md)" in rendered
+    assert "/docs/TROUBLESHOOTING.md#pairing-required-beds)" in rendered
 
 
 async def test_one_link_proxy_failure_keeps_the_guided_pairing_flow(
@@ -1916,6 +1923,7 @@ async def test_a_proxy_pairing_failure_keeps_the_guided_pairing_retry(
     assert result["step_id"] == "confirm"
 
 
+@pytest.mark.usefixtures("enable_custom_integrations")
 async def test_an_unbonded_proxy_link_keeps_the_guided_pairing_retry(
     hass: HomeAssistant,
 ) -> None:
@@ -1962,6 +1970,9 @@ async def test_an_unbonded_proxy_link_keeps_the_guided_pairing_retry(
 
     assert result["step_id"] == "proxy_pairing"
     assert result["description_placeholders"]["transport"] == "proxy-source"
+    translations = await async_get_translations(hass, "en", "issues", {DOMAIN})
+    description = translations[f"component.{DOMAIN}.issues.pairing_required.fix_flow.step.proxy_pairing.description"]
+    assert "/docs/SETUP_BY_MODEL.md)" in description.format(**result["description_placeholders"])
     with patch.object(flow, "_async_try_pair", AsyncMock(return_value=False)) as pair:
         retry = await flow.async_step_proxy_pairing({})
     pair.assert_awaited_once_with(expected_source="proxy-source")

@@ -169,8 +169,8 @@ show why browser JavaScript failed to load.
 4. Bluetooth adapter issues
 
 **Solutions:**
-1. **Power cycle the bed:** Unplug the bed's power for 30 seconds, then plug it back in
-2. **Close other apps and kill remotes:** Close any phone apps that might be connected to the bed and remove batteries from remotes
+1. Close the controlling app on every phone or tablet. Let the remote release its connection.
+2. Check [how to wake or pair this receiver](SETUP_BY_MODEL.md) and whether a Bluetooth module is fitted.
 3. **Move adapter closer:** If using a USB Bluetooth adapter, try moving it closer to the bed
 4. **Use a Bluetooth proxy:** Consider using an ESPHome Bluetooth proxy placed near the bed
 5. **Check Bluetooth adapter:** Verify your Bluetooth adapter is working with other devices
@@ -199,15 +199,16 @@ Configure the PIN in the integration's options.
 3. Previous connection attempt left the bed in a bad state
 
 **Solutions:**
-1. **Put the bed in pairing mode:**
-   - Remove the batteries from the physical remote (or move it out of Bluetooth range)
-   - Unplug the bed from power
-   - Wait 30 seconds
-   - Plug the bed back in
-   - Wait 15 seconds for the controller to initialize
-   - Then add the bed in Home Assistant
-2. **After successful setup:** The remote can be used normally again - this procedure is typically only needed for initial setup
-3. **Linak beds:** The bed accepts a Bluetooth adapter it does not know only during the first 3 minutes after it is powered on, and ignores every adapter it has not paired with after that, even at full signal. Unplug the bed for 60 seconds, plug it back in (the light under the bed flashes when it is ready), then add the bed or use it from Home Assistant within 3 minutes. Each adapter or proxy needs this once. An ESPHome proxy that the bed keeps refusing is paired anew by the same steps: the first command inside the 3 minutes replaces the proxy's stored pairing and takes a few seconds longer. A proxy powered from the same socket as the bed restarts with it and needs about 30 seconds before it can connect. The setup check and the error messages say so when the bed is advertising but does not accept the connection. ESPHome proxies need ESPHome 2024.3.0 or newer.
+1. Close competing apps and check which Bluetooth adapter or proxy is
+   connecting. The bed may recognize one and refuse another.
+2. Follow the [pairing steps for the receiver](SETUP_BY_MODEL.md). Some
+   controllers advertise even when they have stopped accepting new devices.
+3. On [LINAK](SETUP_BY_MODEL.md#linak), try the connection within 3 minutes
+   of restoring power. Leave the paired remote alone on both halves.
+   A proxy on the same outlet can take about 30 seconds to start. Each
+   adapter or proxy pairs separately. On an ESPHome proxy the integration
+   can renew the bond inside that window, adding a few seconds to the
+   first connection. See [how this works](beds/linak.md).
 
 ### "Device not found"
 
@@ -422,7 +423,8 @@ matching entity IDs. For a full OKIMAT bed, choose its printed handset code in
 handset code (requires pairing)**. Another Okin app is chosen through the same question, and an app
 of another family through its **Another app or remote** answer. The receiver
 label and the motor count do not tell the layout. See
-[FurniMove](beds/furnimove.md) and [Okin setup](beds/okin-nframe.md#home-assistant-setup).
+[FurniMove handset IDs and activation](SETUP_BY_MODEL.md#furnimove-and-dunlopillo)
+and [Okin setup](beds/okin-nframe.md#home-assistant-setup).
 
 ---
 
@@ -432,13 +434,14 @@ Some beds require an OS-level Bluetooth **bond** before they can be controlled: 
 
 ### Putting the bed in pairing mode
 
-- **OKIN bases (Okimat, Okin CST, Nectar / Mattress Firm 900-O / Rize MF900, etc.):** Power-cycle the control box: **unplug it for ~30 seconds, then plug it back in**. The status light blinks blue, then turns green after ~20 seconds. That window is when the base accepts a new Bluetooth bond. Some models instead use the under-bed **lamp/light button** (hold until it blinks blue). There is **no dedicated Bluetooth pairing button**: any "Pair"/"Learn" button on the control box only syncs the RF remote, not Bluetooth.
-- **Sleep Number Climate 360 / FlexFit Fuzion:** hold the side pairing button until the blue light blinks. (Older Sleep Number BAM/MCR i8 / 360 FlexFit 2 beds do **not** need OS-level pairing.)
-- **Leggett & Platt LP Comfort Connect (Gen2):** unplug the bed, remove any batteries from its power supply and plug it back in. A chime plays and a blue light pulses under the bed; pair while it pulses. LP Control can also reopen pairing mode. See [Gen2](beds/leggett-platt.md#gen2-variant).
+- [OKIN and related receivers](SETUP_BY_MODEL.md#okin-and-related-bases) can use a power cycle, a button or a sequence of indicator lights. Check the exact control box before pressing **Pair** or **Learn**.
+- [Sleep Number](SETUP_BY_MODEL.md#sleep-number) uses **Favorite** on the frame with a blue flash or **Pair** on the pump with a yellow flash, depending on the hardware. Older BAM/MCR systems connect without an OS bond.
+- [Leggett & Platt](SETUP_BY_MODEL.md#leggett--platt) has different steps for Prodigy CE, LP Comfort Connect and other receivers. On some Gen2 bases a connected phone can reopen pairing.
+- For other receivers, check [the model guide](SETUP_BY_MODEL.md) or the matching manual.
 
 ### How the integration pairs
 
-The integration connects with pairing enabled and, for OKIN-style beds, verifies the bond afterward by reading an encrypted characteristic. If the link connected but never bonded, it clears its cached bond state and re-pairs on the next attempt, and raises a **"Bluetooth pairing required"** repair with a **Fix** button that walks you through the power-cycle + pair.
+The integration connects with pairing enabled and, for OKIN-style beds, verifies the bond afterward by reading an encrypted characteristic. If the link connected but never bonded, it clears its cached bond state and re-pairs on the next attempt, and raises a **"Bluetooth pairing required"** repair with a **Fix** button that walks you through pairing on the adapter or proxy.
 
 **Bluetooth adapter notes:**
 - ESPHome Bluetooth proxies **do** support OS-level pairing, but only on **ESPHome 2024.3.0 or newer**. Pairing over a proxy can be unreliable; if it keeps failing, put the bed in range of a **local Bluetooth adapter** (or the HA host's own adapter) for the initial bond.
@@ -511,9 +514,8 @@ the next attempt reads the bed's real layout. Retry once before going further.
    proxy as the bed's preferred Bluetooth adapter. If you are still adding the bed, keep the same proxy
    selected in setup.
 2. Close the bed's phone app and keep the proxy near the bed.
-3. Put the bed into **Bluetooth pairing mode**, following its manufacturer's
-   instructions. For Sleep Number Climate 360 / FlexFit Fuzion, hold the side
-   pairing button until the blue light blinks.
+3. Put the bed into **Bluetooth pairing mode** using the
+   [steps for that receiver](SETUP_BY_MODEL.md) or its manual.
 4. Select **Try again** in setup, or **Submit** in the pairing repair, while the
    bed is still in pairing mode.
 

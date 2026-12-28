@@ -253,6 +253,34 @@ async def test_light_settings_require_reported_capabilities(
         assert registry.async_get_entity_id(domain, DOMAIN, f"{ADDRESS}_{key}") is None
 
 
+@pytest.mark.parametrize("profile", ["dreamotion", "dreamask"])
+async def test_top_split_right_massage_follows_the_second_reported_level(
+    hass, mock_coordinator_connected, app_ble, enable_custom_integrations, profile
+):
+    entry = _entry(hass, "standard_3_split_upper", profile)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    right = _entity_id(hass, "number", "massage_right_intensity")
+    head = _entity_id(hass, "number", "massage_head_intensity")
+    foot = _entity_id(hass, "number", "massage_foot_intensity")
+    report = app_ble.start_notify.await_args_list[0].args[1]
+    app_ble.write_gatt_char.reset_mock()
+    for level in (3, 1):
+        report(
+            SimpleNamespace(uuid=COMFORT_MOTION_LIERDA3_READ_CHAR_UUID),
+            bytearray.fromhex("f2f206050200030040507e"),
+        )
+        await hass.async_block_till_done()
+        assert [float(hass.states.get(key).state) for key in (head, right, foot)] == [1, 2, 2]
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": right, "value": level}, blocking=True
+        )
+    assert [call.args[1].hex() for call in app_ble.write_gatt_char.await_args_list] == [
+        "f1f122020804307e",
+        "f1f1220208022e7e",
+    ]
+
+
 async def test_split_series_right_massage_slider_dispatches_and_reads_its_own_zone(
     hass, mock_coordinator_connected, app_ble, enable_custom_integrations
 ):

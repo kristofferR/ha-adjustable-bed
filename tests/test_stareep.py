@@ -663,6 +663,31 @@ async def test_probe_refuses_unusable_endpoints(problem):
     client.write_gatt_char.assert_not_awaited()
 
 
+@pytest.mark.parametrize("port", ["1531", "1532"])
+async def test_probe_refuses_selected_firmware_writer_before_subscribing(port):
+    client = _client()
+    service = client.services[0]
+    tx, rx = service.characteristics
+    service.uuid = tx.service_uuid = rx.service_uuid = "00001530-1212-EFDE-1523-785FEABCD123"
+    tx.uuid = f"0000{port}-1212-efde-1523-785feabcd123"
+    # A complete earlier service must not silently replace the selected writer.
+    earlier = _client().services[0]
+    for char in earlier.characteristics:
+        char.handle += 10
+    client.services.insert(0, earlier)
+    with pytest.raises(BedNotConnectedError):
+        await runtime.probe_receiver(client, ADDRESS, "mi20")
+    client.start_notify.assert_not_awaited()
+    client.write_gatt_char.assert_not_awaited()
+
+    client.services.reverse()
+    assert runtime._bind(client, ADDRESS).writer is earlier.characteristics[0]
+    earlier.characteristics.pop()
+    service.characteristics.remove(tx)
+    rx.uuid = "00001531-1212-efde-1523-785feabcd123"
+    assert runtime._bind(client, ADDRESS).notify is rx
+
+
 @pytest.mark.parametrize("split", [False, True])
 def test_gatt_selection_matches_the_app_property_order(split):
     client = _client()

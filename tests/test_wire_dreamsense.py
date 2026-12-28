@@ -284,7 +284,7 @@ def test_probes_gates_and_model_specific_frames(snapshot: wire_store.Snapshot) -
     ]
 
     ergo = _timeline(snapshot, "nordic_ergo:AFEG200:dreamsense:gatt:1")
-    assert _writes(ergo, "connect") == ["6e020171", epoch, wall, "6e080177", "6e0a0078"]
+    assert _writes(ergo, "connect") == ["6e02010071", epoch, wall, "6e08010178", "6e0a000179"]
     assert _writes(ergo, "alarm:enable") == ["6e052c009f", "6e06012ea3"]
     assert _published(ergo, "nordic_ergo_alarm_confirmation") == ["saved", "cancelled"] * 2
     assert _writes(_timeline(snapshot, "nordic_ergo"), "button:MotorReset") == ["31"]

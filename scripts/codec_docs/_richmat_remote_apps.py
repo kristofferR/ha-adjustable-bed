@@ -58,7 +58,8 @@ def capabilities() -> str:
                     for kind, text in _LIGHTS.items() if kind != "wheel"
                 ),
                 (f"Light page: {_LIGHTS['wheel']}", "all others"),
-                ("Pairing step on the hardware first", _codes(sorted(app.HARDWARE_PAIRING))),
+                ("C8 pairing in Longlife", _codes(sorted(app.APPS[BED_TYPE_LONGLIFE].hardware_pairing))),
+                ("C8 pairing in SleepMor", _codes(sorted(sleepmor.hardware_pairing))),
                 ("Chair or recliner", _codes(sorted(app.SEATS))),
                 ("Basketball stand", _codes(sorted(app.STANDS))),
             ),

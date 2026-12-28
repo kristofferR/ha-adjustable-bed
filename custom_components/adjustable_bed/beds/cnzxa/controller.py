@@ -151,27 +151,29 @@ class Controller(Mattress):
         if not positions:
             raise invalid("cnzxa_state")
         await self.delay(link, 0.5)
-        target = {**frame.angles, **frame.pending, **positions}
-        if target.keys() != app.LIMITS.keys() or (
-            len(positions) < 3 and asyncio.get_running_loop().time() - frame.last_angles > 31
-        ):
-            raise invalid("cnzxa_state")
-        for motor, position in target.items():
-            self.validate_position_request(motor, position)
+        target: dict[str, int] = {}
+
+        def angles() -> bytes:
+            nonlocal target
+            # A handset report can change or invalidate the untouched axes while queued.
+            target = {**frame.angles, **frame.pending, **positions}
+            if target.keys() != app.LIMITS.keys() or (
+                len(positions) < 3 and asyncio.get_running_loop().time() - frame.last_angles > 31
+            ):
+                raise invalid("cnzxa_state")
+            for motor, position in target.items():
+                self.validate_position_request(motor, position)
+            return struct.pack("<3H", *(target[m] for m in app.LIMITS))
 
         def stage() -> None:
             frame.pressed = asyncio.get_running_loop().time()
             frame.pending = target
 
         try:
-            await self.send(
-                link,
-                Op.ANGLES,
-                struct.pack("<3H", *(target[m] for m in app.LIMITS)),
-                on_submit=stage,
-            )
+            await self.send(link, Op.ANGLES, build_data=angles, on_submit=stage)
         except BaseException:
-            frame.invalidate_positions()
+            if frame.pending is target:
+                frame.invalidate_positions()
             raise
 
     @property

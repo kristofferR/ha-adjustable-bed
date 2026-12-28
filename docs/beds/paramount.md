@@ -191,8 +191,9 @@ in the existing v5 families, so it has its own codec and typed profile.
 
 #### Setup
 
-Use the receiver's registration instructions, close its app, and let HA discover
-it. A connect-wait advertisement makes startup send the fixed registration request.
+Check the [registration steps for your handset](../SETUP_BY_MODEL.md#paramount-bed-operation),
+close the app, and let HA discover the bed.
+A connect-wait advertisement makes startup send the fixed registration request.
 The bed transitions by disconnecting and advertising registration mode; HA retries
 its connection. The **Enter registration mode** button exposes the same request.
 It may disconnect a working session.

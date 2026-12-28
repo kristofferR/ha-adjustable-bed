@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Add an adjustable bed",
-        "description": "Select a discovered bed or choose how to add your bed. **Set up by app or remote** finds the app you use on your phone. **Pick any Bluetooth device** lets you choose the device first, then the app.",
+        "description": "Select a discovered bed or choose how to add your bed. **Set up by app or remote** finds the app you use on your phone. **Pick any Bluetooth device** lets you choose the device first, then the app.\n\n[Identify your receiver and check how to pair it]({setup_url}).",
         "data": {
           "address": "Bed or setup method"
         }
@@ -56,6 +56,7 @@
           "transport_actual": "Connected over",
           "transport_actual_differs": "Path differed from the prediction",
           "auping_smart_base": "Auping remote",
+          "linak_pairing": "LINAK pairing mode",
           "moteck_bed_control_pairing": "Moteck pairing mode",
           "ergoguest_receiver": "ErgoGuest receiver compatibility",
           "report_misidentified": "Report a misidentified device",
@@ -85,6 +86,7 @@
           "transport_actual": "Connected over: {kind} · {scanner}{signal}",
           "transport_actual_differs": "Home Assistant used a different path than predicted ({predicted}).",
           "auping_smart_base": "Choose this only for Auping's **Smart Base** remote. The Regular and Royal remotes use Wi-Fi and do not work here. If the bed does not connect, press the connect button on the back of the remote for one second and try again.",
+          "linak_pairing": "If this adapter or proxy is new to the bed, follow the [LINAK pairing steps]({url}). Leave the paired remote alone on either half while the light flashes. A button press can end pairing.",
           "moteck_bed_control_pairing": "Before you continue, hold **Settings** and **Flashlight** on the remote together for 3 seconds to put the bed in pairing mode.",
           "ergoguest_receiver": "Continue only if you already know this receiver works with ErgoGuest and you have permission to control it.",
           "report_misidentified": "Wrong device, or not a bed? [Report a misidentified device]({url}). The report opens as a public GitHub issue, so check what it shares before you submit it.",
@@ -92,7 +94,7 @@
           "connection_mode": "How long Home Assistant keeps the Bluetooth link after a command. Most beds accept one connection at a time, so releasing it lets the remote and the bed's app connect again.",
           "idle_disconnect_seconds": "How long the link stays open after the last command, from 1 to 300 seconds.",
           "has_massage": "Show the massage controls.",
-          "richmat_hardware_pairing": "This bed needs a pairing step on the hardware before it answers an app. Hold Head Down and Foot Up on the remote, press the Pair button on the control box, then press the button on the C8 Bluetooth module. You only do this once.",
+          "richmat_hardware_pairing": "Only if your app shows a separate C8 module and the hardware is still unpaired, follow its diagram. Hold Head Down and Foot Up on the remote, press Pair on the control box, then press Pair on the C8. Skip this if the remote and app already work.",
           "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
         },
         "sections": {
@@ -144,6 +146,7 @@
           "pairing_instructions_generic": "Pairing instructions (generic)",
           "pairing_instructions_okin": "Pairing instructions (Okin)",
           "pairing_instructions_sleep_number": "Pairing instructions (Sleep Number)",
+          "pairing_instructions_prodigy_ce": "Pairing instructions (Prodigy CE)",
           "pairing_instructions_leggett_gen2": "Pairing instructions (Leggett & Platt Gen2)",
           "bond_state": "Current bond",
           "bond_state_proxy": "Bond state: proxy",
@@ -156,9 +159,10 @@
         },
         "data_description": {
           "pairing_instructions_generic": "1. Put the bed into Bluetooth pairing mode as its manual describes.\n2. Choose **Pair now**, then select **Submit**.",
-          "pairing_instructions_okin": "1. Put the OKIN base into Bluetooth pairing mode by power-cycling the control box: unplug it for ~30 seconds, then plug it back in. The status light blinks blue, then turns green after ~20 seconds. (Some models instead use the under-bed lamp/light button - hold it until the light blinks blue.) There is no separate Bluetooth pairing button; any Pair/Learn button on the box only syncs the RF remote.\n2. While the light is active, choose **Pair now** and select **Submit**.",
-          "pairing_instructions_sleep_number": "1. Put your bed in pairing mode (hold the side pairing button until the blue light blinks)\n2. Choose **Pair now**, then select **Submit**.",
-          "pairing_instructions_leggett_gen2": "1. Unplug your bed's power cord and remove any batteries from the power supply.\n2. Plug the bed back in. Wait for a small chime and a pulsing blue light under the bed.\n3. While the light is pulsing, promptly choose **Pair now** and select **Submit**.",
+          "pairing_instructions_okin": "1. Follow the [pairing steps for your OKIN receiver]({url}). Some boxes use two presses of **PAIR**, others need a power cycle. If the light goes from blue to green, wait for green.\n2. Choose **Pair now** and select **Submit**.",
+          "pairing_instructions_sleep_number": "1. On FlexFit or Climate360, hold **Favorite** on the frame by your hip until it flashes blue. If your setup pairs at the pump, hold **Pair** on the pump until it flashes yellow.\n2. Choose **Pair now**, then select **Submit**.",
+          "pairing_instructions_prodigy_ce": "1. Follow the Prodigy CE guide to remove any backup batteries from the power supply and unplug the base for 3 to 5 minutes.\n2. Restore power. The under-bed light stays on for a minute. While the box flashes blue during the next minute, choose **Pair now** and select **Submit**.",
+          "pairing_instructions_leggett_gen2": "1. If LP Control still connects, use **Pair Another Phone** or **Re-enable Pairing Mode** if available. Close the app and pair within 2 minutes.\n2. Otherwise, unplug the LP Comfort Connect base and remove any backup batteries from its power supply as directed in the manual. Plug it back in. Listen for the chime and watch for a pulsing blue light under the bed.\n3. While pairing is open, choose **Pair now** and select **Submit**.",
           "bond_state": "What this Home Assistant host already knows about a bond for this bed.",
           "bond_state_proxy": "ℹ️ This bed will pair through a Bluetooth proxy, which keeps the bond itself. Home Assistant cannot read or remove a bond stored on a proxy, so it cannot tell you whether one already exists.",
           "bond_state_unreadable": "ℹ️ Home Assistant could not read the Bluetooth bonds on this host, so it cannot tell whether this bed is already paired.",
@@ -412,7 +416,7 @@
           "check_found": "✅ Bed found over Bluetooth",
           "check_disconnect_failed": "❌ Home Assistant connected to the bed but couldn't disconnect after the check. Wait for the connection to close, then try again.",
           "check_not_connected": "❌ Couldn't connect. Beds allow one connection at a time, so close the bed's app and put the remote down, or move the bed closer.",
-          "check_pairing_window": "❌ The bed is advertising but did not accept the connection, which usually means it has not paired with this Bluetooth adapter. It pairs only during the first 3 minutes after power-on: unplug the bed for 60 seconds, plug it back in, then select **Check again** and finish setup within 3 minutes.",
+          "check_pairing_window": "❌ The bed is visible but refused the connection. It may need to pair with this adapter. It pairs only during the first 3 minutes after power-on. Unplug for 2 minutes when adding a device to a TD4 or TD5, or 1 minute for the standard Bed Control procedure. Avoid pressing a paired remote on either half. A button press can end pairing. Restore power, then select **Check again** within 3 minutes.",
           "check_connected": "✅ Connected",
           "check_connected_via": "✅ Connected through {source}",
           "check_no_commands": "⚠️ The device connected but accepts no commands. It may not be your bed's controller. Check that you chose the right device.",
@@ -24078,6 +24082,9 @@
     "shus_mode_unavailable": {
       "message": "The SHUS receiver reported an unsupported bed mode. Change the mode in the SHUS app first."
     },
+    "shus_child_mode": {
+      "message": "Child mode blocked this lift command. Check the bed mode before trying again."
+    },
     "shus_motion_unavailable": {
       "message": "This movement is unavailable for the selected SHUS lift layout."
     },
@@ -26041,7 +26048,7 @@
       "message": "The bed is advertising with a strong signal, but the connection does not complete. Close any phone app connected to it. If none is, this Bluetooth adapter may not work with this bed: try an ESPHome Bluetooth proxy or another adapter near the bed."
     },
     "bed_pairing_window_closed": {
-      "message": "The bed is advertising but did not accept the connection, which usually means it has not paired with this Bluetooth adapter. It pairs only during the first 3 minutes after power-on: unplug the bed for 60 seconds, plug it back in, then try again within 3 minutes."
+      "message": "The bed is visible but refused the connection. It may need to pair with this adapter. It pairs only during the first 3 minutes after power-on. Unplug for 2 minutes when adding a device to a TD4 or TD5, or 1 minute for the standard Bed Control procedure. Avoid pressing a paired remote on either half. A button press can end pairing. Restore power, then try again within 3 minutes."
     },
     "bluetooth_command_failed": {
       "message": "Bluetooth could not send the command to the bed ({error}). Check that it is powered on and in range, then try again."
@@ -26062,7 +26069,7 @@
       "message": "The {side} side of the combined bed could not be connected. Check that it is powered on and in range, then try again."
     },
     "side_pairing_window_closed": {
-      "message": "The {side} side of the combined bed is advertising but did not accept the connection, which usually means it has not paired with this Bluetooth adapter. It pairs only during the first 3 minutes after power-on: unplug the bed for 60 seconds, plug it back in, then try again within 3 minutes."
+      "message": "The {side} side of the combined bed is visible but refused the connection. It may need to pair with this adapter. It pairs only during the first 3 minutes after power-on. Unplug for 2 minutes when adding a device to a TD4 or TD5, or 1 minute for the standard Bed Control procedure. Avoid pressing a paired remote on either half. A button press can end pairing. Restore power, then try again within 3 minutes."
     },
     "side_not_released": {
       "message": "The {side} side of the combined bed did not disconnect, so nothing more was sent. It may still be connected; try again."
@@ -26077,7 +26084,7 @@
       "message": "{name} is advertising with a strong signal, but the connection does not complete. Close any phone app connected to it. If none is, this Bluetooth adapter may not work with this bed: try an ESPHome Bluetooth proxy or another adapter near the bed. The integration will retry automatically."
     },
     "setup_pairing_window_closed": {
-      "message": "{name} is advertising but did not accept the connection, which usually means it has not paired with this Bluetooth adapter. It pairs only during the first 3 minutes after power-on: unplug the bed for 60 seconds, plug it back in, then reload this integration within 3 minutes."
+      "message": "{name} is visible but refused the connection. It may need to pair with this adapter. It pairs only during the first 3 minutes after power-on. Unplug for 2 minutes when adding a device to a TD4 or TD5, or 1 minute for the standard Bed Control procedure. Avoid pressing a paired remote on either half. A button press can end pairing. Restore power, then reload this integration within 3 minutes."
     },
     "setup_timed_out": {
       "message": "Connecting to {name} timed out after {seconds} seconds.{hint}"
@@ -27908,11 +27915,11 @@
         "step": {
           "confirm": {
             "title": "Pair your adjustable bed",
-            "description": "**{name}** ({address}) needs a Bluetooth bond before it can be controlled.\n\n1. Put the bed into pairing mode. Most OKIN bases (Okimat, Rize, Jordan's, Nectar, Mattress Firm 900-O): unplug the control box for 30 seconds, then plug it back in. Leggett & Platt Smart Bed: unplug the bed and take the batteries out of the power supply, then plug it back in and wait for the chime and the pulsing blue light. Other beds: hold the pairing button on the control box or remote until its light blinks.\n2. While the bed is in pairing mode, select **Submit**.\n3. If pairing keeps failing, remove the old pairing and try again. On a Home Assistant host, run `bluetoothctl remove {address}`. Through an ESPHome Bluetooth proxy, the pairing is stored on the proxy, so clear it there. One common cause is an old pairing that no longer matches.\n\nPairing happens on Home Assistant or its Bluetooth proxy, not on your phone. ESPHome proxies need ESPHome 2024.3.0 or newer."
+            "description": "**{name}** ({address}) needs a Bluetooth bond before it can be controlled.\n\n1. Close any connected phone apps. Follow the [pairing steps for your receiver]({setup_url}) or its manual. The PAIR button on some control boxes is only for the handset.\n2. While Bluetooth pairing is open, select **Submit**.\n\nKeep using the same adapter or proxy. It stores the bond separately from your phone. ESPHome proxies need ESPHome 2024.3.0 or newer.\n\nOne common cause of repeated authentication errors is an old pairing that no longer matches. Check the [pairing troubleshooting guide]({pairing_url}) before removing a bond."
           },
           "proxy_pairing": {
             "title": "Pair your bed through the Bluetooth proxy",
-            "description": "**{name}** ({address}) connected through Bluetooth proxy **{transport}**, but authentication failed. The bed may need pairing, or saved pairing keys may no longer match.\n\n1. Close the bed's phone app and keep the proxy near the bed.\n2. Put the bed into **Bluetooth pairing mode**, following its manufacturer's instructions. For Sleep Number Climate 360 / FlexFit Fuzion, hold the side pairing button until the blue light blinks.\n3. Select **Submit** to try pairing again through the bed's configured Bluetooth path. Keep using the same proxy.\n\nIf the **same authentication error** returns, follow the [step-by-step proxy recovery guide]({recovery_url}). It explains how to save your proxy configuration, connect it by USB, fully erase its flash, reinstall its original configuration, and pair again. A normal wireless firmware update does **not** erase saved pairing keys.\n\n**A full erase is a last resort:** it removes the proxy's Wi-Fi settings and **all Bluetooth pairings**, including other devices. This repair does not erase anything automatically. Timeouts or missing Bluetooth services alone are not a reason to erase the proxy."
+            "description": "**{name}** ({address}) connected through Bluetooth proxy **{transport}**, but authentication failed. The bed may need pairing, or saved pairing keys may no longer match.\n\n1. Close the bed's phone app and keep the proxy near the bed.\n2. Put the bed into **Bluetooth pairing mode**, following the [steps for your receiver]({setup_url}) or its manual.\n3. Select **Submit** to try pairing again through the bed's configured Bluetooth path. Keep using the same proxy.\n\nIf the **same authentication error** returns, follow the [step-by-step proxy recovery guide]({recovery_url}). It explains how to save your proxy configuration, connect it by USB, fully erase its flash, reinstall its original configuration, and pair again. A normal wireless firmware update does **not** erase saved pairing keys.\n\n**A full erase is a last resort:** it removes the proxy's Wi-Fi settings and **all Bluetooth pairings**, including other devices. This repair does not erase anything automatically. Timeouts or missing Bluetooth services alone are not a reason to erase the proxy."
           },
           "stale_bond_confirm": {
             "title": "Replace a bond the bed no longer accepts",

@@ -115,6 +115,27 @@ async def test_att_slices_once_then_accumulates_read_fragments() -> None:
     assert controller._parse_bamkey_blob(expected) == command
 
 
+async def test_hint_before_the_last_halt_chunk_cannot_confirm_stop() -> None:
+    from custom_components.adjustable_bed.beds.sleep_number.link import ReplyTimeout
+    from tests.hold_lease_wire import virtual_clock
+
+    controller, client = controller_with_client()
+    controller._coordinator.disable_angle_sensing = True
+    client.services.get_characteristic.return_value.max_write_without_response_size = 12
+    await controller.start_notify()
+    client.read_gatt_char.return_value = controller._build_bamkey_blob("PASS:ACK")
+
+    async def write(_uuid, _chunk, *, response):
+        if client.write_gatt_char.await_count == 1:
+            controller._handle_bamkey_notification(None, bytearray(SESSION))
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock(), pytest.raises(ReplyTimeout):
+        await controller.stop_all()
+    assert client.write_gatt_char.await_count == 2
+    assert client.read_gatt_char.await_count == 1  # Only the session read.
+
+
 @pytest.mark.parametrize("chunks", [[b""], [b"invalid preamble"], [b"fUzIoN\x0e\0\0\0xxxxEXTRA"]])
 async def test_readback_rejects_invalid_stream(chunks: list[bytes]) -> None:
     controller, client = controller_with_client()

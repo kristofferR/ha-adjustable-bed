@@ -242,7 +242,7 @@ class LunaController(ProfileExecution[Profile], BedController):
         on_written: Callable[[], None] | None = None,
         on_frame_submitted: Callable[[], None] | None = None,
     ) -> None:
-        """Write one frame; ``on_written`` runs once all of it is out, also if Stop lands then."""
+        """Call on_submit for the first chunk and on_written after the whole frame, even on Stop."""
         self._check(link)
         async with link.lock:
             await self._wait(cancel, (self.profile.queue_ms + delay_ms) / 1000)
@@ -259,7 +259,7 @@ class LunaController(ProfileExecution[Profile], BedController):
             completed = False
 
             def chunk_submitted() -> None:
-                if on_submit is not None:
+                if not offset and on_submit is not None:
                     on_submit()
                 if on_frame_submitted is not None and end == len(frame):
                     on_frame_submitted()

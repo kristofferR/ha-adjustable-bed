@@ -33,6 +33,10 @@ _LOGGER = logging.getLogger(__name__)
 
 GITHUB_REPO = "kristofferR/ha-adjustable-bed"
 GITHUB_NEW_ISSUE_URL = f"https://github.com/{GITHUB_REPO}/issues/new"
+SETUP_BY_MODEL_URL = f"https://github.com/{GITHUB_REPO}/blob/main/docs/SETUP_BY_MODEL.md"
+PAIRING_HELP_URL = (
+    f"https://github.com/{GITHUB_REPO}/blob/main/docs/TROUBLESHOOTING.md#pairing-required-beds"
+)
 PROXY_PAIRING_RECOVERY_URL = (
     f"https://github.com/{GITHUB_REPO}/blob/main/docs/TROUBLESHOOTING.md"
     "#repeated-authentication-failures-through-an-esphome-proxy"

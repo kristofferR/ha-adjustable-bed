@@ -50,6 +50,8 @@ class App:
     own: Mapping[str, Product] | None = None
     # What the app looks for in a Bluetooth name, when not every brand's words.
     keywords: tuple[str, ...] = ()
+    # Products for which this app shows the handset, box and C8 pairing diagram.
+    hardware_pairing: frozenset[str] = frozenset()
 
 
 # The two newer code bases look for fewer names.
@@ -80,10 +82,12 @@ APPS: Final[Mapping[str, App]] = {
                 "URRN", "USRN", "UTRN", "UXRN", "VARN", "W3RN", "W8RN",
             }),
             without_alarms=frozenset({"CORN", "CPRN"}),
+            hardware_pairing=frozenset({"UARM"}),
         ),
         App(
             BED_TYPE_LONGLIFE, "朗乐福智能床 (Longlife)", "com.richmat.longlife", "2.0.5", 20500,
             _wire(BED_TYPE_LONGLIFE),
+            hardware_pairing=frozenset({"UARM", "MLRM"}),
         ),
         App(
             BED_TYPE_POSITION_BEDS, "Position Beds", "com.richmat.positionbeds", "1.0.0", 10001,
@@ -132,8 +136,6 @@ PICKERS: Final[Mapping[str, Mapping[str, str]]] = {
 }
 # V9RM and RNRN ask which base; the second one has its own layout.
 SPLIT: Final = "/split"
-# The control box, the hand remote and the Bluetooth module are paired once by hand.
-HARDWARE_PAIRING: Final = frozenset({"UARM", "MLRM"})
 # These show their alarm page without waiting for the bed's clock reply.
 ALARM_WITHOUT_REPLY: Final = frozenset(
     {"PNRN", "BCRM", "O0RM", "OTRM", "P1RM", "ICARE_MASSAGE", "ICARE_MASSAGE_BELT"}
@@ -232,4 +234,5 @@ def choices(app: str) -> dict[str, str]:
 
 def needs_hardware_pairing(data: Mapping[str, Any]) -> bool:
     """Whether this setup's bed answers its app only after a pairing step on the hardware."""
-    return data.get(CONF_BED_TYPE) in APPS and data.get(CONF_PROTOCOL_VARIANT) in HARDWARE_PAIRING
+    app = APPS.get(data.get(CONF_BED_TYPE, ""))
+    return app is not None and data.get(CONF_PROTOCOL_VARIANT) in app.hardware_pairing

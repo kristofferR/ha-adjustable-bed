@@ -98,7 +98,9 @@ from .setup_operation import (
     SetupAction,
 )
 from .unsupported import (
+    PAIRING_HELP_URL,
     PROXY_PAIRING_RECOVERY_URL,
+    SETUP_BY_MODEL_URL,
     create_pairing_required_issue,
     defer_pairing_issue_deletion,
     delete_pairing_required_issue,
@@ -738,6 +740,7 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
                 "name": self._name,
                 "address": self._address,
                 "transport": transport,
+                "setup_url": SETUP_BY_MODEL_URL,
                 "recovery_url": PROXY_PAIRING_RECOVERY_URL,
             },
         )
@@ -938,6 +941,8 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
             description_placeholders={
                 "name": self._name,
                 "address": self._address,
+                "setup_url": SETUP_BY_MODEL_URL,
+                "pairing_url": PAIRING_HELP_URL,
             },
         )
 

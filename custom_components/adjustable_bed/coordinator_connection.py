@@ -2856,10 +2856,11 @@ class CoordinatorConnectionMixin:
         outage = (self.entry.entry_id, self._address)
         if self.refused_outside_pairing_window:
             advice = (
-                "The bed is advertising but did not accept the connection, which usually "
-                "means it has not paired with this Bluetooth adapter. It pairs only "
-                "during the first 3 minutes after power-on: unplug it for 60 seconds, "
-                "plug it back in, then use it within 3 minutes"
+                "The bed is visible but refused the connection. It may need to pair with this "
+                "adapter. It pairs only during the first 3 minutes after power-on. Unplug for 2 "
+                "minutes when adding a device to a TD4 or TD5, or 1 minute for the standard Bed "
+                "Control procedure. Avoid pressing a paired remote on either half. A button press "
+                "can end pairing. Restore power, then use it within 3 minutes"
             )
         elif self.stalls_on_host_adapter:
             advice = (

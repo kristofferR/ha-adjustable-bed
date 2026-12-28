@@ -20,6 +20,10 @@ Need help with the Adjustable Bed integration? This guide explains how to get su
 
 ## Need Help with Setup?
 
+Start by [matching the control box and pairing steps](SETUP_BY_MODEL.md).
+Include the receiver and handset models when asking for help, especially
+for beds sold with several different controllers.
+
 For configuration help or general "how do I..." questions, ask in **[Help & questions](https://github.com/kristofferR/ha-adjustable-bed/discussions/new?category=help-questions)**. The community can help with:
 
 - Identifying which app or remote to choose

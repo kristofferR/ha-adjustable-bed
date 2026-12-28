@@ -110,9 +110,13 @@ def test_exact_discovery_and_independent_constructor_casing(name, constructor, s
 
 @pytest.mark.parametrize(
     ("text", "selector"),
-    [("star", "BOX25_STAR"), ("Star", "BOX25"), ("star\x00", "BOX25"), ("", "BOX25")],
+    [
+        ("star", "BOX25_STAR"), ("Star", "BOX25_STAR"), ("STAR", "BOX25_STAR"),
+        ("sTaR", "BOX25_STAR"), ("star\x00", "BOX25"), ("Star ", "BOX25"),
+        ("Star25", "BOX25"), ("", "BOX25"),
+    ],
 )
-def test_manufacturer_is_exact_untrimmed_match(text, selector):
+def test_manufacturer_is_a_whole_case_insensitive_match(text, selector):
     assert manufacturer_selector(text) == selector
 
 
@@ -358,7 +362,7 @@ async def test_optional_read_retry_and_stale_result_cannot_update_new_session():
     with patch("custom_components.adjustable_bed.beds.starcode.abm5_4.asyncio.sleep", sleep):
         await c._classify()
     sleep.assert_awaited_once_with(0.2)
-    assert c.command_selector == c.transport_selector == "BOX25"
+    assert c.command_selector == c.transport_selector == "BOX25_STAR"
     assert c.ui_selector == "BOX25"
     assert c.client.read_gatt_char.call_args.args[0] is c.client.services[1].characteristics[0]
 

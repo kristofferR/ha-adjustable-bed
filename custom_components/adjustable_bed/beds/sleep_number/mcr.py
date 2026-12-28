@@ -259,6 +259,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         self._initialized = False
         self._merger = codec.McrMerger()
         self._response_buffer = self._merger.buffer
+        self._partial_predates_request = False
         self._response_frames: list[_McrFrame] = []
         self._response_event = asyncio.Event()
         # Correlation key for the currently outstanding request, used to
@@ -1892,12 +1893,15 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                 if request.reply_due > now
             ]
 
-        # Set correlation BEFORE clearing state, so any in-flight notification
-        # parsing on the event loop sees the new key.
-        self._outstanding_request_key = request_key
-        self._outstanding_node = command_type
-        # Like the app, keep a half-received answer to an earlier request. Without
-        # its first half, the second half would swallow this request's own answer.
+        def submitting_last_chunk() -> None:
+            # A reply can beat the write callback, but never the final chunk.
+            # The fallback write is still the same request.
+            if self._outstanding_request_key is None:
+                self._outstanding_request_key = request_key
+                self._outstanding_node = command_type
+                # Even a sync byte may be the start of an older split ACK.
+                self._partial_predates_request = bool(self._response_buffer)
+
         self._response_frames.clear()
         self._response_event.clear()
 
@@ -1913,6 +1917,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                 frame,
                 cancel_event=cancel_event,
                 track_command_write=own_frame,
+                on_last_chunk=submitting_last_chunk,
                 on_written=written,
             )
 
@@ -1946,6 +1951,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         *,
         cancel_event: asyncio.Event | None = None,
         track_command_write: bool = True,
+        on_last_chunk: Callable[[], None] | None = None,
         on_written: Callable[[], None] | None = None,
     ) -> None:
         """Preserve proxy-compatible writes and fragment at the negotiated ATT MTU."""
@@ -1984,7 +1990,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                     nonlocal written
                     written = True
 
-                def admit() -> None:
+                def admit(*, last_chunk: bool = offset + size >= len(frame)) -> None:
                     self._link.check(self, self.profile, link)
                     if (
                         client.services.get_characteristic(SLEEP_NUMBER_MCR_RX_CHAR_UUID)
@@ -2005,6 +2011,8 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                             note_frame_skipped()
                         raise asyncio.CancelledError
                     started.set()
+                    if last_chunk and on_last_chunk is not None:
+                        on_last_chunk()
 
                 # ESPHome can drop unacknowledged writes despite the advertised
                 # properties. Local adapters may enforce those properties instead.
@@ -2046,40 +2054,38 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         """Handle an MCR notification frame."""
         raw = bytes(data)
         self.forward_raw_notification(SLEEP_NUMBER_MCR_TX_CHAR_UUID, raw)
-        # An answer that is whole on its own must not be glued to a half-received one.
-        if self._parse_frame(raw) is not None:
-            complete: bytes | None = raw
-        else:
+        # A complete reply can overtake a partial one. Keep the older prefix
+        # until its tail arrives, without counting it towards a newer Stop.
+        predates_request = False
+        frame = self._parse_frame(raw)
+        if frame is None:
             complete = self._merger.feed(raw)
-        frames = [] if complete is None else [self._parse_frame(complete)]
-        parsed_frame = False
-        for frame in frames:
-            if frame is None:
-                continue
-            parsed_frame = True
-            if self._answers_earlier_request(frame):
-                _LOGGER.debug(
-                    "Ignoring late Sleep Number MCR reply to an earlier request (func=%s side=%s)",
-                    frame.function_code,
-                    frame.side,
-                )
-                continue
-            if not self._frame_matches_outstanding_request(frame):
-                _LOGGER.debug(
-                    "Ignoring Sleep Number MCR notification that does not match"
-                    " the outstanding request (func=%s side=%s outstanding=%s)",
-                    frame.function_code,
-                    frame.side,
-                    self._outstanding_request_key,
-                )
-                continue
-            self._response_frames.append(frame)
-            self._response_event.set()
-        if not parsed_frame:
+            if complete is not None:
+                predates_request = self._partial_predates_request
+                self._partial_predates_request = False
+                frame = self._parse_frame(complete)
+        if frame is None:
             _LOGGER.debug(
                 "Sleep Number MCR notification buffered awaiting more data: %s",
                 raw.hex(),
             )
+        elif self._answers_earlier_request(frame) or predates_request:
+            _LOGGER.debug(
+                "Ignoring late Sleep Number MCR reply to an earlier request (func=%s side=%s)",
+                frame.function_code,
+                frame.side,
+            )
+        elif not self._frame_matches_outstanding_request(frame):
+            _LOGGER.debug(
+                "Ignoring Sleep Number MCR notification that does not match"
+                " the outstanding request (func=%s side=%s outstanding=%s)",
+                frame.function_code,
+                frame.side,
+                self._outstanding_request_key,
+            )
+        else:
+            self._response_frames.append(frame)
+            self._response_event.set()
 
     def _frame_matches_outstanding_request(self, frame: _McrFrame) -> bool:
         """Return True when ``frame`` is the response to the in-flight request."""

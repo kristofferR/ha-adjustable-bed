@@ -946,7 +946,8 @@ def pump(controller):
     sent: list[tuple[str, int]] = []
     status = ("161641a54c584e41a54c920f4120203434000000", "00000100010044580f")
     ack = ("161651a54c584e51a54c9b0015d6",)
-    fake = SimpleNamespace(sent=sent, start=0, lost=0, first_answer=0.100, status_parts=2)
+    fake = SimpleNamespace(sent=sent, start=0, lost=0, first_answer=0.100, status_parts=2,
+                           ack=bytearray.fromhex(ack[0]))
     written = bytearray()
 
     def notify(data: str) -> None:
@@ -1003,6 +1004,36 @@ async def test_late_position_answer_does_not_confirm_a_lost_stop(
             await position
         await controller._stop_side("left")
     assert pump.sent == [("MFUL90_0", 0), ("MFHL110", stop_at), ("MFHL110", stop_at + 900)]
+
+
+@pytest.mark.parametrize("prefix", [1, 2, 3, 13])
+async def test_split_ack_belongs_to_the_request_at_its_first_byte(controller, pump, prefix):
+    """A complete right ACK can overtake a partial reply. Its tail cannot confirm left."""
+    pump.lost = 2
+    with virtual_clock():
+        loop = asyncio.get_running_loop()
+        pump.start = round(loop.time() * 1000)
+        loop.call_later(0.05, controller._handle_mcr_notification, None, pump.ack[:prefix])
+        loop.call_later(0.15, controller._handle_mcr_notification, None, pump.ack[prefix:])
+        await controller._stop_sides(("right", "left"))
+    assert pump.sent == [("MFHR110", 0), ("MFHL110", 100), ("MFHL110", 1000)]
+
+
+async def test_ack_before_the_final_stop_chunk_cannot_confirm_the_halt(controller, pump):
+    pump.lost = 1
+    write = controller.client.write_gatt_char
+
+    async def with_early_ack(uuid, chunk, *, response):
+        await write(uuid, chunk, response=response)
+        if write.await_count == 1:
+            assert not pump.sent
+            controller._handle_mcr_notification(None, pump.ack)
+
+    controller.client.write_gatt_char = with_early_ack
+    with virtual_clock():
+        pump.start = round(asyncio.get_running_loop().time() * 1000)
+        await controller._stop_side("left")
+    assert pump.sent == [("MFHL110", 0), ("MFHL110", 900)]
 
 
 async def test_long_read_select_rejects_error_selector(controller):
@@ -1110,7 +1141,7 @@ async def test_pump_cleanup_uses_fresh_token(controller):
 
 
 async def test_busy_pump_cleanup_deadline_releases_request_state(controller):
-    def reply_busy(raw, **_options):
+    def reply_busy(_uuid, raw, **_options):
         request = controller._parse_frame(raw)
         response = controller._build_frame(
             command_type=2,
@@ -1122,7 +1153,8 @@ async def test_busy_pump_cleanup_deadline_releases_request_state(controller):
         )
         controller._handle_mcr_notification(None, bytearray(response))
 
-    controller._async_write_frame = AsyncMock(side_effect=reply_busy)
+    controller.client.mtu_size = 64
+    controller.client.write_gatt_char = AsyncMock(side_effect=reply_busy)
     # The real 10 s deadline and 0.5 s polls, on virtual time: the deadline ends a
     # pump that keeps reporting busy, never wall-clock scheduling.
     with (
@@ -1133,7 +1165,7 @@ async def test_busy_pump_cleanup_deadline_releases_request_state(controller):
     assert clock.now == pytest.approx(10)
     assert controller._state["pump_adjusting"] is True
     # The stop request, then status reads until the deadline.
-    assert controller._async_write_frame.await_count > 1
+    assert controller.client.write_gatt_char.await_count > 1
     assert controller._outstanding_request_key is None
     assert controller._outstanding_node is None
 

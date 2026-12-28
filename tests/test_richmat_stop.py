@@ -264,6 +264,23 @@ async def test_stop_ends_a_position_with_a_motor_key(scenario: str, expected: st
         assert _codes(await made.sent(stop)) == idle
 
 
+@pytest.mark.parametrize(("delay", "taps"), [(0, 2), (46, 1)])
+async def test_a_last_second_stop_only_drops_a_stalled_repeat(delay: int, taps: int) -> None:
+    async with bed("eshine") as made:
+        await _recall(made)
+        controller = made.controller
+        repeat = controller._repeat_stop_key
+
+        async def delayed(code: int) -> None:
+            await asyncio.sleep(delay)
+            await repeat(code)
+
+        controller._repeat_stop_key = delayed
+        started = max(controller._coordinator.position_sides.values())
+        await asyncio.sleep(started + 44.99 - asyncio.get_running_loop().time())
+        assert _codes(await made.sent(stop)) == [0x24] * taps + [0x6E]
+
+
 async def test_a_key_on_one_side_leaves_the_other_side_running() -> None:
     """Both sides of this bed share one link."""
     async with bed("hjbed") as made:

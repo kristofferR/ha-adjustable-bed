@@ -557,7 +557,9 @@ observed Bluetooth name. Detection is limited to names beginning with the values
 - Two numbered memories ([Memory](#memory)). Programming sends the "while
   selected" branch when the slot is reported selected. Sweet Night's own Memory 2
   short press duplicates Memory 1; the integration sends the distinct Memory 2
-  frame that HomeKobo and MotionFlex send.
+  frame that HomeKobo and MotionFlex send. On Sealy MotionFlex, a report that
+  a slot was cleared blocks a pending recall. Save the position again before
+  recalling it. A missing reply alone does not block recall.
 - HomeKobo routes (Home K1, Home K2 and Home W4): head, foot and wave massage
   steps, stop and timers. K1 and K2 also have the full body, head and leg cycles,
   plus a fourth cycle named after the layout's fourth axis: hip on K1, lumbar on
@@ -639,8 +641,8 @@ entry's three-dot menu, **Reconfigure**, and answer **Woosa Sleep app**.
 - Back and legs. The leg-down arrow sends the Flat frame, as the app does.
 - Favourite (Memory 1) recall is refused until the bed reports a saved
   Favourite. Saves exist for Favourite, Anti-Snore, TV and Zero-G.
-- Anti-Snore is the app's **Love** preset; HA uses the reporter's iOS app and
-  remote label.
+- **Anti-snore** matches **Preset 1** on the Woosa panel. Some internal
+  command names call this position **Love**.
 - Lights: brightness 0-10, timers 10 min, 8 h and 10 h, and the dedicated Off
   frame ([Lights](#lights)). Turning the light on uses the last timer (10 min by
   default). Light state is optimistic and turns off when the timer elapses.
