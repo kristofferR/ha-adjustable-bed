@@ -651,6 +651,22 @@ async def test_a_routine_leaves_no_stale_wave(hass, bed):
     assert shown(hass, "select", TIME) == "10"
 
 
+async def test_a_routine_clears_the_wave_of_both_sides(hass, bed):
+    await split(hass, bed)
+    bed.report(SEPARATE)
+    for side, wave in (("left", "1"), ("right", "2")):
+        await act(hass, "select", "select_option", f"{WAVE}_{side}", option=wave)
+    row = er.async_get(hass).async_get(entity(hass, "button", "stop_both"))
+    assert row is not None
+    target = {"device_id": [row.device_id], "light": "off"}
+    await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", target, blocking=True)
+    assert [shown(hass, "select", f"{WAVE}_{side}") for side in ("left", "right")] == ["1", "2"]
+    await hass.services.async_call(
+        DOMAIN, "moteck_bed_control_routine", {**target, "massage": "off"}, blocking=True
+    )
+    assert [shown(hass, "select", f"{WAVE}_{side}") for side in ("left", "right")] == ["unknown"] * 2
+
+
 async def test_a_routine_that_moves_the_bed_can_be_stopped(hass, bed):
     await setup(hass, bed)
     await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", {
