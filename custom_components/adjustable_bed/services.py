@@ -1021,6 +1021,23 @@ def _held_control_resource(target: BedChild, control: str) -> str | None:
     )
 
 
+def _capture_hold_admissions(
+    targets: list[tuple[BedTarget, str]], control: str
+) -> list[_CommandAdmission]:
+    """Capture each target under the resource its hold then runs on, or it looks overtaken."""
+    return [
+        _capture_command_admission(
+            coordinator,
+            side,
+            {
+                _held_control_resource(target, control) or "*"
+                for target in _command_targets(coordinator, side)
+            },
+        )
+        for coordinator, side in targets
+    ]
+
+
 def _require_preset_slot(target: BedChild, controller: BedController, preset: int) -> None:
     """Reject a memory preset beyond the controller's slot count."""
     slot_count = controller.memory_slot_count
@@ -2044,7 +2061,8 @@ async def _async_timed_move(
                 if isinstance(coordinator, PairedBedCoordinator):
                     target_side = next(
                         target_side
-                        for target_side, child in coordinator.targets_for(side)
+                        # A one-address bed runs Both through a view of its own, not these children.
+                        for target_side, child in coordinator.children.items()
                         if child is target
                     )
                 else:
@@ -2561,12 +2579,12 @@ async def handle_hold_control(call: ServiceCall) -> None:
     targets = _call_targets(call)
     if str(call.data[ATTR_CONTROL]).startswith("memory_"):
         targets = _primary_app_targets(targets)
-    admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]
     from .beds.limoss.remote_services import _hold_limoss_remote
     from .beds.richmat_classic.profiles import current_control_name
     from .beds.svane.services import _hold_svane
 
     control = current_control_name(call.data[ATTR_CONTROL])
+    admissions = _capture_hold_admissions(targets, control)
     duration_ms = int(call.data[ATTR_DURATION] * 1000)
     route = _profile_route(
         targets,
@@ -2815,7 +2833,7 @@ async def _hold_targets(
     # A STOP during any per-side capability/connect wait owns the event that
     # was current when the user pressed. Capture before _preflight_each awaits.
     if admissions is None:
-        admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]
+        admissions = _capture_hold_admissions(targets, control)
     live = _LiveCheck(check)
     preflighted = await _preflight_each(
         targets, live.preflight, require_live=lambda c: c.held_control_options_require_live is True,

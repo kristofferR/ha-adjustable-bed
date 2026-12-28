@@ -656,9 +656,7 @@ async def test_a_routine_clears_the_wave_of_both_sides(hass, bed):
     bed.report(SEPARATE)
     for side, wave in (("left", "1"), ("right", "2")):
         await act(hass, "select", "select_option", f"{WAVE}_{side}", option=wave)
-    row = er.async_get(hass).async_get(entity(hass, "button", "stop_both"))
-    assert row is not None
-    target = {"device_id": [row.device_id], "light": "off"}
+    target = {"device_id": [bed_device(hass)], "light": "off"}
     await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", target, blocking=True)
     assert [shown(hass, "select", f"{WAVE}_{side}") for side in ("left", "right")] == ["1", "2"]
     await hass.services.async_call(
@@ -872,6 +870,95 @@ async def test_other_keys_leave_a_hold_on_the_other_side_alone(hass, bed, key):
     assert moves > 10 and bed.writes[:-1] == [UP_2] * moves + STOPS_2
 
 
+def bed_device(hass: HomeAssistant) -> str:
+    """The bed itself, whose controls move both sides."""
+    row = er.async_get(hass).async_get(entity(hass, "button", "stop_both"))
+    assert row is not None and row.device_id is not None
+    return row.device_id
+
+
+@pytest.mark.parametrize("lease", [False, True])
+@pytest.mark.parametrize("before", ["hold_control", "timed_move", "button"])
+@pytest.mark.parametrize("side", ["left", "right", "both"])
+async def test_a_hold_after_another_movement_still_moves(hass, bed, side, before, lease):
+    await split(hass, bed)
+    bed.report(SEPARATE)
+    target = {"device_id": [bed_device(hass) if side == "both" else device(hass, f"head_{side}")]}
+    frames = {
+        "left": [v.MOTORS["t1"]["legs"][0]], "right": [v.MOTORS_BED_2["legs"][0]],
+        "both": [v.MOTORS["t1"]["legs"][0], v.MOTORS_BED_2["legs"][0]],
+    }[side]
+
+    async def hold(generation: int) -> None:
+        renewal = {"hold_owner": "card", "hold_generation": generation} if lease else {}
+        await hass.services.async_call(DOMAIN, "hold_control", {
+            **target, "control": "legs_up", "duration": 0.25 if lease else 0.1, **renewal,
+        }, blocking=True)
+
+    if before == "hold_control":
+        await hold(1)
+    elif before == "timed_move":
+        await hass.services.async_call(DOMAIN, "timed_move", {
+            **target, "motor": "legs", "direction": "up", "duration_ms": 100,
+        }, blocking=True)
+    elif side == "both":
+        await press(hass, "legs_up_both")
+    else:
+        await act(hass, "cover", "open_cover", f"legs_{side}")
+    for generation in (2, 3):
+        assert set(bed.writes) >= set(frames)
+        bed.writes.clear()
+        await hold(generation)
+    moves = [frame for frame in bed.writes if frame not in v.STOP]
+    assert len(moves) >= 2 * len(frames) and set(moves) == set(frames)
+
+
+async def test_no_control_of_a_bed_with_sides_is_dead(hass, bed):
+    """Use every entity once, the way a dashboard does."""
+    await split(hass, bed)
+    bed.report(SEPARATE)
+    rows = list(er.async_get(hass).entities.values())
+    assert {row.unique_id.removeprefix(f"{ADDRESS}_") for row in rows if row.disabled_by} == {
+        "moteck_bed_control_in_sync_left", "moteck_bed_control_in_sync_right",
+    }
+    used = 0
+    for row in rows:
+        key, target = row.unique_id.removeprefix(f"{ADDRESS}_"), {"entity_id": row.entity_id}
+        side = key.rpartition("_")[2]
+        assert side in ("left", "right", "both"), key
+        if row.domain == "binary_sensor" or key.startswith(("connect_", "disconnect_")):
+            continue
+        calls: list[tuple[str, str, dict[str, Any]]]
+        if row.domain == "cover":
+            calls = [("cover", f"{name}_cover", target) for name in ("open", "close", "stop")]
+        elif row.domain == "select":
+            state = hass.states.get(row.entity_id)
+            assert state is not None
+            calls = [
+                ("select", "select_option", {**target, "option": option})
+                for option in state.attributes["options"]
+            ]
+        else:
+            assert row.domain == "button", key
+            confirmed = "_reset_" in key or "_save_" in key or key.startswith("program_")
+            calls = [
+                (DOMAIN, "press_confirmed", {**target, "confirmed": True}) if confirmed
+                else ("button", "press", target)
+            ]
+        for domain, service, data in calls:
+            bed.writes.clear()
+            await hass.services.async_call(domain, service, data, blocking=True)
+            if key.startswith(TIME):
+                # A choice for the next massage. It sends nothing.
+                assert shown(hass, "select", key) == data["option"] and not bed.writes
+            else:
+                numbers = {bytes.fromhex(frame)[6] for frame in bed.writes}
+                assert numbers == {"left": {1}, "right": {2}, "both": {1, 2}}[side], (key, data)
+            used += 1
+    # Covers 18, selects 12, buttons 42 on the sides and 16 for both.
+    assert used == 88
+
+
 async def test_both_sides_start_a_massage_with_their_own_time(hass, bed):
     entry = await setup(hass, bed, "t1")
     # Chosen before the sides were added, so both sides start from it.
@@ -949,9 +1036,7 @@ async def test_a_routine_is_for_the_whole_bed(hass, bed):
         }, blocking=True)
     assert error.value.translation_key == "moteck_bed_control_routine_side"
     assert bed.writes == []
-    row = er.async_get(hass).async_get(entity(hass, "button", "stop_both"))
-    assert row is not None
     await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", {
-        "device_id": [row.device_id], "massage": "wave", "level": 2, "duration": 30, "light": "off",
+        "device_id": [bed_device(hass)], "massage": "wave", "level": 2, "duration": 30, "light": "off",
     }, blocking=True)
     assert bed.writes == ["b00850ffff320038"]
