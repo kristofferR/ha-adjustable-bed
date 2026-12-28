@@ -692,6 +692,7 @@ from .setup_questions import (
 from .support_proxy_logs import capture_proxy_logs
 from .unsupported import (
     PROXY_PAIRING_RECOVERY_URL,
+    SETUP_BY_MODEL_URL,
     build_misidentified_issue_url,
     capture_device_info,
 )
@@ -5338,15 +5339,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_OKIN_64BIT,
             BED_TYPE_RESIDENT,
         }:
-            return await self._get_config_translation(
+            instructions = await self._get_config_translation(
                 "step.bluetooth_pairing.data_description.pairing_instructions_okin",
-                "1. Follow the [pairing steps for your OKIN "
-                "receiver](https://github.com/kristofferR/ha-adjustable-bed/"
-                "blob/main/docs/SETUP_BY_MODEL.md#okin-and-related-bases). "
+                "1. Follow the [pairing steps for your OKIN receiver]({url}). "
                 "Some boxes use two presses of **PAIR**, others need a power cycle. If the light "
                 "goes from blue to green, wait for green.\n"
                 "2. Choose **Pair now** and select **Submit**.",
             )
+            return instructions.format(url=f"{SETUP_BY_MODEL_URL}#okin-and-related-bases")
         return await self._get_config_translation(
             "step.bluetooth_pairing.data_description.pairing_instructions_generic",
             # No documented procedure for these beds, so none is invented here.
@@ -6361,13 +6361,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if octo_split_note is not None:
             notes["setup_note"] = f"\n\n{octo_split_note}"
         if bed_type == BED_TYPE_LINAK:
-            notes["setup_note"] = "\n\n" + await self._get_config_translation(
+            instructions = await self._get_config_translation(
                 "step.finish_settings.data_description.linak_pairing",
-                "If this adapter or proxy is new to the bed, follow the [LINAK pairing steps]"
-                "(https://github.com/kristofferR/ha-adjustable-bed/blob/main/docs/"
-                "SETUP_BY_MODEL.md#linak). Leave the paired remote alone on either half "
-                "while the light flashes. A button press can end pairing.",
+                "If this adapter or proxy is new to the bed, follow the [LINAK pairing steps]({url}). "
+                "Leave the paired remote alone on either half while the light flashes. "
+                "A button press can end pairing.",
             )
+            notes["setup_note"] = "\n\n" + instructions.format(url=f"{SETUP_BY_MODEL_URL}#linak")
         if bed_type == BED_TYPE_ERGOGUEST:
             notes["setup_note"] = "\n\n" + await self._ergoguest_receiver_note()
         if bed_type == BED_TYPE_AUPING:
@@ -6626,6 +6626,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         return self.async_show_form(
             step_id="user",
+            description_placeholders={"setup_url": SETUP_BY_MODEL_URL},
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_ADDRESS): SelectSelector(

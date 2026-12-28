@@ -511,6 +511,8 @@ async def test_confirm_step_shows_form_first(hass: HomeAssistant) -> None:
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "confirm"
     assert result["description_placeholders"]["address"] == TEST_ADDRESS
+    assert result["description_placeholders"]["setup_url"].endswith("/docs/SETUP_BY_MODEL.md")
+    assert result["description_placeholders"]["pairing_url"].endswith("#pairing-required-beds")
 
 
 async def test_one_link_proxy_failure_keeps_the_guided_pairing_flow(
@@ -1962,6 +1964,7 @@ async def test_an_unbonded_proxy_link_keeps_the_guided_pairing_retry(
 
     assert result["step_id"] == "proxy_pairing"
     assert result["description_placeholders"]["transport"] == "proxy-source"
+    assert result["description_placeholders"]["setup_url"].endswith("/docs/SETUP_BY_MODEL.md")
     with patch.object(flow, "_async_try_pair", AsyncMock(return_value=False)) as pair:
         retry = await flow.async_step_proxy_pairing({})
     pair.assert_awaited_once_with(expected_source="proxy-source")

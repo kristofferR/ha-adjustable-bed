@@ -405,7 +405,7 @@ class TestPairingInstructions:
             (BED_TYPE_LEGGETT_GEN2, None, ("Pair Another Phone", "chime")),
             (BED_TYPE_LEGGETT_OKIN, "prodigy4", ("3 to 5 minutes", "blue")),
             (BED_TYPE_LEGGETT_OKIN, "prodigy2l", ("OKIN", "receiver")),
-            (BED_TYPE_OKIN_UUID, None, ("OKIN", "receiver")),
+            (BED_TYPE_OKIN_UUID, None, ("OKIN", "receiver", "SETUP_BY_MODEL.md#okin-and-related-bases")),
             (BED_TYPE_OKIN_CST, None, ("OKIN", "receiver")),
             (BED_TYPE_OKIN_RF_ECO_BT, None, ("OKIN", "receiver")),
             (BED_TYPE_OKIN_64BIT, None, ("OKIN", "receiver")),
@@ -1866,6 +1866,7 @@ class TestBluetoothDiscoveryFlow:
 
         result = await flow.async_step_manual_entry({CONF_ADDRESS: "11:22:33:44:55:66"})
         assert result["step_id"] == "finish_settings"
+        assert "SETUP_BY_MODEL.md#linak" in result["description_placeholders"]["setup_note"]
         disconnect_marker = next(
             marker
             for marker in result["data_schema"].schema
@@ -3265,6 +3266,7 @@ class TestUserFlow:
 
         assert result["type"] == FlowResultType.FORM
         assert result["step_id"] == "user"
+        assert result["description_placeholders"]["setup_url"].endswith("/docs/SETUP_BY_MODEL.md")
 
     async def test_user_flow_can_readd_previously_ignored_device(
         self,
