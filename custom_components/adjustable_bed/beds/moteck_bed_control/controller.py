@@ -15,7 +15,7 @@ from ...codec import moteck_bed_control as codec
 from ...codec.moteck_bed_control import PositionAction, Step
 from ...command_scheduler import note_frame_skipped
 from ...const import CONF_PRODUCT_TYPE
-from ...controller_state import AnyStateKey, StateKey, StateUpdate, sided
+from ...controller_state import StateKey, StateUpdate, sided
 from ...errors import BedNotConnectedError, invalid
 from ...execution import HOLD_CEILING_MS, ExecutionCapabilities
 from ...profiles import moteck_bed_control as app
@@ -29,7 +29,7 @@ from ..entity_specs import (
     ControllerStateBinarySensorSpec,
     MotorControlSpec,
 )
-from ..running_position import BOTH_SIDES, SIDES, RunningPosition
+from ..running_position import BOTH_SIDES, SIDES, RunningPosition, only_releases
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -262,11 +262,18 @@ class MoteckBedControlController(RunningPosition):
         return sided(key, self.command_side if self.command_side in SIDES else None)
 
     def _updates[T](self, key: StateKey[T], value: T) -> tuple[StateUpdate, ...]:
-        """A command for the whole bed sets both sides too."""
-        keys: tuple[AnyStateKey, ...] = (self._state(key),)
-        if self._remote.two_sided and self.command_side not in SIDES:
-            keys += tuple(sided(key, side) for side in SIDES)
-        return tuple(StateUpdate(item, value) for item in keys)
+        """Updates for the command's side. One for the whole bed sets both sides too."""
+        if self.command_side in SIDES:
+            return (sided(key, self.command_side)(value),)
+        return self._whole(key, value)
+
+    def _whole[T](self, key: StateKey[T], value: T) -> tuple[StateUpdate, ...]:
+        sides = (None, *SIDES) if self._remote.two_sided else (None,)
+        return tuple(sided(key, side)(value) for side in sides)
+
+    def _wave(self, wave: str | None) -> tuple[StateUpdate, ...]:
+        """In sync, a wave chosen on either side runs on the whole bed."""
+        return self._updates(WAVE, wave) if self._separate else self._whole(WAVE, wave)
 
     # Writes
 
@@ -399,10 +406,11 @@ class MoteckBedControlController(RunningPosition):
     async def stop_all(self) -> None:
         client, sides = self.client, self._wire_sides(self.command_side)
         running = tuple(sorted(side + 1 for side in self._running_sides))
-        unsided = self._separate and self.command_side is None
+        unsided = self._separate and self.command_side is None and not only_releases()
         if unsided:
-            # Controls without a side move Bed 1, but a routine moves both.
-            sides = tuple(sorted({*sides, *running}))
+            # Controls without a side move Bed 1, but a routine moves both, maybe one from
+            # before a restart.
+            sides = self._remote.sides
 
         async def tap() -> None:
             for side in running if unsided else self._wire_sides(self.command_side):
@@ -579,7 +587,7 @@ class MoteckBedControlController(RunningPosition):
         updates = [UNDER_BED_LIGHTS_ON(None if light == "toggle" else light == "on")]
         if massage != "none":
             # A routine sets a wave's level. The app does not say which wave that is.
-            updates += self._updates(WAVE, None)
+            updates += self._whole(WAVE, None)
         with self.sent_state(*updates):
             await self._write(
                 self.client, app.routine(light=light, massage=massage, **options),
@@ -656,11 +664,11 @@ class MoteckBedControlController(RunningPosition):
         await self._step("legs_down")
 
     async def massage_off(self) -> None:
-        with self.sent_state(*self._updates(WAVE, None)):
+        with self.sent_state(*self._wave(None)):
             await self._send(partial(codec.massage, Step.OFF, Step.OFF))
 
     async def set_wave(self, wave: str) -> None:
-        with self.sent_state(*self._updates(WAVE, wave)):
+        with self.sent_state(*self._wave(wave)):
             await self._massage(partial(codec.wave, int(wave)))
 
     @property

@@ -803,14 +803,22 @@ async def test_a_sync_change_during_a_hold_stops_both_sides(hass, bed, before, a
     assert bed.writes == [held] * moves + order * 3
 
 
-async def test_stop_after_a_routine_reaches_both_sides_without_side_controls(hass, bed):
+async def test_stop_reaches_both_sides_without_side_controls(hass, bed):
     await setup(hass, bed, "t1")
     bed.report(SEPARATE)
     target = {"device_id": [device(hass, "head")]}
-    # Bed 2 has no controls here, so an ordinary Stop is only for Bed 1.
+    both = [STOP, STOP_2] * 3
+    # A routine from before a restart may still move Bed 2, and nothing shows it.
+    await press(hass, "stop")
+    assert bed.writes == both
+    bed.writes.clear()
+    # Only a side whose position may run gets the motor key. A hold's release is for its side.
     await press(hass, "preset_flat")
     await press(hass, "stop")
-    assert bed.writes == [v.RECALL["flat"][0], UP, *STOPS]
+    assert bed.writes == [v.RECALL["flat"][0], UP, *both]
+    bed.writes.clear()
+    await act(hass, "cover", "open_cover", "head")
+    assert bed.writes == [UP, *STOPS]
     bed.writes.clear()
     await hass.services.async_call(DOMAIN, "moteck_bed_control_routine", {
         **target, "position": "zero_g", "light": "off",
@@ -995,6 +1003,27 @@ async def test_a_stalled_link_is_replaced_after_one_timeout(hass, bed, monkeypat
     assert asyncio.get_running_loop().time() - started < 0.4
     await hold
     assert bed.writes[-6:] == [STOP, STOP_2] * 3 and first not in bed.links[-6:]
+
+
+async def test_a_wave_in_sync_is_shown_on_both_sides(hass, bed):
+    await split(hass, bed)
+
+    def waves() -> list[str]:
+        return [shown(hass, "select", f"{WAVE}_{side}") for side in ("left", "right")]
+
+    bed.report(SEPARATE)
+    await act(hass, "select", "select_option", f"{WAVE}_left", option="1")
+    await act(hass, "select", "select_option", f"{WAVE}_right", option="2")
+    assert waves() == ["1", "2"]
+    bed.report("b0080f0003")
+    for side, wave in (("left", "1"), ("right", "3")):
+        await act(hass, "select", "select_option", f"{WAVE}_{side}", option=wave)
+        assert waves() == [wave, wave]
+    # The time stays each side's own choice.
+    await act(hass, "select", "select_option", f"{TIME}_right", option="20")
+    assert shown(hass, "select", f"{TIME}_left") == "10"
+    await press(hass, "massage_all_off_left")
+    assert waves() == ["unknown", "unknown"]
 
 
 async def test_the_reported_massage_belongs_to_its_side(hass, bed):

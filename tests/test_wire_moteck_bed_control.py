@@ -52,11 +52,14 @@ def test_every_remote(sid: str, instant: int) -> None:
     head = v.MOTORS[remote]["head"][0]
     assert writes["lease:expire"] == held(head, 2000)
     assert writes["lease:stop"][:13] == [(100 * n, head) for n in range(1, 14)]
-    # The hold's own release, then the pressed Stop.
-    assert [frame for _, frame in writes["lease:stop"][13:]] == [v.STOP[0]] * 6
+    # Without a side, a pressed Stop is for both sides of T1. A hold's own release is not.
+    separate = sid.endswith(":t1")
+    stop = [*(v.STOP if separate else v.STOP[:1])] * 3
+    assert [frame for _, frame in writes["lease:stop"][13:]] == [*[v.STOP[0]] * 3, *stop]
     assert writes["fault:link_loss"] == [(100 * n, head) for n in range(1, 5)]
     assert writes["after_reconnect:move"] == held(v.MOTORS[remote]["head"][1], 1100)
-    assert writes["stop_all"] == stops(0)
+    assert [frame for _, frame in writes["stop_all"]] == stop
+    assert [row for row in writes["stop_all"] if row[1] == v.STOP[0]] == stops(0)
 
     for name, row in (
         ("flat", "preset_flat"), ("zero_g", "preset_zero_g"), ("tv", "preset_tv"),
@@ -73,9 +76,7 @@ def test_every_remote(sid: str, instant: int) -> None:
     # A motor key goes before STOP only while a position may still run.
     legs, recall = v.MOTORS[remote]["legs"][0], v.RECALL["tv"][0]
     # The routines before these rows also moved Bed 2 of T1, and no motor key followed there.
-    separate = sid.endswith(":t1")
     second = [v.MOTORS_BED_2["head"][0]] if separate else []
-    stop = [*(v.STOP if separate else v.STOP[:1])] * 3
     after = writes["stop:after_position"]
     assert [f for _, f in after] == [recall, head, *second, *stop]
     assert after[:2] == once(recall, head)

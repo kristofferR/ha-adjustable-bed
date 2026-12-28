@@ -244,6 +244,9 @@ say so.
 - **Massage wave** shows the wave you last started with it. After a routine with massage it is
   unknown, because the app gives a routine's wave only a level.
 
+Without Left and Right controls, Remote T1's controls move Bed 1. **Stop** goes to both sides,
+because a routine moves both.
+
 With Left and Right controls on:
 
 - **Both** sends every command to each side. The app can only do one side at a time.
