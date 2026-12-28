@@ -35,6 +35,21 @@ def test_errors_show_no_raw_uuids() -> None:
     assert not offenders, f"Rephrase these errors without UUIDs: {offenders}"
 
 
+def test_setup_and_pairing_notes_have_labels_and_use_link_placeholders() -> None:
+    """Hassfest also checks notes the flow inserts into another description."""
+    errors: list[str] = []
+    for name in ("strings.json", "translations/en.json"):
+        catalog = json.loads((PACKAGE / name).read_text(encoding="utf-8"))
+        for flow in (catalog["config"], catalog["issues"]["pairing_required"]["fix_flow"]):
+            for step_id, step in flow["step"].items():
+                for key in step.get("data_description", {}):
+                    if key not in step.get("data", {}):
+                        errors.append(f"{name} {step_id}: missing label for {key}")
+                if re.search(r"https?://", json.dumps(step)):
+                    errors.append(f"{name} {step_id}: pass URLs through placeholders")
+    assert not errors, "\n".join(errors)
+
+
 def test_configure_explains_what_setup_explains() -> None:
     """A field asked again in Configure keeps the help text setup gave it."""
     setup = STRINGS["config"]["step"]["profile_questions"]["data_description"]
