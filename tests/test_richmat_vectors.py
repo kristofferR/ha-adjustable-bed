@@ -19,6 +19,11 @@ from custom_components.adjustable_bed.beds.leggett.lp_legacy_profiles import (
 )
 from custom_components.adjustable_bed.beds.okimiki import protocol as okimiki
 from custom_components.adjustable_bed.beds.richmat_classic import protocol as classic
+from custom_components.adjustable_bed.beds.richmat_classic.page_app import (
+    SELF_TEST_QUERY,
+    SELF_TEST_START,
+    SELF_TEST_STOP,
+)
 from custom_components.adjustable_bed.beds.richmat_mh import controller as mh_bed
 from custom_components.adjustable_bed.beds.richmat_mh import protocol as mh
 from custom_components.adjustable_bed.beds.richmat_mh import thomas as thomas_bed
@@ -512,6 +517,13 @@ def _census(key: str) -> set[str]:
             *(classic.massage_popup(choice) for choice in classic.MASSAGE_POPUP),
             *(classic.massage_timer(layout, progress)
               for layout in ("D1RM", "D9RM") for progress in range(6)),
+        )}
+    if key == "richmat_classic_genesis":
+        # Every remote's keys are pressed in test_richmat_genesis.
+        return {frame.hex() for frame in (
+            classic.release("RAW"), *(classic.release("FRAMED", mode) for mode in (0, 1, 2)),
+            classic.ALARM_QUERY, classic.LAMP_QUERY, classic.AROMA_QUERY, *classic.alarm(0, 0),
+            SELF_TEST_QUERY, SELF_TEST_START, SELF_TEST_STOP,
         )}
     if (page_app := PAGE_APPS.get(key.removeprefix("richmat_classic_"))) is not None:
         # Every page's keys are pressed in test_richmat_page_apps.

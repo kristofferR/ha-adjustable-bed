@@ -9,6 +9,7 @@ from datetime import time
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
+from bleak import BleakClient
 from homeassistant.exceptions import ServiceValidationError
 
 from ...alarm import AlarmCapability, AlarmRequest
@@ -26,7 +27,7 @@ from ..cancellation import settled
 from ..entity_specs import ControllerNumberSpec, ControllerSelectSpec
 from .controller import BEFORE_SETTINGS_WRITE, RichmatClassicController
 from .homezone import HomeZoneController, HomeZoneReceive
-from .protocol import INITIALIZE, SETTINGS_SPACING_MS, STARTUP_MS, Wire, aroma, worker_interval
+from .protocol import INITIALIZE, STARTUP_MS, Wire, aroma, worker_interval
 from .resource_protocol import Request
 from .transport import ROUTES, Transport, group_lane, select
 
@@ -53,8 +54,8 @@ class InnovaControlController(HomeZoneController):
     the active refresh and pending save before releasing the captured link.
     """
 
-    # Wait before the start-up frame.
-    startup_ms = STARTUP_MS
+    # Wait before the start-up frame. None sends none.
+    startup_ms: int | None = STARTUP_MS
 
     def __init__(
         self,
@@ -80,18 +81,26 @@ class InnovaControlController(HomeZoneController):
     def _tick_ms(self, name: str | None, wire: Wire) -> int:
         return worker_interval(name, wire, rise=True)
 
+    def _bed_transport(self, client: BleakClient) -> Transport:
+        """Where this app writes the keys."""
+        return select(
+            client,
+            third_service=self._coordinator.entry.data.get(
+                CONF_RICHMAT_CLASSIC_THIRD_SERVICE, False
+            ),
+        )
+
+    def _groups_on(self, session: Transport) -> bool:
+        """Whether this app only groups receivers on the characteristic it writes to."""
+        return session.write.uuid.lower() == "0000ffe2-0000-1000-8000-00805f9b34fb"
+
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         client = self.client
         if client is None or not client.is_connected:
             raise ConnectionError("The bed is disconnected")
         self._group_only = False
         try:
-            session = select(
-                client,
-                third_service=self._coordinator.entry.data.get(
-                    CONF_RICHMAT_CLASSIC_THIRD_SERVICE, False
-                ),
-            )
+            session = self._bed_transport(client)
         except ValueError:
             # A receiver offering only grouping is never a motor transport.
             if any(client.services.get_service(route[0]) is not None for route in ROUTES):
@@ -99,7 +108,7 @@ class InnovaControlController(HomeZoneController):
             session = self._group_transport()
             self._group_only = True
         # FFE0 belongs exclusively to grouping, including in a generic G5 slot.
-        if session.write.uuid.lower() == "0000ffe2-0000-1000-8000-00805f9b34fb":
+        if self._groups_on(session):
             session = self._group_transport()
             self._group_only = True
         self._worker.cancel()
@@ -121,7 +130,11 @@ class InnovaControlController(HomeZoneController):
                     await settled(subscribe())
                 if self._group_only:
                     return
-                if session.wire == "FRAMED" and self._notifications_started:
+                if (
+                    self.startup_ms is not None
+                    and session.wire == "FRAMED"
+                    and self._notifications_started
+                ):
                     if not await self._wait(self.startup_ms, self._coordinator.cancel_command):
                         return
                     await self.write_command(INITIALIZE)
@@ -390,7 +403,7 @@ class InnovaControlController(HomeZoneController):
                     return
                 with self.sent_state(key(value), is_current=current):
                     await self.write_command(aroma(code, value))
-                if not await self._wait(SETTINGS_SPACING_MS, cancel):
+                if not await self._wait(self.aroma_spacing_ms, cancel):
                     return
             if self._session is session and not cancel.is_set():
                 self._publish()

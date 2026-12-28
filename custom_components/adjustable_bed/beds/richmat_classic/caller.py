@@ -105,7 +105,10 @@ def selected_operand(
     if argument in (2, 5):
         return decode_resource(value)
     if argument == 3:
-        # All accepted constructors leave the legacy-long getter uninitialized.
+        # All accepted constructors leave the legacy-long getter uninitialized. Only
+        # Genesis Control has another long press on a one-byte connection.
+        if wire == "RAW" and button.long_old is not None:
+            return decode_resource(button.long_old)
         return decode_resource(button.long)
     if argument == 10:
         return decode_resource(button.long if button.long is not None else button.short)

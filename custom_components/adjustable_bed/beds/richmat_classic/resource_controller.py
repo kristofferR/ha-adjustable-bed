@@ -60,6 +60,10 @@ class ResourceBedController(SessionController):
 
     # A subclass that keeps its own timer state publishes it itself.
     _publishes_massage_timer: ClassVar[bool] = True
+    # Between the settings questions, an alarm's two frames and the aroma settings.
+    query_spacing_ms = QUERY_SPACING_MS
+    alarm_spacing_ms = ALARM_SPACING_MS
+    aroma_spacing_ms = SETTINGS_SPACING_MS
 
     def __init__(
         self,
@@ -419,7 +423,7 @@ class ResourceBedController(SessionController):
                     LAMP_QUERY,
                     AROMA_QUERY,
                 ]
-                delay = QUERY_SPACING_MS
+                delay = self.query_spacing_ms
             elif op in ("alarm", "cancel_alarm"):
                 now, when = dt_util.now(), request.when
                 minutes = (
@@ -432,7 +436,7 @@ class ResourceBedController(SessionController):
                 action = (
                     p.alarm_action(self._alarm_actions(), request.actions) if op == "alarm" else 0
                 )
-                frames, delay = alarm(minutes, action), ALARM_SPACING_MS
+                frames, delay = alarm(minutes, action), self.alarm_spacing_ms
             elif op == "rgb":
                 assert request.color is not None
                 frames, delay = (rgb(*request.color),), SETTINGS_SPACING_MS

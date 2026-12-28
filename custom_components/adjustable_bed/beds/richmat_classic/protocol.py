@@ -283,6 +283,8 @@ class Worker:
     counter: int = 0
     fired: bool = False
     tick_ms: int = TICK_MS
+    held_release_ms: int = HELD_RELEASE_MS
+    tap_release_ms: int = TAP_RELEASE_MS
     total_ms: int = LONG_PRESS_MS
 
     def set_count(self, milliseconds: int) -> None:
@@ -299,7 +301,7 @@ class Worker:
         if mode == 0:
             self.mode = -1
             self.counter = 0
-            return (Emission(HELD_RELEASE_MS, RELEASE),)
+            return (Emission(self.held_release_ms, RELEASE),)
         if mode == 1:
             return (Emission(0, self.payload),)
         if mode == 3:
@@ -313,7 +315,7 @@ class Worker:
             self.mode = -1
             result = () if mode == 4 and self.fired else (Emission(0, self.payload),)
             if mode in (2, 4):
-                result += (Emission(TAP_RELEASE_MS, RELEASE),)
+                result += (Emission(self.tap_release_ms, RELEASE),)
             if mode == 4:
                 self.counter = 0
                 self.fired = False

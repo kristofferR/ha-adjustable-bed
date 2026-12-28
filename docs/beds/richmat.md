@@ -61,6 +61,7 @@ Brands using Richmat actuators:
 - [Thomas Cole Sleep](#thomas-cole-sleep)
 - iLift, ZaoZuo (造作), Fule (福乐), Brentwood, Platinum by MLILY, Dezzen, MIKA and
   OHKAWA beds, with [Richmat's download-page apps](#richmat-download-page-apps)
+- Beds used with the [Genesis Control](#richmat-download-page-apps) iPhone app
 - 花花卡莎 ([Fafacasa](#fafacasa))
 - Forty Winks ActivFlex
 - Superior
@@ -150,6 +151,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | Dezzen 1.0 | `com.richmat.dezzen` | [Richmat download-page apps](#richmat-download-page-apps) |
 | ✅ | MIKA control 1.0.1 | `com.richmat.mika` | [Richmat download-page apps](#richmat-download-page-apps) |
 | ✅ | OHKAWA 1.0.0 | `com.richmat.ohkawa` | [Richmat download-page apps](#richmat-download-page-apps) |
+| ✅ | [Genesis Control](https://apps.apple.com/app/id1179274654) 4.2 for iPhone | `com.RMTest` | [Richmat download-page apps](#richmat-download-page-apps) |
 | ✅ | 花花卡莎 (Fafacasa) 1.0 | `com.richmat.fafacasa` | [Fafacasa](#fafacasa) |
 | ✅ | [BedTech](https://play.google.com/store/apps/details?id=com.bedtech) 7.1.3 (14) | `com.bedtech` | [BedTech](#bedtech) |
 | ✅ | Bedtech Bed Control 2.2.11 (24) | `com.richmat.bedtech3` | [Bedtech Bed Control](#bedtech-bed-control) |
@@ -376,6 +378,7 @@ one.
 | Classic Dezzen | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
 | Classic MIKA control | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
 | Classic OHKAWA | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
+| Classic Genesis Control | `richmat_classic_apps` | W1, W2, N1 | per-layout catalog | renewable lease on keep buttons |
 | Galaxy Bed Control | `galaxy` | W1, N1, W5, W4, W3, W2 | per-product catalog | no |
 | Good Vibe Sleep | `goodvibe` | W1, N1, W5, W4, W3, W2 | per-product catalog | renewable lease on sustained controls |
 | MLILY Control | `mlily` | W1, N1, W5, W4, W3, W2 | per-product catalog | renewable lease on sustained controls |
@@ -460,10 +463,10 @@ and timing.
 
 | Key | Service | Write | Notify | Commands | Profiles |
 |---|---|---|---|---|---|
-| N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | bare code | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Classic iLift Bed Control, Classic 造作新家智能床 (ZaoZuo), Classic 福乐智能 (Fule), Classic Brentwood Base, Classic Platinum by MLILY, Classic Dezzen, Classic MIKA control, Classic OHKAWA, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | bare code | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Classic iLift Bed Control, Classic 造作新家智能床 (ZaoZuo), Classic 福乐智能 (Fule), Classic Brentwood Base, Classic Platinum by MLILY, Classic Dezzen, Classic MIKA control, Classic OHKAWA, Classic Genesis Control, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W0 | `8ebd4f76-da9d-4b5a-a96e-8ebfbeb622e7` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, Classic L&P Adjustable Base |
-| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, BedTech legacy, Saatva Adjustable Base: standard, Saatva Adjustable Base: split (two receivers), Saatva Adjustable Base Plus: standard, Saatva Adjustable Base Plus: split (two receivers), Saatva Adjustable Base Plus: split top (one receiver), BedFlex, Diamond Mattress AF-DM05, Diamond Mattress AF-DM06, BedTech app BT2000, BedTech app BT2500, BedTech app BT3000, BedTech app BT3000FH, BedTech app BT6500, BedTech app BTX4, BedTech app BTX4FH, BedTech app BTX5, BedTech app BTX5FH, L&P MlRM, LP Control (every motor, massage and light), HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Classic iLift Bed Control, Classic 造作新家智能床 (ZaoZuo), Classic 福乐智能 (Fule), Classic Brentwood Base, Classic Platinum by MLILY, Classic Dezzen, Classic MIKA control, Classic OHKAWA, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
-| W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Classic iLift Bed Control, Classic 造作新家智能床 (ZaoZuo), Classic 福乐智能 (Fule), Classic Brentwood Base, Classic Platinum by MLILY, Classic Dezzen, Classic MIKA control, Classic OHKAWA, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, BedTech legacy, Saatva Adjustable Base: standard, Saatva Adjustable Base: split (two receivers), Saatva Adjustable Base Plus: standard, Saatva Adjustable Base Plus: split (two receivers), Saatva Adjustable Base Plus: split top (one receiver), BedFlex, Diamond Mattress AF-DM05, Diamond Mattress AF-DM06, BedTech app BT2000, BedTech app BT2500, BedTech app BT3000, BedTech app BT3000FH, BedTech app BT6500, BedTech app BTX4, BedTech app BTX4FH, BedTech app BTX5, BedTech app BTX5FH, L&P MlRM, LP Control (every motor, massage and light), HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Classic iLift Bed Control, Classic 造作新家智能床 (ZaoZuo), Classic 福乐智能 (Fule), Classic Brentwood Base, Classic Platinum by MLILY, Classic Dezzen, Classic MIKA control, Classic OHKAWA, Classic Genesis Control, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Classic iLift Bed Control, Classic 造作新家智能床 (ZaoZuo), Classic 福乐智能 (Fule), Classic Brentwood Base, Classic Platinum by MLILY, Classic Dezzen, Classic MIKA control, Classic OHKAWA, Classic Genesis Control, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Classic iLift Bed Control, Classic 造作新家智能床 (ZaoZuo), Classic 福乐智能 (Fule), Classic Brentwood Base, Classic Platinum by MLILY, Classic Dezzen, Classic MIKA control, Classic OHKAWA, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W5 | `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | `00000003-3c17-d293-8e48-14fe2e4da212` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
@@ -26467,13 +26470,14 @@ Based on Home Zone Adjustable 1.0.3 (4), `com.richmat.remedy`.
 
 ### Richmat download-page apps
 
-**App:** iLift Bed Control 1.0.0, `com.richmat.ilift`; 造作新家智能床 (ZaoZuo) 1.0.0, `com.richmat.zaozuo`; 福乐智能 (Fule) 1.0.0, `com.richmat.fule`; Brentwood Base 1.0, `com.richmat.brentwood`; Platinum by MLILY 1.0.1, `com.richmat.platinum`; Dezzen 1.0, `com.richmat.dezzen`; MIKA control 1.0.1, `com.richmat.mika`; OHKAWA 1.0.0, `com.richmat.ohkawa`
+**App:** iLift Bed Control 1.0.0, `com.richmat.ilift`; 造作新家智能床 (ZaoZuo) 1.0.0, `com.richmat.zaozuo`; 福乐智能 (Fule) 1.0.0, `com.richmat.fule`; Brentwood Base 1.0, `com.richmat.brentwood`; Platinum by MLILY 1.0.1, `com.richmat.platinum`; Dezzen 1.0, `com.richmat.dezzen`; MIKA control 1.0.1, `com.richmat.mika`; OHKAWA 1.0.0, `com.richmat.ohkawa`; Genesis Control 4.2 for iPhone, `com.RMTest`
 
 **Status:** Not yet tested
 
-Richmat offers these eight apps on its own download page. They are builds of one
+Richmat offers the first eight apps on its own download page. They are builds of one
 program that draws a remote for each four-character code. A later app has every
-remote of the earlier ones.
+remote of the earlier ones. Genesis Control is the maker's iPhone app with the same
+remotes, more of them, and a few differences of its own.
 
 #### Setup
 
@@ -26482,21 +26486,25 @@ remote or control box shows. The app takes them from the first four characters
 of the Bluetooth name, so setup suggests that code. Names such as `200IV2`,
 `FC200` or `MPE_HJ001` have their own remote, as in the app. A name starting
 with `QRRM` carries no code, so enter the one you typed or scanned in the app.
-Dezzen, MIKA and OHKAWA also ask for names starting with `Cool Touch` or `209A05`.
+Dezzen, MIKA and OHKAWA also ask for names starting with `Cool Touch` or `209A05`,
+and Genesis Control for names starting with `COOL`, `209A` or `ZRS0` to `ZRS3`.
 
 Detection: none. Many Richmat apps list the same names, so setup asks which app
 you use. The bed needs no pairing and no PIN. The first of the services W1, W2,
 N1 and W4 that the bed has is used. A bed with none of them can use its third
-service if you turn that on in setup.
+service if you turn that on in setup. Genesis Control uses the last writable
+characteristic of the bed's first service, whatever that is.
 
-Left out: the desk remotes WFRM and FWRM, the factory pages RMCS and TEST, the
-basketball stands BSRM and E2RM, and pages without a key of their own.
+Left out: the desk remotes WFRM, FWRM and X3RM, the factory pages RMCS and TEST, the
+basketball stands BSRM and E2RM, and pages without a key of their own. In Genesis
+Control JKRM and UXRM stop the app, and 14 spare pages have no code to type.
 
 #### Controls
 
 Every key is a button or a cover, named after the picture the app draws. The tables
 show the framed code. On N1 and on a third service the code goes out alone, and some
-remotes have older codes there. Many
+remotes have older codes there. Genesis Control sends it alone on every connection but
+W1 and W2, and only for its older remotes: its newer ones get whole frames everywhere. Many
 remotes use a code for something else than usual: on BLRM `2F` is a Flat key, on
 D3RM the massage codes run fans. The tables below list both.
 
@@ -26515,16 +26523,48 @@ D3RM the massage codes run fans. The tables below list both.
   choice. A one-byte connection carries no side.
 - **Press mode:** on BRRM, YFRM and YGRM **Hold mode** makes the position keys
   move only while held; **Release mode** goes back to one tap.
-- **U3RM's arrows** move motor 3, 4 or 5, whichever its last preset picked.
-- **GVRM:** after its **Foot** choice the head keys send nothing, as in the app.
+- **U3RM's arrows** move motor 3, 4 or 5, whichever its last preset picked. In Genesis
+  Control they always move motor 4.
+- **GVRM:** after its **Foot** choice the head keys send nothing, as in the app. Genesis
+  Control has codes for both, so head and foot have their own buttons.
 - **Massage timer:** one choice of the times the keys show. UBRM, for example,
   has 15 and 30 minutes on the codes others use for 10 and 20.
 - **Light:** the remote's own light key. A bed that reports a light can also be
   switched by its state and take a colour and a timer. MMRM has no light on a one-byte
-  connection: its light key sends the code of **Head and foot up** there.
+  connection: its light key sends the code of **Head and foot up** there, except in
+  Genesis Control. That app also has **Colour light on/off**, off until you enable it.
 - **Alarm:** the presets and massage the remote marks for it, through
   [Set alarm](../SERVICES.md). iLift has no alarm for lounge or memory 3
-  together with a massage, and OHKAWA takes a position or a massage, never both.
+  together with a massage. OHKAWA and Genesis Control take a position or a massage,
+  never both.
+- **Component check (Genesis Control):** a bed that offers it tests its own motors,
+  massage, light and USB. The buttons and the result sensor are off until you enable
+  them, and starting asks first because parts of the bed can move.
+
+#### Genesis Control
+
+Its own pictures name some keys differently than the other apps do on the same remote,
+and the buttons follow them. For example, ABRM's extra motor is a lumbar support, and
+CJRM, CKRM, ORRM, P6RM, VZRM, WHRM and WTRM roll the bed to one side. The drawing does
+not say from which end you look, so left and right are its sides.
+
+- **Factory reset:** VVRM draws a foot massage and O0RM Russian text, but the keys reset the
+  bed. Both are named **Factory reset**, off by default, and ask first.
+- **Keys left out:** those that say one thing and do another where another key already does it.
+  M9RM's **ZG** and UQRM's **M2** recall and overwrite memory 1, VVRM's **MODE** and WERM's
+  **INTENSITY** are the head massage, and I6RM's **M1** has no code of its own.
+- **Massage timer or off:** on 84 remotes the off key sends what the shortest timer key sends,
+  so it can start a timer instead of ending one.
+- **AERM and ALRM** store the lumbar position with their **M** key. It has no key to go
+  back to it, so there is only **Save lumbar memory**.
+- **On a one-byte connection** some keys would send another key's code, so they are not
+  offered there: 30 minutes on ILRM, 20 minutes on A3RM, the timers and massage of BGRM, the
+  save of **Head and lumbar** on U3RM and GVRM's head keys. BERM's box gets the byte `6D`
+  before every key.
+- **Not copied:** on MMRM and R2RM the app sends a memory code when you let go of **Foot
+  down**, which would move the bed again. Y4RM's save for **Reading** goes out with a wrong
+  checksum there and the right one here. Speech control is not offered; in the app a spoken
+  movement does not stop when you say stop.
 
 <!-- generated:richmat-download-page-apps -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -26539,8 +26579,9 @@ D3RM the massage codes run fans. The tables below list both.
 | Dezzen 1.0 | 488 | 150 ms, 110 ms for TWRM and MLRM | 300 ms | 0 to 300 seconds | no | no |
 | MIKA control 1.0.1 | 546 | 150 ms, 110 ms for TWRM and MLRM | 300 ms | 0 to 300 seconds | no | no |
 | OHKAWA 1.0.0 | 654 | 150 ms, 110 ms for TWRM and MLRM | 300 ms | 0 to 15 minutes, 0 stays on | no | no |
+| Genesis Control 4.2 | 701 | 100 ms | no start frame | 0 to 900 seconds, 0 stays on | yes | no |
 
-Raw 6BRM receivers repeat a held key every 170 ms.
+Raw 6BRM receivers repeat a held key every 170 ms, except in Genesis Control.
 
 | Step | Bytes |
 |---|---|
@@ -26549,7 +26590,8 @@ Raw 6BRM receivers repeat a held key every 170 ms.
 | End of a press | `6E 01 00 6E DD`, or `6E` alone on a one-byte connection |
 | Alarm in 90 minutes, TV | `6E 05 5A 00 CD`, then `6E 06 00 58 CC` |
 | Light for 5 minutes | `6E 0B 01 2C A6` |
-| Light stays on (OHKAWA) | `6E 0B FF FF 77` |
+| Component check (Genesis Control): question, start, stop | `6E 21 00 00 8F`, `6E 22 01 01 92`, `6E 22 FF 01 90` |
+| Light stays on (OHKAWA, Genesis Control) | `6E 0B FF FF 77` |
 | Light colour 18, 52, 86 | `6E 0C FF 12 8B 6E 0D 34 56 05` |
 | Join group 1234, leave it | `41 54 2B 47 52 4F 55 50 31 32 33 34 0D 0A`, `41 54 2B 52 45 42 49 4E 44 0D 0A` |
 
@@ -26671,46 +26713,64 @@ Raw 6BRM receivers repeat a held key every 170 ms.
 | Assisted get-up | `30` | LQRM |
 | Assisted get-up | `3D` | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, JSRM, L3RM, LCRM |
 | Back down | `25` | BBRM, OVRM, W8RM |
-| Back down | `40` | T1RM |
+| Back down | `27` | T1RM |
+| Back down | `40` | BERM, T1RM |
 | Back down | `42` | BERM, I5RM |
-| Back massage intensity up | `4C` | AARM, DJRM, DKRM, DLRM, ETRM, F7RM, FRRM, G7RM, GJRM, H8RM, HNRM, IHRM, KMRM, LQRM, O3RM, O9RM, WJRM, WKRM, X7RM, X9RM, XHRM, XIRM, XKRM, XVRM, Z2RM, Z8RM, ZR51 |
+| Back exercise | `F0` | DNRM |
+| Back massage intensity up | `4C` | A0RN, AARM, DJRM, DKRM, DLRM, ETRM, F7RM, FRRM, G7RM, GJRM, H8RM, HNRM, IHRM, KMRM, LQRM, LYRM, O3RM, O9RM, WJRM, WKRM, X7RM, X9RM, XHRM, XIRM, XKRM, XVRM, Z2RM, Z8RM, ZR51 |
 | Back sleep | `2E` | ADRM |
 | Back up | `24` | BBRM, OVRM, W8RM |
-| Back up | `3F` | T1RM |
+| Back up | `26` | T1RM |
+| Back up | `3F` | BERM, T1RM |
 | Back up | `41` | I5RM |
 | Back up | `44` | BERM |
+| Backrest down | `25` | APRN |
+| Backrest down and footrest up | `22` | APRN |
 | Backrest down and footrest up | `26` | LNRM |
+| Backrest up | `24` | APRN |
 | Backrest up and footrest down | `27` | LNRM |
 | Chair position | `2E` | CMRM |
 | Chair position | `41` | ZVRM |
+| Chair upright | `21` | APRN |
+| Chair upright | `25` | OVRM |
+| Comfort sleep | `2F` | LARM |
 | Comfort sleep | `86` | HNRM |
 | Deep sleep | `2E` | BLRM, BNRM |
 | Deep sleep | `2F` | OARM |
-| Deep sleep | `31` | CERM, F8RM |
-| Deep sleep | `46` | JRRM, ZDRM, ZRA2 |
+| Deep sleep | `31` | AJRN, CERM, F8RM, ZDRM |
+| Deep sleep | `46` | AURN, JRRM, ZRA2 |
 | Entertainment | `58` | OARM |
+| Factory reset | `03` | O0RM |
 | Factory reset | `CB` | EQRM |
 | Fan clockwise | `49` | J2RM, J3RM, J7RM |
 | Fan counterclockwise | `4A` | J2RM, J3RM, J7RM |
 | Fan mode | `48` | J2RM, J3RM, J7RM, ZERM, ZWRM |
 | Fan off | `5E` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM |
 | Fan timer 10 minutes | `5F` | ZERM |
-| Fan timer 2 hours | `5F` | D3RM, J2RM, J3RM, J7RM, ZWRM |
+| Fan timer 2 hours | `5F` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZWRM |
 | Fan timer 20 minutes | `63` | ZERM |
-| Fan timer 3 hours | `63` | D3RM, J2RM, J3RM, J7RM, ZWRM |
+| Fan timer 3 hours | `63` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZWRM |
 | Fan timer 30 minutes | `61` | ZERM |
-| Fan timer 5 hours | `61` | D3RM, J2RM, J3RM, J7RM, ZWRM |
+| Fan timer 5 hours | `61` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZWRM |
+| Fan timer off | `8B` | D9RM |
 | Fan timer or off | `5E` | ZERM, ZWRM |
 | Favorite | `2E` | ABRM |
-| Flat | `2F` | BLRM, BNRM, WPRM |
+| Flat | `2F` | BLRM, BNRM, WPRM, WQRM |
 | Flat | `30` | X0RM |
-| Flat | `45` | GVRM, WQRM |
+| Flat | `45` | GVRM |
 | Flat deep sleep | `31` | DDRM, WLRM, Y4RM |
+| Foot down | `34` | GVRM |
 | Foot down | `40` | A9RM, DARM, WXRM, Z6RM, ZRRM, ZSRM |
+| Foot down | `41` | V3RM |
 | Foot down, one touch | `21` | OWRM |
 | Foot fan | `4E` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZERM, ZWRM |
 | Foot massage intensity up | `4C` | VURM, VVRM, VWRM |
+| Foot massage on/off | `36` | GVRM |
+| Foot up | `33` | GVRM |
+| Foot up | `36` | V3RM |
 | Foot up | `3F` | A9RM, DARM, WXRM, Z6RM, ZRRM, ZSRM |
+| Footrest down | `27` | APRN |
+| Footrest up | `26` | APRN |
 | Functional comfort | `58` | AYRM |
 | GM1 (head up) | `24` | GMRM |
 | GM2 (head down) | `25` | GMRM |
@@ -26718,18 +26778,21 @@ Raw 6BRM receivers repeat a held key every 170 ms.
 | GM4 (foot down) | `27` | GMRM |
 | GM5 (head and foot up) | `29` | GMRM |
 | GM6 (head and foot down) | `2A` | GMRM |
-| Head and foot down | `26` | KHRM |
+| Head and foot down | `39` | V3RM |
 | Head and foot up | `23` | LMRM |
+| Head and foot up | `38` | V3RM |
 | Head and lumbar | `6B` | U3RM |
 | Head comfort | `2E` | AYRM |
 | Head down | `27` | EZRM, ZRRM |
 | Head down | `32` | GVRM |
+| Head down | `37` | V3RM |
 | Head down | `40` | C6RM, C7RM, ZNRM |
 | Head down | `D1` | EURM |
+| Head down | `DD` | 0000 |
 | Head down, one touch | `22` | OWRM |
 | Head fan | `4C` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZERM, ZWRM |
 | Head massage intensity down | `38` | GVRM |
-| Head massage intensity up | `32` | WDRM, WERM |
+| Head massage intensity up | `32` | WDRM |
 | Head massage intensity up | `37` | GVRM |
 | Head massage intensity up | `4E` | VURM, VVRM, VWRM |
 | Head massage on/off | `33` | B1RM |
@@ -26737,12 +26800,14 @@ Raw 6BRM receivers repeat a held key every 170 ms.
 | Head massage on/off | `5D` | T3RM |
 | Head up | `26` | EZRM, ZRRM |
 | Head up | `31` | GVRM |
+| Head up | `34` | V3RM |
 | Head up | `3F` | C6RM, C7RM, ZNRM |
 | Head up | `D0` | EURM |
+| Head up | `DC` | 0000 |
 | Headrest down | `25` | LNRM |
 | Headrest down | `74` | M5RM |
 | Headrest up | `24` | LNRM |
-| Headrest up | `3F` | UNRM |
+| Headrest up | `3F` | KSRM, UNRM |
 | Headrest up | `73` | M5RM |
 | Hold mode | `22` | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
 | Left foot down | `27` | AHRM |
@@ -26763,80 +26828,90 @@ Raw 6BRM receivers repeat a held key every 170 ms.
 | Lock | `D9` | FGRM, FMRM, FNRM, GDRM, K5RM, KBRM, KCRM |
 | Lounge | `2E` | ZRA2 |
 | Lounge | `43` | GVRM |
+| Lounge | `46` | FZRM |
 | Lounge | `58` | MMRM |
-| Lower leg down | `42` | GXRM, KXRM |
-| Lower leg up | `41` | GXRM, KXRM |
+| Lounge | `5A` | O2RM |
+| Lower leg down | `42` | GXRM, JFRM, KXRM, T1RM |
+| Lower leg up | `41` | GXRM, JFRM, KXRM, T1RM |
 | Lull to sleep | `F4` | LQRM |
-| Lumbar 1 down | `40` | GARM |
-| Lumbar 1 up | `3F` | GARM |
-| Lumbar 2 down | `72` | GARM |
-| Lumbar 2 up | `71` | GARM |
-| Lumbar down | `40` | AARM, BDRM, CWRM, DCRM, DKRM, E7RM, E8RM, EMRM, ENRM, EVRM, EXRM, F4RM, F9RM, FGRM, FPRM, FZRM, HDRM, HLRM, HRRM, HYRM, JLRM, K5RM, K8RM, KERM, KFRM, KGRM, L9RM, UHRM, UNRM, V0RM, V2RM, W3RM, WARM, WBRM, WCRM, WSRM, YMRM, Z9RM, ZMRM, ZORM |
-| Lumbar down | `42` | A1RM, BDRM, C4RM, CARM, CLRM, CPRM, CURM, CZRM, D4RM, EDRM, F1RM, F7RM, FERM, FFRM, FQRM, FTRM, GGRM, GKRM, H2RM, H3RM, H7RM, HPRM, HVRM, HWRM, HXRM, J3RM, J9RM, JKRM, LFRM, LGRM, TERM, U5RM, UHRM, URRM, VERM, VFRM, VIRM, VPRM, VTRM, VURM, X9RM, XMRM, XPRM, YARM, YIRM, YORM, YPRM, ZLRM, ZR50 |
-| Lumbar down | `72` | M5RM |
+| Lumbar 1 down | `40` | A5RN, GARM |
+| Lumbar 1 up | `3F` | A5RN, GARM |
+| Lumbar 2 down | `72` | A5RN, CFRM, GARM |
+| Lumbar 2 up | `71` | A5RN, CFRM, GARM |
+| Lumbar down | `40` | A6RN, AARM, ABRM, ABRN, ACRM, ADRM, AERM, AGRM, ALRM, ANRM, BDRM, CFRM, CWRM, DCRM, DKRM, DPRM, E7RM, E8RM, EMRM, ENRM, EVRM, EXRM, F4RM, F9RM, FGRM, FPRM, FZRM, HDRM, HLRM, HRRM, HYRM, J8RM, JLRM, JPRM, JTRM, K5RM, K8RM, KDRM, KERM, KFRM, KGRM, KRRM, KSRM, L9RM, LERM, LGRM, LVRM, UGRM, UHRM, UNRM, V0RM, V2RM, W3RM, WARM, WBRM, WCRM, WSRM, XCRM, XLRM, YMRM, Z9RM, ZMRM, ZORM |
+| Lumbar down | `42` | 800I, A1RM, BDRM, BIRM, C4RM, CARM, CLRM, CPRM, CURM, CZRM, D4RM, EDRM, EHRM, F1RM, F7RM, FERM, FFRM, FQRM, FTRM, GGRM, GKRM, GLRM, H2RM, H3RM, H7RM, HPRM, HVRM, HWRM, HXRM, J3RM, J9RM, JKRM, LDRM, LFRM, LGRM, TERM, U5RM, UHRM, URRM, VERM, VFRM, VIRM, VPRM, VTRM, VURM, X9RM, XMRM, XPRM, YARM, YIRM, YORM, YPRM, ZLRM, ZR50 |
+| Lumbar down | `72` | CARM, M5RM |
 | Lumbar massage intensity up | `4C` | EVRM |
-| Lumbar up | `3F` | AARM, BDRM, CWRM, DCRM, DKRM, E7RM, E8RM, EMRM, ENRM, EVRM, EXRM, F4RM, F9RM, FGRM, FPRM, FZRM, HDRM, HLRM, HRRM, HYRM, JLRM, K5RM, K8RM, KERM, KFRM, KGRM, L9RM, UHRM, V0RM, V2RM, W3RM, WARM, WBRM, WCRM, WSRM, YMRM, Z9RM, ZMRM, ZORM |
-| Lumbar up | `41` | A1RM, BDRM, C4RM, CARM, CLRM, CPRM, CURM, CZRM, D4RM, EDRM, F1RM, F7RM, FERM, FFRM, FQRM, FTRM, GGRM, GKRM, H2RM, H3RM, H7RM, HPRM, HVRM, HWRM, HXRM, J3RM, J9RM, JKRM, LFRM, LGRM, TERM, U5RM, UHRM, URRM, VERM, VFRM, VIRM, VPRM, VTRM, VURM, X9RM, XMRM, XPRM, YARM, YIRM, YORM, YPRM, ZLRM, ZR50 |
+| Lumbar up | `3F` | A6RN, AARM, ABRM, ABRN, ACRM, ADRM, AERM, AGRM, ALRM, ANRM, BDRM, CFRM, CWRM, DCRM, DKRM, DPRM, E7RM, E8RM, EMRM, ENRM, EVRM, EXRM, F4RM, F9RM, FGRM, FPRM, FZRM, HDRM, HLRM, HRRM, HYRM, J8RM, JLRM, JPRM, JTRM, K5RM, K8RM, KDRM, KERM, KFRM, KGRM, KRRM, L9RM, LERM, LGRM, LVRM, UGRM, UHRM, V0RM, V2RM, W3RM, WARM, WBRM, WCRM, WSRM, XCRM, XLRM, YMRM, Z9RM, ZMRM, ZORM |
+| Lumbar up | `41` | 800I, A1RM, BDRM, BIRM, C4RM, CARM, CLRM, CPRM, CURM, CZRM, D4RM, EDRM, EHRM, F1RM, F7RM, FERM, FFRM, FQRM, FTRM, GGRM, GKRM, GLRM, H2RM, H3RM, H7RM, HPRM, HVRM, HWRM, HXRM, J3RM, J9RM, JKRM, LDRM, LFRM, LGRM, TERM, U5RM, UHRM, URRM, VERM, VFRM, VIRM, VPRM, VTRM, VURM, X9RM, XMRM, XPRM, YARM, YIRM, YORM, YPRM, ZLRM, ZR50 |
 | Lumbar up | `71` | CARM, M5RM |
 | Massage intensity | `48` | L3RM, LCRM |
 | Massage intensity 2 | `4D` | R2RM |
+| Massage intensity 3 | `63` | R2RM |
+| Massage intensity down | `38` | GVRM |
+| Massage intensity up | `37` | GVRM |
 | Massage intensity up | `48` | B8RM |
-| Massage mode | `39` | O0RM |
 | Massage mode or on | `48` | DCRM, KFRM, O2RM, U1RM, U3RM, UKRM, UZRM, YWRM |
 | Massage mode or timer | `48` | YMRM, YPRM |
 | Massage off | `5D` | CORM |
-| Massage off | `5F` | A9RM, BERM, BZRM, D2RM, D4RM, DARM, IARM, IORM, LFRM, M3RM, MRRM, ONRM, R2RM, R5RM, T5RM, U1RM, U2RM, ULRM, VDRM, VERM, VORM, W2RM, Y3RM |
-| Massage off or last setting | `5E` | XHRM, XIRM, ZR51 |
+| Massage off | `5F` | A9RM, BERM, BZRM, D2RM, D4RM, DARM, IARM, LFRM, M3RM, MRRM, ONRM, R2RM, R5RM, U1RM, U2RM, VDRM, VERM, VORM, W2RM, Y3RM, Z6RM |
+| Massage off or last setting | `5E` | XIRM, ZR51 |
+| Massage off or last setting | `5F` | XHRM |
 | Massage on/off | `32` | HCRM, O6RM, OMRM |
 | Massage on/off | `33` | HCRM, O6RM, OMRM |
 | Massage on/off | `34` | FJRM |
-| Massage on/off | `47` | OURM, OWRM |
+| Massage on/off | `47` | M7RM, MARM, OURM, OWRM, ZSRM, ZTRM, ZURM |
 | Massage on/off | `4C` | X2RM |
-| Massage on/off | `5E` | A0RM, A1RM, CJRM, I1RM, IBRM, IERM, IGRM, P6RM, TCRM, TERM, U5RM, VBRM, VKRM, VLRM, VTRM, VURM, VVRM, VWRM, VXRM, VZRM, WHRM, WNRM, WXRM, X7RM, XERM, XMRM, XWRM, ZARM, ZGRM, ZSRM, ZTRM, ZURM |
+| Massage on/off | `5E` | 200U, 400I, 800I, A0RM, A1RM, CJRM, I1RM, IBRM, IERM, IGRM, IRRM, P6RM, TCRM, TERM, U5RM, VBRM, VKRM, VLRM, VTRM, VURM, VVRM, VWRM, VXRM, VZRM, WHRM, WNRM, WXRM, X7RM, XERM, XMRM, XWRM, YYRM, ZARM, ZGRM |
 | Massage on/off | `5F` | VDRM |
-| Massage timer | `5E` | AERM, ALRM, F9RM, FRRM, Z2RM |
-| Massage timer | `5F` | HARM, HBRM, JMRM, KMRM |
+| Massage timer | `5E` | AERM, ALRM, F9RM |
+| Massage timer | `5F` | FRRM, HARM, HBRM, JMRM, KMRM, Z2RM |
 | Massage timer 15 minutes | `5F` | APRM, BERM, C2RM, MLRM, O0RM, OTRM, OYRM, UARM, UBRM, UJRM, YGRM |
 | Massage timer 2 hours | `5F` | D0RM |
 | Massage timer 3 hours | `63` | D0RM |
-| Massage timer 30 minutes | `63` | APRM, C2RM, MLRM, OYRM, UARM, UBRM, UJRM, YGRM |
+| Massage timer 30 minutes | `63` | APRM, C2RM, MLRM, O0RM, OYRM, UARM, YGRM |
 | Massage timer 30 minutes | `90` | ILRM |
 | Massage timer 5 hours | `61` | D0RM |
-| Massage timer on/off | `5E` | CGRM, CIRM, DERM, DJRM, DKRM, DLRM, EVRM, EWRM, F7RM, FDRM, G7RM, GJRM, KBRM, KCRM, L3RM, LCRM, O8RM |
-| Massage timer on/off | `5F` | AYRM, E5RM, JWRM, OARM |
-| Massage timer or off | `47` | BHRM, BIRM, E9RM, GTRM, HLRM, YERM |
+| Massage timer on/off | `5E` | AYRM, CGRM, CIRM, DERM, DJRM, DKRM, DLRM, EVRM, EWRM, F7RM, FDRM, G7RM, GJRM, KBRM, KCRM, L3RM, LCRM |
+| Massage timer on/off | `5F` | E5RM, JWRM, O8RM, OARM |
+| Massage timer or off | `11` | WBRM |
+| Massage timer or off | `47` | BHRM, BIRM, T9RM, XPRM, YIRM, YORM |
 | Massage timer or off | `5D` | AHRM |
-| Massage timer or off | `5E` | AFRM, AGRM, AMRM, ANRM, AWRM, AXRM, BNRM, BORM, C4RM, C5RM, CARM, CLRM, CMRM, CSRM, CTRM, CURM, CWRM, CZRM, DCRM, DFRM, DWRM, DZRM, E1RM, EDRM, EMRM, EORM, ETRM, EXRM, F0RM, F1RM, F3RM, F4RM, F5RM, FARM, FERM, FGRM, FHRM, FIRM, FKRM, FMRM, FNRM, FPRM, FTRM, FZRM, G3RM, G9RM, GARM, GDRM, GHRM, GKRM, GORM, GSRM, GYRM, H5RM, H7RM, HPRM, HQRM, HRRM, HVRM, HWRM, HXRM, J9RM, JBRM, JGRM, JKRM, JLRM, JNRM, JPRM, JRRM, JSRM, K5RM, K6RM, KFRM, KGRM, KPRM, KVRM, L9RM, LGRM, LQRM, T7RM, TDRM, URRM, UTRM, UYRM, VSRM, WJRM, WKRM, XCRM, XFRM, XLRM, XPRM, XQRM, XSRM, XTRM, XYRM, XZRM, Y8RM, YARM, YIRM, YORM, YZRM, Z4RM, Z5RM, ZMRM, ZORM |
-| Massage timer or off | `5F` | AURM, B4RM, BDRM, BLRM, BNRM, BURM, CBRM, CYRM, DERM, DIRM, E1RM, ESRM, FQRM, GCRM, GERM, GFRM, GGRM, H2RM, H8RM, HMRM, HNRM, HTRM, KERM, MMRM, O1RM, O2RM, O3RM, O5RM, O7RM, O9RM, OPRM, OQRM, ORRM, OSRM, OXRM, OZRM, P0RM, P4RM, T9RM, TARM, U3RM, UFRM, UGRM, UKRM, UNRM, UVRM, UZRM, V0RM, V2RM, V4RM, V8RM, VCRM, VFRM, VRRM, VYRM, W0RM, W3RM, WARM, WBRM, WCRM, WDRM, WERM, WSRM, X0RM, XJRM, XKRM, YHRM, YJRM, YWRM, Z3RM, Z8RM, ZFRM |
+| Massage timer or off | `5E` | A0RN, A1RN, A2RN, A5RN, A6RN, A9RN, ABRN, AFRM, AGRM, AGRN, AMRM, ANRM, AWRM, AXRM, BDRM, BNRM, C4RM, C5RM, CARM, CFRM, CLRM, CMRM, CSRM, CTRM, CURM, CWRM, CZRM, DCRM, DFRM, DWRM, DZRM, E9RM, EDRM, EHRM, EMRM, EORM, EXRM, F0RM, F1RM, F3RM, F4RM, F5RM, FARM, FGRM, FHRM, FKRM, FMRM, FNRM, FPRM, FTRM, FZRM, G3RM, G9RM, GARM, GDRM, GGRM, GHRM, GKRM, GLRM, GORM, GSRM, GTRM, GYRM, H5RM, H7RM, HLRM, HPRM, HQRM, HRRM, HVRM, HWRM, HXRM, J9RM, JBRM, JGRM, JKRM, JLRM, JNRM, JPRM, JSRM, JTRM, K5RM, K6RM, KFRM, KGRM, KLRM, KPRM, KRRM, KVRM, KZRM, L9RM, LDRM, LERM, LGRM, LQRM, LVRM, LYRM, LZRM, T7RM, TDRM, URRM, UTRM, UYRM, VSRM, WJRM, WKRM, XCRM, XFRM, XLRM, XQRM, XSRM, XTRM, XYRM, Y8RM, YARM, YERM, YZRM, Z4RM, Z5RM, ZMRM, ZORM |
+| Massage timer or off | `5F` | AURM, B4RM, BERM, BLRM, BNRM, BORM, BURM, BZRM, CBRM, CYRM, DERM, DIRM, E1RM, ESRM, ETRM, FERM, FIRM, FQRM, GCRM, GERM, GFRM, H2RM, H8RM, HMRM, HNRM, HTRM, JRRM, KERM, KSRM, LKRM, M3RM, MMRM, MRRM, O1RM, O2RM, O3RM, O5RM, O7RM, O9RM, OPRM, OQRM, ORRM, OSRM, OXRM, OZRM, P0RM, P4RM, R5RM, TARM, U1RM, U2RM, U3RM, UFRM, UGRM, UKRM, UNRM, UVRM, UZRM, V0RM, V2RM, V4RM, V8RM, VCRM, VFRM, VRRM, VYRM, W0RM, W2RM, W3RM, WARM, WCRM, WDRM, WERM, WSRM, X0RM, XJRM, XKRM, XZRM, YHRM, YJRM, YWRM, Z3RM, Z8RM, ZFRM |
 | Massage timer or off | `61` | FCRM |
 | Massage timer or on | `5D` | FCRM |
-| Massage timer or on | `5F` | A3RM, UERM, UHRM |
-| Massage type | `48` | AARM, XHRM, XIRM, ZR51 |
+| Massage timer or on | `5F` | A3RM, MMRM, U3RM, UERM, UHRM, V2RM, WSRM |
+| Massage type | `38` | AARM |
+| Massage type | `48` | XHRM, XIRM, ZR51 |
 | Media | `58` | UMRM |
 | Memory | `31` | W7RM |
-| Memory | `58` | WPRM |
+| Memory | `58` | WPRM, WQRM |
 | Memory A | `2E` | MMRM, R2RM |
 | Memory B | `2F` | MMRM, R2RM |
 | Movie | `2E` | UZRM |
-| Movie | `58` | CIRM, CXRM, DBRM, DDRM, DERM, DLRM, DNRM, DQRM, EIRM, EWRM, F8RM, FDRM, FFRM, G5RM, G6RM, GJRM, H9RM, HNRM, KMRM, L3RM, LCRM, LQRM, LRRM, LSRM, WLRM, Y4RM, YRRM |
+| Movie | `58` | A4RN, CIRM, CXRM, DBRM, DDRM, DERM, DLRM, DNRM, DQRM, EIRM, EWRM, F8RM, FDRM, FFRM, G5RM, G6RM, GJRM, H9RM, HNRM, K3RM, KDRM, KMRM, L3RM, LCRM, LQRM, LRRM, LSRM, WLRM, Y4RM, YRRM |
 | Neck down | `40` | YPRM, YSRM, YURM |
 | Neck up | `3F` | YPRM, YSRM, YURM |
 | Night light | `3C` | CXRM, DQRM, E5RM, JWRM, X9RM |
 | Nursing | `2F` | H9RM, UZRM |
-| Nursing | `F4` | G5RM, G6RM, HNRM |
+| Nursing | `F4` | G5RM, G6RM, HNRM, K3RM |
 | Nursing (memory 2) | `2F` | U0RM, UZRM |
 | One-touch down | `22` | OURM |
 | One-touch up | `21` | OURM |
 | Pillow back | `3F` | M3RM, MRRM, UERM, VIRM, ZR50 |
-| Pillow back | `40` | AXRM, BGRM, BIRM, CZRM, EDRM, GGRM, GXRM, HWRM, J9RM, JDRM, JERM, JFRM, JPRM, KXRM, KYRM, O1RM, V2RM, V8RM, X4RM, X9RM, XVRM, XZRM, YTRM, YVRM |
+| Pillow back | `40` | AXRM, BGRM, BIRM, CZRM, EDRM, GGRM, GXRM, HWRM, J9RM, JDRM, JERM, JFRM, JPRM, KXRM, KYRM, LZRM, M3RM, O1RM, UERM, V2RM, V8RM, X4RM, X9RM, XVRM, XZRM, YTRM, YVRM, ZR50 |
 | Pillow back | `42` | E1RM |
-| Pillow down | `40` | A0RM, A1RM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, BERM, C2RM, C4RM, CARM, CLRM, CPRM, CQRM, CTRM, CURM, DPRM, EORM, F0RM, FHRM, FTRM, GKRM, GPRM, GZRM, H2RM, H3RM, HBRM, HPRM, HVRM, I4RM, I5RM, IGRM, J3RM, JNRM, KPRM, LGRM, O8RM, T2RM, TERM, U5RM, U9RM, UARM, URRM, V7RM, VSRM, VURM, VVRM, WJRM, WNRM, X9RM, XCRM, XLRM, XMRM, XPRM, XTRM, Y6RM, YARM, YIRM, YORM, ZARM, ZIRM, ZKRM, ZLRM, ZR51 |
-| Pillow down | `42` | AARM, BIRM, EXRM, GARM, HYRM, V0RM, V2RM, WBRM, WCRM, Z3RM |
-| Pillow forward | `3F` | AXRM, BGRM, BIRM, CZRM, EDRM, GGRM, GXRM, HWRM, J9RM, JDRM, JERM, JFRM, JPRM, KXRM, KYRM, O1RM, V2RM, V8RM, X4RM, X9RM, XVRM, XZRM, YTRM, YVRM |
+| Pillow down | `25` | T1RM |
+| Pillow down | `40` | 200U, 400I, 800I, A0RM, A1RM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, BERM, C2RM, C4RM, CARM, CLRM, CPRM, CQRM, CTRM, CURM, DPRM, EHRM, EORM, F0RM, FHRM, FTRM, GKRM, GPRM, GZRM, H2RM, H3RM, HBRM, HPRM, HVRM, I4RM, I5RM, IGRM, J3RM, JNRM, KPRM, LDRM, LGRM, O8RM, T2RM, TERM, U5RM, U9RM, UARM, URRM, V7RM, VSRM, VTRM, VURM, VVRM, WJRM, WNRM, X9RM, XCRM, XLRM, XMRM, XPRM, XTRM, Y6RM, YARM, YIRM, YORM, ZARM, ZIRM, ZKRM, ZLRM, ZR51 |
+| Pillow down | `42` | A2RN, A5RN, AARM, ABRN, AGRN, AIRN, BERM, BIRM, CFRM, EXRM, FQRM, GARM, HYRM, J8RM, JTRM, KRRM, LERM, LGRM, LVRM, V0RM, V2RM, WBRM, WCRM, Z3RM |
+| Pillow forward | `3F` | AXRM, BGRM, BIRM, CZRM, EDRM, GGRM, GXRM, HWRM, J9RM, JDRM, JERM, JFRM, JPRM, KXRM, KYRM, LZRM, M3RM, O1RM, UERM, V2RM, V8RM, X4RM, X9RM, XVRM, XZRM, YTRM, YVRM, ZR50 |
 | Pillow forward | `40` | M3RM, MRRM, UERM, VIRM, ZR50 |
 | Pillow forward | `41` | E1RM |
-| Pillow up | `3F` | A0RM, A1RM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, BERM, C2RM, C4RM, CARM, CLRM, CPRM, CQRM, CTRM, CURM, DPRM, EORM, F0RM, FHRM, FTRM, GKRM, GPRM, GZRM, H2RM, H3RM, HBRM, HPRM, HVRM, I4RM, I5RM, IGRM, J3RM, JNRM, KPRM, LGRM, O8RM, T2RM, TERM, U5RM, U9RM, UARM, URRM, V7RM, VSRM, VURM, VVRM, WJRM, WNRM, X9RM, XCRM, XLRM, XMRM, XPRM, XTRM, Y6RM, YARM, YIRM, YORM, ZARM, ZIRM, ZKRM, ZLRM, ZR51 |
-| Pillow up | `41` | AARM, BIRM, EXRM, GARM, HYRM, V0RM, V2RM, WBRM, WCRM, Z3RM |
+| Pillow up | `24` | T1RM |
+| Pillow up | `3F` | 200U, 400I, 800I, A0RM, A1RM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, BERM, C2RM, C4RM, CARM, CLRM, CPRM, CQRM, CTRM, CURM, DPRM, EHRM, EORM, F0RM, FHRM, FTRM, GKRM, GPRM, GZRM, H2RM, H3RM, HBRM, HPRM, HVRM, I4RM, I5RM, IGRM, J3RM, JNRM, KPRM, LDRM, LGRM, O8RM, T2RM, TERM, U5RM, U9RM, UARM, URRM, V7RM, VSRM, VTRM, VURM, VVRM, WJRM, WNRM, X9RM, XCRM, XLRM, XMRM, XPRM, XTRM, Y6RM, YARM, YIRM, YORM, ZARM, ZIRM, ZKRM, ZLRM, ZR51 |
+| Pillow up | `41` | A2RN, A5RN, AARM, ABRN, AGRN, AIRN, BIRM, CFRM, EXRM, FQRM, GARM, HYRM, J8RM, JTRM, KRRM, LERM, LGRM, LVRM, V0RM, V2RM, WBRM, WCRM, Z3RM |
+| Pillow up | `44` | BERM |
 | Position 1 | `21` | HCRM, OORM |
 | Position 1 | `2E` | R6RM |
 | Position 1 | `31` | ONRM, THRM |
@@ -26844,43 +26919,53 @@ Raw 6BRM receivers repeat a held key every 170 ms.
 | Position 2 | `22` | OORM |
 | Position 2 | `23` | HCRM |
 | Position 2 | `2F` | R6RM |
-| Position 2 | `45` | O6RM |
+| Position 2 | `45` | O6RM, OMRM |
 | Position 2 | `59` | OMRM, ONRM, THRM |
 | Position 3 | `22` | HCRM |
 | Position 3 | `23` | OORM |
 | Position 3 | `30` | R6RM |
 | Position 3 | `45` | OMRM |
 | Position 3 | `58` | ONRM, THRM |
-| Position 3 | `59` | O6RM |
+| Position 3 | `59` | O6RM, OMRM |
 | Position P | `2E` | HCRM, O6RM, OMRM, OORM |
 | Position P.T. | `46` | HERM, P2RM |
 | Pre-sleep | `46` | XMRM |
 | Pressure relief | `30` | ZRA2 |
-| Pressure relief | `45` | JRRM |
+| Pressure relief | `45` | AURN, JRRM |
 | Pressure relief | `46` | BNRM |
 | Program | `45` | ONRM, THRM |
+| Program | `5F` | ONRM |
 | Reading | `2F` | CERM, CMRM, ZDRM |
 | Reading | `30` | CIRM, DDRM, DERM, EIRM, F8RM, WLRM |
 | Reading | `58` | ETRM, H8RM, O3RM, O5RM, O9RM, UZRM, WJRM, X6RM, X7RM, X9RM, XKRM, XVRM, Z8RM |
 | Reading | `59` | AORM, F9RM, LQRM, LRRM, LSRM, YXRM, Z2RM |
 | Reading or gaming | `2F` | YMRM, YPRM |
+| Recline | `F6` | FIRM |
+| Recline chair | `24` | OVRM |
 | Recliner | `59` | G5RM, G6RM |
 | Relax | `45` | BLRM, BNRM, M5RM, ZRA2 |
-| Relax | `58` | JRRM |
+| Relax | `58` | AURN, JRRM |
+| Relax | `F6` | FRRM |
 | Release mode | `21` | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
 | Rest | `59` | UIRM |
 | Right foot down | `42` | AHRM, ZTRM |
 | Right foot up | `41` | AHRM, ZTRM |
-| Right head down | `25` | UGRM |
-| Right head down | `27` | A9RM, DARM, O7RM, WXRM, Z6RM, ZSRM, ZTRM |
-| Right head down | `40` | A9RM, AHRM, CDRM, CGRM, JWRM, KQRM, XYRM, ZFRM, ZGRM |
-| Right head up | `24` | UGRM |
-| Right head up | `26` | A9RM, DARM, O7RM, WXRM, Z6RM, ZSRM, ZTRM |
-| Right head up | `3F` | A9RM, AHRM, CDRM, CGRM, JWRM, KQRM, XYRM, ZFRM, ZGRM |
+| Right head down | `25` | C6RM, C7RM, UGRM |
+| Right head down | `27` | A9RM, DARM, O7RM, WXRM, Z6RM, ZPRM, ZRRM, ZSRM, ZTRM |
+| Right head down | `40` | A9RM, AHRM, CDRM, CGRM, JWRM, KQRM, XYRM, ZFRM, ZGRM, ZNRM |
+| Right head up | `24` | C6RM, C7RM, UGRM |
+| Right head up | `26` | A9RM, DARM, O7RM, WXRM, Z6RM, ZPRM, ZRRM, ZSRM, ZTRM |
+| Right head up | `3F` | A9RM, AHRM, CDRM, CGRM, JWRM, KQRM, XYRM, ZFRM, ZGRM, ZNRM |
 | Right massage intensity up | `4E` | IIRM |
+| Roll left side down | `40` | CJRM, CKRM, ORRM, P6RM, VZRM, WHRM, WTRM |
+| Roll left side up | `3F` | CJRM, CKRM, ORRM, P6RM, VZRM, WHRM, WTRM |
+| Roll right side down | `42` | CJRM, CKRM, ORRM, P6RM, VZRM, WHRM, WTRM |
+| Roll right side up | `41` | CJRM, CKRM, ORRM, P6RM, VZRM, WHRM, WTRM |
 | S-shape comfort | `45` | AYRM |
+| Save lumbar memory | `92` | AERM, ALRM |
 | Save memory A | `2B` | MMRM, R2RM |
 | Save memory B | `2C` | MMRM, R2RM |
+| Save position P | `2B` | HCRM, OMRM |
 | Save reading | `F3` | FIRM, FRRM |
 | Save recline | `F7` | FIRM |
 | Save relax | `F7` | FRRM |
@@ -26893,10 +26978,10 @@ Raw 6BRM receivers repeat a held key every 170 ms.
 | Sleep | `2E` | XBRM |
 | Sleep | `31` | UZRM |
 | Sleep | `86` | L8RM |
-| Sleep aid | `2E` | JRRM |
+| Sleep aid | `2E` | AURN, JRRM |
 | Sleep aid | `2F` | ZRA2 |
 | Sleep aid | `30` | BNRM |
-| Sofa | `2E` | WPRM |
+| Sofa | `2E` | WPRM, WQRM |
 | Sofa | `59` | WQRM |
 | Soothing | `58` | E5RM, JWRM |
 | Spine relief | `45` | BFRM, BGRM, BHRM, BIRM, KNRM |
@@ -26904,7 +26989,7 @@ Raw 6BRM receivers repeat a held key every 170 ms.
 | Spine-care massage 15 minutes | `76` | E5RM, JWRM |
 | Squeeze | `2E` | OARM |
 | Stomach sleep | `30` | ADRM |
-| Stop | `47` | LMRM |
+| Stop | `47` | LMRM, YLRM |
 | Stop | `5E` | ZVRM |
 | Stop or lock | `5E` | VPRM |
 | Stretch | `31` | BLRM |
@@ -26915,35 +27000,35 @@ Raw 6BRM receivers repeat a held key every 170 ms.
 | TV (memory 1) | `2E` | U0RM, UZRM |
 | TV or reading | `58` | ACRM, ADRM, AERM, AFRM, AGRM, FZRM, M5RM, XFRM, XHRM, XIRM, XSRM, ZMRM, ZWRM |
 | Thigh down | `27` | GXRM, JDRM, JERM, JFRM, KXRM, KYRM |
-| Thigh down | `40` | CBRM |
+| Thigh down | `40` | CBRM, T1RM |
 | Thigh down | `42` | T1RM |
 | Thigh up | `26` | GXRM, JDRM, JERM, JFRM, KXRM, KYRM |
-| Thigh up | `3F` | CBRM |
+| Thigh up | `3F` | CBRM, T1RM |
 | Thigh up | `41` | T1RM |
 | Tilt | `58` | U3RM |
 | Tilt back | `40` | GFRM, I8RM, ICRM, V9RM, VDRM, VLRM, VMRM, VNRM, VPRM, WIRM, ZR11 |
-| Tilt down | `40` | BLRM, D4RM, EFRM, I0RM, LFRM, UBRM, VCRM, VERM, VFRM, VORM, VTRM, X0RM, Y3RM |
+| Tilt down | `40` | BLRM, D4RM, EFRM, I0RM, LFRM, UBRM, VCRM, VDRM, VERM, VFRM, VORM, VTRM, X0RM, Y3RM, ZRI0 |
 | Tilt down | `42` | KERM |
 | Tilt down | `72` | C2RM |
 | Tilt foot end down | `22` | DYRM |
-| Tilt foot end down | `42` | CJRM, CKRM, ORRM, P6RM, VRRM, VZRM, WHRM, WTRM, XWRM |
+| Tilt foot end down | `42` | CJRM, CKRM, LYRM, ORRM, P6RM, VRRM, VZRM, WHRM, WTRM, XWRM |
 | Tilt foot end up | `21` | DYRM |
 | Tilt foot end up | `22` | BORM |
 | Tilt foot end up | `40` | E1RM |
-| Tilt foot end up | `41` | CJRM, CKRM, P6RM, VZRM, WHRM, WTRM, XWRM |
+| Tilt foot end up | `41` | CJRM, CKRM, LYRM, P6RM, VRRM, VZRM, WHRM, WTRM, XWRM |
 | Tilt foot end up | `42` | ZRA0 |
 | Tilt foot end up | `5B` | ZR80 |
 | Tilt forward | `3F` | GFRM, I8RM, ICRM, V9RM, VDRM, VLRM, VMRM, VNRM, VPRM, WIRM, ZR11 |
-| Tilt head end down | `40` | CJRM, CKRM, FKRM, FQRM, ORRM, P6RM, VRRM, VZRM, W9RM, WHRM, WTRM, XWRM, Z3RM, ZRI0 |
-| Tilt head end down | `42` | O5RM |
+| Tilt head end down | `40` | CJRM, CKRM, FKRM, FQRM, LYRM, ORRM, P6RM, VRRM, VZRM, W9RM, WHRM, WTRM, XWRM, Z3RM, ZRI0 |
+| Tilt head end down | `42` | LZRM, O5RM |
 | Tilt head end down | `44` | AARM |
 | Tilt head end up | `21` | BORM |
-| Tilt head end up | `3F` | CJRM, CKRM, E1RM, FKRM, FQRM, ORRM, P6RM, VRRM, VZRM, W9RM, WHRM, WTRM, XWRM, Z3RM, ZRI0 |
-| Tilt head end up | `41` | O5RM, ORRM, VRRM, ZRA0 |
+| Tilt head end up | `3F` | CJRM, CKRM, E1RM, FKRM, FQRM, LYRM, ORRM, P6RM, VRRM, VZRM, W9RM, WHRM, WTRM, XWRM, Z3RM, ZRI0 |
+| Tilt head end up | `41` | LZRM, O5RM, ORRM, VRRM, ZRA0 |
 | Tilt head end up | `43` | AARM |
 | Tilt head end up | `5C` | ZR80 |
 | Tilt head end up, one touch | `3D` | YIRM, YORM |
-| Tilt up | `3F` | BLRM, D4RM, EFRM, I0RM, LFRM, UBRM, VCRM, VERM, VFRM, VORM, VTRM, X0RM, Y3RM |
+| Tilt up | `3F` | BLRM, D4RM, EFRM, I0RM, LFRM, UBRM, VCRM, VDRM, VERM, VFRM, VORM, VTRM, X0RM, Y3RM, ZRI0 |
 | Tilt up | `41` | KERM |
 | Tilt up | `71` | C2RM |
 | True zero gravity | `45` | U3RM, ZR40 |
@@ -26953,17 +27038,17 @@ Raw 6BRM receivers repeat a held key every 170 ms.
 | Wake up | `30` | CMRM |
 | Wake up | `3D` | XFRM, XGRM, XLRM |
 | Wake up | `85` | LQRM |
-| Wave massage | `48` | APRM, C2RM, C9RM, WDRM, WERM, YGRM |
+| Wave massage | `48` | APRM, C2RM, C9RM, OTRM, WDRM, WERM, YGRM |
 | Whole bed down | `2A` | XWRM |
-| Whole bed down | `40` | BMRM, O5RM, XORM, ZRA0 |
+| Whole bed down | `40` | A0RN, BMRM, O5RM, XORM, ZRA0 |
 | Whole bed down | `42` | E7RM |
-| Whole bed down | `44` | B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, FLRM, GBRM, GORM, HERM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
+| Whole bed down | `44` | B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, FLRM, GBRM, GORM, HERM, LYRM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
 | Whole bed up | `29` | XWRM |
-| Whole bed up | `3F` | BMRM, O5RM, XORM, ZRA0 |
+| Whole bed up | `3F` | A0RN, BMRM, O5RM, XORM, ZRA0 |
 | Whole bed up | `41` | E7RM |
-| Whole bed up | `43` | B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, FLRM, GBRM, GORM, HERM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
+| Whole bed up | `43` | B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, FLRM, GBRM, GORM, HERM, LYRM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
 | Yoga | `2E` | H9RM |
-| Yoga | `2F` | CXRM, DBRM, DDRM, DERM, DQRM, F8RM, LQRM, LRRM, WLRM |
+| Yoga | `2F` | A4RN, CXRM, DBRM, DDRM, DERM, DQRM, F8RM, LQRM, LRRM, WLRM |
 | Yoga | `30` | DFRM, DGRM |
 | Yoga | `31` | OARM |
 | Yoga | `59` | BLRM, U0RM, UZRM, X5RM |
@@ -26994,23 +27079,28 @@ Raw 6BRM receivers repeat a held key every 170 ms.
 | Dezzen | 134 | AORM, APRM, AQRM, ARRM, ASRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, BORM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, DARM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DYRM, DZRM, E0RM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, XXRM, XYRM, XZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z6RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZRRM, ZSRM, ZTRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
 | MIKA control | 58 | EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F2RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM |
 | OHKAWA | 108 | GARM, GBRM, GCRM, GDRM, GERM, GFRM, GGRM, GHRM, GJRM, GKRM, GNRM, GORM, GPRM, GRRM, GSRM, GTRM, GURM, GWRM, GXRM, GYRM, GZRM, H2RM, H3RM, H5RM, H6RM, H7RM, H8RM, H9RM, HARM, HBRM, HCRM, HDRM, HERM, HKRM, HLRM, HMRM, HNRM, HPRM, HQRM, HRRM, HTRM, HURM, HVRM, HWRM, HXRM, HYRM, HZRM, J2RM, J3RM, J4RM, J5RM, J6RM, J7RM, J9RM, JBRM, JDRM, JERM, JFRM, JGRM, JHRM, JJRM, JKRM, JLRM, JMRM, JNRM, JPRM, JQRM, JRRM, JSRM, JWRM, JZRM, K2RM, K5RM, K6RM, K7RM, K8RM, K9RM, KARM, KBRM, KCRM, KERM, KFRM, KGRM, KHRM, KJRM, KKRM, KMRM, KNRM, KPRM, KQRM, KVRM, KXRM, KYRM, L3RM, L4RM, L5RM, L8RM, L9RM, LCRM, LFRM, LGRM, LJRM, LLRM, LMRM, LNRM, LQRM, LRRM, LSRM |
+| Genesis Control | 55 | 0000, 200I, 200U, 208A, 400I, 800I, A0RN, A1RN, A2RN, A3RN, A4RN, A5RN, A6RN, A9RN, AARN, ABRN, AGRN, AHRN, AIRN, AJRN, APRN, AQRN, ASRN, AURN, B6RU, CFRM, EHRM, FC20, GLRM, J8RM, JTRM, JURM, K3RM, K4RM, KDRM, KLRM, KRRM, KSRM, KTRM, KURM, KZRM, L2RM, L6RM, LARM, LBRM, LDRM, LERM, LKRM, LURM, LVRM, LWRM, LXRM, LYRM, LZRM, YLRM |
 
 </details>
 <!-- /generated -->
 
-Codes for GVRM are the older one-byte codes, the only ones it has.
+Codes for GVRM are the older one-byte codes, the only ones it has. Genesis Control frames
+them too.
 
 #### Timing
 
 A tap sends its code once and the end code 150 ms later. A held key repeats until
-released and ends after 50 ms. Alarm frames are 300 ms apart, the three questions
+released and ends after 50 ms. In Genesis Control that is 100 ms and at once, alarm
+frames are 50 ms apart, the questions 100 ms and aroma settings 200 ms. There the app
+waits 3 or 5 seconds before a save, but nothing is sent meanwhile. In the others alarm frames are 300 ms apart, the three questions
 500 ms and aroma settings 150 ms. iLift, ZaoZuo, Fule and Platinum send a light
 time of 256 to 300 seconds as 1 to 45. Home Assistant sends the time you choose.
 
 #### Notifications
 
 The bed only reports that it has an alarm, a colour light or an aroma lamp,
-whether the light is on, and that an alarm was stored or cancelled. No position,
+whether the light is on, and that an alarm was stored or cancelled. To Genesis Control
+it can also report the result of a component check, part by part. No position,
 motor or massage state is reported.
 
 #### Services
@@ -27020,7 +27110,7 @@ timers. In the apps with groups it also joins or leaves a receiver group.
 
 #### Evidence
 
-Based on the eight app versions above. Their
+Based on the app versions above. Their
 [frozen keys and names](../../tests/fixtures/richmat_page_apps) and simulated
 receivers cover the protocol. What each key does to a real bed is taken from the
 pictures the apps draw.

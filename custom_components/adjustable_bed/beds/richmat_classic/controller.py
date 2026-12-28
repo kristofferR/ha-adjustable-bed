@@ -69,7 +69,6 @@ from .protocol import (
     QUERY_SPACING_MS,
     SETTINGS_SPACING_MS,
     STARTUP_MS,
-    TAP_RELEASE_MS,
     TICK_MS,
     Wire,
     Worker,
@@ -719,7 +718,7 @@ class RichmatClassicController(RichmatStop):
             try:
                 if not completed and not (self.app in RISE_APPS and self._session and self._session.wire == "RAW" and status == 3 and button.short is None and button.short_old is None):
                     self._worker.cancel()
-                    delay = HELD_RELEASE_MS if status == 1 or button.mem_special or self.app in RISE_APPS and status == 3 and button.short is None else TAP_RELEASE_MS
+                    delay = self._worker.held_release_ms if status == 1 or button.mem_special or self.app in RISE_APPS and status == 3 and button.short is None else self._worker.tap_release_ms
                     await self._release(delay, mode=mode)
             finally:
                 self._publish()

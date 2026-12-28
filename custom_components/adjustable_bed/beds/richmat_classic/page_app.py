@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
@@ -9,15 +10,23 @@ from datetime import time
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
+from bleak import BleakClient
+from bleak.backends.characteristic import BleakGATTCharacteristic
+
 from ...alarm import AlarmCapability, AlarmRequest
+from ...card import CARD_HIDDEN
 from ...codec import richmat as codec
-from ...command_scheduler import Delivery, delivered
+from ...command_scheduler import Delivery, delivered, note_frame_skipped
+from ...const import CONF_MOTOR_PULSE_COUNT
+from ...controller_state import StateKey
 from ...errors import failed, invalid
 from ...profiles import richmat_page_apps as profile
 from ...profiles.richmat_drawn_names import drawn_name
 from ...profiles.richmat_resource_apps import AppProfile
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController, require_controller
+from ..cancellation import settled
 from ..catalog_buttons import (
     MUSIC_LOCK_CODE,
     Kind,
@@ -31,21 +40,25 @@ from ..entity_specs import (
     ControllerHoldSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
+    ControllerStateSensorSpec,
     ControllerSwitchSpec,
 )
 from ..richmat.key_names import KeyNames, key_names
+from ..richmat_stop import ends_position
 from . import resource_protocol as p
 from .caller import transition
 from .controller import RELEASE_BUTTON, control_node
 from .innova_control import InnovaControlController
 from .profiles import KEY_PREFIX, VOICE_NODE, Control
-from .protocol import FAST_TICK_MS, TICK_MS, Wire
+from .protocol import FAST_TICK_MS, LAMP_QUERY, TICK_MS, Wire, control, direct
 from .resource_controller import LAMP_TIMEOUT
+from .transport import Transport, select_first
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
 RELEASE_KEY: Final = RELEASE_BUTTON.key
+COLOUR_LIGHT_KEY: Final = f"{KEY_PREFIX}colour_light"
 
 # What a key's code does, whatever the key shows. Every other code recalls a position.
 _MOTORS: Final = frozenset({
@@ -53,7 +66,7 @@ _MOTORS: Final = frozenset({
     0x5B, 0x5C, 0x71, 0x72, 0x73, 0x74, 0x96, 0x97, 0xD0, 0xD1,
 })
 _MASSAGE: Final = frozenset({
-    *range(0x32, 0x3B), *range(0x47, 0x50), 0x5A, 0x5D, 0x5E, 0x5F, 0x61, 0x63, 0x67, 0x68, 0x6F,
+    0x11, *range(0x32, 0x3B), *range(0x47, 0x50), 0x5A, 0x5D, 0x5E, 0x5F, 0x61, 0x63, 0x67, 0x68, 0x6F,
     0x76, 0x90, *range(0xA1, 0xA6),
 })
 _AUDIO: Final = frozenset({0xB7, 0xB8, 0xB9, *range(0xD2, 0xD9)})
@@ -64,6 +77,8 @@ SAVES: Final = frozenset({
     0xB3, 0xBB, 0xF1, 0xF3, 0xF5, 0xF7,
 })
 LOCK: Final = 0x84
+# Held on AERM and ALRM, it stores the lumbar position.
+_LUMBAR_SAVE: Final = 0x92
 _SYNC_ON: Final = 0xBC
 _SYNC_OFF: Final = 0xBD
 _LIGHT: Final = 0x3C
@@ -79,6 +94,20 @@ _POPUP: Final = {10: "15", 20: "30", 30: "45"}
 _FAN_TIMER: Final = {0: "Fan timer off", 2: "Fan timer 2 hours", 3: "Fan timer 3 hours", 5: "Fan timer 5 hours"}
 
 
+# Genesis Control's test of the bed's parts, and what the bed reports about them.
+SELF_TEST_QUERY: Final = direct(0x21)
+SELF_TEST_START: Final = direct(0x22, 0x01, 0x01)
+SELF_TEST_STOP: Final = direct(0x22, 0xFF, 0x01)
+SELF_TEST: Final = StateKey[str | None]("richmat_page_self_test")
+SELF_TEST_PARTS: Final = StateKey[dict[str, str]]("richmat_page_self_test_parts")
+_PARTS: Final = {
+    0x24: "head_motor", 0x26: "foot_motor", 0x3F: "pillow_motor", 0x41: "lumbar_motor",
+    0x71: "motor_5", 0x4C: "head_massage", 0x4E: "foot_massage", 0x3C: "under_bed_light",
+    0x76: "usb", 0x99: "sync",
+}
+_PART_STATES: Final = {0: "fault", 1: "good", 2: "warning", 3: "fault"}
+
+
 def _code(text: str | None) -> int | None:
     return None if text is None else int(text, 16)
 
@@ -88,6 +117,11 @@ def _kind(control: Control, name: str) -> Kind | None:
     code = _code(control.short or control.long)
     if name == "Stop":
         return None
+    if name == "Factory reset":
+        return Kind.EXTRA
+    if name == "Lounge":
+        # O2RM's key sends a code others use for massage.
+        return Kind.PRESET
     if control.short is None and control.long is None:
         # GVRM's keys have only older codes, which mean something else on other remotes.
         return None
@@ -133,6 +167,14 @@ async def _save(controller: BedController, *, layout: str, node: int) -> None:
     await _own(controller, layout).save_position(node)
 
 
+async def _colour_light(controller: BedController) -> None:
+    await require_controller(controller, PageAppController).toggle_colour_light()
+
+
+async def _self_test(controller: BedController, *, start: bool) -> None:
+    await require_controller(controller, PageAppController).run_self_test(start=start)
+
+
 async def _request(controller: BedController, *, layout: str, request: p.Request) -> None:
     await _own(controller, layout).execute_request(request)
 
@@ -163,7 +205,18 @@ class PageAppController(InnovaControlController):
             device_name=device_name,
         )
         self.startup_ms = self.page_app.startup_ms
-        self.lamp_max_s = 900 if self.page_app.lamp_minutes else 300
+        self.lamp_max_s = self.page_app.lamp_max_s
+        if (timing := self.page_app.timing) is not None:
+            self._worker.held_release_ms = timing.held_release
+            self._worker.tap_release_ms = timing.tap_release
+            self.query_spacing_ms = timing.query
+            self.alarm_spacing_ms = timing.alarm
+            self.aroma_spacing_ms = timing.aroma
+        # What the bed once said it has. Kept over reconnects, unlike the sibling settings.
+        self._offers: set[str] = set()
+        self._self_test_parts: dict[str, str] = {}
+        self._self_test_buffer = b""
+        self._self_test_running = False
         self._timer_minutes: int | None = None
         self._names = {
             control.node: name
@@ -229,6 +282,8 @@ class PageAppController(InnovaControlController):
     # -------------------------------------------------------------------- keys
 
     def _tick_ms(self, name: str | None, wire: Wire) -> int:
+        if (timing := self.page_app.timing) is not None:
+            return timing.tick
         upper = (name or "").strip().upper()
         if wire == "RAW" and upper.startswith("6BRM"):
             return self.app_profile.raw_6brm_poll_ms
@@ -369,7 +424,7 @@ class PageAppController(InnovaControlController):
             # A light key can have a long press of its own: off.
             for spec in self._button_specs(control)[1 if control.node in elsewhere else 0 :]
         ]
-        if self.layout in profile.FAN_TIMER_LAYOUTS:
+        if self.layout in profile.FAN_TIMER_LAYOUTS and not self.page_app.genesis:
             specs += [
                 catalog_button(
                     f"{KEY_PREFIX}fan_timer_{hours}",
@@ -400,7 +455,9 @@ class PageAppController(InnovaControlController):
         return tuple(
             # Two motors under one picture, such as split heads, are both main controls.
             replace(spec, entity_registry_enabled_default=True) if spec.key in motors else spec
-            for spec in unique_buttons([*specs, RELEASE_BUTTON])
+            for spec in unique_buttons(
+                [*specs, *self._colour_light_button, *self._self_test_buttons, RELEASE_BUTTON]
+            )
         )
 
     @property
@@ -420,10 +477,71 @@ class PageAppController(InnovaControlController):
     def controller_button_available(self, key: str) -> bool:
         if key.startswith((f"{KEY_PREFIX}fan_timer_", f"{KEY_PREFIX}timer_toggle")):
             return True
+        if key.startswith(f"{KEY_PREFIX}self_test_"):
+            return "self_test" in self._offers
+        if key == COLOUR_LIGHT_KEY:
+            return "light" in self._offers
+        if key != RELEASE_KEY and self._blocked(
+            self._button(control_node(key)), long=key.endswith("_long")
+        ):
+            return False
         if key.endswith("_long") and self._button(control_node(key)).hold_affected:
             # Saving works in both press modes: by a long press, or by the Save key Hold mode shows.
             return True
         return super().controller_button_available(key)
+
+    def _blocked(self, control: Control, *, long: bool) -> bool:
+        """Whether the app has no such code for a one-byte connection."""
+        if self._resolved_wire != "RAW":
+            return False
+        code = _code(control.long) if long else self._key_code(control)
+        return code in self.page_app.framed_only(self.layout)
+
+    async def execute_action(
+        self, node: int, *, long: bool = False, hold_ms: int | None = None
+    ) -> None:
+        control = self._button(node)
+        if self._blocked(control, long=long or self._selection.armed):
+            raise invalid("richmat_classic_control")
+        if self.page_app.genesis and self._key_code(control) == _LUMBAR_SAVE:
+            await self._save_lumbar()
+            return
+        wake = self.page_app.one_byte_wake(self.layout)
+        if wake is not None and self._resolved_wire == "RAW" and not self._group_only:
+            with self._transaction():
+                await self.write_command(bytes((wake,)))
+        await super().execute_action(node, long=long, hold_ms=hold_ms)
+        if (
+            self.page_app.genesis
+            and self._resolved_wire == "RAW"
+            and self._long_only(control)
+            and not self._coordinator.cancel_command.is_set()
+        ):
+            # The maker's other apps end a key without a tap on framed connections only.
+            with self._transaction():
+                await self._release(self._worker.tap_release_ms, mode=0)
+
+    async def _save_lumbar(self) -> None:
+        """Hold the lumbar memory key. The app sends it whole, with an end frame of its own."""
+        cancel = self._coordinator.cancel_command
+        with self._transaction():
+            if cancel.is_set():
+                note_frame_skipped()
+                return
+            self._worker.cancel()
+            try:
+                await self.write_command(
+                    codec.command(_LUMBAR_SAVE),
+                    int(self._coordinator.entry.data.get(CONF_MOTOR_PULSE_COUNT, 10)),
+                    self._worker.tick_ms,
+                )
+            finally:
+                await settled(self._end_lumbar())
+
+    async def _end_lumbar(self) -> None:
+        # The app ends this key with a zero where its other frames have their sum.
+        await self._send(codec.command(_LUMBAR_SAVE)[:4] + b"\0")
+        await self._release(200, mode=0)
 
     async def save_position(self, node: int) -> None:
         """Store the current position over the one this key recalls, as the remote does."""
@@ -484,7 +602,7 @@ class PageAppController(InnovaControlController):
 
     @property
     def _light_moves_the_bed(self) -> bool:
-        return self._resolved_wire == "RAW" and self.layout in profile.NO_ONE_BYTE_LIGHT
+        return self._resolved_wire == "RAW" and _LIGHT in self.page_app.framed_only(self.layout)
 
     @property
     def supports_lights(self) -> bool:
@@ -529,7 +647,13 @@ class PageAppController(InnovaControlController):
 
     @property
     def massage_timer_options(self) -> list[int]:
-        return sorted(_POPUP if self._timer_page else self._timer_nodes)
+        if self._timer_page:
+            return sorted(_POPUP)
+        return sorted(
+            minutes
+            for minutes, node in self._timer_nodes.items()
+            if not self._blocked(self._button(node), long=False)
+        )
 
     @property
     def massage_timer_can_turn_off(self) -> bool:
@@ -564,6 +688,8 @@ class PageAppController(InnovaControlController):
 
     def on_disconnect(self) -> None:
         self._timer_minutes = None
+        self._self_test_parts, self._self_test_buffer = {}, b""
+        self._self_test_running = False
         super().on_disconnect()
 
     def _forget_choices(self) -> None:
@@ -581,6 +707,7 @@ class PageAppController(InnovaControlController):
                 "head": self._selection.head,
                 "hold": self._selection.hold,
             },
+            **({"offers": sorted(self._offers)} if self._offers else {}),
         }
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
@@ -591,9 +718,175 @@ class PageAppController(InnovaControlController):
         flag, head, hold = kept.get("press_flag", "53"), kept.get("head", True), kept.get("hold")
         if flag not in ("53", "54", "55") or type(head) is not bool or type(hold) not in (bool, type(None)):
             raise ValueError("Invalid saved app selection")
+        offers = state.get("offers", [])
+        if not isinstance(offers, list) or not set(offers) <= {"light", "self_test"}:
+            raise ValueError("Invalid saved app selection")
+        self._offers = set(offers)
         self._mode = mode
         self._selection = replace(self._selection, press_flag=flag, head=head, hold=hold)
         self._publish()
+
+    # ----------------------------------------------------------------- session
+
+    def _bed_transport(self, client: BleakClient) -> Transport:
+        first = (
+            select_first(client, always_framed=self.page_app.always_framed(self.layout))
+            if self.page_app.first_service
+            else None
+        )
+        return first or super()._bed_transport(client)
+
+    def _groups_on(self, session: Transport) -> bool:
+        return not self.page_app.first_service and super()._groups_on(session)
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        own = self.page_app.own_codes(self.layout)
+        if own is None or self._group_only:
+            return super().stop_keys
+        return stop_keys(own, sends_all_off=False, remote=self.layout, one_byte=True)
+
+    async def _write_stop_key(self, code: int) -> None:
+        if self._resolved_wire == "RAW" and (wake := self.page_app.one_byte_wake(self.layout)):
+            await self._send(bytes((wake,)))
+        await super()._write_stop_key(code)
+
+    async def _repeat_stop_key(self, code: int) -> None:
+        await super()._write_stop_key(code)
+
+    # ------------------------------------------------------------ colour light
+
+    @property
+    def _colour_light_button(self) -> tuple[ControllerButtonSpec | None, ...]:
+        """The key of Genesis Control's colour page, where the remote has none for it."""
+        if not self.page_app.genesis or _LIGHT_OFF in self._drawn_codes:
+            return ()
+        return (
+            catalog_button(
+                COLOUR_LIGHT_KEY,
+                "Colour light on/off",
+                _colour_light,
+                kind=Kind.LIGHT,
+                enabled=False,
+            ),
+        )
+
+    @property
+    def _drawn_codes(self) -> set[int | None]:
+        return {code for c in self._drawn for code in (self._key_code(c), _code(c.long))}
+
+    async def toggle_colour_light(self) -> None:
+        if "light" not in self._offers:
+            raise invalid("richmat_classic_control")
+        with self._transaction() as session:
+            try:
+                await self.write_command(control(bytes((_LIGHT_OFF,)), session.wire))
+            finally:
+                await self._release(self._worker.tap_release_ms, mode=0)
+
+    # --------------------------------------------------------------- self test
+
+    @property
+    def _self_test_buttons(self) -> tuple[ControllerButtonSpec, ...]:
+        if not self.page_app.self_test:
+            return ()
+        return (
+            ControllerButtonSpec(
+                f"{KEY_PREFIX}self_test_start",
+                "Start component check",
+                _refuse,
+                translation_key="richmat_mh_start_detection",
+                confirmed_press_fn=partial(_self_test, start=True),
+                requires_confirmation=True,
+                enforce_confirmation=True,
+                combine_sides=False,
+                diagnostic=True,
+                entity_registry_enabled_default=False,
+                card=CARD_HIDDEN,
+            ),
+            ControllerButtonSpec(
+                f"{KEY_PREFIX}self_test_stop",
+                "Stop component check",
+                partial(_self_test, start=False),
+                translation_key="richmat_mh_stop_detection",
+                diagnostic=True,
+                entity_registry_enabled_default=False,
+                card=CARD_HIDDEN,
+            ),
+        )
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        specs = super().controller_state_sensor_specs
+        if not self.page_app.self_test:
+            return specs
+        return (
+            *specs,
+            ControllerStateSensorSpec(
+                "richmat_page_self_test",
+                "richmat_mh_detection",
+                SELF_TEST,
+                "mdi:stethoscope",
+                attribute_keys=(SELF_TEST_PARTS,),
+            ),
+        )
+
+    async def run_self_test(self, *, start: bool) -> None:
+        if "self_test" not in self._offers:
+            raise invalid("richmat_classic_control")
+        with self._transaction():
+            if start:
+                self._self_test_parts = {}
+                self._self_test_running = True
+            await self.write_command(SELF_TEST_START if start else SELF_TEST_STOP)
+            self._self_test_running = start
+        self._publish_self_test("running" if start else "stopped")
+
+    @ends_position
+    async def stop_all(self) -> None:
+        try:
+            if self._self_test_running:
+                self._self_test_running = False
+                await self.write_command(SELF_TEST_STOP, cancel_event=asyncio.Event())
+                self._publish_self_test("stopped")
+        finally:
+            await super().stop_all()
+
+    def _publish_self_test(self, state: str) -> None:
+        self.forward_controller_state_updates(
+            SELF_TEST(state), SELF_TEST_PARTS(dict(self._self_test_parts))
+        )
+
+    def _notification(
+        self, session: Transport, _sender: BleakGATTCharacteristic, data: bytearray, /
+    ) -> None:
+        super()._notification(session, _sender, data)
+        if self._session is not session or not self.page_app.genesis:
+            return
+        if data == LAMP_QUERY:
+            # Some beds confirm their light by repeating the question.
+            self._receive.light_capable = True
+        if self._receive.light_capable and "light" not in self._offers:
+            self._offers.add("light")
+            self._publish()
+        for byte in data:
+            # The app starts over at every 6E and looks at whole reports only.
+            self._self_test_buffer = (
+                b"\x6e" if byte == 0x6E else (self._self_test_buffer + bytes((byte,)))[:9]
+            )
+            report = self._self_test_buffer
+            if report[:2] == b"\x6e\x21" and len(report) == 8:
+                self._offers.add("self_test")
+                self._publish_self_test("running" if self._self_test_running else "stopped")
+            elif (
+                report[:2] == b"\x6e\x22"
+                and len(report) == 5
+                and "self_test" in self._offers
+                and (part := _PARTS.get(report[2])) is not None
+                and (state := _PART_STATES.get(report[3])) is not None
+            ):
+                self._self_test_parts[part] = state
+                self._publish_self_test("running" if self._self_test_running else "stopped")
 
     # ---------------------------------------------------------------- settings
 
@@ -639,21 +932,33 @@ class PageAppController(InnovaControlController):
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
         specs = super().controller_number_specs
-        if not self.page_app.lamp_minutes:
+        if self.lamp_max_s == 300:
             return specs
         return tuple(
-            replace(spec, native_max_value=self.lamp_max_s, native_step=60)
+            replace(
+                spec,
+                native_max_value=self.lamp_max_s,
+                native_step=60 if self.page_app.lamp_minutes else 1,
+            )
             if spec.key == LAMP_TIMEOUT
             else spec
             for spec in specs
         )
 
     def _lamp_frame(self, seconds: int) -> bytes:
-        if self.page_app.lamp_minutes and not seconds:
+        if self.page_app.lamp_stays_on and not seconds:
             return codec.light_timer(0xFF, 0xFF)
         return super()._lamp_frame(seconds)
 
+    async def execute_request(self, request: p.Request) -> None:
+        await super().execute_request(request)
+        if request.operation == "query" and self.page_app.self_test:
+            await self.write_command(SELF_TEST_QUERY)
+
     def validate_request(self, request: p.Request, *, live: bool = True) -> None:
+        if self.page_app.genesis and request.operation in ("massage_timer", "massage_popup"):
+            # Its timer keys are buttons, or the massage timer choice.
+            raise invalid("richmat_classic_control")
         super().validate_request(request, live=live)
         if (
             request.operation == "lamp_timeout"

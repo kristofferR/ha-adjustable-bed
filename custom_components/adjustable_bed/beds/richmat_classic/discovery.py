@@ -28,7 +28,7 @@ def matching_apps(name: str | None, service_uuids: tuple[str, ...] = ()) -> tupl
             else homezone.scan_matches(name) if app == homezone.APP
             else lp2_matches(name) if app == "lp2"
             else scan_matches(name) if app in APPS
-            else PAGE_APPS[app].scan_matches(name) if app in PAGE_APPS
+            else PAGE_APPS[app].suggested_for(name) if app in PAGE_APPS
             else upper.startswith(_PREFIXES) or upper[:4] in layouts
         )
     )

@@ -59,6 +59,32 @@ def group_lane(client: BleakClient) -> Transport | None:
     return Transport(client, write, notify, "RAW")
 
 
+# The framed command characteristics, which the first-service apps know by their UUID.
+_FRAMED_WRITES = frozenset(codec.TRANSPORTS[key].write_uuid for key in ("w1", "w2"))
+# iPhones keep these to themselves.
+_HIDDEN_SERVICES = frozenset(f"0000{code}-0000-1000-8000-00805f9b34fb" for code in ("1800", "1801"))
+
+
+def select_first(client: BleakClient, *, always_framed: bool) -> Transport | None:
+    """The last writable characteristic of the bed's first service, or None without one.
+
+    Keys are whole frames on a known command characteristic, and one byte on any other
+    unless the remote ``always_framed`` them.
+    """
+    service = next((s for s in client.services if s.uuid.lower() not in _HIDDEN_SERVICES), None)
+    if service is None:
+        return None
+    writes = [c for c in service.characteristics if "write" in c.properties]
+    if not writes:
+        return None
+    write = writes[-1]
+    reports = [
+        c for c in service.characteristics if set(c.properties) & {"notify", "indicate"}
+    ]
+    framed = always_framed or write.uuid.lower() in _FRAMED_WRITES
+    return Transport(client, write, reports[-1] if reports else write, "FRAMED" if framed else "RAW")
+
+
 def select(
     client: BleakClient, *, third_service: bool = False,
     excluded_fallback_services: Collection[str] = (),

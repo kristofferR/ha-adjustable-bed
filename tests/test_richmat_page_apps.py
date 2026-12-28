@@ -34,6 +34,8 @@ from tests.test_richmat_classic import packets
 from tests.test_richmat_classic_transport import Services, channel, route
 from tests.test_richmat_family_flow import answer, fields, setup_flow
 
+# Genesis Control has remotes and keys of its own: test_richmat_genesis presses them.
+DOWNLOADED = [app for app in profile.APPS if app != "genesis"]
 # Desks, factory pages, two basketball stands, and pages without a key of their own.
 OUTSIDE = {"WFRM", "FWRM", "RMCS", "TEST", "BSRM", "E2RM"}
 # Keys the apps draw but that send nothing: the code sits where a tap never looks.
@@ -115,7 +117,7 @@ async def reached(ctrl: PageAppController, coord) -> dict[str, list[list[str]]]:
 
 def test_every_build_has_the_pages_of_the_one_before_it():
     previous: set[str] = set()
-    for app in profile.APPS.values():
+    for app in map(profile.APPS.get, DOWNLOADED):
         pages = frozen()[app.key]
         # Platinum has the pages of Brentwood Base.
         assert previous <= set(app.layouts)
@@ -126,7 +128,7 @@ def test_every_build_has_the_pages_of_the_one_before_it():
         }
 
 
-@pytest.mark.parametrize("app", profile.APPS)
+@pytest.mark.parametrize("app", DOWNLOADED)
 def test_every_key_is_drawn_as_the_report_lists_it(app):
     """Each page's keys, codes on both connections, and names."""
     for layout in profile.APPS[app].layouts:
@@ -157,7 +159,7 @@ def test_every_key_is_drawn_as_the_report_lists_it(app):
 def _pages_to_press() -> list[tuple[str, str]]:
     """Every page once, and again for each build that draws it differently."""
     pages, seen = [], set()
-    for app in reversed(list(profile.APPS)):
+    for app in reversed(DOWNLOADED):
         for layout in profile.APPS[app].layouts:
             keys = tuple(map(tuple, frozen()[app][layout]["keys"]))
             if (layout, keys) not in seen:
@@ -213,7 +215,7 @@ async def test_every_key_of_every_remote_is_reachable(instant, wire, part):
                     assert set(run[:-1]) == {run[0]} and run[-1] == end(wire), (layout, key)
 
 
-@pytest.mark.parametrize("app", profile.APPS)
+@pytest.mark.parametrize("app", DOWNLOADED)
 def test_saves_and_resets_always_ask(app):
     for layout in profile.APPS[app].layouts:
         ctrl, _ = make(app, layout)
@@ -352,7 +354,7 @@ async def test_saving_works_in_both_press_modes(instant, layout):
 
 async def test_tabs_set_the_side_or_mode_of_every_framed_key(instant):
     modes = {"BTRM", "BURM", "BVRM", "BWRM", "DRRM", "EKRM", "GORM", "L5RM"}
-    for layout in sorted(profile.SIDE_LAYOUTS | modes):
+    for layout in sorted(profile.SIDE_LAYOUTS & set(profile.APPS["ohkawa"].layouts) | modes):
         ctrl, coord = make("ohkawa", layout)
         (select,) = [s for s in ctrl.controller_select_specs if s.key == "richmat_classic_mode"]
         sides = layout in profile.SIDE_LAYOUTS
@@ -466,7 +468,7 @@ async def test_ohkawa_sets_the_light_time_in_whole_minutes(instant):
 
 async def test_light_time_is_sent_whole(instant):
     """iLift, ZaoZuo, Fule and Platinum fold 256 to 300 seconds into one byte and send 300 as 45."""
-    for app in profile.APPS:
+    for app in DOWNLOADED:
         ctrl, coord = make(app, "A8RM")
         ctrl._receive.light_capable = True
         await ctrl.execute_request(Request("lamp_timeout", seconds=300))
@@ -480,7 +482,7 @@ WAKES = {
 }
 
 
-@pytest.mark.parametrize("app", profile.APPS)
+@pytest.mark.parametrize("app", DOWNLOADED)
 async def test_every_alarm_preset_of_every_remote_can_be_set(instant, app):
     seen = set()
     for layout in profile.APPS[app].layouts:
@@ -604,7 +606,7 @@ def test_ilift_has_no_alarm_for_lounge_or_memory_3_with_massage():
 
 
 async def test_only_builds_with_a_group_menu_group_receivers():
-    for app, groups in (("ilift", True), ("platinum", True), ("dezzen", False), ("mika", False), ("ohkawa", False)):
+    for app, groups in (("ilift", True), ("platinum", True), ("dezzen", False), ("mika", False), ("ohkawa", False), ("genesis", True)):
         ctrl, _ = make(app, "A8RM")
         with (
             patch.object(PageAppController, "has_live_session", True),

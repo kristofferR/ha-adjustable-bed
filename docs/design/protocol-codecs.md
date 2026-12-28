@@ -1181,6 +1181,13 @@ Milemont catalogs that already hold them. `profiles/richmat_drawn_names.py` name
 every key after its picture, because the remotes reuse codes. Another build is one
 more `APPS` row.
 
+Genesis Control 4.2 for iPhone is that row plus `profiles/richmat_genesis.py`: 570 of its
+709 remotes have exactly the keys of a page the integration had, 107 differ in a few keys,
+and the rest are copies or new. The codec reproduces its frames. Two bytes of its own are
+not codec frames: the zero that ends the lumbar memory key instead of a sum, and the `6D`
+that wakes BERM's one-byte box. The app picks the connection by position, not by UUID, so
+`transport.select_first()` sits beside the family's fixed routes.
+
 [花花卡莎](../beds/richmat.md#fafacasa) takes MLILY Supreme's layout table with its own
 differences (`profiles/fafacasa.py`) and extends the RMBed controller, which has the
 same air mattress page.
