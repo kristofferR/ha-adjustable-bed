@@ -3859,11 +3859,15 @@ characteristics.
   readable unbonded, but the integration still establishes the bond so the
   connection matches the official app's full GATT session.
 
-Use the [pairing steps for the control box](../SETUP_BY_MODEL.md#okin-and-related-bases).
-On the OKIN Mattress Firm 900-O, disconnect and restore power. The light
+On the **OKIN Mattress Firm 900-O**, disconnect and restore power. The light
 changes from blue to green after about 20 seconds. Connect within a minute
-of green. Other boxes can use two presses of **PAIR** to open a Bluetooth
-window. On some, **PAIR** only syncs the handset.
+of green.
+
+For a different box, check the [pairing steps for your receiver](../SETUP_BY_MODEL.md#okin-and-related-bases).
+On some boxes two presses of **PAIR** open a Bluetooth window. On others
+**PAIR** only syncs the handset. Only if your receiver's manual specifies
+the **under-bed lamp or light button** for Bluetooth pairing should you
+hold it until it blinks blue.
 
 The integration requests `pair=True` automatically and verifies the bond after
 connecting. If the link connected but did not bond, it clears its cached bond
