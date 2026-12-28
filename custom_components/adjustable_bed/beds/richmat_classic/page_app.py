@@ -216,6 +216,7 @@ class PageAppController(InnovaControlController):
         self._offers: set[str] = set()
         self._self_test_parts: dict[str, str] = {}
         self._self_test_buffer = b""
+        # Until the bed took the stop frame. A lost link does not end the test.
         self._self_test_running = False
         self._timer_minutes: int | None = None
         self._names = {
@@ -342,13 +343,18 @@ class PageAppController(InnovaControlController):
                     )
                 )
             return guarded
-        held = control.status == 1 or control.mem_special
+        held = control.status == 1 or control.mem_special or control.one_byte_hold
         specs = [
             catalog_button(
                 key,
                 name,
                 press,
-                kind=Kind.EXTRA if code == LOCK else _kind(control, name),
+                # A remote with a table of its own is told by its names.
+                kind=None
+                if self.page_app.own_codes(self.layout) is not None
+                else Kind.EXTRA
+                if code == LOCK
+                else _kind(control, name),
                 enabled=control.node < VOICE_NODE,
                 hold=ControllerHoldSpec(key, release_button_key=RELEASE_KEY)
                 if held and self._keeps(control, self._selection)
@@ -451,7 +457,11 @@ class PageAppController(InnovaControlController):
                     kind=Kind.MASSAGE,
                 )
             )
-        motors = {f"{KEY_PREFIX}{c.node}" for c in self._drawn if self._key_code(c) in _MOTORS}
+        motors = {
+            f"{KEY_PREFIX}{c.node}"
+            for c in self._drawn
+            if self._key_code(c) in _MOTORS and self.page_app.own_codes(self.layout) is None
+        }
         return tuple(
             # Two motors under one picture, such as split heads, are both main controls.
             replace(spec, entity_registry_enabled_default=True) if spec.key in motors else spec
@@ -689,8 +699,9 @@ class PageAppController(InnovaControlController):
     def on_disconnect(self) -> None:
         self._timer_minutes = None
         self._self_test_parts, self._self_test_buffer = {}, b""
-        self._self_test_running = False
         super().on_disconnect()
+        if "self_test" in self._offers:
+            self.forward_controller_state_updates(SELF_TEST(None), SELF_TEST_PARTS({}))
 
     def _forget_choices(self) -> None:
         self._selection = replace(self._selection, armed=False)
@@ -708,6 +719,7 @@ class PageAppController(InnovaControlController):
                 "hold": self._selection.hold,
             },
             **({"offers": sorted(self._offers)} if self._offers else {}),
+            **({"self_test_running": True} if self._self_test_running else {}),
         }
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
@@ -722,6 +734,7 @@ class PageAppController(InnovaControlController):
         if not isinstance(offers, list) or not set(offers) <= {"light", "self_test"}:
             raise ValueError("Invalid saved app selection")
         self._offers = set(offers)
+        self._self_test_running = state.get("self_test_running") is True
         self._mode = mode
         self._selection = replace(self._selection, press_flag=flag, head=head, hold=hold)
         self._publish()
@@ -729,12 +742,9 @@ class PageAppController(InnovaControlController):
     # ----------------------------------------------------------------- session
 
     def _bed_transport(self, client: BleakClient) -> Transport:
-        first = (
-            select_first(client, always_framed=self.page_app.always_framed(self.layout))
-            if self.page_app.first_service
-            else None
-        )
-        return first or super()._bed_transport(client)
+        if not self.page_app.first_service:
+            return super()._bed_transport(client)
+        return select_first(client, always_framed=self.page_app.always_framed(self.layout))
 
     def _groups_on(self, session: Transport) -> bool:
         return not self.page_app.first_service and super()._groups_on(session)
@@ -834,25 +844,33 @@ class PageAppController(InnovaControlController):
     async def run_self_test(self, *, start: bool) -> None:
         if "self_test" not in self._offers:
             raise invalid("richmat_classic_control")
-        with self._transaction():
+        before = self._self_test_running, self._self_test_parts
+
+        def remember(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT:
+                self._self_test_running = start
+            elif start and delivery is Delivery.NONE:
+                self._self_test_running, self._self_test_parts = before
+            self._publish_self_test()
+
+        with self._transaction(), delivered(remember):
             if start:
-                self._self_test_parts = {}
-                self._self_test_running = True
+                # Stop reaches a test that starts while its frame is on its way.
+                self._self_test_running, self._self_test_parts = True, {}
             await self.write_command(SELF_TEST_START if start else SELF_TEST_STOP)
-            self._self_test_running = start
-        self._publish_self_test("running" if start else "stopped")
 
     @ends_position
     async def stop_all(self) -> None:
         try:
             if self._self_test_running:
-                self._self_test_running = False
                 await self.write_command(SELF_TEST_STOP, cancel_event=asyncio.Event())
-                self._publish_self_test("stopped")
+                self._self_test_running = False
+                self._publish_self_test()
         finally:
             await super().stop_all()
 
-    def _publish_self_test(self, state: str) -> None:
+    def _publish_self_test(self) -> None:
+        state = "running" if self._self_test_running else "stopped"
         self.forward_controller_state_updates(
             SELF_TEST(state), SELF_TEST_PARTS(dict(self._self_test_parts))
         )
@@ -877,7 +895,7 @@ class PageAppController(InnovaControlController):
             report = self._self_test_buffer
             if report[:2] == b"\x6e\x21" and len(report) == 8:
                 self._offers.add("self_test")
-                self._publish_self_test("running" if self._self_test_running else "stopped")
+                self._publish_self_test()
             elif (
                 report[:2] == b"\x6e\x22"
                 and len(report) == 5
@@ -886,7 +904,7 @@ class PageAppController(InnovaControlController):
                 and (state := _PART_STATES.get(report[3])) is not None
             ):
                 self._self_test_parts[part] = state
-                self._publish_self_test("running" if self._self_test_running else "stopped")
+                self._publish_self_test()
 
     # ---------------------------------------------------------------- settings
 

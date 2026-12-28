@@ -219,17 +219,18 @@ NAMES: Final[Mapping[str, str]] = {
     "Fan timer 5 hours": "D1RM.18 D9RM.18",
     "Fan timer off": "D9RM.19",
     "Flat": "W7RM.7",
-    "Foot down": "EZRM.4 GVRM.18 OWRM.6 V3RM.6",
+    "Foot down": "EZRM.4 GMRM.4 GVRM.18 KYRM.9 OWRM.6 V3RM.6",
     "Foot massage intensity up": "VURM.16",
-    "Foot massage on/off": "B1RM.3 GVRM.19",
-    "Foot up": "EZRM.2 GVRM.17 OWRM.3 V3RM.5",
+    "Foot massage on/off": "B1RM.3 GVRM.19 ONRM.14 THRM.14",
+    "Foot up": "EZRM.2 GMRM.3 GVRM.17 KYRM.7 OWRM.3 V3RM.5",
     "Footrest down": "APRN.5",
     "Footrest up": "APRN.4",
-    "Head and foot down": "V3RM.2",
-    "Head and foot up": "V3RM.1",
-    "Head down": "0000.2 V3RM.4",
+    "Head and foot down": "GMRM.6 V3RM.2",
+    "Head and foot up": "GMRM.5 V3RM.1",
+    "Head down": "0000.2 GMRM.2 V3RM.4",
     "Head massage intensity up": "VURM.14 VVRM.11",
-    "Head up": "0000.1 V3RM.3",
+    "Head massage on/off": "ONRM.12 THRM.12",
+    "Head up": "0000.1 GMRM.1 V3RM.3",
     "Headrest up": "KSRM.5",
     "Lock": "FRRM.3",
     "Lounge": "FZRM.3 O2RM.2",
@@ -370,6 +371,16 @@ OWN_CODES: Final[Mapping[str, Mapping[int, int]]] = {
     "0000": {0x24: 0xDC, 0x25: 0xDD},
     "GVRM": {},
     "V3RM": {0x24: 0x34, 0x25: 0x37, 0x26: 0x36, 0x27: 0x41, 0x29: 0x38, 0x2A: 0x39, 0x2E: 0x2E},
+}
+# Keys the app repeats while held on a one-byte connection, though it sends the framed ones once.
+ONE_BYTE_HELD: Final[Mapping[str, str]] = {
+    "A3RM": "1 2 3 17",
+    "BERM": "2 5 8 11 15 16 17 18 19 20 21 22 24",
+    "MMRM": "1 2 3 4 11 12 13 14 16 17 18 19 21 22 24",
+    "ONRM": "1 2 3 4 6 9 12 13 14 15 16 17 18 19 20 21",
+    "R2RM": "1 2 3 4 11 12 13 14 16 17 18 19 20 21",
+    "THRM": "1 2 3 4 12 13 14 15 16 17 18 19 20 21",
+    "TZRM": "8",
 }
 # A byte sent once before every key on a one-byte connection.
 ONE_BYTE_WAKE: Final[Mapping[str, int]] = {"BERM": 0x6D}

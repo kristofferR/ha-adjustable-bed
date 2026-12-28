@@ -679,7 +679,7 @@ class RichmatClassicController(RichmatStop):
         if context is not None and context.lease is not None and not self._keeps(button, selection):
             # Admission checks the scope too; a selector may change after it.
             raise invalid("control_hold_renewal_not_supported")
-        status = effective_status(button, self.layout, selection)
+        status = effective_status(button, self.layout, selection, self._resolved_wire)
         programmed = button.mem_special and selection.armed or button.select_special and selection.armed
         up_applied = False
         completed = False

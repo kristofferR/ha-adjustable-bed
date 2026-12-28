@@ -440,6 +440,11 @@ class PageApp:
         """The byte a one-byte connection takes before every key."""
         return richmat_genesis.ONE_BYTE_WAKE.get(layout) if self.genesis else None
 
+    def one_byte_held(self, layout: str) -> frozenset[int]:
+        """The keys only a one-byte connection repeats while they are held."""
+        nodes = richmat_genesis.ONE_BYTE_HELD.get(layout, "") if self.genesis else ""
+        return frozenset(map(int, nodes.split()))
+
     def own_codes(self, layout: str) -> Mapping[int, int] | None:
         """The table of a remote whose framed codes mean something else than usual."""
         return richmat_genesis.OWN_CODES.get(layout) if self.genesis else None

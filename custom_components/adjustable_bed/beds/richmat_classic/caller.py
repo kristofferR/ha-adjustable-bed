@@ -55,7 +55,11 @@ _NAVIGATION = frozenset(
 )
 
 
-def effective_status(button: Control, layout: str, selection: Selection) -> int:
+def effective_status(
+    button: Control, layout: str, selection: Selection, wire: Wire | None = None
+) -> int:
+    if button.one_byte_hold and wire == "RAW":
+        return 1
     if selection.hold is not None and layout in _HOLD_RECALL:
         if button.view_id in _HOLD_RECALL[layout]:
             return 1 if selection.hold else 3
@@ -127,7 +131,7 @@ def transition(
     """Call only after entry/type/owner/connection guards permit delivery."""
     if not button.rich_button:
         return Transition(local="type_guard")
-    status = effective_status(button, layout, selection)
+    status = effective_status(button, layout, selection, wire)
     if event == "DOWN":
         if status == 8:
             if selection.voice_permission != "DENIED_REQUEST_RETURNS":

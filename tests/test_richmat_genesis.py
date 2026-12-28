@@ -6,6 +6,7 @@ from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.alarm import AlarmRequest
@@ -14,6 +15,12 @@ from custom_components.adjustable_bed.beds.richmat_classic.discovery import matc
 from custom_components.adjustable_bed.beds.richmat_classic.page_app import SAVES, PageAppController
 from custom_components.adjustable_bed.beds.richmat_classic.resource_protocol import Request
 from custom_components.adjustable_bed.beds.richmat_classic.transport import select_first
+from custom_components.adjustable_bed.card import CardSection
+from custom_components.adjustable_bed.command_scheduler import (
+    _CURRENT_COMMAND_CONTEXT,
+    CommandContext,
+    CommandKind,
+)
 from custom_components.adjustable_bed.profiles import richmat_genesis as data
 from custom_components.adjustable_bed.profiles import richmat_page_apps as profile
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
@@ -35,6 +42,18 @@ def report(layout: str) -> dict:
     return frozen()["genesis"][layout]
 
 
+def numbered(*services) -> Services:
+    """A receiver's table, with the handles the bed gives its services."""
+    handle = 1
+    for service in services:
+        service.handle = handle
+        for characteristic in service.characteristics:
+            handle += 2
+            characteristic.handle = handle
+        handle += 10
+    return Services(services)
+
+
 def connect(ctrl: PageAppController, coord, *, one_byte: bool = False) -> None:
     """The link the app would use on this receiver."""
     service = (
@@ -42,7 +61,7 @@ def connect(ctrl: PageAppController, coord, *, one_byte: bool = False) -> None:
         if one_byte
         else route(0)
     )
-    coord.client.services = Services([service])
+    coord.client.services = numbered(service)
     ctrl._session = ctrl._bed_transport(coord.client)
 
 
@@ -169,6 +188,9 @@ def test_nothing_that_saves_resets_or_locks_hides_behind_another_name():
         ("GVRM", {"Head up": 0x31, "Foot up": 0x33, "Foot massage on/off": 0x36, "TV": 0x42}, ""),
         ("0000", {"Head up": 0xDC, "Head down": 0xDD}, ""),
         # Chairs.
+        ("KYRM", {"Foot up": 0x26, "Foot down": 0x27}, "Thigh"),
+        ("ONRM", {"Head massage on/off": 0x4C, "Foot massage on/off": 0x4E}, "Head massage int"),
+        ("THRM", {"Head massage on/off": 0x4C, "Foot massage on/off": 0x4E}, "Foot massage int"),
         ("OVRM", {"Recline chair": 0x24, "Chair upright": 0x25}, "Back"),
         ("APRN", {"Backrest up": 0x24, "Footrest up": 0x26, "Chair upright": 0x21}, "Head"),
         # Fans, and the slider with four stops.
@@ -234,25 +256,109 @@ def test_the_keys_go_to_the_last_writable_characteristic_of_the_first_service():
          channel("d", "notify")],
     )
     hidden = Service("00001801-0000-1000-8000-00805f9b34fb", [channel("changed", "indicate")])
-    client = SimpleNamespace(services=Services([hidden, first, route(0)]))
+    client = SimpleNamespace(services=numbered(hidden, first, route(0)))
+    # Bleak can list a cached table in any order.
+    client.services.reverse()
+    first.characteristics.reverse()
     link = select_first(client, always_framed=False)
     assert (link.write.uuid, link.notify.uuid, link.wire, link.response) == ("b", "d", "RAW", True)
     assert select_first(client, always_framed=True).wire == "FRAMED"
     for index in (0, 1):
         # The two known characteristics.
-        client = SimpleNamespace(services=Services([route(index)]))
+        client = SimpleNamespace(services=numbered(route(index)))
         assert select_first(client, always_framed=False).wire == "FRAMED"
     # W4 takes the bare code here; the maker's other apps frame it.
-    client = SimpleNamespace(services=Services([route(3)]))
+    client = SimpleNamespace(services=numbered(route(3)))
     assert select_first(client, always_framed=False).wire == "RAW"
 
 
-def test_a_bed_whose_first_service_takes_no_commands_uses_a_known_one():
-    ctrl, coord = make("genesis", "A8RM")
+@pytest.mark.parametrize(
+    ("layout", "after", "write", "wire"),
+    [
+        # The known services come first, whatever stands between, and keep the app's framing.
+        ("A8RM", [0], 0, "FRAMED"), ("A8RM", ["serial", 1], 1, "FRAMED"),
+        ("A8RM", [2], 2, "RAW"), ("A8RM", [3], 3, "RAW"), ("GLRM", [3], 3, "FRAMED"),
+        ("A8RM", ["serial"], "serial", "RAW"), ("GLRM", ["serial"], "serial", "FRAMED"),
+    ],
+)
+def test_a_first_service_that_takes_no_commands_is_passed_over(layout, after, write, wire):
+    def serial() -> Service:
+        return Service(SERIAL, [channel(SERIAL_WRITE, "write-without-response")])
+
+    ctrl, coord = make("genesis", layout)
     info = Service("0000180a-0000-1000-8000-00805f9b34fb", [channel("model", "read")])
-    coord.client.services = Services([info, route(0)])
+    coord.client.services = numbered(
+        info, *(serial() if index == "serial" else route(index) for index in after)
+    )
     link = ctrl._bed_transport(coord.client)
-    assert link.write.uuid == route(0).characteristics[0].uuid and link.wire == "FRAMED"
+    expected = SERIAL_WRITE if write == "serial" else route(write).characteristics[0].uuid
+    assert (link.write.uuid, link.wire) == (expected, wire)
+    coord.client.services = numbered(info)
+    with pytest.raises(ValueError, match="No service"):
+        ctrl._bed_transport(coord.client)
+
+
+@pytest.mark.parametrize("layout", sorted(data.ONE_BYTE_HELD))
+async def test_keys_a_one_byte_box_wants_held_are_held_there(instant, layout):
+    held = set(report(layout)["one_byte_held"])
+    for one_byte in (True, False):
+        ctrl, coord = bed(layout, one_byte=one_byte)
+        coord.entry.data["motor_pulse_count"] = 3
+        found = set()
+        for control in ctrl._drawn:
+            if not control.one_byte_hold:
+                continue
+            old = control.short_old or control.short
+            found.add(f"{control.short} {old}")
+            coord.client.write_gatt_char.reset_mock()
+            await ctrl.execute_action(control.node)
+            sent = [value for value in packets(coord) if value != "6d"]
+            code = old.lower() if one_byte else frame(control.short)
+            assert len(sent) > 3 if one_byte else len(sent) == 2
+            assert set(sent[:-1]) == {code} and sent[-1] == end("RAW" if one_byte else "FRAMED")
+            spec = next(
+                (s for s in ctrl.controller_button_specs
+                 if s.key == f"richmat_classic_{control.node}"), None,
+            )
+            # The light and the timers have an entity of their own.
+            if spec is not None and not spec.enforce_confirmation:
+                assert (spec.hold is not None) == one_byte, spec.name
+        assert found == held
+
+
+@pytest.mark.parametrize("one_byte", [False, True])
+@pytest.mark.parametrize(
+    "layout",
+    ["0000", "6BRM", "A2RM", "A3RM", "BERM", "GMRM", "GVRM", "MMRM", "ONRM", "R2RM", "THRM",
+     "TWRM", "TZRM", "V3RM"],
+)
+def test_a_remote_with_codes_of_its_own_has_its_keys_in_the_right_place(layout, one_byte):
+    """By what the report says each key is, not by the code it sends."""
+    ctrl, _ = bed(layout, one_byte=one_byte)
+    for spec in ctrl.controller_button_specs:
+        if not spec.key.removeprefix("richmat_classic_").removesuffix("_long").isdigit():
+            continue
+        name = spec.name
+        if name.startswith("Save "):
+            section = CardSection.MEMORY if name[-1].isdigit() else CardSection.PRESETS
+        elif "assage" in name:
+            section = CardSection.MASSAGE
+        elif name.startswith("Memory ") and name[7:].isdigit():
+            section = CardSection.MEMORY
+        elif name == "Program":
+            section = CardSection.UTILITY
+        elif name.endswith((" up", " down")):
+            section = CardSection.MOTORS
+            assert spec.hold is not None and spec.entity_registry_enabled_default, name
+        elif name == "Light":
+            section = CardSection.LIGHTING
+        else:
+            assert name in {
+                "Flat", "TV", "Lounge", "Zero gravity", "Position 1", "Position 2", "Position 3",
+                "Memory A", "Memory B",
+            }, name
+            section = CardSection.PRESETS
+        assert spec.card is not None and spec.card.section is section, (name, spec.card)
 
 
 def timed(coord, clock) -> list[tuple[int, str]]:
@@ -429,6 +535,67 @@ async def test_the_component_check_waits_for_the_bed_and_reads_its_results(insta
     assert packets(coord) == ["6e22010192"]
     with pytest.raises(ValueError, match="saved app selection"):
         after.restore_persisted_app_state({"offers": ["bath"]})
+
+
+def shown(coord) -> object:
+    return [
+        update.value
+        for call in coord.handle_controller_state_updates.call_args_list
+        for update in call.args
+        if update.key == page_app.SELF_TEST
+    ][-1]
+
+
+async def test_stop_ends_a_component_check_after_the_link_was_lost(instant):
+    ctrl, coord = bed("A8RM")
+    notify(ctrl, "6e21000202010195")
+    await ctrl.run_self_test(start=True)
+    assert shown(coord) == "running"
+    ctrl.on_disconnect()
+    assert shown(coord) is None
+    # A new link has a new controller.
+    after, coord = bed("A8RM")
+    after.restore_persisted_app_state(ctrl.persisted_app_state)
+    notify(after, "6e21000202010195")
+    assert shown(coord) == "running"
+    # A stop frame that fails leaves the check running, and the next Stop sends it again.
+    coord.client.write_gatt_char.side_effect = BleakError("lost")
+    with pytest.raises(BleakError):
+        await after.stop_all()
+    assert after.persisted_app_state["self_test_running"] is True
+    coord.client.write_gatt_char.side_effect = None
+    coord.client.write_gatt_char.reset_mock()
+    await after.stop_all()
+    assert "6e22ff0190" in packets(coord) and shown(coord) == "stopped"
+    assert "self_test_running" not in after.persisted_app_state
+
+
+async def test_a_stop_frame_that_was_held_back_leaves_the_check_running(instant):
+    ctrl, coord = bed("A8RM")
+    notify(ctrl, "6e21000202010195")
+
+    def command() -> CommandContext:
+        return CommandContext(
+            scheduler_token=object(), cancel_event=coord.cancel_command, admitted_stop_epoch=0,
+            intent_id="check", kind=CommandKind.COMMAND, group_id=None,
+            resources=frozenset({"configuration"}),
+        )
+
+    token = _CURRENT_COMMAND_CONTEXT.set(command())
+    try:
+        await ctrl.run_self_test(start=True)
+        coord.cancel_command.set()
+        await ctrl.run_self_test(start=False)
+        assert packets(coord) == ["6e22010192"] and shown(coord) == "running"
+        coord.cancel_command.clear()
+        await ctrl.run_self_test(start=False)
+        assert packets(coord) == ["6e22010192", "6e22ff0190"] and shown(coord) == "stopped"
+        # And a start that never went out leaves none.
+        coord.cancel_command.set()
+        await ctrl.run_self_test(start=True)
+        assert shown(coord) == "stopped"
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
 
 
 async def test_a_colour_light_has_the_key_of_the_apps_colour_page(instant):

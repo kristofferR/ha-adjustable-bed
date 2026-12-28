@@ -26493,7 +26493,8 @@ Detection: none. Many Richmat apps list the same names, so setup asks which app
 you use. The bed needs no pairing and no PIN. The first of the services W1, W2,
 N1 and W4 that the bed has is used. A bed with none of them can use its third
 service if you turn that on in setup. Genesis Control uses the last writable
-characteristic of the bed's first service, whatever that is.
+characteristic of the bed's first service. If that service takes no commands, such as Device
+Information, it uses the first of W1, W2, N1 and W4, or else the first service that does.
 
 Left out: the desk remotes WFRM, FWRM and X3RM, the factory pages RMCS and TEST, the
 basketball stands BSRM and E2RM, and pages without a key of their own. In Genesis
@@ -26539,7 +26540,8 @@ D3RM the massage codes run fans. The tables below list both.
   never both.
 - **Component check (Genesis Control):** a bed that offers it tests its own motors,
   massage, light and USB. The buttons and the result sensor are off until you enable
-  them, and starting asks first because parts of the bed can move.
+  them, and starting asks first because parts of the bed can move. **Stop** ends it too,
+  also after the connection was lost.
 
 #### Genesis Control
 
@@ -26561,6 +26563,9 @@ not say from which end you look, so left and right are its sides.
   offered there: 30 minutes on ILRM, 20 minutes on A3RM, the timers and massage of BGRM, the
   save of **Head and lumbar** on U3RM and GVRM's head keys. BERM's box gets the byte `6D`
   before every key.
+- **Held on a one-byte connection:** A3RM, BERM, MMRM, ONRM, R2RM, THRM and TZRM repeat their
+  position, massage, light and timer keys while you hold them there. Hold those buttons, since a
+  box may move only while the key repeats. On a framed connection one press is enough.
 - **Not copied:** on MMRM and R2RM the app sends a memory code when you let go of **Foot
   down**, which would move the bed again. Y4RM's save for **Reading** goes out with a wrong
   checksum there and the right one here. Speech control is not offered; in the app a spoken

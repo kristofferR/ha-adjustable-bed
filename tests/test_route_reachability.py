@@ -976,7 +976,7 @@ def richmat_page_app_cases() -> Iterator[Case]:
         raw: scenario(f"richmat_classic_apps:genesis:{'BERM:one_byte' if raw else 'AERM'}")
         for raw in (False, True)
     }
-    for app in sorted(reversed(list(APPS)), key="genesis".__eq__):
+    for app in [*(a for a in reversed(list(APPS)) if a != "genesis"), "genesis"]:
         for layout in APPS[app].layouts:
             # GVRM's keys follow its Head and Foot choice, and three locks are hidden or need a
             # press the app never makes: test_richmat_page_apps presses those remotes.

@@ -95,6 +95,8 @@ class Control:
     app_resource_keys: dict[str, str] | None = None
     # The long press of a one-byte connection, where it differs.
     long_old: str | None = None
+    # Repeated while held on a one-byte connection, and sent once on a framed one.
+    one_byte_hold: bool = False
 
     @property
     def label(self) -> str:
@@ -256,6 +258,8 @@ def _page_model(app: richmat_page_apps.PageApp, layout: str, shared: Model) -> M
             for code, held in richmat_page_apps.VOICE_KEYS.items()
             if f"{code:02X}" not in shown
         )
+    if held := app.one_byte_held(layout):
+        controls = [replace(c, one_byte_hold=c.node in held) for c in controls]
     return replace(shared, controls=tuple(controls))
 
 
