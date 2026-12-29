@@ -883,6 +883,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | KomfyD / ComfyDS | See the [setup steps](beds/kaidi.md#komfyd-and-comfyds). |
 | KONFURT | Choose the [2-, 3- or 4-motor app layout](beds/keeson.md#konfurt). All layouts include light and massage; no position sensing or app inference from advertisements. |
 | L2 Motion | See the [setup steps](beds/motomotion.md#l2-motion). |
+| Lace Smart Bed (蕾丝智能床) | Choose [Lace Smart Bed](beds/medeli-lace.md#lace-smart-bed) if you use 蕾丝智能床. Setup asks the bed whether it has a lumbar motor. For 蕾丝智慧睡眠V8, choose [Leisi](beds/leisi.md#choosing-a-profile). |
 | LACLOUD Pharaoh | Choose **라클라우드 파라오 모션케어 app (BODYFRIEND LACLOUD Pharaoh)**. Setup asks because many beds have `OKIN` in their name. See [LACLOUD Pharaoh](beds/keeson.md#lacloud-pharaoh). |
 | Leggett & Platt | Answer the [L&P question](beds/leggett-platt.md#home-assistant-setup) with your app: [Prodigy CE, Prodigy 2, Prodigy 2L or U Series](beds/okin-nframe.md#leggett-okin-family) sets the layout; LP Control and the L&P Adjustable Base app also name the receiver or remote. [L&P legacy](beds/richmat.md#lp-legacy-app): model, connection mode and characteristic IDs. |
 | Leisi (蕾丝智慧睡眠V8) | Choose the [controls your bed has](beds/leisi.md#choosing-a-profile): back and legs, with lumbar, or with a left and right side. Setup preselects them from a known serial number. Turn on massage if the bed has it. |
@@ -895,6 +896,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | M-Motion Bed | Choose the [number of motors](beds/innova-sleep-system.md#m-motion-bed) picked in the app's POSITION menu. |
 | Malouf / Lucid | Answer the [Malouf question](beds/malouf.md#choosing-a-profile) with your app or receiver: the [Malouf Base and Lucid Base apps](beds/malouf.md#malouf-base--lucid-base-family) ask the exact model, primary/secondary role and transport; [Dr Oz Base](beds/malouf.md#dr-oz-base) asks the Good Life model and confirmation of its Bluetooth address; the Nordic UART and FFE5 receivers ask the [layout and memory positions](#malouflucid-layout-and-memory). Change an existing bed's app with **Reconfigure**. |
 | MattressPoint | Select **MattressPoint** and explicitly choose **BOX2422** (back, legs, combined) or **BOX2442** (adds head tilt and lumbar). See [MattressPoint](beds/okin-nframe.md#mattresspoint). |
+| Medeli Smart Bed (美得丽智能床) | Choose [Medeli Smart Bed](beds/medeli-lace.md#medeli-smart-bed) and confirm the Bluetooth address. Setup adds lumbar controls when the bed reports three motors. |
 | meise.motion | Choose the app manually, then select the Bluetooth device and layout you use in the app. Turn on light and massage controls if your bed has them. See [meise.motion setup](beds/mline.md#meisemotion). |
 | Mianchong Sleep | Choose the [bed base or the AI air mattress](beds/mianchong.md#choosing-a-profile). Two bases can be combined. |
 | MLILY 3.3.5 | Choose the first two characters of the Bluetooth name. See the [setup steps](beds/richmat.md#mlily-335). |

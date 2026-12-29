@@ -207,7 +207,10 @@ existing status reading, then follows the next bed report.
 #### Notifications
 
 A short status reply can supply mode and flags without the optional fields.
-Snore history can contain fewer than twelve hours or include a partial record.
+A complete history message can cover fewer than twelve hours or end partway
+through an hourly record. If the transfer itself breaks off, Home Assistant
+keeps the previous reading. A light command can still receive its confirmation
+while the next history update is pending.
 
 ### Lace Smart Bed
 
