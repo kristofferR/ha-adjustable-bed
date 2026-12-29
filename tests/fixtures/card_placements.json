@@ -2127,6 +2127,26 @@
  "button:ergoguest_anti_snore_query": {
   "card_section": "hidden"
  },
+ "button:ergomotion_sync_side_a_head_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "ergomotion_sync_side_a_head"
+ },
+ "button:ergomotion_sync_side_a_head_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "ergomotion_sync_side_a_head"
+ },
+ "button:ergomotion_sync_side_b_head_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "ergomotion_sync_side_b_head"
+ },
+ "button:ergomotion_sync_side_b_head_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "ergomotion_sync_side_b_head"
+ },
  "button:ergosportive_diagnosis": {
   "card_section": "hidden"
  },
@@ -4395,6 +4415,16 @@
   "card_role": "down",
   "card_motor": "seat"
  },
+ "button:seat_extension_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "seat_extension"
+ },
+ "button:seat_extension_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "seat_extension"
+ },
  "button:seat_up": {
   "card_section": "motors",
   "card_role": "up",
@@ -5996,6 +6026,14 @@
   "card_section": "motors",
   "card_motor": "ergobq_motor_4"
  },
+ "cover:ergomotion_sync_side_a_head": {
+  "card_section": "motors",
+  "card_motor": "ergomotion_sync_side_a_head"
+ },
+ "cover:ergomotion_sync_side_b_head": {
+  "card_section": "motors",
+  "card_motor": "ergomotion_sync_side_b_head"
+ },
  "cover:feet": {
   "card_section": "motors",
   "card_motor": "feet"
@@ -6511,6 +6549,10 @@
  "cover:seat": {
   "card_section": "motors",
   "card_motor": "seat"
+ },
+ "cover:seat_extension": {
+  "card_section": "motors",
+  "card_motor": "seat_extension"
  },
  "cover:selected_motor": {
   "card_section": "motors",
@@ -8481,6 +8523,9 @@
  "select:ergobq_side": {
   "card_section": "utility"
  },
+ "select:ergomotion_sync_anti_snore_sensitivity": {
+  "card_section": "utility"
+ },
  "select:fangchuibo_layout": {
   "card_section": "utility"
  },
@@ -10002,6 +10047,15 @@
  },
  "sensor:ergomotion4_massage_wave": {
   "card_section": "massage"
+ },
+ "sensor:ergomotion_sync_base_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:ergomotion_sync_snore_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:ergomotion_sync_voice_firmware": {
+  "card_section": "hidden"
  },
  "sensor:ergosportive_anti_snore_angle": {
   "card_section": "hidden"
@@ -12649,6 +12703,9 @@
  },
  "switch:ergobq_massage_sync": {
   "card_section": "massage"
+ },
+ "switch:ergomotion_sync_automatic_anti_snore": {
+  "card_section": "utility"
  },
  "switch:fitbed_deep": {
   "card_section": "utility"

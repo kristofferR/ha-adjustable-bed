@@ -1237,6 +1237,33 @@ def purple_powerbase_cases() -> Iterator[Case]:
             )
 
 
+def ergomotion_sync_cases() -> Iterator[Case]:
+    vectors = json.loads((FIXTURES / "ergomotion_sync_vectors.json").read_text())
+    snore_on = next(
+        bytes.fromhex(row["input"]) for row in vectors["notifications"]
+        if row["id"] == "snore-valid-after-invalid"
+    )
+    for remote, route in vectors["profiles"].items():
+        suffix = ":cached_dock" if remote == "P2-A" else ""
+        route_id = "ergomotion_sync" if remote == "P1-A" else f"ergomotion_sync:{route['variant']}{suffix}"
+        dock = route["name"] == "Ergo_dock"
+        drives = dict(vectors["frames"][remote])
+        if remote == "P3-S2":
+            drives.pop("dock_query")
+        if dock:
+            drives.update(vectors["frames"]["P2-settings"])
+        yield Case(
+            "ergomotion_sync",
+            remote,
+            scenario(
+                route_id,
+                startup=["async_discover_capabilities", "start_notify", "async_refresh_diagnostics"],
+            ),
+            {name: bytes.fromhex(value) for name, value in drives.items()},
+            before=(snore_on,) if dock else (),
+        )
+
+
 def keeson_cases() -> Iterator[Case]:
     """Keeson receivers: each variant's preset, memory and held-control words.
 
@@ -3149,6 +3176,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     serta_motion_signature_cases,
     purple_powerbase_cases,
     keeson_cases,
+    ergomotion_sync_cases,
     okin_coway_cases,
     adjustable_lumbar_cases,
 )

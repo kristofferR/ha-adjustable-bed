@@ -128,6 +128,7 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOBQ,
     BED_TYPE_ERGOMOTION_4,
+    BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_ERGOSPORTIVE,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
@@ -980,6 +981,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_WELLNESS_RETREAT: "Wellness Retreat",
     BED_TYPE_SMART_LIFE_BASE: "Smart Life Base",
     BED_TYPE_AXIS: "Axis Adjustable Base",
+    BED_TYPE_ERGOMOTION_SYNC: "Ergomotion Sync 1.1",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     BED_TYPE_SEALY_SMART_LIFE: "Sealy Smart Life China app",
     "onlysnore": "Snore Monitor app",
@@ -1612,6 +1614,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 # Bed types whose one row asks for the product, although each product is an app entry.
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_ERGOMOTION_SYNC,
         BED_TYPE_GMCONTROL,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_HEKA,
@@ -2872,6 +2875,15 @@ def _detect_with_first_pass(
         # Sleep Assist Pro P5 uses the same prefixes and GATT roles.
         result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SEALY_SMART_LIFE]
         result.signals.append("app_hint:sealy_smart_life")
+    if first.name(BED_TYPE_ERGOMOTION_SYNC) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        signal = "app_hint:ergomotion_sync"
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_ERGOMOTION_SYNC, 0.3, [*result.signals, signal])
+        elif result.bed_type != BED_TYPE_ERGOMOTION_SYNC:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_ERGOMOTION_SYNC]
+            result.signals.append(signal)
     if first.name(BED_TYPE_AXIS) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):
