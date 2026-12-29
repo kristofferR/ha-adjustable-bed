@@ -170,20 +170,110 @@ async def test_wrs_vibration_buttons_follow_notification_mode_and_model(
     assert _is_motosleep_local_name(_moto_name(page, feature=feature).lower())
 
 
-@pytest.mark.parametrize(("page", "first", "second"), [
-    ("A", "2423812000ff5e410d", "2423812100ff5f410d"),
-    ("B", "242381200000a1410d", "242381210000a0410d"),
-])
-async def test_headboard_fan_button_uses_its_own_feedback_table(hass, page, first, second) -> None:
+@pytest.mark.parametrize(
+    ("page", "speeds", "level", "expected", "first", "second"),
+    [
+        ("A", ("000", "189"), 0, 1, "2423812000c869410d", "2423812100c868410d"),
+        ("A", ("190", "244"), 1, 2, "2423812000ff5e410d", "2423812100ff5f410d"),
+        ("A", ("245", "255"), 2, 0, "242381200000a1410d", "242381210000a0410d"),
+        ("B", ("000", "002"), 0, 2, "2423812007d076410d", "2423812107d077410d"),
+        ("B", ("003", "024"), 1, 0, "242381200000a1410d", "242381210000a0410d"),
+        ("B", ("025", "255"), 2, 1, "24238120000eaf410d", "24238121000eae410d"),
+    ],
+)
+async def test_headboard_fan_button_uses_its_own_feedback_table(
+    hass, page, speeds, level, expected, first, second,
+) -> None:
     with virtual_clock():
         async with _receiver(hass, _moto_name(page, feature="I")) as (co, client):
             assert co.controller.static_traits.kind is DeviceKind.HEADBOARD
             assert not _cover_entities_for(hass, co)
-            _notify_moto(client, {18: "024", 20: "255"})
-            assert co.controller_state.get(FAN_LEVEL) == 1
+            button = _entity(_button_entities_for(hass, co), "motosleep_fan", hass)
+            for speed in speeds:
+                _notify_moto(client, {18: speed, 20: "255"})
+                assert co.controller_state.get(FAN_LEVEL) == level
+                client.write_gatt_char.reset_mock()
+                await button.async_press()
+                assert bedgear.writes(co) == [bytes.fromhex(first), bytes.fromhex(second)]
+                assert co.controller_state.get(FAN_LEVEL) == expected
+
+
+@pytest.mark.parametrize(
+    ("page", "first", "second"),
+    [
+        ("A", "2423812000c869410d", "2423812100c868410d"),
+        ("B", "24238120000eaf410d", "24238121000eae410d"),
+    ],
+)
+async def test_headboard_fan_waits_for_feedback_to_advance(hass, page, first, second) -> None:
+    with virtual_clock():
+        async with _receiver(hass, _moto_name(page, feature="I")) as (co, _):
             button = _entity(_button_entities_for(hass, co), "motosleep_fan", hass)
             await button.async_press()
-            assert bedgear.writes(co) == [bytes.fromhex(first), bytes.fromhex(second)]
+            await button.async_press()
+            assert bedgear.writes(co) == [bytes.fromhex(first), bytes.fromhex(second)] * 2
+            assert co.controller_state.get(FAN_LEVEL) == 1
+
+
+async def test_headboard_fan_keeps_display_but_restarts_cycle_after_idle(hass) -> None:
+    with virtual_clock():
+        async with _receiver(hass, _moto_name("A", feature="I")) as (co, client):
+            button = _entity(_button_entities_for(hass, co), "motosleep_fan", hass)
+            _notify_moto(client, {18: "245"})
+            assert co.controller_state.get(FAN_LEVEL) == 2
+            replacement = await _idle_reconnect(co, client)
+            assert co.controller_state.get(FAN_LEVEL) == 2
+            replacement.write_gatt_char.reset_mock()
+            await button.async_press()
+            assert bedgear.writes(co) == [
+                bytes.fromhex("2423812000c869410d"),
+                bytes.fromhex("2423812100c868410d"),
+            ]
+            assert co.controller_state.get(FAN_LEVEL) == 1
+            _notify_moto(replacement, {18: "000"})
+            assert co.controller_state.get(FAN_LEVEL) == 0
+
+
+async def test_headboard_fan_feedback_wins_during_the_second_write(hass) -> None:
+    with virtual_clock():
+        async with _receiver(hass, _moto_name("A", feature="I")) as (co, client):
+            button = _entity(_button_entities_for(hass, co), "motosleep_fan", hass)
+
+            async def report(*_args, **_kwargs):
+                if client.write_gatt_char.await_count == 2:
+                    _notify_moto(client, {18: "255"})
+
+            client.write_gatt_char.side_effect = report
+            await button.async_press()
+            assert co.controller_state.get(FAN_LEVEL) == 2
+            await button.async_press()
+            assert bedgear.writes(co)[-2:] == [
+                bytes.fromhex("242381200000a1410d"), bytes.fromhex("242381210000a0410d"),
+            ]
+
+
+async def test_sync_select_shows_delivered_mode_until_receiver_feedback(hass) -> None:
+    async with _receiver(hass, "HHC0000095CM0X") as (co, client):
+        mode = _entity(_select_entities_for(hass, co), "motosleep_sync_connection", hass)
+        await mode.async_select_option("wired")
+        assert bedgear.writes(co) == [b"$#330490000100012R\r"]
+        assert mode.current_option == "wired"
+        characteristic, listener = client.start_notify.await_args.args
+        listener(characteristic, bytearray(b"$" + _report(39, {24: "00000"}) + b"R\r\n"))
+        assert mode.current_option == "wireless"
+
+
+async def test_sync_select_rejects_delivery_on_a_replaced_connection(hass) -> None:
+    async with _receiver(hass, "HHC0000095CM0X") as (co, client):
+        mode = _entity(_select_entities_for(hass, co), "motosleep_sync_connection", hass)
+
+        async def replace(*_args, **_kwargs):
+            co._position_connection_generation += 1
+            co.handle_controller_state_update(motosleep.SYNC_MODE, "wireless")
+
+        client.write_gatt_char.side_effect = replace
+        await mode.async_select_option("wired")
+        assert mode.current_option == "wireless"
 
 
 async def test_wr219_let_go_and_stop_differ_even_with_a_slow_write(hass) -> None:

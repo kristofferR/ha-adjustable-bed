@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from ..address_lock import async_get_connect_lock
 from ..alarm import AlarmCapability, AlarmError, AlarmRequest
+from ..bed_traits import DeviceKind
 from ..bluetooth_transport import client_uses_esphome_proxy
 from ..card import CARD_AUDIO_VOLUME, CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
 from ..codec.motomotion import (
@@ -217,10 +218,16 @@ class MotoSleepController(BedController):
         self._advertised_local_name = advertised_local_name
         self._device_name = advertised_local_name or device_name or coordinator.ble_device_name
         self.profile: MotoSleepProfile = resolve_motosleep_profile(self._device_name)
+        if self.profile.moto_page in ("A", "B"):
+            self.detected_device_kind = DeviceKind.HEADBOARD
+        elif self.profile.moto_page == "T":
+            self.detected_device_kind = DeviceKind.LIFT
         self._write_with_response = self.profile.write_with_response
         self._receiver = _StatusReceiver()
         self._moto_receiver = _MotoStatusReceiver()
         self._status_seen = False
+        self._fan_index = 0
+        self._setting_report_count = 0
         self._headboard_power_report: tuple[BleakClient, int] | None = None
         self._massage_mode = 1
         self._custom_eq = MOTOSLEEP_EQ["custom"]
@@ -283,6 +290,7 @@ class MotoSleepController(BedController):
         self._receiver = _StatusReceiver()
         self._moto_receiver = _MotoStatusReceiver()
         self._status_seen = False
+        self._fan_index = 0
         if self.supports_light_state_feedback and not self.profile.rgb_light:
             self._invalidate_headboard_power()
         generation = self._coordinator.connection_generation
@@ -350,6 +358,7 @@ class MotoSleepController(BedController):
                 updates.append(SYNCHRO_MODE({"00065": True, "00066": False}.get(tokens[27])))
             mode = _decimal(tokens[24])
             if self.profile.sync_mode and mode in (0, 1):
+                self._setting_report_count += 1
                 updates.append(SYNC_MODE(_SYNC_OPTIONS[mode]))
         if self.profile.motion_timer and seconds is not None and state.get(MOTION_TIMER) is None:
             updates.append(MOTION_TIMER(min(seconds, MOTION_TIMER_MAX_SECONDS)))
@@ -392,7 +401,14 @@ class MotoSleepController(BedController):
         if profile.moto_page in HEADBOARD_FAN_VALUES:
             speed = _decimal(tokens[18])
             if speed is not None:
-                updates.append(FAN_LEVEL(0 if speed <= 2 else 1 if speed <= 24 else 2))
+                if profile.moto_page == "A":
+                    level = 2 if speed >= 245 else 1 if speed >= 190 else 0
+                    self._fan_index = level
+                else:
+                    level = 0 if speed <= 2 else 1 if speed <= 24 else 2
+                    self._fan_index = 2 - level
+                self._setting_report_count += 1
+                updates.append(FAN_LEVEL(level))
             red, green, blue = (_decimal(tokens[i]) for i in (20, 21, 22))
             if red is not None and green is not None and blue is not None:
                 if not profile.rgb_light and (client := self.client) is not None:
@@ -468,6 +484,8 @@ class MotoSleepController(BedController):
 
     def on_disconnect(self) -> None:
         self._status_seen = False
+        # The app starts a new cycle on connect. Keep the last displayed level.
+        self._fan_index = 0
         self._massage_mode = 1
         if self.profile.shared_vibrators:
             self.forward_controller_state_updates(*(key(None) for key in MASSAGE_LEVELS))
@@ -1545,13 +1563,16 @@ class MotoSleepController(BedController):
         if page is None or page not in HEADBOARD_FAN_VALUES:
             raise self.not_supported("Fan")
         values = HEADBOARD_FAN_VALUES[page]
-        # The two pages have distinct output tables but use the same report thresholds.
-        # The report stores the observed level in increasing speed order.
-        level = self._coordinator.controller_state.get(FAN_LEVEL)
-        index = (2 - (level if level is not None else 2) + 1) % 3
+        # Both pages start at index zero. Only receiver feedback advances the cycle.
+        index = (self._fan_index + 1) % len(values)
         value = values[index]
+        level = index if page == "A" else 2 - index
         link = self._link()
-        with self.sent_state(FAN_LEVEL(2 - index), is_current=partial(self._owns_link, link)):
+        reports = self._setting_report_count
+        with self.sent_state(
+            FAN_LEVEL(level),
+            is_current=lambda: self._owns_link(link) and reports == self._setting_report_count,
+        ):
             await self._binary_sequence(((0x8120, value), (0x8121, value)), link=link)
 
     @property
@@ -1634,7 +1655,13 @@ class MotoSleepController(BedController):
     async def _set_sync_mode(self, mode: str) -> None:
         if not self.profile.sync_mode:
             raise self.not_supported("Synchronization mode")
-        await self.write_command(ascii_command(33049, _SYNC_OPTIONS.index(mode)))
+        link = self._link()
+        reports = self._setting_report_count
+        with self.sent_state(
+            SYNC_MODE(mode),
+            is_current=lambda: self._owns_link(link) and reports == self._setting_report_count,
+        ):
+            await self._write_on_link(link, ascii_command(33049, _SYNC_OPTIONS.index(mode)))
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:

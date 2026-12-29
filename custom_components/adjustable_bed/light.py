@@ -596,7 +596,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
 
     def _require_live_light(self, controller: BedController) -> None:
         if self.entity_description.key in controller.unavailable_controller_entity_keys:
-            raise invalid("not_supported_by_bed", feature=self.name)
+            raise invalid("not_supported_by_bed", feature="controlling the light")
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the light on and optionally set a specific color."""
@@ -796,15 +796,16 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
 
         async def _turn_off(ctrl: BedController) -> None:
             nonlocal controller_publishes_state
+            if ctrl.supports_explicit_light_off_control or ctrl.supports_light_state_feedback:
+                turn_off = ctrl.lights_off
+            elif ctrl.supports_light_toggle_control:
+                turn_off = ctrl.lights_toggle
+            else:
+                raise NotImplementedError("Light off control not supported on this bed")
+
             self._require_live_light(ctrl)
             controller_publishes_state = ctrl.publishes_rgb_light_state is True
-            if ctrl.supports_explicit_light_off_control or ctrl.supports_light_state_feedback:
-                await ctrl.lights_off()
-                return
-            if ctrl.supports_light_toggle_control:
-                await ctrl.lights_toggle()
-                return
-            raise NotImplementedError("Light off control not supported on this bed")
+            await turn_off()
 
         def show(delivery: Delivery) -> None:
             # Shown inside the command, before a queued turn-on reads it.

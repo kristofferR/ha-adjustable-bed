@@ -670,6 +670,9 @@ Speaker controls start with `24 23 81 29 00 00 A8 41 0D`.
 
 MOTO status reports provide headboard fan and light state, WRS vibration
 levels, and the configured alarm where available. No motor angles are reported.
+The fan button selects the next speed from the receiver’s last report. Pressing
+it again before a new report repeats the same request. The two headboard models
+use different speed ranges and cycle orders.
 On toggle-only headboards, turning the light on or off requires power feedback
 from the current link. The explicit toggle is available as soon as the link is
 connected.

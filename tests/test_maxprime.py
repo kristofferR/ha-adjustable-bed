@@ -26,6 +26,7 @@ from custom_components.adjustable_bed.beds.richmat_classic.maxprime import Maxpr
 from custom_components.adjustable_bed.beds.richmat_classic.requests import Request
 from custom_components.adjustable_bed.beds.richmat_classic.transport import ROUTES
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.light import _light_entities_for
 from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles import maxprime
@@ -457,6 +458,34 @@ async def test_alternate_save_never_holds_and_reply_gates_settings():
         await ctrl.stop_notify()
     callback(rx, bytearray.fromhex("6e0e00037f"))
     assert not ctrl.supports_light_color_control
+
+
+async def test_retained_rgb_light_cannot_toggle_before_fresh_reply(hass):
+    ctrl, co = connected_coordinator(hass, "YFRM", "AA:BB:CC:DD:EE:58")
+    with virtual_clock():
+        try:
+            await ctrl.start_notify()
+            callback = co.client.start_notify.await_args.args[1]
+            rx = SimpleNamespace(uuid=ROUTES[0][2])
+            callback(rx, bytearray.fromhex("6e0e00037f"))
+            light, = _light_entities_for(hass, co)
+            light.hass = hass
+            light.async_write_ha_state = MagicMock()
+            light._attr_is_on = True
+
+            async def reconnect(*args, **kwargs):
+                await ctrl.stop_notify()
+                await ctrl.start_notify()
+                co.client.write_gatt_char.reset_mock()
+                return True
+
+            co.async_ensure_connected.side_effect = reconnect
+            with pytest.raises(ServiceValidationError):
+                await light.async_turn_off()
+            assert ctrl.light_color_control_pending
+            assert not packets(co)
+        finally:
+            await co.async_shutdown()
 
 
 @pytest.mark.parametrize("layout", ["ONRM", "THRM"])
