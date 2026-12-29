@@ -25,7 +25,12 @@ from ...card import (
     motor_card,
 )
 from ...codec import vibradorm as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written, note_release_failed
+from ...command_scheduler import (
+    admit_frame,
+    note_frame_skipped,
+    note_frame_written,
+    note_release_failed,
+)
 from ...const import (
     CONF_VMATBASIC_FLOOR_LEVEL,
     CONF_VMATBASIC_FLOOR_MINUTES,
@@ -298,6 +303,7 @@ class VMatBasicController(BedController):
                         command_origin="_write",
                         controller_class=type(self).__name__,
                     )
+                admit_frame(event)
                 await client.write_gatt_char(characteristic, packet, response=True)
                 note_frame_written(event)
 

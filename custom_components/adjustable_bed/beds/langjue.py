@@ -20,6 +20,7 @@ from ..command_scheduler import (
     CommandOutcome,
     StreamMember,
     StreamReleaseRequired,
+    admit_frame,
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
@@ -508,6 +509,7 @@ class LangjueController(RunningPosition):
                     raise ValueError(
                         "Langjue quick command or STOP exceeds the negotiated write size"
                     )
+                admit_frame(event)
                 admitted = True
                 on_submit()
                 await settled(write(), eager_start=True)

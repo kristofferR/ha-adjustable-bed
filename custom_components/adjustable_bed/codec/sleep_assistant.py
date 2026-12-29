@@ -521,7 +521,7 @@ def ergosportive_control_box(data: bytes) -> tuple[str | None, int | None] | Non
     return None if name is None and version is None else (name, version)
 
 
-# Softide 1.2.4's auxiliary records are frozen literals, not an inferred
+# Softide's auxiliary records are frozen literals, not an inferred
 # parameter/checksum family. The AA carrier above reproduces all its key frames.
 SOFTIDE_LITERALS: Final = {
     "query": bytes.fromhex("AA100009000303020708E8E755"),

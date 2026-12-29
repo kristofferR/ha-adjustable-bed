@@ -15,6 +15,7 @@ from ...app_session import app_session
 from ...codec import silvermotion as codec
 from ...command_scheduler import (
     Delivery,
+    admit_frame,
     current_command_context,
     delivered,
     note_frame_skipped,
@@ -238,6 +239,7 @@ class SilvermotionController(ProfileExecution[app.SilvermotionProfile], RunningP
                 if admit is not None and not admit():
                     note_frame_skipped()
                     return False
+                admit_frame(op.cancel)
                 chunks = codec.chunks(frame)
                 self._frame_submitted(payload)
                 for index, chunk in enumerate(chunks):

@@ -1,8 +1,8 @@
-"""Softide 1.2.4: explicit local models and independent primary/care routes."""
+"""Softide: local models and independent primary/care routes."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 from ..codec import sleep_assistant as codec
 from ..const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE, CONF_PROTOCOL_VARIANT
@@ -17,6 +17,9 @@ PRIMARY_TIMEOUT_MS: Final = 50000
 MOON_SAMPLE_LIMIT: Final = 96
 MOON_DISPLAY_SECONDS: Final = 482
 MOON_GATE_MS: Final = 1500
+SENSOR_START_DELAY_MS: Final = 1500
+MOON_END_DELAY_MS: Final = 1500
+SENSOR_PROGRAM_SECONDS: Final = {"one_button_sleep": 960, "smart_relaxation": 600}
 QUERY_DELAY_MS: Final = 700
 FREQUENCY_DELAY_MS: Final = 300
 REQUEST_DELAY_MS: Final = 10
@@ -43,7 +46,9 @@ MODELS: Final = {
     "7": "Teenagers brushless (7)",
     "8": "S300 Plus brushless (8)",
     "9": "S300Y Plus brushless (9)",
-    "other": "Other model (IQ1 remote)",
+    "10": "S100 Pro (10)",
+    "11": "S Teener (11)",
+    "other": "Other model (S100 remote)",
     "-1": "No selected model (-1)",
 }
 SPARSE_KEYS: Final = frozenset(
@@ -164,10 +169,14 @@ class SoftideProfile:
         return f"softide:{self.model}:{self.route}"
 
     @property
-    def layout(self) -> str | None:
+    def layout(self) -> Literal["S100", "S300", "S300Y"] | None:
         if self.model == "-1" and self.route == "primary":
             return None
-        return "IQ3" if self.model in ("3", "8") else "IQ3Y" if self.model in ("4", "9") else "IQ1"
+        if self.model in ("4", "9"):
+            return "S300Y"
+        if self.model in ("3", "8", "10", "11"):
+            return "S300"
+        return "S100"
 
     @property
     def axes(self) -> tuple[str, ...]:
@@ -175,7 +184,7 @@ class SoftideProfile:
             return ()
         return (
             ("section_a", "section_b", "combined", "foot")
-            if self.layout == "IQ3Y"
+            if self.layout == "S300Y"
             else ("back", "legs")
         )
 
@@ -189,7 +198,7 @@ class SoftideProfile:
             "tv",
             "reading",
             *MASSAGE,
-            *(MODES if self.layout != "IQ1" else ()),
+            *(MODES if self.layout != "S100" else ()),
         )
 
     @property
@@ -206,7 +215,7 @@ class SoftideProfile:
                 key
                 for key in PROGRAMS
                 if key not in ("one_button_sleep", "smart_relaxation", "rest")
-                and self.model not in ("1", "2", "5", "6", "7")
+                and self.model in ("-1", "3", "4", "8", "9", "other")
             ),
         )
 

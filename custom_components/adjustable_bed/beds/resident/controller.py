@@ -229,6 +229,7 @@ class ResidentController(Okin64BitController, RunningPosition):
             self._record_command_trace(
                 link.write.uuid, command, response=True, characteristic=link.write
             )
+            admit_frame(cancel)
             self._frame_submitted(command)
             await link.client.write_gatt_char(link.write, command, response=True)
             self._frame_written(command)

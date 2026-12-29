@@ -86,6 +86,10 @@ def timing() -> str:
                 ("Moon display gate", f"{app.MOON_DISPLAY_SECONDS} s"),
                 ("Moon packet gate", f"Reject elapsed intervals <= {app.MOON_GATE_MS} ms; every packet resets its clock"),
                 ("Moon new-sample budget", str(app.MOON_SAMPLE_LIMIT)),
+                ("Moon and Smart relaxation start", f"{app.SENSOR_START_DELAY_MS} ms after launch"),
+                ("Moon stop completion", f"{app.MOON_END_DELAY_MS} ms after requesting Rest pose"),
+                ("Moon countdown", f"{app.SENSOR_PROGRAM_SECONDS['one_button_sleep']} s"),
+                ("Smart relaxation countdown", f"{app.SENSOR_PROGRAM_SECONDS['smart_relaxation']} s"),
                 (
                     "Home Assistant tap policy",
                     "3 refreshes; held controls use the gesture duration",

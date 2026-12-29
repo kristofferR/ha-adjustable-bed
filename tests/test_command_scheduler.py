@@ -17,6 +17,7 @@ from custom_components.adjustable_bed.command_scheduler import (
     PreparedCommandInvalidated,
     command_resources,
     current_command_context,
+    held_movement_intent,
 )
 
 
@@ -69,6 +70,36 @@ async def test_different_resources_queue_without_cancelling_active() -> None:
     release_first.set()
     await asyncio.gather(first_task, second_task)
     assert events == ["back:start", "back:end", "legs"]
+
+
+async def test_replacing_captured_queued_hold_leaves_newer_work_queued() -> None:
+    scheduler = DeviceCommandScheduler("queued-hold")
+    unblock = asyncio.Event()
+    ran = []
+
+    async def inspect(_context) -> None:
+        await unblock.wait()
+
+    async def hold(_context) -> None:
+        ran.append("hold")
+
+    inspection = await scheduler.enqueue(CommandIntent(inspect, cancel_running=False))
+    try:
+        with held_movement_intent([scheduler]):
+            outgoing = await scheduler.enqueue(CommandIntent(hold, cancel_running=False))
+        captured, = scheduler.held_commands()
+        assert captured is outgoing
+        with held_movement_intent([scheduler]):
+            later = await scheduler.enqueue(CommandIntent(hold, cancel_running=False))
+
+        scheduler.replace_hold(captured)
+        assert outgoing.future.done() and outgoing.outcome is CommandOutcome.REPLACED
+        assert not later.future.done()
+    finally:
+        unblock.set()
+        await inspection.future
+    await later.future
+    assert ran == ["hold"]
 
 
 async def test_active_resource_replacement_runs_before_disjoint_prepared_group() -> None:

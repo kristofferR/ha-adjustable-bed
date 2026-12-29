@@ -113,14 +113,14 @@ class SoftideState:
     def retire(self) -> None:
         self.active_program = None
         self.epoch = object()
-
-    def start(self, action: str, now: float) -> None:
-        self.active_program, self.program_started = action, now
-        self.moon_samples = 0
-        self.epoch = object()
         self.moon = Rates()
         self.relax = Rates()
+        self.moon_samples = 0
         self.last_relax = self.last_moon = None
+
+    def start(self, action: str, now: float) -> None:
+        self.retire()
+        self.active_program, self.program_started = action, now
 
     def feed(self, data: SoftideData, selection: str, now: float) -> bool:
         self.last_relax = self.relax.relax(
