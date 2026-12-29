@@ -207,6 +207,7 @@ from .const import (
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
+    BED_TYPE_BEDTECH,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
@@ -244,6 +245,7 @@ from .const import (
     BED_TYPE_ENSO2,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_ERGOBED,
+    BED_TYPE_ERGOBQ,
     BED_TYPE_ERGOGUEST,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FANGCHUIBO,
@@ -662,6 +664,7 @@ from .profiles import ergoguest as ergoguest_app
 from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, svenson
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
+from .profiles.bedtech import matches_gatt as bedtech_matches_gatt
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.ibedflex import CONF_USER_CODE as CONF_IBEDFLEX_USER_CODE
 from .profiles.ibedflex import valid_code as valid_ibedflex_code
@@ -1902,6 +1905,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
 # The step that asks a new bed's app: its family's question, else its declared questions.
 _APP_SETUP_STEPS: Final[dict[str, str]] = {
     BED_TYPE_HOMELINK: "homelink",
+    BED_TYPE_ERGOBQ: "profile_questions",
     **dict.fromkeys(_DECLARED_QUESTION_ROUTES, "profile_questions"),
     **{bed_type: family.step for family in APP_FAMILIES for bed_type in family.asks},
 }
@@ -2110,6 +2114,7 @@ def _shared_receiver_choice(result: DetectionResult) -> bool:
         or result.bed_type == BED_TYPE_LINAK and BED_TYPE_VINDO in alternatives
         or result.bed_type == BED_TYPE_OCTO and BED_TYPE_COSYWORLD in alternatives
         or result.bed_type == BED_TYPE_RICHMAT and BED_TYPE_AEROFLEX in alternatives
+        or "app_hint:bedtech_bt9000" in result.signals and BED_TYPE_BEDTECH in alternatives
         or result.bed_type in (BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND)
         and BED_TYPE_PURPLE_POWERBASE in alternatives
     )
@@ -3059,6 +3064,7 @@ class CapabilityReport:
     via_proxy: bool = False
     service_count: int = 0
     writable_count: int = 0
+    bedtech_transport_valid: bool | None = None
     manufacturer: str | None = None
     model: str | None = None
     position_feedback: bool = False
@@ -3533,8 +3539,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ):
             # Said before the app's own questions, which would lead nowhere.
             return await self._async_show_split("standalone_only", {"app": app})
-        # Their unqualified row explicitly selects the KingKoil or SIMMONS+ app.
-        if bed_type in (BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS) and variant is None:
+        # Their unqualified row is its own app choice, even on an entry using another variant.
+        if bed_type in (BED_TYPE_ERGOBQ, BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS) and variant is None:
             variant = VARIANT_AUTO
         hint = self.context.get(SUGGESTED_VARIANT)
         if variant is None and isinstance(hint, str) and bed_type == self.context.get(
@@ -3736,7 +3742,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if staged is not None and _is_checked_ore(staged):
             return True
         if staged is not None and staged.get(CONF_BED_TYPE) in (
-            BED_TYPE_AMBIENT, BED_TYPE_BANVILLE, *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES,
+            BED_TYPE_AMBIENT, BED_TYPE_BANVILLE, BED_TYPE_BEDTECH, *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES,
             BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DANDY_HOME,
             BED_TYPE_DAUPHIN, BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -4331,18 +4337,26 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if self._switch_back_right is not None:
             return dict(self._switch_back_right)
         saved_left, saved_right = self._pair_saved[SIDE_LEFT], self._pair_saved[SIDE_RIGHT]
+        receiver_keys = _RECEIVER_OWN_KEYS
+        right_receiver_keys = _RECEIVER_OWN_KEYS
+        if left.get(CONF_BED_TYPE) == BED_TYPE_ERGOBQ:
+            profile = per_side_profile(BED_TYPE_ERGOBQ, left.get(CONF_PROTOCOL_VARIANT))
+            assert profile is not None
+            receiver_keys |= profile.keys
+            if saved_right.get(CONF_BED_TYPE) == BED_TYPE_ERGOBQ:
+                right_receiver_keys = receiver_keys
         if resolve_profile_id(left) != resolve_profile_id(saved_left):
             right = {
                 **{
                     key: copy.deepcopy(value)
                     for key, value in left.items()
-                    if key not in _RECEIVER_OWN_KEYS
+                    if key not in receiver_keys
                 },
-                **{key: value for key, value in saved_right.items() if key in _RECEIVER_OWN_KEYS},
+                **{key: value for key, value in saved_right.items() if key in right_receiver_keys},
             }
         else:
             right = dict(saved_right)
-            for key in (saved_left.keys() | left.keys()) - _RECEIVER_OWN_KEYS:
+            for key in (saved_left.keys() | left.keys()) - receiver_keys:
                 if key not in left:
                     right.pop(key, None)
                 elif key not in saved_left or saved_left[key] != left[key]:
@@ -4449,6 +4463,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return None
         if (app := standalone_only_app(bed_type)) is not None:
             return "standalone_only", {"app": app}
+        if (
+            bed_type == BED_TYPE_ERGOBQ
+            and self._migration.side == SIDE_LEFT
+            and self._switch_back_right is None
+        ):
+            # Compatibility depends on both answers. The right receiver has not
+            # selected its model or derived its own motor count yet.
+            return None
         left = self._pair_staged.get(SIDE_LEFT, staged)
         right = staged if self._migration.side == SIDE_RIGHT else self._staged_right_side(left)
         if (
@@ -4558,6 +4580,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._pairing_retry_source = None
         self._pairing_verify_record = None
         self._pairing_route_certain = False
+        if data.get(CONF_BED_TYPE) == BED_TYPE_ERGOBQ and self._switch_back_right is None:
+            self._discovery_info = bluetooth.async_last_service_info(
+                self.hass, self._manual_data[CONF_ADDRESS], connectable=False,
+            )
+            return await self._async_continue_route()
         return await self._async_finish_family_route()
 
     async def _async_migration_control_changes(self, entry: ConfigEntry) -> ControlChanges:
@@ -4721,7 +4748,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             saved_variant = saved.get(CONF_PROTOCOL_VARIANT)
             # Routes whose answers name "auto" explicitly: no saved variant is auto.
             if saved_variant is None and bed_type in (
-                BED_TYPE_IBEDFLEX, BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_SIMMONS_PLUS,
+                BED_TYPE_ERGOBQ, BED_TYPE_IBEDFLEX, BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_SIMMONS_PLUS,
                 BED_TYPE_SMARTLIFE,
             ):
                 saved_variant = VARIANT_AUTO
@@ -5106,15 +5133,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _show_profile_questions(
         self, profile: SetupProfile, data: Mapping[str, Any], errors: dict[str, str]
     ) -> ConfigFlowResult:
+        title = profile.title(data) if profile.title else bed_type_label(data[CONF_BED_TYPE])
+        if (
+            data.get(CONF_BED_TYPE) == BED_TYPE_ERGOBQ
+            and self._migration is not None
+            and self._migration.side is not None
+        ):
+            title = f"{title} ({self._migration.side.title()}, {data[CONF_ADDRESS]})"
         return self.async_show_form(
             step_id="profile_questions",
             data_schema=vol.Schema(
                 _profile_question_schema(profile, data, FlowContext(self.hass), errors=errors)
             ),
             errors=errors,
-            description_placeholders={
-                "profile": profile.title(data) if profile.title else bed_type_label(data[CONF_BED_TYPE])
-            },
+            description_placeholders={"profile": title},
         )
 
     async def async_step_malouf_family(
@@ -5880,6 +5912,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 self._another_app_step = None
                 self._final_settings_pending = False
         route = staged or detected or BED_TYPE_DIAGNOSTIC
+        if staged is None and detected == BED_TYPE_ERGOBQ:
+            route = bed_type_choice(detected, detected_variant)
         another = await self._get_config_translation(
             "step.bluetooth_confirm.data.another", "Another app or remote: search every app"
         )
@@ -6665,12 +6699,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return await self.async_step_select_family()
             bed_type, variant = resolve_bed_type_choice(choice)
             self._selected_bed_type = bed_type
-            self._selected_protocol_variant = variant or self._detected_variant(bed_type)
+            self._selected_protocol_variant = self._variant_for_app_choice(bed_type, variant)
             return await self._async_after_app_choice()
         picked = self._discovery_info if self._app_after_device == "device" else None
         suggested = suggested_app(picked) if picked is not None else None
+        default_choice = (
+            bed_type_choice(detected, self._detected_variant(detected))
+            if detected == BED_TYPE_ERGOBQ else detected
+        )
         marker = (
-            vol.Required(CONF_BED_TYPE, default=picker.shown(detected))
+            vol.Required(CONF_BED_TYPE, default=picker.shown(default_choice))
             if detected is not None
             else vol.Required(
                 CONF_BED_TYPE,
@@ -6916,12 +6954,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return await self.async_step_okin_receiver()
             bed_type, variant = resolve_bed_type_choice(choice)
             self._selected_bed_type = bed_type
-            self._selected_protocol_variant = variant or self._detected_variant(bed_type)
+            self._selected_protocol_variant = self._variant_for_app_choice(bed_type, variant)
             return await self._async_after_app_choice()
         return self.async_show_form(
             step_id="select_family",
             data_schema=vol.Schema({vol.Required(CONF_BED_TYPE): picker}),
         )
+
+    def _variant_for_app_choice(self, bed_type: str, variant: str | None) -> str | None:
+        if bed_type == BED_TYPE_ERGOBQ:
+            # The plain ErgoBQ row is the explicit choice for the serial-based app.
+            return variant
+        return variant or self._detected_variant(bed_type)
 
     def _detected_route(self) -> str | None:
         """Return a device picked first's confidently detected route, if any."""
@@ -9326,6 +9370,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 _is_dr_oz(self._pending_entry)
                 or self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AEROFLEX_BED
                 or is_axisdrive(self._pending_entry)
+                or (
+                    self._migration is not None
+                    and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BEDTECH
+                )
             ),
             svenson_layout=self._pending_entry.get(CONF_PRODUCT_TYPE),
             **(
@@ -9530,6 +9578,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.easyctrl_transport_valid is False
             or report.mattresspoint_uart_valid is False
             or report.gmcontrol_writer_valid is False
+            or report.bedtech_transport_valid is False
+            or (
+                self._migration is not None
+                and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BEDTECH
+                and report.bedtech_transport_valid is not True
+            )
             or report.sleeptime_uart_valid is False
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SLEEPTONE
@@ -9725,6 +9779,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self._format_capabilities(report)
         if report is not None and report.error and (
             report.ergoguest_transport_valid is False
+            or report.bedtech_transport_valid is False
             or report.sleeptone_gatt_valid is False
             or self._pending_entry.get(CONF_BED_TYPE) in (
                 BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED,
@@ -11345,6 +11400,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             ):
                                 writable += 1
                     report.writable_count = writable
+                    if bed_type == BED_TYPE_BEDTECH:
+                        report.bedtech_transport_valid = bedtech_matches_gatt(
+                            services, protocol_variant
+                        )
+                        if not report.bedtech_transport_valid:
+                            error = BedNotConnectedError("bedtech_transport_mismatch")
+                            report.error = await _async_translation(
+                                self.hass, "exceptions",
+                                "bedtech_transport_mismatch.message", str(error),
+                            )
+                            return report
                     if bed_type == BED_TYPE_GMCONTROL:
                         await async_import_modules(self.hass, "beds.richmat_legacy.gmcontrol")
                         from .beds.richmat_legacy.gmcontrol import select_writer as gmcontrol_writer
@@ -12105,6 +12171,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if report.banville_receiver_valid is False and report.error:
             lines.append(report.error)
 
+        if report.bedtech_transport_valid is False and report.error:
+            lines.append(f"❌ {report.error}")
+
         if report.harlequin_receiver_valid is False and report.error:
             lines.append(report.error)
 
@@ -12652,6 +12721,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or roomi_unverified
         ) or report.avocado_refresh_incomplete or any(valid is False for valid in (
             report.gmcontrol_writer_valid,
+            report.bedtech_transport_valid,
             report.cheers_smart_bed_writer_valid,
             report.sven_transport_valid,
             report.easyctrl_transport_valid,

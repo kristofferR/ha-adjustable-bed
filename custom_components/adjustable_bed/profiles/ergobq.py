@@ -1,4 +1,4 @@
-"""ErgoBQ 1.8.1 product5 aliases. Defaults are from this app only."""
+"""ErgoBQ electric-bed app profiles."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -7,10 +7,17 @@ from typing import Any, Final
 from ..codec import ergobq as codec
 from ..execution import ExecutionCapabilities
 
-PRODUCTS: Final = {
+LEGACY_PRODUCTS: Final = {
     "txbazdssmqcnndfc": "ErgoBQ BED (product c)",
     "txbazdssmqcnndfd": "ErgoBQ BED (product d)",
 }
+PRODUCT_LAYOUTS: Final[dict[str, tuple[str, tuple[int, ...]]]] = {
+    "txbazdssmqcnndfc": ("Head, legs, headrest and waist (BED_12B)", (1, 2, 3, 4)),
+    "txbazdssmqcnndfd": ("Head, legs and headrest (BED_13B)", (1, 2, 3)),
+    "txbazdssmqcnndfe": ("Head, legs and waist", (1, 2, 4)),
+    "txbazdssmqcnndff": ("Head and legs", (1, 2)),
+}
+CURRENT_PRODUCTS: Final = {key: label for key, (label, _) in PRODUCT_LAYOUTS.items()}
 SCAN_NAMES: Final = ("BSQ", "MindLax")
 SERIAL: Final = "ergobq_serial"
 STAMP: Final = "ergobq_stamp"
@@ -47,19 +54,29 @@ class ErgoBQProfile:
     notify_settle: float = 0.5
     feature_delay: float = 0.5
     state_delay: float = 2
+    position_timeout: float = 0.5
     schedule_refresh_delay: float = 1
 
 
 PROFILE: Final = ErgoBQProfile()
 
 
-def motor_count(serial: str) -> int:
+def _legacy_axes(serial: str) -> tuple[int, ...]:
     if not serial.strip():
-        return 2
+        return (1, 2)
     data = bytes.fromhex(serial.strip())
     if len(data) != 6:
         raise ValueError("Expected the six-byte manufacturer serial")
-    return 4 if data[4] == 4 else 2
+    return (1, 2, 3, 4) if data[4] == 4 else (1, 2)
+
+
+def axes_for(data: Mapping[str, Any], *, current: bool) -> tuple[int, ...]:
+    if current:
+        # Only setup accepts product IDs. This is the app's layout lookup
+        # fallback inside an already selected electric-bed route.
+        layout = PRODUCT_LAYOUTS.get(data.get("product_type"))
+        return layout[1] if layout is not None else (1, 2, 3)
+    return _legacy_axes(data.get(SERIAL, ""))
 
 
 def product(service_data: bytes, name: str | None = None) -> str | None:
@@ -69,17 +86,18 @@ def product(service_data: bytes, name: str | None = None) -> str | None:
         value = service_data[:16].decode("utf-8")
     except UnicodeDecodeError:
         return None
-    return value if value in PRODUCTS else None
+    return value if value in PRODUCT_LAYOUTS else None
 
 
-def validate_setup(data: Mapping[str, Any]) -> dict[str, str]:
+def validate_setup(data: Mapping[str, Any], *, current: bool = False) -> dict[str, str]:
     errors: dict[str, str] = {}
-    if data.get("product_type") not in PRODUCTS:
+    if data.get("product_type") not in (CURRENT_PRODUCTS if current else LEGACY_PRODUCTS):
         errors["product_type"] = "ergobq_identity"
-    try:
-        motor_count(data.get(SERIAL, ""))
-    except ValueError, TypeError:
-        errors[SERIAL] = "ergobq_identity"
+    if not current:
+        try:
+            _legacy_axes(data.get(SERIAL, ""))
+        except ValueError, TypeError, AttributeError:
+            errors[SERIAL] = "ergobq_identity"
     try:
         codec.auth(data.get(STAMP, ""))
     except ValueError, AttributeError:

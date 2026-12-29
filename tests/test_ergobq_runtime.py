@@ -11,7 +11,7 @@ from homeassistant.exceptions import ServiceValidationError
 from custom_components.adjustable_bed.beds.ergobq.services import register_services
 from custom_components.adjustable_bed.codec import ergobq as codec
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
-from custom_components.adjustable_bed.const import DOMAIN, SIDE_BOTH
+from custom_components.adjustable_bed.const import DOMAIN, ERGOBQ_VARIANT_1_9, SIDE_BOTH
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.profiles import ergobq as app
@@ -26,6 +26,8 @@ from tests.test_ergobq import bed, frames
         ("Bed", {}, False),
         ("Bed", {codec.IDENTITY_SERVICE: b"txbazdssmqcnndfc"}, True),
         ("Bed", {codec.IDENTITY_SERVICE: b"txbazdssmqcnndfd"}, True),
+        ("Bed", {codec.IDENTITY_SERVICE: b"txbazdssmqcnndfe"}, True),
+        ("Bed", {codec.IDENTITY_SERVICE: b"txbazdssmqcnndff"}, True),
         ("Bedroom-BSQ", {codec.IDENTITY_SERVICE: b"txbazdssmqcnndfc"}, True),
         ("Bedroom-MindLax", {codec.IDENTITY_SERVICE: b"txbazdssmqcnndfd"}, True),
         ("BSQ-Unknown", {codec.IDENTITY_SERVICE: b"buhvwxxrdccgzvcz"}, False),
@@ -43,13 +45,14 @@ def test_detection_keeps_exact_identity_gate_with_partial_advertisements(name, s
     info.name = name
     result = detect_bed_type_detailed(info)
     assert (result.bed_type == "ergobq") is expected
+    assert (result.variant == ERGOBQ_VARIANT_1_9) is expected
     assert ("name:ergobq_scan_token" in result.signals) is (
         expected and any(token in name for token in app.SCAN_NAMES)
     )
 
 
-async def target():
-    controller, _, client, _, _ = await bed()
+async def target(*, current=False):
+    controller, _, client, _, _ = await bed(current=current)
     child = MagicMock(spec=AdjustableBedCoordinator)
     child.name, child.bed_type = "ErgoBQ", "ergobq"
     child.entry = SimpleNamespace(data={})
@@ -65,29 +68,25 @@ async def target():
     return child, controller, client
 
 
+@pytest.mark.parametrize("current", [False, True], ids=["legacy", "1.9"])
 @pytest.mark.parametrize("status", [0, 1, 2])
-async def test_registered_complete_schedule_never_uses_a_partial_collection_cache(hass, status):
-    child, controller, client = await target()
+async def test_registered_complete_schedule_never_uses_a_partial_collection_cache(hass, status, current):
+    child, controller, client = await target(current=current)
     register_services(hass)
+    data = {
+        "device_id": ["bed"], "task": 1, "status": status, "hour": 7, "minute": 30,
+        "weekdays": ["sunday", "monday"], "position": True, "scene": "tv",
+    }
     with patch(
         "custom_components.adjustable_bed.services._resolve_sided_targets",
         return_value=([(child, SIDE_BOTH)], []),
     ):
-        await hass.services.async_call(
-            DOMAIN,
-            "ergobq_schedule",
-            {
-                "device_id": ["bed"],
-                "task": 1,
-                "status": status,
-                "hour": 7,
-                "minute": 30,
-                "weekdays": ["sunday", "monday"],
-                "position": True,
-                "scene": "tv",
-            },
-            blocking=True,
-        )
+        if current and status == 0:
+            with raises_key("confirmation_required", ServiceValidationError):
+                await hass.services.async_call(DOMAIN, "ergobq_schedule", data, blocking=True)
+            client.write_gatt_char.assert_not_awaited()
+            data["confirmed"] = True
+        await hass.services.async_call(DOMAIN, "ergobq_schedule", data, blocking=True)
     controller.on_disconnect()
     packet = codec.parse_frame(bytes.fromhex(frames(client)[0]))
     record = codec.parse_dps(packet.payload)[41]

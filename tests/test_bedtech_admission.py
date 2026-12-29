@@ -8,13 +8,17 @@ from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed.beds.bedtech.bt9000 import BT9000Controller
 from custom_components.adjustable_bed.beds.bedtech.controller import BedTechController
 from custom_components.adjustable_bed.button import (
     AdjustableBedButton,
     ControllerActionButton,
+    PairedBedCombinedButton,
     _button_entities_for,
+    _combined_button_entities_for,
 )
 from custom_components.adjustable_bed.command_scheduler import (
     CommandKind,
@@ -37,7 +41,8 @@ from custom_components.adjustable_bed.select import (
     AdjustableBedMassageTimerSelect,
     _select_entities_for,
 )
-from tests.test_bedtech_app import controller
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
+from tests.test_bedtech_app import controller, single_address_pair
 
 
 def physical(model):
@@ -196,7 +201,7 @@ async def test_real_entity_builders_gate_lights_and_expose_only_the_supported_ti
             "btx5",
             "btx5fh",
             "auto",
-        } and not (model == "btx5fh" and side == SIDE_RIGHT)
+        }
         assert bool(toggle_buttons) == supported_light
         assert bool(lights) == supported_light
         assert not any(
@@ -207,11 +212,105 @@ async def test_real_entity_builders_gate_lights_and_expose_only_the_supported_ti
         timers = [
             entity for entity in selects if isinstance(entity, AdjustableBedMassageTimerSelect)
         ]
-        assert bool(timers) == (model in {"bt3000", "btx5", "btx5fh"})
+        assert bool(timers) == (model in {"bt3000", "bt3000fh", "bt6500", "btx5", "btx5fh"})
         if timers:
-            # The 20-minute key is the only duration; Off is the massage stop.
             assert timers[0].options == (
-                ["Off", "20 min"] if bed.supports_massage_off_control else ["20 min"]
+                ["Off", "10 min", "20 min"]
+                if bed.supports_massage_off_control
+                else ["10 min", "20 min"]
             )
             await timers[0].async_select_option("20 min")
             assert bed.write_command.await_args.args[0].hex() == "6e010063d2"
+
+
+@pytest.fixture
+def app_entity_runtime(hass):
+    def build(model):
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            data={
+                CONF_ADDRESS: "AA:BB:CC:DD:EE:52",
+                CONF_BED_TYPE: "bedtech",
+                CONF_PROTOCOL_VARIANT: model,
+            },
+        )
+        entry.add_to_hass(hass)
+        runtime = AdjustableBedCoordinator(hass, entry)
+        bed = BT9000Controller(runtime) if model == "bt9000" else BedTechController(runtime, model)
+        runtime._controller = bed
+        bed.write_command = AsyncMock()
+
+        async def execute(command, **_kwargs):
+            await command(bed)
+
+        runtime.async_execute_controller_command = AsyncMock(side_effect=execute)
+        return runtime, bed
+
+    return build
+
+
+@pytest.mark.parametrize(
+    "model,frame",
+    [
+        ("auto", "6e01002b9a"),
+        ("bt3000", "6e01002b9a"),
+        ("bt9000", "ee02050605000000c0"),
+    ],
+)
+async def test_save_button_confirmation_is_scoped_to_app_models(
+    hass, app_entity_runtime, model, frame
+):
+    runtime, bed = app_entity_runtime(model)
+    (save,) = [
+        button
+        for button in _button_entities_for(hass, runtime)
+        if button.unique_id == runtime.entity_unique_id("program_memory_1")
+    ]
+    if model == "auto":
+        assert isinstance(save, AdjustableBedButton)
+        await save.async_press()
+    else:
+        assert isinstance(save, ControllerActionButton)
+        with pytest.raises(ServiceValidationError):
+            await save.async_press()
+        with pytest.raises(ServiceValidationError):
+            await save.async_press_confirmed(False)
+        bed.write_command.assert_not_awaited()
+        runtime.async_execute_controller_command.assert_not_awaited()
+        await save.async_press_confirmed(True)
+    bed.write_command.assert_awaited_once_with(bytes.fromhex(frame))
+
+
+async def test_fh_combined_save_reuses_the_shared_button_and_one_frame():
+    pair, inner = single_address_pair()
+    inner.has_massage = True
+    bed = inner.controller
+    bed.write_command = AsyncMock()
+    (save,) = [
+        button
+        for button in _combined_button_entities_for(pair, tuple(pair.children.values()))
+        if button.unique_id == pair.entity_unique_id("program_memory_1_both")
+    ]
+    assert isinstance(save, PairedBedCombinedButton)
+    with pytest.raises(ServiceValidationError):
+        await save.async_press()
+    bed.write_command.assert_not_awaited()
+    await save.async_press_confirmed(True)
+    bed.write_command.assert_awaited_once_with(bytes.fromhex("6e01002b9a"))
+
+
+async def test_bt9000_native_toggle_is_available_beside_rgb_light(hass, app_entity_runtime):
+    runtime, bed = app_entity_runtime("bt9000")
+    bed._write_gatt_with_retry = AsyncMock()
+    runtime.handle_controller_state_updates(UNDER_BED_LIGHTS_ON(True))
+    (light,) = _light_entities_for(hass, runtime)
+    (toggle,) = [
+        button
+        for button in _button_entities_for(hass, runtime)
+        if button.unique_id == runtime.entity_unique_id("toggle_light")
+    ]
+    assert light.is_on
+    assert toggle.extra_state_attributes["light_toggle_fallback"] is True
+    await toggle.async_press()
+    bed._write_gatt_with_retry.assert_awaited_once()
+    assert bed._write_gatt_with_retry.await_args.args[1] == bytes.fromhex("ee01050002000000c0")

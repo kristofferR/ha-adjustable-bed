@@ -167,14 +167,11 @@ TAPPED: Final = {
     "6d 24 24 6e": """
         zero_g:02
     """,
-    "29 29 6e": """
-        bedtech:btx4fh
-    """,
     "5e": """
         bedtech:bt6500
     """,
     "24 24 24 24 6e": """
-        saatva:bt3000fh_split_top
+        bedtech:btx4fh saatva:bt3000fh_split_top
     """,
     "6d 35 35 6e": """
         gmcontrol:BERM
@@ -347,12 +344,20 @@ async def test_a_remote_chosen_without_an_app_keeps_the_ordinary_keys() -> None:
         assert _codes(await made.sent(stop)) == [0x24, 0x24, 0x6E]
 
 
-@pytest.mark.parametrize("scenario", ["bedtech:bt2000", "bedtech:bt3000fh"])
-async def test_a_motor_key_ends_a_recalled_memory(scenario: str) -> None:
-    async with bed(scenario) as made:
+async def test_bedtech_motor_key_ends_a_single_head_recall() -> None:
+    async with bed("bedtech:bt2000") as made:
         await made.sent(lambda c: c.preset_memory(2))
         await made.sent(lambda c: c.move_head_down())
         assert not await made.sent(stop)
+
+
+async def test_bedtech_unscoped_motion_leaves_only_the_second_head_running() -> None:
+    async with bed("bedtech:bt3000fh") as made:
+        await made.sent(lambda c: c.preset_memory(2))
+        await made.sent(lambda c: c.move_head_down())
+        assert [(frame[2], frame[3]) for frame in await made.sent(stop)] == [
+            (1, 0x24), (1, 0x24), (0, 0x6E),
+        ]
 
 
 async def test_a_motor_key_ends_a_position_that_was_started_with_a_bare_byte() -> None:
@@ -364,19 +369,22 @@ async def test_a_motor_key_ends_a_position_that_was_started_with_a_bare_byte() -
         assert _codes(await made.sent(stop)) == [0x6E]
 
 
-async def test_the_key_for_both_heads_ends_both_positions() -> None:
+async def test_bedtech_scoped_flat_is_shared_and_both_heads_end_its_motion() -> None:
     async with bed("bedtech:bt3000fh") as made:
         controller = made.controller
         with controller.side_scope("right"):
-            await made.sent(lambda c: c.preset_flat())
+            assert await made.sent(lambda c: c.preset_flat()) == [bytes.fromhex("6e010031a0")]
         controller._coordinator.cancel_command.clear()
-        # The entry's own Stop moves only the head that runs.
-        assert [(frame[2], frame[3]) for frame in await made.sent(stop)][:2] == [(1, 0x24)] * 2
+        assert [(frame[2], frame[3]) for frame in await made.sent(stop)] == [
+            (0, 0x24), (1, 0x24), (0, 0x24), (1, 0x24), (0, 0x6E),
+        ]
         controller._coordinator.cancel_command.clear()
         with controller.side_scope("both"):
-            assert 0x29 in _codes(await made.sent(lambda c: c.move_head_up()))
+            assert {(frame[2], frame[3]) for frame in await made.sent(lambda c: c.move_head_up())} == {
+                (0, 0x24), (1, 0x24),
+            }
         with controller.side_scope("right"):
-            assert 0x24 not in _codes(await made.sent(stop))
+            assert not await made.sent(stop)
 
 
 def test_gvrm_has_its_own_keys_on_the_older_box_in_every_app() -> None:

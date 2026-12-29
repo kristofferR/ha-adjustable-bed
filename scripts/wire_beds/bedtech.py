@@ -1,10 +1,9 @@
-"""BedTech 7.1.3 (14) and Bed Tech Classic 2.8.3, including A1-A3.
+"""BedTech 8.1.0 and Bed Tech Classic 2.8.3, including A1-A3.
 
-The former is write-only. The old unselected route follows the separate
+The five-byte app models are write-only. The old unselected route follows the separate
 BedTech compatibility table in docs/beds/richmat.md. Classic uses the frozen
 startup sequences, model maps, parser and command templates. Classic GATT
-properties, reply timing, initial state and travel are synthetic. The modern
-app explicitly uses writes with response. Hardware behavior is unverified.
+properties, reply timing, initial state and travel are synthetic.
 """
 
 from __future__ import annotations
@@ -19,6 +18,9 @@ from . import FiniteProbe, Notify, Recipe, Route
 BED_TYPES = ("bedtech", "bedtech_classic")
 _FEE9 = "0000fee9-0000-1000-8000-00805f9b34fb"
 _W1 = "d44bc439-abfd-45a2-b575-925416129600"
+_P2 = "6e403587-b5a3-f393-e0a9-e50e24dcca9e"
+_P2_WRITE = "6e403588-b5a3-f393-e0a9-e50e24dcca9e"
+_P2_NOTIFY = "6e403589-b5a3-f393-e0a9-e50e24dcca9e"
 _R1 = "d44bc439-abfd-45a2-b575-925416129601"
 _UART = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 _TX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
@@ -31,20 +33,22 @@ def _sum(body: bytes) -> bytes:
     return body + bytes([sum(body) & 0xFF])
 
 
-# Reachable command leaves only. The second FH bank never owns feet or memory.
+# The second FH bank is for head motion and head massage.
+_PRESETS = "31 45 46"
+_MASSAGE = "3c 48 4c 4d 4e 4f 5d 5f 63"
 _PRIMARY = {
-    "bt2000": "",
-    "bt2500": "31 45 46 5d 5e",
-    "bt3000": "31 3c 45 46 48 4c 4e 63",
-    "bt3000fh": "29 2a 31 3c 45 48 4c 4e 58 5e",
-    "bt6500": "31 3c 3f 40 41 42 45 46 48 4c 4e 5e",
+    "bt2000": _PRESETS,
+    "bt2500": f"{_PRESETS} 4c 4d 5d 5e",
+    "bt3000": f"{_PRESETS} {_MASSAGE} 58",
+    "bt3000fh": f"{_PRESETS} {_MASSAGE} 58 5e",
+    "bt6500": f"{_PRESETS} {_MASSAGE} 3f 40 41 42 5e",
     "btx4": "31 45",
-    "btx4fh": "29 31 45",
-    "btx5": "31 3c 45 46 48 4c 4e 63",
-    "btx5fh": "29 31 3c 45 46 48 4c 4e 63",
+    "btx4fh": "31 45",
+    "btx5": f"{_PRESETS} {_MASSAGE}",
+    "btx5fh": f"{_PRESETS} {_MASSAGE}",
     "auto": "29 2a 31 3c 45 46 48 4c 4e 58 5d 5e 65 75",
 }
-_SECONDARY = {"bt3000fh": "24 25 31 3c 45 58", "btx4fh": "24 25", "btx5fh": "24 25"}
+_SECONDARY = {"bt3000fh": "24 25 4c 4d", "btx4fh": "24 25", "btx5fh": "24 25 4c 4d"}
 _REPEATING = bytes.fromhex("24 25 26 27 29 2a 3f 40 41 42")
 
 
@@ -57,7 +61,7 @@ class BedTech:
             bytes.fromhex("24 25 26 27 2b 2c 2e 2f " + _PRIMARY[model]),
             bytes.fromhex(_SECONDARY.get(model, "")),
         )
-        self.refresh: tuple[bytes, int] | None = None
+        self.refresh: dict[int, tuple[bytes, int]] = {}
 
     def respond(
         self,
@@ -71,8 +75,7 @@ class BedTech:
         if action in ("before", "disconnect"):
             if legacy and self.refresh and action == "before":
                 raise ValueError("unreleased legacy BedTech movement")
-            # The modern app clears its one refresh timer without writing STOP.
-            self.refresh = None
+            self.refresh.clear()
             return b""
         if (
             action != "write"
@@ -86,11 +89,15 @@ class BedTech:
         ):
             raise ValueError(f"bad BedTech {self.model} command {data.hex()}")
         if data[3] == (0x5E if legacy else 0x6E):
-            self.refresh = None
-        elif self.refresh or data[3] in _REPEATING:
-            if self.refresh and self.refresh != (data, now_ms):
+            self.refresh.clear()
+        elif data[3] in _REPEATING:
+            bank = data[2]
+            previous = self.refresh.get(bank)
+            if previous and (data != previous[0] or now_ms - previous[1] not in (100, 107)):
                 raise ValueError("BedTech refresh changed key or cadence")
-            self.refresh = (data, now_ms + (107 if legacy else 100))
+            self.refresh[bank] = (data, now_ms)
+        elif self.refresh:
+            raise ValueError("BedTech changed key while refreshing")
         return b""
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
@@ -113,15 +120,85 @@ class BedTech:
         if error == "unsupported" and not detail:
             if self.model == "bt2500" and name == "app:lightToggle":
                 return "The BT2500 light button has no command"
-            if self.model in ("btx4fh", "btx5fh"):
-                if name in ("cover:back_close", "stop:back_close"):
-                    return "The paired heads can only be lowered individually"
-                if name in ("right:presetFlat", "right:presetZeroG") or (
-                    self.model == "btx5fh"
-                    and name in ("right:lightToggle", "right:presetAntiSnore")
-                ):
-                    return "The secondary preset or light has no command on this model"
         return None
+
+
+class BT9000:
+    """Model the status request and independently validate the observed command shapes."""
+
+    _MOVEMENT = frozenset(bytes.fromhex(key) for key in (
+        "00000001", "00000002", "00000004", "00000008", "00000400", "00000800",
+        "00000010", "00000020", "00000040", "00000080", "00000100", "00000200",
+        "00000140", "00000280", "00000c0c",
+    ))
+    _KEYS = frozenset(bytes.fromhex(key) for key in (
+        "08000000", "00001000", "00008000", "0000003c", "00000303", "00000c03",
+        "00080000", "00020000", "0000000f", "000000c3", "00000033",
+    ))
+
+    def __init__(self) -> None:
+        self.subscribed = False
+        self.last_motion: tuple[bytes, int] | None = None
+        # Minimum-length status with unequal levels and color channels.
+        self.status = bytearray.fromhex("ee d0 01 00 06 07 08 64 03 2d 17 5a 00 00 00 00 01")
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "before":
+            self.last_motion = None
+            return b""
+        if action == "disconnect":
+            self.subscribed = False
+            self.last_motion = None
+            return b""
+        if action == "subscribe" and uuid == _P2_NOTIFY:
+            self.subscribed = True
+            return b""
+        if action != "write" or uuid != _P2_WRITE:
+            raise ValueError("invalid BT9000 endpoint")
+        if data == b"\xee\xd0\x01\x00\xc0":
+            if self.subscribed:
+                notify(_P2_NOTIFY, bytes(self.status[:16]))
+                notify(_P2_NOTIFY, bytes(self.status))
+            return b""
+        if len(data) != 9 or data[0] != 0xEE or data[2] != 5 or data[7:] != b"\x00\xc0":
+            raise ValueError("invalid BT9000 frame")
+        if data[1] == 1 and (key := data[3:7]) in self._MOVEMENT:
+            previous = self.last_motion
+            if previous and (key != previous[0] or now_ms - previous[1] not in (100, 107)):
+                raise ValueError("invalid BT9000 refresh")
+            self.last_motion = (key, now_ms)
+        elif data[1] == 1 and data[3:7] in self._KEYS:
+            pass
+        elif data[1:4] == b"\x02\x05\x05":
+            self.status[4:7] = data[4:7]
+        elif data[1:4] == b"\x02\x05\x0a" and data[5:7] == b"\x00\x00":
+            self.status[7], self.status[16] = data[4], int(data[4] > 0)
+        elif data[1:4] == b"\x02\x05\x0b" and data[4] in (1, 2, 3) and data[6] == 0:
+            self.status[8 + data[4]] = data[5]
+        elif not (data[1] == 2 and data[3] in (6, 8) and data[4] in (5, 6) and data[5:7] == b"\x00\x00"):
+            raise ValueError("invalid BT9000 key")
+        return b""
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        return None
+
+
+def _bt9000() -> Recipe:
+    return Recipe(
+        BT9000(),
+        extra={
+            "app:connectionTest": method("app_action", "connectionTest"),
+            **{
+                f"speaker:{action}": {"entity": "media_player", "key": "speaker", "action": action}
+                for action in ("previous", "next")
+            },
+            "speaker:set_volume": {
+                "entity": "media_player", "key": "speaker", "action": "set_volume", "value": 50,
+            },
+        },
+        renew=(1200, 800),
+        stop_ms=1375,
+    )
 
 
 def _side(side: str, action: str) -> Description:
@@ -151,17 +228,22 @@ def _app(model: str) -> Recipe:
         if model != "btx4fh":
             right += [
                 "headMassageUp",
+                "headMassageDown",
                 "lightToggle",
                 "presetTV" if model == "bt3000fh" else "presetAntiSnore",
             ]
         extra.update({f"right:{action}": _side("right", action) for action in right})
+        extra["both:headDown"] = _side("both", "headDown")
+        extra["both:stopAfterFlat"] = steps(
+            method("preset_flat"), {**method("stop_all"), "side": "both"},
+        )
+        extra["unscoped:stopAfterFlat"] = steps(method("preset_flat"), method("stop_all"))
     if model == "bt3000fh":
         extra["fault:link_loss"] = _side("right", "headUp")
         extra["probe:after_reconnect"] = _side("right", "headUp")
     return Recipe(
         bed,
         extra=extra,
-        lease_up=model in _SECONDARY,
         renew=(1200, 800),
         loss_after_ms=3 if model == "bt3000fh" else None,
     )
@@ -534,7 +616,14 @@ def build(route: Route) -> Recipe | None:
     properties = route.layout.get("properties")
     if route.bed_type == "bedtech":
         model = route.variant or "auto"
-        if model in _PRIMARY and services == {_FEE9: [_W1]} and properties == {_W1: ["write"]}:
+        if (
+            model == "bt9000"
+            and services == {_P2: [_P2_WRITE, _P2_NOTIFY]}
+            and properties == {_P2_WRITE: ["write", "write-without-response"], _P2_NOTIFY: ["notify"]}
+        ):
+            return _bt9000()
+        states = ["write"] if model == "auto" else ["write", "write-without-response"]
+        if model in _PRIMARY and services == {_FEE9: [_W1]} and properties == {_W1: states}:
             return _app(model)
         return None
     if route.bed_type != "bedtech_classic":

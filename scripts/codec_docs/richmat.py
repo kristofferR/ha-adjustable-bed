@@ -1529,12 +1529,13 @@ def render_bedtech_commands() -> str:
             _BUTTON_LABELS[button],
             _code_hex(code),
             _hex(richmat_codec.command(code)),
-            "100 ms until release" if button.endswith(("_up", "_down")) else "once",
+            "100 ms, without response" if code in {0x24, 0x25, 0x26, 0x27, 0x3F, 0x40, 0x41, 0x42}
+            else "once, with response",
         )
         for button, code in codes.items()
     ]
     rows.extend(
-        (f"Memory {slot} {action}", _code_hex(code), _hex(richmat_codec.command(code)), "once")
+        (f"Memory {slot} {action}", _code_hex(code), _hex(richmat_codec.command(code)), "once, with response")
         for slot, pair in enumerate(richmat_profiles.BEDTECH.memory, 1)
         for action, code in zip(("recall", "save"), pair, strict=True)
     )

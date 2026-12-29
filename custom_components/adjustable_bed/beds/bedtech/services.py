@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 
-from ...const import DOMAIN, SIDE_BOTH
-from ...errors import rejected
+from ...const import BED_TYPE_BEDTECH, DOMAIN, SIDE_BOTH, SIDE_LEFT, SIDE_RIGHT
+from ...errors import invalid, rejected
 from ...import_executor import async_import_modules
-from ...paired_coordinator import PairedBedCoordinator
+from ...paired_coordinator import PairedBedCoordinator, SingleAddressSideCoordinator
+from ...profiles.bedtech import AUDIO_ACTIONS
 from ...services import (
     DEVICE_IDS,
     SIDE_FIELD,
+    BedChild,
+    BedTarget,
     PreflightedSides,
     _call_targets,
     _capture_command_admission,
@@ -23,7 +27,7 @@ from ...services import (
     _release_preflighted,
     _validation_controller,
 )
-from ..base import BedController, require_controller
+from ..base import BedController
 from .routing import APP_ACTION_CHOICES, app_side
 
 _PUBLIC_ACTIONS = {
@@ -34,23 +38,45 @@ _PUBLIC_ACTIONS = {
 
 async def handle_app_command(call: ServiceCall) -> None:
     """Validate every receiver before executing an app action on its selected sleepers."""
-    await async_import_modules(call.hass, "beds.bedtech.controller")
+    action = call.data["action"]
+    sleeper = call.data.get("sleeper")
+    if action.endswith("Save") and not call.data["confirm"]:
+        raise invalid("button_confirmation_required")
+    targets = [
+        (coordinator, side, _capture_command_admission(coordinator, side))
+        for coordinator, side in _call_targets(call)
+    ]
+    await async_import_modules(call.hass, "beds.bedtech.controller", "beds.bedtech.bt9000")
+    from .bt9000 import BT9000Controller
     from .controller import BedTechController
 
-    action = call.data["action"]
-    sleeper = call.data["sleeper"]
+    def bedtech(controller: BedController) -> BedTechController | BT9000Controller:
+        if not isinstance(controller, (BedTechController, BT9000Controller)):
+            raise ValueError("This action requires the BedTech app")
+        return controller
+
     preflighted: PreflightedSides = []
+
+    async def validate_target(
+        coordinator: BedTarget, child: BedChild,
+    ) -> BedTechController | BT9000Controller:
+        if action != "stop":
+            return bedtech(await _validation_controller(coordinator, child, preflighted))
+        if child.bed_type != BED_TYPE_BEDTECH:
+            raise ValueError("This action requires the BedTech app")
+        if child.capability_controller is None:
+            physical = child.inner if isinstance(child, SingleAddressSideCoordinator) else child
+            await physical.async_prime_offline_controller()
+        controller = child.capability_controller
+        if controller is None:
+            raise invalid("bed_unavailable", device_name=child.name)
+        return bedtech(controller)
+
     plans = []
     try:
-        targets = [
-            (coordinator, side, _capture_command_admission(coordinator, side))
-            for coordinator, side in _call_targets(call)
-        ]
         for coordinator, target_side, admission in targets:
             controllers = [
-                require_controller(
-                    await _validation_controller(coordinator, child, preflighted), BedTechController
-                )
+                await validate_target(coordinator, child)
                 for child in _command_targets(coordinator, target_side)
             ]
             models = {controller.model for controller in controllers}
@@ -58,33 +84,61 @@ async def handle_app_command(call: ServiceCall) -> None:
                 raise ValueError(
                     "Set the same bed model on every receiver in Reconfigure, then try again"
                 )
-            selected = app_side(controllers[0].model, sleeper, action)
+            model = controllers[0].model
+            bt9000_default = sleeper is None and isinstance(controllers[0], BT9000Controller)
+            parent_stop = bt9000_default and target_side == SIDE_BOTH and action == "stop"
+            if parent_stop:
+                logical = SIDE_BOTH
+            elif bt9000_default:
+                logical = SIDE_LEFT if target_side == SIDE_BOTH else target_side
+                if (
+                    action in AUDIO_ACTIONS and target_side == SIDE_BOTH
+                    and isinstance(coordinator, PairedBedCoordinator)
+                    and SIDE_LEFT not in coordinator.children
+                ):
+                    logical = SIDE_RIGHT
+            else:
+                logical = app_side(model, sleeper if sleeper is not None else 3, action)
+            selected = logical
             if target_side != SIDE_BOTH and selected != target_side:
                 raise ValueError(
                     "The sleeper you chose is on the other side of the bed. Target that side instead"
                 )
+            stop_side = None
             if not isinstance(coordinator, PairedBedCoordinator):
-                if not controllers[0].supports_single_address_pairing and selected == "right":
+                if not controllers[0].supports_single_address_pairing and selected == SIDE_RIGHT:
                     raise ValueError("The second sleeper needs a second receiver. Combine both receivers into one bed first")
+                if controllers[0].supports_single_address_pairing and selected != SIDE_BOTH:
+                    stop_side = selected
                 selected = SIDE_BOTH
-            logical = app_side(controllers[0].model, sleeper, action)
+            elif (
+                selected == SIDE_BOTH and not parent_stop
+                and not {SIDE_LEFT, SIDE_RIGHT} <= coordinator.children.keys()
+            ):
+                raise invalid("side_not_available", side=SIDE_BOTH)
             for child in _command_targets(coordinator, selected):
-                controller = require_controller(
-                    await _validation_controller(coordinator, child, preflighted), BedTechController
-                )
+                controller = await validate_target(coordinator, child)
                 with controller.side_scope(logical):
                     controller.validate_app_action(action)
-            plans.append((coordinator, selected, logical, admission))
-        for coordinator, selected, logical, admission in plans:
-            if action == "stop":
-                if isinstance(coordinator, PairedBedCoordinator):
-                    await coordinator.async_stop_command(side=selected)
-                else:
-                    await coordinator.async_stop_command()
-                continue
+            plans.append((coordinator, selected, logical, stop_side, admission))
+        if action == "stop":
+            results = await asyncio.gather(
+                *(
+                    coordinator.async_stop_command(side=selected)
+                    if isinstance(coordinator, PairedBedCoordinator)
+                    else coordinator.async_stop_command(side=stop_side)
+                    for coordinator, selected, _logical, stop_side, _admission in plans
+                ),
+                return_exceptions=True,
+            )
+            for result in results:
+                if isinstance(result, BaseException):
+                    raise result
+            return
 
+        for coordinator, selected, logical, _stop_side, admission in plans:
             async def scoped(controller: BedController, logical: str = logical) -> None:
-                bed = require_controller(controller, BedTechController)
+                bed = bedtech(controller)
                 with bed.side_scope(logical):
                     await bed.app_action(action)
 
@@ -108,9 +162,10 @@ def register_services(hass: HomeAssistant) -> None:
                     vol.In((*_PUBLIC_ACTIONS, *APP_ACTION_CHOICES)),
                     lambda action: _PUBLIC_ACTIONS.get(action, action),
                 ),
-                vol.Optional("sleeper", default=3): vol.All(
+                vol.Optional("sleeper"): vol.All(
                     vol.Coerce(int), vol.Range(min=1, max=5)
                 ),
+                vol.Optional("confirm", default=False): bool,
                 **SIDE_FIELD,
             }
         ),

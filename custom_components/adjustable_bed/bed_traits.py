@@ -1624,7 +1624,7 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
     if resolved in _SLEEP_RECEIVER_BED_TYPES and protocol_variant == "sleep":
         return replace(traits, persistent_connection=True)
     if resolved == "bedtech" and protocol_variant not in (None, "", VARIANT_AUTO):
-        return _NO_ANGLES
+        return replace(_NO_ANGLES, cancellation_only_stop=True)
     if resolved == "askona":
         from .profiles.askona import CONNECT_TIMEOUT_S, PROFILES
 

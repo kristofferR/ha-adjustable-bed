@@ -1,4 +1,4 @@
-"""BedTech 7.1.3 routing and Bed Tech 2.8.3 Classic A1-A3 wire evidence."""
+"""BedTech 8.1.0 routing and Bed Tech 2.8.3 Classic A1-A3 wire evidence."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from scripts import wire_contract, wire_inputs, wire_snapshot, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.bedtech import build
 from scripts.wire_contract import Timeline
-from tests.bedtech_vectors import FROZEN_FRAMES, ROUTES, VECTORS
+from tests.bedtech_vectors import APP_FRAMES
 from tests.richmat_vectors import FROZEN_FRAMES as LEGACY_FRAMES
 
 _FEE9 = "0000fee9-0000-1000-8000-00805f9b34fb"
@@ -79,11 +79,8 @@ def _feedback(
     pytest.fail(f"Missing {reply} after {command} wrote {request}")
 
 
-@pytest.mark.parametrize("profile", sorted(FROZEN_FRAMES))
-def test_app_reachable_frames_setup_timer_and_refresh_only_stop(
-    snapshot: dict, profile: str
-) -> None:
-    model = profile.removeprefix("bedtech_")
+@pytest.mark.parametrize("model", sorted(set(APP_FRAMES) - {"bt9000"}))
+def test_app_reachable_frames_setup_timer_and_refresh_only_stop(snapshot: dict, model: str) -> None:
     sid = f"bedtech:{model}"
     case = snapshot["scenarios"][sid]
     rows = case["commands"]
@@ -91,72 +88,97 @@ def test_app_reachable_frames_setup_timer_and_refresh_only_stop(
     assert case["info"]["time_controls"] == []
     for instant in (0, 1):
         trace = _trace(snapshot, sid, instant)
-        assert all(op.characteristic == _W1 and op.kind is True for op in trace.operations)
+        assert all(op.characteristic == _W1 for op in trace.operations)
         assert all(event[2] == "disconnect" for event in trace.device)
-        # Stop also lets go of the motor key that ends a running position.
-        assert {op.payload.hex() for op in trace.operations} - {"6e01006edd"} == FROZEN_FRAMES[profile]
+        assert {op.payload for op in trace.operations} >= set(APP_FRAMES[model].values())
         assert _writes(trace, "connect") == _writes(trace, "stop_all") == []
-        assert _writes(trace, "cover:back_stop") == []
-        assert _writes(trace, "app:connectionTest") == _pulse("6e01002493", 20)
-        # Expiry can coincide with the last refresh. None may start after it.
-        frame = "6e01002998" if model.endswith("fh") else "6e01002594"
+        if model.endswith("fh"):
+            # This explicit Stop follows an autonomous preset in the capture.
+            # Lease release below proves that stopping held motion sends no frame.
+            assert _writes(trace, "cover:back_stop") == [
+                (0, "6e01012494"), (100, "6e01012494"), (207, "6e01006edd"),
+            ]
+        else:
+            assert _writes(trace, "cover:back_stop") == []
+        assert _writes(trace, "app:connectionTest") == _pulse("6e01002493", 19, 107)
+        for name in ("cover:back_open", "app:connectionTest", "lease:expire", "lease:stop"):
+            assert all(op.kind is False for op in trace.operations if op.command == name)
+        for name in ("preset_flat", "memory_recall_1", "memory_program_2"):
+            assert all(op.kind is True for op in trace.operations if op.command == name)
         for end, deadline in (("expire", 2000), ("stop", 1375)):
             row = rows[f"lease:{end}"]
             assert row["call"]["renew_after_ms"] == 800
             assert row["ended_ms"] == deadline
             writes = _writes(trace, f"lease:{end}")
-            assert writes == _pulse(frame, row["before_release"])
+            assert writes == _pulse("6e01002594", row["before_release"])
             assert deadline - 100 <= writes[-1][0] <= deadline
 
-        # These are commanded values. 5e means massage off, never motor release.
         for action, literal, minutes in (
             ("massage_off", "6e01005ecd", 0),
+            ("massage_timer_10", "6e01005fce", 10),
             ("massage_timer_20", "6e010063d2", 20),
         ):
-            if literal in FROZEN_FRAMES[profile]:
+            if action in rows:
                 assert _writes(trace, action) == [(0, literal)]
-                assert trace.published == [
-                    [rows[action]["at_ms"] + 7, 0, "state", "massage_timer", minutes]
-                ]
+                assert [rows[action]["at_ms"] + 7, 0, "state", "massage_timer", minutes] in trace.published
         if model == "bt2500":
             assert rows["app:lightToggle"]["intended"] and not _writes(trace, "app:lightToggle")
 
 
 @pytest.mark.parametrize("model", ["bt3000fh", "btx4fh", "btx5fh"])
-def test_fh_heads_share_one_link_but_only_some_actions_switch_bank(
-    snapshot: dict, model: str
-) -> None:
+def test_fh_heads_change_bank_and_share_foot_presets_and_light(snapshot: dict, model: str) -> None:
     sid = f"bedtech:{model}"
-    rows = snapshot["scenarios"][sid]["commands"]
-    literals = {v["command"]: v["hex"] for v in VECTORS}
-    matrix = {
-        (r["side"], r["ui_action"]): r["commands"] for r in ROUTES if r["model"] == model.upper()
-    }
     for instant in (0, 1):
         trace = _trace(snapshot, sid, instant)
-        assert _writes(trace, "cover:back_open") == _pulse("6e01002998", 10)
-        assert _writes(trace, "stop:back_open") == _pulse("6e01002998", 4)
-        denied = rows["app:connectionTest:right"]
-        assert denied["call"]["side"] == "right" and denied["intended"] and not denied["writes"]
-        assert rows["stop:back_close"]["call"]["scheduled"]
-        for name, count in (("cover:back_close", 10), ("stop:back_close", 4)):
-            if model == "bt3000fh":
-                assert _writes(trace, name) == _pulse("6e01002a99", count)
-            else:
-                assert rows[name]["status"] == "unsupported" and rows[name]["intended"]
-                assert not _writes(trace, name)
-        for name, row in rows.items():
-            if not name.startswith(("right:", "left:")):
-                continue
-            side, action = name.split(":")
-            assert row["call"]["side"] == side and row["call"]["args"] == [action]
-            commands = matrix["4" if side == "left" else "5", action]
-            if not commands:
-                assert row["status"] == "unsupported" and row["intended"]
-                assert not _writes(trace, name)
-            else:
-                count = 10 if action in ("headUp", "headDown", "footUp") else 1
-                assert _writes(trace, name) == _pulse(literals[commands[0]], count)
+        assert _writes(trace, "cover:back_open") == _pulse("6e01002493", 10)
+        assert _writes(trace, "right:headUp") == _pulse("6e01012494", 10)
+        assert _writes(trace, "right:footUp") == _pulse("6e01002695", 10)
+        assert _writes(trace, "right:presetFlat") == [(0, "6e010031a0")]
+        assert _writes(trace, "right:memory1Save") == [(0, "6e01002b9a")]
+        assert _writes(trace, "both:headDown") == [
+            (i * 100 + delay, frame)
+            for i in range(10)
+            for delay, frame in ((0, "6e01002594"), (7, "6e01012595"))
+        ]
+        for stop in ("both:stopAfterFlat", "unscoped:stopAfterFlat"):
+            assert _writes(trace, stop) == [
+                (0, "6e010031a0"),
+                (7, "6e01002493"), (14, "6e01012494"),
+                (107, "6e01002493"), (114, "6e01012494"),
+                (221, "6e01006edd"),
+            ]
+        if model != "btx4fh":
+            assert _writes(trace, "right:headMassageUp") == [(0, "6e01014cbc")]
+            assert _writes(trace, "right:headMassageDown") == [(0, "6e01014dbd")]
+            assert _writes(trace, "right:lightToggle") == [(0, "6e01003cab")]
+
+
+def test_bt9000_status_and_actuators_in_both_wire_instants(snapshot: dict) -> None:
+    sid = "bedtech:bt9000"
+    case = snapshot["scenarios"][sid]
+    assert case["info"]["time_controls"] == []
+    for instant in (0, 1):
+        trace = _trace(snapshot, sid, instant)
+        assert _feedback(trace, "connect", "eed00100c0", "eed0010006070864032d175a0000000001") == {
+            "under_bed_lights_rgb": [6, 7, 8],
+            "light_level": 100,
+            "under_bed_lights_on": True,
+            "bt9000_music_volume": 50,
+            "bt9000_bass": 26,
+            "bt9000_sonic_massage": 100,
+        }
+        assert all(p[1] != 1 for p in trace.published)
+        assert {op.payload for op in trace.operations} >= set(APP_FRAMES["bt9000"].values())
+        for name, payload in (
+            ("cover:bt9000_frame_rear_open", "ee01050000010000c0"),
+            ("cover:bt9000_frame_front_open", "ee01050000004000c0"),
+            ("cover:bt9000_frame_open", "ee01050000014000c0"),
+            ("hold_bt9000_switch_audio", "ee010500000c0c00c0"),
+        ):
+            assert _writes(trace, name) == _pulse(payload, 10)
+        assert _writes(trace, "app:connectionTest") == _pulse("ee01050000000100c0", 19, 107)
+        assert all(op.kind is False for op in trace.operations if op.command == "app:connectionTest")
+        assert all(op.kind is True for op in trace.operations if op.payload and op.command != "app:connectionTest")
 
 
 def test_unselected_compatibility_route_keeps_its_finite_release(snapshot: dict) -> None:
@@ -477,14 +499,10 @@ def test_write_only_receiver_rejects_wrong_bank_endpoint_checksum_and_release() 
             bed.respond("write", uuid, bytes.fromhex(raw), 0, notify)
     bed.respond("write", _W1, bytes.fromhex("6e01012494"), 0, notify)
     with pytest.raises(ValueError, match="refresh"):
-        bed.respond("write", _W1, bytes.fromhex("6e01002493"), 100, notify)
+        bed.respond("write", _W1, bytes.fromhex("6e01012595"), 100, notify)
     with pytest.raises(ValueError, match="bad BedTech"):
         bed.respond("write", _W1, bytes.fromhex("6e01005ecd"), 100, notify)
     notify.assert_not_called()
-    assert bed.intended("cover:back_close", "unsupported", "", declared=True)
-    assert not bed.intended("cover:back_open", "unsupported", "", declared=True)
-    assert not bed.intended("cover:back_close", "unsupported", "different reason", declared=True)
-    assert not bed.intended("cover:back_close", "ValueError", "", declared=True)
 
 
 def test_classic_enforces_setup_and_end_even_when_frames_have_valid_sums(snapshot: dict) -> None:

@@ -1,4 +1,4 @@
-"""ErgoBQ 1.8.1 direct BED framing and DP payloads (not the mattress route)."""
+"""ErgoBQ direct electric-bed framing and DP payloads."""
 
 from __future__ import annotations
 
@@ -373,7 +373,7 @@ type Value = bool | int | str | bytes
 def fault_bitmap(value: Value | None) -> int | None:
     """Decode the native fault dialog's least-significant 32 bits."""
     if isinstance(value, bytes):
-        return int.from_bytes(value[-4:], "big")
+        return int.from_bytes(value[-4:], "big") if value else None
     if type(value) is int:
         return value & 0xFFFFFFFF
     if isinstance(value, str):
@@ -381,7 +381,7 @@ def fault_bitmap(value: Value | None) -> int | None:
         if value[:2].lower() == "0x":
             value = value[2:]
         digits = "".join(char for char in value if char in hexdigits)
-        return int(digits[-8:], 16) if digits else None
+        return int(digits[-8:] or "0", 16)
     return None
 
 
@@ -410,9 +410,6 @@ def parse_dps(data: bytes) -> dict[int, Value]:
             raise ValueError("Truncated DP value")
         raw_value = data[pos : pos + size]
         pos += size
-        if id == 41 and kind != Kind.RAW:
-            result.pop(id, None)
-            continue
         value: Value = raw_value
         if kind == Kind.BOOL and size == 1:
             value = raw_value[0] != 0
@@ -422,6 +419,9 @@ def parse_dps(data: bytes) -> dict[int, Value]:
             value = raw_value[0]
         elif kind == Kind.STRING:
             value = raw_value.decode("utf-8", errors="replace")
+        if id == 41 and kind != Kind.RAW and type(value) is not int:
+            result.pop(id, None)
+            continue
         result[id] = value
     return result
 
@@ -443,6 +443,7 @@ def device_info(data: bytes) -> tuple[str | None, str | None, str | None]:
     """Decode the app's product, hardware and normalized firmware fields."""
     fields = parse_info(data)
     product, hardware, firmware = (
-        fields.get(tag, b"").decode("utf-8", errors="replace").rstrip("\x00") for tag in (1, 2, 3)
+        fields.get(tag, b"").strip(bytes(range(33))).decode("ascii", errors="replace")
+        for tag in (1, 2, 3)
     )
     return product or None, hardware or None, firmware.removeprefix("V") or None
