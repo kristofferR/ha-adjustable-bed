@@ -1,10 +1,10 @@
 """The Best Mattress Power Base 2.0.1 picker and its verified receiver menus."""
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
 
+from .. import catalog_json
 from ..codec.richmat import TRANSPORTS
 from ..execution import STREAM_HOLD
 
@@ -171,10 +171,45 @@ ALARM_ITEMS: Final = {
 
 
 def _load_catalog() -> dict[str, Menu]:
-    data = json.loads(Path(__file__).with_name("best_mattress_catalog.json").read_text())
-    items = tuple(Item(*values) for values in data["items"])
-    menus = []
-    for raw_menu in data["menus"]:
+    # Best Mattress Power Base 2.0.1, accepted APK audit. Hand-maintained.
+    catalog = catalog_json.load(Path(__file__).parent, "best_mattress_catalog").record(
+        "items", "menus", "products"
+    )
+    items: list[Item] = []
+    for node in catalog["items"].items():
+        name, key, save, sustained = node.row(4)
+        items.append(
+            Item(
+                name.text(),
+                key.integer(),
+                None if save.value is None else save.integer(),
+                sustained.flag(),
+            )
+        )
+
+    def lookup[T](table: list[T], ref: catalog_json.Node) -> T:
+        index = ref.integer()
+        if not 0 <= index < len(table):
+            ref.fail("an index in the catalog")
+        return table[index]
+
+    def direction(ref: catalog_json.Node) -> int | None:
+        return None if ref.value is None else lookup(items, ref).key
+
+    def axes(node: catalog_json.Node) -> Motors:
+        result: Motors = {}
+        for axis, route in node.entries().items():
+            if axis not in _AXES:
+                route.fail("a known motor")
+            up, down = route.row(2)
+            result[_AXES[axis]] = (direction(up), direction(down))
+        return result
+
+    def commands(node: catalog_json.Node) -> tuple[Item, ...]:
+        return tuple(lookup(items, ref) for ref in node.items())
+
+    menus: list[Menu] = []
+    for menu in catalog["menus"].items():
         (
             normal,
             version_one,
@@ -188,34 +223,24 @@ def _load_catalog() -> dict[str, Menu]:
             snore,
             capabilities,
             sides,
-        ) = raw_menu
-        axes = [
-            {
-                _AXES[axis]: (
-                    items[up].key if up is not None else None,
-                    items[down].key if down is not None else None,
-                )
-                for axis, (up, down) in routes.items()
-            }
-            for routes in (normal, version_one)
-        ]
+        ) = menu.row(12)
         menus.append(
             Menu(
-                axes[0],
-                axes[1],
-                tuple(items[ref] for ref in presets),
-                tuple(items[ref] for ref in alternate_presets),
-                tuple(items[ref] for ref in massage),
-                tuple(items[ref] for ref in alternate_massage),
-                tuple(items[ref] for ref in motor),
-                tuple(items[ref] for ref in alarms),
-                tuple(items[ref] for ref in alternate_alarms),
-                tuple(items[ref] for ref in snore),
-                frozenset(capabilities),
-                tuple(sides),
+                axes(normal),
+                axes(version_one),
+                commands(presets),
+                commands(alternate_presets),
+                commands(massage),
+                commands(alternate_massage),
+                commands(motor),
+                commands(alarms),
+                commands(alternate_alarms),
+                commands(snore),
+                frozenset(value.text() for value in capabilities.items()),
+                tuple(value.integer() for value in sides.items()),
             )
         )
-    return {code: menus[index] for code, index in data["products"].items()}
+    return {code: lookup(menus, ref) for code, ref in catalog["products"].entries().items()}
 
 
 MODELS: Final = _load_catalog()

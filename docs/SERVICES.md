@@ -72,6 +72,10 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`bedgear`](#bedgear) | Bedgear: settings | Change Bedgear settings. Values show as unknown until the bed reports them. |
 | [`avocado_alarm`](#avocado_alarm) | Manage Avocado Plus alarms | Refresh, switch or delete a stored alarm. |
 | [`bedsmart`](#bedsmart) | BedSmart / X-Series: settings | Sets the lighting and aroma of a BedSmart or X-Series bed, or presses a bed button. Use Set alarm for wake-up alarms. |
+| [`best_mattress_after_sales`](#best_mattress_after_sales) | Best Mattress after-sales control | Sends a service command with explicit confirmation for the control box lock. |
+| [`best_mattress_blanket`](#best_mattress_blanket) | Configure blanket | Changes both zone temperatures or delayed shutoff. |
+| [`best_mattress_blanket_sleep`](#best_mattress_blanket_sleep) | Configure blanket sleep schedule | Sets or restores the schedule for one zone. |
+| [`best_mattress_strip`](#best_mattress_strip) | Set light strip timer | Sets the strip timer in minutes. |
 | [`betterliving2_diagnostic_action`](#betterliving2_diagnostic_action) | BetterLiving2: refresh status | Asks the bed for its current alarm or massage status, so its sensors update. |
 | [`betterliving2_massage`](#betterliving2_massage) | BetterLiving2: massage levels | Sets the head and foot massage levels. 0 turns a zone off. |
 | [`bryte_control`](#bryte_control) | Bryte programs and maintenance | Start or stop heating, cooling and waves, refresh activity, check the bed and manage local controls. |
@@ -1451,6 +1455,41 @@ data:
   action: foot_up
   sleeper: 4
 ```
+
+## Best Mattress Power Base
+
+Choose the [Power Base 2.0.1 profile](beds/richmat.md#best-mattress-power-base)
+and pass its `device_id`. The receiver must support the selected control.
+
+<a id="best_mattress_after_sales"></a>
+**`best_mattress_after_sales`** sends an after-sales command. Set
+`developer_mode` to true and choose `flat`, `head_up`, `head_down`,
+`foot_up`, `foot_down` or `stop_massage` as the `operation`. To toggle
+the control box lock, choose `control_box_lock` and set `confirmed` to
+true. For a sequential pair, target one side at a time.
+
+<a id="best_mattress_blanket"></a>
+**`best_mattress_blanket`** changes both zones on a powered blanket.
+For `operation: condition`, set `zone_a` and `zone_b` in degrees Celsius
+and select a `mode` of `warm` (25 to 55) or `cool` (16 to 25).
+For `operation: delay`, supply `enabled` and `minutes` (0 to 1092).
+
+<a id="best_mattress_blanket_sleep"></a>
+**`best_mattress_blanket_sleep`** changes the sleep schedule for `zone`
+`a` or `b`. To restore defaults, refresh the blanket settings first and
+use `operation: restore`. The current mode and enable setting are retained.
+
+For `operation: set`, supply `enabled`, local `start` and `end` times,
+`automatic`, `keep` and the four temperatures (`rem`, `light`, `deep`,
+`awake`). Set `mode` to `warm` for 25 to 40 °C or `cool` for 16 to
+25 °C. Leave `weekdays` empty to run once. When `keep` is false, supply
+`delay_minutes` (1 to 60) for the time to keep running after sleep ends.
+
+<a id="best_mattress_strip"></a>
+**`best_mattress_strip`** sets the light strip timer. Groove strips
+receive the entered `minutes` value from 0 to 65535. On older RGB and
+warm/cool strips, 0 sends the same command as 65535. Use the light's
+off control to switch it off immediately.
 
 ## BetterLiving2
 
