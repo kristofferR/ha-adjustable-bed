@@ -140,6 +140,9 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         """Pin this controller's writes to the link on which it began operating."""
         client = self._write_client()
         if client is None or client is not self.client or not client.is_connected:
+            if self.profile is DREAMOTION_108:
+                note_frame_skipped()
+                raise BedNotConnectedError
             raise ConnectionError("Not connected to bed")
         if self._wire_session is None:
             self._wire_session = (client, self._coordinator.connection_generation)
@@ -270,7 +273,21 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
                     on_submit()
                 if tracked:
                     note_frame_submitted(cancel)
-                await client.write_gatt_char(characteristic or uuid, command, response=response)
+                try:
+                    await client.write_gatt_char(characteristic or uuid, command, response=response)
+                except (ConnectionError, asyncio.CancelledError) as err:
+                    if self.profile is not DREAMOTION_108:
+                        raise
+                    cancelled = isinstance(err, asyncio.CancelledError)
+                    task = asyncio.current_task()
+                    if cancelled and (cancel.is_set() or (task is not None and task.cancelling())):
+                        raise
+                    # A Bluetooth write can fail or be cancelled while the link stays up.
+                    # Report it to the caller and allow cleanup on that same link only.
+                    self._require_wire_session()
+                    if command in (codec.LONG_RELEASE, codec.SHORT_RELEASE):
+                        raise failed("bed_stop_unconfirmed") from err
+                    raise BleakError("Write cancelled" if cancelled else "Write failed") from err
                 if not self._wire_is_current():
                     if tracked:
                         note_frame_skipped()
@@ -322,18 +339,10 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
                 await self.write_command(command, cancel_event=asyncio.Event())
                 return
             # Reserve time for the second release even when the first one stalls.
-            try:
-                async with asyncio.timeout(RELEASE_TIMEOUT_S / len(releases)) as limit:
-                    await self.write_command(command, cancel_event=asyncio.Event())
-                if limit.expired():  # A Bluetooth backend may consume cancellation.
-                    raise TimeoutError
-            except (ConnectionError, asyncio.CancelledError) as err:
-                if (task := asyncio.current_task()) is not None and task.cancelling():
-                    raise
-                # A failed Bluetooth operation need not mean a lost connection.
-                # Only the original live receiver can take the second release.
-                self._require_wire_session()
-                raise failed("bed_stop_unconfirmed") from err
+            async with asyncio.timeout(RELEASE_TIMEOUT_S / len(releases)) as limit:
+                await self.write_command(command, cancel_event=asyncio.Event())
+            if limit.expired():  # A Bluetooth backend may consume cancellation.
+                raise TimeoutError
 
         await settled(attempt_all(partial(send, *frame) for frame in releases))
 
@@ -427,13 +436,6 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
             if limit.expired():
                 raise TimeoutError
             await controller._pause((deadline - loop.time()) * 1000, cancel)
-        except asyncio.CancelledError as err:
-            task = asyncio.current_task()
-            if cancel.is_set() or (task is not None and task.cancelling()):
-                raise
-            # A cancelled Bluetooth operation alone is not a caller cancellation.
-            controller._require_wire_session()
-            raise BleakError("Direction write cancelled") from err
         finally:
             await controller._send_releases(
                 hold.releases, controller._hold_interrupted(), elapsed_ms=max(0, (loop.time() - deadline) * 1000),

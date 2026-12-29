@@ -1,11 +1,12 @@
 """Dream Motion 1.0.8 settings, actions and feedback from the BLE link."""
 
 import asyncio
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, suppress
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
@@ -35,6 +36,7 @@ from custom_components.adjustable_bed.profiles.jiecang import (
 from custom_components.adjustable_bed.select import _select_entities_for
 from custom_components.adjustable_bed.sensor import _sensor_entities_for
 from custom_components.adjustable_bed.services import (
+    SERVICE_GOTO_PRESET,
     SERVICE_HOLD_CONTROL,
     SERVICE_RENAME,
     SERVICE_SAVE_PRESET,
@@ -718,17 +720,23 @@ async def test_receiver_cancelled_last_direction_write_is_not_a_successful_move(
         await co.async_shutdown()
 
 
-@pytest.mark.parametrize("failure", [ConnectionError, asyncio.CancelledError])
-async def test_failed_release_on_live_receiver_still_attempts_the_second(hass, failure):
+@pytest.mark.parametrize(
+    ("failure", "on_timeout"),
+    [(ConnectionError, False), (asyncio.CancelledError, False), (ConnectionError, True)],
+)
+async def test_failed_release_on_live_receiver_still_attempts_the_second(hass, failure, on_timeout):
     co, controller, client, _ = await attach(hass, "standard_2", ("g2",))
 
     async def write(_uuid, frame, **_kwargs):
         if frame == LONG and packets(client).count(LONG) == 1:
+            if on_timeout:  # The backend translates its cancellation into a connection error.
+                with suppress(asyncio.CancelledError):
+                    await asyncio.sleep(17)
             raise failure
 
     client.write_gatt_char.side_effect = write
     try:
-        with pytest.raises(HomeAssistantError) as err:
+        with virtual_clock(), pytest.raises(HomeAssistantError) as err:
             await controller.stop_all()
         assert err.value.translation_key == "bed_stop_unconfirmed"
         assert packets(client) == [LONG, LONG]
@@ -805,6 +813,43 @@ async def test_yoga_is_rechecked_at_the_writer(hass, action):
         await co.async_shutdown()
 
 
+@pytest.mark.parametrize("failure", [ConnectionError, asyncio.CancelledError])
+@pytest.mark.parametrize("rejected", [1, 2])
+async def test_preset_requires_both_the_key_and_release(hass, failure, rejected):
+    co, _, client, _ = await attach(hass, "standard_2", ("g2",))
+    await async_register_services(hass)
+
+    async def write(_uuid, frame, **_kwargs):
+        if len(packets(client)) == rejected:
+            raise failure
+
+    client.write_gatt_char.side_effect = write
+    try:
+        with target(co), pytest.raises(HomeAssistantError) as err:
+            await call(hass, SERVICE_GOTO_PRESET, preset=1)
+        assert err.value.translation_key == ("bluetooth_command_failed" if rejected == 1 else "bed_stop_unconfirmed")
+        assert packets(client) == [CASES[b"\x0b\0\0"], LONG]
+    finally:
+        await co.async_shutdown()
+
+
+async def test_recall_reports_a_lost_link_during_cleanup(hass):
+    co, _, client, _ = await attach(hass, "standard_2", ("g2",))
+    await async_register_services(hass)
+
+    async def drop(*_args, **_kwargs):
+        client.is_connected = False
+
+    client.write_gatt_char.side_effect = drop
+    try:
+        with target(co), pytest.raises(HomeAssistantError) as err:
+            await call(hass, SERVICE_GOTO_PRESET, preset=1)
+        assert err.value.translation_key == "bed_not_connected"
+        assert packets(client) == [CASES[b"\x0b\0\0"]]
+    finally:
+        await co.async_shutdown()
+
+
 @pytest.mark.parametrize("failure", [OSError, asyncio.CancelledError])
 async def test_submitted_yoga_is_released_when_gatt_write_fails(hass, failure):
     co, controller, client, _ = await attach(hass, "standard_2", ("g2",))
@@ -817,7 +862,7 @@ async def test_submitted_yoga_is_released_when_gatt_write_fails(hass, failure):
 
     client.write_gatt_char.side_effect = write
     try:
-        with pytest.raises(failure):
+        with pytest.raises(BleakError if failure is asyncio.CancelledError else failure):
             await controller.preset_yoga()
         assert packets(client) == [yoga, LONG]
     finally:
