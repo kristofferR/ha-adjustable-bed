@@ -3,6 +3,7 @@
     "rmt_relax": {"services": {"6e403587-b5a3-f393-e0a9-e50e24dcca9e": ["6e403588-b5a3-f393-e0a9-e50e24dcca9e", "6e403589-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e403588-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e403589-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}},
     "cheers_relax": {"services": {"6e403587-b5a3-f393-e0a9-e50e24dcca9e": ["6e403588-b5a3-f393-e0a9-e50e24dcca9e", "6e403589-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e403588-b5a3-f393-e0a9-e50e24dcca9e": ["write"], "6e403589-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}},
     "gerbrsi": {"services": {"6e403587-b5a3-f393-e0a9-e50e24dcca9e": ["6e403588-b5a3-f393-e0a9-e50e24dcca9e", "6e403589-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e403588-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e403589-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}},
+    "gerbrsi:1076": {"services": {"6e403587-b5a3-f393-e0a9-e50e24dcca9e": ["6e403588-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e403588-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"]}},
     "enwo": {"services": {"6e403587-b5a3-f393-e0a9-e50e24dcca9e": ["6e403588-b5a3-f393-e0a9-e50e24dcca9e", "6e403589-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e403588-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e403589-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}},
     "relax_remote:indicate": {"services": {"6e403587-b5a3-f393-e0a9-e50e24dcca9e": ["6e403588-b5a3-f393-e0a9-e50e24dcca9e", "6e403589-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e403588-b5a3-f393-e0a9-e50e24dcca9e": ["write"], "6e403589-b5a3-f393-e0a9-e50e24dcca9e": ["indicate"]}}
   },
@@ -53,6 +54,7 @@
     "gerbrsi:103": {"bed_type": "gerbrsi", "protocol_variant": "103", "layout_id": "gerbrsi", "startup": ["async_discover_capabilities", "async_on_connect:none"], "environment": {"preserve_hass_data": true}, "receiver_options": {"drop_hold": true}},
     "gerbrsi:106": {"bed_type": "gerbrsi", "protocol_variant": "106", "startup": ["async_discover_capabilities", "async_on_connect:none"], "layout_id": "gerbrsi"},
     "gerbrsi:1066": {"bed_type": "gerbrsi", "protocol_variant": "1066", "startup": ["async_discover_capabilities", "async_on_connect:none"], "layout_id": "gerbrsi"},
+    "gerbrsi:1076": {"bed_type": "gerbrsi", "protocol_variant": "1076", "startup": ["async_discover_capabilities", "async_on_connect:none"], "environment": {"preserve_hass_data": true}, "receiver_options": {"drop_hold": true, "drop_hold_motor": "feet"}},
     "gerbrsi:1084": {"bed_type": "gerbrsi", "protocol_variant": "1084", "startup": ["async_discover_capabilities", "async_on_connect:none"], "layout_id": "gerbrsi"},
     "gerbrsi:109": {"bed_type": "gerbrsi", "protocol_variant": "109", "startup": ["async_discover_capabilities", "async_on_connect:none"], "layout_id": "gerbrsi"},
     "gerbrsi:11": {"bed_type": "gerbrsi", "protocol_variant": "11", "startup": ["async_discover_capabilities", "async_on_connect:none"], "layout_id": "gerbrsi"},

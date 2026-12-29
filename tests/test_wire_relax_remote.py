@@ -97,7 +97,7 @@ def test_only_routes_of_the_four_apps_get_a_receiver() -> None:
         Route("rmt_relax", "999", "any label", layout, {}),
         Route("rmt_relax", None, "any label", layout, {}),
         Route("easyctrl", "2", "any label", layout, {}),
-        Route("gerbrsi", "2", "any label", {"services": {SERVICE: [TX]}}, {}),
+        Route("gerbrsi", "2", "any label", {"services": {SERVICE: [RX]}}, {}),
         Route("gerbrsi", "2", "any label", {**layout, "properties": {TX: ["read"]}}, {}),
     ):
         assert build(route) is None
@@ -132,6 +132,8 @@ def test_every_layout_is_full_and_sends_only_report_frames(instant: int) -> None
     # Values a user picks differ from the reports' examples; the commands do not.
     for app, frames in sent.items():
         known = {frame[:6] for frame in _literals(app)}
+        if app == "gerbrsi":
+            known |= {"012002", "012202", "012302", "012402"}
         assert {frame[:6] for frame in frames} <= known
         # Curtain and airer buttons, and the sleep band's queries, are not bed controls.
         missing = known - {frame[:6] for frame in frames}
@@ -150,6 +152,7 @@ def test_every_layout_is_full_and_sends_only_report_frames(instant: int) -> None
         ("rmt_relax", "01020100000000", [(2120, "01000100000000")]),
         ("cheers_relax", "01020100000000", [(at, "01010000000000") for at in (2000, 2020, 2040)]),
         ("gerbrsi:103", "01020100000000", [(at, "01000100000000") for at in (2000, 2020, 2040)]),
+        ("gerbrsi:1076", "01110100000000", [(at, "01010000000000") for at in (2000, 2020, 2040)]),
         ("enwo:314", "01110100000000", [(at, "01010000000000") for at in (2000, 2020, 2040)]),
     ],
 )
@@ -168,7 +171,9 @@ def test_a_renewed_hold_ends_with_its_apps_release(sid, press, stops) -> None:
     ] == stops
 
 
-@pytest.mark.parametrize("sid", ["rmt_relax", "cheers_relax", "gerbrsi:103", "enwo:314"])
+@pytest.mark.parametrize(
+    "sid", ["rmt_relax", "cheers_relax", "gerbrsi:103", "gerbrsi:1076", "enwo:314"]
+)
 def test_a_lost_link_keeps_the_serial_and_gets_no_late_stop(sid) -> None:
     snapshot = wire_store.load(family=FAMILY)
     case = snapshot["scenarios"][sid]
