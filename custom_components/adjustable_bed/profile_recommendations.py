@@ -38,6 +38,7 @@ from .const import (
     BED_TYPE_AXIS,
     BED_TYPE_BEDFLEX,
     BED_TYPE_BEDTECH_BED_CONTROL,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COSYWORLD,
@@ -461,6 +462,7 @@ def recommend_profile(
     # manufacturer or a high-confidence dedicated signature must corroborate it.
     receiver_ambiguities = set(detected.ambiguous_types or ()) - {
         BED_TYPE_BEDTECH_BED_CONTROL,
+        BED_TYPE_BEST_MATTRESS_POWER,
         BED_TYPE_RICHMAT_EASY_REST,
         BED_TYPE_MLILY, BED_TYPE_HJBED, BED_TYPE_GOODVIBE, BED_TYPE_GALAXY, *RICHMAT_REMOTE_APPS, "bobpowerbase",
         BED_TYPE_ESHINE_OKIN, BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -475,6 +477,7 @@ def recommend_profile(
     if (detected.confidence < 0.9 or receiver_ambiguities) and not any(
         signal.startswith(("name:", "manufacturer", "mac:"))
         and signal not in (
+            "name:best_mattress_power_app_candidate",
             "name:mlily_app_candidate", "name:hjbed_app_candidate", "name:goodvibe_app_candidate", "name:galaxy_app_candidate",
             *(f"name:{app}_app_candidate" for app in RICHMAT_REMOTE_APPS),
             "name:bobpowerbase_app_candidate", "name:flexx_motion_app_candidate", "name:dreamsense_app_candidate", "name:likimio_app_candidate", "name:muuegm_app_candidate", "name:super_colchones_app_candidate", "name:thrivesleep_app_candidate",

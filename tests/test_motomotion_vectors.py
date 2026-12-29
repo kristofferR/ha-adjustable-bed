@@ -92,9 +92,12 @@ def _census(profile: MotoSleepProfile) -> set[str]:
         ),
         *stop,
     }
+    words = {a if isinstance(a, tuple) else (a, 0) for a in actions if not isinstance(a, str)}
+    if profile.alternate_stop:
+        words.add((0x9088, 1))
+    binary = {codec.binary_command(*word).hex() for word in words}
     if profile.transport is Transport.MOTO_BINARY:
-        words = (a if isinstance(a, tuple) else (a, 0) for a in actions)
-        return {codec.binary_command(*word).hex() for word in words}
+        return binary
     frames = {
         codec.letter_command(a, wrapped=profile.wrapped) for a in actions if isinstance(a, str)
     }
@@ -112,7 +115,7 @@ def _census(profile: MotoSleepProfile) -> set[str]:
     if profile.alarm:
         frames.add(motosleep.clock_frame(datetime(2026, 1, 1, 7, 5, 9)))
         frames |= {motosleep.alarm_frame(6, 30, strength) for strength in (0, 1, 2)}
-    return {frame.hex() for frame in frames}
+    return {frame.hex() for frame in frames} | binary
 
 
 @pytest.mark.parametrize("key", sorted(MOTOSLEEP_FRAMES))

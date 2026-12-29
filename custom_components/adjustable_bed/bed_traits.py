@@ -40,6 +40,7 @@ from .const import (
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEVMARKS,
     BED_TYPE_BEYOND_SLEEP,
@@ -93,6 +94,7 @@ from .const import (
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FITBED,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FLEXSTEEL_PULSE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
@@ -661,6 +663,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     # Head, reclining and lumbar travel as the apps' Position screen scales it.
     "smart_comfort_synargy": _PERCENT_FEEDBACK_SCOPED,
     "smart_comfort_synergy": _PERCENT_FEEDBACK_SCOPED,
+    BED_TYPE_BEST_MATTRESS_POWER: BedTraits(
+        position_feedback=True, connection_scoped_state=True, connection_timeout=5,
+        single_address_native_both=False, session_bound_stop=True, scoped_hold_release=True,
+    ),
     **dict.fromkeys(RICHMAT_MH_BED_TYPES, _NO_ANGLES),
     # Each connection asks for the bed's version, features and angles for 3 to 7 seconds.
     **dict.fromkeys(("rmbed", "rm_smart_bed", "fafacasa"), _NO_ANGLES_SCOPED),
@@ -965,6 +971,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_command_target=True, single_address_native_both=False, connection_timeout=5,
     ),
     BED_TYPE_CALMA: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
+    BED_TYPE_FLEXSTEEL_PULSE: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        scoped_hold_release=True, persistent_connection=True, allow_position_estimates=False,
+    ),
     BED_TYPE_DANDY_HOME: replace(
         _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False,
@@ -1398,6 +1408,7 @@ _SLEEP_RECEIVER_BED_TYPES: Final = ("richmat_nisco", "richmat_mlily_supreme", "b
 
 # Bed types that are not adjustable beds. Every other bed type is a bed.
 _KINDS: Final[dict[str, DeviceKind]] = {
+    BED_TYPE_FLEXSTEEL_PULSE: DeviceKind.SEAT,
     "smart_comfort_synargy": DeviceKind.SEAT,
     "smart_comfort_synergy": DeviceKind.SEAT,
     BED_TYPE_MOTOMOTION: DeviceKind.SEAT,
@@ -1453,6 +1464,8 @@ _KINDS: Final[dict[str, DeviceKind]] = {
 # SmartBed headboards recall bed positions and CHEERS storage platforms are
 # part of the bed itself, so both keep BED.
 _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
+    (BED_TYPE_FLEXSTEEL_PULSE, "cb37"): DeviceKind.BED,
+    (BED_TYPE_FLEXSTEEL_PULSE, "elevate"): DeviceKind.LIFT,
     **{(BED_TYPE_SMARTOFFICE, key): DeviceKind.DESK if model.desk else DeviceKind.TV_LIFT
        for key, model in smartoffice.OFFICE_MODELS.items()},
     (BED_TYPE_KEESON, KEESON_VARIANT_SIMON_LI): DeviceKind.SEAT,

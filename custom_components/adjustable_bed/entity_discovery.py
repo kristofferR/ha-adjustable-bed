@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.entity import Entity
 
 from .beds.lifecycle import CapabilitySnapshotPolicy
-from .const import BED_TYPE_MEISE_MOTION
+from .const import BED_TYPE_MEISE_MOTION, BED_TYPE_MOTOSLEEP
 from .entity_runtime import EntityRuntime, controller_side_scope
 from .entity_sweep import PlatformEntities
 from .profile_id import entry_profile_id
@@ -118,9 +118,9 @@ def async_setup_dynamic_entities(
             discover()
 
     for runtime in (coordinator, *additional_coordinators):
-        if runtime.bed_type == BED_TYPE_MEISE_MOTION:
-            # The live receiver variant determines the Sleep entities, even
-            # when this side had no controller at platform setup.
+        if runtime.bed_type in (BED_TYPE_MEISE_MOTION, BED_TYPE_MOTOSLEEP):
+            # The live receiver determines these entities, even when a side
+            # had no controller at platform setup.
             entry.async_on_unload(runtime.register_connection_state_callback(discover_on_connect))
             continue
         controller = runtime.capability_controller

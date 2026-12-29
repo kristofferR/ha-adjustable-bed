@@ -46,6 +46,7 @@ from .const import (
     BED_TYPE_BEDFLEX,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEVMARKS,
     BED_TYPE_BF,
@@ -88,6 +89,7 @@ from .const import (
     BED_TYPE_FITBED,
     BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FLEXSTEEL_PULSE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FROLI_REMOTE,
     BED_TYPE_FSM_RELAX,
@@ -156,6 +158,7 @@ from .const import (
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
+    BED_TYPE_MOTOSLEEP,
     BED_TYPE_MOVITA,
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
@@ -658,6 +661,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_VIVASLEEP: SideProfile("VivaSleep"),
     BED_TYPE_HOLLYWOOD_DREAMS: SideProfile("Dreams by Hollywood"),
     BED_TYPE_MOTOMOTION: SideProfile("MotoMotion"),
+    BED_TYPE_MOTOSLEEP: SideProfile("MotoSleep / Power Bob", frozenset({CONF_BLE_DEVICE_NAME})),
     BED_TYPE_SMART_BASE: SideProfile("Smart Base", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
     BED_TYPE_BEDTECH_BED_CONTROL: SideProfile(
         "Bedtech Bed Control", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
@@ -710,6 +714,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_LIMOSS_REMOTE: SideProfile("Limoss Remote"),
     BED_TYPE_BANVILLE: SideProfile("BANVILLE SMART CONTROL", variant_owned=True),
     BED_TYPE_CALMA: SideProfile("Calma"),
+    BED_TYPE_FLEXSTEEL_PULSE: SideProfile("Flexsteel Pulse", frozenset({CONF_BLE_DEVICE_NAME})),
     BED_TYPE_DANDY_HOME: SideProfile("DANDY HOME"),
     BED_TYPE_FURNIMOVE: SideProfile("FurniMove", frozenset({CONF_HAS_MASSAGE})),
     BED_TYPE_SILVERMOTION: SideProfile("SILVERmotion Android"),
@@ -788,6 +793,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_SIMMONS_PLUS: SideProfile(
         "SIMMONS+ / SIMMONS HK", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True
     ),
+    BED_TYPE_BEST_MATTRESS_POWER: SideProfile("Best Mattress Power Base", variant_owned=True),
     **dict.fromkeys(RICHMAT_MH_BED_TYPES, SideProfile("Richmat app model", variant_owned=True)),
     "richmat_sleep_receiver": SideProfile("Richmat sleep receiver app", variant_owned=True),
     BED_TYPE_REMACRO: SideProfile("Remacro app", variant_owned=True),

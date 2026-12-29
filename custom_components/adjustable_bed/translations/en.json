@@ -3878,6 +3878,12 @@
       "connect": {
         "name": "Connect"
       },
+      "motosleep_rocker_up": {
+        "name": "Rocker {number} up"
+      },
+      "motosleep_rocker_down": {
+        "name": "Rocker {number} down"
+      },
       "head_up": {
         "name": "Head up"
       },
@@ -4135,6 +4141,12 @@
       },
       "headrest_down": {
         "name": "Headrest down"
+      },
+      "recline_up": {
+        "name": "Recline up"
+      },
+      "recline_down": {
+        "name": "Recline down"
       },
       "lounge_up": {
         "name": "Lounge up"
@@ -7154,6 +7166,12 @@
       "sleep_spa_volume_down": {
         "name": "Decrease speaker volume"
       },
+      "flexsteel_home": {
+        "name": "Home position"
+      },
+      "flexsteel_refresh": {
+        "name": "Refresh settings"
+      },
       "smartoffice_height_up": {
         "name": "Raise desk"
       },
@@ -7978,6 +7996,9 @@
       "bt9000_frame": {
         "name": "Whole frame"
       },
+      "recline": {
+        "name": "Recline"
+      },
       "smartoffice_height": {
         "name": "Desk height"
       },
@@ -7986,6 +8007,9 @@
       },
       "smartoffice_rotation": {
         "name": "TV rotation"
+      },
+      "motosleep_rocker": {
+        "name": "Rocker {number}"
       }
     },
     "sensor": {
@@ -11859,6 +11883,18 @@
       "stagehands_registered_users": {
         "name": "Registered users"
       },
+      "motosleep_headboard_fan": {
+        "name": "Headboard fan level"
+      },
+      "motosleep_head_vibration": {
+        "name": "Head vibration level"
+      },
+      "motosleep_foot_vibration": {
+        "name": "Foot vibration level"
+      },
+      "motosleep_sound_vibration": {
+        "name": "Sound vibration level"
+      },
       "sleep_spa_model": {
         "name": "Receiver model"
       },
@@ -11867,6 +11903,21 @@
       },
       "sleep_spa_usb_track": {
         "name": "USB track"
+      },
+      "heating_pad_remaining": {
+        "name": "Heating pad time remaining"
+      },
+      "air_massage_remaining": {
+        "name": "Air massage time remaining"
+      },
+      "ventilation_remaining": {
+        "name": "Ventilation time remaining"
+      },
+      "flexsteel_hardware": {
+        "name": "Hardware version"
+      },
+      "flexsteel_software": {
+        "name": "Software version"
       },
       "smartoffice_desk_status": {
         "name": "Desk status",
@@ -12961,6 +13012,21 @@
       },
       "sleep_spa_massage": {
         "name": "Massage"
+      },
+      "heating_pad": {
+        "name": "Heating pad"
+      },
+      "air_massage": {
+        "name": "Air massage"
+      },
+      "ventilation": {
+        "name": "Ventilation"
+      },
+      "sonic_massage": {
+        "name": "Sonic massage"
+      },
+      "child_lock": {
+        "name": "Child lock"
       }
     },
     "binary_sensor": {
@@ -13746,6 +13812,9 @@
       },
       "sleep_spa_light_on": {
         "name": "Under-bed light"
+      },
+      "flexsteel_sonic_online": {
+        "name": "Sonic module online"
       }
     },
     "number": {
@@ -14519,6 +14588,9 @@
       },
       "l2motion_volume": {
         "name": "Music volume"
+      },
+      "motosleep_light_timer_seconds": {
+        "name": "Light timer duration"
       },
       "mlily0_music_volume": {
         "name": "Music volume"
@@ -15314,6 +15386,30 @@
       },
       "bt9000_sonic_massage": {
         "name": "Sonic massage level"
+      },
+      "heating_pad_level": {
+        "name": "Heating pad intensity"
+      },
+      "heating_pad_timer": {
+        "name": "Heating pad timer"
+      },
+      "ventilation_level": {
+        "name": "Ventilation intensity"
+      },
+      "ventilation_timer": {
+        "name": "Ventilation timer"
+      },
+      "flexsteel_bass": {
+        "name": "Bass"
+      },
+      "flexsteel_treble": {
+        "name": "Treble"
+      },
+      "flexsteel_sonic_intensity": {
+        "name": "Sonic massage intensity"
+      },
+      "flexsteel_sonic_channel": {
+        "name": "Sonic massage intensity, channel {channel}"
       }
     },
     "select": {
@@ -18089,6 +18185,13 @@
           "custom": "Custom"
         }
       },
+      "motosleep_sync_connection": {
+        "name": "Sync connection",
+        "state": {
+          "wireless": "Wireless",
+          "wired": "Wired"
+        }
+      },
       "sleep_spa_light_mode": {
         "name": "Light mode",
         "state": {
@@ -18154,6 +18257,37 @@
           "rock": "Rock",
           "jazz": "Jazz",
           "relax": "Relax",
+          "game": "Game"
+        }
+      },
+      "seat_side": {
+        "name": "Seat",
+        "state": {
+          "left": "Left",
+          "right": "Right"
+        }
+      },
+      "flexsteel_air_mode": {
+        "name": "Air massage mode",
+        "state": {
+          "mode_1": "Mode 1",
+          "mode_2": "Mode 2",
+          "mode_3": "Mode 3"
+        }
+      },
+      "flexsteel_stereo_role": {
+        "name": "Speaker stereo role",
+        "state": {
+          "primary": "Primary",
+          "secondary": "Secondary",
+          "single": "Single speaker"
+        }
+      },
+      "flexsteel_playback_mode": {
+        "name": "Speaker sound mode",
+        "state": {
+          "music": "Music",
+          "movie": "Movie",
           "game": "Game"
         }
       },
@@ -24418,6 +24552,28 @@
           "description": "User name to write during registration (up to 32 UTF-8 bytes)."
         }
       }
+    },
+    "motosleep_configure_receiver": {
+      "name": "Configure MotoSleep receiver",
+      "description": "Write the product settings encoded in the Bluetooth name to one MOTO receiver.",
+      "fields": {
+        "device_id": {
+          "name": "Receiver",
+          "description": "Select one MotoSleep receiver."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Select the receiver when targeting a combined bed."
+        },
+        "name": {
+          "name": "Bluetooth name",
+          "description": "Enter the exact CONFIG NAME value. Use a decimal page and the NN0 ending."
+        },
+        "confirmed": {
+          "name": "Confirm configuration",
+          "description": "Confirm that the product, motor and feature settings match your receiver."
+        }
+      }
     }
   },
   "exceptions": {
@@ -25797,6 +25953,15 @@
     },
     "device_rename_not_supported": {
       "message": "{device_name} cannot change its Bluetooth name."
+    },
+    "best_mattress_control_unavailable": {
+      "message": "This control is unavailable for the selected Best Mattress model or receiver version."
+    },
+    "best_mattress_write_unavailable": {
+      "message": "The bed did not expose a compatible Bluetooth write characteristic."
+    },
+    "best_mattress_version_unavailable": {
+      "message": "The bed did not report its control protocol version."
     },
     "clock_sync_not_supported": {
       "message": "{device_name} has no clock to set."
@@ -28489,6 +28654,9 @@
     "stagehands_invalid_user_name": {
       "message": "User name must be non-empty and at most 32 UTF-8 bytes."
     },
+    "motosleep_invalid_configuration": {
+      "message": "Enter a MotoSleep configuration name with a decimal page and an NN0 suffix."
+    },
     "sleep_spa_gatt_roles": {
       "message": "Sleep Spa requires a Nordic UART write and notification channel and the Software Revision characteristic (2A28)."
     },
@@ -28500,6 +28668,18 @@
     },
     "sleep_spa_audio_input_unknown": {
       "message": "The bed did not report its current audio input. Try again when the bed is reachable."
+    },
+    "flexsteel_programming_unresolved": {
+      "message": "A Palliser memory save was interrupted. Complete a confirmed save before recalling a position."
+    },
+    "flexsteel_program_state_storage": {
+      "message": "Home Assistant could not record the Palliser memory save state. Check available storage and try again."
+    },
+    "flexsteel_lock_unknown": {
+      "message": "The receiver has not reported whether the child lock is on. Refresh settings and try again."
+    },
+    "flexsteel_sonic_channels_unknown": {
+      "message": "The sonic module has not reported its settings. Refresh settings and try again."
     },
     "smartoffice_calibration_failed": {
       "message": "The mount reported a fault during calibration."
@@ -29352,6 +29532,7 @@
         "rmcontrol": "RMControl app",
         "revive": "Revive Control app",
         "best_mattress": "Best Mattress app",
+        "best_mattress_power": "Best Mattress Power Base app (2.0.1)",
         "blvd_home": "Blvd Home app",
         "harmony": "HARMONY app",
         "posh_lavish": "Posh+ Lavish app",

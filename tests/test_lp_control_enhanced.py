@@ -1606,6 +1606,69 @@ async def test_timed_both_pillow_checks_peer_after_reconnection(
     assert all((command(0x3F) in _writes(client)) == supported for client in clients.values())
 
 
+@pytest.mark.parametrize("supported", [False, True], ids=["withdraws-pillow", "keeps-pillow"])
+async def test_timed_move_batch_checks_the_later_pair_before_moving_standalone(
+    hass, lp_motor_pair, enable_custom_integrations, monkeypatch, supported,
+):
+    pair, clients = await lp_motor_pair(plain=(LEFT_ADDR,), connection_mode=const.CONNECTION_MODE_RELEASE)
+    clients[ADDRESS] = bleak_client_fixture.__wrapped__()
+    single = _entry(
+        hass, version=5, minor_version=14, product_type="pillow_head_feet",
+        connection_mode=const.CONNECTION_MODE_ALWAYS,
+    )
+    await _setup(hass, single)
+    left, right = pair.children[const.SIDE_LEFT], pair.children[const.SIDE_RIGHT]
+    await right.async_disconnect("idle_timeout", serialize_with_commands=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    monkeypatch.setattr("custom_components.adjustable_bed.coordinator_connection._COMMAND_BURST_GRACE_SECONDS", 0.05)
+    assert await left.async_ensure_connected()
+    reading, resume = asyncio.Event(), asyncio.Event()
+
+    async def read_model(uuid, **_kwargs):
+        if uuid == lp_control.MODEL_NUMBER:
+            reading.set()
+            await resume.wait()
+        return bytearray(b"MYBED-D1800" if supported else b"MYBED-C1800")
+
+    clients[RIGHT_ADDR].read_gatt_char.side_effect = read_model
+    registry = dr.async_get(hass)
+    standalone = registry.async_get_device_by_identifier((const.DOMAIN, ADDRESS), single.entry_id)
+    combined = registry.async_get_device_by_identifier((const.DOMAIN, PAIR_ID), pair.entry.entry_id)
+    assert standalone is not None and combined is not None
+    for client in clients.values():
+        client.write_gatt_char.reset_mock()
+
+    move = hass.async_create_task(
+        hass.services.async_call(
+            const.DOMAIN, "timed_move",
+            {
+                "device_id": [standalone.id, combined.id], "side": const.SIDE_BOTH,
+                "motor": "pillow", "direction": "up", "duration_ms": 200,
+            },
+            blocking=True,
+        )
+    )
+    try:
+        async with asyncio.timeout(2):
+            await reading.wait()
+            await asyncio.sleep(0.08)
+            assert left.is_connected
+            assert all(command(0x3F) not in _writes(client) for client in clients.values())
+    finally:
+        resume.set()
+        async with asyncio.timeout(2):
+            [result] = await asyncio.gather(move, return_exceptions=True)
+    if supported:
+        assert result is None
+    else:
+        assert isinstance(result, ServiceValidationError)
+        assert result.translation_key == "invalid_motor_for_bed_type"
+    assert all((command(0x3F) in _writes(client)) == supported for client in clients.values())
+    async with asyncio.timeout(2):
+        while left.is_connected or right.is_connected:
+            await asyncio.sleep(0.01)
+
+
 async def test_plain_side_layout_retires_both_pillow_row(hass, lp_motor_pair, enable_custom_integrations):
     pair, _ = await lp_motor_pair(plain=(LEFT_ADDR,))
     registry = er.async_get(hass)

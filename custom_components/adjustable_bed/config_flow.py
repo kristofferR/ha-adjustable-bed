@@ -209,6 +209,7 @@ from .const import (
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
@@ -251,6 +252,7 @@ from .const import (
     BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FANGCHUIBO,
+    BED_TYPE_FLEXSTEEL_PULSE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
@@ -317,6 +319,7 @@ from .const import (
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTIONFLEX,
     BED_TYPE_MOTOMOTION,
+    BED_TYPE_MOTOSLEEP,
     BED_TYPE_MOVITA,
     BED_TYPE_MPE_V2,
     BED_TYPE_MYISENSE,
@@ -765,6 +768,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_AMINACH_BASIC,
         BED_TYPE_AMINACH_CONTROL,
         BED_TYPE_AEROFLEX_BED,
+        BED_TYPE_BEST_MATTRESS_POWER,
         BED_TYPE_DIAMOND_MATTRESS,
         BED_TYPE_DUNLOPILLO_OFFLINE,
         *MOTECK_ADAPTER_BED_TYPES,
@@ -1932,7 +1936,7 @@ def _name_rule_setup_name(bed_type: str | None, name: str | None) -> dict[str, s
     if (
         bed_type not in NAME_RULE_VARIANTS_BY_BED_TYPE
         and bed_type not in (
-            BED_TYPE_GMCONTROL, BED_TYPE_GMMOTOR, BED_TYPE_MOTOMOTION, "bedgear", "l2motion", BED_TYPE_MOODBASE,
+            BED_TYPE_GMCONTROL, BED_TYPE_GMMOTOR, BED_TYPE_MOTOMOTION, BED_TYPE_MOTOSLEEP, "bedgear", "l2motion", BED_TYPE_MOODBASE,
             BED_TYPE_VIVASLEEP, BED_TYPE_HOLLYWOOD_DREAMS, "suta", BED_TYPE_TRUEMOTION, *RICHMAT_LEGACY_BED_TYPES,
             BED_TYPE_RICHMAT_THOMAS, BED_TYPE_ERGOGUEST,
         )
@@ -1960,6 +1964,11 @@ def _motor_count_options(
     protocol_variant: str = DEFAULT_PROTOCOL_VARIANT,
 ) -> list[int]:
     """Return motor counts supported by the selected protocol."""
+    if bed_type == BED_TYPE_FLEXSTEEL_PULSE:
+        from .profiles.flexsteel_pulse import MODELS
+
+        model = MODELS.get(protocol_variant)
+        return [1, 2, 3] if model is None or model.key.startswith("ashley") else [max(1, model.motors)]
     if bed_type == BED_TYPE_SMARTOFFICE:
         return [smartoffice.MOTOR_COUNTS.get(protocol_variant, DEFAULT_MOTOR_COUNT)]
     if bed_type == BED_TYPE_OKIN_REMOTE_BTS:
@@ -6177,7 +6186,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             data[CONF_BLE_DEVICE_NAME] = info.name
         _okin_receiver_cadence(data, bed_type, variant)
         if info is not None:
-            data.update(_name_rule_setup_name(bed_type, info.name))
+            packet_name = advertised_local_name(info) if bed_type == BED_TYPE_MOTOSLEEP else None
+            name = packet_name if isinstance(packet_name, str) and packet_name else info.name
+            data.update(_name_rule_setup_name(bed_type, name))
         elif bed_type in RICHMAT_MH_APPS and (
             seen := bluetooth.async_last_service_info(self.hass, address, connectable=False)
         ):

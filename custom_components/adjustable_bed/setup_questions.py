@@ -77,6 +77,7 @@ from .const import (
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDFLEX,
     BED_TYPE_BEDSENSE,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEVMARKS,
     BED_TYPE_BEYOND_SLEEP,
@@ -124,6 +125,7 @@ from .const import (
     BED_TYPE_FANGCHUIBO,
     BED_TYPE_FITBED,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FLEXSTEEL_PULSE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
@@ -839,6 +841,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_MINAMOTO: _FIXED_LAYOUT | {CONF_MOTOR_PULSE_COUNT, CONF_HAS_MASSAGE},
     BED_TYPE_SIMMONS: _FIXED_LAYOUT,
     **dict.fromkeys(RICHMAT_MH_BED_TYPES, _FIXED_LAYOUT),
+    BED_TYPE_BEST_MATTRESS_POWER: _FIXED_LAYOUT | _ALWAYS_MASSAGE,
     "richmat_sleep_receiver": _FIXED_LAYOUT,
     BED_TYPE_ADAPTIQ: GENERIC_FIELDS,
     BED_TYPE_LOGICDATA_AIR_PUMP: _FIXED_LAYOUT,
@@ -1962,6 +1965,42 @@ def _smart_base_seed(
         if layout and smart_base_layout(SMART_BASE_A8RM, layout) is not None:
             return {**data, CONF_PRODUCT_TYPE: layout}
     return dict(data)
+
+
+def _flexsteel_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from .bluetooth_transport import advertised_local_name
+    from .profiles.flexsteel_pulse import identify
+
+    result = dict(data)
+    if discovered is not None:
+        name = advertised_local_name(discovered) or discovered.name
+        result[CONF_BLE_DEVICE_NAME] = name
+        if data.get(CONF_PROTOCOL_VARIANT) in (None, VARIANT_AUTO):
+            if (model := identify(name, discovered.manufacturer_data)) is not None:
+                result[CONF_PROTOCOL_VARIANT] = model.key
+    return result
+
+
+def _flexsteel_models(_data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.flexsteel_pulse import MODEL_LABELS
+
+    return MODEL_LABELS
+
+
+def _flexsteel_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    from .profiles.flexsteel_pulse import MODELS, ashley_motors
+
+    model = MODELS.get(data.get(CONF_PROTOCOL_VARIANT))
+    if model is None:
+        return {}
+    name = str(data.get(CONF_BLE_DEVICE_NAME, ""))
+    return {
+        **_NO_PULSE_CHOICE,
+        CONF_MOTOR_COUNT: ashley_motors(model.key, name) or max(1, model.motors),
+        CONF_HAS_MASSAGE: model.key in ("audio", "rush", "sofa_okin", "kuka", "dot_air", "dot_sonic", "palliser"),
+    }
 
 
 def _easy_rest_seed(
@@ -6251,6 +6290,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_richmat_errors,
         imports=("beds.rmcontrol.profiles",),
     ),
+    BED_TYPE_BEST_MATTRESS_POWER: _asking(
+        BED_TYPE_BEST_MATTRESS_POWER,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_BEST_MATTRESS_POWER), lambda _data: REQUIRED),
+        ),
+    ),
     # Each Richmat MH app's model sets its controls. Auto applies the app's name
     # rule to the raw Bluetooth name setup stores.
     **{
@@ -8337,6 +8382,25 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_PROTOCOL_VARIANT: "auto",
             CONF_MOTOR_PULSE_DELAY_MS: 300,
         },
+    ),
+    BED_TYPE_FLEXSTEEL_PULSE: SetupProfile(
+        owns={
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _flexsteel_models, REQUIRED),
+            Question(
+                CONF_PRODUCT_TYPE, {"single": "Single seat", "loveseat": "Loveseat", "sofa": "Sofa"},
+                "single",
+                when={"field": CONF_PROTOCOL_VARIANT, "operator": ConditionOperator.IN,
+                      "value": ["audio", "rush", "sofa_okin", "ashley", "ashley_s",
+                                "dot_air", "yoga", "yoga_5", "kuka"]},
+            ),
+        ),
+        seed=_flexsteel_seed,
+        derive=_flexsteel_settings,
     ),
     BED_TYPE_CALMA: SetupProfile(
         owns={

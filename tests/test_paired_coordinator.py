@@ -334,8 +334,8 @@ async def test_clock_sync_after_motor_activity_keeps_configuration_admission(
 
     real_preflight = services._preflight_each
 
-    async def preflight(targets, check):
-        result = await real_preflight(targets, check)
+    async def preflight(targets, check, **kwargs):
+        result = await real_preflight(targets, check, **kwargs)
         if stop_during_preflight:
             # A physical STOP must still invalidate the captured request even
             # when it does not change the pair's resource generations.

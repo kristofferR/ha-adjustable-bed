@@ -671,6 +671,15 @@ async def _create_controller_for_bed_type(
         # The app's identity is the exact advertised name.
         coordinator.entry.data = {**coordinator.entry.data, const.CONF_BLE_DEVICE_NAME: "QMS-IQ"}
 
+    if bed_type == const.BED_TYPE_FLEXSTEEL_PULSE:
+        variant = variant or "audio"
+        coordinator.entry.data.update({
+            const.CONF_PROTOCOL_VARIANT: variant,
+            const.CONF_PRODUCT_TYPE: "sofa",
+            "capabilities": {bed_type: {"sonic_count": 2}},
+        })
+        return await create_controller(coordinator, bed_type, variant, client)
+
     if bed_type == const.BED_TYPE_FSM_RELAX:
         coordinator.entry.options = {}
         coordinator.entry.entry_id = "contract-fsm-relax"
@@ -700,6 +709,9 @@ async def _create_controller_for_bed_type(
         return await create_controller(coordinator, bed_type, variant, client)
     if bed_type == const.BED_TYPE_ESHINE_OKIN:
         return await create_controller(coordinator, bed_type, variant or "eshine_e5000", client)
+    if bed_type == const.BED_TYPE_BEST_MATTRESS_POWER:
+        variant = variant or "VSRM"
+        coordinator.entry.data[const.CONF_PROTOCOL_VARIANT] = variant
     if bed_type == const.BED_TYPE_POSH_LAVISH:
         variant = variant or "model_a7rm"
         coordinator.entry.data[const.CONF_PROTOCOL_VARIANT] = variant

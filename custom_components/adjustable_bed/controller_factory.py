@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib import import_module
 from types import MappingProxyType, ModuleType
 from typing import TYPE_CHECKING, Any, Final
@@ -52,6 +52,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH,
     BED_TYPE_BEDTECH_BED_CONTROL,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEVMARKS,
     BED_TYPE_BEYOND_SLEEP,
@@ -107,6 +108,7 @@ from .const import (
     BED_TYPE_FITBED,
     BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FLEXSTEEL_PULSE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
@@ -640,6 +642,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_SECRET_MOTIONBED: _BuilderSpec("secret_motionbed"),
     BED_TYPE_SEALY_SMART_LIFE: _BuilderSpec("sealy_smart_life"),
     BED_TYPE_CALMA: _BuilderSpec("calma"),
+    BED_TYPE_FLEXSTEEL_PULSE: _BuilderSpec("flexsteel_pulse.controller"),
     BED_TYPE_DANDY_HOME: _BuilderSpec("dandy_home"),
     "ar_connect": _BuilderSpec("ar_connect.controller"),
     "roewa": _BuilderSpec("roewa.controller"),
@@ -719,6 +722,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "paramount": _BuilderSpec("paramount.controller"),
     "smart_comfort_synargy": _BuilderSpec("smart_comfort.controller"),
     "smart_comfort_synergy": _BuilderSpec("smart_comfort.controller"),
+    BED_TYPE_BEST_MATTRESS_POWER: _BuilderSpec("best_mattress_power.controller"),
     **dict.fromkeys(RICHMAT_MH_APPS, _BuilderSpec("richmat_mh.controller")),
     BED_TYPE_ADJUSTABLE_BED: _BuilderSpec("adjustable_lumbar"),
     BED_TYPE_ADJUSTABLE_LUMBAR: _BuilderSpec("adjustable_lumbar"),
@@ -1008,7 +1012,9 @@ async def create_controller(
         controller = registered
     else:
         raise ValueError(f"Unknown bed type: {bed_type}")
-    controller.static_traits = bed_traits(bed_type, protocol_variant)
+    traits = bed_traits(bed_type, protocol_variant)
+    kind = controller.detected_device_kind
+    controller.static_traits = replace(traits, kind=kind) if kind is not None else traits
     return controller
 
 

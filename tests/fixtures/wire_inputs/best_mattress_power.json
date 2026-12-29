@@ -1,0 +1,104 @@
+{
+  "layouts": {
+    "best_mattress_power": {
+      "services": {
+        "0000fee9-0000-1000-8000-00805f9b34fb": [
+          "d44bc439-abfd-45a2-b575-925416129600",
+          "d44bc439-abfd-45a2-b575-925416129601"
+        ]
+      },
+      "properties": {
+        "d44bc439-abfd-45a2-b575-925416129600": [
+          "write"
+        ],
+        "d44bc439-abfd-45a2-b575-925416129601": [
+          "notify"
+        ]
+      }
+    },
+    "best_mattress_power:mixed": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+        ],
+        "0000fee9-0000-1000-8000-00805f9b34fb": [
+          "d44bc439-abfd-45a2-b575-925416129600",
+          "d44bc439-abfd-45a2-b575-925416129601"
+        ]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": [
+          "write",
+          "write-without-response"
+        ],
+        "d44bc439-abfd-45a2-b575-925416129600": [
+          "write"
+        ],
+        "d44bc439-abfd-45a2-b575-925416129601": [
+          "notify"
+        ]
+      }
+    },
+    "best_mattress_power:nordic": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        ]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": [
+          "write",
+          "write-without-response"
+        ],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": [
+          "notify"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "best_mattress_power": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "VSRM"
+    },
+    "best_mattress_power:BFRM": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "BFRM",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:UTRM": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "UTRM",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:V0RM": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "V0RM",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:MQRN": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "MQRN",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:MTRN": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "MTRN",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:VORM": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "VORM",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:mixed": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "V0RM"
+    },
+    "best_mattress_power:nordic": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "MTRN"
+    }
+  }
+}

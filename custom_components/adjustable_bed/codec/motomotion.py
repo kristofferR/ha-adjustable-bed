@@ -97,6 +97,11 @@ def music_command(letter: str, value: float) -> bytes:
     return f"$#{letter}{int(value):02d}\r".encode("ascii")
 
 
+def wrapped_music_commands(records: Iterable[tuple[str, int]]) -> bytes:
+    """Frame the MotoSleep mixer's records as one acknowledged write."""
+    return b"".join(music_command(channel, value) for channel, value in records) + b"R\r"
+
+
 def u16(value: int) -> int:
     return min(65535, max(0, value))
 

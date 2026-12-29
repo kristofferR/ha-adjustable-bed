@@ -7,7 +7,7 @@ import inspect
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager, nullcontext, suppress
 from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient
@@ -170,6 +170,7 @@ class GattWriter(ABC):
         on_settled_write_cancel: Callable[[], None] | None = None,
         skip_if_busy: bool = False,
         write_operation: Callable[[bytes], Awaitable[None]] | None = None,
+        lane_reserved: bool = False,
     ) -> None:
         """Write a command to a GATT characteristic with retry support.
 
@@ -223,6 +224,8 @@ class GattWriter(ABC):
                      delivery accounting if all eligible slots are busy.
             write_operation: Use a caller-owned transport write under the same
                      lane, timeout, settlement and delivery accounting.
+            lane_reserved: The caller holds the BLE lock through the entire
+                     operation and its release. Do not acquire it again.
 
         Raises:
             BedNotConnectedError: If not connected to the bed
@@ -238,6 +241,8 @@ class GattWriter(ABC):
         releasing = cancel_event is not None and cancel_event is not running_cancel
         failure: Exception | None = None
         logged_command = self.loggable_hex(command)
+        if lane_reserved and not self._ble_lock.locked():
+            raise RuntimeError("The caller must hold the BLE lock")
 
         _LOGGER.debug(
             "GATT write to %s (%s): %s (response=%s, repeat=%d, delay=%dms, wall_clock_pacing=%s)",
@@ -309,7 +314,8 @@ class GattWriter(ABC):
             try:
                 # Acquire BLE lock for each individual write to prevent conflicts
                 # with concurrent position reads during movement
-                async with self._gatt_write_lane(skip_if_busy) as acquired:
+                lane = nullcontext(True) if lane_reserved else self._gatt_write_lane(skip_if_busy)
+                async with lane as acquired:
                     if not acquired:
                         return
                     # A read may have held this lane while STOP invalidated the

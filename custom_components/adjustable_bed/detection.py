@@ -75,6 +75,7 @@ from .const import (
     # Full auto-detection requires connecting to examine GATT characteristics.
     BED_TYPE_BEDTECH,
     BED_TYPE_BEDTECH_BED_CONTROL,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEVMARKS,
     BED_TYPE_BEYOND_SLEEP,
@@ -137,6 +138,7 @@ from .const import (
     BED_TYPE_FITBED,
     BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FLEXSTEEL_PULSE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FROLI_REMOTE,
     BED_TYPE_FSM_RELAX,
@@ -669,15 +671,12 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _is_motosleep_local_name(device_name: str) -> bool:
-    """Return whether the normalized name is an HHC or exact MOTO bed name."""
+    """Return whether the normalized name matches an HHC or MOTO receiver."""
     device_name = device_name.rstrip("\0")  # Some receivers pad it to 16 bytes.
     return (
         device_name.startswith("hhc")
         or (len(device_name) >= 14 and "hhc" in device_name)
-        or (
-            len(device_name) == 14
-            and re.match(r"^moto[bs]\d\d[0-9][0-9][bcd][a-z]\w\w\w", device_name) is not None
-        )
+        or re.match(r"^moto[bs][0-9]{2}\w[0-9][bcd][a-z]\w{3}", device_name, re.ASCII) is not None
     )
 
 
@@ -952,6 +951,7 @@ def _rests_on_shared_service(
 # Display names for bed types shown in the UI selector. The automatic
 # Leggett & Platt setup is not offered to a new bed, so it is not listed here.
 BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
+    BED_TYPE_FLEXSTEEL_PULSE: "Flexsteel Pulse",
     "ar_connect": "AR Connect (adjustable bed or headboard)",
     "intellibed": "Intellibed Sleep Genius app",
     BED_TYPE_AMINACH: "AMINACH Platinum",
@@ -1213,6 +1213,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "motionflex": "MotionFlex app",
     BED_TYPE_RICHMAT_REVIVE: "Revive Control app",
     BED_TYPE_RICHMAT_BEST_MATTRESS: "Best Mattress app",
+    BED_TYPE_BEST_MATTRESS_POWER: "Best Mattress Power Base app (2.0.1)",
     BED_TYPE_RICHMAT_BLVD_HOME: "Blvd Home app",
     BED_TYPE_POSH_LAVISH: "Posh+ Lavish app",
     BED_TYPE_RICHMAT_HARMONY: "HARMONY app",
@@ -1644,6 +1645,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_SOFTIDE_335,
         BED_TYPE_QMS_TRIMIX,
         BED_TYPE_BANVILLE,
+        BED_TYPE_FLEXSTEEL_PULSE,
         BED_TYPE_FLEXX_LINK,
         "myisense",
         BED_TYPE_HASTENS,
@@ -1653,6 +1655,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_GERBRSI,
         BED_TYPE_ENWO,
         BED_TYPE_DAUPHIN,
+        BED_TYPE_BEST_MATTRESS_POWER,
         BED_TYPE_RICHMAT_THOMAS,
         BED_TYPE_POSH_LAVISH,
         BED_TYPE_DEWERT_SMART_REMOTE,
@@ -2600,6 +2603,12 @@ def _detect_with_first_pass(
         return DetectionResult(BED_TYPE_SLEEP_SMARTER, 0.99, ["name:sleep_smarter"])
     if first.name(BED_TYPE_LENART_WALL_BED) and service_info.name == lenart_wall_bed.NAME:
         return DetectionResult(BED_TYPE_LENART_WALL_BED, 0.99, ["name:lenart_wall_bed"])
+    if first.name(BED_TYPE_FLEXSTEEL_PULSE):
+        from .profiles.flexsteel_pulse import identify
+
+        name = advertised_local_name(service_info) or service_info.name
+        if (model := identify(name, service_info.manufacturer_data)) is not None:
+            return DetectionResult(BED_TYPE_FLEXSTEEL_PULSE, 0.99, [f"name:flexsteel_{model.key}"])
     if first.name(BED_TYPE_SOFASIS_HOME):
         return DetectionResult(BED_TYPE_SOFASIS_HOME, 0.9, ["name:sofasis"])
     if first.name(BED_TYPE_AUPING):
@@ -3775,6 +3784,19 @@ def _detect_shared_app_candidates(
     ):
         result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_MEISEMOBELL]
         result.signals.append("name:meisemobell_app_candidate")
+    # Shared names add an app choice after all existing receiver and app matches.
+    if first.name(BED_TYPE_BEST_MATTRESS_POWER) and not any(
+        signal.startswith("excluded:") or signal == "name:suta_accessory" for signal in result.signals
+    ):
+        signal = "name:best_mattress_power_app_candidate"
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_BEST_MATTRESS_POWER, 0.3
+            result.signals.append(signal)
+        elif result.bed_type != BED_TYPE_BEST_MATTRESS_POWER:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_BEST_MATTRESS_POWER,
+            ]))
+            result.signals.append(signal)
     return result
 
 

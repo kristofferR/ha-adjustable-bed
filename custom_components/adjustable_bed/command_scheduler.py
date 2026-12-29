@@ -1349,6 +1349,7 @@ class DeviceCommandScheduler:
         self._queue: deque[CommandHandle] = deque()
         self._active: CommandHandle | None = None
         self._operation_generation = 0
+        self._replacement_counts: dict[str, int] = {}
         self._active_stops: dict[str, tuple[CommandHandle, asyncio.Task[None]]] = {}
         self._recent_records: deque[CommandRecord] = deque(maxlen=MAX_RECENT_COMMAND_RECORDS)
         self._worker: asyncio.Task[None] | None = None
@@ -1393,6 +1394,17 @@ class DeviceCommandScheduler:
     def operation_generation(self) -> int:
         """Identify the latest operation committed or started without preparation."""
         return self._operation_generation
+
+    def replacement_generation(self, resources: Collection[str]) -> int:
+        """Snapshot replacing admissions that overlap these resources."""
+        return sum(
+            count for resource, count in self._replacement_counts.items()
+            if _resources_overlap((resource,), resources)
+        )
+
+    def _note_replacement(self, resources: Collection[str]) -> None:
+        for resource in resources:
+            self._replacement_counts[resource] = self._replacement_counts.get(resource, 0) + 1
 
     @property
     def diagnostics(self) -> dict[str, object]:
@@ -1514,6 +1526,8 @@ class DeviceCommandScheduler:
     def _admit_locked(self, handle: CommandHandle) -> None:
         replaces_active = False
         if handle.intent.cancel_running:
+            if handle.intent.kind not in (CommandKind.STOP, CommandKind.STREAM):
+                self._note_replacement(handle.intent.resources)
             active = self._active
             if active is not None and self._handles_conflict(active, handle):
                 handle.context.preempted_contexts = (active.context,)
@@ -1576,6 +1590,7 @@ class DeviceCommandScheduler:
                     return None
                 if bound == "expired":
                     return CommandOutcome.EXPIRED
+            self._note_replacement((member.resource,))
             stream = self._streams.get(stream_resources)
             if stream is None or not stream.accepting:
                 stream = _MergedStream(self, stream_resources)
@@ -1939,6 +1954,12 @@ class DeviceCommandScheduler:
             except asyncio.CancelledError:
                 await stop_drain
                 raise
+
+    async def async_wait_for_stop_settlement(self) -> None:
+        """Wait for the STOP barrier and every still-admitted STOP to settle."""
+        while self.has_pending_stop or self._active_stops:
+            await self._stop_barrier.wait()
+            await self.async_drain_admitted_stops()
 
     # ------------------------------------------------------------ hold leases
     def claim_hold(

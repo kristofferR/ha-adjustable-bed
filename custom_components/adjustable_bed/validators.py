@@ -31,6 +31,7 @@ from .const import (
     BED_TYPE_AVANTI_MOTION,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CHEERS_SMART_BED,
@@ -51,6 +52,7 @@ from .const import (
     BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FITBED,
+    BED_TYPE_FLEXSTEEL_PULSE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_GALAXY,
     BED_TYPE_GLIDEAWAY_MOTION,
@@ -167,6 +169,7 @@ from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.askona import MODEL_CHOICES as ASKONA_MODELS
 from .profiles.banville import CHOICES as BANVILLE_VARIANTS
 from .profiles.berun import PROFILES as BERUN_PROFILES
+from .profiles.best_mattress import VARIANTS as BEST_MATTRESS_POWER_VARIANTS
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.btvibro import APPS as BTVIBRO_APPS
 from .profiles.casper import CASPER_BASE_VARIANTS
@@ -182,6 +185,7 @@ from .profiles.enso2 import LAYOUT_CHOICES as ENSO2_LAYOUT_CHOICES
 from .profiles.ergomotion_sync import route_choices as sync_route_choices
 from .profiles.ergosportive import VARIANTS as ERGOSPORTIVE_CHOICES
 from .profiles.fitbed import TYPES as FITBED_TYPES
+from .profiles.flexsteel_pulse import MODEL_LABELS as FLEXSTEEL_MODELS
 from .profiles.flexx_link import CHOICES as FLEXX_LINK_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
 from .profiles.glamour import choices as glamour_choices
@@ -313,6 +317,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_DEWERT_SMART_REMOTE: dict(DEWERT_SMART_REMOTE_CHOICES),
     **OKIN_GATEWAY_LAYOUT_CHOICES,
     BED_TYPE_OKIN_REMOTE_BTS: OKIN_SMART_REMOTE_LAYOUTS,
+    BED_TYPE_FLEXSTEEL_PULSE: FLEXSTEEL_MODELS,
     **{
         bed_type: {key: layout.label for key, layout in profile.layouts.items()}
         for bed_type, profile in OKIN_LEGACY_REMOTE_PROFILES.items()
@@ -457,6 +462,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "relax_motion": RELAX_MOTION_ROUTES,
     BED_TYPE_YAMADA: {"p1": "P1 control box", "p2": "P2 control box"},
     BED_TYPE_BETTERLIVING2: {"p1": "P1 control box", "p2": "P2 control box", "p3": "P3 control box"},
+    BED_TYPE_BEST_MATTRESS_POWER: BEST_MATTRESS_POWER_VARIANTS,
     **{bed_type: RICHMAT_MH_VARIANTS_BY_APP[app] for bed_type, app in RICHMAT_MH_APPS.items()},
     "richmat_sleep_receiver": {"wsilver2": "W.Silver Products", "americanstar": "AMERICANSTAR",
                                "bailey2": "Bailey's Bed Control", "tx": "TX",

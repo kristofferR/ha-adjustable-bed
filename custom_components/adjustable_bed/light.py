@@ -431,6 +431,15 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         self._unregister_light_state = self._coordinator.register_controller_state_callback(
             self._handle_light_state
         )
+        controller = self._coordinator.capability_controller
+        if controller is not None and controller.has_dynamic_light_color_modes:
+            self.async_on_remove(
+                self._coordinator.register_connection_state_callback(self._handle_light_connection)
+            )
+
+    def _handle_light_connection(self, connected: bool) -> None:
+        if connected:
+            self._handle_light_state(self._coordinator.controller_state)
 
     async def async_will_remove_from_hass(self) -> None:
         """Cancel auto-off expiry and unsubscribe from live light-state updates."""
@@ -587,6 +596,10 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         if changed:
             self.async_write_ha_state()
 
+    def _require_live_light(self, controller: BedController) -> None:
+        if self.entity_description.key in controller.unavailable_controller_entity_keys:
+            raise invalid("not_supported_by_bed", feature="controlling the light")
+
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the light on and optionally set a specific color."""
         requested_rgbw = _normalize_rgbw_color(kwargs.get(ATTR_RGBW_COLOR))
@@ -608,6 +621,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
 
         async def turn_on(ctrl: BedController) -> None:
             nonlocal controller_publishes_state, shown
+            self._require_live_light(ctrl)
             controller_publishes_state = ctrl.publishes_rgb_light_state is True
             # Resolved inside the serialized command, so a request without a
             # color follows the last mode actually sent, never a dropped one.
@@ -759,7 +773,11 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             and controller.supports_light_state_feedback
             and controller.supports_light_toggle_control
         ):
-            await self._async_send(lambda ctrl: ctrl.lights_toggle(), cancel_running=False)
+            async def toggle(ctrl: BedController) -> None:
+                self._require_live_light(ctrl)
+                await ctrl.lights_toggle()
+
+            await self._async_send(toggle, cancel_running=False)
             return
         if self._preserves_unknown_power and self.is_on is None:
             raise invalid("light_toggle_state_unknown")
@@ -780,14 +798,16 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
 
         async def _turn_off(ctrl: BedController) -> None:
             nonlocal controller_publishes_state
-            controller_publishes_state = ctrl.publishes_rgb_light_state is True
             if ctrl.supports_explicit_light_off_control or ctrl.supports_light_state_feedback:
-                await ctrl.lights_off()
-                return
-            if ctrl.supports_light_toggle_control:
-                await ctrl.lights_toggle()
-                return
-            raise NotImplementedError("Light off control not supported on this bed")
+                turn_off = ctrl.lights_off
+            elif ctrl.supports_light_toggle_control:
+                turn_off = ctrl.lights_toggle
+            else:
+                raise NotImplementedError("Light off control not supported on this bed")
+
+            self._require_live_light(ctrl)
+            controller_publishes_state = ctrl.publishes_rgb_light_state is True
+            await turn_off()
 
         def show(delivery: Delivery) -> None:
             # Shown inside the command, before a queued turn-on reads it.

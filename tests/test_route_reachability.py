@@ -1853,6 +1853,41 @@ def nowsleep_cases() -> Iterator[Case]:
         yield Case(bed_type, f"{choice} on {route.key}", case, dict(route.frames))
 
 
+def flexsteel_pulse_cases() -> Iterator[Case]:
+    """The DOT and Palliser models each have a different legacy key table."""
+    from custom_components.adjustable_bed.codec import okin_seating
+    from custom_components.adjustable_bed.profiles import flexsteel_pulse as app
+
+    for model in app.MODELS.values():
+        if model.wire != app.Wire.LEGACY:
+            continue
+        palliser = model.key == "palliser"
+        keys = app.PALLISER_KEYS if palliser else app.DOT_KEYS
+        rows = {
+            f"direction_{index}": okin_seating.legacy(key)
+            for index, key in enumerate(keys)
+        }
+        rows["stop"] = okin_seating.legacy(0)
+        if model.home:
+            rows["home"] = okin_seating.legacy(0x08000000)
+        if model.lock:
+            rows["query"] = okin_seating.LEGACY_QUERY
+            for index, key in enumerate(app.LEGACY_MEMORY):
+                rows[f"recall_{index}"] = okin_seating.legacy(key)
+                rows[f"save_{index}"] = okin_seating.legacy(key, int(not palliser))
+        if palliser:
+            rows["program"] = okin_seating.legacy(app.PALLISER_SAVE)
+            rows["lock"] = okin_seating.legacy(0x20000002)
+            rows.update({
+                f"air_{index}": okin_seating.legacy(key)
+                for index, key in enumerate(app.PALLISER_AIR)
+            })
+        elif model.lock:
+            rows["lock"] = okin_seating.legacy(0x20000000, 1)
+            rows["unlock"] = okin_seating.legacy(0x20000000)
+        yield Case("flexsteel_pulse", model.key, scenario(f"flexsteel_pulse:{model.key}"), rows)
+
+
 def ss_sleep_cases() -> Iterator[Case]:
     """Each SS-Sleep model, with its own motors, positions, presets, massage and light."""
     from custom_components.adjustable_bed.codec.motomotion import binary_command
@@ -3094,6 +3129,29 @@ def adjustable_lumbar_cases() -> Iterator[Case]:
         yield Case("adjustable_lumbar", sid.removeprefix("adjustable_lumbar:") or sid, scenario(sid), rows)
 
 
+def motosleep_cases() -> Iterator[Case]:
+    for route, rows in (
+        ("hhc_wr1140", {"neck up": "24232450520d", "neck down": "24232451520d"}),
+        ("hhc_j", {
+            "rocker 1 up": "24230002000002410d", "rocker 1 down": "24230001000001410d",
+            "rocker 2 up": "2423000a00000a410d", "rocker 2 down": "24230005000005410d",
+            "rocker 3 up": "24230008000008410d", "rocker 3 down": "24230004000004410d",
+        }),
+        ("moto_wr219", {
+            "head tilt up": "242390310000a1410d", "head tilt down": "242390320000a2410d",
+            "lift up": "242390330000a3410d", "lift down": "242390340000a4410d",
+            "foot tilt up": "242390350000a5410d", "foot tilt down": "242390360000a6410d",
+            "alternate release": "24239088000119410d",
+        }),
+        ("moto_lift_table", {"up": "24230008000008410d", "down": "24230004000004410d"}),
+        ("moto_wrc30mms", {"save flat": "2423811f00009e410d"}),
+    ):
+        yield Case(
+            "motosleep", route, scenario(f"motosleep:{route}"),
+            {key: bytes.fromhex(value) for key, value in rows.items()},
+        )
+
+
 def sleep_spa_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.profiles import sleep_spa as profile
 
@@ -3161,9 +3219,32 @@ def smartoffice_cases() -> Iterator[Case]:
         yield Case("smartoffice", variant, scenario(sid), rows)
 
 
+def best_mattress_power_cases() -> Iterator[Case]:
+    from scripts.wire_beds.best_mattress_power import _KEYS, _MOTION, _PROBES, _checked
+
+    for sid in scenario_ids("best_mattress_power"):
+        selected = scenario(sid)
+        product = selected.protocol_variant
+        motion = bytes.fromhex("24252627" + _MOTION[product])
+        controls = bytes.fromhex(_KEYS[product])
+        keys = {
+            f"{code:02x}": bytes((code,)) if sid.endswith(":nordic")
+            else _checked(bytes((0x6E, 0x01, 0, code)))
+            for code in (*motion, *controls, 0x6E)
+        }
+        probes = {
+            f"startup_{i}": bytes((packet[3],)) if sid.endswith(":nordic") else packet
+            for i, packet in enumerate(_PROBES)
+        }
+        yield Case("best_mattress_power", sid.removeprefix("best_mattress_power:"),
+                   selected, keys | probes)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     smartoffice_cases,
+    motosleep_cases,
     sleep_spa_cases,
+    best_mattress_power_cases,
     ibedflex_cases,
     btvibro_cases,
     richmat_early_cases,
@@ -3206,6 +3287,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     cheerssleep_cases,
     cheers_z_series_cases,
     nowsleep_cases,
+    flexsteel_pulse_cases,
     ss_sleep_cases,
     innova_sleep_cases,
     hollywood_dreams_cases,

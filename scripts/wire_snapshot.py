@@ -683,7 +683,7 @@ def plan_commands(
         # after the receiver reports its current state.
         feedback_power = (
             name in {"lights_on", "lights_off"}
-            and controller._coordinator.bed_type in {"beyosa", "duroflex_wave"}
+            and controller._coordinator.bed_type in {"beyosa", "duroflex_wave", "motosleep"}
             and controller.supports_light_state_feedback
         )
         flag = ACTION_FLAGS.get(name)
@@ -825,6 +825,8 @@ def plan_commands(
         }.get(bed_type, STOP_AFTER_S)
         if bed_type == "bedtech" and controller.supports_single_address_pairing:
             # Preserve the app's synchronous head-down refusal before STOP.
+            scheduled = True
+        if bed_type == "motosleep" and spec.hold is not None:
             scheduled = True
         if svenson:
             scheduled, after_s = True, 0.22
@@ -2322,7 +2324,10 @@ class Coordinator:
         self.last_connected: datetime.datetime | None = None
         self.last_disconnect_reason: str | None = None
         # A queued command ends a followed move unless the scenario requests an empty queue.
-        self.command_scheduler = SimpleNamespace(token=object(), stop_epoch=0, has_pending=True, active=None)
+        self.command_scheduler = SimpleNamespace(
+            token=object(), stop_epoch=0, has_pending=True, active=None, has_pending_stop=False,
+            async_wait_for_stop_settlement=lambda: _run_inline(lambda: None),
+        )
         self._position_callbacks: set[Callable[[dict[str, float]], None]] = set()
         self._command_lock = asyncio.Lock()
         self.address = "AA:BB:CC:DD:EE:FF"
@@ -2713,9 +2718,7 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
 
         client._connected_device = BLEDevice(client.address, env["device_name"], {})
     if env.get("queue_empty"):
-        coordinator.command_scheduler = SimpleNamespace(
-            token=object(), stop_epoch=0, has_pending=False, active=None, has_pending_stop=False
-        )
+        coordinator.command_scheduler.has_pending = False
     if "bluez_writers" in env:
         wire_startup.bluez(client, env["bluez_writers"])
     if "motor_count" in env:

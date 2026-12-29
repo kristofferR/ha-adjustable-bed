@@ -1,0 +1,11 @@
+{"id":"memory-56-False","inputs":{"elapsed_ticks":56,"release":false,"profile":"flex","slot":0},"expected":[]}
+{"id":"memory-56-True","inputs":{"elapsed_ticks":56,"release":true,"profile":"flex","slot":0},"expected":["flex:recall:0"]}
+{"id":"memory-57-False","inputs":{"elapsed_ticks":57,"release":false,"profile":"flex","slot":0},"expected":["flex:save:0"]}
+{"id":"memory-57-True","inputs":{"elapsed_ticks":57,"release":true,"profile":"flex","slot":0},"expected":["flex:save:0","flex:recall:0"]}
+{"id":"dot-0-0","inputs":{"profile":"dot","slot":0,"elapsed_ticks":57,"release":true,"dequeued":0},"expected":["recall-repeat"]}
+{"id":"dot-1-1","inputs":{"profile":"dot","slot":1,"elapsed_ticks":57,"release":true,"dequeued":1},"expected":["save","recall-repeat"]}
+{"id":"palliser-1-0","inputs":{"profile":"palliser","slot":1,"elapsed_ticks":57,"release":true,"dequeued":0},"expected":["recall-repeat"]}
+{"id":"palliser-2-1","inputs":{"profile":"palliser","slot":2,"elapsed_ticks":57,"release":true,"dequeued":1},"expected":["program","recall-repeat"]}
+{"id":"palliser-1-2","inputs":{"profile":"palliser","slot":1,"elapsed_ticks":57,"release":true,"dequeued":2},"expected":["program","save","recall-repeat"]}
+{"id":"palliser-0-0","inputs":{"profile":"palliser","slot":0,"elapsed_ticks":57,"release":true,"dequeued":0},"expected":["program"]}
+{"id":"palliser-3-0","inputs":{"profile":"palliser","slot":3,"elapsed_ticks":57,"release":true,"dequeued":0},"expected":["program"]}
