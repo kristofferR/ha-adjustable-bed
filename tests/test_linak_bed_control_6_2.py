@@ -455,6 +455,23 @@ async def test_section_selection_disallows_mixed_base_and_sdk_only_pairs(hass) -
     await shutdown(c)
 
 
+@pytest.mark.parametrize("mask", [None, b"\x00"], ids=["standard", "td3"])
+@pytest.mark.parametrize(("control", "direction"), [("all_up", "0b00"), ("flat", "0a00")])
+async def test_la10_with_support_without_references_drives_only_main(
+    hass, mask, control, direction
+) -> None:
+    support = await receiver(hass, suffix="41", mask=mask)
+    main = await receiver(hass, la10=True, mask=b"\x80", support=support.entry.entry_id)
+    try:
+        with virtual_clock():
+            await main.async_execute_controller_command(lambda ctrl: ctrl.hold_control(control, 250))
+        assert frames(main.client) == [direction] * 3 + ["ff00"]
+        assert frames(support.client) == ["ff00"]
+    finally:
+        await shutdown(main)
+        await shutdown(support)
+
+
 async def test_support_motion_state_wins_for_a_shared_la10_axis(hass) -> None:
     support = await receiver(hass, suffix="41", mask=b"\x80")
     main = await receiver(hass, la10=True, mask=b"\x80", support=support.entry.entry_id)

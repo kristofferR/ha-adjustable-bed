@@ -617,6 +617,10 @@ class BedControlController(TempurRelaxController):
         cancel = self._coordinator.cancel_command
         main_axes = frozenset(self._local_axes())
         support_axes = frozenset(support.controller._local_axes()) if support else frozenset()
+        if staged:
+            # Standard and TD3 have manual controls but no LA10 reference sections.
+            main_axes = frozenset(self._capabilities.position_axes)
+            support_axes = frozenset(support.controller._capabilities.position_axes) if support else frozenset()
         available = main_axes | support_axes
         if (validate_axes and axes - available) or (expected_axes is not None and expected_axes != available):
             raise self.not_supported("the selected motor sections")
@@ -672,20 +676,19 @@ class BedControlController(TempurRelaxController):
                 while not cancel.is_set() and loop.time() < deadline and (duration_ms is not None or pulses < pulse_count):
                     if self.client is not client or client is None or not client.is_connected:
                         raise BedNotConnectedError
-                    references = self._references
-                    support_references = support.controller._references if support else None
-                    if support_references is not None:
-                        references = {**references, **support_references} if references and support_references else {}
                     wanted = axes
-                    if staged and plan is None and references:
-                        plan = HeldStages(frozenset(references), up=up)
-                    if plan is not None:
-                        wanted = plan.axes_at(
-                            {axis for axis, reference in references.items() if reference.speed > 0},
-                            loop.time(),
-                        )
-                        if not wanted:
-                            drive.complete(self._coordinator.address)
+                    if staged:
+                        support_refs = support.controller._references if support else {}
+                        references = self._references | support_refs
+                        if plan is None and references:
+                            plan = HeldStages(frozenset(references), up=up)
+                        if plan is not None:
+                            wanted = plan.axes_at(
+                                {axis for axis, reference in references.items() if reference.speed > 0},
+                                loop.time(),
+                            )
+                            if not wanted:
+                                drive.complete(self._coordinator.address)
 
                     async def dispatch(wanted: frozenset[str] = wanted) -> None:
                         if (packet := frame or _axis_packet(wanted & main_axes, up)) is not None:
