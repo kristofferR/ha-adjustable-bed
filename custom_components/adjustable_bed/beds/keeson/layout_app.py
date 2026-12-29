@@ -31,12 +31,13 @@ from ...command_scheduler import (
     Delivery,
     admit_frame,
     delivered,
+    fail_on_lost_release,
     note_frame_skipped,
     note_frame_written,
 )
 from ...controller_state import StateKey
 from ...errors import invalid
-from ...profiles.keeson import RECALL_LIMIT_MS, AppAction, AppProfile
+from ...profiles.keeson import MX_SINGLE_QUERIES_MS, RECALL_LIMIT_MS, AppAction, AppProfile
 from ..base import BedController, ProfileExecution
 from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
@@ -313,25 +314,32 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        def press(key: str):
-            async def run(controller: BedController) -> None:
-                await cast(AppController, controller)._run_action(key)
+        def button(action: AppAction) -> ControllerButtonSpec | None:
+            async def press(controller: BedController) -> None:
+                await cast(AppController, controller)._run_action(action.key)
 
-            return run
-
-        specs = [
-            catalog_button(
-                a.key,
-                self._shown(a)[0],
-                press(a.key),
-                kind=self._shown(a)[1],
-                hold=ControllerHoldSpec(a.key, 0, _CARD_RELEASE_DELAY_MS)
-                if a.mode in ("held", "held_zeros")
+            confirmed_reset = self._qplus and action.key == "reset"
+            name, kind = self._shown(action)
+            return catalog_button(
+                action.key,
+                name,
+                press,
+                kind=kind,
+                enforce_confirmation=confirmed_reset,
+                combine_confirmed=confirmed_reset,
+                invalidates_position=confirmed_reset,
+                # The bounded Reset press needs a release even without a card hold.
+                confirmed_press_fn=fail_on_lost_release(press) if confirmed_reset else None,
+                hold=ControllerHoldSpec(action.key, 0, _CARD_RELEASE_DELAY_MS)
+                if action.mode in ("held", "held_zeros")
                 else None,
             )
-            for a in self.profile.actions
+
+        specs = [
+            button(action)
+            for action in self.profile.actions
             # The covers move head and foot; the shared Flat button sends flat.
-            if a.key not in {"head_up", "head_down", "foot_up", "foot_down", "flat"}
+            if action.key not in {"head_up", "head_down", "foot_up", "foot_down", "flat"}
         ]
         if self.profile.shutdown_count:
 
@@ -405,7 +413,8 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
 
     async def _wait(self, milliseconds: float, *, cleanup: bool = False) -> bool:
         """Return true when cancelled; never leave a disconnected session waiting."""
-        if self._session_cancel.is_set():
+        session = self._session_cancel
+        if session.is_set():
             return True
         event = asyncio.Event() if cleanup else self._coordinator.cancel_command
         try:
@@ -413,7 +422,7 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
                 await event.wait()
             return True
         except TimeoutError:
-            return self._session_cancel.is_set()
+            return session.is_set()
 
     def _ready(self) -> None:
         if (
@@ -496,14 +505,19 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         else:
             tx_uuids = {FFE9, NUS_TX} if self._qplus else {FFE9}
             rx_uuids = {FFE4, NUS_RX} if self._qplus else {FFE4}
-            # Exact source selector: independent last match, with no service filter.
+            # Independent last match, with no service filter. Q-Plus also
+            # enables notifications on each earlier matching reader.
             for service in client.services:
                 for char in service.characteristics:
                     if char.uuid.lower() in tx_uuids:
                         self._tx = char
                     if char.uuid.lower() in rx_uuids:
-                        status = [char]
-        self._rx = status[0] if status else None
+                        if self._qplus:
+                            status.append(char)
+                        else:
+                            status = [char]
+        if status:
+            self._rx = status[-1] if self._qplus else status[0]
         if self._tx is None or (self._rx is None and roles is None):
             self.on_disconnect()
             raise ConnectionError(
@@ -530,7 +544,14 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
                 await client.start_notify(channel, notify)
                 self._subscribed.append(channel)
             except (BleakError, TimeoutError) as err:
-                if self.profile.subscription_required or not client.is_connected:
+                if not client.is_connected:
+                    raise
+                if self._qplus and channel is not self._rx:
+                    # Android enables FFE4 locally. A Home Assistant backend
+                    # can refuse the extra subscription at the GATT level.
+                    _LOGGER.debug("Could not subscribe to an additional Q-Plus reader: %s", err)
+                    continue
+                if self.profile.subscription_required:
                     raise
                 # Only the massage timer arrives this way; the keys work without it.
                 _LOGGER.debug(
@@ -699,11 +720,21 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
                 if not complete:
                     await self._release()
         else:
+            loop = asyncio.get_running_loop()
+            started_at = loop.time()
             await self.write_command(
                 self._frame(action.mask), repeat_count=2 if action.mode == "double" else 1
             )
-            if self._mx:
-                await self._queries((500, 800))
+            if action.status_queries_ms:
+                for offset in action.status_queries_ms:
+                    # These queries are posted together. ATT completion of an
+                    # earlier query does not shift the deadlines of the rest.
+                    elapsed = round((loop.time() - started_at) * 1000)
+                    if await self._wait(max(0, offset - elapsed)):
+                        return
+                    await self.write_command(codec.STATUS_QUERY)
+            elif self._mx:
+                await self._queries(MX_SINGLE_QUERIES_MS)
             if self._is_position(action):
                 # One frame starts a move the bed finishes alone. Staying on the
                 # link keeps its position notifications coming until it stops.
@@ -777,14 +808,8 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
             if not data or len(data) > 15:
                 raise invalid("okin_remote_bts_name", limit=15)
             return codec.rename(data)
-        # Caller domains are package-owned, not inferred from a shared EF02
-        # builder. Java trim removes only code points <= U+0020.
-        if self.profile.rename_trimmed:
-            name = name.strip("".join(chr(value) for value in range(33)))
-        elif name != name.strip():
-            # Q-Plus has a14-unit editor, but its accepted report does not
-            # establish the other apps' trimmed caller behavior.
-            raise ValueError("Use a device name without outer spaces")
+        # Java trim removes only code points <= U+0020.
+        name = name.strip("".join(chr(value) for value in range(33)))
         return name_frame(name, max_units=self.profile.rename_units)
 
     async def rename_device(self, name: str) -> None:
