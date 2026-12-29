@@ -952,7 +952,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         return self._motion_flex
 
     def command_capabilities_require_live(self, action: str) -> bool:
-        return (action == "memory_programming" and self._motion_flex) or super().command_capabilities_require_live(action)
+        return (action == "memory_save" and self._motion_flex) or super().command_capabilities_require_live(action)
 
     @property
     def command_capability_session(self) -> object | None:

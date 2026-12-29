@@ -105,7 +105,13 @@ async def test_profile_is_resolved_before_control(name, reply, table, response):
     bed.forward_controller_state_updates = MagicMock()
     bed._handle_notification(None, bytearray.fromhex("A5 0B 00 00 02 58 03 43"))
     bed.forward_raw_notification.assert_called_once()
-    bed.forward_controller_state_updates.assert_not_called()
+    if table == "35_22_01":
+        assert {update.key: update.value for update in bed.forward_controller_state_updates.call_args.args} == {
+            "massage_timer": 10, "massage_pattern": 3, "adjustable_bed_head_intensity": 3,
+            "adjustable_bed_foot_intensity": 4, "adjustable_bed_intensity": 4,
+        }
+    else:
+        bed.forward_controller_state_updates.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -138,7 +144,7 @@ async def test_p2_voice_start_is_single_and_has_bounded_cleanup(action):
         await bed.execute_app_action(action)
     frames = PROFILES["35_22_01"].frames
     assert written(bed) == [
-        frames[key].hex(" ").upper() for key in ("voice_stop", action, "voice_stop", "stop", "stop")
+        frames[key].hex(" ").upper() for key in ("voice_stop", action, "stop", "stop", "voice_stop")
     ]
 
 
@@ -153,15 +159,13 @@ async def test_speech_nonmotor_actions_use_two_writes_without_post_stop(action):
     ]
 
 
-async def test_cancellation_cannot_suppress_voice_or_ordinary_stop():
+async def test_cancellation_before_admission_sends_no_key_or_release():
     bed = controller("Star25", manufacturer=b"STAR")
     await bed.async_discover_capabilities()
     bed._coordinator.cancel_command.set()
     with patch("asyncio.sleep", new=AsyncMock()):
         await bed.move_lumbar_up()
-    assert written(bed) == [
-        PROFILES[bed.table].frames[key].hex(" ").upper() for key in ("voice_stop", "stop", "stop")
-    ]
+    assert written(bed) == []
 
 
 async def test_every_verified_feature_has_an_action_and_no_numbered_memory():
@@ -240,21 +244,24 @@ async def test_setup_and_entity_exposure(hass):
 async def test_failed_voice_cleanup_still_attempts_both_ordinary_stops():
     bed = controller("Star25", manufacturer=b"STAR")
     await bed.async_discover_capabilities()
-    bed._coordinator.cancel_command.set()
-    original = bed.write_command
+    bed._coordinator.cancel_command.wait = AsyncMock(return_value=True)
+    original = bed._write
 
-    async def fail_voice_stop(command, *args, **kwargs):
-        if command == PROFILES[bed.table].frames["voice_stop"]:
+    async def fail_final_stop(client, command, *args, **kwargs):
+        if kwargs.get("release") and command == PROFILES[bed.table].frames["voice_stop"]:
             raise OSError("voice STOP failed")
-        await original(command, *args, **kwargs)
+        await original(client, command, *args, **kwargs)
 
     with (
-        patch.object(bed, "write_command", side_effect=fail_voice_stop),
+        patch.object(bed, "_write", side_effect=fail_final_stop),
         patch("asyncio.sleep", new=AsyncMock()),
         pytest.raises(OSError, match="voice STOP failed"),
     ):
         await bed.execute_app_action("voice_lumbar_up")
-    assert written(bed) == [PROFILES[bed.table].frames["stop"].hex(" ").upper()] * 2
+    assert written(bed) == [
+        PROFILES[bed.table].frames[key].hex(" ").upper()
+        for key in ("voice_stop", "voice_lumbar_up", "stop", "stop")
+    ]
 
 
 @pytest.mark.parametrize(
@@ -278,14 +285,14 @@ async def test_renewable_hold_outlives_finite_pulses_and_releases(scenario, end)
         # One pre-STOP plus one voice start remains active until the lease ends.
         assert [write.data.hex() for write in wire.held] == ["5a010310301fa5", "5a0103104006a5"]
         assert [write.data.hex() for write in wire.after[:3]] == [
+            "5a010310300fa5",
+            "5a010310300fa5",
             "5a010310301fa5",
-            "5a010310300fa5",
-            "5a010310300fa5",
         ]
     else:
         assert len(wire.held) > wire.pulse_count
         assert {write.data.hex() for write in wire.after} == {"08020000000000000000"}
-    assert wire.after[-1].at_ms >= wire.ended_ms + 300
+    assert wire.after[-1].at_ms >= wire.ended_ms + 100
 
 
 @pytest.mark.parametrize("axis", ["head", "lumbar"])
@@ -303,7 +310,7 @@ async def test_p2_renewal_cannot_extend_motion_beyond_latched_ceiling(axis):
         "adjustable_bed:adjustable_bed_star_5a", move, end_after_s=15, end="expire"
     )
     start = "5a0103104006a5" if axis == "lumbar" else "5a0103103000a5"
-    stop = "5a010310301fa5" if axis == "lumbar" else "5a010310300fa5"
+    stop = "5a010310300fa5"
     assert any(write.data.hex() == start for write in wire.held)
     started = next(write for write in wire.held if write.data.hex() == start)
     first_stop = next(

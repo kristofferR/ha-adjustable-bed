@@ -6,7 +6,6 @@ from collections.abc import Callable
 from datetime import datetime
 
 from custom_components.adjustable_bed.beds.adjustable_lumbar import (
-    ADJUSTABLE_BED_RELEASE_STOP_OFFSETS_S,
     REFRESH_MS,
     SAVE_HOLD_MS,
     check_massage_frame,
@@ -670,39 +669,36 @@ def render_adjustable_lumbar() -> str:
 
 
 def render_adjustable_bed() -> str:
+    from custom_components.adjustable_bed.profiles import adjustable_bed as app
+
     rows = (
         (profile.key, profile.table, action, _hex(frame))
         for profile in ADJUSTABLE_BED_PROFILES.values()
         for action, frame in profile.frames.items()
     )
-    release = (
-        "STOP at "
-        + " and ".join(str(round(offset * 1000)) for offset in ADJUSTABLE_BED_RELEASE_STOP_OFFSETS_S)
-        + " ms"
+    star = ADJUSTABLE_BED_PROFILES["35_22_01"]
+    split_rows = (
+        (control, _hex(left), _hex(right))
+        for control, left, right in (
+            *((key, star.frame(key, 1), star.frame(key, 2)) for key in ("head_up", "light", "stop", "voice_stop")),
+            *((f"Timer {minutes} minutes", app.timer_frame(minutes, 1), app.timer_frame(minutes, 2))
+              for minutes in app.TIMER_MINUTES),
+            *((f"Direct {key}", app.side_voice_preset(key, "left"), app.side_voice_preset(key, "right"))
+              for key in app.SIDE_PRESETS),
+        )
     )
     return _block(
         _table(("Profile", "Asset", "Control", "Bytes"), rows),
+        _table(("Split control", "Left", "Right"), split_rows),
         _table(
             ("Gesture", "Schedule", "Release"),
             (
-                ("Touch hold", f"Immediate, every {REFRESH_MS} ms", release),
-                ("Save named preset", f"Hold chord for {SAVE_HOLD_MS} ms", release),
-                (
-                    "Speech motor P1/P3",
-                    f"{REFRESH_MS} ms stream, bounded by entry pulse count",
-                    "Voice STOP and ordinary release",
-                ),
-                (
-                    "Speech motor P2",
-                    f"One start, bounded by entry pulse count × {REFRESH_MS} ms",
-                    "Voice STOP and ordinary release",
-                ),
-                (
-                    "Speech preset, massage or light",
-                    f"Pre-STOP, two writes {REFRESH_MS} ms apart",
-                    "No post-STOP",
-                ),
-                ("Massage query", "Once on request", "None"),
+                ("Connect", f"Status at {app.START_STATE_MS} ms, massage at {app.START_MASSAGE_MS} ms", "None"),
+                ("Touch movement", f"Immediate, every {REFRESH_MS} ms", "STOP at 0 and 100 ms"),
+                ("Split position movement", f"Immediate, every {REFRESH_MS} ms", "STOP at 0, 100 and 200 ms"),
+                ("Save preset", f"Repeat for {SAVE_HOLD_MS} ms", "Ordinary release"),
+                ("Set timer on a label", "One setting", "None"),
+                ("Cycle timer", "One setting", "Two STOP writes, then massage query"),
             ),
         ),
     )

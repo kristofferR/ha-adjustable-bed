@@ -47,6 +47,8 @@ from .card import (
 from .command_scheduler import check_first_frame
 from .command_target import command_targets_allowed
 from .const import (
+    BED_TYPE_ADJUSTABLE_BED,
+    BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_AVOCADO_2,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_MOTION_BED,
@@ -55,6 +57,7 @@ from .const import (
     BED_TYPE_TIMOTION_AHF,
     DOMAIN,
     PAIR_CONNECTION_MODE_CONCURRENT,
+    PAIR_CONNECTION_MODE_SEQUENTIAL,
     SIDE_BOTH,
 )
 from .controller_state import ControllerState
@@ -93,6 +96,8 @@ if TYPE_CHECKING:
     from .services import BedTarget, _Selection
 
 _LOGGER = logging.getLogger(__name__)
+
+_ADJUSTABLE_APP_BED_TYPES: Final = frozenset({BED_TYPE_ADJUSTABLE_BED, BED_TYPE_ADJUSTABLE_LUMBAR})
 
 _MASSAGE_INTENSITY_BUTTON_KEY_MIGRATIONS = (
     ("massage_intensity_1", "massage_intensity_level_1"),
@@ -937,10 +942,16 @@ async def async_setup_entry(
     if isinstance(coordinator, PairedBedCoordinator):
         children = list(coordinator.children.values())
         _async_migrate_massage_intensity_button_unique_ids(hass, coordinator, key_suffix="_both")
-        # OCTO sides add their own controls once their capability list is known.
+        # Refresh each Adjustable bed side without waiting for its peer's table.
         static_runtimes: list[EntityRuntime] = []
+        combined_runtimes: list[EntityRuntime] = []
         for runtime in entity_runtimes(coordinator):
-            if octo_controller(runtime.capability_controller) is not None:
+            octo = octo_controller(runtime.capability_controller) is not None
+            if not octo:
+                combined_runtimes.append(runtime)
+            if octo or (
+                runtime.bed_type in _ADJUSTABLE_APP_BED_TYPES and _has_dynamic_buttons(runtime)
+            ):
                 async_setup_dynamic_entities(
                     entry,
                     runtime,
@@ -975,13 +986,13 @@ async def async_setup_entry(
                 entities.append(PairedBedGestureReleaseButton(coordinator))
             return entities
 
-        if any(_has_dynamic_buttons(runtime) for runtime in static_runtimes):
+        if any(_has_dynamic_buttons(runtime) for runtime in combined_runtimes):
             async_setup_dynamic_entities(
                 entry,
-                static_runtimes[0],
+                combined_runtimes[0],
                 async_add_entities,
                 build_paired_buttons,
-                additional_coordinators=static_runtimes[1:],
+                additional_coordinators=combined_runtimes[1:],
             )
         else:
             entities = build_paired_buttons()
@@ -1010,7 +1021,7 @@ def _has_dynamic_buttons(runtime: EntityRuntime) -> bool:
     controller = runtime.capability_controller
     if controller is not None:
         return controller.has_dynamic_buttons
-    return runtime.bed_type == BED_TYPE_MOTOSLEEP or (
+    return runtime.bed_type in (BED_TYPE_ADJUSTABLE_BED, BED_TYPE_MOTOSLEEP) or (
         runtime.bed_type == "linak"
         and entry_profile_id(runtime.entry.data) in {"linak:tempur_relax", "linak:bed_control_6_2"}
     )
@@ -2556,7 +2567,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         self._motor_key = spec.key
         self._initial_live_check = any(
             isinstance(controller := child.capability_controller, BedController)
-            and controller.command_capabilities_require_live("motor_press") is True
+            and controller.motor_press_requires_live(self._motor_key) is True
             for child in coordinator.children.values()
         )
         self._hold_spec = spec.hold
@@ -2678,7 +2689,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
             return
         move_fn = track_motor_command(self.hass, self._motor_key, self._direction, self._move_fn)
         if any(
-            controller.command_capabilities_require_live("motor_press") is True
+            controller.motor_press_requires_live(self._motor_key) is True
             if isinstance(controller := child.capability_controller, BedController)
             else controller is None and self._initial_live_check
             for child in self._coordinator.children.values()
@@ -2768,6 +2779,13 @@ def _paired_motor_available(
             controller = child.capability_controller
             if controller is None:
                 return allow_unknown
+            if (
+                coordinator.connection_mode == PAIR_CONNECTION_MODE_SEQUENTIAL
+                and isinstance(controller, BedController)
+                and controller.pending_motor_resource(motor) is not None
+            ):
+                # Negotiated axes must be checked on both links before either moves.
+                return False
             return any(
                 spec.key == motor and (direction != "down" or not spec.opens_only)
                 for spec in controller.motor_control_specs

@@ -761,7 +761,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_RIZE_REMEDY_II: SideProfile("Rize Remedy II"),
     BED_TYPE_ZSERIES: SideProfile("Customatic Z-Series", variant_owned=True),
     BED_TYPE_ADJUSTAMATTRESS: SideProfile("AdjustaMattress", variant_owned=True),
-    BED_TYPE_ADJUSTABLE_BED: SideProfile("Adjustable bed", variant_owned=True),
+    BED_TYPE_ADJUSTABLE_BED: SideProfile("Adjustable bed", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     BED_TYPE_ADJUSTABLE_LUMBAR: SideProfile("Adjustable bed (Lumbar)", variant_owned=True),
     BED_TYPE_SUPERIOR_SLEEP: SideProfile("Superior Sleep product", variant_owned=True),
     BED_TYPE_RIZE_HOME: SideProfile("Rize Home product", variant_owned=True),
