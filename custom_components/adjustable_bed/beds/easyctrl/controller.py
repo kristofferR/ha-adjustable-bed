@@ -10,10 +10,10 @@ from typing import TYPE_CHECKING
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...app_session import app_session
-from ...card import CARD_LIGHTING, CARD_MASSAGE
+from ...card import CARD_LIGHTING, CARD_MASSAGE, memory_card
 from ...codec import cheerssleep as carrier
 from ...codec import easyctrl as codec
-from ...command_scheduler import note_frame_skipped
+from ...command_scheduler import Delivery, delivered, note_frame_skipped
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...errors import invalid
@@ -58,6 +58,7 @@ class LocalState:
     rgb: tuple[int, int, int] = (255, 255, 255)
     brightness: int = 128
     packed: int = -128
+    led_on: bool = False
     # The last color and level that were not dark, to turn on with.
     lit: tuple[tuple[int, int, int], int] = ((255, 255, 255), 128)
     minutes: dict[str, int] = field(default_factory=lambda: dict.fromkeys(MODES, 10))
@@ -82,6 +83,7 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
             lambda: LocalState(zone="head" if profile.key == 124 else "all"),
         )
         self._raw_state: dict[str, int | str] = {}
+        self._led_report_generation = 0
         self.forward_controller_state_updates(SLEEP_MINUTES(self.local.sleep_minutes))
 
     @property
@@ -141,6 +143,14 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         return bool(self.profile.memory)
 
     @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return self.profile.key == 325
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset({1}) if self.memory_programming_requires_confirmation else frozenset()
+
+    @property
     def supports_massage(self) -> bool:
         return self.profile.massage
 
@@ -166,7 +176,11 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
 
     @property
     def supports_light_state_feedback(self) -> bool:
-        return self.profile.key == 324
+        return self.profile.light_feedback
+
+    @property
+    def supports_light_toggle_control(self) -> bool:
+        return self.profile.key == 325
 
     @property
     def supports_light_color_control(self) -> bool:
@@ -217,12 +231,13 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         code: int = 1,
         *,
         cached: bool = False,
+        offsets_ms: tuple[int, ...] | None = None,
         primary_error: BaseException | None = None,
     ) -> None:
         await self._release_burst(
             link,
             lambda: self.local.counters.control(code, cached=cached),
-            self.profile.release_ms,
+            self.profile.release_ms if offsets_ms is None else offsets_ms,
             primary_error=primary_error,
         )
 
@@ -288,7 +303,7 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
                 and duration <= self.profile.flat_threshold_ms
             ):
                 cached = self.profile.stream and (
-                    up or not key.endswith("all") or self.profile.key == 324
+                    up or not key.endswith("all") or self.profile.cached_flat_stop
                 )
                 await self._stops(link, axis.stop, cached=cached, primary_error=sys.exception())
 
@@ -357,7 +372,7 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
     move_feet_down = move_legs_down
 
     async def stop_all(self) -> None:
-        await self._stops(self._live())
+        await self._stops(self._live(), offsets_ms=self.profile.explicit_stop_ms)
 
     move_head_stop = stop_all
     move_back_stop = stop_all
@@ -390,6 +405,11 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         await self._control(app.MEMORY_RECALL[memory_num - 1])
 
     async def program_memory(self, memory_num: int) -> None:
+        if self.memory_programming_requires_confirmation:
+            raise invalid("button_confirmation_required")
+        await self.program_memory_confirmed(memory_num)
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
         await self._control(app.MEMORY_SAVE[memory_num - 1])
 
@@ -399,16 +419,35 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         if self.profile.rgb and not (any(self.local.rgb) and self.local.brightness):
             await self.set_light_color_with_level(*self.local.lit)
             return
-        with self._sent(UNDER_BED_LIGHTS_ON(True)):
-            await self._control(
-                app.CONTROL_CODES["light_on"], 0 if self.profile.key == 14 else self.local.packed
-            )
+        await self._set_light(True)
 
     async def lights_off(self) -> None:
         if not self.supports_discrete_light_control:
             raise invalid("easyctrl_control")
-        with self._sent(UNDER_BED_LIGHTS_ON(False)):
-            await self._control(app.CONTROL_CODES["light_off"], self.local.packed)
+        await self._set_light(False)
+
+    async def lights_toggle(self) -> None:
+        if not self.supports_light_toggle_control:
+            return await super().lights_toggle()
+        await self._set_light(not self.local.led_on)
+
+    async def _set_light(self, on: bool) -> None:
+        link = self._live()
+        generation = self._led_report_generation
+
+        def current() -> bool:
+            return self._current(link) and self._led_report_generation == generation
+
+        def remember(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT and current():
+                self.local.led_on = on
+
+        with self.sent_state(UNDER_BED_LIGHTS_ON(on), is_current=current), delivered(remember):
+            await self._control(
+                app.CONTROL_CODES["light_on" if on else "light_off"],
+                0 if self.profile.key == 14 else self.local.packed,
+                link=link,
+            )
 
     async def set_light_color_with_level(self, rgb_color: tuple[int, int, int], level: int) -> None:
         if (
@@ -535,7 +574,7 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         super().validate_alarm(alarm)
-        if alarm.enabled and not alarm.weekdays:
+        if alarm.enabled and not alarm.weekdays and self.profile.wake_requires_repeat_days:
             raise invalid("easyctrl_alarm_repeat")
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
@@ -549,10 +588,14 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         )
         motor = alarm.wake_action == "backrest"
         mode = 4 if motor and alarm.massage else 2 if motor else 1 if alarm.massage else 0
-        await self._control(app.CONTROL_CODES["wakeup_countdown"], seconds, link=link)
-        await cancellable(
-            asyncio.sleep(self.profile.alarm_delay_ms / 1000), self._coordinator.cancel_command
-        )
+        try:
+            await self._control(app.CONTROL_CODES["wakeup_countdown"], seconds, link=link)
+            await cancellable(
+                asyncio.sleep(self.profile.wake_delay_ms / 1000), self._coordinator.cancel_command
+            )
+        except asyncio.CancelledError:
+            note_frame_skipped()
+            raise
         await self._control(app.CONTROL_CODES["wakeup_action"], mode | mask << 8, link=link)
 
     async def sleep_timer(self, enabled: bool) -> None:
@@ -597,7 +640,7 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
             await self._control(app.SWING_TIMERS[value])
 
     async def action(self, key: str) -> None:
-        allowed = {"sleep"} if self.profile.key in (124, 312, 324) else set()
+        allowed = {"sleep"} if self.profile.key in (124, 312, 324, 325) else set()
         if self.profile.key == 312:
             allowed |= {"sleep_left", "sleep_right"}
         if self.profile.key == 124:
@@ -608,7 +651,7 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        actions = [("sleep", "Automatic sleep")] if self.profile.key in (124, 312, 324) else []
+        actions = [("sleep", "Automatic sleep")] if self.profile.key in (124, 312, 324, 325) else []
         if self.profile.key == 312:
             actions += [
                 ("sleep_left", "Left automatic sleep"),
@@ -617,6 +660,20 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         if self.profile.key == 124:
             actions += [("swing_up", "Increase swing"), ("swing_down", "Decrease swing")]
         result = []
+        if self.memory_programming_requires_confirmation:
+            result.append(
+                ControllerButtonSpec(
+                    "program_memory_1",
+                    "Save memory 1",
+                    lambda ctrl: ctrl.program_memory(1),
+                    translation_key="program_memory_1",
+                    icon="mdi:content-save",
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                    confirmed_press_fn=lambda ctrl: ctrl.program_memory_confirmed(1),
+                    card=memory_card(1, save=True),
+                )
+            )
         for key, label in actions:
             spec = catalog_button(
                 f"easyctrl_{key}",
@@ -756,7 +813,7 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         await self.start_notify()
-        if self.profile.key == 324:
+        if self.profile.light_feedback:
             link = self._live()
             await cancellable(
                 asyncio.sleep(self.profile.query_delay_ms / 1000), self._coordinator.cancel_command
@@ -797,8 +854,11 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         if parsed := codec.parse(bytes(data)):
             event, value = parsed
             self._raw_state[event] = value
-            if self.profile.key == 324 and event in ("led_status_1", "led_status_2"):
-                self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(value == 1))
+            if self.profile.light_feedback and event in ("led_status_1", "led_status_2"):
+                if self.supports_light_toggle_control:
+                    self._led_report_generation += 1
+                self.local.led_on = value == 1
+                self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(self.local.led_on))
 
     def on_disconnect(self) -> None:
         self._link = None

@@ -119,6 +119,7 @@ def controls() -> str:
 
 def timing() -> str:
     m = app.MODELS[100]
+    tv = app.MODELS[325]
     return _block(
         _table(
             ("Operation", "Delay (ms)"),
@@ -127,8 +128,10 @@ def timing() -> str:
                 ("Short flat threshold", str(m.flat_threshold_ms)),
                 ("Before each KEEP", str(m.keep_delay_ms)),
                 ("Massage stop → mode → power, RGB delay → persist", str(m.setting_delay_ms)),
-                ("Wake/sleep countdown → action", str(m.alarm_delay_ms)),
-                ("Model 324 initial light query", str(m.query_delay_ms)),
+                ("Wake countdown → action, other models", str(m.wake_delay_ms)),
+                ("Wake countdown → action, model 325", str(tv.wake_delay_ms)),
+                ("Sleep countdown → action", str(m.alarm_delay_ms)),
+                ("Initial light query, models 324 and 325", str(tv.query_delay_ms)),
             ),
         )
     )
