@@ -88,7 +88,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 
 | Analyzed | App | Package ID | Profile |
 |----------|-----|------------|---------|
-| Partial | 智能床遥控器 1.0.6 (iPhone) | `com.richmat.blbm` | [智能床遥控器](#智能床遥控器) |
+| ✅ | 智能床遥控器 1.0.6 (iPhone) | `com.richmat.blbm` | [智能床遥控器](#智能床遥控器) |
 | Partial | Aeroflex 1.1.0 (14) | `com.aeroflex.aeroflex` | [Aeroflex](#aeroflex) |
 | ✅ | Aeroflex Bed 1.0.7 (8) | `com.richmat.aeroflex2` | [Aeroflex Bed](#aeroflex-bed) |
 | ✅ | [Sven & Son](https://play.google.com/store/apps/details?id=com.svenandson.svenapp) 1.0.4 | `com.svenandson.svenapp` | [Sven & Son](#sven--son) |
@@ -5467,9 +5467,17 @@ Based on the five classic apps. Not yet tested on hardware.
 #### Setup
 
 Select **智能床遥控器 (Richmat) app** and choose the numbered layout shown in
-your app. Bed 0 has two memory positions. Bed 1 has three. The Bluetooth
-local-name prefixes below can suggest the app when the advertisement includes
-service UUIDs. The two layouts share this list.
+your app. Bed 0 has two memory positions. Bed 1 has three. Choose **Bed 2
+(2号床, restored app layout)** only if the iPhone app opens that layout from
+its saved setup. It has two memory positions and is absent from the iPhone
+app's fresh setup picker. Use **Reconfigure** to switch to or from Bed 2 so
+you can check the receiver and review the control changes before applying.
+For a combined bed with two Bluetooth receivers, Reconfigure asks for each
+receiver's layout and shows both choices in the review. You can still switch
+between Bed 0 and Bed 1 from **Configure** for an individual receiver.
+
+The Bluetooth local-name prefixes below can suggest the app when the
+advertisement includes service UUIDs. The layout always comes from your choice.
 Uppercase WARM and WORM can suggest the app when the code ends or is followed
 by a digit or separator, as in WARM42 or WORM-3. A word continuation or a
 mixed-case spelling requires an independently recognized Richmat receiver.
@@ -5489,10 +5497,12 @@ before applying the new setup.
 
 #### Controls
 
-Both layouts provide head and foot movement, Flat, Zero gravity, Anti-snore
+All three layouts provide head and foot movement, Flat, Zero gravity, Anti-snore
 and memory recall. Programming a memory requires confirmation. Bed 0 also
 offers confirmed long-press commands for Zero gravity and Anti-snore. The
-receiver's physical response to those two long presses is unverified.
+receiver's physical response to those two long presses is unverified. Bed 2's
+additional accessory icons have unverified functions on the receiver. Two of
+them repeat the Flat command, which is available as **Flat**.
 
 #### Timing
 
@@ -5506,6 +5516,7 @@ memory command sends one gesture and its release on the same connection.
 |---|---|---|
 | Bed 0 (0号床) | 2 | Zero gravity long press, Anti-snore long press |
 | Bed 1 (1号床) | 3 | None |
+| Bed 2 (2号床, restored app layout) | 2 | None |
 
 | Layout | Control | Write |
 |---|---|---|
@@ -5535,6 +5546,17 @@ memory command sends one gesture and its release on the same connection.
 | Bed 1 (1号床) | Save memory 2 | `6E 01 00 2C 9B` |
 | Bed 1 (1号床) | Recall memory 3 | `6E 01 00 30 9F` |
 | Bed 1 (1号床) | Save memory 3 | `6E 01 00 2D 9C` |
+| Bed 2 (2号床, restored app layout) | Head up | `6E 01 00 24 93` |
+| Bed 2 (2号床, restored app layout) | Head down | `6E 01 00 25 94` |
+| Bed 2 (2号床, restored app layout) | Foot up | `6E 01 00 26 95` |
+| Bed 2 (2号床, restored app layout) | Foot down | `6E 01 00 27 96` |
+| Bed 2 (2号床, restored app layout) | Flat | `6E 01 00 31 A0` |
+| Bed 2 (2号床, restored app layout) | Zero gravity | `6E 01 00 45 B4` |
+| Bed 2 (2号床, restored app layout) | Anti-snore | `6E 01 00 46 B5` |
+| Bed 2 (2号床, restored app layout) | Recall memory 1 | `6E 01 00 2E 9D` |
+| Bed 2 (2号床, restored app layout) | Save memory 1 | `6E 01 00 2B 9A` |
+| Bed 2 (2号床, restored app layout) | Recall memory 2 | `6E 01 00 2F 9E` |
+| Bed 2 (2号床, restored app layout) | Save memory 2 | `6E 01 00 2C 9B` |
 
 | Operation | Write or reply | Timing |
 |---|---|---|

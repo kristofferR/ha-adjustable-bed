@@ -2559,6 +2559,22 @@ def _configure_questions(
     profile = setup_profile_for(data)
     if profile is None or not profile.questions:
         return None
+    if richmat_blbm.is_route(data.get(CONF_BED_TYPE), data.get(CONF_PROTOCOL_VARIANT)):
+        # Reconfigure checks and reviews any change into or out of the restored layout.
+        if data.get(CONF_PRODUCT_TYPE) == richmat_blbm.RESTORED_LAYOUT:
+            return dataclasses.replace(profile, questions=())
+        choices = {
+            key: layout.label for key, layout in richmat_blbm.LAYOUTS.items()
+            if key != richmat_blbm.RESTORED_LAYOUT
+        }
+        return dataclasses.replace(
+            profile,
+            questions=(Question(CONF_PRODUCT_TYPE, choices),),
+            validate=lambda candidate: (
+                {} if candidate.get(CONF_PRODUCT_TYPE) in choices
+                else {CONF_PRODUCT_TYPE: "richmat_classic_layout"}
+            ),
+        )
     saved = data.get(CONF_BED_TYPE) if saved_bed_type is None else saved_bed_type
     family = next(
         (
@@ -4274,6 +4290,21 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return profile.title(data)
         return route_label(data)
 
+    def _migration_review_labels(self, staged: Mapping[str, Any]) -> tuple[str, str]:
+        """Name both receivers' choices when they answered separate layout questions."""
+        assert self._migration is not None
+        if self._pair_mode == PAIR_MODE_SEPARATE_ADDRESS and richmat_blbm.is_route(
+            staged.get(CONF_BED_TYPE), staged.get(CONF_PROTOCOL_VARIANT),
+        ):
+            def labels(setups: Mapping[str, Mapping[str, Any]]) -> str:
+                return " / ".join(
+                    f"{side.title()} ({self._migration_selection_label(setups[side])})"
+                    for side in PAIR_SIDES
+                )
+
+            return labels(self._pair_saved), labels(self._pair_staged)
+        return self._migration_selection_label(self._migration.data), self._migration_selection_label(staged)
+
     async def _async_show_migration_confirm(
         self, errors: dict[str, str] | None = None
     ) -> ConfigFlowResult:
@@ -4348,7 +4379,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             report = result.payload if result is not None else None
             if isinstance(report, CapabilityReport) and report.mattress1st_bounded_release is False:
                 summary += "\n\n" + str(BedNotConnectedError("mattress1st_bounded_release_required"))
-        assert self._migration is not None
+        current, selection = self._migration_review_labels(self._pending_entry)
         return self.async_show_form(
             step_id="migration_confirm",
             # Apply and Keep are two equal answers, and neither is preselected.
@@ -4367,8 +4398,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             description_placeholders={
                 "name": entry.title,
                 # The bed runs the route in data; an options copy never ran.
-                "current": self._migration_selection_label(self._migration.data),
-                "selection": self._migration_selection_label(self._pending_entry),
+                "current": current,
+                "selection": selection,
                 "summary": summary,
             },
         )
@@ -4506,7 +4537,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 staged_supports.add(support)
         for _side, _saved, staged in receivers:
             self._record_selected_app_intent(dict(staged))
-        selection = self._migration_selection_label(receivers[0][2])
+        current, selection = self._migration_review_labels(receivers[0][2])
         self.hass.config_entries.async_update_entry(entry, data=data, options=options)
         # The setup this change leaves is what Reconfigure switches back to.
         try:
@@ -4526,7 +4557,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             description_placeholders={
                 "name": entry.title,
                 "selection": selection,
-                "current": self._migration_selection_label(self._migration.data),
+                "current": current,
             },
         )
         from .profile_recommendations import (
@@ -4561,6 +4592,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             assert profile is not None
             receiver_keys |= profile.keys
             if saved_right.get(CONF_BED_TYPE) == BED_TYPE_ERGOBQ:
+                right_receiver_keys = receiver_keys
+        if richmat_blbm.is_route(left.get(CONF_BED_TYPE), left.get(CONF_PROTOCOL_VARIANT)):
+            receiver_keys |= {CONF_PRODUCT_TYPE}
+            if richmat_blbm.is_route(saved_right.get(CONF_BED_TYPE), saved_right.get(CONF_PROTOCOL_VARIANT)):
                 right_receiver_keys = receiver_keys
         if resolve_profile_id(left) != resolve_profile_id(saved_left):
             right = {
@@ -4638,14 +4673,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _resolves_to_saved_setup(self, staged: Mapping[str, Any]) -> bool:
         """Return True when a staged setup changes no receiver of the entry.
 
-        A pair's left side decides for both. Its right side follows the left
-        one, which did change, so it never ends the change by itself.
+        A pair that asks each receiver's layout keeps going until both have answered.
         """
         assert self._migration is not None
         if self._migration.side == SIDE_RIGHT or not self._migration.is_unchanged_by(staged):
             return False
         if self._migration.side != SIDE_LEFT:
             return True
+        if self._switch_back_right is None and richmat_blbm.is_route(
+            staged.get(CONF_BED_TYPE), staged.get(CONF_PROTOCOL_VARIANT),
+        ):
+            return False
         return self._migration.for_receiver(
             self._pair_saved[SIDE_RIGHT], SIDE_RIGHT
         ).is_unchanged_by(self._staged_right_side(staged))
@@ -4691,7 +4729,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if (app := standalone_only_app(bed_type)) is not None:
             return "standalone_only", {"app": app}
         if (
-            bed_type == BED_TYPE_ERGOBQ
+            (bed_type == BED_TYPE_ERGOBQ or richmat_blbm.is_route(bed_type, variant))
             and self._migration.side == SIDE_LEFT
             and self._switch_back_right is None
         ):
@@ -4827,7 +4865,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._pairing_retry_source = None
         self._pairing_verify_record = None
         self._pairing_route_certain = False
-        if data.get(CONF_BED_TYPE) == BED_TYPE_ERGOBQ and self._switch_back_right is None:
+        if self._switch_back_right is None and (
+            data.get(CONF_BED_TYPE) == BED_TYPE_ERGOBQ
+            or richmat_blbm.is_route(data.get(CONF_BED_TYPE), data.get(CONF_PROTOCOL_VARIANT))
+        ):
             self._discovery_info = bluetooth.async_last_service_info(
                 self.hass, self._manual_data[CONF_ADDRESS], connectable=False,
             )
@@ -5409,7 +5450,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     ) -> ConfigFlowResult:
         title = profile.title(data) if profile.title else bed_type_label(data[CONF_BED_TYPE])
         if (
-            data.get(CONF_BED_TYPE) == BED_TYPE_ERGOBQ
+            (
+                data.get(CONF_BED_TYPE) == BED_TYPE_ERGOBQ
+                or richmat_blbm.is_route(data.get(CONF_BED_TYPE), data.get(CONF_PROTOCOL_VARIANT))
+            )
             and self._migration is not None
             and self._migration.side is not None
         ):
@@ -14422,6 +14466,9 @@ class AdjustableBedOptionsFlow(
             changes = dict(user_input)
             if bed_type == BED_TYPE_SEALY_SMART_LIFE:
                 changes.pop(CONF_BLE_DEVICE_NAME, None)
+            if richmat_blbm.is_route(bed_type, variant):
+                # The declared question below is the only path to changing this layout.
+                changes.pop(CONF_PRODUCT_TYPE, None)
             # Settings this receiver's answers no longer allow leave it.
             stale: frozenset[str] = frozenset()
             if bed_type == BED_TYPE_REVERIE_PAIRLINK:

@@ -38,6 +38,14 @@
       "layout_id": "richmat_blbm:first_service",
       "pulse": [3, 100],
       "cache_updates": true
+    },
+    "richmat_classic_apps:blbm:bed_2": {
+      "bed_type": "richmat_classic_apps",
+      "protocol_variant": "blbm",
+      "entry_data": {"product_type": "bed_2"},
+      "layout_id": "richmat_blbm:first_service",
+      "pulse": [3, 100],
+      "cache_updates": true
     }
   }
 }

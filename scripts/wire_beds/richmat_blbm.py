@@ -32,6 +32,7 @@ PRESETS = {
 LAYOUT_KEYS = {
     "bed_0": {"long_zero_g": "6e010066d5", "long_anti_snore": "6e010069d8"},
     "bed_1": {"recall_3": "6e0100309f", "save_3": "6e01002d9c"},
+    "bed_2": {},
 }
 
 

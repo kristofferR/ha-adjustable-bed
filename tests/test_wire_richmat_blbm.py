@@ -1,4 +1,4 @@
-"""Frozen Richmat frames and both first-service wire captures."""
+"""Frozen Richmat frames and the first-service wire captures."""
 
 from collections.abc import Iterator
 
@@ -57,7 +57,7 @@ def _writes(command) -> Iterator[tuple[int, str]]:
             yield offset + index * gap, frame
 
 
-@pytest.mark.parametrize("layout", ["bed_0", "bed_1"])
+@pytest.mark.parametrize("layout", LAYOUT_KEYS)
 def test_full_route_carries_only_the_selected_layout_and_records_feedback(snapshot, layout):
     case = snapshot["scenarios"][f"richmat_classic_apps:blbm:{layout}"]
     wire_store.require_full(case, snapshot)
@@ -67,18 +67,23 @@ def test_full_route_carries_only_the_selected_layout_and_records_feedback(snapsh
 
     for delta in ({}, info["second"]):
         merged = commands | delta.get("commands", {})
+        for key, frame in MOVEMENT.items():
+            assert list(_writes(merged[key])) == [(0, frame), (100, frame), (200, frame), (207, STOP)]
+        assert list(_writes(merged["stop_all"])) == [(0, STOP)]
         for gesture in ("lease:expire", "lease:stop"):
-            pulses = list(_writes(merged[gesture]))
-            assert pulses[0] == (0, MOVEMENT["back_down"])
-            assert [frame for _, frame in pulses[:-1]] == [MOVEMENT["back_down"]] * (len(pulses) - 1)
-            assert pulses[-1][1] == STOP
+            hold = merged[gesture]
+            assert list(_writes(hold)) == [
+                (offset, MOVEMENT["back_down"]) for offset in range(0, hold["ended_ms"], 100)
+            ] + [(hold["ended_ms"], STOP)]
 
-        for key, frame in LAYOUT_KEYS[layout].items():
+        for key, frame in (PRESETS | LAYOUT_KEYS[layout]).items():
             if key.startswith("long_"):
                 command = f"button:richmat_blbm_{key}"
-            else:
+            elif key.startswith(("recall_", "save_")):
                 verb, slot = key.split("_")
                 command = f"memory_{'program' if verb == 'save' else verb}_{slot}"
+            else:
+                command = f"preset_{key}"
             tap = 3000 if key.startswith(("long_", "save_")) else 0
             assert list(_writes(merged[command])) == [(tap, frame), (tap + 100, STOP)]
 
