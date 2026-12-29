@@ -32,6 +32,7 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.detection import bed_type_choice, detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
+from custom_components.adjustable_bed.profile_migration import SUGGESTED_CHOICE, SUGGESTED_VARIANT
 from custom_components.adjustable_bed.profiles import adaptiq as app
 from custom_components.adjustable_bed.redaction import REDACTED, redact_bundle
 from custom_components.adjustable_bed.runtime_data import entry_runtime
@@ -546,10 +547,14 @@ async def test_picked_v2_sets_the_chosen_model(
     manager.async_abort(flow_id)
 
 
-async def test_reconfigure_changes_only_the_model(hass):
+@pytest.mark.parametrize("recommended_v2", [False, True])
+async def test_reconfigure_changes_only_the_model(hass, recommended_v2):
     flow = AdjustableBedConfigFlow()
     flow.hass = hass
-    flow.context = {}
+    flow.context = (
+        {SUGGESTED_CHOICE: "adaptiq", SUGGESTED_VARIANT: ADAPTIQ_VARIANT_V2}
+        if recommended_v2 else {}
+    )
     saved = {
         "bed_type": "adaptiq",
         "address": ADDRESS,

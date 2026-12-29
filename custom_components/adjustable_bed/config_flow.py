@@ -3582,7 +3582,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # Said before the app's own questions, which would lead nowhere.
             return await self._async_show_split("standalone_only", {"app": app})
         # Their unqualified row is its own app choice, even on an entry using another variant.
-        if bed_type in (BED_TYPE_ERGOBQ, BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS) and variant is None:
+        if variant is None and bed_type in (
+            BED_TYPE_ADAPTIQ, BED_TYPE_ERGOBQ, BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS,
+        ):
             variant = VARIANT_AUTO
         hint = self.context.get(SUGGESTED_VARIANT)
         if variant is None and isinstance(hint, str) and bed_type == self.context.get(
@@ -3591,8 +3593,6 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # The repair's route: the variant the bed's advertisement names.
             self._select_family_route(bed_type, hint)
             return await self._async_reconfigure_continue(exact=True)
-        if bed_type == BED_TYPE_ADAPTIQ and variant is None:
-            variant = VARIANT_AUTO
         self._select_family_route(bed_type, variant)
         if bed_type == BED_TYPE_ERGOMOTION_SYNC:
             assert self._manual_data is not None and self._migration is not None
