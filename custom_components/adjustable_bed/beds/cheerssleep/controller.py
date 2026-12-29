@@ -9,6 +9,7 @@ from collections.abc import Callable
 from contextlib import nullcontext
 from contextvars import Context
 from dataclasses import dataclass, field
+from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING, Final, Literal, cast
 
@@ -148,7 +149,7 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         self._as_playback_revision = 0
         self._last_track = float("-inf")
         self._color_edit_until = 0.0
-        self._audio_edit_until = 0.0
+        self._audio_edit_until: dict[str, float] = {}
         if self.supports_light_state_feedback:
             self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
             if model.split and not model.rgb:
@@ -339,22 +340,23 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
     ) -> bool:
         link = self._live()
         cancel = self._coordinator.cancel_command
-        if isinstance(command, bytes):
-            fixed, choose = command, None
-        else:
-            fixed, choose = None, command
-        submitted: bytes | None = fixed
+        submitted: bytes | None = None
         finished = False
-        start = monotonic()
+        last_submission = 0.0
+
+        def stamp(frame: bytes) -> bytes:
+            # The writer calls this after acquiring the GATT lock. A delayed
+            # press moves the next tick, it never causes a catch-up burst.
+            nonlocal last_submission
+            last_submission = monotonic()
+            return frame
 
         def select_frame() -> bytes:
             nonlocal submitted
-            assert choose is not None
-            frame = choose()
-            if frame is None:
+            submitted = command if isinstance(command, bytes) else command()
+            if submitted is None:
                 raise _TapAlreadySatisfied
-            submitted = frame
-            return frame
+            return stamp(submitted)
 
         def complete(delivery: Delivery) -> None:
             if (
@@ -370,26 +372,21 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                 note_frame_skipped()
                 return False
             with delivered(complete) if on_first_delivery is not None else nullcontext():
-                await self._send(fixed if fixed is not None else select_frame, link)
+                await self._send(select_frame, link)
             pressed = submitted
             if pressed is None:
                 return False
             if release is not None:
-                for index, frame in enumerate(
-                    (pressed, pressed, release, release, release), start=1
-                ):
-                    interval = self.profile.refresh_ms / 1000
-                    delay = (
-                        max(0.0, start + index * interval - monotonic())
-                        if self.model.format == "p3"
-                        else interval
-                    )
+                interval = self.profile.refresh_ms / 1000
+                paced = self.model.format == "p3"
+                for frame in (pressed, pressed, release, release, release):
+                    delay = last_submission + interval - monotonic() if paced else interval
                     if delay > 0:
                         await _pause(delay, cancel)
                     if cancel.is_set():
                         note_frame_skipped()
                         return False
-                    await self._send(frame, link)
+                    await self._send(partial(stamp, frame) if paced else frame, link)
             finished = True
             return True
         except _TapAlreadySatisfied:
@@ -952,23 +949,28 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
 
     async def _sonic_key(self, action: str, *, query: bool = True) -> None:
         link = self._live()
-        if self._sonic_release is not None:
-            self._sonic_release.cancel()
-        self._sonic_release = self._delayed_frame(
-            link, self.profile.normal(0), app.SONIC_RELEASE_MS
-        )
-        await self._send(self.profile.normal(app.SONIC[action]), link)
-        if query:
-            self._queue_sonic_query(link)
+
+        def press() -> bytes:
+            if self._sonic_release is not None:
+                self._sonic_release.cancel()
+            self._sonic_release = self._delayed_frame(
+                link, self.profile.normal(0), app.SONIC_RELEASE_MS
+            )
+            if query:
+                self._queue_sonic_query(link)
+            return self.profile.normal(app.SONIC[action])
+
+        await self._send(press, link)
 
     async def _require_music_mode(self, link: Link) -> None:
-        if (
-            not await self.await_report(
-                lambda: self._audio_state is not None, lambda: self._send(codec.query(True), link)
-            )
-            or self._audio_state is None
-            or not self._audio_state.music
+        if not await self.await_report(
+            lambda: self._audio_state is not None, lambda: self._send(codec.query(True), link)
         ):
+            raise invalid("cheerssleep_music_mode_required")
+        self._check_music_mode()
+
+    def _check_music_mode(self) -> None:
+        if self._audio_state is None or not self._audio_state.music:
             raise invalid("cheerssleep_music_mode_required")
 
     async def music_action(self, action: str) -> None:
@@ -976,16 +978,23 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         if self.model.key == 293 and action in app.I_MUSIC:
             link = self._live()
             await self._require_music_mode(link)
-            now = monotonic()
-            if now - self._last_track < app.TRACK_INTERVAL_MS / 1000:
+            if monotonic() - self._last_track < app.TRACK_INTERVAL_MS / 1000:
                 note_frame_skipped()
                 return
-            self._last_track = now
+            started: float | None = None
+
+            def press() -> bytes:
+                nonlocal started
+                self._check_music_mode()
+                started = self._last_track = monotonic()
+                return self.profile.normal(app.I_MUSIC[action])
+
             try:
-                await self._send(self.profile.normal(app.I_MUSIC[action]), link)
+                await self._send(press, link)
             finally:
-                remaining_ms = max(0, round(app.SONIC_RELEASE_MS - (monotonic() - now) * 1000))
-                await self._release(link, self.profile.normal(0), remaining_ms)
+                if started is not None:
+                    remaining_ms = max(0, round(app.SONIC_RELEASE_MS - (monotonic() - started) * 1000))
+                    await self._release(link, self.profile.normal(0), remaining_ms)
             return
         if self.model.as_layout and action in app.AS_MUSIC:
             command = codec.setting(11, *app.AS_MUSIC[action])
@@ -999,12 +1008,10 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         """Play or pause on an AS music page, which has a key for each."""
         if not self.model.as_layout:
             raise ValueError("This bed model's speaker has no such control")
-        link = self._live()
         await self._tap_as_playback(playing)
-        # A delivered key does not prove playback changed: show only the D0 reply.
-        await self._send(codec.query(True), link)
 
     async def _tap_as_playback(self, requested: bool | None) -> None:
+        link = self._live()
         submitted_revision = 0
         playing = False
 
@@ -1018,7 +1025,9 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             if self._as_playback_revision == submitted_revision:
                 self._as_playing = playing
 
-        await self._tap(prepare, codec.setting(0xAA), on_first_delivery=acknowledge)
+        if await self._tap(prepare, codec.setting(0xAA), on_first_delivery=acknowledge):
+            # The speaker shows only the playback state the bed reports.
+            await self._send(codec.query(True), link)
 
     async def toggle_as_playback(self) -> None:
         """The AS music page has one key driven by byte 9 of D0."""
@@ -1246,13 +1255,22 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         link = self._live()
         if self.model.key == 293:
             await self._require_music_mode(link)
-            self._audio_edit_until = monotonic() + app.AUDIO_EDIT_MS / 1000
+
+        def prepare() -> bytes:
+            if self.model.key == 293:
+                self._check_music_mode()
+            return codec.setting(11, app.I_LEVELS[name], value)
+
+        def protect_slider() -> None:
+            if self.model.key == 293 and name in _SLIDERS:
+                self._audio_edit_until[name] = monotonic() + app.AUDIO_EDIT_MS / 1000
+
         # The bed reports levels only when queried. The sliders show what was
         # sent; the speaker shows only the volume the bed reports, so ask it.
         shown = (_LEVELS[name](value),) if name != "volume" else ()
         with self.sent_state(*shown, is_current=lambda: self._link is link):
-            await self._tap(codec.setting(11, app.I_LEVELS[name], value), codec.setting(0xAA))
-        if name == "volume":
+            sent = await self._tap(prepare, codec.setting(0xAA), on_first_delivery=protect_slider)
+        if sent and name == "volume":
             await self._send(codec.query(True), link)
 
     def validate_request(self, request: Request) -> None:
@@ -1609,13 +1627,16 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             self._sonic_state = sonic
             self._publish_massage(0, (sonic.head, sonic.foot, sonic.mode))
             self.forward_controller_state_updates(keys.BLUETOOTH_AUDIO(sonic.bluetooth))
-        if (audio := codec.audio_state(raw)) is not None and monotonic() >= self._audio_edit_until:
+        if (audio := codec.audio_state(raw)) is not None:
             self._audio_state = audio
+            now = monotonic()
+            levels = [
+                _LEVELS[name](value)
+                for name, value in (("bass", audio.bass), ("sonic", audio.sonic))
+                if now >= self._audio_edit_until.get(name, 0.0)
+            ]
             self.forward_controller_state_updates(
-                keys.MUSIC_MODE(audio.music),
-                keys.VOLUME(audio.volume),
-                keys.BASS(audio.bass),
-                keys.SONIC_LEVEL(audio.sonic),
+                keys.MUSIC_MODE(audio.music), keys.VOLUME(audio.volume), *levels
             )
 
     def on_disconnect(self) -> None:
@@ -1632,7 +1653,8 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         self._sonic_state = self._audio_state = None
         self._as_playing = False
         self._last_track = float("-inf")
-        self._color_edit_until = self._audio_edit_until = 0.0
+        self._color_edit_until = 0.0
+        self._audio_edit_until.clear()
         if self.model.split and not self.model.rgb and self.model.format == "p2":
             self.forward_controller_state_updates(
                 sided(UNDER_BED_LIGHTS_ON, "left")(None),

@@ -1286,7 +1286,7 @@
 "light:confirm": {"at_ms":54951,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"refresh_state"},{"args":[],"kwargs":{},"method":"lights_on"}]},"status":"ok","step":79,"step_starts":[[0,0],[7,1]],"writes":[[0,"6e403588",true,"eed00100c0",1,0],[7,"6e403588",true,"ee01050002000000c0",3,107],[328,"6e403588",true,"ee0205aa00000000c0",3,107]]}
 }},
 "cheerssleep:153": {
-"info": {"bed_type":"cheerssleep","controller":"CheersSleepController","module":"cheerssleep.controller","plan_end_ms":56685,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"153"},"factory_kwargs":{},"gatt":{"properties":{"6e403588-b5a3-f393-e0a9-e50e24dcca9e":["write"],"6e403589-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e403587-b5a3-f393-e0a9-e50e24dcca9e",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"cheerssleep","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"cheerssleep","controller":"CheersSleepController","module":"cheerssleep.controller","plan_end_ms":56699,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"153"},"factory_kwargs":{},"gatt":{"properties":{"6e403588-b5a3-f393-e0a9-e50e24dcca9e":["write"],"6e403589-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e403587-b5a3-f393-e0a9-e50e24dcca9e",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"cheerssleep","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed0000011223364000000000000000001",0],
 [14,3,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed0000011223364000000000000000001",0],
@@ -1297,7 +1297,9 @@
 [52877,551,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000000000000000000",0],
 [53426,558,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000100000000000000",0],
 [53975,565,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000000000000000000",0],
-[55387,581,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064010000000000000000",0]
+[54524,572,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000100000000000000",0],
+[55073,579,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000000000000000000",0],
+[55401,583,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064010000000000000000",0]
 ],
 "published": [
 [0,0,"state","under_bed_lights_on",null],
@@ -1346,11 +1348,21 @@
 [53975,9,"state","under_bed_lights_rgb",[255,128,0]],
 [53975,9,"state","light_level",100],
 [53975,9,"state","cheerssleep_position_light",false],
-[55387,10,"state","cheerssleep_playing",false],
-[55387,10,"state","under_bed_lights_on",false],
-[55387,10,"state","under_bed_lights_rgb",[255,128,0]],
-[55387,10,"state","light_level",100],
-[55387,10,"state","cheerssleep_position_light",true]
+[54524,10,"state","cheerssleep_playing",true],
+[54524,10,"state","under_bed_lights_on",false],
+[54524,10,"state","under_bed_lights_rgb",[255,128,0]],
+[54524,10,"state","light_level",100],
+[54524,10,"state","cheerssleep_position_light",false],
+[55073,11,"state","cheerssleep_playing",false],
+[55073,11,"state","under_bed_lights_on",false],
+[55073,11,"state","under_bed_lights_rgb",[255,128,0]],
+[55073,11,"state","light_level",100],
+[55073,11,"state","cheerssleep_position_light",false],
+[55401,12,"state","cheerssleep_playing",false],
+[55401,12,"state","under_bed_lights_on",false],
+[55401,12,"state","under_bed_lights_rgb",[255,128,0]],
+[55401,12,"state","light_level",100],
+[55401,12,"state","cheerssleep_position_light",true]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect:none"]},"status":"ok","step":0,"writes":[[0,"6e403589","notify","",1,0],[0,"6e403588",true,"eed00100c0",2,7]]},
@@ -1426,12 +1438,12 @@
 "light:readback": {"at_ms":52870,"call":{"args":[],"expect":"supported","kwargs":{},"method":"refresh_state"},"status":"ok","step":70,"writes":[[0,"6e403588",true,"eed00100c0",1,0]]},
 "speaker:play": {"at_ms":52877,"call":{"args":[true],"expect":"supported","kwargs":{},"method":"set_playing"},"status":"ok","step":71,"writes":[[0,"6e403588",true,"ee02050b00020000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"eed00100c0",1,0]]},
 "speaker:pause": {"at_ms":53426,"call":{"args":[false],"expect":"supported","kwargs":{},"method":"set_playing"},"status":"ok","step":72,"writes":[[0,"6e403588",true,"ee02050b00030000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"eed00100c0",1,0]]},
-"speaker:toggle": {"at_ms":53975,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"toggle_as_playback"},{"args":[],"kwargs":{},"method":"toggle_as_playback"}]},"status":"ok","step":73,"step_starts":[[0,0],[542,6]],"writes":[[0,"6e403588",true,"ee02050b00020000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"ee02050b00030000c0",3,107],[863,"6e403588",true,"ee0205aa00000000c0",3,107]]},
-"light:position": {"at_ms":55059,"call":{"data":{"operation":"position_light_toggle"},"expect":"supported","service":"cheerssleep.request"},"status":"ok","step":74,"writes":[[0,"6e403588",true,"ee01050002000000c0",3,107],[321,"6e403588",true,"ee01050000000000c0",3,107]]},
-"speaker:tracks": {"at_ms":55601,"call":{"expect":"supported","steps":[{"args":["previous_track"],"kwargs":{},"method":"music_action"},{"args":["next_track"],"kwargs":{},"method":"music_action"}]},"status":"ok","step":75,"step_starts":[[0,0],[542,6]],"writes":[[0,"6e403588",true,"ee02050b00000000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"ee02050b00010000c0",3,107],[863,"6e403588",true,"ee0205aa00000000c0",3,107]]}
+"speaker:toggle": {"at_ms":53975,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"toggle_as_playback"},{"args":[],"kwargs":{},"method":"toggle_as_playback"}]},"status":"ok","step":73,"step_starts":[[0,0],[549,7]],"writes":[[0,"6e403588",true,"ee02050b00020000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"eed00100c0",1,0],[549,"6e403588",true,"ee02050b00030000c0",3,107],[870,"6e403588",true,"ee0205aa00000000c0",3,107],[1091,"6e403588",true,"eed00100c0",1,0]]},
+"light:position": {"at_ms":55073,"call":{"data":{"operation":"position_light_toggle"},"expect":"supported","service":"cheerssleep.request"},"status":"ok","step":74,"writes":[[0,"6e403588",true,"ee01050002000000c0",3,107],[321,"6e403588",true,"ee01050000000000c0",3,107]]},
+"speaker:tracks": {"at_ms":55615,"call":{"expect":"supported","steps":[{"args":["previous_track"],"kwargs":{},"method":"music_action"},{"args":["next_track"],"kwargs":{},"method":"music_action"}]},"status":"ok","step":75,"step_starts":[[0,0],[542,6]],"writes":[[0,"6e403588",true,"ee02050b00000000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"ee02050b00010000c0",3,107],[863,"6e403588",true,"ee0205aa00000000c0",3,107]]}
 }},
 "cheerssleep:154": {
-"info": {"bed_type":"cheerssleep","controller":"CheersSleepController","module":"cheerssleep.controller","plan_end_ms":61348,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"154"},"factory_kwargs":{},"gatt":{"properties":{"6e403588-b5a3-f393-e0a9-e50e24dcca9e":["write"],"6e403589-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e403587-b5a3-f393-e0a9-e50e24dcca9e",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"cheerssleep","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"cheerssleep","controller":"CheersSleepController","module":"cheerssleep.controller","plan_end_ms":61362,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"154"},"factory_kwargs":{},"gatt":{"properties":{"6e403588-b5a3-f393-e0a9-e50e24dcca9e":["write"],"6e403589-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e403587-b5a3-f393-e0a9-e50e24dcca9e",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"cheerssleep","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed0000011223364000000000000000001",0],
 [14,3,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed0000011223364000000000000000001",0],
@@ -1442,7 +1454,9 @@
 [57540,606,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000000000000000000",0],
 [58089,613,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000100000000000000",0],
 [58638,620,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000000000000000000",0],
-[60050,636,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064010000000000000000",0]
+[59187,627,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000100000000000000",0],
+[59736,634,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000000000000000000",0],
+[60064,638,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064010000000000000000",0]
 ],
 "published": [
 [0,0,"state","under_bed_lights_on",null],
@@ -1491,11 +1505,21 @@
 [58638,9,"state","under_bed_lights_rgb",[255,128,0]],
 [58638,9,"state","light_level",100],
 [58638,9,"state","cheerssleep_position_light",false],
-[60050,10,"state","cheerssleep_playing",false],
-[60050,10,"state","under_bed_lights_on",false],
-[60050,10,"state","under_bed_lights_rgb",[255,128,0]],
-[60050,10,"state","light_level",100],
-[60050,10,"state","cheerssleep_position_light",true]
+[59187,10,"state","cheerssleep_playing",true],
+[59187,10,"state","under_bed_lights_on",false],
+[59187,10,"state","under_bed_lights_rgb",[255,128,0]],
+[59187,10,"state","light_level",100],
+[59187,10,"state","cheerssleep_position_light",false],
+[59736,11,"state","cheerssleep_playing",false],
+[59736,11,"state","under_bed_lights_on",false],
+[59736,11,"state","under_bed_lights_rgb",[255,128,0]],
+[59736,11,"state","light_level",100],
+[59736,11,"state","cheerssleep_position_light",false],
+[60064,12,"state","cheerssleep_playing",false],
+[60064,12,"state","under_bed_lights_on",false],
+[60064,12,"state","under_bed_lights_rgb",[255,128,0]],
+[60064,12,"state","light_level",100],
+[60064,12,"state","cheerssleep_position_light",true]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect:none"]},"status":"ok","step":0,"writes":[[0,"6e403589","notify","",1,0],[0,"6e403588",true,"eed00100c0",2,7]]},
@@ -1578,9 +1602,9 @@
 "light:readback": {"at_ms":57533,"call":{"args":[],"expect":"supported","kwargs":{},"method":"refresh_state"},"status":"ok","step":77,"writes":[[0,"6e403588",true,"eed00100c0",1,0]]},
 "speaker:play": {"at_ms":57540,"call":{"args":[true],"expect":"supported","kwargs":{},"method":"set_playing"},"status":"ok","step":78,"writes":[[0,"6e403588",true,"ee02050b00020000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"eed00100c0",1,0]]},
 "speaker:pause": {"at_ms":58089,"call":{"args":[false],"expect":"supported","kwargs":{},"method":"set_playing"},"status":"ok","step":79,"writes":[[0,"6e403588",true,"ee02050b00030000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"eed00100c0",1,0]]},
-"speaker:toggle": {"at_ms":58638,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"toggle_as_playback"},{"args":[],"kwargs":{},"method":"toggle_as_playback"}]},"status":"ok","step":80,"step_starts":[[0,0],[542,6]],"writes":[[0,"6e403588",true,"ee02050b00020000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"ee02050b00030000c0",3,107],[863,"6e403588",true,"ee0205aa00000000c0",3,107]]},
-"light:position": {"at_ms":59722,"call":{"data":{"operation":"position_light_toggle"},"expect":"supported","service":"cheerssleep.request"},"status":"ok","step":81,"writes":[[0,"6e403588",true,"ee01050002000000c0",3,107],[321,"6e403588",true,"ee01050000000000c0",3,107]]},
-"speaker:tracks": {"at_ms":60264,"call":{"expect":"supported","steps":[{"args":["previous_track"],"kwargs":{},"method":"music_action"},{"args":["next_track"],"kwargs":{},"method":"music_action"}]},"status":"ok","step":82,"step_starts":[[0,0],[542,6]],"writes":[[0,"6e403588",true,"ee02050b00000000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"ee02050b00010000c0",3,107],[863,"6e403588",true,"ee0205aa00000000c0",3,107]]}
+"speaker:toggle": {"at_ms":58638,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"toggle_as_playback"},{"args":[],"kwargs":{},"method":"toggle_as_playback"}]},"status":"ok","step":80,"step_starts":[[0,0],[549,7]],"writes":[[0,"6e403588",true,"ee02050b00020000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"eed00100c0",1,0],[549,"6e403588",true,"ee02050b00030000c0",3,107],[870,"6e403588",true,"ee0205aa00000000c0",3,107],[1091,"6e403588",true,"eed00100c0",1,0]]},
+"light:position": {"at_ms":59736,"call":{"data":{"operation":"position_light_toggle"},"expect":"supported","service":"cheerssleep.request"},"status":"ok","step":81,"writes":[[0,"6e403588",true,"ee01050002000000c0",3,107],[321,"6e403588",true,"ee01050000000000c0",3,107]]},
+"speaker:tracks": {"at_ms":60278,"call":{"expect":"supported","steps":[{"args":["previous_track"],"kwargs":{},"method":"music_action"},{"args":["next_track"],"kwargs":{},"method":"music_action"}]},"status":"ok","step":82,"step_starts":[[0,0],[542,6]],"writes":[[0,"6e403588",true,"ee02050b00000000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"ee02050b00010000c0",3,107],[863,"6e403588",true,"ee0205aa00000000c0",3,107]]}
 }},
 "cheerssleep:16": {
 "info": {"bed_type":"cheerssleep","controller":"CheersSleepController","module":"cheerssleep.controller","plan_end_ms":13061,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"16"},"factory_kwargs":{},"gatt":{"properties":{"6e403588-b5a3-f393-e0a9-e50e24dcca9e":["write"],"6e403589-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e403587-b5a3-f393-e0a9-e50e24dcca9e",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"cheerssleep","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
@@ -1606,7 +1630,7 @@
 "lease:stop": {"at_ms":9552,"before_release":1,"call":{"action":"up","ceiling_ms":10000,"duration_ms":1250,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"latched","move":{"args":["all_up",10000],"kwargs":{},"method":"hold_control"},"renew_after_ms":750,"resource":"motion"},"ended_ms":1375,"status":"ok","step":16,"writes":[[0,"6e403588",true,"1901100100000000",1,0],[1495,"6e403588",true,"1a01010000000000",1,0],[1502,"6e403588",true,"1b01010000000000",1,0]]}
 }},
 "cheerssleep:169": {
-"info": {"bed_type":"cheerssleep","controller":"CheersSleepController","module":"cheerssleep.controller","plan_end_ms":56685,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"169"},"factory_kwargs":{},"gatt":{"properties":{"6e403588-b5a3-f393-e0a9-e50e24dcca9e":["write"],"6e403589-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e403587-b5a3-f393-e0a9-e50e24dcca9e",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"cheerssleep","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"cheerssleep","controller":"CheersSleepController","module":"cheerssleep.controller","plan_end_ms":56699,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"169"},"factory_kwargs":{},"gatt":{"properties":{"6e403588-b5a3-f393-e0a9-e50e24dcca9e":["write"],"6e403589-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e403587-b5a3-f393-e0a9-e50e24dcca9e",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"cheerssleep","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed0000011223364000000000000000001",0],
 [14,3,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed0000011223364000000000000000001",0],
@@ -1617,7 +1641,9 @@
 [52877,551,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000000000000000000",0],
 [53426,558,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000100000000000000",0],
 [53975,565,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000000000000000000",0],
-[55387,581,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064010000000000000000",0]
+[54524,572,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000100000000000000",0],
+[55073,579,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064000000000000000000",0],
+[55401,583,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff800064010000000000000000",0]
 ],
 "published": [
 [0,0,"state","under_bed_lights_on",null],
@@ -1666,11 +1692,21 @@
 [53975,9,"state","under_bed_lights_rgb",[255,128,0]],
 [53975,9,"state","light_level",100],
 [53975,9,"state","cheerssleep_position_light",false],
-[55387,10,"state","cheerssleep_playing",false],
-[55387,10,"state","under_bed_lights_on",false],
-[55387,10,"state","under_bed_lights_rgb",[255,128,0]],
-[55387,10,"state","light_level",100],
-[55387,10,"state","cheerssleep_position_light",true]
+[54524,10,"state","cheerssleep_playing",true],
+[54524,10,"state","under_bed_lights_on",false],
+[54524,10,"state","under_bed_lights_rgb",[255,128,0]],
+[54524,10,"state","light_level",100],
+[54524,10,"state","cheerssleep_position_light",false],
+[55073,11,"state","cheerssleep_playing",false],
+[55073,11,"state","under_bed_lights_on",false],
+[55073,11,"state","under_bed_lights_rgb",[255,128,0]],
+[55073,11,"state","light_level",100],
+[55073,11,"state","cheerssleep_position_light",false],
+[55401,12,"state","cheerssleep_playing",false],
+[55401,12,"state","under_bed_lights_on",false],
+[55401,12,"state","under_bed_lights_rgb",[255,128,0]],
+[55401,12,"state","light_level",100],
+[55401,12,"state","cheerssleep_position_light",true]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect:none"]},"status":"ok","step":0,"writes":[[0,"6e403589","notify","",1,0],[0,"6e403588",true,"eed00100c0",2,7]]},
@@ -1746,9 +1782,9 @@
 "light:readback": {"at_ms":52870,"call":{"args":[],"expect":"supported","kwargs":{},"method":"refresh_state"},"status":"ok","step":70,"writes":[[0,"6e403588",true,"eed00100c0",1,0]]},
 "speaker:play": {"at_ms":52877,"call":{"args":[true],"expect":"supported","kwargs":{},"method":"set_playing"},"status":"ok","step":71,"writes":[[0,"6e403588",true,"ee02050b00020000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"eed00100c0",1,0]]},
 "speaker:pause": {"at_ms":53426,"call":{"args":[false],"expect":"supported","kwargs":{},"method":"set_playing"},"status":"ok","step":72,"writes":[[0,"6e403588",true,"ee02050b00030000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"eed00100c0",1,0]]},
-"speaker:toggle": {"at_ms":53975,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"toggle_as_playback"},{"args":[],"kwargs":{},"method":"toggle_as_playback"}]},"status":"ok","step":73,"step_starts":[[0,0],[542,6]],"writes":[[0,"6e403588",true,"ee02050b00020000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"ee02050b00030000c0",3,107],[863,"6e403588",true,"ee0205aa00000000c0",3,107]]},
-"light:position": {"at_ms":55059,"call":{"data":{"operation":"position_light_toggle"},"expect":"supported","service":"cheerssleep.request"},"status":"ok","step":74,"writes":[[0,"6e403588",true,"ee01050002000000c0",3,107],[321,"6e403588",true,"ee01050000000000c0",3,107]]},
-"speaker:tracks": {"at_ms":55601,"call":{"expect":"supported","steps":[{"args":["previous_track"],"kwargs":{},"method":"music_action"},{"args":["next_track"],"kwargs":{},"method":"music_action"}]},"status":"ok","step":75,"step_starts":[[0,0],[542,6]],"writes":[[0,"6e403588",true,"ee02050b00000000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"ee02050b00010000c0",3,107],[863,"6e403588",true,"ee0205aa00000000c0",3,107]]}
+"speaker:toggle": {"at_ms":53975,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"toggle_as_playback"},{"args":[],"kwargs":{},"method":"toggle_as_playback"}]},"status":"ok","step":73,"step_starts":[[0,0],[549,7]],"writes":[[0,"6e403588",true,"ee02050b00020000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"eed00100c0",1,0],[549,"6e403588",true,"ee02050b00030000c0",3,107],[870,"6e403588",true,"ee0205aa00000000c0",3,107],[1091,"6e403588",true,"eed00100c0",1,0]]},
+"light:position": {"at_ms":55073,"call":{"data":{"operation":"position_light_toggle"},"expect":"supported","service":"cheerssleep.request"},"status":"ok","step":74,"writes":[[0,"6e403588",true,"ee01050002000000c0",3,107],[321,"6e403588",true,"ee01050000000000c0",3,107]]},
+"speaker:tracks": {"at_ms":55615,"call":{"expect":"supported","steps":[{"args":["previous_track"],"kwargs":{},"method":"music_action"},{"args":["next_track"],"kwargs":{},"method":"music_action"}]},"status":"ok","step":75,"step_starts":[[0,0],[542,6]],"writes":[[0,"6e403588",true,"ee02050b00000000c0",3,107],[321,"6e403588",true,"ee0205aa00000000c0",3,107],[542,"6e403588",true,"ee02050b00010000c0",3,107],[863,"6e403588",true,"ee0205aa00000000c0",3,107]]}
 }},
 "cheerssleep:170": {
 "info": {"bed_type":"cheerssleep","controller":"CheersSleepController","module":"cheerssleep.controller","plan_end_ms":53311,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"170"},"factory_kwargs":{},"gatt":{"properties":{"6e403588-b5a3-f393-e0a9-e50e24dcca9e":["write"],"6e403589-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e403587-b5a3-f393-e0a9-e50e24dcca9e",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"cheerssleep","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
@@ -3609,7 +3645,7 @@
 [18301,224,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000112233320132463c0023000001",0],
 [31620,363,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff8000640132463c0023000001",0],
 [33960,406,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff8000640132463c0023000001",0],
-[34202,413,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff8000640132463c0223000001",0],
+[34195,413,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff8000640132463c0223000001",0],
 [37209,416,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed00000ff8000641132463c0022000001",0],
 [48481,498,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed0000011223300113264640022000001",0],
 [48995,505,"notify","6e403589-b5a3-f393-e0a9-e50e24dcca9e","eed0000011223300112564640022000001",0],
@@ -3737,20 +3773,20 @@
 [33960,8,"state","cheerssleep_volume",50],
 [33960,8,"state","cheerssleep_bass",70],
 [33960,8,"state","cheerssleep_sonic_level",60],
-[34202,9,"state","under_bed_lights_on",true],
-[34202,9,"state","under_bed_lights_rgb",[255,128,0]],
-[34202,9,"state","light_level",100],
-[34202,9,"state","cheerssleep_head_massage",0],
-[34202,9,"state","cheerssleep_foot_massage",0],
-[34202,9,"state","cheerssleep_massage_mode",2],
-[34202,9,"state","cheerssleep_head_massage",0],
-[34202,9,"state","cheerssleep_foot_massage",0],
-[34202,9,"state","cheerssleep_massage_mode",2],
-[34202,9,"state","cheerssleep_bluetooth_audio",false],
-[34202,9,"state","cheerssleep_music_mode",true],
-[34202,9,"state","cheerssleep_volume",50],
-[34202,9,"state","cheerssleep_bass",70],
-[34202,9,"state","cheerssleep_sonic_level",60],
+[34195,9,"state","under_bed_lights_on",true],
+[34195,9,"state","under_bed_lights_rgb",[255,128,0]],
+[34195,9,"state","light_level",100],
+[34195,9,"state","cheerssleep_head_massage",0],
+[34195,9,"state","cheerssleep_foot_massage",0],
+[34195,9,"state","cheerssleep_massage_mode",2],
+[34195,9,"state","cheerssleep_head_massage",0],
+[34195,9,"state","cheerssleep_foot_massage",0],
+[34195,9,"state","cheerssleep_massage_mode",2],
+[34195,9,"state","cheerssleep_bluetooth_audio",false],
+[34195,9,"state","cheerssleep_music_mode",true],
+[34195,9,"state","cheerssleep_volume",50],
+[34195,9,"state","cheerssleep_bass",70],
+[34195,9,"state","cheerssleep_sonic_level",60],
 [37209,10,"state","under_bed_lights_on",true],
 [37209,10,"state","under_bed_lights_rgb",[255,128,0]],
 [37209,10,"state","light_level",100],
@@ -3792,6 +3828,10 @@
 [48995,12,"state","cheerssleep_foot_massage",2],
 [48995,12,"state","cheerssleep_massage_mode",0],
 [48995,12,"state","cheerssleep_bluetooth_audio",true],
+[48995,12,"state","cheerssleep_music_mode",true],
+[48995,12,"state","cheerssleep_volume",37],
+[48995,12,"state","cheerssleep_bass",100],
+[48995,12,"state","cheerssleep_sonic_level",100],
 [50506,13,"state","under_bed_lights_on",true],
 [50506,13,"state","under_bed_lights_rgb",[17,34,51]],
 [50506,13,"state","light_level",0],
@@ -3898,7 +3938,7 @@
 "speaker:previous": {"at_ms":49395,"call":{"args":["previous_track"],"before":{"wait_ms":400},"expect":"supported","kwargs":{},"method":"music_action"},"status":"ok","step":87,"writes":[[0,"6e403588",true,"ee01050f00000000c0",1,0],[120,"6e403588",true,"ee01050000000000c0",1,0]]},
 "speaker:next": {"at_ms":49922,"call":{"args":["next_track"],"before":{"wait_ms":400},"expect":"supported","kwargs":{},"method":"music_action"},"status":"ok","step":88,"writes":[[0,"6e403588",true,"ee01053300000000c0",1,0],[120,"6e403588",true,"ee01050000000000c0",1,0]]},
 "sonic:short_mode_press": {"at_ms":50049,"call":{"args":["sonic_switch",250],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"no_writes","step":89},
-"background": {"call":{"background":true},"operation_ids":[363,412,413,415,416,510],"status":"background","step":90,"writes":[[31613,"6e403588",true,"eed00100c0",1,0],[34108,"6e403588",true,"ee01050000000000c0",1,0],[34195,"6e403588",true,"eed00100c0",1,0],[37115,"6e403588",true,"ee01050000000000c0",1,0],[37202,"6e403588",true,"eed00100c0",2,13297]]}
+"background": {"call":{"background":true},"operation_ids":[363,412,413,415,416,510],"status":"background","step":90,"writes":[[31613,"6e403588",true,"eed00100c0",1,0],[34108,"6e403588",true,"ee01050000000000c0",1,0],[34188,"6e403588",true,"eed00100c0",1,0],[37115,"6e403588",true,"ee01050000000000c0",1,0],[37202,"6e403588",true,"eed00100c0",2,13297]]}
 }},
 "cheerssleep:294": {
 "info": {"bed_type":"cheerssleep","controller":"CheersSleepController","module":"cheerssleep.controller","plan_end_ms":31772,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"294"},"factory_kwargs":{},"gatt":{"properties":{"6e403588-b5a3-f393-e0a9-e50e24dcca9e":["write"],"6e403589-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e403587-b5a3-f393-e0a9-e50e24dcca9e",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"cheerssleep","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],

@@ -291,7 +291,7 @@ async def test_as_speaker_toggles_short_feedback_and_local_flip(clock, key):
         for vector in (first, second):
             c.client.write_gatt_char.reset_mock()
             await player.async_media_play_pause()
-            assert frames(c) == [FRAME[vector]] * 3 + [FRAME["N113"]] * 3
+            assert frames(c) == [FRAME[vector]] * 3 + [FRAME["N113"]] * 3 + [FRAME["N081"]]
 
 
 async def test_400i_audio_controls_and_feedback(clock):
@@ -336,59 +336,119 @@ async def test_400i_audio_controls_and_feedback(clock):
     assert not indicators[keys.MUSIC_MODE].is_on
 
 
+async def test_400i_readback_during_slider_edit(clock):
+    ctrl, c, _ = await setup(293)
+    report(c, "eed00000112233320132141e3532000001")
+    player = speaker(ctrl, c)
+    await ctrl.set_level("bass", 100)
+
+    async def reply(_characteristic, frame, **_kwargs):
+        if frame.hex() == FRAME["N081"]:
+            report(c, "eed0000011223332004b15283532000001")
+
+    c.client.write_gatt_char.side_effect = reply
+    await player.async_set_volume_level(0.75)
+    assert player.volume_level == 0.75
+    assert c.controller_state[keys.SONIC_LEVEL] == 40
+    assert c.controller_state[keys.BASS] == 100
+    assert c.controller_state[keys.MUSIC_MODE] is False
+    with raises_key("cheerssleep_music_mode_required", ServiceValidationError):
+        await player.async_media_next_track()
+    clock[0] += 2
+    report(c, "eed0000011223332004b15283532000001")
+    assert c.controller_state[keys.BASS] == 21
+
+
+@pytest.mark.parametrize("control", ["bass", "sonic_back", "play_pause"])
+async def test_400i_busy_writer_preserves_key_intervals(control, monkeypatch):
+    ctrl, c, _ = await setup(293)
+    report(c, "eed00000112233320132141e3532000001")
+    submitted = []
+    with virtual_clock() as timer:
+        monkeypatch.setattr(bed, "monotonic", timer.time)
+
+        async def write(_characteristic, frame, **_kwargs):
+            submitted.append(round(timer.time() * 1000))
+            if control == "bass" and len(submitted) == 2:
+                await asyncio.sleep(0.18)
+
+        c.client.write_gatt_char.side_effect = write
+        async with ctrl.ble_lock:
+            if control == "bass":
+                action = ctrl.set_level("bass", 100)
+            elif control == "sonic_back":
+                action = ctrl.sonic_action(control)
+            else:
+                action = ctrl.music_action(control)
+            task = asyncio.create_task(action)
+            await asyncio.sleep(0.25)
+        await task
+        if control == "sonic_back":
+            assert ctrl._sonic_release and ctrl._sonic_query
+            await asyncio.gather(ctrl._sonic_release, ctrl._sonic_query)
+    if control == "bass":
+        assert submitted == [250, 350, 530, 630, 730, 830]
+    elif control == "sonic_back":
+        assert submitted == [250, 370, 450]
+    else:
+        assert submitted == [250, 370]
+
+
 async def test_400i_home_gestures_and_shared_sonic_callback():
-    ctrl, c, runtime = await setup(293)
-    controls = buttons(ctrl, runtime)
-    for action, vector in (
-        ("sonic_back", "N093"),
-        ("sonic_foot", "N094"),
-        ("sonic_toggle", "N095"),
-        ("sonic_mode_1", "N096"),
-        ("sonic_mode_2", "N097"),
-    ):
+    with virtual_clock():
+        ctrl, c, runtime = await setup(293)
+        controls = buttons(ctrl, runtime)
+        for action, vector in (
+            ("sonic_back", "N093"),
+            ("sonic_foot", "N094"),
+            ("sonic_toggle", "N095"),
+            ("sonic_mode_1", "N096"),
+            ("sonic_mode_2", "N097"),
+        ):
+            c.client.write_gatt_char.reset_mock()
+            await controls[f"cheerssleep_{action}"].async_press()
+            assert ctrl._sonic_release and ctrl._sonic_query
+            await asyncio.gather(ctrl._sonic_release, ctrl._sonic_query)
+            assert frames(c) == [FRAME[vector], FRAME["N099"], FRAME["N081"]]
         c.client.write_gatt_char.reset_mock()
-        await controls[f"cheerssleep_{action}"].async_press()
+        await controls["cheerssleep_sonic_back"].async_press()
+        first = ctrl._sonic_release
+        await asyncio.sleep(0.06)
+        await controls["cheerssleep_sonic_foot"].async_press()
+        assert first and first.cancelling()
         assert ctrl._sonic_release and ctrl._sonic_query
         await asyncio.gather(ctrl._sonic_release, ctrl._sonic_query)
-        assert frames(c) == [FRAME[vector], FRAME["N099"], FRAME["N081"]]
-    c.client.write_gatt_char.reset_mock()
-    await controls["cheerssleep_sonic_back"].async_press()
-    first = ctrl._sonic_release
-    await asyncio.sleep(0.06)
-    await controls["cheerssleep_sonic_foot"].async_press()
-    assert first and first.cancelling()
-    assert ctrl._sonic_release and ctrl._sonic_query
-    await asyncio.gather(ctrl._sonic_release, ctrl._sonic_query)
-    assert frames(c) == [FRAME["N093"], FRAME["N094"], FRAME["N099"], FRAME["N081"]]
-    c.client.write_gatt_char.reset_mock()
-    await ctrl.hold_control("sonic_switch", 10)
-    assert ctrl._sonic_query
-    await ctrl._sonic_query
-    assert frames(c) == [FRAME["N081"]]
-    c.client.write_gatt_char.reset_mock()
-    await controls["cheerssleep_sonic_switch"].async_press()
-    assert ctrl._sonic_release and ctrl._sonic_query
-    await asyncio.gather(ctrl._sonic_release, ctrl._sonic_query)
-    assert frames(c) == [FRAME["N098"], FRAME["N099"], FRAME["N081"]]
+        assert frames(c) == [FRAME["N093"], FRAME["N094"], FRAME["N099"], FRAME["N081"]]
+        c.client.write_gatt_char.reset_mock()
+        await ctrl.hold_control("sonic_switch", 10)
+        assert ctrl._sonic_query
+        await ctrl._sonic_query
+        assert frames(c) == [FRAME["N081"]]
+        c.client.write_gatt_char.reset_mock()
+        await controls["cheerssleep_sonic_switch"].async_press()
+        assert ctrl._sonic_release and ctrl._sonic_query
+        await asyncio.gather(ctrl._sonic_release, ctrl._sonic_query)
+        assert frames(c) == [FRAME["N098"], FRAME["N099"], FRAME["N081"]]
 
 
 async def test_sonic_zero_does_not_end_a_new_motor_hold():
-    ctrl, c, runtime = await setup(293)
-    await buttons(ctrl, runtime)["cheerssleep_sonic_back"].async_press()
-    await ctrl.hold_control("back_up", 250)
-    assert ctrl._sonic_release and ctrl._sonic_query
-    await asyncio.gather(ctrl._sonic_release, ctrl._sonic_query)
-    motor = FRAME["N035"]
-    assert frames(c) == [
-        FRAME["N093"],
-        motor,
-        motor,
-        FRAME["N099"],
-        # The query and the third motor refresh can fall on the same GATT tick.
-        *frames(c)[4:6],
-        FRAME["N067"],
-    ]
-    assert set(frames(c)[4:6]) == {motor, FRAME["N081"]}
+    with virtual_clock():
+        ctrl, c, runtime = await setup(293)
+        await buttons(ctrl, runtime)["cheerssleep_sonic_back"].async_press()
+        await ctrl.hold_control("back_up", 250)
+        assert ctrl._sonic_release and ctrl._sonic_query
+        await asyncio.gather(ctrl._sonic_release, ctrl._sonic_query)
+        motor = FRAME["N035"]
+        assert frames(c) == [
+            FRAME["N093"],
+            motor,
+            motor,
+            FRAME["N099"],
+            # The query and the third motor refresh can fall on the same GATT tick.
+            *frames(c)[4:6],
+            FRAME["N067"],
+        ]
+        assert set(frames(c)[4:6]) == {motor, FRAME["N081"]}
 
 
 @pytest.mark.parametrize("extended", [True, False])
@@ -501,7 +561,7 @@ async def test_as_explicit_playback_seeds_toggle_until_newer_report(
     c.client.write_gatt_char.reset_mock(side_effect=True)
     await player.async_media_play_pause()
     expected = FRAME[f"C0436-D0-playing-{int(initial_playing if report_during_write else play)}"]
-    assert frames(c) == [expected] * 3 + [FRAME["N113"]] * 3
+    assert frames(c) == [expected] * 3 + [FRAME["N113"]] * 3 + [FRAME["N081"]]
 
 
 async def test_p3_cancel_after_slow_first_burst_frame_still_releases(monkeypatch):
@@ -720,7 +780,7 @@ async def test_ha_playback_toggle_reads_feedback_at_first_submission(
     await report_while_waiting_for_gatt(
         hass, ctrl, player, "media_player", "media_play_pause", "eed00000000000000001"
     )
-    assert frames(ctrl) == [FRAME["C0436-D0-playing-1"]] * 3 + [FRAME["N113"]] * 3
+    assert frames(ctrl) == [FRAME["C0436-D0-playing-1"]] * 3 + [FRAME["N113"]] * 3 + [FRAME["N081"]]
     assert hass.states.get(player).state == ("paused" if report_after_submission else "playing")
 
 
