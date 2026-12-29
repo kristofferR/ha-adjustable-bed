@@ -486,9 +486,11 @@ class GoodVibeController(RichmatStop):
 
     @property
     def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
-        if self.catalog.bed is not None and self.product is not None and self.product.light:
-            # A missing session reply withdraws permission, not the known
-            # product's registry identity or the user's customizations.
+        if self.catalog.bed is not None and self.product is not None and (
+            self.product.light or self.product_key in ("elite", "elite_sh")
+        ):
+            # Keep user settings across missing Ultra replies and upgrades from
+            # versions that also exposed the Ultra light controls on Elite beds.
             return frozenset({
                 ("button", "goodvibe_light_off"),
                 ("select", "light_timer"),

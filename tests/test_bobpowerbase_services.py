@@ -718,6 +718,31 @@ async def test_real_registry_keeps_custom_light_identity_across_unknown_sessions
         await owner.async_shutdown()
 
 
+@pytest.mark.parametrize("product", ("elite", "elite_sh"))
+async def test_elite_keeps_registered_light_settings_without_offering_ultra_commands(hass, product):
+    """Earlier releases offered Ultra light controls to Elite receivers after a reply."""
+    owner = runtime(hass, product=product)
+    register(hass, owner)
+    registry = er.async_get(hass)
+    saved = []
+    for domain, key in (("button", "goodvibe_light_off"), ("select", "light_timer")):
+        row = registry.async_get_or_create(
+            domain, DOMAIN, owner.entity_unique_id(key), config_entry=owner.entry,
+        )
+        saved.append(registry.async_update_entity(row.entity_id, name=f"Custom {key}"))
+    try:
+        owner.controller._normal.feed(LIGHT_REPLY)
+        built = await async_setup_platforms_and_sweep(
+            hass, owner.entry, owner, (Platform.BUTTON, Platform.SELECT),
+        )
+        offered = {entity.unique_id for entity in built}
+        assert owner.entity_unique_id("goodvibe_light") in offered
+        assert all(row.unique_id not in offered for row in saved)
+        assert all(registry.async_get(row.entity_id) == row for row in saved)
+    finally:
+        await owner.async_shutdown()
+
+
 async def test_mlily_late_light_reply_keeps_existing_specs_and_default_select_behavior(hass, fake_time):
     del fake_time
     from tests.test_mlily import runtime as mlily_runtime
