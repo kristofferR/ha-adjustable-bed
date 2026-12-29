@@ -1022,6 +1022,7 @@ KEESON_FAMILY: Final = AppFamily(
             group=_keeson_group(
                 *((BED_TYPE_KEESON, variant) for variant in PURPLE_SMART_BASE_CHOICES),
                 (BED_TYPE_KEESON, KEESON_VARIANT_PURPLE),
+                ("members_mark", None),
                 (BED_TYPE_KEESON, KEESON_VARIANT_BASE),
                 (BED_TYPE_KEESON, KEESON_VARIANT_MMKDT),
                 ("ahb_mybed", None),

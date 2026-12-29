@@ -24,14 +24,14 @@ from custom_components.adjustable_bed.beds.goodvibe.catalog import PRODUCTS as G
 from custom_components.adjustable_bed.beds.richmat.key_names import key_names
 from custom_components.adjustable_bed.beds.richmat.labels import FAN_KEYS
 from custom_components.adjustable_bed.beds.richmat_app.catalog import PRODUCTS as RICHMAT_APP
-from custom_components.adjustable_bed.beds.richmat_classic.profiles import APP_NAMES, load_catalog
+from custom_components.adjustable_bed.beds.richmat_classic.models import MODEL_CHOICES
+from custom_components.adjustable_bed.beds.richmat_classic.profiles import load_catalog
 from custom_components.adjustable_bed.beds.richmat_mh.controller import load_model
 from custom_components.adjustable_bed.beds.rmcontrol.profiles import RICHMAT_PRODUCT_CODES
 from custom_components.adjustable_bed.profiles import (
     dorsal,
     enso2,
     mlily_classic,
-    richmat_early,
     richmat_remote_apps,
     smart_base,
     svenson,
@@ -100,18 +100,17 @@ class App:
 def apps() -> Iterator[App]:
     corrected = sorted({key[:4] for key in CORRECTED.split()})
     classic = scenario("richmat_classic_apps:baseremote:6BRM")
-    for app in APP_NAMES:
-        if app != svenson.APP and app not in richmat_early.APPS:
-            own = scenario_ids(f"richmat_classic_apps:{app}:")
-            base = scenario(own[0]) if own else replace(classic, protocol_variant=app)
-            # Genesis Control writes to the last characteristic that takes a write, so it needs a
-            # receiver whose notify channel takes none, as the real ones.
-            links = (
-                ("richmat_genesis", "richmat_genesis_one_byte")
-                if app == "genesis"
-                else (WILINKE, NORDIC)
-            )
-            yield App(app, base, load_catalog(app).models, "product_type", links)
+    for app in MODEL_CHOICES:
+        own = scenario_ids(f"richmat_classic_apps:{app}:")
+        base = scenario(own[0]) if own else replace(classic, protocol_variant=app)
+        # Genesis Control writes to the last characteristic that takes a write, so it needs a
+        # receiver whose notify channel takes none, as the real ones.
+        links = (
+            ("richmat_genesis", "richmat_genesis_one_byte")
+            if app == "genesis"
+            else (WILINKE, NORDIC)
+        )
+        yield App(app, base, load_catalog(app).models, "product_type", links)
     yield App(
         svenson.APP, scenario("svenson:6brm-raw"), svenson.LAYOUTS, "product_type",
         ("smart_base", "dorsal:n1"),

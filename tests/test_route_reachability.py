@@ -236,6 +236,34 @@ def test_adaptiq_characteristic_routes(sid: str) -> None:
     assert not (missing := expected - reached), sorted(missing)
 
 
+def softide_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.profiles import softide as app
+
+    for sid in ("softide", *scenario_ids("softide:")):
+        # ATT mode is covered independently by the two-way wire scenarios.
+        if sid.endswith(":no_response"):
+            continue
+        selected = scenario(sid)
+        settings = {**selected.entry_data, app.CONF_PREPARE: True}
+        profile = app.selected(settings)
+        rows = {"query": app.frame("query")}
+        for axis in profile.axes:
+            for direction in ("up", "down"):
+                key = f"{axis}_{direction}"
+                rows[key] = app.frame(key)
+        for action in profile.controls:
+            rows[action] = app.frame(action)
+        for action in profile.programs:
+            for step, (_, frame) in enumerate(app.program(action)):
+                rows[f"{action}:{step}"] = frame
+        if profile.controls:
+            rows["prepare_frequency"] = app.frame("prepare_frequency")
+        if profile.route == "primary":
+            rows["stop"] = app.frame("stop")
+            rows["disable_uploads"] = app.frame("disable_uploads")
+        yield Case("softide", f"{profile.model}:{profile.route}", replace(selected, entry_data=settings), rows)
+
+
 def homelink_cases() -> Iterator[Case]:
     """Each targeted command in the same layouts as the signed advertising values."""
     from custom_components.adjustable_bed.codec.homelink import angles
@@ -746,6 +774,25 @@ def keeson_layout_app_cases() -> Iterator[Case]:
         )
 
 
+def members_mark_cases() -> Iterator[Case]:
+    vectors = json.loads((FIXTURES / "members_mark_1_1.json").read_text())
+    for layout in ("H", "M1", "M2", "M3"):
+        for configured, wire in (("both", "Both"), ("side_a", "A"), ("side_b", "B")):
+            rows = {
+                row["id"]: bytes.fromhex(row["expected_bytes"])
+                for row in vectors
+                if row["id"].startswith(f"{layout}-")
+                and row["id"].endswith(f"-{wire}")
+                and "-btnReset-" not in row["id"]
+            }
+            rows["release"] = next(
+                bytes.fromhex(row["expected_bytes"])
+                for row in vectors if row["id"] == f"release-{wire}"
+            )
+            sid = f"members_mark:{layout}:{configured}"
+            yield Case("members_mark", f"{layout}:{configured}", scenario(sid), rows)
+
+
 def gmcontrol_cases() -> Iterator[Case]:
     """All GM Bed Control screens, including the second press of the local light toggle."""
     from tests.gmcontrol_vectors import EVENTS, OWN_SAVES, SCREENS, sid
@@ -1072,6 +1119,16 @@ def rmcontrol_2141_cases() -> Iterator[Case]:
         yield Case("rmcontrol_2141", sid.removeprefix("rmcontrol:2141:"), setup, rows)
 
 
+def richmat_blbm_cases() -> Iterator[Case]:
+    from scripts.wire_beds.richmat_blbm import LAYOUT_KEYS, MOVEMENT, PRESETS
+
+    for layout, keys in LAYOUT_KEYS.items():
+        yield Case(
+            "richmat_blbm", layout, scenario(f"richmat_classic_apps:blbm:{layout}"),
+            {name: bytes.fromhex(frame) for name, frame in (MOVEMENT | PRESETS | keys).items()},
+        )
+
+
 def richmat_early_cases() -> Iterator[Case]:
     """Every distinct key row of the five early Richmat apps, on each connection it works on."""
     from custom_components.adjustable_bed.codec import richmat as codec
@@ -1226,6 +1283,19 @@ def richmat_brand_app_cases() -> Iterator[Case]:
                     app, f"{code}:{'n1' if single else 'w1'}",
                     scenario(sid, bed_type=app, protocol_variant=code), rows, before=replies,
                 )
+
+
+def wsilver_cases() -> Iterator[Case]:
+    """Each verified updated W.Silver widget reaches the selected model's GATT role."""
+    from tests.wsilver_vectors import CONTROLS, SHORT_LAYOUTS
+
+    for model, rows in (CONTROLS | SHORT_LAYOUTS).items():
+        yield Case(
+            "wsilver_products",
+            model,
+            scenario(f"wsilver_products:model_{model}"),
+            {label: bytes.fromhex(frame) for label, frame in rows.items()},
+        )
 
 
 def dock_86_cases() -> Iterator[Case]:
@@ -3485,6 +3555,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ibedflex_cases,
     btvibro_cases,
     rmcontrol_2141_cases,
+    richmat_blbm_cases,
     richmat_early_cases,
     richmat_ascii_cases,
     glamour_cases,
@@ -3515,7 +3586,9 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     rmbed_cases,
     fafacasa_cases,
     homelink_cases,
+    softide_cases,
     keeson_layout_app_cases,
+    members_mark_cases,
     gmcontrol_cases,
     flexispot_cases,
     bevmarks_cases,
@@ -3560,6 +3633,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     idealbed_1_cases,
     richmat_remote_app_cases,
     richmat_brand_app_cases,
+    wsilver_cases,
     dock_86_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,
@@ -3747,6 +3821,33 @@ def test_sofasis_routes(sid: str) -> None:
         for unit in motors(setup.receiver_options["units"]) for act in ("FWD", "REV", "STOP")
     }
     assert reached == expected
+
+
+def test_suta_current_panel_routes() -> None:
+    """Every released text route has a Home Assistant operation in both captures."""
+    from scripts import wire_contract, wire_inputs, wire_store
+
+    setup = wire_inputs.load_inputs("suta")
+    snapshot = wire_store.load(family="suta")
+    panels = json.loads((FIXTURES / "suta/current_receiver.json").read_text())
+    covered = set()
+    for sid, configured in setup.scenarios.items():
+        if not (panel := configured.receiver_options.get("current_panel")):
+            continue
+        covered.add(panel)
+        for instant in (0, 1):
+            trace = wire_contract.timeline(snapshot["scenarios"][sid], snapshot["chars"], instant)
+            frames = {
+                op.payload[:-2].decode()
+                for op in trace.operations
+                if type(op.kind) is bool and op.payload.isascii() and op.payload.endswith(b"\r\n")
+            }
+            missing = [
+                key for key, (stem, suffixes) in panels[panel].items()
+                if not any(frame.startswith(stem) if suffixes else frame == stem for frame in frames)
+            ]
+            assert not missing, f"{sid} at instant {instant}: {missing}"
+    assert set(panels) - covered == {"MattressControllerDrawerFragment"}
 
 
 @pytest.mark.parametrize(

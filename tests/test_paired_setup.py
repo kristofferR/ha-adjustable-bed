@@ -1319,7 +1319,7 @@ class TestPairedSetup:
         elif case == "common":
             names[RIGHT_ADDR] = "QMS2"
             variants[RIGHT_ADDR] = "auto"
-        elif case == "cached_common":
+        elif case in {"cached_common", "uncached_left", "uncached_right"}:
             names = dict.fromkeys(speakers, "QMS2")
             variants = dict.fromkeys(speakers, "auto")
         elif case in {"sophie", "sleep_sophie"}:
@@ -1380,9 +1380,15 @@ class TestPairedSetup:
             }
             for child in entry.data[CONF_PAIR_CHILDREN]
         ]
-        hass.config_entries.async_update_entry(entry, data={
-            **entry.data, CONF_BED_TYPE: BED_TYPE_SOLACE, CONF_PAIR_CHILDREN: children,
-        })
+        data = {**entry.data, CONF_BED_TYPE: BED_TYPE_SOLACE, CONF_PAIR_CHILDREN: children}
+        missing = {"uncached_left": SIDE_LEFT, "uncached_right": SIDE_RIGHT}.get(case)
+        if missing is not None:
+            data[CONF_PAIR_CONNECTION_MODE] = PAIR_CONNECTION_MODE_SEQUENTIAL
+            for child in children:
+                if child[CONF_SIDE] == missing:
+                    child.pop(CONF_BLE_DEVICE_NAME)
+                    offline.add(child[CONF_ADDRESS])
+        hass.config_entries.async_update_entry(entry, data=data)
         if case is True:
             registry = er.async_get(hass)
             for address in clients:
@@ -1391,8 +1397,26 @@ class TestPairedSetup:
                 )
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        pair = entry_runtime(hass, entry.entry_id)
+        if missing is not None:
+            assert pair.children[missing].capability_controller is None
+            active = RIGHT_ADDR if missing == SIDE_LEFT else LEFT_ADDR
+            offline.clear()
+            connect_id = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{active}_connect")
+            await hass.services.async_call("button", "press", {"entity_id": connect_id}, blocking=True)
+            await asyncio.sleep(0)
+
+        def memory_writes():
+            return {
+                address: [
+                    call.args[1].hex() for call in client.write_gatt_char.await_args_list
+                    if call.args[1].hex() in {"ffffffff050000a00a2f07", "ffffffff050000af0a2af7"}
+                ]
+                for address, client in clients.items()
+            }
+
         return SimpleNamespace(
-            pair=entry_runtime(hass, entry.entry_id), speakers=speakers, callbacks=callbacks,
+            pair=pair, speakers=speakers, callbacks=callbacks, memory_writes=memory_writes,
             clients=clients, initial_slots=initial_slots, report=report, names=names, offline=offline,
         )
 
@@ -1569,21 +1593,77 @@ class TestPairedSetup:
         else:
             await press
             expected = {LEFT_ADDR: [save if mode == "right_active" else clear], RIGHT_ADDR: [save]}
-        assert {
-            address: [call.args[1].hex() for call in client.write_gatt_char.await_args_list
-                      if call.args[1].hex() in {save, clear}]
-            for address, client in motionflex_pair.clients.items()
-        } == expected
+        assert motionflex_pair.memory_writes() == expected
 
-    @pytest.mark.parametrize("motionflex_pair", ["cached_common"], indirect=True)
+    @pytest.mark.parametrize("motionflex_pair", ["uncached_right"], indirect=True)
+    @pytest.mark.parametrize("advertised", ["QMS2", "SealyMF"])
+    async def test_sequential_save_checks_uncached_peer_without_losing_clear(
+        self, hass, motionflex_pair, advertised,
+    ):
+        from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
+
+        pair = motionflex_pair.pair
+        parent = _device_for_entry_and_identifier(dr.async_get(hass), pair.entry.entry_id, (DOMAIN, PAIR_ID))
+        motionflex_pair.callbacks[LEFT_ADDR](SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0306000A"))
+        motionflex_pair.names[RIGHT_ADDR] = advertised
+        call = hass.services.async_call(DOMAIN, "save_preset", {"device_id": parent.id, "preset": 1}, blocking=True)
+        save, clear = "ffffffff050000a00a2f07", "ffffffff050000af0a2af7"
+        if advertised == "SealyMF":
+            with raises_key("button_confirmation_required", ServiceValidationError):
+                await call
+            expected = {LEFT_ADDR: [], RIGHT_ADDR: []}
+        else:
+            await call
+            expected = {LEFT_ADDR: [clear], RIGHT_ADDR: [save]}
+        assert motionflex_pair.memory_writes() == expected
+        await hass.async_block_till_done()
+
+    @pytest.mark.parametrize("motionflex_pair", ["uncached_right"], indirect=True)
+    async def test_confirmed_save_checks_one_sequential_side_alongside_another_bed(
+        self, hass, motionflex_pair, mock_bleak_client,
+    ):
+        """The standalone bed and Right can both stay connected through the write."""
+        address = "AA:BB:CC:DD:EE:03"
+        motionflex_pair.names[address] = "QMS2"
+        motionflex_pair.clients[address] = mock_bleak_client
+        single = MockConfigEntry(
+            domain=DOMAIN, title="Standalone", unique_id=address, version=5,
+            data={
+                CONF_ADDRESS: address, CONF_BED_TYPE: BED_TYPE_SOLACE,
+                CONF_BLE_DEVICE_NAME: "QMS2", CONF_PROTOCOL_VARIANT: "auto",
+            },
+        )
+        single.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(single.entry_id)
+        await hass.async_block_till_done()
+        registry = dr.async_get(hass)
+        other = _device_for_entry_and_identifier(registry, single.entry_id, (DOMAIN, address))
+        right = registry.async_get_child_device_by_identifier(
+            (DOMAIN, RIGHT_ADDR), motionflex_pair.pair.entry.entry_id,
+        )
+        motionflex_pair.names[RIGHT_ADDR] = "SealyMF"
+        motionflex_pair.initial_slots[RIGHT_ADDR] = bytes.fromhex("FFFFFFFF0306000A")
+        data = {"device_id": [other.id, right.id], "preset": 1, "confirmed": True}
+        await hass.services.async_call(DOMAIN, "save_preset", data, blocking=True)
+        assert motionflex_pair.memory_writes() == {
+            address: ["ffffffff050000a00a2f07"], LEFT_ADDR: [], RIGHT_ADDR: ["ffffffff050000af0a2af7"],
+        }
+        await hass.async_block_till_done()
+
+    @pytest.mark.parametrize("motionflex_pair", ["cached_common", "uncached_left"], indirect=True)
     async def test_stop_during_sequential_save_handoff_does_not_open_left(
         self, hass, motionflex_pair, mock_establish_connection,
     ):
         pair = motionflex_pair.pair
-        await pair.children[SIDE_LEFT].async_disconnect(serialize_with_commands=True)
-        pair._adopt_connection_mode(PAIR_CONNECTION_MODE_SEQUENTIAL)
+        if pair.children[SIDE_LEFT].capability_controller is None:
+            parent = _device_for_entry_and_identifier(dr.async_get(hass), pair.entry.entry_id, (DOMAIN, PAIR_ID))
+            call = hass.services.async_call(DOMAIN, "save_preset", {"device_id": parent.id, "preset": 1}, blocking=True)
+        else:
+            await pair.children[SIDE_LEFT].async_disconnect(serialize_with_commands=True)
+            pair._adopt_connection_mode(PAIR_CONNECTION_MODE_SEQUENTIAL)
+            row = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_program_memory_1_both")
+            call = hass.services.async_call("button", "press", {"entity_id": row}, blocking=True)
         mock_establish_connection.reset_mock()
-        row = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_program_memory_1_both")
         right = motionflex_pair.clients[RIGHT_ADDR]
         releasing, resume = asyncio.Event(), asyncio.Event()
 
@@ -1593,7 +1673,7 @@ class TestPairedSetup:
             right.is_connected = False
 
         right.disconnect.side_effect = release_right
-        save = asyncio.create_task(hass.services.async_call("button", "press", {"entity_id": row}, blocking=True))
+        save = asyncio.create_task(call)
         try:
             await asyncio.wait_for(releasing.wait(), 2)
             count = pair.stop_count(SIDE_RIGHT)

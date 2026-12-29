@@ -20,7 +20,7 @@ from homeassistant.util import dt as dt_util
 from ...ble_auth import is_ble_authentication_error
 from ...card import CARD_MASSAGE
 from ...codec import okin_nframe as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...controller_state import StateKey
 from ...profiles.okin_nframe import (
     RESIDENT,
@@ -225,9 +225,11 @@ class ResidentController(Okin64BitController, RunningPosition):
             if cancel.is_set():
                 note_frame_skipped()
                 return
+            admit_frame(cancel)
             self._record_command_trace(
                 link.write.uuid, command, response=True, characteristic=link.write
             )
+            admit_frame(cancel)
             self._frame_submitted(command)
             await link.client.write_gatt_char(link.write, command, response=True)
             self._frame_written(command)

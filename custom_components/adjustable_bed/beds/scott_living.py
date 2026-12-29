@@ -12,7 +12,12 @@ from typing import TYPE_CHECKING
 
 from ..card import CARD_MASSAGE_TIMER
 from ..codec import keeson as codec
-from ..command_scheduler import current_command_context, note_frame_skipped, note_frame_written
+from ..command_scheduler import (
+    admit_frame,
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+)
 from ..const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE
 from ..controller_state import StateKey
 from ..profiles import scott_living as profiles
@@ -256,6 +261,7 @@ class ScottLivingController(AppController):
                     )
 
                 async def write(response: bool = response) -> None:
+                    admit_frame(event)
                     self._frame_submitted(command)
                     await client.write_gatt_char(tx, command, response=response)
                     self._frame_written(command)

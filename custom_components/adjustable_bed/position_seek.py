@@ -181,6 +181,8 @@ class PositionSeekPolicy:
     The coordinator consumes fallback reports once per movement decision.
     This is an integration freshness bound, not a device reporting cadence.
     """
+    waits_for_position_notifications: bool = False
+    """Wait for unsolicited feedback when the receiver has no position query."""
     requires_confirmed_position_read: bool = False
     """Require each seek sample to come from a confirmed post-submit query reply.
 

@@ -324,7 +324,7 @@ from .const import (
     resolve_explicit_bed_type,
     resolve_folded_route,
 )
-from .profiles import heka, relax_remote, richmat_remote_apps, smartoffice, zleep
+from .profiles import heka, relax_remote, richmat_blbm, richmat_remote_apps, smartoffice, zleep
 from .profiles.ai_bed import ADAPTIVE_MODELS
 from .profiles.btvibro import MATTRESSES as BTVIBRO_MATTRESSES
 from .profiles.homelink import MAX_ANGLES as HOMELINK_MAX_ANGLES
@@ -405,6 +405,8 @@ class BedTraits:
     preserve_unrelated_on_stop: bool = False
     # A separate public STOP must stay on the admitted link, even after release.
     session_bound_stop: bool = False
+    # Every motor key replaces the receiver's previous held key.
+    shared_motor_resource: bool = False
     # Attempt explicit STOP even if the preempted release failed.
     stop_after_cleanup_error: bool = False
     # Controls keep state in the connection-scoped controller, so a new entry
@@ -677,7 +679,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     # Q-Plus and Serta MP Remote are the Keeson layout apps with position feedback.
     **dict.fromkeys(
-        KEESON_LAYOUT_APP_BED_TYPES - {BED_TYPE_QPLUS_APP, BED_TYPE_SERTA_MP_REMOTE}, _NO_ANGLES
+        KEESON_LAYOUT_APP_BED_TYPES - {BED_TYPE_QPLUS_APP, BED_TYPE_SERTA_MP_REMOTE, "members_mark"}, _NO_ANGLES
     ),
     BED_TYPE_ADJUSTABLE_BED: replace(_NO_ANGLES, session_bound_stop=True),
     BED_TYPE_ADJUSTABLE_LUMBAR: replace(_NO_ANGLES, session_bound_stop=True),
@@ -1306,6 +1308,13 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         position_feedback=True,
         max_angles={"back": QPLUS_HEAD_MAX_ANGLE, "legs": QPLUS_FOOT_MAX_ANGLE},
     ),
+    "members_mark": BedTraits(
+        position_feedback=True,
+        connection_scoped_state=True,
+        session_bound_stop=True,
+        shared_motor_resource=True,
+        max_angles={"back": 60, "legs": 32},
+    ),
     # Saved as sbi until schema 5.9; earlier migration steps read its defaults.
     "sbi": BedTraits(position_feedback=True),
     BED_TYPE_SERENITY: _NO_ANGLES,
@@ -1646,6 +1655,8 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
             connection_scoped_state=True, connection_timeout=CONNECTION_TIMEOUT_S,
         )
     if resolved == BED_TYPE_RICHMAT_CLASSIC_APPS and protocol_variant == "svenson":
+        return replace(traits, session_bound_stop=True)
+    if richmat_blbm.is_route(resolved, protocol_variant):
         return replace(traits, session_bound_stop=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "dreamlab2":
         return replace(traits, single_address_native_both=False, owns_device_info_reads=True)

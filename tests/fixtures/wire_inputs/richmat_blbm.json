@@ -1,0 +1,43 @@
+{
+  "layouts": {
+    "richmat_blbm:first_service": {
+      "note": "Synthetic UUIDs for the first-service and characteristic-property rules.",
+      "services": {
+        "6e500001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e500010-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e500011-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e500012-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e500013-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e500014-b5a3-f393-e0a9-e50e24dcca9e"
+        ],
+        "6e500002-b5a3-f393-e0a9-e50e24dcca9e": ["6e500015-b5a3-f393-e0a9-e50e24dcca9e"]
+      },
+      "properties": {
+        "6e500010-b5a3-f393-e0a9-e50e24dcca9e": ["write"],
+        "6e500011-b5a3-f393-e0a9-e50e24dcca9e": ["notify"],
+        "6e500012-b5a3-f393-e0a9-e50e24dcca9e": ["write", "write-without-response"],
+        "6e500013-b5a3-f393-e0a9-e50e24dcca9e": ["indicate"],
+        "6e500014-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"],
+        "6e500015-b5a3-f393-e0a9-e50e24dcca9e": ["write", "notify"]
+      }
+    }
+  },
+  "scenarios": {
+    "richmat_classic_apps:blbm:bed_0": {
+      "bed_type": "richmat_classic_apps",
+      "protocol_variant": "blbm",
+      "entry_data": {"product_type": "bed_0"},
+      "layout_id": "richmat_blbm:first_service",
+      "pulse": [3, 100],
+      "cache_updates": true
+    },
+    "richmat_classic_apps:blbm:bed_1": {
+      "bed_type": "richmat_classic_apps",
+      "protocol_variant": "blbm",
+      "entry_data": {"product_type": "bed_1"},
+      "layout_id": "richmat_blbm:first_service",
+      "pulse": [3, 100],
+      "cache_updates": true
+    }
+  }
+}

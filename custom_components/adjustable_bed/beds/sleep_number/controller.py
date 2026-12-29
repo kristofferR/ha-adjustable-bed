@@ -25,6 +25,7 @@ from homeassistant.const import EntityCategory
 from ...card import CARD_LIGHTING
 from ...codec import sleepiq as codec
 from ...command_scheduler import (
+    admit_frame,
     note_frame_skipped,
     note_frame_written,
     note_release_failed,
@@ -2498,6 +2499,8 @@ class SleepNumberController(BedController, SleepNumberActions):
                             if bamkey not in _PREPARATION_KEYS:
                                 note_frame_skipped()
                             raise asyncio.CancelledError
+                        if offset == 0 and bamkey not in _PREPARATION_KEYS:
+                            admit_frame(effective_cancel)
                         chunk = frame[offset : offset + chunk_size]
                         self._record_command_trace(
                             SLEEP_NUMBER_BAMKEY_CHAR_UUID,

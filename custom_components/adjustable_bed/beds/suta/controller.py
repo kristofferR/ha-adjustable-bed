@@ -5,17 +5,23 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
+import re
 from collections import Counter
-from collections.abc import Callable
-from dataclasses import dataclass, replace
-from functools import partial
+from collections.abc import Callable, Generator, Mapping
+from contextlib import AbstractContextManager, contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
+from functools import cached_property, partial
+from heapq import merge
+from itertools import chain, pairwise
 from time import monotonic
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
+from ...app_session import app_session
 from ...card import CARD_HIDDEN, CARD_MASSAGE
 from ...codec import suta as codec
 from ...command_scheduler import (
@@ -27,16 +33,19 @@ from ...command_scheduler import (
     note_frame_skipped,
     note_frame_written,
 )
-from ...const import CONF_BLE_DEVICE_NAME
-from ...controller_state import StateKey, StateUpdate
+from ...const import CONF_BLE_DEVICE_NAME, CONF_SIDE, PAIR_SIDES, SUTA_VARIANT_32337
+from ...controller_state import ControllerState, StateKey, StateUpdate
 from ...execution import ExecutionCapabilities
 from ...profiles.suta import (
     BINARY,
+    CURRENT_SHARED,
     FLAT_EFFECT,
     SHARED,
     SHORT_NAME,
     SNORE_EFFECT,
     Command,
+    SutaProfile,
+    can_use_pair_side,
     profile_for_name,
     service_for_name,
 )
@@ -84,6 +93,12 @@ MASSAGE_TIMER: Final = {
 }
 # MOON's per-side massage timers, in minutes; the bed reports 0 when massage is off.
 _MASSAGE_TIMERS: Final = (10, 20, 30)
+_FAN_ZONES: Final = ("back", "waist")
+_FAN_SLOT: Final = "f260_fans"
+_FAN_LEVEL: Final = {zone: StateKey[int | None](f"suta_fan_{zone}_level") for zone in _FAN_ZONES}
+_FAN_TIMER: Final = {zone: StateKey[int | None](f"suta_fan_{zone}_timer") for zone in _FAN_ZONES}
+_FAN_DIRECTION: Final = StateKey[str | None]("suta_fan_direction")
+_DELETE_ALARM: Final = re.compile(r"([0-6])((?:[01][0-9]|2[0-3])[0-5][0-9])\Z")
 # Entity labels from the app's own button text. Keys absent here and from the
 # standard buttons are reachable only through the SUTA action.
 _TEXT_LABELS: Final = {
@@ -105,6 +120,9 @@ _TEXT_LABELS: Final = {
     "mode_swing": "Swing",
     "mode_pilates": "Pilates",
     "mode_read": "Read",
+    "mode_prone": "Prone position",
+    "mode_lateral": "Side-lying position",
+    "mode_supine": "Supine position",
     "mode_both_pull": "Pull",
     "mode_both_yoga": "Yoga",
     "both_set_tv": "Save TV position",
@@ -113,6 +131,7 @@ _TEXT_LABELS: Final = {
     "mode_set_pilates": "Save Pilates position",
     "mode_set_read": "Save read position",
     "reset_on": "Reset",
+    "fan_stop": "Stop fans",
     # B702 places BOTT under its storage icon, beside separate back+foot keys.
     "ctrl_bott_up": "Storage lift up",
     "ctrl_bott_down": "Storage lift down",
@@ -159,6 +178,7 @@ class Link:
     write: BleakGATTCharacteristic
     notifications: tuple[BleakGATTCharacteristic, ...]
     owner: AdjustableBedCoordinator
+    response: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,31 +189,103 @@ class Request:
     value: int | None = None
 
 
+def _active_massage(cycles: Mapping[str, str]) -> tuple[str, ...]:
+    return tuple(key for key in ("mass_head_dt", "mass_foot_dt") if cycles.get(key, "00") != "00")
+
+
+@dataclass(slots=True)
+class _MassageSession:
+    cycles: dict[str, str] = field(default_factory=dict)
+    levels: ControllerState = field(default_factory=ControllerState)
+
+
+@dataclass(frozen=True)
+class PairedPanel:
+    profile: SutaProfile
+    cycles: Mapping[str, str]
+
+    @cached_property
+    def active_massage(self) -> tuple[str, ...]:
+        # Read after the command takes a lane, then use the same zones on both links.
+        return _active_massage(self.cycles)
+
+
+_paired_panel_command: ContextVar[Mapping[str, PairedPanel] | None] = ContextVar(
+    "suta_paired_panel", default=None,
+)
+
+
+@contextmanager
+def paired_panel_scope(panels: Mapping[str, PairedPanel]) -> Generator[None]:
+    token = _paired_panel_command.set(panels)
+    try:
+        yield
+    finally:
+        _paired_panel_command.reset(token)
+
+
 def _is_text(packet: bytes) -> bool:
     """Whether an RBHC packet is (part of) a text reply. Angles always hold zero bytes."""
     return packet.isascii() and packet.decode().replace("\r\n", "").isprintable()
 
 
 class SutaController(BedController):
-    def __init__(self, coordinator: AdjustableBedCoordinator, *, name: str | None = None) -> None:
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, *, name: str | None = None,
+        variant: str | None = None,
+    ) -> None:
         super().__init__(coordinator)
         # Display titles never override an explicit BLE identity. The saved
         # name is a legacy migration fallback, only for SUTA-prefixed names.
         stored = coordinator.entry.data.get(CONF_BLE_DEVICE_NAME)
         legacy = coordinator.entry.data.get("name", "")
         self.name = name if name is not None else stored if isinstance(stored, str) else legacy if isinstance(legacy, str) and legacy.startswith("SUTA-") else ""
-        self.profile = profile_for_name(self.name) or SHORT_NAME
+        self.variant = variant
+        self.current_app = variant == SUTA_VARIANT_32337
+        self.paired_panel = self.current_app and coordinator.entry.data.get(CONF_SIDE) in PAIR_SIDES
+        profile = profile_for_name(self.name, variant, paired=self.paired_panel)
+        self.configured_profile = (
+            profile if profile and (not self.paired_panel or can_use_pair_side(self.name)) else SHORT_NAME
+        )
         self.family = "MOON" if self.profile.key == "IMattressFragment" else "TEMP" if self.profile.key == "TempControllerFragment" else "P1"
         self._link: Link | None = None
         self._receiver = TextReceiver()
         self.observations: dict[str, object] = {}
         # How many reports set each observation, so a write never hides a newer report.
         self._reports: Counter[str] = Counter()
-        self._cycles: dict[str, str] = {}
+        self._massage = (
+            app_session(coordinator.hass, coordinator.address, ("suta", self.configured_profile.key), _MassageSession)
+            if self.current_app else _MassageSession()
+        )
+        self._fan_settings: dict[str, int | str] = {}
         self._gesture_released = False
         self._cleanup_context = None
         self._heating_refresh: asyncio.Task[None] | None = None
-        self._clear_massage_levels()
+        self._publish_massage_levels()
+
+    @property
+    def profile(self) -> SutaProfile:
+        panel = self._active_panel()
+        return panel.profile if panel else self.configured_profile
+
+    def _active_panel(self) -> PairedPanel | None:
+        if self.paired_panel and (panels := _paired_panel_command.get()):
+            return panels.get(self._coordinator.address)
+        return None
+
+    def capture_paired_panel(self) -> PairedPanel:
+        """Bind the panel and its session without sampling a queued command's zones."""
+        return PairedPanel(self.configured_profile, self._massage.cycles)
+
+    def command_capabilities_require_live(self, action: str) -> bool:
+        if self.family == "MOON" and action.startswith("adaptive_"):
+            return not action.endswith("_soft")
+        command = self.configured_profile.commands.get(action)
+        return not self.current_app and command is not None and command.kind == "lv"
+
+    @property
+    def command_capability_session(self) -> Link | None:
+        return self._link
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -364,7 +456,7 @@ class SutaController(BedController):
         standard.update(control for spec in self.motor_control_specs if spec.hold is not None for control in (spec.hold.up_control, spec.hold.down_control))
         commands = self.commands
         for key, command in commands.items():
-            if key in standard or key in _MASSAGE_STEPS.values():
+            if key in standard or key in _MASSAGE_STEPS.values() or key.startswith("fan_direction_"):
                 continue
             for suffix in command.suffixes or ("",):
                 label = self._text_label(key, suffix)
@@ -404,9 +496,19 @@ class SutaController(BedController):
         if self.supports_stop_all:
             # The card presses this when a held gesture ends.
             result.append(ControllerButtonSpec("suta_release", "Release held control", lambda c: c.stop_all(), release_only=True, translation_key="suta_release", card=CARD_HIDDEN))
-        if self.family == "P1" and {"both_snore", "mode_flat"} <= commands.keys():
+        if not self.current_app and self.family == "P1" and {"both_snore", "mode_flat"} <= commands.keys():
             result.append(catalog_button("suta_snore_cycle", "Anti-snore then flat", partial(_action, key="snore_cycle"), kind=Kind.PRESET))
-        if "mass_head_dt" in commands and "mass_foot_dt" in commands:
+        if self.profile.stop_click:
+            stops_massage = len(self.profile.stop_click) > 1
+            result.append(ControllerButtonSpec(
+                "suta_panel_stop",
+                "Stop movement and massage" if stops_massage else "Stop movement",
+                partial(_action, key="panel_stop"),
+                translation_key="suta_panel_stop_massage" if stops_massage else "suta_panel_stop",
+                cancel_movement=True,
+                scheduler_resource="*",
+            ))
+        if not self.current_app and "mass_head_dt" in commands and "mass_foot_dt" in commands:
             result.append(catalog_button("suta_massage_off", "Stop massage", partial(_action, key="massage_off")))
         return unique_buttons(result)
 
@@ -465,9 +567,7 @@ class SutaController(BedController):
 
     def massage_intensity_available(self, zone: str) -> bool:
         # A level is sent to the zones running, so it needs one running.
-        return zone != "all" or any(
-            self._cycles.get(step, "00") != "00" for step in ("mass_head_dt", "mass_foot_dt")
-        )
+        return zone != "all" or bool(_active_massage(self._massage.cycles))
 
     async def set_massage_intensity(self, zone: str, level: int) -> None:
         key = _MASSAGE_STEPS.get(zone)
@@ -492,6 +592,10 @@ class SutaController(BedController):
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        if self._has_fans:
+            return (ControllerSelectSpec(
+                "suta_fan_direction", "suta_fan_direction", _FAN_DIRECTION, ("up", "down"), _fan_direction,
+            ),)
         # Each side's timer has its durations only: no command turns a timer off.
         return tuple(
             ControllerSelectSpec(
@@ -507,6 +611,19 @@ class SutaController(BedController):
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        if self._has_fans:
+            return tuple(
+                ControllerNumberSpec(
+                    f"suta_fan_{zone}_{field}", f"suta_fan_{zone}_{field}", state_key,
+                    lower, upper, 1, partial(_fan_number, zone=zone, field=field), unit,
+                    assumed_state=True,
+                )
+                for zone in _FAN_ZONES
+                for field, state_key, lower, upper, unit in (
+                    ("level", _FAN_LEVEL[zone], 0, 3, None),
+                    ("timer", _FAN_TIMER[zone], 1, 120, "min"),
+                )
+            )
         if self.family != "TEMP":
             return tuple(
                 ControllerNumberSpec(
@@ -536,6 +653,8 @@ class SutaController(BedController):
     def commands(self) -> dict[str, Command]:
         if self.profile.key in ("short-name", "MattressControllerDrawerFragment"):
             return {}
+        if self.current_app:
+            return {**(CURRENT_SHARED if self.family == "P1" else {}), **self.profile.commands}
         return {**SHARED, **self.profile.commands}
 
     def _live(self, link: Link | None = None) -> Link:
@@ -560,7 +679,7 @@ class SutaController(BedController):
             raise ConnectionError("SUTA is disconnected")
         if self.profile.key in ("short-name", "MattressControllerDrawerFragment"):
             raise ValueError("Supply the complete supported SUTA Bluetooth name; drawer controls are excluded")
-        service = client.services.get_service(service_for_name(self.name))
+        service = client.services.get_service(service_for_name(self.name, self.variant))
         if service is None:
             raise ValueError("SUTA's name-selected GATT service is missing")
         write = None
@@ -573,7 +692,8 @@ class SutaController(BedController):
                 notifications.append(characteristic)
         if write is None:
             raise ValueError("SUTA's selected service has no writable characteristic")
-        link = self._link = Link(client, write, tuple(notifications), self._coordinator)
+        response = not self.current_app or "write" in write.properties
+        link = self._link = Link(client, write, tuple(notifications), self._coordinator, response)
 
         def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
             try:
@@ -644,6 +764,13 @@ class SutaController(BedController):
             # HA needs one observation per field, without duplicate page jobs.
             for action in ("current_mattress_state", "mattress_temperature", "firmware_version"):
                 await self._send(link, codec.from_prefix(BINARY[action].prefixes[0]), cancel)
+        elif self._has_fans:
+            direction = self._fan_settings.get("direction", "down")
+            bursts = [(self.commands[f"fan_direction_{direction}"], "")]
+            for zone in _FAN_ZONES:
+                if (level := self._fan_settings.get(f"{zone}_level")) is not None:
+                    bursts.extend(self._fan_zone_bursts(zone, str(level)))
+            await self._schedule_bursts(link, cancel, *bursts)
 
     async def _refresh_heating_state(self, link: Link) -> None:
         """Ask for the full state, as the app does when it shows a side."""
@@ -678,16 +805,33 @@ class SutaController(BedController):
         self._link = None
         self._receiver = TextReceiver()
         self.observations.clear()
-        self._cycles.clear()
         self._gesture_released = False
+        if self.current_app:
+            self._cleanup_context = None
+        else:
+            self._massage.cycles.clear()
         self._publish()
-        self._clear_massage_levels()
+        if not self.current_app:
+            self._publish_massage_levels()
 
-    def _clear_massage_levels(self) -> None:
-        """The bed reports no massage level: unknown until one is sent."""
+    def _publish_massage_levels(self) -> None:
+        keys = (massage_intensity(zone) for zone in self.massage_intensity_zones)
         self.forward_controller_state_updates(
-            *(massage_intensity(zone)(None) for zone in self.massage_intensity_zones)
+            *(key(self._massage.levels.get(key)) for key in keys)
         )
+
+    def _sent_massage(self, *updates: StateUpdate) -> AbstractContextManager[None]:
+        if not self.current_app or not updates:
+            return self.sent_state(*updates)
+
+        def show(delivery: Delivery) -> None:
+            if delivery is Delivery.NONE:
+                return
+            shown = updates if delivery is Delivery.SENT else tuple(StateUpdate(update.key, None) for update in updates)
+            self._massage.levels.update((update.key, update.value) for update in shown)
+            self.forward_controller_state_updates(*shown)
+
+        return delivered(show)
 
     async def stop_notify(self) -> None:
         link = self._link
@@ -720,6 +864,98 @@ class SutaController(BedController):
             ),
         )
 
+    @property
+    def _has_fans(self) -> bool:
+        return "fan_stop" in self.profile.commands
+
+    @property
+    def persisted_app_state_key(self) -> str | None:
+        return _FAN_SLOT if self._has_fans else None
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, Any] | None:
+        return self._fan_settings if self._has_fans else None
+
+    @property
+    def retain_live_controller_offline(self) -> bool:
+        return self._has_fans
+
+    def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
+        if not self._has_fans:
+            return
+        self._fan_settings = {}
+        if state.get("direction") in ("up", "down"):
+            self._fan_settings["direction"] = state["direction"]
+        for zone in _FAN_ZONES:
+            for setting, allowed in (("level", range(4)), ("timer", range(1, 121))):
+                key = f"{zone}_{setting}"
+                value = state.get(key)
+                if type(value) is int and value in allowed:
+                    self._fan_settings[key] = value
+        self._publish_fans()
+
+    def _timer_minutes(self, zone: str) -> int:
+        return int(self._fan_settings.get(f"{zone}_timer", 120))
+
+    def _publish_fans(self) -> None:
+        direction = str(self._fan_settings.get("direction", "down"))
+        self.forward_controller_state_updates(
+            _FAN_DIRECTION(direction),
+            *(_FAN_LEVEL[zone](int(self._fan_settings.get(f"{zone}_level", 0))) for zone in _FAN_ZONES),
+            *(_FAN_TIMER[zone](self._timer_minutes(zone)) for zone in _FAN_ZONES),
+        )
+        # A completed write can publish just after its Bluetooth link drops.
+        self._coordinator.save_app_state(self)
+
+    def _fan_zone_bursts(self, zone: str, level: str) -> tuple[tuple[Command, str], ...]:
+        return (
+            (self.commands[f"fan_{zone}_level"], level),
+            (self.commands[f"fan_{zone}_timer"], codec.fan_timer(self._timer_minutes(zone))),
+        )
+
+    async def _set_fan(self, link: Link, cancel: asyncio.Event, request: Request) -> None:
+        command = self.commands[request.action]
+        if request.action == "fan_stop":
+            stopped = False
+
+            def mark_stopped(_text: str) -> None:
+                nonlocal stopped
+                if stopped:
+                    return
+                stopped = True
+                for zone in _FAN_ZONES:
+                    self._fan_settings.pop(f"{zone}_level", None)
+                self._fan_settings.pop("direction", None)
+                self._publish_fans()
+
+            await self._schedule_bursts(
+                link, cancel, (command, ""), on_written=mark_stopped,
+            )
+            return
+
+        value: int | str
+        if request.action.startswith("fan_direction_"):
+            key, value = "direction", request.action.removeprefix("fan_direction_")
+            bursts = ((command, ""),)
+        else:
+            _, zone, field = request.action.split("_")
+            key = f"{zone}_{field}"
+            value = int(request.suffix)
+            if field == "timer":
+                if not cancel.is_set():
+                    self._fan_settings[key] = value
+                    self._publish_fans()
+                return
+            bursts = self._fan_zone_bursts(zone, request.suffix)
+
+        def mark_setting(text: str) -> None:
+            # The paired timer burst is independent of the level it accompanies.
+            if text == command.text + request.suffix and self._fan_settings.get(key) != value:
+                self._fan_settings[key] = value
+                self._publish_fans()
+
+        await self._schedule_bursts(link, cancel, *bursts, on_written=mark_setting)
+
     async def _send(
         self,
         link: Link,
@@ -741,10 +977,9 @@ class SutaController(BedController):
                     return
                 admit_frame(cancel)
                 stamp = monotonic()
-                # Normal BED h writes retain Android WRITE_TYPE_DEFAULT (2).
-                self._record_command_trace(link.write.uuid, packet, response=True, characteristic=link.write)
+                self._record_command_trace(link.write.uuid, packet, response=link.response, characteristic=link.write)
                 async with asyncio.timeout(WRITE_TIMEOUT):
-                    await link.client.write_gatt_char(link.write, packet, response=True)
+                    await link.client.write_gatt_char(link.write, packet, response=link.response)
                     note_frame_written(cancel)
                     if on_written is not None:
                         on_written()
@@ -753,11 +988,46 @@ class SutaController(BedController):
         return stamp
 
     async def _schedule(self, link: Link, command: Command, suffix: str, cancel: asyncio.Event) -> None:
+        if self.current_app:
+            await self._schedule_bursts(link, cancel, (command, suffix))
+            return
         for index in range(command.count):
             delay = command.delay_ms if index == 0 else command.interval_ms
             if delay and await pause(delay / 1000, cancel):
                 return
             await self._send(link, codec.text(command.text + suffix), cancel)
+
+    async def _schedule_bursts(
+        self, link: Link, cancel: asyncio.Event, *bursts: tuple[Command, str],
+        on_written: Callable[[str], None] | None = None,
+        deadline: float | None = None,
+    ) -> None:
+        """Merge independent enqueue deadlines into the physical link's write lane."""
+        due = sorted(
+            (command.delay_ms + index * command.interval_ms, order, command.text + suffix)
+            for order, (command, suffix) in enumerate(bursts)
+            for index in range(command.count)
+        )
+        started = monotonic()
+        first_error: BleakError | TimeoutError | None = None
+        for offset, _, command_text in due:
+            scheduled = started + offset / 1000
+            if deadline is not None and scheduled >= deadline:
+                break
+            if await pause(max(0, scheduled - monotonic()), cancel):
+                note_frame_skipped()
+                break
+            try:
+                if await self._send(
+                    link, codec.text(command_text), cancel, deadline=deadline,
+                    on_written=partial(on_written, command_text) if on_written is not None else None,
+                ) is None:
+                    break
+            except (BleakError, TimeoutError) as err:
+                if first_error is None:
+                    first_error = err
+        if first_error is not None:
+            raise first_error
 
     async def _schedule_light(self, link: Link, command: Command, cancel: asyncio.Event) -> None:
         """Follow the app's submission schedule on one serialized BLE link."""
@@ -789,12 +1059,20 @@ class SutaController(BedController):
                 note_frame_skipped()
 
     async def _release(self, link: Link) -> None:
-        command = self.profile.commands.get("both_stop")
-        if command is None or self._link is not link:
+        stop_command = self.profile.commands.get("both_stop")
+        if stop_command is None or self._link is not link:
             return
 
+        command = stop_command
+        started = monotonic()
+
         async def stop(index: int) -> None:
-            await asyncio.sleep((command.interval_ms if index else command.delay_ms) / 1000)
+            if self.current_app:
+                delay = started + (command.delay_ms + index * command.interval_ms) / 1000 - monotonic()
+                if delay > 0:
+                    await asyncio.sleep(delay)
+            else:
+                await asyncio.sleep((command.interval_ms if index else command.delay_ms) / 1000)
             await self._send(link, codec.text(command.text), asyncio.Event())
 
         async def release() -> None:
@@ -821,6 +1099,23 @@ class SutaController(BedController):
             assert duration_ms is not None
             duration_ms = self.leased_hold_ms(duration_ms)
             try:
+                if self.current_app:
+                    started = monotonic()
+                    deadline = started + duration_ms / 1000
+                    offsets = (
+                        range(command.delay_ms + index * command.interval_ms, duration_ms, self.profile.refresh_ms)
+                        for index in range(command.count)
+                    )
+                    for offset, following in pairwise(chain(merge(*offsets), (duration_ms,))):
+                        if await pause(max(0, started + offset / 1000 - monotonic()), cancel):
+                            break
+                        if monotonic() >= started + following / 1000:
+                            continue
+                        if await self._send(link, codec.text(command.text), cancel, deadline=deadline) is None:
+                            break
+                    if (remaining := deadline - monotonic()) > 0:
+                        await pause(remaining, cancel)
+                    return
                 stamp = await self._send(link, codec.text(command.text), cancel)
                 if stamp is None:
                     return
@@ -841,7 +1136,12 @@ class SutaController(BedController):
             cancelled = await pause(threshold if duration_ms is None else min(duration_ms / 1000, threshold), cancel)
             if not cancelled and (duration_ms is None or duration_ms >= threshold * 1000) and monotonic() - started >= threshold:
                 programmed = True
-                if duration_ms is None:
+                if self.current_app and command.count == 6:
+                    first = replace(command, count=3)
+                    second = replace(first, delay_ms=first.delay_ms + 200)
+                    deadline = None if duration_ms is None else started + duration_ms / 1000
+                    await self._schedule_bursts(link, cancel, (first, ""), (second, ""), deadline=deadline)
+                elif duration_ms is None:
                     # The finite packet count and per-write timeout bound this
                     # explicit save. Radio latency must not turn it into a tap.
                     await self._schedule(link, command, "", cancel)
@@ -875,11 +1175,19 @@ class SutaController(BedController):
     def validate_request(self, request: Request, *, live: bool = True) -> None:
         if request.action not in BINARY and (request.logical_side is not None or request.value is not None):
             raise ValueError("This command has no side or value. Leave them out")
+        if request.action == "panel_stop":
+            if not self.profile.stop_click or request.suffix:
+                raise ValueError("This bed model does not offer that stop action")
+            return
+        if request.action == "delete_alarm":
+            if not self.current_app or self.family != "P1" or not _DELETE_ALARM.fullmatch(request.suffix):
+                raise ValueError("Choose a weekday (Sunday 0) and a four-digit alarm time")
+            return
         if request.action in ("snore_cycle", "massage_off") and request.suffix:
             raise ValueError("This action takes no value. Leave it out")
         if request.action in ("snore_cycle", "massage_off"):
             required = () if request.action == "snore_cycle" else ("mass_head_dt", "mass_foot_dt")
-            if not self.commands or self.family != "P1" or not all(key in self.profile.commands for key in required):
+            if self.current_app or not self.commands or self.family != "P1" or not all(key in self.profile.commands for key in required):
                 raise ValueError("This bed model does not offer that action")
             return
         if request.action in BINARY and self.family in BINARY[request.action].controllers:
@@ -897,8 +1205,8 @@ class SutaController(BedController):
             raise ValueError("Choose a value this command offers")
         if request.logical_side is not None or request.value is not None:
             raise ValueError("This command has no side or value. Leave them out")
-        if live and command.kind == "lv":
-            if not any(self._cycles.get(zone, "00") != "00" for zone in ("mass_head_dt", "mass_foot_dt")):
+        if live and command.kind == "lv" and not self.current_app:
+            if not _active_massage(self._massage.cycles):
                 raise ValueError("Enable that massage zone before choosing its level")
 
     def _binary_prefix(self, request: Request) -> bytes:
@@ -922,10 +1230,43 @@ class SutaController(BedController):
     async def execute_request(self, request: Request) -> None:
         self.validate_request(request)
         link, cancel = self._live(), self._coordinator.cancel_command
+        if request.action == "delete_alarm":
+            command = codec.alarm_command("DA", int(request.suffix[0]), request.suffix[1:], "01")
+            await self._schedule(link, replace(CURRENT_SHARED["get_alarm"], text=command), "", cancel)
+            await self._schedule(link, self.commands["get_alarm"], "", cancel)
+            return
+        if request.action.startswith("fan_"):
+            await self._set_fan(link, cancel, request)
+            return
+        if request.action == "panel_stop":
+            stop_cycles = {
+                command.text + "00": key for key in ("mass_head_dt", "mass_foot_dt")
+                if (command := self.commands.get(key)) is not None
+            } if len(self.profile.stop_click) > 1 else {}
+
+            def stop_zone(text: str) -> None:
+                if (key := stop_cycles.get(text)) is not None:
+                    self._massage.cycles[key] = "00"
+
+            steps = tuple(update for key in stop_cycles.values() for update in self._massage_step(key, "00"))
+            with self._sent_massage(*steps):
+                await self._schedule_bursts(
+                    link, cancel, *((command, "") for command in self.profile.stop_click),
+                    on_written=stop_zone,
+                )
+            return
         if request.action in BINARY and self.family in BINARY[request.action].controllers:
             side = request.logical_side
             # The resolved payload's last byte is the value sent, also when the request names none.
             prefix = self._binary_prefix(request)
+            if request.action == "automatic_adjustment_switch":
+                field = f"side_{side}_automatic_checked"
+                reports = self._reports[field]
+                sent = await self._send(link, codec.from_prefix(prefix), cancel)
+                if sent is not None and self._link is link and self._reports[field] == reports:
+                    self.observations[field] = prefix[-1] == 1
+                    self._publish()
+                return
             shown = next(
                 (
                     field
@@ -956,12 +1297,7 @@ class SutaController(BedController):
                 self._publish()
 
             with delivered(show):
-                sent = await self._send(link, codec.from_prefix(prefix), cancel)
-            if sent is not None and request.action == "automatic_adjustment_switch" and self._link is link:
-                # The bed does not echo this write; like the app's checkbox, show the sent value
-                # until the next full-state report replaces it.
-                self.observations[f"side_{request.logical_side}_automatic_checked"] = request.value == 1
-                self._publish()
+                await self._send(link, codec.from_prefix(prefix), cancel)
             return
         if request.action == "snore_cycle":
             # Direct BLE consequence of the excluded phone detector. This
@@ -979,11 +1315,23 @@ class SutaController(BedController):
                 with self.sent_state(*self._massage_step(key, suffix)):
                     await self._send(link, codec.text(self.commands[key].text + suffix), cancel)
                     if suffix:
-                        self._cycles[key] = suffix
+                        self._massage.cycles[key] = suffix
             return
         command = self.commands[request.action]
         if command.kind == "lv":
-            zones = [key for key in ("mass_head_dt", "mass_foot_dt") if self._cycles.get(key, "00") != "00"]
+            panel = self._active_panel()
+            zones = panel.active_massage if panel else _active_massage(self._massage.cycles)
+            if self.current_app:
+                if not zones:
+                    return
+                with self._sent_massage(*self._massage_step(request.action, request.suffix)):
+                    await self._schedule_bursts(
+                        link, cancel,
+                        *((replace(level, delay_ms=level.delay_ms + 200 * index), request.suffix)
+                          for index, zone in enumerate(zones)
+                          for level in (self.commands[zone.replace("_dt", "_lv")],)),
+                    )
+                return
             started = monotonic()
             with self.sent_state(*self._massage_step(request.action, request.suffix)):
                 for index, zone in enumerate(zones):
@@ -995,7 +1343,13 @@ class SutaController(BedController):
                     await self._send(link, codec.text(level.text + request.suffix), cancel)
             return
         if command.kind == "motion":
-            await self.hold_control(request.action, self._coordinator.motor_pulse_count * self.profile.refresh_ms)
+            refresh_ms = self.profile.refresh_ms
+            duration = self._coordinator.motor_pulse_count * refresh_ms
+            if self.current_app and command.delay_ms >= duration:
+                # U600's first frame is delayed. Give a tap one full refresh window
+                # when its ordinary deadline precedes the first submission.
+                duration = command.delay_ms + refresh_ms
+            await self.hold_control(request.action, duration)
         elif command.kind == "save":
             await self._run_control(request.action, None)
         elif command.kind == "light":
@@ -1008,11 +1362,20 @@ class SutaController(BedController):
             suffix = (request.suffix or dt_util.now().strftime("%y%m%d%H%M")) if command.kind == "clock" else request.suffix
             # A massage step shows as its zone's level, as far as it reached the bed.
             step = self._massage_step(request.action, suffix)
-            with self.sent_state(*step):
+            with self._sent_massage(*step):
+                if self.current_app and command.kind == "dt":
+                    def mark_duty(_text: str) -> None:
+                        self._massage.cycles[request.action] = suffix
+
+                    await self._schedule_bursts(
+                        link, cancel, (command, suffix),
+                        on_written=mark_duty,
+                    )
+                    return
                 await self._schedule(link, command, suffix, cancel)
                 stepped = command.kind in ("dt", "lv", "fan") and not cancel.is_set()
                 if stepped:
-                    self._cycles[request.action] = suffix
+                    self._massage.cycles[request.action] = suffix
             if stepped and not step:
                 self._publish()
 
@@ -1033,7 +1396,19 @@ class SutaController(BedController):
 
     async def sync_clock(self) -> None:
         # An empty suffix makes the clock command send Home Assistant's local time.
-        await self.execute_request(Request(CLOCK_COMMAND))
+        if not self.current_app:
+            await self.execute_request(Request(CLOCK_COMMAND))
+            return
+        if not self.supports_clock_sync:
+            await super().sync_clock()
+            return
+        link, cancel = self._live(), self._coordinator.cancel_command
+        await self._schedule_bursts(
+            link, cancel,
+            (self.commands[CLOCK_COMMAND], dt_util.now().strftime("%y%m%d%H%M")),
+            (replace(self.commands["get_date"], delay_ms=1200), ""),
+            (replace(self.commands["get_alarm"], delay_ms=2200), ""),
+        )
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
@@ -1050,14 +1425,15 @@ class SutaController(BedController):
             days, loop = [(alarm.occurrence().weekday() + 1) % 7], "00"
         # The app turns an alarm off (CA) with the same day, time and loop it set (SA).
         operation = "SA" if alarm.enabled else "CA"
-        return tuple(f"AT+{operation}=0{day}{alarm.hour:02d}{alarm.minute:02d}{loop}" for day in days)
+        return tuple(codec.alarm_command(operation, day, f"{alarm.hour:02d}{alarm.minute:02d}", loop) for day in days)
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         link, cancel = self._live(), self._coordinator.cancel_command
         for index, text in enumerate(self._alarm_texts(alarm)):
             if index and await pause(1, cancel):
                 return
-            await self._schedule(link, Command(text, "tap", 3, 100, 100, (), "VM"), "", cancel)
+            delay = 200 if self.current_app else 100
+            await self._schedule(link, Command(text, "tap", 3, delay, delay, (), "VM"), "", cancel)
         await self._schedule(link, self.commands["get_alarm"], "", cancel)
 
     async def write_command(self, command: bytes, repeat_count: int = 1, repeat_delay_ms: int = 100, cancel_event: asyncio.Event | None = None) -> None:
@@ -1145,6 +1521,17 @@ async def _action(controller: BedController, key: str, suffix: str = "") -> None
     await controller.action(key, suffix)
 
 
+async def _fan_direction(controller: BedController, option: str) -> None:
+    await _action(controller, f"fan_direction_{option}")
+
+
+async def _fan_number(controller: BedController, value: float, *, zone: str, field: str) -> None:
+    if not float(value).is_integer():
+        raise ValueError("Choose a whole number")
+    suffix = codec.fan_timer(int(value)) if field == "timer" else str(int(value))
+    await _action(controller, f"fan_{zone}_{field}", suffix)
+
+
 async def _binary_action(controller: BedController, action: str, payload: bytes) -> None:
     if not isinstance(controller, SutaController):
         raise ValueError("SUTA controller required")
@@ -1198,4 +1585,4 @@ async def pause(seconds: float, cancel: asyncio.Event) -> bool:
 async def build_controller(ctx: BuildContext) -> SutaController:
     stored = ctx.data.get(CONF_BLE_DEVICE_NAME)
     name = stored if isinstance(stored, str) else ctx.advertisement_name or ctx.live_device_name
-    return SutaController(ctx.coordinator, name=name)
+    return SutaController(ctx.coordinator, name=name, variant=ctx.variant)

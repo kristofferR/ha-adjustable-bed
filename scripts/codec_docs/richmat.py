@@ -98,6 +98,7 @@ from scripts.codec_docs import (
     _motionflex,
     _muuegm,
     _okimiki,
+    _richmat_blbm,
     _richmat_brand_apps,
     _richmat_early,
     _richmat_legacy,
@@ -2222,6 +2223,7 @@ BLOCKS += _richmat_page_apps.BLOCKS
 BLOCKS += _dreamlab.BLOCKS
 BLOCKS += _tss_remote.BLOCKS
 BLOCKS += _richmat_early.BLOCKS
+BLOCKS += _richmat_blbm.BLOCKS
 
 
 BLOCKS += LP2_BLOCKS

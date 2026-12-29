@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Final
 from bleak.exc import BleakError
 
 from ...command_scheduler import (
+    admit_frame,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
@@ -285,19 +286,22 @@ class SingleByteController[P: ExecutionProfile](ProfileExecution[P], RichmatStop
                     note_frame_skipped()
                     return False
                 data = packet(literal)
+                counted = literal not in ("m", "n")
+                if counted:
+                    admit_frame(cancel)
                 self._record_command_trace(
                     link.write.uuid, data, response=link.response, characteristic=link.write
                 )
-                if repositions and literal not in ("m", "n"):
+                if repositions and counted:
                     notify_untracked_preset(link.owner)
                 self._frame_submitted(data)
                 async with asyncio.timeout(WRITE_TIMEOUT_S):
                     await link.client.write_gatt_char(link.write, data, response=link.response)
-                    if literal in ("m", "n"):
+                    if counted:
+                        note_frame_written(cancel)
+                    else:
                         # The wake/release gesture readies the bed; it is not the request.
                         note_write_not_counted()
-                    else:
-                        note_frame_written(cancel)
                 self._frame_written(data)
                 return True
 

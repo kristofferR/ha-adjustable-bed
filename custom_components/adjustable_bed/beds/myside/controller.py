@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 from ...app_session import app_session
 from ...codec import richmat as codec
 from ...command_scheduler import (
+    admit_frame,
     command_frames_not_counted,
     current_command_context,
     note_frame_skipped,
@@ -193,35 +194,39 @@ class MySideController(ProfileExecution[app.MySideProfile], RichmatStop):
                 await asyncio.sleep(
                     max(0, self._last_write + self.profile.tick_ms / 1000 - monotonic())
                 )
-            self._live(link)
-            if event.is_set() or deadline is not None and monotonic() > deadline + 1e-9:
-                note_frame_skipped()
-                return False
-            if before_write is not None:
-                try:
-                    before_write()
-                except BaseException:
+            async def submit() -> bool:
+                self._live(link)
+                if event.is_set() or deadline is not None and monotonic() > deadline + 1e-9:
                     note_frame_skipped()
-                    raise
-            response = "write-without-response" not in link.tx.properties
-            self._coordinator.record_command_trace(
-                payload={"hex": data.hex()},
-                characteristic_uuid=link.tx.uuid,
-                characteristic_handle=link.tx.handle,
-                response=response,
-                repeat_count=1,
-                repeat_delay_ms=self.profile.tick_ms,
-                command_origin="myside",
-                controller_class=type(self).__name__,
-            )
-            self._last_write = monotonic()
-            # The app removes FIFO items before writing, without a retransmission.
-            self._frame_submitted(data)
-            await settled(link.client.write_gatt_char(link.tx, data, response=response))
-            self._frame_written(data)
-            self._live(link)
-            note_frame_written(event)
-            return True
+                    return False
+                admit_frame(event)
+                if before_write is not None:
+                    try:
+                        before_write()
+                    except BaseException:
+                        note_frame_skipped()
+                        raise
+                response = "write-without-response" not in link.tx.properties
+                self._coordinator.record_command_trace(
+                    payload={"hex": data.hex()},
+                    characteristic_uuid=link.tx.uuid,
+                    characteristic_handle=link.tx.handle,
+                    response=response,
+                    repeat_count=1,
+                    repeat_delay_ms=self.profile.tick_ms,
+                    command_origin="myside",
+                    controller_class=type(self).__name__,
+                )
+                self._last_write = monotonic()
+                # The app removes FIFO items before writing, without a retransmission.
+                self._frame_submitted(data)
+                await link.client.write_gatt_char(link.tx, data, response=response)
+                self._frame_written(data)
+                self._live(link)
+                note_frame_written(event)
+                return True
+
+            return await settled(submit())
 
     async def write_command(
         self,

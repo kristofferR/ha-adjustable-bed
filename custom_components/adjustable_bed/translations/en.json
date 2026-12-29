@@ -1583,6 +1583,7 @@
       "sleeptone_gatt": "The selected Sleeptone connection needs a writable control channel and a status channel. Check the Bluetooth name in setup.",
       "sleeptime_gatt": "The Bluetooth device lacks the write and status channels Sleeptime needs. Check the device and selected app.",
       "truemotion_gatt": "The receiver does not expose the trueMotion write and notification channels.",
+      "suta_pair": "Choose two SUTA Smart Home 3.23.37 bases, including a model that supports paired control.",
       "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
       "alya_layout_invalid": "The selected Alya layout is missing its required Bluetooth write/notify roles. Choose the layout shown in your app.",
       "ergobq_identity": "Select an ErgoBQ BED product, a valid six-byte serial (or leave blank), and a valid channel stamp.",
@@ -2919,6 +2920,7 @@
       "invalid_idle_seconds": "Enter a number of seconds from 1 to 300.",
       "truemotion_name": "Enter the complete Bluetooth name, starting with SUTA-.",
       "truemotion_gatt": "The receiver does not expose the trueMotion write and notification channels.",
+      "suta_pair": "Choose two SUTA Smart Home 3.23.37 bases, including a model that supports paired control.",
       "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
       "bryte_receiver": "Wake a supported Bryte Balance mattress so Home Assistant can check its Bluetooth advertisement.",
       "bryte_already_configured": "This mattress has already been added.",
@@ -6044,6 +6046,12 @@
       "comfortfurniture_preset_stop": {
         "name": "Stop preset"
       },
+      "suta_panel_stop": {
+        "name": "Stop movement"
+      },
+      "suta_panel_stop_massage": {
+        "name": "Stop movement and massage"
+      },
       "suta_release": {
         "name": "Release held control"
       },
@@ -8892,6 +8900,12 @@
       },
       "legs_angle": {
         "name": "Legs angle"
+      },
+      "members_mark_back_angle": {
+        "name": "Receiver back angle"
+      },
+      "members_mark_legs_angle": {
+        "name": "Receiver legs angle"
       },
       "feet_angle": {
         "name": "Feet angle"
@@ -12152,6 +12166,9 @@
       "sensai_right_alarm_3": {
         "name": "Right alarm 3"
       },
+      "wsilver_usb_music": {
+        "name": "USB music"
+      },
       "bedtech_usb_music": {
         "name": "USB music"
       },
@@ -13353,6 +13370,9 @@
       "customatic_demo_problem": {
         "name": "Bed problem"
       },
+      "richmat_blbm_alarm_enabled": {
+        "name": "Alarm enabled"
+      },
       "maxprime_alarm_enabled": {
         "name": "Alarm enabled"
       },
@@ -13926,6 +13946,18 @@
       }
     },
     "number": {
+      "suta_fan_back_level": {
+        "name": "Back fan level"
+      },
+      "suta_fan_back_timer": {
+        "name": "Back fan timer"
+      },
+      "suta_fan_waist_level": {
+        "name": "Waist fan level"
+      },
+      "suta_fan_waist_timer": {
+        "name": "Waist fan timer"
+      },
       "leisi_back_massage": {
         "name": "Back massage"
       },
@@ -15521,6 +15553,13 @@
       }
     },
     "select": {
+      "suta_fan_direction": {
+        "name": "Fan direction",
+        "state": {
+          "up": "Up",
+          "down": "Down"
+        }
+      },
       "purple_massage_zone": {
         "name": "Massage zone"
       },
@@ -22916,7 +22955,7 @@
         },
         "suffix": {
           "name": "Step",
-          "description": "Two-digit step for massage, massage level or fan commands, such as 00 or 20."
+          "description": "A massage or fan setting, or a weekday and four-digit time for delete_alarm. The guide lists the format for each command."
         },
         "logical_side": {
           "name": "Mattress side",
@@ -22927,8 +22966,8 @@
           "description": "Needed when a mattress or heating command offers several values."
         },
         "confirmed": {
-          "name": "Confirm reset",
-          "description": "Required when running reset_on on an ES204 bed."
+          "name": "Confirm action",
+          "description": "Required for reset_on and delete_alarm."
         }
       }
     },
@@ -24774,6 +24813,9 @@
     },
     "myisense_pressure": {
       "message": "Choose a firmness from 10 to 100."
+    },
+    "wsilver_usb_music_unknown": {
+      "message": "The bed has not reported its USB music mode. Reconnect the bed and try again."
     },
     "bedtech_usb_music_unknown": {
       "message": "The bed has not reported its USB music mode on this connection yet."
@@ -27892,6 +27934,9 @@
     "svenson_settings": {
       "message": "Choose an available lamp or aroma setting and provide all its values."
     },
+    "richmat_blbm_gatt": {
+      "message": "The first application service on this device needs a Bluetooth channel that supports acknowledged writes. Check the selected device and app."
+    },
     "richmat_early_gatt": {
       "message": "This bed does not offer the Bluetooth channel the selected older Richmat app uses. Check the device, or choose another app."
     },
@@ -28843,6 +28888,12 @@
     "sleep_spa_gatt_roles": {
       "message": "Sleep Spa requires a Nordic UART write and notification channel and the Software Revision characteristic (2A28)."
     },
+    "members_mark_gatt_roles": {
+      "message": "Member's Mark Base Remote needs a Bluetooth receiver with a writable FFE9 characteristic and an FFE4 characteristic. Check the receiver or choose the older Base or MMKDT app profile."
+    },
+    "members_mark_bed_side": {
+      "message": "Choose Both sides, Side A or Side B for Member's Mark Base Remote."
+    },
     "sleep_spa_saved_receiver": {
       "message": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257."
     },
@@ -29774,6 +29825,7 @@
         "baileys": "Bailey's Bed Control app (older)",
         "appinnova": "INNOVA app (Richmat)",
         "lp": "LP Adjustable Base app (2.0)",
+        "blbm": "智能床遥控器 (Richmat) app",
         "w_silver": "W.Silver Products app (1.1)",
         "dreamlab2": "Dreamlab Control app",
         "tss_remote": "TSS Remote app",
