@@ -3395,9 +3395,46 @@ def bobpowerbase_cases() -> Iterator[Case]:
                    before=(bytes.fromhex("6e0e00037f"),))
 
 
+def vibradorm_vmat_cases() -> Iterator[Case]:
+    """Every VMAT wire layout has a route through its actual entities or actions."""
+    from tests.vibradorm_vectors import CBI, FROZEN
+
+    for sid in scenario_ids("vibradorm_app:vmat_"):
+        remote = sid[-2:]
+        basic = remote in ("00", "01", "12")
+        movement = "0000 0008 0009 000a 000b 0010 00ff"
+        if remote in ("11", "13"):
+            movement += " 0002 0003"
+        if remote == "13":
+            movement += " 0004 0005"
+        rows: dict[str, Frames] = {}
+        for packet in movement.split():
+            data = bytes.fromhex(packet)
+            rows[packet] = data[1:] if basic else (data, b"\x80" + data[1:])
+        if not basic:
+            for packet in ("000d", "000e", "000f", "000c", "001a", "001b", "001c"):
+                data = bytes.fromhex(packet)
+                rows[packet] = (data, b"\x80" + data[1:])
+        if remote in ("07", "11"):
+            rows["sync query"] = (bytes.fromhex("003d3f"), bytes.fromhex("803d3f"))
+        if remote == "01":
+            rows["floor light"] = bytes.fromhex("c00000")
+        if remote == "07":
+            rows["floor light"] = (bytes.fromhex("0011c000"), bytes.fromhex("8011c000"))
+        if remote in ("12", "13"):
+            header = "0077" if basic else "1077"
+            for packet in sorted(FROZEN["vmat"][CBI]):
+                if packet.startswith(header) and len(packet) > 4:
+                    data = bytes.fromhex(packet)
+                    rows[packet] = (data, bytes((data[0] | 0x80,)) + data[1:])
+            rows["mood toggle"] = (bytes.fromhex("1077"), bytes.fromhex("9077"))
+        yield Case("vibradorm_vmat", remote, scenario(sid), rows)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     smartoffice_cases,
     motosleep_cases,
+    vibradorm_vmat_cases,
     sleep_spa_cases,
     best_mattress_power_cases,
     bobpowerbase_cases,

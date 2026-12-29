@@ -102,6 +102,9 @@ _OKIN_KEY_LABELS = {
     "massage_foot_up": "Foot massage up",
     "massage_foot_down": "Foot massage down",
     "massage_step": "Massage on/off",
+    "massage_stop": "Stop massage",
+    "massage_head_toggle": "Head massage on/off",
+    "massage_foot_toggle": "Foot massage on/off",
     "massage_wave_step": "Massage wave mode step",
     "light": "Under-bed light toggle",
     "control_mode_press_and_hold": "Control mode: press-and-hold",
@@ -288,6 +291,11 @@ def _ormatek_one_shot(profile: okin_profiles.OkinNFrameProfile) -> tuple[str, ..
 
 def render_okin_nframe_profiles() -> str:
     profiles = _okin_profiles()
+    lp_store = (
+        f"{okin_profiles.LP_CONTROL_STORE_REPEATS} store writes at "
+        f"{okin_profiles.LP_CONTROL_STORE_INTERVAL_MS} ms intervals, "
+        f"{okin_profiles.LP_CONTROL_STORE_SETTLE_S:g} s after the final interval, then one slot write"
+    )
     summary = _table(
         ("Profile", "Key", "Bed types", "Word", "Frame", "Write", "Axes", "Memory"),
         (
@@ -328,6 +336,16 @@ def render_okin_nframe_profiles() -> str:
             if profile in ormatek_smartbed.PROFILES.values()
             else _eshine_one_shot(profile)
             if profile in okin_profiles.ESHINE_PROFILES.values()
+            else (
+                profile.name,
+                _okin_tap(profile.recall),
+                _okin_tap(profile.recall),
+                lp_store,
+                "n/a",
+                f"head/foot toggle and massage stop once; other taps {_okin_tap(profile.tap)}",
+                "n/a",
+            )
+            if profile is okin_profiles.LEGGETT_PROFILES["lp_control"]
             else (profile.name, *([_DEADLINE] * 3), "n/a", _DEADLINE, "n/a")
             if profile in (*okin_profiles.BEDDING_PROFILES.values(), *okin_profiles.JOBS_PROFILES.values())
             else (
@@ -367,9 +385,11 @@ def render_okin_nframe_profiles() -> str:
         "Entry pulse settings are the configured motor pulse count and delay.",
         "### One-shot timing",
         one_shot,
-        f"Leggett Okin profiles also stream Flat for {okin_profiles.LEGGETT_POSITION_HOLD_MS} ms, "
-        f"and Prodigy 2 and 2L their memories and Snore as well. They program a favorite by holding the store key {store_ms} ms, then the slot "
-        f"{slot_ms} ms. Customatic named memory controls hold "
+        f"Prodigy and U Series profiles also stream Flat for {okin_profiles.LEGGETT_POSITION_HOLD_MS} ms. "
+        "Prodigy 2 and 2L also stream their memories and Snore. Prodigy profiles save a favorite "
+        f"by holding the store key {store_ms} ms, then the slot {slot_ms} ms. "
+        "The LP Control row gives its separate timing for Flat, memory recall and memory save.",
+        f"Customatic named memory controls hold "
         f"{okin_profiles.CUSTOMATIC_APP_HOLD_MS} ms with no STOP. SIMMONS saves Custom "
         f"Mode by holding its recall key {okin_profiles.SIMMONS_SAVE_HOLD_MS} ms. "
         "AdjustableM5X4 presets and recalls are held keys on its refresh; it streams "
@@ -1310,9 +1330,10 @@ def render_dandy_home() -> str:
             ("Recall", f"{p.RECALL_WRITES} writes within {p.RECALL_MAX_S:g} s"),
             ("Save", f"{p.SAVE_WRITES} writes at {p.REFRESH_S * 1000:g} ms intervals"),
         ]),
-        _table(("Alarm dialect", "Query", "Clock example", "Alarm example"), [
+        _table(("Alarm dialect", "Query", "Clock example", "Alarm example", "Clear"), [
             (dialect.name, _hex(query), _hex(p.alarm_clock(dialect, now)),
-             _hex(p.alarm_frame(dialect, p.alarm_target(dialect, alarm))))
+             _hex(p.alarm_frame(dialect, p.alarm_target(dialect, alarm))),
+             _hex(p.alarm_frame(dialect, p.Version6AlarmStatus(None, 0, None, False))))
             for dialect, query in p.ALARM_QUERIES.items()
         ]),
     )

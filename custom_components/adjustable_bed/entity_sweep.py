@@ -11,7 +11,7 @@ unknown (an offline side, unfinished discovery) every row is kept.
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Iterator
 from functools import wraps
 from typing import TYPE_CHECKING
 
@@ -25,7 +25,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from .const import CONF_SIDE, DOMAIN
 from .entity_retypes import async_retyped_entities_built
-from .entity_runtime import controller_side_scope
+from .entity_runtime import EntityRuntime, controller_side_scope
 from .paired_coordinator import PairedBedCoordinator, entity_runtimes
 from .pairing import iter_children
 from .removed_entities import async_remove_entities
@@ -52,16 +52,46 @@ def _retained_identities(
         if not configured <= coordinator.children.keys():
             return None
     retained: set[EntityIdentity] = set()
-    for runtime in entity_runtimes(coordinator):
+    retained_motors: set[str] = set()
+    runtimes = entity_runtimes(coordinator)
+    for runtime in runtimes:
         with controller_side_scope(runtime):
             controller = runtime.capability_controller
             if controller is None or not controller.controller_entity_discovery_complete:
                 return None
-            retained.update(
-                (domain, runtime.entity_unique_id(key))
-                for domain, key in controller.retained_entity_keys
-            )
+            keys = controller.retained_entity_keys
+            retained.update(_entity_identities(coordinator, runtime, keys))
+            retained_motors.update(key for domain, key in keys if domain == "cover")
+    if isinstance(coordinator, PairedBedCoordinator) and retained_motors:
+        for runtime in runtimes:
+            with controller_side_scope(runtime):
+                controller = runtime.capability_controller
+                assert controller is not None
+                possible = {spec.key for spec in controller.shown_motor_control_specs}
+                possible.update(key for domain, key in controller.retained_entity_keys if domain == "cover")
+                retained_motors.intersection_update(possible)
+        for key in retained_motors:
+            retained.update(_paired_motor_identities(coordinator, key))
     return frozenset(retained)
+
+
+def _entity_identities(
+    coordinator: AdjustableBedCoordinator | PairedBedCoordinator,
+    runtime: EntityRuntime,
+    keys: Iterable[EntityIdentity],
+) -> Iterator[EntityIdentity]:
+    for domain, key in keys:
+        yield domain, runtime.entity_unique_id(key)
+        if not isinstance(coordinator, PairedBedCoordinator):
+            continue
+        # Combined buttons also depend on each side's declared controls.
+        if domain == "button":
+            yield domain, coordinator.entity_unique_id(f"{key}_both")
+
+
+def _paired_motor_identities(coordinator: PairedBedCoordinator, key: str) -> Iterator[EntityIdentity]:
+    for direction in ("up", "down"):
+        yield "button", coordinator.entity_unique_id(f"{key}_{direction}_both")
 
 
 class EntityLedger:
@@ -188,6 +218,30 @@ class PlatformEntities:
 
     def _identities(self, unique_ids: Iterable[str | None]) -> list[EntityIdentity]:
         return [(self._domain, unique_id) for unique_id in unique_ids if unique_id is not None]
+
+    @property
+    def hass(self) -> HomeAssistant:
+        return self._ledger.hass
+
+    @property
+    def active(self) -> bool:
+        return self._ledger.active
+
+    def live_withdrawal_ids(self) -> set[str]:
+        """Return this platform's IDs opted in to live withdrawal."""
+        coordinator = self._ledger.coordinator
+        identities: set[str] = set()
+        for runtime in entity_runtimes(coordinator):
+            with controller_side_scope(runtime):
+                if (controller := runtime.capability_controller) is not None:
+                    keys = controller.live_withdrawal_entity_keys
+                    mapped = _entity_identities(coordinator, runtime, keys)
+                    identities.update(unique_id for domain, unique_id in mapped if domain == self._domain)
+                    if self._domain == "button" and isinstance(coordinator, PairedBedCoordinator):
+                        for domain, key in keys:
+                            if domain == "cover":
+                                identities.update(unique_id for _, unique_id in _paired_motor_identities(coordinator, key))
+        return identities
 
     def __call__(self, new_entities: Iterable[Entity], update_before_add: bool = False) -> None:
         """Add entities that stay for the rest of this setup."""

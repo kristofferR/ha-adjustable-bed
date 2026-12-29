@@ -316,7 +316,7 @@ one.
 | BedTech app BTX5 | `bedtech` | wilinke | End refresh (no frame) | 10 × 100 ms | once | 2 slots | renewable lease |
 | BedTech app BTX5FH | `bedtech` | wilinke | End refresh (no frame) | 10 × 100 ms | once | 2 slots | renewable lease |
 | L&P MlRM | `leggett_wilinke` | wilinke | `6E 01 00 6E DD` | 10 × 110 ms | 100 × 300 ms, then STOP | 2 slots | renewable lease |
-| LP Control (every motor, massage and light) | `leggett_wilinke` | wilinke | End refresh (no frame) | 10 × 200 ms | once | 2 slots | renewable lease |
+| LP Control (every motor, massage and light) | `leggett_wilinke` | wilinke | End refresh (no frame) | 10 × 200 ms | once | 3 slots | renewable lease |
 
 ### Catalog apps
 
@@ -2368,7 +2368,7 @@ MLRM screen in L&P Adjustable Base 2.3.25 (`command_matrix.json` nodes 2, 3 and 
 
 ### LP Control
 
-**App:** [LP Control](https://play.google.com/store/apps/details?id=com.leggett.android.universal) 2.9.0, `com.leggett.android.universal`
+**App:** [LP Control](https://play.google.com/store/apps/details?id=com.leggett.android.universal) 2.13.0, `com.leggett.android.universal`
 
 **Status:** Not yet tested
 
@@ -2383,21 +2383,20 @@ Control app with another base** to the
 [L&P question](leggett-platt.md#home-assistant-setup). Setup then asks what
 the app asks: the motors (head; head and foot; pillow, head and foot; head,
 lumbar and foot; pillow, head, lumbar and foot; or two heads and a foot), and
-whether the base has massage and an under-bed light. The app's products are
+whether the base has massage and an under-bed light. **Automatic** uses the reported motor layout when a model number is available. It uses the pillow, head and foot layout as its default on a receiver without a model number. Existing manual layouts still work on those receivers. The app's products are
 bundled motor layouts: Prodigy PT and Symmetry SP have a pillow, head and foot,
 S-Cape HF a head and foot, and Bas-X HC and MFRM 51 a head. Writes use the W1
-write characteristic `d44bc439-abfd-45a2-b575-925416129600` with response.
+characteristic `d44bc439-abfd-45a2-b575-925416129600`. The controller writes
+without a response when the characteristic advertises `write-without-response`
+and omits `read`. In all other cases it writes with a response.
 
 #### Controls
 
 - Covers for the chosen motors. Pillow and lumbar are the receiver's motors 1
   and 2 (`3F`/`40`, `41`/`42`); the second head is its split head (`D0`/`D1`).
-- Flat, Zero-G, Anti-Snore and Memory 1 and 2 recall, and saving Memory 1 or 2.
-- With massage: head and foot massage up and down, **Wave massage** and Stop
-  Massage.
+- Flat, Zero-G, Anti-Snore and Memory 1 to 3. Saving a memory requires confirmation.
+- With massage: head and foot massage controls, **Wave massage** and **Stop massage**.
 - With a light: the light toggle; on and off are toggles.
-- The app has no TV, Lounge, massage toggle or massage timer control on this
-  receiver, and no control sends its combined or diagonal motor keys.
 
 An enhanced receiver, whose Device Information service has a model number
 (`2A24`), takes `6E 20 len function attribute 01 data sum8` records too. Its
@@ -2406,13 +2405,14 @@ controls follow it after the first connection:
 
 | Model bit | Controls |
 |---|---|
-| `02000` head massage, `01000` foot massage | Head and foot massage intensity (0 to 3, `02 01 zone level`), **Massage** switch (`02 06`), **Massage mode**: continuous, wave, medium wave, fast wave (`02 02`), Stop Massage |
+| `80000` or `08000` back, `40000` legs, `10000` pillow, `20000` lumbar, `04000` second head | The covers for the reported motors |
+| `02000` head massage, `01000` foot massage | The reported zones' massage intensity (0 to 3, `02 01 zone level`). The combined intensity control sets the head and then the foot 1.25 seconds later, **Massage** switch (`02 06`), **Massage mode**: continuous, wave, medium wave, fast wave (`02 02`), Stop Massage |
 | `00800` and `00400` sonic massage | **Sonic massage level**: off to high (`02 05`), **Sonic massage frequency**: 28 or 40 Hz (`02 04`) |
 | `00080` colour light | Light colour and brightness (`04 01 00 R G B`; the app's brightness slider scales each channel by brightness/255, and so does the light's brightness and the **Light level** number), **Motion-activated light** (`04 03`) |
 | `00100` light | The light's on and off, which toggle. A colour light instead turns on with its last colour and off with black, as the app's brightness at zero sends, so it never needs to know the current power |
-| any massage bit (the massage page's Audio tab) | **Speaker pairing** configuration button (`09 03`, disabled by default); **Play music**, **Pause music** (`09 01`), **Music volume up**, **Music volume down** (`09 02 01`), **Next music track**, **Previous music track** (`09 05`); **Music playing** (disabled by default) |
+| `00200` speaker | **Speaker pairing** configuration button (`09 03`, disabled by default); **Play music**, **Pause music** (`09 01`), **Music volume up**, **Music volume down** (`09 02 01`), **Next music track**, **Previous music track** (`09 05`); **Speaker** media player with playback status (disabled by default) |
 | `00040` or `00020` sleep metrics | **Occupancy detection** (`06 02`) |
-| any enhanced receiver | **Press and hold** (`0B 01`), **Non-synchronized memory mode** (`0B 04`: on moves the head first, then the foot), seven alarms through `set_alarm` and **Alarm 1** to **Alarm 7** (disabled by default), and the clock through `sync_clock` |
+| any enhanced receiver | **Press and hold** (`0B 01`), **Non-synchronized memory mode** (`0B 04`: on moves the head first, then the foot), alarms through `set_alarm` and **Alarm 0** to **Alarm 7** (disabled by default), and the clock through `sync_clock` |
 
 On an enhanced receiver the model, not the setup answers, decides whether the
 massage and light controls exist, as it decides the app's tabs.
@@ -2422,29 +2422,22 @@ A base that reports Frame7 (`0B 03 00 01`) gets **Sleep 1**, **Sleep 2** and
 Zero-G, Anti-Snore and the memories on the app's saved-positions page; here
 those stay too. As in the app, the last report stands until the next, across
 restarts. Until a base has reported Frame7 once, for example when the link
-is released before the read, the model's Frame7 bit (`00001`) decides, as it
-did before. A changed report adds or removes the buttons once the link is
-released, as a changed model does.
+is released before the read, the model's Frame7 bit (`00001`) determines
+which buttons are offered. Sleep recalls and explicit Sleep alarm actions
+verify Frame7 on the active link before sending. With **Always connected**,
+model and Frame7 changes update the controls while the link stays open.
 
 An alarm (`05 01 slot 00 hour minute key repeats`) wakes to Zero-G, Flat,
 Anti-Snore, TV, Memory 1 to 4, massage or the light; its repeat byte turns it on
 at bit 0 and names Monday at bit 7 down to Sunday at bit 1. `set_alarm` names
-the slot, 1 to 7. Setting one first sets the box's clock (`08 03`), as the app
+the slot, 0 to 7. Setting one first sets the box's clock (`08 03`), as the app
 does; turning one off deletes the slot (`05 02 slot`), as the app's delete does.
 On a Frame7 base, Sleep 1, 2 and 3 wake with the Zero-G, Memory 1 and Anti-Snore
-keys, and the app offers only those three.
+keys. Home Assistant also accepts `sleep_1`, `sleep_2` and `sleep_3` on these receivers. Alarm state updates from receiver notifications. **Refresh bed state** rebuilds the alarm list from the slots the receiver returns.
 
 #### Timing
 
-A held motor repeats every 200 ms; releasing ends the refresh without a release
-frame. Presets and memories are one write, or on an enhanced receiver repeat
-every 200 ms for 3 s, as the app's home widget streams them. Saving a memory repeats its save key
-(`2B` or `2C`) 30 times at 200 ms, about six seconds.
-
-**Press and hold** changes no frame. On an enhanced receiver the app streams
-Flat and a saved position every 200 ms while it is held, in either mode, and
-stops on release; with press and hold on, its touch screen only waits for a
-500 ms long press before it starts.
+A held motor repeats every 200 ms. Releasing ends the refresh. Sleep presets and ordinary preset taps on model-present receivers send one key. On a model-less receiver set up as **Automatic**, Flat and memories repeat every 300 ms for up to five seconds. Use `hold_control` to hold those positions for a specified duration. Existing manual layouts recall with one write. Confirming a memory save repeats its save key (`2B`, `2C` or `2D`) 30 times at 200 ms. Stop can end a held command. Home Assistant has no verified way to interrupt a running Sleep preset, or any running preset on a model without a head motor.
 
 #### Notifications
 
@@ -2459,8 +2452,7 @@ holds the link; one a replacing command pre-empts is sent after it.
 
 The box answers with replies (`02`) and reports changes (`03`); one
 notification can carry several records, each `len` bytes long. As in the app,
-a record is matched on its function and attribute only, and its value is the
-byte after `00`:
+a record is matched on its function and attribute only, and most values follow a reserved byte:
 
 | Record | Shows |
 |---|---|
@@ -2472,18 +2464,14 @@ byte after `00`:
 | `04 03 00 v`, `06 02 00 v` | **Motion-activated light**, **Occupancy detection**: on for `01` |
 | `0B 01 00 v` | **Press and hold**, from a read, reply or report, never an echoed write |
 | `0B 04 00 v`, `09 01 00 v` | **Non-synchronized memory mode**, **Music playing**: `00` or `01` only |
-| `05 01 slot 00 hour minute key repeats` | **Alarm 1** to **Alarm 7**: the time, with its days, wake action (named as `set_alarm` names it) and whether it is on as attributes. The alarm read first clears every slot, as the app's list does |
+| `05 01 slot 00 hour minute key repeats` | **Alarm 0** to **Alarm 7**: the time, with its days, wake action (named as `set_alarm` names it) and whether it is on as attributes. The alarm read first clears every slot, as the app's list does |
 | `05 02 slot` | That slot's alarm is gone |
 
-Like the app, the integration checks no record checksum. The app shows no
-anti-snore (`06 01`) or Frame7 (`0B 03 00 v`, `00` or `01` only) state, so
-neither has an entity; Frame7 decides the Sleep buttons instead. It has
-no decoder for the massage switch (`02 06`), so **Massage** shows the last
-command sent.
+Like the app, the integration checks no record checksum. **Anti-snore active** shows the receiver's `06 01` state. The Frame7 report (`0B 03`) enables Sleep buttons and sets the names used for alarm readback. The **Massage** switch shows the last delivered command.
 
 #### Evidence
 
-The [vectors](#vectors) hold every key LP Control 2.9.0 lists for this receiver.
+The [vectors](#vectors) hold every key LP Control 2.13.0 lists for this receiver.
 
 ### RMControl
 

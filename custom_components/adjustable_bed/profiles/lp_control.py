@@ -1,4 +1,4 @@
-"""LP Control 2.9.0 (``com.leggett.android.universal``) on its Richmat receiver.
+"""LP Control (``com.leggett.android.universal``) on its Richmat receiver.
 
 LP Control drives three receivers. Gen2 and Okin have their own bed types; this
 module holds the third, the Richmat receiver it finds by the ``FEE9`` service,
@@ -17,12 +17,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from struct import pack, unpack
 from types import MappingProxyType
 from typing import Final, Literal
 
 from ..codec import richmat as codec
 from ..execution import STREAM_HOLD
-from .richmat import Button, Recall, RichmatProfile
+from .richmat import Button, RichmatProfile
 
 VARIANT: Final = "lp_control"
 LABEL: Final = "LP Control app"
@@ -67,6 +68,7 @@ SECOND_HEAD_DOWN: Final = 0xD1
 # The saved-positions page and the flat button.
 _POSITIONS: Final[dict[Button, int]] = {"flat": 0x31, "zero_g": 0x45, "anti_snore": 0x46}
 MASSAGE_STOP: Final = 0x47
+LEGACY_MASSAGE_TOGGLES: Final = {"head": 0x32, "foot": 0x33}
 # The massage page: head and foot intensity, Wave and the off button.
 _MASSAGE: Final[dict[Button, int]] = {
     "massage_head_up": 0x4C,
@@ -77,7 +79,7 @@ _MASSAGE: Final[dict[Button, int]] = {
     "massage_off": MASSAGE_STOP,
 }
 LIGHT_TOGGLE: Final = 0x3C
-MEMORY: Final = ((0x2E, 0x2B), (0x2F, 0x2C))
+MEMORY: Final = ((0x2E, 0x2B), (0x2F, 0x2C), (0x30, 0x2D))
 
 
 def motors(choice: str | None) -> tuple[str, ...]:
@@ -85,15 +87,10 @@ def motors(choice: str | None) -> tuple[str, ...]:
     return MOTORS.get(choice or DEFAULT_MOTORS, MOTORS[DEFAULT_MOTORS])
 
 
-def profile(
-    choice: str | None, *, massage: bool, light: bool, enhanced: bool = False
-) -> RichmatProfile:
-    """The Richmat profile for the motors and pages the user chose.
-
-    An enhanced receiver streams a held position, as the app's home widget does.
-    """
+def profile(choice: str | None, *, massage: bool, light: bool, enhanced: bool = False) -> RichmatProfile:
+    """The Richmat keys, using the setup answers on a model-less receiver."""
     codes: dict[Button, int] = dict(_POSITIONS)
-    for motor in motors(choice):
+    for motor in _MOTOR_KEYS if enhanced else motors(choice):
         if keys := _MOTOR_KEYS.get(motor):
             up, down, up_code, down_code = keys
             codes[up], codes[down] = up_code, down_code
@@ -111,7 +108,6 @@ def profile(
         motor_repeat_ms=REFRESH_MS,
         # The app schedules each write without waiting for its acknowledgement.
         pace_from_write_start=True,
-        recall=Recall(repeats=ENHANCED_RECALL_REPEATS, repeat_ms=REFRESH_MS) if enhanced else Recall(),
     )
 
 
@@ -122,6 +118,13 @@ def profile(
 # model, ``MYBED-`` and five hex digits, is a bit mask of what the box has.
 DEVICE_INFO_SERVICE: Final = "0000180a-0000-1000-8000-00805f9b34fb"
 MODEL_NUMBER: Final = "00002a24-0000-1000-8000-00805f9b34fb"
+MOTOR_CAPABILITIES: Final = {
+    "head": 0x80000 | 0x08000,
+    "feet": 0x40000,
+    "pillow": 0x10000,
+    "lumbar": 0x20000,
+    "head_2": 0x04000,
+}
 HEAD_MASSAGE: Final = 0x2000
 FOOT_MASSAGE: Final = 0x1000
 SONIC_HEAD_MASSAGE: Final = 0x0800
@@ -133,8 +136,10 @@ SLEEP_METRIC_B: Final = 0x0020
 # The model's Frame7 bit; the app goes by the box's reported Frame7 state
 # (0B 03), and this decides the Sleep positions only until a first report.
 FRAME7: Final = 0x0001
-# An app setup tile is held: the home widget streams it for 3 s at 200 ms.
-ENHANCED_RECALL_REPEATS: Final = 15
+SPEAKER: Final = 0x00200
+PRESET_REFRESH_MS: Final = 300
+PRESET_TAP_MS: Final = 5000
+ALL_MASSAGE_GAP_S: Final = 1.250
 # The three sleep positions a base reporting Frame7 offers instead of the saved ones.
 SLEEP_POSITIONS: Final = ((0x45, 0x00), (0x2E, 0x00), (0x46, 0x00))
 ALARM_SLOTS: Final = 7
@@ -153,6 +158,7 @@ ALARM_ACTIONS: Final = MappingProxyType(
         "light": 0x3C,
     }
 )
+SLEEP_ALARM_ACTIONS: Final = {"sleep_1": 0x45, "sleep_2": 0x2E, "sleep_3": 0x46}
 MASSAGE_MODES: Final = MappingProxyType(
     {"continuous": 0x01, "wave": 0x04, "wave_medium": 0x05, "wave_fast": 0x06}
 )
@@ -162,19 +168,17 @@ MASSAGE_ZONES: Final = MappingProxyType({"head": 0x01, "foot": 0x02})
 _WRITE: Final = 0x01
 
 
-def capabilities(model: str | None) -> int:
+def capabilities(model: str | None) -> int | None:
     """The capability mask of a model number such as ``MYBED-2B9A1``.
 
-    The app reads the five characters after ``MYBED-`` as hex; an ``X`` or
-    anything else unreadable means no capabilities.
+    A complete zero mask is distinct from a missing or unreadable model.
     """
-    digits = (model or "").removeprefix("MYBED-")[:5]
-    if "x" in digits.lower():
-        return 0
-    try:
-        return int(digits, 16) if digits else 0
-    except ValueError:
-        return 0
+    if model is None or not model.startswith("MYBED-"):
+        return None
+    digits = model[6:11]
+    if len(digits) != 5 or any(digit not in "0123456789abcdefABCDEF" for digit in digits):
+        return None
+    return int(digits, 16)
 
 
 def _record(function: int, attribute: int, *data: int) -> bytes:
@@ -223,6 +227,13 @@ def light_color(red: int, green: int, blue: int) -> bytes:
     return _record(0x04, 0x01, 0x00, red, green, blue)
 
 
+def premultiplied_rgb(rgb: tuple[int, int, int], alpha: int) -> tuple[int, int, int]:
+    """Use the receiver app's float32 alpha multiplication and truncation."""
+    factor = unpack("f", pack("f", alpha / 255))[0]
+    red, green, blue = (int(unpack("f", pack("f", value * factor))[0]) for value in rgb)
+    return red, green, blue
+
+
 def motion_light(on: bool) -> bytes:
     return _record(0x04, 0x03, 0x00, int(on))
 
@@ -248,7 +259,8 @@ def alarm(slot: int, hour: int, minute: int, action: str, weekdays: tuple[int, .
     repeats = int(enabled)
     for day in weekdays:
         repeats |= 1 << (7 - day)
-    return _record(0x05, 0x01, slot, 0x00, hour, minute, ALARM_ACTIONS[action], repeats)
+    actions = ALARM_ACTIONS | SLEEP_ALARM_ACTIONS
+    return _record(0x05, 0x01, slot, 0x00, hour, minute, actions[action], repeats)
 
 
 def delete_alarm(slot: int) -> bytes:
@@ -278,6 +290,7 @@ def _read(function: int, attribute: int, *data: int) -> bytes:
 # The app's refresh, in its order: massage (read again for the sonic
 # frequency), audio, light, alarms, sleep metrics, press and hold, memory mode
 # and Frame7.
+FRAME7_READ: Final = _read(0x0B, 0x03, 0x00)
 STATE_READS: Final = (
     _read(0x02, 0x00, 0x00),
     _read(0x02, 0x00, 0x00),
@@ -287,7 +300,7 @@ STATE_READS: Final = (
     _read(0x06, 0x00, 0x00),
     _read(0x0B, 0x01, 0x00),
     _read(0x0B, 0x00, 0x00),
-    _read(0x0B, 0x03, 0x00, 0x00),
+    FRAME7_READ,
 )
 ALARM_READ: Final = STATE_READS[4]
 
@@ -333,14 +346,18 @@ class LightColor:
 
 @dataclass(frozen=True, slots=True)
 class AlarmSlot:
-    """One stored alarm; ``action`` is None for a key outside ``ALARM_ACTIONS``."""
+    """One stored alarm, including its mode-dependent wake key."""
 
     slot: int
     hour: int
     minute: int
-    action: str | None
+    action_code: int
     weekdays: tuple[int, ...]
     enabled: bool
+
+    def wake_action(self, *, frame7: bool) -> str | None:
+        actions = _FRAME7_ALARM_BY_CODE if frame7 else _ALARM_ACTION_BY_CODE
+        return actions.get(self.action_code)
 
 
 @dataclass(frozen=True, slots=True)
@@ -358,6 +375,9 @@ _MASSAGE_MODE_BY_CODE: Final = {code: mode for mode, code in MASSAGE_MODES.items
 _SONIC_LEVEL_BY_CODE: Final = {code: level for level, code in SONIC_LEVELS.items()}
 _SONIC_FREQUENCY_BY_CODE: Final = {code: freq for freq, code in SONIC_FREQUENCIES.items()}
 _ALARM_ACTION_BY_CODE: Final = {code: action for action, code in ALARM_ACTIONS.items()}
+_FRAME7_ALARM_BY_CODE: Final = _ALARM_ACTION_BY_CODE | {
+    code: action for action, code in SLEEP_ALARM_ACTIONS.items()
+}
 # Settings whose record carries 1 for on; any other value reads as off.
 _SWITCHES: Final[dict[tuple[int, int], Setting]] = {
     (0x04, 0x03): "motion_light",
@@ -399,12 +419,12 @@ def _massage_level(zone_code: int, level: int) -> MassageLevel | None:
 def _decode(record: bytes) -> list[Report]:
     """What one record reports. The app matches its function and attribute only."""
     size = len(record)
-    if size < 7:
+    if size < 8:
         return []
     key = (record[3], record[4])
-    value = record[7] if size > 7 else None
+    value = record[7] if size > 8 else None
     if key == (0x02, 0x01) and value is not None:
-        pairs = ((record[6], value), *(((record[8], record[9]),) if size > 9 else ()))
+        pairs = ((record[6], value), *(((record[8], record[9]),) if size > 10 else ()))
         return [level for pair in pairs if (level := _massage_level(*pair)) is not None]
     if key == (0x02, 0x02) and size > 8 and (mode := _MASSAGE_MODE_BY_CODE.get(record[7])):
         return [MassageMode(mode)]
@@ -414,14 +434,14 @@ def _decode(record: bytes) -> list[Report]:
         return [SonicLevel(_SONIC_LEVEL_BY_CODE.get(value, "off"))]
     if key == (0x04, 0x01) and size > 10:
         return [LightColor((record[7], record[8], record[9]))]
-    if key == (0x05, 0x01) and size > 11:
+    if key == (0x05, 0x01) and size > 12:
         repeats = record[11]
         return [
             AlarmSlot(
                 slot=record[6],
                 hour=record[8],
                 minute=record[9],
-                action=_ALARM_ACTION_BY_CODE.get(record[10]),
+                action_code=record[10],
                 weekdays=tuple(day for day in range(7) if repeats & 1 << (7 - day)),
                 enabled=bool(repeats & 1),
             )
@@ -439,6 +459,21 @@ def _decode(record: bytes) -> list[Report]:
     return []
 
 
+_REPORT_ORDER: Final = {
+    key: index
+    for index, key in enumerate((
+        (0x02, 0x01), (0x02, 0x02), (0x02, 0x04), (0x02, 0x05),
+        (0x09, 0x03), (0x09, 0x01), (0x04, 0x01), (0x04, 0x03),
+        (0x05, 0x01), (0x05, 0x02), (0x06, 0x01), (0x06, 0x02),
+        (0x0B, 0x01), (0x0B, 0x04), (0x0B, 0x03),
+    ))
+}
+
+
 def decode(data: bytes) -> list[Report]:
-    """Every state one notification reports, in its order."""
-    return [report for record in records(data) for report in _decode(record)]
+    """Decode groups in receiver-state order."""
+    ordered = sorted(
+        (record for record in records(data) if len(record) >= 8),
+        key=lambda record: _REPORT_ORDER.get((record[3], record[4]), len(_REPORT_ORDER)),
+    )
+    return [report for record in ordered for report in _decode(record)]

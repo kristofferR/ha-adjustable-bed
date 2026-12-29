@@ -82,6 +82,7 @@ from .const import (
     BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_COSYWORLD,
+    BED_TYPE_DANDY_HOME,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_FSM_RELAX,
@@ -2097,6 +2098,9 @@ class AdjustableBedCoordinator(
         """Keep protocol-wide streams in the same scope as their release."""
         controller = self.capability_controller
         if controller is not None and controller.commands_share_timer is True:
+            return command_resources("*")
+        if self._bed_type == BED_TYPE_DANDY_HOME and "configuration" in resources:
+            # A stop on any DANDY HOME motor interrupts a receiver-wide alarm exchange.
             return command_resources("*")
         if self._bed_type == BED_TYPE_SLEEP_NUMBER and any(
             item == "*"
@@ -4301,14 +4305,16 @@ class AdjustableBedCoordinator(
             self._app_state_store.update(slot, state)
 
     async def async_write_app_state(
-        self, controller: BedController, state: Mapping[str, Any]
+        self, controller: BedController, state: Mapping[str, Any], *, retain_on_error: bool = False,
     ) -> None:
         """Save now, requiring storage confirmation for explicit-only controllers."""
         slot = self._app_state_slots.get(controller) or app_state_slot(
             self._bed_type, self._protocol_variant, controller.persisted_app_state_key
         )
         if controller.explicit_app_state_writes:
-            await self._app_state_store.async_update_durable(slot, lambda _: state)
+            await self._app_state_store.async_update_durable(
+                slot, lambda _: state, retain_on_error=retain_on_error,
+            )
         else:
             await self._app_state_store.async_write(slot, state)
 

@@ -64,6 +64,8 @@ class Gen2Capabilities:
     # The settings page's bed lock (a non-empty ``bedLockSupported``).
     lock: bool = True
     lp_sense: LpSense = "none"
+    has_flat: bool = True
+    stop_mode: Literal["fixed", "normal", "advanced", "none"] = "advanced"
 
 
 def _c(
@@ -171,6 +173,8 @@ GEN2_PROFILES.update(
             massage_zones=_MASSAGE_ZONES.get(product, caps.massage_zones),
             lock=product not in _NO_LOCK,
             lp_sense=_LP_SENSE.get(product, "none"),
+            has_flat=not caps.is_chair and product not in (10014, 10017),
+            stop_mode="fixed" if product == 10010 else "normal" if product == 10000 else "advanced",
         )
         for product, caps in GEN2_PROFILES.items()
         for names in ((() if caps.is_chair else _FEWER_MEMORIES.get(product, _ALL_MEMORIES)),)
@@ -194,12 +198,15 @@ def compute_product_id(manufacturer_data: Mapping[int, bytes] | None) -> int | N
     """
     if not manufacturer_data:
         return None
+    first = next(iter(manufacturer_data.values()))
+    # Use the app's first manufacturer value where it carries the bed marker.
+    # Some scanners insert other records first, so keep the known company ID as fallback.
+    if len(first) >= 6 and first[:2] in _GEN2_PREFIXES:
+        return int.from_bytes(first[-4:], "little")
     payload = manufacturer_data.get(MANUFACTURER_ID_LEGGETT_GEN2)
     if payload is None or len(payload) < 6 or payload[:2] not in _GEN2_PREFIXES:
         return None
-    # Reverse the hex of the four bytes after the prefix and parse base-16 — this
-    # is exactly the four payload bytes [2:6] read little-endian.
-    return int.from_bytes(payload[2:6], "little")
+    return int.from_bytes(payload[-4:], "little")
 
 
 def capabilities_for_product(product_id: int | None) -> Gen2Capabilities:
