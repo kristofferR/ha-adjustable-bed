@@ -1035,6 +1035,48 @@ async def test_both_preset_preflights_a_mixed_pairs_reconnected_receiver(
     assert all(frame.startswith("f1f100") for frame in _frames(right))
 
 
+@pytest.mark.parametrize("action", ["button", "goto_preset", "save_preset"])
+async def test_mixed_memory_waits_for_the_automatic_layout(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations, action,
+):
+    parent, _, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="auto", mode=PAIR_CONNECTION_MODE_CONCURRENT, left_profile=JIECANG_DREAMOTION_108,
+    )
+    entry, = hass.config_entries.async_entries(DOMAIN)
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, PairedBedCoordinator)
+    peer = runtime.children[SIDE_RIGHT]
+    assert await peer.async_disconnect(reason="idle_timeout")
+    send = right.write_gatt_char.side_effect
+
+    async def delay_parts(role, frame, *, response):
+        if frame.hex() != "f1f1000140417e":
+            await send(role, frame, response=response)
+
+    right.write_gatt_char.side_effect = delay_parts
+    with pytest.raises(HomeAssistantError):
+        if action == "button":
+            button = er.async_get(hass).async_get_entity_id("button", DOMAIN, "ergobalance-pair_preset_memory_2_both")
+            assert button is not None
+            await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+        else:
+            fields = {"device_id": parent, "preset": 2}
+            if action == "save_preset":
+                fields["confirmed"] = True
+            await hass.services.async_call(DOMAIN, action, fields, blocking=True)
+    assert isinstance(peer.controller, DreamaskController)
+    assert peer.controller.memory_slot_count == 2
+    assert peer.controller.protocol_diagnostics["layout"] is None
+    if action == "button":
+        # A second press sees the partial layout on the already-open link.
+        with raises_key("action_rejected", ServiceValidationError):
+            await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    assert not _frames(left)
+    assert all(frame.startswith("f1f100") for frame in _frames(right))
+
+
 @pytest.mark.parametrize(("static_side", "failing_side"), [
     (SIDE_LEFT, SIDE_LEFT),
     (SIDE_LEFT, SIDE_RIGHT),
@@ -1100,7 +1142,7 @@ async def test_mixed_memory_waits_for_both_receiver_connections(
 
 @pytest.mark.parametrize("action", ["button", "goto_preset", "save_preset"])
 async def test_mixed_memory_accepts_comfort_motion_without_a_report_session(
-    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    hass, monkeypatch, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
     mock_async_ble_device_from_address, enable_custom_integrations, action,
 ):
     parent, _, left, right = await _setup_dreamask_pair(
@@ -1112,7 +1154,11 @@ async def test_mixed_memory_accepts_comfort_motion_without_a_report_session(
     runtime = entry_runtime(hass, entry.entry_id)
     assert isinstance(runtime, PairedBedCoordinator)
     comfort = runtime.children[SIDE_RIGHT].controller
-    assert isinstance(comfort, ComfortMotionController) and comfort.command_capability_session is None
+    assert isinstance(comfort, ComfortMotionController)
+    assert not comfort.command_capabilities_require_live("memory")
+    # A static peer needs only its ready connection, even with no report session.
+    monkeypatch.setattr(ComfortMotionController, "command_capability_session", property(lambda self: None))
+    assert comfort.command_capability_session is None
     if action == "button":
         button = er.async_get(hass).async_get_entity_id(
             "button", DOMAIN, f"{entry.data[CONF_PAIR_ID]}_preset_memory_2_both",
@@ -1366,7 +1412,7 @@ async def test_checked_yoga_stop_bounds_a_stalled_release_write(
 
     client.write_gatt_char.reset_mock()
     client.write_gatt_char.side_effect = stall
-    monkeypatch.setattr(jiecang_controller, "_YOGA_RELEASE_TIMEOUT_S", 0.025)
+    monkeypatch.setattr(jiecang_controller, "YOGA_RELEASE_TIMEOUT_S", 0.025)
     async with asyncio.timeout(1) as outer_timeout:
         with pytest.raises(TimeoutError):
             await controller.stop_on_checked_link(session, generation)
@@ -1567,6 +1613,7 @@ async def test_queued_both_memory_survives_yoga_abort_unless_stopped(
                 await memory_queued.wait()
                 begin_cleanup.set()
                 await cleanup_writing.wait()
+                stop = None
                 if explicit_stop:
                     tasks.append(stop := asyncio.create_task(hass.services.async_call(
                         DOMAIN, "stop_all", {"device_id": parent}, blocking=True,
@@ -1576,7 +1623,7 @@ async def test_queued_both_memory_survives_yoga_abort_unless_stopped(
                 with pytest.raises(HomeAssistantError):
                     await yoga_press
                 await memory_press
-                if explicit_stop:
+                if stop is not None:
                     await stop
     finally:
         begin_cleanup.set()

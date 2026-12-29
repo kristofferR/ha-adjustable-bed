@@ -20,7 +20,6 @@ from homeassistant.exceptions import ServiceValidationError
 from ...codec import jiecang as codec
 from ...command_scheduler import (
     admit_frame,
-    current_command_context,
     note_frame_skipped,
     note_frame_submitted,
     note_frame_written,
@@ -55,7 +54,7 @@ if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
-_YOGA_RELEASE_TIMEOUT_S = 5.0  # Bound cleanup I/O without changing the app's frame cadence.
+YOGA_RELEASE_TIMEOUT_S = 5.0  # Bound cleanup I/O without changing the app's frame cadence.
 _CHECKED_STOP_DEADLINE: ContextVar[float | None] = ContextVar("jiecang_checked_stop_deadline", default=None)
 
 type _NotificationHandler = Callable[[BleakGATTCharacteristic, bytearray], None]
@@ -158,7 +157,7 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
             or self.command_capability_session is not session
         ):
             raise BedNotConnectedError(receiver_address=self._coordinator.address)
-        scope = _CHECKED_STOP_DEADLINE.set(asyncio.get_running_loop().time() + _YOGA_RELEASE_TIMEOUT_S)
+        scope = _CHECKED_STOP_DEADLINE.set(asyncio.get_running_loop().time() + YOGA_RELEASE_TIMEOUT_S)
         try:
             await self.stop_all()
         finally:
@@ -185,6 +184,15 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         command: bytes,
         repeat_count: int = 1,
         repeat_delay_ms: int = 100,
+        cancel_event: asyncio.Event | None = None,
+    ) -> None:
+        await self._write_profile_command(command, repeat_count, repeat_delay_ms, cancel_event)
+
+    async def _write_profile_command(
+        self,
+        command: bytes,
+        repeat_count: int,
+        repeat_delay_ms: int,
         cancel_event: asyncio.Event | None = None,
         *,
         deadline: float | None = None,
@@ -303,30 +311,13 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         await settled(attempt_all(partial(send, *frame) for frame in releases))
 
     async def _tap(self, command: bytes, tap: Tap) -> None:
-        if tap.release is None:
-            await self.write_command(command, tap.repeats, tap.repeat_ms)
-            return
-
-        submitted = False
-
-        def mark_submitted() -> None:
-            nonlocal submitted
-            submitted = True
-
         try:
-            await self.write_command(command, tap.repeats, tap.repeat_ms, on_submit=mark_submitted)
-            if submitted:
+            await self.write_command(command, tap.repeats, tap.repeat_ms)
+            if tap.release is not None:
                 await self._pause(tap.release_after_ms, self._coordinator.cancel_command)
         finally:
-            if submitted:
-                context = current_command_context()
-                paired_yoga = (
-                    context is not None and context.group_id is not None
-                    and self.command_capabilities_require_live("yoga")
-                    and command == preset_command(self.layout, "yoga")
-                )
-                async with asyncio.timeout(_YOGA_RELEASE_TIMEOUT_S if paired_yoga else None):
-                    await self.write_command(tap.release, cancel_event=asyncio.Event())
+            if tap.release is not None:
+                await self.write_command(tap.release, cancel_event=asyncio.Event())
 
     # Movement
 
@@ -402,7 +393,7 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         deadline = loop.time() + duration_ms / 1000
         count = (duration_ms + hold.repeat_ms - 1) // hold.repeat_ms
         try:
-            await controller.write_command(command, count, hold.repeat_ms, cancel, deadline=deadline)
+            await controller._write_profile_command(command, count, hold.repeat_ms, cancel, deadline=deadline)
             await controller._pause((deadline - loop.time()) * 1000, cancel)
         finally:
             await controller._send_releases(hold.releases, controller._hold_interrupted())

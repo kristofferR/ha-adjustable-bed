@@ -490,8 +490,12 @@ class DreamaskController(JiecangAppController):
             raise invalid("option_unavailable")
         await super()._preset(preset)
 
+    def is_memory_slot_recallable(self, memory_num: int) -> bool:
+        # Software can report the slots before the parts report selects a layout.
+        return self._layout_ready and 1 <= memory_num <= self.memory_slot_count
+
     def _check_slot(self, slot: int) -> None:
-        if not self._layout_ready or not 1 <= slot <= self.memory_slot_count:
+        if not self.is_memory_slot_recallable(slot):
             raise invalid("option_unavailable")
 
     async def preset_memory(self, memory_num: int) -> None:
@@ -510,7 +514,7 @@ class DreamaskController(JiecangAppController):
         return self.memory_slot_count > 0 and self._layout_ready
 
     def is_memory_slot_programmable(self, memory_num: int) -> bool:
-        return self._layout_ready and 1 <= memory_num <= self.memory_slot_count
+        return self.is_memory_slot_recallable(memory_num)
 
     @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:

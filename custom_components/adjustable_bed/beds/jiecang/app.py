@@ -78,7 +78,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
 )
 from ..family_actions import YogaPresetActions
-from .controller import JiecangProfileController
+from .controller import YOGA_RELEASE_TIMEOUT_S, JiecangProfileController
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -542,6 +542,32 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
         interval = self.profile.hold.repeat_ms
         repeats = self.leased_hold_refreshes(interval) or (duration_ms + interval - 1) // interval
         await self.write_command(preset_command(self._layout, "flat"), repeats, interval)
+
+    async def _tap(self, command: bytes, tap: Tap) -> None:
+        if tap.release is None:
+            await self.write_command(command, tap.repeats, tap.repeat_ms)
+            return
+
+        submitted = False
+
+        def mark_submitted() -> None:
+            nonlocal submitted
+            submitted = True
+
+        try:
+            await self._write_profile_command(command, tap.repeats, tap.repeat_ms, on_submit=mark_submitted)
+            if submitted:
+                await self._pause(tap.release_after_ms, self._coordinator.cancel_command)
+        finally:
+            if submitted:
+                context = current_command_context()
+                paired_yoga = (
+                    context is not None and context.group_id is not None
+                    and self.command_capabilities_require_live("yoga")
+                    and command == preset_command(self._layout, "yoga")
+                )
+                async with asyncio.timeout(YOGA_RELEASE_TIMEOUT_S if paired_yoga else None):
+                    await self.write_command(tap.release, cancel_event=asyncio.Event())
 
     async def _click(self, command: bytes, release_after_ms: int | None = None) -> None:
         """Tap with the app's release; Dream Motion HD always releases after 100 ms."""

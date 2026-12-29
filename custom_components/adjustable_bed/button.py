@@ -54,7 +54,7 @@ from .entity import AdjustableBedEntity, PlacedInCard, RenamesInPlace, hold_leas
 from .entity_discovery import async_setup_dynamic_entities
 from .entity_runtime import EntityRuntime, controller_side_scope
 from .entity_sweep import PlatformEntities, records_entities
-from .errors import BedNotConnectedError, invalid
+from .errors import BedNotConnectedError, invalid, rejected
 from .labels import display_label
 from .paired_coordinator import (
     PairedBedCoordinator,
@@ -2071,16 +2071,11 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                 raise BedNotConnectedError
             with controller_side_scope(child):
                 controller.validate_button_press(description.key)
-        if description.memory_slot is not None and not description.is_program_button:
-            # Validate every physical slot before dispatching either recall.
-            for child in self._coordinator.children.values():
-                controller = child.capability_controller
-                if controller is None:
-                    raise ValueError(
-                        f"Cannot validate memory for unavailable device '{child.name}'"
-                    )
-                with controller_side_scope(child):
-                    controller.validate_memory_recall(description.memory_slot)
+                if description.memory_slot is not None and not description.is_program_button:
+                    try:
+                        controller.validate_memory_recall(description.memory_slot)
+                    except ValueError as err:
+                        raise rejected(err) from err
         press_fn = description.press_fn
         if self._spec is not None and self._spec.inspection:
             await self._coordinator.async_execute_controller_inspection(
