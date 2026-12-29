@@ -1496,13 +1496,17 @@ class TestPairedSetup:
         assert written == expected
 
     @pytest.mark.parametrize(
-        ("motionflex_pair", "path"),
-        [("legacy", "action"), ("legacy", "button"), ("common", "button"),
-         ("common", "reroute"), ("common", "no-status"), ("common", "stop")],
+        ("motionflex_pair", "path", "via_action"),
+        [
+            ("legacy", "connected", True), ("legacy", "connected", False),
+            ("common", "connected", False), ("common", "stop", False),
+            ("common", "reroute", True), ("common", "reroute", False),
+            ("common", "no-status", True), ("common", "no-status", False),
+        ],
         indirect=["motionflex_pair"],
     )
     async def test_motionflex_mixed_memory_saves(
-        self, hass, hass_admin_user, monkeypatch, motionflex_pair, path,
+        self, hass, hass_admin_user, monkeypatch, motionflex_pair, path, via_action,
     ):
         from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
 
@@ -1529,8 +1533,8 @@ class TestPairedSetup:
 
             monkeypatch.setattr(hass.auth, "async_get_user", stop_during_authorization)
 
-        if path == "action":
-            await hass.services.async_call(
+        if via_action:
+            press = hass.services.async_call(
                 DOMAIN, "save_preset",
                 {"device_id": registry.async_get(row).device_id, "preset": 1, "confirmed": True},
                 blocking=True,
@@ -1540,18 +1544,14 @@ class TestPairedSetup:
                 DOMAIN, "press_confirmed", {"entity_id": row, "confirmed": True},
                 context=Context(user_id=hass_admin_user.id), blocking=True,
             )
-            if path in {"no-status", "stop"}:
-                expected = "has not reported whether" if path == "no-status" else "stopped"
-                with pytest.raises(ServiceValidationError, match=expected):
-                    await press
-            else:
+        if path in {"no-status", "stop"}:
+            expected = "has not reported whether" if path == "no-status" else "stopped"
+            with pytest.raises(ServiceValidationError, match=expected):
                 await press
+        else:
+            await press
         save, clear = "ffffffff050000a00a2f07", "ffffffff050000af0a2af7"
-        sent = {
-            address: [call.args[1].hex() for call in client.write_gatt_char.await_args_list
-                      if call.args[1].hex() in {save, clear}]
-            for address, client in motionflex_pair.clients.items()
-        }
+        sent = motionflex_pair.memory_writes()
         if path in {"no-status", "stop"}:
             assert sent == {LEFT_ADDR: [], RIGHT_ADDR: []}
         else:
