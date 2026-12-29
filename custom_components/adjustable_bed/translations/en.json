@@ -11994,6 +11994,24 @@
           "manual": "Manual",
           "auto": "Automatic"
         }
+      },
+      "medeli_lace_bed_mode": {
+        "name": "Bed mode"
+      },
+      "medeli_lace_wake_schedule": {
+        "name": "Wake schedule"
+      },
+      "medeli_lace_sleep_schedule": {
+        "name": "Timed sleep schedule"
+      },
+      "medeli_lace_anti_snore_schedule": {
+        "name": "Automatic anti-snore schedule"
+      },
+      "medeli_lace_bed_firmware": {
+        "name": "Bed firmware"
+      },
+      "snoring_minutes": {
+        "name": "Snoring minutes"
       }
     },
     "light": {
@@ -13074,6 +13092,9 @@
       },
       "child_lock": {
         "name": "Child lock"
+      },
+      "medeli_lace_report": {
+        "name": "Snore history updates"
       }
     },
     "binary_sensor": {
@@ -15493,6 +15514,12 @@
       },
       "flexsteel_sonic_channel": {
         "name": "Sonic massage intensity, channel {channel}"
+      },
+      "medeli_lace_leg_massage": {
+        "name": "Leg massage level"
+      },
+      "lace_back_massage": {
+        "name": "Back massage level"
       }
     },
     "select": {
@@ -24679,6 +24706,32 @@
           "description": "Confirm that the product, motor and feature settings match your receiver."
         }
       }
+    },
+    "medeli_lace_anti_snore": {
+      "name": "Set automatic anti-snore schedule",
+      "description": "Set when a Medeli or Lace Smart Bed responds to snoring. Enter both times even when turning the schedule off.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds set up with Medeli Smart Bed or Lace Smart Bed."
+        },
+        "enabled": {
+          "name": "Turn on",
+          "description": "Turn off to stop the bed reacting to snoring."
+        },
+        "start_time": {
+          "name": "Start time",
+          "description": "When the bed starts responding to snoring."
+        },
+        "end_time": {
+          "name": "End time",
+          "description": "When the bed stops responding to snoring."
+        },
+        "sensitivity": {
+          "name": "Sensitivity",
+          "description": "How easily snoring makes the bed react."
+        }
+      }
     }
   },
   "exceptions": {
@@ -28821,6 +28874,18 @@
     },
     "smartoffice_receiver": {
       "message": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks its write and status channels."
+    },
+    "medeli_lace_receiver": {
+      "message": "The selected bed did not provide a compatible Bluetooth write characteristic."
+    },
+    "medeli_lace_write_mode": {
+      "message": "This bed command requires a Bluetooth characteristic that can write without a response."
+    },
+    "medeli_lace_write_unconfirmed": {
+      "message": "The Bluetooth proxy did not confirm the bed command."
+    },
+    "medeli_lace_notifications": {
+      "message": "The selected bed could not provide the Bluetooth notifications needed for this command."
     }
   },
   "issues": {

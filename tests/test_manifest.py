@@ -40,6 +40,21 @@ def test_manifest_bluetooth_matchers_are_accepted_by_home_assistant() -> None:
     IntegrationMatcher(manifest["bluetooth"]).async_setup()
 
 
+@pytest.mark.parametrize("name", ["Mdl-2M", "Mdl-3M-TW", "Ls-2M", "Ls-3M", "ai-Thinker"])
+def test_manifest_discovers_medeli_and_lace_mixed_case(name, mock_bluetooth_service_info) -> None:
+    manifest_path = (
+        Path(__file__).parents[1] / "custom_components" / "adjustable_bed" / "manifest.json"
+    )
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    matcher = IntegrationMatcher(
+        [{**entry, "domain": "adjustable_bed"} for entry in manifest["bluetooth"]]
+    )
+    matcher.async_setup()
+    mock_bluetooth_service_info.name = name
+    mock_bluetooth_service_info.service_uuids = []
+    assert matcher.match_domains(mock_bluetooth_service_info) == {"adjustable_bed"}
+
+
 def test_manifest_discovers_supported_prefixed_qms2_name() -> None:
     """The detector-supported prefixed name must pass the discovery gate."""
     manifest_path = (

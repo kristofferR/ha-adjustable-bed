@@ -142,6 +142,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Kingsdown | [Kingsdown SleepSmart](beds/air-pedic.md#kingsdown-sleepsmart) (mattress pump, Reverie and ZedBed bases) |
 | Kingtronic | [iFLEX Remote](beds/lowrider.md#iflex-remote) |
 | KONFURT | [Keeson](beds/keeson.md#konfurt) (select the app layout manually) |
+| Lace | [Lace Smart Bed](beds/medeli-lace.md#lace-smart-bed) |
 | Langjue | [Langjue](beds/langjue.md) |
 | Lattoflex | [Lattoflex app](beds/vibradorm.md#lattoflex), [Okin OKIMAT 4 IPS/M](beds/okin-nframe.md) |
 | Leggett & Platt | [Leggett & Platt](beds/leggett-platt.md) |
@@ -165,6 +166,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Mattress Firm | [Sleepy's Elite](beds/sleepys.md) |
 | Mattress Firm 900 | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex), [M-Firm 900 app](beds/okin-5a.md#m-firm-900) |
 | Mattress Firm 900-O | [Okin CST](beds/okin-nframe.md#okin-cst) |
+| Medeli | [Medeli Smart Bed](beds/medeli-lace.md#medeli-smart-bed) |
 | meise.motion | [meise.motion](beds/mline.md#meisemotion) |
 | Member's Mark | [Keeson](beds/keeson.md) |
 | MIKA | [MIKA control app](beds/richmat.md#richmat-download-page-apps) |

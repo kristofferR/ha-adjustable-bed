@@ -1986,7 +1986,9 @@ class SingleAddressPairedCoordinator(PairedBedCoordinator):
         await self._single_inner.async_disconnect(reason)
 
     @contextlib.asynccontextmanager
-    async def async_transport_operation(self, operation: str) -> AsyncGenerator[None]:
+    async def async_transport_operation(
+        self, operation: str, *, proxy_disconnect_timeout: float | None = None,
+    ) -> AsyncGenerator[None]:
         """Hold the one physical link still for a whole transport operation.
 
         This surface keeps the entry's own address, so it is offered the bond
@@ -1994,7 +1996,12 @@ class SingleAddressPairedCoordinator(PairedBedCoordinator):
         the gate has to be its gate rather than a second one that guards
         nothing.
         """
-        async with self._single_inner.async_transport_operation(operation):
+        gate = (
+            self._single_inner.async_transport_operation(operation, proxy_disconnect_timeout=proxy_disconnect_timeout)
+            if proxy_disconnect_timeout is not None
+            else self._single_inner.async_transport_operation(operation)
+        )
+        async with gate:
             yield
 
     def apply_confirmed_bond_removal(self) -> None:
