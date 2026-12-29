@@ -72,6 +72,10 @@ class SchedulerSurface:
     prepared_scopes: list[frozenset[str]]
 
     @property
+    def operation_identity(self) -> int:
+        return id(self.scheduler)
+
+    @property
     def stop_epoch(self) -> int:
         return self.scheduler.stop_epoch
 

@@ -491,6 +491,46 @@ async def test_last_output_bootstraps_g2_using_current_g1_readiness(
     assert [call.args[0].uuid for call in client.start_notify.await_args_list] == [_G2[2], _G1[2]]
 
 
+@pytest.mark.parametrize(("service", "fields", "error"), [
+    ("goto_preset", {"preset": 1}, "invalid_preset_number"),
+    ("save_preset", {"preset": 2, "confirmed": True}, "memory_programming_not_supported"),
+])
+async def test_manual_layout_does_not_grant_memory_before_software_reply(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    enable_custom_integrations, service, fields, error,
+):
+    first, left, second, right, receive = await _setup_two_dreamask_beds(
+        hass, dreamask_ble, mock_establish_connection, layout="standard_2", software=None,
+    )
+    call = {"device_id": [_device(hass, first), _device(hass, second)], **fields}
+    with raises_key(error, ServiceValidationError):
+        await hass.services.async_call(DOMAIN, service, call, blocking=True)
+    assert not _frames(left) and not _frames(right)
+    receive("f2f20e0106007e")
+    await hass.async_block_till_done()
+    await hass.services.async_call(DOMAIN, service, call, blocking=True)
+    assert _frames(left) == _frames(right)
+    assert _frames(right)
+
+
+async def test_wake_stop_retires_massage_levels_even_without_feedback(
+    hass, dreamask_ble, mock_coordinator_connected, enable_custom_integrations,
+):
+    entry, client, receive = dreamask_ble(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    zones = [_entity(hass, "number", f"massage_{zone}_intensity") for zone in ("head", "foot")]
+    assert [float(hass.states.get(zone).state) for zone in zones] == [3, 1]
+    client.write_gatt_char.reset_mock()
+    await hass.services.async_call(
+        DOMAIN, "jiecang_stop_wake", {"device_id": _device(hass, entry)}, blocking=True,
+    )
+    assert _frames(client) == ["f1f11101081a7e"]
+    receive(_ALARM)
+    await hass.async_block_till_done()
+    assert [float(hass.states.get(zone).state) for zone in zones] == [0, 0]
+
+
 async def test_auto_layout_waits_for_all_reports_before_showing_motors(
     hass, dreamask_ble, mock_coordinator_connected, enable_custom_integrations,
 ):

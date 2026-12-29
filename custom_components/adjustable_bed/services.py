@@ -859,7 +859,7 @@ class _LiveCommandChecks:
         self.shared_pairs: dict[BedChild, BedTarget] = {}
         for parent, side in targets:
             group = _command_targets(parent, side)
-            if len({child.operation_identity for child in group}) > 1:
+            if len(group) > 1 and len({child.operation_identity for child in group}) > 1:
                 self.shared_pairs.update((child, parent) for child in group)
         for child in self.shared_pairs:
             if self.requires_live(child.capability_controller):
@@ -2382,9 +2382,9 @@ async def _preflight_capability[T](
     targets: list[tuple[BedTarget, str]],
     interface: type[T],
     supported: Callable[[T], bool] | None = None,
-    validate: Callable[[T], Awaitable[None] | None] | None = None,
+    validate: Callable[[T], None] | None = None,
     *,
-    require_live: bool | Callable[[T], bool] = False,
+    require_live: bool = False,
 ) -> PreflightedSides:
     """Validate a family capability on every physical target before any write.
 
@@ -2392,7 +2392,7 @@ async def _preflight_capability[T](
     and, if given, ``supported`` accepts it.
     """
 
-    def check(target: BedChild, controller: BedController) -> Awaitable[None] | None:
+    def check(target: BedChild, controller: BedController) -> None:
         family = controller_as(controller, interface)
         if family is None or (supported is not None and not supported(family)):
             raise invalid(
@@ -2401,14 +2401,10 @@ async def _preflight_capability[T](
                 feature="this action",
             )
         if validate is not None:
-            return validate(family)
-        return None
+            validate(family)
 
     def needs_live(controller: BedController) -> bool:
-        family = controller_as(controller, interface)
-        return family is not None and (
-            require_live(family) if callable(require_live) else require_live
-        )
+        return controller_as(controller, interface) is not None
 
     return await _preflight_each(
         targets, check, require_live=needs_live if require_live else None
@@ -2442,8 +2438,8 @@ async def _preflight_and_execute[T](
     command: Callable[[T], Awaitable[None]],
     *,
     supported: Callable[[T], bool] | None = None,
-    validate: Callable[[T], Awaitable[None] | None] | None = None,
-    require_live: bool | Callable[[T], bool] = False,
+    validate: Callable[[T], None] | None = None,
+    require_live: bool = False,
     cancel_running: bool = False,
     skip_disconnect: bool = False,
     resource: str | None = "configuration",

@@ -13025,7 +13025,7 @@
 "stop_after_flat": {"at_ms":45264,"call":{"expect":"supported","steps":[{"args":[],"kwargs":{},"method":"preset_flat"},{"args":[],"kwargs":{},"method":"stop_all"}]},"status":"ok","step":95,"step_starts":[[0,0],[814,2]],"writes":[[0,"0000ff01",true,"f1f10801010a7e",1,0],[807,"0000ff01",true,"f1f14e020000507e",1,0],[814,"0000ff01",true,"f1f1010101037e",2,100],[921,"0000ff01",true,"f1f14e020000507e",2,100]]}
 }},
 "jiecang_app:dreamask_v2:g2_legacy:g2": {
-"info": {"bed_type":"jiecang_app","controller":"DreamaskController","module":"jiecang.dreamask","plan_end_ms":34354,"pulse":[10,100],"receiver":"model","second":{"commands":{"sync_clock":{"at_ms":18970,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":51,"writes":[[0,"88121427-11e2-52a2-4615-ff00dec16801",true,"f1f150073807100402140ece7e",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":false,"has_massage":false,"jiecang_app_layout":"standard_2","jiecang_app_profile":"dreamask_v2","jiecang_app_transport":"g2"},"factory_kwargs":{},"gatt":{"properties":{"88121427-11e2-52a2-4615-ff00dec16801":["notify","write"]},"services":[["88121427-11e2-52a2-4615-ff00dec16800",["88121427-11e2-52a2-4615-ff00dec16801"]]]},"layout_id":"neomotion:g2","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["clock"],
+"info": {"bed_type":"jiecang_app","controller":"DreamaskController","module":"jiecang.dreamask","plan_end_ms":34354,"pulse":[10,100],"receiver":"model","second":{"commands":{"sync_clock":{"at_ms":18970,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":51,"writes":[[0,"88121427-11e2-52a2-4615-ff00dec16801",true,"f1f150073807100402140ece7e",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"has_light":false,"has_massage":false,"jiecang_app_layout":"standard_2","jiecang_app_profile":"dreamask_v2","jiecang_app_transport":"g2"},"factory_kwargs":{},"gatt":{"properties":{"88121427-11e2-52a2-4615-ff00dec16801":["notify","write"]},"services":[["88121427-11e2-52a2-4615-ff00dec16800",["88121427-11e2-52a2-4615-ff00dec16801"]]]},"layout_id":"neomotion:g2","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["clock","alarm"],
 "device": [
 [0,1,"notify","88121427-11e2-52a2-4615-ff00dec16801","f2f20e010e1d7e",0],
 [0,1,"notify","88121427-11e2-52a2-4615-ff00dec16801","f2f2510801012a061e060203b47e",0],
@@ -13045,9 +13045,6 @@
 [31006,284,"notify","88121427-11e2-52a2-4615-ff00dec16801","f2f2510800012a061e000000a87e",0]
 ],
 "published": [
-[0,0,"state","jiecang_capabilities_known",false],
-[0,0,"state","jiecang_alarm_visible",false],
-[0,0,"state","dreamask_layout","standard_2"],
 [0,1,"state","jiecang_capabilities_known",true],
 [0,1,"state","jiecang_alarm_visible",false],
 [0,1,"state","dreamask_layout","standard_2"],
@@ -13065,6 +13062,16 @@
 [0,2,"state","alarm_foot_level",3],
 [0,2,"diagnostic","layout","standard_2"],
 [0,2,"diagnostic","memory_completion",null],
+[0,2,"state","jiecang_capabilities_known",true],
+[0,2,"state","jiecang_alarm_visible",true],
+[0,2,"state","dreamask_layout","standard_2"],
+[0,2,"state","jiecang_alarm",{"back_level":2,"enabled":true,"hour":6,"leg_level":3,"minute":30,"wake":"yoga","weekdays":[true,false,true,false,true,false,false]}],
+[0,2,"state","alarm_time","06:30"],
+[0,2,"state","alarm_enabled",true],
+[0,2,"state","alarm_weekdays",["monday","wednesday","friday"]],
+[0,2,"state","alarm_wake_action","yoga"],
+[0,2,"state","alarm_head_level",2],
+[0,2,"state","alarm_foot_level",3],
 [10503,3,"state","jiecang_capabilities_known",true],
 [10503,3,"state","jiecang_alarm_visible",true],
 [10503,3,"state","dreamask_layout","standard_2"],
@@ -13284,7 +13291,7 @@
 "massage_head_down": {"at_ms":18149,"call":{"args":[],"kwargs":{},"method":"massage_head_down"},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"The zone has a level control rather than a separate step control.","status":"error","step":46,"writes":[]},
 "massage_head_up": {"at_ms":18149,"call":{"args":[],"kwargs":{},"method":"massage_head_up"},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"The zone has a level control rather than a separate step control.","status":"error","step":47,"writes":[]},
 "massage_mode_step": {"at_ms":18149,"call":{"args":[],"kwargs":{},"method":"massage_mode_step"},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"The receiver has no enabled massage zones.","status":"error","step":48,"writes":[]},
-"preset_yoga": {"at_ms":18149,"call":{"args":[],"kwargs":{},"method":"preset_yoga"},"status":"ok","step":49,"writes":[[0,"88121427",true,"f1f1280200002a7e",1,0],[807,"88121427",true,"f1f14e020000507e",1,0]]},
+"preset_yoga": {"at_ms":18149,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_yoga"},"status":"ok","step":49,"writes":[[0,"88121427",true,"f1f1280200002a7e",1,0],[807,"88121427",true,"f1f14e020000507e",1,0]]},
 "stop_wake_routine": {"at_ms":18963,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_wake_routine"},"status":"ok","step":50,"writes":[[0,"88121427",true,"f1f11101081a7e",1,0]]},
 "sync_clock": {"at_ms":18970,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":51,"writes":[[0,"88121427",true,"f1f1500738010205030417b57e",1,0]]},
 "light_color": {"at_ms":18977,"call":{"args":[{"tuple":[255,128,0]}],"kwargs":{},"method":"set_light_color"},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"This layout does not expose the light picker.","status":"error","step":52,"writes":[]},

@@ -228,7 +228,8 @@ class DreamaskController(JiecangAppController):
     @property
     def controller_entity_discovery_complete(self) -> bool:
         return self._layout_ready and (
-            self._capabilities_received.is_set() or self._link is not None and not self._link.roles.bootstrap
+            self._capabilities_received.is_set()
+            or self._software is not None and self._link is not None and not self._link.roles.bootstrap
         )
 
     @property
@@ -276,11 +277,12 @@ class DreamaskController(JiecangAppController):
                 with self._on_link(link):
                     if not await self._schedule(self.profile.bootstrap):
                         raise BedNotConnectedError
-                if not self._capabilities_received.is_set():
-                    try:
-                        await asyncio.wait_for(self._capabilities_received.wait(), 0.5)
-                    except TimeoutError:
-                        pass
+            # G2 can report its software on subscription without a startup query.
+            if not self._capabilities_received.is_set():
+                try:
+                    await asyncio.wait_for(self._capabilities_received.wait(), 0.5)
+                except TimeoutError:
+                    pass
             if (channel := link.roles.g3_name_notify) is not None:
                 elapsed = (asyncio.get_running_loop().time() - ready_at) * 1000
                 if await self._pause(3000 - elapsed, cancel) or self._link is not link:
@@ -469,6 +471,8 @@ class DreamaskController(JiecangAppController):
 
     @property
     def memory_slot_count(self) -> int:
+        if self._software is None:
+            return 0
         if not self._extended:
             return self.profile.memory_slots
         # An M2 or M3 report also exposes both reachable memory buttons.
@@ -581,6 +585,11 @@ class DreamaskController(JiecangAppController):
     async def _write_massage(
         self, levels: dict[str, int], command: bytes, tap: Tap = _SINGLE_WRITE,
     ) -> None:
+        with self._massage_state(levels):
+            await self._tap(command, tap)
+
+    @contextmanager
+    def _massage_state(self, levels: dict[str, int]) -> Generator[None]:
         link = self._live()
         reports = {zone: self._zone_reports.get(zone) for zone in levels}
 
@@ -596,7 +605,7 @@ class DreamaskController(JiecangAppController):
         with delivered(cache), self.sent_state(
             *(massage_intensity(zone)(level) for zone, level in levels.items()), is_current=current,
         ):
-            await self._tap(command, tap)
+            yield
 
     async def massage_mode_step(self) -> None:
         if not self.supports_massage:
@@ -1035,7 +1044,8 @@ class DreamaskController(JiecangAppController):
                     await self._send_releases(((0, codec.LONG_RELEASE),), self._coordinator.cancel_command)
 
     async def stop_wake_routine(self) -> None:
-        await self.write_command(codec.massage_stop(), cancel_event=asyncio.Event())
+        with self._massage_state(dict.fromkeys(self.massage_intensity_zones, 0)):
+            await self.write_command(codec.massage_stop(), cancel_event=asyncio.Event())
 
     @staticmethod
     def _alarm_updates(state: codec.AlarmState) -> tuple[StateUpdate, ...]:
