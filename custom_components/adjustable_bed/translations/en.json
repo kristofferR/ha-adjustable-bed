@@ -931,6 +931,7 @@
               "ble_device_name": "Exact Bluetooth name",
               "enso2_property_fallback": "Property-based Bluetooth receiver",
               "protocol_variant": "Control box type",
+              "linak_support_entry": "Support receiver",
               "logicdata_app_transport": "Bluetooth connection",
               "malouf_app_transport": "Bluetooth connection",
               "starcode_abm5_4_command_selector": "Control box type",
@@ -958,6 +959,7 @@
               "richmat_classic_third_service": "Turn on only if the bed offers none of the app's usual Bluetooth services. The app then uses another one it finds.",
               "enso2_property_fallback": "Use the third Bluetooth service only when your receiver uses the app’s property-based fallback.",
               "protocol_variant": "Automatic reads the control box type from the bed. Change it only if the bed responds wrongly.",
+              "linak_support_entry": "An independently configured Bed Control 6.2 receiver that supports this side of the bed.",
               "logicdata_app_transport": "Automatic finds the bed's connection. Change it only if the bed has more than one.",
               "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
               "starcode_abm5_4_command_selector": "Automatic works for most beds. Choose the control box type only if the bed responds wrongly.",
@@ -1346,6 +1348,9 @@
       "verifying_pin": "Checking PIN acceptance…"
     },
     "abort": {
+      "linak_bed_control_product_not_in_app": "This Bluetooth receiver is outside the Bed Control 6.2 app’s supported products or is out of pairing mode.",
+      "linak_support_in_use": "One of the chosen beds is configured as a support receiver. Remove that assignment before combining it as a bed side.",
+      "linak_support_unavailable": "The selected support receiver is no longer available. Choose another standalone Bed Control 6.2 receiver or leave it unassigned.",
       "setup_connection_still_connected": "Home Assistant could not close the previous Bluetooth connection to the bed. Close the connection and try setup again.",
       "cheers_smart_butler_gatt": "Home Assistant could not verify the Bluetooth command channels for the selected CHEERS Smart Butler receiver.",
       "aeroflex_receiver": "Home Assistant could not verify the selected Aeroflex receiver.",
@@ -1577,6 +1582,9 @@
       "alya_layout_invalid": "The selected Alya layout is missing its required Bluetooth write/notify roles. Choose the layout shown in your app.",
       "ergobq_identity": "Select an ErgoBQ BED product, a valid six-byte serial (or leave blank), and a valid channel stamp.",
       "mattresspoint_gatt": "The Bluetooth device lacks the write-without-response and status channels MattressPoint needs. Check the device and selected app.",
+      "linak_bed_control_pair": "Both beds must use the Bed Control 6.2 app.",
+      "linak_bed_control_product_not_in_app": "This Bluetooth receiver is outside the Bed Control 6.2 app’s supported products or is out of pairing mode.",
+      "linak_support_unavailable": "The selected support receiver is no longer available. Choose another standalone Bed Control 6.2 receiver or leave it unassigned.",
       "tempur_product_not_in_app": "This advertised SDK product is excluded by the Tempur Relax Control app. Choose the app for your device.",
       "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed.",
       "bryte_receiver": "Wake a supported Bryte Balance mattress so Home Assistant can check its Bluetooth advertisement.",
@@ -1707,6 +1715,7 @@
           "gmmotors_302_child": "Remote for a ZRS0 or ZRS1 code",
           "enso2_property_fallback": "Property-based Bluetooth receiver",
           "motion_bed_restored": "Use a profile restored by the app",
+          "linak_support_entry": "Support receiver",
           "starcode_lift_entries": "Independently addressed lifts",
           "starcode_m5x5_profile": "AdjustableM5X5 bed class",
           "qms_trimix_receiver": "Bluetooth address",
@@ -1859,6 +1868,7 @@
           "softide_335_yoga": "Enable only if the Softide app shows Yoga mode for this bed.",
           "motion_bed_restored": "Turn on only if the app restored this profile from a backup.",
           "motion_bed_movement": "Automatic follows the bed's name. Change it only if the movement buttons are wrong.",
+          "linak_support_entry": "An independently configured Bed Control 6.2 receiver that supports this side of the bed.",
           "starcode_lift_entries": "Lifts this bed controls, from the beds already set up here: up to three AdjustableM5X5 or DewertOkin ELEVATE lifts when this bed runs the AdjustableM5X5 app, or up to two ELEVATE lifts set to Adjustable Comfort M1X12 when it runs that app. Each lift keeps its own Bluetooth address and controls.",
           "starcode_m5x5_profile": "The bed class that matches the start of the bed's Bluetooth name. ELEVATE lifts are set up as DewertOkin Elevate lift (two motors).",
           "sleeptracker_unit_number": "Leave at 0 unless the bed has more than one processor. Then use the number the app shows for this one.",
@@ -2144,6 +2154,7 @@
           "fsm_relax_memory_names": "Memory names",
           "starcode_m5x5_profile": "AdjustableM5X5 bed class",
           "starcode_m1x12_profile": "M1X12 app profile",
+          "linak_support_entry": "Support receiver",
           "starcode_lift_entries": "Independently addressed lifts",
           "serta_mp_memory_1_head": "Memory 1 head angle",
           "serta_mp_memory_1_foot": "Memory 1 foot angle",
@@ -2265,6 +2276,7 @@
           "ergomotion4_product_name": "The product name exactly as the app shows it.",
           "starcode_m5x5_profile": "The bed class that matches the start of the bed's Bluetooth name. ELEVATE lifts are set up as DewertOkin Elevate lift (two motors).",
           "starcode_m1x12_profile": "The profile that matches the bed's Bluetooth name.",
+          "linak_support_entry": "An independently configured Bed Control 6.2 receiver that supports this side of the bed.",
           "starcode_lift_entries": "Lifts this bed controls, from the beds already set up here: up to three AdjustableM5X5 or DewertOkin ELEVATE lifts when this bed runs the AdjustableM5X5 app, or up to two ELEVATE lifts set to Adjustable Comfort M1X12 when it runs that app. Each lift keeps its own Bluetooth address and controls.",
           "serta_mp_memory_1_head": "Only if you changed memory 1 in the app: its head angle, in degrees.",
           "serta_mp_memory_1_foot": "Only if you changed memory 1 in the app: its foot angle, in degrees.",
@@ -2466,6 +2478,7 @@
           "fsm_relax_memory_names": "Memory names",
           "starcode_m5x5_profile": "AdjustableM5X5 bed class",
           "starcode_m1x12_profile": "M1X12 app profile",
+          "linak_support_entry": "Support receiver",
           "starcode_lift_entries": "Independently addressed lifts",
           "serta_mp_memory_1_head": "Memory 1 head angle",
           "serta_mp_memory_1_foot": "Memory 1 foot angle",
@@ -2587,6 +2600,7 @@
           "ergomotion4_product_name": "The product name exactly as the app shows it.",
           "starcode_m5x5_profile": "The bed class that matches the start of the bed's Bluetooth name. ELEVATE lifts are set up as DewertOkin Elevate lift (two motors).",
           "starcode_m1x12_profile": "The profile that matches the bed's Bluetooth name.",
+          "linak_support_entry": "An independently configured Bed Control 6.2 receiver that supports this side of the bed.",
           "starcode_lift_entries": "Lifts this bed controls, from the beds already set up here: up to three AdjustableM5X5 or DewertOkin ELEVATE lifts when this bed runs the AdjustableM5X5 app, or up to two ELEVATE lifts set to Adjustable Comfort M1X12 when it runs that app. Each lift keeps its own Bluetooth address and controls.",
           "serta_mp_memory_1_head": "Only if you changed memory 1 in the app: its head angle, in degrees.",
           "serta_mp_memory_1_foot": "Only if you changed memory 1 in the app: its foot angle, in degrees.",
@@ -2788,6 +2802,7 @@
     },
     "error": {
       "cnzxa_receiver": "Wake the ZXA bed and choose the layout that matches its Bluetooth name and controls.",
+      "linak_support_unavailable": "The selected support receiver is no longer available. Choose another standalone Bed Control 6.2 receiver or leave it unassigned.",
       "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "invalid_pairlink_role": "Choose how Home Assistant joins the Pairlink network.",
@@ -3120,6 +3135,9 @@
       },
       "morpheus_reset_memory": {
         "name": "Reset saved positions"
+      },
+      "linak_home": {
+        "name": "Home"
       },
       "release_held_control": {
         "name": "Release held control"
@@ -24814,6 +24832,18 @@
     },
     "roewa_name": {
       "message": "Choose a name of at most {limit} characters."
+    },
+    "linak_bed_control_pair": {
+      "message": "Both beds must use the Bed Control 6.2 app."
+    },
+    "linak_support_unavailable": {
+      "message": "The Bed Control support receiver is unavailable or belongs to another bed. Check the receiver selected during setup."
+    },
+    "linak_capability_read_failed": {
+      "message": "The bed did not finish Bed Control 6.2 Bluetooth setup. Make sure it is in range and try again."
+    },
+    "linak_alarm_recurrence": {
+      "message": "Choose a one-time alarm or every day."
     },
     "tempur_name_readback": {
       "message": "The name was written, but the device name could not be read back. The saved name is retained."

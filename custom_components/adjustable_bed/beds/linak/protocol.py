@@ -14,6 +14,7 @@ class LinakProfile(StrEnum):
     """Selectable Linak application protocol profiles."""
 
     BED_CONTROL = "bed_control"
+    BED_CONTROL_6_2 = "bed_control_6_2"
     AA_CONTROL_MY_BED = "aa_control_my_bed"
     CARPE_DIEM = "carpe_diem"
     TEMPUR_RELAX = "tempur_relax"

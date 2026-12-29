@@ -1,9 +1,14 @@
 """App-specific data for the shared Linak control codec."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from ..execution import STREAM_HOLD, ExecutionCapabilities
+
+if TYPE_CHECKING:
+    from ..codec.linak import BedControlProduct
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +41,26 @@ TEMPUR_RELAX: Final = TempurRelaxProfile(
     favorite_initial_delay_ms=0, favorite_interval_ms=100, massage_zone_gap_s=0.1,
     memory_opcodes=(0x0E, 0x0F, 0x0C, 0x44), save_opcodes=(0x38, 0x39, 0x3A, 0x45),
 )
+
+BED_CONTROL_6_2: Final = TempurRelaxProfile(
+    key="bed_control_6_2", hold_interval_ms=100,
+    favorite_initial_delay_ms=0, favorite_interval_ms=100,
+)
+BED_CONTROL_DETECT_MASK_UUID: Final = "99fa002a-338a-1024-8a49-009c0215f78a"
+LA10_STAGE_TIMEOUT_S: Final = 1.0
+LA10_STAGES_UP: Final = (frozenset({"back", "legs"}), frozenset({"head", "feet"}))
+
+
+def bed_control_product(
+    manufacturer_data: dict[int, bytes] | None, *, allow_unpaired_la10: bool = False,
+) -> BedControlProduct:
+    """Classify the first Android SparseArray manufacturer value."""
+    from ..codec.linak import bed_control_manufacturer_product
+
+    data = manufacturer_data or {}
+    return bed_control_manufacturer_product(
+        data[min(data)] if data else None, allow_unpaired_la10=allow_unpaired_la10,
+    )
 
 
 def tempur_advertisement_allowed(manufacturer_data: dict[int, bytes] | None) -> bool:

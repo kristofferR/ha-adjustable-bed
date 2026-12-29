@@ -2896,6 +2896,9 @@
   "card_section": "lighting",
   "card_role": "toggle"
  },
+ "button:linak_home": {
+  "card_section": "hidden"
+ },
  "button:linx_massage_foot": {
   "card_section": "massage"
  },
