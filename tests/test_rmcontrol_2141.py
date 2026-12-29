@@ -738,6 +738,12 @@ def test_interrupted_initial_alarm_preserves_complete_public_records():
     assert not privacy.feed(bytes.fromhex("6e09010078"))
 
 
+def test_interrupted_countdown_preserves_next_public_status():
+    privacy = richmat.PrivateRecordFilter(check_alarm_commands=True)
+    assert privacy.feed(bytes.fromhex("6e0565"))
+    assert not privacy.feed(bytes.fromhex("6e09010078"))
+
+
 def test_initial_alarm_body_is_only_checked_before_other_payloads():
     body = bytes.fromhex("0401072a0091c9caff")
     privacy = richmat.PrivateRecordFilter(check_initial_alarm_body=True)
@@ -1086,6 +1092,10 @@ async def test_raw_mixed_transport_notifications_redact_valid_private_frames(
                 calendar,
                 countdown,
                 clock + epoch,
+                # The middle of this clock command is also a valid short record.
+                "6e0c20080201",
+                "6e90030102",
+                "a9",
                 clock,
                 bad_epoch,
                 nested,
@@ -1104,7 +1114,7 @@ async def test_raw_mixed_transport_notifications_redact_valid_private_frames(
     assert [
         row["data_hex"] for row in bundle["notifications"] if row["characteristic"] == _N1_RX
     ] == [
-        *([REDACTED] * 5),
+        *([REDACTED] * 8),
         clock,
         bad_epoch,
         nested,

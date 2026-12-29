@@ -173,7 +173,7 @@ def _alarm_command(data: bytes, size: int) -> bool:
     """Recognize countdown and clock writes that contain private fields."""
     if size == 5 and len(data) >= 3:
         return data[1] == 6 or (data[1] == 5 and (len(data) == 3 or data[3] == 0))
-    return len(data) > 6 and (size, data[3:6]) in (
+    return len(data) >= 6 and (size, data[3:6]) in (
         (12, b"\x08\x02\x01"), (13, b"\x08\x03\x01"),
     )
 
@@ -286,13 +286,18 @@ class PrivateRecordFilter:
 
     def _advance_record_boundary(self, data: bytes, *, fragmented: bool) -> bool:
         """Continue a candidate record and recognize sensitive commands at frame boundaries."""
+        sensitive = False
         if fragmented and self._frame_prefix:
             continued = self._frame_prefix + data
-            if _validated_record_size(continued) or (
+            size = _bed_record_size(self._frame_prefix)
+            if self._check_alarm_commands and size in (12, 13) and _alarm_command(self._frame_prefix, size):
+                # Clock fields can look like a complete short record on their own.
+                sensitive = True
+                data = continued if len(continued) < size else continued[size:]
+            elif _validated_record_size(continued) or (
                 _partial_record(continued) and not _validated_record_size(data)
             ):
                 data = continued
-        sensitive = False
         while size := _validated_record_size(data):
             sensitive = _alarm_command(data[:size], size) or sensitive
             data = data[size:]
