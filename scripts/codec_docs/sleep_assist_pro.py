@@ -25,7 +25,7 @@ def transports() -> str:
                     gatt.service_uuid,
                     gatt.write_uuid,
                     gatt.notify_uuid,
-                    "Indicate" if route in ("p4", "p5") else "Notify",
+                    "Indicate" if route == "p4" else "Notify",
                 )
                 for route, transports in app.TRANSPORTS.items()
                 for gatt in transports
@@ -64,7 +64,7 @@ def frames() -> str:
                 (
                     route.upper(),
                     _hex(codec.key(route, app.WORDS["head_up"], device, epoch_seconds=1700000000)),
-                    _hex(release) if (release := codec.release(route, device)) else "End refresh",
+                    _hex(codec.release(route, device, epoch_seconds=1700000000)),
                 )
                 for route, device in IDS.items()
             ),
@@ -72,7 +72,35 @@ def frames() -> str:
     )
 
 
+def models() -> str:
+    return _block(
+        _table(
+            ("Model", "Movement", "Preset buttons", "Massage", "Under-bed light"),
+            (
+                (
+                    model.name,
+                    ", ".join(
+                        label for axis, label in {
+                            "head": "Head", "feet": "foot", "side_b": "second head", "lumbar": "lumbar",
+                        }.items() if axis in model.controls
+                    ),
+                    ", ".join(
+                        label for action, label in {
+                            "flat": "Flat", "zero_g": "Zero gravity", **app.PRESETS,
+                            "demonstration": "Demonstration",
+                        }.items() if action in model.controls
+                    ),
+                    "Head, foot and timer" if model.controls >= app.MASSAGE_ZONES else "—",
+                    "Yes" if model.light else "—",
+                )
+                for model in app.MODELS.values()
+            ),
+        )
+    )
+
+
 BLOCKS = [
+    (GUIDE, "sleep-assist-pro-models", models),
     (GUIDE, "sleep-assist-pro-transports", transports),
     (GUIDE, "sleep-assist-pro-controls", controls),
     (GUIDE, "sleep-assist-pro-frames", frames),

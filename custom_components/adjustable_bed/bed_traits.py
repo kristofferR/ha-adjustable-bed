@@ -228,6 +228,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEP_SMARTER,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPSTAR,
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_BOX25,
@@ -1312,6 +1313,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         position_feedback=True, percentage_positions=True, persistent_connection=True
     ),
     BED_TYPE_SLEEPSTAR: _PERCENT_FEEDBACK_SCOPED,
+    BED_TYPE_SLEEP_SPA: replace(
+        _PERCENT_FEEDBACK_SCOPED, owns_device_info_reads=True,
+        single_address_native_both=False, session_bound_stop=True,
+    ),
     BED_TYPE_SLEEPTRACKER: _NO_ANGLES,
     # Only the BOX25 control boxes report head, foot and lumbar; the controller
     # narrows the others.
@@ -1598,6 +1603,11 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
         )
     if resolved == BED_TYPE_LINAK and protocol_variant in {"carpe_diem", "tempur_relax"}:
         return replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True)
+    if resolved == BED_TYPE_LINAK and protocol_variant == "bed_control_6_2":
+        return replace(
+            _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_scoped_state=True,
+            session_bound_stop=True, cancellation_only_stop=True, single_address_native_both=False,
+        )
     if resolved == "richmat_classic_apps" and protocol_variant == "lp2":
         return replace(traits, owns_device_info_reads=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "jerome2":

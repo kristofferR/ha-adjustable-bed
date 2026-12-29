@@ -35,6 +35,7 @@ from collections.abc import (
     Generator,
     Mapping,
 )
+from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -78,6 +79,7 @@ if TYPE_CHECKING:
     from .paired_coordinator import BedChild, PairedBedCoordinator, SingleAddressPairedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+BED_CONTROL_PASSIVE_SIDE: ContextVar[str | None] = ContextVar("bed_control_passive_side", default=None)
 
 type PairTarget = tuple[str, BedChild]
 type ChildOperation = Callable[[BedChild], Coroutine[Any, Any, None]]
@@ -810,12 +812,13 @@ async def _paired_frame_wait(deadline: float | None) -> AsyncGenerator[None]:
 class _OrderedFrames:
     """Order each linked callback while both existing reservations own their links."""
 
-    def __init__(self, sides: list[str]) -> None:
+    def __init__(self, sides: list[str], *, preserve_completed_rounds: bool = False) -> None:
         self.sides = sides
         self.turn = 0
         self.condition = asyncio.Condition()
         self.round = asyncio.get_running_loop().create_future()
         self.failure: BaseException | None = None
+        self.preserve_completed_rounds = preserve_completed_rounds
 
     async def finish(self) -> None:
         """Wake peers waiting for frames that a finished side won't submit."""
@@ -867,13 +870,17 @@ class _OrderedFrames:
                 self.condition.notify_all()
             async with _paired_frame_wait(deadline):
                 await asyncio.shield(completed)
-            if self.failure is not None:
+            if self.failure is not None and not (
+                self.preserve_completed_rounds and completed is not self.round
+                and isinstance(self.failure, PairedFramesEnded)
+            ):
                 raise self.failure
         except BaseException as error:
             if not started_write:
                 note_frame_skipped()
             async with self.condition:
-                self.failure = error
+                if self.failure is None or not self.preserve_completed_rounds:
+                    self.failure = error
                 if not self.round.done():
                     self.round.set_result(None)
                 self.condition.notify_all()
@@ -940,6 +947,13 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
             return
         group_id = uuid4().hex
         child_by_side = dict(targets)
+        side_by_address = {child.address: side for side, child in targets}
+
+        def error_side(side: str, error: BaseException) -> str:
+            if isinstance(error, BedNotConnectedError) and error.receiver_address is not None:
+                return side_by_address.get(error.receiver_address, side)
+            return side
+
         def ordered_linak_variant(child: BedChild) -> str | None:
             if child.bed_type != BED_TYPE_LINAK:
                 return None
@@ -960,6 +974,19 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
         ]
         linak_variants = {ordered_linak_variant(child) for _, child in targets}
         linak_ordered = len(linak_variants) == 1 and None not in linak_variants
+        bed_control_drive = None
+        if (
+            reservation_kind is not CommandKind.INSPECTION
+            and len(targets) > 1
+            and linak_variants == {"bed_control_6_2"}
+        ):
+            from .beds.linak.bed_control import LINKED_DRIVE, BedControlDrive
+
+            passive_side = BED_CONTROL_PASSIVE_SIDE.get()
+            bed_control_drive = BedControlDrive(
+                len(targets) - (passive_side is not None), passive_side=passive_side,
+                first_address=targets[0][1].address if passive_side is None else None,
+            )
         aviada_ordered = len(targets) == 2 and all(
             child.bed_type == BED_TYPE_RIZE_AVIADA for _, child in targets
         )
@@ -967,8 +994,10 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
         if reservation_kind is not CommandKind.INSPECTION:
             if secret_pair:
                 frames = _OrderedFrames([SIDE_RIGHT, SIDE_LEFT])
-            elif linak_ordered:
-                frames = _OrderedFrames([side for side, _ in targets])
+            elif linak_ordered and not (bed_control_drive and bed_control_drive.passive_side):
+                frames = _OrderedFrames(
+                    [side for side, _ in targets], preserve_completed_rounds=bed_control_drive is not None,
+                )
             elif aviada_ordered:
                 frames = _OrderedFrames([SIDE_LEFT, SIDE_RIGHT])
         secret_operation: SecretMotionBedPairOperation | None = None
@@ -981,6 +1010,31 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
         prepared: dict[str, tuple[BedChild, CommandHandle]] = {}
         committed = False
         result_tasks: dict[str, asyncio.Task[None]] = {}
+
+        async def finish_bed_control_side(side: str, child: BedChild) -> None:
+            if bed_control_drive is None:
+                return
+            bed_control_drive.abort_before_ready()
+            if bed_control_drive.passive_side != side:
+                bed_control_drive.finished.set()
+            if bed_control_drive.first_address == child.address:
+                bed_control_drive.first_released.set()
+            if frames is not None:
+                await settle_cancellation(frames.finish())
+
+        async def wait_for_side(side: str, child: BedChild, handle: CommandHandle) -> None:
+            try:
+                await child.async_wait_prepared_command_result(handle)
+            except PreparedCommandInvalidated:
+                if handle.outcome is not CommandOutcome.RELEASED:
+                    raise
+                # An ordinary touch-up ends the lease after its cleanup settles.
+                if error := handle.context.release_error or handle.context.hold_cleanup_error:
+                    raise error from None
+            finally:
+                # A STOP can retire a committed reservation before its
+                # controller callback enters and registers cleanup.
+                await finish_bed_control_side(side, child)
 
         def collect_enqueues(
             enqueue_tasks: Mapping[str, asyncio.Task[CommandHandle | None]],
@@ -1033,7 +1087,7 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                     return
 
                 async def prepare_side(side: str, child: BedChild) -> CommandHandle | None:
-                    async def operate() -> None:
+                    async def dispatch() -> None:
                         if secret_operation is not None:
                             await secret_operation.run(partial(op, child))
                         elif myisense_pair is not None:
@@ -1041,9 +1095,27 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                         elif linak_ordered and frames is not None and resources == frozenset({"configuration"}):
                             context = current_command_context()
                             assert context is not None
-                            await frames.run(side, lambda: op(child), cancel=context.cancel_event)
+                            writer = context.paired_frame
+                            if bed_control_drive is not None:
+                                # This reservation already orders the entire setting operation.
+                                context.paired_frame = None
+                            try:
+                                await frames.run(side, lambda: op(child), cancel=context.cancel_event)
+                            finally:
+                                context.paired_frame = writer
                         else:
                             await op(child)
+
+                    async def operate() -> None:
+                        if bed_control_drive is None:
+                            await dispatch()
+                            return
+                        token = LINKED_DRIVE.set(bed_control_drive)
+                        try:
+                            await dispatch()
+                        finally:
+                            LINKED_DRIVE.reset(token)
+                            await finish_bed_control_side(side, child)
 
                     # STOP or newer side work may run before this task's first turn.
                     if admission.admission_was_cancelled(
@@ -1193,23 +1265,13 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                         handle.context.pulse_count, handle.context.pulse_delay_ms = pulse_plan
                     if frames is not None:
                         handle.context.paired_frame = partial(frames.run, side, cancel=handle.context.cancel_event)
-                        if aviada_ordered:
+                        if aviada_ordered or bed_control_drive is not None:
                             handle.context.finish_paired_frames = frames.finish
                     child.commit_prepared_command(handle)
                 committed = True
 
-                async def wait_linked_result(child: BedChild, handle: CommandHandle) -> None:
-                    try:
-                        await child.async_wait_prepared_command_result(handle)
-                    except PreparedCommandInvalidated:
-                        if handle.outcome is not CommandOutcome.RELEASED:
-                            raise
-                        # An ordinary touch-up ends the lease after its cleanup settles.
-                        if error := handle.context.release_error or handle.context.hold_cleanup_error:
-                            raise error from None
-
                 result_tasks = {
-                    side: asyncio.create_task(wait_linked_result(child, handle))
+                    side: asyncio.create_task(wait_for_side(side, child, handle))
                     for side, (child, handle) in prepared.items()
                 }
                 try:
@@ -1222,7 +1284,7 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                             if is_expected_invalidation(side, error):
                                 expected_invalidations = True
                             elif error is not None:
-                                errors[side] = error
+                                errors[error_side(side, error)] = error
                     if errors:
                         stop_errors = await stop_linked_children()
                         if any(
@@ -1237,7 +1299,7 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                                 if isinstance(result, Exception) and not isinstance(
                                     result, PreparedCommandInvalidated
                                 ):
-                                    errors.setdefault(side, result)
+                                    errors.setdefault(error_side(side, result), result)
                         raise PairedSideError(action, merge_stop_errors(errors, stop_errors))
 
                     if expected_invalidations:
@@ -1245,7 +1307,7 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                             *result_tasks.values(), return_exceptions=True
                         )
                         late_errors = {
-                            side: result
+                            error_side(side, result): result
                             for side, result in zip(result_tasks, settled, strict=True)
                             if isinstance(result, BaseException)
                             and not is_expected_invalidation(side, result)

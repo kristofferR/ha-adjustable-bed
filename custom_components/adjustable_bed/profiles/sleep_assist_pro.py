@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal, cast
 
 from ..codec import keeson
 from ..codec.sleep_assist_pro import Route
@@ -13,7 +12,14 @@ from ..const import CONF_BLE_DEVICE_NAME, CONF_HAS_LIGHT, CONF_PRODUCT_TYPE
 from ..execution import STREAM_HOLD, ExecutionCapabilities
 
 CONF_CONTROLS: Final = "sleep_assist_pro_controls"
-MOTION_INTERVAL_MS: Final = 200
+CONF_MODEL: Final = "sleep_assist_pro_model"
+CONF_SLEEP_LAYOUT: Final = "sleep_assist_pro_sleep_layout"
+type SleepLayout = Literal["off", "single", "split"]
+SLEEP_LAYOUTS: Final = {"off": "Off", "single": "One sleeper", "split": "Both sides separately"}
+CUSTOM_MODEL: Final = "custom"
+MOTION_INTERVAL_MS: Final = 250
+P5_MOTION_INTERVAL_MS: Final = 500
+PRESET_INTERVAL_MS: Final = 200
 GATT_OPERATION_TIMEOUT_SECONDS: Final = 5
 
 NORDIC_0001: Final = keeson.TRANSPORTS["ksbt"]
@@ -104,6 +110,44 @@ CONTROL_CHOICES: Final = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class Model:
+    name: str
+    prefix: str
+    controls: frozenset[str]
+    light: bool = False
+
+
+_HEAD_FLAT: Final = frozenset({"head", "flat"})
+_HEAD_FOOT: Final = _HEAD_FLAT | {"feet", "zero_g", "anti_snore"}
+MASSAGE_ZONES: Final = frozenset({"massage_timer", "massage_head_up", "massage_feet_up"})
+MODELS: Final = {
+    "64": Model("Ergo Premium 5620", "ksbt03cz",
+                _HEAD_FOOT | MASSAGE_ZONES | {"lumbar", "relax", "tv"}, True),
+    "69": Model("ErgoBalance 100", "ksbtobd2", _HEAD_FLAT),
+    "74": Model("ErgoBalance 200", "ksbt0qc1", _HEAD_FOOT | {"relax", "tv"}),
+    "75": Model("ErgoBalance 300", "ksbt0rc1",
+                _HEAD_FOOT | MASSAGE_ZONES | {"relax", "demonstration"}),
+    "73": Model("ErgoBalance 400", "ksbtobd1",
+                _HEAD_FOOT | MASSAGE_ZONES | {"side_b"}, True),
+    "76": Model("ErgoBalance 500", "ksbt0rc2",
+                _HEAD_FOOT | MASSAGE_ZONES | {"lumbar", "relax", "demonstration"}, True),
+}
+MODEL_CHOICES: Final = {key: model.name for key, model in MODELS.items()} | {
+    CUSTOM_MODEL: "Other (choose controls)",
+}
+
+
+def detected_model(device_id: object) -> str | None:
+    """Suggest a bundled model when its full scan rule matches."""
+    if not isinstance(device_id, str) or route_for_id(device_id) != "p2":
+        return None
+    return next(
+        (key for key, model in MODELS.items() if device_id.lower().startswith(model.prefix)),
+        None,
+    )
+
+
 def route_for_id(device_id: object) -> Route | None:
     """Use the saved ID, with the length Java String.length() reports."""
     if not isinstance(device_id, str):
@@ -131,6 +175,8 @@ class Profile:
     controls: frozenset[str]
     light: bool
     ergosportive: bool
+    model: Model | None = None
+    sleep_layout: SleepLayout = "off"
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -138,16 +184,28 @@ class Profile:
 
     @property
     def indication(self) -> bool:
-        return self.route in ("p4", "p5")
+        return self.route == "p4"
+
+    @property
+    def motion_interval_ms(self) -> int:
+        return P5_MOTION_INTERVAL_MS if self.route == "p5" else MOTION_INTERVAL_MS
 
 
 def selected(data: Mapping[str, object]) -> Profile:
     device_id = data.get(CONF_BLE_DEVICE_NAME)
     if not isinstance(device_id, str) or (route := route_for_id(device_id)) is None:
         raise ValueError(CONF_BLE_DEVICE_NAME)
-    # The frozen JSON vectors establish the ordinary ASCII identity form.
-    if route in ("p4", "p5") and re.fullmatch(r"[A-Za-z0-9_.-]+", device_id) is None:
-        raise ValueError(CONF_BLE_DEVICE_NAME)
+    saved_layout = data.get(CONF_SLEEP_LAYOUT, "off")
+    if not isinstance(saved_layout, str) or saved_layout not in SLEEP_LAYOUTS:
+        raise ValueError(CONF_SLEEP_LAYOUT)
+    layout = cast("SleepLayout", saved_layout)
+    if layout != "off" and route != "p5":
+        raise ValueError(CONF_SLEEP_LAYOUT)
+    model_key = data.get(CONF_MODEL, CUSTOM_MODEL)
+    if not isinstance(model_key, str) or model_key not in MODEL_CHOICES:
+        raise ValueError(CONF_MODEL)
+    if (model := MODELS.get(model_key)) is not None:
+        return Profile(route, device_id, model.controls, model.light, False, model, layout)
     values = data.get(CONF_CONTROLS, ())
     if not isinstance(values, (list, tuple)) or any(
         not isinstance(value, str) or value not in CONTROL_CHOICES for value in values
@@ -173,4 +231,4 @@ def selected(data: Mapping[str, object]) -> Profile:
         and (not light or not ergosportive)
     ):
         raise ValueError(CONF_CONTROLS)
-    return Profile(route, device_id, controls, light, ergosportive)
+    return Profile(route, device_id, controls, light, ergosportive, sleep_layout=layout)

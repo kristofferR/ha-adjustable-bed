@@ -99,3 +99,30 @@ def test_back_hold_loses_its_link_and_recovers_with_fresh_feedback(instant: int)
         if at >= recovered["at_ms"] and (kind, key) == ("position", "back")
     ]
     assert len(angles) == 6 and angles[-1] < angles[0]
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+def test_bed_control_6_2_frozen_gestures_and_reconnect(instant: int) -> None:
+    snapshot = wire_store.load(family="linak")
+    cases = snapshot["scenarios"]
+
+    def writes(name: str, command: str) -> list[str]:
+        trace = wire_contract.timeline(cases["linak:bed_control_6_2" + name], snapshot["chars"], instant)
+        return [op.payload.hex() for op in trace.operations if op.command == command and isinstance(op.kind, bool)]
+
+    assert list(dict.fromkeys(writes(":la10", "preset_both_up"))) == ["3700", "2900", "ff00"]
+    assert list(dict.fromkeys(writes(":la10", "preset_flat"))) == ["2000", "3400", "ff00"]
+    assert list(dict.fromkeys(writes(":td3", "button:linak_home"))) == ["0000", "fe00"]
+    assert list(dict.fromkeys(writes(":td3", "lease:expire"))) == ["3700", "fe00"]
+    event = "006409010e00050091000500" if instant else "000bff010e00050091000500"
+    assert writes("", "probe:alarm_once") == [event, "100000", "20"]
+    assert writes("", "probe:alarm_daily")[-2:] == ["10a0fd", "20"]
+    assert writes("", _LOSS) == ["0b00"] * 3
+    assert list(dict.fromkeys(writes("", _RECOVERED))) == ["0a00", "fe00"]
+    case = cases["linak:bed_control_6_2"]
+    trace = wire_contract.timeline(case, snapshot["chars"], instant)
+    assert [(op.kind, op.characteristic) for op in trace.operations if op.command == _RECONNECT][:2] == [
+        ("read", "99fa0029" + _SUFFIX),
+        ("read", "99fa002a" + _SUFFIX),
+    ]
+    assert any(row[2:4] == ["notify", _BACK] for row in trace.device)

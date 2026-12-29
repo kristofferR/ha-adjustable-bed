@@ -751,7 +751,7 @@ class CommandContext:
     # A submitted linked frame can bind abort cleanup to its actual wire session.
     paired_abort_stop: CommandOperation | None = field(default=None, repr=False)
     paired_frame: PairedFrameWriter | None = field(default=None, repr=False)
-    finish_paired_frames: Callable[[], Awaitable[None]] | None = field(default=None, repr=False)
+    finish_paired_frames: Callable[[], Coroutine[object, object, None]] | None = field(default=None, repr=False)
     active: bool = True
     defer_disconnect: bool = False
     lease: HoldLease | None = None

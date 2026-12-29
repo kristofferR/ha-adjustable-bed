@@ -1,4 +1,4 @@
-"""LINAK reference outputs from the frozen Bed Control 6.0.9 report.
+"""LINAK reference outputs from the frozen Bed Control 6.0.9 and 6.2.0 reports.
 
 AA Control My Bed 6.1.3, Carpe Diem Beds 5.2.5 and Tempur Relax Control
 6.1.3 supply their own masks and timer behavior. The iloom 1.0.17 and
@@ -26,6 +26,7 @@ _SUFFIX = "-338a-1024-8a49-009c0215f78a"
 _CONTROL = "99fa0002" + _SUFFIX
 _ERROR = "99fa0003" + _SUFFIX
 _MASK = "99fa0029" + _SUFFIX
+_DETECT_MASK = "99fa002a" + _SUFFIX
 _TIMER = "99fa0051" + _SUFFIX
 _NAME = "00002a00-0000-1000-8000-00805f9b34fb"
 # Mask bits 3..7 select BASE, FEET, HEAD, LEGS, BACK in reference UUID order.
@@ -55,7 +56,9 @@ class Linak:
 
     def __init__(self, variant: str | None, mask: int | None = None) -> None:
         self.variant = variant
-        self.older = mask is not None
+        self.current = variant == "bed_control_6_2"
+        self.older = mask is not None and not self.current
+        self.detect_mask = 0
         self.mask = {
             "bed_control": 0xF8,
             "aa_control_my_bed": 0xC0,
@@ -113,7 +116,7 @@ class Linak:
     def _drive(self, opcode: int, now: int, notify: Notify) -> None:
         if self.idle:
             self.idle.cancel()
-        if self.variant == "tempur_relax" and opcode != 0xFF:
+        if (self.variant == "tempur_relax" or self.current) and opcode != 0xFF:
             self.idle = asyncio.get_running_loop().call_later(
                 _PERIOD_MS / 1000, self._rest, now + _PERIOD_MS, notify
             )
@@ -147,7 +150,7 @@ class Linak:
 
     def _program_timer(self, data: bytes, notify: Notify) -> None:
         """Stage the event until the app sends recurrence and commit (C14–C16)."""
-        if data == b"\x40" and self.variant in {"aa_control_my_bed", "tempur_relax"}:
+        if data == b"\x40" and (self.current or self.variant in {"aa_control_my_bed", "tempur_relax"}):
             self.timer = bytes.fromhex("20000000")
         elif self.pending_timer is None:
             if len(data) not in (8, 12, 16, 20) or data[0] > 1 or data[3] != 1 or any(data[5::4]):
@@ -192,7 +195,8 @@ class Linak:
                 return value
         if action == "read":
             return {
-                _MASK: bytes([self.mask]),
+                _MASK: bytes([self.mask & ~self.detect_mask]),
+                _DETECT_MASK: bytes([self.detect_mask]),
                 _ERROR: b"\x01\x00\x00",
                 _TIMER: self.timer,
                 _NAME: self.name,
@@ -223,7 +227,7 @@ class Linak:
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
         if (
-            self.variant == "bed_control"
+            (self.variant == "bed_control" or self.current)
             and self.lost_moving
             and declared
             and name == "fault:link_loss"
@@ -237,6 +241,11 @@ class Linak:
             and detail == "Linak memory 1 is not available"
         ):
             return "Standard receiver has no memory slots"
+        if self.current:
+            if not self.mask and name in {"memory_recall_1", "memory_program_1", "recall_memory_1"} and error == "ValueError":
+                return "Standard receiver has no memory slots"
+            if error == "ServiceValidationError" and detail.endswith("does not support the selected motor sections."):
+                return "This receiver does not report or declare the requested axis"
         if self.older and detail.endswith("does not support the selected motor section."):
             return "Tempur Relax Control 2.2.0 moves only back and legs"
         if self.older and detail.endswith((
@@ -259,6 +268,25 @@ class Linak:
 def build(route: Route) -> Recipe:
     mask = route.receiver_options.get("mask")
     bed = Linak(route.variant, mask)
+    if bed.current:
+        bed.detect_mask = route.receiver_options.get("detect_mask", 0)
+        extra = {}
+        if route.receiver_options.get("alarm"):
+            for name, weekdays in (("daily", list(range(7))), ("once", [])):
+                extra[f"probe:alarm_{name}"] = method("configure_alarm", {"alarm": {
+                    "enabled": True, "hour": 3, "minute": 0, "weekdays": weekdays,
+                    "wake_action": "memory_1", "massage": True, "confirm_custom_position": True,
+                    "reference_time": "local_start", "record_identity": None,
+                }})
+            extra["probe:alarm_off"] = method("configure_alarm", {"alarm": {
+                "enabled": False, "hour": 0, "minute": 0, "weekdays": [],
+                "wake_action": "none", "reference_time": "local_start", "record_identity": None,
+            }})
+        loss = bool(route.receiver_options.get("link_loss"))
+        if loss:
+            extra["fault:link_loss"] = method("move_back_up")
+            extra["fault:recovered"] = method("move_back_down")
+        return Recipe(bed, extra=extra, lease_control="all_up", loss_after_ms=275 if loss else None)
     if route.variant == "aa_control_my_bed" and mask is not None:
         axes = ("head", "back", "legs", "feet")
         return Recipe(bed, extra={

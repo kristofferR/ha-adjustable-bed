@@ -252,6 +252,7 @@ label wherever it appears:
 | **App product, model or layout** (`product_type`) | Caresse (Limoss), FSM Relax, Limoss Remote, stawett Remote and PM Control | The product chosen in the app |
 | **Reverse motor 1** to **Reverse motor 4** (`reverse_motor_1` to `reverse_motor_4`) | FSM Relax, Limoss Remote, stawett Remote and PM Control, Caresse (Limoss, first two only) | The app's per-channel direction flags, sent with every movement |
 | **Exact Bluetooth name** (`ble_device_name`) | Motion Bed, MotoMotion, AdjustableM5X5, Adjustable Comfort M1X12 | The unchanged advertised name that identifies the app profile |
+| **Sleep readings** (`sleep_assist_pro_sleep_layout`) | Sleep Assist Pro | Off by default. On a compatible KSPSBED or KSSLBED receiver with built-in sleep readings, select one sleeper or both sides separately. |
 
 The adapter choice is a preference. Home Assistant can select another path when
 connecting; diagnostics record the actual adapter or proxy used.
@@ -565,8 +566,9 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | SIMMONS app | `simmons` | 4 | 300 ms |
 | Simmons Blue app | `simmons_blue` | 5 | 200 ms |
 | SIMMONS+ app: SIMMONS HK | `simmons_plus` `simmons_hk` | 5 | 200 ms |
-| Sleep Assist Pro | `sleep_assist_pro` | 10 | 200 ms |
+| Sleep Assist Pro | `sleep_assist_pro` | 10 | 250 ms |
 | Sleep AZ app | `sleep_az` | 1 | 300 ms |
+| Sleep Spa Technology (S5000 / S9000) | `sleep_spa` | 3 | 100 ms |
 | Sleeptime Australia app | `sleeptime` | 4 | 300 ms |
 | Sleeptone app (S5000) | `sleeptone` | 3 | 200 ms |
 | Smart Bed and Smart Bed LEA apps | `smart_bed_lea` | 1 | 200 ms |
@@ -832,7 +834,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Ergomotion 4.0 | [Exact product, or another catalog product by name and feature keys](beds/keeson.md#ergomotion-40-home-assistant-setup). |
 | ErgoSportive | Choose the [remote subset](beds/sleep-assistant.md#ergosportive-subset), explicit standard or Hardware221 release, and only controls your remote offers. Sensor readings require the confirmed OldDSP normal stream; automatic firmware/model selection is unavailable. |
 | Eshine | [Explicit app profile](beds/richmat.md#eshine) with a fixed head, feet, lumbar, pillow, massage and light layout. |
-| eShine E2000 / E3000 / E3100 / E5000 | [The product the app shows](beds/okin-nframe.md#eshine); E3000 and E3100 are one choice. Each bed of a combined pair keeps its own; Left and Right controls on one address are not available. |
+| eShine E2000 / E3000 / E3100 / E3101G / E5000 | [The product the app shows](beds/okin-nframe.md#eshine). E3000 and E3100 are one choice. Each bed of a combined pair keeps its own product. |
 | Fafacasa (花花卡莎) | [Choose the app, then the four characters of your remote or control box](beds/richmat.md#fafacasa), or Automatic to read them from the Bluetooth name. |
 | Fangchuibo (纺锤波) | Only the Bluetooth address. The [mattress](beds/fangchuibo.md#choosing-a-profile) reports whether it is set for one or two sleepers. |
 | Fisiosonno | Choose the [Fisiosonno app](beds/ativita.md#fisiosonno) and Bluetooth address. The bed reports the available controls. |
@@ -981,7 +983,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Superior sleep | Choose **SS350** or **SS650**, then the **Exact Bluetooth name**. A case-sensitive `BLE` prefix selects the 1000 route; other named beds use Nordic UART. Each side of a two-receiver pair owns its own product/name. See [Superior sleep](beds/okin-nframe.md#superior-sleep-ss350--ss650). |
 | SUTA (Intretech) | Choose the model layout (`200i`/`i200`, `500i`, `800l`, `800h`, `900i`) or **Automatic** (resolved from the Bluetooth name), and optionally enter a six-digit Bluetooth PIN for `A4:0D:BC` receivers (blank uses factory default `123456`). See [SUTA (Intretech)](beds/suta-intretech.md). |
 | Sven & Son | Choose Classic (200S), Harmony (300S), Bliss (400S), Platinum (500S), or Not sure. This model selects the actuators and light control; Bluetooth names do not select it. See [Sven & Son](beds/richmat.md#sven--son). |
-| Symphony Sleep Sense | [Symphony setup](beds/okin-soundwave.md#symphony-sleep-sense): choose the product the app shows. Split-Head and KGD-SHQ/SHK beds offer Left and Right controls; each bed of a combined pair keeps its own app choices. |
+| Symphony Sleep Sense | Choose the product shown by the app, including Rooms To Go 2950 and 4200. SMARTBED466 suggests the control box, and the model is a separate choice. Split-Head and Kingsdown ES500-SHQ/SHK beds offer Left and Right controls. See [Symphony setup](beds/okin-soundwave.md#symphony-sleep-sense). |
 | Takeda Colchões | Choose the [Takeda Colchões app](beds/ativita.md#takeda-colchões) and Bluetooth address. The bed reports the available controls. |
 | TEC MOON / Shindo | Unplug the mattress unit, plug it back in and add it [within a minute](beds/tec-moon.md#setup), so setup can read its access ID. Add each side of a double mattress separately. |
 | Tempur Sleeptracker-AI | Choose [this app](beds/sleeptracker.md) for ProSmart / ProSmart Air and ActiveBreeze, then the layout the app shows. The processor's own fields are under **Advanced**. Motors and massage follow the layout. Some processors report [motor positions in pulses and wireless sync](beds/sleeptracker.md#motor-positions-and-wireless-sync); premium layouts can also [move back and legs to a position](beds/sleeptracker.md#position-targets). |

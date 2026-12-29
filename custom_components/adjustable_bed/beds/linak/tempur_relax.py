@@ -77,8 +77,10 @@ _ALARM_SETTINGS: Final = (
 class TempurRelaxController(LinakController):
     """Keep this app's mask, gesture and name semantics separate from Bed Control."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
-        super().__init__(coordinator, profile=LinakProfile.TEMPUR_RELAX)
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, *, profile: LinakProfile = LinakProfile.TEMPUR_RELAX,
+    ) -> None:
+        super().__init__(coordinator, profile=profile)
         self._settings: dict[str, Any] = {"memories": {}, "automatic_drive": False, "alarm_enabled": False}
         self._parsed: dict[str, Any] = {}
         self._settings_revision = 0
@@ -146,15 +148,19 @@ class TempurRelaxController(LinakController):
         with self.sent_state(
             LINAK_AUTOMATIC_DRIVE(enabled), is_current=lambda: self.client is client
         ):
-            await self._write_carpe(
-                configuration_frame(0x3B, bytes((enabled,)), write=True, prefix=0x89),
-                client,
-                characteristic_uuid=LINAK_CONFIG_CHAR_UUID,
-            )
+            await self._write_automatic_drive(enabled, client)
         if (clear_alarm and not enabled
                 and self._settings.get("alarm_enabled") and self._settings.get("alarm_favorite")):
             await self._remember(alarm_enabled=False)
             await self._clear_timer_packet(client)
+
+    def _automatic_drive_frame(self, enabled: bool) -> bytes:
+        return configuration_frame(0x3B, bytes((enabled,)), write=True, prefix=0x89)
+
+    async def _write_automatic_drive(self, enabled: bool, client: BleakClient | None) -> None:
+        await self._write_carpe(
+            self._automatic_drive_frame(enabled), client, characteristic_uuid=LINAK_CONFIG_CHAR_UUID,
+        )
 
     @property
     def has_bed_height_support(self) -> bool:
@@ -439,7 +445,7 @@ class TempurRelaxController(LinakController):
         if isinstance(runtime, PairedBedCoordinator):
             primary = runtime.children.get("left")
             controller = primary.capability_controller if primary is not None else None
-            if isinstance(controller, TempurRelaxController):
+            if isinstance(controller, TempurRelaxController) and controller._profile is self._profile:
                 return controller
             if primary is None or controller is None:
                 return None
@@ -487,10 +493,13 @@ class TempurRelaxController(LinakController):
         self.validate_alarm(alarm)
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
-        if alarm.enabled and alarm.weekdays != tuple(range(7)):
+        if alarm.enabled and not self._supports_alarm_weekdays(alarm.weekdays):
             raise AlarmError("tempur_alarm_daily", "This app programs a daily alarm. Select every day")
         if alarm.enabled and alarm.wake_action == "none" and not alarm.massage:
             raise AlarmError("alarm_needs_effect", "Choose a favorite or massage for the alarm")
+
+    def _supports_alarm_weekdays(self, weekdays: tuple[int, ...]) -> bool:
+        return weekdays == tuple(range(7))
 
     async def _clear_timer_packet(self, client: BleakClient | None) -> None:
         cleared = False
@@ -540,8 +549,11 @@ class TempurRelaxController(LinakController):
             await self._remember(alarm_enabled=False)
             await self._clear_timer_packet(client)
             return
-        if alarm.wake_action != "none" and not self._settings["automatic_drive"]:
-            await self.set_automatic_drive(True)
+        if self._alarm_needs_automatic_drive(alarm):
+            await self._enable_automatic_drive_for_alarm()
+        await self._write_alarm_timer(alarm, client)
+
+    async def _write_alarm_timer(self, alarm: AlarmRequest, client: BleakClient | None) -> None:
         actions = []
         lifetime, pause = self._app_timing.alarm_action_lifetime, self._app_timing.alarm_action_pause
         if alarm.wake_action != "none":
@@ -553,9 +565,7 @@ class TempurRelaxController(LinakController):
         now = alarm.reference_time
         target = now.replace(hour=alarm.hour, minute=alarm.minute, second=0, microsecond=0)
         seconds = math.floor((target - now).total_seconds())
-        packets = (timer_event_frame(seconds, tuple(actions)), build_timer_recurrence(
-            self._app_timing.alarm_recurrence_count, self._app_timing.alarm_recurrence_minutes
-        ), timer_channel_frame())
+        packets = (timer_event_frame(seconds, tuple(actions)), self._alarm_recurrence(alarm), timer_channel_frame())
         await self._remember(alarm_enabled=True, alarm_visible=True, pending_alarm_clear_slot=None,
                              alarm_hour=alarm.hour, alarm_minute=alarm.minute,
                              alarm_favorite=alarm.wake_action != "none",
@@ -568,6 +578,17 @@ class TempurRelaxController(LinakController):
                     for _ in packets[index + 1:]:
                         note_frame_skipped()
                     raise
+
+    def _alarm_recurrence(self, alarm: AlarmRequest) -> bytes:
+        return build_timer_recurrence(
+            self._app_timing.alarm_recurrence_count, self._app_timing.alarm_recurrence_minutes,
+        )
+
+    async def _enable_automatic_drive_for_alarm(self) -> None:
+        await self.set_automatic_drive(True)
+
+    def _alarm_needs_automatic_drive(self, alarm: AlarmRequest) -> bool:
+        return alarm.wake_action != "none" and not self._settings["automatic_drive"]
 
     def _handle_config_data(self, data: bytes) -> None:
         try:
@@ -631,20 +652,22 @@ class TempurRelaxController(LinakController):
             "off": frozenset(),
         }[selection]
         with self.sent_state(MASSAGE_SELECTION(selection)):
-            frames = massage_selection_frames(sections)
-            for index, frame in enumerate(frames):
-                if index:
-                    try:
-                        await asyncio.sleep(self._app_timing.massage_zone_gap_s)
-                    except asyncio.CancelledError:
-                        note_frame_skipped()
-                        raise
+            await self._write_massage_frames(massage_selection_frames(sections), client)
+
+    async def _write_massage_frames(self, frames: tuple[bytes, ...], client: BleakClient | None) -> None:
+        for index, frame in enumerate(frames):
+            if index:
                 try:
-                    await self._write_carpe(frame, client)
+                    await asyncio.sleep(self._app_timing.massage_zone_gap_s)
                 except asyncio.CancelledError:
-                    if index < len(frames) - 1:
-                        note_frame_skipped()
+                    note_frame_skipped()
                     raise
+            try:
+                await self._write_carpe(frame, client)
+            except asyncio.CancelledError:
+                if index < len(frames) - 1:
+                    note_frame_skipped()
+                raise
 
     async def massage_toggle(self) -> None:
         await self._select_massage("both")
@@ -660,7 +683,7 @@ class TempurRelaxController(LinakController):
             raise self.not_supported("massage")
         client = self.client
         with self.sent_state(MASSAGE_SELECTION("off")):
-            await self._write_carpe(control_frame(0x80), client)
+            await self._write_massage_frames((control_frame(0x80),), client)
 
     @property
     def supports_reset_defaults(self) -> bool:

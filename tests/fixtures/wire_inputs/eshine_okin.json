@@ -12,12 +12,13 @@
     "eshine_okin": {
       "bed_type": "eshine_okin",
       "rejected_selection": {
-        "detail": "Choose E2000, E3000/E3100 or E5000 from the eShine app",
-        "reason": "E-VARIANTS binds E2000, E3000/E3100 and E5000 to explicit product buttons. Internal enum index 0 (unKnown) has no selector."
+        "detail": "Choose E2000, E3000/E3100, E3101G or E5000 from the eShine app",
+        "reason": "The app requires an explicit E2000, E3000/E3100, E3101G or E5000 selection. Internal enum index 0 (unKnown) has no selector."
       }
     },
     "eshine_okin:eshine_e2000": {"bed_type": "eshine_okin", "protocol_variant": "eshine_e2000", "layout_id": "eshine_okin"},
     "eshine_okin:eshine_e30003100": {"bed_type": "eshine_okin", "protocol_variant": "eshine_e30003100", "layout_id": "eshine_okin"},
+    "eshine_okin:eshine_e3101g": {"bed_type": "eshine_okin", "protocol_variant": "eshine_e3101g", "layout_id": "eshine_okin", "receiver_options": {"link_loss": true}},
     "eshine_okin:eshine_e5000": {"bed_type": "eshine_okin", "protocol_variant": "eshine_e5000", "layout_id": "eshine_okin", "receiver_options": {"link_loss": true}}
   }
 }

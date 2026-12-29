@@ -1,4 +1,4 @@
-"""Renewable holds (#483) on the eShine E2000/E3000/E3100/E5000 app.
+"""Renewable holds (#483) on the Eshine Sleep app.
 
 Every held key writes at once, refreshes every 300 ms with no fixed count while
 held, and on release sends STOP 200 ms later. The lease tests run the real
@@ -20,7 +20,12 @@ from tests.test_eshine_okin import VECTORS
 
 HELD_FRAME = COMMANDS["head_up"].hex()
 STOP = COMMANDS["stop"].hex()
-SCENARIOS = ("eshine_okin:eshine_e2000", "eshine_okin:eshine_e30003100", "eshine_okin:eshine_e5000")
+SCENARIOS = (
+    "eshine_okin:eshine_e2000",
+    "eshine_okin:eshine_e30003100",
+    "eshine_okin:eshine_e3101g",
+    "eshine_okin:eshine_e5000",
+)
 
 
 async def test_eshine_okin_declares_a_stream_hold() -> None:

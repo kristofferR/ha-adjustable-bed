@@ -1,4 +1,4 @@
-"""eShine P1 exchanges from the independently accepted 1.1.8 repair 002."""
+"""Eshine Sleep P1 exchanges with the model-specific key and status vectors."""
 
 from __future__ import annotations
 
@@ -14,14 +14,13 @@ from scripts.wire_beds.eshine_okin import Eshine
 
 TX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
 RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
-PRODUCTS = ("eshine_e2000", "eshine_e30003100", "eshine_e5000")
-# The report's 23 CONST-* vectors, grouped by the E-VARIANTS product gates.
+PRODUCTS = ("eshine_e2000", "eshine_e30003100", "eshine_e3101g", "eshine_e5000")
+# The app's fixed vectors, grouped by product.
 COMMON = {
     "00c0",
     "00b0",
     "070500000000000000",
     "05020000000000",
-    "05020000400000",
     "05020000800000",
     "05020000100000",
     "05020000000800",
@@ -29,12 +28,14 @@ COMMON = {
     "05020000000200",
     "05020000000100",
     "05020800000000",
-    "05020000200000",
     "05020800100000",
 }
-COMFORT = {
+READING_TV = {"05020000200000", "05020000400000"}
+LIGHT = "05020002000000"
+MEMORY = "05020001000000"
+STOP = "05020000000000"
+MASSAGE = {
     "05021000000000",
-    "05020002000000",
     "05020000040000",
     "05020000080000",
     "05020000020000",
@@ -45,6 +46,7 @@ TILT = {"05020000002000", "05020000001000"}
 CLOCK = {
     "eshine_e2000": ("07041a010205030439", "07041a071004021430"),
     "eshine_e30003100": ("07041a010205030506", "07041a071004021439"),
+    "eshine_e3101g": ("07041a010205030509", "07041a071004021500"),
     "eshine_e5000": ("07041a010205030513", "07041a07100402150a"),
 }
 
@@ -85,7 +87,7 @@ def test_unselected_product_refuses_before_gatt() -> None:
     case = reference["scenarios"]["eshine_okin"]
     assert wire_contract.verified_selection_refusal(case)
     assert case["info"]["build_error"] == (
-        "ValueError: Choose E2000, E3000/E3100 or E5000 from the eShine app"
+        "ValueError: Choose E2000, E3000/E3100, E3101G or E5000 from the eShine app"
     )
     for instant in (0, 1):
         assert wire_contract.timeline(case, reference["chars"], instant) == ([], [], [])
@@ -99,7 +101,8 @@ def test_selected_product_traffic(product: str, instant: int) -> None:
     wire_store.require_full(case)
     operations, device, published = wire_contract.timeline(case, reference["chars"], instant)
     subscriptions = [("connect", RX)]
-    if product == "eshine_e5000":
+    has_fault = product in {"eshine_e3101g", "eshine_e5000"}
+    if has_fault:
         subscriptions.append(("reconnect:fault:link_loss", RX))
     assert [
         (op.command, op.characteristic) for op in operations if op.kind == "notify"
@@ -117,14 +120,39 @@ def test_selected_product_traffic(product: str, instant: int) -> None:
         start = delta.get(op.command, case["commands"][op.command])["at_ms"]
         commands[op.command].append((op.at_ms - start, op.payload.hex()))
 
-    comfort, tilt = product != "eshine_e2000", product == "eshine_e5000"
-    expected = COMMON | (COMFORT if comfort else set()) | (TILT if tilt else set())
+    memory, tilt = product == "eshine_e3101g", product == "eshine_e5000"
+    light_enabled = product != "eshine_e2000"
+    has_massage = product in {"eshine_e30003100", "eshine_e5000"}
+    expected = (
+        COMMON | ({MEMORY} if memory else READING_TV)
+        | ({LIGHT} if light_enabled else set())
+        | (MASSAGE if has_massage else set())
+        | (TILT if tilt else set())
+    )
     assert {
         frame
         for rows in commands.values()
         for _, frame in rows
         if not frame.startswith(("0704", "0705"))
     } == (expected - {"070500000000000000"})
+    if memory:
+        assert commands["memory_recall_1"] == [
+            *((n * 307, MEMORY) for n in range(10)), (2970, STOP),
+        ]
+        assert commands["memory_program_1"] == commands["button:program_memory_1"] == [
+            *((n * 307, MEMORY) for n in range(18)), (5700, STOP),
+        ]
+        assert commands["hold_memory_1"] == [
+            *((n * 307, MEMORY) for n in range(4)), (1200, STOP),
+        ]
+        assert commands["probe:memory_recall_limit"] == [
+            *((n * 307, MEMORY) for n in range(17)), (5200, STOP),
+        ]
+        assert commands["hold_light"] == [
+            *((n * 307, LIGHT) for n in range(4)), (1200, STOP), (1307, "00b0"),
+        ]
+        for name in ("preset_reading", "preset_tv"):
+            assert case["commands"][name]["intended"] and name not in commands
     for end, count, releases in (("expire", 7, [2200]), ("stop", 5, [1575, 1782])):
         name = f"lease:{end}"
         assert case["commands"][name]["call"]["renew_after_ms"] == 800
@@ -136,7 +164,7 @@ def test_selected_product_traffic(product: str, instant: int) -> None:
     assert commands["sync_clock"] == [(100, CLOCK[product][instant]), (307, "00c0")]
     mask = ("40", "10")[instant]  # Friday elapsed, then Thursday still ahead in Kathmandu.
     alarm_types = {"zero_g": "01", "flat": "09"}
-    if comfort:
+    if has_massage:
         alarm_types["massage"] = "08"
     else:
         assert "probe:alarm_massage" not in commands
@@ -161,7 +189,7 @@ def test_selected_product_traffic(product: str, instant: int) -> None:
     assert alarm_data[-1]["enabled"] is False and alarm_data[-1]["raw_enabled"] == 0
 
     for at_ms, ordinal, kind, uuid, value, subscription in device:
-        if kind == "disconnect" and tilt:
+        if kind == "disconnect" and has_fault:
             continue  # The fault boundary and its subscription are checked below.
         query = operations[ordinal - 1]
         assert (kind, uuid, subscription, at_ms - query.at_ms) == (
@@ -174,12 +202,14 @@ def test_selected_product_traffic(product: str, instant: int) -> None:
         assert value.startswith(header) and len(bytes.fromhex(value)) == size
     assert all(row[2] != "position" for row in published)
     light = [row[4] for row in published if row[3] == "under_bed_lights_on" and row[4] is not None]
-    assert set(light) == ({True, False} if comfort else set())
+    assert set(light) == ({True, False} if light_enabled else set())
     massage = [row[4] for row in published if row[3] == "eshine_okin_massage_data" and row[4]]
-    assert any(state["enabled"] for state in massage) is comfort
+    assert any(state["enabled"] for state in massage) is has_massage
+    if memory:
+        assert not massage
     disabled_wave = case["commands"]["massage_mode_step"]
     assert disabled_wave["intended"] and not disabled_wave.get("writes")
-    if comfort:
+    if has_massage:
         assert commands["probe:active_wave"] == [(0, "05021000000000"), (57, "00b0")]
         assert any(value == "a50b0e0002580203010000000001" for _, _, _, _, value, _ in device)
         assert any(
@@ -258,6 +288,33 @@ def test_e5000_head_refresh_loss_invalidates_feedback_and_renews_uart(instant: i
     assert {at for at, _ in restored} == {521, 728}
 
 
+@pytest.mark.parametrize("instant", [0, 1])
+def test_e3101g_link_loss_restarts_with_fresh_status_queries(instant: int) -> None:
+    snapshot = wire_store.load(family="eshine_okin")
+    case = snapshot["scenarios"]["eshine_okin:eshine_e3101g"]
+    info = case["info"]
+    delta = info["second"] if instant else {}
+    rows = dict(wire_contract.ordered(case["commands"], delta.get("commands", {})))
+    operations, device, published = wire_contract.timeline(case, snapshot["chars"], instant)
+    loss, reconnect = "fault:link_loss", "reconnect:fault:link_loss"
+    fault = rows[loss]
+    assert fault["intended"] and fault["elapsed_ms"] == 514
+    start = fault["at_ms"]
+    assert [(op.at_ms - start, op.payload.hex()) for op in operations if op.command == loss] == [
+        (0, LIGHT), (307, LIGHT),
+    ]
+    assert rows[reconnect]["handles"] == [[258, TX], [259, RX]]
+    assert [(op.at_ms - start, op.payload.hex()) for op in operations if op.command == reconnect] == [
+        (514, ""), (514, "00b0"), (721, "00c0"),
+    ]
+    assert [event for event in device if event[2] == "disconnect"] == [
+        [start + 310, f"before:{loss}", "disconnect", "-", "", "link_loss"]
+    ]
+    light = [row for row in published if row[0] >= start + 310 and row[3] == "under_bed_lights_on"]
+    assert [(row[0] - start, row[4]) for row in light] == [(310, None), (514, None), (521, False)]
+    assert rows["after_reconnect:head_down"]["status"] == "ok"
+
+
 def test_replay_detects_changed_reports_operations_and_refusals(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -334,4 +391,4 @@ def _validate_mutations(runner: asyncio.Runner, reference: wire_store.Snapshot) 
     refused = reference["scenarios"]["eshine_okin"]["info"]
     refused["setup"]["rejected_selection"]["detail"] = "Choose any Smartbed"
     refused["build_error"] = "ValueError: Choose any Smartbed"
-    assert "Choose E2000, E3000/E3100 or E5000 from the eShine app" in replay_failure("eshine_okin")
+    assert "Choose E2000, E3000/E3100, E3101G or E5000 from the eShine app" in replay_failure("eshine_okin")

@@ -653,6 +653,7 @@ BED_TYPE_ESHINE_OKIN: Final = "eshine_okin"  # com.okin.eshine explicit product 
 ESHINE_OKIN_PROFILES: Final = {
     "eshine_e2000": "E2000",
     "eshine_e30003100": "E3000 / E3100",
+    "eshine_e3101g": "E3101G",
     "eshine_e5000": "E5000",
 }
 
@@ -1182,6 +1183,7 @@ BED_TYPE_SLEEPYS_BOX24: Final = "sleepys_box24"  # Sleepy's Elite BOX24 protocol
 BED_TYPE_SLEEPYS_BOX25: Final = "sleepys_box25"  # Sleepy's Elite BOX25 Star (NUS multi-subsystem)
 BED_TYPE_SLEEPYS_ELITE_APP: Final = "sleepys_elite_app"
 BED_TYPE_SLEEPSTAR: Final = "sleepstar"  # SleepSpa S9000AI / SLEEPSTAR transparent StarCode
+BED_TYPE_SLEEP_SPA: Final = "sleep_spa"
 BED_TYPE_STAR_ELEVATE: Final = "star_elevate"  # ELEVATE two-actuator StarCode accessory
 STAR_ELEVATE_VARIANT_M1X12: Final = "adjustable_comfort_m1x12"
 BED_TYPE_SVANE: Final = "svane"  # Svane LinonPI multi-service protocol
@@ -1670,6 +1672,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SLEEPYS_ELITE_APP,
     # SleepSpa S9000AI / SLEEPSTAR
     BED_TYPE_SLEEPSTAR,
+    BED_TYPE_SLEEP_SPA,
     # Separate ELEVATE two-actuator accessory
     BED_TYPE_STAR_ELEVATE,
     # Svane
@@ -1924,6 +1927,9 @@ LINAK_TIMER_CHAR_UUID: Final = "99fa0051-338a-1024-8a49-009c0215f78a"
 LINAK_DEVICE_NAME_UUID: Final = "00002a00-0000-1000-8000-00805f9b34fb"
 
 LINAK_VARIANT_BED_CONTROL: Final = "bed_control"
+LINAK_VARIANT_BED_CONTROL_6_2: Final = "bed_control_6_2"
+CONF_LINAK_SUPPORT_ENTRY: Final = "linak_support_entry"
+CONF_LINAK_LA10: Final = "linak_la10"
 LINAK_VARIANT_AA_CONTROL_MY_BED: Final = "aa_control_my_bed"
 LINAK_VARIANT_ILOOM: Final = "iloom"
 LINAK_VARIANT_CARPE_DIEM: Final = "carpe_diem"
@@ -2703,7 +2709,8 @@ REMACRO_VARIANTS: Final = {
 }
 LINAK_VARIANTS: Final = {
     VARIANT_AUTO: AUTOMATIC_LABEL,
-    LINAK_VARIANT_BED_CONTROL: "Bed Control or Bed Connect app",
+    LINAK_VARIANT_BED_CONTROL: "Bed Control (older) or Bed Connect app",
+    LINAK_VARIANT_BED_CONTROL_6_2: "Bed Control 6.2 app",
     LINAK_VARIANT_AA_CONTROL_MY_BED: "AA Control My Bed app",
     LINAK_VARIANT_CARPE_DIEM: "Carpe Diem Beds app",
     LINAK_VARIANT_ILOOM: "iloom bed control app",
@@ -3860,13 +3867,14 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # SleepSpa S9000AI: all transparent StarCode traffic uses the app's
     # 100 ms BLE sender cadence.
     BED_TYPE_SLEEPSTAR: (10, 100),
+    BED_TYPE_SLEEP_SPA: (3, 100),
     # Richmat: 150ms delay → 7 repeats = 1.05s total
     # Source: com.richmat.sleepfunction ANALYSIS.md
     BED_TYPE_RICHMAT: (7, 150),
     # Keeson: 100ms delay → 10 repeats = 1.0s total
     # Source: com.sfd.ergomotion ANALYSIS.md
     BED_TYPE_KEESON: (10, 100),
-    BED_TYPE_SLEEP_ASSIST_PRO: (10, 200),
+    BED_TYPE_SLEEP_ASSIST_PRO: (10, 250),
     # Malouf Legacy OKIN: 150ms delay → 7 repeats = 1.05s total
     # Source: com.malouf.bedbase / com.lucid.bedbase ANALYSIS.md
     BED_TYPE_MALOUF_LEGACY_OKIN: (7, 150),

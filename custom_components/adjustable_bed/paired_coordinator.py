@@ -27,6 +27,7 @@ from collections.abc import (
     Callable,
     Collection,
     Coroutine,
+    Generator,
     Mapping,
 )
 from dataclasses import dataclass
@@ -83,6 +84,7 @@ from .const import (
     CONF_PROTOCOL_VARIANT,
     DEFAULT_PAIR_CONNECTION_MODE,
     DOMAIN,
+    LINAK_VARIANT_BED_CONTROL_6_2,
     PAIR_CONNECTION_MODE_AUTO,
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
@@ -92,8 +94,10 @@ from .const import (
     SIDE_RIGHT,
 )
 from .entity_runtime import ControllerCommand, EntityRuntime, EntityRuntimeView
+from .errors import BedNotConnectedError, invalid
 from .paired_devices import child_device_info
 from .paired_topology import (
+    BED_CONTROL_PASSIVE_SIDE,
     ConcurrentTwoLinkTopology,
     ConnectionModeChanged,
     PairAdmission,
@@ -126,6 +130,15 @@ _SIDE_PREFIXED_POSITION_BED_TYPES: Final = frozenset(
 CommandFn = ControllerCommand
 
 type BedChild = AdjustableBedCoordinator | SingleAddressSideCoordinator
+
+
+@contextlib.contextmanager
+def _bed_control_passive_side(side: str | None) -> Generator[None]:
+    token = BED_CONTROL_PASSIVE_SIDE.set(side)
+    try:
+        yield
+    finally:
+        BED_CONTROL_PASSIVE_SIDE.reset(token)
 
 
 @dataclass(frozen=True, slots=True)
@@ -306,6 +319,15 @@ class PairedBedCoordinator:
     def targets_for(self, side: str, *, split_both: bool = False) -> list[PairTarget]:
         return self._topology.targets_for(side, split_both=split_both)
 
+    def is_bed_control_pair(self) -> bool:
+        return len(self._children) == 2 and all(
+            child.bed_type == BED_TYPE_LINAK
+            and not isinstance(child, SingleAddressSideCoordinator)
+            and getattr(child, "entry", None) is not None
+            and profile_route(entry_profile_id(child.entry.data)).variant == LINAK_VARIANT_BED_CONTROL_6_2
+            for child in self._children.values()
+        )
+
     def splits_both_seek(self) -> bool:
         """Whether a combined ``both`` position seek must run each side independently."""
         return False
@@ -439,6 +461,7 @@ class PairedBedCoordinator:
             expected_pair_generations=expected_pair_generations,
             expected_stop_epochs=expected_stop_epochs,
             expected_controller=expected_controller,
+            reserve_bed_control_peer=True,
         )
 
     async def async_seek_position(
@@ -483,6 +506,7 @@ class PairedBedCoordinator:
         expected_pair_generations: Mapping[str, tuple[int, ...]] | None = None,
         expected_stop_epochs: Mapping[str, int] | None = None,
         split_both: bool = False,
+        reserve_bed_control_peer: bool = False,
     ) -> None:
         """Run a child-specific operation with the paired failure contract."""
         if resource is not None and resources is not None:
@@ -497,6 +521,7 @@ class PairedBedCoordinator:
             expected_pair_generations=expected_pair_generations,
             expected_stop_epochs=expected_stop_epochs,
             split_both=split_both,
+            reserve_bed_control_peer=reserve_bed_control_peer,
         )
 
     def require_persistent_command_connection(self, child: BedChild, error_key: str) -> None:
@@ -543,6 +568,7 @@ class PairedBedCoordinator:
         reservation_kind: CommandKind = CommandKind.GROUP,
         split_both: bool = False,
         expected_controller: BedController | None = None,
+        reserve_bed_control_peer: bool = False,
     ) -> None:
         if resource is not None and resources is not None:
             raise ValueError("Pass resource or resources, not both")
@@ -558,6 +584,17 @@ class PairedBedCoordinator:
             if split_both
             else topology.targets_for(side)
         )
+        passive_side = None
+        if (
+            reserve_bed_control_peer and side in PAIR_SIDES and cancel_running
+            and self.is_bed_control_pair()
+            and any(key == "*" or key.startswith("motor:") for key in command_scope)
+        ):
+            if self.connection_mode != PAIR_CONNECTION_MODE_CONCURRENT:
+                raise invalid("hold_needs_concurrent")
+            passive_side = SIDE_RIGHT if side == SIDE_LEFT else SIDE_LEFT
+            targets = topology.targets_for(SIDE_BOTH)
+        command_targets = capture_command_targets(child for _, child in targets)
         require_single_command_target(child for _, child in targets)
         if cancel_running and any(
             isinstance(controller := child.capability_controller, BedController)
@@ -570,7 +607,8 @@ class PairedBedCoordinator:
 
         admission = self._admission
         if expected_pair_generations is not None and any(
-            expected_pair_generations.get(target_side)
+            (target_side != passive_side or target_side in expected_pair_generations)
+            and expected_pair_generations.get(target_side)
             != admission.generation(target_side, command_scope)
             for target_side in target_sides
         ):
@@ -646,24 +684,36 @@ class PairedBedCoordinator:
                 and any(resource == "*" or resource.startswith("motor:") for resource in command_scope)):
             await self._async_prepare_primary_flags(targets)
 
-        command_targets = capture_command_targets(child for _, child in targets)
-
         async def bound(child: BedChild) -> None:
             with command_target_scope(command_targets):
-                await op(child)
+                if passive_side is not None and child is self._children[passive_side]:
+                    from .beds.linak.bed_control import BedControlController
+
+                    async def peer(controller: BedController) -> None:
+                        if not isinstance(controller, BedControlController):
+                            raise BedNotConnectedError
+                        await controller.passive_release()
+
+                    await child.async_execute_controller_command(
+                        peer, cancel_running=cancel_running, resources=command_scope,
+                        read_positions_after_operation=False,
+                    )
+                else:
+                    await op(child)
 
         try:
-            await topology.run(
-                action,
-                targets,
-                bound,
-                cancel_running=cancel_running,
-                resources=command_scope,
-                entry_cancel=entry_cancel,
-                expected_stop_epochs=expected_stop_epochs,
-                reservation_kind=reservation_kind,
-                expected_controller=expected_controller,
-            )
+            with _bed_control_passive_side(passive_side):
+                await topology.run(
+                    action,
+                    targets,
+                    bound,
+                    cancel_running=cancel_running,
+                    resources=command_scope,
+                    entry_cancel=entry_cancel,
+                    expected_stop_epochs=expected_stop_epochs,
+                    reservation_kind=reservation_kind,
+                    expected_controller=expected_controller,
+                )
         except ConnectionModeChanged:
             # Queued in concurrent mode, admitted after automatic fallback: run
             # on the one-link path with the STOP ownership captured above.
@@ -707,6 +757,8 @@ class PairedBedCoordinator:
 
     async def async_stop_command(self, *, side: str = SIDE_BOTH) -> None:
         """Stop the targeted side(s); never let one side's failure skip another."""
+        if self.is_bed_control_pair():
+            side = SIDE_BOTH
         targets = self._topology.cancellation_targets(self.targets_for(side))
         if side in (SIDE_BOTH, SIDE_RIGHT) and not CONTROLLER_GESTURE_RELEASE.get():
             both = self.targets_for(SIDE_BOTH)
@@ -963,6 +1015,8 @@ class PairedBedCoordinator:
         pre-empts the motion holding that side's writer, then runs ``stop_fn``.
         """
         del stream_member  # paired topologies never stream
+        if self.is_bed_control_pair():
+            side = SIDE_BOTH
         targets = self._topology.cancellation_targets(self.targets_for(side))
         # A movement for this motor still queued on a side lane drops.
         for target_side, _ in targets:

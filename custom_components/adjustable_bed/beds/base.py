@@ -978,6 +978,10 @@ class BedController(GattWriter):
         """
         return False
 
+    def can_skip_direct_position(self, motor: str) -> bool:
+        """Whether a matching position report lets a seek skip the direct command."""
+        return True
+
     @property
     def position_validation_requires_connection(self) -> bool:
         """Whether service preflight needs live state rather than a capability snapshot."""
@@ -1631,6 +1635,11 @@ class BedController(GattWriter):
     def persisted_app_state_key(self) -> str | None:
         """The app profile owning ``persisted_app_state`` when the protocol variant
         does not identify it (a handset, a model selection, an alias-free profile)."""
+        return None
+
+    @property
+    def previous_app_state_key(self) -> str | None:
+        """An old slot this route may restore when the current slot is empty."""
         return None
 
     @property

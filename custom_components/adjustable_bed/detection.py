@@ -326,6 +326,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEP_SMARTER,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPONE,
     BED_TYPE_SLEEPSTAR,
     BED_TYPE_SLEEPTIME,
@@ -466,6 +467,7 @@ from .const import (
     LINAK_NAME_PATTERNS,
     LINAK_POSITION_SERVICE_UUID,
     LINAK_VARIANT_AA_CONTROL_MY_BED,
+    LINAK_VARIANT_BED_CONTROL_6_2,
     LINAK_VARIANT_CARPE_DIEM,
     LINAK_VARIANT_ILOOM,
     LINAK_VARIANT_TEMPUR_RELAX,
@@ -1369,6 +1371,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SLEEP_NUMBER: "Sleep Number Fuzion (Climate 360, FlexFit)",
     BED_TYPE_SLEEP_NUMBER_MCR: "Sleep Number older base (i8, 360 FlexFit 2)",
     BED_TYPE_SLEEPSTAR: "SleepSpa S9000AI (SLEEPSTAR)",
+    BED_TYPE_SLEEP_SPA: "Sleep Spa Technology (S5000 / S9000)",
     BED_TYPE_SLEEPYS_BOX15: "Sleepy's Elite BOX15 control box",
     BED_TYPE_SLEEPYS_BOX24: "Sleepy's Elite BOX24 control box",
     BED_TYPE_SLEEPYS_BOX25: "Sleepy's Elite BOX25 control box",
@@ -1444,6 +1447,7 @@ APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     ("ai_bed", "305"): "AI Bed: 305, 307 and 309 (shared controls)",
     **{("ai_bed", model): AI_BED_ROUTES[model] for model in AI_BED_ADAPTIVE_MODELS},
     (BED_TYPE_LINAK, LINAK_VARIANT_AA_CONTROL_MY_BED): "AA Control My Bed app",
+    (BED_TYPE_LINAK, LINAK_VARIANT_BED_CONTROL_6_2): "Bed Control 6.2 app",
     (BED_TYPE_LINAK, LINAK_VARIANT_CARPE_DIEM): "Carpe Diem Beds app",
     (BED_TYPE_LINAK, LINAK_VARIANT_ILOOM): "iloom bed control app",
     (BED_TYPE_LINAK, LINAK_VARIANT_TEMPUR_RELAX): "Tempur Relax Control app",
@@ -4734,12 +4738,16 @@ def _detect_bed_type_detailed(
             ),
         )
 
+    sleep_spa = first.name(BED_TYPE_SLEEP_SPA)
     if (service_info.name or "").startswith("STAR25"):
+        candidates = [BED_TYPE_STARCODE_M5X5, BED_TYPE_STARCODE_M1X12]
+        if sleep_spa:
+            candidates.append(BED_TYPE_SLEEP_SPA)
         return DetectionResult(
             bed_type=BED_TYPE_SLEEPYS_BOX25,
             confidence=0.65,
             signals=[*signals, "name:starcode_bedding_app_choices"],
-            ambiguous_types=[BED_TYPE_STARCODE_M5X5, BED_TYPE_STARCODE_M1X12],
+            ambiguous_types=candidates,
         )
 
     # ELEVATE is a separate StarCode controller with a dedicated 0x40-0x4F
@@ -4810,6 +4818,7 @@ def _detect_bed_type_detailed(
                 bed_type=BED_TYPE_SLEEPYS_BOX25,
                 confidence=0.95,
                 signals=signals,
+                ambiguous_types=[BED_TYPE_SLEEP_SPA] if sleep_spa else None,
             )
 
         # Unknown digits or no Nordic UART -- fall back to ambiguous detection
