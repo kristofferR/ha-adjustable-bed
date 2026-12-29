@@ -3437,6 +3437,10 @@ alarms must be later the same day. Wake positions are Zero G, Lounge and TV.
 Home Assistant sends whole tables and keeps the schedules it writes locally.
 Use **Dismiss wake alarm** to dismiss a ringing alarm.
 
+#### Evidence
+
+Based on Member's Mark Base Remote 1.1.0.
+
 ### Emmas Remote
 
 **App:** Emmas Remote 1.0.1 (1) for iPhone, `com.sfd.emmas`

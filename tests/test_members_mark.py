@@ -553,6 +553,47 @@ async def test_target_report_cannot_complete_seek_without_release(
     assert mock_establish_connection.await_count == connections
 
 
+@pytest.mark.parametrize("motion_bed", [1], indirect=True)
+async def test_replacement_seek_retries_its_own_failed_release(
+    hass, motion_bed, mock_bleak_client, mock_establish_connection
+):
+    _, entities, report_back = motion_bed
+    report_back(327)
+    started = asyncio.Event()
+    release = "e5fe160000000006"
+
+    async def write(_char, frame, *, response):
+        if bytes(frame).hex() != release:
+            started.set()
+        elif _written_keys(mock_bleak_client).count(release) == 2:
+            raise BleakError("transient release failure")
+
+    mock_bleak_client.write_gatt_char.side_effect = write
+    connections = mock_establish_connection.await_count
+    movement = asyncio.create_task(
+        hass.services.async_call(
+            "cover", "close_cover", {"entity_id": entities["back"]}, blocking=True
+        )
+    )
+    await asyncio.wait_for(started.wait(), 1)
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": entities["back_position"], "value": 12},
+            blocking=True,
+        )
+    await movement
+    assert _written_keys(mock_bleak_client) == [
+        "e5fe160200000004",
+        release,
+        "e5fe160100000005",
+        release,
+        release,
+    ]
+    assert mock_establish_connection.await_count == connections
+
+
 async def test_both_cover_refreshes_from_reports_after_stop(hass, motion_bed):
     _, entities, report_back = motion_bed
     cover = entities["back"]

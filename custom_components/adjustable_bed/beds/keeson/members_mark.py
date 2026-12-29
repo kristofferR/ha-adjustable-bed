@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Final
 
 from ...codec import keeson as codec
-from ...command_scheduler import current_command_context, fail_on_lost_release
+from ...command_scheduler import CommandKind, current_command_context, fail_on_lost_release
 from ...const import CONF_CB24_BED_SELECTION, CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...errors import BedModelMismatchError, invalid
@@ -96,11 +96,14 @@ class MembersMarkController(AppController):
     async def stop_all(self) -> None:
         if (context := current_command_context()) is not None:
             generation = self._coordinator.connection_generation
-            # A seek can settle its own pulse. A separate STOP inherits the
-            # interrupted hold's release only on that same connection.
-            if any(
-                owner.cleanup_stop_matches(generation, self.stop_session_token)
-                for owner in (context, *context.preempted_contexts)
+            session = self.stop_session_token
+            if context.cleanup_stop_matches(generation, session):
+                return
+            # Only a separate STOP can rely on the previous movement's release.
+            # A replacement seek must settle its own movement, even after a failed write.
+            if context.kind is CommandKind.STOP and any(
+                owner.cleanup_stop_matches(generation, session)
+                for owner in context.preempted_contexts
             ):
                 return
         await super().stop_all()
