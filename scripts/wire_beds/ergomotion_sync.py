@@ -154,7 +154,11 @@ def build(route: Route) -> Recipe | None:
         return None
     remote = str(route.receiver_options["remote"])
     bed = Receiver(route, remote)
-    extra = {"refresh:status": method("async_refresh_diagnostics")}
+    # A Sync remote reports no angles. A position refresh must stay silent.
+    extra = {
+        "read_positions": method("read_positions"),
+        "refresh:status": method("async_refresh_diagnostics"),
+    }
     switch = "ergomotion_sync_automatic_anti_snore"
     if bed.dock:
         extra["snore:reset_to_low"] = steps(

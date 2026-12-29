@@ -1127,12 +1127,12 @@
       "ergomotion_app:D1"
     ],
     "ergomotion_sync": [
+      "ergomotion_sync",
       "ergomotion_sync:adapt",
       "ergomotion_sync:asend",
       "ergomotion_sync:dock_rio_5",
       "ergomotion_sync:dock_rio_6",
       "ergomotion_sync:duetto",
-      "ergomotion_sync:mancini",
       "ergomotion_sync:mancini:cached_dock",
       "ergomotion_sync:rio_2",
       "ergomotion_sync:rio_3",

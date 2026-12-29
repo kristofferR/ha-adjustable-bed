@@ -457,7 +457,9 @@ async def test_live_destination_independent_of_saved_key_or_query(hass, row):
 @pytest.mark.parametrize("route", list(VECTORS["profiles"]))
 def test_poll_batches_and_leased_release(route):
     config = VECTORS["profiles"][route]
-    sid = f"{TYPE}:{config['variant']}" + (":cached_dock" if route == "P2-A" else "")
+    sid = TYPE if route == "P1-A" else f"{TYPE}:{config['variant']}"
+    if route == "P2-A":
+        sid += ":cached_dock"
     part = wire_store.load(family=TYPE)
     entry = part["scenarios"][sid]
     saved = entry["commands"]
