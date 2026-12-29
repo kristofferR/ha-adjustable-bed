@@ -43,6 +43,7 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
 from custom_components.adjustable_bed.validators import is_valid_variant_for_bed_type
 from tests.error_helpers import raises_key
+from tests.hold_lease_wire import virtual_clock
 from tests.state_helpers import state_writer
 
 
@@ -163,15 +164,16 @@ def test_every_motor_cover_has_a_translated_name(app):
     ],
 )
 async def test_movement_uses_each_apps_interval_and_fresh_release(
-    app, model, interval, release, delays
+    app, model, interval, release
 ):
     c = make(app, model)
     axis = c._axes()[0]
-    await c.move_axis(axis.key, "up")
+    with virtual_clock() as clock:
+        sent_at = []
+        c.client.write_gatt_char.side_effect = lambda *_a, **_kw: sent_at.append(clock.time())
+        await c.move_axis(axis.key, "up")
     assert frames(c) == ["6e01002493", "6e01002493", "6e01006edd"]
-    assert any(abs(d - interval) < 0.005 for d in delays)
-    if release:
-        assert release in delays
+    assert sent_at == pytest.approx([0, interval, interval + release])
     c._coordinator.cancel_command.set()
     c.client.write_gatt_char.reset_mock()
     await c.move_axis(axis.key, "up")

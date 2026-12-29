@@ -371,6 +371,7 @@ from .const import (
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_RUF_BETTEN,
     BED_TYPE_SAATVA_SOLAIRE,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
@@ -2143,6 +2144,7 @@ def _shared_receiver_choice(result: DetectionResult) -> bool:
         or result.bed_type == BED_TYPE_LINAK and BED_TYPE_VINDO in alternatives
         or result.bed_type == BED_TYPE_OCTO and BED_TYPE_COSYWORLD in alternatives
         or result.bed_type == BED_TYPE_RICHMAT and BED_TYPE_AEROFLEX in alternatives
+        or result.bed_type == BED_TYPE_RICHMAT and BED_TYPE_RUF_BETTEN in alternatives
         or "app_hint:bedtech_bt9000" in result.signals and BED_TYPE_BEDTECH in alternatives
         or result.bed_type in (BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND)
         and BED_TYPE_PURPLE_POWERBASE in alternatives

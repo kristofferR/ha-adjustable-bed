@@ -307,6 +307,7 @@ from .const import (
     BED_TYPE_ROEWA_LEGACY,
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_RONDURE,
+    BED_TYPE_RUF_BETTEN,
     BED_TYPE_RUF_BETTEN_MOTOR,
     BED_TYPE_RUIMENGSI_SLEEP,
     BED_TYPE_RUMMEL_REMOTE,
@@ -1014,7 +1015,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
             "Bed Tech": " (older)",
         }.get(name, "")
         for bed_type, name in (
-            ("ruf_betten", "RUF | Betten (Motor 2)"),
+            (BED_TYPE_RUF_BETTEN, "RUF | Betten (Motor 2)"),
             ("wsilver_products", "W.Silver Products"),
             ("richmat_americanstar", "AMERICANSTAR"),
             ("bailey_bed_control", "Bailey's Bed Control"),
@@ -4104,6 +4105,22 @@ def _detect_bed_type_with_app_candidates(
         elif result.bed_type != BED_TYPE_RICHMAT_APP:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_RICHMAT_APP]))
             result.signals.append("name:richmat_app_candidate")
+
+    if (
+        first.name(BED_TYPE_RUF_BETTEN)
+        and (
+            result.confidence < 0.7
+            or BED_TYPE_RICHMAT in (result.bed_type, *(result.ambiguous_types or ()))
+        )
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_RUF_BETTEN, 0.3
+        else:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_RUF_BETTEN,
+            ]))
+        result.signals.append("name:ruf_betten_app_candidate")
 
     if first.name(BED_TYPE_POSH_LAVISH) and not any(
         signal.startswith("excluded:") for signal in result.signals

@@ -474,6 +474,24 @@ def doctor_sleep_cases() -> Iterator[Case]:
             )
 
 
+def ruf_motor2_cases() -> Iterator[Case]:
+    """The fixed six-key page on every startup branch and setup selector."""
+    move = {
+        "head up": "6e01002493",
+        "head down": "6e01002594",
+        "foot up": "6e01002695",
+        "foot down": "6e01002796",
+        "both up": "6e01002998",
+        "both down": "6e01002a99",
+        "release": "6e01006edd",
+    }
+    for sid in ("ruf_betten", *scenario_ids("ruf_betten:")):
+        yield Case(
+            "ruf_motor2", sid, scenario(sid),
+            {name: bytes.fromhex(frame) for name, frame in move.items()},
+        )
+
+
 def vitapur_cases() -> Iterator[Case]:
     """Vitapur RisePro 1.0.1: the controls each of its seven layouts shows, as report vector ids."""
     from tests.jiecang_vectors import VITAPUR_VECTORS
@@ -3295,6 +3313,7 @@ def best_mattress_power_cases() -> Iterator[Case]:
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     smartoffice_cases,
     motosleep_cases,
+    ruf_motor2_cases,
     sleep_spa_cases,
     best_mattress_power_cases,
     ibedflex_cases,

@@ -1,10 +1,10 @@
-"""Bed remotes in the RUF Motor2 1.1.8 P1 action and parser vectors,
+"""Bed remotes in the RUF Motor2 1.1.9 P1 action and parser vectors,
 AMERICANSTAR 1.0.0 V01/V06, TX 1.0.0 S000/S001/S008, Bailey 2.1.21 S01/S08
 (revised waist reachability) and W.Silver 1.1.19 control and session tables
 (including the scoped restoration correction).
 
-Only Bailey and AMERICANSTAR 2i with a version 0002 reply use Map2. Other
-captures leave the version query unanswered and stay on their legacy pages.
+Only Bailey and AMERICANSTAR 2i with a version 0002 reply expose Map2 controls.
+RUF always uses its six-key remote, including on its 0001 and 0002 sessions.
 Names, properties, capabilities, initial values, diagnostic results, feedback
 timing and link loss are synthetic. Map2 samples advance one unit per delivered
 KEEP refresh and reach absolute targets immediately. No normal-mattress
@@ -60,6 +60,17 @@ _MAP2 = (
     "6e20080b020000a3",
     "6e20080201000099",
 )
+_RUF_VERSION_ONE = (
+    *_START[:-1],
+    "6e9a100018",
+    "6e9a300139",
+    "6e9a30023a",
+    "6e9a30033b",
+    "6e9a30043c",
+    "6e9aa000a8",
+    "6e9ab000b8",
+    _MUSIC,
+)
 _STARTUP = {
     _RUF: (*_START, _MUSIC),
     _BAILEY: (*_START, _MUSIC),
@@ -92,7 +103,7 @@ _KEYS = {
 }
 # Matrix of receiver states covered by the selected reports and test layouts.
 _OPTIONS = {
-    (_RUF, "bqrm"): {"waist", "diagnostics"},
+    (_RUF, "bqrm"): {"waist", "diagnostics", "ver1", "ver2"},
     (_BAILEY, "2i"): {"ver2"},
     (_BAILEY, "j2rm"): {"waist", "diagnostics"},
     (_STAR, "2i"): {"countdown", "ver2"},
@@ -142,8 +153,10 @@ class Remote:
         self.app, self.model = app, model
         self.tx, self.rx = tx, rx
         self.interval, self.keep, self.once = _KEYS[app, model]
-        self._angles = {1: 35, 2: 30} if "ver2" in options else {}
-        self.startup = _MAP2 if self._angles else _STARTUP[app]
+        self._angles = {1: 35, 2: 30} if {"ver1", "ver2"} & options else {}
+        self.startup = (
+            _MAP2 if "ver2" in options else _RUF_VERSION_ONE if "ver1" in options else _STARTUP[app]
+        )
         self.options = options
         self._stage = -1
         self._pressed: tuple[int, int] | None = None
@@ -178,18 +191,31 @@ class Remote:
         if frame != self.startup[self._stage]:
             raise ValueError("unexpected query order")
         self._stage += 1
-        if frame == _VERSION and self._angles:
+        if frame == _VERSION and "ver1" in self.options:
+            notify(self.rx, bytes.fromhex("6e900001ff"))
+        elif frame == _VERSION and "ver2" in self.options:
             notify(self.rx, bytes.fromhex("6e900002ff"))
         elif frame == _ANGLES:
-            notify(
-                self.rx,
-                _sum(
-                    bytes.fromhex("6e200d010302")
-                    + bytes([1, 0, self._angles[1], 2, 0, self._angles[2]])
-                ),
-            )
-        elif frame == _DETECTION and "diagnostics" in self.options:
+            if self.app == _RUF:
+                self._report_angle(1, self._angles[1], notify)
+            else:
+                notify(
+                    self.rx,
+                    _sum(
+                        bytes.fromhex("6e200d010302")
+                        + bytes([1, 0, self._angles[1], 2, 0, self._angles[2]])
+                    ),
+                )
+        elif frame == _DETECTION and self.app != _RUF and "diagnostics" in self.options:
             notify(self.rx, bytes.fromhex("6e90c101c0"))
+        elif frame == _MUSIC and self.app == _RUF and "diagnostics" in self.options:
+            # The alarm and split diagnostic replies arrive after music. The
+            # motor-mode report then leaves a queued volume reply out of context.
+            for report in (
+                "6e90b1e000", "6e09010078", "6e90d1", "6e90c1", "01c0",
+                "6e2008010402009d", "6e90d10200",
+            ):
+                notify(self.rx, bytes.fromhex(report))
         elif frame == _ALARM and "countdown" in self.options:
             notify(self.rx, bytes.fromhex("6e09010078"))
         elif frame == _WAIST and "waist" in self.options:
@@ -212,7 +238,7 @@ class Remote:
             "countdown" in self.options and len(data) == 5 and data[0] == 0x6E and data[1] in (5, 6)
         ):
             self._alarm(data, notify)
-        elif self._angles and data.startswith(b"\x6e\x20"):
+        elif self._angles and self.app != _RUF and data.startswith(b"\x6e\x20"):
             if data.hex() in {"6e20090b02010000a5", "6e20090b02010001a6", "6e20090b02010002a7"}:
                 return
             if (
@@ -238,8 +264,14 @@ class Remote:
             raise ValueError("command unavailable on this page")
 
     def _report_angle(self, axis: int, angle: int, notify: Notify) -> None:
-        self._angles[axis] = min(180, max(0, angle))
-        notify(self.rx, _sum(bytes.fromhex("6e200a010302") + bytes([axis, 0, self._angles[axis]])))
+        self._angles[axis] = value = min(127 if self.app == _RUF else 180, max(0, angle))
+        if "ver1" in self.options:
+            body = bytes([0x6E, 0x90, 0x30 | (axis << 2), value])
+        elif self.app == _RUF:
+            body = bytes.fromhex("6e200a010302") + bytes([axis, value, 0])
+        else:
+            body = bytes.fromhex("6e200a010302") + bytes([axis, 0, value])
+        notify(self.rx, _sum(body))
 
     def _key(self, mode: int, code: int, now_ms: int, notify: Notify) -> None:
         if mode and not (
@@ -260,9 +292,10 @@ class Remote:
         ):
             raise ValueError("invalid KEEP refresh or missing END")
         if self._angles and code in self.keep:
-            axis = 1 if code in (0x24, 0x25) else 2
-            delta = 1 if code in (0x24, 0x26) else -1
-            self._report_angle(axis, self._angles[axis] + (delta if self._pressed else 0), notify)
+            axes = (1, 2) if code in (0x29, 0x2A) else (1,) if code in (0x24, 0x25) else (2,)
+            delta = 1 if code in (0x24, 0x26, 0x29) else -1
+            for axis in axes:
+                self._report_angle(axis, self._angles[axis] + (delta if self._pressed else 0), notify)
         self._pressed, self._last_ms = (mode, code), now_ms
 
     def _alarm(self, data: bytes, notify: Notify) -> None:
@@ -319,7 +352,7 @@ class Remote:
         return None
 
 
-def _alarm_call(enabled: bool, side: str | None = None) -> Description:
+def _alarm_call(enabled: bool, side: str | None = None, *, daily: bool = True) -> Description:
     return method(
         "configure_alarm",
         {
@@ -329,7 +362,7 @@ def _alarm_call(enabled: bool, side: str | None = None) -> Description:
                 "minute": 30,
                 "reference_time": "local_start",
                 "record_identity": None,
-                "weekdays": list(range(7)) if enabled and side else [],
+                "weekdays": list(range(7)) if enabled and side and daily else [],
                 "wake_action": "none" if side or not enabled else "memory_1",
                 "mattress_side": side,
                 "massage_intensity": 3 if side else 1,
@@ -376,12 +409,16 @@ def build(route: Route) -> Recipe | None:
     if any(value is not True for value in route.receiver_options.values()):
         return None
     drop = "drop_during_head" in options
-    if (drop and "restoring_mode" in options) or {"ver2", "countdown"} <= options:
+    if (drop and "restoring_mode" in options) or (
+        "ver2" in options and {"ver1", "countdown", "diagnostics", "waist"} & options
+    ):
         return None
 
     extra = {}
     if "waist" in options:
         extra["alarm:daily_right"] = _alarm_call(True, "right")
+        if "ver1" in options:
+            extra["alarm:once_left"] = _alarm_call(True, "left", daily=False)
         for side in ("left", "right", "both"):
             extra[f"alarm:cancel_{side}"] = _alarm_call(False, side)
     if "countdown" in options:
@@ -397,7 +434,10 @@ def build(route: Route) -> Recipe | None:
         Remote(app, model, tx, rx, options),
         renew=(1200, 800),
         lease_up=True,
-        lease_setup=set_value("number", "richmat_mh_back_angle", 20) if "ver2" in options else None,
+        lease_setup=(
+            set_value("number", "richmat_mh_back_angle", 20)
+            if app != _RUF and "ver2" in options else None
+        ),
         extra=extra,
         loss_after_ms=50 if drop else None,
     )

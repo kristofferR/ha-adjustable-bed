@@ -23,7 +23,7 @@
 
 | Analyzed | App | Package ID |
 |----------|-----|------------|
-| ✅ | [RUF \| Betten Motor 2](https://play.google.com/store/apps/details?id=com.desarketing.ruf_betten_motor2) 1.1.8 | `com.desarketing.ruf_betten_motor2` |
+| ✅ | [RUF \| Betten Motor 2](https://play.google.com/store/apps/details?id=com.desarketing.ruf_betten_motor2) 1.1.9 | `com.desarketing.ruf_betten_motor2` |
 | ✅ | [W.Silver Products](https://play.google.com/store/apps/details?id=com.richmat.wsilver2) 1.1.19 | `com.richmat.wsilver2` |
 | ✅ | [AMERICANSTAR](https://play.google.com/store/apps/details?id=com.richmat.americanstar) 1.0.0 | `com.richmat.americanstar` |
 | ✅ | [Bailey's Bed Control](https://play.google.com/store/apps/details?id=com.richmat.bailey2) 2.1.21 | `com.richmat.bailey2` |
@@ -41,6 +41,7 @@
 | Diagnostics | Once the bed answers | Once the bed answers |
 | Waist Mattress | Appears once the powered mattress reports in | Appears once the powered mattress reports in |
 | Normal Mattress | No | W.Silver, AMERICANSTAR and TX only: choose it in setup; appears once the powered mattress reports in |
+| Waist Mattress Alarm | Once or daily, once the mattress reports in | Same on models with a waist mattress |
 | Countdown / Indexed Alarms | No | On models that have them, once the bed answers |
 | Weekly Alarms | No | On models with weekly alarms |
 | Sleep Monitoring / Intervention | No | Separate receiver, added as its own entry |
@@ -50,11 +51,13 @@
 
 1. Select the exact app name in setup. Shared Bluetooth services and four-character
    names cannot identify which app layout a bed uses.
-2. Choose **Automatic (recommended)**, which reads the model from the Bluetooth
-   name, or an explicit model. Automatic model
-   selection reads the first four characters of the raw Bluetooth name, ignoring
-   case. `QRRM` and `Cool Touch` names require a model choice. RUF always selects
-   its fixed BQRM remote.
+2. RUF always selects its fixed BQRM remote. A recognized Bluetooth name can put
+   RUF in the setup choices, including `Cool Touch`, `MNRN` and `MPRN`. A mixed-case
+   model code may need manual setup if its advertisement has no recognized
+   Bluetooth service UUID. Choose the app you use with the bed. For the other apps,
+   choose **Automatic (recommended)**
+   to use the first four characters of the Bluetooth name, ignoring case, or pick
+   an explicit model. Those apps need a model choice for `QRRM` and `Cool Touch`.
 3. Only choose a model ending in "with normal mattress" if your W.Silver, AMERICANSTAR or TX bed
    actually provides that function. The normal app constructors do not enable it.
    The apps can consume a saved Boolean enabling this page, but the origin and
@@ -268,6 +271,13 @@ month/day/hour/minute/second. The app format loses DST/fractional-hour precision
 ## Position Feedback / Notifications
 
 - Version replies select legacy, `0001`, or the supported `0002` model path.
+- RUF starts with an empty receive buffer on a new Bluetooth link. Home Assistant
+  accepts a diagnostic capability report even after music state arrives.
+  Complete waist and diagnostic notifications replace an older incomplete reply
+  and must pass their own checksum before updating state. Music uses complete
+  five-byte records, and volume and intensity need the current music state.
+  The parser drops incomplete music records so that split waist and diagnostic
+  reports can still be assembled.
 - `6e901`, `6e903`, `6e90a`, `6e904` carry motor mode, signed angle, paired
   massage intensities and memory-arrival state. The duplicate lock prefix is
   shadowed by massage in the app; no independent lock state is invented.
@@ -283,8 +293,8 @@ month/day/hour/minute/second. The app format loses DST/fractional-hour precision
   selected normal mattress; exactly 31-byte powered/checksummed `5e1b` enables
   waist controls. `5e01/02` and `5e03` update the respective state families.
 - Waist warmth initialization routes by property key; duplicate keys use the
-  last reported value. Alarm and setting replies are asynchronous state, not
-  correlated command acknowledgments.
+  last reported value. RUF reads pressure and duration from each side's own
+  fields. Alarm and setting replies arrive asynchronously.
 - Malformed/partial frames are bounded before indexing. HA does not reproduce
   the phone apps' malformed-frame crashes, shared-buffer races or lossy fanout.
 
@@ -350,6 +360,6 @@ BedTech is a separate follow-up and is not covered by these app profiles.
 
 ### Analysis provenance
 
-Based on `com.desarketing.ruf_betten_motor2` 1.1.8, `com.richmat.wsilver2`
+Based on `com.desarketing.ruf_betten_motor2` 1.1.9, `com.richmat.wsilver2`
 1.1.19, `com.richmat.americanstar` 1.0.0, `com.richmat.bailey2` 2.1.21 and
 `com.richmat.tx` 1.0.0.
