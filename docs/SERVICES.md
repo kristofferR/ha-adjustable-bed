@@ -1762,20 +1762,44 @@ paired children. See the [bed guide](beds/ergobq.md).
 |--------|------------|
 | `ergobq_scene` | `operation`: recall, save or restore (`save` and `restore` require `confirmed: true`); `scene`: flat, tv, zero_g, sleep_aid, memory_1, memory_2, yoga or reading |
 | `ergobq_massage` | `zone`: head or legs; complete `on`, `intensity` 0–5, `mode`: wave, pulse, continuous or intermittent, and `minutes` 0–60 |
-| `ergobq_schedule` | `task` 1–5; `status` 0 delete, 1 disabled, 2 enabled; `hour`, `minute`, optional `weekdays` (empty is once); `kind`: custom or diy |
-| `ergobq_diy` | Saved `mode` 11–30; optional existing app `program_hex` enables the app's direct mode-ID path. No catalog is downloaded |
+| `ergobq_schedule` | `task` 1–5; `status` 0 delete, 1 disabled, 2 enabled; `hour`, `minute`, optional `weekdays` (empty is once); `kind`: custom, diy, or reported (1.9) |
+| `ergobq_diy` | Saved `mode` 11–30, or a custom mode with existing app `program_hex`. On 1.9, repeat the latest Home Assistant selection after the receiver reports it as playing to stop it |
 | `ergobq_unlink` | Explicit association `phase` 2 or 3 on one bed at a time with `confirmed: true`; requires fresh authentication afterward |
 
 A custom schedule includes `position` and `scene`, `massage` and
 `sync_massage`, complete `head` and `legs` massage objects (same fields as the
 massage action), plus a `light` object with `on`, `brightness` 0–100, `red`,
 `green`, `blue` 0–255 and auto-off `minutes` 0–120. Omitted action objects are
-explicitly off/zero. Synchronized head/legs parameters must match. A DIY
-schedule takes `mode` and optional existing app `program_hex` instead.
-Every request, including a disable or delete, sends a complete record. Set
-`confirmed: true` to delete a task with the ErgoBQ BED 1.9 profile. Enable the
-**Reported schedules** diagnostic sensor to see the receiver's schedule list.
-`sync_clock` sends local HA time. Device acceptance is unverified.
+off with zero levels. Synchronized head/legs parameters must match.
+ErgoBQ BED 1.9 also accepts `scene: none` and preserves the 0–255 byte
+values reported for scheduled massage intensity, duration, light brightness
+and light auto-off.
+
+A DIY schedule takes a saved `mode` or existing app `program_hex`. On 1.9,
+`mode_type: 1` selects a saved mode (11–30). Other numeric types use the
+full program. If omitted, the action infers the type from the supplied data.
+An explicit null type prevents enabling or disabling a DIY task.
+
+On 1.9, set `kind: reported` to reuse the task's settings. Omit `hour`, `minute`
+and `weekdays` to keep their reported values. The action can reconnect and
+wait for the startup schedule report, which may arrive after the link is ready. If the task changes
+before the write, refresh the list and retry. On a sequential Bluetooth pair,
+edit one side at a time. Enable **Reported schedules**
+and press **Refresh bed state** to see the receiver's schedules. Optional
+`catalog` and `refreshed_catalog` entries are lists of local objects with
+`mode`, `mode_type` and `program_hex`. The action matches mode first and
+falls back to the program hex. Initialization retains the previous type
+when a match has no type. A refreshed match can clear the type and keeps the
+previous program when its hex is blank.
+
+Set `confirmed: true` to delete a 1.9 task. A DIY deletion uses the selected
+full program or saved mode when available. A DIY call with omitted program
+fields defaults to saved mode 11. Set `mode: null` with no program data to
+use default custom actions and keep the task, time and weekdays. A successful deletion
+requests state after one second if the receiver has yet to report it. A
+sequential pair keeps the edited side connected through confirmation or that
+refresh attempt.
+`sync_clock` sends the local Home Assistant time.
 
 ```yaml
 action: adjustable_bed.ergobq_schedule

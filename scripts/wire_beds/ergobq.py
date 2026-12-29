@@ -3,8 +3,8 @@
 The corrected Android report (R1-R4) and December DP41, metadata and lifecycle
 addenda establish framing, control maps, session order and parsers. See the
 P1 examples in tests/fixtures/ergobq. There is no proven RTC or feature ACK.
-The default MTU fits the exercised frames. Only complete custom and saved-mode
-schedules are modeled. The mattress and account flows are outside this route.
+The default MTU fits the exercised frames. The mattress and account flows are
+outside this route.
 
 Stamp matching, starting values, persistence, travel, and which accepted edits
 produce immediate CMD05 reports are synthetic. The receiver treats a target
@@ -31,6 +31,8 @@ _PRODUCT_AXES = {
     "txbazdssmqcnndff": (1, 2),
 }
 _PROGRAM = bytes.fromhex("210100018101a10201ff")
+_FIXED_PROGRAM = bytes.fromhex("3102003c0700030218251309aabb02a4122d5a112233012c00050000")
+_DELETED_PROGRAM = bytes.fromhex("0b0100050000")
 _LIMITS = {1: 65, 2: 45, 3: 35, 4: 145, 51: 100, 53: 120}
 _ENUMS = {6: 7, 7: 7, 8: 7, 9: 2, 10: 1, 32: 2}
 _SWITCHES = {5, 18, 30, 50}
@@ -69,12 +71,14 @@ def _schedule(record: bytes) -> bool:
     if not 1 <= task <= 5 or status > 2 or repeat & 1 or hour > 23 or minute > 59:
         return False
     if kind == 1:
-        return (len(record) == 7 and 11 <= record[6] <= 30) or record[6:] == _PROGRAM
+        return (len(record) == 7 and 11 <= record[6] <= 30) or record[6:] in (
+            _PROGRAM, _FIXED_PROGRAM, _DELETED_PROGRAM,
+        )
     return (
         kind == 0
         and len(record) == 24
         and record[6] <= 1
-        and record[7] <= 7
+        and (record[7] <= 7 or record[7] == 255)
         and record[8] <= 1
         and record[9] <= 1
         and _massage(record[10:14])
@@ -100,7 +104,7 @@ def _valid(dp: int, value: bytes) -> bool:
     if dp == 52:
         return len(value) == 3
     if dp == 60:
-        return value == _PROGRAM
+        return value in (_PROGRAM, _FIXED_PROGRAM)
     if dp == 61:
         return len(value) == 4 and value[1:] == bytes(3)
     return False
@@ -251,7 +255,7 @@ class ErgoBQ:
                     self.schedules[task] = value
                 else:
                     previous = self.schedules.pop(task, None)
-                    if self.current and previous is not None:
+                    if self.current and previous is not None and task == 1:
                         # Deliver an older save reply on either side of the delete refresh.
                         echo = _frame(5, _field(41, previous))
                         loop = asyncio.get_running_loop()
@@ -262,7 +266,7 @@ class ErgoBQ:
                     self.state[41] = b"".join(self.schedules.values())
                 else:
                     self.state.pop(41, None)
-                if (status and not defer_edit_report) or not self.current:
+                if (status and not defer_edit_report) or not self.current or (not status and task == 3):
                     reports += _field(dp, value)
             elif 50 <= dp <= 53:
                 packed = bytearray(self.state[54])
@@ -272,7 +276,7 @@ class ErgoBQ:
                 reports += _field(dp, value)
             else:
                 if dp == 61 and value[0] != 3:
-                    value = value[:2] + (300).to_bytes(2)
+                    value = value[:2] + (2 if value[0] == 49 else 300).to_bytes(2)
                 self.state[dp] = value
                 reports += _field(dp, value)
         if reports:
@@ -364,6 +368,38 @@ def _actions(*, current: bool) -> dict[str, Description]:
             "data": {"task": 3, "status": 2, "repeat": 0, "hour": 8, "minute": 0,
                      "mode": 11, "program_hex": _PROGRAM.hex()},
         }
+        actions["schedule:timed"] = {
+            "service": "ergobq.schedule",
+            "data": {
+                "kind": "custom", "task": 3, "status": 2, "hour": 21, "minute": 37,
+                "weekdays": ["sunday", "wednesday", "saturday"],
+                "position": True, "scene": "reading", "massage": True, "sync_massage": False,
+                "head": {"on": True, "intensity": 3, "mode": "pulse", "minutes": 29},
+                "legs": {"on": True, "intensity": 1, "mode": "intermittent", "minutes": 57},
+                "light": {"on": True, "brightness": 73, "red": 18, "green": 126, "blue": 228, "minutes": 42},
+            },
+        }
+        actions["schedule:reuse"] = {
+            "service": "ergobq.schedule", "data": {"kind": "reported", "task": 3, "status": 2},
+        }
+        actions["schedule:select_saved"] = {
+            "service": "ergobq.schedule",
+            "data": {
+                "kind": "diy", "task": 3, "status": 2, "hour": 21, "minute": 37,
+                "weekdays": ["sunday", "wednesday", "saturday"], "mode": 11, "mode_type": 1,
+            },
+        }
+        actions["schedule:delete_program"] = {
+            "service": "ergobq.schedule",
+            "data": {
+                "kind": "reported", "task": 3, "status": 0, "confirmed": True,
+                "refreshed_catalog": [{"mode": 11, "mode_type": None, "program_hex": _DELETED_PROGRAM.hex()}],
+            },
+        }
+        fixed = {"service": "ergobq.run_diy", "data": {"mode": 49, "program_hex": _FIXED_PROGRAM.hex()}}
+        actions["program:fixed"] = fixed
+        actions["program:after_expiry"] = {"before": {"wait_ms": 2050}, **fixed}
+        actions["program:reselect"] = fixed
     return actions
 
 
@@ -401,5 +437,6 @@ def build(route: Route) -> Recipe | None:
         lease_control="1_down",
         renew=(1200, 800),
         extra=extra,
+        observe_after={"program:fixed": ("program",)} if current else {},
         loss_after_ms=355,
     )

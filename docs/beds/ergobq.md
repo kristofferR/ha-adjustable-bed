@@ -140,7 +140,10 @@ nonempty program is supplied; its control DP61 may precede it.
 | Light auto-off | DP53, 0..120 minutes | `55 AA 00 04 00 08 35 02 00 04 00 00 00 05 27 C5` |
 | Custom schedule example | DP41, full 24-byte record | `55 AA 00 04 00 1C 29 00 00 18 01 02 00 07 1E 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 A1 C8` |
 | DIY schedule example | DP41, header and saved mode | `55 AA 00 04 00 0B 29 00 00 07 02 01 02 06 2D 01 0B 4D 0E` |
+| Schedule an existing program (1.9) | DP41, header and full program | `55 AA 00 04 00 10 29 00 00 0C 03 02 00 07 1E 01 31 01 00 05 00 00 96 2B` |
+| Delete without program metadata (1.9) | DP41, status 0 and default custom actions | `55 AA 00 04 00 1C 29 00 00 18 03 00 00 07 1E 00 00 FF 00 00 00 00 00 00 00 00 00 00 00 64 FF FF FF 00 6E A9` |
 | Run saved DIY example | DP61, saved modes 11..30 | `55 AA 00 04 00 08 3D 00 00 04 0B 00 00 00 66 25` |
+| Run an existing program (1.9) | DP61 and DP60 in one write | `55 AA 00 04 00 12 3D 00 00 04 31 00 00 00 3C 00 00 06 31 01 00 05 00 00 D8 78` |
 | Terminate DIY | DP61, command 3 | `55 AA 00 04 00 08 3D 00 00 04 03 00 00 00 06 27` |
 | Feature query | CMD00, reply acceptance unknown | `55 AA 00 00 00 00 06 14` |
 | Full-state query | CMD02, CMD05 reports | `55 AA 00 02 00 00 C6 B5` |
@@ -165,12 +168,11 @@ the requested zone is written. Values from an old BLE connection are ignored.
 
 Refresh hardware metadata reads the product ID, hardware version and firmware
 version. Enable the corresponding diagnostic sensors to view them.
-DP60 supports the fixed segment parser and a length recognizer for optional TLV
-segments. DP41 schedule reports update the **Reported schedules** diagnostic
-sensor. Its attributes list the reported tasks, times, weekdays and enabled
-states. A deletion removes its task and a clear-all empties the list. A reply
-for a pending schedule write updates that task. Other reports replace the list.
-Schedule writes use complete caller-provided records. The 1.8.1 profile
+DP41 schedule reports update the **Reported schedules** diagnostic sensor.
+Its attributes list the reported tasks, times, weekdays and enabled states.
+A deletion removes its task and a clear-all empties the list. A reply
+for a pending schedule write updates that task. Other reports replace the list
+with up to five tasks. Schedule writes send one complete record. The 1.8.1 profile
 requests full state after a save or toggle that still awaits a report after one
 second. The 1.9 profile requests full state on the same connection one second
 after a successful delete when the task still awaits confirmation. An earlier
@@ -322,7 +324,7 @@ in-range position. New position feedback takes precedence over a pending
 retry of the older target.
 Use **Refresh bed state** if the position is still missing. Use a target
 number for an absolute position, or a held action for continuous movement.
-Scene, memory, massage, light, side and DIY controls use the same actions as
+Scene, memory, massage, light and side controls use the same actions as
 1.8.1.
 
 #### Timing
@@ -333,14 +335,31 @@ the configured connection mode allows it.
 
 #### Notifications
 
-**Reported schedules** lists the task number, time, weekdays and enabled
-status. Enable the diagnostic sensor to see these reports. **Refresh hardware
-metadata** reads the product, hardware and firmware labels without changing
-the selected layout.
+**Reported schedules** includes the scene, both massage settings and the light
+settings for a custom task, or the saved mode for a DIY task. A short custom
+report uses the receiver format's defaults for each missing setting. Full
+DIY schedules retain their program data, including optional TLV segments,
+for use when editing a task.
+
+**Custom program remaining** shows the reported saved mode and time even if
+playback started from the bed. Repeating the latest Home Assistant selection
+stops it once the receiver reports it as playing. The countdown expires locally. The two massage timers show
+zero when the zone is off and cap remaining time at the configured duration.
+Program upload feedback (DP60) decodes the reported motor, vibration and
+light segments for diagnostics. A truncated child is absent from the decoded
+segment. **Refresh hardware metadata** reads the product, hardware and
+firmware labels.
 
 #### Services
 
-Set `confirmed: true` when deleting a schedule with `ergobq_schedule`.
+Use `kind: reported` to enable, disable or delete a task with its reported
+settings. The action can change the time and weekdays. For DIY schedules it
+can also take local program metadata. Set `confirmed: true` for deletion.
+
+Use `ergobq_diy` with a saved mode (11–30) or supply the app's existing
+program data for a custom mode. Repeat the active selection or press
+**Stop custom program** to stop it. See [Actions and Automations](../SERVICES.md#ergobq_schedule)
+for the schedule and program fields.
 Use the same action fields as in the 1.8.1 profile for all other writes.
 
 #### Evidence

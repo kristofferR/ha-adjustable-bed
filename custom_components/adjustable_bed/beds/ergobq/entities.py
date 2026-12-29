@@ -26,6 +26,7 @@ from ..entity_specs import (
 from .controller import (
     CHILD_LOCK,
     DEVICE_INFO,
+    DIY_PLAYBACK,
     DIY_REMAINING,
     FAULT_FLAGS,
     IDENTITY,
@@ -254,9 +255,12 @@ def selects(_controller: ErgoBQController) -> tuple[ControllerSelectSpec, ...]:
     return tuple(result)
 
 
-def sensors(_controller: ErgoBQController) -> tuple[ControllerStateSensorSpec, ...]:
+def sensors(controller: ErgoBQController) -> tuple[ControllerStateSensorSpec, ...]:
     return tuple(
-        ControllerStateSensorSpec(str(key), str(key), key, "mdi:timer-outline", "s")
+        ControllerStateSensorSpec(
+            str(key), str(key), key, "mdi:timer-outline", "s",
+            attribute_keys=(DIY_PLAYBACK,) if key == DIY_REMAINING and controller.uses_product_layout else (),
+        )
         for key in (
             LIGHT_REMAINING,
             DIY_REMAINING,

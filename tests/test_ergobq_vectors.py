@@ -100,7 +100,7 @@ def test_diy_optional_fields_length_and_schedule_validation():
     segment = parsed[1][0]
     assert segment.motor == codec.ProgramMotor(1, 2, 3, (4, 5, 6))
     assert segment.vibration == codec.ProgramVibration(1, 3, 2)
-    assert segment.light == codec.ProgramLight(1, 1, 34, 51, (68, 85, 0), 10)
+    assert segment.light == codec.ProgramLight(True, True, 34, 51, (68, 85, 0), 10)
     assert codec.parse_diy(tlv) is None  # Length alone does not give TLV field semantics.
     assert len(codec.run_diy(11)) == 1
     assert [dp.id for dp in codec.run_diy(11, fixed)] == [61, 60]

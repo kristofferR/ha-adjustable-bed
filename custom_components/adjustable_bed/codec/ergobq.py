@@ -108,14 +108,14 @@ class Massage:
     mode: int = 0
     minutes: int = 0
 
-    def encode(self) -> bytes:
+    def encode(self, *, schedule: bool = False) -> bytes:
         boolean(0, self.on)
         return bytes(
             [
                 self.on,
-                integer(self.intensity, 0, 5),
+                integer(self.intensity, 0, 255 if schedule else 5),
                 integer(self.mode, 0, 3),
-                integer(self.minutes, 0, 60),
+                integer(self.minutes, 0, 255 if schedule else 60),
             ]
         )
 
@@ -129,16 +129,16 @@ class Light:
     blue: int = 0
     minutes: int = 0
 
-    def encode(self) -> bytes:
+    def encode(self, *, schedule: bool = False) -> bytes:
         boolean(0, self.on)
         return bytes(
             [
                 self.on,
-                integer(self.brightness, 0, 100),
+                integer(self.brightness, 0, 255 if schedule else 100),
                 integer(self.red, 0, 255),
                 integer(self.green, 0, 255),
                 integer(self.blue, 0, 255),
-                integer(self.minutes, 0, 120),
+                integer(self.minutes, 0, 255 if schedule else 120),
             ]
         )
 
@@ -170,17 +170,20 @@ def custom_schedule(
     head: Massage = NO_MASSAGE,
     legs: Massage = NO_MASSAGE,
     light: Light = NO_LIGHT,
+    current: bool = False,
 ) -> bytes:
     if sync and head != legs:
         raise ValueError("Synchronized massage parameters must match")
     for value in (position, massage, sync):
         boolean(0, value)
+    if not current or scene != 255:
+        integer(scene, 0, 7)
     return (
         schedule_header(task, status, repeat, hour, minute)
-        + bytes([0, position, integer(scene, 0, 7), massage, sync])
-        + head.encode()
-        + legs.encode()
-        + light.encode()
+        + bytes([0, position, scene, massage, sync])
+        + head.encode(schedule=current)
+        + legs.encode(schedule=current)
+        + light.encode(schedule=current)
     )
 
 
@@ -231,8 +234,8 @@ class ProgramVibration:
 
 @dataclass(frozen=True, slots=True)
 class ProgramLight:
-    fade: int
-    on: int
+    fade: bool
+    on: bool
     start_brightness: int
     end_brightness: int
     rgb: tuple[int, int, int]
@@ -245,38 +248,53 @@ class Segment:
     motor: ProgramMotor | None
     vibration: ProgramVibration | None
     light: ProgramLight | None
+    mask: int
 
 
-def parse_diy(data: bytes) -> tuple[int, tuple[Segment, ...]] | None:
-    """Fixed-mask DP60 model. Bit-7 TLVs only have a proven length recognizer."""
-    if diy_length(data) != len(data):
+def parse_diy(data: bytes, *, current: bool = False) -> tuple[int, tuple[Segment, ...]] | None:
+    """Decode DP60 feedback. The 1.9 path sizes by the three fixed fields."""
+    if not current and diy_length(data) != len(data):
         return None
+    if len(data) < 2:
+        return 0, ()
     pos = 2
     segments = []
     for _ in range(data[1]):
+        if len(data) - pos < 4:
+            break
         seconds = int.from_bytes(data[pos : pos + 2], "big")
         mask = data[pos + 2]
         pos += 4
-        if mask & 128:
+        if not current and mask & 128:
             return None
+        inner = pos
         fields: list[bytes | None] = []
         for bit, length in ((1, 8), (2, 2), (4, 8)):
-            fields.append(data[pos : pos + length] if mask & bit else None)
-            if mask & bit:
-                pos += length
+            if not mask & bit:
+                fields.append(None)
+                continue
+            pos += length
+            if inner + length <= len(data):
+                fields.append(data[inner : inner + length])
+                inner += length
+            else:
+                fields.append(None)
         motor, vibration, light = fields
         segments.append(
             Segment(
                 seconds,
-                ProgramMotor(motor[0], motor[1], motor[2], (motor[3], motor[4], motor[5]))
+                ProgramMotor(
+                    motor[0], motor[1] if not current or motor[1] < 3 else 0,
+                    motor[2], (motor[3], motor[4], motor[5]),
+                )
                 if motor
                 else None,
                 ProgramVibration(vibration[0], vibration[1] >> 4, vibration[1] & 15)
                 if vibration
                 else None,
                 ProgramLight(
-                    light[0] >> 4,
-                    light[0] & 15,
+                    light[0] >> 4 == 1,
+                    light[0] & 15 != 0,
                     light[1],
                     light[2],
                     (light[3], light[4], light[5]),
@@ -284,6 +302,7 @@ def parse_diy(data: bytes) -> tuple[int, tuple[Segment, ...]] | None:
                 )
                 if light
                 else None,
+                mask,
             )
         )
     return data[0], tuple(segments)
@@ -302,9 +321,26 @@ def diy_schedule(
     return schedule_header(task, status, repeat, hour, minute) + b"\x01" + payload
 
 
-def run_diy(mode: int, program: bytes | None = None) -> tuple[DP, ...]:
+def run_diy(mode: int, program: bytes | None = None, *, current: bool = False) -> tuple[DP, ...]:
     control = raw(61, bytes([integer(mode, 0, 255), 0, 0, 0]))
-    return (control,) if program is None else (control, raw(60, diy_program(program)))
+    if program is None:
+        return (control,)
+    return control, raw(60, program if current else diy_program(program))
+
+
+@dataclass(frozen=True, slots=True)
+class PlaybackReport:
+    command: int
+    segment: int
+    seconds: int
+
+
+def parse_playback(data: bytes) -> PlaybackReport:
+    return PlaybackReport(
+        data[0] if data else 0,
+        data[1] if len(data) >= 2 else 0,
+        int.from_bytes(data[2:4], "big") if len(data) >= 4 else 0,
+    )
 
 
 @dataclass(frozen=True, slots=True)

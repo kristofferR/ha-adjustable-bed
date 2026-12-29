@@ -731,6 +731,7 @@ async def _execute_sided(
     lease: HoldLease | None = None,
     inspection: bool = False,
     read_positions_after_operation: bool = True,
+    expected_controller: BedController | None = None,
 ) -> None:
     """Run a command on the targeted side(s).
 
@@ -751,6 +752,8 @@ async def _execute_sided(
         extra_kwargs: dict[str, Any] = {}
         if not read_positions_after_operation:
             extra_kwargs["read_positions_after_operation"] = False
+        if expected_controller is not None:
+            extra_kwargs["expected_controller"] = expected_controller
         if isinstance(coordinator, PairedBedCoordinator):
             await coordinator.async_execute_controller_command(
                 command_fn,
@@ -3299,17 +3302,21 @@ async def _execute_preflighted(
     resources: Collection[str] | None = None,
     admissions: Sequence[_CommandAdmission | None] | None = None,
     translate_side_errors: bool = False,
+    expected_controllers: Mapping[tuple[BedTarget, str], BedController] | None = None,
 ) -> None:
     """Run a preflighted command on each target in turn.
 
     Afterwards, or on any failure or cancellation, the links preflight opened
     or checked get their idle timer back, including one whose write never ran.
+    A target with an expected controller must use its preflighted live link.
     """
     execute = _execute_sided_translated if translate_side_errors else _execute_sided
     marks = _operation_marks(preflighted)
     try:
         for index, (coordinator, side) in enumerate(targets):
-            await execute(
+            expected = expected_controllers.get((coordinator, side)) if expected_controllers else None
+            write = partial(execute, expected_controller=expected) if expected is not None else execute
+            await write(
                 coordinator,
                 side,
                 command_fn,
