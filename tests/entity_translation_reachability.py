@@ -102,10 +102,12 @@ async def factory_controllers() -> list[BedController]:
         BED_TYPE_DAUPHIN,
         BED_TYPE_ELECTROBED,
         BED_TYPE_ERGOMOTION_SYNC,
+        BED_TYPE_KEESON,
         BED_TYPE_LP_COMFORT,
         BED_TYPE_RICHMAT_CLASSIC_APPS,
         BED_TYPE_TALY,
         OKIN_GATEWAY_APP_TYPES,
+        PURPLE_SMART_BASE_CHOICES,
         RICHMAT_REMOTE_APPS,
     )
     from custom_components.adjustable_bed.controller_factory import create_controller
@@ -279,6 +281,12 @@ async def factory_controllers() -> list[BedController]:
                 continue
             if bed_type in (BED_TYPE_TALY, "smartlife", "purple_powerbase") or bed_type in OKIN_GATEWAY_APP_TYPES:
                 controllers.append(await _create_controller_for_bed_type(bed_type, variant))
+                continue
+            if bed_type == BED_TYPE_KEESON and variant in PURPLE_SMART_BASE_CHOICES:
+                coordinator = _FactoryCoordinator()
+                coordinator.entry.data["has_massage"] = True
+                coordinator.motor_count = max(_motor_count_options(bed_type, variant), default=4)
+                controllers.append(await create_controller(coordinator, bed_type, variant, client=None))
                 continue
             for motor_count in _motor_count_options(bed_type, variant):
                 coordinator = _FactoryCoordinator()

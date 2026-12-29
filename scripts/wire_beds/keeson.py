@@ -32,7 +32,15 @@ import json
 
 from scripts.wire_calls import cover, method, press, set_value, steps, stop
 
-from . import FiniteProbe, Notify, Recipe, Route, _cheers_remote, _sleep_assist_pro
+from . import (
+    FiniteProbe,
+    Notify,
+    Recipe,
+    Route,
+    _cheers_remote,
+    _keeson_purple_smart_base,
+    _sleep_assist_pro,
+)
 from ._keeson_coway import CowayBed
 from ._keeson_frames import (
     KEESON_VARIANTS,
@@ -354,6 +362,8 @@ class Keeson:
 
 
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "keeson" and route.variant in _keeson_purple_smart_base.VARIANTS:
+        return _keeson_purple_smart_base.recipe(route)
     if route.bed_type == "keeson" and route.variant == "cheers_remote":
         return _cheers_remote.recipe(route)
     if route.bed_type == "sleep_assist_pro" and (carrier := route.receiver_options.get("carrier")):

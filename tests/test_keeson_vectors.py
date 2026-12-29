@@ -24,7 +24,12 @@ from custom_components.adjustable_bed.beds.malouf import controller as malouf
 from custom_components.adjustable_bed.beds.sleepys import controller as sleepys
 from custom_components.adjustable_bed.codec import keeson as codec
 from custom_components.adjustable_bed.codec import okin_nframe
-from custom_components.adjustable_bed.const import BED_TYPE_KEESON, KEESON_VARIANTS, VARIANT_AUTO
+from custom_components.adjustable_bed.const import (
+    BED_TYPE_KEESON,
+    KEESON_VARIANTS,
+    PURPLE_SMART_BASE_CHOICES,
+    VARIANT_AUTO,
+)
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.profiles import keeson as profiles
 from custom_components.adjustable_bed.profiles.keeson import KeesonCommands as K
@@ -74,6 +79,7 @@ APP_REPORTED = frozenset(
         *E6_CONTROLLERS,
         "adjustable_lite",
         "adjustable_lite_ksbt03c",
+        *PURPLE_SMART_BASE_CHOICES,
         "ergomotion_sync_mancini",
         "ergomotion_sync_rio_6",
         "mmkdt",
@@ -488,9 +494,10 @@ def test_only_base_and_ergomotion_have_side_frames() -> None:
 @pytest.mark.parametrize("variant", sorted(KEESON_VARIANTS))
 async def test_every_keeson_variant_route_is_a_profile_over_the_codec(variant: str) -> None:
     coordinator = _FactoryCoordinator()
-    controller = await create_controller(
-        coordinator, BED_TYPE_KEESON, variant, _make_connected_client()
-    )
+    # Purple's explicit profiles advertise their layout offline and qualify the
+    # writer on the real setup path in test_purple_smart_base.
+    client = None if variant in PURPLE_SMART_BASE_CHOICES else _make_connected_client()
+    controller = await create_controller(coordinator, BED_TYPE_KEESON, variant, client)
     profile = getattr(controller, "profile", None)
     assert isinstance(profile, KeesonProfile)
     assert profile.key in FROZEN_FRAMES

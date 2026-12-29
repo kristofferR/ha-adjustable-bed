@@ -3062,6 +3062,11 @@ class BedController(GattWriter):
         return False
 
     @property
+    def massage_timer_distinguishes_unknown(self) -> bool:
+        """Whether an unknown duration must stay distinct from a reported Off."""
+        return False
+
+    @property
     def massage_timer_options(self) -> list[int]:
         """Return available timer durations in minutes.
 

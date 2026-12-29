@@ -1369,6 +1369,7 @@ class DeviceCommandScheduler:
         self._stop_barrier = asyncio.Event()
         self._stop_barrier.set()
         self._closed = False
+        self._stop_admission_suspended = False
         self._leases: OrderedDict[tuple[str, frozenset[str]], _LeaseRecord] = OrderedDict()
         self._superseded_leases: dict[tuple[str, int, frozenset[str]], _LeaseRecord] = {}
         self._streams: dict[frozenset[str], _MergedStream] = {}
@@ -1391,6 +1392,20 @@ class DeviceCommandScheduler:
     def has_pending_stop(self) -> bool:
         """Return whether the newest admitted STOP still owns its barrier."""
         return not self._stop_barrier.is_set()
+
+    @property
+    def has_admitted_stops(self) -> bool:
+        """Return whether any admitted STOP still owns its operation."""
+        return bool(self._active_stops)
+
+    @contextlib.contextmanager
+    def suspend_stop_admission(self) -> Generator[None]:
+        """Prevent a new STOP from taking ownership during physical disconnect."""
+        self._stop_admission_suspended = True
+        try:
+            yield
+        finally:
+            self._stop_admission_suspended = False
 
     @property
     def recent_records(self) -> tuple[CommandRecord, ...]:
@@ -1727,7 +1742,7 @@ class DeviceCommandScheduler:
         anything queued. A merged stream that owns a stopped motor keeps the
         writer and ends only that member.
         """
-        if self._closed:
+        if self._closed or self._stop_admission_suspended:
             raise BedNotConnectedError
         normalized_resources = command_resources(*resources)
         active = self._active
@@ -1957,10 +1972,11 @@ class DeviceCommandScheduler:
         await self.async_drain_admitted_stops()
 
     async def async_drain_admitted_stops(self) -> None:
-        """Settle STOPs already admitted before their owner releases the link."""
-        stop_tasks = tuple(task for _handle, task in self._active_stops.values())
-        if stop_tasks:
-            stop_drain = asyncio.gather(*stop_tasks, return_exceptions=True)
+        """Settle STOPs, including new admissions while the drain waits."""
+        while self._active_stops:
+            stop_drain = asyncio.gather(
+                *(task for _handle, task in self._active_stops.values()), return_exceptions=True
+            )
             try:
                 await asyncio.shield(stop_drain)
             except asyncio.CancelledError:

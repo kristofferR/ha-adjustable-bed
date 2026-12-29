@@ -90,6 +90,7 @@ from .const import (
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
     PAIR_SIDES,
+    PURPLE_SMART_BASE_CHOICES,
     SIDE_BOTH,
     SIDE_LEFT,
     SIDE_RIGHT,
@@ -905,6 +906,10 @@ class PairedBedCoordinator:
                 and not (
                     child.bed_type == BED_TYPE_RICHMAT_CLASSIC_APPS
                     and child.entry.data.get(CONF_PROTOCOL_VARIANT) == svenson.APP
+                )
+                and not (
+                    child.bed_type == BED_TYPE_KEESON
+                    and child.entry.data.get(CONF_PROTOCOL_VARIANT) in PURPLE_SMART_BASE_CHOICES
                 )
             ):
                 remaining.append((side, child))

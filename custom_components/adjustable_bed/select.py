@@ -203,6 +203,7 @@ def _select_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
                     FAN_TIMER_DESCRIPTION if names and names.fans else MASSAGE_TIMER_DESCRIPTION,
                     timer_options,
                     has_off=controller.massage_timer_can_turn_off,
+                    distinguishes_unknown=controller.massage_timer_distinguishes_unknown,
                     names=names,
                 )
             )
@@ -442,6 +443,7 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
         timer_options: list[int],
         *,
         has_off: bool = True,
+        distinguishes_unknown: bool = False,
         names: KeyNames | None = None,
     ) -> None:
         """Initialize the massage timer select entity."""
@@ -452,6 +454,7 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
         controller = coordinator.capability_controller
         self._attr_assumed_state = bool(controller and controller.massage_timer_is_assumed)
         self._has_off = has_off
+        self._distinguishes_unknown = distinguishes_unknown
         self._names = names
         self._offer(timer_options)
         self._unregister_callback: Callable[[], None] | None = None
@@ -515,6 +518,8 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
             # Nothing sent or reported yet.
             return None
         minutes = state[key]
+        if minutes is None and self._distinguishes_unknown:
+            return None
         formatted = self._option(minutes)
         if formatted in self._attr_options:
             return formatted

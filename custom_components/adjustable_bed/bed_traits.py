@@ -309,6 +309,7 @@ from .const import (
     ORE_COMFORT_BED_VARIANTS,
     ORE_GATT_ROUTED_VARIANTS,
     ORTHO_APP_BED_TYPES,
+    PURPLE_SMART_BASE_CHOICES,
     QPLUS_FOOT_MAX_ANGLE,
     QPLUS_HEAD_MAX_ANGLE,
     REVERIE_BACK_MAX_ANGLE,
@@ -1670,6 +1671,8 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
             max_angles={"back": head, "head": head, "legs": foot, "feet": foot},
         )
     if resolved == BED_TYPE_KEESON:
+        if protocol_variant is not None and protocol_variant in PURPLE_SMART_BASE_CHOICES:
+            return replace(traits, no_angle_feedback=True, session_bound_stop=True)
         return replace(
             traits,
             position_feedback=protocol_variant == KEESON_VARIANT_ERGOMOTION,

@@ -3886,6 +3886,12 @@
   "card_role": "save",
   "card_slot": 8
  },
+ "button:purple_cycle_head_massage": {
+  "card_section": "massage"
+ },
+ "button:purple_cycle_legs_massage": {
+  "card_section": "massage"
+ },
  "button:purple_powerbase_identify": {
   "card_section": "hidden"
  },
@@ -9129,6 +9135,9 @@
  "select:purely_sleep_side": {
   "card_section": "motors"
  },
+ "select:purple_massage_zone": {
+  "card_section": "massage"
+ },
  "select:relax_remote_heat": {
   "card_section": "climate"
  },
@@ -11499,6 +11508,15 @@
  },
  "sensor:powersbedding_wave_report": {
   "card_section": "massage"
+ },
+ "sensor:purple_head_massage_strength": {
+  "card_section": "hidden"
+ },
+ "sensor:purple_legs_massage_strength": {
+  "card_section": "hidden"
+ },
+ "sensor:purple_massage_seconds": {
+  "card_section": "hidden"
  },
  "sensor:qms_trimix_circulation": {
   "card_section": "hidden"
