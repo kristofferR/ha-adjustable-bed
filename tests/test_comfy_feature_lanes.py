@@ -19,8 +19,10 @@ from custom_components.adjustable_bed.light import _light_entities_for
 from custom_components.adjustable_bed.select import _select_entities_for
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
+from tests.error_helpers import raises_key
 from tests.test_comfy import no_real_timers  # noqa: F401
 from tests.test_coordinator_sleepys_elite import _FakeGattClient, _ready_command_lane
+from tests.test_isleep import notify
 
 
 def select_side(controller, value: str) -> None:
@@ -112,6 +114,46 @@ async def test_reconnect_hands_off_offline_countdown(feature_bed):
         assert all(old._countdown is None for old in retired)
     finally:
         controller._stop_countdown()
+
+
+@pytest.mark.parametrize("feature_bed", ("komfyd",), indirect=True)
+async def test_retired_light_write_cannot_restore_the_previous_lock_owner(feature_bed):
+    co, old_controller, old_client, _, light = feature_bed
+    notify(old_controller, "03000000002000000000013dab00")
+    await old_controller.control("unlock")
+    slot = co._app_state_slots[old_controller]
+    assert (await co._app_state_store.async_slot(slot))["owner"] == 0xAB
+
+    writing, finish = asyncio.Event(), asyncio.Event()
+
+    async def write(*_args, **_kwargs):
+        writing.set()
+        await finish.wait()
+
+    old_client.write_gatt_char.side_effect = write
+    pending = asyncio.create_task(light.async_turn_on())
+    try:
+        await asyncio.wait_for(writing.wait(), 1)
+        old_controller.on_disconnect()
+        new_client = _FakeGattClient()
+        co._client = new_client
+        controller = await create_controller(co, co.bed_type, None, new_client)
+        co._controller = controller
+        await co._async_restore_app_state(controller)
+        notify(controller, "0300000000200000000001460000")
+        saved = await co._app_state_store.async_slot(slot)
+        assert saved["owner"] == 0
+        current_state = dict(co.controller_state)
+        finish.set()
+        with raises_key("bed_not_connected"):
+            await pending
+        assert dict(co.controller_state) == current_state
+        assert await co._app_state_store.async_slot(slot) == saved
+        assert light.is_on is False
+        new_client.write_gatt_char.assert_not_awaited()
+    finally:
+        finish.set()
+        await asyncio.gather(pending, return_exceptions=True)
 
 
 @pytest.mark.parametrize("feature_bed", ("komfyd", "comfyds"), indirect=True)
