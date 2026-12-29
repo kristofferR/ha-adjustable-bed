@@ -77,7 +77,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Jensen](beds/jensen.md) | The Jensen Adjustable Sleep app | |
 | [Jiecang](beds/jiecang.md) | Jiecang remotes, Avanti Motion, Beyosa, Comfort Motion, the Dream and LOGICDATA apps, NeomotionF, Smart Bed, Smart Bed LEA and Vitapur RisePro | Shared |
 | [JMC400](beds/jmc.md) | Jensen JMC400 beds, from the Jensen and Svane Remote apps | Shared |
-| [Kaidi](beds/kaidi.md) | Rize Beds, Rize Seat, Floyd Home, ISleep, KomfyD and ComfyDS | Shared |
+| [Kaidi](beds/kaidi.md) | Rize Beds, Rize Seat, Floyd Home, ISleep, KomfyD beds and seating, and ComfyDS | Shared |
 | [Keeson](beds/keeson.md) | KONFURT, Keeson remotes, Ergomotion, Serta, Tempur, Purple, Sino, [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway), the ORE apps including SIALIY, 芝华仕 (CHEERS Bluetooth Bed Remote), Ortho Falcon, Ortho Titan, Ergomotion 4.0, Sherwood Bedding, OrmatekTechnoSmart, Somos, Yamada, Axis Adjustable Base and other Keeson-based apps | Shared |
 | [King Care](beds/king-care.md) | Air mattress firmness, relax massage, lift, care, alarms and hourly turns | Shared |
 | [KingKoil Smartlife, iOBED, iOBED Remote, Adaptive Sleep, Auto Pilot and BEREX](beds/smartlife.md) | Air mattress firmness, pressure, relaxation, alarms and sleep history | Shared |

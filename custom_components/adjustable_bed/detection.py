@@ -189,6 +189,7 @@ from .const import (
     BED_TYPE_KINGSDOWN,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
@@ -1337,6 +1338,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RIZE: "Rize Beds app",
     BED_TYPE_ISLEEP: "ISleep app",
     BED_TYPE_KOMFYD: "KomfyD app",
+    BED_TYPE_KOMFYD_SEATING: "KomfyD seating",
     BED_TYPE_COMFYDS: "ComfyDS app",
     BED_TYPE_KAIDI: "Rize app (older)",
     BED_TYPE_AI_MATTRESS: "AI MATTRESS (Cloud Steward)",
@@ -4568,6 +4570,11 @@ def _detect_bed_type_detailed(
             bed_type=BED_TYPE_REVERIE_PAIRLINK, confidence=1.0, signals=signals
         )
     elif kaidi_adv:
+        from .profiles.komfyd_seating import seating_record
+
+        kaidi_apps = [BED_TYPE_ISLEEP, BED_TYPE_RIZE, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS]
+        if seating_record(service_info.address, service_info.manufacturer_data):
+            kaidi_apps.append(BED_TYPE_KOMFYD_SEATING)
         if has_floyd_product:
             signals.append("product:floyd_139")
         signals.append(f"manufacturer_payload:kaidi_type_{kaidi_adv.adv_type}")
@@ -4588,7 +4595,7 @@ def _detect_bed_type_detailed(
             bed_type=BED_TYPE_KAIDI,
             confidence=confidence,
             signals=signals,
-            ambiguous_types=[BED_TYPE_ISLEEP, BED_TYPE_RIZE, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS],
+            ambiguous_types=kaidi_apps,
         )
 
     if DEWERTOKIN_SERVICE_UUID.lower() in service_uuids:

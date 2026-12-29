@@ -724,6 +724,7 @@
           "malouf_layout": "Malouf/Lucid motor layout",
           "malouf_memory_slots": "Malouf/Lucid memory positions",
           "gmmotor_side": "App bed side",
+          "komfyd_seating_configured": "This seating receiver is already set up in KomfyD",
           "kaidi_room_id": "Room number",
           "ble_device_name": "Exact Bluetooth name",
           "softide_335_yoga": "Yoga program",
@@ -1543,6 +1544,8 @@
       "motomotion_profile": "Enter the bed's full Bluetooth name exactly as the MotoMotion app shows it.",
       "rize_profile": "Choose the Rize Beds product and enter a whole-number room ID.",
       "rize_unpair_first": "Separate the combined bed first, then choose this Rize Beds product, which has no separate sides.",
+      "komfyd_seating_confirm": "Confirm that this seating receiver is already set up in KomfyD.",
+      "komfyd_seating_receiver": "A matching configured seating receiver was not found. Bring the receiver within Bluetooth range and check its setup in KomfyD.",
       "comfy_profile": "Choose the product the app shows and keep the room ID the bed already has.",
       "comfy_unpair_first": "Separate the combined bed first, then choose this product, which has no separate sides.",
       "apex_remote_required": "Choose the remote whose buttons match yours, or enter its exact code.",
@@ -1771,6 +1774,7 @@
           "sleeptracker_processor_type": "Processor type",
           "sleepys_elite_selector": "Control box",
           "kaidi_sofa_acu_no": "Actuator number",
+          "komfyd_seating_configured": "This seating receiver is already set up in KomfyD",
           "kaidi_room_id": "Room number",
           "gmmotor_side": "App bed side",
           "ergomotion4_model_keys": "Product features",
@@ -2127,6 +2131,7 @@
           "malouf_layout": "Malouf/Lucid motor layout",
           "malouf_memory_slots": "Malouf/Lucid memory positions",
           "gmmotor_side": "App bed side",
+          "komfyd_seating_configured": "This seating receiver is already set up in KomfyD",
           "kaidi_room_id": "Room number",
           "kaidi_sofa_acu_no": "Actuator number",
           "ble_device_name": "Exact Bluetooth name",
@@ -2455,6 +2460,7 @@
           "malouf_layout": "Malouf/Lucid motor layout",
           "malouf_memory_slots": "Malouf/Lucid memory positions",
           "gmmotor_side": "App bed side",
+          "komfyd_seating_configured": "This seating receiver is already set up in KomfyD",
           "kaidi_room_id": "Room number",
           "kaidi_sofa_acu_no": "Actuator number",
           "ble_device_name": "Exact Bluetooth name",
@@ -2894,6 +2900,8 @@
       "richmat_classic_layout": "Choose a layout the selected app offers.",
       "rize_profile": "Choose the Rize Beds product and enter a whole-number room ID.",
       "rize_unpair_first": "Separate the combined bed first, then choose this Rize Beds product, which has no separate sides.",
+      "komfyd_seating_confirm": "Confirm that this seating receiver is already set up in KomfyD.",
+      "komfyd_seating_receiver": "A matching configured seating receiver was not found. Bring the receiver within Bluetooth range and check its setup in KomfyD.",
       "comfy_profile": "Choose the product the app shows and keep the room ID the bed already has.",
       "comfy_unpair_first": "Separate the combined bed first, then choose this product, which has no separate sides.",
       "apex_remote_required": "Choose the remote whose buttons match yours, or enter its exact code.",
@@ -5617,6 +5625,21 @@
       "motionbed_middle_down": {
         "name": "Middle section down"
       },
+      "komfyd_seating_upright": {
+        "name": "Sit upright"
+      },
+      "komfyd_seating_reclined": {
+        "name": "Recline"
+      },
+      "komfyd_seating_lock": {
+        "name": "Lock controls"
+      },
+      "komfyd_seating_unlock": {
+        "name": "Unlock controls"
+      },
+      "komfyd_seating_query": {
+        "name": "Refresh control lock"
+      },
       "comfy_zero": {
         "name": "Zero"
       },
@@ -7733,6 +7756,18 @@
       },
       "mid_body": {
         "name": "Mid-body"
+      },
+      "komfyd_seating_headrest": {
+        "name": "Seat {seat} headrest"
+      },
+      "komfyd_seating_recline": {
+        "name": "Seat {seat} backrest and footrest"
+      },
+      "komfyd_seating_footrest": {
+        "name": "Seat {seat} footrest"
+      },
+      "komfyd_seating_lumbar": {
+        "name": "Seat {seat} lumbar support"
       },
       "comfy_head": {
         "name": "Head"
@@ -9918,6 +9953,14 @@
       },
       "rize_home_mode": {
         "name": "Current massage mode"
+      },
+      "komfyd_seating_lock_status": {
+        "name": "Control lock status",
+        "state": {
+          "unlocked": "Unlocked",
+          "local": "Locked here",
+          "other": "Locked elsewhere"
+        }
       },
       "comfy_lock_status": {
         "name": "Control lock owner",
@@ -17094,6 +17137,9 @@
           "button": "Button",
           "speak": "Speech"
         }
+      },
+      "komfyd_active_seat": {
+        "name": "Active seat"
       },
       "comfy_timer_selection": {
         "name": "Timer duration",
@@ -25414,6 +25460,18 @@
     },
     "held_cancel_unavailable": {
       "message": "This button does not end a held control."
+    },
+    "komfyd_seating_receiver": {
+      "message": "The configured KomfyD seating receiver could not be verified on this connection."
+    },
+    "komfyd_seating_lock_reply_pending": {
+      "message": "Wait for the previous lock-state reply, or disconnect Bluetooth and retry."
+    },
+    "komfyd_seating_locked": {
+      "message": "The seat controls are locked or their lock state is unknown. Confirm Unlock controls and try again."
+    },
+    "komfyd_seating_control": {
+      "message": "This control is unavailable for the selected seat."
     },
     "button_confirmation_required": {
       "message": "Confirm this action before sending it."

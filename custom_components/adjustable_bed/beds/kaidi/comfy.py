@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Final, cast
 
@@ -75,8 +75,10 @@ class ComfyController(KaidiAppController):
 
     profile: ComfyProfile
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
-        super().__init__(coordinator, validate_comfy_profile(coordinator.entry.data))
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, profile: ComfyProfile | None = None
+    ) -> None:
+        super().__init__(coordinator, profile or validate_comfy_profile(coordinator.entry.data))
         # The movement that sent the last release, with its link, mesh route and opcode.
         self._last_release: tuple[CommandContext, _Release] | None = None
         # ComfyDS starts at zero and retains the installed source across reconnects.
@@ -400,6 +402,8 @@ class ComfyController(KaidiAppController):
         command: bytes,
         cancel_event: asyncio.Event | None,
         required_route: MeshRoute | None,
+        *,
+        before_write: Callable[[], None] | None = None,
     ) -> bool:
         """Send a frame on its captured link and return whether that link is still current."""
         client, generation = self.client, self._generation
@@ -424,6 +428,8 @@ class ComfyController(KaidiAppController):
                 ):
                     raise ConnectionError("App frame belongs to a disconnected session")
                 self._check_route(required_route)
+                if before_write is not None:
+                    before_write()
                 self._record_command_trace(codec.WRITE_CHAR_UUID, command, response=True)
                 await client.write_gatt_char(codec.WRITE_CHAR_UUID, command, response=True)
                 note_frame_written(cancel)
@@ -633,6 +639,7 @@ class ComfyController(KaidiAppController):
         context: CommandContext | None,
         *,
         required_route: MeshRoute | None = None,
+        before_write: Callable[[], None] | None = None,
     ) -> None:
         client = self.client
         route = (self._generation, own, target)
@@ -641,7 +648,8 @@ class ComfyController(KaidiAppController):
             if context is not None else None
         )
         current = await self._write_frame(
-            codec.control(wire_target(target), own, release), asyncio.Event(), required_route
+            codec.control(wire_target(target), own, release), asyncio.Event(), required_route,
+            before_write=before_write,
         )
         if context is not None:
             # The original command keeps its receipt after the link closes.

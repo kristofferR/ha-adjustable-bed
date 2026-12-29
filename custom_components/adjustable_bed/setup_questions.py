@@ -168,6 +168,7 @@ from .const import (
     BED_TYPE_KING_CARE,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
@@ -376,6 +377,8 @@ from .const import (
     CONF_JIECANG_APP_TRANSPORT,
     CONF_KAIDI_ROOM_ID,
     CONF_KAIDI_SOFA_ACU_NO,
+    CONF_KOMFYD_SEATING_CONFIGURED,
+    CONF_KOMFYD_SEATING_RECEIVER,
     CONF_LATTOFLEX_RECEIVER,
     CONF_LINAK_SUPPORT_ENTRY,
     CONF_LOGICDATA_APP_FAMILY,
@@ -832,6 +835,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_GLIDEAWAY_MOTION: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ISLEEP: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_KOMFYD: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_KOMFYD_SEATING: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_COMFYDS: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     "smart_comfort_synargy": _APP_DEFINED - {CONF_DISABLE_ANGLE_SENSING},
     "smart_comfort_synergy": _APP_DEFINED - {CONF_DISABLE_ANGLE_SENSING},
@@ -2325,6 +2329,39 @@ def _comfy_errors(data: Mapping[str, Any]) -> dict[str, str]:
         return {"base": "comfy_profile"}
     if data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS and not profile.split:
         return {"base": "comfy_unpair_first"}
+    return {}
+
+
+def _komfyd_seating_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    from .profiles.komfyd_seating import seating_record
+
+    address = data[CONF_ADDRESS]
+    info = bluetooth.async_last_service_info(hass, address, connectable=False) or discovered
+    result = {
+        key: value for key, value in data.items()
+        if key not in (
+            CONF_PRODUCT_TYPE, CONF_KAIDI_ROOM_ID, CONF_KAIDI_SOFA_ACU_NO,
+            CONF_KOMFYD_SEATING_RECEIVER,
+        )
+    }
+    if info is not None and info.address.upper() == address.upper():
+        result.update(seating_record(address, info.manufacturer_data))
+    return result
+
+
+def _komfyd_seating_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.komfyd_seating import seating_profile
+
+    if data.get(CONF_KOMFYD_SEATING_CONFIGURED) is not True:
+        return {CONF_KOMFYD_SEATING_CONFIGURED: "komfyd_seating_confirm"}
+    try:
+        seating_profile(data)
+    except ValueError:
+        return {"base": "komfyd_seating_receiver"}
     return {}
 
 
@@ -7615,6 +7652,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             validate=_comfy_errors, seed=_comfy_seed, imports=("profiles.comfy",),
         ) for bed_type in (BED_TYPE_KOMFYD, BED_TYPE_COMFYDS)
     },
+    BED_TYPE_KOMFYD_SEATING: _asking(
+        BED_TYPE_KOMFYD_SEATING,
+        owns={**_BASE[BED_TYPE_KOMFYD_SEATING].owns, CONF_MOTOR_COUNT: 3, CONF_HAS_MASSAGE: False,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
+        questions=(Question(CONF_KOMFYD_SEATING_CONFIGURED, default=False),),
+        validate=_komfyd_seating_errors,
+        seed=_komfyd_seating_seed,
+        imports=("profiles.komfyd_seating",),
+    ),
     BED_TYPE_ISLEEP: _asking(
         BED_TYPE_ISLEEP,
         owns={

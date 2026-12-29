@@ -341,6 +341,8 @@ CONF_KAIDI_ROOM_ID: Final = "kaidi_room_id"
 CONF_KAIDI_TARGET_VADDR: Final = "kaidi_target_vaddr"
 CONF_KAIDI_PRODUCT_ID: Final = "kaidi_product_id"
 CONF_KAIDI_SOFA_ACU_NO: Final = "kaidi_sofa_acu_no"
+CONF_KOMFYD_SEATING_RECEIVER: Final = "komfyd_seating_receiver"
+CONF_KOMFYD_SEATING_CONFIGURED: Final = "komfyd_seating_configured"
 # Remacro model selector: the lowest advertised manufacturer company ID.
 CONF_REMACRO_MODEL: Final = "remacro_model"
 # Remacro committed LED levels by model ID, the app's "LV"+model+address preference.
@@ -1255,6 +1257,7 @@ BED_TYPE_TIMOTION_AHF: Final = "timotion_ahf"  # TiMOTION AHF 11-byte bitmask pr
 BED_TYPE_RIZE: Final = "rize"
 BED_TYPE_ISLEEP: Final = "isleep"
 BED_TYPE_KOMFYD: Final = "komfyd"
+BED_TYPE_KOMFYD_SEATING: Final = "komfyd_seating"
 BED_TYPE_COMFYDS: Final = "comfyds"
 BED_TYPE_SMART_COMFORT_SYNARGY: Final = "smart_comfort_synargy"
 BED_TYPE_SMART_COMFORT_SYNERGY: Final = "smart_comfort_synergy"
@@ -1732,6 +1735,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_KAIDI,
     BED_TYPE_ISLEEP,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_COMFYDS,
     BED_TYPE_SMART_COMFORT_SYNARGY,
     BED_TYPE_SMART_COMFORT_SYNERGY,

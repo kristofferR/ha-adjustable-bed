@@ -10,10 +10,12 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_ISLEEP,
     BED_TYPE_KAIDI,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_RIZE,
 )
 from custom_components.adjustable_bed.profiles import comfy
 from custom_components.adjustable_bed.profiles import kaidi as profiles
+from custom_components.adjustable_bed.profiles import komfyd_seating as seating
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/kaidi.md"
@@ -175,6 +177,10 @@ def render_kaidi_profiles() -> str:
     rows.extend((name, f"`{bed_type}`", "explicit app choice", "129 / 130 / 131 (129 alias)", "4",
                  "one press, matching release; no refresh")
                 for name, bed_type in (("KomfyD", BED_TYPE_KOMFYD), ("ComfyDS", BED_TYPE_COMFYDS)))
+    rows.append((
+        "KomfyD seating", f"`{BED_TYPE_KOMFYD_SEATING}`", "explicit app choice",
+        listed(tuple(seating.SEAT_BUTTONS)), "4", "one press, matching release; no refresh",
+    ))
     return _block(
         _table(
             ("Profile", "Bed type", "Protocol variant", "Products", "Memory slots", "Movement"),
@@ -352,6 +358,28 @@ def render_kaidi_comfy_commands() -> str:
                   "##### Session and timing", profiles)
 
 
+def render_kaidi_seating_commands() -> str:
+    profile = seating.KomfyDSeatingProfile
+    products = _table(
+        ("Receiver type", "Product", "Selectable seats", "Initial seat"),
+        ((str(raw), str(profile.product_for_type(raw)), ", ".join(map(str, choices)) or "Fixed", "1")
+         for raw, choices in seating.SEAT_BUTTONS.items()),
+    )
+    commands = _table(
+        ("Control row", "Group 1", "Group 2", "Group 3"),
+        ((action, *(f"`{codec.payload(code).hex(' ').upper()}`" for code in codes))
+         for action, codes in profile.commands.items()),
+    )
+    timing = _table(
+        ("First write", "Write spacing", "Recall retry", "Lock wait"),
+        [(f"{profile.first_write_s * 1000:g} ms", f"{profile.write_spacing_s * 1000:g} ms",
+          f"{profile.memory_repeat_s:g} s", f"{profile.lock_query_timeout_s:g} s")],
+    )
+    return _block(
+        "##### Seat choices", products, "##### Command payloads", commands, "##### Timing", timing,
+    )
+
+
 def bed_types() -> dict[str, tuple[str, ...]]:
     """Bed types per profile, as the profile summary lists them."""
     return {
@@ -361,6 +389,7 @@ def bed_types() -> dict[str, tuple[str, ...]]:
         profiles.RizeProfile.key: (BED_TYPE_RIZE,),
         comfy.ComfyProfile.key: (BED_TYPE_KOMFYD,),
         comfy.ComfyDSProfile.key: (BED_TYPE_COMFYDS,),
+        seating.KomfyDSeatingProfile.key: (BED_TYPE_KOMFYD_SEATING,),
     }
 
 
@@ -373,4 +402,5 @@ BLOCKS: list[Block] = [
     (GUIDE, "kaidi-isleep-commands", render_kaidi_isleep_commands),
     (GUIDE, "kaidi-rize-commands", render_kaidi_rize_commands),
     (GUIDE, "kaidi-comfy-commands", render_kaidi_comfy_commands),
+    (GUIDE, "kaidi-seating-commands", render_kaidi_seating_commands),
 ]
