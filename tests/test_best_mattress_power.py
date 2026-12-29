@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
+import voluptuous as vol
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
@@ -65,13 +66,18 @@ def test_gatt_roles_are_independent_of_last_service_format(reverse):
 async def test_setup_asks_for_an_explicit_picker_model(hass):
     flow = setup_flow(hass, "V0RM1234")
     current, _ = await answer(flow, BED)
+    with pytest.raises(vol.Invalid):
+        current["data_schema"]({})
     form = current["data_schema"].schema
     options = form[fields(current)["protocol_variant"]].container
     assert set(options) == set(_MOTION)
     assert "auto" not in set(options)
     assert "HMRN" not in set(options)
-    assert "V0RM" in set(options)
-    assert "VORM" in set(options)
+    # An owner can already have a VORM receiver saved in the app before adding it to HA.
+    assert set(options) == best_mattress.PICKER.keys() | {"VORM"}
+    assert options["VORM"] != options["V0RM"]
+    for code in ("VORM", "V0RM"):
+        assert current["data_schema"]({"protocol_variant": code})["protocol_variant"] == code
 
 
 def test_shared_scan_keywords_never_switch_a_released_route():

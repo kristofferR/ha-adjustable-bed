@@ -6255,7 +6255,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_BEST_MATTRESS_POWER: _asking(
         BED_TYPE_BEST_MATTRESS_POWER,
-        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_BEST_MATTRESS_POWER), REQUIRED),),
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_BEST_MATTRESS_POWER), lambda _data: REQUIRED),
+        ),
     ),
     # Each Richmat MH app's model sets its controls. Auto applies the app's name
     # rule to the raw Bluetooth name setup stores.
