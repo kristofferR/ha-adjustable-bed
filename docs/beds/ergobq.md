@@ -175,9 +175,12 @@ requests full state after a save or toggle that still awaits a report after one
 second. The 1.9 profile requests full state on the same connection one second
 after a successful delete when the task still awaits confirmation. An earlier
 save report can update one task while the delete stays pending. A full-state
-reply with schedules replaces the list, even with a save still pending. If no
-schedule report is available, the profile removes the task locally. A deletion
-report cancels the pending refresh. For five seconds after confirmation, a
+reply with schedules replaces the list, even with a save still pending. A
+full reply without schedules removes the pending deletion from the list.
+If the bed stays silent, the profile uses the last schedule report on this
+connection or removes the task locally when there is none. A deletion report
+cancels the pending refresh. A save submitted after the delete can still be
+confirmed even if the deletion report arrives first. For five seconds after confirmation, a
 single-task reply for the deleted task is accepted only when it matches a
 new save. Other late single-task replies stay suppressed through that window,
 even after the task has been recreated. A complete list can restore the task

@@ -114,7 +114,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._receiver = codec.Receiver()
         self._waiters: list[tuple[int, asyncio.Future[codec.Frame]]] = []
         self._write_notification: asyncio.Future[None] | None = None
-        self._full_state_reply: tuple[asyncio.Future[None], asyncio.Event] | None = None
+        self._full_state_reply: tuple[asyncio.Future[bool], asyncio.Event] | None = None
         self._massages: dict[str, codec.Massage] = {}
         self._massage_sync: bool | None = None
         self._sync_revision = 0
@@ -122,7 +122,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._schedules: tuple[schedule_codec.Schedule, ...] | None = None
         self._schedule_report_seen = False
         self._pending_schedules: Counter[int] = Counter()
-        self._pending_schedule_deletes: set[int] = set()
+        self._pending_schedule_deletes: dict[int, ScheduleEchoGuard] = {}
         self._superseded_schedule_echoes: dict[int, ScheduleEchoGuard] = {}
         self._schedule_timers: dict[int, asyncio.TimerHandle] = {}
         self._partner: bytes | None = None
@@ -380,7 +380,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         task, status = record[:2]
         link = self._live()
         delete = self.uses_product_layout and status == 0
-        already_pending_delete = task in self._pending_schedule_deletes
+        previous_delete = self._pending_schedule_deletes.get(task)
         guard: ScheduleEchoGuard | None = None
         registered = False
 
@@ -388,9 +388,10 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             nonlocal guard, registered
             if not registered:
                 if delete:
-                    self._pending_schedule_deletes.add(task)
+                    # A save may be submitted before the receiver confirms this delete.
+                    self._pending_schedule_deletes[task] = ScheduleEchoGuard(0)
                 else:
-                    guard = self._superseded_schedule_echoes.get(task)
+                    guard = self._pending_schedule_deletes.get(task) or self._superseded_schedule_echoes.get(task)
                     if guard is not None:
                         saved = schedule_codec.parse_schedule(record, current=True).schedules
                         guard.save = saved[0] if saved else None
@@ -402,8 +403,10 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         except BaseException:
             if registered and self._link is link:
                 if delete:
-                    if not already_pending_delete:
-                        self._pending_schedule_deletes.discard(task)
+                    if previous_delete is None:
+                        self._pending_schedule_deletes.pop(task, None)
+                    elif task in self._pending_schedule_deletes:
+                        self._pending_schedule_deletes[task] = previous_delete
                 else:
                     self._finish_schedule_write(task)
                     if guard is not None:
@@ -460,12 +463,10 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
 
         async def query(_controller: BedController) -> None:
             if pending():
-                await self._refresh_status(link, self._coordinator.cancel_command, setup=True)
+                has_schedules = await self._refresh_status(link, self._coordinator.cancel_command, setup=True)
                 if delete and pending():
-                    # Notifications already applied the cached DP41, if any.
-                    # Without a report, mirror the app's local delete fallback.
-                    if self._schedule_report_seen:
-                        self._pending_schedule_deletes.discard(task)
+                    if has_schedules:
+                        self._pending_schedule_deletes.pop(task, None)
                     else:
                         self._update_schedules(schedule_codec.ScheduleReport(deleted_task=task))
 
@@ -494,12 +495,13 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
 
     async def _refresh_status(
         self, link: Link, cancel: asyncio.Event, *, setup: bool = False,
-    ) -> None:
+    ) -> bool:
+        """Refresh the bed and report whether schedule data was available."""
         packet = codec.frame(2)
         if not self.uses_product_layout:
             await self._send(link, packet, cancel, setup=setup)
-            return
-        reply = asyncio.get_running_loop().create_future()
+            return False
+        reply: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
         request = (reply, cancel)
 
         def submitted() -> None:
@@ -508,10 +510,10 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         try:
             await self._send(link, packet, cancel, setup=setup, on_submit=submitted)
             try:
-                await self._wait(reply, self.profile.response_timeout, cancel)
+                return await self._wait(reply, self.profile.response_timeout, cancel)
             except TimeoutError:
-                # CMD02 can finish without an identifiable CMD05 reply.
-                pass
+                # Only use the earlier DP41 cache if no full reply arrived.
+                return self._schedule_report_seen
         finally:
             if self._full_state_reply is request:
                 self._full_state_reply = None
@@ -921,7 +923,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                 full_state=full_state,
             )
         if full_state and reply is not None and not reply.done():
-            reply.set_result(None)
+            reply.set_result(41 in values)
 
     def _update_schedules(self, report: schedule_codec.ScheduleReport, *, full_state: bool = False) -> None:
         current = self._schedules or ()
@@ -938,7 +940,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         if report.clear_all:
             superseded = (
                 {item.task for item in current} | self._pending_schedules.keys()
-                | self._pending_schedule_deletes
+                | self._pending_schedule_deletes.keys()
             )
             self._guard_schedule_echoes(superseded)
             current = ()
@@ -958,7 +960,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             self._confirm_schedule_delete(deleted)
         elif full_state:
             reported = {item.task for item in report.schedules}
-            for task in self._pending_schedule_deletes - reported:
+            for task in self._pending_schedule_deletes.keys() - reported:
                 self._confirm_schedule_delete(task)
         else:
             for item in report.schedules:
@@ -976,10 +978,15 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self.forward_controller_state_updates(SCHEDULE_COUNT(len(summary)), SCHEDULES(summary))
 
     def _confirm_schedule_delete(self, task: int) -> None:
-        self._pending_schedules.pop(task, None)
-        self._pending_schedule_deletes.discard(task)
+        guard = self._pending_schedule_deletes.pop(task, None)
         self._cancel_schedule_timer(task)
-        self._guard_schedule_echoes({task})
+        if guard is not None and guard.save is not None:
+            self._pending_schedules[task] = 1
+            guard.until = asyncio.get_running_loop().time() + _SUPERSEDED_SCHEDULE_ECHO_SECONDS
+            self._superseded_schedule_echoes[task] = guard
+        else:
+            self._pending_schedules.pop(task, None)
+            self._guard_schedule_echoes({task})
 
     def _guard_schedule_echoes(self, tasks: set[int]) -> None:
         if self.uses_product_layout and tasks:

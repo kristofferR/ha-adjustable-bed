@@ -153,8 +153,9 @@ async def test_stop_during_side_write_fences_the_next_cover_service(
 @pytest.mark.parametrize("native", [True], indirect=True)
 @pytest.mark.parametrize("confirmation", ["record", "scalar", "full_state"])
 @pytest.mark.parametrize("new_hour", [10, 11], ids=["identical-save", "changed-save"])
+@pytest.mark.parametrize("save_early", [False, True], ids=["after-reply", "before-reply"])
 async def test_confirmed_delete_ignores_earlier_save_echo_and_accepts_the_next_save(
-    hass, native, service_device, confirmation, new_hour,
+    hass, native, service_device, confirmation, new_hour, save_early,
 ):
     co, controller, client, receive = native
     survivor = codec.custom_schedule(1, 2, 0, 8, 0)
@@ -176,6 +177,8 @@ async def test_confirmed_delete_ignores_earlier_save_echo_and_accepts_the_next_s
     with virtual_clock():
         await action(1)
         await action(0)
+        if save_early:
+            await action(1, new_hour)
         if confirmation == "full_state":
             async def query(_characteristic, packet, **_kwargs):
                 if packet == codec.frame(2):
@@ -188,10 +191,18 @@ async def test_confirmed_delete_ignores_earlier_save_echo_and_accepts_the_next_s
         else:
             report(receive, deleted if confirmation == "record" else codec.number(41, 2))
         assert tasks() == [1]
-        report(receive, saved)
-        assert tasks() == [1]
-        report(receive, saved)
-        assert tasks() == [1]
+        if save_early:
+            if new_hour != 10:
+                report(receive, saved)
+                assert tasks() == [1]
+            report(receive, recreated)
+            assert tasks() == [1, 2]
+            assert co.controller_state[SCHEDULES][1]["time"] == f"{new_hour}:00"
+        else:
+            report(receive, saved)
+            assert tasks() == [1]
+            report(receive, saved)
+            assert tasks() == [1]
 
         for _ in range(2):
             await action(1, new_hour)

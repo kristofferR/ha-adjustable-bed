@@ -210,11 +210,19 @@ async def test_current_dp41_boundaries_reach_schedule_state_over_cmd05(program, 
     assert state[SCHEDULE_COUNT] == 0
 
 
-@pytest.mark.parametrize("outcome", ["reply", "cache", "empty", "disconnect", "failure", "edit"])
+@pytest.mark.parametrize("outcome", ["reply", "cache", "full_without_task", "empty", "disconnect", "failure", "edit"])
 async def test_current_delete_fallback_only_queries_unconfirmed_success_on_original_link(outcome):
     controller, coordinator, client, receive, state = await bed(current=True)
     record = codec.custom_schedule(2, 2, 0, 10, 0)
-    if outcome in ("cache", "reply"):
+    if outcome == "full_without_task":
+        async def query(_characteristic, packet, **_kwargs):
+            if packet == codec.frame(2):
+                fields = [codec.enumeration(9, 0), codec.boolean(30, False),
+                          *(codec.number(dp, 20) for dp in controller.axes)]
+                receive(None, bytearray(codec.frame(5, b"".join(field.encode() for field in fields))))
+
+        client.write_gatt_char.side_effect = query
+    if outcome in ("cache", "reply", "full_without_task"):
         receive(None, bytearray(codec.frame(5, codec.raw(41, record).encode())))
     edit = outcome == "edit"
     sent = codec.raw(41, record if edit else codec.custom_schedule(2, 0, 0, 10, 0))
@@ -237,14 +245,14 @@ async def test_current_delete_fallback_only_queries_unconfirmed_success_on_origi
         await asyncio.gather(*coordinator.background)
 
     expected = [codec.publish((sent,)).hex()] * (3 if outcome == "failure" else 1)
-    if outcome in ("cache", "empty"):
+    if outcome in ("cache", "empty", "full_without_task"):
         expected.append("55aa00020000c6b5")
     assert frames(client) == expected
     if outcome == "cache":
         assert state[SCHEDULE_COUNT] == 1  # The latest cached report still contains the task.
         receive(None, bytearray(codec.frame(5, codec.raw(41, bytes(0)).encode())))
         assert state[SCHEDULE_COUNT] == 0
-    elif outcome in ("empty", "reply"):
+    elif outcome in ("empty", "reply", "full_without_task"):
         assert state[SCHEDULE_COUNT] == 0
 
 
