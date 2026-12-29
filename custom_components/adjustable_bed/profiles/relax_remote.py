@@ -1,11 +1,11 @@
 """RMT-Relax, CHEERS Z series, GERBRSI and Enwo remotes on CheersSleep's P1 frame.
 
 Based on RMT-Relax v1.202202101448 (47), 芝华仕智能床-Z系 v1.202112141512 (15),
-博蕊斯 V1.0 (3), 索菲尼 V1.0 (5) and 恩沃智能家居 1.2 (4). In each app the lowest
+博蕊斯 V1.0 (3), 索菲尼 V1.1 (6) and 恩沃智能家居 1.2 (4). In each app the lowest
 advertised company ID picks the model: its motors, its control page and its
 settings. The apps give the same ID different names, motors and pages, and each
-has its own press and release. Only 索菲尼 (Sofaland) is the GERBRSI app under
-another name, so the two share one table.
+has its own press and release. 索菲尼 (Sofaland) shares the GERBRSI table
+and adds its own models.
 """
 
 from __future__ import annotations
@@ -203,6 +203,8 @@ class Page:
 
     # Up, Stop and Down are taps: a press runs until Stop, and there is no Flat.
     taps: bool = False
+    # An explicit global Stop is a single frame. Held releases still use the app's burst.
+    stop_once: bool = False
     presets: Mapping[str, int] = field(default_factory=dict)
     memory: int = 0
     # The massage modes of each zone. Timed modes run for a chosen time and force.
@@ -210,7 +212,7 @@ class Page:
     timed_massage: bool = False
     # A timed zone's strengths, weakest first.
     forces: Mapping[str, tuple[Command, ...]] = field(default_factory=lambda: _FORCES)
-    massage_off: bool = True
+    massage_off: int | None = MASSAGE_OFF
     # The levels of each heated zone, from off.
     heat: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
     # A lamp button that always sends the same frame, or a color light.
@@ -281,6 +283,9 @@ _GERBRSI_PAGES: Final = {
     "TwelveOne": Page(memory=2),
     "FourteenOne": Page(memory=2, heat={"all": (HEAT_OFF, 0x7001, 0x7003)}),
     "SofaoneML3Btn": Page(memory=2, massage={"all": (0x0201,)}, light="color"),
+    "SofaM3MBtn": Page(
+        memory=2, massage={"all": (0x0222, 0x0223, 0x0224)}, massage_off=0x0220, stop_once=True
+    ),
     "Threepush": Page(memory=2),
     "Twopush": Page(memory=2),
 }
@@ -323,7 +328,7 @@ _ENWO_PAGES: Final = {
         memory=2,
         massage={"all": _ZONES["all"]},
         timed_massage=True,
-        massage_off=False,
+        massage_off=None,
         light="color",
         climate=True,
     ),
@@ -592,6 +597,7 @@ _GERBRSI_ROWS: Final[tuple[_Row, ...]] = (
     (1024, "沙发-单电机-H", "FourteenOne", _SINGLE),
     (1025, "Sofa-OneMotor-ML", "SofaoneML3Btn", _SINGLE),
     (1066, "Sofa-Three-Push", "Threepush", _THREE_SEATS),
+    (1076, "Sofa-TwoMotor", "SofaM3MBtn", _SOFA_FEET),  # Sofaland V1.1.
     (1084, "Sofa-Two-Push", "Twopush", _TWO_SEATS),
     (1501, "EC25 制冷", "FourteenOne", _SINGLE),
     (1502, "EC25 体感", "FourteenOne", _SINGLE),
