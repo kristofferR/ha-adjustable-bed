@@ -578,6 +578,7 @@ async def test_stop_retries_failed_held_release_alongside_other_seat_recall(hass
     from homeassistant.exceptions import HomeAssistantError
 
     from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
+    from custom_components.adjustable_bed.services import async_register_services
     from tests.test_vmatbasic_public import invoke
 
     bed, client = await connected_bed("audio", product_type="sofa")
@@ -603,18 +604,27 @@ async def test_stop_retries_failed_held_release_alongside_other_seat_recall(hass
                 raise BleakError("First left release failed")
 
     client.write_gatt_char.side_effect = first_left_stop_fails
-    movement = asyncio.create_task(
-        invoke(hass, target, "hold_control", control="recline_out", duration=1)
-    )
-    try:
-        await asyncio.wait_for(started.wait(), 0.5)
-        await invoke(hass, target, "stop_all")
-        with pytest.raises(HomeAssistantError):
-            await movement
-    finally:
-        if not movement.done():
-            movement.cancel()
-        await asyncio.gather(movement, return_exceptions=True)
+    await async_register_services(hass)
+    with patch(
+        "custom_components.adjustable_bed.services._resolve_sided_targets", return_value=(target, [])
+    ):
+        movement = asyncio.create_task(
+            hass.services.async_call(
+                const.DOMAIN, "hold_control",
+                {"device_id": "selected", "control": "recline_out", "duration": 1}, blocking=True,
+            )
+        )
+        try:
+            await asyncio.wait_for(started.wait(), 0.5)
+            await hass.services.async_call(
+                const.DOMAIN, "stop_all", {"device_id": "selected"}, blocking=True
+            )
+            with pytest.raises(HomeAssistantError):
+                await movement
+        finally:
+            if not movement.done():
+                movement.cancel()
+            await asyncio.gather(movement, return_exceptions=True)
     assert stops == ["a55aae010002f002", "a55a08020002f002", "a55aae010002f002"]
 
 
@@ -656,3 +666,439 @@ async def test_kuka_uses_latest_inactive_seat_channels_and_commanded_volume(conn
     await seat.async_select_option("right")
     await selects["flexsteel_playback_mode"].async_select_option("game")
     assert client.write_gatt_char.await_args.args[1][5:] == bytes((12, 35, 3, 2, 12, 50, 100, 2, 100, 100))
+
+
+async def test_registered_hold_deadline_bounds_submitted_writes(hass, connected_bed):
+    from tests.hold_lease_wire import virtual_clock
+    from tests.test_vmatbasic_public import invoke
+
+    bed, client = await connected_bed("audio")
+    writes = []
+
+    async def slow_receiver(_char, data, **_options):
+        if data[5] == 2:
+            writes.append((asyncio.get_running_loop().time(), data[6]))
+            if data[6] == 1:
+                await asyncio.sleep(0.15)
+
+    client.write_gatt_char.side_effect = slow_receiver
+    with virtual_clock():
+        await invoke(
+            hass, [(bed, const.SIDE_BOTH)], "hold_control", control="recline_out", duration=1
+        )
+    assert [opcode for _, opcode in writes] == [1] * 7 + [0xF0]
+    assert writes[-1][0] - writes[0][0] == pytest.approx(1)
+
+
+@pytest.fixture
+async def registered_speaker(
+    hass, enable_custom_integrations, mock_coordinator_connected,
+    mock_async_ble_device_from_address, mock_establish_connection,
+):
+    from homeassistant.const import CONF_ADDRESS, CONF_NAME
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant.common import MockConfigEntry
+
+    service, writer, notifier = app.MODELS["audio"].gatt
+    clients = []
+
+    async def connect(*_args, disconnected_callback, **_kwargs):
+        client = SimpleNamespace(
+            address=ADDRESS,
+            is_connected=True,
+            services=FakeServices({
+                "services": {service: [writer, notifier]},
+                "properties": {writer: ["write-without-response"], notifier: ["notify"]},
+            }),
+            start_notify=AsyncMock(), stop_notify=AsyncMock(), write_gatt_char=AsyncMock(),
+            disconnect=AsyncMock(), disconnected_callback=disconnected_callback,
+        )
+        client.disconnect.side_effect = lambda: setattr(client, "is_connected", False)
+        clients.append(client)
+        return client
+
+    mock_establish_connection.side_effect = connect
+    device = mock_async_ble_device_from_address.return_value
+    device.address, device.name = ADDRESS, NAMES["audio"]
+    entry = MockConfigEntry(
+        domain=const.DOMAIN, unique_id=ADDRESS, version=5, minor_version=14,
+        data={
+            CONF_ADDRESS: ADDRESS, CONF_NAME: "Pulse furniture",
+            const.CONF_BED_TYPE: FAMILY, const.CONF_PROTOCOL_VARIANT: "audio",
+            const.CONF_BLE_DEVICE_NAME: NAMES["audio"], const.CONF_PRODUCT_TYPE: "sofa",
+            const.CONF_DISABLE_ANGLE_SENSING: True,
+        },
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    entities = {
+        entity.unique_id.removeprefix(f"{ADDRESS}_"): entity.entity_id
+        for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    }
+
+    async def call(key, operation, **data):
+        entity_id = entities[key]
+        await hass.services.async_call(
+            entity_id.split(".")[0], operation, {"entity_id": entity_id, **data}, blocking=True
+        )
+
+    yield entry, clients, entities, call
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_registered_cover_reserves_the_ble_lane_through_stop(hass, registered_speaker):
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+    from tests.hold_lease_wire import virtual_clock
+
+    entry, clients, _, call = registered_speaker
+    client = clients[-1]
+    controller = entry_runtime(hass, entry.entry_id).controller
+    first_frame = asyncio.Event()
+    writes = []
+    contender_started = []
+
+    def record_frame(_char, data, **_options):
+        if data[5] == 2:
+            writes.append((asyncio.get_running_loop().time(), data[6]))
+            first_frame.set()
+
+    async def low_level_contender():
+        await first_frame.wait()
+        async with controller.ble_lock:
+            contender_started.append(asyncio.get_running_loop().time())
+            await asyncio.sleep(3)
+
+    client.write_gatt_char.side_effect = record_frame
+    with virtual_clock():
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(low_level_contender())
+            tasks.create_task(call("recline", "open_cover"))
+    assert [opcode for _, opcode in writes] == [1] * 20 + [0xF0]
+    assert writes[-1][0] - writes[0][0] == pytest.approx(1)
+    assert contender_started == [writes[-1][0]]
+
+
+@pytest.mark.parametrize(
+    ("queued_movement", "stop_at"), [(False, 0.25), (True, 0.25), (True, 0.15)]
+)
+async def test_explicit_stop_reaches_both_seats_before_a_waiting_version_query(
+    hass, registered_speaker, queued_movement, stop_at
+):
+    from homeassistant.helpers import device_registry as dr
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+    from tests.hold_lease_wire import virtual_clock
+
+    entry, clients, _, call = registered_speaker
+    client = clients[-1]
+    controller = entry_runtime(hass, entry.entry_id).controller
+    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    target = {"device_id": device.id}
+    first_frame = asyncio.Event()
+    right_stop_in_flight = asyncio.Event()
+    finish_right_stop = asyncio.Event()
+    writes = []
+    right_released_at = []
+
+    async def record_frame(_char, data, **_options):
+        loop = asyncio.get_running_loop()
+        writes.append((loop.time(), data[3], data[5], data[6]))
+        if data[5:7] == b"\x02\x01":
+            first_frame.set()
+        if data[3] == 2 and data[5:7] == b"\x02\xf0":
+            if queued_movement:
+                right_stop_in_flight.set()
+                await finish_right_stop.wait()
+            right_released_at.append(loop.time())
+
+    client.write_gatt_char.side_effect = record_frame
+    with virtual_clock():
+        await call("controller_select_seat_side", "select_option", option="right")
+        await hass.services.async_call(const.DOMAIN, "goto_preset", {**target, "preset": 1}, blocking=True)
+        await call("controller_select_seat_side", "select_option", option="left")
+        writes.clear()
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(call("recline", "open_cover"))
+            await first_frame.wait()
+            tasks.create_task(controller._query_version(controller._live()))
+            await asyncio.sleep(stop_at)
+            tasks.create_task(hass.services.async_call(const.DOMAIN, "stop_all", target, blocking=True))
+            if queued_movement:
+                await asyncio.wait_for(right_stop_in_flight.wait(), 0.1)
+                tasks.create_task(call("headrest", "open_cover"))
+                await asyncio.sleep(0.075 if stop_at < 0.2 else 0.005)
+                finish_right_stop.set()
+
+    releases = [
+        (index, at, seat)
+        for index, (at, seat, group, opcode) in enumerate(writes)
+        if (group, opcode) == (2, 0xF0)
+    ]
+    assert [seat for _, _, seat in releases] == ([1, 2, 1] if queued_movement else [1, 2])
+    assert releases[1][1] - writes[0][0] == pytest.approx(stop_at)
+    [(version_index, version_at)] = [
+        (index, at)
+        for index, (at, _, group, opcode) in enumerate(writes)
+        if (group, opcode) == (1, 0x16)
+    ]
+    assert version_index > releases[1][0]
+    assert version_at >= right_released_at[0]
+    if queued_movement:
+        headrest = [
+            index for index, (_, _, group, opcode) in enumerate(writes) if (group, opcode) == (2, 3)
+        ]
+        assert len(headrest) == 20
+        assert version_index < headrest[0] or version_index > releases[2][0]
+
+
+@pytest.mark.parametrize("end", ["lost_link", "caller_cancelled", "backend_error"])
+async def test_version_query_retries_only_preempted_unsent_writes(hass, registered_speaker, end):
+    from bleak.exc import BleakError
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+    from tests.hold_lease_wire import virtual_clock
+
+    entry, clients, _, _ = registered_speaker
+    old = clients[-1]
+    controller = entry_runtime(hass, entry.entry_id).controller
+    link = controller._live()
+    attempts = []
+
+    def record_version(_char, data, **_options):
+        if data[5:7] == b"\x01\x16":
+            attempts.append(data)
+            raise BleakError("Version request failed")
+
+    old.write_gatt_char.side_effect = record_version
+    with virtual_clock():
+        version = asyncio.create_task(controller._query_version(link))
+        if end == "backend_error":
+            with pytest.raises(HomeAssistantError):
+                await version
+        else:
+            await asyncio.sleep(0.1)
+            if end == "caller_cancelled":
+                version.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await version
+            else:
+                old.is_connected = False
+                old.disconnected_callback(old)
+                await version
+    assert clients == [old]
+    assert len(attempts) == (1 if end == "backend_error" else 0)
+
+
+async def test_stereo_role_restores_the_delivered_value_for_each_seat(hass, registered_speaker):
+    from tests.hold_lease_wire import virtual_clock
+
+    _, clients, entities, call = registered_speaker
+    receive = clients[-1].start_notify.await_args.args[1]
+    report = bytearray.fromhex("a55a0001130c010300020100000108000000003232000232320000")
+    role = "controller_select_flexsteel_stereo_role"
+    seat = "controller_select_seat_side"
+    with virtual_clock():
+        receive(None, report)
+        await call(role, "select_option", option="primary")
+        await call(seat, "select_option", option="right")
+        await call(role, "select_option", option="secondary")
+        await call(seat, "select_option", option="left")
+        assert hass.states.get(entities[role]).state == "primary"
+        await call(seat, "select_option", option="right")
+        assert hass.states.get(entities[role]).state == "secondary"
+        await asyncio.sleep(2.71)
+        report[3] = 2
+        receive(None, report)
+        assert hass.states.get(entities[role]).state == "secondary"
+
+
+async def test_complete_feedback_during_stereo_write_preserves_delivered_role(hass, registered_speaker):
+    from tests.hold_lease_wire import virtual_clock
+
+    _, clients, entities, call = registered_speaker
+    client = clients[-1]
+    receive = client.start_notify.await_args.args[1]
+    report = bytearray.fromhex("a55a0001130c010300020100000108000000003232000232320000")
+    role = "controller_select_flexsteel_stereo_role"
+    seat = "controller_select_seat_side"
+    bass = "controller_number_flexsteel_bass"
+
+    async def reply_while_writing(_char, data, **_options):
+        if data[5:7] == b"\x0c\x08":
+            await asyncio.sleep(2.71)
+            report[19] = 63
+            receive(None, report)
+
+    client.write_gatt_char.side_effect = reply_while_writing
+    with virtual_clock():
+        receive(None, report)
+        await call(role, "select_option", option="primary")
+        assert float(hass.states.get(entities[bass]).state) == 63
+        assert hass.states.get(entities[role]).state == "primary"
+        await call(seat, "select_option", option="right")
+        await call(seat, "select_option", option="left")
+    assert hass.states.get(entities[role]).state == "primary"
+
+
+async def test_sonic_power_restores_off_before_the_first_feedback(hass, registered_speaker):
+    _, _, entities, call = registered_speaker
+    power = "controller_switch_sonic_massage"
+    seat = "controller_select_seat_side"
+    await call(power, "turn_off")
+    await call(seat, "select_option", option="right")
+    await call(seat, "select_option", option="left")
+    assert hass.states.get(entities[power]).state == "off"
+
+
+async def test_complete_sonic_off_report_wins_over_in_flight_on(hass, registered_speaker):
+    from tests.hold_lease_wire import virtual_clock
+
+    _, clients, entities, call = registered_speaker
+    client = clients[-1]
+    receive = client.start_notify.await_args.args[1]
+    report = bytearray.fromhex("a55a0001130c010300020100000108000000003232000232320000")
+    power = "controller_switch_sonic_massage"
+    seat = "controller_select_seat_side"
+
+    async def report_while_writing(_char, data, **_options):
+        if data[5:7] == b"\x0c\x06":
+            await asyncio.sleep(2.71)
+            receive(None, report)
+
+    client.write_gatt_char.side_effect = report_while_writing
+    with virtual_clock():
+        await call(power, "turn_on")
+        assert hass.states.get(entities[power]).state == "off"
+        await call(seat, "select_option", option="right")
+        await call(seat, "select_option", option="left")
+        assert hass.states.get(entities[power]).state == "off"
+        await call("flexsteel_home", "press")
+    written = [call.args[1][5:7] for call in client.write_gatt_char.await_args_list]
+    assert b"\x0c\x07" not in written
+    assert b"\x02\x09" in written
+
+
+async def test_speaker_services_keep_chosen_settings_per_seat(hass, registered_speaker):
+    _, clients, entities, call = registered_speaker
+    client = clients[-1]
+    receive = client.start_notify.await_args.args[1]
+    report = bytearray.fromhex("a55a0001130c010300020100000108000000003232000232320000")
+    receive(None, report)
+    speaker = "controller_media_player_speaker"
+    bass = "controller_number_flexsteel_bass"
+    treble = "controller_number_flexsteel_treble"
+    mode = "controller_select_flexsteel_playback_mode"
+    seat = "controller_select_seat_side"
+    await call(bass, "set_value", value=72)
+    await call(treble, "set_value", value=36)
+    await call(mode, "select_option", option="game")
+    await call(speaker, "media_pause")
+    await call(speaker, "turn_off")
+    await call(seat, "select_option", option="right")
+    await call(seat, "select_option", option="left")
+    assert float(hass.states.get(entities[bass]).state) == 72
+    assert float(hass.states.get(entities[treble]).state) == 36
+    assert hass.states.get(entities[mode]).state == "game"
+    assert hass.states.get(entities[speaker]).state == "off"
+    await call(speaker, "turn_on")
+    assert hass.states.get(entities[speaker]).state == "paused"
+
+
+@pytest.mark.parametrize("complete", [False, True])
+async def test_speaker_write_yields_to_a_new_complete_report(hass, registered_speaker, complete):
+    from tests.hold_lease_wire import virtual_clock
+
+    _, clients, entities, call = registered_speaker
+    client = clients[-1]
+    receive = client.start_notify.await_args.args[1]
+    report = bytearray.fromhex("a55a0001130c010300020100000108000000003232000232320000")
+    bass = "controller_number_flexsteel_bass"
+    seat = "controller_select_seat_side"
+
+    async def reply_while_writing(_char, data, **_options):
+        if data[5:7] == b"\x0c\x19":
+            await asyncio.sleep(2.71)
+            latest = report.copy()
+            latest[19] = 63
+            if not complete:
+                latest.pop()
+                latest[4] -= 1
+            receive(None, latest)
+
+    client.write_gatt_char.side_effect = reply_while_writing
+    with virtual_clock():
+        receive(None, report)
+        await call(bass, "set_value", value=72)
+        assert float(hass.states.get(entities[bass]).state) == (63 if complete else 72)
+        await call(seat, "select_option", option="right")
+        await call(seat, "select_option", option="left")
+        assert float(hass.states.get(entities[bass]).state) == (63 if complete else 72)
+
+
+@pytest.mark.parametrize("partial", [False, True])
+async def test_speaker_service_retains_only_successful_settings(hass, registered_speaker, partial):
+    from bleak.exc import BleakError
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    entry, clients, entities, call = registered_speaker
+    client = clients[-1]
+    receive = client.start_notify.await_args.args[1]
+    receive(None, bytearray.fromhex("a55a0001130c010300020100000108000000003232000232320000"))
+    bass = "controller_number_flexsteel_bass"
+    seat = "controller_select_seat_side"
+    await call(bass, "set_value", value=72)
+    controller = entry_runtime(hass, entry.entry_id).controller
+    send = controller._send
+
+    async def failed_send(*args, **kwargs):
+        if partial:
+            await send(*args, **kwargs)
+        raise BleakError("Setting delivery failed")
+
+    with patch.object(controller, "_send", side_effect=failed_send), pytest.raises(HomeAssistantError):
+        await call(bass, "set_value", value=34)
+    await call(seat, "select_option", option="right")
+    await call(seat, "select_option", option="left")
+    assert hass.states.get(entities[bass]).state == ("unknown" if partial else "72.0")
+
+
+async def test_speaker_write_and_feedback_from_a_dropped_link_do_not_change_replacement_state(
+    hass, registered_speaker
+):
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.adjustable_bed.beds.flexsteel_pulse.accessories import BASS
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    entry, clients, entities, call = registered_speaker
+    old = clients[-1]
+    old_receive = old.start_notify.await_args.args[1]
+    report = bytearray.fromhex("a55a0001130c010300020100000108000000003232000232320000")
+    old_receive(None, report)
+    bass = "controller_number_flexsteel_bass"
+
+    def lost_while_completing(_char, data, **_options):
+        if data[5:7] == b"\x0c\x19":
+            old.is_connected = False
+            old.disconnected_callback(old)
+
+    old.write_gatt_char.side_effect = lost_while_completing
+    runtime = entry_runtime(hass, entry.entry_id)
+    try:
+        await call(bass, "set_value", value=72)
+    except HomeAssistantError:
+        pass  # The transport may report the disconnect before the write result.
+    assert runtime.controller_state.get(BASS) != 72
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    replacement = clients[-1]
+    assert replacement is not old
+    replacement.start_notify.await_args.args[1](None, report)
+    stale = report.copy()
+    stale[19] = 12
+    old_receive(None, stale)
+    assert float(hass.states.get(entities[bass]).state) == 50

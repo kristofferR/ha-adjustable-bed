@@ -1630,6 +1630,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_SOFTIDE_335,
         BED_TYPE_QMS_TRIMIX,
         BED_TYPE_BANVILLE,
+        BED_TYPE_FLEXSTEEL_PULSE,
         BED_TYPE_FLEXX_LINK,
         "myisense",
         BED_TYPE_HASTENS,

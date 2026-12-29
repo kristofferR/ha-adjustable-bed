@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from abc import abstractmethod
 from collections.abc import Awaitable, Callable
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
@@ -15,7 +15,7 @@ from ...card import CARD_AUDIO, CARD_MASSAGE, CARD_UTILITY
 from ...codec import okin_seating as codec
 from ...codec.okin_seating import Group
 from ...command_scheduler import Delivery, delivered
-from ...controller_state import StateKey
+from ...controller_state import AnyStateKey, StateKey, StateUpdate
 from ...errors import failed
 from ...profiles import flexsteel_pulse as app
 from ...state_keys import MASSAGE_TIMER_MINUTES
@@ -77,6 +77,7 @@ class Accessories(BedController):
     layout: str
     address_byte: int
     _sonic_count: int
+    _link: Link | None
 
     @abstractmethod
     def _frame(
@@ -94,6 +95,7 @@ class Accessories(BedController):
         *,
         cancel: asyncio.Event | None = None,
         track: bool = True,
+        on_submit: Callable[[], None] | None = None,
     ) -> None: ...
 
     @abstractmethod
@@ -108,7 +110,9 @@ class Accessories(BedController):
         self._locked: bool | None = None
         self._intensities: dict[int, tuple[int, ...]] = {}
         self._sonic_states: dict[int, codec.Sonic] = {}
-        self._sonic_power_commands: dict[int, bool] = {}
+        # A complete report supersedes settings it can resolve for its seat.
+        self._sonic_settings: dict[int, dict[AnyStateKey, StateUpdate]] = {}
+        self._sonic_may_be_on: set[int] = set()
         self._sonic_writes: dict[int, float] = {}
 
     async def _refresh_accessories(self, link: Link, *, startup: bool = False) -> None:
@@ -142,7 +146,7 @@ class Accessories(BedController):
             SIDE(side),
             CHILD_LOCK(None),
             SONIC_ONLINE(None),
-            SONIC_POWER(self._sonic_power_commands.get(self.address_byte)),
+            SONIC_POWER(None),
             SPEAKER(None),
             PLAYING(None),
             VOLUME(None),
@@ -157,8 +161,10 @@ class Accessories(BedController):
             *(_channel(index)(None) for index in range(self._sonic_count)),
         )
         if (state := self._sonic_states.get(self.address_byte)) is not None:
-            self._channels_changed(len(self._intensities[self.address_byte]))
+            self._channels_changed(len(self._intensities.get(self.address_byte, ())))
             self._publish_sonic(state)
+        elif settings := self._sonic_settings.get(self.address_byte):
+            self.forward_controller_state_updates(*settings.values())
         await self._query_accessories()
 
     def _lock_report(self, value: bool) -> None:
@@ -258,7 +264,7 @@ class Accessories(BedController):
     def _accessory_active(self, group: Group) -> bool:
         # Keep a possible Sonic ON in the interlock until the seat reports OFF.
         return self._power.get(group, False) or (
-            group == Group.SONIC and self.address_byte in self._sonic_power_commands
+            group == Group.SONIC and self.address_byte in self._sonic_may_be_on
         )
 
     async def _wait_off(self, groups: tuple[Group, ...]) -> None:
@@ -360,7 +366,11 @@ class Accessories(BedController):
                 self._channels_changed(len(report.cache))
         if report.state is not None:
             self._sonic_states[row.address] = report.state
-            self._sonic_power_commands.pop(row.address, None)
+            settings = self._sonic_settings.pop(row.address, {})
+            # The reported stereo enum has no proven mapping to the selectable roles.
+            if (role := settings.get(TWS)) is not None:
+                self._sonic_settings[row.address] = {TWS: role}
+            self._sonic_may_be_on.discard(row.address)
             if active:
                 self._publish_sonic(report.state)
 
@@ -368,8 +378,8 @@ class Accessories(BedController):
         self._power[Group.SONIC] = state.on
         self._accessory_changed.set()
         values = state.intensities
-        self.forward_controller_state_updates(
-            SONIC_POWER(self._sonic_power_commands.get(self.address_byte, state.on)),
+        reported = (
+            SONIC_POWER(state.on),
             SPEAKER(state.bluetooth != 0),
             PLAYING(state.playing),
             VOLUME(state.volume),
@@ -382,53 +392,86 @@ class Accessories(BedController):
                 for index in range(self._sonic_count)
             ),
         )
+        updates = {update.key: update for update in reported}
+        updates.update(self._sonic_settings.get(self.address_byte, {}))
+        self.forward_controller_state_updates(*updates.values())
 
     @property
     def _sonic_diagnostics(self) -> dict[int, dict[str, object]]:
         return {seat: asdict(state) for seat, state in self._sonic_states.items()}
 
-    async def _sonic(self, opcode: int, payload: bytes = b"") -> None:
-        self._sonic_writes[self.address_byte] = asyncio.get_running_loop().time()
-        await self._send(self._live(), self._frame(Group.SONIC, opcode, payload))
+    async def _sonic(
+        self,
+        opcode: int,
+        payload: bytes = b"",
+        *,
+        updates: tuple[StateUpdate, ...] = (),
+        levels: tuple[int, ...] | None = None,
+    ) -> None:
+        link, address = self._live(), self.address_byte
+        frame = self._frame(Group.SONIC, opcode, payload)
+        report: codec.Sonic | None = None
+
+        def submitted() -> None:
+            nonlocal report
+            report = self._sonic_states.get(address)
+            self._sonic_writes[address] = asyncio.get_running_loop().time()
+
+        if not updates:
+            await self._send(link, frame, on_submit=submitted)
+            return
+
+        reports_settings = any(update.key != TWS for update in updates)
+
+        def current() -> bool:
+            return (
+                self._link is link
+                and self._coordinator.controller is self
+                and self.client is link.client
+                and link.client.is_connected
+                and (not reports_settings or self._sonic_states.get(address) is report)
+            )
+
+        def record(delivery: Delivery) -> None:
+            if delivery is Delivery.NONE or not current():
+                return
+            if opcode == 6:
+                # An ON that reached the link may still be active after an unconfirmed OFF.
+                self._sonic_may_be_on.add(address)
+            settings = self._sonic_settings.setdefault(address, {})
+            if delivery is Delivery.SENT:
+                settings.update((update.key, update) for update in updates)
+                if levels is not None:
+                    self._intensities[address] = levels
+            else:
+                settings.update((update.key, StateUpdate(update.key, None)) for update in updates)
+                if levels is not None:
+                    self._intensities.pop(address, None)
+
+        with self.sent_state(
+            *updates, is_current=lambda: current() and self.address_byte == address
+        ), delivered(record):
+            await self._send(link, frame, on_submit=submitted)
 
     async def _set_sonic_power(self, enabled: bool) -> None:
-        address = self.address_byte
-
-        def record(delivery: Delivery) -> None:
-            if delivery is Delivery.SENT and (enabled or self._accessory_active(Group.SONIC)):
-                self._sonic_power_commands[address] = enabled
-
-        with delivered(record), self.sent_state(SONIC_POWER(enabled)):
-            await self._sonic(6 if enabled else 7)
+        await self._sonic(6 if enabled else 7, updates=(SONIC_POWER(enabled),))
 
     async def _speaker_power(self, enabled: bool) -> None:
-        with self.sent_state(SPEAKER(enabled)):
-            await self._sonic(2 if enabled else 3)
+        await self._sonic(2 if enabled else 3, updates=(SPEAKER(enabled),))
 
     async def _volume(self, level: int) -> None:
-        address = self.address_byte
-
-        def record(delivery: Delivery) -> None:
-            if delivery is Delivery.SENT and (state := self._sonic_states.get(address)) is not None:
-                self._sonic_states[address] = replace(state, volume=level)
-
-        with delivered(record), self.sent_state(VOLUME(level)):
-            await self._sonic(0x17, bytes((level,)))
+        await self._sonic(0x17, bytes((level,)), updates=(VOLUME(level),))
 
     async def _tone(self, opcode: int, level: float) -> None:
-        with self.sent_state((BASS if opcode == 0x19 else TREBLE)(int(level))):
-            await self._sonic(opcode, bytes((int(level),)))
+        key = BASS if opcode == 0x19 else TREBLE
+        await self._sonic(opcode, bytes((int(level),)), updates=(key(int(level)),))
 
     async def _playback_key(self, opcode: int) -> None:
-        if opcode in (0x12, 0x13):
-            with self.sent_state(PLAYING(opcode == 0x12)):
-                await self._sonic(opcode)
-        else:
-            await self._sonic(opcode)
+        updates = (PLAYING(opcode == 0x12),) if opcode in (0x12, 0x13) else ()
+        await self._sonic(opcode, updates=updates)
 
     async def _set_stereo(self, role: str) -> None:
-        with self.sent_state(TWS(role)):
-            await self._sonic(8 + _STEREO.index(role))
+        await self._sonic(8 + _STEREO.index(role), updates=(TWS(role),))
 
     async def _sonic_intensity(self, channel: int | None, level: float) -> None:
         address = self.address_byte
@@ -453,34 +496,24 @@ class Accessories(BedController):
         bass: int | None = None,
         treble: int | None = None,
     ) -> None:
-        address = self.address_byte
-        settings = {}
         updates = []
         if mode is not None and bass is not None and treble is not None:
-            settings = {"mode": mode, "bass": bass, "treble": treble}
-            updates = [MODE(_PLAYBACK[mode]), BASS(bass), TREBLE(treble)]
-
-        def record(delivery: Delivery) -> None:
-            if delivery is Delivery.SENT:
-                self._intensities[address] = values
-                if (state := self._sonic_states.get(address)) is not None:
-                    self._sonic_states[address] = replace(state, intensities=values, **settings)
-
-        with (
-            delivered(record),
-            self.sent_state(
+            updates.extend((MODE(_PLAYBACK[mode]), BASS(bass), TREBLE(treble)))
+        await self._sonic(
+            opcode,
+            payload,
+            updates=(
                 *updates,
                 SONIC_ALL(values[0] if values and len(set(values)) == 1 else None),
                 *(_channel(index)(value) for index, value in enumerate(values)),
             ),
-        ):
-            await self._sonic(opcode, payload)
+            levels=values,
+        )
 
     async def _set_playback(self, mode: str) -> None:
         index = _PLAYBACK.index(mode)
         if self.model.key != "kuka":
-            with self.sent_state(MODE(mode)):
-                await self._sonic(0x21, bytes((index,)))
+            await self._sonic(0x21, bytes((index,)), updates=(MODE(mode),))
             return
         if self._coordinator.controller_state.get(MODE) == mode:
             return

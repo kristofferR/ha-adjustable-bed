@@ -1940,6 +1940,12 @@ class DeviceCommandScheduler:
                 await stop_drain
                 raise
 
+    async def async_wait_for_stop_settlement(self) -> None:
+        """Wait for the STOP barrier and every still-admitted STOP to settle."""
+        while self.has_pending_stop or self._active_stops:
+            await self._stop_barrier.wait()
+            await self.async_drain_admitted_stops()
+
     # ------------------------------------------------------------ hold leases
     def claim_hold(
         self, lease: HoldLease, resources: Collection[str], *, reserve: bool = True

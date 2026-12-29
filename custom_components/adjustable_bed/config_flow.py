@@ -1801,7 +1801,6 @@ def _checked_family(migrating: AppFamily, staged: Mapping[str, Any]) -> AppFamil
 # Routes whose app is asked only by declared questions, on the generic step.
 _DECLARED_QUESTION_ROUTES: Final = frozenset(
     {
-        BED_TYPE_FLEXSTEEL_PULSE,
         BED_TYPE_PURPLE_POWERBASE,
         BED_TYPE_AXIS,
         BED_TYPE_SLEEP_ASSIST_PRO,

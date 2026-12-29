@@ -14,7 +14,11 @@ from ...card import CARD_PRESETS
 from ...codec import okin_5a, okin_cb37
 from ...codec import okin_seating as codec
 from ...codec.okin_seating import Group
-from ...command_scheduler import current_command_context, note_frame_skipped
+from ...command_scheduler import (
+    copy_context_without_command,
+    current_command_context,
+    note_frame_skipped,
+)
 from ...const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE, CONF_PROTOCOL_VARIANT
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, failed, invalid
@@ -30,6 +34,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
+from ..gatt_write import GattWriteDeadlineExpired, gatt_write_deadline
 from ..lifecycle import CapabilitySnapshotPolicy
 from .accessories import SIDE, Accessories
 
@@ -50,8 +55,8 @@ CONFIG_LOADED: Final = StateKey[bool | None]("flexsteel_config_loaded")
 _STARTUP_CONFIG_SECONDS = 12
 
 
-class _RepeatReplaced(Exception):
-    """The startup version query replaced a repeat on the sender."""
+class _VersionAfterStop(Exception):
+    """STOP was admitted before the background version request reached the wire."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,7 +126,6 @@ class FlexsteelController(Accessories):
         self._link: Link | None = None
         self._session: ControllerSession | None = None
         self._jobs: set[asyncio.Task[None]] = set()
-        self._active_repeat: asyncio.Event | None = None
         self._pages: set[int] = set()
         self._requested_pages: set[int] = set()
         self._page_mask: int | None = None
@@ -219,7 +223,7 @@ class FlexsteelController(Accessories):
         await self._refresh_accessories(link, startup=True)
 
     def _background(self, job: Coroutine[Any, Any, None]) -> None:
-        task = asyncio.create_task(job)
+        task = asyncio.create_task(job, context=copy_context_without_command())
         self._jobs.add(task)
         task.add_done_callback(self._job_done)
 
@@ -259,6 +263,7 @@ class FlexsteelController(Accessories):
         track: bool = True,
         on_submit: Callable[[], None] | None = None,
         on_write: Callable[[], None] | None = None,
+        lane_reserved: bool = False,
     ) -> None:
         writer = link.writer
         if writer is None:
@@ -274,6 +279,7 @@ class FlexsteelController(Accessories):
             settle_write=True,
             on_submit=on_submit,
             on_write=on_write,
+            lane_reserved=lane_reserved,
         )
 
     async def _startup(self, link: Link, data: bytes) -> None:
@@ -283,10 +289,59 @@ class FlexsteelController(Accessories):
 
     async def _query_version(self, link: Link) -> None:
         await asyncio.sleep(0.2)
-        if self._link is link:
-            if self._active_repeat is not None:
-                self._active_repeat.set()
-            await self._startup(link, self._frame(Group.INFO, 0x16))
+        coordinator = self._coordinator
+        scheduler = coordinator.command_scheduler
+        stop_epoch = scheduler.stop_epoch
+        submitted = False
+
+        def current() -> bool:
+            return (
+                self._link is link
+                and coordinator.controller is self
+                and self.client is link.client
+                and link.client.is_connected
+            )
+
+        def mark_submitted() -> None:
+            nonlocal submitted
+            if not current():
+                raise BedNotConnectedError
+            if scheduler.has_pending_stop or scheduler.stop_epoch != stop_epoch:
+                raise _VersionAfterStop
+            submitted = True
+
+        async def query(controller: BedController) -> None:
+            if controller is self and current():
+                await self._send(
+                    link, self._frame(Group.INFO, 0x16), track=False, on_submit=mark_submitted
+                )
+
+        while current():
+            await scheduler.async_wait_for_stop_settlement()
+            if not current():
+                return
+            cancel_counter, stop_epoch = coordinator.cancel_counter, scheduler.stop_epoch
+            try:
+                await coordinator.async_execute_controller_query(
+                    query, run_if=current, skip_disconnect=True, preserve_idle_deadline=True
+                )
+            except _VersionAfterStop:
+                continue
+            except asyncio.CancelledError:
+                task = asyncio.current_task()
+                if (
+                    submitted
+                    or not current()
+                    or (task is not None and task.cancelling())
+                    or (coordinator.cancel_counter, scheduler.stop_epoch) == (cancel_counter, stop_epoch)
+                ):
+                    raise
+            if submitted or (coordinator.cancel_counter, scheduler.stop_epoch) == (
+                cancel_counter, stop_epoch
+            ):
+                return
+            # A STOP or a replacing motion preempted the query before submission.
+            # Re-enter the query lane without starting or cancelling either command.
 
     def _reset_pages(self) -> None:
         self._pages.clear()
@@ -550,7 +605,9 @@ class FlexsteelController(Accessories):
             return codec.legacy(0)
         return codec.legacy(keys[opcode - 1])
 
-    async def _release(self, link: Link, address: int, *, track: bool) -> None:
+    async def _release(
+        self, link: Link, address: int, *, track: bool, lane_reserved: bool = False
+    ) -> None:
         if self._link is not link or not link.client.is_connected:
             raise BedNotConnectedError("bed_stop_unconfirmed")
         await self._send(
@@ -558,6 +615,7 @@ class FlexsteelController(Accessories):
             self._movement(0xF0, address),
             cancel=asyncio.Event(),
             track=track,
+            lane_reserved=lane_reserved,
         )
         link.unreleased_seats.discard(address)
         if self.model.wire == app.Wire.SEATING:
@@ -569,34 +627,51 @@ class FlexsteelController(Accessories):
 
     async def _held(self, frame: bytes, duration_ms: int, *, home: bool = False) -> None:
         link, address = self._live(), self.address_byte
-        replaced = asyncio.Event()
+        if home:
+            try:
+                await cancellable(self._home_accessories(), self._coordinator.cancel_command)
+            except BaseException:
+                await settled(self._release(link, address, track=False))
+                raise
+
+        # Retain the physical lane until the hold's original-link STOP settles.
+        async with self._ble_lock:
+            try:
+                await self._stream_hold(link, address, frame, duration_ms)
+            finally:
+                await settled(self._release(link, address, track=False, lane_reserved=True))
+
+    async def _stream_hold(self, link: Link, address: int, frame: bytes, duration_ms: int) -> None:
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
+        writer = link.writer
+        assert writer is not None
+        hold_ms = self.leased_hold_ms(duration_ms)
+        end = loop.time() + hold_ms / 1000
+        started = False
+        window = asyncio.timeout(None)
+        write = partial(link.client.write_gatt_char, writer, response=False)
 
         def check_repeat() -> None:
-            if replaced.is_set():
-                note_frame_skipped()
-                raise _RepeatReplaced
+            if started and loop.time() >= end:
+                raise GattWriteDeadlineExpired
+
+        def begin() -> None:
+            nonlocal end, started
+            if not started:
+                started = True
+                end = loop.time() + hold_ms / 1000
+                window.reschedule(end)
+                if self.model.wire == app.Wire.SEATING:
+                    link.unreleased_seats.add(address)
+
+        async def write_in_window(data: bytes) -> None:
+            # Bound the backend write itself while the writer settles it before STOP.
+            async with gatt_write_deadline(end):
+                await write(data)
 
         try:
-            if home:
-                await cancellable(self._home_accessories(), cancel)
-            writer = link.writer
-            assert writer is not None
-            hold_ms = self.leased_hold_ms(duration_ms)
-            end = loop.time() + hold_ms / 1000
-            started = False
-
-            def begin() -> None:
-                nonlocal end, started
-                if not started:
-                    started = True
-                    end = loop.time() + hold_ms / 1000
-                    if self.model.wire == app.Wire.SEATING:
-                        link.unreleased_seats.add(address)
-
-            self._active_repeat = replaced
-            try:
+            async with window:
                 await self._write_gatt_with_retry(
                     writer.uuid,
                     frame,
@@ -609,15 +684,17 @@ class FlexsteelController(Accessories):
                     settle_write=True,
                     before_write=check_repeat,
                     on_submit=begin,
+                    write_operation=write_in_window,
+                    lane_reserved=True,
                 )
-            except _RepeatReplaced:
-                # The startup query clears the repeat, while STOP still belongs to release.
-                pass
-            if (remaining := end - loop.time()) > 0:
-                await cancellable(asyncio.sleep(remaining), cancel)
-        finally:
-            self._active_repeat = None
-            await settled(self._release(link, address, track=False))
+        except GattWriteDeadlineExpired:
+            note_frame_skipped()
+        except TimeoutError as error:
+            if not window.expired() or not isinstance(error.__cause__, asyncio.CancelledError):
+                raise
+            note_frame_skipped()
+        if (remaining := end - loop.time()) > 0:
+            await cancellable(asyncio.sleep(remaining), cancel)
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:

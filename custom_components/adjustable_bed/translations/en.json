@@ -4116,6 +4116,12 @@
       "headrest_down": {
         "name": "Headrest down"
       },
+      "recline_up": {
+        "name": "Recline up"
+      },
+      "recline_down": {
+        "name": "Recline down"
+      },
       "lounge_up": {
         "name": "Lounge up"
       },

@@ -112,19 +112,22 @@ def test_left_and_right_releases_preserve_address_and_old_motion_frames(snapshot
 
 
 @pytest.mark.parametrize("instant", [0, 1])
-def test_version_single_clears_the_active_repeat_with_stop_still_due(snapshot, instant):
+def test_startup_version_query_waits_for_a_full_hold_and_release(snapshot, instant):
     trace = _scenario(snapshot, "ashley_early_version")
     commands = _commands(trace, instant)
     movement = commands["cover:recline_open"]
-    assert _frames(movement) == ["a55aaf0100020102"] * 3 + ["a55aae010002f002"]
-    assert movement["writes"][-1][0] == 1000
+    assert _frames(movement) == ["a55aaf0100020102"] * 20 + ["a55aae010002f002"]
+    assert [(write[0], *write[4:]) for write in movement["writes"]] == [(0, 20, 50), (1000, 1, 0)]
+    version_query = commands["background"]["writes"]
+    assert [(row[0], row[3]) for row in version_query] == [(1064, "a55a290100011603")]
+    assert movement["at_ms"] + movement["writes"][-1][0] < version_query[0][0]
     source = trace["info"]
     second = source["second"]
     received = list(second.get("device", source["device"])) if instant else source["device"]
     if instant:
         for index, event in second.get("device_changes", []):
             received[index] = event
-    assert received[1][:3] == [207, 6, "notify"]
+    assert received[1][:3] == [1071, 24, "notify"]
     assert received[1][4][10:14] == "0116"
 
 
