@@ -501,12 +501,19 @@ async def test_cancel_before_timer_dispatch_preserves_previous_duration(hass, ru
     timer = native_timer(hass, coordinator)
     await timer.async_select_option("10 min")
     client.write_gatt_char.reset_mock()
-    async with coordinator.controller.ble_lock:
-        selection = asyncio.create_task(timer.async_select_option("20 min"))
-        await asyncio.sleep(0.01)
-        assert not selection.done()
+    lock = coordinator.controller.ble_lock
+    acquire = lock.acquire
+
+    async def cancel_at_dispatch():
+        acquired = await acquire()
+        # The writer can resume before the scheduler has propagated cancellation.
         selection.cancel()
-    await asyncio.gather(selection, return_exceptions=True)
+        return acquired
+
+    with patch.object(lock, "acquire", cancel_at_dispatch):
+        selection = asyncio.create_task(timer.async_select_option("20 min"), eager_start=False)
+        with pytest.raises(asyncio.CancelledError):
+            await selection
     client.write_gatt_char.assert_not_awaited()
     assert timer.current_option == "10 min"
 

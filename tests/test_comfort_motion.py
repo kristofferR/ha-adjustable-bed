@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import astuple
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
@@ -106,6 +106,7 @@ def make_controller(monkeypatch):
         coordinator = SimpleNamespace(
             client=client,
             address=ADDRESS,
+            connection_generation=1,
             cancel_command=asyncio.Event(),
             motor_pulse_count=2,
             position_started_at=None,
@@ -366,11 +367,14 @@ async def test_real_entities_services_and_serialization(
     assert isinstance(coordinator.controller, cm.ComfortMotionController)
     client = mock_bleak_client
     client.write_gatt_char.reset_mock()
-    with patch.object(
-        coordinator,
-        "async_execute_controller_command",
-        wraps=coordinator.async_execute_controller_command,
-    ) as execute:
+    with (
+        patch.object(
+            coordinator,
+            "async_execute_controller_command",
+            wraps=coordinator.async_execute_controller_command,
+        ) as execute,
+        patch.object(coordinator, "async_stop_motor", wraps=coordinator.async_stop_motor) as stop,
+    ):
         await hass.services.async_call(
             "cover", "open_cover", {"entity_id": keys["cover", "back"]}, blocking=True
         )
@@ -399,7 +403,8 @@ async def test_real_entities_services_and_serialization(
         await hass.services.async_call(
             "light", "turn_off", {"entity_id": keys["light", "under_bed_lights"]}, blocking=True
         )
-        assert execute.await_count >= 6
+        assert execute.await_count == 5
+        stop.assert_awaited_once_with(ANY, "*", stream_member=False)
     assert packets(client) == [
         "f1f1010101037e",
         "f1f14e004e7e",

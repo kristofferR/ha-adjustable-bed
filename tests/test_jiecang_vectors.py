@@ -46,7 +46,7 @@ def _census(profile: profiles.JiecangProfile) -> set[str]:
             for up in (True, False):
                 frames.add(profiles.motion_command(profile, layout, axis, up).hex())
         frames |= {profiles.preset_command(layout, preset).hex() for preset in presets}
-        for zone in profiles.massage_zones(layout):
+        for zone in profiles.massage_zones(layout, profile):
             for level in range(len(profile.massage_levels)):
                 frames.add(profiles.massage_command(profile, layout, zone, level).hex())
         frames.add(codec.massage_stop(bilateral=bilateral).hex())

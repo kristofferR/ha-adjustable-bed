@@ -29,7 +29,7 @@ def jiecang_client(*transports: str) -> SimpleNamespace:
     for key in transports:
         service_uuid, *roles = astuple(TRANSPORTS[key])
         members = {
-            uuid: SimpleNamespace(uuid=uuid, properties=["write", "notify"])
+            uuid: SimpleNamespace(uuid=uuid, properties=["write", "notify"], descriptors=[])
             for uuid in roles
             if uuid
         }
@@ -57,7 +57,7 @@ def entry_for(hass, data) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=const.DOMAIN,
         title="Bedroom",
-        unique_id=ADDRESS,
+        unique_id=data[CONF_ADDRESS],
         version=5,
         data={**data, const.CONF_PROFILE_ID: resolve_profile_id(data)},
     )

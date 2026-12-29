@@ -1,6 +1,6 @@
 """Jiecang BLE receivers built from the app command tables and parser vectors.
 
-ERGOBALANCE 1.0.8 and 2.0.0 (Dreamask), Dream Motion 1.0.5 and Dream Motion HD 1.0.4
+ERGOBALANCE 1.0.8 and 2.0.0 (Dreamask), Dream Motion 1.0.5 and 1.0.8, and Dream Motion HD 1.0.4
 (F001 correction), Beyosa 1.0.0, Duroflex Wave 1.0.2, NeomotionF 1.0.1
 (light correction) and Progressive Sleep 1.4.8 (alarm correction). Dreamotion
 Smart 1.1.8 uses the corrected direct-control subset. Its later bed audio
@@ -21,7 +21,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press, set_value, steps
+from scripts.wire_calls import Description, method, press, set_value, steps, timed_move
 
 from . import FiniteProbe, Notify, Recipe, Route
 
@@ -93,8 +93,8 @@ def axis_refusal(layout: str, name: str, error: str, detail: str) -> str | None:
         or detail != f"{axis} is unavailable for {layout}"
     ):
         return None
-    if (axis == "head" and 0x19 in STANDARD[layout]) or (
-        axis == "lumbar" and 0x1B in STANDARD[layout]
+    if (axis == "head" and 0x19 in STANDARD.get(layout, ())) or (
+        axis == "lumbar" and 0x1B in STANDARD.get(layout, ())
     ):
         return None
     return f"The {layout} layout has no {axis} control."
@@ -261,10 +261,12 @@ _PHONE = (
 )
 _HD = (b"\x00", b"\x00\x01", b"\x00\x40", b"\x00\x08", b"\x00\x10", b"\x00\x40\x00")
 _WAVE = (b"\x00\x50", b"\x00\x40", b"\x00\x08", b"\x00\x10")
-_DREAM = ("dreamask", "dreamotion", "dreamhd")
+_CURRENT_DREAM = "dreamotion_108"
+_DREAM = ("dreamask", "dreamotion", "dreamhd", _CURRENT_DREAM)
 _RELEASE = {
     "dreamask": (LONG, LONG),
     "dreamotion": (SHORT, LONG),
+    _CURRENT_DREAM: (LONG, LONG),
     "dreamhd": (SHORT,),
     "beyosa": (LONG, LONG),
     "duroflex_wave": (SHORT,),
@@ -274,6 +276,14 @@ _SPLIT = ("standard_3_split_upper", "split_after_bilateral")
 _BILATERAL = "standard_4_bilateral"
 _UNKNOWN_LIGHT = "No light state received; preserving unknown color and timer settings"
 _AUTO = ("set_automatic_light_on", "set_automatic_light_off")
+_CURRENT_MOVES = {
+    **STANDARD,
+    "standard_3_lumbar": bytes.fromhex("01 02 03 04 1b 1c"),
+    "standard_3_hi_low": bytes.fromhex("01 02 03 04 19 1a"),
+    "standard_3_split_upper": bytes.fromhex("01 02 03 04 20 21 23 24"),
+    "split_series": bytes.fromhex("01 02 03 04 20 21 23 24"),
+    "split_after_bilateral": bytes.fromhex("01 02 03 04 20 21 23 24"),
+}
 
 
 class DreamBed(Receiver):
@@ -282,7 +292,9 @@ class DreamBed(Receiver):
     loss_deadline_ms = 450  # Failed fifth refresh plus the first release delay.
 
     def __init__(self, route: Route, app: str, layout: str, link: Link) -> None:
-        if layout in _SPLIT:
+        if app == _CURRENT_DREAM:
+            moves = _CURRENT_MOVES[layout]
+        elif layout in _SPLIT:
             moves = bytes.fromhex("01 02 03 04 20 21 23 24")
         elif app == "duroflex_wave":
             moves = bytes.fromhex("01 02 03 04")
@@ -293,6 +305,7 @@ class DreamBed(Receiver):
         self.layout = layout
         self.divided = layout in (_BILATERAL, "split_after_bilateral")
         self.short = app in ("dreamhd", "duroflex_wave")
+        self.wrapped_name = link.name == G3.name
         self.can_rename = (
             app != "duroflex_wave"
             and link.name is not None
@@ -319,14 +332,14 @@ class DreamBed(Receiver):
         # Beyosa uses bit 2. The Dream and NeomotionF flags use significant bit
         # three from the left, including HD's corrected non-aligned case 0A.
         rgb = flags & 4 if app == "beyosa" else f"{flags:b}"[2:3] == "1"
-        self.picker = self.light and not self.divided and bool(rgb)
+        self.picker = self.light and (not self.divided or app == _CURRENT_DREAM) and bool(rgb)
         self.lamp = True
         self.rgb = bytes.fromhex("332211370258" if app == "beyosa" else "33221164012c")
         self.automatic = False
         self.levels = [2, 4]
         self.alarm = bytes.fromhex("0000000700000000")
         queries = {"dreamhd": _HD, "duroflex_wave": _WAVE}.get(app, _PHONE)
-        if link != G2:
+        if link.tx != G2.tx or link.name is not None:
             self.startup = tuple(q for q in queries for _ in range(2))
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
@@ -345,7 +358,7 @@ class DreamBed(Receiver):
         return result
 
     def rename(self, data: bytes) -> None:
-        if self.link == G3:
+        if self.wrapped_name:
             if len(data) < 4 or data[:3] != b"\x01\xfc\x07" or data[3] != len(data) - 4:
                 raise ValueError("Invalid wrapped name")
             data = data[4:]
@@ -353,7 +366,7 @@ class DreamBed(Receiver):
         if (
             not self.can_rename
             or not re.fullmatch(pattern, data)
-            or (self.app == "neomotion" and self.link == G3 and 10 <= len(data) <= 15)
+            or (self.app in ("neomotion", _CURRENT_DREAM) and self.wrapped_name and 10 <= len(data) <= 15)
         ):
             raise ValueError("Invalid name or name channel")
 
@@ -366,7 +379,7 @@ class DreamBed(Receiver):
 
     def _query(self, key: bytes, notify: Notify) -> None:
         rx = self.link.rx
-        if key == b"\x00\x40" and self.app in ("dreamhd", "neomotion", "duroflex_wave"):
+        if key == b"\x00\x40" and self.app in ("dreamhd", "neomotion", "duroflex_wave", _CURRENT_DREAM):
             notify(rx, _report(0x0F, b"\0"))
         if key == b"\x00\x40\0" and self.software:
             notify(rx, _report(0x0E, self.software))
@@ -404,14 +417,18 @@ class DreamBed(Receiver):
             return True
         elif len(key) == 3 and key[2] in (0, 2, 3, 4):
             op, prefix, value = key
-            other = 0x22 if self.divided or self.layout in _SPLIT else 0x14
-            if op not in (0x12, other):
+            other = 0x22 if self.divided or self.layout in (*_SPLIT, "split_series") else 0x14
+            standard_wake = self.app == _CURRENT_DREAM and prefix == 8 and value > 0
+            if op not in (0x12, other) and not (standard_wake and op == 0x14):
                 return False
             if self.divided and prefix == 0:
                 self.pending = (LONG,)
-            elif prefix != 8 or self.layout == _BILATERAL:
+            elif prefix != 8 or (self.layout == _BILATERAL and not standard_wake):
                 return False
-            self.levels[int(op == other)] = value
+            # A split receiver reports the two backs. Its foot wake (14)
+            # has no slot in that report.
+            if op in (0x12, other):
+                self.levels[int(op == other)] = value
         else:
             return False
         if not self.silent:
@@ -600,6 +617,89 @@ class DreamBed(Receiver):
         return None
 
 
+class Dreamotion108Bed(DreamBed):
+    """Dream Motion 1.0.8, including split alarm and a G2 writer after a name family."""
+
+    def __init__(self, route: Route, layout: str, link: Link, channels: tuple[Link, ...]) -> None:
+        super().__init__(route, _CURRENT_DREAM, layout, link)
+        # G1 selects the encoding even if G3 supplies the final name channel.
+        self.wrapped_name = self.wrapped_name and G1 not in channels
+        self.channels = channels
+        self.flat_repeated = False
+        self.last_preset_ms = 0
+        self.current_ms = 0
+        self.massage = route.entry_data.get("has_massage", False) or layout in ("split_series", "split_after_bilateral")
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "before" and self.flat_repeated:
+            self.pending = ()
+            self.pressed = None
+            self.flat_repeated = False
+        if action == "subscribe":
+            if uuid in {link.rx for link in self.channels} and uuid != self.link.rx:
+                return b""
+            if uuid == self.link.name and self.subscribed:
+                return b""
+        result = super().respond(action, uuid, data, now_ms, notify)
+        if action == "subscribe" and uuid == G2.rx and not self.startup:
+            # The app issues no readiness queries on G2 alone. Supply independent notifications.
+            self._query(b"\x00\x40\x00", notify)
+            self._query(b"\x00\x01\x00", notify)
+            self._query(b"\x00\x08", notify)
+            notify(uuid, _report(0x51, self.alarm))
+        return result
+
+    def validate_next(self, key: bytes, now_ms: int) -> None:
+        self.current_ms = now_ms
+
+    def refresh(self, key: bytes) -> None:
+        if key in self.moves:
+            return
+        if key[0] == 8 and self.current_ms - self.last_preset_ms >= 100:
+            self.flat_repeated = True
+        if not self.flat_repeated:
+            split = self.layout in ("split_series", "split_after_bilateral")
+            self.pending = (LONG,) * (3 if key[0] == 0x0D and not split else 2)
+        self.last_preset_ms = self.current_ms
+
+    def command(self, key: bytes, now_ms: int, notify: Notify) -> None:
+        if key in _PHONE and not self.startup:
+            self._query(key, notify)
+            return
+        if key == SHORT:
+            # The alarm worker ends each massage burst with the short release.
+            return
+        if key == b"\x11\x08" and not self.massage:
+            # The alarm Stop action unconditionally sends the standard massage stop.
+            return
+        super().command(key, now_ms, notify)
+        if self.pressed == key:
+            self.last_preset_ms = now_ms
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if reason := super().intended(name, error, detail, declared=declared):
+            return reason
+        if declared:
+            return None
+        if error == "ValueError" and name == "rename_device" and not self.can_rename and detail == "This bed cannot be renamed":
+            return "This GATT route has no writable name channel."
+        if error == "ValueError" and not self.light and name in ("lights_toggle", "lights_on", "lights_off") and detail == "Lighting was not configured":
+            return "Lighting was disabled during setup."
+        if error == "ValueError" and not self.massage and name.startswith("massage_") and detail == "This bed model has no such massage zone":
+            return "Massage was disabled during setup."
+        if error == "ValueError" and name in ("massage_foot_up", "massage_foot_down") and self.layout in (
+            "standard_3_split_upper", "split_series", "split_after_bilateral",
+        ) and detail == "This bed model has no such massage zone":
+            return "The split layout exposes back massage. Foot massage is available in the alarm."
+        axis, _, direction = name.rpartition("_")
+        axis = "head" if axis == "neck" else axis
+        if error == "ValueError" and direction in ("up", "down") and detail == f"{axis} is unavailable for {self.layout}":
+            return "This axis is not on the selected motor layout."
+        if error == "ServiceValidationError" and not self.massage and name.startswith("massage_"):
+            return "Massage was disabled during setup."
+        return None
+
+
 def _alarm_call(app: str) -> Description:
     if app == "dreamhd":
         return method(
@@ -652,6 +752,8 @@ def _dream_recipe(route: Route) -> Recipe | None:
     app = route.bed_type
     if app == "jiecang_app":
         app = data.get("jiecang_app_profile", "")
+        if app == _CURRENT_DREAM:
+            return _dreamotion_108_recipe(route)
         if app not in _DREAM:
             return None
         layout = data.get("jiecang_app_layout")
@@ -857,6 +959,40 @@ def _dreamask_v2_recipe(route: Route) -> Recipe | None:
         },
     )
 
+
+def _dreamotion_108_recipe(route: Route) -> Recipe | None:
+    layout = route.entry_data.get("jiecang_app_layout")
+    if layout not in _CURRENT_MOVES:
+        return None
+    selected = route.entry_data.get("jiecang_app_transport", "auto")
+    links = {link.service: (key, link) for key, link in (("g1", G1), ("g2", G2), ("g3", G3))}
+    channels = tuple(
+        link for service in route.layout["services"]
+        if service in links
+        for key, link in (links[service],)
+        if selected in ("auto", key) and link.present(route)
+    )
+    if not channels:
+        return None
+    writer = channels[-1]
+    name = next((channel.name for channel in reversed(channels) if channel.name), None)
+    bed = Dreamotion108Bed(route, layout, Link(writer.service, writer.tx, writer.rx, name), channels)
+    return Recipe(
+        bed, renew=(1200, 800), stop_ms=1350,
+        extra={
+            **({"timed:back_up": {**timed_move("back", True, 350), "keywords": True}}
+               if route.sid == "jiecang_app:dreamotion_108:standard_2:g1" else {}),
+            "alarm:enabled": method(
+                "configure_clock_alarm", enabled=True, weekdays=[0, 2, 4], hour=6, minute=30,
+                preset="memory_1", head_level=2 if bed.massage else 0, foot_level=3 if bed.massage else 0,
+            ),
+            "wake:memory_2": method(
+                "execute_wake_routine", preset="memory_2",
+                head_level=1 if bed.massage else 0, foot_level=3 if bed.massage else 0,
+            ),
+        },
+        observe_after={"alarm:enabled": ("alarm",)},
+    )
 
 
 # Avanti Motion 1.2.9. Explicit picker layouts, plus the fresh direct-address screen.

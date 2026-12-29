@@ -1,5 +1,7 @@
 """Home Assistant entities for explicit Jiecang app layouts and live capabilities."""
 
+import asyncio
+from copy import copy
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -7,10 +9,17 @@ import pytest
 from homeassistant.components.cover import CoverEntityFeature
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.jiecang.app import JiecangAppController
+from custom_components.adjustable_bed.beds.jiecang.app_services import (
+    SERVICE_JIECANG_STOP_WAKE,
+    SERVICE_JIECANG_WAKE,
+)
+from custom_components.adjustable_bed.codec.jiecang import TRANSPORTS
 from custom_components.adjustable_bed.const import (
     BED_TYPE_JIECANG,
     BED_TYPE_JIECANG_APP,
@@ -28,13 +37,23 @@ from custom_components.adjustable_bed.const import (
     CONF_MOTOR_COUNT,
     CONF_PREFERRED_ADAPTER,
     DOMAIN,
+    JIECANG_DREAMOTION_108,
+    PAIR_CONNECTION_MODE_CONCURRENT,
+    PAIR_CONNECTION_MODE_SEQUENTIAL,
 )
+from tests.pair_mode import CONF_PAIR_CONNECTION_MODE
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 
 
 @pytest.fixture
-def app_ble(mock_bleak_client, monkeypatch, request):
+def app_ble(
+    mock_bleak_client,
+    mock_establish_connection,
+    mock_async_ble_device_from_address,
+    monkeypatch,
+    request,
+):
     """Supply real bootstrap notifications over a minimal discovered G3 service."""
     characteristic = SimpleNamespace(
         uuid=COMFORT_MOTION_LIERDA3_READ_CHAR_UUID,
@@ -52,6 +71,7 @@ def app_ble(mock_bleak_client, monkeypatch, request):
     mock_bleak_client.services.get_service = MagicMock(
         side_effect=lambda uuid: service if uuid == service.uuid else None
     )
+    mock_bleak_client.services.get_characteristic = MagicMock(return_value=characteristic)
     mock_bleak_client.write_gatt_char.side_effect = None
 
     async def start_notify(uuid, callback):
@@ -67,6 +87,25 @@ def app_ble(mock_bleak_client, monkeypatch, request):
         callback(characteristic, bytearray.fromhex("f2f2520733221164012c01517e"))
 
     mock_bleak_client.start_notify.side_effect = start_notify
+
+    def discover(_hass, address, *_args, **_kwargs):
+        device = copy(mock_async_ble_device_from_address.return_value)
+        device.address = address
+        return device
+
+    async def connect(_client_class, device, *_args, **_kwargs):
+        client = mock_bleak_client if device.address == ADDRESS else copy(mock_bleak_client)
+        client.address = device.address
+        client.is_connected = True
+
+        async def disconnect():
+            client.is_connected = False
+
+        client.disconnect = AsyncMock(side_effect=disconnect)
+        return client
+
+    mock_async_ble_device_from_address.side_effect = discover
+    mock_establish_connection.side_effect = connect
     monkeypatch.setattr(JiecangAppController, "_pause", AsyncMock(return_value=False))
     return mock_bleak_client
 
@@ -99,6 +138,47 @@ def _entity_id(hass: HomeAssistant, domain: str, key: str) -> str:
     entity_id = er.async_get(hass).async_get_entity_id(domain, DOMAIN, f"{ADDRESS}_{key}")
     assert entity_id is not None, (domain, key)
     return entity_id
+
+
+async def test_wake_rejects_wrong_receiver_then_reconnects_to_selected_address(
+    hass,
+    app_ble,
+    mock_establish_connection,
+    enable_custom_integrations,
+):
+    entry = _entry(hass, "standard_2", JIECANG_DREAMOTION_108)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    identifier = next(iter(coordinator.device_info.identifiers))
+    device = dr.async_get(hass).async_get_device_by_identifier(identifier, entry.entry_id)
+    assert device is not None
+    assert await coordinator.async_disconnect()
+    app_ble.write_gatt_char.reset_mock()
+    app_ble.start_notify.reset_mock()
+    connect = mock_establish_connection.side_effect
+
+    async def wrong_receiver(*args, **kwargs):
+        client = await connect(*args, **kwargs)
+        client.address = "AA:BB:CC:DD:EE:01"
+        return client
+
+    mock_establish_connection.side_effect = wrong_receiver
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            DOMAIN, SERVICE_JIECANG_WAKE, {"device_id": device.id}, blocking=True
+        )
+    app_ble.start_notify.assert_not_awaited()
+    app_ble.write_gatt_char.assert_not_awaited()
+
+    mock_establish_connection.side_effect = connect
+    await hass.services.async_call(
+        DOMAIN, SERVICE_JIECANG_WAKE, {"device_id": device.id}, blocking=True
+    )
+    frames = [
+        write.args[1].hex() for write in app_ble.write_gatt_char.await_args_list if write.args[1][2]
+    ]
+    assert frames == ["f1f10801010a7e"] * 5 + ["f1f14e020000507e"] * 2
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize(
@@ -699,6 +779,152 @@ async def test_paired_dreamhd_late_yoga_reconciles_side_and_combined_buttons(
             )
             == 1
         )
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(
+    "connection_mode", [PAIR_CONNECTION_MODE_CONCURRENT, PAIR_CONNECTION_MODE_SEQUENTIAL]
+)
+@pytest.mark.parametrize("left_profile", [JIECANG_DREAMOTION_108, "dreamotion"])
+async def test_dreamotion_108_pair_wake_and_confirmed_saves(
+    hass,
+    mock_coordinator_connected,
+    app_ble,
+    enable_custom_integrations,
+    monkeypatch,
+    connection_mode,
+    left_profile,
+):
+    from custom_components.adjustable_bed.const import CONF_PAIR_ID
+    from custom_components.adjustable_bed.pairing import build_pair_entry_data
+
+    left = "AA:BB:CC:DD:EE:01"
+    right = "AA:BB:CC:DD:EE:02"
+    base = {
+        CONF_BED_TYPE: BED_TYPE_JIECANG_APP,
+        CONF_JIECANG_APP_LAYOUT: "standard_2",
+        CONF_JIECANG_APP_TRANSPORT: "g3",
+        CONF_HAS_LIGHT: False,
+        CONF_MOTOR_COUNT: 2,
+        CONF_DISABLE_ANGLE_SENSING: True,
+        CONF_PREFERRED_ADAPTER: "auto",
+    }
+    data = build_pair_entry_data(
+        {
+            **base,
+            CONF_ADDRESS: left,
+            CONF_NAME: "Left",
+            CONF_JIECANG_APP_PROFILE: left_profile,
+            CONF_HAS_MASSAGE: True,
+        },
+        {
+            **base,
+            CONF_ADDRESS: right,
+            CONF_NAME: "Right",
+            CONF_JIECANG_APP_PROFILE: JIECANG_DREAMOTION_108,
+            CONF_HAS_MASSAGE: left_profile == JIECANG_DREAMOTION_108,
+        },
+        name="Dream Motion pair",
+    )
+    data[CONF_PAIR_CONNECTION_MODE] = connection_mode
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Dream Motion pair", data=data, unique_id=data[CONF_PAIR_ID], version=5
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    flat = hass.states.get(registry.async_get_entity_id("button", DOMAIN, f"{right}_preset_flat"))
+    assert flat is not None
+    assert flat.attributes["held_control"] == "flat"
+    assert flat.attributes["hold_start_delay_ms"] == 200
+    assert flat.attributes["tap_before_hold"] is True
+    assert flat.attributes["hold_lease_mode"] == "stream"
+    save = registry.async_get_entity_id(
+        "button", DOMAIN, f"{data[CONF_PAIR_ID]}_program_memory_1_both"
+    )
+    pair = hass.data[DOMAIN][entry.entry_id]
+    identifier = next(iter(pair.device_info.identifiers))
+    parent = dr.async_get(hass).async_get_device_by_identifier(identifier, entry.entry_id)
+    assert parent is not None
+
+    if left_profile == JIECANG_DREAMOTION_108:
+        assert save is not None
+        app_ble.write_gatt_char.reset_mock()
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call("button", "press", {"entity_id": save}, blocking=True)
+        assert not app_ble.write_gatt_char.await_count
+        await hass.services.async_call(
+            DOMAIN, "press_confirmed", {"entity_id": save, "confirmed": True}, blocking=True
+        )
+        assert [write.args[1].hex() for write in app_ble.write_gatt_char.await_args_list].count(
+            "f1f10a0200000c7e"
+        ) == 6
+    else:
+        assert save is None
+        app_ble.write_gatt_char.reset_mock()
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(
+                DOMAIN,
+                SERVICE_JIECANG_WAKE,
+                {"device_id": parent.id, "head_level": 1},
+                blocking=True,
+            )
+        assert all(write.args[1][2] == 0 for write in app_ble.write_gatt_char.await_args_list)
+
+    app_ble.write_gatt_char.reset_mock()
+    await hass.services.async_call(
+        DOMAIN, SERVICE_JIECANG_STOP_WAKE, {"device_id": parent.id}, blocking=True
+    )
+    writes = [write.args[1] for write in app_ble.write_gatt_char.await_args_list]
+    assert writes.count(bytes.fromhex("f1f11101081a7e")) == 2
+    assert all(write[2] in (0, 0x11) for write in writes)
+    assert all(
+        write.args[0] == TRANSPORTS["g3"].write_uuid
+        for write in app_ble.write_gatt_char.await_args_list
+    )
+
+    app_ble.write_gatt_char.reset_mock()
+    recall = bytes.fromhex("f1f10d0200000f7e")
+    undo = bytes.fromhex("f1f14e020000507e")
+    stop = bytes.fromhex("f1f11101081a7e")
+    started = asyncio.Event()
+
+    async def pause(_milliseconds, cancel):
+        if not started.is_set() and any(
+            write.args[1] == recall for write in app_ble.write_gatt_char.await_args_list
+        ):
+            started.set()
+            await cancel.wait()
+        return cancel.is_set()
+
+    monkeypatch.setattr(JiecangAppController, "_pause", staticmethod(pause))
+    right_target = {"device_id": parent.id, "side": "right"}
+    async with asyncio.timeout(3):
+        wake = asyncio.create_task(
+            hass.services.async_call(
+                DOMAIN,
+                SERVICE_JIECANG_WAKE,
+                {**right_target, "preset": "memory_2"},
+                blocking=True,
+            )
+        )
+        await started.wait()
+        await hass.services.async_call(
+            DOMAIN, SERVICE_JIECANG_STOP_WAKE, right_target, blocking=True
+        )
+        await wake
+    assert [
+        write.args[1] for write in app_ble.write_gatt_char.await_args_list if write.args[1][2]
+    ] == [
+        recall,
+        undo,
+        stop,
+    ]
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING
 
 import voluptuous as vol
@@ -11,6 +12,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from ...const import DOMAIN
 from ...errors import invalid
 from ...import_executor import async_import_modules
+from ...paired_coordinator import PairedBedCoordinator
 from ...services import (
     ATTR_FOOT_LEVEL,
     ATTR_HEAD_LEVEL,
@@ -22,7 +24,7 @@ from ...services import (
     _execute_preflighted,
     _family_command,
     _LiveCommandChecks,
-    _preflight_and_execute,
+    _preflight_capability,
     _preflight_each,
     _release_preflighted,
 )
@@ -63,6 +65,7 @@ async def handle_jiecang_wake(call: ServiceCall) -> None:
     async def validate(child: BedChild, controller: BedController) -> None:
         if not isinstance(controller, JiecangProfileController) or not controller.supports_wake_routine:
             raise invalid("feature_not_supported", device_name=child.name, feature="this action")
+        controller.validate_wake_massage(head_level, foot_level)
         if isinstance(controller, DreamaskController) and needs_live(controller):
             await controller.async_validate_wake(preset, head_level, foot_level)
             links.record(child, controller)
@@ -95,17 +98,31 @@ async def handle_jiecang_wake(call: ServiceCall) -> None:
 
 async def handle_jiecang_stop_wake(call: ServiceCall) -> None:
     """Stop active wake massage without changing the stored clock alarm."""
+    targets = _call_targets(call)
     await async_import_modules(call.hass, "beds.jiecang.controller")
     from .controller import JiecangProfileController
 
-    await _preflight_and_execute(
-        _call_targets(call),
+    preflighted = await _preflight_capability(
+        targets,
         JiecangProfileController,
-        lambda controller: controller.stop_wake_routine(),
-        supported=lambda controller: controller.supports_wake_routine,
-        cancel_running=True,
-        resource=None,
+        lambda controller: controller.supports_wake_routine,
     )
+    stop = _family_command(JiecangProfileController, lambda controller: controller.stop_wake_routine())
+    try:
+        results = await asyncio.gather(
+            *(
+                bed.async_stop_motor(stop, "*", side=side, stream_member=False)
+                if isinstance(bed, PairedBedCoordinator)
+                else bed.async_stop_motor(stop, "*", stream_member=False)
+                for bed, side in targets
+            ),
+            return_exceptions=True,
+        )
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
+    finally:
+        await _release_preflighted(preflighted)
 
 
 def async_register_jiecang_app_services(hass: HomeAssistant) -> None:

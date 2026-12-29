@@ -9,7 +9,7 @@ translation up. These builders are the only place an error message is written.
 from __future__ import annotations
 
 import json
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -175,6 +175,15 @@ def invalid(key: str, **placeholders: object) -> ServiceValidationError:
         translation_key=key,
         translation_placeholders=values,
     )
+
+
+class PairedCapabilityRefused(ServiceValidationError):
+    """A report on a checked pair refused this command before its write."""
+
+    def __init__(self, links_are_current: Callable[[], bool]) -> None:
+        message, kwargs = keyed("option_unavailable")
+        super().__init__(message, **kwargs)
+        self.links_are_current = links_are_current
 
 
 def rejected(err: BaseException) -> ServiceValidationError:

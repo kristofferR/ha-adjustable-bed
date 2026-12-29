@@ -53,6 +53,7 @@ from .bond_verification import (
 )
 from .command_scheduler import (
     ALL_COMMAND_RESOURCES,
+    PAIRED_CHECKED_LINK_STOPS,
     PAIRED_CLEANUP_STOP,
     PAIRED_SESSION_BOUND_ABORTS,
     CommandContext,
@@ -2195,6 +2196,17 @@ class AdjustableBedCoordinator(
         side: str | None = None,
     ) -> asyncio.Task[None]:
         """Reserve STOP before yielding, optionally scoped to one logical side."""
+        checked_stops = PAIRED_CHECKED_LINK_STOPS.get() or {}
+        if (checked_stop := checked_stops.get(self.address)) is not None and PAIRED_CLEANUP_STOP.get() is not None:
+            targets = capture_command_targets((self,))
+
+            async def release_group(_context: CommandContext) -> None:
+                with command_target_scope(targets):
+                    await self._async_send_stop_command(checked_stop)
+
+            # The pair cancelled its own reservation and still holds its lanes.
+            return self._command_scheduler.admit_stop_cleanup(release_group, resources)
+
         _LOGGER.info("Stop requested - cancelling current command")
         opens_link = not current_link_only and self.stop_opens_link
         aviada_stop = (

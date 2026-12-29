@@ -9,15 +9,27 @@ smartbed-mqtt reverse engineering.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
+from collections.abc import Callable
+from contextvars import ContextVar
 from functools import partial
 from typing import TYPE_CHECKING
 
+from bleak.exc import BleakError
+from homeassistant.exceptions import ServiceValidationError
+
 from ...codec import jiecang as codec
-from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    admit_frame,
+    note_frame_skipped,
+    note_frame_submitted,
+    note_frame_written,
+)
 from ...const import JIECANG_CHAR_UUID
-from ...errors import BedNotConnectedError
+from ...errors import BedNotConnectedError, failed
 from ...profiles.jiecang import (
+    DREAMOTION_108,
     LEGACY,
     JiecangProfile,
     Layout,
@@ -44,6 +56,10 @@ if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+RELEASE_TIMEOUT_S = 5.0  # Bound cleanup I/O without changing the app's frame cadence.
+_CHECKED_STOP_DEADLINE: ContextVar[float | None] = ContextVar("jiecang_checked_stop_deadline", default=None)
+
+type _NotificationHandler = Callable[[BleakGATTCharacteristic, bytearray], None]
 
 
 class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition):
@@ -63,6 +79,9 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         self.profile = profile
         self.layout: Layout | None = layout
         self._write_uuid = ""
+        self._wire_session: tuple[BleakClient, int] | None = None
+        self._wire_retired = False
+        self._notification_token: object | None = None
         self._recall_stop_frame: bytes | None = None
         if stop_recalled_positions and layout is not None:
             axes = profile.layouts[layout]
@@ -80,6 +99,9 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         """Set ``_write_uuid`` and the write mode from the discovered GATT roles."""
         raise NotImplementedError
 
+    def validate_wake_massage(self, head_level: int, foot_level: int) -> None:
+        """Check profile-specific wake massage restrictions before starting a batch."""
+
     @property
     def control_characteristic_uuid(self) -> str:
         return self._write_uuid
@@ -95,11 +117,72 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
     def _tracks_write(self, command: bytes) -> bool:
         return True
 
+    def _check_write(self, command: bytes) -> None:
+        """Check report-dependent commands immediately before submitting a frame."""
+
     @property
     def _name_rule(self) -> NameRule:
         if self.profile.name_rule is None:
             raise ValueError("This profile cannot rename the bed")
         return self.profile.name_rule
+
+    def _wire_is_current(self) -> bool:
+        if self._wire_session is None or self._wire_retired:
+            return False
+        client, generation = self._wire_session
+        return (
+            self.client is client
+            and client.is_connected
+            and self._coordinator.connection_generation == generation
+        )
+
+    def _bind_wire_client(self) -> BleakClient:
+        """Pin this controller's writes to the link on which it began operating."""
+        client = self._write_client()
+        if client is None or client is not self.client or not client.is_connected:
+            if self.profile is DREAMOTION_108:
+                note_frame_skipped()
+                raise BedNotConnectedError
+            raise ConnectionError("Not connected to bed")
+        if self._wire_session is None:
+            self._wire_session = (client, self._coordinator.connection_generation)
+        self._require_wire_session()
+        return client
+
+    def _require_wire_session(self) -> None:
+        if not self._wire_is_current():
+            note_frame_skipped()
+            raise BedNotConnectedError
+
+    async def stop_on_checked_link(self, session: object, generation: int) -> None:
+        """Run paired abort STOP on the link that admitted the preset."""
+        if (
+            self._coordinator.controller is not self
+            or self._coordinator.ready_connection_generation != generation
+            or self.command_capability_session is not session
+        ):
+            raise BedNotConnectedError(receiver_address=self._coordinator.address)
+        scope = _CHECKED_STOP_DEADLINE.set(asyncio.get_running_loop().time() + RELEASE_TIMEOUT_S)
+        try:
+            await self.stop_all()
+        finally:
+            _CHECKED_STOP_DEADLINE.reset(scope)
+
+    def _guard_notifications(self, receive: _NotificationHandler) -> _NotificationHandler:
+        token = self._notification_token = object()
+
+        def guard(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+            if self._notification_token is token and self._wire_is_current():
+                receive(sender, data)
+
+        return guard
+
+    def _retire_notifications(self) -> BleakClient | None:
+        self._notification_token = None
+        return self.client if self._wire_is_current() else None
+
+    def on_disconnect(self) -> None:
+        self._wire_retired = True
 
     async def write_command(
         self,
@@ -108,10 +191,27 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
     ) -> None:
+        # Keep the action that requested the write in the support trace.
+        frame = inspect.currentframe()
+        origin = frame.f_back.f_code.co_name if frame and frame.f_back else None
+        del frame
+        await self._write_profile_command(
+            command, repeat_count, repeat_delay_ms, cancel_event, command_origin=origin,
+        )
+
+    async def _write_profile_command(
+        self,
+        command: bytes,
+        repeat_count: int,
+        repeat_delay_ms: int,
+        cancel_event: asyncio.Event | None = None,
+        *,
+        deadline: float | None = None,
+        command_origin: str | None = None,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
         """Write once per application action, without inventing ACK or retry packets."""
-        client = self._write_client()
-        if client is None or client is not self.client or not client.is_connected:
-            raise ConnectionError("Not connected to bed")
+        client = self._bind_wire_client()
         if not self._write_uuid:
             self._select_transport()
         cancel = cancel_event if cancel_event is not None else self._coordinator.cancel_command
@@ -126,9 +226,11 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
             repeat_count=repeat_count,
             repeat_delay_ms=repeat_delay_ms,
             characteristic=characteristic,
+            command_origin=command_origin,
         )
         loop = asyncio.get_running_loop()
         started = loop.time()
+        stop_deadline = _CHECKED_STOP_DEADLINE.get()
         for index in range(repeat_count):
             if index:
                 delay: float = repeat_delay_ms
@@ -142,10 +244,12 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
                 if tracked:
                     note_frame_skipped()
                 return
-            async with self._ble_lock:
+            async with asyncio.timeout_at(stop_deadline), self._ble_lock:
+                if stop_deadline is not None and loop.time() >= stop_deadline:
+                    raise TimeoutError
                 try:
                     if (
-                        client is not self._write_client() or client is not self.client or not client.is_connected
+                        not self._wire_is_current() or client is not self._write_client()
                         or self._tap_client is not None and client is not self._tap_client
                     ):
                         raise BedNotConnectedError
@@ -153,14 +257,41 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
                     if tracked:
                         note_frame_skipped()
                     raise
-                if cancel.is_set():
+                if cancel.is_set() or (deadline is not None and loop.time() >= deadline):
                     if tracked:
                         note_frame_skipped()
                     return
                 if tracked:
                     admit_frame(cancel)
+                    try:
+                        self._check_write(command)
+                    except ServiceValidationError:
+                        note_frame_skipped()
+                        raise
                 self._frame_submitted(command)
-                await client.write_gatt_char(characteristic or uuid, command, response=response)
+                if on_submit is not None:
+                    on_submit()
+                if tracked:
+                    note_frame_submitted(cancel)
+                try:
+                    await client.write_gatt_char(characteristic or uuid, command, response=response)
+                except (ConnectionError, asyncio.CancelledError) as err:
+                    if self.profile is not DREAMOTION_108:
+                        raise
+                    cancelled = isinstance(err, asyncio.CancelledError)
+                    task = asyncio.current_task()
+                    if cancelled and (cancel.is_set() or (task is not None and task.cancelling())):
+                        raise
+                    # A Bluetooth write can fail or be cancelled while the link stays up.
+                    # Report it to the caller and allow cleanup on that same link only.
+                    self._require_wire_session()
+                    if command in (codec.LONG_RELEASE, codec.SHORT_RELEASE):
+                        raise failed("bed_stop_unconfirmed") from err
+                    raise BleakError("Write cancelled" if cancelled else "Write failed") from err
+                if not self._wire_is_current():
+                    if tracked:
+                        note_frame_skipped()
+                    raise BedNotConnectedError
                 self._frame_written(command)
                 if tracked:
                     note_frame_written(cancel)
@@ -195,14 +326,23 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
                 await write_frame(command, cancel)
         return not cancel.is_set()
 
-    async def _send_releases(self, releases: Schedule, interrupted: asyncio.Event) -> None:
+    async def _send_releases(
+        self, releases: Schedule, interrupted: asyncio.Event, *, elapsed_ms: float = 0,
+    ) -> None:
         """Send every delayed release, also when cancelled. ``interrupted`` ends the pauses."""
         loop = asyncio.get_running_loop()
-        started = loop.time()
+        started = loop.time() - elapsed_ms / 1000
 
         async def send(offset: float, command: bytes) -> None:
             await self._pause(offset - (loop.time() - started) * 1000, interrupted)
-            await self.write_command(command, cancel_event=asyncio.Event())
+            if self.profile is not DREAMOTION_108:
+                await self.write_command(command, cancel_event=asyncio.Event())
+                return
+            # Reserve time for the second release even when the first one stalls.
+            async with asyncio.timeout(RELEASE_TIMEOUT_S / len(releases)) as limit:
+                await self.write_command(command, cancel_event=asyncio.Event())
+            if limit.expired():  # A Bluetooth backend may consume cancellation.
+                raise TimeoutError
 
         await settled(attempt_all(partial(send, *frame) for frame in releases))
 
@@ -233,6 +373,7 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
                 open_fn=lambda ctrl: JiecangProfileController._dispatch_axis(ctrl, axis, True),
                 close_fn=lambda ctrl: JiecangProfileController._dispatch_axis(ctrl, axis, False),
                 stop_fn=lambda ctrl: ctrl.stop_all(),
+                timed_move_fn=partial(self._timed_axis, axis) if self.profile is DREAMOTION_108 else None,
             )
 
         return tuple(spec(axis) for axis in self.profile.layouts[self.layout])
@@ -268,6 +409,37 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
                 await self.write_command(command)
         finally:
             await self._send_releases(hold.releases, self._hold_interrupted())
+
+    @staticmethod
+    async def _timed_axis(axis: Axis, controller: BedController, up: bool, duration_ms: int) -> None:
+        if (
+            not isinstance(controller, JiecangProfileController)
+            or controller.profile is not DREAMOTION_108
+            or controller.layout is None
+        ):
+            raise BedNotConnectedError("bed_changed")
+        hold = controller.profile.hold
+        if controller.leased_hold_refreshes(hold.repeat_ms) is not None:
+            await controller._move_axis(axis, up)
+            return
+
+        command = motion_command(controller.profile, controller.layout, axis, up)
+        cancel = controller._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + duration_ms / 1000
+        count = (duration_ms + hold.repeat_ms - 1) // hold.repeat_ms
+        try:
+            # No new direction frame after the movement deadline. A submitted
+            # frame can finish until the first release is due.
+            async with asyncio.timeout_at(deadline + hold.releases[0][0] / 1000) as limit:
+                await controller._write_profile_command(command, count, hold.repeat_ms, cancel, deadline=deadline)
+            if limit.expired():
+                raise TimeoutError
+            await controller._pause((deadline - loop.time()) * 1000, cancel)
+        finally:
+            await controller._send_releases(
+                hold.releases, controller._hold_interrupted(), elapsed_ms=max(0, (loop.time() - deadline) * 1000),
+            )
 
     async def stop_all(self) -> None:
         tap = self._recall_stop_frame

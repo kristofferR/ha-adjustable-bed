@@ -2,7 +2,7 @@
 
 ``LEGACY`` serves the ``jiecang`` bed type. The ``jiecang_app`` bed type selects
 one of ``APP_PROFILES``: Comfort Motion 2.2.1, Dreamask (ERGOBALANCE) 1.0.8 and 2.0.0,
-Dreamotion 1.0.5 and Dream Motion HD 1.0.4, each from its accepted APK Protocol
+Dreamotion 1.0.5 and 1.0.8, and Dream Motion HD 1.0.4, each from its accepted APK Protocol
 Audit report. The other profiles here belong to apps with their own bed type.
 """
 
@@ -15,7 +15,7 @@ from typing import Final, Literal
 
 from ..codec import jiecang as codec
 from ..codec.jiecang import BILATERAL, STANDARD, Axis, MassageZone, Preset, TransportKey, Wake
-from ..const import JIECANG_APP_LAYOUTS
+from ..const import JIECANG_APP_LAYOUTS, JIECANG_DREAMOTION_108
 from ..execution import NO_EXECUTION_CAPABILITIES, STREAM_HOLD, ExecutionCapabilities
 
 Layout = Literal[
@@ -702,6 +702,22 @@ DREAMOTION: Final = JiecangProfile(
     bootstrap=_DREAM_BOOTSTRAP,
     name_rule=_DREAM_NAME,
 )
+DREAMOTION_108: Final = JiecangProfile(
+    key=JIECANG_DREAMOTION_108,
+    execution=STREAM_HOLD,
+    fixed_rate=True,
+    layouts=APP_LAYOUT_AXES,
+    transports=("g1", "g2", "g3"),
+    hold=replace(_LONG_DIRECTION_HOLD, repeats=1),
+    recall=Tap(release_after_ms=500, release=codec.LONG_RELEASE),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2,
+    memory_payload=BILATERAL,
+    massage_levels=(0, 2, 3, 4),
+    bootstrap=_DREAM_BOOTSTRAP,
+    name_rule=_DREAM_NAME,
+)
+DREAMOTION_108_LIGHT_REFRESH: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
 DREAMHD: Final = JiecangProfile(
     key="dreamhd",
     execution=STREAM_HOLD,
@@ -730,6 +746,7 @@ APP_PROFILES: Final[dict[str, JiecangProfile]] = {
     "dreamask": DREAMASK,
     "dreamask_v2": DREAMASK_V2,
     "dreamotion": DREAMOTION,
+    JIECANG_DREAMOTION_108: DREAMOTION_108,
     "dreamhd": DREAMHD,
 }
 
@@ -741,7 +758,7 @@ def automatic_light_on(profile: JiecangProfile, value: int) -> bool:
 
 def light_toggle_command(profile: JiecangProfile) -> bytes:
     """ERGOBALANCE and Dream Motion toggle with the bilateral payload; other routes with none."""
-    return codec.light_toggle(BILATERAL if profile in (DREAMASK, DREAMASK_V2, DREAMOTION) else b"")
+    return codec.light_toggle(BILATERAL if profile in (DREAMASK, DREAMASK_V2, DREAMOTION, DREAMOTION_108) else b"")
 
 
 def is_bilateral(layout: Layout) -> bool:
@@ -771,10 +788,12 @@ def preset_command(layout: Layout | None, preset: Preset) -> bytes:
     return codec.preset(preset, BILATERAL if bilateral or preset == "yoga" else STANDARD)
 
 
-def massage_zones(layout: Layout) -> tuple[MassageZone, ...]:
+def massage_zones(layout: Layout, profile: JiecangProfile | None = None) -> tuple[MassageZone, ...]:
     if is_bilateral(layout):
         return ("back", "right")
     if layout in ("standard_3_split_upper", "split_series"):
+        if profile is DREAMOTION_108:
+            return ("back", "right")
         return ("back", "right", "legs")
     return ("back", "legs")
 
@@ -783,7 +802,7 @@ def massage_command(
     profile: JiecangProfile, layout: Layout, zone: MassageZone, level: int
 ) -> bytes:
     """Encode a user-facing level; the Dream apps map 0..3 to wire 00/02/03/04."""
-    if zone not in massage_zones(layout):
+    if zone not in massage_zones(layout, profile):
         raise ValueError(f"{zone} massage is unavailable for {layout}")
     if not 0 <= level < len(profile.massage_levels):
         raise ValueError(f"massage level must be between 0 and {len(profile.massage_levels) - 1}")
@@ -838,9 +857,10 @@ def wake_schedule(
         return tuple(sorted(result, key=lambda item: item[0]))
     result.extend((offset, command) for offset in (800, 830, 860, 890, 920))
     if not dreamhd and profile is not AVANTI_MOTION:
+        release_ms = profile.recall.release_after_ms
         if wake == "memory_2" and not split:
-            result.append((1600, codec.LONG_RELEASE))
-        result.extend((offset, codec.LONG_RELEASE) for offset in (1690, 1720))
+            result.append((800 + release_ms, codec.LONG_RELEASE))
+        result.extend((offset + release_ms, codec.LONG_RELEASE) for offset in (890, 920))
     return tuple(sorted(result, key=lambda item: item[0]))
 
 

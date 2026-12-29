@@ -66,6 +66,7 @@ from .beds.base import BedController, controller_as, end_movement
 from .beds.entity_specs import POSITION_UNIT_DEGREES, POSITION_UNIT_PERCENT
 from .command_scheduler import (
     ALL_COMMAND_RESOURCES,
+    PAIRED_CHECKED_LINK_STOPS,
     CommandKind,
     HoldClaim,
     HoldLease,
@@ -891,6 +892,16 @@ class _LiveCheck:
         return run
 
 
+@dataclass(frozen=True, slots=True)
+class _CheckedReceiverGeneration:
+    value: int
+
+
+def _ready_connection_generation(child: BedChild) -> int | None:
+    receiver = child.inner if isinstance(child, SingleAddressSideCoordinator) else child
+    return receiver.ready_connection_generation
+
+
 class _LiveCommandChecks:
     """Keep live option checks valid until each physical receiver starts writing."""
 
@@ -940,8 +951,17 @@ class _LiveCommandChecks:
     def record(self, child: BedChild, controller: BedController) -> None:
         if child in self.linked_receivers or self.requires_live(controller):
             self._require_retainable(child)
-            if (session := controller.command_capability_session) is None:
-                raise _bed_changed()
+            if self.requires_live(controller):
+                session = controller.command_capability_session
+                if session is None:
+                    raise _bed_changed()
+            else:
+                # Static peers are checked on a ready link, even though they
+                # do not use its notifications to decide which slots exist.
+                generation = _ready_connection_generation(child)
+                if generation is None or child.controller is not controller:
+                    raise _bed_changed()
+                session = _CheckedReceiverGeneration(generation)
             self.pending[child] = (controller, session)
 
     def require_current(self) -> None:
@@ -949,10 +969,12 @@ class _LiveCommandChecks:
             self.validate_selection()
         for child, (controller, session) in self.pending.items():
             self._require_retainable(child)
-            if (
-                child.controller is not controller or not child.is_connected
-                or controller.command_capability_session is not session
-            ):
+            if child.controller is not controller or not child.is_connected:
+                raise _bed_changed()
+            if isinstance(session, _CheckedReceiverGeneration):
+                if _ready_connection_generation(child) != session.value:
+                    raise _bed_changed()
+            elif controller.command_capability_session is not session:
                 raise _bed_changed()
             try:
                 with controller_side_scope(child):
@@ -989,6 +1011,33 @@ class _LiveCommandChecks:
         else:
             await command(controller)
         self.finished(controller)
+
+
+def _memory_command_checks(
+    targets: Sequence[tuple[BedTarget, str]], validate: Callable[[BedChild, BedController], object],
+    *,
+    saving: bool = False,
+    linked: Collection[BedChild] = (),
+    validate_selection: Callable[[], None] | None = None,
+) -> _LiveCommandChecks:
+    """Prepare both physical receivers when either slot depends on a live report."""
+    def requires_live(controller: BedController) -> bool:
+        return controller.command_capabilities_require_live("memory") is True or (
+            saving and controller.command_capabilities_require_live("memory_save") is True
+        )
+
+    linked_receivers = set(linked)
+    for parent, side in targets:
+        group = _command_targets(parent, side)
+        if len({child.operation_identity for child in group}) > 1 and any(
+            (controller := child.capability_controller) is not None
+            and requires_live(controller)
+            for child in group
+        ):
+            linked_receivers.update(group)
+    return _LiveCommandChecks(
+        targets, requires_live, validate, linked_receivers=linked_receivers, validate_selection=validate_selection,
+    )
 
 
 def _bed_changed() -> ServiceValidationError:
@@ -1484,10 +1533,11 @@ async def handle_goto_preset(call: ServiceCall) -> None:
         )
         # Validate the preset on EVERY targeted side before moving any bed, so a
         # multi-target call never half-executes.
-        links = _LiveCommandChecks(targets, "memory", check)
+        links = _memory_command_checks(targets, check)
         live = _LiveCheck(check, links)
         preflighted = await _preflight_each(
             targets, live.preflight, require_live=links.requires_live, retain_sequential_link=links.requires_live,
+            linked_receivers=links.linked_receivers,
         )
         command = invalidate_on_command(hass, live.command(targets, recall))
         # Every target validated - now move them. If one bed's command fails,
@@ -1641,15 +1691,8 @@ async def async_save_preset(
 
         # Validate that every targeted side can program this slot before
         # programming any, so a multi-target call never half-executes.
-        def needs_live_slot(controller: BedController) -> bool:
-            return controller.command_capabilities_require_live("memory_save") is True
-
-        links = _LiveCommandChecks(
-            targets,
-            lambda controller: needs_live_slot(controller)
-            or controller.command_capabilities_require_live("memory") is True,
-            check,
-            linked_receivers=linked,
+        links = _memory_command_checks(
+            targets, check, saving=True, linked=linked,
             validate_selection=check_selection if guard_selection else None,
         )
         live = _LiveCheck(check, links)
@@ -1666,14 +1709,14 @@ async def async_save_preset(
         async def preflight(target: BedChild, controller: BedController) -> None:
             await check_peer_route(target)
             live.preflight(target, controller)
-            if needs_live_slot(controller) and (
+            if controller.command_capabilities_require_live("memory_save") is True and (
                 check_slot := await controller.prepare_memory_programming(preset)
             ) is not None:
                 links.prerequisites[controller] = check_slot
 
         preflighted = await _preflight_each(
             targets, preflight, require_live=links.requires_live, retain_sequential_link=lambda _: True,
-            verify_receiver=(linked | first_writers).__contains__,
+            linked_receivers=links.linked_receivers | first_writers,
             check_uncached=check_peer_route,
             admit_retained_link=check_selection if guard_selection else None,
         )
@@ -3025,7 +3068,7 @@ async def _preflight_each(
     retain_sequential_link: Callable[[BedController], bool] | None = None,
     admit_retained_link: Callable[[], None] | None = None,
     use_ready_link: bool = False,
-    verify_receiver: Callable[[BedChild], bool] | None = None,
+    linked_receivers: Collection[BedChild] = (),
     check_uncached: Callable[[BedChild], Awaitable[bool]] | None = None,
 ) -> PreflightedSides:
     """Check every physical target before executing the requested command.
@@ -3034,13 +3077,13 @@ async def _preflight_each(
     failure releases the sides connected only for validation. ``require_live``
     runs that check through the side's scheduler, connecting when needed, and
     keeps the checked link up until its write or ``_release_preflighted``.
+    ``linked_receivers`` also prepares peers whose own capabilities are static.
     ``inspection`` keeps live checks and reconnects from preempting another command.
     A caller that needs the same sequential link must select only one side of
     that pair and opt out of the usual disconnect at the end of the check.
     A check that only reads already reported state can opt to use a ready link
     immediately, so a replacing command need not wait for active movement.
-    ``verify_receiver`` forces validation on the connected profile even if its
-    cached profile needs no live data. A successful ``check_uncached`` validates
+    A successful ``check_uncached`` validates
     an unresolved peer without taking the first writer's link. The command
     must recheck the actual controller before writing.
     """
@@ -3051,9 +3094,7 @@ async def _preflight_each(
                 if check_uncached is not None and target.capability_controller is None and await check_uncached(target):
                     continue
                 controller = await _validation_controller(coordinator, target, preflighted, admit=admit_retained_link)
-                live = (require_live is not None and require_live(controller)) or (
-                    verify_receiver is not None and verify_receiver(target)
-                )
+                live = target in linked_receivers or (require_live is not None and require_live(controller))
                 retained_pair = (
                     coordinator
                     if live
@@ -3070,8 +3111,7 @@ async def _preflight_each(
                     retained_pair is None and live and use_ready_link
                     and controller is target.controller and not controller.requires_connection_reset
                 ):
-                    receiver = target.inner if isinstance(target, SingleAddressSideCoordinator) else target
-                    ready_link = receiver.ready_connection_generation is not None
+                    ready_link = _ready_connection_generation(target) is not None
                 if not ready_link and (controller.requires_connection_reset is True or live):
                     checked = False
 
@@ -3283,6 +3323,126 @@ async def _execute_preflighted(
         await _release_preflighted(preflighted)
         raise
     _resume_unwritten(marks)
+
+
+def _paired_yoga_guards(
+    links: _LiveCommandChecks, generations: Mapping[BedChild, int],
+) -> tuple[Callable[[], None] | None, dict[str, Callable[[], Awaitable[None]]]]:
+    """Check Yoga reports and keep abort cleanup on each admitted receiver's link."""
+    from .beds.jiecang.app import JiecangAppController
+    from .errors import PairedCapabilityRefused
+
+    checked: list[tuple[BedChild, JiecangAppController, object, int]] = []
+    original_stops: dict[str, Callable[[], Awaitable[None]]] = {}
+    for child, (controller, session) in links.pending.items():
+        if not isinstance(controller, JiecangAppController):
+            continue
+        generation = generations[child]
+        checked.append((child, controller, session, generation))
+        original_stops[child.address] = partial(controller.stop_on_checked_link, session, generation)
+    if len(checked) != 2:
+        return None, original_stops
+
+    def links_are_current() -> bool:
+        return all(
+            child.controller is controller and controller.command_capability_session is session
+            and _ready_connection_generation(child) == generation
+            and controller.reported_preset_yoga is not None
+            for child, controller, session, generation in checked
+        )
+
+    refused = False
+
+    def check() -> None:
+        nonlocal refused
+        if links_are_current() and (refused or any(
+            controller.reported_preset_yoga is False for _, controller, _, _ in checked
+        )):
+            refused = True
+            raise PairedCapabilityRefused(links_are_current)
+
+    return check, original_stops
+
+
+def _can_check_sequential_yoga(pair: PairedBedCoordinator) -> bool:
+    from .beds.jiecang.app import JiecangAppController
+    from .profiles.jiecang import DREAMASK, DREAMASK_V2, DREAMHD, DREAMOTION
+
+    released_profiles = (DREAMASK, DREAMASK_V2, DREAMHD, DREAMOTION)
+
+    return all(
+        (controller := child.capability_controller) is not None
+        and (
+            not controller.command_capabilities_require_live("yoga")
+            or isinstance(controller, JiecangAppController) and controller.profile in released_profiles
+        )
+        for child in pair.children.values()
+    )
+
+
+async def async_execute_live_checked_button(
+    pair: PairedBedCoordinator,
+    action: str,
+    validate: Callable[[BedController], None],
+    command: Callable[[BedController], Coroutine[Any, Any, None]],
+    *,
+    resource: str | None,
+    cancel_running: bool,
+) -> None:
+    """Run a report-gated combined button through the profile's link checks."""
+    targets: list[tuple[BedTarget, str]] = [(pair, SIDE_BOTH)]
+    resources = ALL_COMMAND_RESOURCES if resource is None else (resource,)
+    admission = _capture_command_admission(pair, SIDE_BOTH, resources)
+    if action == "yoga" and _pair_mode(pair) == PAIR_CONNECTION_MODE_SEQUENTIAL and _can_check_sequential_yoga(pair):
+        # These released apps check each receiver on the link the sequential
+        # cycle just opened. Only routes that need both live reports preflight both.
+        async def press_on_current_link(controller: BedController) -> None:
+            validate(controller)
+            with check_first_frame(lambda: validate(controller)):
+                await command(controller)
+
+        await _execute_sided_translated(
+            pair, SIDE_BOTH, press_on_current_link, resource=resource,
+            cancel_running=cancel_running, admission=admission,
+        )
+        return
+
+    check_yoga: Callable[[], None] | None = None
+
+    def check(_child: BedChild, controller: BedController) -> None:
+        if check_yoga is not None:
+            check_yoga()
+        validate(controller)
+
+    links = (
+        _memory_command_checks(targets, check)
+        if action == "memory" else _LiveCommandChecks(targets, action, check)
+    )
+    live = _LiveCheck(check, links)
+    generations: dict[BedChild, int] = {}
+
+    def preflight(child: BedChild, controller: BedController) -> None:
+        live.preflight(child, controller)
+        if action == "yoga" and child in links.pending:
+            if (generation := _ready_connection_generation(child)) is None:
+                raise _bed_changed()
+            generations[child] = generation
+
+    preflighted = await _preflight_each(
+        targets, preflight, require_live=links.requires_live,
+        retain_sequential_link=links.requires_live, use_ready_link=True,
+        linked_receivers=links.linked_receivers,
+    )
+    check_yoga, original_stops = _paired_yoga_guards(links, generations) if action == "yoga" else (None, {})
+    stop_scope = PAIRED_CHECKED_LINK_STOPS.set(original_stops)
+    try:
+        await _execute_preflighted(
+            targets, preflighted, live.command(targets, command),
+            resource=resource, cancel_running=cancel_running, admissions=[admission],
+            translate_side_errors=True,
+        )
+    finally:
+        PAIRED_CHECKED_LINK_STOPS.reset(stop_scope)
 
 
 def _call_targets(call: ServiceCall) -> list[tuple[BedTarget, str]]:
@@ -4218,7 +4378,23 @@ async def handle_set_alarm(call: ServiceCall) -> None:
     def validate_alarm(target: BedChild, controller: BedController) -> AlarmRequest:
         return _check_alarm(target.name, controller, alarm, given)
 
-    links = _LiveCommandChecks(targets, "alarm", validate_alarm)
+    # Released sequential pairs require Yoga in both saved capability snapshots,
+    # on both preparation links and again at each write. Never relax the first
+    # check for a missing report: it would admit new partial writes.
+    sequential_yoga = [
+        child for (parent, side), group in zip(selection.targets, selection.children, strict=True)
+        if alarm.wake_action == "yoga" and side == SIDE_BOTH and isinstance(parent, PairedBedCoordinator)
+        and _pair_mode(parent) == PAIR_CONNECTION_MODE_SEQUENTIAL and _can_check_sequential_yoga(parent)
+        for child in group
+    ]
+
+    def alarm_needs_live(controller: BedController) -> bool:
+        return controller.command_capabilities_require_live("alarm") is True or (
+            alarm.wake_action == "yoga" and controller.command_capabilities_require_live("yoga") is True
+            and not any(child.capability_controller is controller for child in sequential_yoga)
+        )
+
+    links = _LiveCommandChecks(targets, alarm_needs_live, validate_alarm)
 
     async def check(target: BedChild, controller: BedController) -> None:
         if controller.alarm_capability_requires_live is True:
@@ -4255,7 +4431,9 @@ async def handle_set_alarm(call: ServiceCall) -> None:
 
         preflighted = await _preflight_each(
             targets, check,
-            require_live=lambda controller: controller.alarm_capability_requires_live is True,
+            require_live=lambda controller: (
+                controller.alarm_capability_requires_live is True or links.requires_live(controller)
+            ),
             retain_sequential_link=links.requires_live,
         )
         try:

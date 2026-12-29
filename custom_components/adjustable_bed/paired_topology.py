@@ -46,6 +46,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .app_profiles import pair_profile
 from .beds.cancellation import settled as settle_cancellation
 from .command_scheduler import (
+    PAIRED_CHECKED_LINK_STOPS,
     PAIRED_SESSION_BOUND_ABORTS,
     CommandHandle,
     CommandKind,
@@ -72,7 +73,7 @@ from .const import (
     SIDE_LEFT,
     SIDE_RIGHT,
 )
-from .errors import BedNotConnectedError, failed, invalid, keyed
+from .errors import BedNotConnectedError, PairedCapabilityRefused, failed, invalid, keyed
 from .profile_id import entry_profile_id, profile_route
 
 if TYPE_CHECKING:
@@ -1072,7 +1073,25 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                 prepared[side][1].outcome in {CommandOutcome.REPLACED, CommandOutcome.STOPPED}
             )
 
+        def refused_before_submission(errors: Collection[BaseException]) -> bool:
+            return all(
+                isinstance(error, PairedCapabilityRefused) and error.links_are_current()
+                for error in errors
+            ) and not any(
+                handle.context.frame_submitted or handle.context.wrote for _, handle in prepared.values()
+            )
+
+        def cancel_linked_reservations() -> None:
+            for _, handle in prepared.values():
+                if not handle.future.done() and not handle.context.cancel_event.is_set():
+                    handle.context.request_cancel(CommandOutcome.GROUP_ABORTED)
+
         async def stop_linked_children() -> dict[str, BaseException]:
+            if PAIRED_CHECKED_LINK_STOPS.get():
+                # The pair still owns both lanes. Cancel only its reservations
+                # before running the checked releases under those same lanes.
+                cancel_linked_reservations()
+
             async def stop_registered_session(handle: CommandHandle) -> None:
                 # Read after taking the child command lane. Its operation may
                 # register release while the abort is being admitted.
@@ -1322,12 +1341,19 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                             elif error is not None:
                                 errors[error_side(side, error)] = error
                     if errors:
-                        stop_errors = await stop_linked_children()
+                        unwritten_refusal = refused_before_submission(errors.values())
+                        if unwritten_refusal:
+                            # Cancel these reservations before yielding. Neither checked receiver
+                            # has a submitted frame to release.
+                            cancel_linked_reservations()
+                            stop_errors = {}
+                        else:
+                            stop_errors = await stop_linked_children()
                         if any(
                             not isinstance(error, PreparedCommandInvalidated)
                             for error in errors.values()
                         ):
-                            # STOP settles in-flight writes that can still fail.
+                            # Settling the group can uncover another side's failure.
                             settled = await asyncio.gather(
                                 *result_tasks.values(), return_exceptions=True
                             )
@@ -1336,6 +1362,11 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                                     result, PreparedCommandInvalidated
                                 ):
                                     errors.setdefault(error_side(side, result), result)
+                            if unwritten_refusal and not refused_before_submission([
+                                result for result in settled
+                                if isinstance(result, BaseException) and not isinstance(result, PreparedCommandInvalidated)
+                            ]):
+                                stop_errors = await stop_linked_children()
                         raise PairedSideError(action, merge_stop_errors(errors, stop_errors))
 
                     if expected_invalidations:
@@ -1894,17 +1925,20 @@ class SequentialTwoLinkTopology(PairTopology):
         side, child = active.target
         if not isinstance(child, AdjustableBedCoordinator):
             return None
-        # The sequential cycle still owns an admitted release after its movement settles.
-        original_release = active.stop_owns_original_release or child.has_active_sequential_release()
-        if not original_release and (stop_fn is None or resource != "motor:*"):
+        receiver_stop = stop_fn is not None and resource == "*"
+        # A custom receiver STOP still sends its own frame after movement cleanup.
+        original_release = not receiver_stop and (
+            active.stop_owns_original_release or child.has_active_sequential_release()
+        )
+        if not original_release and (stop_fn is None or resource not in ("*", "motor:*")):
             return None
         if active.stop is not None:
-            return active.target, active.stop
+            return None if receiver_stop else (active.target, active.stop)
         controller = child.controller
         if not original_release and (
             not child.is_connected
             or controller is None
-            or controller.stop_on_active_sequential_link is not True
+            or (not receiver_stop and controller.stop_on_active_sequential_link is not True)
         ):
             return None
 
@@ -1933,12 +1967,13 @@ class SequentialTwoLinkTopology(PairTopology):
     async def stop_motor(
         self, targets: list[PairTarget], stop_fn: ChildCommand, resource: str
     ) -> dict[str, BaseException]:
-        """Cancel cycling motion before delivering a motor STOP.
+        """Cancel cycling work before delivering a scoped STOP.
 
-        Opted-in sides wait for the cycle to drain and reconnect under the
+        Custom receiver STOPs and opted-in sides can reconnect under the
         one-link guard. Other cycling sides keep their controller's own cleanup.
         """
         cycling = self._admission.active_children
+        receiver_stop = resource == "*"
         scope = command_resources("motor:*" if resource.startswith("motor:") else resource)
         for _, child in targets:
             if child in cycling:
@@ -1946,15 +1981,16 @@ class SequentialTwoLinkTopology(PairTopology):
         idle = [
             (side, child) for side, child in targets
             if child not in cycling
+            or receiver_stop
             or self._reconnects_for_stop(child)
             or getattr(child, "has_failed_hold_release", False) is True
         ]
-        if any(self._reconnects_for_stop(child) for _, child in idle):
+        if receiver_stop or any(self._reconnects_for_stop(child) for _, child in idle):
             async def stop(items: list[PairTarget]) -> dict[str, BaseException]:
                 return await stop_motor_targets(items, stop_fn, resource)
 
             async with self.command_lock:
-                return await self._stop_with_link_guard(idle, stop)
+                return await self._stop_with_link_guard(idle, stop, reconnect=receiver_stop)
         return await stop_motor_targets(
             [
                 (side, child)
@@ -1977,19 +2013,21 @@ class SequentialTwoLinkTopology(PairTopology):
         self,
         targets: list[PairTarget],
         stop: Callable[[list[PairTarget]], Coroutine[Any, Any, dict[str, BaseException]]],
+        *,
+        reconnect: bool = False,
     ) -> dict[str, BaseException]:
         """Deliver explicit STOPs without assuming a released link halted motion."""
         errors: dict[str, BaseException] = {}
         # A link that is still open takes its STOP before another side needs the lane.
         for side, child in sorted(targets, key=lambda target: not target[1].is_connected):
-            reconnect = self._reconnects_for_stop(child)
-            if not (reconnect or can_stop_without_reconnect(child)):
+            reconnect_child = reconnect or self._reconnects_for_stop(child)
+            if not (reconnect_child or can_stop_without_reconnect(child)):
                 continue
-            if reconnect and not await self._release_other_sides(child):
+            if reconnect_child and not await self._release_other_sides(child):
                 errors[side] = failed("side_not_released", side="other")
                 continue
             errors.update(await stop([(side, child)]))
-            if reconnect and not await safe_disconnect(side, child):
+            if reconnect_child and not await safe_disconnect(side, child):
                 errors[f"{side} (disconnect)"] = failed("side_not_released", side=side)
         return errors
 
