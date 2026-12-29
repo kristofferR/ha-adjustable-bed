@@ -82,6 +82,7 @@ _SPECS: dict[str, tuple[str, str]] = {
     "lumbar": ("lumbar", "lumbar"),
     "head_2": ("second_head", "lp_control_second_head"),
 }
+_MOTOR_COVER_KEYS: Final = frozenset(("cover", key) for key, _translation in _SPECS.values())
 _MASSAGE_ON: Final = StateKey[bool | None]("lp_control_massage")
 _MASSAGE_MODE: Final = StateKey[str | None]("lp_control_massage_mode")
 _SONIC_LEVEL: Final = StateKey[str | None]("lp_control_sonic_level")
@@ -197,6 +198,7 @@ class LpControlRichmatController(RichmatProfileController):
         self._frame7_report = asyncio.Event()
         self._rx_client: BleakClient | None = None
         self._model_client: BleakClient | None = None
+        self._confirmed_model_client: BleakClient | None = None
         self._notification_session: object | None = None
         self._stop_client: BleakClient | None = None
         self._valid_massage_zone: str | None = None
@@ -361,6 +363,9 @@ class LpControlRichmatController(RichmatProfileController):
                 close_fn=lambda ctrl, name=moves[motor][1]: getattr(ctrl, name)(),
                 stop_fn=lambda ctrl, name=moves[motor][2]: getattr(ctrl, name)(),
                 max_angle=45 if motor == "feet" else 68,
+                available_fn=lambda ctrl, motor=motor: (
+                    isinstance(ctrl, LpControlRichmatController) and motor in ctrl._motors
+                ),
             )
             for motor in self._motors
         )
@@ -402,12 +407,14 @@ class LpControlRichmatController(RichmatProfileController):
         self._check_unlocked()
 
     def command_capabilities_require_live(self, action: str) -> bool:
-        return action == "memory" and self._enhanced is not False
+        return action in ("motor", "motor_press", "memory") and self._enhanced is not False
 
-    @property
-    def command_capability_session(self) -> object | None:
-        client = self.client
-        return client if client is not None and client.is_connected else None
+    def validate_live_motor(self) -> None:
+        if self._enhanced is not False and (
+            self._confirmed_model_client is None or self._confirmed_model_client is not self.client
+        ):
+            raise self.not_supported("movement without a current model report")
+        self._check_unlocked()
 
     async def program_memory(self, memory_num: int) -> None:
         """Repeat the slot's save key for about six seconds, as the app does."""
@@ -542,6 +549,7 @@ class LpControlRichmatController(RichmatProfileController):
         mask = lp_control.capabilities(value.decode("utf-8", "replace"))
         if mask is None:
             return
+        self._confirmed_model_client = self.client
         model_was_known = self._caps is not None
         had_audio = self._has_audio
         self._caps = mask
@@ -622,6 +630,7 @@ class LpControlRichmatController(RichmatProfileController):
 
     def on_disconnect(self) -> None:
         self._notification_session = None
+        self._confirmed_model_client = None
         super().on_disconnect()
         self._model_client = self._rx_client = None
         self._frame7_client = None
@@ -768,13 +777,15 @@ class LpControlRichmatController(RichmatProfileController):
 
     @property
     def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
-        # Released audio controls were gated by massage. Preserve their registry
-        # identities even when the model lacks a speaker.
-        return super().retained_entity_keys | _AUDIO_ENTITY_KEYS
+        # Earlier releases used the configured layout for motors and massage
+        # settings for audio. Preserve those identities through model gating.
+        return super().retained_entity_keys | self.live_withdrawal_entity_keys
 
     @property
     def live_withdrawal_entity_keys(self) -> frozenset[tuple[str, str]]:
-        return _AUDIO_ENTITY_KEYS
+        if self._enhanced is False:
+            return _AUDIO_ENTITY_KEYS
+        return _AUDIO_ENTITY_KEYS | _MOTOR_COVER_KEYS
 
     @property
     def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy | None:

@@ -13,6 +13,7 @@ from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.leggett.lp_control import LpControlRichmatController
 from custom_components.adjustable_bed.codec.richmat import command
 from custom_components.adjustable_bed.profiles import lp_control
+from custom_components.adjustable_bed.runtime_data import entry_runtime
 from tests.test_leggett_family_flow import setup_flow
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -117,6 +118,28 @@ async def test_each_motor_choice_gets_its_covers(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert _keys(hass, entry, "cover") == covers
+
+
+async def test_reconfiguring_a_plain_receiver_retires_the_old_motor(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+):
+    entry = _entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    original = entry_runtime(hass, entry.entry_id)
+    assert entry.data["capabilities"][const.BED_TYPE_LEGGETT_WILINKE]["enhanced"] is False
+    registry = er.async_get(hass)
+    pillow = registry.async_get_entity_id("cover", const.DOMAIN, f"{ADDRESS}_pillow")
+    assert pillow is not None
+    registry.async_update_entity(pillow, name="Old pillow setting")
+    hass.config_entries.async_update_entry(entry, data={**entry.data, const.CONF_PRODUCT_TYPE: "head_feet"})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry_runtime(hass, entry.entry_id) is not original
+    assert registry.async_get(pillow) is None
+    assert _keys(hass, entry, "cover") == {"back", "legs"}
+    mock_bleak_client.write_gatt_char.reset_mock()
+    await hass.services.async_call("cover", "open_cover", {"entity_id": pillow}, blocking=True)
+    assert not _writes(mock_bleak_client)
 
 
 @pytest.mark.parametrize(

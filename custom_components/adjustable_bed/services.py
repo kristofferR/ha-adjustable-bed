@@ -28,6 +28,7 @@ from collections.abc import (
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from functools import partial
 from typing import TYPE_CHECKING, Any, Final, cast
 
 import voluptuous as vol
@@ -1277,6 +1278,79 @@ async def async_save_preset(targets: list[tuple[BedTarget, str]], preset: int, *
         )
 
 
+async def _prepare_linked_motor(pair: PairedBedCoordinator, links: _LiveCommandChecks) -> None:
+    """Connect and check each receiver while the pair owns both reserved lanes."""
+    async def prepare(child: BedChild) -> None:
+        if not await child.async_ensure_connected(reset_timer=False) or (controller := child.controller) is None:
+            raise invalid("bed_unavailable", device_name=child.name)
+        if controller.requires_connection_reset:
+            raise _bed_changed()
+        with controller_side_scope(child):
+            links.validate(child, controller)
+            links.record(child, controller)
+
+    children = pair.targets_for(SIDE_BOTH)
+    outcomes = await asyncio.gather(*(prepare(child) for _, child in children), return_exceptions=True)
+    errors = {
+        side: result for (side, _), result in zip(children, outcomes, strict=True)
+        if isinstance(result, BaseException)
+    }
+    if len(errors) == 1:
+        raise next(iter(errors.values()))
+    if errors:
+        raise PairedSideError("motor readiness", errors)
+    links.require_current()
+
+
+async def async_press_paired_motor(
+    pair: PairedBedCoordinator, motor: str, direction: str, resource: str,
+    press: Callable[[BedController], Coroutine[Any, Any, None]],
+) -> None:
+    """Admit a model-gated Both press only while every checked receiver is current."""
+    targets: list[tuple[BedTarget, str]] = [(pair, SIDE_BOTH)]
+    admission = _capture_command_admission(pair, SIDE_BOTH, (resource,))
+
+    def check(target: BedChild, controller: BedController) -> None:
+        if not controller.normal_controls_available or not any(
+            spec.key == motor
+            and (direction == "up" or not spec.opens_only)
+            and (spec.available_fn is None or spec.available_fn(controller))
+            for spec in controller.shown_motor_control_specs
+        ):
+            raise invalid("feature_not_supported", device_name=target.name, feature=motor)
+        controller.validate_live_motor()
+
+    children = {child for _, child in pair.targets_for(SIDE_BOTH)}
+    if len(children) == 1:
+        child = next(iter(children))
+
+        async def move_one(controller: BedController) -> None:
+            check(child, controller)
+            with check_first_frame(lambda: check(child, controller)):
+                await press(controller)
+
+        await _execute_sided_translated(pair, SIDE_BOTH, move_one, resource=resource, admission=admission)
+        return
+    if isinstance(pair, SingleAddressPairedCoordinator):
+        raise invalid("single_command_target_required")
+
+    links = _LiveCommandChecks(targets, lambda _controller: True, check)
+
+    async def move(child: BedChild) -> None:
+        async def checked(controller: BedController) -> None:
+            await links.execute(controller, press)
+
+        await child.async_execute_controller_command(checked, resource=resource)
+
+    with command_target_scope(admission.command_targets):
+        await pair.async_run_child_operation(
+            "motor press", move, resource=resource,
+            expected_pair_generations=admission.expected_pair_generations,
+            expected_stop_epochs=admission.expected_stop_epochs,
+            prepare_linked=partial(_prepare_linked_motor, pair, links),
+        )
+
+
 async def _cancel_held_button(entity: Entity, _call: ServiceCall) -> None:
     from .button import ControllerActionButton, PairedBedGestureReleaseButton
 
@@ -2160,7 +2234,7 @@ async def _async_timed_move(
     stop_epoch_by_target: dict[int, int] = {}
     shared_motors: set[int] = set()
 
-    def validate_motor(target: BedChild, controller: BedController) -> None:
+    def validate_motor_layout(target: BedChild, controller: BedController) -> None:
         available = {spec.key for spec in controller.motor_control_specs}
         if motor not in available:
             raise invalid(
@@ -2168,22 +2242,61 @@ async def _async_timed_move(
                 valid_motors=", ".join(sorted(available)),
             )
 
-    links = _LiveCommandChecks(targets, "motor", validate_motor)
+    def validate_motor(target: BedChild, controller: BedController) -> None:
+        validate_motor_layout(target, controller)
+        controller.validate_live_motor()
+
+    linked_checks = {
+        (parent, side): _LiveCommandChecks([(parent, side)], lambda _controller: True, validate_motor)
+        for parent, side in targets
+        if isinstance(parent, PairedBedCoordinator)
+        and not isinstance(parent, SingleAddressPairedCoordinator)
+        and side == SIDE_BOTH
+        and len(parent.children) > 1
+        and any(
+            isinstance(controller := child.capability_controller, BedController)
+            and controller.command_capabilities_require_live("motor_press") is True
+            for child in _command_targets(parent, side)
+        )
+    }
+    ordinary_targets = [(parent, side) for parent, side in targets if (parent, side) not in linked_checks]
+    links = _LiveCommandChecks(ordinary_targets, "motor", validate_motor)
     live_targets = [
         (parent, _child_side(parent, side, target))
-        for parent, side in targets
+        for parent, side in ordinary_targets
         for target in _command_targets(parent, side)
         if links.requires_live(target.capability_controller)
     ]
+
+    async def plan(parent: BedTarget, target: BedChild) -> None:
+        target_key = _plan_key(target)
+        plans[target_key] = await _timed_move_plan(
+            parent, target, preflighted, motor, direction, duration_ms,
+            svane_admissions.get(target_key), hold_lease=lease is not None, shared_motors=shared_motors,
+        )
+
+    def require_resources(parent: BedTarget, side: str, admission: _CommandAdmission) -> None:
+        actual = {plans[_plan_key(target)][3] for target in _command_targets(parent, side)}
+        if actual != admission.resources:
+            raise _bed_changed()
+
+    async def prepare_linked(parent: PairedBedCoordinator, checks: _LiveCommandChecks) -> None:
+        await _prepare_linked_motor(parent, checks)
+        for target in _command_targets(parent, SIDE_BOTH):
+            await plan(parent, target)
+        require_resources(parent, SIDE_BOTH, command_admissions[(id(parent), SIDE_BOTH)])
+        checks.require_current()
+
     try:
         if live_targets:
             preflighted.extend(await _preflight_each(
                 live_targets, links.record, require_live=links.requires_live, retain_sequential_link=links.requires_live,
             ))
         for coordinator, side in targets:
+            linked = (coordinator, side) in linked_checks
+            command_admission = command_admissions[(id(coordinator), side)]
             for target in _command_targets(coordinator, side):
                 target_key = _plan_key(target)
-                command_admission = command_admissions[(id(coordinator), side)]
                 if isinstance(coordinator, PairedBedCoordinator):
                     target_side = next(
                         target_side
@@ -2197,22 +2310,16 @@ async def _async_timed_move(
                     stop_epoch_by_target[target_key] = command_admission.expected_stop_epochs[
                         target_side
                     ]
-                plans[_plan_key(target)] = await _timed_move_plan(
-                    coordinator, target, preflighted, motor, direction, duration_ms,
-                    svane_admissions.get(target_key),
-                    hold_lease=lease is not None,
-                    shared_motors=shared_motors,
-                )
+                if linked:
+                    if (controller := target.capability_controller) is not None:
+                        with controller_side_scope(target):
+                            validate_motor_layout(target, controller)
+                    continue
+                await plan(coordinator, target)
                 if target not in links.pending and (controller := target.capability_controller) is not None:
                     links.record(target, controller)
-            admission = command_admissions[(id(coordinator), side)]
-            actual_resources = {
-                    plans[_plan_key(target)][3] for target in _command_targets(coordinator, side)
-                }
-            if actual_resources != set(admission.resources):
-                raise invalid(
-                    "bed_changed"
-                )
+            if not linked:
+                require_resources(coordinator, side, command_admission)
         links.require_current()
     except Exception, asyncio.CancelledError:
         await _release_preflighted(preflighted)
@@ -2235,7 +2342,7 @@ async def _async_timed_move(
 
     completed_shared_motors: set[int] = set()
 
-    async def move(target: BedChild) -> None:
+    async def move(target: BedChild, *, checks: _LiveCommandChecks = links) -> None:
         if lease is not None:
             # Slot fallback can happen after preflight, before topology dispatch.
             _require_hold_topology(targets)
@@ -2274,7 +2381,7 @@ async def _async_timed_move(
             return
 
         async def admitted_move(controller: BedController) -> None:
-            await links.execute(controller, command)
+            await checks.execute(controller, command)
 
         if lease is not None:
             await target.async_execute_controller_command(
@@ -2302,17 +2409,16 @@ async def _async_timed_move(
             admission = command_admissions[(id(coordinator), side)]
             with command_target_scope(admission.command_targets):
                 if isinstance(coordinator, PairedBedCoordinator):
-                    resources = {
-                        plans[_plan_key(target)][3] for target in _command_targets(coordinator, side)
-                    }
+                    checks = linked_checks.get((coordinator, side))
                     await coordinator.async_run_child_operation(
                         "timed move",
-                        move,
+                        move if checks is None else partial(move, checks=checks),
                         side=side,
-                        resources=resources,
+                        resources=admission.resources,
                         expected_pair_generations=admission.expected_pair_generations,
                         expected_stop_epochs=admission.expected_stop_epochs,
                         reserve_bed_control_peer=True,
+                        prepare_linked=None if checks is None else partial(prepare_linked, coordinator, checks),
                     )
                 else:
                     await move(coordinator)

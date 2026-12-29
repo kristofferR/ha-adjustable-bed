@@ -52,12 +52,26 @@ def _retained_identities(
         if not configured <= coordinator.children.keys():
             return None
     retained: set[EntityIdentity] = set()
-    for runtime in entity_runtimes(coordinator):
+    retained_motors: set[str] = set()
+    runtimes = entity_runtimes(coordinator)
+    for runtime in runtimes:
         with controller_side_scope(runtime):
             controller = runtime.capability_controller
             if controller is None or not controller.controller_entity_discovery_complete:
                 return None
-            retained.update(_entity_identities(coordinator, runtime, controller.retained_entity_keys))
+            keys = controller.retained_entity_keys
+            retained.update(_entity_identities(coordinator, runtime, keys))
+            retained_motors.update(key for domain, key in keys if domain == "cover")
+    if isinstance(coordinator, PairedBedCoordinator) and retained_motors:
+        for runtime in runtimes:
+            with controller_side_scope(runtime):
+                controller = runtime.capability_controller
+                assert controller is not None
+                possible = {spec.key for spec in controller.shown_motor_control_specs}
+                possible.update(key for domain, key in controller.retained_entity_keys if domain == "cover")
+                retained_motors.intersection_update(possible)
+        for key in retained_motors:
+            retained.update(_paired_motor_identities(coordinator, key))
     return frozenset(retained)
 
 
@@ -68,9 +82,16 @@ def _entity_identities(
 ) -> Iterator[EntityIdentity]:
     for domain, key in keys:
         yield domain, runtime.entity_unique_id(key)
-        # One side withdrawing a button also withdraws the combined button.
-        if domain == "button" and isinstance(coordinator, PairedBedCoordinator):
+        if not isinstance(coordinator, PairedBedCoordinator):
+            continue
+        # Combined buttons also depend on each side's declared controls.
+        if domain == "button":
             yield domain, coordinator.entity_unique_id(f"{key}_both")
+
+
+def _paired_motor_identities(coordinator: PairedBedCoordinator, key: str) -> Iterator[EntityIdentity]:
+    for direction in ("up", "down"):
+        yield "button", coordinator.entity_unique_id(f"{key}_{direction}_both")
 
 
 class EntityLedger:
@@ -213,8 +234,13 @@ class PlatformEntities:
         for runtime in entity_runtimes(coordinator):
             with controller_side_scope(runtime):
                 if (controller := runtime.capability_controller) is not None:
-                    keys = _entity_identities(coordinator, runtime, controller.live_withdrawal_entity_keys)
-                    identities.update(unique_id for domain, unique_id in keys if domain == self._domain)
+                    keys = controller.live_withdrawal_entity_keys
+                    mapped = _entity_identities(coordinator, runtime, keys)
+                    identities.update(unique_id for domain, unique_id in mapped if domain == self._domain)
+                    if self._domain == "button" and isinstance(coordinator, PairedBedCoordinator):
+                        for domain, key in keys:
+                            if domain == "cover":
+                                identities.update(unique_id for _, unique_id in _paired_motor_identities(coordinator, key))
         return identities
 
     def __call__(self, new_entities: Iterable[Entity], update_before_add: bool = False) -> None:

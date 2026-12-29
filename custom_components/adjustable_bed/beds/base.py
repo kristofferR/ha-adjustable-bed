@@ -750,10 +750,14 @@ class BedController(GattWriter):
         """Whether this action depends on capabilities checked on its writing link."""
         return False
 
+    def validate_live_motor(self) -> None:
+        """Check receiver-specific start gates on the writing link."""
+
     @property
     def command_capability_session(self) -> object | None:
         """Identity of the live session used to validate a command."""
-        return None
+        client = self.client
+        return client if client is not None and client.is_connected else None
 
     def timed_move_repeat_count(self, duration_ms: int, pulse_delay_ms: int) -> int:
         """Plan repeats including the immediate first write."""

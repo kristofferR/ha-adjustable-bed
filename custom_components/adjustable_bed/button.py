@@ -18,7 +18,7 @@ from homeassistant.helpers import entity_platform
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .beds.base import CONTROLLER_GESTURE_RELEASE, controller_as, require_controller
+from .beds.base import CONTROLLER_GESTURE_RELEASE, BedController, controller_as, require_controller
 from .beds.entity_specs import ProductButtonSpec
 from .beds.family_actions import MotionBedModuleActions, SolaceAudioActions, YogaPresetActions
 from .beds.limoss.remote_state import LIMOSS_REMOTE_MEMORY_NAMES
@@ -69,7 +69,6 @@ from .profile_id import entry_profile_id
 from .runtime_data import entry_runtime
 
 if TYPE_CHECKING:
-    from .beds.base import BedController
     from .beds.entity_specs import (
         ControllerButtonSpec,
         ControllerHoldSpec,
@@ -1967,7 +1966,7 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         _follow_side_button_availability(
-            self, self._coordinator, key=self._spec.key if self._spec is not None else None,
+            self, self._coordinator, identity=("button", self._spec.key) if self._spec is not None else None,
         )
 
     @property
@@ -2154,6 +2153,11 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         self._coordinator = coordinator
         self._direction = direction
         self._motor_key = spec.key
+        self._initial_live_check = any(
+            isinstance(controller := child.capability_controller, BedController)
+            and controller.command_capabilities_require_live("motor_press") is True
+            for child in coordinator.children.values()
+        )
         self._hold_spec = spec.hold
         self._move_fn = spec.open_fn if direction == "up" else spec.close_fn
         self._resource = spec.scheduler_resource or f"motor:{spec.position_key or spec.key}"
@@ -2180,7 +2184,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                 lambda _connected: self.async_write_ha_state()
             )
         )
-        _follow_side_button_availability(self, self._coordinator)
+        _follow_side_button_availability(self, self._coordinator, identity=("cover", self._motor_key))
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -2225,8 +2229,15 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
 
     @property
     def available(self) -> bool:
-        """Available unless a side blocks normal controls or the motor only goes up."""
-        return not self._no_direction and not _paired_controls_locked(self._coordinator)
+        """Require the direction on both sides, including while reconciliation waits."""
+        return (
+            not self._no_direction
+            and not _paired_controls_locked(self._coordinator)
+            and _paired_motor_available(
+                self._coordinator, self._motor_key,
+                allow_unknown=isinstance(self._coordinator, SingleAddressPairedCoordinator),
+            )
+        )
 
     async def async_press(self) -> None:
         """Move this motor on both sides."""
@@ -2263,6 +2274,18 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
             )
             return
         move_fn = track_motor_command(self.hass, self._motor_key, self._direction, self._move_fn)
+        if any(
+            controller.command_capabilities_require_live("motor_press") is True
+            if isinstance(controller := child.capability_controller, BedController)
+            else controller is None and self._initial_live_check
+            for child in self._coordinator.children.values()
+        ):
+            from .services import async_press_paired_motor
+
+            await async_press_paired_motor(
+                self._coordinator, self._motor_key, self._direction, self._resource, move_fn,
+            )
+            return
         await self._coordinator.async_execute_controller_command(
             move_fn,
             side=SIDE_BOTH,
@@ -2279,15 +2302,15 @@ def _paired_controls_locked(coordinator: PairedBedCoordinator) -> bool:
 
 
 def _follow_side_button_availability(
-    entity: ButtonEntity, coordinator: PairedBedCoordinator, *, key: str | None = None,
+    entity: ButtonEntity, coordinator: PairedBedCoordinator, *, identity: tuple[str, str] | None = None,
 ) -> None:
     """Follow normal control locks and buttons whose capability can be withdrawn live."""
     for child in coordinator.children.values():
         follow = child.bed_type in (BED_TYPE_OCTO, BED_TYPE_AVOCADO_2)
-        if key is not None and not follow:
+        if identity is not None and not follow:
             with controller_side_scope(child):
                 controller = child.capability_controller
-                follow = controller is not None and ("button", key) in controller.live_withdrawal_entity_keys
+                follow = controller is not None and identity in controller.live_withdrawal_entity_keys
         if follow:
             entity.async_on_remove(
                 child.register_controller_state_callback(
@@ -2331,15 +2354,15 @@ def _paired_hold_lease_attributes(
     return attributes
 
 
-def _paired_motor_available(coordinator: PairedBedCoordinator, motor: str) -> bool:
+def _paired_motor_available(coordinator: PairedBedCoordinator, motor: str, *, allow_unknown: bool = False) -> bool:
     """Require an exact current motor capability on every physical side."""
 
     def available(child: EntityRuntime) -> bool:
         with controller_side_scope(child):
             controller = child.capability_controller
-            return controller is not None and any(
-                spec.key == motor for spec in controller.motor_control_specs
-            )
+            if controller is None:
+                return allow_unknown
+            return any(spec.key == motor for spec in controller.motor_control_specs)
 
     return bool(coordinator.children) and all(
         available(child) for child in coordinator.children.values()

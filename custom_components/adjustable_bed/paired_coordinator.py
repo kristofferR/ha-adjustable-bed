@@ -118,6 +118,7 @@ if TYPE_CHECKING:
     from bleak import BleakClient
 
     from .coordinator import AdjustableBedCoordinator
+    from .paired_topology import LinkedPreparation
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -508,6 +509,7 @@ class PairedBedCoordinator:
         expected_stop_epochs: Mapping[str, int] | None = None,
         split_both: bool = False,
         reserve_bed_control_peer: bool = False,
+        prepare_linked: LinkedPreparation | None = None,
     ) -> None:
         """Run a child-specific operation with the paired failure contract."""
         if resource is not None and resources is not None:
@@ -523,6 +525,7 @@ class PairedBedCoordinator:
             expected_stop_epochs=expected_stop_epochs,
             split_both=split_both,
             reserve_bed_control_peer=reserve_bed_control_peer,
+            prepare_linked=prepare_linked,
         )
 
     def require_persistent_command_connection(self, child: BedChild, error_key: str) -> None:
@@ -570,6 +573,7 @@ class PairedBedCoordinator:
         split_both: bool = False,
         expected_controller: BedController | None = None,
         reserve_bed_control_peer: bool = False,
+        prepare_linked: LinkedPreparation | None = None,
     ) -> None:
         if resource is not None and resources is not None:
             raise ValueError("Pass resource or resources, not both")
@@ -604,7 +608,10 @@ class PairedBedCoordinator:
         ):
             return
         target_sides = [target_side for target_side, _ in targets]
-        topology.check_admission(targets)
+        if prepare_linked is not None:
+            topology.check_admission(targets, persistent_link_error="live_capabilities_sequential")
+        else:
+            topology.check_admission(targets)
 
         admission = self._admission
         if expected_pair_generations is not None and any(
@@ -714,10 +721,13 @@ class PairedBedCoordinator:
                     expected_stop_epochs=expected_stop_epochs,
                     reservation_kind=reservation_kind,
                     expected_controller=expected_controller,
+                    prepare_linked=prepare_linked,
                 )
         except ConnectionModeChanged:
             # Queued in concurrent mode, admitted after automatic fallback: run
             # on the one-link path with the STOP ownership captured above.
+            if prepare_linked is not None:
+                raise invalid("live_capabilities_sequential") from None
             if len(targets) > 1 and linked_readiness_required(targets):
                 raise ValueError(
                     "This linked profile requires concurrent ready physical receivers"

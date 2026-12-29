@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers import entity_registry as er
@@ -22,7 +22,10 @@ from custom_components.adjustable_bed.beds.leggett.wilinke import build_controll
 from custom_components.adjustable_bed.codec.richmat import command, record_20_len
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.entity_sweep import built_unique_ids
-from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+from custom_components.adjustable_bed.paired_coordinator import (
+    PairedBedCoordinator,
+    SingleAddressPairedCoordinator,
+)
 from custom_components.adjustable_bed.profiles import lp_control
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
@@ -1333,6 +1336,453 @@ async def test_model_bits_drive_motor_commands_even_with_old_setup_answers(
     assert not _writes(enhanced_ble)
 
 
+@pytest.mark.parametrize("paired", [False, True], ids=["standalone", "paired"])
+async def test_upgrade_keeps_motor_registry_settings_when_the_model_omits_the_motor(
+    hass, mock_coordinator_connected, mock_establish_connection, mock_async_ble_device_from_address,
+    enhanced_ble, enable_custom_integrations, paired,
+):
+    address = LEFT_ADDR if paired else ADDRESS
+    clients = {address: enhanced_ble}
+    if paired:
+        clients[RIGHT_ADDR] = _enhanced_client(bleak_client_fixture.__wrapped__())
+    mock_async_ble_device_from_address.side_effect = lambda _hass, addr, **_kwargs: SimpleNamespace(
+        address=addr, name="LP Control", details={"source": "local"},
+    )
+
+    async def connect(_client_class, device, *_args, **_kwargs):
+        client = clients[device.address]
+        client.address = device.address
+        client.is_connected = True
+        return client
+
+    mock_establish_connection.side_effect = connect
+    full_model, head_and_feet = bytearray(b"MYBED-F5800"), bytearray(b"MYBED-C1800")
+    for client in clients.values():
+        client.read_gatt_char.return_value = full_model
+    settings = {
+        const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_WILINKE,
+        const.CONF_PROTOCOL_VARIANT: lp_control.VARIANT,
+        const.CONF_PRODUCT_TYPE: "pillow_head_feet",
+        const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_ALWAYS,
+        const.CONF_MOTOR_PULSE_COUNT: 1,
+    }
+    if paired:
+        data = _paired_entry_data()
+        data.update(settings)
+        data[CONF_PAIR_CONNECTION_MODE] = const.PAIR_CONNECTION_MODE_CONCURRENT
+        for child in data[const.CONF_PAIR_CHILDREN]:
+            child.update(settings)
+        entry = MockConfigEntry(domain=const.DOMAIN, unique_id=PAIR_ID, data=data, version=5, minor_version=14)
+        entry.add_to_hass(hass)
+    else:
+        entry = _entry(hass, version=5, minor_version=14, **settings)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    registry = er.async_get(hass)
+    keys = [("cover", f"{address}_{motor}") for motor in ("pillow", "lumbar", "second_head")]
+    if paired:
+        keys.extend(("button", f"{PAIR_ID}_pillow_{direction}_both") for direction in ("up", "down"))
+    saved = {}
+    for index, (domain, key) in enumerate(keys):
+        entity_id = registry.async_get_entity_id(domain, const.DOMAIN, key)
+        assert entity_id is not None and hass.states.get(entity_id) is not None
+        changes = {"disabled_by": er.RegistryEntryDisabler.USER} if index == 1 else {}
+        saved[key] = registry.async_update_entity(
+            entity_id, new_entity_id=f"{domain}.custom_bed_motor_{index}",
+            name=f"Custom motor {index}", icon="mdi:bed", **changes,
+        )
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    async def reload_model(value: bytearray) -> None:
+        enhanced_ble.read_gatt_char.return_value = value
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        for client in clients.values():
+            client.write_gatt_char.reset_mock()
+
+    def assert_registry_settings() -> None:
+        for expected in saved.values():
+            row = registry.async_get(expected.entity_id)
+            assert row is not None and row.id == expected.id
+            assert (row.name, row.icon, row.disabled_by) == (expected.name, expected.icon, expected.disabled_by)
+
+    await reload_model(head_and_feet)
+    assert_registry_settings()
+    assert not saved.keys() & built_unique_ids(hass, entry)
+    pillow = saved[f"{address}_pillow"].entity_id
+    both_up = saved[f"{PAIR_ID}_pillow_up_both"].entity_id if paired else None
+    await hass.services.async_call("cover", "open_cover", {"entity_id": pillow}, blocking=True)
+    if both_up is not None:
+        await hass.services.async_call("button", "press", {"entity_id": both_up}, blocking=True)
+    assert all(not _writes(client) for client in clients.values())
+    back = registry.async_get_entity_id("cover", const.DOMAIN, f"{address}_back")
+    await hass.services.async_call("cover", "open_cover", {"entity_id": back}, blocking=True)
+    assert _writes(enhanced_ble) == [command(0x24)]
+
+    await reload_model(full_model)
+    assert_registry_settings()
+    assert saved.keys() <= built_unique_ids(hass, entry)
+    if both_up is None:
+        await hass.services.async_call("cover", "open_cover", {"entity_id": pillow}, blocking=True)
+    else:
+        await hass.services.async_call("button", "press", {"entity_id": both_up}, blocking=True)
+    for client in clients.values():
+        assert _writes(client) == [command(0x3F)]
+        client.write_gatt_char.reset_mock()
+
+    movement_ids = {pillow} if both_up is None else {pillow, both_up}
+    attached = {
+        entity_id: platform.entities[entity_id]
+        for platform in entity_platform.async_get_platforms(hass, const.DOMAIN)
+        for entity_id in movement_ids & platform.entities.keys()
+    }
+    assert attached.keys() == movement_ids
+    changed = next(
+        call.args[1] for call in reversed(enhanced_ble.start_notify.await_args_list)
+        if call.args[0] == lp_control.MODEL_NUMBER
+    )
+    changed(SimpleNamespace(uuid=lp_control.MODEL_NUMBER), head_and_feet)
+    assert all(not entity.available for entity in attached.values())
+    await hass.services.async_call("cover", "open_cover", {"entity_id": pillow}, blocking=True)
+    if both_up is not None:
+        await hass.services.async_call("button", "press", {"entity_id": both_up}, blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert all(not _writes(client) for client in clients.values())
+    assert not saved.keys() & built_unique_ids(hass, entry)
+    assert all(
+        not movement_ids & platform.entities.keys()
+        for platform in entity_platform.async_get_platforms(hass, const.DOMAIN)
+    )
+    assert_registry_settings()
+
+
+@pytest.fixture
+def lp_motor_pair(hass, mock_coordinator_connected, mock_establish_connection, mock_async_ble_device_from_address):
+    clients = {
+        address: _enhanced_client(bleak_client_fixture.__wrapped__()) for address in (LEFT_ADDR, RIGHT_ADDR)
+    }
+    mock_async_ble_device_from_address.side_effect = lambda _hass, addr, **_kwargs: SimpleNamespace(
+        address=addr, name="LP Control", details={"source": "local"},
+    )
+
+    async def setup(topology=const.PAIR_CONNECTION_MODE_CONCURRENT, *, plain=(), **overrides):
+        for address in plain:
+            clients[address] = bleak_client_fixture.__wrapped__()
+
+        async def connect(_client_class, device, *_args, **_kwargs):
+            client = clients[device.address]
+            if topology == const.PAIR_CONNECTION_MODE_SEQUENTIAL:
+                assert not any(other.is_connected for other in clients.values() if other is not client)
+            client.address = device.address
+            client.is_connected = True
+            return client
+
+        mock_establish_connection.side_effect = connect
+        settings = {
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_WILINKE,
+            const.CONF_PROTOCOL_VARIANT: lp_control.VARIANT,
+            const.CONF_PRODUCT_TYPE: "pillow_head_feet",
+            const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_ALWAYS,
+            const.CONF_MOTOR_PULSE_COUNT: 1,
+            **overrides,
+        }
+        data = _paired_entry_data()
+        data.update(settings)
+        data[CONF_PAIR_CONNECTION_MODE] = topology
+        for child in data[const.CONF_PAIR_CHILDREN]:
+            child.update(settings)
+            child["capabilities"] = {
+                const.BED_TYPE_LEGGETT_WILINKE: {
+                    "enhanced": child[CONF_ADDRESS] not in plain, "capabilities": 0xD1800,
+                },
+            }
+        for client in clients.values():
+            client.is_connected = False
+            client.read_gatt_char.return_value = bytearray(b"MYBED-D1800")
+        entry = MockConfigEntry(domain=const.DOMAIN, unique_id=PAIR_ID, data=data, version=5, minor_version=14)
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        pair = entry_runtime(hass, entry.entry_id)
+        assert isinstance(pair, PairedBedCoordinator) and pair.connection_mode == topology
+        return pair, clients
+
+    return setup
+
+
+@pytest.mark.parametrize(("topology", "model"), [
+    pytest.param(const.PAIR_CONNECTION_MODE_CONCURRENT, b"MYBED-C1800", id="concurrent-withdrawal"),
+    pytest.param(const.PAIR_CONNECTION_MODE_CONCURRENT, b"MYBED-C18", id="concurrent-unreadable-model"),
+    pytest.param(const.PAIR_CONNECTION_MODE_SEQUENTIAL, b"MYBED-C1800", id="sequential"),
+])
+async def test_both_pillow_checks_reconnected_model_before_either_move(
+    hass, lp_motor_pair, mock_establish_connection, enable_custom_integrations, topology, model,
+):
+    pair, clients = await lp_motor_pair(topology)
+    right = pair.children[const.SIDE_RIGHT]
+    if right.is_connected:
+        await right.async_disconnect("idle_timeout", serialize_with_commands=True)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert not right.is_connected
+    clients[RIGHT_ADDR].read_gatt_char.return_value = bytearray(model)
+    mock_establish_connection.reset_mock()
+    for client in clients.values():
+        client.write_gatt_char.reset_mock()
+
+    both_up = er.async_get(hass).async_get_entity_id("button", const.DOMAIN, f"{PAIR_ID}_pillow_up_both")
+    assert both_up is not None
+    with pytest.raises(HomeAssistantError) as caught:
+        await hass.services.async_call("button", "press", {"entity_id": both_up}, blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert all(command(0x3F) not in _writes(client) for client in clients.values())
+    if topology == const.PAIR_CONNECTION_MODE_SEQUENTIAL:
+        assert caught.value.translation_key == "live_capabilities_sequential"
+        mock_establish_connection.assert_not_awaited()
+    else:
+        assert caught.value.translation_key == "feature_not_supported"
+        assert any(call.args[1].address == RIGHT_ADDR for call in mock_establish_connection.await_args_list)
+
+
+async def test_native_both_pillow_uses_one_connection_and_one_motor_write(
+    hass, mock_coordinator_connected, mock_establish_connection, enhanced_ble, enable_custom_integrations,
+):
+    enhanced_ble.read_gatt_char.return_value = bytearray(b"MYBED-D1800")
+    entry = _entry(
+        hass, version=5, minor_version=14, pair_id=PAIR_ID, pair_mode=const.PAIR_MODE_SINGLE_ADDRESS,
+        connection_mode=const.CONNECTION_MODE_ALWAYS, product_type="pillow_head_feet",
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    pair = entry_runtime(hass, entry.entry_id)
+    assert isinstance(pair, SingleAddressPairedCoordinator)
+    both_up = er.async_get(hass).async_get_entity_id("button", const.DOMAIN, f"{ADDRESS}_pillow_up_both")
+    assert both_up is not None
+    await pair.inner.async_disconnect("idle_timeout", serialize_with_commands=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not pair.is_connected
+    mock_establish_connection.reset_mock()
+    enhanced_ble.write_gatt_char.reset_mock()
+
+    await hass.services.async_call("button", "press", {"entity_id": both_up}, blocking=True)
+    mock_establish_connection.assert_awaited_once()
+    assert _writes(enhanced_ble).count(command(0x3F)) == 1
+
+
+async def test_plain_sequential_pair_keeps_both_pillow_button(hass, lp_motor_pair, enable_custom_integrations):
+    _, clients = await lp_motor_pair(const.PAIR_CONNECTION_MODE_SEQUENTIAL, plain=(LEFT_ADDR, RIGHT_ADDR))
+    both_up = er.async_get(hass).async_get_entity_id("button", const.DOMAIN, f"{PAIR_ID}_pillow_up_both")
+    assert both_up is not None
+    for client in clients.values():
+        client.write_gatt_char.reset_mock()
+    await hass.services.async_call("button", "press", {"entity_id": both_up}, blocking=True)
+    assert all(_writes(client) == [command(0x3F)] for client in clients.values())
+
+
+@pytest.mark.parametrize("supported", [False, True], ids=["withdraws-pillow", "keeps-pillow"])
+async def test_timed_both_pillow_checks_peer_after_reconnection(
+    hass, lp_motor_pair, enable_custom_integrations, supported,
+):
+    pair, clients = await lp_motor_pair()
+    await pair.children[const.SIDE_RIGHT].async_disconnect("idle_timeout", serialize_with_commands=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    clients[RIGHT_ADDR].read_gatt_char.return_value = bytearray(b"MYBED-D1800" if supported else b"MYBED-C1800")
+    device = dr.async_get(hass).async_get_device_by_identifier((const.DOMAIN, PAIR_ID), pair.entry.entry_id)
+    assert device is not None
+    for client in clients.values():
+        client.write_gatt_char.reset_mock()
+    async def move():
+        await hass.services.async_call(
+            const.DOMAIN, "timed_move",
+            {"device_id": device.id, "side": const.SIDE_BOTH, "motor": "pillow", "direction": "up", "duration_ms": 200},
+            blocking=True,
+        )
+
+    if supported:
+        await move()
+    else:
+        with pytest.raises(HomeAssistantError):
+            await move()
+    assert all((command(0x3F) in _writes(client)) == supported for client in clients.values())
+
+
+async def test_plain_side_layout_retires_both_pillow_row(hass, lp_motor_pair, enable_custom_integrations):
+    pair, _ = await lp_motor_pair(plain=(LEFT_ADDR,))
+    registry = er.async_get(hass)
+    both_up = registry.async_get_entity_id("button", const.DOMAIN, f"{PAIR_ID}_pillow_up_both")
+    assert both_up is not None
+    registry.async_update_entity(both_up, name="Both pillows")
+    enhanced_cover = registry.async_get_entity_id("cover", const.DOMAIN, f"{RIGHT_ADDR}_pillow")
+    new_children = [
+        {**child, const.CONF_PRODUCT_TYPE: "head_feet"} if child[CONF_ADDRESS] == LEFT_ADDR else child
+        for child in pair.entry.data[const.CONF_PAIR_CHILDREN]
+    ]
+    hass.config_entries.async_update_entry(pair.entry, data={**pair.entry.data, const.CONF_PAIR_CHILDREN: new_children})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry_runtime(hass, pair.entry.entry_id) is not pair
+    assert registry.async_get(both_up) is None
+    assert registry.async_get(enhanced_cover) is not None
+
+
+@pytest.mark.parametrize("interruption", ["stop", "replacement"])
+async def test_both_pillow_does_not_move_when_preflight_is_invalidated(
+    hass, lp_motor_pair, enable_custom_integrations, interruption,
+):
+    pair, clients = await lp_motor_pair()
+    left, right = pair.children[const.SIDE_LEFT], pair.children[const.SIDE_RIGHT]
+    await right.async_disconnect("idle_timeout", serialize_with_commands=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    registry = er.async_get(hass)
+    both_up = registry.async_get_entity_id("button", const.DOMAIN, f"{PAIR_ID}_pillow_up_both")
+    assert both_up is not None
+    old_left = clients[LEFT_ADDR]
+    for client in clients.values():
+        client.write_gatt_char.reset_mock()
+    reading, resume = asyncio.Event(), asyncio.Event()
+
+    async def read_model(uuid, **_kwargs):
+        if uuid == lp_control.MODEL_NUMBER:
+            reading.set()
+            await resume.wait()
+        return bytearray(b"MYBED-D1800")
+
+    clients[RIGHT_ADDR].read_gatt_char.side_effect = read_model
+    press = hass.async_create_task(
+        hass.services.async_call("button", "press", {"entity_id": both_up}, blocking=True)
+    )
+    stop = None
+    try:
+        async with asyncio.timeout(2):
+            await reading.wait()
+            if interruption == "stop":
+                device = dr.async_get(hass).async_get_device_by_identifier((const.DOMAIN, PAIR_ID), pair.entry.entry_id)
+                assert device is not None
+                before = pair.stop_count(const.SIDE_LEFT)
+                stop = hass.async_create_task(
+                    hass.services.async_call(const.DOMAIN, "stop_all", {"device_id": device.id}, blocking=True)
+                )
+                while pair.stop_count(const.SIDE_LEFT) == before:
+                    await asyncio.sleep(0)
+            else:
+                original = left.controller
+                await left.async_disconnect("idle_timeout", serialize_with_commands=True)
+                replacement = _enhanced_client(bleak_client_fixture.__wrapped__())
+                replacement.read_gatt_char.return_value = bytearray(b"MYBED-D1800")
+                clients[LEFT_ADDR] = replacement
+                assert await left.async_ensure_connected(reset_timer=False)
+                assert left.controller is not original
+    finally:
+        resume.set()
+        async with asyncio.timeout(2):
+            [result] = await asyncio.gather(press, return_exceptions=True)
+            if stop is not None:
+                await stop
+    assert result is None or (isinstance(result, ServiceValidationError) and result.translation_key == "bed_changed")
+    assert all(command(0x3F) not in _writes(client) for client in [old_left, *clients.values()])
+
+
+async def test_both_pillow_reversal_preempts_an_active_press(
+    hass, lp_motor_pair, enable_custom_integrations, monkeypatch,
+):
+    monkeypatch.setattr(lp_control, "REFRESH_MS", 0)
+    pair, clients = await lp_motor_pair(motor_pulse_count=3)
+    registry = er.async_get(hass)
+    buttons = {
+        mode: registry.async_get_entity_id("button", const.DOMAIN, f"{PAIR_ID}_pillow_{mode}_both")
+        for mode in ("up", "down")
+    }
+    assert all(buttons.values())
+    up, down = command(0x3F), command(0x40)
+    started = {address: asyncio.Event() for address in clients}
+    resume = asyncio.Event()
+    for address, client in clients.items():
+        client.write_gatt_char.reset_mock()
+
+        async def settle(_uuid, frame, *, moving=started[address], **_kwargs):
+            if frame == up:
+                moving.set()
+                await resume.wait()
+
+        client.write_gatt_char.side_effect = settle
+
+    async def press(direction):
+        await hass.services.async_call("button", "press", {"entity_id": buttons[direction]}, blocking=True)
+
+    first = hass.async_create_task(press("up"))
+    reverse = None
+    try:
+        async with asyncio.timeout(2):
+            await asyncio.gather(*(moving.wait() for moving in started.values()))
+            cancelled = []
+            for child in pair.children.values():
+                assert isinstance(child, AdjustableBedCoordinator)
+                active = child.command_scheduler.active
+                assert active is not None
+                cancelled.append(active.context.cancel_event)
+            reverse = hass.async_create_task(press("down"))
+            await asyncio.gather(*(event.wait() for event in cancelled))
+            assert all(_writes(client) == [up] for client in clients.values())
+    finally:
+        resume.set()
+        async with asyncio.timeout(2):
+            await asyncio.gather(first, *([reverse] if reverse is not None else []))
+    assert all(_writes(client) == [up, down, down, down] for client in clients.values())
+
+
+@pytest.mark.parametrize("reverse", [False, True], ids=["keep-link", "reverse"])
+async def test_pair_reserves_both_release_links_while_the_peer_reads_its_model(
+    hass, lp_motor_pair, enable_custom_integrations, monkeypatch, reverse,
+):
+    pair, clients = await lp_motor_pair(connection_mode=const.CONNECTION_MODE_RELEASE)
+    left, right = pair.children[const.SIDE_LEFT], pair.children[const.SIDE_RIGHT]
+    await right.async_disconnect("idle_timeout", serialize_with_commands=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    monkeypatch.setattr("custom_components.adjustable_bed.coordinator_connection._COMMAND_BURST_GRACE_SECONDS", 0.05)
+    assert await left.async_ensure_connected()
+    reading, resume = asyncio.Event(), asyncio.Event()
+
+    async def read_model(uuid, **_kwargs):
+        if uuid == lp_control.MODEL_NUMBER:
+            reading.set()
+            await resume.wait()
+        return bytearray(b"MYBED-D1800")
+
+    clients[RIGHT_ADDR].read_gatt_char.side_effect = read_model
+    for client in clients.values():
+        client.write_gatt_char.reset_mock()
+    registry = er.async_get(hass)
+
+    async def press(direction):
+        button = registry.async_get_entity_id("button", const.DOMAIN, f"{PAIR_ID}_pillow_{direction}_both")
+        assert button is not None
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+
+    first = hass.async_create_task(press("up"))
+    second = None
+    try:
+        async with asyncio.timeout(2):
+            await reading.wait()
+            await asyncio.sleep(0.08)
+            assert left.is_connected
+            assert all(command(0x3F) not in _writes(client) for client in clients.values())
+            if reverse:
+                resource = ("motor:pillow",)
+                before = pair.pair_cancel_generation(const.SIDE_LEFT, resource)
+                second = hass.async_create_task(press("down"))
+                while pair.pair_cancel_generation(const.SIDE_LEFT, resource) == before:
+                    await asyncio.sleep(0)
+    finally:
+        resume.set()
+        async with asyncio.timeout(2):
+            await asyncio.gather(first, *([second] if second is not None else []))
+    moves = {command(0x3F), command(0x40)}
+    expected = command(0x40 if reverse else 0x3F)
+    assert all([frame for frame in _writes(client) if frame in moves] == [expected] for client in clients.values())
+    async with asyncio.timeout(2):
+        while left.is_connected or right.is_connected:
+            await asyncio.sleep(0.01)
+
+
 @pytest.mark.parametrize(("now", "clock"), [
     (datetime(2026, 12, 6, 22, 30, 5), "6e200d080301380c06161e052a"),
     (datetime(2026, 7, 16, 2, 20, 49), "6e200d0803013807100214313d"),
@@ -1496,7 +1946,8 @@ async def test_live_model_and_frame7_reconcile_entity_platforms(
     changed(SimpleNamespace(uuid=lp_control.MODEL_NUMBER), bytearray(b"MYBED-80000"))
     _receiver(enhanced_ble)(_report(0x0B, 0x03, 0, 0))
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert _keys(hass, entry, "cover") == {"back"}
+    assert _keys(hass, entry, "cover") == {"back", "legs"}
+    assert f"{ADDRESS}_legs" not in built_unique_ids(hass, entry)
     assert not SLEEP_BUTTONS & _keys(hass, entry, "button")
     assert hass.data[const.DOMAIN][entry.entry_id].controller is controller
 
