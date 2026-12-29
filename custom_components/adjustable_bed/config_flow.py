@@ -1990,6 +1990,8 @@ def _motor_count_options(
         return [1]
     if bed_type in {BED_TYPE_FURNIMOVE, BED_TYPE_M_MOTION}:
         return [1, 2, 3, 4]
+    if bed_type == "cheerssleep":
+        return [1, 2, 3, 4]  # The chosen page derives this count, including AS-100's lift.
     if bed_type == "smartbed":
         if protocol_variant in ("headboard126", "headboard265", "cb1221"):
             return [2]

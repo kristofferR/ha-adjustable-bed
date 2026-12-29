@@ -139,11 +139,11 @@ async def test_all_model_keys_factory_and_declared_entities(row):
     assert ctrl.execution.hold == ("latched" if ctrl.model.format == "p1" else "stream")
 
 
-def test_scan_signed_first_company_and_app_candidate_preserves_remacro():
+def test_scan_unsigned_company_precedence_and_app_candidate_preserves_remacro():
     from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 
     assert app.advertisement({89: bytes((0, 0, 45))}) == (app.MODELS[134], True)
-    assert app.advertisement({89: bytes((0, 0, 212))}) == (app.MODELS[45], True)
+    assert app.advertisement({89: bytes((0, 0, 212))}) is None
     assert app.advertisement({134: b"", 45: b""}) == (app.MODELS[45], False)
     assert app.advertisement({89: b"1"}) is None
     assert app.advertisement({1: b"", 45: b""}) is None
@@ -158,7 +158,7 @@ def test_scan_signed_first_company_and_app_candidate_preserves_remacro():
     assert result.bed_type == "remacro" and "cheerssleep" in result.ambiguous_types
 
 
-@pytest.mark.parametrize("key", [45, 134, 141, 172])
+@pytest.mark.parametrize("key", [45, 134, 141, 172, *range(288, 298)])
 async def test_picker_new_install_and_per_side_fields(hass, key):
     from custom_components.adjustable_bed.app_profiles import per_side_profile
     from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
@@ -182,7 +182,9 @@ async def test_picker_new_install_and_per_side_fields(hass, key):
     await finish_new_bed(flow, result)
     saved = flow._finish_with_verify.await_args.args[0]
     assert saved[CONF_PRODUCT_TYPE] == str(key)
-    assert saved["motor_count"] == min(4, max(2, len(app.MODELS[key].axes)))
+    model = app.MODELS[key]
+    expected_motors = sum(axis != "all" for axis in model.axes) if key >= 288 else min(4, max(2, len(model.axes)))
+    assert saved["motor_count"] == expected_motors
     assert CONF_PRODUCT_TYPE in per_side_profile("cheerssleep", "auto").keys
 
 
@@ -206,16 +208,28 @@ async def test_native_hold_exact_press_and_cancellation_independent_release(
     assert c.client.start_notify.await_count == 1
 
 
-async def test_burst_seven_writes_and_interrupted_counter(clock):
+async def test_burst_six_writes_and_restart_after_stop(clock):
     ctrl, c = make(172)
     await ctrl.start_notify()
     with ctrl.side_scope("right"):
         await ctrl.program_memory(1)
-    assert frames(c) == ["ee020506050000bbc0"] * 3 + ["ee0205aa000000bbc0"] * 4
+    assert frames(c) == ["ee020506050000bbc0"] * 3 + ["ee0205aa000000bbc0"] * 3
     c.client.write_gatt_char.reset_mock()
-    ctrl._burst.count = 2
+    interrupted = False
+
+    def interrupt(*_args, **_kwargs):
+        nonlocal interrupted
+        if not interrupted:
+            c.cancel_command.set()
+            interrupted = True
+
+    c.client.write_gatt_char.side_effect = interrupt
     await ctrl.preset_flat()
-    assert frames(c) == ["ee010508000000aac0"] + ["ee010500000000aac0"] * 4
+    assert frames(c) == ["ee010508000000aac0", "ee010500000000aac0"]
+    c.cancel_command.clear()
+    c.client.write_gatt_char.reset_mock(side_effect=True)
+    await ctrl.preset_flat()
+    assert frames(c) == ["ee010508000000aac0"] * 3 + ["ee010500000000aac0"] * 3
 
 
 @pytest.mark.parametrize(
@@ -314,7 +328,6 @@ async def test_legacy_irregular_massage_local_state_survives_reconnect(clock):
     replacement = bed.CheersSleepController(c, app.MODELS[52])
     assert replacement._massage[2] == [2, 1, 1]
     assert replacement._counters is ctrl._counters
-    assert replacement._burst is ctrl._burst
 
 
 @pytest.mark.parametrize("key,query", [(171, True), (172, False), (179, True)])
@@ -339,11 +352,11 @@ async def test_shared_settings_do_not_inherit_split_side(clock):
     assert (
         frames(c)
         == ["ee02050511223300c0"] * 3
-        + ["ee0205aa00000000c0"] * 4
+        + ["ee0205aa00000000c0"] * 3
         + ["ee02050a64000000c0"] * 3
-        + ["ee0205aa00000000c0"] * 4
+        + ["ee0205aa00000000c0"] * 3
         + ["ee02050b033c0000c0"] * 3
-        + ["ee0205aa00000000c0"] * 4
+        + ["ee0205aa00000000c0"] * 3
     )
 
 
@@ -518,9 +531,9 @@ async def test_split_position_and_color_toggle_keep_both_caller_scopes(clock):
     assert (
         frames(c)
         == ["ee010500020000bbc0"] * 3
-        + ["ee010500000000bbc0"] * 4
+        + ["ee010500000000bbc0"] * 3
         + ["ee01050002000000c0"] * 3
-        + ["ee01050000000000c0"] * 4
+        + ["ee0205aa00000000c0"] * 3
     )
 
 
@@ -616,16 +629,16 @@ async def test_real_ha_native_child_target_keeps_right_side_and_rejects_conflict
             blocking=True,
         )
         if operation == "sonic_mode_1":
-            expected = ["ee0105000000ccbbc0"] * 3 + ["ee010500000000bbc0"] * 4
+            expected = ["ee0105000000ccbbc0"] * 3 + ["ee010500000000bbc0"] * 3
         elif operation == "position_light_toggle":
             expected = (
                 ["ee010500020000aac0"] * 3
-                + ["ee010500000000aac0"] * 4
+                + ["ee010500000000aac0"] * 3
                 + ["ee010500020000bbc0"] * 3
-                + ["ee010500000000bbc0"] * 4
+                + ["ee010500000000bbc0"] * 3
             )
         else:
-            expected = ["ee01050002000000c0"] * 3 + ["ee01050000000000c0"] * 4
+            expected = ["ee01050002000000c0"] * 3 + ["ee0205aa00000000c0"] * 3
         assert frames(transport) == expected
         if operation == "color_light_toggle":
             # A later action must still toggle, even before hardware feedback arrives.
@@ -926,7 +939,7 @@ async def test_native_p2_light_desired_state_requires_current_feedback(
         await action()
         expected = [codec.normal(0x20000, selected).hex()] * 3 + [
             codec.normal(0, selected).hex()
-        ] * 4
+        ] * 3
         assert frames(c) == expected
         assert light.is_on is not desired  # No optimistic state after the write.
         with raises_key("light_state_unknown", ServiceValidationError):
@@ -985,7 +998,7 @@ async def test_d0_remote_feedback_reaches_native_rgb_light_and_invalidates(hass,
         data[4:8] = bytes((255, 0, 128, 201))
         callback(None, data)
         assert light.rgb_color == (255, 0, 128)
-        assert c.controller_state[LIGHT_LEVEL] is None and light.brightness is None
+        assert c.controller_state[LIGHT_LEVEL] == 100 and light.brightness == 255
         data[7] = 0
         callback(None, data)
         assert light.brightness == 0
@@ -1095,20 +1108,20 @@ async def test_native_rgb_turn_on_uses_guarded_power_before_color(hass, clock, m
         await light.async_turn_on(rgb_color=(9, 8, 7))
         assert frames(c) == (
             ["ee01050002000000c0"] * 3
-            + ["ee01050000000000c0"] * 4
+            + ["ee0205aa00000000c0"] * 3
             + ["ee02050509080700c0"] * 3
-            + ["ee0205aa00000000c0"] * 4
+            + ["ee0205aa00000000c0"] * 3
         )
         with raises_key("light_state_unknown", ServiceValidationError):
             await light.async_turn_on(rgb_color=(9, 8, 7))
-        assert len(frames(c)) == 14
+        assert len(frames(c)) == 12
         data[4:7] = bytes((9, 8, 7))
         data[16] = 1
         callback(None, data)
         assert light.is_on is True and light.rgb_color == (9, 8, 7)
         c.client.write_gatt_char.reset_mock()
         await light.async_turn_on(rgb_color=(9, 8, 7))
-        assert frames(c) == ["ee02050509080700c0"] * 3 + ["ee0205aa00000000c0"] * 4
+        assert frames(c) == ["ee02050509080700c0"] * 3 + ["ee0205aa00000000c0"] * 3
     finally:
         await light.async_will_remove_from_hass()
 
@@ -1186,9 +1199,9 @@ async def test_native_paired_lights_keep_independent_feedback_and_action_sides(
         await lights["right"].async_turn_off()
         assert frames(transport) == (
             ["ee010500020000aac0"] * 3
-            + ["ee010500000000aac0"] * 4
+            + ["ee010500000000aac0"] * 3
             + ["ee010500020000bbc0"] * 3
-            + ["ee010500000000bbc0"] * 4
+            + ["ee010500000000bbc0"] * 3
         )
         report(0xAA, False)  # Stale left echo must not acknowledge the pending toggle.
         with raises_key("light_state_unknown", ServiceValidationError):
@@ -1242,7 +1255,7 @@ async def test_first_light_press_after_reconnect_waits_for_its_side(clock, key):
         await pressed
     assert frames(c) == [ask] + [codec.normal(0x20000, 2).hex()] * 3 + [
         codec.normal(0, 2).hex()
-    ] * 4
+    ] * 3
 
 
 async def test_native_paired_rgb_off_waits_for_shared_receiver_feedback(hass, clock, monkeypatch):
@@ -1299,7 +1312,7 @@ async def test_native_paired_rgb_off_waits_for_shared_receiver_feedback(hass, cl
         await light.async_added_to_hass()
     callback = transport.client.start_notify.call_args.args[1]
     data = bytearray.fromhex("eed00000112233000100003c0100000001")
-    toggle = ["ee01050002000000c0"] * 3 + ["ee01050000000000c0"] * 4
+    toggle = ["ee01050002000000c0"] * 3 + ["ee0205aa00000000c0"] * 3
     ask = "eed00100c0"
     monkeypatch.setattr(base, "LIGHT_REPORT_WAIT_SECONDS", 0)
     try:
@@ -1460,7 +1473,7 @@ async def test_as_music_page_buttons_send_its_keys(hass, clock, key):
     ):
         c.client.write_gatt_char.reset_mock()
         await buttons[action].async_press()
-        assert frames(c) == [frame] * 3 + [RELEASE] * 4
+        assert frames(c) == [frame] * 3 + [RELEASE] * 3
 
 
 @pytest.mark.parametrize("key", AS_MODELS)
@@ -1485,7 +1498,7 @@ async def test_as_speaker_plays_pauses_and_shows_the_reported_playback(hass, clo
     ):
         c.client.write_gatt_char.reset_mock()
         await command()
-        assert frames(c) == [frame] * 3 + [RELEASE] * 4 + query
+        assert frames(c) == [frame] * 3 + [RELEASE] * 3 + query
     # A delivered key shows nothing: playback is what the bed reports.
     assert player.state is None
     callback = c.client.start_notify.call_args.args[1]
@@ -1549,7 +1562,7 @@ async def test_i_music_page_keys_use_side_zero(hass, clock, key):
         c.client.write_gatt_char.reset_mock()
         with ctrl.side_scope("right" if ctrl.model.split else None):
             await command()
-        assert frames(c) == [frame] * 3 + [RELEASE] * 4
+        assert frames(c) == [frame] * 3 + [RELEASE] * 3
 
 
 @pytest.mark.parametrize("key", I_MODELS)
@@ -1574,19 +1587,13 @@ async def test_i_speaker_volume_and_bass_slider_set_and_show_the_bed_levels(hass
     c.client.write_gatt_char.reset_mock()
     await player.async_set_volume_level(0.4)
     # The bed reports levels only when queried, so the speaker asks for its volume.
-    assert frames(c) == ["ee02050b01280000c0"] * 3 + [RELEASE] * 4 + [MUSIC_QUERY]
+    assert frames(c) == ["ee02050b01280000c0"] * 3 + [RELEASE] * 3 + [MUSIC_QUERY]
     # Until it answers, the volume and the player stay unknown.
     assert player.volume_level is None
     assert player.state is None
     c.client.write_gatt_char.reset_mock()
     await numbers["cheerssleep_bass"].async_set_native_value(40)
-    assert frames(c) == ["ee02050b02280000c0"] * 3 + [RELEASE] * 4
-    assert numbers["cheerssleep_bass"].native_value == 40
-    # After an interrupted tap the app's burst sends only releases: nothing to show.
-    ctrl._burst.count = 3
-    c.client.write_gatt_char.reset_mock()
-    await numbers["cheerssleep_bass"].async_set_native_value(70)
-    assert frames(c) == [RELEASE] * 4
+    assert frames(c) == ["ee02050b02280000c0"] * 3 + [RELEASE] * 3
     assert numbers["cheerssleep_bass"].native_value == 40
     callback = c.client.start_notify.call_args.args[1]
     callback(None, bytearray.fromhex("eed00000112233320132463c0000000001"))

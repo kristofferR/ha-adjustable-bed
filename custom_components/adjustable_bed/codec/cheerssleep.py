@@ -1,4 +1,4 @@
-"""CheersSleep 2.7.0 serial/PID and EE key/setting formats.
+"""CheersSleep serial/PID and EE key/setting formats.
 
 P1 is extracted from Remacro's proven serial/PID encoder; P2 adds EE
 key/settings/query frames. Values truncate like Java byte/short/int stores.
@@ -10,10 +10,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final, Literal
 
-Format = Literal["p1", "p2"]
+Format = Literal["p1", "p2", "p3"]
 SERVICE: Final = "6e403587-b5a3-f393-e0a9-e50e24dcca9e"
 WRITE: Final = "6e403588-b5a3-f393-e0a9-e50e24dcca9e"
 NOTIFY: Final = "6e403589-b5a3-f393-e0a9-e50e24dcca9e"
+
+
+def matches_characteristic(uuid: str, role: Literal["3588", "3589"]) -> bool:
+    """Match a characteristic in the extended GATT branch."""
+    return role in uuid.lower()
+
+
+def private_notification(data: bytes) -> bool:
+    """Legacy sleep readings and the sleep module address are private."""
+    return len(data) >= 2 and data[1] in (0x87, 0x88, 0x89)
 
 
 def p1(serial: int, pid: int, command: int, parameter: int = 0) -> bytes:
@@ -28,9 +38,9 @@ def side(selected: int) -> int:
     return {1: 0xAA, 2: 0xBB}.get(selected, selected & 255)
 
 
-def normal(key: int, selected: int = 0) -> bytes:
+def normal(key: int, selected: int = 0, *, order: Literal["big", "little"] = "big") -> bytes:
     return (
-        bytes((0xEE, 1, 5)) + (key & 0xFFFFFFFF).to_bytes(4, "big") + bytes((side(selected), 0xC0))
+        bytes((0xEE, 1, 5)) + (key & 0xFFFFFFFF).to_bytes(4, order) + bytes((side(selected), 0xC0))
     )
 
 
@@ -182,26 +192,63 @@ def shared_state(data: bytes, *, as_layout: bool = False, selected: int = 0) -> 
     )
 
 
-@dataclass(slots=True)
-class Burst:
-    """The shipped runnable retains its count across interrupted invocations."""
+def playback_state(data: bytes) -> bool | None:
+    return data[9] == 1 if len(data) >= 10 and data[:2] == b"\xee\xd0" else None
 
-    count: int = 0
 
-    def step(self) -> tuple[bool, bool]:
-        """Return (command, final duplicate release). Six callbacks per fresh burst."""
-        self.count += 1
-        if self.count < 4:
-            return True, False
-        if self.count >= 6:
-            self.count = 0
-            return False, True
-        return False, False
+def cycle_state(data: bytes) -> tuple[int, int, int] | None:
+    if len(data) < 10 or data[:2] != b"\xee\xb0" or data[6] not in (1, 2, 3):
+        return None
+    head, foot = (level if level <= 3 else 0 for level in data[7:9])
+    return head, foot, data[6] - 1
 
-    @property
-    def sends_command(self) -> bool:
-        """Whether the next tap sends its command; one after an interrupted tap may not."""
-        return self.count < 3
+
+@dataclass(frozen=True, slots=True)
+class ColorState:
+    rgb: tuple[int, int, int]
+    brightness: int
+    light: bool
+
+
+def color_state(data: bytes) -> ColorState | None:
+    if len(data) < 17 or data[:2] != b"\xee\xd0":
+        return None
+    return ColorState((data[4], data[5], data[6]), min(100, data[7]), data[16] == 1)
+
+
+@dataclass(frozen=True, slots=True)
+class AudioState:
+    music: bool
+    volume: int
+    bass: int
+    sonic: int
+
+
+def audio_state(data: bytes) -> AudioState | None:
+    if len(data) < 12 or data[:2] != b"\xee\xd0":
+        return None
+    return AudioState(bool(data[8] & 1), *(_percent(value) for value in data[9:12]))
+
+
+@dataclass(frozen=True, slots=True)
+class SonicState:
+    bluetooth: bool
+    mode: int
+    head: int
+    foot: int
+
+
+def sonic_state(data: bytes) -> SonicState | None:
+    if len(data) < 14 or data[:2] != b"\xee\xd0":
+        return None
+    bluetooth = bool(data[8] & 0x10)
+    mode, levels = data[12:14]
+    if mode in (1, 2):
+        return SonicState(bluetooth, mode, 0, 0)
+    if bluetooth:
+        return SonicState(True, mode, 2 if levels & 2 else 0, 2 if levels & 32 else 0)
+    head, foot = levels & 15, levels >> 4
+    return SonicState(False, mode, head if head <= 3 else 0, foot if foot <= 3 else 0)
 
 
 def rgb_parameter(red: int, green: int, blue: int, brightness: int) -> int:

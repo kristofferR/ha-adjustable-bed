@@ -2914,11 +2914,16 @@ def _detect_with_first_pass(
         elif result.bed_type != BED_TYPE_LINX:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_LINX]))
             result.signals.append("name:linx_app_candidate")
-    if REMACRO_SERVICE_UUID in {
-        uuid.lower() for uuid in service_info.service_uuids or ()
-    } and cheerssleep_advertisement(service_info.manufacturer_data or {}):
-        result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "cheerssleep"]))
-        result.signals.append("manufacturer:cheerssleep_model_candidate")
+    cheerssleep = cheerssleep_advertisement(service_info.manufacturer_data or {})
+    if cheerssleep and not any(s.startswith("excluded:") for s in result.signals):
+        _, extended = cheerssleep
+        if extended or first.service("cheerssleep"):
+            signal = "manufacturer:cheerssleep_model_candidate"
+            if result.bed_type is None:
+                result = DetectionResult("cheerssleep", 0.3, [*result.signals, signal])
+            elif result.bed_type != "cheerssleep":
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "cheerssleep"]))
+                result.signals.append(signal)
     # Manufacturer key only suggests the app. Keep stronger receiver matches and
     # explicit exclusions, since this service is shared with other app catalogs.
     if first.service("easyctrl") and easyctrl_model(service_info.manufacturer_data or {}) is not None and not any(signal.startswith("excluded:") for signal in result.signals):

@@ -1773,6 +1773,21 @@ def innova_sleep_cases() -> Iterator[Case]:
         )
 
 
+def cheerssleep_cases() -> Iterator[Case]:
+    from tests.cheerssleep_vectors import VECTORS_290
+
+    for key in range(288, 298):
+        rows = {
+            v["id"]: bytes.fromhex(v["expected_bytes"])
+            for v in VECTORS_290
+            if v["id"].startswith("N") and key in v["models"] and int(v["id"][1:4]) <= 67
+        }
+        yield Case(
+            "cheerssleep", str(key), scenario(f"cheerssleep:{key}"), rows,
+            before=(bytes.fromhex("eed00000112233640132463c0032000001"),),
+        )
+
+
 def cheers_z_series_cases() -> Iterator[Case]:
     """Each model's remote, with its own motors and either presets or massage."""
     from custom_components.adjustable_bed.codec.motomotion import binary_command
@@ -3056,6 +3071,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     bedflex_cases,
     diamond_mattress_cases,
     gmmotors_302_cases,
+    cheerssleep_cases,
     cheers_z_series_cases,
     nowsleep_cases,
     ss_sleep_cases,

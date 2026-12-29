@@ -3854,6 +3854,7 @@ cheerssleep:
             - query_shared
             - position_light_toggle
             - color_light_toggle
+            - light_brightness
             - massage_head
             - massage_foot
             - massage_mode

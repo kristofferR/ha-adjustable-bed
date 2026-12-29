@@ -1326,6 +1326,8 @@ def _argument_commands(controller: Any, wall: datetime.datetime) -> list[Command
         out.append(Command(name, _method(method, *args, **kwargs), declared))
 
     if _flag(c, "supports_light_level_control"):
+        if c._coordinator.bed_type == "cheerssleep" and c.model.format == "p3":
+            add(True, "lights_on", "light:turn_on_before_edit")
         if c._coordinator.bed_type == "sleep_assistant":
             # Brightness carries RGB too. Prepare an explicit color, as the
             # native light caller does, instead of guessing one after reconnect.
@@ -2935,6 +2937,13 @@ def _preparation(scenario: Scenario, controller: Any, name: str) -> dict[str, An
         }
     ):
         return {"wait_ms": 1500}
+    if (
+        scenario.bed_type == "cheerssleep"
+        and scenario.entry_data.get("product_type") == "293"
+        and name in {"button:cheerssleep_play_pause", "speaker:previous", "speaker:next"}
+    ):
+        # Independent track controls are exercised outside the app's shared cooldown.
+        return {"wait_ms": 400}
     if scenario.bed_type == "homelink" and name in {"cover:back_open", "hold_back_up"}:
         # These independent moves follow a Flat recall and a leg target respectively.
         from custom_components.adjustable_bed.profiles.homelink import CONTROL_WINDOW_S
