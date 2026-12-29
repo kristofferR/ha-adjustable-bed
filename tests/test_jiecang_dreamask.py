@@ -1056,10 +1056,10 @@ async def test_mixed_memory_waits_for_the_automatic_layout(
             await send(role, frame, response=response)
 
     right.write_gatt_char.side_effect = delay_parts
+    button = er.async_get(hass).async_get_entity_id("button", DOMAIN, "ergobalance-pair_preset_memory_2_both")
+    assert button is not None
     with pytest.raises(HomeAssistantError):
         if action == "button":
-            button = er.async_get(hass).async_get_entity_id("button", DOMAIN, "ergobalance-pair_preset_memory_2_both")
-            assert button is not None
             await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
         else:
             fields = {"device_id": parent, "preset": 2}
