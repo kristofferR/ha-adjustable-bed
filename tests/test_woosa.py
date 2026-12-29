@@ -386,6 +386,16 @@ async def test_favourite_requires_reported_memory_and_flat_is_direct(controller)
         await controller.preset_memory(2)
 
 
+async def test_relaxing_bedtime_keeps_the_woosa_stop_preamble(controller) -> None:
+    with patch(
+        "custom_components.adjustable_bed.beds.woosa.asyncio.sleep", new_callable=AsyncMock,
+    ) as sleep:
+        await controller.preset_relaxing_bedtime()
+
+    assert written(controller) == ["FFFFFFFF0500000000D700", "FFFFFFFF050000006A572F"]
+    sleep.assert_awaited_once_with(0.2)
+
+
 @pytest.mark.parametrize(
     ("key", "frame"),
     [

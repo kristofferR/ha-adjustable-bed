@@ -71,6 +71,8 @@ def _solace_census(profile: profiles.SolaceProfile) -> set[bytes]:
         frames |= {C.MUSIC_TOGGLE, C.MUSIC_OFF, C.AUDIO_VOLUME_QUERY}
         frames |= {codec.summed(0x01, 0x13, bytes((track,))) for track in range(1, 6)}
         frames |= {codec.summed(0x01, 0x14, bytes((level,))) for level in range(1, 6)}
+        if profile.key == "motion_flex":
+            frames |= set(C.ALARM_MUSIC_PREVIEWS)
     if profile.queries in ("q1", "home_k2"):
         frames |= set(C.QUERY_Q1)
     if profile.queries in ("q2", "home_k2"):
@@ -145,6 +147,14 @@ def test_profile_sends_only_frozen_frames(key: str) -> None:
 
 def test_every_solace_route_has_vectors() -> None:
     assert set(profiles.SOLACE_PROFILES) <= set(FROZEN_FRAMES)
+
+
+@pytest.mark.parametrize(
+    ("body", "digit"),
+    [("A0", 0), ("A1", 1), ("A5", 5), ("A9", 9), ("AA", None), ("AF", None), ("", None)],
+)
+def test_sealy_motionflex_volume_reply_uses_one_decimal_nibble(body: str, digit: int | None) -> None:
+    assert codec.motionflex_volume_digit(bytes.fromhex("FFFFFFFF0100150B" + body)) == digit
 
 
 async def test_woosa_variant_selects_the_woosa_profile() -> None:

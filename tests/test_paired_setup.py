@@ -6,18 +6,22 @@ import asyncio
 from copy import copy
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import ANY, AsyncMock, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import pytest
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.auth.models import Group
+from homeassistant.auth.permissions.const import CAT_ENTITIES, POLICY_CONTROL
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import label_registry as lr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import (
@@ -1288,6 +1292,888 @@ class TestPairedSetup:
             )
             is not None
         )
+
+    @pytest.fixture
+    async def motionflex_pair(
+        self, hass, request, mock_async_ble_device_from_address, mock_establish_connection,
+        mock_bleak_client, enable_custom_integrations,
+    ):
+        from types import SimpleNamespace
+
+        from bleak import BleakClient
+
+        from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
+        from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+        speakers = {LEFT_ADDR: True, RIGHT_ADDR: False}
+        callbacks = {}
+        clients = {}
+        initial_slots: dict[str, bytes] = {}
+        offline: set[str] = set()
+        names = dict.fromkeys(speakers, "SealyMF")
+        variants = dict.fromkeys(speakers, "motion_flex")
+        case = getattr(request, "param", None)
+        if case == "legacy":
+            names[RIGHT_ADDR] = "S4-Y-192-461000AD"
+            variants[RIGHT_ADDR] = "homekobo"
+        elif case == "common":
+            names[RIGHT_ADDR] = "QMS2"
+            variants[RIGHT_ADDR] = "auto"
+        elif case in {"cached_common", "uncached_left", "uncached_right"}:
+            names = dict.fromkeys(speakers, "QMS2")
+            variants = dict.fromkeys(speakers, "auto")
+        elif case in {"sophie", "sleep_sophie"}:
+            names[RIGHT_ADDR] = "QMS-MQ-1520" if case == "sophie" else "KQ-MQ"
+            variants[RIGHT_ADDR] = case
+
+        def report(address):
+            payload = "FFFFFFFF0100030B" + ("01" if speakers[address] else "00")
+            callbacks[address](SOLACE_CHAR_UUID, bytearray.fromhex(payload))
+
+        for address in speakers:
+            client = MagicMock(spec=BleakClient, is_connected=True, services=mock_bleak_client.services)
+            client.address = address
+            if variants[address] in {"sophie", "sleep_sophie"}:
+                service_uuid = "12340000-0000-1000-8000-00805f9b34fb"
+                char = MagicMock(
+                    uuid=SOLACE_CHAR_UUID, service_uuid=service_uuid, handle=15,
+                    properties=["write", "notify"], descriptors=[],
+                )
+                service = MagicMock(uuid=service_uuid, characteristics=[char])
+                client.services = MagicMock()
+                client.services.__iter__.side_effect = lambda service=service: iter([service])
+                client.services.__len__.return_value = 1
+                client.services.get_characteristic.return_value = char
+
+            async def start_notify(char, callback, *, address=address):
+                callbacks[address] = callback
+                report(address)
+                if address in initial_slots:
+                    callback(SOLACE_CHAR_UUID, bytearray(initial_slots[address]))
+
+            client.start_notify = AsyncMock(side_effect=start_notify)
+            client.stop_notify = AsyncMock()
+            client.write_gatt_char = AsyncMock()
+            client.read_gatt_char = AsyncMock(return_value=bytearray())
+            client.disconnect = AsyncMock(side_effect=lambda client=client: setattr(client, "is_connected", False))
+            clients[address] = client
+
+        def device(_hass, address, **kwargs):
+            if address in offline:
+                return None
+            return SimpleNamespace(address=address, name=names[address], details={"source": "local"})
+
+        async def connect(_client_class, device, *args, **kwargs):
+            client = clients[device.address]
+            client.is_connected = True
+            return client
+
+        mock_async_ble_device_from_address.side_effect = device
+        mock_establish_connection.side_effect = connect
+        entry = _paired_entry(hass)
+        children = [
+            {
+                **child,
+                CONF_BED_TYPE: BED_TYPE_SOLACE,
+                CONF_PROTOCOL_VARIANT: variants[child[CONF_ADDRESS]],
+                CONF_BLE_DEVICE_NAME: names[child[CONF_ADDRESS]],
+            }
+            for child in entry.data[CONF_PAIR_CHILDREN]
+        ]
+        data = {**entry.data, CONF_BED_TYPE: BED_TYPE_SOLACE, CONF_PAIR_CHILDREN: children}
+        missing = {"uncached_left": SIDE_LEFT, "uncached_right": SIDE_RIGHT}.get(case)
+        if missing is not None:
+            data[CONF_PAIR_CONNECTION_MODE] = PAIR_CONNECTION_MODE_SEQUENTIAL
+            for child in children:
+                if child[CONF_SIDE] == missing:
+                    child.pop(CONF_BLE_DEVICE_NAME)
+                    offline.add(child[CONF_ADDRESS])
+        hass.config_entries.async_update_entry(entry, data=data)
+        if case is True:
+            registry = er.async_get(hass)
+            for address in clients:
+                registry.async_get_or_create(
+                    "button", DOMAIN, f"{address}_solace_save_memory_1", config_entry=entry, disabled_by=None,
+                )
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        pair = entry_runtime(hass, entry.entry_id)
+        if missing is not None:
+            assert pair.children[missing].capability_controller is None
+            active = RIGHT_ADDR if missing == SIDE_LEFT else LEFT_ADDR
+            offline.clear()
+            connect_id = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{active}_connect")
+            await hass.services.async_call("button", "press", {"entity_id": connect_id}, blocking=True)
+            await asyncio.sleep(0)
+
+        def memory_writes():
+            return {
+                address: [
+                    call.args[1].hex() for call in client.write_gatt_char.await_args_list
+                    if call.args[1].hex() in {"ffffffff050000a00a2f07", "ffffffff050000af0a2af7"}
+                ]
+                for address, client in clients.items()
+            }
+
+        return SimpleNamespace(
+            pair=pair, speakers=speakers, callbacks=callbacks, memory_writes=memory_writes,
+            clients=clients, initial_slots=initial_slots, report=report, names=names, offline=offline,
+        )
+
+    @pytest.mark.parametrize(
+        ("motionflex_pair", "path"),
+        [("sophie", "button-offline"), ("sophie", "action-offline"),
+         ("sophie", "drop-before-write"), ("sophie", "reconnect"), ("sleep_sophie", "reconnect")],
+        indirect=["motionflex_pair"],
+    )
+    async def test_motionflex_mixed_both_requires_sophie_link(
+        self, hass, motionflex_pair, monkeypatch, path,
+    ):
+        from homeassistant.exceptions import HomeAssistantError
+
+        from custom_components.adjustable_bed.beds.solace.sophie import SophieControls
+        from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
+
+        pair = motionflex_pair.pair
+        registry = er.async_get(hass)
+        button = registry.async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_program_memory_1_both")
+        assert button is not None and hass.states.get(button).state != "unavailable"
+        left, right = pair.children[SIDE_LEFT], pair.children[SIDE_RIGHT]
+        assert left.is_connected and right.is_connected
+        motionflex_pair.callbacks[LEFT_ADDR](SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0306000A"))
+        save, clear = "ffffffff050000a00a2f07", "ffffffff050000af0a2af7"
+        prepare_static = AsyncMock(side_effect=AssertionError("Sophie needs no slot preflight"))
+        monkeypatch.setattr(SophieControls, "prepare_memory_programming", prepare_static)
+        dropped = asyncio.Event()
+        if path == "drop-before-write":
+            write = left.controller._write_gatt_with_retry
+            program = right.controller.program_memory
+
+            async def drop_peer(char, frame, **kwargs):
+                if frame.hex() == clear:
+                    motionflex_pair.clients[RIGHT_ADDR].is_connected = False
+                    motionflex_pair.offline.add(RIGHT_ADDR)
+                    dropped.set()
+                await write(char, frame, **kwargs)
+
+            async def wait_to_save(slot):
+                await asyncio.wait_for(dropped.wait(), 1)
+                await program(slot)
+
+            monkeypatch.setattr(left.controller, "_write_gatt_with_retry", drop_peer)
+            monkeypatch.setattr(right.controller, "program_memory", wait_to_save)
+        else:
+            await right.async_disconnect(serialize_with_commands=True)
+            assert not right.is_connected and hass.states.get(button).state != "unavailable"
+            if path.endswith("offline"):
+                motionflex_pair.offline.add(RIGHT_ADDR)
+        if path == "action-offline":
+            press = hass.services.async_call(
+                DOMAIN, "save_preset",
+                {"device_id": registry.async_get(button).device_id, "preset": 1, "confirmed": True},
+                blocking=True,
+            )
+        else:
+            press = hass.services.async_call(
+                DOMAIN, "press_confirmed", {"entity_id": button, "confirmed": True}, blocking=True,
+            )
+        if path != "reconnect":
+            with pytest.raises(HomeAssistantError, match="[Rr]ight|connect|reach|changed"):
+                await press
+        else:
+            await press
+        if path == "drop-before-write":
+            assert dropped.is_set()
+        prepare_static.assert_not_awaited()
+        written = {
+            address: [call.args[1].hex() for call in client.write_gatt_char.await_args_list
+                      if call.args[1].hex() in {save, clear}]
+            for address, client in motionflex_pair.clients.items()
+        }
+        expected = {LEFT_ADDR: [clear], RIGHT_ADDR: [save]} if path == "reconnect" else {
+            LEFT_ADDR: [], RIGHT_ADDR: [],
+        }
+        assert written == expected
+
+    @pytest.mark.parametrize(
+        ("motionflex_pair", "path", "via_action"),
+        [
+            ("legacy", "connected", True), ("legacy", "connected", False),
+            ("common", "connected", False), ("common", "stop", False),
+            ("common", "reroute", True), ("common", "reroute", False),
+            ("common", "no-status", True), ("common", "no-status", False),
+        ],
+        indirect=["motionflex_pair"],
+    )
+    async def test_motionflex_mixed_memory_saves(
+        self, hass, hass_admin_user, monkeypatch, motionflex_pair, path, via_action,
+    ):
+        from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
+
+        pair = motionflex_pair.pair
+        registry = er.async_get(hass)
+        row = registry.async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_program_memory_1_both")
+        assert row is not None and hass.states.get(row).state != "unavailable"
+        right = pair.children[SIDE_RIGHT]
+        if right.controller.profile.key == "legacy_s4_y":
+            motionflex_pair.clients[RIGHT_ADDR].start_notify.assert_not_awaited()
+        mark = bytes.fromhex("FFFFFFFF0306000A")
+        motionflex_pair.callbacks[LEFT_ADDR](SOLACE_CHAR_UUID, bytearray(mark))
+        if path in {"reroute", "no-status"}:
+            await right.async_disconnect(serialize_with_commands=True)
+            motionflex_pair.names[RIGHT_ADDR] = "SealyMF"
+            if path == "reroute":
+                motionflex_pair.initial_slots[RIGHT_ADDR] = mark
+        if path == "stop":
+            get_user = hass.auth.async_get_user
+
+            async def stop_during_authorization(user_id):
+                await pair.async_stop_command(side=SIDE_RIGHT)
+                return await get_user(user_id)
+
+            monkeypatch.setattr(hass.auth, "async_get_user", stop_during_authorization)
+
+        if via_action:
+            press = hass.services.async_call(
+                DOMAIN, "save_preset",
+                {"device_id": registry.async_get(row).device_id, "preset": 1, "confirmed": True},
+                blocking=True,
+            )
+        else:
+            press = hass.services.async_call(
+                DOMAIN, "press_confirmed", {"entity_id": row, "confirmed": True},
+                context=Context(user_id=hass_admin_user.id), blocking=True,
+            )
+        if path in {"no-status", "stop"}:
+            expected = "has not reported whether" if path == "no-status" else "stopped"
+            with pytest.raises(ServiceValidationError, match=expected):
+                await press
+        else:
+            await press
+        save, clear = "ffffffff050000a00a2f07", "ffffffff050000af0a2af7"
+        sent = motionflex_pair.memory_writes()
+        if path in {"no-status", "stop"}:
+            assert sent == {LEFT_ADDR: [], RIGHT_ADDR: []}
+        else:
+            assert sent == {LEFT_ADDR: [clear], RIGHT_ADDR: [clear if path == "reroute" else save]}
+
+    @pytest.mark.parametrize("motionflex_pair", ["cached_common"], indirect=True)
+    @pytest.mark.parametrize("reconnected", ["QMS2", "SealyMF"])
+    @pytest.mark.parametrize("mode", ["concurrent", "left_active", "right_active"])
+    async def test_both_memory_button_rechecks_auto_profile_before_clearing(
+        self, hass, motionflex_pair, reconnected, mode,
+    ):
+        from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
+
+        row = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_program_memory_1_both")
+        assert row is not None and not hass.states.get(row).attributes.get("requires_confirmation")
+        motionflex_pair.callbacks[LEFT_ADDR](SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0306000A"))
+        disconnect = SIDE_LEFT if mode == "right_active" else SIDE_RIGHT
+        await motionflex_pair.pair.children[disconnect].async_disconnect(serialize_with_commands=True)
+        if mode == "right_active":
+            right = motionflex_pair.clients[RIGHT_ADDR]
+
+            def release_right():
+                right.is_connected = False
+                motionflex_pair.names[RIGHT_ADDR] = reconnected
+
+            right.disconnect.side_effect = release_right
+        else:
+            motionflex_pair.names[RIGHT_ADDR] = reconnected
+        if mode != "concurrent":
+            motionflex_pair.pair._adopt_connection_mode(PAIR_CONNECTION_MODE_SEQUENTIAL)
+
+        press = hass.services.async_call("button", "press", {"entity_id": row}, blocking=True)
+        save, clear = "ffffffff050000a00a2f07", "ffffffff050000af0a2af7"
+        if reconnected == "SealyMF":
+            with pytest.raises(ServiceValidationError) as error:
+                await press
+            assert error.value.translation_key == "button_confirmation_required"
+            expected = {LEFT_ADDR: [], RIGHT_ADDR: []}
+        else:
+            await press
+            expected = {LEFT_ADDR: [save if mode == "right_active" else clear], RIGHT_ADDR: [save]}
+        assert motionflex_pair.memory_writes() == expected
+
+    @pytest.mark.parametrize("motionflex_pair", ["uncached_right"], indirect=True)
+    @pytest.mark.parametrize(
+        ("advertised", "right_saved"), [("QMS2", False), ("QMS2", True), ("SealyMF", False)],
+    )
+    async def test_sequential_save_checks_uncached_peer_without_losing_clear(
+        self, hass, motionflex_pair, advertised, right_saved,
+    ):
+        from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
+
+        pair = motionflex_pair.pair
+        parent = _device_for_entry_and_identifier(dr.async_get(hass), pair.entry.entry_id, (DOMAIN, PAIR_ID))
+        motionflex_pair.callbacks[LEFT_ADDR](SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0306000A"))
+        motionflex_pair.names[RIGHT_ADDR] = advertised
+        if right_saved:
+            motionflex_pair.initial_slots[RIGHT_ADDR] = bytes.fromhex("FFFFFFFF0306000A")
+        call = hass.services.async_call(DOMAIN, "save_preset", {"device_id": parent.id, "preset": 1}, blocking=True)
+        save, clear = "ffffffff050000a00a2f07", "ffffffff050000af0a2af7"
+        if advertised == "SealyMF":
+            with raises_key("button_confirmation_required", ServiceValidationError):
+                await call
+            expected = {LEFT_ADDR: [], RIGHT_ADDR: []}
+        else:
+            await call
+            expected = {LEFT_ADDR: [clear], RIGHT_ADDR: [clear if right_saved else save]}
+        assert motionflex_pair.memory_writes() == expected
+        await hass.async_block_till_done()
+
+    @pytest.mark.parametrize("pair_first", [False, True])
+    @pytest.mark.parametrize("motionflex_pair", ["uncached_right"], indirect=True)
+    async def test_confirmed_save_checks_one_sequential_side_alongside_another_bed(
+        self, hass, motionflex_pair, mock_bleak_client, pair_first,
+    ):
+        """A new name for Right must not reload the pair before both writes."""
+        from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+        address = "AA:BB:CC:DD:EE:03"
+        motionflex_pair.names[address] = "QMS2"
+        motionflex_pair.clients[address] = mock_bleak_client
+        single = MockConfigEntry(
+            domain=DOMAIN, title="Standalone", unique_id=address, version=5,
+            data={
+                CONF_ADDRESS: address, CONF_BED_TYPE: BED_TYPE_SOLACE,
+                CONF_BLE_DEVICE_NAME: "QMS2", CONF_PROTOCOL_VARIANT: "auto",
+            },
+        )
+        single.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(single.entry_id)
+        await hass.async_block_till_done()
+        registry = dr.async_get(hass)
+        other = _device_for_entry_and_identifier(registry, single.entry_id, (DOMAIN, address))
+        right = registry.async_get_child_device_by_identifier(
+            (DOMAIN, RIGHT_ADDR), motionflex_pair.pair.entry.entry_id,
+        )
+        motionflex_pair.names[RIGHT_ADDR] = "SealyMF"
+        motionflex_pair.initial_slots[RIGHT_ADDR] = bytes.fromhex("FFFFFFFF0306000A")
+        devices = [right.id, other.id] if pair_first else [other.id, right.id]
+        data = {"device_id": devices, "preset": 1, "confirmed": True}
+        await hass.services.async_call(DOMAIN, "save_preset", data, blocking=True)
+        assert motionflex_pair.memory_writes() == {
+            address: ["ffffffff050000a00a2f07"], LEFT_ADDR: [], RIGHT_ADDR: ["ffffffff050000af0a2af7"],
+        }
+        await hass.async_block_till_done()
+        assert entry_runtime(hass, motionflex_pair.pair.entry.entry_id) is not motionflex_pair.pair
+
+    @pytest.mark.parametrize("motionflex_pair", ["cached_common", "uncached_left"], indirect=True)
+    async def test_stop_during_sequential_save_handoff_does_not_open_left(
+        self, hass, motionflex_pair, mock_establish_connection,
+    ):
+        pair = motionflex_pair.pair
+        if pair.children[SIDE_LEFT].capability_controller is None:
+            parent = _device_for_entry_and_identifier(dr.async_get(hass), pair.entry.entry_id, (DOMAIN, PAIR_ID))
+            call = hass.services.async_call(DOMAIN, "save_preset", {"device_id": parent.id, "preset": 1}, blocking=True)
+        else:
+            await pair.children[SIDE_LEFT].async_disconnect(serialize_with_commands=True)
+            pair._adopt_connection_mode(PAIR_CONNECTION_MODE_SEQUENTIAL)
+            row = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_program_memory_1_both")
+            call = hass.services.async_call("button", "press", {"entity_id": row}, blocking=True)
+        mock_establish_connection.reset_mock()
+        right = motionflex_pair.clients[RIGHT_ADDR]
+        releasing, resume = asyncio.Event(), asyncio.Event()
+
+        async def release_right():
+            releasing.set()
+            await resume.wait()
+            right.is_connected = False
+
+        right.disconnect.side_effect = release_right
+        save = asyncio.create_task(call)
+        try:
+            await asyncio.wait_for(releasing.wait(), 2)
+            count = pair.stop_count(SIDE_RIGHT)
+            stop = asyncio.create_task(pair.async_stop_command(side=SIDE_RIGHT))
+            async with asyncio.timeout(2):
+                while pair.stop_count(SIDE_RIGHT) == count:
+                    await asyncio.sleep(0)
+        finally:
+            resume.set()
+        await stop
+        with pytest.raises(ServiceValidationError) as error:
+            await save
+        assert error.value.translation_key == "action_stopped"
+        assert all(call.args[1].address != LEFT_ADDR for call in mock_establish_connection.await_args_list)
+
+    @pytest.mark.parametrize("motionflex_pair", [True], indirect=True, ids=["explicit-saves"])
+    @pytest.mark.parametrize("target", ["mixed-buttons", "label"])
+    async def test_motionflex_explicit_save_rejects_multiple_buttons(
+        self, hass, hass_admin_user, monkeypatch, motionflex_pair, target,
+    ):
+        registry = er.async_get(hass)
+        saves = [
+            registry.async_get_entity_id("button", DOMAIN, f"{address}_solace_save_memory_1")
+            for address in (LEFT_ADDR, RIGHT_ADDR)
+        ]
+        if target == "mixed-buttons":
+            flat = registry.async_get_entity_id("button", DOMAIN, f"{RIGHT_ADDR}_preset_flat")
+            with pytest.raises(ServiceValidationError, match="Choose one confirmed button"):
+                await hass.services.async_call(
+                    DOMAIN, "press_confirmed", {"entity_id": [saves[0], flat], "confirmed": True},
+                    blocking=True,
+                )
+        else:
+            label_id = lr.async_get(hass).async_create("Save both sides").label_id
+            for entity_id in saves:
+                registry.async_update_entity(entity_id, labels={label_id})
+            reading_permissions, release_permissions = asyncio.Event(), asyncio.Event()
+            get_user = hass.auth.async_get_user
+
+            async def wait_for_user(user_id):
+                reading_permissions.set()
+                await release_permissions.wait()
+                return await get_user(user_id)
+
+            monkeypatch.setattr(hass.auth, "async_get_user", wait_for_user)
+            press = asyncio.create_task(hass.services.async_call(
+                DOMAIN, "press_confirmed", {"label_id": label_id, "confirmed": True},
+                context=Context(user_id=hass_admin_user.id), blocking=True,
+            ))
+            try:
+                await asyncio.wait_for(reading_permissions.wait(), 1)
+                await motionflex_pair.pair.async_stop_command(side=SIDE_LEFT)
+            finally:
+                release_permissions.set()
+            with pytest.raises(ServiceValidationError, match="Choose one confirmed button"):
+                await press
+        assert not any(
+            call.args[1].hex() == "ffffffff050000a00a2f07"
+            for client in motionflex_pair.clients.values()
+            for call in client.write_gatt_char.await_args_list
+        )
+
+    @pytest.mark.parametrize("motionflex_pair", [True], indirect=True, ids=["explicit-saves"])
+    @pytest.mark.parametrize(
+        ("selection", "allow_save"),
+        [
+            ("label", False),
+            ("label-added", False),
+            ("label-excluded", True),
+            ("label-add-disabled", False),
+            ("label-disabled-preview", False),
+            ("label-exclude-disabled", True),
+            ("wildcard", False),
+            ("wildcard-restricted", True),
+        ],
+    )
+    async def test_motionflex_explicit_save_rechecks_selected_buttons(
+        self, hass, hass_admin_user, monkeypatch, motionflex_pair, selection, allow_save,
+    ):
+        pair = motionflex_pair.pair
+        registry = er.async_get(hass)
+        save = registry.async_get_entity_id("button", DOMAIN, f"{LEFT_ADDR}_solace_save_memory_1")
+        preview = registry.async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_solace_alarm_preview_5_both")
+        assert save is not None and preview is not None
+        motionflex_pair.speakers[RIGHT_ADDR] = True
+        motionflex_pair.report(RIGHT_ADDR)
+        assert hass.states.get(preview).state != "unavailable"
+
+        disabled = registry.async_get_entity_id("button", DOMAIN, f"{RIGHT_ADDR}_solace_save_memory_2")
+        assert disabled is not None and registry.async_get(disabled).disabled
+        target: dict[str, object]
+        label_id = exclusion = None
+        if selection.startswith("label"):
+            user = hass_admin_user
+            label_id = lr.async_get(hass).async_create("Save and preview").label_id
+            registry.async_update_entity(save, labels={label_id})
+            if selection in ("label", "label-excluded"):
+                registry.async_update_entity(preview, labels={label_id})
+            if selection == "label-disabled-preview":
+                other = registry.async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_solace_alarm_preview_4_both")
+                assert other is not None
+                registry.async_update_entity(other, labels={label_id}, disabled_by=er.RegistryEntryDisabler.USER)
+                await hass.async_block_till_done()
+                assert hass.states.get(other) is None
+            target = {"label_id": label_id}
+            if selection == "label-excluded":
+                target["exclude"] = {"entity_id": preview}
+            if selection == "label-exclude-disabled":
+                registry.async_update_entity(disabled, labels={label_id})
+                exclusion = lr.async_get(hass).async_create("Other memory").label_id
+                target["exclude"] = {"label_id": exclusion}
+        else:
+            user = await hass.auth.async_create_user("Memory controls")
+            controlled = (save,) if selection == "wildcard-restricted" else (save, preview)
+            user.groups = [Group("Memory buttons", {CAT_ENTITIES: {"entity_ids": {
+                entity_id: {POLICY_CONTROL: True} for entity_id in controlled
+            }}})]
+            target = {"entity_id": "all"}
+
+        reading_permissions, release_permissions = asyncio.Event(), asyncio.Event()
+        get_user = hass.auth.async_get_user
+
+        async def wait_for_user(user_id):
+            reading_permissions.set()
+            await release_permissions.wait()
+            return await get_user(user_id)
+
+        monkeypatch.setattr(hass.auth, "async_get_user", wait_for_user)
+        press = asyncio.create_task(hass.services.async_call(
+            DOMAIN, "press_confirmed", {**target, "confirmed": True},
+            context=Context(user_id=user.id), blocking=True,
+        ))
+        try:
+            await asyncio.wait_for(reading_permissions.wait(), 1)
+            if selection == "label-added":
+                assert label_id is not None
+                registry.async_update_entity(preview, labels={label_id})
+            elif selection == "label-add-disabled":
+                assert label_id is not None
+                registry.async_update_entity(disabled, labels={label_id})
+            elif selection == "label-exclude-disabled":
+                assert label_id is not None and exclusion is not None
+                registry.async_update_entity(disabled, labels={label_id, exclusion})
+            motionflex_pair.speakers[RIGHT_ADDR] = False
+            motionflex_pair.report(RIGHT_ADDR)
+            assert hass.states.get(preview).state == "unavailable"
+            await pair.async_stop_command(side=SIDE_RIGHT)
+        finally:
+            release_permissions.set()
+
+        if allow_save:
+            await press
+        else:
+            reason = (
+                "All selected buttons must be available"
+                if selection == "label-add-disabled" else "Choose one confirmed button"
+            )
+            with pytest.raises(ServiceValidationError, match=reason):
+                await press
+        saved = {
+            address for address, client in motionflex_pair.clients.items()
+            if any(call.args[1].hex() == "ffffffff050000a00a2f07" for call in client.write_gatt_char.await_args_list)
+        }
+        assert saved == ({LEFT_ADDR} if allow_save else set())
+
+    @pytest.mark.parametrize("motionflex_pair", [True], indirect=True, ids=["explicit-saves"])
+    @pytest.mark.parametrize("selection", ["restricted", "authorized-unavailable", "excluded"])
+    async def test_motionflex_explicit_save_respects_wildcard_control_permissions(
+        self, hass, hass_admin_user, motionflex_pair, selection,
+    ):
+        motionflex_pair.pair._adopt_connection_mode(PAIR_CONNECTION_MODE_SEQUENTIAL)
+        registry = er.async_get(hass)
+        left = registry.async_get_entity_id("button", DOMAIN, f"{LEFT_ADDR}_solace_save_memory_1")
+        both = registry.async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_program_memory_1_both")
+        assert left is not None and both is not None
+        assert hass.states.get(both).state == "unavailable"
+        controlled = {left} if selection == "restricted" else {left, both}
+        user = await hass.auth.async_create_user("Memory controls")
+        user.groups = [Group("Memory buttons", {CAT_ENTITIES: {"entity_ids": {
+            entity_id: {POLICY_CONTROL: True} for entity_id in controlled
+        }}})]
+        assert not user.is_admin
+        target = (
+            {"entity_id": "all", "exclude": {"entity_id": both}}
+            if selection == "excluded" else {"entity_id": "all"}
+        )
+        left_write = motionflex_pair.clients[LEFT_ADDR].write_gatt_char
+        right_write = motionflex_pair.clients[RIGHT_ADDR].write_gatt_char
+        if selection == "authorized-unavailable":
+            with pytest.raises(ServiceValidationError, match="All selected buttons must be available"):
+                await hass.services.async_call(
+                    DOMAIN, "press_confirmed", {**target, "confirmed": True},
+                    context=Context(user_id=user.id), blocking=True,
+                )
+            assert not any(call.args[1].hex() == "ffffffff050000a00a2f07" for call in left_write.await_args_list)
+        else:
+            await hass.services.async_call(
+                DOMAIN, "press_confirmed", {**target, "confirmed": True},
+                context=Context(user_id=user.id), blocking=True,
+            )
+            assert left_write.await_args.args[1].hex() == "ffffffff050000a00a2f07"
+        assert not any(call.args[1].hex() == "ffffffff050000a00a2f07" for call in right_write.await_args_list)
+
+    @pytest.mark.parametrize("stopped", [LEFT_ADDR, RIGHT_ADDR])
+    async def test_confirmed_motionflex_save_keeps_stop_received_during_dispatch(
+        self, hass, motionflex_pair, stopped,
+    ):
+        pair = motionflex_pair.pair
+        left = pair.children[SIDE_LEFT]
+        pair._adopt_connection_mode(PAIR_CONNECTION_MODE_SEQUENTIAL)
+        await left.async_disconnect()
+        motionflex_pair.initial_slots[LEFT_ADDR] = bytes.fromhex("FFFFFFFF0306000A")
+        registry = er.async_get(hass)
+        memory = registry.async_get_entity_id("button", DOMAIN, f"{LEFT_ADDR}_program_memory_1")
+        stop = registry.async_get_entity_id("button", DOMAIN, f"{stopped}_stop")
+        assert hass.states.get(memory).state != "unavailable"
+        writes = motionflex_pair.clients[LEFT_ADDR].write_gatt_char
+        writes.reset_mock()
+        old_count = pair.stop_count(SIDE_LEFT)
+
+        await hass.services.async_call(
+            DOMAIN, "press_confirmed", {"entity_id": memory, "confirmed": True}, blocking=False,
+        )
+        stop_task = asyncio.create_task(
+            hass.services.async_call("button", "press", {"entity_id": stop}, blocking=True),
+            eager_start=True,
+        )
+        assert pair.stop_count(SIDE_LEFT) == old_count + (stopped == LEFT_ADDR)
+        await stop_task
+        await hass.async_block_till_done()
+
+        assert any(call.args[1].hex() == "ffffffff050000af0a2af7" for call in writes.await_args_list) == (
+            stopped == RIGHT_ADDR
+        )
+        if stopped == LEFT_ADDR:
+            assert not left.is_connected
+
+    @pytest.mark.parametrize("target", ["child", "both", "children"])
+    async def test_confirmed_motionflex_save_keeps_stop_received_during_authorization(
+        self, hass, hass_admin_user, monkeypatch, motionflex_pair, target,
+    ):
+        from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
+
+        pair = motionflex_pair.pair
+        for callback in motionflex_pair.callbacks.values():
+            callback(SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0306000A"))
+        registry = er.async_get(hass)
+        keys = {
+            "child": [f"{LEFT_ADDR}_program_memory_1"],
+            "both": [f"{PAIR_ID}_program_memory_1_both"],
+            "children": [f"{address}_program_memory_1" for address in (LEFT_ADDR, RIGHT_ADDR)],
+        }
+        entity_ids = [registry.async_get_entity_id("button", DOMAIN, key) for key in keys[target]]
+        reading_permissions, release_permissions = asyncio.Event(), asyncio.Event()
+        get_user = hass.auth.async_get_user
+
+        async def wait_for_user(user_id):
+            reading_permissions.set()
+            await release_permissions.wait()
+            return await get_user(user_id)
+
+        monkeypatch.setattr(hass.auth, "async_get_user", wait_for_user)
+        await hass.services.async_call(
+            DOMAIN, "press_confirmed", {"entity_id": entity_ids, "confirmed": True},
+            context=Context(user_id=hass_admin_user.id), blocking=False,
+        )
+        try:
+            await asyncio.wait_for(reading_permissions.wait(), 1)
+            await pair.async_stop_command(side=SIDE_LEFT)
+        finally:
+            release_permissions.set()
+        await hass.async_block_till_done()
+        assert not any(
+            call.args[1].hex() == "ffffffff050000af0a2af7"
+            for client in motionflex_pair.clients.values()
+            for call in client.write_gatt_char.await_args_list
+        )
+
+    async def test_motionflex_both_buttons_follow_both_speakers(
+        self, hass, monkeypatch, motionflex_pair,
+    ):
+        from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
+        from custom_components.adjustable_bed.paired_topology import PairedSideError
+
+        pair = motionflex_pair.pair
+        speakers, clients = motionflex_pair.speakers, motionflex_pair.clients
+        callbacks, report = motionflex_pair.callbacks, motionflex_pair.report
+        initial_slots = motionflex_pair.initial_slots
+        registry = er.async_get(hass)
+        right = pair.children[SIDE_RIGHT]
+        entities = [
+            registry.async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_{key}_both")
+            for key in (
+                "preset_relaxing_bedtime", "solace_music_toggle", "solace_music_off",
+                "solace_alarm_preview_5",
+            )
+        ]
+        assert all(entities)
+        assert all(hass.states.get(entity).state == "unavailable" for entity in entities)
+        for client in clients.values():
+            client.write_gatt_char.reset_mock()
+        for entity in entities:
+            await hass.services.async_call("button", "press", {"entity_id": entity}, blocking=True)
+        assert all(not client.write_gatt_char.await_count for client in clients.values())
+
+        speakers[RIGHT_ADDR] = True
+        report(RIGHT_ADDR)
+        assert all(hass.states.get(entity).state != "unavailable" for entity in entities)
+        music_on = entities[1]
+        await hass.services.async_call("button", "press", {"entity_id": music_on}, blocking=True)
+        assert all(
+            client.write_gatt_char.await_args.args[1].hex() == "ffffffff0100130bff1a05"
+            for client in clients.values()
+        )
+
+        await right.async_disconnect()
+        assert hass.states.get(music_on).state != "unavailable"  # Cached positive remains before reconnect.
+        speakers[RIGHT_ADDR] = False
+        for client in clients.values():
+            client.write_gatt_char.reset_mock()
+        with pytest.raises(PairedSideError, match="speaker"):
+            await hass.services.async_call("button", "press", {"entity_id": music_on}, blocking=True)
+        assert hass.states.get(music_on).state == "unavailable"
+        assert not any(
+            call.args[1].hex() == "ffffffff0100130bff1a05"
+            for client in clients.values() for call in client.write_gatt_char.await_args_list
+        )
+        for key in ("program_memory_1", "solace_program_tv"):
+            entity = registry.async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_{key}_both")
+            assert hass.states.get(entity).attributes["confirmation_key"] == "solace_confirm_save_or_clear"
+            if key == "program_memory_1":
+                assert registry.async_get(entity).translation_key == "solace_program_memory_1"
+
+        callbacks[LEFT_ADDR](SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0306000A"))
+        memory = registry.async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_program_memory_1_both")
+        parent_device = registry.async_get(memory).device_id
+        for client in clients.values():
+            client.write_gatt_char.reset_mock()
+        with pytest.raises(PairedSideError, match="has not reported whether"):
+            await hass.services.async_call(
+                DOMAIN, "press_confirmed", {"entity_id": memory, "confirmed": True}, blocking=True,
+            )
+        with pytest.raises(ServiceValidationError, match="has not reported whether"):
+            await hass.services.async_call(
+                DOMAIN, "save_preset", {"device_id": parent_device, "preset": 1, "confirmed": True},
+                blocking=True,
+            )
+        child_buttons = [
+            registry.async_get_entity_id("button", DOMAIN, f"{address}_program_memory_1")
+            for address in (LEFT_ADDR, RIGHT_ADDR)
+        ]
+        with pytest.raises(ServiceValidationError, match="has not reported whether"):
+            await hass.services.async_call(
+                DOMAIN, "press_confirmed", {"entity_id": child_buttons, "confirmed": True}, blocking=True,
+            )
+        child_devices = [registry.async_get(button).device_id for button in child_buttons]
+        area = ar.async_get(hass).async_create("MotionFlex")
+        for device_id in child_devices:
+            dr.async_get(hass).async_update_child_device(device_id, area_id=area.id)
+        for target in ({"device_id": child_devices}, {"area_id": area.id}):
+            with pytest.raises(ServiceValidationError, match="Choose one confirmed button"):
+                await hass.services.async_call(
+                    DOMAIN, "press_confirmed",
+                    {**target, "entity_id": child_buttons[0], "confirmed": True}, blocking=True,
+                )
+        assert not any(
+            call.args[1].hex() in {"ffffffff050000af0a2af7", "ffffffff050000a00a2f07"}
+            for client in clients.values() for call in client.write_gatt_char.await_args_list
+        )
+
+        callbacks[RIGHT_ADDR](SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0306000A"))
+        receivers = [pair.children[side].controller for side in (SIDE_LEFT, SIDE_RIGHT)]
+        queued = [asyncio.Event(), asyncio.Event()]
+        settled = [asyncio.Event(), asyncio.Event()]
+        for receiver, pending, finished in zip(receivers, queued, settled, strict=True):
+            async def mark_queued(
+                char, frame, *, write=receiver._write_gatt_with_retry,
+                pending=pending, finished=finished, **kwargs,
+            ):
+                clear = frame.hex() == "ffffffff050000af0a2af7"
+                if clear:
+                    pending.set()
+                try:
+                    await write(char, frame, **kwargs)
+                finally:
+                    if clear:
+                        finished.set()
+
+            monkeypatch.setattr(receiver, "_write_gatt_with_retry", mark_queued)
+        stop = registry.async_get_entity_id("button", DOMAIN, f"{RIGHT_ADDR}_stop")
+        async with receivers[0].ble_lock, receivers[1].ble_lock:
+            save = asyncio.create_task(hass.services.async_call(
+                DOMAIN, "save_preset", {"device_id": parent_device, "preset": 1, "confirmed": True},
+                blocking=True,
+            ))
+            await asyncio.wait_for(asyncio.gather(*(pending.wait() for pending in queued)), 1)
+            epoch = right.stop_epoch
+            stop_task = asyncio.create_task(hass.services.async_call("button", "press", {"entity_id": stop}, blocking=True))
+            async with asyncio.timeout(1):
+                while right.stop_epoch == epoch:
+                    await asyncio.sleep(0)
+        await stop_task
+        await asyncio.gather(save, return_exceptions=True)
+        assert not any(
+            call.args[1].hex() == "ffffffff050000af0a2af7"
+            for client in clients.values() for call in client.write_gatt_char.await_args_list
+        )
+
+        left_stop = registry.async_get_entity_id("button", DOMAIN, f"{LEFT_ADDR}_stop")
+        both_stop = registry.async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_stop_both")
+        stop_targets = pair._async_stop_targets
+        for action, target, stop_button, stopped_side in (
+            ("press_confirmed", {"entity_id": memory}, stop, SIDE_RIGHT),
+            ("press_confirmed", {"entity_id": child_buttons[0]}, left_stop, SIDE_LEFT),
+            ("save_preset", {"device_id": child_devices[0], "preset": 1}, both_stop, SIDE_LEFT),
+        ):
+            for event in queued + settled:
+                event.clear()
+            stop_accepted = asyncio.Event()
+            release_stop = asyncio.Event()
+
+            async def pause_stop(*args, accepted=stop_accepted, release=release_stop, **kwargs):
+                accepted.set()
+                await release.wait()
+                await stop_targets(*args, **kwargs)
+
+            stopped = pair.children[stopped_side]
+            epoch, count = stopped.stop_epoch, pair.stop_count(stopped_side)
+            with monkeypatch.context() as pause:
+                pause.setattr(pair, "_async_stop_targets", pause_stop)
+                try:
+                    async with receivers[1].ble_lock:
+                        async with receivers[0].ble_lock:
+                            save = asyncio.create_task(hass.services.async_call(
+                                DOMAIN, action, {**target, "confirmed": True}, blocking=True,
+                            ))
+                            await asyncio.wait_for(queued[0].wait(), 1)
+                            if target.get("entity_id") == memory:
+                                await asyncio.wait_for(queued[1].wait(), 1)
+                            stop_task = asyncio.create_task(hass.services.async_call(
+                                "button", "press", {"entity_id": stop_button}, blocking=True,
+                            ))
+                            await asyncio.wait_for(stop_accepted.wait(), 1)
+                            assert pair.stop_count(stopped_side) > count
+                        await asyncio.wait_for(settled[0].wait(), 1)
+                        assert stopped.stop_epoch == epoch
+                        assert not any(
+                            call.args[1].hex() == "ffffffff050000af0a2af7"
+                            for call in clients[LEFT_ADDR].write_gatt_char.await_args_list
+                        )
+                finally:
+                    release_stop.set()
+                await asyncio.gather(save, stop_task, return_exceptions=True)
+
+        callbacks[RIGHT_ADDR](SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF050000AF0A2AF7"))
+        await hass.services.async_call(
+            DOMAIN, "press_confirmed", {"entity_id": child_buttons, "confirmed": True}, blocking=True,
+        )
+        assert clients[LEFT_ADDR].write_gatt_char.await_args.args[1].hex() == "ffffffff050000af0a2af7"
+        assert clients[RIGHT_ADDR].write_gatt_char.await_args.args[1].hex() == "ffffffff050000a00a2f07"
+
+        speakers[RIGHT_ADDR] = True
+        report(RIGHT_ADDR)
+        assert all(hass.states.get(entity).state != "unavailable" for entity in entities)
+        pair._adopt_connection_mode(PAIR_CONNECTION_MODE_SEQUENTIAL)
+        assert all(hass.states.get(entity).state == "unavailable" for entity in entities)
+
+        label_id = lr.async_get(hass).async_create("MotionFlex memory").label_id
+        registry.async_update_entity(child_buttons[0], labels={label_id})
+        registry.async_update_entity(child_buttons[1], labels={label_id}, disabled_by=er.RegistryEntryDisabler.USER)
+        await hass.async_block_till_done()
+        assert hass.states.get(child_buttons[1]) is None
+        # Sequential writes reconnect the side and get its saved-slot marker again.
+        initial_slots[LEFT_ADDR] = bytes.fromhex("FFFFFFFF0306000A")
+        for selection in ({"entity_id": child_buttons}, {"label_id": label_id}):
+            callbacks[LEFT_ADDR](SOLACE_CHAR_UUID, bytearray(initial_slots[LEFT_ADDR]))
+            clients[LEFT_ADDR].write_gatt_char.reset_mock()
+            with pytest.raises(ServiceValidationError, match="All selected buttons must be available"):
+                await hass.services.async_call(
+                    DOMAIN, "press_confirmed", {**selection, "confirmed": True}, blocking=True,
+                )
+            assert not any(
+                call.args[1].hex() == "ffffffff050000af0a2af7"
+                for call in clients[LEFT_ADDR].write_gatt_char.await_args_list
+            )
+            await hass.services.async_call(
+                DOMAIN, "press_confirmed",
+                {**selection, "exclude": {"entity_id": child_buttons[1]}, "confirmed": True},
+                blocking=True,
+            )
+            assert clients[LEFT_ADDR].write_gatt_char.await_args.args[1].hex() == "ffffffff050000af0a2af7"
 
     async def test_paired_entry_migrates_combined_massage_intensity_ids(
         self,

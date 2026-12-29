@@ -107,6 +107,46 @@ def alarm(
     )
 
 
+_MOTIONFLEX_ALARM_UNSET: Final = HEADER + b"\x01\x00\x03\x0b"
+_MOTIONFLEX_ALARM_CONFIGURED: Final = HEADER + b"\x01\x00\x04\x13"
+
+
+@dataclass(frozen=True, slots=True)
+class MotionFlexAlarmStatus:
+    """The receiver's alarm status, with no schedule in an unset reply."""
+
+    enabled: bool
+    audio: bool
+    schedule: bytes = b""
+
+
+def motionflex_alarm_status(data: bytes) -> MotionFlexAlarmStatus | None:
+    """Decode Home's fixed offsets and give the unset marker priority."""
+    if _MOTIONFLEX_ALARM_UNSET in data:
+        if len(data) > 8:
+            return MotionFlexAlarmStatus(False, data[8] != 0)
+        return None
+    if _MOTIONFLEX_ALARM_CONFIGURED in data and len(data) >= 17:
+        status = data[8]
+        if status in (0x0F, 0x1F, 0xAF, 0xA1):
+            return MotionFlexAlarmStatus(status in (0x0F, 0x1F), status in (0x1F, 0xA1), data[9:17])
+    return None
+
+
+def motionflex_alarm_ack(data: bytes) -> bool:
+    """Identify the alarm editor's ACK, independent of a complete status reply."""
+    return _MOTIONFLEX_ALARM_UNSET + b"\x00" in data or _MOTIONFLEX_ALARM_CONFIGURED in data
+
+
+def motionflex_volume_digit(data: bytes) -> int | None:
+    """Read the decimal low nibble of absolute byte 8."""
+    if len(data) > 8 and HEADER + b"\x01\x00\x15\x0b" in data:
+        digit = data[8] & 0x0F
+        if digit < 10:
+            return digit
+    return None
+
+
 @dataclass(frozen=True, slots=True)
 class ElectrobedAlarmReport:
     enabled: bool

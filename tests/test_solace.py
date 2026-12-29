@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.adjustable_bed.beds.base import controller_as
 from custom_components.adjustable_bed.beds.family_actions import YogaPresetActions
@@ -35,10 +37,12 @@ from custom_components.adjustable_bed.const import (
     DOMAIN,
     SOLACE_CHAR_UUID,
     SOLACE_VARIANT_HOMEKOBO,
+    SOLACE_VARIANT_MOTION_FLEX,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.number import _number_entities_for
 from custom_components.adjustable_bed.profiles.ff_frame import SOLACE_PROFILES
+from custom_components.adjustable_bed.runtime_data import entry_runtime
 from tests.state_helpers import published, state_writer
 
 
@@ -92,6 +96,489 @@ class TestSolaceController:
             await coordinator.controller.write_command(SolaceCommands.MOTOR_STOP)
 
 
+@pytest.mark.parametrize(
+    ("variant", "name", "has_audio"),
+    [("auto", "SealyMF", True), (SOLACE_VARIANT_MOTION_FLEX, "Room QMS", True),
+     (SOLACE_VARIANT_MOTION_FLEX, "QMS2", False), (SOLACE_VARIANT_MOTION_FLEX, "QMS4", True)],
+)
+async def test_sealy_motionflex_controls_use_the_setup_profile(
+    hass, mock_solace_config_entry, mock_coordinator_connected, mock_async_ble_device_from_address,
+    mock_bleak_client, enable_custom_integrations, monkeypatch, variant, name, has_audio,
+):
+    # This test injects its own reports. Startup reads have separate coverage.
+    monkeypatch.setattr(SolaceController, "_async_query_preset_states", AsyncMock())
+    mock_async_ble_device_from_address.return_value.name = name
+    hass.config_entries.async_update_entry(
+        mock_solace_config_entry,
+        data={
+            **mock_solace_config_entry.data,
+            CONF_PROTOCOL_VARIANT: variant, CONF_BLE_DEVICE_NAME: name,
+        },
+    )
+    assert await hass.config_entries.async_setup(mock_solace_config_entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+
+    def entity(platform, key):
+        entity_id = registry.async_get_entity_id(platform, DOMAIN, f"AA:BB:CC:DD:EE:FF_{key}")
+        assert entity_id is not None
+        return entity_id
+
+    def receive(frame):
+        mock_bleak_client.start_notify.await_args.args[1](SOLACE_CHAR_UUID, bytearray.fromhex(frame))
+
+    bedtime = entity("button", "preset_relaxing_bedtime")
+    preview = entity("button", "solace_alarm_preview_5")
+    assert {hass.states.get(item).state for item in (bedtime, preview)} == {"unavailable"}
+    receive("FFFFFFFF0100030B" + ("01" if has_audio else "00"))
+    await hass.async_block_till_done()
+    assert all((hass.states.get(item).state != "unavailable") == has_audio for item in (bedtime, preview))
+
+    massage = {
+        "massage_head_up": "ffffffff0500000010d6cc",
+        "massage_head_down": "ffffffff0500000011170c",
+        "massage_foot_up": "ffffffff0500000012570d",
+        "massage_foot_down": "ffffffff050000001396cd",
+        "massage_wave_frequency_up": "ffffffff0500000014d70f",
+        "massage_wave_frequency_down": "ffffffff050000001516cf",
+    }
+    if has_audio:
+        massage.update({
+            "preset_relaxing_bedtime": "ffffffff050000006a572f",
+            "solace_alarm_preview_5": "ffffffff0100130b85a004",
+        })
+    for button, expected in massage.items():
+        await hass.services.async_call(
+            "button", "press", {"entity_id": entity("button", button)}, blocking=True,
+        )
+        assert mock_bleak_client.write_gatt_char.await_args.args[1].hex() == expected
+
+    receive("FFFFFFFF05000002225679")
+    await hass.async_block_till_done()
+    foot = entity("sensor", "solace_foot_massage_level")
+    assert hass.states.get(foot).state == "2"
+    timer = entity("select", "massage_timer")
+    for expected, option in (
+        ("ffffffff050000001656ce", "10 min"),
+        ("ffffffff0500000017970e", "20 min"),
+        ("ffffffff0500000018d70a", "30 min"),
+        ("ffffffff050000001cd6c9", "30 min"),
+    ):
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": timer, "option": option}, blocking=True,
+        )
+        assert mock_bleak_client.write_gatt_char.await_args.args[1].hex() == expected
+    assert hass.states.get(timer).state == "Off"
+    assert hass.states.get(foot).state == "0"
+
+    receive("FFFFFFFF05000100")
+    light_timer = entity("select", "light_timer")
+    for selected in ("10 min", "Off"):
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": light_timer, "option": "10 min"}, blocking=True,
+        )
+        assert mock_bleak_client.write_gatt_char.await_args.args[1].hex() == "ffffffff050000001916ca"
+        assert hass.states.get(light_timer).state == selected
+
+    level = entity("number", "light_level")
+    for platform, action, target, data in (
+        ("select", "select_option", light_timer, {"option": "Off"}),
+        ("number", "set_value", level, {"value": 0}),
+    ):
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": level, "value": 5}, blocking=True,
+        )
+        assert float(hass.states.get(level).state) == 5
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": light_timer, "option": "8 hours"}, blocking=True,
+        )
+        await hass.services.async_call(platform, action, {"entity_id": target, **data}, blocking=True)
+        assert mock_bleak_client.write_gatt_char.await_args.args[1].hex() == "ffffffff050000002396d9"
+        assert float(hass.states.get(level).state) == 0
+        assert hass.states.get(light_timer).state == "Off"
+
+    save = entity("button", "program_memory_1")
+    assert hass.states.get(save).attributes["requires_confirmation"] is True
+    assert registry.async_get(save).translation_key == "solace_program_memory_1"
+    with pytest.raises(ServiceValidationError, match="Confirm"):
+        await hass.services.async_call("button", "press", {"entity_id": save}, blocking=True)
+    receive("FFFFFFFF050000AF0A2AF7")
+    await hass.services.async_call(
+        DOMAIN, "press_confirmed", {"entity_id": save, "confirmed": True}, blocking=True,
+    )
+    assert any(
+        call.args[1].hex() == "ffffffff050000a00a2f07"
+        for call in mock_bleak_client.write_gatt_char.await_args_list
+    )
+    receive("FFFFFFFF050000AF0A2AF7")
+    with pytest.raises(ServiceValidationError, match="Save this memory"):
+        await hass.services.async_call(
+            "button", "press", {"entity_id": entity("button", "preset_memory_1")}, blocking=True,
+        )
+
+    alarm = entity("binary_sensor", "solace_alarm_enabled")
+    controller = entry_runtime(hass, mock_solace_config_entry.entry_id).controller
+    assert controller.alarm_capability.massage == ("QMS2" not in name)
+    device = registry.async_get(alarm).device_id
+    assert device is not None
+    with patch(
+        "custom_components.adjustable_bed.beds.solace.controller.dt_util.now",
+        return_value=datetime(2026, 1, 5, 0, 0),
+    ):
+        await hass.services.async_call(DOMAIN, "sync_clock", {"device_id": device}, blocking=True)
+    assert mock_bleak_client.write_gatt_char.await_args.args[1].hex() == "ffffffff01000111000000012601053c04"
+
+
+@pytest.mark.parametrize(
+    ("key", "frame"),
+    [("massage_timer", SolaceCommands.MASSAGE_TIMER_10_MIN),
+     ("light_timer", SolaceCommands.LIGHT_TIMER_10_MIN)],
+)
+async def test_motionflex_timer_restarts_expired_duration(
+    hass, mock_solace_config_entry, mock_coordinator_connected, mock_async_ble_device_from_address,
+    mock_bleak_client, enable_custom_integrations, key, frame,
+):
+    mock_async_ble_device_from_address.return_value.name = "SealyMF"
+    assert await hass.config_entries.async_setup(mock_solace_config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry_runtime(hass, mock_solace_config_entry.entry_id)
+    assert isinstance(coordinator, AdjustableBedCoordinator)
+    registry = er.async_get(hass)
+    entity = registry.async_get_entity_id("select", DOMAIN, f"AA:BB:CC:DD:EE:FF_{key}")
+    data = {"entity_id": entity, "option": "10 min"}
+    await hass.services.async_call("select", "select_option", data, blocking=True)
+    await coordinator.async_disconnect(serialize_with_commands=True)
+    await hass.async_block_till_done()
+    mock_bleak_client.write_gatt_char.reset_mock()
+
+    async_fire_time_changed(hass, datetime.now(UTC) + timedelta(minutes=11))
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).state == "Off"
+    mock_bleak_client.write_gatt_char.assert_not_awaited()
+
+    await hass.services.async_call("select", "select_option", data, blocking=True)
+    assert mock_bleak_client.write_gatt_char.await_args.args[1] == frame
+    assert hass.states.get(entity).state == "10 min"
+
+
+async def test_motionflex_timer_replacement_and_unload_cancel_expiry(
+    hass, mock_solace_config_entry, mock_coordinator_connected, mock_async_ble_device_from_address,
+    mock_bleak_client, enable_custom_integrations,
+):
+    from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
+
+    mock_async_ble_device_from_address.return_value.name = "SealyMF"
+    entry_id = mock_solace_config_entry.entry_id
+    assert await hass.config_entries.async_setup(entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry_runtime(hass, entry_id)
+    assert isinstance(coordinator, AdjustableBedCoordinator)
+    entity = er.async_get(hass).async_get_entity_id(
+        "select", DOMAIN, "AA:BB:CC:DD:EE:FF_massage_timer",
+    )
+    assert entity is not None
+    for option in ("10 min", "20 min"):
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": entity, "option": option}, blocking=True,
+        )
+    await hass.async_block_till_done()
+    mock_bleak_client.write_gatt_char.reset_mock()
+    async_fire_time_changed(hass, datetime.now(UTC) + timedelta(minutes=11))
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).state == "20 min"
+    mock_bleak_client.write_gatt_char.assert_not_awaited()
+
+    assert await hass.config_entries.async_unload(entry_id)
+    before = coordinator.controller_state.get(MASSAGE_TIMER_MINUTES)
+    async_fire_time_changed(hass, datetime.now(UTC) + timedelta(minutes=21))
+    await hass.async_block_till_done()
+    assert coordinator.controller_state.get(MASSAGE_TIMER_MINUTES) == before
+
+
+@pytest.mark.parametrize(
+    ("key", "query", "mark", "clear", "stop"),
+    [
+        ("program_memory_1", "ffffffff03002800039f09", "ffffffff0306000a", "ffffffff050000af0a2af7", False),
+        ("solace_program_tv", "ffffffff03001800039f06", "ffffffff03060005", "ffffffff0500005f052ef3", False),
+        ("program_memory_1", "ffffffff03002800039f09", "ffffffff0306000a", "ffffffff050000af0a2af7", True),
+    ],
+)
+async def test_motionflex_confirmed_save_resolves_reconnected_slot(
+    hass, mock_solace_config_entry, mock_coordinator_connected, mock_async_ble_device_from_address,
+    mock_bleak_client, enable_custom_integrations, key, query, mark, clear, stop,
+):
+    mock_async_ble_device_from_address.return_value.name = "SealyMF"
+    await hass.config_entries.async_setup(mock_solace_config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry_runtime(hass, mock_solace_config_entry.entry_id)
+    assert isinstance(coordinator, AdjustableBedCoordinator)
+    registry = er.async_get(hass)
+    entity = registry.async_get_entity_id("button", DOMAIN, f"AA:BB:CC:DD:EE:FF_{key}")
+    assert hass.states.get(entity).attributes["confirmation_key"] == "solace_confirm_save_or_clear"
+    await coordinator.async_disconnect(serialize_with_commands=True)
+    assert not coordinator.is_connected
+    mock_bleak_client.write_gatt_char.reset_mock()
+    query_sent = asyncio.Event()
+
+    async def receiver(_, frame, **kwargs):
+        if frame.hex() == query:
+            callback = mock_bleak_client.start_notify.await_args.args[1]
+            callback(SOLACE_CHAR_UUID, bytearray.fromhex(mark))
+            query_sent.set()
+
+    mock_bleak_client.write_gatt_char.side_effect = receiver
+    task = asyncio.create_task(hass.services.async_call(
+        DOMAIN, "press_confirmed", {"entity_id": entity, "confirmed": True}, blocking=True,
+    ))
+    if stop:
+        await asyncio.wait_for(query_sent.wait(), 1)
+        stop_id = registry.async_get_entity_id("button", DOMAIN, "AA:BB:CC:DD:EE:FF_stop")
+        await hass.services.async_call("button", "press", {"entity_id": stop_id}, blocking=True)
+        await asyncio.gather(task, return_exceptions=True)
+        frames = [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list]
+        assert frames == [query, "ffffffff0500000000d700"]
+    else:
+        await task
+        frames = [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list]
+        assert frames[:2] == [query, clear]
+
+
+async def test_motionflex_silent_saved_position_query_requires_explicit_save(
+    hass, mock_solace_config_entry, mock_coordinator_connected, mock_async_ble_device_from_address,
+    mock_bleak_client, enable_custom_integrations,
+):
+    mock_async_ble_device_from_address.return_value.name = "SealyMF"
+    registry = er.async_get(hass)
+    explicit = registry.async_get_or_create(
+        "button", DOMAIN, "AA:BB:CC:DD:EE:FF_solace_save_memory_1",
+        config_entry=mock_solace_config_entry, disabled_by=None,
+    ).entity_id
+    assert await hass.config_entries.async_setup(mock_solace_config_entry.entry_id)
+    await hass.async_block_till_done()
+    toggle = registry.async_get_entity_id("button", DOMAIN, "AA:BB:CC:DD:EE:FF_program_memory_1")
+    with pytest.raises(ServiceValidationError, match="has not reported whether"):
+        await hass.services.async_call(
+            DOMAIN, "press_confirmed", {"entity_id": toggle, "confirmed": True}, blocking=True,
+        )
+    packets = [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list]
+    assert "ffffffff03002800039f09" in packets
+    assert "ffffffff050000a00a2f07" not in packets
+    assert "ffffffff050000af0a2af7" not in packets
+    coordinator = entry_runtime(hass, mock_solace_config_entry.entry_id)
+    assert coordinator.controller_state.get("solace_memory_1_selected") is None
+    callback = mock_bleak_client.start_notify.await_args.args[1]
+    callback(SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0306000A"))
+    assert not any(call.args[1][4] == 5 for call in mock_bleak_client.write_gatt_char.await_args_list)
+    with pytest.raises(ServiceValidationError, match="Confirm saving"):
+        await hass.services.async_call("button", "press", {"entity_id": explicit}, blocking=True)
+    await hass.services.async_call(
+        DOMAIN, "press_confirmed", {"entity_id": explicit, "confirmed": True}, blocking=True,
+    )
+    assert [
+        call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list if call.args[1][4] == 5
+    ] == ["ffffffff050000a00a2f07"]
+    assert coordinator.controller_state.get("solace_memory_1_selected") is None
+
+    registry.async_update_entity(toggle, disabled_by=er.RegistryEntryDisabler.USER)
+    await hass.async_block_till_done()
+    assert hass.states.get(toggle) is None
+    mock_bleak_client.write_gatt_char.reset_mock()
+    with pytest.raises(ServiceValidationError, match="All selected buttons must be available"):
+        await hass.services.async_call(
+            DOMAIN, "press_confirmed", {"entity_id": [toggle, explicit], "confirmed": True},
+            blocking=True,
+        )
+    assert not any(call.args[1][4] == 5 for call in mock_bleak_client.write_gatt_char.await_args_list)
+
+
+async def test_motionflex_reconnect_cannot_turn_released_save_button_into_clear(
+    hass, mock_solace_config_entry, mock_coordinator_connected, mock_async_ble_device_from_address,
+    mock_bleak_client, enable_custom_integrations,
+):
+    device = mock_async_ble_device_from_address.return_value
+    device.name = "QMS2"
+    assert await hass.config_entries.async_setup(mock_solace_config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry_runtime(hass, mock_solace_config_entry.entry_id)
+    assert isinstance(coordinator, AdjustableBedCoordinator)
+    registry = er.async_get(hass)
+    entity = registry.async_get_entity_id("button", DOMAIN, "AA:BB:CC:DD:EE:FF_program_memory_1")
+    assert not hass.states.get(entity).attributes.get("requires_confirmation")
+    await coordinator.async_disconnect(serialize_with_commands=True)
+    device.name = "SealyMF"
+
+    async def mark_saved(char, notify):
+        notify(char, bytearray.fromhex("FFFFFFFF0306000A"))
+
+    mock_bleak_client.start_notify.side_effect = mark_saved
+    mock_bleak_client.write_gatt_char.reset_mock()
+    with pytest.raises(ServiceValidationError, match="Confirm"):
+        await hass.services.async_call("button", "press", {"entity_id": entity}, blocking=True)
+
+    writes = [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list]
+    assert SolaceCommands.PROGRAM_MEMORY_1 not in writes
+    assert SolaceCommands.PROGRAM_MEMORY_1_SELECTED not in writes
+
+
+async def test_motionflex_qms2_alarm_requires_report_on_the_writing_link(
+    hass, mock_solace_config_entry, mock_coordinator_connected, mock_async_ble_device_from_address,
+    mock_bleak_client, mock_establish_connection, enable_custom_integrations, monkeypatch,
+):
+    mock_async_ble_device_from_address.return_value.name = "QMS2"
+    hass.config_entries.async_update_entry(
+        mock_solace_config_entry,
+        data={
+            **mock_solace_config_entry.data,
+            CONF_PROTOCOL_VARIANT: SOLACE_VARIANT_MOTION_FLEX, CONF_BLE_DEVICE_NAME: "QMS2",
+        },
+    )
+    registry = er.async_get(hass)
+    button = registry.async_get_or_create(
+        "button", DOMAIN, "AA:BB:CC:DD:EE:FF_solace_reapply_alarm",
+        config_entry=mock_solace_config_entry, disabled_by=None,
+    ).entity_id
+    await hass.config_entries.async_setup(mock_solace_config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry_runtime(hass, mock_solace_config_entry.entry_id)
+    assert isinstance(coordinator, AdjustableBedCoordinator)
+    entity = registry.async_get_entity_id("binary_sensor", DOMAIN, "AA:BB:CC:DD:EE:FF_solace_alarm_enabled")
+    device = registry.async_get(entity).device_id
+    request = {"device_id": device, "enabled": True, "time": "06:05", "sound": "none"}
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.solace.controller._ALARM_ACK_TIMEOUT", 0.15)
+
+    def receive(frame):
+        callback = mock_bleak_client.start_notify.await_args.args[1]
+        callback(SOLACE_CHAR_UUID, bytearray.fromhex(frame))
+
+    receive("FFFFFFFF010004130F0600000000040100")
+    assert hass.states.get(entity).attributes["solace_alarm_mode"] == "zero_g_left"
+    assert hass.states.get(button).state != "unavailable"
+    # An unrecognised mode must not look like a promise of no movement.
+    receive("FFFFFFFF010004130F0600000000070100")
+    assert hass.states.get(entity).attributes.get("solace_alarm_mode") is None
+    assert hass.states.get(button).state == "unavailable"
+    receive("FFFFFFFF010004130F2561000000030100")
+    assert hass.states.get(entity).attributes.get("solace_alarm_time") is None
+    assert hass.states.get(button).state == "unavailable"
+
+    receive("FFFFFFFF010004130F0600000000030100")
+    assert hass.states.get(entity).attributes["solace_alarm_mode"] == "no_action"
+    assert hass.states.get(button).state != "unavailable"
+    await coordinator.async_disconnect(serialize_with_commands=True)
+    mock_async_ble_device_from_address.return_value.name = mock_solace_config_entry.data[CONF_ADDRESS]
+    assert hass.states.get(button).state == "unavailable"
+    mock_establish_connection.reset_mock()
+    await hass.services.async_call(
+        DOMAIN, "press_confirmed", {"entity_id": button, "confirmed": True}, blocking=True,
+    )
+    mock_establish_connection.assert_not_awaited()
+
+    mock_bleak_client.write_gatt_char.reset_mock()
+    with pytest.raises(ServiceValidationError, match="preserve its massage"):
+        await hass.services.async_call(DOMAIN, "set_alarm", request, blocking=True)
+    assert not any(call.args[1][6:8] == b"\x02\x13" for call in mock_bleak_client.write_gatt_char.await_args_list)
+    assert coordinator.ble_device_name == "QMS2"
+
+    await coordinator.async_ensure_connected()
+    receive("FFFFFFFF010004130F0600000000030100")
+
+    massage = []
+
+    async def reply(_, frame, **kwargs):
+        if frame[6:8] == b"\x02\x13":
+            massage.append(frame[15])
+            receive("FFFFFFFF01000413")
+
+    mock_bleak_client.write_gatt_char.side_effect = reply
+    await hass.services.async_call(DOMAIN, "set_alarm", request, blocking=True)
+    assert hass.states.get(entity).state == "unknown"
+    await hass.services.async_call(
+        DOMAIN, "set_alarm", {**request, "time": "06:10"}, blocking=True,
+    )
+    assert hass.states.get(entity).state == "unknown"
+    assert massage == [1, 1]
+    receive("FFFFFFFF0100030B00")
+    await hass.services.async_call(DOMAIN, "set_alarm", request, blocking=True)
+    assert massage == [1, 1, 0]
+
+    controller = coordinator.controller
+    assert controller is not None
+    queued = asyncio.Event()
+    write = controller._write_gatt_with_retry
+
+    async def signal_write(char, frame, **kwargs):
+        if frame[6:8] == b"\x02\x13":
+            queued.set()
+        await write(char, frame, **kwargs)
+
+    monkeypatch.setattr(controller, "_write_gatt_with_retry", signal_write)
+    async with controller.ble_lock:
+        task = asyncio.create_task(hass.services.async_call(DOMAIN, "set_alarm", request, blocking=True))
+        await asyncio.wait_for(queued.wait(), 1)
+        receive("FFFFFFFF010004130F0600000000030100")
+    with pytest.raises(ServiceValidationError, match="preserve its massage"):
+        await task
+    assert massage == [1, 1, 0]
+
+
+async def test_sealy_motionflex_alarm_ack_is_not_an_applied_schedule(
+    hass, mock_solace_config_entry, mock_coordinator_connected, mock_async_ble_device_from_address,
+    mock_bleak_client, enable_custom_integrations, monkeypatch,
+):
+    mock_async_ble_device_from_address.return_value.name = "SealyMF"
+    assert await hass.config_entries.async_setup(mock_solace_config_entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("binary_sensor", DOMAIN, "AA:BB:CC:DD:EE:FF_solace_alarm_enabled")
+    assert entity_id is not None
+    device = registry.async_get(entity_id).device_id
+
+    def receive(frame):
+        callback = mock_bleak_client.start_notify.await_args.args[1]
+        callback(SOLACE_CHAR_UUID, bytearray.fromhex(frame))
+
+    previous_report = "FFFFFFFF010004131F0105008A01040115"
+    receive(previous_report)
+    assert hass.states.get(entity_id).attributes["solace_alarm_time"] == "01:05"
+
+    async def reply(_, frame, **kwargs):
+        if frame[4:8] == bytes.fromhex("01000213"):
+            receive("FFFFFFFF01000413")
+
+    mock_bleak_client.write_gatt_char.side_effect = reply
+    request = {
+        "device_id": device, "enabled": True, "time": "06:05", "wake_action": "memory_1",
+        "sound": "music_5",
+    }
+    await hass.services.async_call(DOMAIN, "set_alarm", request, blocking=True)
+    assert mock_bleak_client.write_gatt_char.await_args.args[1].hex() == "ffffffff010002130106050000000200153504"
+    assert hass.states.get(entity_id).state == "unknown"
+
+    receive("FFFFFFFF010004131F0605000000020015")
+    assert hass.states.get(entity_id).state == "on"
+    assert hass.states.get(entity_id).attributes["solace_alarm_time"] == "06:05"
+    # Home's unset state wins even when the same callback also acknowledges a save.
+    receive("FFFFFFFF0100030B01" + previous_report)
+    assert hass.states.get(entity_id).state == "off"
+    assert hass.states.get(entity_id).attributes.get("solace_alarm_time") is None
+
+    old_callback = mock_bleak_client.start_notify.await_args.args[1]
+    controller = entry_runtime(hass, mock_solace_config_entry.entry_id).controller
+    await controller.stop_notify()
+    await controller.start_notify()
+    old_callback(SOLACE_CHAR_UUID, bytearray.fromhex(previous_report))
+    assert hass.states.get(entity_id).state == "off"
+
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.solace.controller._ALARM_ACK_TIMEOUT", 0.01)
+    mock_bleak_client.write_gatt_char.side_effect = None
+    receive("FFFFFFFF0100030B01")
+    with pytest.raises(ServiceValidationError, match="did not acknowledge"):
+        await hass.services.async_call(DOMAIN, "set_alarm", request, blocking=True)
+    assert hass.states.get(entity_id).state == "unknown"
+    with pytest.raises(ServiceValidationError, match="valid alarm schedule"):
+        await controller.reapply_motion_flex_alarm()
+
+
 class TestSolaceProfiles:
     """Test evidence-backed device-name routing and capability isolation."""
 
@@ -125,7 +612,7 @@ class TestSolaceProfiles:
             ("QMS-IQ", {"back", "legs", "head", "hip"}, True, False, True),
             ("QMS4", {"back", "legs", "head", "lumbar"}, True, False, True),
             ("QMS2", {"back", "legs"}, False, False, True),
-            ("SealyMF", {"back", "legs"}, False, True, True),
+            ("SealyMF", {"back", "legs"}, True, True, True),
             (
                 "S4-Y-192-461000AD",
                 {"back", "legs", "bed_height", "tilt"},
@@ -317,47 +804,24 @@ class TestSolaceProfiles:
         coordinator = MagicMock()
         coordinator.ble_device_name = "SealyMF Base"
         controller = SolaceController(coordinator)
-        controller.write_command = AsyncMock()
+        controller._notification_token = object()
+        controller._write_gatt_with_retry = AsyncMock()
 
+        controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B01"))
         await controller.solace_select_music(3)
         await controller.solace_set_audio_volume(4)
 
-        assert [call.args[0].hex() for call in controller.write_command.await_args_list] == [
+        assert [call.args[1].hex() for call in controller._write_gatt_with_retry.await_args_list] == [
             "ffffffff0100130b031e04",
             "ffffffff0100140b042004",
             # The bed reports its volume only when asked.
             "ffffffff0100150b001d04",
         ]
 
-    async def test_alarm_programming_publishes_requested_state(self) -> None:
-        coordinator = MagicMock()
-        coordinator.ble_device_name = "SealyMF Base"
-        controller = SolaceController(coordinator)
-        controller.write_command = AsyncMock()
-
-        await controller.program_solace_alarm(
-            enabled=True,
-            hour=6,
-            minute=45,
-            weekdays=(1, 3, 7),
-            mode="memory_1",
-            massage=True,
-            sound="music_5",
-        )
-
-        assert coordinator.handle_controller_state_updates.call_count == 1
-        assert published(*coordinator.handle_controller_state_updates.call_args.args) == {
-                "solace_alarm_enabled": True,
-                "solace_alarm_time": "06:45",
-                "solace_alarm_weekdays": "1,3,7",
-                "solace_alarm_mode": "memory_1",
-                "solace_alarm_massage": True,
-                "solace_alarm_sound": "music_5",
-            }
-
     async def test_motionflex_light_writes_publish_selected_level(self) -> None:
         coordinator = MagicMock()
         coordinator.ble_device_name = "SealyMF Base"
+        coordinator.controller_state = {"solace_light_timer_deadline": 600.0}
         controller = SolaceController(coordinator)
         controller.write_command = AsyncMock()
 
@@ -370,7 +834,9 @@ class TestSolaceProfiles:
         await controller.lights_off()
         assert coordinator.handle_controller_state_updates.call_count == 1
         assert published(*coordinator.handle_controller_state_updates.call_args.args) == {
-            "light_level": 0
+            "light_level": 0,
+            "light_timer_option": "Off",
+            "solace_light_timer_deadline": None,
         }
 
     def test_motionflex_notification_parser_tracks_audio_and_alarm(self) -> None:
@@ -382,13 +848,17 @@ class TestSolaceProfiles:
         assert coordinator.handle_controller_state_updates.call_count == 1
         assert published(*coordinator.handle_controller_state_updates.call_args.args) == {"solace_audio_volume": 3}
 
-        # The app reads the low nibble as its slider level, 1-5; anything else is unknown.
+        # A non-decimal nibble aborts the app update. A decimal digit outside 1–5
+        # is a receiver value with no corresponding HA volume setting.
+        coordinator.handle_controller_state_updates.reset_mock()
         controller._parse_notification(bytes.fromhex("FF FF FF FF 01 00 15 0B AF 00 00"))
+        coordinator.handle_controller_state_updates.assert_not_called()
+        controller._parse_notification(bytes.fromhex("FF FF FF FF 01 00 15 0B A9 00 00"))
         assert published(*coordinator.handle_controller_state_updates.call_args.args) == {"solace_audio_volume": None}
 
         coordinator.handle_controller_state_updates.reset_mock()
         controller._parse_notification(bytes.fromhex("FF FF FF FF 05 00 01 FE 00 00 00"))
-        coordinator.handle_controller_state_updates.assert_not_called()
+        assert published(*coordinator.handle_controller_state_updates.call_args.args) == {"light_level": None}
 
         coordinator.handle_controller_state_updates.reset_mock()
         controller._parse_notification(
@@ -401,7 +871,7 @@ class TestSolaceProfiles:
                 "solace_alarm_weekdays": "1,3,7",
                 "solace_alarm_mode": "memory_1",
                 "solace_alarm_massage": True,
-                "solace_alarm_sound": "music_5",
+                "solace_alarm_sound": "none",
                 "solace_audio_available": False,
             }
 
@@ -447,6 +917,10 @@ class TestSolaceProfiles:
             "media_player", DOMAIN, "AA:BB:CC:DD:EE:FF_controller_media_player_speaker"
         )
         assert track is not None and speaker is not None
+        assert hass.states.get(speaker).state == "unavailable"
+        notify_callback = mock_bleak_client.start_notify.await_args.args[1]
+        notify_callback(SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0100030B01"))
+        await hass.async_block_till_done()
         await hass.services.async_call(
             "select", "select_option", {"entity_id": track, "option": "3"}, blocking=True
         )
@@ -461,6 +935,13 @@ class TestSolaceProfiles:
             "ffffffff0100150b001d04",
         ]
         assert hass.states.get(track).state == "3"
+        for level, frame in ((0.0, "ffffffff0100140b011d04"), (1.0, "ffffffff0100140b052104")):
+            await hass.services.async_call(
+                "media_player", "volume_set", {"entity_id": speaker, "volume_level": level}, blocking=True,
+            )
+            assert [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list[-2:]] == [
+                frame, "ffffffff0100150b001d04",
+            ]
 
         notify_callback = mock_bleak_client.start_notify.await_args.args[1]
         notify_callback(
@@ -490,7 +971,7 @@ class TestSolaceProfiles:
         assert alarm_state.attributes["solace_alarm_weekdays"] == "1,3,7"
         assert alarm_state.attributes["solace_alarm_mode"] == "memory_1"
         assert alarm_state.attributes["solace_alarm_massage"] is True
-        assert alarm_state.attributes["solace_alarm_sound"] == "music_5"
+        assert alarm_state.attributes["solace_alarm_sound"] == "none"
 
         # 0F: this bed has no speaker, so nothing of the music panel works.
         music = [track, speaker] + [
@@ -527,7 +1008,7 @@ class TestSolaceProfiles:
         mock_bleak_client: MagicMock,
         enable_custom_integrations,
     ) -> None:
-        """The name promises audio until the bed's own reply says it has none."""
+        """The speaker becomes available only after the bed reports audio."""
         from homeassistant.exceptions import HomeAssistantError
 
         from custom_components.adjustable_bed.runtime_data import entry_runtime
@@ -544,6 +1025,11 @@ class TestSolaceProfiles:
             "media_player", DOMAIN, "AA:BB:CC:DD:EE:FF_controller_media_player_speaker"
         )
         assert speaker is not None
+        assert hass.states.get(speaker).state == "unavailable"
+        mock_bleak_client.start_notify.await_args.args[1](
+            SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0100030B01")
+        )
+        await hass.async_block_till_done()
         assert hass.states.get(speaker).state != "unavailable"
 
         notify_callback = mock_bleak_client.start_notify.await_args.args[1]
@@ -764,11 +1250,28 @@ class TestSolaceProfiles:
             SOLACE_CHAR_UUID, bytes.fromhex("FFFFFFFF0500000017970E"), response=True
         )
 
+    async def test_failed_resubscription_preserves_reported_memory(self) -> None:
+        coordinator = MagicMock()
+        coordinator.ble_device_name = "QMS-IQ"
+        coordinator.controller_state = {}
+        coordinator.handle_controller_state_updates = state_writer(coordinator.controller_state)
+        controller = SolaceController(coordinator)
+        coordinator.controller = controller
+        controller.write_command = AsyncMock()
+        controller._parse_notification(bytes.fromhex("FFFFFFFF031200AA"))
+
+        coordinator.client.start_notify = AsyncMock(side_effect=BleakError("not subscribed"))
+        await controller.start_notify()
+        await controller.program_memory(1)
+
+        controller.write_command.assert_awaited_once_with(SolaceCommands.PROGRAM_MEMORY_1_SELECTED)
+
     async def test_query_sequence_is_serialized_with_app_pacing(self) -> None:
         coordinator = MagicMock()
         coordinator.ble_device_name = "QMS-IQ"
         controller = SolaceController(coordinator)
         coordinator.controller = controller
+        coordinator.client.start_notify = AsyncMock()
         controller.write_command = AsyncMock()
 
         async def execute_query(query_fn, **kwargs):
@@ -780,7 +1283,9 @@ class TestSolaceProfiles:
         coordinator.async_execute_controller_query = AsyncMock(side_effect=execute_query)
         sleep = AsyncMock()
         with patch("custom_components.adjustable_bed.beds.solace.controller.asyncio.sleep", sleep):
-            await controller._async_query_preset_states("q1")
+            await controller.start_notify()
+            assert controller._query_task is not None
+            await controller._query_task
 
         assert [call.args[0] for call in controller.write_command.await_args_list] == list(
             SolaceCommands.QUERY_Q1

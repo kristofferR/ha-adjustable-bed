@@ -72,7 +72,7 @@ def test_variant_tables_keep_their_explicit_selections() -> None:
         if bed == "adjustamattress":
             variants = [*variants[:3], variants[-1]]
         for key in variants:
-            if bed == "solace" and key in ("flexirest", "homekobo", "sleep_sophie"):
+            if bed == "solace" and key in ("flexirest", "homekobo", "motion_flex", "sleep_sophie"):
                 # These profiles have named or configured routes.
                 assert any(
                     s.bed_type == bed and s.protocol_variant == key for s in scenarios.values()

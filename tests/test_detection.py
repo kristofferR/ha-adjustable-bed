@@ -2166,6 +2166,8 @@ class TestFFE0UUIDDisambiguation:
         result = detect_bed_type_detailed(service_info)
         assert result.bed_type == BED_TYPE_MOTION_BED
         assert result.confidence < 0.7
+        assert BED_TYPE_SOLACE in result.ambiguous_types
+        assert "name:sealy_motion_flex_app_candidate" in result.signals
 
     def test_broad_s_series_no_longer_routes_to_solace(self):
         """The pending Motion Bed APK cannot justify broad S-series matching."""
@@ -2176,12 +2178,15 @@ class TestFFE0UUIDDisambiguation:
         assert detect_bed_type(service_info) == BED_TYPE_OCTO
 
     def test_unaccepted_qms_name_no_longer_routes_to_solace(self):
-        """Do not widen the accepted app whitelists to every QMS-looking name."""
+        """A shared QMS name offers an app choice without changing automatic routing."""
         service_info = _make_service_info(
             name="QMS-I16",
             service_uuids=[SOLACE_SERVICE_UUID],
         )
-        assert detect_bed_type(service_info) == BED_TYPE_OCTO
+        result = detect_bed_type_detailed(service_info)
+        assert result.bed_type == BED_TYPE_OCTO
+        assert BED_TYPE_SOLACE in result.ambiguous_types
+        assert "name:sealy_motion_flex_app_candidate" in result.signals
 
 
 class TestOctoNamePatterns:

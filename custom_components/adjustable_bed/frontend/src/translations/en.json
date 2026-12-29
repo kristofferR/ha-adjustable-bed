@@ -4,6 +4,8 @@
   "action.close": "Close",
   "action.confirm": "{action}? This replaces the saved preset.",
   "action.confirm_send": "Send {action} to the bed?",
+  "confirm.solace_confirm_explicit_save": "Save the bed’s current position? This can replace a saved position.",
+  "confirm.solace_confirm_save_or_clear": "Change this saved position? A saved position will be cleared. An empty position will store the bed’s current position.",
   "confirm.logicdata_confirm_reset_memory": "Reset all saved positions on the bed? This replaces your saved positions with the defaults.",
   "confirm.emma_motion_confirm_reset": "Reset the mattress to its factory settings? This erases your adjustments, and it needs up to 5 minutes before it is ready again.",
   "confirm.emma_motion_confirm_remove": "Remove every other phone paired with the mattress? The Emma app says the device in use stays paired, but that has not been verified, so Home Assistant may have to pair again.",

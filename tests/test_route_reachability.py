@@ -3560,7 +3560,32 @@ def vibradorm_vmat_cases() -> Iterator[Case]:
         yield Case("vibradorm_vmat", remote, scenario(sid), rows)
 
 
+def sealy_motionflex_cases() -> Iterator[Case]:
+    """The accessible massage panel and speaker previews on the FFFE1 route."""
+    massage = {
+        "back up": "0500000010d6cc", "back down": "0500000011170c",
+        "foot up": "0500000012570d", "foot down": "050000001396cd",
+        "frequency up": "0500000014d70f", "frequency down": "050000001516cf",
+        "10 minutes": "050000001656ce", "20 minutes": "0500000017970e",
+        "30 minutes": "0500000018d70a", "clear timer": "050000001cd6c9",
+    }
+    previews = dict(zip(
+        ("preview 1", "preview 2", "preview 3", "preview 4", "preview 5"),
+        ("0100130b819c04", "0100130b829d04", "0100130b839e04", "0100130b849f04", "0100130b85a004"),
+        strict=True,
+    ))
+    for sid in ("solace:auto:motion_flex", *scenario_ids("solace:motion_flex:")):
+        audio = not sid.endswith(":qms2")
+        rows = {**massage, **(previews if audio else {})}
+        yield Case(
+            "sealy_motionflex", sid, scenario(sid),
+            {name: bytes.fromhex("ffffffff" + frame) for name, frame in rows.items()},
+            before=(bytes.fromhex("ffffffff0100030b01" if audio else "ffffffff0100030b00"),),
+        )
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    sealy_motionflex_cases,
     smartoffice_cases,
     motosleep_cases,
     vibradorm_vmat_cases,

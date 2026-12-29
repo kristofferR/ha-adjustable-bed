@@ -4249,7 +4249,8 @@ started, a repair lists the automations and scripts that call
 with the replacement where there is one. The Speaker takes a level from 0 to 1
 instead of the old 1-5 `volume`, so `volume: 1` becomes `volume_level: 0` and
 `volume: 5` becomes `volume_level: 1`: use `volume_level` = (`volume` - 1) / 4.
-Remove its `query` and `preview` calls; they have no replacement. See
+Remove its `query` calls. On Sealy MotionFlex, replace `preview` calls with
+`button.press` on the corresponding **Preview alarm sound** button. See
 [MotionFlex audio](beds/ff_frame.md#audio).
 
 ## Somos

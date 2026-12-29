@@ -7,6 +7,9 @@ family without importing (and loading) every controller that implements it.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
+
+from ..errors import invalid
 
 
 class YogaPresetActions(ABC):
@@ -34,6 +37,25 @@ class SolaceAudioActions(ABC):
     @abstractmethod
     def reports_no_audio(self) -> bool:
         """Return whether the bed itself said that it has no speaker."""
+
+    @property
+    def solace_audio_available(self) -> bool:
+        """Whether the bed's music controls can be used."""
+        return not self.reports_no_audio
+
+    @property
+    def solace_audio_needs_live_report(self) -> bool:
+        """Whether paired audio needs an affirmative report from this link."""
+        return False
+
+    async def async_prepare_solace_audio(self) -> Callable[[], None]:
+        """Prepare a check that stays valid until an audio frame is submitted."""
+        def check() -> None:
+            if not self.supports_solace_audio or not self.solace_audio_available:
+                raise invalid("solace_audio_unavailable")
+
+        check()
+        return check
 
     @abstractmethod
     async def solace_music_toggle(self) -> None:
