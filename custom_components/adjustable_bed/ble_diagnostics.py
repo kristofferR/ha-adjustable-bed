@@ -1484,7 +1484,10 @@ class BLEDiagnosticRunner:
             richmat_privacy = self._richmat_filter(uuid, self._richmat_capture)
             payloads = (payload,) if richmat_privacy is None else richmat_privacy.assemble_genesis(payload)
             for packet in payloads:
-                self._record_notification(characteristic_uuid, uuid, timestamp, packet, richmat_privacy)
+                self._record_notification(
+                    characteristic_uuid, uuid, timestamp, packet, richmat_privacy,
+                    service_uuid=service_uuid,
+                )
 
     def _record_notification(
         self,
@@ -1493,6 +1496,8 @@ class BLEDiagnosticRunner:
         timestamp: str,
         payload: bytes,
         richmat_privacy: richmat_codec.PrivateRecordFilter | None,
+        *,
+        service_uuid: object,
     ) -> None:
         """Filter and retain one capture payload while holding the notification lock."""
         sensitive = (
