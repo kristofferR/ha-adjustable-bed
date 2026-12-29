@@ -343,6 +343,37 @@ def test_control_gen2_axis_release_and_light_reports(cases: dict[str, Trace]) ->
     )["under_bed_lights_on"] is False
 
 
+def test_gen2_split_head_on_the_same_receiver(cases: dict[str, Trace]) -> None:
+    bed = cases["leggett_gen2:split_head"]
+    assert bed.traffic("connect") == [(0, STATE, "notify", b""), (0, TX, True, b"GET STATE")]
+    bed.writes("head_up", TX, *_burst(b"M :0:", 25, 200), (4807, b"M ::0"))
+    bed.writes("cover:second_head_open", TX, *_burst(b"M :4:", 25, 200), (4807, b"M ::4"))
+    bed.writes("cover:second_head_close", TX, *_burst(b"M 4::", 25, 200), (4807, b"M ::4"))
+    bed.writes("cover:second_head_stop", TX, (0, b"M ::4"))
+    assert bed.rows["lease:expire"]["call"]["resource"] == "motor:second_head"
+    bed.writes("lease:expire", TX, *_burst(b"M 4::", 10, 200), (2000, b"M ::4"))
+    bed.writes("lease:stop", TX, *_burst(b"M 4::", 7, 200), (1375, b"M ::4"), (1382, b"STOP"))
+    opening_feedback = [
+        bytes.fromhex(payload)[14]
+        for _, trigger, kind, uuid, payload, *_ in bed.timeline.device
+        if isinstance(trigger, int) and kind == "notify" and uuid == STATE
+        and bed.timeline.operations[trigger - 1].command == "cover:second_head_open"
+    ]
+    assert opening_feedback == [0x80, 0]
+
+    bed.writes("lock_second_head", TX, (0, b"LOCK ON"), (7, b"GET STATE"))
+    assert bed.rows["locked:second_head_up"]["intended"] and not bed.traffic("locked:second_head_up")
+    bed.writes("locked:second_head_release", TX, (0, b"M ::4"))
+    bed.writes("locked:global_stop", TX, (0, b"STOP"))
+    bed.writes("unlock_second_head", TX, (0, b"LOCK OFF"), (7, b"GET STATE"))
+    bed.writes("unlocked:second_head_down", TX, *_burst(b"M 4::", 25, 200), (4807, b"M ::4"))
+
+    initial = cases["leggett_gen2"]
+    assert not any("second_head" in name for name in initial.rows)
+    for op in bed.timeline.operations:
+        assert not (op.payload.startswith(b"M ") and any(axis in op.payload for axis in b"567"))
+
+
 def test_6brm_tokens_and_mlrm_framed_releases(cases: dict[str, Trace]) -> None:
     legacy, mlrm = cases["leggett_lp_legacy"], cases["leggett_wilinke"]
     assert legacy.timeline.device == mlrm.timeline.device == []

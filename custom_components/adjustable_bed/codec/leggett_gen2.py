@@ -180,6 +180,9 @@ class LeggettGen2Commands:
     MOTOR_LUMBAR_UP = b"M :3:"
     MOTOR_LUMBAR_DOWN = b"M 3::"
     MOTOR_LUMBAR_STOP = b"M ::3"
+    MOTOR_SECOND_HEAD_UP = motor_move(up="4")
+    MOTOR_SECOND_HEAD_DOWN = motor_move(down="4")
+    MOTOR_SECOND_HEAD_STOP = motor_move(stop="4")
     # The app uses the plain "STOP" string to halt all actuators.
     MOTOR_STOP_ALL = b"STOP"
 

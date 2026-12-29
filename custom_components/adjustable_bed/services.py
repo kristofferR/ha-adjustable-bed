@@ -2535,6 +2535,8 @@ async def _timed_move_plan(
                         await end_movement(lambda: _stop_fn(ctrl))
 
                 controller_timed_out = False
+                travel_expired = False
+                fallback_released = False
                 try:
                     await ctrl.prepare_for_movement()
                     if _hold_control is not None:
@@ -2553,6 +2555,7 @@ async def _timed_move_plan(
                         except TimeoutError:
                             if controller_timed_out or not deadline.expired():
                                 raise
+                            travel_expired = True
                 finally:
                     # Release is outside the movement ceiling. Keep the wire lane
                     # until it settles even if the caller is cancelled during STOP.
@@ -2560,12 +2563,18 @@ async def _timed_move_plan(
                     # Leave a completed controller release for its admitted
                     # external STOP owner to consume after this wrapper returns.
                     if ctrl.timed_move_owns_release is not True and (context is None or not context.cleanup_stop_sent):
+                        writes_before = context.write_count if context is not None else 0
                         stop_task = asyncio.create_task(release_on_origin())
                         try:
                             await asyncio.shield(stop_task)
                         except asyncio.CancelledError:
                             await stop_task
                             raise
+                        # A skipped fallback (for example on a replaced link)
+                        # cannot recover a failed controller release.
+                        fallback_released = context is not None and context.write_count > writes_before
+                if travel_expired and context is not None and not fallback_released:
+                    context.raise_if_release_failed()
 
         return (
             timed_movement,

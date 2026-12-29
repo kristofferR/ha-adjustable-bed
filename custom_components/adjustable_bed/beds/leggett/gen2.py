@@ -62,6 +62,8 @@ from ...codec.leggett_gen2 import (
 from ...codec.leggett_gen2 import LeggettGen2Commands as LeggettGen2Commands
 from ...command_scheduler import Delivery, command_frames_counted, delivered
 from ...const import (
+    BED_TYPE_LEGGETT_GEN2,
+    CONF_LEGGETT_GEN2_SPLIT_HEAD,
     LEGGETT_GEN2_READ_CHAR_UUID,
     LEGGETT_GEN2_WRITE_CHAR_UUID,
     LEGGETT_VARIANT_MLRM,
@@ -85,11 +87,15 @@ from ..entity_specs import (
     ControllerSelectSpec,
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
+    MotorControlSpec,
 )
+from ..lifecycle import CapabilitySnapshotPolicy
 from .gen2_profiles import (
     Gen2Capabilities,
     capabilities_for_product,
     compute_product_id,
+    configured_product_id,
+    configured_split_head_product,
 )
 
 if TYPE_CHECKING:
@@ -133,16 +139,14 @@ _ZONES_BY_CHANNEL: Final = {channel: zone for zone, channel in _MASSAGE_CHANNELS
 
 
 class LeggettGen2Controller(BedController):
-    """Controller for Leggett & Platt Gen2 beds.
-
-    These beds use ASCII commands over BLE for preset control, lighting, and massage.
-    They do not support direct motor control (uses position-based control instead).
-    """
+    """Controller for Leggett & Platt Gen2 beds with ASCII commands over BLE."""
 
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
         manufacturer_data: Mapping[int, bytes] | None = None,
+        *,
+        entry_data: Mapping[str, object] | None = None,
     ) -> None:
         """Initialize the Leggett & Platt Gen2 controller.
 
@@ -151,8 +155,12 @@ class LeggettGen2Controller(BedController):
         advertisement manufacturer data (see leggett_gen2_profiles).
         """
         super().__init__(coordinator)
-        product_id = compute_product_id(manufacturer_data)
-        self._caps: Gen2Capabilities = capabilities_for_product(product_id)
+        self._advertised_product = compute_product_id(manufacturer_data)
+        self._configured_product = configured_product_id(entry_data or {})
+        self._product = (
+            self._advertised_product if self._advertised_product is not None else self._configured_product
+        )
+        self._caps: Gen2Capabilities = capabilities_for_product(self._product)
         # Live under-bed light on/off, populated from 45e25103 STATE notifications.
         self._light_on: bool | None = None
         self._light_write_pending = False
@@ -172,11 +180,46 @@ class LeggettGen2Controller(BedController):
         # Zones that the bed reported on this connection and no step has moved since.
         self._known_zones: set[str] = set()
         self._mode_reported = asyncio.Event()
+        self._split_head = False
+        self.apply_layout(entry_data or {})
         _LOGGER.debug(
             "LeggettGen2Controller initialized (product_id=%s, caps=%s)",
-            product_id,
+            self._advertised_product,
             self._caps,
         )
+
+    def apply_layout(self, data: Mapping[str, object]) -> bool:
+        """Apply the saved layout while keeping this controller's connection and state."""
+        configured = configured_product_id(data)
+        if configured != self._configured_product:
+            # A changed configured identity was observed again in Reconfigure.
+            # On a new link the fresh advertisement still wins over saved data.
+            self._configured_product = configured
+            self._product = configured if configured is not None else self._advertised_product
+        product = self._product
+        caps = capabilities_for_product(product)
+        split_head = (
+            data.get(CONF_LEGGETT_GEN2_SPLIT_HEAD) is True
+            and product is not None
+            and product == configured_split_head_product(data)
+        )
+        changed = caps != self._caps or split_head != self._split_head
+        if caps.light != self._caps.light:
+            self._light_rgb = None
+            self._shown_alpha = None
+        self._caps = caps
+        self._split_head = split_head
+        return changed
+
+    @property
+    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
+        """Allow entity builders to refresh when the saved layout changes."""
+        return CapabilitySnapshotPolicy(reconcile_on_persistent_link=True)
+
+    @property
+    def has_dynamic_buttons(self) -> bool:
+        """Refresh catalog buttons if setup supplies a previously unknown model."""
+        return True
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -232,9 +275,33 @@ class LeggettGen2Controller(BedController):
         return self._caps.light == "rgb"
 
     @property
+    def has_dynamic_light_color_modes(self) -> bool:
+        return True
+
+    @property
+    def supported_color_mode(self) -> str | None:
+        if not self.supports_lights:
+            return None
+        return "rgb" if self.supports_light_color_control else "onoff"
+
+    @property
+    def supported_color_modes(self) -> frozenset[str]:
+        mode = self.supported_color_mode
+        return frozenset({mode}) if mode else frozenset()
+
+    @property
+    def unavailable_controller_entity_keys(self) -> tuple[str, ...]:
+        keys = super().unavailable_controller_entity_keys
+        return keys if self.supports_lights else (*keys, "under_bed_lights")
+
+    @property
     def publishes_rgb_light_state(self) -> bool:
         # The entity must not assume power after STATE has already answered.
-        return self.supports_light_color_control
+        return self.supports_lights
+
+    @property
+    def preserves_unknown_rgb_power(self) -> bool:
+        return self._caps.light == "single"
 
     @property
     def supports_explicit_light_on_control(self) -> bool:
@@ -430,9 +497,15 @@ class LeggettGen2Controller(BedController):
         return self._light_rgb if self._light_rgb and any(self._light_rgb) else (255, 255, 255)
 
     async def set_light_level(self, level: int) -> None:
-        await self.set_light_color_with_level(self._shown_rgb(), level)
+        await self._set_light_output(self._shown_rgb(), level)
 
     async def set_light_color_with_level(self, rgb_color: tuple[int, int, int], level: int) -> None:
+        self._require_rgb_light()
+        await self._set_light_output(rgb_color, level)
+
+    async def _set_light_output(self, rgb_color: tuple[int, int, int], level: int) -> None:
+        if not self.supports_light_level_control:
+            raise self.not_supported("light brightness")
         if not 1 <= level <= 255 or not all(0 <= v <= 255 for v in rgb_color):
             raise ValueError(f"Invalid colour {rgb_color} or level {level}")
         with self._showing(on=True, rgb=rgb_color, alpha=level):
@@ -470,7 +543,7 @@ class LeggettGen2Controller(BedController):
 
     async def save_light_default(self) -> None:
         """Save the shown colour and brightness as the light's default (``RGD``)."""
-        if self._light_rgb is None or self._shown_alpha is None:
+        if self._caps.light not in ("rgb", "single") or self._light_rgb is None or self._shown_alpha is None:
             raise self.not_supported("saving the light default before the light shows a colour")
         await self.write_command(rgb_default(self._light_rgb, self._shown_alpha))
 
@@ -538,15 +611,25 @@ class LeggettGen2Controller(BedController):
         }
 
     @property
-    def motor_control_specs(self) -> tuple:
-        """Expose only the primary actuators the model has (per profile).
-
-        Only the four profile keys are ever exposed; any other base spec (e.g. the
-        duplicate ``head``/``feet`` added for high motor counts) is dropped.
-        """
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        """Expose the model's primary actuators and its configured second head."""
         present = self._present_specs()
-        return tuple(
-            spec for spec in super().motor_control_specs if present.get(spec.key, False)
+        primary = tuple(
+            spec for spec in super().motor_control_specs
+            if present.get(spec.key, False)
+        )
+        if not self._split_head:
+            return primary
+        return (
+            *primary,
+            MotorControlSpec(
+                key="second_head",
+                translation_key="lp_control_second_head",
+                open_fn=lambda ctrl: _gen2(ctrl).move_second_head_up(),
+                close_fn=lambda ctrl: _gen2(ctrl).move_second_head_down(),
+                stop_fn=lambda ctrl: _gen2(ctrl).move_second_head_stop(),
+                available_fn=lambda ctrl: isinstance(ctrl, LeggettGen2Controller) and ctrl._split_head,
+            ),
         )
 
     @property
@@ -556,10 +639,14 @@ class LeggettGen2Controller(BedController):
 
     # Motor control methods - Gen2 re-sends the move command every 200 ms while
     # held and sends an explicit per-actuator stop on release (matching the app).
-    async def _move_with_stop(
-        self, command: bytes, stop_command: bytes = LeggettGen2Commands.MOTOR_STOP_ALL
+    async def _move_motor_with_stop(
+        self, motor: str, command: bytes, stop_command: bytes,
     ) -> None:
         """Execute a movement command and always send a stop at the end."""
+        if motor == "second_head":
+            self._require_second_head()
+        elif not self._present_specs()[motor]:
+            raise self.not_supported(f"moving {motor}")
         self._check_unlocked()
         client = self.client
         if client is None:
@@ -605,19 +692,37 @@ class LeggettGen2Controller(BedController):
 
     async def move_head_up(self) -> None:
         """Move head up."""
-        await self._move_with_stop(
-            LeggettGen2Commands.MOTOR_HEAD_UP, LeggettGen2Commands.MOTOR_HEAD_STOP
+        await self._move_motor_with_stop(
+            "back", LeggettGen2Commands.MOTOR_HEAD_UP, LeggettGen2Commands.MOTOR_HEAD_STOP
         )
 
     async def move_head_down(self) -> None:
         """Move head down."""
-        await self._move_with_stop(
-            LeggettGen2Commands.MOTOR_HEAD_DOWN, LeggettGen2Commands.MOTOR_HEAD_STOP
+        await self._move_motor_with_stop(
+            "back", LeggettGen2Commands.MOTOR_HEAD_DOWN, LeggettGen2Commands.MOTOR_HEAD_STOP
         )
 
     async def move_head_stop(self) -> None:
         """Stop head motor."""
         await self._stop(LeggettGen2Commands.MOTOR_HEAD_STOP)
+
+    def _require_second_head(self) -> None:
+        if not self._split_head:
+            raise self.not_supported("a second head")
+
+    async def move_second_head_up(self) -> None:
+        await self._move_motor_with_stop(
+            "second_head", LeggettGen2Commands.MOTOR_SECOND_HEAD_UP, LeggettGen2Commands.MOTOR_SECOND_HEAD_STOP
+        )
+
+    async def move_second_head_down(self) -> None:
+        await self._move_motor_with_stop(
+            "second_head", LeggettGen2Commands.MOTOR_SECOND_HEAD_DOWN, LeggettGen2Commands.MOTOR_SECOND_HEAD_STOP
+        )
+
+    async def move_second_head_stop(self) -> None:
+        self._require_second_head()
+        await self._stop(LeggettGen2Commands.MOTOR_SECOND_HEAD_STOP)
 
     async def move_back_up(self) -> None:
         """Move back up (same as head)."""
@@ -633,14 +738,14 @@ class LeggettGen2Controller(BedController):
 
     async def move_legs_up(self) -> None:
         """Move legs up."""
-        await self._move_with_stop(
-            LeggettGen2Commands.MOTOR_FEET_UP, LeggettGen2Commands.MOTOR_FEET_STOP
+        await self._move_motor_with_stop(
+            "legs", LeggettGen2Commands.MOTOR_FEET_UP, LeggettGen2Commands.MOTOR_FEET_STOP
         )
 
     async def move_legs_down(self) -> None:
         """Move legs down."""
-        await self._move_with_stop(
-            LeggettGen2Commands.MOTOR_FEET_DOWN, LeggettGen2Commands.MOTOR_FEET_STOP
+        await self._move_motor_with_stop(
+            "legs", LeggettGen2Commands.MOTOR_FEET_DOWN, LeggettGen2Commands.MOTOR_FEET_STOP
         )
 
     async def move_legs_stop(self) -> None:
@@ -661,14 +766,14 @@ class LeggettGen2Controller(BedController):
 
     async def move_pillow_up(self) -> None:
         """Move pillow up."""
-        await self._move_with_stop(
-            LeggettGen2Commands.MOTOR_PILLOW_UP, LeggettGen2Commands.MOTOR_PILLOW_STOP
+        await self._move_motor_with_stop(
+            "pillow", LeggettGen2Commands.MOTOR_PILLOW_UP, LeggettGen2Commands.MOTOR_PILLOW_STOP
         )
 
     async def move_pillow_down(self) -> None:
         """Move pillow down."""
-        await self._move_with_stop(
-            LeggettGen2Commands.MOTOR_PILLOW_DOWN, LeggettGen2Commands.MOTOR_PILLOW_STOP
+        await self._move_motor_with_stop(
+            "pillow", LeggettGen2Commands.MOTOR_PILLOW_DOWN, LeggettGen2Commands.MOTOR_PILLOW_STOP
         )
 
     async def move_pillow_stop(self) -> None:
@@ -677,14 +782,14 @@ class LeggettGen2Controller(BedController):
 
     async def move_lumbar_up(self) -> None:
         """Move lumbar up."""
-        await self._move_with_stop(
-            LeggettGen2Commands.MOTOR_LUMBAR_UP, LeggettGen2Commands.MOTOR_LUMBAR_STOP
+        await self._move_motor_with_stop(
+            "lumbar", LeggettGen2Commands.MOTOR_LUMBAR_UP, LeggettGen2Commands.MOTOR_LUMBAR_STOP
         )
 
     async def move_lumbar_down(self) -> None:
         """Move lumbar down."""
-        await self._move_with_stop(
-            LeggettGen2Commands.MOTOR_LUMBAR_DOWN, LeggettGen2Commands.MOTOR_LUMBAR_STOP
+        await self._move_motor_with_stop(
+            "lumbar", LeggettGen2Commands.MOTOR_LUMBAR_DOWN, LeggettGen2Commands.MOTOR_LUMBAR_STOP
         )
 
     async def move_lumbar_stop(self) -> None:
@@ -702,10 +807,15 @@ class LeggettGen2Controller(BedController):
 
     @property
     def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
-        retained = super().retained_entity_keys
-        if self.supports_preset_flat:
-            return retained
-        return retained | {("button", "preset_flat")}
+        retained = super().retained_entity_keys | self.live_withdrawal_entity_keys
+        if not self.supports_preset_flat:
+            retained |= {("button", "preset_flat")}
+        return retained
+
+    @property
+    def live_withdrawal_entity_keys(self) -> frozenset[tuple[str, str]]:
+        """Keep registry rows for the second head and lamp when their controls go away."""
+        return frozenset({("cover", "second_head"), ("light", "under_bed_lights")})
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
@@ -778,7 +888,7 @@ class LeggettGen2Controller(BedController):
             3: LeggettGen2Commands.PRESET_WAKE_UP,
             4: LeggettGen2Commands.PRESET_RELAX,
         }
-        if not (command := commands.get(memory_num)):
+        if memory_num > self.memory_slot_count or not (command := commands.get(memory_num)):
             raise self.not_supported(f"memory preset {memory_num}")
         return command
 
@@ -790,7 +900,7 @@ class LeggettGen2Controller(BedController):
             3: LeggettGen2Commands.PROGRAM_WAKE_UP,
             4: LeggettGen2Commands.PROGRAM_RELAX,
         }
-        if not (command := commands.get(memory_num)):
+        if memory_num > self.memory_slot_count or not (command := commands.get(memory_num)):
             raise self.not_supported(f"saving memory preset {memory_num}")
         await self._write_position(command)
 
@@ -803,6 +913,8 @@ class LeggettGen2Controller(BedController):
         await self._write_position(LeggettGen2Commands.PRESET_ANTI_SNORE)
 
     async def _toggle_light(self, target: bool | None) -> None:
+        if not self.supports_lights:
+            raise self.not_supported("controlling the light")
         # UBL TOGGLE is the only on/off command. A STATE report can arrive
         # during the write, even one that repeats the previously known state.
         if target is not None and self._light_on is target:
@@ -819,6 +931,10 @@ class LeggettGen2Controller(BedController):
     async def lights_off(self) -> None:
         await self._toggle_light(False)
 
+    def _require_rgb_light(self) -> None:
+        if not self.supports_light_color_control:
+            raise self.not_supported("RGB light colour")
+
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
         """Set the under-bed light colour using the RGBSET command.
 
@@ -829,6 +945,7 @@ class LeggettGen2Controller(BedController):
         The colour keeps the light's current brightness, as the app's colour
         picker does; a brightness of zero becomes full, as it does there.
         """
+        self._require_rgb_light()
         r, g, b = rgb_color
         if not all(0 <= v <= 255 for v in (r, g, b)):
             raise ValueError(f"RGB values must be 0-255, got {rgb_color}")
@@ -1040,6 +1157,8 @@ class LeggettGen2Controller(BedController):
 
         A Stop meanwhile only skips the pauses, or the other channels would massage on.
         """
+        if not self.supports_massage_off_control:
+            raise self.not_supported("massage")
         finish = asyncio.Event()
 
         async def off() -> None:
@@ -1081,10 +1200,13 @@ class LeggettGen2Controller(BedController):
     @contextlib.contextmanager
     def _stepped(self, *zones: str) -> Generator[None]:
         """A relative step leaves a zone's level unknown until the bed reports it."""
+        active_zones = self.massage_intensity_zones
+        if not any(zone in active_zones for zone in zones):
+            raise self.not_supported("adjusting massage intensity")
         self._known_zones.difference_update(zones)
         with contextlib.ExitStack() as steps:
             for zone in zones:
-                if zone in self.massage_intensity_zones:
+                if zone in active_zones:
                     steps.enter_context(
                         self.sent_state(
                             massage_intensity(zone)(None),
@@ -1115,6 +1237,8 @@ class LeggettGen2Controller(BedController):
 
     async def massage_toggle(self) -> None:
         """Toggle the wave massage mode (the only Gen2 massage toggle)."""
+        if not self.supports_massage_toggle_control:
+            raise self.not_supported("wave massage")
         await self.write_command(LeggettGen2Commands.WAVE_TOGGLE)
 
     async def massage_intensity_up(self) -> None:
@@ -1137,6 +1261,8 @@ class LeggettGen2Controller(BedController):
 
     async def massage_mode_step(self) -> None:
         """Step to the next massage mode (MMODE), cycling the model's modes."""
+        if not self.supports_massage_mode_step_control:
+            raise self.not_supported("massage modes")
         if self._state_subscription is not None and not self._mode_reported.is_set():
             # A press that opened the link can be faster than the bed's report.
             with contextlib.suppress(TimeoutError):
@@ -1160,7 +1286,11 @@ class LeggettGen2Controller(BedController):
 
 async def build_controller(ctx: BuildContext) -> LeggettGen2Controller:
     """Build the controller with the advertised product data."""
-    return LeggettGen2Controller(ctx.coordinator, manufacturer_data=ctx.manufacturer_data)
+    return LeggettGen2Controller(
+        ctx.coordinator,
+        manufacturer_data=ctx.manufacturer_data,
+        entry_data=ctx.data if ctx.bed_type == BED_TYPE_LEGGETT_GEN2 else None,
+    )
 
 
 async def build_leggett_platt(ctx: BuildContext) -> BedController:

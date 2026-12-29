@@ -366,6 +366,48 @@ test("discovery reads the advertised hold from covers and combined motors", () =
   expect(bedEntitiesForDevice(paired, "pair").motors[0].holdLease).toBeUndefined();
 });
 
+test("Gen2 split-head covers lease their own motor on the same bed", async () => {
+  const hass = hassWith([
+    entry("cover.first_head", "back", "bed"),
+    entry("cover.second_head", "lp_control_second_head", "bed"),
+  ], {
+    "cover.first_head": { hold_lease_mode: "stream", hold_lease_motor: "back" },
+    "cover.second_head": { hold_lease_mode: "stream", hold_lease_motor: "second_head" },
+  });
+  const calls: unknown[] = [];
+  hass.callService = async (...args) => { calls.push(args); };
+  const motors = bedEntitiesForDevice(hass, "bed").motors;
+  expect(motors).toHaveLength(2);
+  const first = motors.find((motor) => motor.cover === "cover.first_head")!;
+  const second = motors.find((motor) => motor.cover === "cover.second_head")!;
+  await movementLease(hass, first, "up", { owner: "card", generation: 1 });
+  await movementLease(hass, second, "down", { owner: "card", generation: 2 });
+  expect(calls).toEqual([
+    ["adjustable_bed", "timed_move", {
+      device_id: "bed", motor: "back", direction: "up", duration_ms: 750,
+      hold_owner: "card", hold_generation: 1,
+    }],
+    ["adjustable_bed", "timed_move", {
+      device_id: "bed", motor: "second_head", direction: "down", duration_ms: 750,
+      hold_owner: "card", hold_generation: 2,
+    }],
+  ]);
+});
+
+test("withdrawn motor covers stay in the registry without appearing on the card", () => {
+  const hass = hassWith([
+    entry("cover.first_head", "back", "bed"),
+    entry("cover.second_head", "lp_control_second_head", "bed"),
+  ], {
+    "cover.second_head": { card_requires_live_entity: true },
+  });
+  hass.states["cover.second_head"].state = "unavailable";
+  expect(bedEntitiesForDevice(hass, "bed").motors.map((motor) => motor.key))
+    .toEqual(["back", "lp_control_second_head"]);
+  hass.states["cover.second_head"].attributes.restored = true;
+  expect(bedEntitiesForDevice(hass, "bed").motors.map((motor) => motor.key)).toEqual(["back"]);
+});
+
 // Tap to move (#609): a tap starts a motor, the next tap stops it.
 
 test("named cover and combined holds keep their lease without a timed move", () => {

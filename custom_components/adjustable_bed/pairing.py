@@ -79,6 +79,7 @@ from .const import (
     BED_TYPE_KING_CARE,
     BED_TYPE_KOMFYD,
     BED_TYPE_LATTOFLEX,
+    BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEISI,
     BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
@@ -1324,13 +1325,17 @@ def pair_layouts_match(
         # Leva and TrueMotion select each receiver's model independently.
         # Combined controls still require a common capability on both sides.
         return True
-    if bed_type != "instant_comfort":
+    if bed_type == BED_TYPE_LEGGETT_GEN2:
+        optional_motor = "second_head"
+    elif bed_type == "instant_comfort":
+        optional_motor = "pillow"
+    else:
         return False
 
-    def without_pillow(layout: Mapping[str, Any]) -> dict[str, Any]:
-        return {**layout, "motor_keys": [key for key in layout["motor_keys"] if key != "pillow"]}
+    def shared_layout(layout: Mapping[str, Any]) -> dict[str, Any]:
+        return {**layout, "motor_keys": [key for key in layout["motor_keys"] if key != optional_motor]}
 
-    return without_pillow(left) == without_pillow(right)
+    return shared_layout(left) == shared_layout(right)
 
 
 def single_address_pairing_needs_proof(

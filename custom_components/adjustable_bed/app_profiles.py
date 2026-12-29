@@ -129,6 +129,7 @@ from .const import (
     BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
+    BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
@@ -277,6 +278,7 @@ from .const import (
     CONF_KAIDI_SOFA_ACU_NO,
     CONF_KAIDI_TARGET_VADDR,
     CONF_LEGGETT_APP_PROFILE,
+    CONF_LEGGETT_GEN2_PRODUCT_ID,
     CONF_LINAK_LA10,
     CONF_M_FIRM_900_RECEIVER,
     CONF_MOTOR_COUNT,
@@ -736,6 +738,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         frozenset({CONF_JIECANG_APP_PROFILE}),
     ),
     BED_TYPE_MALOUF_APP: SideProfile("Malouf / Lucid app"),
+    BED_TYPE_LEGGETT_GEN2: SideProfile("LP Control Gen2", frozenset({CONF_LEGGETT_GEN2_PRODUCT_ID})),
     BED_TYPE_LEGGETT_LP_LEGACY: SideProfile("L&P Adjustable Base app (older)"),
     BED_TYPE_LP_COMFORT: SideProfile("LP Comfort", frozenset({CONF_PRODUCT_TYPE})),
     BED_TYPE_LEGGETT_OKIN: SideProfile(

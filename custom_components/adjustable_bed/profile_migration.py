@@ -46,9 +46,11 @@ from homeassistant.helpers.translation import async_get_translations
 
 from .app_families import GUIDED_FAMILIES, AppFamily
 from .const import (
+    BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_STAREEP,
     CONF_BED_TYPE,
+    CONF_LEGGETT_GEN2_SPLIT_HEAD,
     CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
     CONF_QMS_TRIMIX_RECEIVER,
@@ -334,7 +336,11 @@ async def async_staged_runtime(
     address = str(data.get(CONF_ADDRESS, "")).upper()
     preview_address = _preview_address(entry)
     preview_data = {**data, CONF_ADDRESS: preview_address}
-    if data.get(CONF_BED_TYPE) == BED_TYPE_QMS_TRIMIX:
+    if data.get(CONF_BED_TYPE) == BED_TYPE_LEGGETT_GEN2 and is_paired(entry.data):
+        # The standalone preview of a paired receiver must not show a split-head
+        # choice kept only for when the receiver is unpaired.
+        preview_data.pop(CONF_LEGGETT_GEN2_SPLIT_HEAD, None)
+    elif data.get(CONF_BED_TYPE) == BED_TYPE_QMS_TRIMIX:
         from .profiles.qms_trimix import selection_errors
 
         if not selection_errors(data, address):

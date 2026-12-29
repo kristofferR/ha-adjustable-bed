@@ -28,7 +28,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Final, Literal
 
-from ...const import MANUFACTURER_ID_LEGGETT_GEN2
+from ...const import (
+    CONF_LEGGETT_GEN2_PRODUCT_ID,
+    CONF_PAIR_ID,
+    CONF_SIDE,
+    MANUFACTURER_ID_LEGGETT_GEN2,
+    PAIR_SIDES,
+)
 
 # Under-bed light style declared by the profile's ``lightConfig.colorPallet`` +
 # ``ublEnabled``: no light, a plain on/off toggle, a single (non-RGB) colour, or
@@ -185,6 +191,34 @@ GEN2_PROFILES.update(
 # a fully-featured bed. Keeping unknown beds fully-featured avoids hiding controls
 # a bed may actually have; known ids get accurate gating.
 GEN2_FALLBACK: Final[Gen2Capabilities] = GEN2_PROFILES[7]
+
+# Head 2 shares the selector row with the primary axes. A head-only row is
+# hidden even with a pillow. Without a primary head there is no split head.
+SPLIT_HEAD_PRODUCTS: Final = frozenset(
+    product
+    for product, caps in GEN2_PROFILES.items()
+    if not caps.is_chair and caps.has_head and (caps.has_foot or caps.has_lumbar)
+)
+
+
+def configured_product_id(data: Mapping[str, object]) -> int | None:
+    """Return the saved catalog identity of this receiver, including a paired side."""
+    product = data.get(CONF_LEGGETT_GEN2_PRODUCT_ID)
+    if isinstance(product, int) and product in GEN2_PROFILES and not GEN2_PROFILES[product].is_chair:
+        return product
+    return None
+
+
+def configured_split_head_product(data: Mapping[str, object]) -> int | None:
+    """Return the eligible product identified for a standalone receiver."""
+    product = configured_product_id(data)
+    if (
+        product in SPLIT_HEAD_PRODUCTS
+        and not data.get(CONF_PAIR_ID)
+        and data.get(CONF_SIDE) not in PAIR_SIDES
+    ):
+        return product
+    return None
 
 
 def compute_product_id(manufacturer_data: Mapping[int, bytes] | None) -> int | None:

@@ -16,7 +16,10 @@ ATTR_CARD_SECTION: Final = "card_section"
 ATTR_CARD_ROLE: Final = "card_role"
 ATTR_CARD_MOTOR: Final = "card_motor"
 ATTR_CARD_SLOT: Final = "card_slot"
-CARD_ATTRIBUTES: Final = frozenset({ATTR_CARD_SECTION, ATTR_CARD_ROLE, ATTR_CARD_MOTOR, ATTR_CARD_SLOT})
+ATTR_CARD_REQUIRES_LIVE_ENTITY: Final = "card_requires_live_entity"
+CARD_ATTRIBUTES: Final = frozenset({
+    ATTR_CARD_SECTION, ATTR_CARD_ROLE, ATTR_CARD_MOTOR, ATTR_CARD_SLOT, ATTR_CARD_REQUIRES_LIVE_ENTITY,
+})
 
 
 class CardSection(StrEnum):
@@ -88,6 +91,7 @@ class CardPlacement:
     role: CardRole | None = None
     motor: str | None = None
     slot: int | None = None
+    requires_live_entity: bool = False
 
     @property
     def attributes(self) -> dict[str, str | int]:
@@ -99,12 +103,14 @@ class CardPlacement:
             attributes[ATTR_CARD_MOTOR] = self.motor
         if self.slot is not None:
             attributes[ATTR_CARD_SLOT] = self.slot
+        if self.requires_live_entity:
+            attributes[ATTR_CARD_REQUIRES_LIVE_ENTITY] = True
         return attributes
 
 
-def motor_card(motor: str, role: CardRole | None = None) -> CardPlacement:
+def motor_card(motor: str, role: CardRole | None = None, *, requires_live_entity: bool = False) -> CardPlacement:
     """Place an entity with one motor's controls."""
-    return CardPlacement(CardSection.MOTORS, role, motor=motor)
+    return CardPlacement(CardSection.MOTORS, role, motor=motor, requires_live_entity=requires_live_entity)
 
 
 def memory_card(slot: int, *, save: bool = False) -> CardPlacement:

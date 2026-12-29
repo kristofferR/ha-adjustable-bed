@@ -861,12 +861,7 @@ class AdjustableBedCoordinator(
         if self.is_connected:
             if reconcile_connected and self._link_ready and self._reconciles_persistent_entities():
                 self._pending_capability_reload = False
-                self.cache_capability_controller()
-                for discover in list(self._capability_entity_callbacks):
-                    try:
-                        discover()
-                    except Exception:
-                        _LOGGER.exception("Error reconciling capabilities for %s", self._address)
+                self.async_reconcile_capability_entities()
             return None
         from .beds.starcode.abm5_4_profiles import RetainedAppState
 
@@ -891,6 +886,16 @@ class AdjustableBedCoordinator(
         """Subscribe an entity builder to quiescent capability reconciliation."""
         self._capability_entity_callbacks.add(discover)
         return lambda: self._capability_entity_callbacks.discard(discover)
+
+    @callback
+    def async_reconcile_capability_entities(self) -> None:
+        """Publish the current capabilities while the command lane is quiescent."""
+        self.cache_capability_controller()
+        for discover in list(self._capability_entity_callbacks):
+            try:
+                discover()
+            except Exception:
+                _LOGGER.exception("Error reconciling capabilities for %s", self._address)
 
     async def _async_reload_capabilities(
         self, retained_states: dict[tuple[str, str], RetainedAppState]
@@ -2818,12 +2823,8 @@ class AdjustableBedCoordinator(
                 except asyncio.CancelledError:
                     if caller_task is not None and caller_task.cancelling():
                         raise
-                if (
-                    context is not None
-                    and context.release_error is not None
-                    and not context.stop_reports_release
-                ):
-                    raise context.release_error
+                if context is not None:
+                    context.raise_if_release_failed()
                 if raise_on_cancel:
                     raise asyncio.CancelledError
                 return None
@@ -2990,6 +2991,18 @@ class AdjustableBedCoordinator(
                     if raise_on_lock_cancel:
                         raise asyncio.CancelledError
                     return None
+                if (
+                    self._bed_type == BED_TYPE_LEGGETT_GEN2
+                    and isinstance(self.entry, ConfigEntry)
+                    and self.entry.data.get(CONF_BED_TYPE) == BED_TYPE_LEGGETT_GEN2
+                ):
+                    from .beds.leggett.gen2 import LeggettGen2Controller
+
+                    # The entry save is visible before its listener can acquire this lane.
+                    if isinstance(controller, LeggettGen2Controller) and controller.apply_layout(
+                        {**self.entry.data, **self.entry.options}
+                    ):
+                        self.async_reconcile_capability_entities()
                 self._active_operation_name = operation_name
                 self._last_protocol_operation_start = datetime.now(UTC)
                 operation_link = self._client

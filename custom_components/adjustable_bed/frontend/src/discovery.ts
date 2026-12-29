@@ -89,6 +89,7 @@ interface Placement {
 
 function placementOf(hass: HomeAssistant, entityId: string): Placement | undefined {
   const attributes = hass.states[entityId]?.attributes;
+  if (attributes?.restored === true && attributes.card_requires_live_entity === true) return undefined;
   const section = attributes?.card_section;
   if (typeof section !== "string") return undefined;
   const { card_role: role, card_motor: motor, card_slot: slot } = attributes!;
