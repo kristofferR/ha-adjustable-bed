@@ -946,18 +946,23 @@ async def test_separate_address_routes_are_all_validated_before_child_constructi
 
 @pytest.mark.parametrize("controller_side", (None, "left", "right"))
 async def test_unknown_smartbed_timer_remains_unknown_after_disconnect(make, controller_side):
-    from custom_components.adjustable_bed.select import AdjustableBedMassageTimerSelect
+    from custom_components.adjustable_bed.select import (
+        MASSAGE_TIMER_DESCRIPTION,
+        AdjustableBedMassageTimerSelect,
+    )
 
     c, co, _, _, _ = make("cb24_ab")
     co.controller_state.update({"massage_timer": 10, "massage_timer_left": 20, "massage_timer_right": 30})
     view = SimpleNamespace(
         bed_type=BED_TYPE_SMARTBED, entity_side=controller_side, controller_side=controller_side,
-        controller_state=co.controller_state,
+        controller_state=co.controller_state, capability_controller=c,
+        device_info={}, entity_unique_id=lambda key: key,
     )
-    timer = object.__new__(AdjustableBedMassageTimerSelect)
-    timer._coordinator = view
-    timer._attr_options = ["10 min", "20 min", "30 min"]
-    timer._has_off = c.massage_timer_can_turn_off
+    timer = AdjustableBedMassageTimerSelect(
+        view, MASSAGE_TIMER_DESCRIPTION, c.massage_timer_options,
+        has_off=c.massage_timer_can_turn_off,
+        distinguishes_unknown=c.massage_timer_distinguishes_unknown,
+    )
     assert not timer._has_off
     assert timer.current_option == {None: "10 min", "left": "20 min", "right": "30 min"}[controller_side]
     c.on_disconnect()

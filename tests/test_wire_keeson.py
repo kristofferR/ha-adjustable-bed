@@ -30,6 +30,46 @@ def _run(snapshot: dict, sid: str, instant: int) -> wire_contract.Timeline:
 
 
 @pytest.mark.parametrize("instant", [0, 1])
+@pytest.mark.parametrize(("variant", "tx", "rx", "response", "hold", "saved"), [
+    ("purple_premium", _FFE9, _FFE4, True, "e5fe160200000004", "e5fe1600400000c6"),
+    ("purple_premium_plus", _UART_TX, _UART_RX, False, "04020000000200", "04020000200000"),
+])
+def test_purple_smart_base_wire_contract(snapshot, instant, variant, tx, rx, response, hold, saved):
+    sid = f"keeson:{variant}"
+    wire_store.require_full(snapshot["scenarios"][sid], snapshot)
+    trace = _run(snapshot, sid, instant)
+    writes = [op for op in trace.operations if isinstance(op.kind, bool)]
+    assert writes and all(op.characteristic == tx and op.kind is response for op in writes)
+    assert any(op.kind == "notify" and op.characteristic == rx for op in trace.operations)
+    assert {packet[:4] for _, _, kind, uuid, packet, *_ in trace.device if kind == "notify" and uuid == rx} == {
+        "a50b", "a50c",
+    }
+
+    def frames(action):
+        sent = [op for op in writes if op.command == action]
+        return [(op.at_ms - sent[0].at_ms, op.payload.hex()) for op in sent]
+
+    assert frames("connect") == [(0, "01c000"), (7, "00b0")]
+    for lease in ("lease:stop", "lease:expire"):
+        held = frames(lease)
+        assert held[:-1] == [(100 * i, hold) for i in range(len(held) - 1)]
+        assert held[-1] == (1375 if lease == "lease:stop" else 2000, "04020000000000")
+    assert frames("memory_program_2") == [(200 * i, saved) for i in range(26)]
+    assert frames("button:program_memory_2") == [(200 * i, saved) for i in range(26)]
+    assert frames("light_timer_0 s") == [(0, "00b0"), (7, "02060005"), (14, "00b0")]
+    for zone, word in (("Head", "08"), ("Legs", "04"), ("Both", "01")):
+        for minutes in (10, 20, 30):
+            repeats = minutes // 10 - 1
+            prepare = variant == "purple_premium" and zone == "Head" and minutes == 10
+            offset = 7 if prepare else 0
+            assert frames(f"massage:{zone}:{minutes}") == [
+                *([(0, "00b0")] if prepare else []),
+                (offset, "04020200000000"), (offset + 500, f"04020000{word}0000"),
+                *((offset + 1500 + i * 1000, "04020000020000") for i in range(repeats)),
+            ]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
 def test_sleep_assist_pro_records_motor_stop_and_query_on_their_original_roles(
     snapshot: dict, instant: int
 ) -> None:

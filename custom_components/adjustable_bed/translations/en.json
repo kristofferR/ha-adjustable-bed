@@ -2957,6 +2957,12 @@
   },
   "entity": {
     "button": {
+      "purple_cycle_head_massage": {
+        "name": "Cycle head massage"
+      },
+      "purple_cycle_legs_massage": {
+        "name": "Cycle legs massage"
+      },
       "lenart_wall_bed_read_records": {
         "name": "Read cycle count and event log"
       },
@@ -8013,6 +8019,15 @@
       }
     },
     "sensor": {
+      "purple_massage_seconds": {
+        "name": "Massage time remaining"
+      },
+      "purple_head_massage_strength": {
+        "name": "Head massage intensity"
+      },
+      "purple_legs_massage_strength": {
+        "name": "Legs massage intensity"
+      },
       "adjustable_lumbar_massage_wave": {
         "name": "Massage wave"
       },
@@ -15434,6 +15449,9 @@
       }
     },
     "select": {
+      "purple_massage_zone": {
+        "name": "Massage zone"
+      },
       "ergomotion_sync_anti_snore_sensitivity": {
         "name": "Anti-snore sensitivity",
         "state": {
@@ -26823,6 +26841,12 @@
     },
     "bed_missing_service": {
       "message": "The bed does not offer the Bluetooth service this profile needs. Check the bed model in its settings."
+    },
+    "purple_smart_base_receiver_mismatch": {
+      "message": "The Bluetooth receiver does not match the selected Purple Smart Base model. Check the device and choose Premium or Premium Plus as shown in the app."
+    },
+    "purple_smart_base_light_status_reconnect": {
+      "message": "Reconnect the bed to refresh its lighting status before changing this setting."
     },
     "clock_uses_sync_clock": {
       "message": "Set the clock with the Set bed clock action."

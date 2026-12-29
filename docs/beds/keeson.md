@@ -258,8 +258,10 @@ only through **Reconfigure**, and the app review in Repairs opens it.
 | Ergomotion Sync (Rio 6.0) | `keeson` `ergomotion_sync_rio_6` | P2 6-byte | KSBT (fixed) | toggle | zone_keys_only | renewable lease |
 | Sleep Harmony (KSBT04C) | `keeson` `sleep_harmony` | P2 7-byte, checksum end | KSBT | none | step | no |
 | Sleep Harmony (base-i5) | `keeson` `sleep_harmony`: name starts with `base-i5.` | K1 `E6`, little-endian, side `00` | BASE | none | step | no |
-| Purple Premium | `keeson` `purple` | K1 `E5`, little-endian | BASE | toggle | step | no |
-| Purple Premium Plus | `keeson` `purple`: name starts with `KSBT04C`, or the Nordic UART service exists | P2 7-byte, `00` end | KSBT | toggle | step | no |
+| Purple Premium (legacy) | `keeson` `purple` | K1 `E5`, little-endian | BASE | toggle | step | no |
+| Purple Premium Plus (legacy) | `keeson` `purple`: name starts with `KSBT04C`, or the Nordic UART service exists | P2 7-byte, `00` end | KSBT | toggle | step | no |
+| Purple Premium | `keeson` `purple_premium` | K1 `E5`, little-endian | BASE (fixed) | none | 2 zones, optional | renewable lease |
+| Purple Premium Plus | `keeson` `purple_premium_plus` | P2 7-byte, `00` end | KSBT (fixed) | toggle | 2 zones | renewable lease |
 | Adjustable Lite (KSBT01C) | `keeson` `adjustable_lite` | P2 6-byte | KSBT (fixed) | toggle | none | renewable lease |
 | Adjustable Lite (KSBT03C) | `keeson` `adjustable_lite`: name contains `KSBT03C` (case-sensitive) | P2 6-byte | KSBT (fixed) | toggle | zone_steps | renewable lease |
 | Member's Mark MMKDT | `keeson` `mmkdt` | P2 6-byte | KSBT (fixed) | none | zone_keys | renewable lease |
@@ -335,6 +337,8 @@ release refreshes at its app interval until the lease ends or STOP arrives, up t
 | Ergomotion Sync (Rio 6.0) | 4 × 300 ms | same | none | none | no | none |
 | Sleep Harmony (KSBT04C) | 4 × 300 ms | same | +200 ms `04 02 00 00 00 00 F9` | `04 02 00 00 00 00 F9` | yes | none |
 | Sleep Harmony (base-i5) | 4 × 300 ms | same | +200 ms `E6 FE 16 00 00 00 00 00 05` | `E6 FE 16 00 00 00 00 00 05` | yes | none |
+| Purple Premium (legacy) | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | no | none |
+| Purple Premium Plus (legacy) | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | no | none |
 | Purple Premium | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | no | none |
 | Purple Premium Plus | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | no | none |
 | Adjustable Lite (KSBT01C) | 4 × 300 ms | same | none | none | no | none |
@@ -388,6 +392,8 @@ sections.
 | Ergomotion Sync (Rio 6.0) | `0x08000000` | `0x00001000` | no | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | none |
 | Sleep Harmony (KSBT04C) | `0x08000000` | `0x00001000` | `0x00002000` | `0x00004000` | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000`<br>3: `0x00008000` | none |
 | Sleep Harmony (base-i5) | `0x08000000` | `0x00001000` | `0x00002000` | `0x00004000` | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000`<br>3: `0x00008000` | none |
+| Purple Premium (legacy) | `0x08000000` | `0x00001000` | `0x00002000` | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00004000` | 1: `0x00010000`<br>2: `0x00004000`<br>26 × 200 ms, waiting first |
+| Purple Premium Plus (legacy) | `0x08000000` | `0x00001000` | no | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000`<br>26 × 200 ms, waiting first |
 | Purple Premium | `0x08000000` | `0x00001000` | `0x00002000` | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00004000` | 1: `0x00010000`<br>2: `0x00004000`<br>26 × 200 ms, waiting first |
 | Purple Premium Plus | `0x08000000` | `0x00001000` | no | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000`<br>26 × 200 ms, waiting first |
 | Adjustable Lite (KSBT01C) | `0x08000000` | `0x00001000` | no | no | no | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | none |
@@ -467,8 +473,8 @@ query, the `EF 02` rename frame and the Ergomotion status parser.
 
 | Transport | Service | Write | Notify | Fallbacks (service / write) | Profiles |
 |---|---|---|---|---|---|
-| BASE | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` | `0000fff0-0000-1000-8000-00805f9b34fb` / `0000fff2-0000-1000-8000-00805f9b34fb`<br>`0000ffb0-0000-1000-8000-00805f9b34fb` / `0000ffb2-0000-1000-8000-00805f9b34fb` | Base (BaseI4/I5), Ergomotion, OKIN FFE, BetterLiving CB1322, Sino, BetterLiving, Sleep Harmony (base-i5), Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Simon Li, OKIN-Seating, Heal Every Night, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una, 芝华仕 (CHEERS) |
-| KSBT | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `6e400020-b5a3-f393-e0a9-e50e24dcca9e` / `6e400021-b5a3-f393-e0a9-e50e24dcca9e`<br>`0000ffe5-0000-1000-8000-00805f9b34fb` / `0000ffe9-0000-1000-8000-00805f9b34fb`<br>`0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | KSBT, KSBT03C, KSBT03CR, KSBT04C, Ergomotion Sync (Mancini), Ergomotion Sync (Rio 6.0), Sleep Harmony (KSBT04C), Purple Premium Plus, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT, JD Jingzao |
+| BASE | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` | `0000fff0-0000-1000-8000-00805f9b34fb` / `0000fff2-0000-1000-8000-00805f9b34fb`<br>`0000ffb0-0000-1000-8000-00805f9b34fb` / `0000ffb2-0000-1000-8000-00805f9b34fb` | Base (BaseI4/I5), Ergomotion, OKIN FFE, BetterLiving CB1322, Sino, BetterLiving, Sleep Harmony (base-i5), Purple Premium (legacy), Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Simon Li, OKIN-Seating, Heal Every Night, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una, 芝华仕 (CHEERS) |
+| KSBT | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `6e400020-b5a3-f393-e0a9-e50e24dcca9e` / `6e400021-b5a3-f393-e0a9-e50e24dcca9e`<br>`0000ffe5-0000-1000-8000-00805f9b34fb` / `0000ffe9-0000-1000-8000-00805f9b34fb`<br>`0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | KSBT, KSBT03C, KSBT03CR, KSBT04C, Ergomotion Sync (Mancini), Ergomotion Sync (Rio 6.0), Sleep Harmony (KSBT04C), Purple Premium Plus (legacy), Purple Premium Plus, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT, JD Jingzao |
 | DYNASTY_P2 | `62741523-52f9-8864-b1ab-3b3a8d65950b` | `62741525-52f9-8864-b1ab-3b3a8d65950b` | `62741625-52f9-8864-b1ab-3b3a8d65950b` | none | none |
 | JSON | `0000a00a-0000-1000-8000-00805f9b34fb` | `0000b002-0000-1000-8000-00805f9b34fb` | `0000b004-0000-1000-8000-00805f9b34fb` | none | JSON/A00A |
 
@@ -500,14 +506,14 @@ family's codec exists.
 |---|---|---|---|
 | K1 `E6`, little-endian, side `00` | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 00 04` | OkinComfortBed II P1, OkinComfortBed II P2, Sleep Harmony (base-i5), Glideaway Motion, Malouf legacy OKIN, Sleepy's BOX15, AdjustaMattress P1, ComfortBaseForBluetooth, Ortho Falcon 1.0, Ortho Falcon 1.0.2, Ortho Titan 1.0.2, Ortho Titan 1.0, OkinComfortBed Ⅱ (Jalon), アシステック P1, BetterLiving2 P2, 2 motors, BetterLiving2 P2, 3 motors |
 | P2 7-byte (`05`) | `05 02` + big-endian word + `00` | `05 02 00 00 00 01 00` | OkinComfortBed II P3, アシステック P2 |
-| K1 `E5`, little-endian | `header FE 16` + word + checksum | `E5 FE 16 01 00 00 00 05` | Base (BaseI4/I5), Ergomotion, Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Rondure, Cool Base |
+| K1 `E5`, little-endian | `header FE 16` + word + checksum | `E5 FE 16 01 00 00 00 05` | Base (BaseI4/I5), Ergomotion, Purple Premium (legacy), Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Rondure, Cool Base |
 | K1 `E6`, little-endian | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 04` | OKIN FFE, BetterLiving CB1322 |
 | K1 `E5`, big-endian | `header FE 16` + word + checksum | `E5 FE 16 00 00 00 01 05` | Sino, BetterLiving, Simon Li, OKIN-Seating, Heal Every Night, OKIN Comfort Bed, ComfortFurniture, ORE Ultramatic, Leva Sleep, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una, SIALIY, 芝华仕 (CHEERS), AdjustaMattress P2, BF, Cherish, OkimattMotion, Comfort Enhancements, BetterLiving2 P1, 2 motors, BetterLiving2 P1, 3 motors |
 | JSON | JSON envelope, see below | see JSON envelope | JSON/A00A |
 | P2 6-byte | `04 02` + big-endian word | `04 02 00 00 00 01` | KSBT, KSBT03C, Ergomotion Sync (Mancini), Ergomotion Sync (Rio 6.0), Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT |
 | P2 7-byte (`05`) | `05 02` + big-endian word + `00` | `05 02 00 00 00 01 00` | KSBT03CR |
 | P2 7-byte, checksum end | `04 02` + big-endian word + checksum | `04 02 00 00 00 01 F8` | KSBT04C, Sleep Harmony (KSBT04C) |
-| P2 7-byte, `00` end | `04 02` + big-endian word + `00` | `04 02 00 00 00 01 00` | Purple Premium Plus, JD Jingzao |
+| P2 7-byte, `00` end | `04 02` + big-endian word + `00` | `04 02 00 00 00 01 00` | Purple Premium Plus (legacy), Purple Premium Plus, JD Jingzao |
 | K1 `E6`, little-endian, side `01` | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 01 03` | Scott Living |
 | P2 7-byte (`05`) | `05 02` + big-endian word + `00` | `05 02 00 00 00 01 00` | BetterLiving2 P3, 2 motors, BetterLiving2 P3, 3 motors |
 | K1 `E6`, little-endian, Left side `02` | `E6 FE 16` + word + side + checksum | `E6 FE 16 01 00 00 00 02 02` | Base (BaseI4/I5), Ergomotion |
@@ -1441,63 +1447,72 @@ but keeps the safety `stop_all` service immediate.
 
 #### Setup
 
-Select `purple`. A `KSBT04C` name or a Nordic UART service selects Premium Plus;
-otherwise Premium (`base-i5` names). Select the explicit Purple profile because
-`base-i5` and `KSBT04C` names are also used by other Keeson app families with
-different packet endings.
+Choose **Purple Smart Base app: Premium** for the `base-i5` layout or **Purple
+Smart Base app: Premium Plus** for the `KSBT04C` layout. Both names also appear
+on beds that use other apps. Choose the model shown in the Purple app. Home
+Assistant checks for the write characteristic on the selected model's service
+during setup and on each connection. Existing entries using the legacy
+automatic layout can switch models through Reconfigure.
 
 #### Controls
 
-Premium has lounge, anti-snore and two memory slots, and no lighting. Premium Plus
-has pillow and lumbar motors, anti-snore, three memory slots, massage, underbed
-and motion lighting, and no lounge action. Memory words differ per product; see
-[Presets and memory](#presets-and-memory).
+| Model | Movement | Presets and memory | Lighting |
+|---|---|---|---|
+| Premium | Back and legs | Flat, Zero gravity, Anti-snore, Lounge, two memory positions | Motion-light duration when reported by the bed |
+| Premium Plus | Back, legs, head tilt and lumbar | Flat, Zero gravity, Anti-snore, three memory positions | Under-bed light, automatic under-bed light, motion-light duration |
 
-Premium Plus also has the massage page's **Massage off**, which writes
-`04 02 02 00 00 00 00` alone, with no zero-mask frame after it. Its motion
-light is the **Automatic under-bed light** switch and its duration the
-**Light timer** select, as in the app's settings:
+On Premium Plus, choose **Head**, **Legs** or **Both** in **Massage zone**,
+then select 10, 20 or 30 minutes in **Massage timer** to start. Use the cycle
+buttons while massage is running to change each zone's strength, or select **Off**
+to stop. On Premium, enable **Massage controls** in setup if your base offers
+massage. Home Assistant also waits for a matching status report on Premium
+before sending these massage commands. When another remote starts massage,
+Home Assistant shows the countdown and leaves the selected duration unknown.
 
-| Control | Frame | Offered when |
-|---|---|---|
-| Automatic under-bed light on / off | `01 05 01` / `01 05 00` | the firmware reply reports version 121 or later |
-| Light timer, 30 s to 10 min in 30 s steps | `02 06 dir steps` | the firmware reply reports version 112 or later, unless the motion light is reported off on this connection |
+The automatic under-bed light switch needs firmware version 121 or later. The
+**Light timer** on either model needs firmware version 112 or later and a report
+that motion lighting is on. It uses the 30-second steps in the app's duration
+editor, from 0 seconds to 10 minutes 30 seconds. The bed gets the difference
+between the chosen duration and its current report. Home Assistant asks for a
+fresh report before sending the change. If a status query fails or goes
+unanswered, polling can continue. Reconnect the bed before changing the duration
+or toggling the under-bed light from its reported state. The bed does not
+identify which query a delayed reply belongs to.
 
-The duration frame carries the change from the duration the bed last reported,
-in half minutes: direction `01` lengthens and `00` shortens. Choosing the
-reported duration sends nothing. A change counts from the duration the bed
-reported on the current connection since the last change. Without that report,
-Home Assistant waits up to 2 seconds for the reply to the status query `00 B0`
-already sent, or sends one; with no reply, or with the motion light reported
-off, it refuses the change. An unanswered query stays outstanding until the next
-connection, so a late reply cannot be mistaken for a newer one's. After a change it sends `00 B0` again, and a new
-query replaces the duration it last read. All these frames go to the KSBT
-write role.
+<!-- generated:keeson-purple-smart-base -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Action | Frame |
+|---|---|
+| Firmware query | `01 C0 00` |
+| Status query | `00 B0` |
+| Stop massage | `04 02 02 00 00 00 00` |
+| Start head massage | `04 02 00 00 08 00 00` |
+| Start legs massage | `04 02 00 00 04 00 00` |
+| Start both massage | `04 02 00 00 01 00 00` |
+| Extend massage by 10 minutes | `04 02 00 00 02 00 00` |
+| Turn motion lighting on (Plus) | `01 05 01` |
+| Turn motion lighting off (Plus) | `01 05 00` |
+| Extend motion lighting by 30 seconds | `02 06 01 01` |
+| Shorten motion lighting by 30 seconds | `02 06 00 01` |
+<!-- /generated -->
 
 #### Timing
 
-Both repeat movement on a fixed-delay scheduler. A movement or memory save
-releases with `04 02 00 00 00 00 00`, including when Premium's FFE9 target is
-selected. Explicit Stop uses the same frame. Preset recalls, light and massage
-taps send one command each. The memory save waits before each write; see
-[Presets and memory](#presets-and-memory).
+Movement refreshes at 100 ms while held. A release or Stop sends
+`04 02 00 00 00 00 00` to the original connection on either model. Presets
+and recalls send one key. Saving memory asks for confirmation and repeats the
+selected slot key 26 times, at 200 ms intervals starting after the first wait.
+Starting massage sends Stop, waits 500 ms, starts the chosen zone and extends
+the 10-minute timer after one second for each extra 10 minutes.
 
 #### Notifications
 
-The app's notifications report massage time/strength, light state, motion-light
-state/duration and version; it contains no bed-position feedback parser.
-Premium does not subscribe. Premium Plus subscribes to the KSBT notify role,
-also with position reads off, and then sends the app's firmware query
-`01 C0 00`:
-
-| Notification | Field | Use |
-|---|---|---|
-| `A5 0C …`, at least 12 bytes | byte 11, firmware version | the motion light is offered from 121 |
-| `A5 0B …`, at least 16 bytes | byte 14 is 1 when the motion light is on; byte 15 is its duration in half minutes | the switch and Light timer state |
-
-The firmware version is kept between connections, so the controls stay
-available while the link is released. Massage and under-bed light state are not
-read.
+Both models can subscribe to notifications on the selected service. Replies to
+`01 C0 00` report firmware at byte 11 of `A5 0C`. Status reports `A5 0B`
+provide the massage countdown and zone strengths. Byte 12 reports the under-bed
+light on Premium Plus. Bytes 14 and 15 report whether motion lighting is on
+and its duration in 30-second steps. Neither model reports motor positions.
 
 ### JD Jingzao
 

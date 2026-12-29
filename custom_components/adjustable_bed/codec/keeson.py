@@ -220,9 +220,38 @@ STATUS_QUERY: Final = b"\x00\xb0"
 # Somos Ultra Split Head (E); a query, never a movement release.
 SOMOS_SPLIT_STATUS_QUERY: Final = b"\x01\xb0\x00"
 
-# Purple Premium Plus (com.keeson.purpleBase 1.0.8, DataUtilSec): raw frames on
-# the KSBT write role. The firmware query is answered by an ``A5 0C`` reply.
+# Purple Smart Base (DataUtilSec): ancillary frames on the selected write role.
 PURPLE_VERSION_QUERY: Final = b"\x01\xc0\x00"
+PURPLE_MASSAGE_ZONES: Final = {"Head": 0x800, "Legs": 0x400, "Both": 0x100}
+PURPLE_MASSAGE_DURATIONS: Final = (10, 20, 30)
+PURPLE_MASSAGE_STOP: Final = p2(0x02000000, "p2_padded")
+
+
+def purple_massage_sequence(zone: str, minutes: int) -> tuple[tuple[int, bytes], ...]:
+    """Start one or both zones, then advance the timer after each one-second wait."""
+    if minutes not in PURPLE_MASSAGE_DURATIONS:
+        raise ValueError("Invalid massage duration")
+    return (
+        (0, PURPLE_MASSAGE_STOP),
+        (500, p2(PURPLE_MASSAGE_ZONES[zone], "p2_padded")),
+        *((1000, p2(0x200, "p2_padded")),) * (minutes // 10 - 1),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PurpleComfort:
+    light: bool
+    remaining_seconds: int
+    head: int | None
+    foot: int | None
+
+
+def parse_purple_comfort(data: bytes) -> PurpleComfort | None:
+    """Read the massage countdown and light icon without assuming position feedback."""
+    if len(data) < 13 or data[:2] != b"\xa5\x0b":
+        return None
+    levels = {0: 0, 1: 1, 3: 2, 6: 3}
+    return PurpleComfort(data[12] == 1, 255 * data[3] + data[4], levels.get(data[6]), levels.get(data[7]))
 
 
 def purple_motion_light(on: bool) -> bytes:

@@ -312,6 +312,8 @@ from .const import (
     KEESON_VARIANT_OKIN_COMFORT_BED,
     KEESON_VARIANT_OKIN_SEATING,
     KEESON_VARIANT_ORE_ULTRAMATIC,
+    KEESON_VARIANT_PURPLE_PREMIUM,
+    KEESON_VARIANT_PURPLE_PREMIUM_PLUS,
     KEESON_VARIANT_SIALIY,
     KEESON_VARIANT_SIMON_LI,
     LEGGETT_VARIANT_OKIN,
@@ -885,6 +887,12 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     # LP Control on the MlRM receiver: each side answers its own setup questions.
     (BED_TYPE_LEGGETT_WILINKE, LP_CONTROL_VARIANT): SideProfile("LP Control app"),
     (BED_TYPE_KEESON, KEESON_VARIANT_SIMON_LI): SideProfile("Simon Li"),
+    (BED_TYPE_KEESON, KEESON_VARIANT_PURPLE_PREMIUM): SideProfile(
+        "Purple Smart Base Premium", frozenset({CONF_MOTOR_COUNT}),
+    ),
+    (BED_TYPE_KEESON, KEESON_VARIANT_PURPLE_PREMIUM_PLUS): SideProfile(
+        "Purple Smart Base Premium Plus", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
+    ),
     # The motor count picks the Healing 6/7/8 product of one receiver.
     (BED_TYPE_KEESON, KEESON_VARIANT_HEAL_EVERY_NIGHT): SideProfile(
         "Heal Every Night", frozenset({CONF_MOTOR_COUNT})

@@ -171,6 +171,7 @@ from .const import (
     KEESON_VARIANT_SLEEP_HARMONY,
     LEGGETT_APP_MOTOR_COUNTS,
     OKIN_CST_VARIANTS,
+    PURPLE_SMART_BASE_CHOICES,
     REMACRO_VARIANT_JEROMES,
     REMACRO_VARIANT_THE_BRICK,
     REVERIE_NIGHTSTAND_SERVICE_UUID,
@@ -1018,6 +1019,7 @@ KEESON_FAMILY: Final = AppFamily(
             BED_TYPE_KEESON,
             step="keeson_app",
             group=_keeson_group(
+                *((BED_TYPE_KEESON, variant) for variant in PURPLE_SMART_BASE_CHOICES),
                 (BED_TYPE_KEESON, KEESON_VARIANT_PURPLE),
                 (BED_TYPE_KEESON, KEESON_VARIANT_BASE),
                 (BED_TYPE_KEESON, KEESON_VARIANT_MMKDT),

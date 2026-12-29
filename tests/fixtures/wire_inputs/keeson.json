@@ -1,5 +1,7 @@
 {
   "layouts": {
+    "keeson:purple_premium": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "keeson:purple_premium_plus": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}},
     "keeson:cheers_remote": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
     "agingplace": {"services": {"0000a00a-0000-1000-8000-00805f9b34fb": ["0000b002-0000-1000-8000-00805f9b34fb", "0000b004-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000b002-0000-1000-8000-00805f9b34fb": ["write"], "0000b004-0000-1000-8000-00805f9b34fb": ["indicate"]}},
     "askona": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a28-0000-1000-8000-00805f9b34fb"]}},
@@ -140,6 +142,8 @@
     "keeson:okin:7x150": {"bed_type": "keeson", "protocol_variant": "okin", "layout_id": "keeson:okin", "pulse": [7, 150]},
     "keeson:okin_seating": {"bed_type": "keeson", "protocol_variant": "okin_seating"},
     "keeson:purple": {"bed_type": "keeson", "protocol_variant": "purple", "cache_updates": true, "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "keeson:purple_premium": {"bed_type": "keeson", "protocol_variant": "purple_premium", "entry_data": {"motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "factory_kwargs": {"device_name": "base-i5.012345"}, "environment": {"motor_count": 2}, "cache_updates": true, "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "keeson:purple_premium_plus": {"bed_type": "keeson", "protocol_variant": "purple_premium_plus", "entry_data": {"motor_count": 4, "has_massage": true, "disable_angle_sensing": true}, "factory_kwargs": {"device_name": "KSBT04C012345678"}, "environment": {"motor_count": 4}, "cache_updates": true, "startup": ["async_discover_capabilities", "async_on_connect"]},
     "keeson:restonic_a": {"bed_type": "keeson", "protocol_variant": "restonic_a"},
     "keeson:restonic_a:props_write": {"bed_type": "keeson", "protocol_variant": "restonic_a", "layout_id": "keeson:restonic_a", "properties": ["read", "write", "notify", "indicate"]},
     "keeson:restonic_a:props_wwr": {"bed_type": "keeson", "protocol_variant": "restonic_a", "layout_id": "keeson:restonic_a", "properties": ["read", "write-without-response", "notify", "indicate"]},

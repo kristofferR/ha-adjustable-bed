@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -54,6 +54,7 @@ from ...const import (
     KEESON_VARIANT_SLEEP_HARMONY,
     ORE_COMFORT_BED_VARIANTS,
     ORE_GATT_ROUTED_VARIANTS,
+    PURPLE_SMART_BASE_CHOICES,
     VARIANT_AUTO,
 )
 from ...controller_state import StateKey, StateUpdate
@@ -613,14 +614,27 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
         )
         if selected_cancel_event.is_set():
             return
+        await self._write_frame(command, repeat_count, repeat_delay_ms, selected_cancel_event)
+
+    async def _write_frame(
+        self,
+        command: bytes,
+        repeat_count: int = 1,
+        repeat_delay_ms: int = 100,
+        cancel_event: asyncio.Event | None = None,
+        *,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
         self._refresh_write_mode()
         await self._write_gatt_with_retry(
             self._char_uuid,
             command,
             repeat_count=repeat_count,
             repeat_delay_ms=repeat_delay_ms,
-            cancel_event=selected_cancel_event,
+            cancel_event=cancel_event,
             response=self._write_with_response,
+            on_submit=on_submit,
+            track_command_write=True,
         )
 
     # Adjustable Lite and MMKDT status: a 00 B0 poll answered by notifications.
@@ -775,27 +789,25 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
         if selected.is_set():
             return  # STOP: nothing is sent, so nothing is awaited.
 
-        def submitted() -> None:
-            self._status_pending = True
-            self._status_switch_mark = self._motion_light_writes
-            self._motion_light_half_minutes = None
-            self._motion_light_reported.clear()
-
-        self._refresh_write_mode()
-        await self._write_gatt_with_retry(
-            self._char_uuid,
+        await self._write_frame(
             codec.STATUS_QUERY,
             cancel_event=selected,
-            response=self._write_with_response,
-            on_submit=submitted,
+            on_submit=self._status_query_submitted,
         )
 
-    def _parse_purple_status(self, data: bytes) -> None:
+    def _status_query_submitted(self) -> None:
+        self._status_pending = True
+        self._status_switch_mark = self._motion_light_writes
+        self._motion_light_half_minutes = None
+        self._motion_light_reported.clear()
+
+    def _parse_purple_status(self, data: bytes) -> bool | None:
+        """Publish status and return the motion-light state when it is current."""
         if (version := codec.parse_purple_version(data)) is not None:
             self.forward_controller_state_updates(PURPLE_FIRMWARE_VERSION(version))
         elif (status := codec.parse_purple_motion_light(data)) is not None:
             option = next(
-                (key for key, half in _MOTION_LIGHT_TIMERS.items() if half == status.half_minutes),
+                (key for key, half in self._motion_light_timers.items() if half == status.half_minutes),
                 None,
             )
             # A reply to a query sent before a newer switch write reports the
@@ -811,11 +823,16 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
                 *(() if stale_switch else (AUTOMATIC_LIGHT(status.on),)),
                 LIGHT_TIMER_OPTION(option),
             )
+            return None if stale_switch else status.on
+        return None
 
     def _motion_light_offered(self, minimum: int = profiles.MOTION_LIGHT_MIN_VERSION) -> bool:
         """The app shows the motion light only on firmware it reports as new enough."""
+        return self.profile.motion_light and self._purple_firmware_at_least(minimum)
+
+    def _purple_firmware_at_least(self, minimum: int) -> bool:
         version = self._coordinator.controller_state.get(PURPLE_FIRMWARE_VERSION)
-        return self.profile.motion_light and version is not None and version >= minimum
+        return version is not None and version >= minimum
 
     def _motion_light_timer_offered(self, *, reported_on: bool = False) -> bool:
         """The app shows the duration picker while the motion light is on.
@@ -828,7 +845,9 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
             on_now = on is True
         else:
             on_now = on is not False or not self._motion_light_state_current
-        return self._motion_light_offered(profiles.MOTION_LIGHT_TIMER_MIN_VERSION) and on_now
+        return self.supports_light_timer and self._purple_firmware_at_least(
+            profiles.MOTION_LIGHT_TIMER_MIN_VERSION
+        ) and on_now
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
@@ -861,12 +880,9 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
             self._motion_light_state_current = True
 
         with self.sent_state(AUTOMATIC_LIGHT(enabled)):
-            self._refresh_write_mode()
-            await self._write_gatt_with_retry(
-                self._char_uuid,
+            await self._write_frame(
                 codec.purple_motion_light(enabled),
                 cancel_event=cancel,
-                response=self._write_with_response,
                 on_submit=submitted,
             )
 
@@ -876,13 +892,26 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
 
     @property
     def light_timer_available_fn(self) -> Callable[[BedController], bool] | None:
-        if not self.profile.motion_light:
+        if not self.supports_light_timer:
             return None
         return lambda c: isinstance(c, KeesonController) and c._motion_light_timer_offered()
 
     @property
+    def _motion_light_timers(self) -> Mapping[str, int]:
+        return _MOTION_LIGHT_TIMERS
+
+    @property
     def light_timer_options(self) -> list[str]:
-        return list(_MOTION_LIGHT_TIMERS) if self.profile.motion_light else []
+        return list(self._motion_light_timers) if self.supports_light_timer else []
+
+    async def _prepare_motion_light_duration(self) -> None:
+        if self._motion_light_half_minutes is None or self._status_pending:
+            if not self._status_pending:
+                await self._query_status()
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(
+                    self._motion_light_reported.wait(), PURPLE_STATUS_REPLY_TIMEOUT_S
+                )
 
     async def set_light_timer(self, timer_option: str) -> None:
         """Send the change from the reported duration, as the app's picker does.
@@ -892,16 +921,10 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
         waits for that report, asking for one if none is on its way, and
         refuses rather than guess when none arrives.
         """
-        target = _MOTION_LIGHT_TIMERS.get(timer_option)
+        target = self._motion_light_timers.get(timer_option)
         if target is None or not self._motion_light_timer_offered():
             raise self.not_supported("this motion light duration")
-        if self._motion_light_half_minutes is None or self._status_pending:
-            if not self._status_pending:
-                await self._query_status()
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(
-                    self._motion_light_reported.wait(), PURPLE_STATUS_REPLY_TIMEOUT_S
-                )
+        await self._prepare_motion_light_duration()
         # The report can say the motion light is off.
         if (
             self._motion_light_half_minutes is not None
@@ -911,8 +934,6 @@ class KeesonController(ProfileExecution[KeesonProfile], RunningPosition):
             raise self.not_supported("this motion light duration")
         current = self._motion_light_half_minutes
         if current is None or self._status_pending:
-            # The query stays outstanding: a late reply must not meet a second
-            # query's. A new connection asks again.
             raise BedCommandTimedOutError
         if target == current:
             return
@@ -1563,6 +1584,11 @@ async def build_controller(ctx: BuildContext) -> BedController:
     coordinator = ctx.coordinator
     device_name = ctx.device_name
     variant = ctx.variant
+    if variant is not None and variant in PURPLE_SMART_BASE_CHOICES:
+        await ctx.preload("keeson.purple_smart_base")
+        from .purple_smart_base import PurpleSmartBaseController
+
+        return PurpleSmartBaseController(ctx, variant)
     if variant == KEESON_VARIANT_COMFORTFURNITURE:
         await ctx.preload("keeson.comfortfurniture")
         from .comfortfurniture import ComfortFurnitureController
