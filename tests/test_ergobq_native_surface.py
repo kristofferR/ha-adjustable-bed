@@ -979,7 +979,29 @@ async def test_latest_saved_feedback_can_rearm_a_toggle_after_a_conflicting_repo
 
 
 @pytest.mark.parametrize("native", [True], indirect=True)
-async def test_conflicting_playback_feedback_invalidates_a_queued_termination(hass, native, service_device):
+@pytest.mark.parametrize("during_write", [False, True])
+async def test_zero_remaining_cannot_arm_a_saved_program_stop(hass, native, service_device, during_write):
+    co, _, client, receive = native
+    data = {"device_id": service_device.id, "mode": 11}
+    finished = codec.raw(61, bytes.fromhex("0b020000"))
+
+    async def report_during_write(*_args, **_kwargs):
+        report(receive, finished)
+
+    if during_write:
+        client.write_gatt_char.side_effect = report_during_write
+    await hass.services.async_call(const.DOMAIN, "ergobq_diy", data, blocking=True)
+    if not during_write:
+        report(receive, codec.raw(61, bytes.fromhex("0b020006")))
+        report(receive, finished)
+    assert co.controller_state[DIY_REMAINING] == 0
+    await hass.services.async_call(const.DOMAIN, "ergobq_diy", data, blocking=True)
+    assert frames(client) == ["55aa000400083d0000040b0000006625"] * 2
+
+
+@pytest.mark.parametrize("native", [True], indirect=True)
+@pytest.mark.parametrize("last_report", ["0b020004", "0c000000"])
+async def test_conflicting_playback_feedback_invalidates_a_queued_termination(hass, native, service_device, last_report):
     _, controller, client, receive = native
 
     async def select(mode):
@@ -997,7 +1019,7 @@ async def test_conflicting_playback_feedback_invalidates_a_queued_termination(ha
             async with asyncio.timeout(1):
                 while not controller._ble_lock._waiters:
                     await asyncio.sleep(0)
-            report(receive, codec.raw(61, bytes.fromhex("0b020004")))
+            report(receive, codec.raw(61, bytes.fromhex(last_report)))
         with raises_key("bed_changed"):
             await reselect
         assert len(frames(client)) == 2

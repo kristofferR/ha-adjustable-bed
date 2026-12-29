@@ -59,7 +59,8 @@ class Playback:
         # An accepted start supersedes the old playback even before the bed
         # reports the new countdown. Keep displaying the last observed time.
         self.selection_epoch += 1
-        self.active_selection = selection if pending.previous is not None and self.state.selection == selection else None
+        confirmed = pending.previous is not None and self.state.selection == selection and self.state.remaining > 0
+        self.active_selection = selection if confirmed else None
         self._requested = selection
         if selection.saved:
             self._saved[selection.mode] = selection
@@ -117,9 +118,8 @@ class Playback:
         )
         # DP61 has no selection revision. Prior choices and cached fallback
         # can still supply the countdown, but cannot arm a global termination.
-        self._set_active(
-            active if active is not None and active is self._requested and active.mode == report.command else None,
-        )
+        confirmed = active is not None and active is self._requested and active.mode == report.command
+        self._set_active(active if confirmed and report.seconds > 0 else None)
         self._update(PlaybackState(selection, report.segment, report.seconds, total, mode))
 
     def _set_active(self, selection: ProgramSelection | None) -> None:

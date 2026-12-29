@@ -343,7 +343,9 @@ for use when editing a task.
 
 **Custom program remaining** shows the reported saved mode and time even if
 playback started from the bed. Repeating the latest Home Assistant selection
-stops it once the receiver reports it as playing. The countdown expires locally. The two massage timers show
+stops it while the receiver reports time remaining. If a saved program
+reports zero seconds, selecting it again starts it. The countdown expires
+locally. The two massage timers show
 zero when the zone is off and cap remaining time at the configured duration.
 Program upload feedback (DP60) decodes the reported motor, vibration and
 light segments for diagnostics. A truncated child is absent from the decoded
