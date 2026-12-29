@@ -372,6 +372,7 @@ class PairedBedCoordinator:
         expected_stop_epochs: Mapping[str, int] | None = None,
         lease: HoldLease | None = None,
         read_positions_after_operation: bool = True,
+        expected_controller: BedController | None = None,
     ) -> None:
         """Run ``command_fn`` on the targeted side(s) with the both-failure contract.
 
@@ -385,6 +386,8 @@ class PairedBedCoordinator:
             id(child): target_side for target_side, child in self.targets_for(side)
         }
         extra_kwargs: dict[str, Any] = {}
+        if expected_controller is not None:
+            extra_kwargs["expected_controller"] = expected_controller
         if not read_positions_after_operation:
             extra_kwargs["read_positions_after_operation"] = False
 
@@ -435,6 +438,7 @@ class PairedBedCoordinator:
             resources=resources,
             expected_pair_generations=expected_pair_generations,
             expected_stop_epochs=expected_stop_epochs,
+            expected_controller=expected_controller,
         )
 
     async def async_seek_position(
@@ -538,6 +542,7 @@ class PairedBedCoordinator:
         expected_stop_epochs: Mapping[str, int] | None = None,
         reservation_kind: CommandKind = CommandKind.GROUP,
         split_both: bool = False,
+        expected_controller: BedController | None = None,
     ) -> None:
         if resource is not None and resources is not None:
             raise ValueError("Pass resource or resources, not both")
@@ -657,6 +662,7 @@ class PairedBedCoordinator:
                 entry_cancel=entry_cancel,
                 expected_stop_epochs=expected_stop_epochs,
                 reservation_kind=reservation_kind,
+                expected_controller=expected_controller,
             )
         except ConnectionModeChanged:
             # Queued in concurrent mode, admitted after automatic fallback: run
@@ -676,6 +682,7 @@ class PairedBedCoordinator:
                 entry_cancel=entry_cancel,
                 expected_stop_epochs=expected_stop_epochs,
                 reservation_kind=reservation_kind,
+                expected_controller=expected_controller,
             )
 
     async def _async_prepare_primary_flags(self, targets: list[PairTarget]) -> None:
@@ -1326,6 +1333,7 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
         read_positions_after_operation: bool = True,
         expected_stop_epoch: int | None = None,
         lease: HoldLease | None = None,
+        expected_controller: BedController | None = None,
     ) -> None:
         side_feedback = self._single_inner.bed_type in _SIDE_PREFIXED_POSITION_BED_TYPES
         read_after_bound = side_feedback and read_positions_after_operation
@@ -1363,6 +1371,7 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
             expected_stop_epoch=expected_stop_epoch,
             resources=self._scoped_command_resources(resource, resources),
             lease=lease,
+            expected_controller=expected_controller,
         )
         self._sync_position_state()
 
@@ -1895,11 +1904,13 @@ class PairedSideProxy(EntityRuntimeView):
         self, command_fn: ControllerCommand, *, cancel_running: bool = True,
         skip_disconnect: bool = False, resource: str | None = None,
         resources: Collection[str] | None = None,
+        expected_controller: BedController | None = None,
     ) -> None:
         """Route entity commands through the parent safety contract."""
         await self._pair_parent.async_execute_controller_command(
             command_fn, side=self._pair_side, cancel_running=cancel_running,
             skip_disconnect=skip_disconnect, resource=resource, resources=resources,
+            expected_controller=expected_controller,
         )
 
     async def async_execute_controller_inspection(

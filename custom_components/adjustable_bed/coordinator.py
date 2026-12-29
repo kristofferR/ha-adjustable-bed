@@ -2727,6 +2727,7 @@ class AdjustableBedCoordinator(
         operation_name: str,
         run_if: Callable[[], bool] | None = None,
         preserve_idle_deadline: bool = False,
+        expected_controller: BedController | None = None,
     ) -> T | None:
         """Execute a controller operation with shared locking and connection handling."""
         if cancel_running:
@@ -2787,15 +2788,30 @@ class AdjustableBedCoordinator(
                 return None
 
             try:
-                if not scheduler_managed:
-                    cancel_event.clear()
+                # The previous lock owner has settled. Its cancellation must
+                # not abort an independent reconnect during this command.
+                # Scheduled commands always keep their own ticket event.
+                if not scheduler_managed or self._cancel_counter == entry_cancel_count:
+                    self._cancel_command.clear()
                 if run_if is not None and not run_if():
                     _LOGGER.debug(
                         "Skipping controller %s: operation is no longer needed",
                         operation_name,
                     )
                     return None
-                if preserve_idle_deadline:
+                if expected_controller is not None:
+                    # A live confirmation cannot start or transfer to a new session.
+                    if (
+                        self._controller is not expected_controller
+                        or self.ready_connection_generation is None
+                        or self._intentional_disconnect
+                        or self._pairing_transfer_active
+                        or expected_controller.requires_connection_reset
+                    ):
+                        raise BedNotConnectedError
+                    controller = expected_controller
+                    await self._async_refresh_controller_auth()
+                elif preserve_idle_deadline:
                     # A live diagnostic read must not wait on connect/auth work
                     # that could reopen a link after the idle deadline expires.
                     controller = self._controller
@@ -3001,6 +3017,7 @@ class AdjustableBedCoordinator(
         expected_stop_epoch: int | None = None,
         lease: HoldLease | None = None,
         admit_if: Callable[[], bool] | None = None,
+        expected_controller: BedController | None = None,
     ) -> None:
         """Execute an opaque controller command through the device scheduler.
 
@@ -3022,6 +3039,7 @@ class AdjustableBedCoordinator(
                     enable_position_polling=True,
                     read_positions_after_operation=read_positions_after_operation,
                     operation_name="command",
+                    expected_controller=expected_controller,
                 )
 
         await self._async_schedule_command_operation(

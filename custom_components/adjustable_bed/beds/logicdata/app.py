@@ -18,7 +18,7 @@ from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability
-from ...card import CARD_MASSAGE
+from ...card import CARD_MASSAGE, CARD_PRESET_SAVE
 from ...codec import jiecang as codec
 from ...const import (
     BED_TYPE_LOGICDATA_APP,
@@ -31,6 +31,7 @@ from ...const import (
     HAS_LIGHT_DEFAULTS,
 )
 from ...controller_state import StateKey, StateUpdate
+from ...errors import BedNotConnectedError
 from ...profiles import logicdata as profiles
 from ...profiles.logicdata import (
     APP_PROFILES,
@@ -95,6 +96,8 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
         has_massage: bool,
     ) -> None:
         super().__init__(coordinator)
+        # Repeats, delayed releases and replies belong to this GATT session.
+        self._link_client = self.client
         app = APP_PROFILES.get(cast(profiles.AppKey, profile))
         if app is None:
             raise ValueError("Select a supported MOTIONrelax app edition and packet family")
@@ -213,7 +216,7 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
     def massage_intensity_zones(self) -> list[str]:
         if not self.supports_massage:
             return []
-        return ["head", "right"] if self._layout == "split_series" else ["head", "foot"]
+        return ["head", "right"] if self._layout in profiles.SPLIT_MASSAGE_LAYOUTS else ["head", "foot"]
 
     @property
     def supports_lights(self) -> bool:
@@ -228,6 +231,7 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
         return self.supports_lights
 
     def on_disconnect(self) -> None:
+        self._link_client = None
         self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
 
     @property
@@ -279,6 +283,22 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        if self._layout in self.profile.reset_memory_layouts:
+            return (
+                ControllerButtonSpec(
+                    "logicdata_app_reset_memory",
+                    "Reset saved positions",
+                    self._reset_saved_positions,
+                    "mdi:restore",
+                    translation_key="logicdata_app_reset_memory",
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                    confirmation_key="logicdata_confirm_reset_memory",
+                    requires_live_connection=True,
+                    entity_registry_enabled_default=False,
+                    card=CARD_PRESET_SAVE,
+                ),
+            )
         if not self._reports_massage_mode:
             return ()
         return (
@@ -331,20 +351,22 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
             )
         return tuple(specs)
 
-    def _get_characteristic(self, uuid: str) -> BleakGATTCharacteristic:
+    def _live_client(self) -> BleakClient:
         client = self.client
         if client is None or not client.is_connected:
             raise ConnectionError("Not connected to bed")
-        char = client.services.get_characteristic(uuid)
+        if client is not self._link_client:
+            raise BedNotConnectedError
+        return client
+
+    def _get_characteristic(self, uuid: str) -> BleakGATTCharacteristic:
+        char = self._live_client().services.get_characteristic(uuid)
         if char is None:
             raise ValueError(f"MOTIONrelax characteristic {uuid} is absent")
         return char
 
     async def async_discover_capabilities(self) -> None:
-        client = self.client
-        if client is None or not client.is_connected:
-            raise ConnectionError("Not connected to bed")
-        self._select_transport(client)
+        self._select_transport(self._live_client())
         self._get_characteristic(self.control_characteristic_uuid)
         self._discovered = True
 
@@ -405,7 +427,7 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
             raise ValueError("Selected MOTIONrelax characteristic is not writable")
         await self._write_gatt_with_retry(
             uuid, packet, cancel_event=cancel_event, response="write" in char.properties,
-            before_write=before_write,
+            before_write=before_write, expected_client=self._link_client,
         )
 
     async def write_command(
@@ -549,6 +571,12 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
     async def factory_reset(self) -> None:
         if not self.profile.factory_reset:
             raise NotImplementedError("Only the Sleep Smart app exposes a factory reset")
+        await self.write_command(codec.FACTORY_RESET)
+
+    async def _reset_saved_positions(self, current: BedController) -> None:
+        """A confirmation belongs to the controller on the original connection."""
+        if current is not self:
+            raise BedNotConnectedError
         await self.write_command(codec.FACTORY_RESET)
 
     async def query_massage(self) -> None:
@@ -706,9 +734,7 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
         try:
             if not await self._pause(self.profile.subscribe_delay_ms / 1000):
                 raise asyncio.CancelledError
-            client = self.client
-            if client is None:
-                raise ConnectionError("Not connected to bed")
+            client = self._live_client()
             await client.start_notify(transport.notify_uuid, self._notification_handler)
             self._subscribed.append(transport.notify_uuid)
             # Finish initialization even if a query reports a family mismatch.
@@ -739,12 +765,9 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
             raise
 
     async def _subscribe_optional(self, uuid: str) -> bool:
-        client = self.client
-        if client is None:
-            raise ConnectionError("Not connected to bed")
         try:
             async with self._ble_lock:
-                await client.start_notify(uuid, self._notification_handler)
+                await self._live_client().start_notify(uuid, self._notification_handler)
         except BleakError:
             _LOGGER.debug("Sleep Smart subscription to %s failed", uuid, exc_info=True)
             return False
@@ -763,11 +786,8 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
         try:
             if not await self._pause(self.profile.subscribe_delay_ms / 1000):
                 raise asyncio.CancelledError
-            client = self.client
-            if client is None:
-                raise ConnectionError("Not connected to bed")
             async with self._ble_lock:
-                await client.start_notify(transport.notify_uuid, self._notification_handler)
+                await self._live_client().start_notify(transport.notify_uuid, self._notification_handler)
             self._subscribed.append(transport.notify_uuid)
             # Every other data notify role the app finds is subscribed too.
             for key in self._notify_roles:
@@ -794,6 +814,9 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
             raise
 
     def _notification_handler(self, sender: BleakGATTCharacteristic, data: bytearray) -> None:
+        client = self._link_client
+        if client is None or client is not self.client or not client.is_connected:
+            return
         self.forward_raw_notification(sender.uuid, bytes(data))
         notification = profiles.parse_notification(self.profile, bytes(data))
         if notification is None:
@@ -807,7 +830,7 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
         if self.supports_massage:
             for zone, raw_level in (
                 ("head", notification.massage_back),
-                ("right" if self._layout == "split_series" else "foot", notification.massage_legs),
+                (self.massage_intensity_zones[1], notification.massage_legs),
             ):
                 if raw_level is not None and raw_level in WIRE_MASSAGE_LEVELS:
                     level = WIRE_MASSAGE_LEVELS.index(raw_level)
@@ -837,10 +860,11 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
 
     async def _respond_to_clock_request(self) -> None:
         async def send(controller: BedController) -> None:
-            if isinstance(controller, LogicdataAppController):
-                await controller._sync_clock()
+            if controller is self:
+                await self._sync_clock()
 
         try:
+            self._live_client()
             await self._coordinator.async_execute_controller_command(
                 send, cancel_running=False, skip_disconnect=True
             )
@@ -853,7 +877,7 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], RunningPosition
             await asyncio.gather(self._clock_task, return_exceptions=True)
             self._clock_task = None
         self._clock_requests = 0
-        client = self.client
+        client = self._link_client
         try:
             if client is not None and client.is_connected:
                 for uuid in self._subscribed:

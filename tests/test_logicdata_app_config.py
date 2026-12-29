@@ -130,14 +130,16 @@ async def test_factory_passes_explicit_settings_without_affecting_legacy(hass):
     assert bed_traits(BED_TYPE_LOGICDATA_APP).no_angle_feedback
 
 
-async def test_a_motionrelax_layout_belongs_to_p1_and_p2_runs_the_middle_layout(hass):
+@pytest.mark.parametrize("app", ["phone", "tablet"])
+async def test_a_motionrelax_layout_belongs_to_p1_and_p2_runs_the_middle_layout(hass, app):
     """P2 is the middle layout, so it is never asked; every other layout is P1's."""
-    flow = await _app_questions(hass, "tablet")
+    flow = await _app_questions(hass, app)
     result = await flow.async_step_profile_questions()
     layouts = result["data_schema"].schema[
         next(m for m in result["data_schema"].schema if m.schema == CONF_LOGICDATA_APP_LAYOUT)
     ].container
     assert "middle" not in layouts
+    assert ("vienna_split" in layouts) == (app == "phone")
     result = await flow.async_step_profile_questions(
         {CONF_LOGICDATA_APP_FAMILY: "p1", CONF_LOGICDATA_APP_LAYOUT: "middle"}
     )

@@ -170,6 +170,7 @@ LOGICDATA_APP_PROFILES: Final = {
 LOGICDATA_APP_FAMILIES: Final = {"p1": "P1 (standard)", "p2": "P2 (middle)"}
 LOGICDATA_APP_LAYOUTS: Final = {
     "standard_2": "Back and legs (2 motors)",
+    "vienna_split": "Vienna with left and right massage (2 motors)",
     "standard_3_neck": "Back, legs and neck",
     "standard_3_lumbar": "Back, legs and lumbar",
     "standard_3_hi_low": "Back, legs and height",

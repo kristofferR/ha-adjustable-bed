@@ -139,6 +139,7 @@ class EntityRuntime(Protocol):
         skip_disconnect: bool = False,
         resource: str | None = None,
         resources: Collection[str] | None = None,
+        expected_controller: BedController | None = None,
     ) -> None: ...
 
     async def async_execute_controller_inspection(

@@ -346,6 +346,8 @@ test("only a save's confirmation says it replaces the saved preset", () => {
     return text((card as unknown as { _confirmDialog(id: string): TemplateResult })._confirmDialog(id));
   };
   expect(ask("button.save_tv", "save")).toContain("This replaces the saved preset.");
+  expect(ask("button.reset_positions", "save", "logicdata_confirm_reset_memory"))
+    .toContain("Reset all saved positions on the bed?");
   const reset = ask("button.factory_reset");
   expect(reset).toContain("Send ");
   expect(reset).toContain(" to the bed?");
