@@ -3188,7 +3188,11 @@ async def _hold_targets(
             pending_admissions.pop((coordinator, side), None)
             if checked_routes:
                 admission = dataclasses.replace(
-                    admission, command_targets=admission.command_targets | checked_routes,
+                    admission,
+                    command_targets=CommandTargets(
+                        {**admission.command_targets.selected, **checked_routes},
+                        admission.command_targets.supports,
+                    ),
                 )
             for child in group:
                 # Its own scheduler now owns cancellation for the side being
