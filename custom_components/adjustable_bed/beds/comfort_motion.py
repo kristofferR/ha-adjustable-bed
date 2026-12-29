@@ -123,22 +123,21 @@ class ComfortMotionController(JiecangProfileController):
             "massage_wire_levels": dict(self._levels),
         }
 
-    async def async_discover_capabilities(self) -> None:
-        await self.start_notify()
-
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        client = self._bind_wire_client()
         self._notify_callback = callback
         if self._started:
             return
         self._select_transport()
-        assert self.client is not None
+        receive = self._guard_notifications(self._handle_notification)
         cancel = self._coordinator.cancel_command
         started = asyncio.get_running_loop().time()
         try:
             if await self._pause(100, cancel):
                 raise ConnectionError("Comfort Motion setup cancelled")
             for uuid in self._notify_uuids:
-                await self.client.start_notify(uuid, self._handle_notification)
+                self._require_wire_session()
+                await client.start_notify(uuid, receive)
                 self._subscriptions.append(uuid)
             # Await HA's subscription, then preserve the source query offsets.
             # No layout, massage, ACK or descriptor-result gate suppresses queries.
@@ -147,18 +146,22 @@ class ComfortMotionController(JiecangProfileController):
                 if await self._pause(offset - elapsed, cancel):
                     raise ConnectionError("Comfort Motion setup cancelled")
                 await self.write_command(command)
+            self._require_wire_session()
             self._started = True
         except BaseException:
             await self.stop_notify()
             raise
 
     async def stop_notify(self) -> None:
+        client = self._retire_notifications()
         error: Exception | None = None
         try:
-            if self.client is not None and self.client.is_connected:
+            if client is not None:
                 for uuid in self._subscriptions:
+                    if not self._wire_is_current():
+                        break
                     try:
-                        await self.client.stop_notify(uuid)
+                        await client.stop_notify(uuid)
                     except Exception as exc:
                         error = error or exc
         finally:
@@ -299,13 +302,16 @@ class ComfortMotionController(JiecangProfileController):
 
     async def rename_device(self, name: str) -> None:
         payload = self._name_rule.encode(name)
-        if self.client is None or not self.client.is_connected or self._name_uuid is None:
+        client = self._bind_wire_client()
+        if self._name_uuid is None:
             raise ValueError("This bed cannot be renamed")
         self._record_command_trace(self._name_uuid, payload, response=self._name_response)
         async with self._ble_lock:
-            await self.client.write_gatt_char(
+            self._require_wire_session()
+            await client.write_gatt_char(
                 self._name_uuid, payload, response=self._name_response
             )
+            self._require_wire_session()
             note_frame_written(self._coordinator.cancel_command)
 
     # Wake routine
@@ -323,6 +329,10 @@ class ComfortMotionController(JiecangProfileController):
             return preset_command(self.layout, "anti_snore")
         return preset_command(self.layout, "flat")
 
+    def validate_wake_massage(self, head_level: int, foot_level: int) -> None:
+        if (head_level or foot_level) and not self._coordinator.has_massage:
+            raise ValueError("Enable massage before starting a massage wake routine")
+
     async def execute_wake_routine(
         self, *, preset: str, head_level: int = 0, foot_level: int = 0
     ) -> None:
@@ -330,8 +340,7 @@ class ComfortMotionController(JiecangProfileController):
             level not in range(4) for level in (head_level, foot_level)
         ):
             raise ValueError("Choose a wake action this bed offers and massage levels from 0 to 3")
-        if (head_level or foot_level) and not self._coordinator.has_massage:
-            raise ValueError("Enable massage before starting a massage wake routine")
+        self.validate_wake_massage(head_level, foot_level)
         cancel = self._coordinator.cancel_command
         started = asyncio.get_running_loop().time()
         completed = False

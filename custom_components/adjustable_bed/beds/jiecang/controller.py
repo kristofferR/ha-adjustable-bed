@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -45,6 +46,8 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+type _NotificationHandler = Callable[[BleakGATTCharacteristic, bytearray], None]
+
 
 class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition):
     """Drive the Jiecang codec from a profile; subclasses select the transport."""
@@ -63,6 +66,9 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         self.profile = profile
         self.layout: Layout | None = layout
         self._write_uuid = ""
+        self._wire_session: tuple[BleakClient, int] | None = None
+        self._wire_retired = False
+        self._notification_token: object | None = None
         self._recall_stop_frame: bytes | None = None
         if stop_recalled_positions and layout is not None:
             axes = profile.layouts[layout]
@@ -79,6 +85,9 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
     def _select_transport(self) -> None:
         """Set ``_write_uuid`` and the write mode from the discovered GATT roles."""
         raise NotImplementedError
+
+    def validate_wake_massage(self, head_level: int, foot_level: int) -> None:
+        """Check profile-specific wake massage restrictions before starting a batch."""
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -101,6 +110,47 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
             raise ValueError("This profile cannot rename the bed")
         return self.profile.name_rule
 
+    def _wire_is_current(self) -> bool:
+        if self._wire_session is None or self._wire_retired:
+            return False
+        client, generation = self._wire_session
+        return (
+            self.client is client
+            and client.is_connected
+            and self._coordinator.connection_generation == generation
+        )
+
+    def _bind_wire_client(self) -> BleakClient:
+        """Pin this controller's writes to the link on which it began operating."""
+        client = self._write_client()
+        if client is None or client is not self.client or not client.is_connected:
+            raise ConnectionError("Not connected to bed")
+        if self._wire_session is None:
+            self._wire_session = (client, self._coordinator.connection_generation)
+        self._require_wire_session()
+        return client
+
+    def _require_wire_session(self) -> None:
+        if not self._wire_is_current():
+            note_frame_skipped()
+            raise BedNotConnectedError
+
+    def _guard_notifications(self, receive: _NotificationHandler) -> _NotificationHandler:
+        token = self._notification_token = object()
+
+        def guard(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+            if self._notification_token is token and self._wire_is_current():
+                receive(sender, data)
+
+        return guard
+
+    def _retire_notifications(self) -> BleakClient | None:
+        self._notification_token = None
+        return self.client if self._wire_is_current() else None
+
+    def on_disconnect(self) -> None:
+        self._wire_retired = True
+
     async def write_command(
         self,
         command: bytes,
@@ -109,9 +159,7 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         cancel_event: asyncio.Event | None = None,
     ) -> None:
         """Write once per application action, without inventing ACK or retry packets."""
-        client = self._write_client()
-        if client is None or client is not self.client or not client.is_connected:
-            raise ConnectionError("Not connected to bed")
+        client = self._bind_wire_client()
         if not self._write_uuid:
             self._select_transport()
         cancel = cancel_event if cancel_event is not None else self._coordinator.cancel_command
@@ -145,7 +193,7 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
             async with self._ble_lock:
                 try:
                     if (
-                        client is not self._write_client() or client is not self.client or not client.is_connected
+                        not self._wire_is_current() or client is not self._write_client()
                         or self._tap_client is not None and client is not self._tap_client
                     ):
                         raise BedNotConnectedError
@@ -161,6 +209,10 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
                     admit_frame(cancel)
                 self._frame_submitted(command)
                 await client.write_gatt_char(characteristic or uuid, command, response=response)
+                if not self._wire_is_current():
+                    if tracked:
+                        note_frame_skipped()
+                    raise BedNotConnectedError
                 self._frame_written(command)
                 if tracked:
                     note_frame_written(cancel)

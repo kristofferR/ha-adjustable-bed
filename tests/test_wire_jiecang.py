@@ -9,6 +9,7 @@ import pytest
 from scripts import wire_contract, wire_inputs, wire_snapshot, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.jiecang import DreamBed, Progressive, Smart, build
+from tests.hold_lease_wire import leased_hold
 from tests.jiecang_vectors import FROZEN_FRAMES
 
 _FAMILY = "jiecang"
@@ -64,6 +65,7 @@ class Exchange:
         link: tuple[str, str, str],
         *,
         response: bool = True,
+        rename_response: bool = True,
         subscribe_ms: int = 0,
     ) -> None:
         case = snapshot["scenarios"][sid]
@@ -83,7 +85,7 @@ class Exchange:
                 self.subscriptions.append((op.command, offset, op.characteristic))
                 continue
             if op.command == "rename_device":
-                assert op.characteristic == name and op.kind is True
+                assert op.characteristic == name and op.kind is rename_response
             else:
                 assert op.characteristic == tx and op.kind is response
             self.writes[op.command].append((offset, op.payload.hex()))
@@ -327,6 +329,67 @@ def _scheduled(
         action,
     )
     assert state["weekdays"] == [day in days for day in range(7)]
+
+
+def test_dreamotion_108_differs_from_105_at_release_and_preset_boundaries(snapshot, instant) -> None:
+    current = Exchange(snapshot, "jiecang_app:dreamotion_108:standard_2:g1", instant, _G1)
+    previous = Exchange(snapshot, "jiecang_app:dreamotion:standard_2:g1", instant, _G1)
+    assert current.writes["back_up"] == [(0, _UP), (57, _LONG), (157, _LONG)]
+    assert previous.writes["back_up"] == [(i * 100, _UP) for i in range(10)] + [
+        (907, _UP), (1014, _SHORT), (1714, _LONG),
+    ]
+    assert current.writes["preset_flat"] == [(0, "f1f10801010a7e"), (507, _LONG)]
+    assert previous.writes["preset_flat"] == [(0, "f1f10801010a7e"), (807, _LONG)]
+    assert current.writes["hold_flat"] == [(i * 100, "f1f10801010a7e") for i in range(10)]
+    current.lease(_DOWN, [(2050, _LONG), (2150, _LONG)], [(1350, _LONG), (1450, _LONG)])
+    assert current.info["time_controls"] == ["clock", "alarm"]
+    clock = ("f1f1500738010205030410ae7e", "f1f1500738071004021407c77e")[instant]
+    assert current.writes["sync_clock"] == [(0, clock)]
+    assert current.writes["alarm:enabled"] == [(0, "f1f1510801012a061e030203b17e")]
+    assert current.writes["button:dreamotion_refresh_light"] == _pairs([(0, _SOFTWARE), (200, _LIGHT)])
+
+
+def test_dreamotion_108_split_wake_is_separate_from_g2_startup(snapshot, instant) -> None:
+    split = Exchange(snapshot, "jiecang_app:dreamotion_108:split_series:g3", instant, _G3)
+    assert split.writes["wake:memory_2"] == [
+        (start + delay, frame)
+        for start, frame, delays in (
+            (0, "f1f1120208021e7e", (0, 30, 60)), (90, _SHORT, (0, 30, 60)),
+            (180, "f1f1220208022e7e", (0, 30, 60)), (270, _SHORT, (0, 30, 60)),
+            (500, "f1f114020804227e", (0, 30, 60)), (590, _SHORT, (0, 30, 60)),
+            (800, "f1f10d0200000f7e", (0, 30, 60, 90, 120)), (1390, _LONG, (0, 30)),
+        )
+        for delay in delays
+    ]
+    shared = Exchange(snapshot, "jiecang_app:dreamotion_108:standard_2:g2", instant, _G2)
+    assert shared.subscriptions == [("connect", 0, _SHARED)]
+    assert not shared.writes["connect"] and not shared.writes["rename_device"]
+    assert shared.writes["back_up"] == [(0, _UP), (57, _LONG), (157, _LONG)]
+
+
+def test_dreamotion_108_prefers_no_response_on_dual_property_characteristics(snapshot, instant) -> None:
+    exchange = Exchange(
+        snapshot,
+        "jiecang_app:dreamotion_108:standard_2:g1_then_g2",
+        instant,
+        (_SHARED, _SHARED, _G1[2]),
+        response=False,
+        rename_response=False,
+    )
+    assert exchange.writes["back_up"] == [(0, _UP), (57, _LONG), (157, _LONG)]
+    assert exchange.writes["rename_device"] == [(0, "426564"), (507, "426564")]
+
+
+async def test_dreamotion_108_leased_flat_ends_without_a_release_frame() -> None:
+    interval = await leased_hold(
+        "jiecang_app:dreamotion_108:standard_2:g1",
+        lambda controller: controller.hold_control("flat", 200),
+        end_after_s=0.65, end="expire",
+    )
+    assert [(write.at_ms, write.data.hex()) for write in interval.held] == [
+        (i * 100, "f1f10801010a7e") for i in range(7)
+    ]
+    assert not interval.after
 
 
 @pytest.mark.parametrize("sid", ["beyosa", "beyosa:g3", "beyosa:rgb", "beyosa:four_motor_split"])

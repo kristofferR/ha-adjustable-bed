@@ -458,6 +458,7 @@ from .const import (
     JALON_LAYOUTS,
     JIECANG_APP_LAYOUTS,
     JIECANG_APP_TRANSPORTS,
+    JIECANG_DREAMOTION_108,
     KAIDI_VARIANT_FLOYD,
     KEESON_LAYOUT_APP_BED_TYPES,
     KEESON_VARIANT_AMERICANSTAR,
@@ -1392,6 +1393,18 @@ _DECLARED: Final[dict[str, SetupProfile]] = {
             _JIECANG_APP_TRANSPORT,
         ),
         validate=_jiecang_errors,
+        title=_jiecang_title,
+    ),
+    f"{BED_TYPE_JIECANG_APP}@{JIECANG_DREAMOTION_108}": SetupProfile(
+        owns={**_JIECANG_APP_OWNS, CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 100},
+        questions=(
+            Question(CONF_JIECANG_APP_LAYOUT, _jiecang_layouts),
+            _JIECANG_APP_LIGHT,
+            _JIECANG_APP_TRANSPORT,
+            Question(CONF_HAS_MASSAGE, default=False),
+        ),
+        validate=_jiecang_errors,
+        derive=lambda data: {CONF_MOTOR_COUNT: jiecang_profiles.motor_count(data[CONF_JIECANG_APP_LAYOUT])},
         title=_jiecang_title,
     ),
     BED_TYPE_BEYOSA: SetupProfile(

@@ -167,6 +167,7 @@ async def test_factory_passes_explicit_settings_without_affecting_legacy(hass):
         layout="standard_3_hi_low",
         transport="g2",
         has_light=False,
+        has_massage=False,
     )
     assert BED_TYPE_JIECANG_APP not in OFFLINE_CAPABILITY_SAFE_BED_TYPES
     assert bed_traits(BED_TYPE_JIECANG_APP).no_angle_feedback
@@ -264,4 +265,5 @@ async def test_dreamhd_setup_and_factory_keep_explicit_profile(hass, layout):
         "layout": layout,
         "transport": "g3",
         "has_light": False,
+        "has_massage": False,
     }

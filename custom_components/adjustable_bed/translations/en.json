@@ -6599,6 +6599,12 @@
       "dreamotion_smart_pattern": {
         "name": "Cycle massage pattern"
       },
+      "dreamotion_refresh_light": {
+        "name": "Refresh light settings"
+      },
+      "dreamotion_toggle_automatic_light": {
+        "name": "Toggle automatic light"
+      },
       "dreamotion_smart_save_light": {
         "name": "Save light settings"
       },
@@ -10535,6 +10541,12 @@
       "dreamotion_smart_pattern": {
         "name": "Massage pattern"
       },
+      "dreamotion_split_left_massage": {
+        "name": "Left back massage"
+      },
+      "dreamotion_split_right_massage": {
+        "name": "Right back massage"
+      },
       "dreamotion_smart_timer": {
         "name": "Massage timer"
       },
@@ -12557,6 +12569,9 @@
       "flexispot_massage": {
         "name": "Massage"
       },
+      "dreamotion_alarm_enabled": {
+        "name": "Alarm enabled"
+      },
       "dreamotion_smart_sensor": {
         "name": "Human detection"
       },
@@ -14006,6 +14021,23 @@
       },
       "symphony_prompt_volume": {
         "name": "Prompt sound volume"
+      },
+      "dreamotion_alarm_time": {
+        "name": "Alarm time",
+        "state_attributes": {
+          "weekdays": {
+            "name": "Weekdays"
+          },
+          "wake_action": {
+            "name": "Wake position"
+          },
+          "head_massage_level": {
+            "name": "Back massage level"
+          },
+          "foot_massage_level": {
+            "name": "Foot massage level"
+          }
+        }
       },
       "dreamotion_smart_acoustic_volume": {
         "name": "Acoustic massage volume"
@@ -25546,6 +25578,9 @@
     "dunlopillo_name_invalid": {
       "message": "Use a device name from 1 to 14 characters."
     },
+    "dreamotion_g3_name_length": {
+      "message": "Choose a Bluetooth name of 1 to 9 or 16 to 20 characters for this receiver."
+    },
     "dreamotion_smart_refresh": {
       "message": "Refresh {setting} settings, then try again."
     },
@@ -29385,7 +29420,8 @@
         "vitapur_risepro": "Vitapur RisePro app",
         "dreamask": "ERGOBALANCE app (Dreamask)",
         "dreamask_v2": "ERGOBALANCE 2.0 app",
-        "dreamotion": "Dream Motion app (version 1)",
+        "dreamotion": "Dream Motion app (version 1, up to 1.0.5)",
+        "dreamotion_108": "Dream Motion app (1.0.8)",
         "dream_motion": "Dream Motion app (version 2)",
         "dream_comfort": "Dream Comfort app",
         "dream_relax": "Dream Relax app",

@@ -278,6 +278,7 @@ from .const import (
     BED_TYPE_JENSEN,
     BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_JEROME_C3,
+    BED_TYPE_JIECANG_APP,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
     BED_TYPE_KING_CARE,
@@ -447,6 +448,7 @@ from .const import (
     CONF_IDLE_DISCONNECT_SECONDS,
     CONF_JD_JINGZAO_RECEIVER,
     CONF_JENSEN_PIN,
+    CONF_JIECANG_APP_PROFILE,
     CONF_JIECANG_APP_TRANSPORT,
     CONF_KAIDI_RESOLVED_VARIANT,
     CONF_LATTOFLEX_RECEIVER,
@@ -520,6 +522,7 @@ from .const import (
     DOMAIN,
     DORSAL_ROOMI_S655_PLUS,
     IFLEX_RECEIVER_KEYS,
+    JIECANG_DREAMOTION_108,
     JIECANG_MOTION_APPS,
     KEESON_LAYOUT_APP_BED_TYPES,
     KEESON_VARIANT_CHEERS_REMOTE,
@@ -3058,6 +3061,13 @@ def _motor_layout(
     }
 
 
+def _is_dreamotion_108(data: Mapping[str, Any]) -> bool:
+    return (
+        data.get(CONF_BED_TYPE) == BED_TYPE_JIECANG_APP
+        and data.get(CONF_JIECANG_APP_PROFILE) == JIECANG_DREAMOTION_108
+    )
+
+
 def _is_dr_oz(data: Mapping[str, Any]) -> bool:
     return (
         data.get(CONF_BED_TYPE) == BED_TYPE_MALOUF_APP
@@ -4030,7 +4040,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             assert MALOUF_FAMILY.endpoint_check is not None
             self._migration_preview = dict(MALOUF_FAMILY.endpoint_check(self.hass, client, data))
             return
-        if self._migration_family is None and data.get(CONF_BED_TYPE) != BED_TYPE_BEYOSA:
+        if (
+            self._migration_family is None and data.get(CONF_BED_TYPE) != BED_TYPE_BEYOSA
+            and not _is_dreamotion_108(data)
+        ):
             return
         check = _checked_family(self._migration_family or JIECANG_FAMILY, data).endpoint_check
         if check is not None:
@@ -4087,6 +4100,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if data.get(CONF_BED_TYPE) == BED_TYPE_BEYOSA:
             await async_import_modules(self.hass, "beds.jiecang.beyosa")
             return
+        if _is_dreamotion_108(data):
+            await async_import_modules(self.hass, "beds.jiecang.app")
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_CALMA:
             await async_import_modules(self.hass, "beds.uart_roles")
         if data.get(CONF_BED_TYPE) == BED_TYPE_DANDY_HOME:
@@ -4131,6 +4147,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and not _is_dr_oz(self._pending_entry)
             and not is_axisdrive(self._pending_entry)
             and not _is_checked_ore(self._pending_entry)
+            and not _is_dreamotion_108(self._pending_entry)
         ):
             return None
         data = self._pending_entry
