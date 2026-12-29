@@ -209,8 +209,8 @@ def test_repeat_alarm_writes_schedule_and_reads_it_back(
 @pytest.mark.parametrize(
     ("instant", "clock", "countdown"),
     [
-        (0, "6e200d08030138010203042c15", ["6e05dd0050", "6e060045b9"]),
-        (1, "6e200d0803013807100214232f", ["6e0509007c", "6e060145ba"]),
+        (0, "6e200d080301380102030405ee", ["6e05dd0050", "6e060045b9"]),
+        (1, "6e200d08030138071002133843", ["6e0509007c", "6e060145ba"]),
     ],
 )
 def test_calendar_and_single_alarm_use_local_time(
@@ -219,7 +219,7 @@ def test_calendar_and_single_alarm_use_local_time(
     countdown: list[str],
 ) -> None:
     _, _, bob = _capture("bobpowerbase", instant)
-    assert [op.payload.hex() for op in _traffic(bob, "sync_clock")] == [clock]
+    assert [op.payload.hex() for op in _traffic(bob, "connect")][-2:] == ["6e15010185", clock]
     local_time = ("2026-01-02T06:45:00+00:00", "2026-07-16T06:45:00+05:45")[instant]
     for sid, action in (("galaxy:Y6RM", "3a66ceaa8b98"), ("mlily:brrm:mlily", "61a7fe7954d9")):
         info, _, timeline = _capture(sid, instant)
@@ -313,7 +313,7 @@ def test_product_selection_sleep_roles_and_light_gate(instant: int) -> None:
 
     for negative_sid, positive_sid, duration_probe in (
         ("mlily:6brm:no_light_reply", "mlily", "light_timer_5 min"),
-        ("bobpowerbase:elite:no_light_reply", "bobpowerbase", "gate:light_timer"),
+        ("bobpowerbase:ultra:no_light_reply", "bobpowerbase:ultra:w1", "gate:light_timer"),
     ):
         _, rows, denied = _capture(negative_sid, instant)
         assert "6e0a000179" in {op.payload.hex() for op in _traffic(denied, "connect")}
@@ -333,6 +333,18 @@ def test_product_selection_sleep_roles_and_light_gate(instant: int) -> None:
         assert [op.payload.hex() for op in _traffic(admitted, "light_timer_Always On")] == [
             "6e0bffff77"
         ]
+
+    _, rows, elite = _capture("bobpowerbase:elite_sh:w1", instant)
+    assert "6e0e00037f" in {row[4] for row in elite.device}
+    assert "6e16010186" in {row[4] for row in elite.device}
+    for command in ("gate:light_timer", "gate:light_color", "gate:light_off"):
+        assert not _traffic(elite, command)
+        assert rows[command]["intended"]
+    assert [op.payload.hex() for op in _traffic(elite, "light:right_selected")] == ["6e01013cac"]
+
+    _, _, ultra = _capture("bobpowerbase:ultra_sh:w1", instant)
+    assert [op.payload.hex() for op in _traffic(ultra, "light:right_selected")] == ["6e010075e4"]
+    assert [op.payload.hex() for op in _traffic(ultra, "light:rgb")] == ["6e0cff10896e0d2030cb"]
 
 
 @pytest.mark.parametrize("instant", [0, 1])

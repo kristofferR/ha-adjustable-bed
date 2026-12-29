@@ -18,6 +18,9 @@ from custom_components.adjustable_bed.codec import richmat as codec
 VECTORS = json.loads(
     (Path(__file__).parent / "fixtures/bobpowerbase/vectors.json").read_text()
 )
+COMMANDS_110 = json.loads(
+    (Path(__file__).parent / "fixtures/bobpowerbase/commands_110.json").read_text()
+)
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "once")
 
 
@@ -28,6 +31,20 @@ def test_frozen_gatt_and_common_literals():
         assert (route.write_uuid, route.notify_uuid) == (row["write"], row["notify"])
     for row in json.loads((directory / "acks.json").read_text()):
         assert (row["event"], None) in common(list(bytes.fromhex(row["bytes"])))
+
+
+def test_unlabelled_long_operand_builds_the_frozen_zero_without_offering_it_as_a_control():
+    from custom_components.adjustable_bed.profiles.bobpowerbase import CATALOG
+
+    by_label = {action.label: action for action in CATALOG.actions.values()}
+    for identifier, row in COMMANDS_110.items():
+        if "-long-fallback-" not in identifier:
+            continue
+        protocol, key = identifier.split("-", 1)
+        label, side = key.split("-long-fallback-")
+        action = by_label[label]
+        assert action.gesture == "shortPress"
+        assert p.action_frame(action, int(side), protocol == "P1", long=True).hex() == row["frame"]
 
 
 @pytest.mark.parametrize("v", VECTORS, ids=lambda v: v["id"])

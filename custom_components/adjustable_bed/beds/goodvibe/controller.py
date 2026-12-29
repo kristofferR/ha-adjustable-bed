@@ -12,6 +12,7 @@ from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING, Final, Literal
 
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from ...app_session import app_session
@@ -22,10 +23,13 @@ from ...card import (
 from ...codec import richmat as codec
 from ...command_scheduler import (
     CommandContext,
+    admit_frame,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
+    recheck_next_frame,
 )
+from ...command_target import admitted_command_target
 from ...controller_state import StateKey
 from ...errors import invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
@@ -459,8 +463,13 @@ class GoodVibeController(RichmatStop):
             if key in state:
                 self.choices.events[key] = deepcopy(state[key])
 
+    @property
+    def command_capability_session(self) -> Link | None:
+        return self._link
+
     def _side(self) -> int:
-        side = {"left": 0, "right": 1, "both": 2}.get(self.command_side or "", self.choices.side)
+        target = self.command_side or admitted_command_target(self._coordinator)
+        side = {"left": 0, "right": 1, "both": 2}.get(target or "", self.choices.side)
         if self.product is None or side not in self.product.sides:
             raise ValueError("This product does not offer the requested side")
         if self.catalog.bed is not None and self._link is not None and self._link.legacy and side != 0:
@@ -551,12 +560,8 @@ class GoodVibeController(RichmatStop):
 
     def _event(self, name: str, value: object) -> None:
         if self.catalog.bed is not None:
-            # Keep shared BED effects, without promoting companion/audio/accessory state.
-            if name.startswith(("deviceMusic", "deviceBlacket", "deviceFan", "deviceAtomization", "deviceHeating", "deviceSleep")) or name in (
-                "deviceCharacteristicsSubscriptionMusicEvent",
-                "deviceCharacteristicsSubscriptionAromatherapyEvent",
-                "deviceCharacteristicsSubscriptionSnoreStopPlayMusicEvent",
-            ):
+            # Bed audio feedback is diagnostic. Independent accessories have no Bob route.
+            if name.startswith(("deviceBlacket", "deviceFan", "deviceAtomization", "deviceHeating", "deviceSleep")) or name == "deviceCharacteristicsSubscriptionAromatherapyEvent":
                 return
         self._last_event = name
         self.choices.events[name] = deepcopy(value)
@@ -620,7 +625,9 @@ class GoodVibeController(RichmatStop):
             and self.product.repeat_alarm
         ):
             self._follow_up(self._link, "alarms")
-        self._publish()
+        # Bob publishes after decoding the entire notification.
+        if self.catalog.bed is None:
+            self._publish()
 
     def _current_link(self) -> Link:
         link = self._link
@@ -670,7 +677,7 @@ class GoodVibeController(RichmatStop):
             if cancel.is_set():
                 note_frame_skipped()
                 return False
-            if self.catalog.reply_gated_menus or self.catalog.bed is not None:
+            if self.catalog.reply_gated_menus:
                 loop = asyncio.get_running_loop()
                 delay = self._next_write_at - loop.time()
                 if delay > 0:
@@ -680,8 +687,7 @@ class GoodVibeController(RichmatStop):
                 if cancel.is_set():
                     note_frame_skipped()
                     return False
-                tick = self.catalog.bed.tick_ms if self.catalog.bed is not None else QUEUE_MS
-                self._next_write_at = loop.time() + tick / 1000
+                self._next_write_at = loop.time() + QUEUE_MS / 1000
             # Pacing holds the wire lock; cancellation/link ownership are checked again.
             if not await self._pace(cleanup):
                 return False
@@ -708,31 +714,56 @@ class GoodVibeController(RichmatStop):
                 self._gesture is not release_gesture or not release_gesture.release_is_current
             ):
                 return False
-            if dispatch is not None:
-                dispatch()
             response = self.kind == 3 or (
                 self.kind == 1 and "write-without-response" not in link.tx.properties
             )
-            self._coordinator.record_command_trace(
-                payload={"hex": data.hex()},
-                characteristic_uuid=link.tx.uuid,
-                characteristic_handle=link.tx.handle,
-                response=response,
-                repeat_count=1,
-                repeat_delay_ms=0,
-                command_origin=self.catalog.key,
-                controller_class=type(self).__name__,
-            )
-            if on_submit is not None:
-                on_submit()
-            self._frame_submitted(data)
+
+            def submitted() -> None:
+                if dispatch is not None:
+                    dispatch()
+                self._coordinator.record_command_trace(
+                    payload={"hex": data.hex()},
+                    characteristic_uuid=link.tx.uuid,
+                    characteristic_handle=link.tx.handle,
+                    response=response,
+                    repeat_count=1,
+                    repeat_delay_ms=0,
+                    command_origin=self.catalog.key,
+                    controller_class=type(self).__name__,
+                )
+                if on_submit is not None:
+                    on_submit()
+                self._frame_submitted(data)
+
             if self.catalog.bed is None:
+                submitted()
                 await link.client.write_gatt_char(link.tx, data, response=response)
                 note_frame_written(cancel)
             else:
-                write = asyncio.create_task(link.client.write_gatt_char(link.tx, data, response=response))
+                async def write_bob() -> bool:
+                    if self._current_link() is not link:
+                        raise ConnectionError("Power Bob Base link changed before writing")
+                    if cancel.is_set():
+                        note_frame_skipped()
+                        return False
+                    if release_gesture is not None and (
+                        self._gesture is not release_gesture or not release_gesture.release_is_current
+                    ):
+                        return False
+                    if not cleanup or release_gesture is not None:
+                        # Check every refresh in the task that submits it. A
+                        # real STOP still drains on the original link.
+                        recheck_next_frame()
+                        admit_frame(release_gesture.cancel_event if release_gesture else cancel)
+                    submitted()
+                    await link.client.write_gatt_char(link.tx, data, response=response)
+                    note_frame_written(cancel)
+                    return True
+
+                write = asyncio.create_task(write_bob())
                 try:
-                    await asyncio.shield(write)
+                    if not await asyncio.shield(write):
+                        return False
                 except asyncio.CancelledError:
                     # A submitted GATT write must drain before cleanup releases
                     # the same physical link and wire lock.
@@ -743,9 +774,7 @@ class GoodVibeController(RichmatStop):
                             if write.cancelled():
                                 raise
                     write.result()
-                    note_frame_written(cancel)
                     raise
-                note_frame_written(cancel)
             self._frame_written(data)
             self._last_write = asyncio.get_running_loop().time()
         return True
@@ -885,18 +914,30 @@ class GoodVibeController(RichmatStop):
         link = select_link(
             client, self.kind, self.profile, app_name=self.catalog.name,
             strict_sleep=self.catalog.reply_gated_menus,
-            bind_framing=self.catalog.notification_menus or self.catalog.bed is not None,
+            bind_framing=self.catalog.notification_menus,
         )
         self._link = link
         try:
             await client.start_notify(link.rx, partial(self._notification, link))
             if self.kind == 1:
-                if self.catalog.bed is not None:
-                    self._next_write_at = asyncio.get_running_loop().time() + self.catalog.bed.tick_ms / 1000
-                    for action, code in self.catalog.startup:
-                        await self._send(codec.function(code, action=action, single=link.legacy), link=link)
+                if (bed := self.catalog.bed) is not None:
+                    frames = [
+                        codec.function(code, action=action, single=link.legacy)
+                        for action, code in self.catalog.startup
+                    ]
                     if self.product is not None and self.product.alarms:
-                        await self._send(codec.calendar(dt_util.now(), build=self.record), link=link)
+                        frames.append(codec.calendar(dt_util.now(), build=self.record))
+                    # Startup submissions are one batch. Independent HA commands
+                    # can send as soon as they own the wire and a live handle.
+                    interval = bed.tick_ms / 1000
+                    loop = asyncio.get_running_loop()
+                    for index, frame in enumerate(frames):
+                        started = loop.time()
+                        if not await self._send(frame, link=link):
+                            break
+                        if index < len(frames) - 1:
+                            elapsed = loop.time() - started
+                            await asyncio.sleep(interval - elapsed % interval)
                     self._publish()
                     return
                 startup = self.catalog.startup
@@ -1219,6 +1260,9 @@ class GoodVibeController(RichmatStop):
                         if swapped
                         else partial(_press, detail=detail, duration=3100),
                         kind=Kind.SAVE if power_bob or saves else None,
+                        enforce_confirmation=power_bob and saves,
+                        # Keep the two-receiver pair's existing combined memory saves.
+                        combine_confirmed=power_bob and detail.startswith("memory_"),
                         # Another long operand's effect is unnamed: there to enable.
                         enabled=power_bob or saves or long_only,
                         key_code=action.short if swapped else action.long,
@@ -1300,11 +1344,19 @@ class GoodVibeController(RichmatStop):
         if self.catalog.bed is not None:
             self._side()
 
+    def hold_control_requires_confirmation(self, control: str, duration_ms: int) -> bool:
+        bed = self.catalog.bed
+        action = self.actions.get(control.removeprefix("goodvibe_"))
+        return (
+            bed is not None and duration_ms >= bed.program_ms
+            and action is not None and self._long_press_saves(action)
+        )
+
     def controller_button_available(self, key: str) -> bool:
         if self.catalog.bed is None:
             return super().controller_button_available(key)
-        if key == "goodvibe_light_off" and not self.menu_available("light"):
-            return False
+        if key == "goodvibe_light_off":
+            return self.menu_available("light") and super().controller_button_available(key)
         try:
             self._side()
         except ValueError:
@@ -1372,6 +1424,7 @@ class GoodVibeController(RichmatStop):
         )
         attempted = False
         long_callback = False
+        refused = False
         gesture_state = self._gesture = Gesture(
             side, cancel, asyncio.current_task(), current_command_context()
         )
@@ -1469,10 +1522,15 @@ class GoodVibeController(RichmatStop):
             self._publish()
             if attempted and gesture == "shortPress" and bed is None:
                 await self._delay(duration)
+        except ServiceValidationError:
+            refused = True
+            raise
         finally:
             if self._gesture is gesture_state:
                 self._gesture = None
-            release_required = (attempted or bed is not None and not cancel.is_set()) and gesture == "sustainPress"
+            release_required = (
+                attempted or bed is not None and not refused and not cancel.is_set()
+            ) and gesture == "sustainPress"
             if release_required or attempted and gesture == "shortPress" and bed is None:
                 if bed is None:
                     await settled(self._send(_stop(side, link), cleanup=True, link=link))

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak import BleakClient
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME, Platform
 from homeassistant.exceptions import ServiceValidationError
@@ -45,11 +47,23 @@ from custom_components.adjustable_bed.select import (
     LIGHT_TIMER_DESCRIPTION,
     AdjustableBedControllerStateSelect,
 )
+from tests.error_helpers import raises_key
 from tests.test_bobpowerbase import fake_time as fake_time
 from tests.test_bobpowerbase import runtime as base_runtime
 from tests.test_entity_sweep import async_setup_platforms_and_sweep
 
 LIGHT_REPLY = bytes.fromhex("6e0e00037f")
+
+
+def bob_services(*layouts: str) -> list[MagicMock]:
+    return [
+        MagicMock(uuid=route.service_uuid, characteristics=[
+            MagicMock(uuid=route.write_uuid, properties=["write"], handle=2 * i + 1, descriptors=[]),
+            MagicMock(uuid=route.notify_uuid, properties=["notify"], handle=2 * i + 2, descriptors=[]),
+        ])
+        for i, layout in enumerate(layouts)
+        for route in (codec.TRANSPORTS[layout],)
+    ]
 
 
 @pytest.fixture(autouse=True)
@@ -106,10 +120,8 @@ async def disconnected_service(hass, mock_coordinator_connected, mock_bleak_clie
     await coordinator.async_prime_offline_controller()
     device = register(hass, coordinator)
     client = mock_bleak_client
-    route = codec.TRANSPORTS["w1"]
-    tx = MagicMock(uuid=route.write_uuid, properties=["write"], handle=1, descriptors=[])
-    rx = MagicMock(uuid=route.notify_uuid, properties=["notify"], handle=2, descriptors=[])
-    client.services = [MagicMock(uuid=route.service_uuid, characteristics=[tx, rx])]
+    client.services = bob_services("w1")
+    rx = client.services[0].characteristics[1]
     callbacks = []
     reply = [True]
 
@@ -146,7 +158,7 @@ async def test_registered_service_from_offline_restore_uses_actual_connection(ha
     coordinator, device, client, _reply = disconnected_service
     assert coordinator.controller is None and coordinator.capability_controller is not None
     fields = {
-        "delete": {"alarm_id": 3},
+        "delete": {"alarm_id": 3, "confirmed": True},
         "repeat": {"alarm_id": 3, "action": "anti_snore", "datetime": "2026-11-17T07:30:00+00:00"},
         "light_color": {"rgb_color": [1, 2, 3]},
         "light_duration": {"seconds": 0},
@@ -156,7 +168,7 @@ async def test_registered_service_from_offline_restore_uses_actual_connection(ha
     }, blocking=True)
     assert isinstance(coordinator.controller, GoodVibeController)
     frames = [call.args[1] for call in client.write_gatt_char.await_args_list]
-    assert len(frames) == 5  # Three product probes, calendar sync, then this action.
+    assert len(frames) == 6  # Four startup writes, calendar sync, then this action.
     if operation == "light_duration":
         assert frames[-1].hex() == "6e0bffff77"
     elif operation == "light_color":
@@ -175,6 +187,311 @@ async def test_registered_light_action_reconnects_after_ordinary_idle(hass, disc
     assert client.write_gatt_char.call_args.args[1].hex() == "6e0b012ca6"
 
 
+async def test_native_settings_reconnect_without_a_cached_controller_and_write_once(
+    hass, mock_coordinator_connected, mock_bleak_client, mock_establish_connection, fake_time
+):
+    del mock_coordinator_connected, fake_time
+    entry = MockConfigEntry(domain=DOMAIN, data={
+        CONF_ADDRESS: "AA:BB:CC:DD:EE:FF", CONF_NAME: "Bob", CONF_BED_TYPE: "bobpowerbase",
+        CONF_PROTOCOL_VARIANT: "ultra_sh", CONF_PROFILE_ID: "bobpowerbase:ultra_sh",
+        CONF_PRODUCT_TYPE: "split_head", CONF_CONNECTION_MODE: CONNECTION_MODE_IDLE,
+        "pair_id": "bob-native", "pair_mode": "single_address",
+    })
+    entry.add_to_hass(hass)
+    client = mock_bleak_client
+    client.services = bob_services("w1")
+
+    async def write(_characteristic, packet, **_kwargs):
+        rx, callback = client.start_notify.await_args.args
+        if packet.hex() == "6e0a000179":
+            callback(rx, bytearray(LIGHT_REPLY))
+        if packet.hex() == "6e200d0501010100062d45a9c4":
+            callback(rx, bytearray.fromhex("6e200d0501020100062d45a9c5"))
+
+    async def disconnect():
+        client.is_connected = False
+
+    client.write_gatt_char.side_effect = write
+    client.disconnect.side_effect = disconnect
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    try:
+        await hass.async_block_till_done()
+        pair = hass.data[DOMAIN][entry.entry_id]
+        device = dr.async_get(hass).async_get_device_by_identifier(
+            next(iter(pair.device_info.identifiers)), entry.entry_id
+        )
+        await pair.inner.async_disconnect("idle")
+        assert pair.inner.capability_controller is None
+        client.write_gatt_char.reset_mock()
+        for op, fields, frame in (
+            ("repeat", {
+                "action": "zero_gravity", "datetime": "2026-11-17T06:45:00+00:00", "weekdays": [0, 2, 4],
+            }, "6e200d0501010100062d45a9c4"),
+            ("alarms", {}, "6e2008050100009c"),
+            ("delete", {"alarm_id": 1, "confirmed": True}, "6e2008050201019f"),
+            ("light_color", {"rgb_color": [16, 32, 48]}, "6e0cff10896e0d2030cb"),
+            ("light_duration", {"seconds": 300}, "6e0b012ca6"),
+            ("light_off", {}, "6e010075e4"),
+        ):
+            await hass.services.async_call(DOMAIN, "bobpowerbase", {
+                "device_id": device.id, "operation": op, **fields,
+            }, blocking=True)
+            writes = [item.args[1].hex() for item in client.write_gatt_char.await_args_list]
+            assert (writes[5:] if op == "repeat" else writes) == [frame]
+            if op == "repeat":
+                assert list(pair.inner.controller.choices.events["repeat_alarms"]) == ["1"]
+            client.write_gatt_char.reset_mock()
+        assert mock_establish_connection.await_count == 2
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.fixture
+async def two_bobs(
+    hass, request, mock_coordinator_connected, mock_async_ble_device_from_address,
+    mock_establish_connection, fake_time,
+):
+    del mock_coordinator_connected, fake_time
+    second_layouts = getattr(request, "param", ("w1",))
+    clients = {}
+    entries = []
+    devices = []
+    coordinators = []
+
+    async def establish(_cls, device, *_args, **_kwargs):
+        client = clients[device.address]
+        client.is_connected = True
+        return client
+
+    mock_establish_connection.side_effect = establish
+    mock_async_ble_device_from_address.side_effect = (
+        lambda _hass, address, **_kwargs: MagicMock(address=address, details={"source": "local"})
+    )
+    try:
+        for index, layouts in enumerate((("w1",), second_layouts), 1):
+            address = f"AA:BB:CC:DD:EE:0{index}"
+            entry = MockConfigEntry(domain=DOMAIN, data={
+                CONF_ADDRESS: address, CONF_NAME: f"Bob {index}", CONF_BED_TYPE: "bobpowerbase",
+                CONF_PROTOCOL_VARIANT: "ultra_sh", CONF_PROFILE_ID: "bobpowerbase:ultra_sh",
+                CONF_PRODUCT_TYPE: "split_head", CONF_CONNECTION_MODE: CONNECTION_MODE_IDLE,
+            }, unique_id=address)
+            entry.add_to_hass(hass)
+            client = clients[address] = MagicMock(
+                spec=BleakClient, address=address, is_connected=False, services=bob_services(*layouts),
+            )
+
+            async def disconnect(wire=client):
+                wire.is_connected = False
+
+            client.disconnect = AsyncMock(side_effect=disconnect)
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            entries.append(entry)
+            await hass.async_block_till_done()
+            coordinator = hass.data[DOMAIN][entry.entry_id]
+            coordinators.append(coordinator)
+            device = dr.async_get(hass).async_get_device_by_identifier(
+                next(iter(coordinator.device_info.identifiers)), entry.entry_id
+            )
+            devices.append(device.id)
+            if index == 2:
+                recorder = er.async_get(hass)
+                selector = recorder.async_get_entity_id(
+                    "select", DOMAIN, coordinator.entity_unique_id("controller_select_goodvibe_side")
+                )
+                await hass.services.async_call(
+                    "select", "select_option", {"entity_id": selector, "option": "1"}, blocking=True,
+                )
+            client.write_gatt_char.reset_mock()
+
+        yield coordinators, devices
+    finally:
+        for entry in entries:
+            await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("two_bobs", (("n1",), ("w1", "n1")), indirect=True)
+@pytest.mark.parametrize(("control", "duration"), (("head_up", 0.1), ("memory_1", 3)))
+async def test_multi_bed_hold_rejects_unsupported_right_before_either_bed_moves_or_saves(
+    hass, two_bobs, mock_establish_connection, control, duration,
+):
+    coordinators, devices = two_bobs
+    clients = [coordinator.client for coordinator in coordinators]
+    for coordinator in coordinators:
+        await coordinator.async_disconnect("idle")
+    with pytest.raises(ServiceValidationError, match="Nordic command does not address a bed side"):
+        await hass.services.async_call(DOMAIN, "hold_control", {
+            "device_id": devices, "control": f"goodvibe_{control}", "duration": duration,
+            "confirmed": True,
+        }, blocking=True)
+    assert mock_establish_connection.await_count == 4
+    for client in clients:
+        frames = [item.args[1] for item in client.write_gatt_char.await_args_list]
+        assert len(frames) == 5  # Only startup queries and the local calendar.
+        assert frames[-1][:6] == bytes.fromhex("6e200d080301")
+
+
+@pytest.mark.parametrize("interruption", ("stop", "replacement", "recall", "clock", "side_selector"))
+async def test_multi_bed_preset_hold_rechecks_peers_at_the_save_threshold(
+    hass, two_bobs, monkeypatch, interruption,
+):
+    (first, second), devices = two_bobs
+    entered, release = asyncio.Event(), asyncio.Event()
+    second_client = second.client
+
+    async def wait_for_threshold(milliseconds):
+        assert milliseconds == 3000
+        entered.set()
+        await release.wait()
+        return True
+
+    monkeypatch.setattr(first.controller, "_delay", wait_for_threshold)
+    batch = asyncio.create_task(hass.services.async_call(DOMAIN, "hold_control", {
+        "device_id": devices, "control": "goodvibe_memory_1", "duration": 3,
+        "confirmed": True,
+    }, blocking=True))
+    try:
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        if interruption == "replacement":
+            await second.async_disconnect("idle")
+            second_client.services = bob_services("w1", "n1")
+            assert await second.async_connect()
+            assert second.controller._link.legacy
+        elif interruption == "recall":
+            await hass.services.async_call(DOMAIN, "hold_control", {
+                "device_id": devices[1], "control": "goodvibe_memory_1", "duration": 0.1,
+            }, blocking=True)
+            assert second_client.write_gatt_char.await_args.args[1].hex() == "6e01012e9e"
+        elif interruption == "side_selector":
+            selector = er.async_get(hass).async_get_entity_id(
+                "select", DOMAIN, second.entity_unique_id("controller_select_goodvibe_side")
+            )
+            await hass.services.async_call(
+                "select", "select_option", {"entity_id": selector, "option": "0"}, blocking=True,
+            )
+        else:
+            action = "stop_all" if interruption == "stop" else "sync_clock"
+            await hass.services.async_call(DOMAIN, action, {"device_id": devices[1]}, blocking=True)
+        release.set()
+        if interruption in ("clock", "side_selector"):
+            await batch
+            assert first.client.write_gatt_char.await_args.args[1].hex() == "6e01002b9a"
+            assert second_client.write_gatt_char.await_args.args[1].hex() == "6e01012b9b"
+        else:
+            key = "bed_changed" if interruption == "replacement" else "action_stopped"
+            with raises_key(key, ServiceValidationError):
+                await batch
+            first.client.write_gatt_char.assert_not_awaited()
+            assert all(
+                item.args[1].hex() not in {"2b", "6e01012b9b"}
+                for item in second_client.write_gatt_char.await_args_list
+            )
+    finally:
+        release.set()
+        await asyncio.gather(batch, return_exceptions=True)
+
+
+async def test_multi_bed_motion_stops_on_its_own_link_when_the_other_bed_stops(
+    hass, two_bobs, monkeypatch,
+):
+    (first, second), devices = two_bobs
+    entered, release = asyncio.Event(), asyncio.Event()
+    original_delay = first.controller._delay
+    first_client, second_client = first.client, second.client
+
+    async def delay(milliseconds):
+        if first_client.write_gatt_char.await_count:
+            entered.set()
+            await release.wait()
+        return await original_delay(milliseconds)
+
+    monkeypatch.setattr(first.controller, "_delay", delay)
+    batch = asyncio.create_task(hass.services.async_call(DOMAIN, "hold_control", {
+        "device_id": devices, "control": "goodvibe_head_up", "duration": 0.25,
+    }, blocking=True))
+    try:
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        await hass.services.async_call(DOMAIN, "stop_all", {"device_id": devices[1]}, blocking=True)
+        release.set()
+        with raises_key("action_stopped", ServiceValidationError):
+            await batch
+        assert [item.args[1].hex() for item in first_client.write_gatt_char.await_args_list] == [
+            "6e01002493", "6e01006edd",
+        ]
+        assert all(item.args[1].hex() != "6e01012494" for item in second_client.write_gatt_char.await_args_list)
+    finally:
+        release.set()
+        await asyncio.gather(batch, return_exceptions=True)
+
+
+@pytest.mark.parametrize("product", CATALOG.products)
+async def test_public_light_paths_respect_the_product_and_report(hass, fake_time, product):
+    coordinator = runtime(hass, product=product)
+    controller = coordinator.controller
+    device = register(hass, coordinator)
+    coordinator.async_ensure_connected = AsyncMock(return_value=True)
+    coordinator._async_refresh_controller_auth = AsyncMock()
+    configuration.async_register_goodvibe_services(hass)
+    is_ultra = product.startswith("ultra")
+    side = int(product.endswith("_sh"))
+    controller._select_side(str(side))
+
+    async def call(operation, **fields):
+        await hass.services.async_call(DOMAIN, "bobpowerbase", {
+            "device_id": device, "operation": operation, **fields,
+        }, blocking=True)
+
+    try:
+        assert not controller.supports_light_timer
+        link = controller._link
+        controller._notification(link, link.rx, bytearray(LIGHT_REPLY))
+        assert controller.supports_light_timer == is_ultra
+        specs = {spec.key: spec for spec in controller.controller_button_specs}
+        if is_ultra:
+            assert "goodvibe_light" not in specs
+            await ControllerActionButton(coordinator, specs["goodvibe_light_off"]).async_press()
+            await call("light_off")
+            await call("light_color", rgb_color=[16, 32, 48])
+            await call("light_duration", seconds=300)
+            assert [item.args[1].hex() for item in coordinator.client.write_gatt_char.await_args_list] == [
+                "6e010075e4", "6e010075e4", "6e0cff10896e0d2030cb", "6e0b012ca6",
+            ]
+            if side:
+                coordinator.client.write_gatt_char.reset_mock()
+                controller._link = replace(link, legacy=True)
+                await call("light_off")
+                assert coordinator.client.write_gatt_char.await_args.args[1] == b"\x75"
+        else:
+            assert "goodvibe_light_off" not in specs
+            for operation, fields in (
+                ("light_off", {}),
+                ("light_color", {"rgb_color": [16, 32, 48]}),
+                ("light_duration", {"seconds": 300}),
+            ):
+                with pytest.raises(ServiceValidationError, match="no light settings"):
+                    await call(operation, **fields)
+            coordinator.client.write_gatt_char.assert_not_awaited()
+            await ControllerActionButton(coordinator, specs["goodvibe_light"]).async_press()
+            assert coordinator.client.write_gatt_char.await_args.args[1].hex() == (
+                "6e01013cac" if side else "6e01003cab"
+            )
+    finally:
+        await coordinator.async_shutdown()
+        await coordinator.entry._async_process_on_unload(hass)
+
+
+async def test_alarm_delete_confirmation_is_required_before_reconnection(hass, disconnected_service):
+    _coordinator, device, client, _reply = disconnected_service
+    with raises_key("confirmation_required", ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "bobpowerbase", {
+            "device_id": device, "operation": "delete", "alarm_id": 3,
+        }, blocking=True)
+    client.write_gatt_char.assert_not_awaited()
+    await hass.services.async_call(DOMAIN, "bobpowerbase", {
+        "device_id": device, "operation": "delete", "alarm_id": 3, "confirmed": True,
+    }, blocking=True)
+    assert client.write_gatt_char.await_args.args[1].hex() == "6e200805020103a1"
+
+
 async def test_restored_light_preferences_do_not_grant_a_missing_fresh_reply(hass, disconnected_service, monkeypatch):
     monkeypatch.setattr("custom_components.adjustable_bed.beds.goodvibe.controller.MENU_REPLY_TIMEOUT_S", 0)
     coordinator, device, client, reply = disconnected_service
@@ -182,7 +499,7 @@ async def test_restored_light_preferences_do_not_grant_a_missing_fresh_reply(has
     reply[0] = False
     with pytest.raises(ServiceValidationError, match="light menu"):
         await hass.services.async_call(DOMAIN, "bobpowerbase", {"device_id": device, "operation": "light_color", "rgb_color": [1, 2, 3]}, blocking=True)
-    assert len(client.write_gatt_char.await_args_list) == 4  # Startup only.
+    assert len(client.write_gatt_char.await_args_list) == 5  # Startup only.
     assert not coordinator.controller.menu_available("light")
 
 
@@ -249,6 +566,69 @@ def pair_for(hass, topology):
     return PairedBedCoordinator(hass, entry, {"left": left, "right": right}, connection_mode=topology), [left, right]
 
 
+@pytest.mark.parametrize("topology", ("standalone", "native", "concurrent"))
+async def test_public_preset_save_buttons_require_confirmation_and_keep_existing_targets(
+    hass, fake_time, topology
+):
+    if topology == "standalone":
+        owner = runtime(hass)
+        physical = [owner]
+    else:
+        owner, physical = pair_for(hass, topology)
+    register(hass, owner)
+    for child in physical:
+        child.async_ensure_connected = AsyncMock(return_value=True)
+        child._async_refresh_controller_auth = AsyncMock()
+    hass.config.components.add(DOMAIN)
+    await hass.config_entries.async_forward_entry_setups(owner.entry, [Platform.BUTTON])
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+
+    async def call(domain, service, target, key, **data):
+        entity_id = registry.async_get_entity_id("button", DOMAIN, target.entity_unique_id(key))
+        assert entity_id is not None
+        await hass.services.async_call(
+            domain, service, {"entity_id": entity_id, **data}, blocking=True,
+        )
+
+    try:
+        for index, (target, child) in enumerate(
+            zip(entity_runtimes(owner), physical * (2 if topology == "native" else 1), strict=True)
+        ):
+            side = index if topology == "native" else 0
+            for name, recall, save in (
+                ("anti_snore", 0x46, 0x69), ("zero_gravity", 0x45, 0x66),
+                ("tv", 0x58, 0x64), ("memory_1", 0x2E, 0x2B), ("memory_2", 0x2F, 0x2C),
+            ):
+                key = f"goodvibe_{name}"
+                child.client.write_gatt_char.reset_mock()
+                with raises_key("button_confirmation_required", ServiceValidationError):
+                    await call("button", "press", target, f"{key}_long")
+                child.client.write_gatt_char.assert_not_awaited()
+                await call("button", "press", target, key)
+                await call(DOMAIN, "press_confirmed", target, f"{key}_long", confirmed=True)
+                assert [tuple(item.args[1][2:4]) for item in child.client.write_gatt_char.await_args_list] == [
+                    (side, recall), (side, save),
+                ]
+
+        if topology == "concurrent":
+            for child in physical:
+                child.client.write_gatt_char.reset_mock()
+            with raises_key("button_confirmation_required", ServiceValidationError):
+                await call("button", "press", owner, "goodvibe_memory_1_long_both")
+            for child in physical:
+                child.client.write_gatt_char.assert_not_awaited()
+            await call(DOMAIN, "press_confirmed", owner, "goodvibe_memory_1_long_both", confirmed=True)
+            for child in physical:
+                assert [item.args[1].hex() for item in child.client.write_gatt_char.await_args_list] == [
+                    "6e01002b9a",
+                ]
+    finally:
+        await hass.config_entries.async_unload_platforms(owner.entry, [Platform.BUTTON])
+        await owner.async_shutdown()
+        await owner.entry._async_process_on_unload(hass)
+
+
 @pytest.mark.parametrize("topology", ("concurrent", "sequential", "native"))
 async def test_registered_paired_action_admits_live_sides_and_legitimate_reconnect(hass, fake_time, topology):
     del fake_time
@@ -290,7 +670,7 @@ async def test_registered_paired_action_admits_live_sides_and_legitimate_reconne
     try:
         await hass.services.async_call(DOMAIN, "bobpowerbase", {"device_id": device, "operation": "light_off"}, blocking=True)
         assert sorted(packet.hex() for _address, packet in writes) == (
-            ["6e010075e4", "6e010175e5"] if topology == "native" else ["6e010075e4"] * 2
+            ["6e010075e4"] * len(physical)
         )
     finally:
         await pair.async_shutdown()

@@ -71,6 +71,7 @@
     "mlily:sleep_rm:split_properties": {"bed_type": "mlily", "protocol_variant": "sleep_rm", "layout_id": "mlily_sleep_roles"},
     "mlily:6brm:no_light_reply": {"bed_type": "mlily", "protocol_variant": "6brm", "layout_id": "mlily", "receiver_options": {"light": false}},
     "bobpowerbase:elite:no_light_reply": {"bed_type": "bobpowerbase", "protocol_variant": "elite", "entry_data": {"product_type": "standard"}, "layout_id": "bobpowerbase", "receiver_options": {"light": false}},
+    "bobpowerbase:ultra:no_light_reply": {"bed_type": "bobpowerbase", "protocol_variant": "ultra", "entry_data": {"product_type": "standard"}, "layout_id": "bobpowerbase", "receiver_options": {"light": false}},
     "bobpowerbase:elite:link_loss": {"bed_type": "bobpowerbase", "protocol_variant": "elite", "entry_data": {"product_type": "standard"}, "layout_id": "bobpowerbase", "receiver_options": {"link_loss": true}}
   }
 }

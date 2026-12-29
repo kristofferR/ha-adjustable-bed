@@ -1374,6 +1374,12 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
             resources=self._scoped_command_resources(resource, resources)
         )
 
+    def command_replacement_generation(self, resources: frozenset[str]) -> int:
+        """Read replacing admissions that affect this logical side."""
+        return self._single_inner.command_replacement_generation(
+            self._scoped_command_resources(resources=resources)
+        )
+
     async def async_prepare_command_operation(
         self,
         operation: Callable[[], Coroutine[Any, Any, None]],

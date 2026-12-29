@@ -2098,8 +2098,11 @@ def render_bobpowerbase() -> str:
         ),
     )
     return _block(
-        _table(("Product", "Stored selector", "Controls", "Sides"), (
-            (product.label, key, ", ".join(product.actions), ", ".join(map(str, product.sides)))
+        _table(("Product", "Stored selector", "Controls", "Sides", "Light page"), (
+            (
+                product.label, key, ", ".join(product.actions), ", ".join(map(str, product.sides)),
+                "After capability reply" if product.light else "Unavailable",
+            )
             for key, product in CATALOG.products.items()
         )),
         _table(("Installation", "Stored layout"), ((label, key) for key, label in LAYOUTS.items())),
@@ -2116,8 +2119,8 @@ def render_bobpowerbase() -> str:
         _table(("Helper / example", "Characteristic write"), (
             ("STOP left", _hex(codec.function(0x6E))),
             ("STOP right", _hex(codec.function(0x6E, 1))),
-            ("Light off left", _hex(codec.function(0x75))),
-            ("Light off right", _hex(codec.function(0x75, 1))),
+            ("Ultra light off (Nordic)", _hex(codec.function(goodvibe_frames.LIGHT_OFF, single=True))),
+            ("Ultra light off (default left)", _hex(codec.function(goodvibe_frames.LIGHT_OFF))),
             *[(f"Light timeout {minute} min", _hex(goodvibe_frames.light_duration(minute * 60)))
               for minute in (0, 5)],
             ("RGB red", _hex(codec.rgb(255, 0, 0))),
@@ -2128,7 +2131,7 @@ def render_bobpowerbase() -> str:
         )),
         _table(("Rule", "Value"), (
             ("Scan (case-sensitive substring)", ", ".join(SCAN_KEYWORDS)),
-            ("Refresh / FIFO pacing", f"{CATALOG.bed.tick_ms} ms"),
+            ("Movement refresh / pending startup write interval", f"{CATALOG.bed.tick_ms} ms"),
             ("Program threshold", f"{CATALOG.bed.program_ms} ms"),
             ("Light timeout update delay", f"{CATALOG.bed.light_delay_ms} ms"),
             ("Partial notification expiry", f"{CATALOG.bed.receive_expiry_s:g} s"),
