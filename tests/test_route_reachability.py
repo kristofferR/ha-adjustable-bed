@@ -3058,7 +3058,36 @@ def btvibro_cases() -> Iterator[Case]:
         yield Case("btvibro", app, setup, lines(app), family_actions=_btvibro_actions)
 
 
+def sleep_spa_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.profiles import sleep_spa as profile
+
+    def rows(controller: Any) -> Mapping[str, Frames]:
+        star = controller.star
+        motor_keys = {
+            f"{axis}_{direction}": key.frame(star)
+            for axis in controller.motors
+            for direction, key in zip(("up", "down"), profile.MOTORS[axis], strict=True)
+        }
+        preset_keys = {
+            name: key.frame(star)
+            for name, key in profile.PRESETS.items() if controller.j47 or name == "flat"
+        }
+        memory_keys = (
+            {f"save_{name}": key.frame(star) for name, key in profile.SAVE.items()}
+            if controller.j47 else {}
+        )
+        return {
+            **motor_keys, **preset_keys, **memory_keys,
+            "cycle light": profile.CYCLE.frame(controller.j47 or star),
+            "stop": profile.STOP.frame(star),
+        }
+
+    for sid in scenario_ids("sleep_spa"):
+        yield Case("sleep_spa", sid.removeprefix("sleep_spa:"), scenario(sid), rows)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    sleep_spa_cases,
     ibedflex_cases,
     btvibro_cases,
     richmat_early_cases,

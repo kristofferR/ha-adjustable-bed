@@ -976,6 +976,10 @@ class BedController(GattWriter):
         """
         return False
 
+    def can_skip_direct_position(self, motor: str) -> bool:
+        """Whether a matching position report lets a seek skip the direct command."""
+        return True
+
     @property
     def position_validation_requires_connection(self) -> bool:
         """Whether service preflight needs live state rather than a capability snapshot."""

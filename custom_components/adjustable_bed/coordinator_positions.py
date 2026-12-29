@@ -844,7 +844,10 @@ class CoordinatorPositionsMixin:
                 )
                 and (
                     not supports_direct_position_control
-                    or sends_the_same_number(current_angle)
+                    or (
+                        sends_the_same_number(current_angle)
+                        and controller.can_skip_direct_position(position_key)
+                    )
                 )
             ):
                 _LOGGER.debug(

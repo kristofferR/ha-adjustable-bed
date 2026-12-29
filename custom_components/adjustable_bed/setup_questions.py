@@ -267,6 +267,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEP_SMARTER,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
@@ -548,6 +549,7 @@ from .profiles import (
     sealy_smart_life,
     secret_motionbed,
     simmons_plus,
+    sleep_spa,
     sleeptone,
     smart_life_base,
     softide_335,
@@ -849,6 +851,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_FURNIMOVE: _FIXED_LAYOUT | {CONF_HAS_MASSAGE, CONF_PROTOCOL_VARIANT},
     BED_TYPE_STARCODE_M5X5: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_STARCODE_M1X12: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_SLEEP_SPA: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     # The app step asks for massage; the pulse count bounds a held control.
     BED_TYPE_FSM_RELAX: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_CARESSE_LIMOSS: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
@@ -8489,6 +8492,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda _data: _NO_PULSE_CHOICE,
         title=lambda _data: "Adjustable Comfort M1X12",
         imports=_LIFT_IMPORTS,
+    ),
+    BED_TYPE_SLEEP_SPA: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+            CONF_DISABLE_ANGLE_SENSING: False,
+            CONF_PROTOCOL_VARIANT: SET_BY_PROFILE,
+        },
+        questions=(_EXACT_NAME, Question(CONF_PRODUCT_TYPE, sleep_spa.PRODUCTS, REQUIRED)),
+        validate=lambda data: (
+            {} if sleep_spa.saved_receiver(data.get(CONF_BLE_DEVICE_NAME))
+            else {CONF_BLE_DEVICE_NAME: "sleep_spa_saved_receiver"}
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: 4 if data[CONF_PRODUCT_TYPE] == "s9000" else 3,
+            CONF_HAS_MASSAGE: sleep_spa.saved_receiver(data.get(CONF_BLE_DEVICE_NAME)) == "j47",
+            CONF_BLE_DEVICE_NAME: data[CONF_BLE_DEVICE_NAME].strip(),
+        },
+        title=lambda _data: "Sleep Spa Technology",
     ),
     # An ELEVATE may itself be the main of AdjustableM5X5 lifts.
     **{
