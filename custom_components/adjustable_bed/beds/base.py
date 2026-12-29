@@ -1294,6 +1294,11 @@ class BedController(GattWriter):
         return True
 
     @property
+    def uses_assumed_light_entity(self) -> bool:
+        """Keep the opt-in light and native toggle on a bed with discrete power."""
+        return False
+
+    @property
     def light_color_carries_level(self) -> bool:
         """Brightness is part of the colour frame, so the light sends both together.
 

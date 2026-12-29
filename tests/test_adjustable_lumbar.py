@@ -30,8 +30,7 @@ OKIN = (
 )
 INFO = ("0000180a-0000-1000-8000-00805f9b34fb", "00002a29-0000-1000-8000-00805f9b34fb")
 
-# Every frame in the accepted report's command tables (UI and voice rows).
-# 25_42_02 and 36_33_04a carry identical bytes.
+# Historical frames that stay shared by the two long tables.
 LONG_ROWS = {
     "head_up": "08 02 00 00 00 01 00 00 00 00",
     "head_down": "08 02 00 00 00 02 00 00 00 00",
@@ -98,9 +97,7 @@ def _service(uuid: str, *chars: SimpleNamespace) -> SimpleNamespace:
 
 def nus_services(*, info: bool = True, manufacturer: bool = True) -> list[SimpleNamespace]:
     services = [
-        _service(
-            NUS[0], _char(NUS[1], "write-without-response", "write"), _char(NUS[2], "notify")
-        )
+        _service(NUS[0], _char(NUS[1], "write-without-response", "write"), _char(NUS[2], "notify"))
     ]
     if info:
         services.append(_service(INFO[0], *([_char(INFO[1], "read")] if manufacturer else [])))
@@ -259,7 +256,7 @@ async def test_variant_fixes_the_branch_and_address_names_use_the_stored_name():
     assert stored.protocol_diagnostics["adjustable_lumbar_branch"] == "star"
 
 
-async def test_motor_streams_every_100_ms_then_stops_now_and_at_300_ms():
+async def test_motor_streams_every_100_ms_then_stops_now_and_at_100_ms():
     controller = await connected("OKIN-1")
     with patch("asyncio.sleep", new=AsyncMock()) as sleep:
         await controller.move_lumbar_up()
@@ -267,7 +264,7 @@ async def test_motor_streams_every_100_ms_then_stops_now_and_at_300_ms():
     delays = [call.args[0] for call in sleep.call_args_list]
     assert all(0.09 < delay <= 0.1 for delay in delays[:2])
     # Both STOPs share one release origin (mocked sleeps do not advance time).
-    assert delays[-1] == pytest.approx(0.3, abs=0.01)
+    assert delays[-1] == pytest.approx(0.1, abs=0.01)
     assert {spec.key for spec in controller.motor_control_specs} == {"head", "feet", "lumbar"}
     assert {spec.scheduler_resource for spec in controller.motor_control_specs} == {"*"}
 
@@ -383,7 +380,11 @@ def test_capabilities_match_the_app_surface():
     assert controller.supports_massage_intensity_step_control
     assert not controller.supports_massage_toggle_control
     assert controller.motor_pulse_settings() == (3, 100)
-    assert {spec.key for spec in controller.controller_button_specs} == {
+    assert {
+        spec.key
+        for spec in controller.controller_button_specs
+        if not spec.key.startswith("adjustable_lumbar_voice_")
+    } == {
         f"adjustable_lumbar_{key}"
         for key in (
             "save_zero_g",
@@ -397,3 +398,8 @@ def test_capabilities_match_the_app_surface():
             "check_massage",
         )
     }
+    assert all(
+        spec.diagnostic
+        for spec in controller.controller_button_specs
+        if spec.key.startswith("adjustable_lumbar_voice_")
+    )

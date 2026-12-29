@@ -1610,8 +1610,8 @@ def _lumbar(key: str, name: str, *, response: bool) -> OkinNFrameProfile:
         envelope="plain",
         axes=("head", "feet", "lumbar"),
         keys=ADJUSTABLE_LUMBAR_KEYS,
-        # Every release is a STOP at once and another 300 ms later.
-        hold=Hold(repeat_ms=ADJUSTABLE_LUMBAR_REFRESH_MS, releases=2, release_ms=300),
+        # Every release is a STOP at once and another 100 ms later.
+        hold=Hold(repeat_ms=ADJUSTABLE_LUMBAR_REFRESH_MS, releases=2, release_ms=100),
         execution=STREAM_HOLD,
         recall=Tap(releases=2),
         tap=Tap(releases=2),

@@ -38,6 +38,7 @@ from .bed_traits import (
     store_read_positions,
 )
 from .beds.base import CONTROLLER_GESTURE_RELEASE
+from .beds.running_position import only_releases
 from .beds.vibradorm.app_state import (
     ControlType,
     VibradormAppSessionIntent,
@@ -74,6 +75,7 @@ from .command_target import capture_command_targets, command_target_scope
 from .const import (
     ADAPTER_AUTO,
     BED_MOTOR_PULSE_DEFAULTS,
+    BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_AI_MATTRESS,
     BED_TYPE_AMBIENT,
     BED_TYPE_BEDTECH,
@@ -1220,6 +1222,11 @@ class AdjustableBedCoordinator(
     @property
     def reconnect_for_explicit_stop(self) -> bool:
         """Resolve STOP delivery before a cold configured controller exists."""
+        if self._bed_type == BED_TYPE_ADJUSTABLE_LUMBAR and (
+            self._intentional_disconnect or not self.is_connected
+        ):
+            # Link loss can interrupt a motor release even without a running preset.
+            return not only_releases()
         if (controller := self.capability_controller) is not None:
             return controller.reconnect_for_explicit_stop is True
         if CONTROLLER_GESTURE_RELEASE.get():
@@ -1242,7 +1249,11 @@ class AdjustableBedCoordinator(
     @property
     def stop_opens_link(self) -> bool:
         """Whether that STOP needs a new link: this one is closed, or closing already."""
-        return self.position_may_run and (self._intentional_disconnect or not self.is_connected)
+        if self.is_connected and not self._intentional_disconnect:
+            return False
+        if self._bed_type == BED_TYPE_ADJUSTABLE_LUMBAR:
+            return self.reconnect_for_explicit_stop
+        return self.position_may_run
 
     @property
     def controller(self) -> BedController | None:

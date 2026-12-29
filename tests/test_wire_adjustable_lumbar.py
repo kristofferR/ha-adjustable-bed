@@ -1,4 +1,4 @@
-"""Independent action vectors from adjustablelumbar 1.2.2 (002) and adjustbed 1.2.1."""
+"""Independent action vectors from adjustablelumbar 1.2.1 (43) and adjustbed 1.2.1."""
 
 from __future__ import annotations
 
@@ -24,6 +24,8 @@ OKIN = (
     "62741625-52f9-8864-b1ab-3b3a8d65950b",
 )
 AUTO_STAR = "adjustable_lumbar:star_manufacturer"
+MODERN_SHORT = "adjustable_lumbar:three_motor_5a"
+MODERN_LONG = "adjustable_lumbar:three_motor_long"
 TABLES = {
     "adjustable_bed": "36_33_04a",
     "adjustable_bed:adjustable_bed_okin": "36_33_04a",
@@ -33,6 +35,8 @@ TABLES = {
     "adjustable_lumbar:adjustable_lumbar_okin": "36_33_04a",
     "adjustable_lumbar:adjustable_lumbar_star": "25_42_02",
     AUTO_STAR: "35_22_01",
+    MODERN_SHORT: "35_22_01",
+    MODERN_LONG: "25_42_02",
 }
 # P1/P3 and P2. The P2 lumbar touch pair is exclusive to adjustablelumbar.
 HELD = {
@@ -84,19 +88,42 @@ def test_table_and_commands(sid: str, table: str, instant: int) -> None:
     gatt = case["info"]["setup"]["gatt"]
     assert dict(gatt["services"]) == {service: [tx, rx], INFO: [MFR]}
     assert gatt["properties"][tx] == ["write" if okin else "write-without-response"]
-    assert [(op.kind, op.characteristic) for op in operations if op.command == "connect"] == [
+    startup = [op for op in operations if op.command == "connect"]
+    assert [(op.kind, op.characteristic) for op in startup[:2]] == [
         ("read", MFR),
         ("notify", rx),
     ]
-    manufacturer = "53544152" if sid == AUTO_STAR else ""
+    manufacturer = "53544152" if app == "adjustable_lumbar" and short else ""
     assert device[0] == [0, 1, "value", MFR, manufacturer]
-    assert published[:2] == [
-        [1214, 1, "diagnostic", f"{app}_table", table],
-        [1214, 1, "diagnostic", f"{app}_manufacturer", bytes.fromhex(manufacturer).hex(" ")],
+    if app == "adjustable_lumbar":
+        expected = (
+            [(100, "5a0b00a5"), (107, "5a0103103089a5"), (400, "5ab000a5"), (414, "5ab000a5")]
+            if short
+            else [(100, "00" if okin else "000b"), (400, "0204")]
+        )
+        assert [(op.at_ms, op.payload.hex()) for op in startup[2:]] == expected
+        assert all(op.kind is okin and op.characteristic == tx for op in startup[2:])
+    else:
+        assert len(startup) == 2
+    diagnostics = [row for row in published if row[2] == "diagnostic"]
+    assert [row[2:] for row in diagnostics[:2]] == [
+        ["diagnostic", f"{app}_table", table],
+        ["diagnostic", f"{app}_manufacturer", bytes.fromhex(manufacturer).hex(" ")],
     ]
-    # Both reports rule out a reachable massage parser.
-    assert all(row[2] != "notify" for row in device)
-    assert all(row[2] == "diagnostic" for row in published)
+    reports = [row for row in device if row[2] == "notify"]
+    if app == "adjustable_lumbar" and short:
+        assert reports[0][2:5] == ["notify", rx, "a50b00000258a3420000000000000010"]
+        assert [(row[3], row[4]) for row in published[:6]] == [
+            ("massage_active", True),
+            ("massage_pattern", 3),
+            ("massage_timer", 10),
+            ("massage_all_intensity", 4),
+            ("massage_head_intensity", 2),
+            ("massage_foot_intensity", 4),
+        ]
+    else:
+        assert not reports
+        assert published == diagnostics
     commands = case["commands"]
     if instant:
         commands = {**commands, **case["info"]["second"]["commands"]}
@@ -107,20 +134,18 @@ def test_table_and_commands(sid: str, table: str, instant: int) -> None:
         assert op.kind is okin and op.characteristic == tx
         writes[op.command].append((op.at_ms - commands[op.command]["at_ms"], op.payload.hex()))
 
-    _check_app_controls(app, short, writes)
+    _check_app_controls(sid, app, short, writes)
     _check_lease_endings(sid, short, commands, writes)
     if sid != AUTO_STAR:
-        assert len(device) == 1 and len(published) == 2
-        assert "no_lease" not in case["info"]
+        assert ("no_lease" in case["info"]) is (sid == MODERN_SHORT)
         return
 
     # The finite P2 probe ran before reconnect, even though the new P1 supports renewal.
     assert case["info"]["no_lease"] == "Controller declares no renewable hold"
-    assert len(device) == 3
     fault = commands["fault:link_loss"]
     assert fault["intended"] and fault["error"] == "BedNotConnectedError"
     assert writes["fault:link_loss"] == [(0, "5a0103103007a5"), (100, "5a0103103007a5")]
-    assert device[1] == [
+    assert next(row for row in device if row[2] == "disconnect") == [
         fault["at_ms"] + 155,
         "before:fault:link_loss",
         "disconnect",
@@ -128,7 +153,8 @@ def test_table_and_commands(sid: str, table: str, instant: int) -> None:
         "",
         "link_loss",
     ]
-    read, subscribe = operations[device[2][1] - 1 : device[2][1] + 1]
+    final_manufacturer = device[-1]
+    read, subscribe = operations[final_manufacturer[1] - 1 : final_manufacturer[1] + 1]
     assert read.command == subscribe.command == "reconnect:fault:link_loss"
     assert (read.kind, read.characteristic, subscribe.kind, subscribe.characteristic) == (
         "read",
@@ -136,35 +162,123 @@ def test_table_and_commands(sid: str, table: str, instant: int) -> None:
         "notify",
         rx,
     )
-    assert device[2][2:] == ["value", MFR, "5354415200"]
+    assert final_manufacturer[2:] == ["value", MFR, "5354415200"]
     assert commands[read.command]["handles"][0] == [258, tx]
     assert writes["after_reconnect:lumbar_up"] == [
         *((ms, "08020000001000000000") for ms in range(0, 1000, 100)),
         (907, "08020000000000000000"),
-        (1207, "08020000000000000000"),
+        (1007, "08020000000000000000"),
     ]
-    assert [row[1:] for row in published[2:]] == [
-        [3, "diagnostic", "adjustable_lumbar_table", "25_42_02"],
-        [3, "diagnostic", "adjustable_lumbar_manufacturer", "53 54 41 52 00"],
+    assert [row[2:] for row in diagnostics[2:]] == [
+        ["diagnostic", "adjustable_lumbar_table", "25_42_02"],
+        ["diagnostic", "adjustable_lumbar_manufacturer", "53 54 41 52 00"],
     ]
 
 
-def _check_app_controls(app: str, short: bool, writes: dict[str, Frames]) -> None:
+def _check_app_controls(sid: str, app: str, short: bool, writes: dict[str, Frames]) -> None:
+    interval = 100 if app == "adjustable_lumbar" else 300
     stop = "5a010310300fa5" if short else "08020000000000000000"
     voice_stop = "5a010310301fa5" if short else stop
     button = f"button:{app}_"
     # The star table's interrupt follows each STOP. The others have none.
     stopped = (
-        [(0, stop), (7, voice_stop), (300, stop), (307, voice_stop)]
+        [(0, stop), (7, voice_stop), (interval, stop), (interval + 7, voice_stop)]
         if short
-        else [(0, stop), (300, stop)]
+        else [(0, stop), (interval, stop)]
     )
     assert writes["stop_all"] == stopped
     assert writes[button + "check_massage"] == [(0, "5ab000a5" if short else "0204")]
     on = "5a0103103052a5" if short else "08020000010000000000"
     off = "5a010310306fa5" if short else "08020200000000000000"
-    assert writes[button + "massage_on"] == [(0, voice_stop), (7, on), (107, on)]
-    assert writes["massage_off"] == [(0, off), (7, stop), (307, stop)]
+    if sid in {MODERN_LONG, MODERN_SHORT}:
+        status = "5ab000a5" if short else "0204"
+        assert writes[button + "massage_on"] == [
+            (0, on),
+            (100, on),
+            (107, stop),
+            (207, stop),
+            (214, status),
+        ]
+        assert writes["massage_off"] == (
+            [(0, off), (100, off), (107, stop), (207, stop), (214, status)]
+            if short
+            else [(0, voice_stop), (7, off), (107, off)]
+        )
+        assert writes["memory_recall_1"][0] == (
+            0,
+            "5a010310301aa5" if short else "08020001000000000000",
+        )
+        assert writes["memory_recall_2"][0] == (
+            0,
+            "5a010310301ba5" if short else "08020004000000000000",
+        )
+        for action, key in (("head_massage_up", "60"), ("foot_massage_up", "62")):
+            assert writes[button + action] == [
+                (0, f"5a01031030{key}a5" if short else "080200"),
+                (7, stop),
+                (107, stop),
+                (114, status),
+            ]
+        if short:
+            for index, key in ((1, "94"), (2, "95")):
+                assert writes[f"button:program_memory_{index}"] == [
+                    (0, f"5a01031030{key}a5"),
+                    (7, stop),
+                    (107, stop),
+                ]
+            for action, key in (
+                ("head_massage_down", "61"),
+                ("foot_massage_down", "63"),
+                ("next_massage_mode", "58"),
+            ):
+                assert writes[button + action] == [
+                    (0, f"5a01031030{key}a5"),
+                    (7, stop),
+                    (107, stop),
+                    (114, status),
+                ]
+            assert writes[button + "next_massage_timer"] == [
+                (0, "5ae00407020000a5"),
+                (7, stop),
+                (107, stop),
+                (114, status),
+            ]
+            for index, minutes in enumerate((10, 20, 30), 1):
+                assert writes[f"timer:{minutes}"] == [(0, f"5ae004070{index}0000a5")]
+            for action, frame in (
+                ("lights_on", "5a0103103073a5"),
+                ("lights_off", "5a0103103074a5"),
+                (button + "light_up", "5a0103103080a5"),
+                (button + "light_down", "5a0103103081a5"),
+                (button + "reset_memories", "5a0103104037a5"),
+            ):
+                assert writes[action] == [(0, voice_stop), (7, frame), (107, frame)]
+    else:
+        assert writes[button + "massage_on"] == [(0, voice_stop), (7, on), (107, on)]
+        assert writes["massage_off"] == [(0, off), (7, stop), (interval + 7, stop)]
+    if app == "adjustable_lumbar":
+        voice_buttons = {
+            key.removeprefix(button) for key in writes if key.startswith(button + "voice_")
+        }
+        if short:
+            assert voice_buttons == {f"voice_{action}" for action in VOICE_P2}
+            assert writes["stop_all"][-1][1] == voice_stop
+        elif sid == MODERN_LONG:
+            assert voice_buttons == {"voice_head_massage_down", "voice_foot_massage_down"}
+            for action in voice_buttons:
+                assert writes[button + action] == [(0, stop), (7, "080200"), (107, "080200")]
+        else:
+            assert not voice_buttons
+    if app == "adjustable_lumbar" and short:
+        for action, voice in VOICE_P2.items():
+            assert writes[button + "voice_" + action] == [
+                (0, voice_stop),
+                (7, voice),
+                (1014, stop),
+                (1021, voice_stop),
+                (1114, stop),
+                (1121, voice_stop),
+            ]
     for action, pair in HELD.items():
         if short and app == "adjustable_bed" and action.startswith("lumbar_"):
             assert writes["hold_" + action] == writes[action] == writes[button + "voice_" + action]
@@ -173,12 +287,12 @@ def _check_app_controls(app: str, short: bool, writes: dict[str, Frames]) -> Non
             assert writes[action] == [
                 *((ms, pair[short]) for ms in range(0, 1000, 100)),
                 (907, stop),
-                (1207, stop),
+                (907 + interval, stop),
             ]
         assert writes["hold_" + action] == [
             *((ms, pair[short]) for ms in range(0, 1000, 100)),
             (1000, stop),
-            (1300, stop),
+            (1000 + interval, stop),
         ]
 
     if app == "adjustable_bed":
@@ -216,10 +330,11 @@ def _check_lease_endings(
     sid: str, short: bool, commands: wire_store.Snapshot, writes: dict[str, Frames]
 ) -> None:
     stop = "5a010310300fa5" if short else "08020000000000000000"
+    interval = 100 if sid.startswith("adjustable_lumbar") else 300
     for end, expiry in (("expire", 2000), ("stop", 1375)):
         name = "lease:" + end
         call = commands[name]["call"]
-        if sid == AUTO_STAR:
+        if sid in {AUTO_STAR, MODERN_SHORT}:
             assert call["mode"] == "finite_probe" and "renew_after_ms" not in call
             expiry = 450 if end == "expire" else 250
             active = [(ms, "5a0103103006a5") for ms in range(0, expiry, 100)]
@@ -235,10 +350,10 @@ def _check_lease_endings(
                 active = [(ms, "08020000001000000000") for ms in range(0, expiry + 1, 100)]
                 release = 2007 if end == "expire" else expiry
         assert commands[name]["ended_ms"] == expiry
-        released = [(release, stop), (release + 300, stop)]
+        released = [(release, stop), (release + interval, stop)]
         if end == "stop":
             # The pressed Stop after it. On the star table the interrupt follows each STOP.
-            for ms in (release + 307, release + 607):
+            for ms in (release + interval + 7, release + 2 * interval + 7):
                 released.append((ms, stop))
                 if short:
                     released.append((ms + 7, "5a010310301fa5"))
@@ -298,6 +413,6 @@ async def test_replay_detects_a_changed_star_selection() -> None:
     snapshot = wire_store.load(family="adjustable_lumbar")
     assert await wire_snapshot.replay(snapshot, [AUTO_STAR], require_full=True) == {}
     # Replay the first manufacturer's exact STAR instead of STAR plus NUL on the new link.
-    snapshot["scenarios"][AUTO_STAR]["info"]["device"][2][4] = "53544152"
+    snapshot["scenarios"][AUTO_STAR]["info"]["device"][-1][4] = "53544152"
     failures = await wire_snapshot.replay(snapshot, [AUTO_STAR], require_full=True)
-    assert "command after_reconnect:lumbar_up write" in failures[AUTO_STAR]
+    assert "command reconnect:fault:link_loss write" in failures[AUTO_STAR]
