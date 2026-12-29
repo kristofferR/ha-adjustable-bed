@@ -1773,6 +1773,32 @@ async def test_yoga_is_rechecked_after_the_wake_delay(
     assert not _frames(left) and not _frames(right)
 
 
+async def test_memory_revoked_at_the_writer_sends_neither_preset_nor_release(
+    hass, dreamask_ble, mock_coordinator_connected, enable_custom_integrations,
+):
+    entry, client, receive = dreamask_ble(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    controller = entry_runtime(hass, entry.entry_id).controller
+    assert isinstance(controller, DreamaskController)
+    assert controller.memory_slot_count == 2
+    client.write_gatt_char.reset_mock()
+    acquire = controller._ble_lock.acquire
+
+    async def lose_slot():
+        receive("f2f20e024104007e")
+        return await acquire()
+
+    with (
+        patch.object(controller._ble_lock, "acquire", side_effect=lose_slot),
+        raises_key("invalid_preset_number", ServiceValidationError),
+    ):
+        await hass.services.async_call(DOMAIN, "goto_preset", {
+            "device_id": _device(hass, entry), "preset": 2,
+        }, blocking=True)
+    assert not _frames(client)
+
+
 @pytest.mark.parametrize(("service", "fields", "reply"), [
     ("goto_preset", {"preset": 2}, "f2f20e024104007e"),
     ("save_preset", {"preset": 2, "confirmed": True}, "f2f20e024104007e"),

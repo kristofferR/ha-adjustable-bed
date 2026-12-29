@@ -190,6 +190,8 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
         self._capabilities_received = asyncio.Event()
         self._rgb: codec.RGBState | None = None
         self._rgb_received = asyncio.Event()
+        self._rgb_reports = 0
+        self._power_reports = 0
         self._light_on: bool | None = None
         self._automatic_light: bool | None = None
         self._alarm: codec.AlarmState | None = None
@@ -399,12 +401,14 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
             self._capabilities = update.capabilities
             self._capabilities_received.set()
         if update.rgb is not None:
+            self._rgb_reports += 1
             self._rgb = update.rgb
             self._light_on = update.rgb.on
             self._rgb_received.set()
         if update.legacy_light is not None and (
             not self.dreamhd or update.legacy_light or self._has_light
         ):
+            self._power_reports += 1
             self._light_on = update.legacy_light
             if self._rgb is not None:
                 self._rgb = replace(self._rgb, on=update.legacy_light)
@@ -449,23 +453,30 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
         if self._light_on is not None:
             state.append(UNDER_BED_LIGHTS_ON(self._light_on))
         if self._rgb is not None:
-            state += [
-                UNDER_BED_LIGHTS_RGB((self._rgb.red, self._rgb.green, self._rgb.blue)),
-                LIGHT_LEVEL(self._rgb.brightness),
-                LIGHT_TIMER_OPTION(str(self._rgb.seconds)),
-            ]
+            state.extend(self._rgb_updates(self._rgb))
         if self._alarm is not None:
-            state.append(ALARM(asdict(self._alarm)))
-            if self._updated_dreamotion:
-                alarm = self._alarm
-                state += [
-                    _ALARM_ENABLED(alarm.enabled), _ALARM_TIME(f"{alarm.hour:02d}:{alarm.minute:02d}"),
-                    _ALARM_DAYS(tuple(day for day, enabled in zip(_WEEKDAYS, alarm.weekdays, strict=True) if enabled)),
-                    _ALARM_WAKE(alarm.wake),
-                    _ALARM_HEAD(alarm.back_level if alarm.back_level <= 3 else None),
-                    _ALARM_FOOT(alarm.leg_level if alarm.leg_level <= 3 else None),
-                ]
+            state.extend(self._clock_alarm_updates(self._alarm))
         self.forward_controller_state_updates(*state, *self._massage_levels())
+
+    @staticmethod
+    def _rgb_updates(rgb: codec.RGBState) -> tuple[StateUpdate, ...]:
+        return (
+            UNDER_BED_LIGHTS_RGB((rgb.red, rgb.green, rgb.blue)),
+            LIGHT_LEVEL(rgb.brightness),
+            LIGHT_TIMER_OPTION(str(rgb.seconds)),
+        )
+
+    def _clock_alarm_updates(self, alarm: codec.AlarmState) -> list[StateUpdate]:
+        updates = [ALARM(asdict(alarm))]
+        if self._updated_dreamotion:
+            updates += [
+                _ALARM_ENABLED(alarm.enabled), _ALARM_TIME(f"{alarm.hour:02d}:{alarm.minute:02d}"),
+                _ALARM_DAYS(tuple(day for day, enabled in zip(_WEEKDAYS, alarm.weekdays, strict=True) if enabled)),
+                _ALARM_WAKE(alarm.wake),
+                _ALARM_HEAD(alarm.back_level if alarm.back_level <= 3 else None),
+                _ALARM_FOOT(alarm.leg_level if alarm.leg_level <= 3 else None),
+            ]
+        return updates
 
     def _massage_levels(self) -> list[StateUpdate]:
         return [
@@ -545,25 +556,27 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
 
     async def _tap(self, command: bytes, tap: Tap) -> None:
         if tap.release is None:
-            await self.write_command(command, tap.repeats, tap.repeat_ms)
+            await super()._tap(command, tap)
             return
 
-        submitted = False
+        release_due = False
 
         def mark_submitted() -> None:
-            nonlocal submitted
-            submitted = True
+            nonlocal release_due
+            release_due = True
 
         try:
             await self._write_profile_command(command, tap.repeats, tap.repeat_ms, on_submit=mark_submitted)
-            if submitted:
+            if release_due:
                 await self._pause(tap.release_after_ms, self._coordinator.cancel_command)
+            elif self.dreamhd and self._coordinator.cancel_command.is_set():
+                # HD ends even a cancelled tap with a short release.
+                release_due = True
         finally:
-            if submitted:
+            if release_due:
                 context = current_command_context()
                 paired_yoga = (
                     context is not None and context.group_id is not None
-                    and self.command_capabilities_require_live("yoga")
                     and command == preset_command(self._layout, "yoga")
                 )
                 async with asyncio.timeout(YOGA_RELEASE_TIMEOUT_S if paired_yoga else None):
@@ -671,13 +684,15 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
         key = next(key for key, zone in _ZONES.items() if zone == target)
         report = self._massage_report
 
-        def store(delivery: Delivery) -> None:
-            if delivery is Delivery.SENT and self._massage_report == report:
+        def current() -> bool:
+            return self._wire_is_current() and self._massage_report == report
+
+        def cache(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT and current():
                 self._massage[target] = level
-                self.forward_controller_state_updates(massage_intensity(key)(level))
 
         try:
-            with delivered(store):
+            with delivered(cache), self.sent_state(massage_intensity(key)(level), is_current=current):
                 await self.write_command(command)
             if release:
                 await self._pause(self.profile.recall.release_after_ms, self._coordinator.cancel_command)
@@ -855,26 +870,60 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
         return self._rgb
 
     async def _write_rgb(self, state: codec.RGBState) -> None:
+        await self._write_light_setting(state, repeats=0)
+
+    async def _write_light_setting(self, state: codec.RGBState, *, repeats: int) -> None:
         if state.seconds not in LIGHT_TIMEOUTS and not self._updated_dreamotion:
             raise ValueError("Unsupported light timeout")
         packet = codec.rgb(state.red, state.green, state.blue, state.brightness, state.seconds, state.on)
-        if self._updated_dreamotion:
-            previous = self._rgb
-
-            def store(delivery: Delivery) -> None:
-                if delivery is Delivery.SENT and self._rgb is previous:
-                    self._rgb = state
-                    self._light_on = state.on
-                    self._publish_state()
-
-            with delivered(store):
-                await self.write_command(packet)
+        if not self._updated_dreamotion:
+            await self.write_command(packet)
+            if not self._coordinator.cancel_command.is_set():
+                self._rgb = state
+                self._light_on = state.on
+                self._publish_state()
             return
-        await self.write_command(packet)
-        if not self._coordinator.cancel_command.is_set():
-            self._rgb = state
-            self._light_on = state.on
-            self._publish_state()
+
+        rgb_reports = self._rgb_reports
+        power_reports = self._power_reports
+
+        def rgb_current() -> bool:
+            return self._wire_is_current() and self._rgb_reports == rgb_reports
+
+        def power_current() -> bool:
+            return rgb_current() and self._power_reports == power_reports
+
+        def cache(delivery: Delivery) -> None:
+            if not rgb_current():
+                return
+            if delivery is Delivery.SENT:
+                if power_current():
+                    self._light_on = state.on
+                self._rgb = replace(state, on=self._light_on) if self._light_on is not None else state
+            elif delivery is Delivery.PARTIAL:
+                if power_current():
+                    self._light_on = None
+                self._rgb = None
+                self._rgb_received.clear()
+
+        # Settle the cache before notifying listeners. A power-only report
+        # supersedes the on/off bit, but not the color, level or timer.
+        settings = self._rgb_updates(state)
+        with (
+            self.sent_state(UNDER_BED_LIGHTS_ON(state.on), *settings, is_current=power_current),
+            self.sent_state(*settings, is_current=lambda: rgb_current() and not power_current()),
+            delivered(cache),
+        ):
+            await self.write_command(packet)
+            try:
+                if repeats and await self._pause(100, self._coordinator.cancel_command):
+                    note_frame_skipped()
+                    return
+                for _ in range(repeats):
+                    await self.write_command(packet)
+            except asyncio.CancelledError:
+                note_frame_skipped()
+                raise
 
     async def lights_toggle(self) -> None:
         if not self.supports_lights:
@@ -942,30 +991,21 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
             raise self.not_supported("color lighting")
         red, green, blue = rgb_color
         state = replace(await self._known_rgb(), red=red, green=green, blue=blue, brightness=level, on=True)
-        await self._write_rgb(state)
-        await self._repeat_light_setting(state, twice=level == 0)
+        await self._write_light_setting(state, repeats=2 if level == 0 else 1)
 
     async def set_light_level(self, level: int) -> None:
         if not self.supports_light_level_control:
             raise ValueError("Light level requires the bed's reported capability")
         current = await self._known_rgb()
         state = replace(current, brightness=level, on=self._updated_dreamotion or current.on)
-        await self._write_rgb(state)
-        await self._repeat_light_setting(state, twice=level == 0)
+        await self._write_light_setting(state, repeats=2 if level == 0 else 1)
 
     async def set_light_timer(self, timer_option: str) -> None:
         if not self.supports_light_timer or timer_option not in self.light_timer_options:
             raise ValueError("Unsupported light timer")
         current = await self._known_rgb()
         state = replace(current, seconds=int(timer_option), on=self._updated_dreamotion or current.on)
-        await self._write_rgb(state)
-        await self._repeat_light_setting(state)
-
-    async def _repeat_light_setting(self, state: codec.RGBState, *, twice: bool = False) -> None:
-        if self._updated_dreamotion and not await self._pause(100, self._coordinator.cancel_command):
-            await self._write_rgb(state)
-            if twice:
-                await self._write_rgb(state)
+        await self._write_light_setting(state, repeats=1)
 
     @property
     def supports_automatic_light(self) -> bool:
@@ -1162,15 +1202,14 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
         requested = codec.AlarmState(enabled, selected, hour, minute, wake, head_level, foot_level)
         previous = self._alarm
 
-        def publish(delivery: Delivery) -> None:
-            if (
-                delivery is Delivery.SENT and self._wire_is_current()
-                and (self._alarm is previous or self._alarm == requested)
-            ):
-                self._alarm = requested
-                self._publish_state()
+        def current() -> bool:
+            return self._wire_is_current() and (self._alarm is previous or self._alarm == requested)
 
-        with delivered(publish):
+        def cache(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT and current():
+                self._alarm = requested
+
+        with delivered(cache), self.sent_state(*self._clock_alarm_updates(requested), is_current=current):
             await self.write_command(codec.alarm(enabled, selected, hour, minute, wake, head_level, foot_level))
 
     def validate_wake_massage(self, head_level: int, foot_level: int) -> None:

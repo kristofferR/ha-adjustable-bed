@@ -722,6 +722,103 @@ async def test_submitted_yoga_is_released_when_gatt_write_fails(hass, failure):
         await co.async_shutdown()
 
 
+@pytest.mark.parametrize("outcome", ["failed", "reported", "stopped", "power", "power_failed"])
+async def test_light_setting_settles_all_repeats_together(hass, outcome):
+    co, controller, client, receive = await attach(hass, "standard_2", ("g2",))
+    client.write_gatt_char.reset_mock()
+
+    async def write(_uuid, _frame, **_kwargs):
+        if client.write_gatt_char.await_count == 1:
+            if outcome == "reported":
+                receive("f2f2520703020132025801007e")
+            elif outcome == "stopped":
+                co.cancel_command.set()
+            elif outcome in ("power", "power_failed"):
+                receive("aaaa05000000000000")
+        elif outcome in ("failed", "power_failed"):
+            raise TimeoutError("missed the timer repeat")
+
+    client.write_gatt_char.side_effect = write
+    try:
+        timer = next(e for e in _select_entities_for(hass, co) if e.translation_key == "light_timer")
+        availability = []
+        unregister = co.register_controller_state_callback(lambda _: availability.append(timer.available))
+        task = co.async_execute_controller_command(lambda bed: bed.set_light_timer("1800"))
+        if outcome in ("failed", "power_failed"):
+            with pytest.raises(HomeAssistantError):
+                await task
+        else:
+            await task
+        assert client.write_gatt_char.await_count == (1 if outcome == "stopped" else 2)
+        if outcome.startswith("power"):
+            assert co.controller_state[UNDER_BED_LIGHTS_ON] is False
+        if outcome == "power":
+            assert co.controller_state[LIGHT_TIMER_OPTION] == "1800"
+            assert controller.default_light_rgb_color == (17, 34, 51)
+        elif outcome == "reported":
+            assert co.controller_state[LIGHT_TIMER_OPTION] == "600"
+            assert controller.default_light_rgb_color == (1, 2, 3)
+        else:
+            assert co.controller_state.get(LIGHT_TIMER_OPTION) is None
+            assert controller.default_light_rgb_color is None
+            assert not availability[-1]
+            receive(REPORTS[2])
+            assert availability[-1]
+            assert co.controller_state[LIGHT_TIMER_OPTION] == "300"
+            assert controller.default_light_rgb_color == (17, 34, 51)
+    finally:
+        unregister()
+        await co.async_shutdown()
+
+
+async def test_stop_during_pending_light_repeat_does_not_confirm_the_timer(hass):
+    co, controller, client, _ = await attach(hass, "standard_2", ("g2",))
+    pending = asyncio.Event()
+    client.write_gatt_char.reset_mock()
+
+    async def write(_uuid, frame, **_kwargs):
+        if frame.startswith(bytes.fromhex("f1f152")) and client.write_gatt_char.await_count == 2:
+            pending.set()
+            await asyncio.Event().wait()
+
+    client.write_gatt_char.side_effect = write
+    task = asyncio.create_task(co.async_execute_controller_command(lambda bed: bed.set_light_timer("1800")))
+    try:
+        async with asyncio.timeout(3):
+            await pending.wait()
+            await co.async_stop_command()
+            await task
+        assert co.controller_state.get(LIGHT_TIMER_OPTION) is None
+        assert controller.default_light_rgb_color is None
+    finally:
+        await co.async_shutdown()
+
+
+async def test_newer_massage_and_light_reports_win_during_a_write(hass):
+    co, _, client, receive = await attach(hass, "standard_2", ("g2",))
+
+    async def report(_uuid, frame, **_kwargs):
+        if frame.startswith(bytes.fromhex("f1f112")):
+            receive("aaaa06000200020040")
+        elif frame.startswith(bytes.fromhex("f1f152")):
+            receive("f2f2520703020132025801007e")
+
+    client.write_gatt_char.side_effect = report
+    try:
+        await co.async_execute_controller_command(lambda bed: bed.set_massage_intensity("head", 3))
+        await co.async_execute_controller_command(lambda bed: bed.lights_off())
+        assert co.controller_state[massage_intensity("head")] == 1
+        assert co.controller_state[UNDER_BED_LIGHTS_ON] is True
+        assert co.controller_state[UNDER_BED_LIGHTS_RGB] == (1, 2, 3)
+        assert co.controller_state[LIGHT_TIMER_OPTION] == "600"
+
+        client.write_gatt_char.reset_mock(side_effect=True)
+        await co.async_execute_controller_command(lambda bed: bed.lights_on())
+        assert not packets(client)
+    finally:
+        await co.async_shutdown()
+
+
 async def test_alarm_report_during_write_preserves_received_settings(hass):
     co, _, client, receive = await attach(hass, "standard_2", ("g2",))
     await async_register_services(hass)

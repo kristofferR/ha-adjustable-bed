@@ -2086,6 +2086,8 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                     try:
                         controller.validate_memory_recall(description.memory_slot)
                     except ValueError as err:
+                        if controller.command_capabilities_require_live("memory") is not True:
+                            raise
                         raise rejected(err) from err
         press_fn = description.press_fn
         if self._spec is not None and self._spec.inspection:
