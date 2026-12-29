@@ -695,3 +695,25 @@ async def test_current_writer_uses_the_selected_characteristics_capability(clock
     await ctrl.action("panel_stop")
     assert written(coordinator) == [STOP]
     assert coordinator.client.write_gatt_char.call_args.kwargs == {"response": False}
+
+
+@pytest.mark.parametrize("finite", [True, False], ids=["hold", "dedicated"])
+async def test_six_frame_save_under_radio_latency(clock, finite):
+    _, coordinator = make("SUTA-J300")
+    ctrl = await create_controller(coordinator, "suta", VARIANT, coordinator.client)
+    coordinator.controller = ctrl
+    await ctrl.start_notify()
+    stamps = []
+
+    async def delayed_write(*args, **kwargs):
+        stamps.append(clock[0])
+        clock[0] += 0.25
+
+    coordinator.client.write_gatt_char.side_effect = delayed_write
+    if finite:
+        await ctrl.hold_control("set_mode_both_m1", 6801)
+        assert stamps == pytest.approx([6.2, 6.45, 6.7])
+    else:
+        await ctrl.action("set_mode_both_m1")
+        assert stamps == pytest.approx([6.2, 6.45, 6.7, 6.95, 7.2, 7.45])
+    assert written(coordinator) == [b"AT+SETMODE=BOTH M1\r\n"] * len(stamps)

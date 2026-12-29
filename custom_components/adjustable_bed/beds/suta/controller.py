@@ -1000,6 +1000,7 @@ class SutaController(BedController):
     async def _schedule_bursts(
         self, link: Link, cancel: asyncio.Event, *bursts: tuple[Command, str],
         on_written: Callable[[str], None] | None = None,
+        deadline: float | None = None,
     ) -> None:
         """Merge independent enqueue deadlines into the physical link's write lane."""
         due = sorted(
@@ -1010,15 +1011,18 @@ class SutaController(BedController):
         started = monotonic()
         first_error: BleakError | TimeoutError | None = None
         for offset, _, command_text in due:
-            delay = max(0, started + offset / 1000 - monotonic())
-            if await pause(delay, cancel):
+            scheduled = started + offset / 1000
+            if deadline is not None and scheduled >= deadline:
+                break
+            if await pause(max(0, scheduled - monotonic()), cancel):
                 note_frame_skipped()
                 break
             try:
-                await self._send(
-                    link, codec.text(command_text), cancel,
+                if await self._send(
+                    link, codec.text(command_text), cancel, deadline=deadline,
                     on_written=partial(on_written, command_text) if on_written is not None else None,
-                )
+                ) is None:
+                    break
             except (BleakError, TimeoutError) as err:
                 if first_error is None:
                     first_error = err
@@ -1135,17 +1139,8 @@ class SutaController(BedController):
                 if self.current_app and command.count == 6:
                     first = replace(command, count=3)
                     second = replace(first, delay_ms=first.delay_ms + 200)
-                    if duration_ms is None:
-                        await self._schedule_bursts(link, cancel, (first, ""), (second, ""))
-                    else:
-                        remaining = duration_ms - threshold * 1000
-                        bursts = (
-                            (replace(burst, count=sum(
-                                burst.delay_ms + i * burst.interval_ms < remaining for i in range(burst.count)
-                            )), "")
-                            for burst in (first, second)
-                        )
-                        await self._schedule_bursts(link, cancel, *bursts)
+                    deadline = None if duration_ms is None else started + duration_ms / 1000
+                    await self._schedule_bursts(link, cancel, (first, ""), (second, ""), deadline=deadline)
                 elif duration_ms is None:
                     # The finite packet count and per-write timeout bound this
                     # explicit save. Radio latency must not turn it into a tap.
