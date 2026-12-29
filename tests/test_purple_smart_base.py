@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -12,6 +13,7 @@ from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -19,6 +21,8 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, const
 from custom_components.adjustable_bed.bed_traits import bed_traits
+from custom_components.adjustable_bed.beds import gatt_write
+from custom_components.adjustable_bed.beds.keeson import purple_smart_base
 from custom_components.adjustable_bed.beds.keeson.purple_smart_base import PurpleSmartBaseController
 from custom_components.adjustable_bed.bluetooth_freshness import (
     AdvertisementEvidence,
@@ -30,6 +34,7 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+from custom_components.adjustable_bed.pairing import build_pair_entry_data, effective_child_data
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles import keeson
 from custom_components.adjustable_bed.runtime_data import entry_runtime
@@ -120,7 +125,9 @@ class Bed:
         self.registry = er.async_get(hass)
 
     def entity(self, platform: str, key: str) -> str | None:
-        return self.registry.async_get_entity_id(platform, const.DOMAIN, f"{ADDRESS}_{key}")
+        return self.registry.async_get_entity_id(
+            platform, const.DOMAIN, f"{self.client.address}_{key}"
+        )
 
     async def call(self, platform, action, key, expected, **data) -> None:
         entity_id = self.entity(platform, key)
@@ -244,6 +251,55 @@ async def test_explicit_route_always_enters_probe(hass, variant, reconfigure):
     assert flow._pending_entry is data
 
 
+def _simulate_purple_receiver(client: MagicMock, data: dict) -> PurpleSmartBase:
+    variant = data[const.CONF_PROTOCOL_VARIANT]
+    scenario, layout = case(f"keeson:{variant}")
+    model = PurpleSmartBase(Route(const.BED_TYPE_KEESON, variant, scenario.id, layout, data))
+    client.services = FakeServices(layout)
+    callbacks = {}
+
+    async def subscribe(char, callback):
+        callbacks[char.uuid] = (char, callback)
+
+    epoch = asyncio.get_running_loop().time()
+
+    async def write(char, data, *, response):
+        assert response is not model.plus
+
+        def notify(uuid, payload):
+            rx, callback = callbacks[uuid]
+            callback(rx, bytearray(payload))
+
+        model.respond(
+            "write",
+            char.uuid,
+            bytes(data),
+            round((asyncio.get_running_loop().time() - epoch) * 1000),
+            notify,
+        )
+
+    client.start_notify.side_effect = subscribe
+    client.write_gatt_char.side_effect = write
+    return model
+
+
+@pytest.fixture
+def no_protocol_waits(monkeypatch):
+    # Wire replay checks timing. Keep the real HA event loop and skip only
+    # the inter-frame waits in these finite control tests.
+    monkeypatch.setattr(gatt_write, "_wait_for_repeat", AsyncMock())
+    monkeypatch.setattr(
+        purple_smart_base,
+        "asyncio",
+        SimpleNamespace(
+            sleep=AsyncMock(),
+            get_running_loop=asyncio.get_running_loop,
+            Event=asyncio.Event,
+            CancelledError=asyncio.CancelledError,
+        ),
+    )
+
+
 @pytest.fixture(params=[PREMIUM, PLUS])
 async def bed(
     request,
@@ -270,36 +326,10 @@ async def bed(
     assert saved[const.CONF_HAS_MASSAGE] is True
     assert bed_traits(const.BED_TYPE_KEESON, variant).no_angle_feedback
 
-    scenario, layout = case(f"keeson:{variant}")
-    model = PurpleSmartBase(Route(const.BED_TYPE_KEESON, variant, scenario.id, layout, saved))
     mock_bleak_client.address = ADDRESS
     mock_async_ble_device_from_address.return_value.address = ADDRESS
     mock_async_ble_device_from_address.return_value.name = name
-    mock_bleak_client.services = FakeServices(layout)
-    callbacks = {}
-
-    async def subscribe(char, callback):
-        callbacks[char.uuid] = (char, callback)
-
-    epoch = asyncio.get_running_loop().time()
-
-    async def write(char, data, *, response):
-        assert response is not plus
-
-        def notify(uuid, payload):
-            rx, callback = callbacks[uuid]
-            callback(rx, bytearray(payload))
-
-        model.respond(
-            "write",
-            char.uuid,
-            bytes(data),
-            round((asyncio.get_running_loop().time() - epoch) * 1000),
-            notify,
-        )
-
-    mock_bleak_client.start_notify.side_effect = subscribe
-    mock_bleak_client.write_gatt_char.side_effect = write
+    model = _simulate_purple_receiver(mock_bleak_client, saved)
     entry = MockConfigEntry(
         domain=const.DOMAIN,
         title=name,
@@ -314,7 +344,9 @@ async def bed(
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert list(callbacks) == [model.rx]
+    assert [call.args[0].uuid for call in mock_bleak_client.start_notify.await_args_list] == [
+        model.rx
+    ]
     assert [bytes(call.args[1]) for call in mock_bleak_client.write_gatt_char.await_args_list][
         :2
     ] == [VERSION, STATUS]
@@ -322,6 +354,126 @@ async def bed(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
+@pytest.mark.usefixtures("no_protocol_waits")
+@pytest.mark.parametrize(("variant", "fixed_count", "shared_count"), [(PREMIUM, 2, 4), (PLUS, 4, 2)])
+async def test_mixed_pair_preserves_purples_receiver_settings_and_controls(
+    hass: HomeAssistant,
+    mock_coordinator_connected,
+    mock_establish_connection,
+    mock_bleak_client,
+    mock_async_ble_device_from_address,
+    enable_custom_integrations,
+    variant: str,
+    fixed_count: int,
+    shared_count: int,
+) -> None:
+    right_address = "11:22:33:44:55:67"
+    massage_enabled = variant == PLUS
+    left = {
+        "address": ADDRESS,
+        "name": "Base",
+        const.CONF_BED_TYPE: const.BED_TYPE_KEESON,
+        const.CONF_PROTOCOL_VARIANT: "base",
+        const.CONF_MOTOR_COUNT: 3,
+        const.CONF_HAS_MASSAGE: massage_enabled,
+        const.CONF_DISABLE_ANGLE_SENSING: True,
+    }
+    right = {
+        **left,
+        "address": right_address,
+        "name": "Purple",
+        const.CONF_PROTOCOL_VARIANT: variant,
+        const.CONF_MOTOR_COUNT: fixed_count,
+    }
+    mock_bleak_client.address = right_address
+    model = _simulate_purple_receiver(mock_bleak_client, right)
+    _, layout = case("keeson:base")
+    left_client = MagicMock(
+        address=ADDRESS,
+        is_connected=True,
+        services=FakeServices(layout),
+        write_gatt_char=AsyncMock(),
+        start_notify=AsyncMock(),
+        stop_notify=AsyncMock(),
+    )
+    left_client.disconnect = AsyncMock(side_effect=lambda: setattr(left_client, "is_connected", False))
+    clients = {ADDRESS: left_client, right_address: mock_bleak_client}
+    devices = {
+        ADDRESS: BLEDevice(ADDRESS, "base-i4.012345", {"source": "local"}),
+        right_address: BLEDevice(
+            right_address, "KSBT04C012345678" if model.plus else "base-i5.012345", {"source": "local"}
+        ),
+    }
+    mock_async_ble_device_from_address.side_effect = lambda _hass, address, **_kw: devices[address]
+
+    async def establish(_cls, device, *_args, **_kwargs):
+        client = clients[device.address]
+        client.is_connected = True
+        return client
+
+    mock_establish_connection.side_effect = establish
+    data = build_pair_entry_data(left, right, name="Mixed pair")
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        title=data["name"],
+        data=data,
+        unique_id=data[const.CONF_PAIR_ID],
+        options={const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_ALWAYS},
+        version=5,
+        minor_version=AdjustableBedConfigFlow.MINOR_VERSION,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    async def open_options(step: str):
+        menu = await hass.config_entries.options.async_init(entry.entry_id)
+        return await hass.config_entries.options.async_configure(
+            menu["flow_id"], {"next_step_id": step}
+        )
+
+    saved = entry.data
+    for key, new_value in (
+        (const.CONF_MOTOR_COUNT, shared_count),
+        (const.CONF_HAS_MASSAGE, not massage_enabled),
+    ):
+        form = await open_options("settings")
+        defaults = form["data_schema"]({})
+        assert defaults[key] == left[key]
+        result = await hass.config_entries.options.async_configure(
+            form["flow_id"], {**defaults, key: new_value}
+        )
+        assert result["type"] == FlowResultType.FORM, key
+        assert result["errors"][key] == "app_profile_unpair_first"
+        assert entry.data == saved
+        hass.config_entries.options.async_abort(result["flow_id"])
+
+    form = await open_options("left_settings")
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], {**form["data_schema"]({}), const.CONF_MOTOR_PULSE_COUNT: "5"}
+    )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    left_saved = effective_child_data(entry.data, const.SIDE_LEFT, entry.options)
+    assert left_saved[const.CONF_MOTOR_COUNT] == 3
+    assert left_saved[const.CONF_MOTOR_PULSE_COUNT] == 5
+    right_saved = effective_child_data(entry.data, const.SIDE_RIGHT, entry.options)
+    assert right_saved[const.CONF_MOTOR_COUNT] == fixed_count
+    assert right_saved[const.CONF_HAS_MASSAGE] == massage_enabled
+
+    purple = Bed(hass, entry, mock_bleak_client, model)
+    assert bool(purple.entity("cover", "tilt")) == model.plus
+    assert bool(purple.entity("cover", "lumbar")) == model.plus
+    left_client.write_gatt_char.reset_mock()
+    motors = ("tilt", "lumbar") if model.plus else ("head", "feet")
+    frames = PLUS_MOTORS if model.plus else PREMIUM_MOTORS
+    for motor in motors:
+        await purple.call("cover", "open_cover", motor, [frames[motor][0]] * 10 + [STOP])
+    left_client.write_gatt_char.assert_not_awaited()
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.usefixtures("no_protocol_waits")
 async def test_native_motors_presets_stop_and_confirmed_save(bed: Bed) -> None:
     motor_frames = PLUS_MOTORS if bed.model.plus else PREMIUM_MOTORS
     for motor, (up, down) in motor_frames.items():
@@ -360,6 +512,7 @@ async def test_native_motors_presets_stop_and_confirmed_save(bed: Bed) -> None:
     bed.check_writes([recalls["memory_2"]] * 26)
 
 
+@pytest.mark.usefixtures("no_protocol_waits")
 async def test_native_feedback_and_accessory_controls(bed: Bed) -> None:
     switch = "controller_switch_purple_motion_light"
     light = "under_bed_lights"
