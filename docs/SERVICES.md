@@ -1768,9 +1768,10 @@ massage action), plus a `light` object with `on`, `brightness` 0–100, `red`,
 `green`, `blue` 0–255 and auto-off `minutes` 0–120. Omitted action objects are
 explicitly off/zero. Synchronized head/legs parameters must match. A DIY
 schedule takes `mode` and optional existing app `program_hex` instead.
-Every schedule request, including disable/delete, sends a complete explicit
-record. Reading, editing or merging an existing schedule collection is not
-supported. `sync_clock` sends local HA time; device acceptance is unverified.
+Every request, including a disable or delete, sends a complete record. Set
+`confirmed: true` to delete a task with the ErgoBQ BED 1.9 profile. Enable the
+**Reported schedules** diagnostic sensor to see the receiver's schedule list.
+`sync_clock` sends local HA time. Device acceptance is unverified.
 
 ```yaml
 action: adjustable_bed.ergobq_schedule

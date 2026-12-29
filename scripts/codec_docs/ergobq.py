@@ -26,16 +26,22 @@ def transport() -> str:
 
 
 def profiles() -> str:
+    axes = {1: "Head", 2: "legs", 3: "headrest", 4: "waist"}
     return _block(
         _table(
             ("Profile", "Bed type", "Product IDs", "Layout", "Execution"),
             (
                 (
-                    "ErgoBQ BED",
+                    "ErgoBQ BED 1.8.1",
                     "ergobq",
-                    ", ".join(app.PRODUCTS),
+                    ", ".join(app.LEGACY_PRODUCTS),
                     "Serial byte 4 = 4: four motors; other values or blank: two",
                     str(app.PROFILE.execution.hold),
+                ),
+                *(
+                    ("ErgoBQ BED 1.9", "ergobq", product,
+                     ", ".join(axes[dp] for dp in motors), str(app.PROFILE.execution.hold))
+                    for product, (_, motors) in app.PRODUCT_LAYOUTS.items()
                 ),
             ),
         )

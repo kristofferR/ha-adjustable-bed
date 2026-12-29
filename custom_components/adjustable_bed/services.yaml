@@ -5631,6 +5631,9 @@ ergobq_schedule:
     program_hex:
       selector:
         text: {}
+    confirmed:
+      selector:
+        boolean: {}
 ergobq_diy:
   fields:
     device_id:

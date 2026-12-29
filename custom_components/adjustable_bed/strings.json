@@ -18632,7 +18632,7 @@
     },
     "ergobq_schedule": {
       "name": "Schedule (ErgoBQ BED)",
-      "description": "Write a complete local schedule. Status: 0 delete, 1 disabled, 2 enabled.",
+      "description": "Write a complete local schedule. Status 0 deletes, 1 disables, and 2 enables. The ErgoBQ BED 1.9 profile requires confirmation to delete.",
       "fields": {
         "device_id": {
           "name": "Device id"
@@ -18645,6 +18645,9 @@
         },
         "status": {
           "name": "Status"
+        },
+        "confirmed": {
+          "name": "Confirm deletion"
         },
         "hour": {
           "name": "Hour"
@@ -25079,6 +25082,9 @@
     },
     "ergobq_massage_state_required": {
       "message": "Wait for the bed to report its current massage settings before changing one setting."
+    },
+    "ergobq_position_required": {
+      "message": "Wait for the bed to report the motor position before moving it one step."
     },
     "ronco_motion_request": {
       "message": "This action is unavailable for the selected Ronco Motion layout."

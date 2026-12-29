@@ -47,6 +47,7 @@ from .const import (
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
+    BED_TYPE_ERGOBQ,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FITBED,
     BED_TYPE_FLEXX_LINK,
@@ -123,6 +124,7 @@ from .const import (
     COMFORT_ENHANCEMENTS_VARIANTS,
     DORSAL_ROUTES,
     DOUBLESLEEP_VARIANTS,
+    ERGOBQ_VARIANT_1_9,
     ESHINE_OKIN_PROFILES,
     GLAMOUR_BED_TYPES,
     GLIDEAWAY_MOTION_MODELS,
@@ -300,6 +302,7 @@ MLINE_PROTOCOL_LABELS: Final = {
 
 # Single source of truth for bed types with variants
 VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
+    BED_TYPE_ERGOBQ: {ERGOBQ_VARIANT_1_9: "ErgoBQ BED 1.9"},
     "taly": {key: profile.name for key, profile in TALY_PROFILES.items()},
     BED_TYPE_HASTENS: dict(HASTENS_LAYOUTS),
     BED_TYPE_DAUPHIN: dict(DAUPHIN_ROUTES),

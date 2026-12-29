@@ -126,6 +126,7 @@ from .const import (
     BED_TYPE_ENSO2,
     BED_TYPE_ENWO,
     BED_TYPE_ERGOBED,
+    BED_TYPE_ERGOBQ,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ERGOSPORTIVE,
     BED_TYPE_ESHINE,
@@ -410,6 +411,7 @@ from .const import (
     DEWERTOKIN_SERVICE_UUID,
     DORSAL_ROOMI_S655_PLUS,
     DORSAL_ROUTES,
+    ERGOBQ_VARIANT_1_9,
     ERGOMOTION_NAME_PATTERNS,
     ERGOMOTION_SYNC_CHOICES,
     ESHINE_OKIN_PROFILES,
@@ -1061,7 +1063,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "thrivesleep": "Thrive Sleep app",
     "super_colchones": "Super Colchones app",
     "sonicsleep": "SonicSleep / 소닉슬립 app",
-    "ergobq": "ErgoBQ BED app",
+    BED_TYPE_ERGOBQ: "ErgoBQ BED app (1.8.1)",
     "hush_remote": "Hush Base remote finder",
     "hush_sleep_mm": "Hush Base sleep sensor (name starts with RM-)",
     "hush_sleep_sxb": "Hush Base sleep sensor (name starts with HJ-)",
@@ -1419,6 +1421,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
+    (BED_TYPE_ERGOBQ, ERGOBQ_VARIANT_1_9): "ErgoBQ BED app (1.9)",
     **{(BED_TYPE_KEESON, key): label for key, label in ERGOMOTION_SYNC_CHOICES.items()},
     **{(BED_TYPE_SMARTLIFE, key): name for key, name in SMARTLIFE_APPS.items()},
     **{
@@ -2613,7 +2616,7 @@ def _detect_with_first_pass(
         signals = ["service_data:ergobq_bed"]
         if first.name("ergobq"):
             signals.append("name:ergobq_scan_token")
-        return DetectionResult("ergobq", 0.99, signals)
+        return DetectionResult(BED_TYPE_ERGOBQ, 0.99, signals)
     from .codec.taly import SERVICE as TALY_SERVICE
     from .profiles.taly import identify as taly_profile
 

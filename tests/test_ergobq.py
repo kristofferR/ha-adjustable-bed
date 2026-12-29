@@ -24,7 +24,7 @@ from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 
 
-async def bed(*, serial="", authorized=True):
+async def bed(*, serial="", authorized=True, entry_data=None, current=False):
     write = SimpleNamespace(
         uuid=codec.WRITE, properties=["write-without-response"], max_write_without_response_size=244
     )
@@ -70,7 +70,10 @@ async def bed(*, serial="", authorized=True):
         address="AA:BB:CC:DD:EE:FF",
         name="ErgoBQ",
         entry=SimpleNamespace(
-            data={"product_type": "txbazdssmqcnndfc", app.SERIAL: serial, app.STAMP: "12"},
+            data={
+                "product_type": "txbazdssmqcnndfc", app.SERIAL: serial, app.STAMP: "12",
+                **(entry_data or {}),
+            },
             async_create_background_task=spawn,
         ),
         cancel_command=asyncio.Event(),
@@ -80,7 +83,7 @@ async def bed(*, serial="", authorized=True):
             (u.key, u.value) for u in updates
         ),
     )
-    c = co.controller = ErgoBQController(co)
+    c = co.controller = ErgoBQController(co, current=current)
     c.profile = replace(c.profile, notify_settle=0, retry_delay=0, feature_delay=0, state_delay=0)
     await c.start_notify()
     c._authorized = authorized
@@ -146,13 +149,15 @@ async def test_command_owned_startup_checks_its_caller_before_gatt():
     client.write_gatt_char.assert_not_awaited()
 
 
+@pytest.mark.parametrize("current", [False, True], ids=["legacy", "1.9"])
 async def test_drop_recovers_after_one_second_and_reauthenticates_without_replaying_stop(
-    hass, mock_coordinator_connected, mock_bleak_client, mock_establish_connection,
+    hass, mock_coordinator_connected, mock_bleak_client, mock_establish_connection, current,
 ):
     entry = MockConfigEntry(domain=const.DOMAIN, data={
         "address": "AA:BB:CC:DD:EE:FF", "bed_type": const.BED_TYPE_ERGOBQ,
         "product_type": "txbazdssmqcnndfc", app.STAMP: "12",
         const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_IDLE,
+        **({const.CONF_PROTOCOL_VARIANT: const.ERGOBQ_VARIANT_1_9} if current else {}),
     })
     entry.add_to_hass(hass)
     coordinator = AdjustableBedCoordinator(hass, entry)
@@ -168,9 +173,12 @@ async def test_drop_recovers_after_one_second_and_reauthenticates_without_replay
     client.mtu_size = 247
 
     async def write(_char, packet, **_kwargs):
+        _, receive = client.start_notify.await_args.args
         if packet == codec.auth("12"):
-            _, receive = client.start_notify.await_args.args
             receive(rx, bytearray.fromhex("55aa00030001011bc6"))
+        elif current and packet == codec.frame(2):
+            report = codec.frame(5, codec.enumeration(9, 0).encode() + codec.number(1, 20).encode())
+            asyncio.get_running_loop().call_later(0.050, receive, rx, bytearray(report))
 
     client.write_gatt_char = AsyncMock(side_effect=write)
     try:
@@ -195,6 +203,10 @@ async def test_drop_recovers_after_one_second_and_reauthenticates_without_replay
             assert [codec.parse_frame(bytes.fromhex(frame)).command for frame in frames(client)] == [
                 3, 12, 0, 2, 3, 12, 0, 2,
             ]
+            if current:
+                assert coordinator.controller_state.get(POSITIONS[1]) is None
+                await coordinator.async_execute_controller_command(lambda c: c.move_head_up())
+                assert frames(client)[-1] == codec.publish((codec.number(1, 21),)).hex()
     finally:
         await coordinator.async_shutdown()
 
@@ -434,10 +446,14 @@ def test_identity_is_exact_and_private_inputs_are_redacted():
     assert app.product(b"txbazdssmqcnndfc") == "txbazdssmqcnndfc"
     assert app.product(b"txbazdssmqcnndfc", "MindLax") is None
     assert app.product(b"buhvwxxrdccgzvcz") is None
-    assert app.motor_count("") == 2
-    assert app.motor_count("010203040405") == 4
+    assert app.axes_for({}, current=False) == (1, 2)
+    assert app.axes_for({app.SERIAL: "010203040405"}, current=False) == (1, 2, 3, 4)
+    assert app.axes_for({"product_type": "unknown"}, current=True) == (1, 2, 3)
+    assert app.validate_setup({"product_type": "unknown"}, current=True) == {
+        "product_type": "ergobq_identity"
+    }
     with pytest.raises(ValueError):
-        app.motor_count("01")
+        app.axes_for({app.SERIAL: "01"}, current=False)
     assert redact_bundle({app.STAMP: "12", app.SERIAL: "010203040405"}) == {
         app.STAMP: REDACTED,
         app.SERIAL: REDACTED,
