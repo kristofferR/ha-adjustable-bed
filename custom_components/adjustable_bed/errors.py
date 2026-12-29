@@ -67,6 +67,15 @@ class BedModelMismatchError(BedNotConnectedError):
     """The bed says it is not the model chosen in setup, so trying again cannot help."""
 
 
+class SmartOfficeSlotUnavailable(BedNotConnectedError):
+    """Return a pre-connect scanner slot rejection to route selection immediately."""
+
+    def __init__(self, source: str) -> None:
+        self.source = source
+        # A BleakError here would retry the same pinned scanner inside the connector.
+        super().__init__()
+
+
 class BedGattAccessDeniedError(BedNotConnectedError):
     """A receiver explicitly denied startup access to a GATT operation."""
 

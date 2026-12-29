@@ -1606,7 +1606,7 @@
       "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits.",
       "sleep_spa_saved_receiver": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257.",
       "smartoffice_target_required": "Enter the exact Bluetooth device name or address.",
-      "smartoffice_receiver": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks its write and status channels."
+      "smartoffice_receiver": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks the Bluetooth characteristics it requires."
     }
   },
   "options": {
@@ -29079,7 +29079,7 @@
       "message": "The mount reported a fault during calibration."
     },
     "smartoffice_receiver": {
-      "message": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks its write and status channels."
+      "message": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks the Bluetooth characteristics it requires."
     },
     "medeli_lace_receiver": {
       "message": "The selected bed did not provide a compatible Bluetooth write characteristic."

@@ -19,6 +19,12 @@ _UART = (
 )
 _SOFTWARE = "00002a28-0000-1000-8000-00805f9b34fb"
 _MANUFACTURER = "00002a29-0000-1000-8000-00805f9b34fb"
+_STARTUP_REPORTS = {
+    "cb24": "a50b0000025905030600000000010000",
+    "cb25": "a50d000065172c074d003500000000000000",
+    "f23": "a50e0002070000000000000200aa21436587819a5005aa",
+    "notify_only": "000000010203184000001234564f05",
+}
 
 
 @dataclass
@@ -43,6 +49,8 @@ class SmartOffice:
                 self._height(notify)
             elif self.model != "shared":
                 self._mount(notify)
+            elif report := _STARTUP_REPORTS.get(self.peer):
+                notify(self.rx, bytes.fromhex(report))
             return b""
         if action in ("before", "disconnect", "unsubscribe"):
             return b""
@@ -132,17 +140,18 @@ class SmartOffice:
     def _shared(self, data: bytes, notify: Notify) -> None:
         if self.peer == "cb37":
             if data.hex() == "2a000005810901ffff00002225124b":
-                notify(self.rx, bytes.fromhex("2a00000581030601000000000000000000000000"))
+                notify(self.rx, bytes.fromhex("2a00000581000701050203340200000000000000"))
                 return
-            if data.hex() in ("2a000005810902ffff00002225124b", "2a000005810904ffff00002225124b"):
-                page = 2 if data[6] == 2 else 3
-                notify(self.rx, bytes((0x2A, 0, 0, 5, 0x81, 3, 0, page)) + b"\0" * 12)
+            if data.hex() == "2a000005810902ffff00002225124b":
+                notify(self.rx, bytes.fromhex("2a000005810000020301000800ff000000000000"))
                 return
-            if (
-                data.hex() == "2a0000058200"
-                or len(data) == 14
-                and data[:6] == b"\xaa\0\0\x03\x01\x08"
-            ):
+            if data.hex() == "2a000005810904ffff00002225124b":
+                notify(self.rx, bytes.fromhex("2a00000581000003000000000000000000000000"))
+                return
+            if data.hex() == "2a0000058200":
+                notify(self.rx, bytes.fromhex("2a00000582002056312e302020202020202020"))
+                return
+            if len(data) == 14 and data[:6] == b"\xaa\0\0\x03\x01\x08":
                 return
         if self.peer in ("cb25", "f23", "elevate") and data.hex() == "5a0b00a5":
             if self.peer == "elevate" or self.manufacturer.lower() == b"star":
@@ -155,6 +164,7 @@ class SmartOffice:
         ):
             return
         if self.peer == "dotbase" and data.hex() == "a55a290100011603":
+            notify(self.rx, bytes.fromhex("a55a00011601000012340656312e3820200748572e30312e302000000000"))
             return
         raise ValueError(f"Unexpected shared startup packet {data.hex()} on {self.peer}")
 

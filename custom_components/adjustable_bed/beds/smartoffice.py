@@ -8,11 +8,9 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
-from homeassistant.components import bluetooth
 from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
-from ..bluetooth_transport import advertised_local_name
 from ..codec import okin_5a, okin_cb37, okin_dotbase, smartoffice_desk, smartoffice_tv
 from ..command_scheduler import note_frame_skipped
 from ..const import CONF_BLE_DEVICE_NAME
@@ -33,6 +31,11 @@ from .entity_specs import (
     MotorControlSpec,
 )
 from .okin_uart import Link, PeriodicOkinUartController, _wait
+from .smartoffice_discovery import (
+    connected_identity,
+    receiver_target_is_name,
+    require_receiver_name,
+)
 from .uart_roles import device_info_characteristic
 
 if TYPE_CHECKING:
@@ -47,6 +50,7 @@ type Notice = smartoffice_desk.DeskNotice | smartoffice_tv.TvNotice
 
 _LOGGER = logging.getLogger(__name__)
 _RECEIVER_ERROR = "smartoffice_receiver"
+_REQUIRES_REVISION: Final = (SharedSetup.CB25, SharedSetup.F23, SharedSetup.ELEVATE)
 _DESK_UNIT: Final = StateKey[str | None]("smartoffice_desk_unit")
 _DESK_STATUS: Final = StateKey[str | None]("smartoffice_desk_status")
 _TV_STATUS: Final = StateKey[str | None]("smartoffice_tv_status")
@@ -65,28 +69,12 @@ def resolve_receiver(
         or client.address.upper() != address.upper()
     ):
         raise BedNotConnectedError(_RECEIVER_ERROR)
-    info = bluetooth.async_last_service_info(hass, address, connectable=True)
-    if (
-        info is None
-        or info.address.upper() != address.upper()
-        or info.device.address.upper() != address.upper()
-    ):
+    name, manufacturer = connected_identity(
+        hass, address, client, exact_name=receiver_target_is_name(address, variant, target),
+    )
+    shared = require_receiver_name(address, variant, target, name, manufacturer)
+    if shared in _REQUIRES_REVISION and device_info_characteristic(client.services, "software_revision") is None:
         raise BedNotConnectedError(_RECEIVER_ERROR)
-    local_name = advertised_local_name(info)
-    cached_name = getattr(info, "name", None) or getattr(info.device, "name", None)
-    shared = None
-    if variant == app.SHARED:
-        # Use the same identity for exact-target admission and factory selection.
-        name = local_name or cached_name or ""
-        if target.upper() != address.upper() and target != name:
-            raise BedNotConnectedError(_RECEIVER_ERROR)
-        shared = app.shared_setup(name, info.manufacturer_data)
-        if shared is None:
-            raise BedNotConnectedError(_RECEIVER_ERROR)
-    else:
-        name = app.receiver_name(local_name, cached_name)
-        if app.office_model(name) != variant:
-            raise BedNotConnectedError(_RECEIVER_ERROR)
     service_id, write_id, notify_id = app.gatt(variant)
     service = client.services.get_service(service_id)
     if service is None:
@@ -130,6 +118,7 @@ class SmartOfficeController(PeriodicOkinUartController):
         self._query_pages: set[int] = set()
         self._cb37_task: asyncio.Task[None] | None = None
         self._retry_task: asyncio.Task[None] | None = None
+        self._revision_task: asyncio.Task[str] | None = None
         self._startup_done = False
 
     @property
@@ -152,21 +141,22 @@ class SmartOfficeController(PeriodicOkinUartController):
     async def async_on_connect(self, session: ControllerSession) -> None:
         link = self._live()
         route = self._shared
-        if route in (SharedSetup.CB25, SharedSetup.F23, SharedSetup.ELEVATE):
-            await self._read_info(link, "software_revision")
         await super().async_on_connect(session)
         startup = asyncio.Event()
         if self._variant == "desk_bt":
             await self._send_frames(link, app.DESK_START, startup, track=False)
         elif route is SharedSetup.CB37:
+            await self._send_configuration(link, 1)
+            self._live(link)
             await self._send_frames(
-                link,
-                (okin_cb37.QUERY_CONFIG, app.clock_frame(route, dt_util.now())),
-                startup,
-                track=False,
+                link, (app.clock_frame(route, dt_util.now()),), startup, track=False,
             )
-            self._retry_task = asyncio.create_task(self._retry_config(link))
-            await self._send_frames(link, (okin_cb37.QUERY_SOFTWARE,), startup, track=False)
+            retry_task = self._retry_task = asyncio.create_task(self._retry_config(link))
+            try:
+                await self._send_frames(link, (okin_cb37.QUERY_SOFTWARE,), startup, track=False)
+            except BaseException:
+                retry_task.cancel()
+                raise
             self._startup_done = True
             self._schedule_pages(link)
         elif route in (SharedSetup.CB25, SharedSetup.F23):
@@ -183,6 +173,12 @@ class SmartOfficeController(PeriodicOkinUartController):
             await asyncio.sleep(0.2)
             await self._send_frames(link, (okin_dotbase.QUERY_VERSION,), startup, track=False)
 
+        if route in _REQUIRES_REVISION:
+            # Read metadata after the required GATT traffic, on the same serialized link.
+            self._revision_task = asyncio.create_task(
+                self._read_info(link, "software_revision"), eager_start=True
+            )
+
     async def _read_info(self, link: Link, field: str) -> str:
         characteristic = device_info_characteristic(link.client.services, field)
         if characteristic is None:
@@ -191,10 +187,9 @@ class SmartOfficeController(PeriodicOkinUartController):
             async with asyncio.timeout(5), self._ble_lock:
                 self._live(link)
                 data = await link.client.read_gatt_char(characteristic)
-        except BleakError, ConnectionError, TimeoutError:
+        except BleakError, OSError:
             return ""
-        self._live(link)
-        return bytes(data).decode("latin-1")
+        return bytes(data).decode("latin-1") if self._is_current(link) else ""
 
     def _new_notification_receiver(self) -> Callable[[bytes], None]:
         if self._office is None:
@@ -270,32 +265,38 @@ class SmartOfficeController(PeriodicOkinUartController):
             while self._query_pages and self._is_current(link):
                 page = min(self._query_pages)
                 self._query_pages.remove(page)
-                await self._send_frames(
-                    link,
-                    (okin_cb37.configuration(page),),
-                    asyncio.Event(),
-                    track=False,
-                    before_send=lambda page=page: page not in self._seen_pages,
-                )
-        except BedNotConnectedError, BleakError, ConnectionError, TimeoutError:
-            _LOGGER.debug("SmartOffice configuration page request failed", exc_info=True)
+                await self._send_configuration(link, page)
         finally:
             if self._link is link:
                 self._cb37_task = None
+
+    async def _send_configuration(self, link: Link, page: int) -> None:
+        try:
+            await self._send_frames(
+                link, (okin_cb37.configuration(page),), asyncio.Event(), track=False,
+                before_send=lambda: page == 1 or page not in self._seen_pages,
+            )
+        except BleakError, OSError:
+            _LOGGER.debug("SmartOffice configuration page %s failed", page, exc_info=True)
 
     async def _retry_config(self, link: Link) -> None:
         await asyncio.sleep(app.CB37_CONFIG_RETRY_SECONDS)
         if self._is_current(link):
             self._seen_pages.clear()
             self._query_pages.clear()
-            try:
-                await self._send_frames(
-                    link, (okin_cb37.QUERY_CONFIG,), asyncio.Event(), track=False
-                )
-            except BedNotConnectedError, BleakError, ConnectionError, TimeoutError:
-                _LOGGER.debug("SmartOffice configuration retry failed", exc_info=True)
+            await self._send_configuration(link, 1)
+
+    def _cancel_revision_read(self) -> None:
+        task, self._revision_task = self._revision_task, None
+        if task is not None:
+            task.cancel()
+
+    def on_connection_release(self, reason: str) -> None:
+        # Release the GATT lock before the coordinator stops notifications.
+        self._cancel_revision_read()
 
     def on_disconnect(self) -> None:
+        self._cancel_revision_read()
         for task in (self._cb37_task, self._retry_task):
             if task is not None:
                 task.cancel()

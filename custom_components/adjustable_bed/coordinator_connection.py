@@ -139,6 +139,7 @@ from .const import (
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_SMARTOFFICE,
     BED_TYPE_SMATIC,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_STAREEP,
@@ -198,6 +199,7 @@ from .errors import (
     ComfortBaseManagementBackendError,
     EmonsManagementBackendError,
     HildingAndersResponseBackendError,
+    SmartOfficeSlotUnavailable,
 )
 from .import_executor import async_import_modules
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
@@ -1161,6 +1163,12 @@ class CoordinatorConnectionMixin:
             controller = self._controller
             return bool(controller is not None and controller.disconnected_transport_ready)
         try:
+            if self._bed_type == BED_TYPE_SMARTOFFICE and not self.is_connected:
+                from .beds.smartoffice_discovery import observe_receiver
+
+                with contextlib.ExitStack() as observations:
+                    observations.callback(observe_receiver(self.hass, self._address))
+                    return await self._async_connect_attempts_locked(reset_timer)
             if self._bed_type == BED_TYPE_SLEEP_NUMBER and (
                 self._client is None or not self._client.is_connected or self._controller is None
             ):
@@ -1255,6 +1263,7 @@ class CoordinatorConnectionMixin:
         adapter_result: AdapterSelectionResult | None = None
 
         attempt = 0
+        skip_retry_delay = False
         protocol_correction_pairing_retry_reserved = False
         stale_gatt_retry_extensions = 0
         # A pending source may come from a runtime command failure. It stays
@@ -1313,7 +1322,7 @@ class CoordinatorConnectionMixin:
             self._last_connection_attempt = datetime.now(UTC)
 
             # On retries, add a delay before attempting to give the Bluetooth stack time to reset
-            if attempt_index > 0:
+            if attempt_index > 0 and not skip_retry_delay:
                 retry_exponent = attempt_index - 1
                 if multipath:
                     retry_exponent = min(retry_exponent, 1)
@@ -1328,6 +1337,7 @@ class CoordinatorConnectionMixin:
                     self._address,
                 )
                 await asyncio.sleep(pre_retry_delay)
+            skip_retry_delay = False
 
             before_connect_cleanup: Callable[[], None] | None = None
             try:
@@ -1371,6 +1381,7 @@ class CoordinatorConnectionMixin:
                 softide_335_route = None
                 tba5_routing = None
                 lift_bed_route = None
+                smartoffice_route = None
                 connection_class = BleakClient
                 if self._bed_type == BED_TYPE_POWER_BOB_ULTRA:
                     await async_import_modules(self.hass, "beds.power_bob_ultra_connection")
@@ -1498,6 +1509,23 @@ class CoordinatorConnectionMixin:
                         stale_gatt_retry_source or self._preferred_adapter,
                         exclude_adapters=exhausted_adapters or None,
                     )
+                if self._bed_type == BED_TYPE_SMARTOFFICE:
+                    from .beds.smartoffice_discovery import (
+                        SmartOfficeBleakClient,
+                        async_select_route,
+                    )
+
+                    smartoffice_route = await async_select_route(
+                        self.hass, self._address, self._protocol_variant or "",
+                        self.entry.data.get(CONF_BLE_DEVICE_NAME, ""), self._preferred_adapter,
+                        excluded=exhausted_adapters,
+                    )
+                    if smartoffice_route is not None:
+                        connection_class = SmartOfficeBleakClient
+                        adapter_result = AdapterSelectionResult(
+                            smartoffice_route.require_device(), smartoffice_route.scanner.source,
+                            smartoffice_route.rssi, True, adapter_result.available_sources,
+                        )
                 attempt_details["selected_source"] = adapter_result.source
                 attempt_details["selected_rssi"] = adapter_result.rssi
                 attempt_details["selected_connectable"] = adapter_result.connectable
@@ -1559,7 +1587,7 @@ class CoordinatorConnectionMixin:
                 # Local BlueZ devices carry no "source" in their details.
                 if (
                     self._bed_type == BED_TYPE_M_FIRM_900 or power_bob_route is not None
-                    or softide_335_route is not None or tba5_routing is not None
+                    or softide_335_route is not None or tba5_routing is not None or smartoffice_route is not None
                 ):
                     device_source = adapter_result.source
                 else:
@@ -1688,6 +1716,7 @@ class CoordinatorConnectionMixin:
                     None
                     if self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_M_FIRM_900, BED_TYPE_ADJUSTABLE_LIFT_BED)
                     or power_bob_route is not None or softide_335_route is not None or tba5_routing is not None
+                    or smartoffice_route is not None
                     else _get_fresh_device_for_connection
                 )
                 connection_options: PowerBobConnectOptions = (
@@ -1863,6 +1892,8 @@ class CoordinatorConnectionMixin:
                                 connection_kwargs["softide_335_route"] = softide_335_route
                             elif lift_bed_route is not None:
                                 connection_kwargs["lift_bed_route"] = lift_bed_route
+                            elif smartoffice_route is not None:
+                                connection_kwargs["smartoffice_route"] = smartoffice_route
                             if self._bed_type in STRICT_IFLEX_RECEIVER_TYPES:
                                 address = self._address.upper()
                                 confirmation_key = IFLEX_RECEIVER_KEYS[self._bed_type]
@@ -2761,7 +2792,10 @@ class CoordinatorConnectionMixin:
                 # on subsequent retries so we try an alternative (issue #152).
                 # HA's no-backend error words an unreachable receiver like a
                 # full adapter. One no connectable scanner sees is unreachable (#1182).
-                if (
+                if isinstance(err, SmartOfficeSlotUnavailable):
+                    exhausted_adapters.add(err.source)
+                    skip_retry_delay = True
+                elif (
                     "no backend with an available connection slot" in err_str
                     and not seen_by_connectable_scanner(self.hass, self._address)
                 ):
