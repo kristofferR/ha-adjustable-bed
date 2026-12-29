@@ -830,7 +830,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
 _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_ADAPTIQ, ADAPTIQ_VARIANT_V2): SideProfile(adaptiq.V2_LABEL, variant_owned=True),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, richmat_blbm.APP): SideProfile(
-        richmat_blbm.NAME, frozenset({CONF_PRODUCT_TYPE}), variant_owned=True,
+        richmat_blbm.NAME, variant_owned=True,
     ),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "innova2"): SideProfile("Innova Control", variant_owned=True),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "homezone"): SideProfile(
