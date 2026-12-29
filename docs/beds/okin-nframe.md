@@ -533,10 +533,10 @@ Entry pulse settings are the configured motor pulse count and delay.
 | AdjustableM5X4 BOX25 | n/a | n/a | n/a | n/a | once, no STOP | n/a |
 | AdjustableM5X4 BOX15 | n/a | n/a | n/a | n/a | once, no STOP | n/a |
 | AdjustableM5X4 BOX1220 | n/a | n/a | n/a | n/a | once, no STOP | n/a |
-| eShine E2000 | n/a | n/a | n/a | n/a | n/a | n/a |
-| eShine E3000 / E3100 | n/a | n/a | n/a | n/a | once, no STOP | n/a |
-| eShine E3101G | n/a | n/a | n/a | n/a | once, no STOP | n/a |
-| eShine E5000 | n/a | n/a | n/a | n/a | once, no STOP | n/a |
+| eShine E2000 | held preset, then STOP | n/a | n/a | n/a | n/a | n/a |
+| eShine E3000 / E3100 | held preset, then STOP | n/a | n/a | n/a | Night Light held, STOP, then state query / massage once, then state query | n/a |
+| eShine E3101G | held preset, then STOP | held up to 5000 ms, then STOP | confirmed 5500 ms hold, then STOP | n/a | Night Light held, STOP, then state query | n/a |
+| eShine E5000 | held preset, then STOP | n/a | n/a | n/a | Night Light held, STOP, then state query / massage once, then state query | n/a |
 | Rize Sanctuary | 6 × 100 ms, 2 STOP | 6 × 100 ms, 2 STOP | n/a | n/a | 6 × 100 ms, 2 STOP | n/a |
 | Rize Resident | 6 × 100 ms, 2 STOP | 6 × 100 ms, 2 STOP | n/a | n/a | 6 × 100 ms, 2 STOP | n/a |
 | Rize Aviada | 6 × 100 ms, 2 STOP | 6 × 100 ms, 2 STOP | n/a | n/a | 6 × 100 ms, 2 STOP | n/a |

@@ -750,10 +750,21 @@ async def test_e3101g_light_query_discards_provisional_status_on_link_replacemen
 @pytest.mark.parametrize(
     "scheduled_eshine", ["eshine_e30003100", "eshine_e3101g", "eshine_e5000"], indirect=True
 )
-async def test_desired_light_retries_failed_stop_before_querying(hass, scheduled_eshine):
+@pytest.mark.parametrize("direct_refresh", [False, True])
+async def test_light_retries_failed_stop_before_querying(hass, scheduled_eshine, direct_refresh):
     from custom_components.adjustable_bed.light import _light_entities_for
 
-    coordinator, _, client, _ = scheduled_eshine
+    coordinator, ctrl, client, _ = scheduled_eshine
+
+    async def refresh():
+        if direct_refresh:
+            button = next(
+                spec for spec in ctrl.controller_button_specs if spec.key == "eshine_okin_query_state"
+            )
+            await coordinator.async_execute_controller_command(button.press_fn)
+        else:
+            await light.async_turn_on()
+
     notify, receive = client.start_notify.call_args.args
     (light,) = _light_entities_for(hass, coordinator)
     light.hass = hass
@@ -782,10 +793,10 @@ async def test_desired_light_retries_failed_stop_before_querying(hass, scheduled
         assert coordinator.is_connected
         wire.clear()
         with pytest.raises(BedCommandFailedError, match="release failed"):
-            await light.async_turn_on()
+            await refresh()
         assert wire == ["05020000000000"]
         wire.clear()
-        await light.async_turn_on()
+        await refresh()
         assert wire == ["05020000000000", "00b0"]
         assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is True
         wire.clear()

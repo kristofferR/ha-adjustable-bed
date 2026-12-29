@@ -336,9 +336,6 @@ class EshineOkinController(RunningPosition):
         session = self._live()
 
         async def refresh() -> None:
-            # A failed light release blocks light feedback until STOP succeeds.
-            if field == "light" and self._pressed_session is session:
-                await settled(self._release(session))
             await self.write_command(COMMANDS["query_state"], expected_session=session)
 
         if not await self.await_report(
@@ -430,6 +427,11 @@ class EshineOkinController(RunningPosition):
     ) -> None:
         session = self._live(expected_session)
         cancel = cancel_event if cancel_event is not None else self._coordinator.cancel_command
+        # Even a manual refresh needs a successful release before its light
+        # report can be trusted. Never transfer the retry or query to a new link.
+        if command == COMMANDS["query_state"] and self._pressed_session is session:
+            with command_frames_not_counted():
+                await settled(self._release(session))
         loop = asyncio.get_running_loop()
         for index in range(repeat_count):
             if cancel.is_set():
