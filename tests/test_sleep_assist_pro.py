@@ -979,7 +979,7 @@ async def test_rgb_requires_live_lamp_report_before_any_color_write():
 
 async def _setup_native_pro(
     hass, client, route, controls, *, light=False, name="", saved=None,
-    write_properties=("write",),
+    write_properties=("write",), transport=None,
 ):
     from homeassistant.const import CONF_ADDRESS, CONF_NAME
     from pytest_homeassistant.common import MockConfigEntry
@@ -996,7 +996,7 @@ async def _setup_native_pro(
         **(saved or {}),
     }
     profile = app.selected(data)
-    transport = app.TRANSPORTS[profile.route][0]
+    transport = transport or app.TRANSPORTS[profile.route][0]
     client.services = _tool().FakeServices(
         {
             "services": {transport.service_uuid: [transport.write_uuid, transport.notify_uuid]},
@@ -2647,7 +2647,7 @@ async def test_settings_actions_use_the_service_registry(
             {"device_id": device.id, **data}, blocking=True,
         )
 
-    if route != "p3":
+    if route != "p3" and service != "motion_parameters":
         with pytest.raises(ServiceValidationError) as error:
             await run(fields)
         assert error.value.translation_key == "feature_not_supported"

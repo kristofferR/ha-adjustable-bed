@@ -10,11 +10,23 @@ from ..codec import keeson
 from ..codec.sleep_assist_pro import Route
 from ..const import CONF_BLE_DEVICE_NAME, CONF_HAS_LIGHT, CONF_PRODUCT_TYPE
 from ..execution import STREAM_HOLD, ExecutionCapabilities
+from .sleep_assist_pro_catalog import (
+    BUNDLED_MODELS,
+    MASSAGE_TAGS,
+    MODEL_TAGS,
+    PICKER_CHOICES,
+    PickerModel,
+    controls_for,
+)
 
 CONF_CONTROLS: Final = "sleep_assist_pro_controls"
 CONF_MODEL: Final = "sleep_assist_pro_model"
 CONF_SLEEP_LAYOUT: Final = "sleep_assist_pro_sleep_layout"
 CONF_RECORDING_SIDE: Final = "sleep_assist_pro_recording_side"
+CONF_MODEL_TAGS: Final = "sleep_assist_pro_model_tags"
+CONF_MASSAGE_TAGS: Final = "sleep_assist_pro_massage_tags"
+CONF_RGB: Final = "sleep_assist_pro_rgb"
+CONF_LEGACY: Final = "sleep_assist_pro_legacy"
 type SleepLayout = Literal["off", "single", "split"]
 SLEEP_LAYOUTS: Final = {"off": "Off", "single": "One sleeper", "split": "Both sides separately"}
 type RecordingSide = Literal["left", "right", "both"]
@@ -25,6 +37,7 @@ RECORDING_SIDES: Final = {
     "both": "Both sleepers",
 }
 CUSTOM_MODEL: Final = "custom"
+TAG_LAYOUT: Final = "custom-tags"
 MOTION_INTERVAL_MS: Final = 250
 P5_MOTION_INTERVAL_MS: Final = 500
 PRESET_INTERVAL_MS: Final = 200
@@ -81,6 +94,8 @@ WORDS: Final = {
     "massage_timer": 0x200,
     "massage_feet_up": 0x400,
     "massage_head_up": 0x800,
+    "massage_head_toggle": 0x800,
+    "massage_feet_toggle": 0x400,
     "massage_head_down": 0x800000,
     "massage_feet_down": 0x1000000,
     "light_toggle": 0x20000,
@@ -99,6 +114,11 @@ MASSAGE: Final = {
     "massage_feet_up": "Foot massage up or cycle",
     "massage_head_down": "Head massage down",
     "massage_feet_down": "Foot massage down",
+}
+PICKER_MASSAGE: Final = {
+    **MASSAGE,
+    "massage_head_toggle": "Cycle head massage",
+    "massage_feet_toggle": "Cycle foot massage",
 }
 CONTROL_CHOICES: Final = {
     "head": "Head movement",
@@ -141,9 +161,21 @@ MODELS: Final = {
     "76": Model("ErgoBalance 500", "ksbt0rc2",
                 _HEAD_FOOT | MASSAGE_ZONES | {"lumbar", "relax", "demonstration"}, True),
 }
-MODEL_CHOICES: Final = {key: model.name for key, model in MODELS.items()} | {
-    CUSTOM_MODEL: "Other (choose controls)",
+_BUNDLED_CHOICES: Final = {
+    key: f"{model.name} ({key}, bundled 1.2.0)" for key, model in MODELS.items()
 }
+_MANUAL_CHOICES: Final = {
+    CUSTOM_MODEL: "Other (choose controls)",
+    TAG_LAYOUT: "Other (enter model and massage tags)",
+}
+_PICKER_LABELS: Final = {
+    key: (
+        f"{choice.model.name} ({key.split(':')[1]}, {key.split(':')[0].replace('-', ' ')}, "
+        f"{' / '.join(route.upper() for route in choice.routes)})"
+    )
+    for key, choice in PICKER_CHOICES.items()
+}
+MODEL_CHOICES: Final = _BUNDLED_CHOICES | _PICKER_LABELS | _MANUAL_CHOICES
 
 
 def detected_model(device_id: object) -> str | None:
@@ -186,6 +218,9 @@ class Profile:
     model: Model | None = None
     sleep_layout: SleepLayout = "off"
     recording_side: RecordingSide | None = None
+    legacy: bool = False
+    picker: PickerModel | None = None
+    firmware_gated: frozenset[str] = frozenset()
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -193,11 +228,22 @@ class Profile:
 
     @property
     def indication(self) -> bool:
-        return self.route == "p4"
+        return self.route == "p4" or self.route == "p5" and self.legacy
 
     @property
     def motion_interval_ms(self) -> int:
+        if self.legacy:
+            return PRESET_INTERVAL_MS
         return P5_MOTION_INTERVAL_MS if self.route == "p5" else MOTION_INTERVAL_MS
+
+
+def _tags(data: Mapping[str, object], field: str, accepted: frozenset[str]) -> tuple[str, ...]:
+    values = data.get(field, ())
+    if not isinstance(values, (list, tuple)) or any(
+        not isinstance(tag, str) or tag not in accepted for tag in values
+    ):
+        raise ValueError(field)
+    return tuple(values)
 
 
 def selected(data: Mapping[str, object]) -> Profile:
@@ -221,7 +267,32 @@ def selected(data: Mapping[str, object]) -> Profile:
     else:
         raise ValueError(CONF_RECORDING_SIDE)
     if (model := MODELS.get(model_key)) is not None:
-        return Profile(route, device_id, model.controls, model.light, False, model, layout, recording_side)
+        return Profile(
+            route, device_id, model.controls, model.light, False, model, layout, recording_side,
+            picker=BUNDLED_MODELS[model_key] if route in ("p1", "p2") else None,
+        )
+    choice = PICKER_CHOICES.get(model_key)
+    if choice is not None or model_key == TAG_LAYOUT:
+        if choice is not None:
+            if route not in choice.routes:
+                raise ValueError(CONF_MODEL)
+            picker, legacy = choice.model, choice.legacy
+        else:
+            picker = PickerModel(
+                str(data.get(CONF_PRODUCT_TYPE, "")), 0,
+                _tags(data, CONF_MODEL_TAGS, MODEL_TAGS),
+                frozenset(_tags(data, CONF_MASSAGE_TAGS, MASSAGE_TAGS)),
+                data.get(CONF_HAS_LIGHT) is True, data.get(CONF_RGB) is True,
+            )
+            legacy = data.get(CONF_LEGACY) is True
+        if legacy and layout != "off":
+            raise ValueError(CONF_SLEEP_LAYOUT)
+        limits = controls_for(picker, route)
+        return Profile(
+            route, device_id, limits.remote | limits.shortcuts, limits.light, limits.ergosportive,
+            sleep_layout=layout, recording_side=recording_side, legacy=legacy,
+            picker=picker, firmware_gated=limits.firmware_gated,
+        )
     values = data.get(CONF_CONTROLS, ())
     if not isinstance(values, (list, tuple)) or any(
         not isinstance(value, str) or value not in CONTROL_CHOICES for value in values
@@ -230,6 +301,9 @@ def selected(data: Mapping[str, object]) -> Profile:
     controls: frozenset[str] = frozenset(values)
     light = data.get(CONF_HAS_LIGHT) is True
     name = str(data.get(CONF_PRODUCT_TYPE, "")).lower()
+    legacy = data.get(CONF_LEGACY) is True
+    if legacy and layout != "off":
+        raise ValueError(CONF_SLEEP_LAYOUT)
     ergosportive = route == "p3" and "ergosportive" in name
     if (
         (not controls and not light)
@@ -249,5 +323,5 @@ def selected(data: Mapping[str, object]) -> Profile:
         raise ValueError(CONF_CONTROLS)
     return Profile(
         route, device_id, controls, light, ergosportive,
-        sleep_layout=layout, recording_side=recording_side,
+        sleep_layout=layout, recording_side=recording_side, legacy=legacy,
     )

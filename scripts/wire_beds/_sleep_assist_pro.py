@@ -17,31 +17,61 @@ _MOTOR = {
 }
 _QUERY = "AA00030002XXXX"
 _STOP = "AA050300040000"
+_PRESET_FIRMWARE_ELIGIBLE = bytes.fromhex("8b00000218000001050205")
+_PRESET_FIRMWARE_BELOW_MINIMUM = bytes.fromhex("8b00000217000001050205")
+_ABSENT_LIGHTING_PROBES = {
+    f"{axis}_{direction}"
+    for axis in ("neck", "pillow", "hip", "bed_height") for direction in ("up", "down", "stop")
+} | {"preset_anti_snore", "preset_tv", "massage_toggle", "massage_off"}
+
+
+def lighting_probe_refusal(name: str, error: str, *, declared: bool) -> str | None:
+    if not declared and error == "unsupported" and name in _ABSENT_LIGHTING_PROBES:
+        return "The selected remote has no generic control for this probe"
+    return None
 
 
 class P3SleepSettings:
-    def __init__(self, report_configuration: bool) -> None:
+    def __init__(self, report_configuration: bool, *, preset_firmware_transition: bool = False) -> None:
         self.report_configuration = report_configuration
+        self.preset_firmware_transition = preset_firmware_transition
+        self.preset_firmware_dropped = False
         self.recording_mode = 2 if report_configuration else 0
         self.position = [36, 24, 20, 10]
         self.configuration_pending = False
+        self.capacity_prefix = False
+        self.alarm_prefix = b""
+        self.lamp = False
+
+    def lamp_report(self) -> bytes:
+        frame = bytearray.fromhex("ddee0f01000000000000000000000000000000")
+        frame[14] = 0x40 if self.lamp else 0
+        return bytes(frame)
 
     def subscribe(self, rx: str, notify: Notify) -> None:
         if self.report_configuration:
             notify(rx, bytes.fromhex("8d14021a004433221188776655bbaa9988ffeeddcc00"))
+        if self.preset_firmware_transition:
+            notify(rx, _PRESET_FIRMWARE_ELIGIBLE)
 
     def before(self, rx: str, notify: Notify) -> None:
+        if self.preset_firmware_dropped:
+            self.preset_firmware_dropped = False
+            notify(rx, _PRESET_FIRMWARE_ELIGIBLE)
         if self.configuration_pending:
             self.configuration_pending = False
             # A later passive report, independent of the gain submission.
             notify(rx, bytes.fromhex("8d14021b1b1433221188776655bbaa9988ffeeddcc00"))
 
-    def motion(self, key: int) -> None:
+    def motion(self, key: int, rx: str, notify: Notify) -> None:
         if key in _MOTOR:
             axis, step = _MOTOR[key]
             self.position[axis] = max(0, min(100, self.position[axis] + step * 3))
         elif key == 0x08000000:
             self.position = [0, 0, 0, 0]
+        elif key == 0x8000 and self.preset_firmware_transition:
+            self.preset_firmware_dropped = True
+            notify(rx, _PRESET_FIRMWARE_BELOW_MINIMUM)
 
     def write(self, data: bytes, rx: str, notify: Notify) -> bool:
         if data == b"610473653D3F46":
@@ -58,6 +88,21 @@ class P3SleepSettings:
         elif self.report_configuration and data == b"741311223344556677888899AABBCCDDEEFFF8":
             # A successful submission produces no acknowledgement in this simulation.
             pass
+        elif len(data) == 13 and data.startswith((b"\xaa\x05\x01\x09\x00", b"\xaa\x01\x00\x09\x00\x21")):
+            if data[-1] != 0x55 or not checked(data[1:-1]):
+                raise ValueError("invalid Sleep Assist setup or dimmer write")
+        elif data == b"AA0100090022E0F7FF1F":
+            self.capacity_prefix = True
+        elif self.capacity_prefix and data == b"01DD55":
+            self.capacity_prefix = False
+        elif self.alarm_prefix:
+            frame, self.alarm_prefix = self.alarm_prefix + data, b""
+            if len(frame) != 26 or not checked(bytes.fromhex(frame.decode("ascii"))):
+                raise ValueError("invalid extended Sleep Assist alarm")
+        elif len(data) == 20 and data.startswith(b"7B09"):
+            self.alarm_prefix = data
+        elif data == bytes.fromhex("aa01000901210000020000d155"):
+            pass
         else:
             return False
         return True
@@ -66,6 +111,7 @@ class P3SleepSettings:
 class SleepAssistReceiver:
     def __init__(self, route: Route, carrier: str) -> None:
         self.carrier = carrier
+        self.route_lamp_on = bool(route.receiver_options.get("catalog_rgb"))
         self.device_id = route.entry_data["ble_device_name"]
         self.realtime = route.receiver_options.get("realtime")
         model = route.entry_data.get("sleep_assist_pro_model")
@@ -84,6 +130,9 @@ class SleepAssistReceiver:
             raise ValueError(f"unexpected Sleep Assist subscription: {uuid}")
         if action == "before":
             self.json_chunks.clear()
+        if action in ("before", "subscribe") and self.route_lamp_on:
+            self.lamp = True
+            self._report(notify)
         if action == "subscribe" and self.carrier == "p4":
             # The app logs P4 indications without decoding a status format.
             notify(self.rx, b"{}")
@@ -103,6 +152,14 @@ class SleepAssistReceiver:
                 self._json_write(data, notify)
             elif self.carrier == "p2" and data == b"\x00\xb0":
                 self._report(notify)
+            elif len(data) == 11 and data.startswith(bytes.fromhex("090a0002000001")) and data[-1] == 0:
+                if not self.lamp:
+                    raise ValueError("RGB requires a lamp-on report")
+            elif len(data) == 13 and data.startswith(b"\xaa\x05\x01\x09\x00"):
+                if self.tx != "6e400002-b5a3-f393-e0a9-e50e24dcca9e" or not checked(data[1:-1]) or data[-1] != 0x55:
+                    raise ValueError("invalid Sleep Assist movement settings")
+            elif data == b"600473653D0185" and self.tx == "6e400002-b5a3-f393-e0a9-e50e24dcca9e":
+                pass
             else:
                 word = key_word("e6side" if self.carrier == "p1" else "p2", data)
                 if word is None or self.carrier == "p1" and data[7]:
@@ -180,6 +237,8 @@ class SleepAssistReceiver:
             notify(self.rx, bytes(payload))
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if self.route_lamp_on and (reason := lighting_probe_refusal(name, error, declared=declared)):
+            return reason
         if (
             not declared
             and error == "ServiceValidationError"
@@ -198,9 +257,14 @@ class SleepAssistReceiver:
 
 
 def recipe(route: Route, carrier: str) -> Recipe:
+    extra = {"stop:running_flat": steps(method("preset_flat"), method("stop_all"))}
+    if route.receiver_options.get("catalog_rgb"):
+        extra["catalog:set_rgb"] = method("set_light_color", {"tuple": [12, 34, 56]})
+    if route.receiver_options.get("catalog_motion"):
+        extra["catalog:apply_model_motion"] = method("apply_motion_setup", None, enable_recording=True)
     return Recipe(
         SleepAssistReceiver(route, carrier),
-        extra={"stop:running_flat": steps(method("preset_flat"), method("stop_all"))},
+        extra=extra,
         lease_control=route.receiver_options.get("lease_control", "head_up"),
         renew=(1400, 900),
     )

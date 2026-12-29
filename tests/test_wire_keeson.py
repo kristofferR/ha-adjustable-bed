@@ -671,6 +671,123 @@ def test_sleep_assist_pro_p3_sleep_settings_full_wire(snapshot: dict, instant: i
     ]
 
 
+@pytest.mark.parametrize("instant", [0, 1])
+def test_sleep_assist_picker_wire_timing_and_lighting(snapshot: dict, instant: int) -> None:
+    def timeline(route, key):
+        sid = f"sleep_assist_pro:picker:{route}:{key}"
+        wire_store.require_full(snapshot["scenarios"][sid], snapshot)
+        return _run(snapshot, sid, instant)
+
+    def frames(run, command):
+        return [op for op in run.operations if op.command == command and isinstance(op.kind, bool)]
+
+    def relative(run, command):
+        sent = frames(run, command)
+        return [(op.at_ms - sent[0].at_ms, op.payload) for op in sent]
+
+    p1_old = timeline("p1", "1.1.3:39")
+    p1_new = timeline("p1", "1.2.0:90")
+    p2_old = timeline("p2", "1.1.3:66")
+    p2_new = timeline("p2", "1.2.0:75")
+    for old, current, neutral in (
+        (p1_old, p1_new, bytes.fromhex("e6fe16000000000005")), (p2_old, p2_new, b"\x00\xb0"),
+    ):
+        assert relative(old, "preset_flat") == relative(current, "preset_flat")[:1]
+        assert relative(current, "preset_flat")[1:] == [(800, neutral)]
+        assert relative(old, "lease:expire")[1][0] == 200
+        assert relative(current, "lease:expire")[1][0] == 250
+        assert relative(old, "catalog:set_rgb") == [(0, bytes.fromhex("090a0002000001f3ddc700"))]
+
+    p3_old = timeline("p3", "1.1.3:18")
+    p3_new = timeline("p3", "1.2.0:1")
+    p3_neutral = bytes.fromhex("aa03000a00040100000000faf355")
+    assert not frames(p3_old, "button:sleep_assist_pro_sleep_routine")
+    assert relative(p3_old, "preset_zero_g") == [
+        (0, bytes.fromhex("aa03000a00040100100000eaf355")), (900, p3_neutral), (1100, p3_neutral),
+    ]
+    assert relative(p3_new, "catalog:set_dimmer") == [
+        (0, bytes.fromhex("aa0100090021000002000dc555")), (207, p3_neutral),
+    ]
+    assert relative(p3_new, "catalog:p3_model_motion") == [
+        (0, bytes.fromhex("aa050109004600320807323755")), (907, b"600473653D0185"),
+    ]
+    assert relative(p1_old, "catalog:apply_model_motion") == [
+        (0, bytes.fromhex("aa0501090028003c08073c4155")), (907, b"600473653D0185"),
+    ]
+
+    def envelopes(run, command):
+        start = None
+        packet = bytearray()
+        result = []
+        for offset, data in relative(run, command):
+            if start is None:
+                start = offset
+            packet.extend(data)
+            if packet.endswith(b"}"):
+                result.append((start, json.loads(packet)))
+                packet.clear()
+                start = None
+        assert not packet
+        return result
+
+    p4_old = timeline("p4", "1.1.3:25")
+    p4_new = timeline("p4", "1.2.0:25")
+    bed_in = "button:sleep_assist_pro_bed_in"
+    assert envelopes(p4_old, bed_in) == envelopes(p4_new, bed_in)[:2]
+    assert [(offset, envelope["cmd"]["key"]) for offset, envelope in envelopes(p4_old, bed_in)] == [
+        (0, "40000000"), (900, "00000000"),
+    ]
+    offset, query = envelopes(p4_new, bed_in)[-1]
+    assert (offset, query["type"], query["cmd"]) == (2100, 12, "AA00030002XXXX")
+
+    p5_old = timeline("p5", "1.1.3:80")
+    p5_new = timeline("p5", "1.2.0:80")
+    old_lease = envelopes(p5_old, "lease:expire")
+    new_lease = envelopes(p5_new, "lease:expire")
+    assert old_lease[1][0] == 200 and new_lease[1][0] == 500
+    assert {envelope["cmd"] for _, envelope in old_lease} == {"AA010805010100000000F84D"}
+    assert new_lease[-1][1]["cmd"] == "AA050300040000"
+    assert len(envelopes(p5_old, "preset_flat")) == 1
+    offset, query = envelopes(p5_new, "preset_flat")[-1]
+    assert (offset, query["cmd"]) == (1200, "AA00030002XXXX")
+
+    manual = "sleep_assist_pro:p5:dawnhouse_tags"
+    wire_store.require_full(snapshot["scenarios"][manual], snapshot)
+    dawn = _run(snapshot, manual, instant)
+    for action, key in (
+        ("lights_toggle", "AA010805010000020000F74D"),
+        ("button:sleep_assist_pro_massage_all", "AA010805010001000000F84D"),
+        ("button:sleep_assist_pro_bed_in", "AA010805010000004000B94D"),
+        ("button:sleep_assist_pro_bed_out", "AA010805010000008000794D"),
+    ):
+        packets = envelopes(dawn, action)
+        assert [(offset, envelope["cmd"]) for offset, envelope in packets] == [
+            (0, key), (900, "AA00030002XXXX"), (2100, "AA00030002XXXX"),
+        ]
+        assert all(envelope["id"] == "KSSLBED_TEST" and envelope["type"] == 12 for _, envelope in packets)
+        assert all(op.characteristic == "0000ff04-0000-1000-8000-00805f9b34fb" for op in frames(dawn, action))
+    assert not frames(dawn, "button:sleep_assist_pro_bed_up")
+    assert not frames(dawn, "button:sleep_assist_pro_bed_down")
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_sleep_assist_pro_p3_firmware_loss_leaves_only_original_link_cleanup(
+    snapshot: dict, instant: int,
+) -> None:
+    sid = "sleep_assist_pro:p3:preset_firmware"
+    wire_store.require_full(snapshot["scenarios"][sid], snapshot)
+    run = _run(snapshot, sid, instant)
+    key = bytes.fromhex("aa03000a000401008000007af355")
+    neutral = bytes.fromhex("aa03000a00040100000000faf355")
+    for command, releases in (
+        ("button:sleep_assist_pro_anti_snore", [(800, neutral)]),
+        ("hold_anti_snore", [(1000, neutral), (1500, neutral)]),
+    ):
+        writes = [op for op in run.operations if op.command == command and isinstance(op.kind, bool)]
+        assert all(op.characteristic == _UART_TX and op.kind is True for op in writes)
+        assert [(op.at_ms - writes[0].at_ms, op.payload) for op in writes] == [(0, key), *releases]
+
+
 def test_model_refuses_wrong_att_role_and_single_byte_checksum_mutation() -> None:
     layout = {"services": {_BASE_SERVICE: [_FFE9], "0000ffe0-0000-1000-8000-00805f9b34fb": [_FFE4]}}
     recipe = build(Route("keeson", "restonic_a", "renamed case", layout, {}))

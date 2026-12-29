@@ -32,6 +32,8 @@ from typing import Any
 import pytest
 
 from tests.entity_sends import Operation, entity_sends, layouts, scenario, scenario_ids
+from tests.test_sleep_assist_pro_catalog import CASES as SLEEP_ASSIST_PRO_CASES
+from tests.test_sleep_assist_pro_catalog import check_picker_reachability
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -3766,6 +3768,14 @@ def test_every_table_row_reaches_the_wire(case: Case) -> None:
         f"{case.id}: no entity or action sends these rows the table gives this model: "
         f"{', '.join(missing)}. Operations that failed: {', '.join(failures) or 'none'}"
     )
+
+
+@pytest.mark.parametrize(
+    ("key", "route", "remote", "shortcuts", "motion"), SLEEP_ASSIST_PRO_CASES,
+    ids=[f"{route}-{key}" for key, route, *_ in SLEEP_ASSIST_PRO_CASES],
+)
+async def test_sleep_assist_picker_reaches_each_models_controls(hass, key, route, remote, shortcuts, motion):
+    await check_picker_reachability(hass, key, route, remote, shortcuts, motion)
 
 
 def main() -> None:

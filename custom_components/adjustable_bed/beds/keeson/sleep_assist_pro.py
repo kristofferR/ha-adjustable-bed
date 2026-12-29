@@ -75,6 +75,7 @@ COUNTDOWN: Final = StateKey[int | None]("sleep_assist_pro_massage_countdown")
 RGB_LEVEL: Final = StateKey[str | None]("sleep_assist_pro_rgb_intensity")
 SLEEP_ROUTINE: Final = StateKey[bool | None]("sleep_assist_pro_sleep_routine")
 ANTI_SNORE: Final = StateKey[str | None]("sleep_assist_pro_anti_snore_sensitivity")
+EXTENDED_PRESET_LAYOUT: Final = StateKey[bool]("sleep_assist_pro_extended_preset_layout")
 RECORDING_ENABLED: Final = StateKey[bool | None]("sleep_assist_pro_recording")
 RECORDING_MODE: Final = StateKey[str | None]("recording_mode")
 _LOGGER = logging.getLogger(__name__)
@@ -145,6 +146,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         self._lamp: bool | None = None
         self._lamp_reported = asyncio.Event()
         self._hardware_218 = False
+        self._extended_preset_layout = False
         self._extended_alarm_clear = False
         self._anti_snore: codec.AntiSnoreSettings | None = None
         self._versions: dict[str, str | None] = {}
@@ -175,7 +177,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
 
     @property
     def auto_stops_on_idle(self) -> bool:
-        return self.profile.route == "p2"
+        return self.profile.route == "p2" or self.profile.route == "p5" and self.profile.legacy
 
     def _live(self, expected: _Link | None = None) -> _Link:
         link = self._link
@@ -273,6 +275,8 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         except BaseException:
             if self._subscription is token:
                 self._subscription = None
+                self._subscribed = False
+                self._set_extended_preset_layout(False)
                 self._clear_sleep_configuration()
                 if self._realtime is not None:
                     self._realtime.disconnect()
@@ -283,6 +287,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         subscribed = self._subscription is not None
         self._subscription = None
         self._subscribed = False
+        self._set_extended_preset_layout(False)
         self._clock_reply = None
         self._clear_sleep_configuration()
         if self._realtime is not None:
@@ -300,6 +305,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         self._link = None
         self._subscription = None
         self._subscribed = False
+        self._set_extended_preset_layout(False)
         self._clock_reply = None
         self._clear_sleep_configuration()
         if self._realtime is not None:
@@ -327,6 +333,11 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             ANTI_SNORE(None),
         )
 
+    def _set_extended_preset_layout(self, enabled: bool) -> None:
+        if self.profile.firmware_gated and self._extended_preset_layout != enabled:
+            self._extended_preset_layout = enabled
+            self.forward_controller_state_updates(EXTENDED_PRESET_LAYOUT(enabled))
+
     def _clear_sleep_configuration(self) -> None:
         for query in (self._recording_query, self._recording_followup):
             if query is not None:
@@ -351,7 +362,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             return
         if not session.is_current():
             return
-        if self.profile.route == "p5":
+        if self.profile.route == "p5" and not self.profile.legacy:
             await self._query_status(self._live(), delay_ms=500, optional=True)
             if not session.is_current():
                 raise BedNotConnectedError
@@ -470,6 +481,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                     self._extended_alarm_clear = (
                         bt is not None and mcu is not None and float(bt) >= 2.17 and float(mcu) > 2
                     )
+                    self._set_extended_preset_layout(self._hardware_218)
                 if (settings := codec.anti_snore_settings(frame)) is not None:
                     self._anti_snore = settings
                     self.forward_controller_state_updates(ANTI_SNORE(settings.sensitivity))
@@ -497,7 +509,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                 self.forward_controller_state_updates(SLEEP_ROUTINE(active))
             if timer is not None and self.supports_massage:
                 self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(timer))
-        elif route == "p5":
+        elif route == "p5" and not self.profile.legacy:
             if (feedback := codec.json_binary_feedback(data)) is not None:
                 self._publish_feedback(feedback)
             elif self._realtime is not None:
@@ -591,7 +603,8 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         cancel = self._coordinator.cancel_command
         route = self.profile.route
         if route == "p5":
-            await self._query_status(link, delay_ms=1300)
+            if not self.profile.legacy:
+                await self._query_status(link, delay_ms=1300)
         elif route != "p4":
             self._require_subscription(link)
             await self._send(link, codec.release(route), cancel, track=False)
@@ -650,7 +663,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             submitted = False
 
             def ready() -> bool:
-                return current() and self._recording_can_write(stop_epoch)
+                return current() and self._stop_allows_write(stop_epoch)
 
             def mark_submitted() -> None:
                 nonlocal submitted
@@ -658,7 +671,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
 
             async def query(controller: BedController) -> None:
                 if controller is self and ready():
-                    await self._send_recording_frame(
+                    await self._send_subscription_frame(
                         link, token, sleep_assistant.storage_query(), self._coordinator.cancel_command,
                         track=False, on_submit=mark_submitted,
                     )
@@ -677,11 +690,11 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                     except asyncio.CancelledError:
                         task = asyncio.current_task()
                         if (
-                            submitted or not current() or self._recording_can_write(stop_epoch)
+                            submitted or not current() or self._stop_allows_write(stop_epoch)
                             or (task is not None and task.cancelling())
                         ):
                             raise
-                    if submitted or self._recording_can_write(stop_epoch):
+                    if submitted or self._stop_allows_write(stop_epoch):
                         return
             except (BleakError, OSError):
                 _LOGGER.debug("Sleep Assist Pro recording status query did not complete", exc_info=True)
@@ -696,7 +709,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             run(), "Sleep Assist Pro recording status query",
         )
 
-    def _recording_can_write(self, stop_epoch: int) -> bool:
+    def _stop_allows_write(self, stop_epoch: int) -> bool:
         scheduler = self._coordinator.command_scheduler
         return (
             scheduler.stop_epoch == stop_epoch
@@ -707,7 +720,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         link, token = self._p3_subscription()
         cancel = self._coordinator.cancel_command
         await self._sleep_setting_delay(2, cancel)
-        await self._send_recording_frame(link, token, sleep_assistant.storage_query(), cancel, track=True)
+        await self._send_subscription_frame(link, token, sleep_assistant.storage_query(), cancel, track=True)
 
     async def set_sleep_recording(self, enabled: bool, *, confirmed: bool = False) -> None:
         if not enabled and not confirmed:
@@ -715,7 +728,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         link, token = self._p3_subscription()
         cancel = self._coordinator.cancel_command
         await self._sleep_setting_delay(0.3, cancel)
-        sent = await self._send_recording_frame(
+        sent = await self._send_subscription_frame(
             link, token, sleep_assistant.storage(int(enabled)), cancel, track=True,
         )
         if sent and not enabled:
@@ -724,9 +737,46 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                 self._recording_followup.cancel()
             self._recording_followup = self._queue_recording_query(link, token, delay=10.1)
 
-    async def _send_recording_frame(
+    @property
+    def supports_motion_setup(self) -> bool:
+        return self.profile.route in ("p1", "p2", "p3")
+
+    @property
+    def command_capability_session(self) -> object | None:
+        return self._subscription if self._subscribed else None
+
+    def validate_motion_setup(self) -> None:
+        link = self._live()
+        if not self.supports_motion_setup or (
+            link.write.uuid, link.receive.uuid
+        ) != (app.NORDIC_0001.write_uuid, app.NORDIC_0001.notify_uuid):
+            raise invalid("sleep_assist_pro_control_unavailable")
+        self._require_subscription(link)
+
+    async def apply_motion_setup(
+        self, settings: tuple[int, int, int, int] | None, *, enable_recording: bool = False,
+    ) -> None:
+        self.validate_motion_setup()
+        link = self._live()
+        if settings is None:
+            picker = self.profile.picker
+            if picker is None or picker.motion is None:
+                raise invalid("sleep_assist_pro_control_unavailable")
+            settings = picker.motion
+        token = self._subscription
+        cancel = self._coordinator.cancel_command
+        if token is None:
+            raise BedNotConnectedError
+        frame = sleep_assistant.bed_calibration(*settings)
+        if await self._send_subscription_frame(link, token, frame, cancel, track=True) and enable_recording:
+            await self._sleep_setting_delay(0.9, cancel)
+            await self._send_subscription_frame(link, token, sleep_assistant.storage(1), cancel, track=True)
+
+    async def _send_subscription_frame(
         self, link: _Link, token: object, frame: bytes, cancel: asyncio.Event, *, track: bool,
+        validate: Callable[[], None] | None = None,
         on_submit: Callable[[], None] | None = None,
+        on_rejected: Callable[[], None] | None = None,
     ) -> bool:
         stop_epoch = self._coordinator.command_scheduler.stop_epoch
         caller_cancelled = capture_caller_cancellation()
@@ -738,11 +788,13 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             if (
                 cancel.is_set() or caller_cancelled()
                 or (command_cancelled is not None and command_cancelled())
-                or not self._recording_can_write(stop_epoch)
+                or not self._stop_allows_write(stop_epoch)
             ):
                 if track:
                     note_frame_skipped()
                 raise asyncio.CancelledError
+            if validate is not None:
+                validate()
             try:
                 self._check_subscription(link, token)
             except BedNotConnectedError:
@@ -754,7 +806,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             assert backend is not None
             await write_bluez_with_admission(
                 link.client, backend, link.write, outbound, response=link.response,
-                admit=admit, on_submit=on_submit, track_command_write=track,
+                admit=admit, on_submit=on_submit, on_rejected=on_rejected, track_command_write=track,
             )
 
         return await self._send(
@@ -852,7 +904,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
 
     @property
     def supports_massage(self) -> bool:
-        return not app.MASSAGE.keys().isdisjoint(self.profile.controls)
+        return not app.PICKER_MASSAGE.keys().isdisjoint(self.profile.controls)
 
     @property
     def supports_lights(self) -> bool:
@@ -865,7 +917,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
     @property
     def exposes_light_toggle_with_feedback(self) -> bool:
         # Preserve the existing P5 toggle when adding its feedback-backed light.
-        return self.profile.route == "p5"
+        return self.profile.route == "p5" and not self.profile.legacy
 
     @property
     def exposes_assumed_toggle_light(self) -> bool:
@@ -873,7 +925,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
 
     @property
     def supports_light_state_feedback(self) -> bool:
-        return self.profile.light and self.profile.route != "p4"
+        return self.profile.light and not self.profile.indication
 
     @property
     def supports_explicit_light_on_control(self) -> bool:
@@ -938,6 +990,10 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             for axis, key, label in self._axes
         )
 
+    def controller_button_available(self, key: str) -> bool:
+        action = key.removeprefix("sleep_assist_pro_")
+        return self._extended_preset_layout or action not in self.profile.firmware_gated
+
     @staticmethod
     def _motor_spec(axis: str, key: str, label: str) -> MotorControlSpec:
         up, down = f"{axis}_up", f"{axis}_down"
@@ -988,7 +1044,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                 inspection=True,
                 diagnostic=True,
             ))
-        if self.profile.route == "p5":
+        if self.profile.route == "p5" and not self.profile.legacy:
             specs.append(ControllerButtonSpec(
                 "sleep_assist_pro_refresh_status",
                 "Refresh bed status",
@@ -1009,7 +1065,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                     cancel_movement=False,
                 )
             )
-        for action, label in app.MASSAGE.items():
+        for action, label in app.PICKER_MASSAGE.items():
             if action in self.profile.controls:
                 if self.profile.model is not None:
                     label = _MASSAGE_ZONE_LABELS.get(action, label)
@@ -1291,11 +1347,13 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         return None
 
     async def run_action(self, action: str, *, duration_ms: int | None = None) -> None:
-        if action not in self._allowed:
+        if action not in self._allowed or not self.controller_button_available(f"sleep_assist_pro_{action}"):
             raise invalid("sleep_assist_pro_control_unavailable")
         link = self._live()
+        firmware_subscription = self._p3_subscription()[1] if action in self.profile.firmware_gated else None
         event = self._coordinator.cancel_command
         route = self.profile.route
+        legacy = self.profile.legacy
         named_preset = action in app.PRESETS
         position = named_preset or action in (
             "flat", "zero_g", "demonstration", "sleep_routine", "bed_in", "bed_out",
@@ -1308,13 +1366,27 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         pressed_at = loop.time()
         if start_delay:
             await cancellable(asyncio.sleep(start_delay / 1000), event)
+        if legacy and route in ("p4", "p5") and not motion:
+            self._require_subscription(link)
 
-        attempted = False
+        attempted = previous_attempt = is_position_frame = False
 
-        def started() -> None:
+        def check_firmware() -> None:
+            if not self._extended_preset_layout or self._subscription is not firmware_subscription:
+                note_frame_skipped()
+                raise invalid("sleep_assist_pro_control_unavailable")
+
+        def submitted() -> None:
             nonlocal attempted
             attempted = True
-            if not held and position and frame != neutral:
+
+        def rejected() -> None:
+            nonlocal attempted
+            attempted = previous_attempt
+
+        def started() -> None:
+            submitted()
+            if not held and is_position_frame:
                 self._position_started()
             if action == "light_toggle":
                 self._lamp = None
@@ -1339,7 +1411,15 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                 epoch = int(time.time())
                 frame = codec.key(route, app.WORDS[action], self.profile.device_id, epoch_seconds=epoch)
                 neutral = codec.key(route, 0, self.profile.device_id, epoch_seconds=epoch)
-                written = await self._send(link, frame, event, on_start=started)
+                is_position_frame = position and frame != neutral
+                if firmware_subscription is None:
+                    written = await self._send(link, frame, event, on_start=started)
+                else:
+                    previous_attempt = attempted
+                    written = await self._send_subscription_frame(
+                        link, firmware_subscription, frame, event, track=True,
+                        validate=check_firmware, on_submit=submitted, on_rejected=rejected,
+                    )
                 if written and motion:
                     self._position_ended()
                 if held:
@@ -1350,7 +1430,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             context = current_command_context()
             task = asyncio.current_task()
             if (
-                attempted and held and named_preset and route == "p5"
+                attempted and held and named_preset and route == "p5" and not legacy
                 and context is not None
                 and context.cancel_reason in (CommandOutcome.RELEASED, CommandOutcome.EXPIRED)
                 and (task is None or not task.cancelling())
@@ -1361,7 +1441,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                 )
             raise
         finally:
-            if attempted and motion:
+            if attempted and motion and not (legacy and route == "p5"):
                 await self._release(link, 800, subscribed=route != "p4", motor=True)
             elif attempted and held and route in ("p1", "p2", "p3"):
                 released_at = loop.time()
@@ -1370,7 +1450,9 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                     lambda: self._release(link, self._remaining_delay(released_at, 1300)),
                 )))
             elif attempted and not held:
-                if one_shot and route in ("p1", "p3"):
+                if firmware_subscription is not None and is_position_frame:
+                    self._position_started()
+                if one_shot and (route == "p3" or route == "p1" and not legacy):
                     await self._release(
                         link, self._remaining_delay(dispatched_at, 800), subscribed=route == "p3",
                     )
@@ -1380,26 +1462,27 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         if not attempted or motion:
             return
         if held:
-            if route == "p5":
+            if route == "p5" and not legacy:
                 await self._query_status(link, delay_ms=800, optional=True)
             return
         if one_shot:
-            if route == "p2":
+            if route == "p2" and not legacy:
                 await self._query_status(
                     link, delay_ms=self._remaining_delay(dispatched_at, 800), subscribed=False,
                 )
-            elif route == "p5":
+            elif route == "p5" and not legacy:
                 await self._query_status(
                     link, delay_ms=self._remaining_delay(dispatched_at, 1200), optional=True,
                 )
         else:
-            if route in ("p2", "p5"):
+            if route == "p2" or route == "p5" and not legacy:
                 await self._query_status(
                     link, delay_ms=self._remaining_delay(pressed_at, 1300), optional=route == "p5",
                 )
-            if route in ("p3", "p4", "p5"):
+            if route == "p3" or route in ("p4", "p5") and not legacy:
                 await self._query_status(
-                    link, delay_ms=self._remaining_delay(pressed_at, 2500), optional=route == "p5",
+                    link, delay_ms=self._remaining_delay(pressed_at, 1500 if legacy else 2500),
+                    optional=route == "p5",
                 )
 
     @staticmethod
@@ -1415,6 +1498,8 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         link = self._live()
         route = self.profile.route
         if route == "p5":
+            if self.profile.legacy:
+                return
             self._require_subscription(link)
             stop = codec.release(route, self.profile.device_id, epoch_seconds=int(time.time()))
             await self._send(link, stop, asyncio.Event())
@@ -1551,7 +1636,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                 link, sleep_assistant.light(level, query=False), self._coordinator.cancel_command
             )
         if sent:
-            await self._release(link, 200)
+            await self._release(link, 200, subscribed=True)
 
 
 async def build_controller(ctx: BuildContext) -> SleepAssistProController:

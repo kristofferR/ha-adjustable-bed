@@ -19,10 +19,17 @@ from ...services import (
     SIDE_FIELD,
     _call_targets,
     _capture_command_admission,
+    _execute_preflighted,
+    _family_command,
+    _LiveCheck,
+    _LiveCommandChecks,
     _preflight_and_execute,
+    _preflight_each,
 )
 
 if TYPE_CHECKING:
+    from ...services import BedChild
+    from ..base import BedController
     from .sleep_assist_pro import SleepAssistProController
 
 
@@ -31,6 +38,7 @@ async def _apply(
     command: Callable[[SleepAssistProController], Awaitable[None]],
     *,
     single_target: bool = False,
+    motion_setup: bool = False,
 ) -> None:
     targets = _call_targets(call)
     if single_target and len(targets) != 1:
@@ -40,6 +48,23 @@ async def _apply(
     ]
     await async_import_modules(call.hass, "beds.keeson.sleep_assist_pro")
     from .sleep_assist_pro import SleepAssistProController
+
+    if motion_setup:
+        def check(target: BedChild, controller: BedController) -> None:
+            if not isinstance(controller, SleepAssistProController) or not controller.supports_motion_setup:
+                raise invalid("feature_not_supported", device_name=target.name, feature="this action")
+            controller.validate_motion_setup()
+
+        links = _LiveCommandChecks(targets, lambda bed: isinstance(bed, SleepAssistProController), check)
+        live = _LiveCheck(check, links)
+        preflighted = await _preflight_each(
+            targets, live.preflight, inspection=True, require_live=links.requires_live, use_ready_link=True,
+        )
+        await _execute_preflighted(
+            targets, preflighted, live.command(targets, _family_command(SleepAssistProController, command)),
+            admissions=admissions,
+        )
+        return
 
     await _preflight_and_execute(
         targets,
@@ -77,14 +102,19 @@ async def motion_parameters(call: ServiceCall) -> None:
     data = call.data
     if not data["confirmed"]:
         raise invalid("confirmation_required", action="change the bed's movement settings")
-    await _setting(
-        call,
-        sleep_assistant.bed_calibration(
-            data["lift_time"],
-            data["lift_speed"],
-            data["down_time"],
-            data["down_speed"],
-        ),
+    settings = data["lift_time"], data["lift_speed"], data["down_time"], data["down_speed"]
+    await _apply(
+        call, lambda bed: bed.apply_motion_setup(settings, enable_recording=data["enable_recording"]),
+        motion_setup=True,
+    )
+
+
+async def model_motion_parameters(call: ServiceCall) -> None:
+    if not call.data["confirmed"]:
+        raise invalid("confirmation_required", action="change the bed's movement settings")
+    await _apply(
+        call, lambda bed: bed.apply_motion_setup(None, enable_recording=call.data["enable_recording"]),
+        single_target=True, motion_setup=True,
     )
 
 
@@ -168,6 +198,7 @@ def register_services(hass: HomeAssistant) -> None:
                 vol.Required("lift_speed"): byte,
                 vol.Required("down_time"): word,
                 vol.Required("down_speed"): byte,
+                vol.Optional("enable_recording", default=False): bool,
                 **confirmation,
             },
         ),
@@ -177,3 +208,7 @@ def register_services(hass: HomeAssistant) -> None:
             DOMAIN, f"sleep_assist_pro_{name}", handler,
             schema=vol.Schema({**target, **SIDE_FIELD, **fields}),
         )
+    hass.services.async_register(
+        DOMAIN, "sleep_assist_pro_model_motion_parameters", model_motion_parameters,
+        schema=vol.Schema({**target, **confirmation, vol.Optional("enable_recording", default=False): bool}),
+    )

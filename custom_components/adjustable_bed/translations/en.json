@@ -788,6 +788,10 @@
           "sleep_assist_pro_sleep_layout": "Sleep readings",
           "sleep_assist_pro_recording_side": "Sleep recording side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
+          "sleep_assist_pro_model_tags": "Ordered model tags",
+          "sleep_assist_pro_massage_tags": "Massage tags",
+          "sleep_assist_pro_rgb": "RGB under-bed light",
+          "sleep_assist_pro_legacy": "Use the 1.1.3 remote",
           "sleep_assistant_series": "Bed series",
           "sleep_assistant_presets": "Presets",
           "smart_life_sleep_layout": "Sleep readings",
@@ -907,10 +911,14 @@
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
-          "sleep_assist_pro_model": "Choose your bed model, or choose Other to select the controls shown in Sleep Assist Pro.",
+          "sleep_assist_pro_model": "Choose your model and app release. Use the Bluetooth ID to match the receiver. Choose Other to specify the bed's controls.",
           "sleep_assist_pro_sleep_layout": "Choose the readings shown in the app for this bed. Use Off unless your Bluetooth ID starts with KSPSBED or KSSLBED and your bed has built-in sleep readings.",
           "sleep_assist_pro_recording_side": "For a two-sleeper KSBT receiver with a 13-character Bluetooth ID, choose the side shown in the app. For one sleeper or an unknown side, keep the default.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
+          "sleep_assist_pro_model_tags": "Enter the model tags in the order given by your bed profile.",
+          "sleep_assist_pro_massage_tags": "Enter the massage and motion tags supplied for this bed.",
+          "sleep_assist_pro_rgb": "Enable RGB if the selected bed profile includes it.",
+          "sleep_assist_pro_legacy": "Match the gesture timing and Bluetooth subscription used by Sleep Assist Pro 1.1.3.",
           "sleep_assistant_series": "The series chosen for this bed in the app. It sets the remote's presets, massage and light, and the bed's lift and lowering settings. Choose Other if your series is not listed, then choose its controls.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
           "smart_life_sleep_layout": "Choose the readings available on your bed. Select Off if it has no built-in sleep sensors.",
@@ -1808,6 +1816,10 @@
           "sleep_assist_pro_sleep_layout": "Sleep readings",
           "sleep_assist_pro_recording_side": "Sleep recording side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
+          "sleep_assist_pro_model_tags": "Ordered model tags",
+          "sleep_assist_pro_massage_tags": "Massage tags",
+          "sleep_assist_pro_rgb": "RGB under-bed light",
+          "sleep_assist_pro_legacy": "Use the 1.1.3 remote",
           "sleep_assistant_series": "Bed series",
           "sleep_assistant_presets": "Presets",
           "smart_life_sleep_layout": "Sleep readings",
@@ -1948,10 +1960,14 @@
           "serta_mp_memory_4_foot": "Only if you changed memory 4 in the app: its foot angle, in degrees.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
-          "sleep_assist_pro_model": "Choose your bed model, or choose Other to select the controls shown in Sleep Assist Pro.",
+          "sleep_assist_pro_model": "Choose your model and app release. Use the Bluetooth ID to match the receiver. Choose Other to specify the bed's controls.",
           "sleep_assist_pro_sleep_layout": "Choose the readings shown in the app for this bed. Use Off unless your Bluetooth ID starts with KSPSBED or KSSLBED and your bed has built-in sleep readings.",
           "sleep_assist_pro_recording_side": "For a two-sleeper KSBT receiver with a 13-character Bluetooth ID, choose the side shown in the app. For one sleeper or an unknown side, keep the default.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
+          "sleep_assist_pro_model_tags": "Enter the model tags in the order given by your bed profile.",
+          "sleep_assist_pro_massage_tags": "Enter the massage and motion tags supplied for this bed.",
+          "sleep_assist_pro_rgb": "Enable RGB if the selected bed profile includes it.",
+          "sleep_assist_pro_legacy": "Match the gesture timing and Bluetooth subscription used by Sleep Assist Pro 1.1.3.",
           "sleep_assistant_series": "The series chosen for this bed in the app. It sets the remote's presets, massage and light, and the bed's lift and lowering settings. Choose Other if your series is not listed, then choose its controls.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
           "smart_life_sleep_layout": "Choose the readings available on your bed. Select Off if it has no built-in sleep sensors.",
@@ -2199,6 +2215,10 @@
           "sleep_assist_pro_sleep_layout": "Sleep readings",
           "sleep_assist_pro_recording_side": "Sleep recording side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
+          "sleep_assist_pro_model_tags": "Ordered model tags",
+          "sleep_assist_pro_massage_tags": "Massage tags",
+          "sleep_assist_pro_rgb": "RGB under-bed light",
+          "sleep_assist_pro_legacy": "Use the 1.1.3 remote",
           "sleep_assistant_series": "Bed series",
           "sleep_assistant_presets": "Presets",
           "smart_life_sleep_layout": "Sleep readings",
@@ -2309,10 +2329,14 @@
           "serta_mp_memory_4_foot": "Only if you changed memory 4 in the app: its foot angle, in degrees.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
-          "sleep_assist_pro_model": "Choose your bed model, or choose Other to select the controls shown in Sleep Assist Pro.",
+          "sleep_assist_pro_model": "Choose your model and app release. Use the Bluetooth ID to match the receiver. Choose Other to specify the bed's controls.",
           "sleep_assist_pro_sleep_layout": "Choose the readings shown in the app for this bed. Use Off unless your Bluetooth ID starts with KSPSBED or KSSLBED and your bed has built-in sleep readings.",
           "sleep_assist_pro_recording_side": "For a two-sleeper KSBT receiver with a 13-character Bluetooth ID, choose the side shown in the app. For one sleeper or an unknown side, keep the default.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
+          "sleep_assist_pro_model_tags": "Enter the model tags in the order given by your bed profile.",
+          "sleep_assist_pro_massage_tags": "Enter the massage and motion tags supplied for this bed.",
+          "sleep_assist_pro_rgb": "Enable RGB if the selected bed profile includes it.",
+          "sleep_assist_pro_legacy": "Match the gesture timing and Bluetooth subscription used by Sleep Assist Pro 1.1.3.",
           "sleep_assistant_series": "The series chosen for this bed in the app. It sets the remote's presets, massage and light, and the bed's lift and lowering settings. Choose Other if your series is not listed, then choose its controls.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
           "smart_life_sleep_layout": "Choose the readings available on your bed. Select Off if it has no built-in sleep sensors.",
@@ -2529,6 +2553,10 @@
           "sleep_assist_pro_sleep_layout": "Sleep readings",
           "sleep_assist_pro_recording_side": "Sleep recording side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
+          "sleep_assist_pro_model_tags": "Ordered model tags",
+          "sleep_assist_pro_massage_tags": "Massage tags",
+          "sleep_assist_pro_rgb": "RGB under-bed light",
+          "sleep_assist_pro_legacy": "Use the 1.1.3 remote",
           "sleep_assistant_series": "Bed series",
           "sleep_assistant_presets": "Presets",
           "smart_life_sleep_layout": "Sleep readings",
@@ -2639,10 +2667,14 @@
           "serta_mp_memory_4_foot": "Only if you changed memory 4 in the app: its foot angle, in degrees.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
-          "sleep_assist_pro_model": "Choose your bed model, or choose Other to select the controls shown in Sleep Assist Pro.",
+          "sleep_assist_pro_model": "Choose your model and app release. Use the Bluetooth ID to match the receiver. Choose Other to specify the bed's controls.",
           "sleep_assist_pro_sleep_layout": "Choose the readings shown in the app for this bed. Use Off unless your Bluetooth ID starts with KSPSBED or KSSLBED and your bed has built-in sleep readings.",
           "sleep_assist_pro_recording_side": "For a two-sleeper KSBT receiver with a 13-character Bluetooth ID, choose the side shown in the app. For one sleeper or an unknown side, keep the default.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
+          "sleep_assist_pro_model_tags": "Enter the model tags in the order given by your bed profile.",
+          "sleep_assist_pro_massage_tags": "Enter the massage and motion tags supplied for this bed.",
+          "sleep_assist_pro_rgb": "Enable RGB if the selected bed profile includes it.",
+          "sleep_assist_pro_legacy": "Match the gesture timing and Bluetooth subscription used by Sleep Assist Pro 1.1.3.",
           "sleep_assistant_series": "The series chosen for this bed in the app. It sets the remote's presets, massage and light, and the bed's lift and lowering settings. Choose Other if your series is not listed, then choose its controls.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
           "smart_life_sleep_layout": "Choose the readings available on your bed. Select Off if it has no built-in sleep sensors.",
@@ -18967,7 +18999,7 @@
       "fields": {
         "device_id": {
           "name": "Bed",
-          "description": "Select a Sleep Assist Pro P3 bed."
+          "description": "Select a Sleep Assist Pro bed using the Nordic 0001 Bluetooth service."
         },
         "side": {
           "name": "Bed side",
@@ -18989,9 +19021,31 @@
           "name": "Lowering speed",
           "description": "Use the value specified for this bed model."
         },
+        "enable_recording": {
+          "name": "Enable sleep recording after setup",
+          "description": "Send the setup recording command 900 milliseconds after the motion settings."
+        },
         "confirmed": {
           "name": "Confirm movement settings",
           "description": "Confirm that these values are for your bed model."
+        }
+      }
+    },
+    "sleep_assist_pro_model_motion_parameters": {
+      "name": "Apply selected model movement settings",
+      "description": "Apply the stored lift and lowering values for the selected Sleep Assist Pro model.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select the bed with the matching model and Nordic 0001 Bluetooth service."
+        },
+        "enable_recording": {
+          "name": "Enable sleep recording after setup",
+          "description": "Send the setup recording command 900 milliseconds after the motion settings."
+        },
+        "confirmed": {
+          "name": "Confirm movement settings",
+          "description": "Confirm that the selected profile's movement values are for this bed."
         }
       }
     },

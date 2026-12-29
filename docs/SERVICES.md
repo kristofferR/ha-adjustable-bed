@@ -178,6 +178,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`sleep_assist_pro_anti_snore_hours`](#sleep-assist-pro) | Set anti-snore active hours | Set when the bed's automatic anti-snore intervention is active. |
 | [`sleep_assist_pro_anti_snore_parameters`](#sleep-assist-pro) | Set anti-snore parameters | Configure the bed's automatic intervention. |
 | [`sleep_assist_pro_motion_parameters`](#sleep-assist-pro) | Set bed movement parameters | Apply the lift and lowering settings for the bed model. |
+| [`sleep_assist_pro_model_motion_parameters`](#sleep-assist-pro) | Apply selected model movement settings | Apply the configured model's lift and lowering inputs with confirmation. |
 | [`sleep_assist_pro_set_sleep_recording`](#sleep-assist-pro) | Set sleep recording | Turn recording on for all sleepers or turn it off. |
 | [`sleep_assist_pro_apply_sleep_gain`](#sleep-assist-pro) | Apply sleep sensing gain | Apply the gain supplied by the app for this bed and mattress. |
 | [`sleep_assist_pro_apply_bed_leave`](#sleep-assist-pro) | Apply bed-exit settings | Apply both bed-exit settings saved in the app for this receiver. |
@@ -4028,7 +4029,8 @@ no aligned data returns zero records and leaves the bed's history unchanged.
 
 ## Sleep Assist Pro
 
-These actions target P3 beds in the [Sleep Assist Pro profile](beds/sleep-assist-pro.md).
+The alarm, anti-snore, recording and calibration controls target P3 beds in the
+[Sleep Assist Pro profile](beds/sleep-assist-pro.md).
 Use [Set alarm](#set_alarm) for alarm slots 1–5. **Schedule flat position** uses
 slot 6 for delays in 20-minute steps through 120 minutes. Use 0 to cancel the timer.
 The action is `sleep_assist_pro_timed_flat`.
@@ -4039,7 +4041,12 @@ The action is `sleep_assist_pro_timed_flat`.
   2 medium, 3 low) and the trigger intensity, sample count, sampling period and
   movement settings for your bed.
 - `sleep_assist_pro_motion_parameters` takes the bed model's lift and lowering
-  time and speed values and requires confirmation.
+  time and speed values and requires confirmation. It uses Nordic 0001 on
+  P1, P2 and P3.
+- `sleep_assist_pro_model_motion_parameters` applies the selected model's four
+  movement values to one receiver on the same routes. Both motion actions
+  accept `enable_recording: true` to send the setup recording-on command
+  900 ms after the movement write.
 - `sleep_assist_pro_set_sleep_recording` takes `enabled: true` to enable both
   sides or `enabled: false` with `confirmed: true` to turn recording off.
   **Refresh sleep recording** reads the receiver's current mode.

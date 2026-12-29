@@ -254,6 +254,7 @@ label wherever it appears:
 | **Exact Bluetooth name** (`ble_device_name`) | Motion Bed, MotoMotion, AdjustableM5X5, Adjustable Comfort M1X12 | The unchanged advertised name that identifies the app profile |
 | **Sleep readings** (`sleep_assist_pro_sleep_layout`) | Sleep Assist Pro | Off by default. On a compatible KSPSBED or KSSLBED receiver with built-in sleep readings, select one sleeper or both sides separately. |
 | **Sleep recording side** (`sleep_assist_pro_recording_side`) | Sleep Assist Pro | On a two-sleeper bed with a 13-character KSBT Bluetooth ID, choose the side shown in the app to interpret side-only recording reports. |
+| **Bed model** (`sleep_assist_pro_model`) | Sleep Assist Pro | Match the app release and model number. The Bluetooth ID selects the receiver, and the model determines the exposed layout. |
 
 The adapter choice is a preference. Home Assistant can select another path when
 connecting; diagnostics record the actual adapter or proxy used.

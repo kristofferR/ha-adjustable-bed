@@ -4017,7 +4017,7 @@ def _sleep_assist_pro_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
     profile = sleep_assist_pro_app.selected(data)
     return {
         CONF_MOTOR_COUNT: max(2, len(profile.controls & {"head", "feet", "tilt", "side_b", "lumbar"})),
-        CONF_HAS_MASSAGE: not sleep_assist_pro_app.MASSAGE.keys().isdisjoint(profile.controls),
+        CONF_HAS_MASSAGE: not sleep_assist_pro_app.PICKER_MASSAGE.keys().isdisjoint(profile.controls),
         CONF_HAS_LIGHT: profile.light,
         CONF_MOTOR_PULSE_DELAY_MS: profile.motion_interval_ms,
     }
@@ -4036,7 +4036,20 @@ def _sleep_assist_pro_normalize(previous: Mapping[str, Any], answers: Mapping[st
 _SLEEP_ASSIST_PRO_CUSTOM: Final[FieldCondition] = {
     "field": sleep_assist_pro_app.CONF_MODEL,
     "operator": ConditionOperator.NOT_IN,
-    "value": list(sleep_assist_pro_app.MODELS),
+    "value": [key for key in sleep_assist_pro_app.MODEL_CHOICES if key != sleep_assist_pro_app.CUSTOM_MODEL],
+}
+_SLEEP_ASSIST_PRO_TAGS: Final[FieldCondition] = {
+    "field": sleep_assist_pro_app.CONF_MODEL,
+    "operator": ConditionOperator.EQ,
+    "value": sleep_assist_pro_app.TAG_LAYOUT,
+}
+_SLEEP_ASSIST_PRO_MANUAL: Final[FieldCondition] = {
+    "field": sleep_assist_pro_app.CONF_MODEL,
+    "operator": ConditionOperator.NOT_IN,
+    "value": [
+        key for key in sleep_assist_pro_app.MODEL_CHOICES
+        if key not in (sleep_assist_pro_app.CUSTOM_MODEL, sleep_assist_pro_app.TAG_LAYOUT)
+    ],
 }
 
 
@@ -4061,12 +4074,18 @@ _SLEEP_ASSIST_PRO_SETUP: Final = SetupProfile(
     questions=(
         Question(CONF_BLE_DEVICE_NAME, text=True),
         Question(sleep_assist_pro_app.CONF_MODEL, sleep_assist_pro_app.MODEL_CHOICES,
-                 sleep_assist_pro_app.CUSTOM_MODEL),
+                 sleep_assist_pro_app.CUSTOM_MODEL, searchable=True),
         Question(sleep_assist_pro_app.CONF_SLEEP_LAYOUT, sleep_assist_pro_app.SLEEP_LAYOUTS, "off"),
-        Question(CONF_PRODUCT_TYPE, default="", text=True, when=_SLEEP_ASSIST_PRO_CUSTOM),
+        Question(CONF_PRODUCT_TYPE, default="", text=True, when=_SLEEP_ASSIST_PRO_MANUAL),
         Question(sleep_assist_pro_app.CONF_CONTROLS, sleep_assist_pro_app.CONTROL_CHOICES,
                  [], multiple=True, when=_SLEEP_ASSIST_PRO_CUSTOM),
-        Question(CONF_HAS_LIGHT, default=False, when=_SLEEP_ASSIST_PRO_CUSTOM),
+        Question(CONF_HAS_LIGHT, default=False, when=_SLEEP_ASSIST_PRO_MANUAL),
+        Question(sleep_assist_pro_app.CONF_MODEL_TAGS, default=[], text=True, multiple=True,
+                 when=_SLEEP_ASSIST_PRO_TAGS),
+        Question(sleep_assist_pro_app.CONF_MASSAGE_TAGS, default=[], text=True, multiple=True,
+                 when=_SLEEP_ASSIST_PRO_TAGS),
+        Question(sleep_assist_pro_app.CONF_RGB, default=False, when=_SLEEP_ASSIST_PRO_TAGS),
+        Question(sleep_assist_pro_app.CONF_LEGACY, default=False, when=_SLEEP_ASSIST_PRO_MANUAL),
     ),
     seed=_sleep_assist_pro_seed,
     normalize=_sleep_assist_pro_normalize,
