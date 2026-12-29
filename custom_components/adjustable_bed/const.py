@@ -653,6 +653,7 @@ BED_TYPE_ESHINE_OKIN: Final = "eshine_okin"  # com.okin.eshine explicit product 
 ESHINE_OKIN_PROFILES: Final = {
     "eshine_e2000": "E2000",
     "eshine_e30003100": "E3000 / E3100",
+    "eshine_e3101g": "E3101G",
     "eshine_e5000": "E5000",
 }
 

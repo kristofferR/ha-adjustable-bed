@@ -246,6 +246,25 @@ _OKIN_OWN_MOTION = frozenset({"starcode_abm5_4_box15", "starcode_abm5_4_box1220"
 _DEADLINE = "held to its deadline, 2 STOP"
 
 
+def _eshine_one_shot(profile: okin_profiles.OkinNFrameProfile) -> tuple[str, ...]:
+    controls = []
+    if "light" in profile.keys:
+        controls.append("Night Light held, STOP, then state query")
+    if "massage_on" in profile.keys:
+        controls.append("massage once, then state query")
+    return (
+        profile.name,
+        "held preset, then STOP",
+        f"held up to {okin_profiles.ESHINE_MEMORY_RECALL_MAX_MS} ms, then STOP"
+        if profile.memory_slots else "n/a",
+        f"confirmed {okin_profiles.ESHINE_MEMORY_SAVE_MS} ms hold, then STOP"
+        if profile.memory_slots else "n/a",
+        "n/a",
+        " / ".join(controls) or "n/a",
+        "n/a",
+    )
+
+
 def _ormatek_one_shot(profile: okin_profiles.OkinNFrameProfile) -> tuple[str, ...]:
     press = _okin_tap(profile.recall)
     controls = []
@@ -304,6 +323,8 @@ def render_okin_nframe_profiles() -> str:
         (
             _ormatek_one_shot(profile)
             if profile in ormatek_smartbed.PROFILES.values()
+            else _eshine_one_shot(profile)
+            if profile in okin_profiles.ESHINE_PROFILES.values()
             else (profile.name, *([_DEADLINE] * 3), "n/a", _DEADLINE, "n/a")
             if profile in (*okin_profiles.BEDDING_PROFILES.values(), *okin_profiles.JOBS_PROFILES.values())
             else (

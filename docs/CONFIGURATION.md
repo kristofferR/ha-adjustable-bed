@@ -834,7 +834,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Ergomotion 4.0 | [Exact product, or another catalog product by name and feature keys](beds/keeson.md#ergomotion-40-home-assistant-setup). |
 | ErgoSportive | Choose the [remote subset](beds/sleep-assistant.md#ergosportive-subset), explicit standard or Hardware221 release, and only controls your remote offers. Sensor readings require the confirmed OldDSP normal stream; automatic firmware/model selection is unavailable. |
 | Eshine | [Explicit app profile](beds/richmat.md#eshine) with a fixed head, feet, lumbar, pillow, massage and light layout. |
-| eShine E2000 / E3000 / E3100 / E5000 | [The product the app shows](beds/okin-nframe.md#eshine); E3000 and E3100 are one choice. Each bed of a combined pair keeps its own; Left and Right controls on one address are not available. |
+| eShine E2000 / E3000 / E3100 / E3101G / E5000 | [The product the app shows](beds/okin-nframe.md#eshine). E3000 and E3100 are one choice. Each bed of a combined pair keeps its own product. |
 | Fafacasa (花花卡莎) | [Choose the app, then the four characters of your remote or control box](beds/richmat.md#fafacasa), or Automatic to read them from the Bluetooth name. |
 | Fangchuibo (纺锤波) | Only the Bluetooth address. The [mattress](beds/fangchuibo.md#choosing-a-profile) reports whether it is set for one or two sleepers. |
 | Fisiosonno | Choose the [Fisiosonno app](beds/ativita.md#fisiosonno) and Bluetooth address. The bed reports the available controls. |
