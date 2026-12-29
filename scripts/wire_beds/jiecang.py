@@ -21,7 +21,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
-from scripts.wire_calls import Description, method, press, set_value, steps
+from scripts.wire_calls import Description, method, press, set_value, steps, timed_move
 
 from . import FiniteProbe, Notify, Recipe, Route
 
@@ -974,6 +974,8 @@ def _dreamotion_108_recipe(route: Route) -> Recipe | None:
     return Recipe(
         bed, renew=(1200, 800), stop_ms=1350,
         extra={
+            **({"timed:back_up": {**timed_move("back", True, 350), "keywords": True}}
+               if route.sid == "jiecang_app:dreamotion_108:standard_2:g1" else {}),
             "alarm:enabled": method(
                 "configure_clock_alarm", enabled=True, weekdays=[0, 2, 4], hour=6, minute=30,
                 preset="memory_1", head_level=2 if bed.massage else 0, foot_level=3 if bed.massage else 0,

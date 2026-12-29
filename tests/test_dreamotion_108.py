@@ -38,6 +38,7 @@ from custom_components.adjustable_bed.services import (
     SERVICE_SAVE_PRESET,
     SERVICE_SET_ALARM,
     SERVICE_SYNC_CLOCK,
+    SERVICE_TIMED_MOVE,
     async_register_services,
 )
 from custom_components.adjustable_bed.state_keys import (
@@ -49,10 +50,12 @@ from custom_components.adjustable_bed.state_keys import (
     massage_intensity,
 )
 from tests.dreamotion_108_vectors import CASES, MOVEMENT
+from tests.hold_lease_wire import virtual_clock
 from tests.test_jiecang_app_controller import packets
 from tests.test_jiecang_family_flow import entry_for, jiecang_client, setup_flow
 
 PROFILE = const.JIECANG_DREAMOTION_108
+REAL_PAUSE = JiecangProfileController._pause
 LONG = bytes.fromhex("f1f14e020000507e")
 SHORT = bytes.fromhex("f1f14e004e7e")
 ALARM = bytes.fromhex("f1f1510801012a061e030203b17e")
@@ -616,7 +619,12 @@ async def test_late_writes_and_notifications_belong_to_the_original_link(
                     co._on_disconnect(old)
                     assert await co.async_connect()
                     assert co.client is link
-                    keys = (ALARM_STATE, AUTOMATIC_LIGHT, LIGHT_TIMER_OPTION, massage_intensity("head"))
+                    keys = (
+                        ALARM_STATE,
+                        AUTOMATIC_LIGHT,
+                        LIGHT_TIMER_OPTION,
+                        massage_intensity("head"),
+                    )
                     fresh = tuple(co.controller_state[key] for key in keys)
                     assert fresh[1:] == (False, "600", 1)
                     for raw in (REPORTS[2], "aaaa06000400040040", "f2f25300000000"):
@@ -630,6 +638,108 @@ async def test_late_writes_and_notifications_belong_to_the_original_link(
 
                 await call(hass, SERVICE_JIECANG_WAKE, preset="flat")
                 assert packets(link) == [CASES[b"\x08\x01"]] * 5 + [LONG] * 2
+    finally:
+        await co.async_shutdown()
+
+
+@pytest.mark.parametrize("duration", [350, 3000])
+async def test_finite_move_refreshes_until_its_deadline(hass, monkeypatch, duration):
+    co, _, client, _ = await attach(hass, "standard_2", ("g2",))
+    await async_register_services(hass)
+    monkeypatch.setattr(JiecangProfileController, "_pause", staticmethod(REAL_PAUSE))
+    writes = []
+    try:
+        with target(co), virtual_clock() as clock:
+
+            async def write(_uuid, frame, **_kwargs):
+                writes.append((round(clock.time() * 1000), frame))
+
+            client.write_gatt_char.side_effect = write
+            await call(hass, SERVICE_TIMED_MOVE, motor="back", direction="up", duration_ms=duration)
+        assert writes == [(offset, CASES[b"\x01\x01"]) for offset in range(0, duration, 100)] + [
+            (duration + 50, LONG),
+            (duration + 150, LONG),
+        ]
+    finally:
+        await co.async_shutdown()
+
+
+@pytest.mark.parametrize("action", ["preset", "alarm"])
+async def test_yoga_is_rechecked_at_the_writer(hass, action):
+    co, controller, client, receive = await attach(hass, "standard_2", ("g2",))
+    await async_register_services(hass)
+    waiting = asyncio.Event()
+    acquire = controller._ble_lock.acquire
+
+    async def acquire_after_report():
+        waiting.set()
+        return await acquire()
+
+    async def send():
+        if action == "alarm":
+            await call(hass, SERVICE_SET_ALARM, enabled=True, time="09:30:00", wake_action="yoga")
+        else:
+            button = next(
+                e for e in _button_entities_for(hass, co) if e.unique_id.endswith("_preset_yoga")
+            )
+            button.hass = hass
+            await button.async_press()
+
+    try:
+        client.write_gatt_char.reset_mock()
+        with target(co):
+            async with asyncio.timeout(2):
+                async with controller._ble_lock:
+                    with patch.object(
+                        controller._ble_lock, "acquire", side_effect=acquire_after_report
+                    ):
+                        command = asyncio.create_task(send())
+                        await waiting.wait()
+                        receive("f2f20e00040000")
+                with pytest.raises(ServiceValidationError):
+                    await command
+        assert not packets(client)
+    finally:
+        await co.async_shutdown()
+
+
+@pytest.mark.parametrize("failure", [OSError, asyncio.CancelledError])
+async def test_submitted_yoga_is_released_when_gatt_write_fails(hass, failure):
+    co, controller, client, _ = await attach(hass, "standard_2", ("g2",))
+    yoga = bytes.fromhex("f1f1280200002a7e")
+
+    async def write(_uuid, frame, **_kwargs):
+        if frame == yoga:
+            await asyncio.sleep(0)
+            raise failure
+
+    client.write_gatt_char.side_effect = write
+    try:
+        with pytest.raises(failure):
+            await controller.preset_yoga()
+        assert packets(client) == [yoga, LONG]
+    finally:
+        await co.async_shutdown()
+
+
+async def test_alarm_report_during_write_preserves_received_settings(hass):
+    co, _, client, receive = await attach(hass, "standard_2", ("g2",))
+    await async_register_services(hass)
+
+    async def written(_uuid, _frame, **_kwargs):
+        receive("f2f25108010000060f030000727e")
+
+    client.write_gatt_char.side_effect = written
+    try:
+        with target(co):
+            await call(hass, SERVICE_SET_ALARM, enabled=True, time="09:30:00", wake_action="yoga")
+        sensor = next(
+            e
+            for e in _sensor_entities_for(hass, co)
+            if e.unique_id.endswith("dreamotion_alarm_time")
+        )
+        assert sensor.native_value == "06:15"
+        assert sensor.extra_state_attributes["wake_action"] == "memory_1"
     finally:
         await co.async_shutdown()
 

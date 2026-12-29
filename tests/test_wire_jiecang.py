@@ -335,6 +335,9 @@ def test_dreamotion_108_differs_from_105_at_release_and_preset_boundaries(snapsh
     current = Exchange(snapshot, "jiecang_app:dreamotion_108:standard_2:g1", instant, _G1)
     previous = Exchange(snapshot, "jiecang_app:dreamotion:standard_2:g1", instant, _G1)
     assert current.writes["back_up"] == [(0, _UP), (57, _LONG), (157, _LONG)]
+    assert current.writes["timed:back_up"] == [
+        (0, _UP), (100, _UP), (200, _UP), (300, _UP), (400, _LONG), (500, _LONG),
+    ]
     assert previous.writes["back_up"] == [(i * 100, _UP) for i in range(10)] + [
         (907, _UP), (1014, _SHORT), (1714, _LONG),
     ]

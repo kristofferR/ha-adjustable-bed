@@ -779,6 +779,8 @@ class CommandContext:
     # stopped it from sending; together they say what reached the bed.
     frames_written: int = 0
     frames_skipped: int = 0
+    # A write can reach GATT even if its await fails before counting delivery.
+    frame_submitted: bool = False
     # No release or STOP has gone out since the operation's last own frame.
     awaits_release: bool = False
     # The first release that failed in an operation that ended cancelled.
@@ -942,6 +944,10 @@ PAIRED_CLEANUP_STOP: ContextVar[Mapping[str, PairedCleanupStop] | None] = Contex
 PAIRED_SESSION_BOUND_ABORTS: ContextVar[frozenset[str]] = ContextVar(
     "paired_session_bound_aborts", default=frozenset()
 )
+# STOP callbacks captured before a paired command, valid only on its checked links.
+PAIRED_CHECKED_LINK_STOPS: ContextVar[Mapping[str, Callable[[], Awaitable[None]]] | None] = ContextVar(
+    "paired_checked_link_stops", default=None,
+)
 
 
 def capture_caller_cancellation() -> Callable[[], bool]:
@@ -1036,6 +1042,12 @@ def command_frames_counted() -> Generator[None]:
         yield
     finally:
         _FRAMES_COUNTED.reset(token)
+
+
+def note_frame_submitted(cancel_event: asyncio.Event) -> None:
+    """Record a command frame before awaiting its GATT write."""
+    if (context := _frame_owner(cancel_event)) is not None:
+        context.frame_submitted = True
 
 
 def note_frame_written(cancel_event: asyncio.Event | None) -> None:
@@ -1763,10 +1775,28 @@ class DeviceCommandScheduler:
         if active is not None and holds_motion and not active.future.done():
             active.context.request_cancel(CommandOutcome.STOPPED)
             active.invalidated_stop_epoch = stop_epoch
+        return self._start_admitted_stop(
+            operation, normalized_resources, stop_epoch=stop_epoch,
+            group_id=group_id, preempted_contexts=preempted_contexts,
+        )
+
+    def admit_stop_cleanup(
+        self, operation: CommandOperation, resources: Collection[str] = ALL_COMMAND_RESOURCES,
+    ) -> asyncio.Task[None]:
+        """Track release of a cancelled command whose caller still owns the lane."""
+        if self._closed:
+            raise BedNotConnectedError
+        return self._start_admitted_stop(operation, command_resources(*resources))
+
+    def _start_admitted_stop(
+        self, operation: CommandOperation, resources: frozenset[str], *,
+        stop_epoch: int | None = None, group_id: str | None = None,
+        preempted_contexts: tuple[CommandContext, ...] = (),
+    ) -> asyncio.Task[None]:
         handle = self._new_handle(
             CommandIntent(
                 operation,
-                resources=normalized_resources,
+                resources=resources,
                 kind=CommandKind.STOP,
                 cancel_running=False,
                 group_id=group_id,
@@ -1776,13 +1806,14 @@ class DeviceCommandScheduler:
         )
         handle.context.preempted_contexts = preempted_contexts
         task = asyncio.create_task(
-            self._execute_admitted_stop(handle),
+            self._execute_admitted_stop(handle, stop_epoch),
             name=f"adjustable_bed_stop_{self._name}",
+            eager_start=False,
         )
         self._active_stops[handle.intent.intent_id] = (handle, task)
         return task
 
-    async def _execute_admitted_stop(self, handle: CommandHandle) -> None:
+    async def _execute_admitted_stop(self, handle: CommandHandle, stop_epoch: int | None) -> None:
         """Execute a synchronously admitted STOP outside the ordinary queue."""
         self._mark_started(handle)
         token: Token[CommandContext | None] = _CURRENT_COMMAND_CONTEXT.set(handle.context)
@@ -1810,7 +1841,8 @@ class DeviceCommandScheduler:
         finally:
             _CURRENT_COMMAND_CONTEXT.reset(token)
             self._active_stops.pop(handle.intent.intent_id, None)
-            self.finish_stop(handle.context.admitted_stop_epoch)
+            if stop_epoch is not None:
+                self.finish_stop(stop_epoch)
 
     def _new_handle(
         self,

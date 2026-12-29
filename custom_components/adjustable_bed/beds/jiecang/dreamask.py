@@ -440,7 +440,7 @@ class DreamaskController(JiecangAppController):
         return True
 
     def command_capabilities_require_live(self, action: str) -> bool:
-        return action in ("memory", "alarm") or action == "motor" and self._automatic_layout
+        return action in ("memory", "alarm", "yoga") or action == "motor" and self._automatic_layout
 
     async def stop_all(self) -> None:
         with self._on_link(self._live()):
@@ -468,6 +468,10 @@ class DreamaskController(JiecangAppController):
     @property
     def supports_preset_yoga(self) -> bool:
         return self._option(1)
+
+    @property
+    def reported_preset_yoga(self) -> bool | None:
+        return self.supports_preset_yoga if self._software is not None else None
 
     @property
     def memory_slot_count(self) -> int:

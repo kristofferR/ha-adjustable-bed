@@ -501,7 +501,8 @@ async def test_admitted_stop_records_stop_intent_and_releases_barrier() -> None:
     assert seen_context is not None
 
 
-async def test_shutdown_drains_stop_admitted_before_its_task_starts() -> None:
+@pytest.mark.parametrize("cleanup_only", [False, True])
+async def test_shutdown_drains_stop_admitted_before_its_task_starts(cleanup_only: bool) -> None:
     scheduler = DeviceCommandScheduler("stop-shutdown")
     stop_started = asyncio.Event()
     release_stop = asyncio.Event()
@@ -511,7 +512,10 @@ async def test_shutdown_drains_stop_admitted_before_its_task_starts() -> None:
         stop_started.set()
         await release_stop.wait()
 
-    stop_task = scheduler.admit_stop(stop)
+    admit = scheduler.admit_stop_cleanup if cleanup_only else scheduler.admit_stop
+    stop_task = admit(stop)
+    assert not stop_started.is_set()
+    assert scheduler.stop_epoch == (0 if cleanup_only else 1)
 
     async def release_after_start() -> None:
         await stop_started.wait()
@@ -524,6 +528,27 @@ async def test_shutdown_drains_stop_admitted_before_its_task_starts() -> None:
 
     assert stop_task.done()
     assert scheduler.recent_records[-1].outcome is CommandOutcome.COMPLETED
+
+
+async def test_stop_cleanup_leaves_an_explicit_stop_barrier_active() -> None:
+    scheduler = DeviceCommandScheduler("cleanup-with-stop")
+    finish_stop = asyncio.Event()
+
+    async def stop(_context) -> None:
+        await finish_stop.wait()
+
+    async def release(_context) -> None:
+        pass
+
+    stop_task = scheduler.admit_stop(stop)
+    try:
+        await scheduler.admit_stop_cleanup(release)
+        assert scheduler.has_pending_stop
+        assert scheduler.stop_epoch == 1
+    finally:
+        finish_stop.set()
+        await stop_task
+    assert not scheduler.has_pending_stop
 
 
 @pytest.mark.parametrize(

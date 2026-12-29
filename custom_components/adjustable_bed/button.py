@@ -2092,15 +2092,46 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
             description.key, held=held
         ):
             press_fn = invalidate_on_command(self.hass, press_fn, held=held)
+        resource = self._spec.scheduler_resource if self._spec is not None else _button_resource(description.key)
+        slot = description.memory_slot or (self._spec.card.slot if self._spec is not None else None)
+        action = "yoga" if description.key == "preset_yoga" else "memory" if slot else None
+        if action is not None and any(
+            (controller := child.capability_controller) is not None
+            and controller.command_capabilities_require_live(action) is True
+            for child in self._coordinator.children.values()
+        ):
+            from .services import async_execute_live_checked_button
+
+            def validate(controller: BedController) -> None:
+                controller.validate_button_press(description.key)
+                if self._spec is not None and (
+                    not controller.controller_button_available(self._spec.key)
+                    or _combined_spec(controller, self._spec) is None
+                ):
+                    raise invalid("not_supported_by_bed", feature=self._spec.name)
+                if slot is not None:
+                    if slot > controller.memory_slot_count:
+                        raise invalid("option_unavailable")
+                    if description.is_program_button or (
+                        self._spec is not None and self._spec.card.role is CardRole.SAVE
+                    ):
+                        if not controller.is_memory_slot_programmable(slot):
+                            raise invalid("option_unavailable")
+                    else:
+                        controller.validate_memory_recall(slot)
+                elif description.is_supported is not None and not description.is_supported(controller):
+                    raise invalid("option_unavailable")
+
+            await async_execute_live_checked_button(
+                self._coordinator, action, validate, press_fn,
+                resource=resource, cancel_running=description.cancel_movement,
+            )
+            return
         await self._coordinator.async_execute_controller_command(
             press_fn,
             side=SIDE_BOTH,
             cancel_running=description.cancel_movement,
-            resource=(
-                self._spec.scheduler_resource
-                if self._spec is not None
-                else _button_resource(description.key)
-            ),
+            resource=resource,
         )
 
     @property

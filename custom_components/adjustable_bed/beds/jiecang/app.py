@@ -554,6 +554,24 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
     def supports_preset_yoga(self) -> bool:
         return self._capabilities is not None and self._capabilities.yoga
 
+    @property
+    def reported_preset_yoga(self) -> bool | None:
+        return self.supports_preset_yoga if self._capabilities is not None else None
+
+    def command_capabilities_require_live(self, action: str) -> bool:
+        return action == "yoga"
+
+    @property
+    def command_capability_session(self) -> object | None:
+        return self._wire_session if self._wire_is_current() else None
+
+    def _check_write(self, command: bytes) -> None:
+        if not self.supports_preset_yoga and (
+            command == preset_command(self._layout, "yoga")
+            or (len(command) == 14 and command[2:4] == b"\x51\x08" and command[9] == codec.WAKE_CODES["yoga"])
+        ):
+            raise invalid("option_unavailable")
+
     async def preset_yoga(self) -> None:
         if not self.supports_preset_yoga:
             raise ValueError("The bed has not reported that it offers yoga. Reconnect it and try again")
@@ -957,7 +975,7 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
             press_fn=lambda c: c.program_memory(slot),
             confirmed_press_fn=lambda c: c.program_memory_confirmed(slot),
             cancel_movement=False, requires_confirmation=True, enforce_confirmation=True,
-            combine_confirmed=True,
+            combine_confirmed=True, save_preset_slot=slot,
             card=memory_card(slot, save=True),
         )
 
@@ -1115,14 +1133,19 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
         if wake == "yoga" and not self.supports_preset_yoga:
             raise ValueError("The bed has not reported that it offers yoga. Reconnect it and try again")
         selected = tuple(day in weekdays for day in range(7))
-        await self.write_command(
-            codec.alarm(enabled, selected, hour, minute, wake, head_level, foot_level)
-        )
-        if not self._coordinator.cancel_command.is_set():
-            self._alarm = codec.AlarmState(
-                enabled, selected, hour, minute, wake, head_level, foot_level
-            )
-            self._publish_state()
+        requested = codec.AlarmState(enabled, selected, hour, minute, wake, head_level, foot_level)
+        previous = self._alarm
+
+        def publish(delivery: Delivery) -> None:
+            if (
+                delivery is Delivery.SENT and self._wire_is_current()
+                and (self._alarm is previous or self._alarm == requested)
+            ):
+                self._alarm = requested
+                self._publish_state()
+
+        with delivered(publish):
+            await self.write_command(codec.alarm(enabled, selected, hour, minute, wake, head_level, foot_level))
 
     def validate_wake_massage(self, head_level: int, foot_level: int) -> None:
         if not self._has_massage and (head_level or foot_level):

@@ -46,6 +46,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .app_profiles import pair_profile
 from .beds.cancellation import settled as settle_cancellation
 from .command_scheduler import (
+    PAIRED_CHECKED_LINK_STOPS,
     PAIRED_SESSION_BOUND_ABORTS,
     CommandHandle,
     CommandKind,
@@ -71,7 +72,7 @@ from .const import (
     SIDE_LEFT,
     SIDE_RIGHT,
 )
-from .errors import BedNotConnectedError, failed, invalid, keyed
+from .errors import BedNotConnectedError, PairedCapabilityRefused, failed, invalid, keyed
 from .profile_id import entry_profile_id, profile_route
 
 if TYPE_CHECKING:
@@ -1068,7 +1069,25 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                 prepared[side][1].outcome in {CommandOutcome.REPLACED, CommandOutcome.STOPPED}
             )
 
+        def refused_before_submission(errors: Collection[BaseException]) -> bool:
+            return all(
+                isinstance(error, PairedCapabilityRefused) and error.links_are_current()
+                for error in errors
+            ) and not any(
+                handle.context.frame_submitted or handle.context.wrote for _, handle in prepared.values()
+            )
+
+        def cancel_linked_reservations() -> None:
+            for _, handle in prepared.values():
+                if not handle.future.done() and not handle.context.cancel_event.is_set():
+                    handle.context.request_cancel(CommandOutcome.GROUP_ABORTED)
+
         async def stop_linked_children() -> dict[str, BaseException]:
+            if PAIRED_CHECKED_LINK_STOPS.get():
+                # The pair still owns both lanes. Cancel only its reservations
+                # before running the checked releases under those same lanes.
+                cancel_linked_reservations()
+
             async def stop_registered_session(handle: CommandHandle) -> None:
                 # Read after taking the child command lane. Its operation may
                 # register release while the abort is being admitted.
@@ -1318,12 +1337,19 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                             elif error is not None:
                                 errors[error_side(side, error)] = error
                     if errors:
-                        stop_errors = await stop_linked_children()
+                        unwritten_refusal = refused_before_submission(errors.values())
+                        if unwritten_refusal:
+                            # Cancel these reservations before yielding. Neither checked receiver
+                            # has a submitted frame to release.
+                            cancel_linked_reservations()
+                            stop_errors = {}
+                        else:
+                            stop_errors = await stop_linked_children()
                         if any(
                             not isinstance(error, PreparedCommandInvalidated)
                             for error in errors.values()
                         ):
-                            # STOP settles in-flight writes that can still fail.
+                            # Settling the group can uncover another side's failure.
                             settled = await asyncio.gather(
                                 *result_tasks.values(), return_exceptions=True
                             )
@@ -1332,6 +1358,11 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                                     result, PreparedCommandInvalidated
                                 ):
                                     errors.setdefault(error_side(side, result), result)
+                            if unwritten_refusal and not refused_before_submission([
+                                result for result in settled
+                                if isinstance(result, BaseException) and not isinstance(result, PreparedCommandInvalidated)
+                            ]):
+                                stop_errors = await stop_linked_children()
                         raise PairedSideError(action, merge_stop_errors(errors, stop_errors))
 
                     if expected_invalidations:

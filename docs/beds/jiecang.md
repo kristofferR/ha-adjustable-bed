@@ -1068,8 +1068,10 @@ on a pair of Dream Motion 1.0.8 receivers.
 
 See the [hold and release timing](#hold-and-release-timing) and [one-shot timing](#one-shot-timing).
 Tap **Flat** on the dashboard card to recall the flat position. Hold **Flat** for
-continuous movement until you let go. The [Dream app services](#services)
-section includes the split massage and preset timing for a wake sequence.
+continuous movement until you let go. The `timed_move` action refreshes a motor
+direction for the requested duration before releasing it. The
+[Dream app services](#services) section includes the split massage and preset
+timing for a wake sequence.
 
 #### Notifications
 
