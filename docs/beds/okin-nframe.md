@@ -118,7 +118,7 @@ Customatic app profiles.
 | ✅ | [Prodigy 2](https://play.google.com/store/apps/details?id=com.leggett.prodigy2) 2.2.0 (44) | `com.leggett.prodigy2` | [Prodigy 2](#prodigy-2) |
 | ✅ | [Prodigy CE / Prodigy 4](https://play.google.com/store/apps/details?id=com.leggett.prodigy4) 1.2.0 (18) | `com.leggett.prodigy4` | [Prodigy CE](#prodigy-ce-prodigy-4) |
 | ✅ | [U / Ultra Series](https://play.google.com/store/apps/details?id=com.leggett.useries) 2.1 (16) | `com.leggett.useries` | [U Series](#u-series) |
-| ✅ | DANDY HOME 1.0.50 (55) | `com.dandyhome.app` | [DANDY HOME](#dandy-home) |
+| ✅ | DANDY HOME 1.0.51 (63) | `com.dandyhome.app` | [DANDY HOME](#dandy-home) |
 | ✅ | [Simmons Blue](https://play.google.com/store/apps/details?id=com.okin.simmonsBlue) 1.0.0 (30) | `com.okin.simmonsBlue` | [Simmons Blue](#simmons-blue) |
 | ✅ | Minamoto Bed 1.1.4 (build 40) | `com.okin.minamotobed.release` | [Minamoto Bed](#minamoto-bed) |
 | ✅ | [SIMMONS](https://play.google.com/store/apps/details?id=com.okin.simmons) 1.12.9 (code 99) | `com.okin.simmons` | [SIMMONS](#simmons) |
@@ -6123,7 +6123,7 @@ This profile's own startup and controls have not yet run on that hardware.
 
 ### DANDY HOME
 
-**App:** DANDY HOME for Android 1.0.50 (55), `com.dandyhome.app`
+**App:** DANDY HOME for Android 1.0.51 (63), `com.dandyhome.app`
 
 **Status:** Not yet tested
 
@@ -6181,11 +6181,11 @@ action that sends the app's longer hold.
 | Recall | 3 writes within 1.5 s |
 | Save | 19 writes at 300 ms intervals |
 
-| Alarm dialect | Query | Clock example | Alarm example |
-|---|---|---|---|
-| VERSION_6 | `E2 80 03 00 9A` | `E7 80 01 7E 0B 03 05 07 09 F6` | `ED 80 03 06 2D 83 0E 00 00 00 00 00 00 00 00 CB` |
-| BOX_INFO | `2A 00 00 03 81 01 01` | `AA 00 00 03 01 07 1A 0C 03 04 05 07 09` | `AA 00 00 03 02 07 01 83 02 01 06 2D 00` |
-| LEGACY | `00 C0` | `07 04 1A 0C 03 04 05 07 09` | `07 05 83 02 06 2D 00 01 00` |
+| Alarm dialect | Query | Clock example | Alarm example | Clear |
+|---|---|---|---|---|
+| VERSION_6 | `E2 80 03 00 9A` | `E7 80 01 7E 0B 03 05 07 09 F6` | `ED 80 03 06 2D 83 0E 00 00 00 00 00 00 00 00 CB` | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` |
+| BOX_INFO | `2A 00 00 03 81 01 01` | `AA 00 00 03 01 07 1A 0C 03 04 05 07 09` | `AA 00 00 03 02 07 01 83 02 01 06 2D 00` | `AA 00 00 03 02 07 01 00 00 00 00 00 00` |
+| LEGACY | `00 C0` | `07 04 1A 0C 03 04 05 07 09` | `07 05 83 02 06 2D 00 01 00` | `07 05 00 00 00 00 00 00 00` |
 <!-- /generated -->
 
 #### Timing
@@ -6201,12 +6201,18 @@ A confirmed save begins the same sequence and keeps sending the preset every
 
 #### Notifications
 
-Enable the diagnostic **Refresh alarm status** button to read the receiver's
-first alarm and check for other slots. The connection must support acknowledged
-writes and notifications or indications. Home Assistant uses the receiver's
-recent advertisement to choose the probe order, then qualifies the dialect
-with a reply on the same link. The Legacy query runs before any clock write
-so a previously armed alarm can be checked first.
+Enable **Refresh alarm status** and **Bed alarm scheduled** under Diagnostics.
+The sensor shows what the receiver reported, including the first alarm's time,
+days, repeat setting, wake position and whether it reported additional alarms.
+A preset the receiver reports outside the supported list appears as **Unknown**.
+The sensor goes unknown if the connection closes or a table write is awaiting
+verification. Enable an idle or always-on Bluetooth connection when inspecting
+and clearing an alarm so the same connection stays open between actions.
+
+Clock and alarm operations require acknowledged writes and notifications or
+indications. Home Assistant uses the receiver's recent advertisement to choose
+the probe order and the reply on the same link to identify its format. It
+reads the alarm before changing the clock, including on Legacy receivers.
 
 If the STOP after a movement fails or the connection drops before it is sent,
 alarm queries stay blocked across reconnects until a later STOP goes through.
@@ -6217,19 +6223,32 @@ can be trusted, so sending STOP without an error is enough.
 
 #### Services
 
-Use `adjustable_bed.set_alarm` to set, update or clear the first alarm. The
-integration reads before writing, protects any additional slots, and checks
-the result with another read. Clearing an alarm set outside Home Assistant
-requires pressing **Refresh alarm status** first and
-`confirm_custom_position: true`. If the alarm has changed since, refresh again.
+Use `adjustable_bed.set_alarm` to set, update or clear the first alarm. A new
+schedule needs at least five seconds before its next occurrence. Choose
+`anti_snore` to wake to the bed's Snooze position. Home Assistant checks the
+table before writing and verifies any change with another read. If an action
+targets multiple DANDY HOME receivers, Home Assistant reads each table before
+sending the first setting. Movement, preset recall or STOP can interrupt the
+exchange. Refresh the status after an interruption to see what is on the bed.
+
+For an alarm set outside Home Assistant, press **Refresh alarm status**, review
+the reading, then call `adjustable_bed.set_alarm` with `enabled: false` and
+`confirm_custom_position: true`. This also works for an unrecognized wake
+position. Refresh again if the alarm or Bluetooth connection changes. After the
+bed reports no schedule, an identical alarm recreated in the app needs a new
+review and confirmation. An interrupted table write also requires review and
+confirmation before a later clear. If the receiver reports additional alarms,
+manage them in the DANDY HOME app.
 
 `adjustable_bed.sync_clock` writes the current local clock for the selected
 dialect. A positively identified receiver can also sync when it connects.
-The clock write waits if an alarm is about to fire or its one-time date is unknown.
+Home Assistant skips automatic clock writes if an alarm is about to fire, its
+one-time date is unknown or the receiver reports additional alarms. On a
+reconnect Home Assistant can synchronize the clock and refresh alarm status.
 
 #### Evidence
 
-Based on DANDY HOME for Android 1.0.50 (55).
+Based on DANDY HOME for Android 1.0.51 (63).
 
 ### Calma
 

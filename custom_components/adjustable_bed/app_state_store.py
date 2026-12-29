@@ -103,6 +103,7 @@ class AppStateStore:
         self._store = _AppStateStorage(hass, app_state_storage_key(address), self._lock)
         self._data: dict[str, dict[str, Any]] | None = None
         self._pending = False
+        self._pending_confirmation = False
         self._cancel_save: Callable[[], None] | None = None
         self._cancel_final_write: Callable[[], None] | None = None
 
@@ -145,10 +146,11 @@ class AppStateStore:
         return await self._async_update(slot, update, defer_on_error=defer_on_error)
 
     async def async_update_durable(
-        self, slot: str, update: Callable[[dict[str, Any]], Mapping[str, Any]]
+        self, slot: str, update: Callable[[dict[str, Any]], Mapping[str, Any]], *,
+        retain_on_error: bool = False,
     ) -> None:
-        """Commit a user edit or raise, holding the lock until any started write settles."""
-        await self._async_update(slot, update, confirm_write=True)
+        """Commit an edit or raise. A safety revocation can remain active while the save retries."""
+        await self._async_update(slot, update, confirm_write=True, retain_on_error=retain_on_error)
 
     async def _async_update(
         self,
@@ -157,6 +159,7 @@ class AppStateStore:
         *,
         defer_on_error: bool = False,
         confirm_write: bool = False,
+        retain_on_error: bool = False,
     ) -> dict[str, Any]:
         async with self._lock:
             data = await self._async_load()
@@ -171,13 +174,16 @@ class AppStateStore:
                 try:
                     save = (
                         self._store.async_save_confirmed
-                        if confirm_write
+                        if confirm_write or self._pending_confirmation
                         else self._store.async_save
                     )
                     await save({**data, slot: state})
                 except OSError:
                     if not defer_on_error:
-                        if pending:
+                        if retain_on_error:
+                            data[slot] = state
+                            self._pending_confirmation = True
+                        if pending or retain_on_error:
                             self._schedule_save()
                         raise
                     # The settings have already committed. Keep their history and retry.
@@ -186,6 +192,8 @@ class AppStateStore:
                         "Unable to persist committed profile history; retry scheduled",
                         exc_info=True,
                     )
+                else:
+                    self._pending_confirmation = False
                 data[slot] = state
 
             # The executor write and cache update settle before another writer can enter.
@@ -204,12 +212,17 @@ class AppStateStore:
                 self._pending = False
                 self._cancel_scheduled_save()
                 try:
-                    await self._store.async_save(self._snapshot())
+                    if self._pending_confirmation and self._store.hass.state is not CoreState.stopping:
+                        await self._store.async_save_confirmed(self._snapshot())
+                    else:
+                        await self._store.async_save(self._snapshot())
                 except OSError:
                     self._schedule_save()
                     _LOGGER.warning(
                         "Unable to persist app state during unload; retry scheduled", exc_info=True
                     )
+                else:
+                    self._pending_confirmation = False
 
             await settled(flush(), eager_start=True)
 
@@ -251,6 +264,7 @@ class AppStateStore:
                     await self._store.async_remove()
                 self._data = None
                 self._pending = False
+                self._pending_confirmation = False
                 self._cancel_scheduled_save()
 
             await settled(remove(), eager_start=True)

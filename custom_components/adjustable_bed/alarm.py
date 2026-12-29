@@ -162,6 +162,8 @@ class AlarmCapability:
     confirm_actions: frozenset[str] = field(default_factory=frozenset)
     # Run ``check_alarm`` on every target over Bluetooth before the first write.
     live_check: bool = False
+    # A single-target writer already checks the table in its own transaction.
+    batch_live_check: bool = False
     # Slot identities come from check_alarm, rather than a static capacity.
     live_slots: bool = False
     # Record-backed alarms must not silently select a default identity.

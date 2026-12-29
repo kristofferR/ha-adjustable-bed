@@ -149,6 +149,9 @@
  "binary_sensor:customatic_demo_problem": {
   "card_section": "hidden"
  },
+ "binary_sensor:dandy_home_alarm_scheduled": {
+  "card_section": "hidden"
+ },
  "binary_sensor:dauphin_alarm_enabled": {
   "card_section": "hidden"
  },

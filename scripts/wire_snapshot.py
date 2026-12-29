@@ -2427,7 +2427,9 @@ class Coordinator:
             if state is not None:
                 self.client.saved_app_state = copy.deepcopy(dict(state))
 
-    async def async_write_app_state(self, controller: Any, state: Mapping[str, Any]) -> None:
+    async def async_write_app_state(
+        self, controller: Any, state: Mapping[str, Any], *, retain_on_error: bool = False,
+    ) -> None:
         if self.reconnect_on_disconnect and controller is self.controller:
             self.client.saved_app_state = copy.deepcopy(dict(state))
 

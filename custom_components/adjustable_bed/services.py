@@ -3602,12 +3602,17 @@ async def _write_checked_alarms(
 
     # Beds that read their stored alarms, and every side of a combined bed, are
     # prepared on a live link before anything is written.
+    multiple_receivers = len({child.operation_identity for _, group in groups for child in group}) > 1
+
+    def check_table(plan: AlarmCapability) -> bool:
+        return plan.live_check or (multiple_receivers and plan.batch_live_check)
+
     prepare: list[tuple[BedTarget, str, BedChild]] = []
     for (parent, side), group in groups:
         combined = len({child.operation_identity for child in group}) > 1
         for child in group:
             if id(child) not in sessions and id(child) not in same_cycle and (
-                id(child) in live_capabilities or plans[id(child)].live_check or combined
+                id(child) in live_capabilities or check_table(plans[id(child)]) or combined
             ) and all(
                 child is not other for _, _, other in prepare
             ):
@@ -3633,7 +3638,7 @@ async def _write_checked_alarms(
             if id(child) in live_capabilities:
                 await controller.prepare_alarm_capability(alarm)
             request = _check_alarm(child.name, controller, alarm, given)
-            if plan.live_check:
+            if check_table(plan):
                 await controller.check_alarm(request)
             # Fixed-capacity slots can still need a reported-record stamp.
             identity = controller.alarm_record_identity(request)

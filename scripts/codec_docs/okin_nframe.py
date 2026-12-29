@@ -1310,9 +1310,10 @@ def render_dandy_home() -> str:
             ("Recall", f"{p.RECALL_WRITES} writes within {p.RECALL_MAX_S:g} s"),
             ("Save", f"{p.SAVE_WRITES} writes at {p.REFRESH_S * 1000:g} ms intervals"),
         ]),
-        _table(("Alarm dialect", "Query", "Clock example", "Alarm example"), [
+        _table(("Alarm dialect", "Query", "Clock example", "Alarm example", "Clear"), [
             (dialect.name, _hex(query), _hex(p.alarm_clock(dialect, now)),
-             _hex(p.alarm_frame(dialect, p.alarm_target(dialect, alarm))))
+             _hex(p.alarm_frame(dialect, p.alarm_target(dialect, alarm))),
+             _hex(p.alarm_frame(dialect, p.Version6AlarmStatus(None, 0, None, False))))
             for dialect, query in p.ALARM_QUERIES.items()
         ]),
     )

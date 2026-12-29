@@ -211,7 +211,7 @@ def test_alarm_wire_order_and_published_days(
         (0xD4, repeat_code),
         (0, None),
     ]
-    assert [(kind, key, state) for _, _, kind, key, state in timeline.published] == [
+    assert [(kind, key, state) for _, _, kind, key, state in timeline.published if kind == "diagnostic"] == [
         (
             "diagnostic",
             "alarm_status",
@@ -224,6 +224,24 @@ def test_alarm_wire_order_and_published_days(
         )
         for days, code in statuses
     ]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_unknown_preset_readback_and_explicit_clear(snapshot: wire_store.Snapshot, instant: int) -> None:
+    case = snapshot["scenarios"]["dandy_home:unknown_preset"]
+    timeline = wire_contract.timeline(case, snapshot["chars"], instant)
+    query, clear = VECTORS["version_6"].query, VECTORS["version_6"].clear[0]
+    assert [op.payload.hex() for op in _alarm_writes(timeline, "alarm:clear_observed")] == [
+        query, clear, clear, query,
+    ]
+    notify = [
+        payload for _, trigger, kind, _, payload, *_ in timeline.device
+        if kind == "notify" and timeline.operations[trigger - 1].command == "alarm:clear_observed"
+    ]
+    assert notify == ["ed8003061eaa3e000000000000000083", clear]
+    assert next(value for _, _, _, key, value in timeline.published if key == "alarm_wake_position") == "unknown"
+    readback = [value for _, _, kind, key, value in timeline.published if kind == "diagnostic" and key == "alarm_status"]
+    assert [entry["position_code"] for entry in readback[:3]] == [62, 62, None]
 
 
 def test_writer_only_route_keeps_motion_and_records_exact_time_refusals(
