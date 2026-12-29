@@ -1360,6 +1360,12 @@ class AdjustableBedAppController(_AdjustableAppController):
     def _session_is_current(self, session: ControllerSession | None) -> bool:
         return session is not None and self._session is session and session.is_current()
 
+    def pending_motor_resource(self, motor: str) -> str | None:
+        # A split head can be missing from the offline table after a read timeout.
+        if motor == "head" and self.layout == "split" and not self._fixed_star:
+            return "*"
+        return None
+
     def command_capabilities_require_live(self, action: str) -> bool:
         # Numbered presets can be recalled on either table, but saving needs 5A.
         return action == "memory_save" and self._shared_massage and not self._fixed_star

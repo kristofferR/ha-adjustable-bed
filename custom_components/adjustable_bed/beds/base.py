@@ -745,7 +745,17 @@ class BedController(GattWriter):
 
     def timed_movement_requires_live(self, motor: str) -> bool:
         """Whether a timed move must validate this motor on the writing link."""
-        return self.command_capabilities_require_live("motor")
+        return self.motor_press_requires_live(motor) or self.command_capabilities_require_live("motor")
+
+    def pending_motor_resource(self, motor: str) -> str | None:
+        """Resource to reserve for a motor whose presence needs a live check."""
+        return None
+
+    def motor_press_requires_live(self, motor: str) -> bool:
+        """Whether a Both press needs every receiver checked before either moves."""
+        return self.pending_motor_resource(motor) is not None or self.command_capabilities_require_live(
+            "motor_press"
+        )
 
     @property
     def timed_move_owns_release(self) -> bool:

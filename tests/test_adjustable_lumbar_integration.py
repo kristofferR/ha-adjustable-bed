@@ -563,6 +563,65 @@ async def test_sequential_split_keeps_stable_saves_and_table_independent_recalls
     assert (left, left_key) in traffic and (right, right_key) in traffic
 
 
+@pytest.mark.parametrize("side", [const.SIDE_LEFT, const.SIDE_BOTH])
+async def test_split_timed_head_rechecks_after_manufacturer_timeout(
+    hass, setup_adjustable_star_pair, side,
+):
+    _, pair, (left, right), replies, traffic, device_id = await setup_adjustable_star_pair(
+        sequential=False, timeouts=True,
+    )
+    for child in pair.children.values():
+        if child.is_connected:
+            await child.async_disconnect(reason="idle_timeout")
+    replies[left] = replies[right] = b"STAR"
+    traffic.clear()
+    with virtual_clock():
+        await hass.services.async_call(
+            DOMAIN, "timed_move",
+            {"device_id": device_id, "side": side, "motor": "head", "direction": "up", "duration_ms": 200},
+            blocking=True,
+        )
+    moving = {address for address, frame in traffic if frame == "5a010410300001a5"}
+    assert moving == ({left} if side == const.SIDE_LEFT else {left, right}), traffic
+    for address in moving:
+        assert (address, "5a010310300fa5") in traffic
+
+
+@pytest.mark.parametrize("sequential", [False, True])
+async def test_split_head_press_requires_both_live_receivers(
+    hass, setup_adjustable_star_pair, sequential,
+):
+    _, pair, (left, right), replies, traffic, _ = await setup_adjustable_star_pair(sequential=sequential)
+    registry = er.async_get(hass)
+
+    async def press_both(motor):
+        entity = registry.async_get_entity_id("button", DOMAIN, pair.entity_unique_id(f"{motor}_up_both"))
+        assert entity is not None
+        await hass.services.async_call("button", "press", {"entity_id": entity}, blocking=True)
+
+    for child in pair.children.values():
+        if child.is_connected:
+            await child.async_disconnect(reason="idle_timeout")
+    replies[right] = TimeoutError("manufacturer read timed out")
+    traffic.clear()
+    with virtual_clock():
+        if sequential:
+            # Home Assistant skips an unavailable entity before calling async_press.
+            await press_both("head")
+            assert traffic == []
+        else:
+            with pytest.raises(HomeAssistantError):
+                await press_both("head")
+    assert all(frame in {"connect", "5a0b00a5", "5ab000a5", "000b", "0204"} for _, frame in traffic)
+
+    # Feet remain available on both tables, even on a sequential connection.
+    traffic.clear()
+    with virtual_clock():
+        await press_both("feet")
+    assert (left, "5a010410300201a5") in traffic
+    assert (right, "08020000000400000000") in traffic
+
+
 @pytest.mark.parametrize("sequential", [False, True])
 async def test_split_receiver_recovers_own_buttons_while_peer_is_unresolved(
     hass, setup_adjustable_star_pair, sequential,
@@ -652,7 +711,7 @@ async def test_confirmed_star_save_reconnects_after_recovery_and_idle_disconnect
 
 
 @pytest.mark.parametrize("fixed_right", [False, True], ids=["both-auto", "auto-and-fixed-5a"])
-async def test_sequential_split_rebuilds_combined_head_after_auto_recovers(
+async def test_sequential_split_keeps_head_on_individual_sides_after_auto_recovers(
     hass, setup_adjustable_star_pair, fixed_right,
 ):
     entry, pair, (left, right), replies, traffic, _ = await setup_adjustable_star_pair(
@@ -685,8 +744,19 @@ async def test_sequential_split_rebuilds_combined_head_after_auto_recovers(
         assert await pair.children[const.SIDE_RIGHT].async_connect()
         await hass.async_block_till_done()
     assert key in built_unique_ids(hass, entry)
-    assert hass.states.get(button).state != STATE_UNAVAILABLE
+    assert hass.states.get(button).state == STATE_UNAVAILABLE
     assert registry.async_get(button).id == row_id
+    traffic.clear()
+    with virtual_clock():
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    assert traffic == []
+
+    single = registry.async_get_entity_id("cover", DOMAIN, f"{left}_head")
+    assert single is not None
+    with virtual_clock():
+        await hass.services.async_call("cover", "open_cover", {"entity_id": single}, blocking=True)
+    assert (left, "5a010410300001a5") in traffic
+    assert (right, "5a010410300001a5") not in traffic
 
 
 @pytest.mark.parametrize("sequential", [False, True], ids=["concurrent", "sequential"])

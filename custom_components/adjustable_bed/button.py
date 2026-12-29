@@ -49,6 +49,7 @@ from .const import (
     BED_TYPE_TIMOTION_AHF,
     DOMAIN,
     PAIR_CONNECTION_MODE_CONCURRENT,
+    PAIR_CONNECTION_MODE_SEQUENTIAL,
     SIDE_BOTH,
 )
 from .controller_state import ControllerState
@@ -2209,7 +2210,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         self._motor_key = spec.key
         self._initial_live_check = any(
             isinstance(controller := child.capability_controller, BedController)
-            and controller.command_capabilities_require_live("motor_press") is True
+            and controller.motor_press_requires_live(self._motor_key) is True
             for child in coordinator.children.values()
         )
         self._hold_spec = spec.hold
@@ -2331,7 +2332,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
             return
         move_fn = track_motor_command(self.hass, self._motor_key, self._direction, self._move_fn)
         if any(
-            controller.command_capabilities_require_live("motor_press") is True
+            controller.motor_press_requires_live(self._motor_key) is True
             if isinstance(controller := child.capability_controller, BedController)
             else controller is None and self._initial_live_check
             for child in self._coordinator.children.values()
@@ -2421,6 +2422,13 @@ def _paired_motor_available(
             controller = child.capability_controller
             if controller is None:
                 return allow_unknown
+            if (
+                coordinator.connection_mode == PAIR_CONNECTION_MODE_SEQUENTIAL
+                and isinstance(controller, BedController)
+                and controller.pending_motor_resource(motor) is not None
+            ):
+                # Negotiated axes must be checked on both links before either moves.
+                return False
             return any(
                 spec.key == motor and (direction != "down" or not spec.opens_only)
                 for spec in controller.motor_control_specs

@@ -5391,6 +5391,10 @@ When a numbered save depends on a table negotiated at connection, `save_preset`
 checks the writing links first. Target one side at a time on a sequential Bluetooth
 pair, or use concurrent connections to save on both sides in one call.
 
+On the Split layout, automatic head detection also requires a live check on
+both sides before they can move together. Use the individual head buttons on
+a sequential pair. Both foot controls remain available on either table.
+
 #### Evidence
 
 Based on the Android app's 1.2.1 builds 33 and 43. Hardware motion, effects and
