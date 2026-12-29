@@ -3505,6 +3505,28 @@ def smartoffice_cases() -> Iterator[Case]:
         yield Case("smartoffice", variant, scenario(sid), rows)
 
 
+def _best_mattress_actions(controller: Any) -> Iterator[Operation]:
+    from datetime import UTC, datetime
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    if controller.repeat_alarms:
+        request = AlarmRequest(
+            enabled=False, hour=0, minute=0, slot=3, time_provided=False,
+            reference_time=datetime(2026, 1, 2, tzinfo=UTC),
+        )
+        yield "delete repeat alarm", functools.partial(controller.configure_alarm, request)
+    if controller.code == "KWRM":
+        yield "set head position", functools.partial(controller.set_motor_position, "back", 35)
+        yield "set foot position", functools.partial(controller.set_motor_position, "legs", 31)
+    if controller.code == "QLRN_split_head":
+        async def move_right() -> None:
+            controller._select_side("1")
+            await controller.move_back_up()
+
+        yield "move right head", move_right
+
+
 def best_mattress_power_cases() -> Iterator[Case]:
     from scripts.wire_beds.best_mattress_power import _KEYS, _MOTION, _PROBES, _checked
 
@@ -3513,6 +3535,9 @@ def best_mattress_power_cases() -> Iterator[Case]:
         product = selected.protocol_variant
         motion = bytes.fromhex("24252627" + _MOTION[product])
         controls = bytes.fromhex(_KEYS[product])
+        if product in ("D1RN", "J3RN", "JZRN"):
+            # Volume and playback are on the media player, tested separately through HA.
+            controls = bytes(code for code in controls if code not in (0xD4, 0xD5, 0xD7))
         keys = {
             f"{code:02x}": bytes((code,)) if sid.endswith(":nordic")
             else _checked(bytes((0x6E, 0x01, 0, code)))
@@ -3522,8 +3547,31 @@ def best_mattress_power_cases() -> Iterator[Case]:
             f"startup_{i}": bytes((packet[3],)) if sid.endswith(":nordic") else packet
             for i, packet in enumerate(_PROBES)
         }
+        settings = {}
+        if product in ("MQRN", "MTRN", "QLRN_split_head", "JZRN"):
+            settings["alarm_delete"] = bytes.fromhex("6e200805020103a1")
+            settings["alarm_list"] = bytes.fromhex("6e2008050100009c")
+        if product == "HMRN":
+            settings["blanket_power_query"] = bytes.fromhex("6e20090d01000000a5")
+            settings["blanket_settings_query"] = bytes.fromhex("6e20090d08000000ac")
+            settings["blanket_zone_b_query"] = bytes.fromhex("6e20080d070002ac")
+        if sid.endswith(":legacy-strip") or product == "JZRN":
+            settings["strip_off"] = bytes.fromhex("6e010075e4")
+            settings["warm_white"] = bytes.fromhex("6e0cffff786e0d8c141b") if product == "JZRN" else (
+                bytes.fromhex("6e0cffff786e0dffff79"),
+                bytes.fromhex("6e0cffff786e0d00007b"),
+            )
+        if product == "KWRM":
+            settings["foot_angle"] = bytes.fromhex("6e88341f49")
+            settings["head_angle"] = bytes.fromhex("6e88302349")
+        if product == "QLRN_split_head":
+            settings["right_head_up"] = bytes.fromhex("6e01012494")
+            settings["right_stop"] = bytes.fromhex("6e01016ede")
+        if product == "CFRM":
+            settings["snore_query"] = bytes.fromhex("6e2008060000009c")
+            settings["snore_position"] = bytes.fromhex("6e130045c6")
         yield Case("best_mattress_power", sid.removeprefix("best_mattress_power:"),
-                   selected, keys | probes)
+                   selected, keys | probes | settings, family_actions=_best_mattress_actions)
 
 
 def bobpowerbase_cases() -> Iterator[Case]:

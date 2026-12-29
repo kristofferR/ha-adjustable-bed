@@ -44,6 +44,7 @@ WAKE_ACTIONS: Final = (
     "reading",
     "stretch",
     "backrest",
+    "breastfeeding",
     "yoga",
     "memory_1",
     "memory_2",

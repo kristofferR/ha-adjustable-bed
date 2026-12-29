@@ -69,15 +69,17 @@ async def test_setup_asks_for_an_explicit_picker_model(hass):
     with pytest.raises(vol.Invalid):
         current["data_schema"]({})
     form = current["data_schema"].schema
-    options = form[fields(current)["protocol_variant"]].container
-    assert set(options) == set(_MOTION)
-    assert "auto" not in set(options)
-    assert "HMRN" not in set(options)
-    # An owner can already have a VORM receiver saved in the app before adding it to HA.
-    assert set(options) == best_mattress.PICKER.keys() | {"VORM"}
-    assert options["VORM"] != options["V0RM"]
-    for code in ("VORM", "V0RM"):
+    options = form[fields(current)["protocol_variant"]].rows()
+    assert set(options.values()) == set(best_mattress.VARIANTS)
+    assert set(best_mattress.PICKER) == {"BFRM", "UTRM", "VSRM", "V0RM", "MQRN", "MTRN"}
+    assert "auto" not in options.values()
+    assert "HMRN" in options.values()
+    assert options["BM5000 saved receiver (VORM)"] == "VORM"
+    for code in ("VORM", "V0RM", "HMRN", "QLRN_split_head"):
         assert current["data_schema"]({"protocol_variant": code})["protocol_variant"] == code
+    for code in ("vorm", "VORM1234", "auto"):
+        with pytest.raises(vol.Invalid):
+            current["data_schema"]({"protocol_variant": code})
 
 
 def test_shared_scan_keywords_never_switch_a_released_route():
@@ -101,7 +103,7 @@ def test_shared_scan_keywords_never_switch_a_released_route():
 @pytest.mark.parametrize(
     ("product", "version", "early_version"),
     [
-        *((code, 0, False) for code in _MOTION),
+        *((code, 0, False) for code in (*best_mattress.PICKER, "VORM")),
         ("VSRM", 0, True),
         ("VSRM", 1, False),
         ("VSRM", None, False),
@@ -202,15 +204,14 @@ async def test_setup_and_actions_on_every_verified_receiver(
     if version:
         assert startup[1 + len(_PROBES) :] == list(_VERSION_PROBES)
         assert coordinator.controller.alarm_capability is None
-        tv = next(row for row in rows if row.unique_id.endswith("_preset_tv"))
+        assert not any(row.unique_id.endswith("_preset_tv") for row in rows)
+        assert {row.unique_id.rsplit("_", 1)[-1] for row in rows
+                if row.domain == "cover" and row.disabled_by is None} == {"back"}
+        device_id = next(row.device_id for row in rows if row.domain == "cover")
         mock_bleak_client.write_gatt_char.reset_mock()
         with pytest.raises(ServiceValidationError):
             await hass.services.async_call(
-                "button", "press", {"entity_id": tv.entity_id}, blocking=True
-            )
-        with pytest.raises(ServiceValidationError):
-            await hass.services.async_call(
-                DOMAIN, "sync_clock", {"device_id": tv.device_id}, blocking=True
+                DOMAIN, "sync_clock", {"device_id": device_id}, blocking=True
             )
         assert frames() == []
         await hass.config_entries.async_unload(entry.entry_id)
@@ -290,15 +291,25 @@ async def test_setup_and_actions_on_every_verified_receiver(
         await hass.services.async_call(
             DOMAIN,
             "set_alarm",
-            {"device_id": device_id, "time": "07:30:00", "wake_action": "tv", "enabled": True},
+            {"device_id": device_id, "time": "07:30:00", "wake_action": "tv", "enabled": True,
+             **({"slot": 3, "weekdays": ["monday", "friday"], "confirm_slot_overwrite": True}
+                if product in {"MQRN", "MTRN"} else {})},
             blocking=True,
         )
-        assert frames() == [bytes.fromhex("6e050e0081"), bytes.fromhex("6e060158cd")]
+        if product in {"MQRN", "MTRN"}:
+            assert [frame.hex() for frame in frames()] == ["6e200d0501010300071e5889ab"]
+        else:
+            assert frames() == [bytes.fromhex("6e050e0081"), bytes.fromhex("6e060158cd")]
         mock_bleak_client.write_gatt_char.reset_mock()
         await hass.services.async_call(
-            DOMAIN, "set_alarm", {"device_id": device_id, "enabled": False}, blocking=True
+            DOMAIN, "set_alarm", {"device_id": device_id, "enabled": False,
+                                  **({"slot": 3} if product in {"MQRN", "MTRN"} else {})},
+            blocking=True,
         )
-        assert frames() == [bytes.fromhex("6e05000073"), bytes.fromhex("6e06000074")]
+        assert frames() == (
+            [bytes.fromhex("6e200805020103a1")] if product in {"MQRN", "MTRN"}
+            else [bytes.fromhex("6e05000073"), bytes.fromhex("6e06000074")]
+        )
         mock_bleak_client.write_gatt_char.reset_mock()
         await hass.services.async_call(
             DOMAIN, "sync_clock", {"device_id": device_id}, blocking=True
@@ -349,8 +360,8 @@ async def test_legacy_profile_keeps_letter_o_and_its_controller():
     coordinator.entry.data["ble_device_name"] = "VORM0001"
     legacy = await create_controller(coordinator, "richmat_best_mattress", "model_vorm", None)
     assert legacy.protocol_diagnostics["richmat_mh_model"] == "vorm"
-    with pytest.raises(ConnectionError):
-        await create_controller(coordinator, BED, "HMRN", None)
+    current = await create_controller(coordinator, BED, "HMRN", None)
+    assert current.protocol_diagnostics["product"] == "HMRN"
 
 
 @pytest.mark.parametrize(

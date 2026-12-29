@@ -398,7 +398,7 @@ set_alarm:
     wake_action:
       selector:
         select:
-          options: [none, flat, flat_reset, flat_sleep, all_up, head_up, foot_up, zero_g, zero_g_2, zero_g_left, zero_g_right, anti_snore, lounge, tv, reading, stretch, backrest, yoga, memory_1, memory_2, memory_3, memory_4, memory_5, custom_position, massage, head_massage, head_massage_down, foot_massage, wave_massage, light, heat, sleep_aid, sleep, sleep_1, sleep_2, sleep_3, deep_sleep, get_up, wake_up, wake_mode_1, wake_mode_2, last_saved, leisure, gaming, wave, breath, undulation]
+          options: [none, flat, flat_reset, flat_sleep, all_up, head_up, foot_up, zero_g, zero_g_2, zero_g_left, zero_g_right, anti_snore, lounge, tv, reading, stretch, backrest, breastfeeding, yoga, memory_1, memory_2, memory_3, memory_4, memory_5, custom_position, massage, head_massage, head_massage_down, foot_massage, wave_massage, light, heat, sleep_aid, sleep, sleep_1, sleep_2, sleep_3, deep_sleep, get_up, wake_up, wake_mode_1, wake_mode_2, last_saved, leisure, gaming, wave, breath, undulation]
           translation_key: set_alarm_wake_action
     slot:
       selector:
@@ -8206,5 +8206,176 @@ motosleep_configure_receiver:
         text:
     confirmed:
       required: true
+      selector:
+        boolean:
+
+best_mattress_blanket:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    operation:
+      required: true
+      selector:
+        select:
+          options:
+            - condition
+            - delay
+    mode:
+      selector:
+        select:
+          options:
+            - warm
+            - cool
+    zone_a:
+      selector:
+        number:
+          min: 16
+          max: 55
+          unit_of_measurement: °C
+    zone_b:
+      selector:
+        number:
+          min: 16
+          max: 55
+          unit_of_measurement: °C
+    enabled:
+      selector:
+        boolean:
+    minutes:
+      selector:
+        number:
+          min: 0
+          max: 1092
+          mode: box
+          unit_of_measurement: min
+
+best_mattress_blanket_sleep:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    operation:
+      required: true
+      selector:
+        select:
+          options:
+            - set
+            - restore
+    zone:
+      required: true
+      selector:
+        select:
+          options:
+            - a
+            - b
+    mode:
+      selector:
+        select:
+          options:
+            - warm
+            - cool
+    enabled:
+      selector:
+        boolean:
+    start:
+      selector:
+        time:
+    end:
+      selector:
+        time:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          options:
+            - monday
+            - tuesday
+            - wednesday
+            - thursday
+            - friday
+            - saturday
+            - sunday
+    keep:
+      selector:
+        boolean:
+    delay_minutes:
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+    automatic:
+      selector:
+        boolean:
+    rem:
+      selector:
+        number:
+          min: 16
+          max: 40
+          unit_of_measurement: °C
+    light:
+      selector:
+        number:
+          min: 16
+          max: 40
+          unit_of_measurement: °C
+    deep:
+      selector:
+        number:
+          min: 16
+          max: 40
+          unit_of_measurement: °C
+    awake:
+      selector:
+        number:
+          min: 16
+          max: 40
+          unit_of_measurement: °C
+
+best_mattress_strip:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    minutes:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 65535
+          mode: box
+          unit_of_measurement: min
+
+best_mattress_after_sales:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    operation:
+      required: true
+      selector:
+        select:
+          options:
+            - control_box_lock
+            - flat
+            - head_up
+            - head_down
+            - foot_up
+            - foot_down
+            - stop_massage
+    developer_mode:
+      required: true
+      selector:
+        boolean:
+    confirmed:
       selector:
         boolean:

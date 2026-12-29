@@ -6,8 +6,9 @@ from unittest.mock import MagicMock
 
 import pytest
 from bleak import BleakClient
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.const import (
@@ -24,9 +25,11 @@ from custom_components.adjustable_bed.const import (
     SIDE_LEFT,
     SIDE_RIGHT,
 )
+from custom_components.adjustable_bed.paired_topology import PairedSideError
 from custom_components.adjustable_bed.profiles import best_mattress
 from custom_components.adjustable_bed.runtime_data import loaded_runtime
 from tests.error_helpers import raises_key
+from tests.hold_lease_wire import virtual_clock
 from tests.pair_mode import CONF_PAIR_CONNECTION_MODE
 from tests.test_best_mattress_power import (
     _PROBES,
@@ -46,6 +49,7 @@ _PILLOW = bytes.fromhex("6e01003fae")
 _PILLOW_DOWN = bytes.fromhex("6e010040af")
 _BACK = bytes.fromhex("6e01002493")
 _STOP = bytes.fromhex("6e01006edd")
+_FLAT = bytes.fromhex("6e010031a0")
 _CANCEL_ALARM_FIRST = bytes.fromhex("6e05000073")
 _CANCEL_ALARM_SECOND = bytes.fromhex("6e06000074")
 
@@ -115,7 +119,7 @@ async def install_receivers(
     monkeypatch.setattr(best_mattress, "WRITE_MS", 25)
     entries = []
 
-    async def install(right_version, *, mode=None, with_third=False):
+    async def install(right_version, *, mode=None, with_third=False, products=("VSRM", "VSRM")):
         models = [(_ADDRESSES[0], SIDE_LEFT, 0), (_ADDRESSES[1], SIDE_RIGHT, right_version)]
         if with_third:
             models.append((_THIRD_ADDRESS, SIDE_BOTH, 0))
@@ -140,11 +144,11 @@ async def install_receivers(
                 "address": address,
                 "name": f"Best Mattress {side}",
                 "bed_type": BED,
-                "protocol_variant": "VSRM",
+                "protocol_variant": products[index] if index < len(products) else "VSRM",
                 "connection_mode": "idle",
                 CONF_SIDE: side,
             }
-            for address, side, _ in models
+            for index, (address, side, _) in enumerate(models)
         ]
         selected = []
         standalone = children
@@ -208,6 +212,157 @@ async def timed_move(hass, devices, **fields):
         {"device_id": devices, "motor": "pillow", "direction": "up", "duration_ms": 125, **fields},
         blocking=True,
     )
+
+
+async def after_sales(hass, device, operation="flat", **fields):
+    await hass.services.async_call(DOMAIN, "best_mattress_after_sales", {
+        "device_id": device, "operation": operation, "developer_mode": True, "confirmed": True, **fields,
+    }, blocking=True)
+
+
+async def test_mixed_pair_keeps_combined_flat_press(hass, install_receivers):
+    (left, right), _, (device,) = await install_receivers(
+        0, mode=PAIR_CONNECTION_MODE_CONCURRENT, products=("NYRN", "VSRM"),
+    )
+    combined = next(
+        row.entity_id for row in er.async_entries_for_device(er.async_get(hass), device)
+        if row.unique_id.endswith("_preset_flat_both")
+    )
+    await hass.services.async_call("button", "press", {"entity_id": combined}, blocking=True)
+    flat = bytes.fromhex("6e010031a0")
+    left_motion = [packet for packet in left.writes() if packet in (flat, _STOP)]
+    assert left_motion[:-1] and set(left_motion[:-1]) == {flat}
+    assert left_motion[-1] == _STOP
+    assert [packet for packet in right.writes() if packet in (flat, _STOP)] == [flat]
+
+
+@pytest.mark.parametrize("operation", ["head_up", "flat", "control_box_lock"])
+async def test_paired_after_sales_preflights_both_receivers(hass, install_receivers, operation):
+    receivers, _, (device,) = await install_receivers(None, mode=PAIR_CONNECTION_MODE_CONCURRENT)
+    with raises_key("best_mattress_control_unavailable"):
+        await after_sales(hass, device, operation)
+    forbidden = {_BACK, _STOP, _FLAT, bytes.fromhex("6e010084f3")}
+    assert all(forbidden.isdisjoint(receiver.writes()) for receiver in receivers)
+
+
+async def test_paired_after_sales_refuses_drop_during_other_side_preflight(hass, install_receivers):
+    (left, right), (left_coordinator, right_coordinator), (device,) = await install_receivers(
+        0, mode=PAIR_CONNECTION_MODE_CONCURRENT,
+    )
+    assert await left_coordinator.async_ensure_connected()
+    await right_coordinator.async_disconnect()
+    right.version_requested.clear()
+    gate = right.version_gate = asyncio.Event()
+    flat = asyncio.create_task(after_sales(hass, device))
+    try:
+        await asyncio.wait_for(right.version_requested.wait(), 2)
+        left.drop()
+    finally:
+        gate.set()
+    with raises_key("bed_changed"):
+        await flat
+    assert _FLAT not in left.writes() and _FLAT not in right.writes()
+
+
+async def test_paired_after_sales_rechecks_links_at_the_writer(hass, install_receivers):
+    (left, right), coordinators, (device,) = await install_receivers(0, mode=PAIR_CONNECTION_MODE_CONCURRENT)
+    for coordinator in coordinators:
+        assert await coordinator.async_ensure_connected()
+        coordinator.controller._last_write = None
+    left_controller, right_controller = (coordinator.controller for coordinator in coordinators)
+    with virtual_clock():
+        async with left_controller.ble_lock, right_controller.ble_lock:
+            flat = asyncio.create_task(after_sales(hass, device))
+            await asyncio.sleep(0.05)
+            assert not flat.done() and _FLAT not in left.writes() and _FLAT not in right.writes()
+            left.drop()
+        with pytest.raises(PairedSideError) as raised:
+            await flat
+    assert raised.value.side_errors[SIDE_RIGHT].translation_key == "bed_changed"
+    assert _FLAT not in left.writes() and _FLAT not in right.writes()
+
+
+async def test_paired_after_sales_replaces_motion_on_ready_links(hass, install_receivers):
+    (left, right), coordinators, (device,) = await install_receivers(0, mode=PAIR_CONNECTION_MODE_CONCURRENT)
+    for coordinator in coordinators:
+        assert await coordinator.async_ensure_connected()
+        coordinator.controller._last_write = None
+    with virtual_clock() as clock:
+        move = asyncio.create_task(timed_move(hass, device, motor="back", duration_ms=900))
+        await asyncio.wait_for(asyncio.gather(left.moving.wait(), right.moving.wait()), 1)
+        start = clock.now
+        await after_sales(hass, device)
+        assert clock.now - start < 0.22
+        await move
+    for receiver in (left, right):
+        movement = [frame for frame in receiver.writes() if frame in (_BACK, _STOP, _FLAT)]
+        assert movement == [_BACK, _STOP, _FLAT]
+
+
+async def test_sequential_after_sales_requires_one_side(hass, install_receivers):
+    (left, right), _, (device,) = await install_receivers(0, mode=PAIR_CONNECTION_MODE_SEQUENTIAL)
+    with raises_key("live_capabilities_sequential"):
+        await after_sales(hass, device)
+    assert _FLAT not in left.writes() and _FLAT not in right.writes()
+
+    await after_sales(hass, device, side=SIDE_LEFT)
+    assert left.writes().count(_FLAT) == 1
+    assert _FLAT not in right.writes()
+
+
+async def test_sequential_after_sales_replaces_motion_on_selected_side(hass, install_receivers):
+    (left, right), (coordinator, _), (device,) = await install_receivers(0, mode=PAIR_CONNECTION_MODE_SEQUENTIAL)
+    stops = []
+
+    async def write(characteristic, frame, *, response):
+        if frame == _STOP:
+            stops.append(asyncio.get_running_loop().time())
+        await left.write(characteristic, frame, response=response)
+
+    left.client.write_gatt_char.side_effect = write
+    with virtual_clock() as clock:
+        move = asyncio.create_task(timed_move(hass, device, motor="back", side=SIDE_LEFT, duration_ms=900))
+        await asyncio.wait_for(left.moving.wait(), 1)
+        start = clock.now
+        original_generation = coordinator.connection_generation
+        await after_sales(hass, device, side=SIDE_LEFT)
+        assert stops and stops[0] - start < 0.1
+        assert clock.now - start < 0.6
+        assert coordinator.connection_generation != original_generation
+        await move
+    assert [frame for frame in left.writes() if frame in (_BACK, _STOP, _FLAT)] == [_BACK, _STOP, _FLAT]
+    assert not right.movement() and _FLAT not in right.writes()
+
+
+async def test_sequential_after_sales_validates_replacement_link(hass, install_receivers):
+    (left, right), _, (device,) = await install_receivers(0, mode=PAIR_CONNECTION_MODE_SEQUENTIAL)
+    with virtual_clock():
+        move = asyncio.create_task(timed_move(hass, device, motor="back", side=SIDE_LEFT, duration_ms=900))
+        await asyncio.wait_for(left.moving.wait(), 1)
+        writer = left.client.services[0].characteristics[0]
+        left.client.services = Services([gatt(W1, writer)])
+        with raises_key("best_mattress_control_unavailable"):
+            await after_sales(hass, device, side=SIDE_LEFT)
+        await move
+    assert left.movement() == [_BACK, _STOP]
+    assert _FLAT not in left.writes() and not right.writes()
+
+
+async def test_busy_writer_disconnect_does_not_submit_movement(hass, install_receivers, monkeypatch):
+    (left, _), (coordinator, _), devices = await install_receivers(0)
+    assert await coordinator.async_ensure_connected()
+    monkeypatch.setattr(best_mattress, "WRITE_MS", 100)
+    controller = coordinator.controller
+    controller._last_write = None
+    with virtual_clock():
+        async with controller.ble_lock:
+            move = asyncio.create_task(timed_move(hass, devices[0], motor="back", duration_ms=100))
+            await asyncio.sleep(0.28)
+            assert not move.done() and left.movement() == []
+            left.drop()
+        with pytest.raises(HomeAssistantError):
+            await move
+    assert left.movement() == []
 
 
 @pytest.mark.parametrize("right_version", [1, None])
