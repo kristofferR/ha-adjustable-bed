@@ -169,7 +169,9 @@ async def build_controller(ctx: BuildContext) -> BedController:
         live_mask = lp_control.capabilities(ctx.ble_model)
         mask = saved_mask if live_mask is None else live_mask
     else:
-        enhanced = stored.get("enhanced") is True
+        # An offline side with no prior link still needs live memory checks.
+        saved_enhanced = stored.get("enhanced")
+        enhanced = saved_enhanced if isinstance(saved_enhanced, bool) else None
         mask = saved_mask
     # The box reports Frame7 after connecting; until then the last report
     # stands, as the app's saved state does. None: no report yet.
@@ -178,8 +180,8 @@ async def build_controller(ctx: BuildContext) -> BedController:
     # An enhanced receiver's model decides its massage and light, as the app's
     # tabs do, so its profile carries every key and the controller shows those
     # the model has; the setup answers decide them on a plain receiver.
-    massage = enhanced or bool(ctx.data.get(CONF_HAS_MASSAGE, True))
-    light = enhanced or bool(ctx.data.get(CONF_HAS_LIGHT, True))
+    massage = enhanced is True or bool(ctx.data.get(CONF_HAS_MASSAGE, True))
+    light = enhanced is True or bool(ctx.data.get(CONF_HAS_LIGHT, True))
     services = ctx.client.services if ctx.client is not None else None
     writer = services.get_characteristic(LEGGETT_RICHMAT_CHAR_UUID) if services is not None else None
     props = writer.properties if writer is not None else ()

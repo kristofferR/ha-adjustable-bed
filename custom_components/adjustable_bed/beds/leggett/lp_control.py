@@ -164,7 +164,7 @@ class LpControlRichmatController(RichmatProfileController):
         motors: str | None,
         massage: bool,
         light: bool,
-        enhanced: bool = False,
+        enhanced: bool | None = False,
         capabilities: int | None = None,
         frame7: bool | None = None,
         repeat_presets: bool = False,
@@ -172,7 +172,7 @@ class LpControlRichmatController(RichmatProfileController):
     ) -> None:
         super().__init__(
             coordinator,
-            lp_control.profile(motors, massage=massage, light=light, enhanced=enhanced),
+            lp_control.profile(motors, massage=massage, light=light, enhanced=enhanced is True),
             char_uuid=LEGGETT_RICHMAT_CHAR_UUID,
             write_with_response=write_with_response,
         )
@@ -385,7 +385,7 @@ class LpControlRichmatController(RichmatProfileController):
         self._check_unlocked()
 
     def command_capabilities_require_live(self, action: str) -> bool:
-        return action == "memory" and self._enhanced
+        return action == "memory" and self._enhanced is not False
 
     @property
     def command_capability_session(self) -> object | None:
@@ -534,7 +534,7 @@ class LpControlRichmatController(RichmatProfileController):
     @property
     def requires_notification_channel(self) -> bool:
         """An enhanced receiver reports its state on RX whether or not angles are read."""
-        return self._enhanced
+        return self._enhanced is True
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         """Subscribe to RX where it notifies or indicates, as the app does.
@@ -733,7 +733,7 @@ class LpControlRichmatController(RichmatProfileController):
 
     @property
     def has_dynamic_buttons(self) -> bool:
-        return self._enhanced
+        return self._enhanced is True
 
     @property
     def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy | None:
@@ -1120,7 +1120,7 @@ class LpControlRichmatController(RichmatProfileController):
 
     @property
     def supports_clock_sync(self) -> bool:
-        return self._enhanced
+        return self._enhanced is True
 
     async def sync_clock(self) -> None:
         if not self._enhanced:

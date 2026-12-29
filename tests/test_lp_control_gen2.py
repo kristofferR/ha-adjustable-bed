@@ -70,6 +70,23 @@ async def _call(hass, client, domain: str, service: str, data: dict) -> list[byt
     return [write for write in _writes(client) if write != b"GET STATE"]
 
 
+async def test_timed_move_releases_the_actuator_once(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    await _setup(hass, 5)
+    cover = er.async_get(hass).async_get(_entity_id(hass, "cover", "back"))
+    assert cover is not None and cover.device_id
+    writes = await _call(
+        hass,
+        mock_bleak_client,
+        const.DOMAIN,
+        "timed_move",
+        {"device_id": cover.device_id, "motor": "back", "direction": "up", "duration_ms": 250},
+    )
+    assert writes[-1] == b"M ::0"
+    assert set(writes[:-1]) == {b"M :0:"}
+
+
 async def test_the_massage_page_sets_levels_and_wave_speed(
     hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
 ):

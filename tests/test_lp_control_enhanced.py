@@ -14,7 +14,9 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.beds.builder import BuildContext
 from custom_components.adjustable_bed.beds.leggett.lp_control import LpControlRichmatController
+from custom_components.adjustable_bed.beds.leggett.wilinke import build_controller
 from custom_components.adjustable_bed.codec.richmat import command, record_20_len
 from custom_components.adjustable_bed.profiles import lp_control
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
@@ -119,6 +121,19 @@ def _entry(hass: HomeAssistant, *, version: int = 1, minor_version: int = 1, **d
     )
     entry.add_to_hass(hass)
     return entry
+
+
+@pytest.mark.parametrize("enhanced", [None, True, False])
+async def test_offline_memory_needs_a_live_check_unless_known_plain(hass, enhanced):
+    family = const.BED_TYPE_LEGGETT_WILINKE
+    saved = {} if enhanced is None else {family: {"enhanced": enhanced}}
+    coordinator = SimpleNamespace(hass=hass, entry=_entry(hass, capabilities=saved))
+    ctx = BuildContext(
+        coordinator=coordinator, bed_type=family, variant=lp_control.VARIANT, client=None
+    )
+    controller = await build_controller(ctx)
+    assert controller.capability_snapshot()["enhanced"] is enhanced
+    assert controller.command_capabilities_require_live("memory") is (enhanced is not False)
 
 
 def _keys(hass: HomeAssistant, entry: MockConfigEntry, domain: str) -> set[str]:

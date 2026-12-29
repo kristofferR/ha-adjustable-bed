@@ -549,6 +549,11 @@ class LeggettGen2Controller(BedController):
             spec for spec in super().motor_control_specs if present.get(spec.key, False)
         )
 
+    @property
+    def timed_move_owns_release(self) -> bool:
+        """Each move releases its actuator on its original BLE connection."""
+        return True
+
     # Motor control methods - Gen2 re-sends the move command every 200 ms while
     # held and sends an explicit per-actuator stop on release (matching the app).
     async def _move_with_stop(
