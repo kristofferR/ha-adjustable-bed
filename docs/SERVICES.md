@@ -848,8 +848,8 @@ stores the calculated settings separately for each mattress.
 | Operation | What it does |
 |---|---|
 | `apply`, `select_posture` | Send all five zones. Choose `back`, `belly`, `side` or `undefined` for calculation. A new posture uses the selected adjustments until you save its own. Replace `general` with an integer from −5 through 5 or supply five integer `adjustments`. |
-| `edit_zone`, `store_edit` | Set `zone` (1–5) to an absolute `level` (0–1 in tenths), even if the suggested firmness exceeds the slider range. The first sends all recalculated targets. The store version sends only that zone. |
-| `onboarding_edit` | Reproduce the app's initial setup. Sliders 1–4 set the next zone's adjustment to zero or one. Slider 5 sends all five unchanged. Use `edit_zone` for ordinary changes. |
+| `edit_zone`, `store_edit` | Set a visible `zone` (1–5 on V1, 1–4 on V2) to an absolute `level` (0–1 in tenths), even if the suggested firmness exceeds the slider range. The first sends all recalculated targets. The store version sends only that zone. |
+| `onboarding_edit` | Reproduce the app's initial setup. Sliders 1–4 set the next zone's adjustment to zero or one. V1's slider 5 sends all five unchanged. Use `edit_zone` for ordinary changes. |
 | `preview_code`, `import_code` | Supply a seven-digit `comfort_code` as text. Preview needs a defined body shape and immediately changes the bed without saving. Import sends the targets again and selects the result. Neither writes the automatic presets. |
 | `reset_zones`, `reset` | Clear zone adjustments while keeping the overall adjustment, or clear both. Both send all targets. |
 | `assign`, `remove`, `unassign` | Assign or delete the selected posture and send all three presets. Use `unassign` to keep its saved values. Missing assignments send zeros. Removing a required preset disables detection. |
@@ -858,11 +858,15 @@ stores the calculated settings separately for each mattress.
 | `generate` | Copy the selected adjustments to missing postures and send all presets. Existing presets stay intact. Assign the source first to assign the generated postures too. |
 | `save_main` | Send the selected preset and current targets. Set `assigned` to true to assign this position, or false to preserve a different assignment. An unassigned preset sends zeros. |
 | `save_profile`, `save_position` | Send all presets. Saving a position also sends the current targets. Use `assign` to replace an automatic preset with a different imported position. |
-| `select_profile` | Update presets, detection and targets. Set `enabled` to request detection with three assigned presets. Set `reapply` to true to send the presets and targets on subsequent connections, or false to stop doing so. |
+| `select_profile` | Update presets, detection and targets. Set `enabled` to request detection with three assigned presets. Set `reapply` to true to send the presets on subsequent connections and send targets when Flow is off. Set it to false to turn off replay. |
 
 Before clearing any unassigned preset, the integration turns off detection.
 If that write fails, it leaves the presets untouched. This also applies when
 restoring an incomplete profile on reconnect.
+
+Posture presets always contain five firmness values. A V2 sweep sends the fifth
+target if the mattress exposes it. Use `apply` without extra fields to resend
+your saved firmness after previewing a comfort code.
 
 If a change is interrupted after a preset clear starts, the saved posture
 is kept, but its assignment and automatic replay are disabled. Assign the

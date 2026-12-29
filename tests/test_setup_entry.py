@@ -262,21 +262,33 @@ async def test_not_sure_runs_diagnostics(hass, enable_custom_integrations):
     assert result["step_id"] == "diagnostic_manual"
 
 
+@pytest.mark.parametrize("selection", ("not_sure_detected", "diagnostic"))
 async def test_not_sure_offers_a_detected_devices_controls_first(
-    hass, enable_custom_integrations, mock_bluetooth_service_info
+    hass, enable_custom_integrations, mock_bluetooth_service_info, selection
 ):
-    """A device picked first and detected is not sent to diagnostics by "Not sure"."""
-    flow = AdjustableBedConfigFlow()
-    flow.hass, flow.context = hass, {"source": SOURCE_USER}
-    flow._discovery_info = mock_bluetooth_service_info
-    flow._app_after_device = "device"
-    result = await flow.async_step_select_family({const.CONF_BED_TYPE: "not_sure"})
+    """Verify both menu options through Home Assistant's flow manager."""
+    manager = hass.config_entries.flow
+    info = mock_bluetooth_service_info
+    result = await start(hass, [info])
+    flow_id = result["flow_id"]
+    with patch(PATCH_DISCOVERED, return_value=[info]):
+        result = await manager.async_configure(flow_id, {CONF_ADDRESS: "manual"})
+        result = await manager.async_configure(flow_id, {CONF_ADDRESS: info.address})
+    result = await manager.async_configure(flow_id, {const.CONF_BED_TYPE: "not_listed"})
+    result = await manager.async_configure(flow_id, {const.CONF_BED_TYPE: "not_sure"})
+    assert result["step_id"] == "not_sure"
     assert result["type"] == "menu"
     assert result["menu_options"] == ["not_sure_detected", "diagnostic"]
     assert result["description_placeholders"]["detected"].startswith("Linak")
-    with patch.object(flow, "_async_start_new_bed", return_value={"type": "form"}) as start:
-        await flow.async_step_not_sure_detected()
-    start.assert_called_once_with(const.BED_TYPE_LINAK, None)
+
+    with patch(PATCH_DISCOVERED, return_value=[]):
+        result = await manager.async_configure(flow_id, {"next_step_id": selection})
+    if selection == "not_sure_detected":
+        assert result["step_id"] == "finish_settings"
+        assert manager._progress[flow_id]._manual_data[const.CONF_BED_TYPE] == const.BED_TYPE_LINAK
+    else:
+        assert result["step_id"] == "diagnostic_manual"
+    manager.async_abort(flow_id)
 
 
 async def test_a_brand_opens_its_familys_question(hass, enable_custom_integrations):

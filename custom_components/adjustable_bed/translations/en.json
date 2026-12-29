@@ -23803,7 +23803,7 @@
     },
     "adaptiq_profile": {
       "name": "Adaptiq Sleep firmness profile",
-      "description": "Apply a comfort code, adjust the five zones or save posture presets on one mattress. Preview changes the mattress immediately. A new body shape and weight start a new profile.",
+      "description": "Apply a comfort code, adjust firmness or save posture presets on one mattress. Preview changes the mattress immediately. A new body shape and weight start a new profile.",
       "fields": {
         "device_id": {
           "name": "Mattress"
@@ -23842,7 +23842,8 @@
           "name": "Enable detection during onboarding or profile selection"
         },
         "reapply": {
-          "name": "Reapply targets and all posture presets on every connection"
+          "name": "Restore posture presets and firmness on reconnect",
+          "description": "Restore firmness only when the mattress is not running a relaxation program."
         },
         "assigned": {
           "name": "Use this position for automatic detection when saving"

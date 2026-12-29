@@ -23,6 +23,8 @@ from functools import cache
 from typing import Final
 
 from .const import (
+    ADAPTIQ_VARIANT_V2,
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -325,7 +327,7 @@ from .const import (
     SOLACE_VARIANT_WOOSA,
     STAR_ELEVATE_VARIANT_M1X12,
 )
-from .profiles import moteck_tba3
+from .profiles import adaptiq, moteck_tba3
 from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
 from .profiles.richmat_early import APPS as RICHMAT_EARLY_APPS
@@ -594,7 +596,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "rmcontrol_legacy": SideProfile("RMControl 5", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "thrivesleep": SideProfile("Thrive Sleep product", variant_owned=True),
     "super_colchones": SideProfile("Super Colchones product", variant_owned=True),
-    "adaptiq": SideProfile("Adaptiq Sleep"),
+    BED_TYPE_ADAPTIQ: SideProfile("Adaptiq Sleep"),
     "ergobq": SideProfile("ErgoBQ BED", frozenset({CONF_MOTOR_COUNT})),
     "sonicsleep": SideProfile("SonicSleep", frozenset({"product_type"})),
     "casper_sleep_mm": SideProfile("Casper Base MM sensor"),
@@ -824,6 +826,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_PMT: SideProfile("PMT", frozenset({CONF_MOTOR_COUNT})),
 }
 _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
+    (BED_TYPE_ADAPTIQ, ADAPTIQ_VARIANT_V2): SideProfile(adaptiq.V2_LABEL, variant_owned=True),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "innova2"): SideProfile("Innova Control", variant_owned=True),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "homezone"): SideProfile(
         "Home Zone Adjustable", variant_owned=True

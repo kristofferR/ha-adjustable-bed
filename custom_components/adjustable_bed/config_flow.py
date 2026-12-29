@@ -3584,7 +3584,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # Said before the app's own questions, which would lead nowhere.
             return await self._async_show_split("standalone_only", {"app": app})
         # Their unqualified row is its own app choice, even on an entry using another variant.
-        if bed_type in (BED_TYPE_ERGOBQ, BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS) and variant is None:
+        if variant is None and bed_type in (
+            BED_TYPE_ADAPTIQ, BED_TYPE_ERGOBQ, BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS,
+        ):
             variant = VARIANT_AUTO
         hint = self.context.get(SUGGESTED_VARIANT)
         if variant is None and isinstance(hint, str) and bed_type == self.context.get(
@@ -4785,6 +4787,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and (refusal := await self._async_pair_refusal(data)) is not None
         ):
             return await self._async_show_split(*refusal)
+        if (
+            self._migration is not None
+            and data[CONF_BED_TYPE] == self._migration.data.get(CONF_BED_TYPE) == BED_TYPE_ADAPTIQ
+            and data[CONF_ADDRESS] == self._migration.data.get(CONF_ADDRESS)
+        ):
+            # Both models use the same receiver and native bond. Its proof or
+            # source-scoped proxy marker belongs to the staged copy already.
+            if self._resolves_to_saved_setup(data):
+                return await self._async_abort_unchanged()
+            return await self._async_create_selected_app_entry(
+                title=data.get(CONF_NAME, "Adjustable Bed"), data=data
+            )
         if self._migration is not None and grants_one_connection_per_pairing_window(
             data[CONF_BED_TYPE], data.get(CONF_PROTOCOL_VARIANT)
         ):
@@ -4823,6 +4837,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         data = self._manual_data
         self._migration_verified = False
         self._migration_preview = {}
+        if bed_type == data[CONF_BED_TYPE] == BED_TYPE_ADAPTIQ:
+            # The model only changes the visible zones on the same receiver.
+            if variant is not None and variant != (data.get(CONF_PROTOCOL_VARIANT) or VARIANT_AUTO):
+                data[CONF_PROTOCOL_VARIANT] = variant
+            return
         if bed_type == BED_TYPE_QMS_TRIMIX and data[CONF_BED_TYPE] != bed_type:
             data.pop(CONF_QMS_TRIMIX_RECEIVER, None)
         if bed_type == BED_TYPE_COMFORTBASE_ORE and data[CONF_BED_TYPE] != bed_type:
@@ -6066,7 +6085,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             else None
         )
         route = staged or office or detected or BED_TYPE_DIAGNOSTIC
-        if staged is None and detected == BED_TYPE_ERGOBQ:
+        if staged is None and detected in (BED_TYPE_ADAPTIQ, BED_TYPE_ERGOBQ):
             route = bed_type_choice(detected, detected_variant)
         another = await self._get_config_translation(
             "step.bluetooth_confirm.data.another", "Another app or remote: search every app"
@@ -6863,7 +6882,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         suggested = suggested_app(picked) if picked is not None else None
         default_choice = (
             bed_type_choice(detected, self._detected_variant(detected))
-            if detected == BED_TYPE_ERGOBQ else detected
+            if detected in (BED_TYPE_ADAPTIQ, BED_TYPE_ERGOBQ) else detected
         )
         marker = (
             vol.Required(CONF_BED_TYPE, default=picker.shown(default_choice))
@@ -7113,7 +7132,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if user_input is not None:
             choice = picker(user_input[CONF_BED_TYPE])
             if choice == _FAMILY_NOT_SURE:
-                return await self._async_not_sure()
+                return await self.async_step_not_sure()
             if choice == _OKIN_RECEIVERS:
                 return await self.async_step_okin_receiver()
             bed_type, variant = resolve_bed_type_choice(choice)
@@ -7126,8 +7145,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         )
 
     def _variant_for_app_choice(self, bed_type: str, variant: str | None) -> str | None:
-        if bed_type == BED_TYPE_ERGOBQ:
-            # The plain ErgoBQ row is the explicit choice for the serial-based app.
+        if bed_type in (BED_TYPE_ADAPTIQ, BED_TYPE_ERGOBQ):
+            # The plain rows also name a specific model, independent of the detected one.
             return variant
         return variant or self._detected_variant(bed_type)
 
@@ -7147,17 +7166,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         assert self._discovery_info is not None
         return detect_bed_type_detailed(self._discovery_info).variant
 
-    async def _async_not_sure(self) -> ConfigFlowResult:
+    async def async_step_not_sure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Offer the detected controls before diagnostics, when the device was detected."""
         detected = self._detected_route()
         if detected is None:
             self._app_after_device = None
             return await self.async_step_diagnostic()
+        choice = bed_type_choice(detected, self._detected_variant(detected))
         return self.async_show_menu(
             step_id="not_sure",
             menu_options=["not_sure_detected", "diagnostic"],
             description_placeholders={
-                "detected": str(_bed_type_selector(detected).shown(detected))
+                "detected": str(_bed_type_selector(choice).shown(choice))
             },
         )
 
@@ -7178,7 +7200,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """Ask which Okin receiver it is, by the beds and remotes it came with."""
         if user_input is not None:
             if user_input["choice"] == _FAMILY_NOT_SURE:
-                return await self._async_not_sure()
+                return await self.async_step_not_sure()
             self._selected_bed_type, self._selected_protocol_variant = OKIN_RECEIVER_ROUTES[
                 user_input["choice"]
             ]

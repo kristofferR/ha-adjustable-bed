@@ -9,37 +9,57 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.config_entries import SOURCE_BLUETOOTH
+from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed.app_profiles import per_side_profile
+from custom_components.adjustable_bed.app_state_store import app_state_store
 from custom_components.adjustable_bed.beds.adaptiq.comfort import Comfort
 from custom_components.adjustable_bed.beds.adaptiq.controller import AdaptiqController
 from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner
+from custom_components.adjustable_bed.bluetooth_bond import BluezReadStatus, LocalBondInventory
 from custom_components.adjustable_bed.bluetooth_transport import ConnectionPath, TransportClass
 from custom_components.adjustable_bed.codec import adaptiq as wire
-from custom_components.adjustable_bed.const import DOMAIN, requires_pairing
-from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+from custom_components.adjustable_bed.const import (
+    ADAPTIQ_VARIANT_V2,
+    DOMAIN,
+    RUNTIME_BOND_KEYS,
+    requires_pairing,
+)
+from custom_components.adjustable_bed.detection import bed_type_choice, detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.profile_id import resolve_profile_id
+from custom_components.adjustable_bed.profile_migration import SUGGESTED_CHOICE, SUGGESTED_VARIANT
 from custom_components.adjustable_bed.profiles import adaptiq as app
 from custom_components.adjustable_bed.redaction import REDACTED, redact_bundle
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from scripts.wire_inputs import case
 from scripts.wire_snapshot import FakeServices
-from tests.form_helpers import select_options
+from tests.form_helpers import past_fitting_apps, select_options, suggested
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 
 
-def test_only_the_advertised_service_matches(mock_bluetooth_service_info):
+@pytest.mark.parametrize(
+    ("services", "variant"),
+    [
+        ([app.ADVERTISED_SERVICE.upper()], None),
+        ([app.ADVERTISED_SERVICE_V2], ADAPTIQ_VARIANT_V2),
+        ([app.ADVERTISED_SERVICE, app.ADVERTISED_SERVICE_V2.upper()], ADAPTIQ_VARIANT_V2),
+        ([app.ADVERTISED_SERVICE_V2, app.ADVERTISED_SERVICE], ADAPTIQ_VARIANT_V2),
+    ],
+)
+def test_only_the_advertised_service_matches(mock_bluetooth_service_info, services, variant):
     info = mock_bluetooth_service_info
     info.name = "Unrelated"
     info.device.name = info.advertisement.local_name = info.name
-    info.service_uuids = [app.ADVERTISED_SERVICE.upper()]
+    info.service_uuids = services
     result = detect_bed_type_detailed(info)
-    assert (result.bed_type, result.confidence) == ("adaptiq", 1.0)
-    assert requires_pairing("adaptiq")
+    assert (result.bed_type, result.confidence, result.variant) == ("adaptiq", 1.0, variant)
+    assert requires_pairing("adaptiq", variant)
     info.name = info.device.name = info.advertisement.local_name = "Adaptiq Sleep"
     info.service_uuids = [wire.characteristic(0, 0)]
     assert detect_bed_type_detailed(info).bed_type != "adaptiq"
@@ -53,7 +73,9 @@ async def mattress(
     mock_bleak_client,
     enable_custom_integrations,
     monkeypatch,
+    request,
 ):
+    scenario, layout = case(getattr(request, "param", "adaptiq"))
     client = mock_bleak_client
     client.pair = AsyncMock(return_value=True)
     monkeypatch.setattr(
@@ -64,12 +86,13 @@ async def mattress(
         "custom_components.adjustable_bed.coordinator_connection.async_path_for_source",
         lambda *_, **_kwargs: ConnectionPath("proxy-one", TransportClass.PROXY),
     )
-    client.services = FakeServices(case("adaptiq")[1])
+    client.services = FakeServices(layout)
     client.write_gatt_char = AsyncMock()
     client.read_gatt_char = AsyncMock(return_value=bytearray())
     client.start_notify = AsyncMock()
     client.stop_notify = AsyncMock()
-    monkeypatch.setattr(AdaptiqController, "profile", replace(app.ADAPTIQ, interval_ms=0))
+    monkeypatch.setattr(app, "ADAPTIQ", replace(app.ADAPTIQ, interval_ms=0))
+    monkeypatch.setattr(app, "ADAPTIQ_V2", replace(app.ADAPTIQ_V2, interval_ms=0))
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Mattress",
@@ -80,6 +103,11 @@ async def mattress(
             "bed_type": "adaptiq",
             "connection_mode": "idle",
             "preferred_adapter": "auto",
+            **(
+                {"protocol_variant": scenario.protocol_variant}
+                if scenario.protocol_variant
+                else {}
+            ),
         },
     )
     entry.add_to_hass(hass)
@@ -123,13 +151,13 @@ def profile(hass, mattress):
 
 
 async def test_profile_workflows_use_real_action(profile, mattress):
-    """22 workflows. Code sharing, validation and cancel are local and send nothing."""
+    """Code sharing, validation and code-input dismissal are local to the phone app."""
     controller, client, _ = mattress
     cases = json.loads((Path(__file__).parent / "fixtures/adaptiq/profiles.json").read_text())
     for body, kg, (posture, general, deltas), events in cases:
         await profile(
             "apply",
-            body="a_type" if body == "ATYPE" else body.lower(),
+            body={"ATYPE": "a_type", "VTYPE": "v_type"}.get(body, body.lower()),
             weight_kg=kg,
             posture=posture.lower(),
             general=general,
@@ -139,6 +167,9 @@ async def test_profile_workflows_use_real_action(profile, mattress):
             match action:
                 case "onboarding.slider":
                     sent = await profile("onboarding_edit", zone=args[0], level=args[1])
+                case "main.slider" | "profile.slider" | "store.slider":
+                    operation = "store_edit" if action == "store.slider" else "edit_zone"
+                    sent = await profile(operation, zone=args[0], level=args[1])
                 case "main.reset":
                     sent = await profile("reset_zones")
                 case "profile.reset" | "store.reset" | "onboarding.reset":
@@ -162,7 +193,8 @@ async def test_profile_workflows_use_real_action(profile, mattress):
                     continue
                 case _:
                     pytest.fail(action)
-            assert sent == list(zip(wire.TARGET, frames, strict=True))
+            targets = [wire.TARGET[args[0] - 1]] if action == "store.slider" else wire.TARGET
+            assert sent == list(zip(targets, frames, strict=True))
             if action != "profile.preview":
                 selected = Comfort.restore(controller.persisted_app_state).selected
                 assert [
@@ -446,19 +478,271 @@ async def test_raw_first_serial_stays_private_during_disconnect(hass, mattress):
     assert runner._notifications[-1].data_hex == REDACTED
 
 
+@pytest.mark.parametrize("variant", (None, ADAPTIQ_VARIANT_V2))
 async def test_discovery_asks_before_pairing(
-    hass, mock_bluetooth_service_info, mock_establish_connection, enable_custom_integrations
+    hass, mock_bluetooth_service_info, mock_establish_connection, enable_custom_integrations,
+    variant,
 ):
     info = mock_bluetooth_service_info
     info.name = info.device.name = info.advertisement.local_name = "Mattress"
     info.service_uuids = [app.ADVERTISED_SERVICE]
+    if variant is not None:
+        info.service_uuids.append(app.ADVERTISED_SERVICE_V2)
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info
     )
     assert result["step_id"] == "bluetooth_confirm"
     assert "Adaptiq Sleep" in select_options(result, "bed_type")["adaptiq"]
+    assert suggested(result, "bed_type") == bed_type_choice("adaptiq", variant)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"bed_type": suggested(result, "bed_type")}
+    )
+    assert result["step_id"] == "finish_settings"
+    with patch(
+        "custom_components.adjustable_bed.config_flow.async_read_local_bonds",
+        new=AsyncMock(return_value=LocalBondInventory(status=BluezReadStatus.OK)),
+    ):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "bluetooth_pairing"
     assert not mock_establish_connection.called
     hass.config_entries.flow.async_abort(result["flow_id"])
+
+
+@pytest.mark.parametrize("selection", ("default", "explicit_v1", "detected_fallback"))
+async def test_picked_v2_sets_the_chosen_model(
+    hass, mock_bluetooth_service_info, enable_custom_integrations, selection,
+):
+    info = mock_bluetooth_service_info
+    info.name = info.device.name = info.advertisement.local_name = "Mattress"
+    info.service_uuids = [app.ADVERTISED_SERVICE, app.ADVERTISED_SERVICE_V2]
+    manager = hass.config_entries.flow
+    with patch(
+        "custom_components.adjustable_bed.config_flow.get_discovered_service_info",
+        return_value=[info],
+    ):
+        result = await manager.async_init(DOMAIN, context={"source": SOURCE_USER})
+        flow_id = result["flow_id"]
+        result = await manager.async_configure(flow_id, {"address": "manual"})
+        assert result["step_id"] == "manual"
+        result = await manager.async_configure(flow_id, {"address": info.address})
+
+    assert result["step_id"] == "select_app"
+    assert suggested(result, "bed_type") == app.V2_LABEL
+    options = select_options(result, "bed_type")
+    five_zone = next(label for label in options if "Adaptiq Sleep" in label and "five-zone" in label)
+    if selection == "detected_fallback":
+        for choice in ("not_listed", "not_sure"):
+            result = await manager.async_configure(flow_id, {"bed_type": choice})
+        assert result["step_id"] == "not_sure"
+        assert result["description_placeholders"]["detected"] == app.V2_LABEL
+        result = await manager.async_configure(flow_id, {"next_step_id": "not_sure_detected"})
+    else:
+        choice = five_zone if selection == "explicit_v1" else suggested(result, "bed_type")
+        result = await manager.async_configure(flow_id, {"bed_type": choice})
+    assert result["step_id"] == "finish_settings"
+    flow = manager._progress[flow_id]
+    assert flow._manual_data["protocol_variant"] == (
+        "auto" if selection == "explicit_v1" else ADAPTIQ_VARIANT_V2
+    )
+    manager.async_abort(flow_id)
+
+
+@pytest.mark.parametrize("recommended_v2", [False, True])
+async def test_reconfigure_changes_only_the_model(hass, recommended_v2):
+    flow = AdjustableBedConfigFlow()
+    flow.hass = hass
+    flow.context = (
+        {SUGGESTED_CHOICE: "adaptiq", SUGGESTED_VARIANT: ADAPTIQ_VARIANT_V2}
+        if recommended_v2 else {}
+    )
+    saved = {
+        "bed_type": "adaptiq",
+        "address": ADDRESS,
+        "idle_disconnect_seconds": 72,
+        "motor_pulse_count": 3,
+        "preferred_adapter": "local",
+    }
+    flow._manual_data = saved.copy()
+    with patch.object(flow, "_async_reconfigure_continue", new=AsyncMock()):
+        await flow._async_reconfigure_chosen("adaptiq", ADAPTIQ_VARIANT_V2)
+        assert flow._manual_data == {**saved, "protocol_variant": ADAPTIQ_VARIANT_V2}
+        assert resolve_profile_id(flow._manual_data) == "adaptiq:v2"
+        await flow._async_reconfigure_chosen("adaptiq", None)
+        assert flow._manual_data == {**saved, "protocol_variant": "auto"}
+        assert resolve_profile_id(flow._manual_data) == resolve_profile_id(saved) == "adaptiq"
+    assert per_side_profile("adaptiq", ADAPTIQ_VARIANT_V2).label == app.V2_LABEL
+
+
+@pytest.mark.parametrize("mattress", ("adaptiq", "adaptiq:v2"), indirect=True)
+async def test_reconfigure_reviews_proxy_bonded_model_change_without_pairing(hass, mattress):
+    _, client, _ = mattress
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    saved = dict(entry.data)
+    assert saved["ble_bond_attempted_source"] == "proxy-one"
+    variant = None if saved.get("protocol_variant") == ADAPTIQ_VARIANT_V2 else ADAPTIQ_VARIANT_V2
+    manager = hass.config_entries.flow
+    inventory = AsyncMock(return_value=LocalBondInventory(status=BluezReadStatus.OK))
+    with patch(
+        "custom_components.adjustable_bed.config_flow.async_read_local_bonds", new=inventory
+    ):
+        result = await manager.async_init(
+            DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+        )
+        result = await past_fitting_apps(hass, result)
+        assert result["step_id"] == "reconfigure_bed_type"
+        flow_id = result["flow_id"]
+        result = await manager.async_configure(
+            flow_id, {"bed_type": bed_type_choice("adaptiq", variant)}
+        )
+        assert result["step_id"] == "migration_confirm"
+        assert entry.data == saved
+        result = await manager.async_configure(flow_id, {"action": "apply"})
+    assert result["reason"] == "migration_applied"
+    assert entry.data["protocol_variant"] == (variant or "auto")
+    assert {key: entry.data.get(key) for key in RUNTIME_BOND_KEYS} == {
+        key: saved.get(key) for key in RUNTIME_BOND_KEYS
+    }
+    inventory.assert_not_awaited()
+    client.pair.assert_awaited_once()
+
+
+@pytest.mark.parametrize("mattress", ("adaptiq:v2", "adaptiq:v2:restore-active"), indirect=True)
+async def test_v2_four_zone_entities_and_five_cell_profile(hass, mattress, profile):
+    controller, client, rows = mattress
+    assert controller.profile is app.ADAPTIQ_V2
+    assert not any(key.endswith(("adaptiq_zone_5", "adaptiq_current_5")) for key in rows)
+    fourth = next(row.entity_id for key, row in rows.items() if key.endswith("adaptiq_zone_4"))
+    current = next(row.entity_id for key, row in rows.items() if key.endswith("adaptiq_current_4"))
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": fourth, "value": 0.6}, blocking=True
+    )
+    assert _writes(client) == [(wire.TARGET[3], "9a99193f")]
+    assert (target_state := hass.states.get(fourth)) is not None and target_state.state == "0.6"
+    char, handler = next(
+        c.args for c in client.start_notify.await_args_list if c.args[0].uuid == wire.CURRENT[3]
+    )
+    handler(char, bytearray.fromhex("9a99193f"))
+    await hass.async_block_till_done()
+    assert (current_state := hass.states.get(current)) is not None and current_state.state == "0.6"
+
+    await profile("apply", body="a_type", weight_kg=110, posture="belly")
+    targets = wire.TARGET if client.services.get_characteristic(wire.TARGET[-1]) else wire.TARGET[:4]
+    assert await profile("edit_zone", zone=3, level=0.8) == list(
+        zip(targets, ("cdcc4c3f", "0000803f", "cdcc4c3f", "0000803f", "cdcc4c3f"), strict=False)
+    )
+    assert await profile("store_edit", zone=4, level=0.6) == [(wire.TARGET[3], "9a99193f")]
+    with pytest.raises(ServiceValidationError):
+        await profile("store_edit", zone=5, level=0.6)
+    assert not _writes(client)
+    expected = "cdcc4c3f0000803fcdcc4c3f9a99193fcdcc4c3f"
+    assert (wire.SLOTS["belly"], expected) in await profile("assign")
+    saved = controller.persisted_app_state
+    preview = await profile("preview_code", comfort_code="0333324")
+    assert controller.persisted_app_state == saved
+    restored = await profile("apply")
+    assert restored != preview
+    assert [uuid for uuid, _ in restored] == list(targets)
+    assert "".join(payload for _, payload in restored) == expected[: 8 * len(targets)]
+
+
+@pytest.mark.parametrize("mattress", ("adaptiq", "adaptiq:v2:restore-active"), indirect=True)
+@pytest.mark.parametrize("flow", ("", "00", "03", "ff", "7f"))
+async def test_opted_in_reconnect_restores_slots_while_flow_runs(
+    hass, mattress, flow,
+):
+    _, client, _ = mattress
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    coord = entry_runtime(hass, entry.entry_id)
+    await coord.async_disconnect()
+    saved = case("adaptiq:restore")[0].restored_state
+    assert saved is not None
+    await app_state_store(hass, ADDRESS).async_write("adaptiq:auto", saved)
+
+    async def read(char):
+        return bytearray.fromhex(flow) if char.uuid == wire.MODE else bytearray()
+
+    client.read_gatt_char.side_effect = read
+    client.is_connected = True
+    assert await coord.async_connect()
+    assert coord.controller.persisted_app_state["reapply"] is True
+    expected = [
+        (wire.SLOTS["side"], "9a99193fcdcccc3ecdcc4c3fcdcccc3e0000003f"),
+        (wire.SLOTS["back"], "9a99193f9a99193f9a99193f9a99193f0000003f"),
+        (wire.SLOTS["belly"], "9a99193f9a99193f6666663f6666663f0000003f"),
+    ]
+    if flow in ("", "00"):
+        for uuid in wire.TARGET[:4]:
+            expected.append((uuid, "9a99193f"))
+        if client.services.get_characteristic(wire.TARGET[-1]):
+            expected.append((wire.TARGET[-1], "0000003f"))
+    assert _writes(client) == expected
+
+
+@pytest.mark.parametrize("mattress", ("adaptiq", "adaptiq:v2"), indirect=True)
+@pytest.mark.parametrize("race", ("read", "slots", "stale_link"))
+async def test_live_flow_wins_at_startup_with_a_queued_firmness_command(hass, mattress, race):
+    _, client, rows = mattress
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    coord = entry_runtime(hass, entry.entry_id)
+    old_char, old_notify = next(
+        c.args for c in client.start_notify.await_args_list if c.args[0].uuid == wire.MODE
+    )
+    await coord.async_disconnect()
+    saved = case("adaptiq:restore")[0].restored_state
+    assert saved is not None
+    await app_state_store(hass, ADDRESS).async_write("adaptiq:auto", saved)
+    client.start_notify.reset_mock()
+    client.services = FakeServices(case("adaptiq")[1])
+    client.is_connected = True
+    waiting, resume = asyncio.Event(), asyncio.Event()
+
+    async def report_live_flow():
+        waiting.set()
+        await resume.wait()
+        if race == "stale_link":
+            old_notify(old_char, bytearray(b"\x03"))
+        else:
+            char, notify = next(
+                c.args for c in client.start_notify.await_args_list if c.args[0].uuid == wire.MODE
+            )
+            assert char is not old_char
+            notify(char, bytearray(b"\x03"))
+
+    async def read(char):
+        if char.uuid != wire.MODE:
+            return bytearray()
+        if race != "slots":
+            await report_live_flow()
+        return bytearray(b"\x00")
+
+    async def write(char, _data, **_kwargs):
+        if race == "slots" and char.uuid == wire.SLOTS["belly"]:
+            await report_live_flow()
+
+    client.read_gatt_char.side_effect = read
+    client.write_gatt_char.side_effect = write
+    connect = rows["connect"].entity_id
+    fourth = next(row.entity_id for key, row in rows.items() if key.endswith("adaptiq_zone_4"))
+    connection = asyncio.create_task(
+        hass.services.async_call("button", "press", {"entity_id": connect}, blocking=True)
+    )
+    try:
+        async with asyncio.timeout(5):
+            await waiting.wait()
+        await hass.services.async_call("number", "set_value", {"entity_id": fourth, "value": 0.2})
+    finally:
+        resume.set()
+        await connection
+    await hass.async_block_till_done()
+
+    writes = _writes(client)
+    first_targets = list(wire.TARGET) if race == "stale_link" else []
+    assert [uuid for uuid, _ in writes] == [*wire.SLOTS.values(), *first_targets, wire.TARGET[3]]
+    assert writes[-1][1] == "cdcc4c3e"
+    assert all(
+        call.args[0] is client.services.get_characteristic(call.args[0].uuid)
+        for call in client.write_gatt_char.await_args_list
+    )
 
 
 async def test_report_during_write_wins_and_old_callbacks_are_ignored(hass, mattress):
@@ -481,8 +765,8 @@ async def test_report_during_write_wins_and_old_callbacks_are_ignored(hass, matt
     assert hass.states.get(entity).state == "0.5"
 
 
-async def test_existing_bond_uses_only_the_exact_adapter(hass, mock_bleak_client):
-    from custom_components.adjustable_bed.bluetooth_bond import BluezReadStatus, LocalBondInventory
+@pytest.mark.parametrize("variant", ("auto", ADAPTIQ_VARIANT_V2))
+async def test_existing_bond_uses_only_the_exact_adapter(hass, mock_bleak_client, variant):
     from custom_components.adjustable_bed.bluetooth_freshness import (
         AdvertisementEvidence,
         FreshnessStatus,
@@ -496,7 +780,7 @@ async def test_existing_bond_uses_only_the_exact_adapter(hass, mock_bleak_client
     )
 
     flow = _pairing_flow(hass)
-    flow._manual_data.update(bed_type="adaptiq", address=ADDRESS)
+    flow._manual_data.update(bed_type="adaptiq", address=ADDRESS, protocol_variant=variant)
     record = _bond_record()
     inventory = LocalBondInventory(status=BluezReadStatus.OK, records=(record,))
     source = "11:22:33:44:55:66"
@@ -525,6 +809,7 @@ async def test_existing_bond_uses_only_the_exact_adapter(hass, mock_bleak_client
         await flow.async_step_bluetooth_pairing({"action": "use_existing_bond"})
         result = await _finish_pairing(hass, flow)
     assert result["data"]["ble_bond_context"]["source"] == source
+    assert result["data"]["protocol_variant"] == variant
     client.pair.assert_not_awaited()
     client.read_gatt_char.assert_not_awaited()
 

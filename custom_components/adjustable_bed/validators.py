@@ -18,11 +18,13 @@ from .beds.richmat_classic.profiles import APP_NAMES as RICHMAT_CLASSIC_APPS
 from .beds.richmat_mh.models import RICHMAT_MH_VARIANTS_BY_APP
 from .const import (
     ADAPTER_AUTO,
+    ADAPTIQ_VARIANT_V2,
     ADJUSTABLE_BED_VARIANTS,
     ADJUSTABLE_LUMBAR_VARIANTS,
     ADJUSTAMATTRESS_VARIANTS,
     ALYA_LAYOUTS,
     AUTOMATIC_LABEL,
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
@@ -162,7 +164,7 @@ from .const import (
     ZLEEP_BED_TYPES,
     ZSERIES_VARIANTS,
 )
-from .profiles import relax_remote, smartoffice
+from .profiles import adaptiq, relax_remote, smartoffice
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_VARIANTS
 from .profiles.air_pedic import ROUTES as AIR_PEDIC_ROUTES
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
@@ -309,6 +311,7 @@ MLINE_PROTOCOL_LABELS: Final = {
 
 # Single source of truth for bed types with variants
 VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
+    BED_TYPE_ADAPTIQ: {ADAPTIQ_VARIANT_V2: adaptiq.V2_LABEL},
     BED_TYPE_ERGOBQ: {ERGOBQ_VARIANT_1_9: "ErgoBQ BED 1.9"},
     BED_TYPE_ERGOMOTION_SYNC: sync_route_choices(None),
     "taly": {key: profile.name for key, profile in TALY_PROFILES.items()},
