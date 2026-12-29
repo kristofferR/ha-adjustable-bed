@@ -798,13 +798,17 @@ async def test_sonic_specs_keep_settled_capabilities_through_startup_query(make)
 
 
 async def test_ha_light_toggle_reaches_session_readback_and_no_light_hides_capabilities(make):
+    from homeassistant.components.light import LightEntityDescription
+
     from custom_components.adjustable_bed.light import AdjustableBedOnOffLight
 
     c, co, _, _, _ = make("cb27new")
     c.lights_toggle = AsyncMock()
-    entity = object.__new__(AdjustableBedOnOffLight)
-    entity._coordinator = co
-    entity._feedback_only = True
+    co.device_info = {}
+    co.entity_side = None
+    co.entity_unique_id = lambda key: key
+    co.capability_controller = c
+    entity = AdjustableBedOnOffLight(co, LightEntityDescription(key="under_bed_lights"))
 
     async def execute(operation, **kwargs):
         await operation(c)

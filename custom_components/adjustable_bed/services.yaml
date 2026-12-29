@@ -3851,6 +3851,7 @@ cheerssleep:
             - query_shared
             - position_light_toggle
             - color_light_toggle
+            - light_brightness
             - massage_head
             - massage_foot
             - massage_mode
@@ -5630,6 +5631,9 @@ ergobq_schedule:
     program_hex:
       selector:
         text: {}
+    confirmed:
+      selector:
+        boolean: {}
 ergobq_diy:
   fields:
     device_id:

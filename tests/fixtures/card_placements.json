@@ -131,7 +131,13 @@
  "binary_sensor:body_movement_right": {
   "card_section": "utility"
  },
+ "binary_sensor:cheerssleep_bluetooth_audio": {
+  "card_section": "hidden"
+ },
  "binary_sensor:cheerssleep_left_asleep": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:cheerssleep_music_mode": {
   "card_section": "hidden"
  },
  "binary_sensor:cheerssleep_right_asleep": {
@@ -1388,6 +1394,10 @@
   "card_role": "up",
   "card_motor": "cheerssleep_all"
  },
+ "button:cheerssleep_ambient_light_toggle": {
+  "card_section": "lighting",
+  "card_role": "toggle"
+ },
  "button:cheerssleep_lift_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -1453,6 +1463,10 @@
  },
  "button:cheerssleep_sonic_toggle": {
   "card_section": "massage"
+ },
+ "button:cheerssleep_strip_light_toggle": {
+  "card_section": "lighting",
+  "card_role": "toggle"
  },
  "button:child_lock_toggle": {
   "card_section": "utility"
@@ -6693,6 +6707,14 @@
  "cover:zero_gravity": {
   "card_section": "motors",
   "card_motor": "zero_gravity"
+ },
+ "light:cheerssleep_foot_light": {
+  "card_section": "lighting",
+  "card_role": "state"
+ },
+ "light:cheerssleep_position_light": {
+  "card_section": "lighting",
+  "card_role": "state"
  },
  "light:under_bed_lights": {
   "card_section": "lighting"

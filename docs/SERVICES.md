@@ -1576,8 +1576,8 @@ each operation and how to add the separate sleep sensor and remote.
 
 | Field | Name | Meaning |
 |-------|------|---------|
-| `operation` | Control | A control this model offers. The controls marked for older models work only on models that use the older app screens. One of `query` (Read bed state), `query_shared` (Read shared state), `position_light_toggle` (Toggle light (position screen)), `color_light_toggle` (Toggle light (color screen)), `massage_head` (Cycle head massage), `massage_foot` (Cycle foot massage), `massage_mode` (Cycle massage mode), `sonic_back` (Sonic back zone), `sonic_foot` (Sonic foot zone), `sonic_toggle` (Toggle sonic massage), `sonic_mode_1` (Sonic massage mode 1), `sonic_mode_2` (Sonic massage mode 2), `sonic_switch` (Switch sonic control mode), `sonic_increase` (Increase sonic level), `sonic_decrease` (Decrease sonic level), `sonic_level` (Set sonic level), `rgb_preview` (Preview light color), `rgb2_preview` (Preview white light), `rgb_commit` (Save light color), `rgb2_commit` (Save white light), `snore_setting` (Snore response setting), `out_of_bed_setting` (Out-of-bed setting), `yb_massage` (Timed massage), `seven_motion` (Move one side (older models)), `ten_motion` (Move by part (older models)), `ten_recall` (Recall memory (older models)), `ten_save` (Save memory (older models)), `newten_motion` (Move by part (older models, second layout)), `newten_recall` (Recall memory (older models, second layout)) or `newten_save` (Save memory (older models, second layout)). |
-| `value` | Value | Number for the selected control: head or foot massage level 1 to 4 (0 steps to the next level; some models only step), sonic level 0 to 100, light color save delay 10 to 120, snore response or out-of-bed setting 0 or 1, timed massage speed 1 to 3, or memory 1 or 2. |
+| `operation` | Control | A control this model offers. The controls marked for older models work only on models that use the older app screens. One of `query` (Read bed state), `query_shared` (Read shared state), `position_light_toggle` (Toggle light (position screen)), `color_light_toggle` (Toggle light (color screen)), `light_brightness` (Set color light brightness), `massage_head` (Cycle head massage), `massage_foot` (Cycle foot massage), `massage_mode` (Cycle massage mode), `sonic_back` (Sonic back zone), `sonic_foot` (Sonic foot zone), `sonic_toggle` (Toggle sonic massage), `sonic_mode_1` (Sonic massage mode 1), `sonic_mode_2` (Sonic massage mode 2), `sonic_switch` (Switch sonic control mode), `sonic_increase` (Increase sonic level), `sonic_decrease` (Decrease sonic level), `sonic_level` (Set sonic level), `rgb_preview` (Preview light color), `rgb2_preview` (Preview white light), `rgb_commit` (Save light color), `rgb2_commit` (Save white light), `snore_setting` (Snore response setting), `out_of_bed_setting` (Out-of-bed setting), `yb_massage` (Timed massage), `seven_motion` (Move one side (older models)), `ten_motion` (Move by part (older models)), `ten_recall` (Recall memory (older models)), `ten_save` (Save memory (older models)), `newten_motion` (Move by part (older models, second layout)), `newten_recall` (Recall memory (older models, second layout)) or `newten_save` (Save memory (older models, second layout)). |
+| `value` | Value | Number for the selected control: head or foot massage level 1 to 4 (0 steps to the next level; some models only step), sonic level or color light brightness 0 to 100, light color save delay 10 to 120, snore response or out-of-bed setting 0 or 1, timed massage speed 1 to 3, or memory 1 or 2. |
 | `rgb` | Color | Red, green and blue, each 0 to 255. |
 | `brightness` | Brightness | Light brightness, 0 to 255, for the light color controls of older models. |
 | `duration_ms` | Duration | How long to hold the control, in milliseconds; the move controls take up to 10000. For Timed massage, 300 sets 5 minutes and 900 sets 15 minutes. |
@@ -1592,7 +1592,8 @@ Choose a control your model offers. The controls marked for older models only
 work on models that use the older app screens; Move one side takes `axis` and
 an optional `sleeper` that must match the selected side, and Move by part takes
 `position`, `up` and `duration_ms`. The light color controls take `rgb`,
-`brightness` and a save delay in `value`; the white light variants use white.
+`brightness` and a save delay in `value`. For AS-100, AS-200 and CS-400I,
+`light_brightness` takes `value` from 0 to 100 while the color light is on.
 The [CheersSleep guide](beds/cheerssleep.md) lists which models have which
 controls and which settings each side keeps. Not yet confirmed on a real bed.
 
@@ -1767,9 +1768,10 @@ massage action), plus a `light` object with `on`, `brightness` 0–100, `red`,
 `green`, `blue` 0–255 and auto-off `minutes` 0–120. Omitted action objects are
 explicitly off/zero. Synchronized head/legs parameters must match. A DIY
 schedule takes `mode` and optional existing app `program_hex` instead.
-Every schedule request, including disable/delete, sends a complete explicit
-record. Reading, editing or merging an existing schedule collection is not
-supported. `sync_clock` sends local HA time; device acceptance is unverified.
+Every request, including a disable or delete, sends a complete record. Set
+`confirmed: true` to delete a task with the ErgoBQ BED 1.9 profile. Enable the
+**Reported schedules** diagnostic sensor to see the receiver's schedule list.
+`sync_clock` sends local HA time. Device acceptance is unverified.
 
 ```yaml
 action: adjustable_bed.ergobq_schedule

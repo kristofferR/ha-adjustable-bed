@@ -1,4 +1,4 @@
-"""ErgoBQ 1.8.1 (27), com.bestqi.ergobqandroid, electric BED P1 only.
+"""ErgoBQ 1.8.1 and 1.9, com.bestqi.ergobqandroid, electric BED P1.
 
 The corrected Android report (R1-R4) and December DP41, metadata and lifecycle
 addenda establish framing, control maps, session order and parsers. See the
@@ -17,14 +17,20 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 
-from scripts.wire_calls import Description, method, press, steps
+from scripts.wire_calls import Description, cover, method, press, set_value, steps
 
 from . import Notify, Recipe, Route
 
 _SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 _TX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
 _RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
-_PRODUCTS = ("txbazdssmqcnndfc", "txbazdssmqcnndfd")
+_PRODUCT_AXES = {
+    "txbazdssmqcnndfc": (1, 2, 3, 4),
+    "txbazdssmqcnndfd": (1, 2, 3),
+    "txbazdssmqcnndfe": (1, 2, 4),
+    "txbazdssmqcnndff": (1, 2),
+}
+_PROGRAM = bytes.fromhex("210100018101a10201ff")
 _LIMITS = {1: 65, 2: 45, 3: 35, 4: 145, 51: 100, 53: 120}
 _ENUMS = {6: 7, 7: 7, 8: 7, 9: 2, 10: 1, 32: 2}
 _SWITCHES = {5, 18, 30, 50}
@@ -45,7 +51,7 @@ def _field(dp: int, value: bytes) -> bytes:
     kind = 0
     if dp in _SWITCHES:
         kind = 1
-    elif dp in _LIMITS:
+    elif dp in _LIMITS or dp in (16, 17):
         kind = 2
     elif dp in _ENUMS:
         kind = 4
@@ -57,13 +63,13 @@ def _massage(value: bytes) -> bool:
 
 
 def _schedule(record: bytes) -> bool:
-    if len(record) not in (7, 24):
+    if len(record) < 7:
         return False
     task, status, repeat, hour, minute, kind = record[:6]
     if not 1 <= task <= 5 or status > 2 or repeat & 1 or hour > 23 or minute > 59:
         return False
     if kind == 1:
-        return len(record) == 7 and 11 <= record[6] <= 30
+        return (len(record) == 7 and 11 <= record[6] <= 30) or record[6:] == _PROGRAM
     return (
         kind == 0
         and len(record) == 24
@@ -93,8 +99,10 @@ def _valid(dp: int, value: bytes) -> bool:
         return _schedule(value)
     if dp == 52:
         return len(value) == 3
+    if dp == 60:
+        return value == _PROGRAM
     if dp == 61:
-        return len(value) == 4 and (value[0] == 3 or 11 <= value[0] <= 30) and value[1:] == bytes(3)
+        return len(value) == 4 and value[1:] == bytes(3)
     return False
 
 
@@ -110,6 +118,10 @@ def _controls(payload: bytes) -> dict[int, bytes]:
         fields[dp] = value
         payload = payload[4 + size :]
     # Native map iteration does not guarantee TLV order.
+    if fields.keys() == {60, 61}:
+        return fields
+    if 60 in fields or (61 in fields and fields[61][0] not in (3, *range(11, 31))):
+        raise ValueError("Invalid ErgoBQ DIY control map")
     if len(fields) == 1 and 10 not in fields:
         return fields
     if fields.keys() == {9, 10} and fields[9] == bytes([2]):
@@ -134,13 +146,14 @@ class _Motion:
 
 
 class ErgoBQ:
-    def __init__(self, product: str, axes: int, stamp: str) -> None:
+    def __init__(self, product: str, axes: tuple[int, ...], stamp: str, *, current: bool) -> None:
         self.product = product.encode()
         self.stamp = stamp.encode()
         self.phase = "offline"
         self.motion: _Motion | None = None
         self.samples: list[asyncio.TimerHandle] = []
-        self.state = {axis: (15).to_bytes(4) for axis in range(1, axes + 1)}
+        self.current = current
+        self.state = {axis: (15).to_bytes(4) for axis in axes}
         self.state.update(
             {
                 9: b"\x00",
@@ -154,6 +167,8 @@ class ErgoBQ:
                 54: bytes.fromhex("0132ff001005"),
             }
         )
+        if current:
+            self.state.update({16: (65).to_bytes(4), 17: (80).to_bytes(4)})
         self.schedules: dict[int, bytes] = {}
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
@@ -215,25 +230,40 @@ class ErgoBQ:
         for dp, value in fields.items():
             if dp <= 4:
                 if dp not in self.state:
-                    raise ValueError("Motor absent from ErgoBQ serial")
+                    raise ValueError("Motor absent from ErgoBQ layout")
                 self._start(dp, int.from_bytes(value), now_ms, notify)
             elif dp == 5:
                 reports += self._finish(now_ms)
             elif dp in (6, 7, 8, 10):
                 # Scene actions and force-sync direction have no established ACK.
                 continue
+            elif dp == 9 and self.current:
+                self.state[9] = value
+                reports += _field(9, value) + b"".join(
+                    _field(axis, self.state[axis]) for axis in self.state if axis <= 4
+                )
             elif dp == 41:
                 task, status = value[:2]
+                # Leave the disabled saved-mode edit pending during the
+                # current profile's later delete refresh.
+                defer_edit_report = self.current and status == 1 and len(value) == 7
                 if status:
                     self.schedules[task] = value
                 else:
-                    self.schedules.pop(task, None)
+                    previous = self.schedules.pop(task, None)
+                    if self.current and previous is not None:
+                        # Deliver an older save reply on either side of the delete refresh.
+                        echo = _frame(5, _field(41, previous))
+                        loop = asyncio.get_running_loop()
+                        loop.call_later(0.25, notify, _RX, echo)
+                        loop.call_later(1.25, notify, _RX, echo)
                     value = value[:6]
                 if self.schedules:
                     self.state[41] = b"".join(self.schedules.values())
                 else:
                     self.state.pop(41, None)
-                reports += _field(dp, value)
+                if (status and not defer_edit_report) or not self.current:
+                    reports += _field(dp, value)
             elif 50 <= dp <= 53:
                 packed = bytearray(self.state[54])
                 start, end = ((0, 1), (1, 2), (2, 5), (5, 6))[dp - 50]
@@ -252,7 +282,7 @@ class ErgoBQ:
         move = self.motion = _Motion(axis, now_ms, int.from_bytes(self.state[axis]), target)
         loop = asyncio.get_running_loop()
         for elapsed in range(250, 2000, 500):
-            report = _frame(5, _field(axis, move.position(elapsed)))
+            report = _frame(5, self._position_report(axis, move.position(elapsed)))
             self.samples.append(loop.call_later(elapsed / 1000, notify, _RX, report))
 
     def _finish(self, now_ms: int, *, absolute: bool = False) -> bytes:
@@ -264,13 +294,17 @@ class ErgoBQ:
         self.motion = None
         position = move.target.to_bytes(4) if absolute else move.position(now_ms - move.start_ms)
         self.state[move.axis] = position
-        return _field(move.axis, position)
+        return self._position_report(move.axis, position)
+
+    def _position_report(self, axis: int, position: bytes) -> bytes:
+        route = _field(9, self.state[9]) if self.current else b""
+        return route + _field(axis, position)
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
         return None
 
 
-def _actions() -> dict[str, Description]:
+def _actions(*, current: bool) -> dict[str, Description]:
     custom = {
         "task": 1,
         "status": 2,
@@ -279,7 +313,13 @@ def _actions() -> dict[str, Description]:
         "minute": 30,
         "light": {"on": False, "brightness": 50, "red": 255, "green": 0, "blue": 16, "minutes": 5},
     }
-    return {
+    actions = {}
+    if current:
+        actions.update({
+            "target:head_10": set_value("number", "ergobq_target_1", 10),
+            "cover:head_after_number": cover("head", "close"),
+        })
+    actions.update({
         "target:head_15": method("target", 1, 15),
         "light:rgb": method("set_light_color", {"tuple": [255, 0, 16]}),
         "massage:both": steps(
@@ -299,20 +339,42 @@ def _actions() -> dict[str, Description]:
         },
         "schedule:read": press("ergobq_refresh"),
         "schedule:delete": {"service": "ergobq.custom_schedule", "data": {**custom, "status": 0}},
+    })
+    if current:
+        actions["schedule:recreate"] = {
+            "before": {"wait_ms": 1100},
+            "service": "ergobq.custom_schedule",
+            "data": {**custom, "hour": 11},
+        }
+    actions.update({
         "program:run": {"service": "ergobq.run_diy", "data": {"mode": 11}},
         "program:stop": press("ergobq_diy_stop"),
         "fault:link_loss": method("hold_control", "1_up", 1000),
         "after_reconnect:head_down": method("hold_control", "1_down", 1000),
-    }
+    })
+    if current:
+        actions["side:b_tap"] = steps(
+            set_value("select", "ergobq_side", "b"), cover("head", "open"),
+        )
+        actions["program:upload"] = {
+            "service": "ergobq.run_diy", "data": {"mode": 33, "program_hex": _PROGRAM.hex()},
+        }
+        actions["schedule:program"] = {
+            "service": "ergobq.diy_schedule",
+            "data": {"task": 3, "status": 2, "repeat": 0, "hour": 8, "minute": 0,
+                     "mode": 11, "program_hex": _PROGRAM.hex()},
+        }
+    return actions
 
 
 def build(route: Route) -> Recipe | None:
     props = route.layout.get("properties", {})
     product = route.entry_data.get("product_type")
+    current = route.variant == "v1_9"
     if (
         route.bed_type != "ergobq"
-        or route.variant not in (None, "auto")
-        or product not in _PRODUCTS
+        or route.variant not in (None, "auto", "v1_9")
+        or product not in (_PRODUCT_AXES if current else ("txbazdssmqcnndfc", "txbazdssmqcnndfd"))
         or not {_TX, _RX} <= set(route.layout.get("services", {}).get(_SERVICE, ()))
         or not {"write", "write-without-response"}.intersection(
             props.get(_TX, props.get("*", ("write",)))
@@ -329,13 +391,13 @@ def build(route: Route) -> Recipe | None:
         return None
     if raw and len(raw) != 6:
         return None
-    axes = 4 if raw and raw[4] == 4 else 2
-    extra = _actions()
+    axes = _PRODUCT_AXES[product] if current else (1, 2, 3, 4) if raw and raw[4] == 4 else (1, 2)
+    extra = _actions(current=current)
     # The phase-2 reference request uses an empty stamp.
     if route.entry_data.get("ergobq_stamp", "") == "":
         extra["association:unlink"] = method("unlink", 2)
     return Recipe(
-        ErgoBQ(product, axes, route.receiver_options.get("expected_stamp", "")),
+        ErgoBQ(product, axes, route.receiver_options.get("expected_stamp", ""), current=current),
         lease_control="1_down",
         renew=(1200, 800),
         extra=extra,

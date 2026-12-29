@@ -54,7 +54,10 @@ def motor_specs(controller: ErgoBQController) -> tuple[MotorControlSpec, ...]:
             lambda c, dp=dp: require_controller(c, ErgoBQController)._move(dp, False),
             lambda c: c.stop_all(),
             scheduler_resource="motor:*",
-            hold=ControllerMotorHoldSpec(f"{dp}_up", f"{dp}_down", stop_scope="side"),
+            hold=ControllerMotorHoldSpec(
+                f"{dp}_up", f"{dp}_down", stop_scope="side",
+                press_hold_ms=None if controller.uses_product_layout else 1000,
+            ),
         )
         for dp in controller.axes
     )
@@ -116,7 +119,7 @@ def buttons(_controller: ErgoBQController) -> tuple[ControllerButtonSpec, ...]:
             ControllerButtonSpec(
                 "ergobq_refresh",
                 "Refresh bed state",
-                lambda c: c.write_command(codec.frame(2)),
+                lambda c: require_controller(c, ErgoBQController).refresh_state(),
                 diagnostic=True,
             ),
             ControllerButtonSpec(

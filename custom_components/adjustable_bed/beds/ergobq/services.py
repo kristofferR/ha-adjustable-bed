@@ -85,6 +85,15 @@ def register_services(hass: HomeAssistant) -> None:
         await async_import_modules(hass, "beds.ergobq.controller")
         from .controller import ErgoBQController
 
+        def validate(controller: ErgoBQController) -> None:
+            if (
+                call.service == "ergobq_schedule"
+                and data["status"] == 0
+                and data.get("confirmed") is not True
+                and controller.uses_product_layout
+            ):
+                raise invalid("confirmation_required", action="delete the ErgoBQ schedule")
+
         async def execute(controller: ErgoBQController) -> None:
             if call.service == "ergobq_massage":
                 await controller.set_massage(data["zone"], _massage(data))
@@ -97,6 +106,7 @@ def register_services(hass: HomeAssistant) -> None:
             targets,
             ErgoBQController,
             execute,
+            validate=validate,
             cancel_running=True,
             resource=None,
             admissions=admissions,
@@ -140,6 +150,7 @@ def register_services(hass: HomeAssistant) -> None:
             vol.Optional("light", default=dict): vol.Schema(light),
             vol.Optional("mode", default=11): integer(11, 30),
             vol.Optional("program_hex"): str,
+            vol.Optional("confirmed", default=False): cv.boolean,
         },
         "ergobq_diy": {vol.Required("mode"): integer(0, 255), vol.Optional("program_hex"): str},
         "ergobq_massage": {vol.Required("zone"): vol.In(("head", "legs")), **massage},

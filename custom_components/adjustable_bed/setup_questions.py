@@ -447,6 +447,7 @@ from .const import (
     CONF_VMATBASIC_PROFILE,
     CONF_ZINUS_RECEIVER,
     DEFAULT_OCTO_PIN,
+    ERGOBQ_VARIANT_1_9,
     ERGOMOTION_SYNC_CHOICES,
     HAS_LIGHT_DEFAULTS,
     JALON_LAYOUTS,
@@ -3997,22 +3998,49 @@ def _smart_sleep_normalize(previous: Mapping[str, Any], answers: Mapping[str, An
     return result
 
 
-def _ergobq_products(_data: Mapping[str, Any]) -> dict[str, str]:
-    from .profiles.ergobq import PRODUCTS
-    return PRODUCTS
+def _ergobq_setup(*, current: bool) -> SetupProfile:
+    def products(_data: Mapping[str, Any]) -> dict[str, str]:
+        from .profiles import ergobq
 
+        return ergobq.CURRENT_PRODUCTS if current else ergobq.LEGACY_PRODUCTS
 
-def _ergobq_errors(data: Mapping[str, Any]) -> dict[str, str]:
-    from .profiles.ergobq import validate_setup
-    return validate_setup(data)
+    def errors(data: Mapping[str, Any]) -> dict[str, str]:
+        from .profiles.ergobq import validate_setup
 
+        return validate_setup(data, current=current)
 
-def _ergobq_settings(data: Mapping[str, Any]) -> dict[str, Any]:
-    from .profiles.ergobq import motor_count
-    try:
-        return {CONF_MOTOR_COUNT: motor_count(data.get("ergobq_serial", ""))}
-    except (ValueError, TypeError):
-        return {}
+    def settings(data: Mapping[str, Any]) -> dict[str, Any]:
+        from .profiles.ergobq import axes_for
+
+        try:
+            return {CONF_MOTOR_COUNT: len(axes_for(data, current=current))}
+        except ValueError, TypeError, AttributeError:
+            return {}
+
+    def seed(
+        _hass: HomeAssistant, data: Mapping[str, Any], info: BluetoothServiceInfoBleak | None
+    ) -> dict[str, Any]:
+        from .codec.ergobq import IDENTITY_SERVICE
+        from .profiles.ergobq import product
+
+        if info is not None and CONF_PRODUCT_TYPE not in data:
+            identity = (info.service_data or {}).get(IDENTITY_SERVICE, b"")
+            if selected := product(identity, info.name):
+                return {**data, CONF_PRODUCT_TYPE: selected}
+        return dict(data)
+
+    return SetupProfile(
+        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
+        questions=(
+            Question(CONF_PRODUCT_TYPE, products),
+            *(() if current else (Question("ergobq_serial", text=True, default=""),)),
+            Question("ergobq_stamp", default="", validator=TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))),
+        ),
+        derive=settings, validate=errors, seed=seed if current else None,
+        title=lambda _data: "ErgoBQ BED (1.9)" if current else "ErgoBQ BED",
+        imports=("profiles.ergobq",),
+    )
 
 
 def _flexispot_models(_data: Mapping[str, Any]) -> dict[str, str]:
@@ -4499,7 +4527,8 @@ def _cheerssleep_errors(data: Mapping[str, Any]) -> dict[str, str]:
 def _cheerssleep_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     from .beds.cheerssleep.catalog import MODELS
     model = MODELS.get(int(data.get(CONF_PRODUCT_TYPE, 45)), MODELS[45])
-    return {CONF_MOTOR_COUNT: min(4, max(2, len(model.axes))), CONF_HAS_MASSAGE: model.massage or model.sonic or model.as_layout}
+    motors = len(model.axes) - ("all" in model.axes) if model.format == "p3" else min(4, max(2, len(model.axes)))
+    return {CONF_MOTOR_COUNT: motors, CONF_HAS_MASSAGE: model.massage or model.sonic or model.as_layout}
 
 
 def _legacy_choices(data: Mapping[str, Any]) -> Mapping[str, str]:
@@ -7278,15 +7307,8 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         )
         for app in RICHMAT_LEGACY_BED_TYPES
     },
-    "ergobq": SetupProfile(
-        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
-              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
-        questions=(Question(CONF_PRODUCT_TYPE, _ergobq_products),
-                   Question("ergobq_serial", text=True, default=""),
-                   Question("ergobq_stamp", default="", validator=TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)))),
-        derive=_ergobq_settings, validate=_ergobq_errors,
-        title=lambda _data: "ErgoBQ BED", imports=("profiles.ergobq",),
-    ),
+    "ergobq": _ergobq_setup(current=False),
+    f"ergobq:{ERGOBQ_VARIANT_1_9}": _ergobq_setup(current=True),
     "sonicsleep": SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,

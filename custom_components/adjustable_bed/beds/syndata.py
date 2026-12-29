@@ -11,7 +11,6 @@ from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.exc import BleakError
 
-from ..codec import cheerssleep as codec
 from ..command_scheduler import (
     Delivery,
     current_command_context,
@@ -63,7 +62,7 @@ class SynDataController(BedController):
             self._live(link)
 
         await self._write_gatt_with_retry(
-            codec.WRITE,
+            link.write.uuid,
             frame if isinstance(frame, bytes) else b"",
             1,
             0,
@@ -150,7 +149,13 @@ class SynDataController(BedController):
             raise asyncio.CancelledError
 
     async def _press(
-        self, link: Link, build: Callable[[], bytes], duration_ms: int, interval_ms: int
+        self,
+        link: Link,
+        build: Callable[[], bytes],
+        duration_ms: int,
+        interval_ms: int,
+        *,
+        pace_from_submission: bool = False,
     ) -> bool:
         """Send a movement frame, again every interval, until its time is up.
 
@@ -161,6 +166,16 @@ class SynDataController(BedController):
         context = current_command_context()
         start = loop.time()
         deadline = start + duration_ms / 1000
+        scheduled_at = start
+        next_at = start
+
+        def paced_frame() -> bytes:
+            nonlocal next_at
+            # The writer calls this under the GATT lock, after admission.
+            delay = loop.time() - scheduled_at
+            if delay > 1e-9:  # Ignore roundoff at the scheduled tick.
+                next_at += delay
+            return build()
 
         def expires() -> float:
             # A renewal can move the deadline even while waiting for the BLE lock.
@@ -176,11 +191,16 @@ class SynDataController(BedController):
             # Integer offsets keep the release instant out of the press sequence
             # even if a timer wakes early.
             for offset in range(0, duration_ms, interval_ms):
-                if cancel.is_set() or max(loop.time(), start + offset / 1000) >= expires():
+                scheduled_at = start + offset / 1000
+                if cancel.is_set() or max(loop.time(), scheduled_at) >= expires():
                     break
-                await self._command(build, link=link, expires=expires)
-                next_at = min(deadline, start + (offset + interval_ms) / 1000)
-                await cancellable(asyncio.sleep(max(0, next_at - loop.time())), cancel)
+                next_at = start + (offset + interval_ms) / 1000
+                await self._command(
+                    paced_frame if pace_from_submission else build, link=link, expires=expires
+                )
+                await cancellable(
+                    asyncio.sleep(max(0, min(deadline, next_at) - loop.time())), cancel
+                )
             return not cancel.is_set()
         except _MotionWindowEnded:
             return False
