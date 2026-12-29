@@ -11,11 +11,13 @@ from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.adjustable_bed.beds.richmat_app import sleep as bed
 from custom_components.adjustable_bed.beds.richmat_app.requests import Request
+from custom_components.adjustable_bed.command_scheduler import check_first_frame
 from custom_components.adjustable_bed.const import (
     BED_TYPE_RICHMAT_APP_SLEEP,
     CONF_BED_TYPE,
@@ -26,6 +28,7 @@ from custom_components.adjustable_bed.const import (
     DOMAIN,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.errors import invalid
 
 
 @pytest.fixture
@@ -70,6 +73,28 @@ async def report(target):
     await target.async_execute_controller_command(
         lambda c: c.execute_request(Request("sleep_report", when=dt_util.now(), part=12))
     )
+
+
+async def test_refused_clock_does_not_use_a_request_id(runtime):
+    target, client = runtime
+    assert target.controller.sequence == 3  # Startup sent its clock and partition.
+    client.write_gatt_char.reset_mock()
+
+    def refuse():
+        raise invalid("bed_changed")
+
+    async def refused(controller):
+        with check_first_frame(refuse):
+            await controller.sync_clock()
+
+    with pytest.raises(ServiceValidationError) as err:
+        await target.async_execute_controller_command(refused)
+    assert err.value.translation_key == "bed_changed"
+    client.write_gatt_char.assert_not_awaited()
+
+    await target.async_execute_controller_command(lambda controller: controller.sync_clock())
+    frame = client.write_gatt_char.await_args.args[1]
+    assert frame[1] == json.loads(frame[14:])["id"] == 3
 
 
 async def advance(hass, seconds):

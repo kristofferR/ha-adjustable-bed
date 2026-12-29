@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from ...codec import richmat as richmat_codec
 from ...codec import sleep_envelope
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...controller_state import StateKey
 from ..base import BedController
 from ..builder import BuildContext
@@ -467,10 +467,6 @@ class SleepController(BedController):
         session, report = self._session, self._report_context
         if client is None or tx is None or self.client is not client or not client.is_connected:
             raise ConnectionError("Sleep BLE session changed")
-        sequence = self.sequence
-        self.sequence = sequence % 254 + 1
-        wire_cmd = "q_report" if command == "q_report_allow" else command
-        data = packet(sequence, wire_cmd, value)
         async with self._ble_lock:
             if self._last_write is not None:
                 await asyncio.sleep(
@@ -478,21 +474,30 @@ class SleepController(BedController):
                 )
             if self._session is not session or self._report_context is not report:
                 return
-            self.receiver.buffer.clear()
-            self.receiver.current = command
+            cancel = self._coordinator.cancel_command
+            sequence = self.sequence
+            wire_cmd = "q_report" if command == "q_report_allow" else command
+            data = packet(sequence, wire_cmd, value)
             stride = max(1, client.mtu_size - 3)
             for offset in range(0, len(data), stride):
                 if self._session is not session or self._report_context is not report:
                     return
-                if self._owner is not client or self._coordinator.cancel_command.is_set():
+                if self._owner is not client or cancel.is_set():
                     self.receiver.clear()
                     self._finish_report(report)
                     note_frame_skipped()
                     return
+                if offset == 0:
+                    admit_frame(cancel)
+                    # A refused command never uses the request ID. Once submitted,
+                    # even a failed BLE write may have reached the receiver.
+                    self.sequence = sequence % 254 + 1
+                    self.receiver.buffer.clear()
+                    self.receiver.current = command
                 await client.write_gatt_char(
                     tx, data[offset : offset + stride], response=not self.mm
                 )
-                note_frame_written(self._coordinator.cancel_command)
+                note_frame_written(cancel)
             self._last_write = asyncio.get_running_loop().time()
 
     @property

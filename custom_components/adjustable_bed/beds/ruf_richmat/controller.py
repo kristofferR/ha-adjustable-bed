@@ -9,18 +9,23 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Final
 
 from homeassistant.const import EntityCategory
+from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmError
 from ...alarm import AlarmRequest as SharedAlarm
-from ...card import CARD_MASSAGE, CARD_UTILITY, CardPlacement, CardRole, CardSection
+from ...card import CARD_AUDIO, CARD_MASSAGE, CARD_UTILITY, CardPlacement, CardRole, CardSection
 from ...codec import richmat as codec
-from ...command_scheduler import recheck_next_frame
+from ...command_scheduler import note_frame_skipped, recheck_next_frame
 from ...controller_state import StateKey, StateUpdate
-from ...errors import BedNotConnectedError
+from ...errors import BedNotConnectedError, invalid
+from ..base import require_controller
+from ..catalog_buttons import catalog_button, unique_buttons
 from ..entity_specs import (
+    ControllerButtonSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerStateSensorSpec,
+    ControllerSwitchSpec,
     MotorControlSpec,
 )
 from ..richmat_mh.controller import (
@@ -37,6 +42,7 @@ from ..richmat_mh.controller import (
     Model,
     RichmatMhController,
     SessionFlags,
+    Tap,
     _invoke,
 )
 from ..richmat_mh.protocol import (
@@ -52,6 +58,7 @@ from ..richmat_mh.protocol import (
     RX_DETECTION,
     RX_HEAD_DETECTION,
     STOP_DELAY_S,
+    TX_ALARM,
     TX_DETECTION,
     TX_EXIT_ONE_MIN,
     TX_MOTOR_ANGLES,
@@ -61,15 +68,19 @@ from ..richmat_mh.protocol import (
     Event,
     angle_frame,
     chk_sum,
+    clock_frames,
     control_frame,
     detection_event,
     finalize,
     massage_intensity_frame,
     mattress_frame,
     motor_mode_frame,
+    reported_version,
     stop_frame,
     waist_reply_pieces,
 )
+from . import wsilver
+from .models import WSILVER_ADDED_MODELS
 from .profiles import Field, fields, legacy_command_modes, profiles
 from .protocol import AlarmRequest
 
@@ -111,7 +122,12 @@ def load_app_model(app: str, model_id: str) -> Model | None:
     """Read one app's own bindings; a normal mattress is an explicit setup choice."""
     base_id = model_id.removesuffix("_mattress")
     row = profiles(app).get(base_id)
-    if row is None or (model_id != base_id and app not in ("wsilver2", "americanstar", "tx")):
+    if row is None or (
+        model_id != base_id and (
+            app not in ("wsilver2", "americanstar", "tx")
+            or app == "wsilver2" and base_id in WSILVER_ADDED_MODELS
+        )
+    ):
         return None
     f = row["fields"]
     alarm_call = _alarm_entries(_map(f.get("alarmMap")))
@@ -140,6 +156,7 @@ def load_app_model(app: str, model_id: str) -> Model | None:
 
 MUSIC_STATUS: Final = StateKey[str]("ruf_richmat_music_status")
 MUSIC_VALUES: Final = StateKey[dict[str, object]]("ruf_richmat_music_values")
+USB_MUSIC: Final = StateKey[bool | None]("wsilver_usb_music")
 CALENDAR_ALARMS: Final = StateKey[dict[int, dict[str, int]]]("ruf_richmat_calendar_alarms")
 CALENDAR_ALARM_COUNT: Final = StateKey[int]("ruf_richmat_calendar_alarm_count")
 
@@ -150,6 +167,10 @@ def _mattress_alarm_key(side: str) -> StateKey[str | None]:
 
 def _mattress_setting_key(side: str, setting: str) -> StateKey[str | None]:
     return StateKey[str | None](f"ruf_richmat_mattress_{side}_{setting}")
+
+
+class _UsbModeAlreadySet(Exception):
+    """The receiver already reports the requested USB music mode."""
 
 
 class AppClassifier(Classifier):
@@ -167,17 +188,29 @@ class AppClassifier(Classifier):
                 self.buffer = ""
             return super().feed(data)
         buf = self.buffer + data.hex()
-        if self.app in ("bailey2", "americanstar"):
-            if buf.startswith("6e9000") and buf.endswith("ff") and len(buf) >= 10:
-                version = {"01": "0001", "02": VER2}.get(buf[6:8])
-                if version:
-                    self.buffer = ""
-                    return [Event("version", version)]
+        if self.app in ("bailey2", "americanstar", "wsilver2"):
+            if version := reported_version(buf):
+                self.buffer = ""
+                return [Event("version", version)]
             # The app's 0002 init never sets INIT, so it keeps this reply buffered and
             # misses every extended reply behind it. Consume it as an init reply.
-            if self.rx_type == "NONE" and buf in (RX_ALARM, RX_ALARM_MULTI):
+            if self.app != "wsilver2" and self.rx_type == "NONE" and buf in (RX_ALARM, RX_ALARM_MULTI):
                 self.buffer = ""
                 return [Event("init", buf)]
+        if self.app == "wsilver2" and buf.startswith("6e09") and len(buf) >= 10:
+            self.buffer = ""
+            reply, tail = buf[:10], buf[10:]
+            events = [Event("init", reply)] if reply in (RX_ALARM, RX_ALARM_MULTI) else []
+            if tail:
+                events.extend(self.feed(bytes.fromhex(tail)))
+            return events
+        if self.app == "wsilver2" and self.rx_type == "ALARM" and buf.startswith("6e07"):
+            # These acknowledgements are one five-byte reply. A short or invalid
+            # result ends this receipt, so the next command starts clean.
+            self._done()
+            if len(buf) == 10 and finalize(bytes.fromhex(buf)).hex() == buf:
+                return [Event("alarm", buf)]
+            return []
         if buf.startswith("6e90b") or (self.music and buf.startswith("6e90d")):
             self.music = True
             self.buffer = ""
@@ -332,6 +365,10 @@ class RufRichmatController(RichmatMhController):
         )
         self._normal_values: dict[tuple[int, int], int] = {}
         self._ranges: dict[int, tuple[int, int]] = {}
+        self._version_reply = asyncio.Event()
+        self._capability_session: tuple[int, SessionFlags] | None = None
+        self._usb_music_on: bool | None = None
+        self._usb_music_revision = 0
         self._calendar_alarms: dict[int, dict[str, int]] = {}
 
     def capability_snapshot(self):
@@ -344,17 +381,35 @@ class RufRichmatController(RichmatMhController):
     def route(self) -> str:
         if self._app == "ruf":
             return "L"
-        if self._version == VER2 and self._call_page:
+        version, call_page = self._version, self._call_page
+        if self._app == "wsilver2":
+            if self._pending is not None:
+                version, call_page = self._pending.version, self._pending.call_page
+            if version == VER2:
+                return "D" if self._base_model in wsilver.SHORT_MODELS else "L"
+        if version == VER2 and call_page:
             return (
                 "D"
                 if self.model
                 and self.model.model_id.removesuffix("_mattress") in ("2i", "3i", "4i")
                 else "C"
             )
-        return "C" if self._version == "0001" and self._call_page else "L"
+        return "C" if version == "0001" and call_page else "L"
+
+    @property
+    def _base_model(self) -> str:
+        return self.model.model_id.removesuffix("_mattress") if self.model else ""
+
+    @property
+    def _model_has_call_alarm(self) -> bool:
+        field = "alarmMap2" if self._base_model in wsilver.SHORT_MODELS else "alarmMap"
+        return bool(self.model and _feature(self._app, self._base_model, field))
 
     def _controls(self) -> tuple[Control, ...]:
-        return tuple(c for c in self.model.controls if c.route == self.route) if self.model else ()
+        controls = tuple(c for c in self.model.controls if c.route == self.route) if self.model else ()
+        if self._app == "wsilver2":
+            return tuple(c._replace(keep_ms=wsilver.KEEP_MS) if c.keep_ms else c for c in controls)
+        return controls
 
     def _legacy_command_mode_table(self, model_id: str) -> Mapping[str, int]:
         return legacy_command_modes(self._app, model_id)
@@ -514,7 +569,130 @@ class RufRichmatController(RichmatMhController):
         return self._app != "ruf" and super()._smart_set_lock()
 
     def _alarm_page(self) -> bool:
+        if self._app == "wsilver2" and self._version == VER2:
+            # The call-page clock is proven; its alarm actions still need the
+            # actual widget-to-action bindings. Keep the existing calendar path.
+            return False
         return self._app != "ruf" and super()._alarm_page()
+
+    def _call_clock(self) -> bool:
+        return (
+            self._app == "wsilver2"
+            and self._version == VER2
+            and self._call_page
+            and bool(self._dev.get("alarm"))
+            and self._model_has_call_alarm
+        )
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return self._app == "wsilver2" and (self._call_clock() or self._calendar_page())
+
+    def command_capabilities_require_live(self, action: str) -> bool:
+        if action == "alarm":
+            return self.alarm_capability_requires_live
+        # The calendar clock is model-defined. The call-page clock depends on
+        # both the version and the alarm capability of this session.
+        return action == "clock" and self._app == "wsilver2" and self._model_has_call_alarm
+
+    @property
+    def command_capability_session(self) -> object | None:
+        session = self._capability_session
+        if session is not None and session[0] == self._coordinator.ready_connection_generation:
+            return session
+        return None
+
+    async def sync_clock(self) -> None:
+        if not self.supports_clock_sync:
+            raise NotImplementedError
+        now = dt_util.now()
+        if self._call_clock():
+            for frame in clock_frames(now.hour, now.minute, now.second):
+                await self.write_command(frame)
+        else:
+            from .protocol import calendar_clock
+
+            first, second = calendar_clock(now)
+            await self.write_command(first)
+            await asyncio.sleep(0.2)
+            await self.write_command(second)
+
+    def _silver_usb_control(self) -> Control | None:
+        if self._app != "wsilver2" or self._base_model not in wsilver.USB_MODELS:
+            return None
+        return next((c for c in self._controls() if c.code == wsilver.USB_CODE), None)
+
+    def _taps(self) -> tuple[Tap, ...]:
+        taps = super()._taps()
+        if not self._silver_usb_control():
+            return taps
+        return tuple(tap for tap in taps if tap.code != wsilver.USB_CODE)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        specs = super().controller_button_specs
+        if self._app != "wsilver2":
+            return specs
+        names = {code: name for _, name, code in wsilver.SPECIAL_TAPS.get(self._base_model, ())}
+        if not names:
+            return specs
+        # The shared audio naming is opcode-based. These two surfaces give
+        # the same opcodes to their swing widgets instead.
+        return unique_buttons(tuple(
+            catalog_button(
+                spec.key, names[spec.key_code], spec.press_fn, key_code=spec.key_code,
+            ) if spec.key_code in names else spec
+            for spec in specs
+        ))
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        specs = super().controller_switch_specs
+        if not self._silver_usb_control():
+            return specs
+        return (*specs, ControllerSwitchSpec(
+            str(USB_MUSIC),
+            str(USB_MUSIC),
+            lambda ctrl, on: require_controller(ctrl, RufRichmatController).set_usb_music(on),
+            USB_MUSIC,
+            icon="mdi:usb",
+            card=CARD_AUDIO,
+            entity_registry_enabled_default=False,
+        ))
+
+    def _show_usb_music(self, on: bool | None) -> None:
+        self._usb_music_revision += 1
+        self._usb_music_on = on
+        self.forward_controller_state_updates(USB_MUSIC(on))
+
+    async def set_usb_music(self, on: bool) -> None:
+        control = self._silver_usb_control()
+        if control is None:
+            raise invalid("option_unavailable")
+        revision: int | None = None
+
+        def check_mode() -> None:
+            nonlocal revision
+            if self._usb_music_on is None:
+                note_frame_skipped()
+                raise invalid("wsilver_usb_music_unknown")
+            if self._usb_music_on == on:
+                raise _UsbModeAlreadySet
+            revision = self._usb_music_revision
+
+        try:
+            await self._run_legacy_control(
+                control, 1, self._legacy_mode if control.route == "L" else 0,
+                wsilver.ONCE_END_S, check_press=check_mode,
+            )
+        except _UsbModeAlreadySet:
+            return
+        except (Exception, asyncio.CancelledError):
+            if revision == self._usb_music_revision:
+                self._show_usb_music(None)
+            raise
+        if revision == self._usb_music_revision:
+            self._show_usb_music(None if self._coordinator.cancel_command.is_set() else on)
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
@@ -545,6 +723,12 @@ class RufRichmatController(RichmatMhController):
     async def _run_control(self, control: Control, *, repeat_count: int) -> None:
         bailey_once = self._app == "bailey2" and not control.keep_ms
         modes = self._legacy_command_modes if control.route == "L" else {}
+        if self._app == "wsilver2":
+            await self._run_legacy_control(
+                control, repeat_count, self._legacy_mode if control.route == "L" else 0,
+                STOP_DELAY_S if control.keep_ms else wsilver.ONCE_END_S,
+            )
+            return
         if modes and control.area in ("motor", "motor_btn", "memory", "massage"):
             mode = modes[self._legacy_command_mode] if self._legacy_command_mode else 0
             await self._run_legacy_control(
@@ -562,7 +746,8 @@ class RufRichmatController(RichmatMhController):
             )
 
     async def _run_legacy_control(
-        self, control: Control, repeat_count: int, mode: int, release_delay: float
+        self, control: Control, repeat_count: int, mode: int, release_delay: float,
+        *, check_press: Callable[[], None] | None = None,
     ) -> None:
         client, characteristic = self.client, self._write_char
         if client is None or characteristic is None or not client.is_connected:
@@ -570,6 +755,14 @@ class RufRichmatController(RichmatMhController):
         generation = self._coordinator.connection_generation
         response = self._write_with_response
         submitted = False
+        # The original un-moded W.Silver path sends END even when a move is
+        # already cancelled when it reaches the writer.
+        release_cancelled = (
+            self._app == "wsilver2"
+            and control.area == "motor"
+            and not self._legacy_command_modes
+            and self._coordinator.cancel_command.is_set()
+        )
 
         def same_session() -> bool:
             return (
@@ -586,6 +779,8 @@ class RufRichmatController(RichmatMhController):
         def before_press() -> None:
             nonlocal submitted
             require_session()
+            if check_press is not None:
+                check_press()
             # A cancelled or failed GATT write may already have reached the bed.
             submitted = True
 
@@ -620,7 +815,7 @@ class RufRichmatController(RichmatMhController):
                 before_write=before_press,
             )
         finally:
-            if submitted:
+            if submitted or release_cancelled:
                 await self._release_after(release_delay, release)
 
     async def _release_with_mode(self, mode: int) -> None:
@@ -653,23 +848,38 @@ class RufRichmatController(RichmatMhController):
 
     async def _run_session_setup(self) -> None:
         pending = self._pending = SessionFlags()
+        self._capability_session = None
+        if self._app == "wsilver2":
+            self._classifier._done()
         self._normal_ready = False
         self._normal_values.clear()
+        self._version_reply.clear()
         try:
-            await asyncio.sleep(0.1 if self._app in ("ruf", "bailey2", "americanstar") else 0.3)
+            await asyncio.sleep(0.3 if self._app == "tx" else 0.1)
             await self._write_query(TX_VERSION)
-            await asyncio.sleep(0.3)
+            if self._app == "wsilver2":
+                try:
+                    await asyncio.wait_for(self._version_reply.wait(), 0.3)
+                except TimeoutError:
+                    pass  # No version reply: run the legacy list.
+            else:
+                await asyncio.sleep(0.3)
             if pending.version != VER2:
                 self._classifier.rx_type = "INIT"
-            if pending.version == VER2 and self._app in ("ruf", "bailey2", "americanstar"):
+            if pending.version == VER2 and self._app in ("ruf", "bailey2", "americanstar", "wsilver2"):
                 tasks, delay = INIT_VER2, 0.3
             elif pending.version == "0001":
                 tasks = INIT_VER1 + (() if self._app == "tx" else (MUSIC_QUERY,))
                 delay = 0.4
             elif self._app == "wsilver2":
                 tasks, delay = (TX_EXIT_ONE_MIN, TX_DETECTION), 0.3
+                if self._base_model == "ufrm":
+                    # Its countdown page is gated by the Check Clock reply.
+                    tasks = (TX_EXIT_ONE_MIN, TX_ALARM, TX_DETECTION)
             else:
                 tasks, delay = INIT_VER0 + (() if self._app == "tx" else (MUSIC_QUERY,)), 0.3
+            if self._app == "wsilver2" and self._base_model in wsilver.USB_MODELS and MUSIC_QUERY not in tasks:
+                tasks = (*tasks, MUSIC_QUERY)
             for frame in tasks:
                 await self._write_query(frame)
                 await asyncio.sleep(delay)
@@ -678,6 +888,8 @@ class RufRichmatController(RichmatMhController):
                 self._pending = None
         self._version, self._call_page = pending.version, pending.call_page
         self._dev, self._waist, self._detection = pending.dev, pending.waist, pending.detection
+        if self._app == "wsilver2":
+            self._capability_session = (self._coordinator.connection_generation, pending)
         self._persist_snapshot()
 
     def _angle_queries(self) -> tuple[tuple[bytes, ...], float]:
@@ -707,6 +919,8 @@ class RufRichmatController(RichmatMhController):
         if event.kind == "version":
             if self._pending:
                 self._pending.version = event.data
+                if self._app == "wsilver2" and event.data in ("0001", VER2):
+                    self._version_reply.set()
             return
         if event.kind == "waist_init":
             if self._pending:
@@ -729,6 +943,8 @@ class RufRichmatController(RichmatMhController):
             raw = bytes.fromhex(event.data)
             values: dict[str, object] = {}
             if raw[2] >> 4 == 0x0B:
+                if self._silver_usb_control() and finalize(raw).hex() == event.data:
+                    self._show_usb_music(bool(raw[2] & 1))
                 bits = f"{((raw[2] & 15) << 8) | raw[3]:012b}"
                 values = {
                     name: bits[index] == "1"
@@ -747,13 +963,18 @@ class RufRichmatController(RichmatMhController):
 
     def _apply_init(self, rx: str) -> None:
         # RUF uses the shared parser/cache but never mounts generic control pages.
+        if self._app == "wsilver2" and self._pending and self._pending.version == VER2:
+            if rx == RX_ALARM and self._model_has_call_alarm:
+                self._pending.dev["alarm"] = True
+                self._pending.call_page = True
+            return
         super()._apply_init(rx)
         if self._pending and self._pending.version == VER2:
             self._pending.call_page = True
 
     def _extended(self, frame: bytes) -> None:
         device, prop = frame[3:5]
-        if self._pending and self._pending.version == VER2:
+        if self._app != "wsilver2" and self._pending and self._pending.version == VER2:
             self._pending.call_page = True
         if device == 1 and prop == 3:
             if self._app == "ruf":
@@ -1016,6 +1237,11 @@ class RufRichmatController(RichmatMhController):
         )
 
     @property
+    def alarm_capability_requires_live(self) -> bool:
+        # These countdown pages depend on the current link's Check Clock reply.
+        return self._app == "wsilver2" and self._base_model in ("ufrm", "7irm")
+
+    @property
     def alarm_capability(self) -> AlarmCapability | None:
         inherited = super().alarm_capability
         calendar, mattress = self._calendar_page(), self._normal_ready
@@ -1149,8 +1375,6 @@ class RufRichmatController(RichmatMhController):
             raise ValueError("The bed has not reported an alarm yet. Reconnect it and try again")
 
     async def ruf_richmat_alarm(self, request: AlarmRequest) -> None:
-        from homeassistant.util import dt as dt_util
-
         from .protocol import alarm_frame, calendar_clock
 
         self.validate_ruf_richmat_alarm(request)
@@ -1183,8 +1407,11 @@ class RufRichmatController(RichmatMhController):
     def on_disconnect(self) -> None:
         self._ruf_notification_client = None
         super().on_disconnect()
+        self._capability_session = None
         self._normal_ready = False
         self._normal_values.clear()
         self._ranges.clear()
+        if self._silver_usb_control():
+            self._show_usb_music(None)
 
 

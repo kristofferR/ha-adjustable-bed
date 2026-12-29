@@ -16,7 +16,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import countdown_minutes
 from ...card import CARD_HIDDEN
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...controller_state import StateKey, sided
 from ...profiles.richmat import HJBED, RichmatProfile
 from ...profiles.richmat_stop import StopKeys, stop_keys
@@ -468,6 +468,7 @@ class HJBedController(ProfileExecution[RichmatProfile], RichmatStop):
                 return False
             if self._current_session() is not session:
                 raise ConnectionError("The HJBed BLE session changed")
+            admit_frame(cancel)
             response = "write-without-response" not in session.write.properties
             self._coordinator.record_command_trace(
                 payload={"hex": frame.hex()},

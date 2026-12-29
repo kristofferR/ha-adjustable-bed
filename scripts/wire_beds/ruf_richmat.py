@@ -1,10 +1,11 @@
 """Bed remotes in the RUF Motor2 1.1.9 P1 action and parser vectors,
 AMERICANSTAR 1.0.0 V01/V06, TX 1.0.0 S000/S001/S008, Bailey 2.1.21 S01/S08
-(revised waist reachability) and W.Silver 1.1.19 control and session tables
+(revised waist reachability) and W.Silver 1.1.19 and 1.1.23 control and session tables
 (including the scoped restoration correction).
 
-Only Bailey and AMERICANSTAR 2i with a version 0002 reply expose Map2 controls.
+Bailey, W.Silver and AMERICANSTAR 2i with a version 0002 reply expose Map2 controls.
 RUF always uses its six-key remote, including on its 0001 and 0002 sessions.
+W.Silver's VER2 call-page and separate calendar clocks use different frames.
 Names, properties, capabilities, initial values, diagnostic results, feedback
 timing and link loss are synthetic. Map2 samples advance one unit per delivered
 KEEP refresh and reach absolute targets immediately. No normal-mattress
@@ -98,8 +99,66 @@ _KEYS = {
         bytes.fromhex("24 25 26 27 3f 40 41 42"),
         bytes.fromhex("2b 2e 31 3c 46 48 4c 4e 50 5e 5f 61 63 69"),
     ),
-    (_SILVER, "6brm"): (100, _BOTH, b""),
-    (_SILVER, "l4rm"): (100, _HEAD_FEET, bytes.fromhex("31 3c 45 46 66 69")),
+    (_SILVER, "6brm"): (80, _BOTH, b""),
+    # Fkprm's frozen FunList and legacy menu rows in the 1.1.23 inventory.
+    (_SILVER, "kprm"): (
+        80,
+        _HEAD_FEET + bytes.fromhex("3f 40"),
+        bytes.fromhex("2b 2c 2e 2f 31 3c 45 46 48 4c 4e 5e 5f 61 63 66 69"),
+    ),
+    (_SILVER, "l4rm"): (80, _HEAD_FEET, bytes.fromhex("31 3c 45 46 66 69")),
+    (_SILVER, "2i"): (80, _HEAD_FEET, bytes.fromhex("2b 2e 31")),
+    (_SILVER, "3i"): (80, _HEAD_FEET, bytes.fromhex("2b 2e 31")),
+    (_SILVER, "4i"): (80, _HEAD_FEET, bytes.fromhex("2b 2e 31 3c 48 5e 5f 61 63")),
+    (_SILVER, "ufrm"): (
+        80,
+        _BOTH,
+        bytes.fromhex("2b 2c 2e 2f 31 3c 45 48 4c 4e 58 59 5e 5f 61 63 64 65 66"),
+    ),
+    (_SILVER, "durn"): (80, _HEAD_FEET, bytes.fromhex("31 45 58 59 76 d8")),
+    (_SILVER, "dlrn"): (80, _HEAD_FEET, bytes.fromhex("31 d6 d8")),
+    (_SILVER, "djrn"): (80, _HEAD_FEET + bytes.fromhex("41 42"), bytes.fromhex("31 fe")),
+    (_SILVER, "dkrn"): (80, _HEAD_FEET + bytes.fromhex("41 42"), bytes.fromhex("31 fe")),
+    (_SILVER, "elrn"): (80, _HEAD_FEET, bytes.fromhex("31 3d f8")),
+    (_SILVER, "efrn"): (80, _HEAD_FEET, bytes.fromhex("31 e0")),
+    (_SILVER, "e2rn"): (80, _HEAD_FEET, bytes.fromhex("31 c4")),
+    (_SILVER, "enrn"): (80, _HEAD_FEET, bytes.fromhex("31 c4")),
+    (_SILVER, "d1rn"): (
+        80,
+        _HEAD_FEET + bytes.fromhex("3f 40 41 42"),
+        bytes.fromhex(
+            "2b 2c 2e 2f 31 45 46 48 4c 4e 58 59 5e 5f 61 63 64 65 66 69 c4 d2 d3 d4 d5 d6 d7 d8"
+        ),
+    ),
+    (_SILVER, "d9rn"): (80, _HEAD_FEET, bytes.fromhex("2b 2e 31 45 46 66 69")),
+    (_SILVER, "darn"): (
+        80,
+        _HEAD_FEET,
+        bytes.fromhex("2b 2c 2e 2f 31 3c 45 46 48 4c 4e 58 59 5e 5f 61 63 64 65 66 69"),
+    ),
+    (_SILVER, "anrn"): (
+        80,
+        _HEAD_FEET + bytes.fromhex("3f 40 41 42"),
+        bytes.fromhex("2b 2c 2d 2e 2f 30 31 3c 45 46 48 4c 4e 58 5e 5f 61 63 64 66 69 e0"),
+    ),
+    (_SILVER, "czrn"): (
+        80,
+        _HEAD_FEET + bytes.fromhex("3f 40"),
+        bytes.fromhex("2b 2e 31 45 46 48 4c 4e 50 5e 5f 61 63 66 69 e0"),
+    ),
+    (_SILVER, "amrn"): (
+        80,
+        _HEAD_FEET + bytes.fromhex("3f 40 41 42"),
+        bytes.fromhex(
+            "2b 2c 2e 2f 31 3c 45 46 48 4c 4e 58 5e 5f 61 62 63 64 66 69 a0 d4 d5 d6 d7 d8 e1"
+        ),
+    ),
+    (_SILVER, "d2rn"): (
+        80,
+        _HEAD_FEET + bytes.fromhex("3f 40 41 42"),
+        bytes.fromhex("2b 2e 31 3c 45 46 48 4c 4e 58 59 5e 5f 61 63 64 65 66 69 e0"),
+    ),
+    (_SILVER, "f2rn"): (80, _HEAD_FEET + bytes.fromhex("5b 72 5c 74"), bytes.fromhex("31")),
 }
 # Matrix of receiver states covered by the selected reports and test layouts.
 _OPTIONS = {
@@ -111,6 +170,14 @@ _OPTIONS = {
     (_TX, "3i"): {"countdown"},
     (_TX, "ldrm"): {"diagnostics"},
     (_SILVER, "l4rm"): {"diagnostics"},
+    (_SILVER, "ufrm"): {"countdown"},
+    (_SILVER, "2i"): {"ver2", "call_clock"},
+    (_SILVER, "3i"): {"ver2", "call_clock"},
+    (_SILVER, "4i"): {"ver2", "call_clock"},
+    (_SILVER, "czrn"): {"calendar"},
+    (_SILVER, "d2rn"): {"calendar"},
+    (_SILVER, "amrn"): {"ver2", "call_clock", "calendar"},
+    **{(_SILVER, model): {"usb"} for model in ("d1rn", "e2rn", "enrn")},
 }
 _MODE = "ruf_richmat_legacy_command_mode"
 _NO_MODEL = "The app has no model for this Bluetooth name; choose the model explicitly"
@@ -153,11 +220,19 @@ class Remote:
         self.app, self.model = app, model
         self.tx, self.rx = tx, rx
         self.interval, self.keep, self.once = _KEYS[app, model]
-        self._angles = {1: 35, 2: 30} if {"ver1", "ver2"} & options else {}
-        self.startup = (
+        self._angles = {1: 35, 2: 30} if {"ver1", "ver2"} & options and model != "amrn" else {}
+        self.startup: tuple[str, ...] = (
             _MAP2 if "ver2" in options else _RUF_VERSION_ONE if "ver1" in options else _STARTUP[app]
         )
+        if app == _SILVER and model == "ufrm":
+            self.startup = (_VERSION, _EXIT, _ALARM, _DETECTION)
+        if "usb" in options:
+            self.startup = (*self.startup, _MUSIC)
         self.options = options
+        self._hm_pending = False
+        self._calendar_slot: bytes | None = None
+        self._calendar_epoch = False
+        self._usb = False
         self._stage = -1
         self._pressed: tuple[int, int] | None = None
         self._last_ms = 0
@@ -169,13 +244,19 @@ class Remote:
         if action == "before":
             if self._stage != len(self.startup):
                 raise ValueError("incomplete initialization")
-            if self._pressed is not None or self._low is not None:
+            if (
+                self._pressed is not None
+                or self._low is not None
+                or self._hm_pending
+                or self._calendar_epoch
+            ):
                 raise ValueError("missing END or second countdown frame")
         elif action == "disconnect":
             self._lost_right = self._pressed == (1, 0x24)
             self._stage = -1
             self._pressed = self._low = None
             self._testing = False
+            self._hm_pending = self._calendar_epoch = False
         elif action == "subscribe" and uuid == self.rx and self._stage == -1:
             self._stage = 0
         elif action == "write" and uuid == self.tx and self._stage >= 0:
@@ -195,7 +276,7 @@ class Remote:
             notify(self.rx, bytes.fromhex("6e900001ff"))
         elif frame == _VERSION and "ver2" in self.options:
             notify(self.rx, bytes.fromhex("6e900002ff"))
-        elif frame == _ANGLES:
+        elif frame == _ANGLES and self._angles:
             if self.app == _RUF:
                 self._report_angle(1, self._angles[1], notify)
             else:
@@ -216,8 +297,16 @@ class Remote:
                 "6e2008010402009d", "6e90d10200",
             ):
                 notify(self.rx, bytes.fromhex(report))
-        elif frame == _ALARM and "countdown" in self.options:
+        elif frame == _ALARM and {"countdown", "call_clock"} & self.options:
+            if self.app == _SILVER and self.model == "4i":
+                notify(self.rx, bytes.fromhex("6e09000077"))
             notify(self.rx, bytes.fromhex("6e09010078"))
+        elif self.app == _SILVER and self.model == "4i" and frame == "6e20080b020000a3":
+            notify(self.rx, bytes.fromhex("6e20090b02020001a7"))
+        elif self.app == _SILVER and self.model == "4i" and frame == "6e20080201000099":
+            notify(self.rx, bytes.fromhex("6e20090201020204a2"))
+        elif frame == _MUSIC and "usb" in self.options:
+            notify(self.rx, _sum(bytes((0x6E, 0x90, 0xB0 | self._usb, 0x60))))
         elif frame == _WAIST and "waist" in self.options:
             # Powered, with three heat, pressure and duration pairs. Bailey also
             # accepts zero as feedback for settings its dialog cannot send.
@@ -238,8 +327,25 @@ class Remote:
             "countdown" in self.options and len(data) == 5 and data[0] == 0x6E and data[1] in (5, 6)
         ):
             self._alarm(data, notify)
+        elif (
+            "call_clock" in self.options
+            and len(data) == 5
+            and data[:2] in (b"\x6e\x13", b"\x6e\x14")
+        ):
+            self._call_clock(data)
+        elif "calendar" in self.options and data.startswith(b"\x6e\x20"):
+            self._calendar(data, notify)
         elif self._angles and self.app != _RUF and data.startswith(b"\x6e\x20"):
             if data.hex() in {"6e20090b02010000a5", "6e20090b02010001a6", "6e20090b02010002a7"}:
+                return
+            if (
+                self.model == "4i"
+                and len(data) == 9
+                and data[:6].hex() == "6e2009020101"
+                and data[6] in (1, 2)
+                and data[7] <= 7
+            ):
+                notify(self.rx, _sum(data[:5] + b"\x02" + data[6:8]))
                 return
             if (
                 len(data) != 10
@@ -261,7 +367,7 @@ class Remote:
             self._testing = False
             notify(self.rx, bytes.fromhex("6e90c220e0"))
         else:
-            raise ValueError("command unavailable on this page")
+            raise ValueError(f"command {data.hex()} unavailable on this page")
 
     def _report_angle(self, axis: int, angle: int, notify: Notify) -> None:
         self._angles[axis] = value = min(127 if self.app == _RUF else 180, max(0, angle))
@@ -281,10 +387,16 @@ class Remote:
         if code == 0x6E:
             if self._pressed and mode != self._pressed[0]:
                 raise ValueError("END changed sides")
+            if self._pressed and self.app == _SILVER:
+                if self._pressed[1] not in self.keep and now_ms - self._last_ms != 107:
+                    raise ValueError("END arrived before the W.Silver release delay")
+            if self._pressed and self._pressed[1] == 0xC4 and "usb" in self.options:
+                self._usb = not self._usb
+                notify(self.rx, _sum(bytes((0x6E, 0x90, 0xB0 | self._usb, 0x60))))
             self._pressed = None
             return
         if code not in self.keep and code not in self.once:
-            raise ValueError("key not offered by this remote")
+            raise ValueError(f"key {code:02x} not offered by this remote")
         if self._pressed is not None and (
             self._pressed != (mode, code)
             or code not in self.keep
@@ -308,8 +420,39 @@ class Remote:
         if not (data[3] == 0x2E and 1 <= minutes <= 1440 or data[3] == minutes == 0):
             raise ValueError("expected memory 1 or cancellation")
         self._low = None
-        if self.app == _TX:
+        if self.app in (_TX, _SILVER):
             notify(self.rx, bytes.fromhex("6e07010177" if minutes else "6e07010278"))
+
+    def _call_clock(self, data: bytes) -> None:
+        if data[1] == 0x13 and not self._hm_pending and data[2] < 24 and data[3] < 60:
+            self._hm_pending = True
+        elif data[1] == 0x14 and self._hm_pending and data[2] < 60 and data[3] == 255:
+            self._hm_pending = False
+        else:
+            raise ValueError("expected hour/minute then seconds clock frames")
+
+    def _calendar(self, data: bytes, notify: Notify) -> None:
+        opcode = data[3:6].hex()
+        if data[2] != len(data):
+            raise ValueError("calendar length mismatch")
+        if data.hex() == "6e2008050100009c":
+            if self._calendar_slot:
+                notify(self.rx, _sum(data[:2] + bytes.fromhex("0d050102") + self._calendar_slot))
+        elif opcode == "080201" and len(data) == 12 and not self._calendar_epoch:
+            self._calendar_epoch = True
+        elif opcode == "080301" and len(data) == 13 and self._calendar_epoch:
+            self._calendar_epoch = False
+        elif (
+            opcode == "050101"
+            and len(data) == 13
+            and data[6] == 1
+            and data[10] in (0x2E, 0x45, 0x46)
+        ):
+            self._calendar_slot = data[6:12]
+        elif opcode == "050201" and len(data) == 8 and data[6] == 1:
+            self._calendar_slot = None
+        else:
+            raise ValueError("unexpected calendar write")
 
     def _waist(self, data: bytes, notify: Notify) -> None:
         key, value = data[2:4]
@@ -421,7 +564,7 @@ def build(route: Route) -> Recipe | None:
             extra["alarm:once_left"] = _alarm_call(True, "left", daily=False)
         for side in ("left", "right", "both"):
             extra[f"alarm:cancel_{side}"] = _alarm_call(False, side)
-    if "countdown" in options:
+    if "countdown" in options or "calendar" in options:
         extra["alarm:memory_1"] = _alarm_call(True)
         extra["alarm:cancel"] = _alarm_call(False)
     if drop:
@@ -436,7 +579,7 @@ def build(route: Route) -> Recipe | None:
         lease_up=True,
         lease_setup=(
             set_value("number", "richmat_mh_back_angle", 20)
-            if app != _RUF and "ver2" in options else None
+            if app != _RUF and "ver2" in options and model != "amrn" else None
         ),
         extra=extra,
         loss_after_ms=50 if drop else None,

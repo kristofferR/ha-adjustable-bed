@@ -1257,6 +1257,19 @@ def richmat_brand_app_cases() -> Iterator[Case]:
                 )
 
 
+def wsilver_cases() -> Iterator[Case]:
+    """Each verified updated W.Silver widget reaches the selected model's GATT role."""
+    from tests.wsilver_vectors import CONTROLS, SHORT_LAYOUTS
+
+    for model, rows in (CONTROLS | SHORT_LAYOUTS).items():
+        yield Case(
+            "wsilver_products",
+            model,
+            scenario(f"wsilver_products:model_{model}"),
+            {label: bytes.fromhex(frame) for label, frame in rows.items()},
+        )
+
+
 def dock_86_cases() -> Iterator[Case]:
     """DOCK 86 on the Richmat app's controller: each product that adds a button."""
     from custom_components.adjustable_bed.codec import richmat as codec
@@ -3566,6 +3579,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     idealbed_1_cases,
     richmat_remote_app_cases,
     richmat_brand_app_cases,
+    wsilver_cases,
     dock_86_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,

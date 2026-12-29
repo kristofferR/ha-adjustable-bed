@@ -18,6 +18,7 @@ from ...card import CARD_HIDDEN, CARD_MASSAGE
 from ...command_scheduler import (
     CommandContext,
     Delivery,
+    admit_frame,
     current_command_context,
     delivered,
     note_frame_skipped,
@@ -453,6 +454,9 @@ class BetterLiving2Controller(KeesonController):
                         if track_command_write:
                             note_frame_skipped()
                         return
+                    frame_cancel = external_cancel if external_cancel is not None else cancel
+                    if track_command_write:
+                        admit_frame(frame_cancel)
                     if on_write is not None:
                         on_write()
                     self._record_command_trace(
@@ -461,9 +465,7 @@ class BetterLiving2Controller(KeesonController):
                     await link.client.write_gatt_char(link.write, frame, response=link.response)
                     if track_command_write:
                         # _run bridges the scheduler's event into its local phase.
-                        note_frame_written(
-                            external_cancel if external_cancel is not None else cancel
-                        )
+                        note_frame_written(frame_cancel)
                     else:
                         note_write_not_counted()  # Startup queries and fresh-event cleanup.
                     written = True

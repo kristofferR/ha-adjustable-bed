@@ -15,6 +15,7 @@ import pytest
 from scripts import wire_contract, wire_inputs, wire_snapshot, wire_store
 from scripts.wire_beds import Bed, Route
 from scripts.wire_beds.ruf_richmat import build
+from tests.wsilver_vectors import INIT_V2
 
 _FAMILY = "ruf_richmat"
 _RUF = "ruf_betten"
@@ -86,8 +87,8 @@ _PAGES = {
     _RESTORED: ("americanstar", "karm", 100),
     _3I: ("tx", "3i", 100),
     _LDRM: ("tx", "ldrm", 100),
-    "wsilver_products:model_6brm": ("wsilver2", "6brm", 100),
-    _L4RM: ("wsilver2", "l4rm", 100),
+    "wsilver_products:model_6brm": ("wsilver2", "6brm", 80),
+    _L4RM: ("wsilver2", "l4rm", 80),
 }
 _VECTOR_FILE = Path(__file__).parent / "fixtures/ruf_richmat_control_vectors.json.gz"
 
@@ -216,7 +217,7 @@ def test_app_session_and_selected_control_vectors(sid: str, instant: int, vector
         init = _MAP2_INIT
     else:
         assert not any(key.endswith("_angle") for _, _, _, key, _ in run.published)
-    delay = 300 if app in ("tx", "wsilver2") else 100
+    delay = 300 if app == "tx" else 100
     assert writes["connect"] == [(0, "")] + [
         (delay + 307 * i, frame) for i, frame in enumerate(init)
     ]
@@ -258,12 +259,18 @@ def test_app_session_and_selected_control_vectors(sid: str, instant: int, vector
     }
     for code, frame in frames.items():
         command = taps.get(code, f"button:richmat_mh_{code:02x}")
-        assert writes[command] == [(0, frame), (107 if app == "bailey2" else 127, end)]
+        assert writes[command] == [
+            (0, frame),
+            (107 if app in ("bailey2", "wsilver2") else 127, end),
+        ]
 
     # A Bailey refresh lands on the expiry tick. Its 7 ms write completes
     # before the END delay. Explicit STOP also sends a fresh global END.
     up = "6e01012494" if sid == _RESTORED else "6e01002493"
     counts = {80: (26, 18), 100: (20, 14), 150: (14, 10)}[interval]
+    if sid == _L4RM:
+        # Its lease expires just before the refresh at the deadline.
+        counts = (25, 18)
     for name, deadline, count in (
         ("lease:expire", 2000, counts[0]),
         ("lease:stop", 1375, counts[1]),
@@ -677,3 +684,53 @@ def test_ver2_receiver_accepts_bailey_2i_flat_early_release_frames() -> None:
         bed.respond("before", "-", b"", 4100, Mock())
     write("6e01006edd", 4120)
     bed.respond("before", "-", b"", 4121, Mock())
+
+
+# The call and calendar pages set different clocks on the same service. Pin
+# both wire plans independently at the two snapshot instants, including the
+# signed raw offset and the calendar-day rollover at the second instant.
+_CLOCKS = {
+    "2i": (
+        ("6e13030488", "6e1412ff93"),
+        ("6e13021497", "6e1409ff8a"),
+    ),
+    "3i": (
+        ("6e13030488", "6e1412ff93"),
+        ("6e13021497", "6e1409ff8a"),
+    ),
+    "4i": (
+        ("6e13030488", "6e1412ff93"),
+        ("6e13021497", "6e1409ff8a"),
+    ),
+    "amrn": (
+        ("6e13030488", "6e1416ff97"),
+        ("6e13021497", "6e140dff8e"),
+    ),
+    "czrn": (
+        ("6e200c080201695735b2004c", "6e200d080301380102030412fb"),
+        ("6e200c0802016a57eefd0556", "6e200d08030138071002140915"),
+    ),
+    "d2rn": (
+        ("6e200c080201695735b4004e", "6e200d080301380102030414fd"),
+        ("6e200c0802016a57eeff0558", "6e200d08030138071002140b17"),
+    ),
+}
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+@pytest.mark.parametrize("model", _CLOCKS)
+def test_wsilver_clock_frames_at_both_instants(model: str, instant: int) -> None:
+    sid = f"wsilver_products:model_{model}"
+    data = wire_store.load(family=_FAMILY)
+    case = data["scenarios"][sid]
+    assert "clock" in case["info"]["time_controls"] and not case["info"].get("gaps")
+    timeline = wire_contract.timeline(case, data["chars"], instant, write_ms=7)
+    writes = [op for op in timeline.operations if op.command == "sync_clock"]
+    assert tuple(op.payload.hex() for op in writes) == _CLOCKS[model][instant]
+    assert all(op.characteristic == _N1_TX and op.kind is False for op in writes)
+    expected_delay = 207 if model in {"czrn", "d2rn"} else 7
+    assert writes[1].at_ms - writes[0].at_ms == expected_delay
+    if expected_delay == 7:
+        init = [op for op in timeline.operations if op.command == "connect" and op.payload]
+        assert tuple(op.payload.hex() for op in init) == INIT_V2
+        assert [op.at_ms for op in init] == [100, *(107 + i * 307 for i in range(8))]
