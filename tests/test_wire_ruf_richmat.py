@@ -18,6 +18,8 @@ from scripts.wire_beds.ruf_richmat import build
 
 _FAMILY = "ruf_richmat"
 _RUF = "ruf_betten"
+_RUF_VER1 = "ruf_betten:auto:ver1"
+_RUF_VER2 = "ruf_betten:model_bqrm:ver2"
 _J2RM = "bailey_bed_control:model_j2rm"
 _BAILEY_V2 = "bailey_bed_control:model_2i:ver2"
 _STAR_V2 = "richmat_americanstar:model_2i:ver2"
@@ -60,6 +62,17 @@ _MAP2_INIT = [
     "6e2008010500009c",
     "6e20080b020000a3",
     "6e20080201000099",
+]
+_RUF_VER1_INIT = [
+    *_INIT[:9],
+    "6e9a100018",
+    "6e9a300139",
+    "6e9a30023a",
+    "6e9a30033b",
+    "6e9a30043c",
+    "6e9aa000a8",
+    "6e9ab000b8",
+    "6e15010185",
 ]
 _PAGES = {
     _BAILEY_V2: ("bailey2", "2i", 80),
@@ -142,7 +155,7 @@ def _run(sid: str, instant: int) -> tuple[dict, wire_contract.Timeline]:
     info = case["info"]
     assert info["receiver"] == "model" and not info.get("gaps")
     assert not info.get("interrupted_writes")
-    assert info["time_controls"] == (["alarm"] if sid in {_RUF, _J2RM, _2I, _3I} else [])
+    assert info["time_controls"] == (["alarm"] if sid in {_RUF, _RUF_VER1, _J2RM, _2I, _3I} else [])
     commands = dict(
         wire_contract.ordered(case["commands"], info["second"]["commands"] if instant else {})
     )
@@ -264,7 +277,7 @@ def test_app_session_and_selected_control_vectors(sid: str, instant: int, vector
 
 
 def _feedback(
-    run: wire_contract.Timeline, name: str, sent: str, reply: str, *, tick: int = 0
+    run: wire_contract.Timeline, name: str, sent: str, reply: str, *, tick: int = 0, rx: str = _N1_RX
 ) -> dict:
     """Look up the exact request, its notification, then state published on that input."""
     trigger, op = [
@@ -272,7 +285,7 @@ def _feedback(
         for i, op in enumerate(run.operations, 1)
         if op.command == name and op.payload.hex() == sent
     ][tick]
-    event = [op.at_ms + 7, trigger, "notify", _N1_RX, reply, 0]
+    event = [op.at_ms + 7, trigger, "notify", rx, reply, 0]
     index = run.device.index(event) + 1
     return {
         key: value
@@ -282,10 +295,57 @@ def _feedback(
 
 
 @pytest.mark.parametrize("instant", [0, 1])
+@pytest.mark.parametrize("sid", [_RUF_VER1, _RUF_VER2])
+def test_motor2_version_handshake_keeps_the_same_remote(sid: str, instant: int) -> None:
+    rows, run = _run(sid, instant)
+    ver1 = sid == _RUF_VER1
+    tx, rx = (_W1_TX, _W1_RX) if ver1 else (_N1_TX, _N1_RX)
+    startup = [op for op in run.operations if op.command == "connect"]
+    assert startup[0].kind == "notify" and startup[0].characteristic == rx
+    queries = startup[1:]
+    assert [(op.characteristic, op.kind, op.payload.hex()) for op in queries] == [
+        (tx, ver1, frame) for frame in (_RUF_VER1_INIT if ver1 else _MAP2_INIT)
+    ]
+    assert [op.at_ms for op in queries] == [
+        100, *(407 + (407 if ver1 else 307) * i for i in range(len(queries) - 1)),
+    ]
+    reply = "6e900001ff" if ver1 else "6e900002ff"
+    assert run.device[0][2:5] == ["notify", rx, reply]
+    assert not any(op.command.startswith(("number:", "memory_", "massage_")) for op in run.operations)
+    assert not any(key.endswith("_angle") for _, _, _, key, _ in run.published)
+    lease_frames = [op.payload.hex() for op in run.operations if op.command == "lease:expire"]
+    assert lease_frames[-1] == "6e01006edd" and set(lease_frames[:-1]) == {"6e01002493"}
+    lease_frames = [op.payload.hex() for op in run.operations if op.command == "lease:stop"]
+    assert lease_frames[-2:] == ["6e01006edd", "6e01006edd"]
+    tick = next(
+        i for i, op in enumerate(run.operations, 1)
+        if op.command == "head_up" and op.payload.hex() == "6e01002493"
+    )
+    movement = {
+        event[1]: event[4] for event in run.device if event[2] == "notify" and event[1] in (tick, tick + 1)
+    }
+    assert movement == (
+        {tick: "6e90342355", tick + 1: "6e90342456"}
+        if ver1 else {tick: "6e200a010302012300c2", tick + 1: "6e200a010302012400c3"}
+    )
+    if ver1:
+        save = ("5e030b010103061e03049c", "5e030b010103061e0214ab")[instant]
+        assert _feedback(run, "alarm:once_left", save, "5e030b010103061e95", rx=rx) == {
+            "richmat_mh_waist_left_alarm": "06:30",
+            "richmat_mh_waist_left_alarm_repeat": "once",
+            "richmat_mh_waist_left_alarm_intensity": 3,
+        }
+    else:
+        assert not any(key.startswith(("alarm:", "button:", "select:")) for key in rows)
+
+
+@pytest.mark.parametrize("instant", [0, 1])
 @pytest.mark.parametrize("sid", [_RUF, _J2RM, _LDRM, _L4RM])
 def test_diagnostic_page_and_results_require_the_capability(sid: str, instant: int) -> None:
     rows, run = _run(sid, instant)
-    _feedback(run, "connect", "6e9ac000c8", "6e90c101c0")
+    query = "6e15010185" if sid == _RUF else "6e9ac000c8"
+    if sid != _RUF:
+        assert _feedback(run, "connect", query, "6e90c101c0") == {}
     start = "button:richmat_mh_start_detection"
     stop = "button:richmat_mh_stop_detection"
     assert rows[start]["step"] < rows[stop]["step"]
@@ -294,6 +354,11 @@ def test_diagnostic_page_and_results_require_the_capability(sid: str, instant: i
         "richmat_mh_detection_results": {},
     }
     if sid == _RUF:
+        music = _feedback(run, "connect", query, "6e90b1e000")
+        assert music["ruf_richmat_music_status"] == "reported"
+        for raw in ("6e09010078", "6e90d1", "6e90c1", "01c0"):
+            assert _feedback(run, "connect", query, raw) == {}
+        assert _feedback(run, "connect", query, "6e90d10200") == {}
         assert _feedback(run, start, "6e88c210c8", "6e90c331f2") == {
             "richmat_mh_detection_results": {"motor_3": "pass"}
         }

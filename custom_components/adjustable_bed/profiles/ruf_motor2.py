@@ -1,0 +1,63 @@
+"""RUF Betten Motor 2 discovery names.
+
+The 1.1.9 picker accepts these first-four-character codes and Cool Touch.
+Every match uses the fixed BQRM layout once the user chooses the app.
+"""
+
+from typing import Final
+
+SCAN_NAME: Final = "Cool Touch"
+SCAN_PREFIXES: Final = (
+    "3I_2", "4I_2", "6BRM", "6CRM", "6DRM", "6ERM", "6FRM", "6HRM", "7IRM", "A0RM", "A1RM",
+    "A2RM", "A2RN", "A3RM", "A3RN", "A5RN", "A6RM", "A6RN", "A7RM", "A7RN", "A8RM", "A8RN",
+    "A9RM", "AARM", "ABRM", "ACRM", "ACRN", "ADRM", "ADRN", "AERM", "AERN", "AFRM", "AFRN",
+    "AGRM", "AHRM", "AIRM", "AIRN", "AJRM", "AKRM", "AKRN", "ALRN", "AMRN", "ANRN", "ARRN",
+    "ASRM", "ATRN", "AURM", "AURN", "AWRM", "AWRN", "AXRM", "AZRN", "B0RM", "B1RM", "B1RN",
+    "B2RM", "B3RM", "B3RN", "B4RM", "B4RN", "B5RM", "B5RN", "B6RM", "B6RU", "B7RM", "B8RM",
+    "B8TT", "B9RM", "B9RN", "B9TT", "BARM", "BARN", "BBRM", "BCRM", "BCRN", "BDRM", "BDRN",
+    "BERM", "BERN", "BFRM", "BFRN", "BGRM", "BGRN", "BHRM", "BHRN", "BIRM", "BIRN", "BJRM",
+    "BKRM", "BKRN", "BLRM", "BLRN", "BMRM", "BMRN", "BNRM", "BNRN", "BORN", "BPRM", "BPRN",
+    "BQRM", "BRRN", "BSRN", "BTRM", "BTRN", "BURN", "BVRM", "BWRM", "BZRM", "BZRN", "C3RN",
+    "C4RN", "C5RN", "C6RN", "C7RN", "C8RN", "CERM", "CERN", "CFRM", "CGRN", "CIRN", "CJRN",
+    "CNRN", "CRRN", "CSRN", "CTRN", "CURN", "CWRM", "CWRN", "CXRM", "CXRN", "CYRM", "CYRN",
+    "CZRN", "D0RM", "D1RM", "D1RN", "D2RM", "D2RN", "D3RN", "D4RM", "D5RM", "D6RM", "D7RM",
+    "D9RN", "DARN", "DBRN", "DDRN", "DERN", "DFRM", "DGRM", "DIRM", "DIRN", "DJRN", "DKRN",
+    "DLRN", "DMRN", "DNRM", "DNRN", "DORN", "DPRN", "DQRN", "DRRN", "DTRM", "DTRN", "DURN",
+    "DVRN", "DXRN", "DYRN", "DZRM", "DZRN", "E1RM", "E1RN", "E2RN", "E3RN", "E4RN", "E5RM",
+    "E6RM", "EARM", "EBRM", "EERM", "EFRM", "EFRN", "EGRN", "EHRM", "EHRN", "EIRN", "EJRN",
+    "EKRN", "ELRM", "ELRN", "EMRN", "ENRN", "EORM", "EPRN", "ESRM", "ESRN", "EURN", "EVRN",
+    "EWRN", "EXRN", "EYRN", "EZRN", "F0RM", "F1RN", "F2RN", "F5RN", "F6RN", "F7RN", "F8RN",
+    "F9RN", "FARM", "FARN", "FBRM", "FBRN", "FCRN", "FGRM", "FHRM", "FIRM", "FJRM", "FMRM",
+    "FNRM", "FRRM", "FSRM", "FTRM", "G8RM", "G9RM", "GARM", "GGRM", "GHRM", "GKRM", "GLRM",
+    "GMRM", "GORM", "GQRM", "GRRM", "GSRM", "H2RM", "H4RM", "H9RM", "HARM", "HBRM", "HLRM",
+    "HNRM", "HQRM", "HRRM", "HSRM", "HVRM", "HWRM", "HXRM", "HYRM", "I0RM", "I1RM", "I2RM",
+    "I3RM", "I4RM", "I5RM", "I6RM", "I7RM", "I8RM", "I9RM", "IARM", "IBRM", "ICRM", "IDRM",
+    "IERM", "IFRM", "IGRM", "IHRM", "IIRM", "IJRM", "IKRM", "ILRM", "IMRM", "INRM", "IORM",
+    "IPRM", "IQRM", "IRRM", "ISRM", "J2RM", "J3RM", "J7RM", "J8RM", "JCRM", "JKRM", "JMRM",
+    "JPRM", "JTRM", "JURM", "JVRM", "JWRM", "JXRM", "JYRM", "K3RM", "K4RM", "K5RM", "K6RM",
+    "KARM", "KDRM", "KGRM", "KHRM", "KJRM", "KLRM", "KPRM", "KRRM", "KSRM", "KTRM", "KURM",
+    "KWRM", "L4RM", "L5RM", "L6RM", "L7RM", "LARM", "LBRM", "LDRM", "LERM", "LFRM", "LGRM",
+    "LHRM", "LKRM", "LLRM", "LPRM", "LTRM", "M2RM", "M3RM", "M4RM", "M5RM", "M6RM", "M7RM",
+    "M8RM", "M9RM", "MARM", "MBRM", "MLRM", "MMRM", "MNRN", "MPRM", "MPRN", "MQRM", "MRRM",
+    "MSRM", "MTRM", "MURM", "MVRM", "MWRM", "MXRM", "MYRM", "N2RM", "N3RM", "N4RM", "N5RM",
+    "O0RM", "O1RM", "O2RM", "O3RM", "O4RM", "O5RM", "O6RM", "O7RM", "O8RM", "O9RM", "OARM",
+    "OMRM", "ONRM", "OORM", "OQRM", "ORRM", "OSRM", "OTRM", "OURM", "OVRM", "OWRM", "OXRM",
+    "OYRM", "OZRM", "P0RM", "P1RM", "P2RM", "P3RM", "P4RM", "P5RM", "P6RM", "P9RM", "QRRM",
+    "R2RM", "R5RM", "R6RM", "S9RM", "SARM", "T0RM", "T1RM", "T2RM", "T3RM", "T4RM", "T5RM",
+    "T6RM", "T7RM", "T8RM", "T9RM", "TARM", "TBRM", "THRM", "TLRM", "TWRM", "TZRM", "U0RM",
+    "U1RM", "U2RM", "U3RM", "U4RM", "U5RM", "U6RM", "U7RM", "U8RM", "U9RM", "UARM", "UCRM",
+    "UDRM", "UERM", "UFRM", "UGRM", "UHRM", "UIRM", "UJRM", "UKRM", "ULRM", "UMRM", "UNRM",
+    "UORM", "UPRM", "UQRM", "URRM", "UTRM", "UURM", "UVRM", "UWRM", "UXRM", "UYRM", "UZRM",
+    "V0RM", "V1RM", "V2RM", "V3RM", "V4RM", "V5RM", "V6RM", "V7RM", "V8RM", "V9RM", "VARM",
+    "VBRM", "VCRM", "VDRM", "VERM", "VFRM", "VGRM", "VHRM", "VIRM", "VJRM", "VKRM", "VLRM",
+    "VMRM", "VNRM", "VORM", "VPRM", "VQRM", "VRRM", "VSRM", "VTRM", "VURM", "VVRM", "VWRM",
+    "VXRM", "VYRM", "VZRM", "W0RM", "W1RM", "W2RM", "W3RM", "W4RM", "W5RM", "W6RM", "W7RM",
+    "W8RM", "W9RM", "WARM", "WBRM", "WCRM", "WDRM", "WERM", "WGRM", "WHRM", "WIRM", "WJRM",
+    "WKRM", "WLRM", "WMRM", "WNRM", "WORM", "WPRM", "WQRM", "WRRM", "WSRM", "WTRM", "WURM",
+    "WVRM", "WWRM", "WXRM", "WYRM", "WZRM", "X1RM", "X2RM", "XCRM", "XFRM", "XGRM", "XIRM",
+    "XLRM", "XTRM", "XZRM", "Y0RM", "Y1RM", "Y2RM", "Y3RM", "Y4RM", "Y5RM", "Y6RM", "Y7RM",
+    "Y8RM", "Y9RM", "YARM", "YBRM", "YCRM", "YDRM", "YERM", "YFRM", "YGRM", "YHRM", "YIRM",
+    "YJRM", "YKRM", "YMRM", "YNRM", "YORM", "YPRM", "Z8RM", "ZQRM", "ZR00", "ZR01", "ZR10",
+    "ZR11", "ZR12", "ZR20", "ZR21", "ZR30", "ZR40", "ZR50", "ZR51", "ZR60", "ZR70", "ZR80",
+    "ZR90", "ZRA0", "ZRA1", "ZRA2", "ZRI0",
+)

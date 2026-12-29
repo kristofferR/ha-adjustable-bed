@@ -353,6 +353,28 @@ class Event:
     extra: tuple[str, ...] = ()
 
 
+def detection_event(frame: str) -> Event:
+    """Decode a validated diagnostic capability, status or component result."""
+    if frame == RX_DETECTION:
+        return Event("detection_available")
+    if frame == RX_START_DETECTION:
+        return Event("detection_started")
+    if frame == RX_STOP_DETECTION:
+        return Event("detection_stopped")
+    return Event("detection_result", frame, (frame[5:6], frame[6:7], frame[7:8]))
+
+
+def waist_reply_pieces(frame: str) -> tuple[str, ...]:
+    """Split the waist notification sizes the receiver uses for reports."""
+    sizes = {10: (10,), 18: (18,), 28: (10, 18), 36: (18, 18), 38: (10, 10, 18)}.get(len(frame), ())
+    offset = 0
+    pieces: list[str] = []
+    for size in sizes:
+        pieces.append(frame[offset : offset + size])
+        offset += size
+    return tuple(pieces)
+
+
 def reported_version(frame: str) -> str | None:
     """The MH version reply uses a prefix and terminator instead of a sum."""
     if len(frame) >= 10 and frame.startswith(RX_VERSION_HEAD) and frame.endswith("ff"):
@@ -361,7 +383,7 @@ def reported_version(frame: str) -> str | None:
 
 
 RxType = Literal["NONE", "INIT", "MOTOR_MODE", "MOTOR_ANGLE", "MASSAGE", "UBL_LOCK",
-                 "MEMORY_ARRIVAL", "ERROR", "ALARM", "SNORE"]
+                 "MEMORY_ARRIVAL", "MUSIC", "ERROR", "ALARM", "SNORE"]
 
 
 @dataclass(slots=True)
@@ -427,14 +449,8 @@ class Classifier:
             if not chk_sum(buf):
                 self.buffer = ""
                 return
-            if buf == RX_DETECTION:
-                self.events.append(Event("detection_available"))
-            elif buf == RX_START_DETECTION:
-                self.events.append(Event("detection_started"))
-            elif buf == RX_STOP_DETECTION:
-                self.events.append(Event("detection_stopped"))
-            elif buf.startswith(RX_HEAD_DETECTION):
-                self.events.append(Event("detection_result", buf, (buf[5:6], buf[6:7], buf[7:8])))
+            if buf.startswith(RX_HEAD_DETECTION):
+                self.events.append(detection_event(buf))
             else:
                 self.events.append(Event("init", buf))
             self.buffer = ""
@@ -502,14 +518,11 @@ class Classifier:
                         self.events.append(Event("waist_off", buf))
                 self.buffer = ""
         elif sub == "03":
-            pieces = {10: (10,), 18: (18,), 28: (10, 18), 36: (18, 18), 38: (10, 10, 18)}.get(len(buf))
-            if pieces is None:
+            pieces = waist_reply_pieces(buf)
+            if not pieces:
                 self._resync(buf, "waist")
                 return
-            offset = 0
-            for size in pieces:
-                piece = buf[offset : offset + size]
-                offset += size
+            for piece in pieces:
                 if chk_sum(piece):
                     self.events.append(Event("waist", piece))
             self.buffer = ""

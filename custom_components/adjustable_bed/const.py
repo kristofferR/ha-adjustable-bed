@@ -1106,8 +1106,9 @@ BED_TYPE_RICHMAT_BLVD_HOME: Final = "richmat_blvd_home"  # com.richmat.blvd_home
 BED_TYPE_RICHMAT_HARMONY: Final = "richmat_harmony"  # com.richmat.harmony
 BED_TYPE_RICHMAT_IDEALBED: Final = "richmat_idealbed"  # com.richmat.idealbed
 # The RUF and Richmat app profiles, each with its catalog in ``beds/ruf_richmat/data``.
+BED_TYPE_RUF_BETTEN: Final = "ruf_betten"
 RUF_RICHMAT_APPS: Final[dict[str, str]] = {
-    "ruf_betten": "ruf",
+    BED_TYPE_RUF_BETTEN: "ruf",
     "wsilver_products": "wsilver2",
     "richmat_americanstar": "americanstar",
     "bailey_bed_control": "bailey2",
