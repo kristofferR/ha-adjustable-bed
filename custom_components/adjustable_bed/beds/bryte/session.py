@@ -13,7 +13,12 @@ from uuid import UUID
 from bleak.exc import BleakError
 
 from ...codec import bryte as wire
-from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
+from ...command_scheduler import (
+    admit_frame,
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import bryte as app
 from ...profiles import bryte_sleep as sleep
@@ -260,6 +265,8 @@ class Link:
         self.check()
         if cancel is not None and cancel.is_set():
             raise asyncio.CancelledError
+        if cancel is not None:
+            admit_frame(cancel)
         async with asyncio.timeout(app.RESPONSE_TIMEOUT):
             await self.client.write_gatt_char(
                 self._writer, frame, response="write" in self._writer.properties

@@ -12080,6 +12080,9 @@
       "sensai_right_alarm_3": {
         "name": "Right alarm 3"
       },
+      "wsilver_usb_music": {
+        "name": "USB music"
+      },
       "bedtech_usb_music": {
         "name": "USB music"
       },
@@ -24699,6 +24702,9 @@
     },
     "myisense_pressure": {
       "message": "Choose a firmness from 10 to 100."
+    },
+    "wsilver_usb_music_unknown": {
+      "message": "The bed has not reported its USB music mode. Reconnect the bed and try again."
     },
     "bedtech_usb_music_unknown": {
       "message": "The bed has not reported its USB music mode on this connection yet."

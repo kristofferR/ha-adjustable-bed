@@ -6,6 +6,21 @@ validation reads no file. Edited by hand alongside the data; a test checks they 
 
 from typing import Final
 
+WSILVER_ADDED_MODELS: Final = (
+    "2i",
+    "3i",
+    "4i",
+    "djrn",
+    "dkrn",
+    "dlrn",
+    "durn",
+    "e2rn",
+    "efrn",
+    "elrn",
+    "enrn",
+    "f2rn",
+)
+
 # fmt: off
 MODEL_IDS: Final[dict[str, tuple[str, ...]]] = {
     "americanstar": (
@@ -164,6 +179,7 @@ MODEL_IDS: Final[dict[str, tuple[str, ...]]] = {
         "zr51", "zr60", "zr70", "zr80", "zr90", "zra0", "zra1", "zra2", "zri0",
     ),
     "wsilver2": (
+        *WSILVER_ADDED_MODELS,
         "6brm", "6crm", "6drm", "6erm", "6frm", "6hrm", "7irm", "a0rm", "a1rm", "a2rm", "a2rn",
         "a3rm", "a3rn", "a5rn", "a6rm", "a6rn", "a7rm", "a7rn", "a8rm", "a8rn", "a9rm", "aarm",
         "abrm", "acrm", "acrn", "adrm", "adrn", "aerm", "aern", "afrm", "afrn", "agrm", "ahrm",

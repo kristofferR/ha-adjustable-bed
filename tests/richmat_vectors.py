@@ -174,6 +174,8 @@ _RUF_RICHMAT: dict[str, frozenset[str]] = {
     "wsilver2": _RUF_RICHMAT_SHARED
     | frozenset(
         {
+            "6e0100fe6d",  # W.Silver 1.1.23 DJRN/DKRN timing levelling.
+            "6e0100f867",  # W.Silver 1.1.23 ELRN head-up save.
             "6e01002190",
             "6e01002291",
             "6e01002392",

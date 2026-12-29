@@ -13773,6 +13773,9 @@
  "switch:vivasleep_sync_enabled": {
   "card_section": "utility"
  },
+ "switch:wsilver_usb_music": {
+  "card_section": "audio"
+ },
  "switch:zleep_back_massage": {
   "card_section": "massage"
  },

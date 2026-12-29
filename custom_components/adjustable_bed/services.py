@@ -1023,6 +1023,24 @@ class _Selection:
             raise _bed_changed()
 
 
+@contextlib.asynccontextmanager
+async def _defer_target_capability_reloads(
+    targets: Sequence[tuple[BedTarget, str]],
+) -> AsyncGenerator[None]:
+    """Keep the selected runtimes, including both sides of a pair, through a service."""
+    receivers: dict[int, AdjustableBedCoordinator] = {}
+    for parent, side in targets:
+        children = parent.children.values() if isinstance(parent, PairedBedCoordinator) else _command_targets(parent, side)
+        for child in children:
+            receiver = child.inner if isinstance(child, SingleAddressSideCoordinator) else child
+            if isinstance(receiver, AdjustableBedCoordinator):
+                receivers[id(receiver)] = receiver
+    async with contextlib.AsyncExitStack() as transaction:
+        for receiver in receivers.values():
+            await transaction.enter_async_context(receiver.async_defer_capability_reload())
+        yield
+
+
 async def _release_preflighted(preflighted: PreflightedSides) -> None:
     """Give every bed/side connected during a failed pre-flight a normal idle
     disconnect, so a validation abort doesn't leave a BLE link open with no
@@ -3647,17 +3665,7 @@ async def handle_set_alarm(call: ServiceCall) -> None:
         if child.bed_type == BED_TYPE_LANGJUE
     }
     async with contextlib.AsyncExitStack() as transaction:
-        # A sibling's reload would replace the same parent. Defer both sides'
-        # reloads even when the action targets just one side of the pair.
-        receivers: dict[int, AdjustableBedCoordinator] = {}
-        for (parent, _), group in zip(selection.targets, selection.children, strict=True):
-            children = parent.children.values() if isinstance(parent, PairedBedCoordinator) else group
-            for child in children:
-                receiver = child.inner if isinstance(child, SingleAddressSideCoordinator) else child
-                if isinstance(receiver, AdjustableBedCoordinator):
-                    receivers[id(receiver)] = receiver
-        for receiver in receivers.values():
-            await transaction.enter_async_context(receiver.async_defer_capability_reload())
+        await transaction.enter_async_context(_defer_target_capability_reloads(selection.targets))
 
         if langjue_addresses:
             await async_import_modules(call.hass, "beds.langjue")
@@ -3968,22 +3976,30 @@ async def _execute_alarm_step(
 async def handle_sync_clock(call: ServiceCall) -> None:
     """Synchronize each targeted device clock to Home Assistant's local time."""
     targets = _call_targets(call)
-    synced: set[int] = set()
 
     async def sync(controller: BedController) -> None:
-        # Both sides of a one-receiver bed share its coordinator, and its clock.
-        receiver = id(controller._coordinator)
-        if receiver in synced:
-            return
         await controller.sync_clock()
-        synced.add(receiver)
+
+    def once(
+        command: Callable[[BedController], Coroutine[Any, Any, None]],
+    ) -> Callable[[BedController], Coroutine[Any, Any, None]]:
+        synced: set[int] = set()
+
+        async def sync_once(controller: BedController) -> None:
+            # Both sides of a one-receiver bed share its coordinator and clock.
+            receiver = id(controller._coordinator)
+            if receiver not in synced:
+                await command(controller)
+                synced.add(receiver)
+
+        return sync_once
 
     if _profile_route(targets, {BED_TYPE_ZSERIES: "zseries"}, SERVICE_SYNC_CLOCK):
         await async_import_modules(call.hass, "beds.serenity.services")
         from .beds.serenity.services import _execute_zseries_alarm
 
         # Z-Series clocks live on the alarm page, gated by a live manufacturer read.
-        await _execute_zseries_alarm(call, sync)
+        await _execute_zseries_alarm(call, once(sync))
         return
 
     def check(target: BedChild, controller: BedController) -> None:
@@ -3998,31 +4014,33 @@ async def handle_sync_clock(call: ServiceCall) -> None:
     ]
     links = _LiveCommandChecks(targets, "clock", check)
     live = _LiveCheck(check, links)
-    preflighted = await _preflight_each(
-        targets, live.preflight, require_live=links.requires_live, retain_sequential_link=links.requires_live,
-    )
-    command = live.command(targets, sync)
-    unwritten = _operation_marks(preflighted) if links.pending else []
-    try:
-        links.require_current()
-        for (coordinator, side), admission in zip(targets, admissions, strict=True):
-            inspection = any(
-                child.bed_type in {BED_TYPE_EASY_REST, BED_TYPE_HARLEQUIN}
-                for child in _command_targets(coordinator, side)
-            )
-            await _execute_sided_translated(
-                coordinator,
-                side,
-                command,
-                cancel_running=False,
-                resource="configuration",
-                admission=admission,
-                inspection=inspection,
-            )
-    except Exception, asyncio.CancelledError:
-        await _release_preflighted(preflighted)
-        raise
-    _resume_unwritten(unwritten)
+    async with _defer_target_capability_reloads(targets):
+        preflighted = await _preflight_each(
+            targets, live.preflight,
+            require_live=links.requires_live, retain_sequential_link=links.requires_live,
+        )
+        command = once(live.command(targets, sync))
+        unwritten = _operation_marks(preflighted)
+        try:
+            links.require_current()
+            for (coordinator, side), admission in zip(targets, admissions, strict=True):
+                inspection = any(
+                    child.bed_type in {BED_TYPE_EASY_REST, BED_TYPE_HARLEQUIN}
+                    for child in _command_targets(coordinator, side)
+                )
+                await _execute_sided_translated(
+                    coordinator,
+                    side,
+                    command,
+                    cancel_running=False,
+                    resource="configuration",
+                    admission=admission,
+                    inspection=inspection,
+                )
+        except Exception, asyncio.CancelledError:
+            await _release_preflighted(preflighted)
+            raise
+        _resume_unwritten(unwritten)
 
 
 # English text of the support-bundle notifications, used when no translation loads.
