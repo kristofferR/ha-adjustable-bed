@@ -63,8 +63,10 @@ def group_lane(client: BleakClient) -> Transport | None:
 # The framed command characteristics, which the first-service apps know by their UUID.
 _FRAMED_WRITES = frozenset(codec.TRANSPORTS[key].write_uuid for key in ("w1", "w2"))
 _GROUP_WRITE = codec.TRANSPORTS["w3"].write_uuid
-# iPhones keep these to themselves.
-_HIDDEN_SERVICES = frozenset(f"0000{code}-0000-1000-8000-00805f9b34fb" for code in ("1800", "1801"))
+# CoreBluetooth keeps Generic Access and Generic Attribute to itself.
+CORE_BLUETOOTH_HIDDEN_SERVICES = frozenset(
+    f"0000{code}-0000-1000-8000-00805f9b34fb" for code in ("1800", "1801")
+)
 
 
 def _by_handle[T: (BleakGATTService, BleakGATTCharacteristic)](items: Iterable[T]) -> list[T]:
@@ -84,7 +86,7 @@ def select_first(client: BleakClient, *, always_framed: bool) -> Transport:
     services = [
         service
         for service in _by_handle(client.services)
-        if service.uuid.lower() not in _HIDDEN_SERVICES
+        if service.uuid.lower() not in CORE_BLUETOOTH_HIDDEN_SERVICES
         and all(c.uuid.lower() != _GROUP_WRITE for c in service.characteristics)
     ]
     known = [s for uuid, *_ in ROUTES for s in services if s.uuid.lower() == uuid]

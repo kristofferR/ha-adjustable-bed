@@ -3043,6 +3043,10 @@
       "richmat_app:AERM",
       "richmat_app_sleep"
     ],
+    "richmat_blbm": [
+      "richmat_classic_apps:blbm:bed_0",
+      "richmat_classic_apps:blbm:bed_1"
+    ],
     "richmat_classic": [
       "richmat_classic_apps",
       "richmat_classic_apps:acaa:6BRM",

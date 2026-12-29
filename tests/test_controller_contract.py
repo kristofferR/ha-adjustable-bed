@@ -1161,6 +1161,29 @@ async def test_base_wall_clock_pacing_absorbs_write_latency() -> None:
     assert sleep.await_args.args[0] == pytest.approx(0.07)
 
 
+async def test_base_release_retries_never_cross_to_a_new_connection() -> None:
+    coordinator = _FactoryCoordinator()
+    original = SimpleNamespace(is_connected=True, services=(), write_gatt_char=AsyncMock())
+    replacement = SimpleNamespace(is_connected=True, services=(), write_gatt_char=AsyncMock())
+    coordinator.client = original
+    coordinator.record_command_trace = MagicMock()
+    controller = _ContractController(coordinator)
+
+    async def fail_first(*args, **kwargs):
+        asyncio.get_running_loop().call_soon(setattr, coordinator, "client", replacement)
+        raise OSError("first STOP lost")
+
+    original.write_gatt_char.side_effect = fail_first
+    with pytest.raises(OSError, match="first STOP lost"):
+        await controller._write_gatt_with_retry(
+            controller.control_characteristic_uuid, b"stop",
+            repeat_count=3, repeat_delay_ms=5, cancel_event=asyncio.Event(),
+        )
+    assert coordinator.client is replacement
+    original.write_gatt_char.assert_awaited_once()
+    replacement.write_gatt_char.assert_not_awaited()
+
+
 async def test_base_write_cancelled_while_waiting_for_ble_lock_is_not_sent() -> None:
     """A queued write must recheck cancellation after a concurrent read releases GATT."""
     coordinator = _FactoryCoordinator()

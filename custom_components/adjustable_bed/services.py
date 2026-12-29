@@ -961,18 +961,24 @@ class _LiveCommandChecks:
 
 def _memory_command_checks(
     targets: Sequence[tuple[BedTarget, str]], validate: Callable[[BedChild, BedController], object],
+    *, saving: bool = False,
 ) -> _LiveCommandChecks:
     """Prepare both physical receivers when either slot depends on a live report."""
+    def requires_live(controller: BedController) -> bool:
+        return controller.command_capabilities_require_live("memory") is True or (
+            saving and controller.command_capabilities_require_live("memory_save") is True
+        )
+
     linked_receivers: set[BedChild] = set()
     for parent, side in targets:
         group = _command_targets(parent, side)
         if len({child.operation_identity for child in group}) > 1 and any(
             (controller := child.capability_controller) is not None
-            and controller.command_capabilities_require_live("memory") is True
+            and requires_live(controller)
             for child in group
         ):
             linked_receivers.update(group)
-    return _LiveCommandChecks(targets, "memory", validate, linked_receivers=linked_receivers)
+    return _LiveCommandChecks(targets, requires_live, validate, linked_receivers=linked_receivers)
 
 
 def _bed_changed() -> ServiceValidationError:
@@ -1138,6 +1144,8 @@ def _timed_move_resource(target: BedChild, motor: str) -> str:
             )
         if spec is not None:
             return spec.scheduler_resource or f"motor:{spec.position_key or spec.key}"
+        if isinstance(controller, BedController) and (resource := controller.pending_motor_resource(motor)):
+            return resource
     return f"motor:{motor}"
 
 
@@ -1303,7 +1311,7 @@ async def async_save_preset(targets: list[tuple[BedTarget, str]], preset: int, *
 
         # Validate that every targeted side can program this slot before
         # programming any, so a multi-target call never half-executes.
-        links = _memory_command_checks(targets, check)
+        links = _memory_command_checks(targets, check, saving=True)
         live = _LiveCheck(check, links)
         preflighted = await _preflight_each(
             targets, live.preflight, require_live=links.requires_live, retain_sequential_link=links.requires_live,
@@ -2351,7 +2359,7 @@ async def _run_timed_move(
         and len(parent.children) > 1
         and any(
             isinstance(controller := child.capability_controller, BedController)
-            and controller.command_capabilities_require_live("motor_press") is True
+            and controller.motor_press_requires_live(motor) is True
             for child in _command_targets(parent, side)
         )
     }
@@ -2427,7 +2435,8 @@ async def _run_timed_move(
                 if deferred:
                     if (controller := target.capability_controller) is not None:
                         with controller_side_scope(target):
-                            validate_motor_layout(target, controller)
+                            if controller.pending_motor_resource(motor) is None:
+                                validate_motor_layout(target, controller)
                     continue
                 await plan(coordinator, target)
                 if target not in links.pending and (controller := target.capability_controller) is not None:

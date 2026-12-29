@@ -43,6 +43,7 @@ from .ble_auth import is_ble_authentication_error as _is_ble_authentication_erro
 from .bluetooth_diagnostics import connection_reachability, seen_by_connectable_scanner
 from .bluetooth_freshness import async_check_advertisement, async_gate_connection
 from .bluetooth_transport import (
+    FreshProxyBleakClient,
     TransportClass,
     advertised_local_name,
     async_clear_proxy_gatt_cache,
@@ -192,7 +193,7 @@ from .errors import (
 )
 from .import_executor import async_import_modules
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
-from .profiles import svenson
+from .profiles import richmat_blbm, svenson
 from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
@@ -959,11 +960,13 @@ class CoordinatorConnectionMixin:
         source = client_source(client)
         is_okin_key_remote = self._bed_type in OKIN_KEY_REMOTE_BED_TYPES
         is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
+        is_blbm = richmat_blbm.is_route(self._bed_type, self._protocol_variant)
         if is_svenson and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("svenson_receiver")
         check_cache_features = (
             self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI)
             or is_svenson
+            or is_blbm
             or axisdrive
             or is_okin_key_remote
             or self._is_dr_oz_profile()
@@ -988,7 +991,8 @@ class CoordinatorConnectionMixin:
         if check_cache_features:
             source = await async_prepare_fresh_proxy_gatt(
                 client, path,
-                **({"expected_peer": self.address, "expected_source": planned_source} if is_okin_key_remote else {}),
+                expected_peer=self.address if is_okin_key_remote or is_blbm else None,
+                expected_source=planned_source if is_okin_key_remote else None,
             )
             if source is None:
                 return
@@ -1005,7 +1009,7 @@ class CoordinatorConnectionMixin:
                 client, path, require_device_clear=True,
             ):
                 raise ConnectionError("Could not refresh the Bluetooth proxy's GATT services")
-        if self._bed_type == BED_TYPE_AXIS:
+        if self._bed_type == BED_TYPE_AXIS or is_blbm:
             device = require_fresh_proxy_device(self.hass, self.address, source)
             ble_device_callback = None
         # The first link never becomes ready. While connecting, its disconnect
@@ -1036,6 +1040,10 @@ class CoordinatorConnectionMixin:
             from .beds.ai_mattress.transport import MattressBleakClient
 
             reconnect_client = MattressBleakClient
+            reconnect_kwargs = {"source": source}
+        if is_blbm:
+            self._client = None
+            reconnect_client = FreshProxyBleakClient
             reconnect_kwargs = {"source": source}
         if m_firm_scanner is not None:
             from .beds.m_firm_900 import MFirm900BleakClient, require_m_firm_900_device
@@ -1072,7 +1080,7 @@ class CoordinatorConnectionMixin:
         if check_cache_features or strict_iflex or strict or self._bed_type == BED_TYPE_RIZE_AVIADA:
             require_fresh_proxy_reconnect(
                 refreshed, client, source,
-                **({"expected_peer": self.address} if is_okin_key_remote else {}),
+                expected_peer=self.address if is_okin_key_remote or is_blbm else None,
             )
             if cheers and refreshed.address.casefold() != self.address.casefold():
                 raise BedNotConnectedError("cheers_smart_butler_gatt")
@@ -1765,6 +1773,8 @@ class CoordinatorConnectionMixin:
                     app_checks_gatt = (
                         self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) or dr_oz or is_svenson or axisdrive or self._protocol_variant in ORE_CHECKED_VARIANTS
                         or self._bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
+                        # BLBM selects its writer and counts startup writes from each new table.
+                        or richmat_blbm.is_route(self._bed_type, self._protocol_variant)
                     )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
                         "topcare",
@@ -2985,6 +2995,10 @@ class CoordinatorConnectionMixin:
                 self._furnimove_bond_declined = True
             self._furnimove_bond_task.cancel()
 
+        # Publish the reason before controllers invalidate connection-owned state.
+        # An intentional disconnect has already recorded its reason.
+        if not self._intentional_disconnect and not self._connecting:
+            self._last_disconnect_reason = "unexpected"
         # Invalidate connection-owned work even during Bleak initialization retries.
         controller = self._controller
         if controller is not None:
@@ -3008,11 +3022,6 @@ class CoordinatorConnectionMixin:
         # Store disconnect timestamp for binary sensor
         self._cancel_diagnostic_polling()
         self._last_disconnected = datetime.now(UTC)
-
-        # Track disconnect reason for diagnostics (issue #168)
-        # If intentional, reason is set by async_disconnect() or _async_idle_disconnect()
-        if not self._intentional_disconnect:
-            self._last_disconnect_reason = "unexpected"
 
         # Stop keepalive task before clearing controller to prevent task leak
         if controller is not None:

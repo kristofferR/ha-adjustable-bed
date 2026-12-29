@@ -28,6 +28,7 @@ class _Link:
     tx: BleakGATTCharacteristic
     notify: BleakGATTCharacteristic | None
     single: bool
+    write_with_response: bool | None = None
 
 
 class _MotionWindowEnded(Exception):
@@ -67,6 +68,7 @@ class FixedRichmatAppController(RichmatProfileController):
     """Fixed product controls with an encoder and characteristic tied to the connection."""
 
     _release_before_first_tick = False
+    _immediate_first_pulse = False
     _listen_during_enable = False
     _write_timeout_s: float | None = None
 
@@ -223,7 +225,10 @@ class FixedRichmatAppController(RichmatProfileController):
                 link.tx.uuid,
                 command,
                 cancel_event=cancel,
-                response="write-without-response" not in link.tx.properties,
+                response=(
+                    link.write_with_response if link.write_with_response is not None
+                    else "write-without-response" not in link.tx.properties
+                ),
                 characteristic=link.tx,
                 expected_client=link.client,
                 before_write=verify,
@@ -265,10 +270,10 @@ class FixedRichmatAppController(RichmatProfileController):
         if leased_count is not None:
             duration_ms = None  # The scheduler owns the renewable hold deadline.
         deadline = started + duration_ms / 1000 if duration_ms is not None else None
-        # The profile chooses whether a finite timed move starts immediately.
-        # Renewable holds always keep the app's first timer tick.
+        # App timers can fire on touch-down or wait one interval.
         next_pulse = (
-            started if deadline is not None and self._immediate_timed_pulse else started + repeat_s
+            started if self._immediate_first_pulse
+            or deadline is not None and self._immediate_timed_pulse else started + repeat_s
         )
         context = current_command_context()
         if duration_ms is not None:

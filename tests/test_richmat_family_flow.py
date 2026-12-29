@@ -116,6 +116,7 @@ APPS = [
     "appinnova",
     "lp",
     "w_silver",
+    "blbm",
 ]
 
 

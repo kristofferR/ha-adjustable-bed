@@ -30,7 +30,9 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any, TypeGuard
 
 from bleak.backends.device import BLEDevice
+from bleak_retry_connector import device_source
 from bluetooth_data_tools import parse_advertisement_data
+from habluetooth import HaBleakClientWrapper
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant, callback
 
@@ -40,6 +42,8 @@ from .errors import BedNotConnectedError
 if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak_esphome.backend.client import ESPHomeClient
+    from habluetooth import BluetoothManager
+    from habluetooth.wrappers import _HaWrappedBleakBackend
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -655,6 +659,33 @@ def require_fresh_proxy_device(hass: HomeAssistant, address: str, source: str) -
     if device is None or device.address.casefold() != address.casefold():
         raise BedNotConnectedError("fresh_gatt_proxy_cache")
     return device
+
+
+class FreshProxyBleakClient(HaBleakClientWrapper):
+    """Keep HA's backend and slot handling, using only the cleared proxy."""
+
+    def __init__(self, device: BLEDevice, *, source: str, **kwargs: Any) -> None:
+        super().__init__(device, **kwargs)
+        self._proxy_source = source
+        self._peer = device.address.upper()
+
+    def _async_get_best_available_backend_and_device(
+        self, manager: BluetoothManager,
+    ) -> _HaWrappedBleakBackend:
+        scanner = manager.async_scanner_by_source(self._proxy_source)
+        if (
+            scanner is not None
+            and scanner.connectable
+            and (sighting := scanner.get_discovered_device_advertisement_data(self._peer)) is not None
+        ):
+            device = sighting[0]
+            if (
+                device.address.upper() == self._peer
+                and device_source(device) == self._proxy_source
+                and (backend := self._async_get_backend_for_ble_device(manager, scanner, device)) is not None
+            ):
+                return backend
+        raise BedNotConnectedError("fresh_gatt_proxy_cache")
 
 
 def require_fresh_proxy_reconnect(
