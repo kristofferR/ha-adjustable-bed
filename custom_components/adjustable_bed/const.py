@@ -520,6 +520,7 @@ BED_TYPE_GERBRSI: Final = "gerbrsi"
 BED_TYPE_ENWO: Final = "enwo"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_AXIS: Final = "axis"
+BED_TYPE_ERGOMOTION_SYNC: Final = "ergomotion_sync"
 BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
 BED_TYPE_SEALY_SMART_LIFE: Final = "sealy_smart_life"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
@@ -910,6 +911,7 @@ BED_TYPE_MIANCHONG_SLEEP: Final = "mianchong_sleep"
 BED_TYPE_STAGEHANDS: Final = "stagehands"  # Stagehands (Ceily / Wally) P1 + P2 HMAC
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_ERGOMOTION_SYNC,
         BED_TYPE_GMCONTROL,
         BED_TYPE_MYISENSE,
         BED_TYPE_ZINUS,
@@ -1344,6 +1346,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_WELLNESS_RETREAT,
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_AXIS,
+    BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
     BED_TYPE_AEROFLEX,
@@ -3893,6 +3896,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_JUNASLEEP: (10, 300),
     BED_TYPE_DYNASTY_BASE_A: (10, 100),
     BED_TYPE_SOMOS: (10, 300),
+    BED_TYPE_ERGOMOTION_SYNC: (1, 300),
     BED_TYPE_COMFORTBASE: (10, 100),
     BED_TYPE_AGINGPLACE: (5, 200),
     BED_TYPE_ERGO_WELLNESS: (5, 200),  # App refresh cadence, bounded HA tap.

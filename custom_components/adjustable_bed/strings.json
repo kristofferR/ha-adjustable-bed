@@ -1561,6 +1561,7 @@
       "wellness_retreat_identity": "Enter the Bluetooth ID from Wellness Retreat. It ends in eight digits.",
       "smart_life_base_id": "Enter the Bluetooth ID ending in eight digits, or leave it empty if your receiver uses the movement controls without one.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
+      "ergomotion_sync_select_remote": "Select the remote that matches your bed.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
       "sleep_assistant_invalid_settings": "Check the selected model settings and device identity.",
@@ -2874,6 +2875,7 @@
       "wellness_retreat_identity": "Enter the Bluetooth ID from Wellness Retreat. It ends in eight digits.",
       "smart_life_base_id": "Enter the Bluetooth ID ending in eight digits, or leave it empty if your receiver uses the movement controls without one.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
+      "ergomotion_sync_select_remote": "Select the remote that matches your bed.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
       "sleep_assistant_invalid_settings": "Check the selected model settings and device identity.",
@@ -7186,6 +7188,15 @@
       "stair": {
         "name": "Stair"
       },
+      "ergomotion_sync_side_a_head": {
+        "name": "Side A head"
+      },
+      "ergomotion_sync_side_b_head": {
+        "name": "Side B head"
+      },
+      "seat_extension": {
+        "name": "Seat extension"
+      },
       "ergo_wellness_head_extension": {
         "name": "Head extension"
       },
@@ -8236,6 +8247,14 @@
       "ergosportive_twitch_right": {
         "name": "Right movement count"
       },
+      "ergomotion_sync_anti_snore_sensitivity": {
+        "name": "Anti-snore sensitivity",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
       "ergoguest_anti_snore_sensitivity": {
         "name": "Anti-snore sensitivity",
         "state": {
@@ -8578,6 +8597,15 @@
       },
       "customatic_manufacturer": {
         "name": "Manufacturer"
+      },
+      "ergomotion_sync_base_firmware": {
+        "name": "Base firmware"
+      },
+      "ergomotion_sync_snore_firmware": {
+        "name": "Anti-snore firmware"
+      },
+      "ergomotion_sync_voice_firmware": {
+        "name": "Voice firmware"
       },
       "customatic_hardware_revision": {
         "name": "Hardware revision"
@@ -12833,6 +12861,9 @@
       },
       "enso2_light_on": {
         "name": "Bed light"
+      },
+      "ergomotion_sync_automatic_anti_snore": {
+        "name": "Automatic anti-snore"
       },
       "rmcontrol_anti_snore_enabled": {
         "name": "Anti-snore intervention"
@@ -26453,6 +26484,18 @@
     },
     "sleep_assistant_light_unknown": {
       "message": "Wait for the bed to report the light state. Choose a color before changing brightness after reconnect."
+    },
+    "ergomotion_sync_control_unavailable": {
+      "message": "This control is unavailable on the selected remote."
+    },
+    "ergomotion_sync_missing_writer": {
+      "message": "This receiver does not offer the Ergomotion Sync command channel."
+    },
+    "ergomotion_sync_anti_snore_disabled": {
+      "message": "Turn on automatic anti-snore before changing its sensitivity."
+    },
+    "ergomotion_sync_anti_snore_unknown": {
+      "message": "The bed did not report whether automatic anti-snore is on."
     },
     "axis_control_unavailable": {
       "message": "This control is unavailable for the selected Axis model."

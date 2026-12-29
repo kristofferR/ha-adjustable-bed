@@ -1126,6 +1126,26 @@
       "ergomotion_app",
       "ergomotion_app:D1"
     ],
+    "ergomotion_sync": [
+      "ergomotion_sync:adapt",
+      "ergomotion_sync:asend",
+      "ergomotion_sync:dock_rio_5",
+      "ergomotion_sync:dock_rio_6",
+      "ergomotion_sync:duetto",
+      "ergomotion_sync:mancini",
+      "ergomotion_sync:mancini:cached_dock",
+      "ergomotion_sync:rio_2",
+      "ergomotion_sync:rio_3",
+      "ergomotion_sync:rio_4",
+      "ergomotion_sync:rio_5",
+      "ergomotion_sync:rio_6",
+      "ergomotion_sync:skin",
+      "ergomotion_sync:skin2",
+      "ergomotion_sync:skin2:cached_dock",
+      "ergomotion_sync:skin2:live_dock",
+      "ergomotion_sync:skin2:no_live_name",
+      "ergomotion_sync:stow"
+    ],
     "eshine": [
       "eshine",
       "eshine:framed_endpoint",

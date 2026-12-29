@@ -118,6 +118,7 @@ from .const import (
     BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
+    BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FANGCHUIBO,
@@ -567,6 +568,7 @@ from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergoguest as ergoguest_app
+from .profiles import ergomotion_sync as sync_app
 from .profiles import ergosportive as ergosportive_app
 from .profiles import hugel as hugel_app
 from .profiles import jiecang as jiecang_profiles
@@ -3785,6 +3787,56 @@ def _smart_sleep_models(data: Mapping[str, Any]) -> Mapping[str, str]:
             if data.get(CONF_PROTOCOL_VARIANT) != "p2" or model == 80}
 
 
+def _sync_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    if discovered is None and isinstance(address := data.get(CONF_ADDRESS), str):
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    result = dict(data)
+    if discovered is not None and sync_app.receiver_prefix(name := discovered.device.name):
+        result.setdefault(CONF_BLE_DEVICE_NAME, name)
+    return result
+
+
+def _sync_choices(data: Mapping[str, Any]) -> Mapping[str, str]:
+    choices = sync_app.route_choices(data.get(CONF_BLE_DEVICE_NAME))
+    saved = data.get(CONF_PROTOCOL_VARIANT)
+    if isinstance(saved, str) and (remote := sync_app.REMOTES.get(saved)) is not None:
+        choices.setdefault(saved, remote.title)
+    return choices
+
+
+def _sync_normalize(previous: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
+    data = {**previous, **answers}
+    variant = data.get(CONF_PROTOCOL_VARIANT)
+    if not isinstance(variant, str) or variant not in _sync_choices(previous):
+        data.pop(CONF_PROTOCOL_VARIANT, None)
+    return data
+
+
+def _sync_default(data: Mapping[str, Any]) -> object:
+    choices = _sync_choices(data)
+    return next(iter(choices)) if len(choices) == 1 else REQUIRED
+
+
+def _sync_validate(data: Mapping[str, Any]) -> dict[str, str]:
+    if data.get(CONF_PROTOCOL_VARIANT) not in _sync_choices(data):
+        return {CONF_PROTOCOL_VARIANT: "ergomotion_sync_select_remote"}
+    return {}
+
+
+def _sync_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    if (remote := sync_app.REMOTES.get(data.get(CONF_PROTOCOL_VARIANT, ""))) is None:
+        return {}
+    return {
+        CONF_MOTOR_COUNT: len(remote.motors) - ("both_heads" in remote.motors),
+        CONF_HAS_MASSAGE: remote.massage,
+        CONF_HAS_LIGHT: remote.light is not None,
+    }
+
+
 def _axis_seed(
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
@@ -5244,6 +5296,19 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             {} if sealy_smart_life.receiver_id(data.get(CONF_BLE_DEVICE_NAME)) is not None
             else {CONF_BLE_DEVICE_NAME: "sealy_smart_life_name"}
         ),
+    ),
+    BED_TYPE_ERGOMOTION_SYNC: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: sync_app.REPEAT_MS,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, _sync_choices, _sync_default),),
+        seed=_sync_seed,
+        normalize=_sync_normalize,
+        validate=_sync_validate,
+        derive=_sync_derive,
     ),
     BED_TYPE_AXIS: SetupProfile(
         owns={
