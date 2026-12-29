@@ -1740,6 +1740,8 @@ async def test_timed_move_batch_checks_the_later_pair_before_moving_standalone(
     async with asyncio.timeout(2):
         while left.is_connected or right.is_connected:
             await asyncio.sleep(0.01)
+    # Losing pillow support reloads the entry after the original links close.
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def test_plain_side_layout_retires_both_pillow_row(hass, lp_motor_pair, enable_custom_integrations):
