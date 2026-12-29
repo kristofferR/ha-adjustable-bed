@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from functools import partial
@@ -42,6 +43,7 @@ from ..entity_specs import (
 from ..richmat_app import protocol
 from ..richmat_app.receive import EXACT, FrameBuffer, Value
 from ..richmat_stop import RichmatStop, ends_position
+from ..running_position import only_releases
 from .jerome_alarm import RepeatAlarm
 from .jerome_diagnostics import decode_report
 from .transport import AppLink, select_app_link
@@ -66,6 +68,7 @@ PRESET_NAMES: Final = {
     "memory_1": "Memory 1",
     "lounge": "Lounge",
     "memory_2": "Memory 2",
+    "memory_3": "Memory 3",
 }
 HELD_CONTROLS: Final = {
     f"{PREFIX}{motor}_{direction}": code
@@ -98,12 +101,12 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, product: str) -> None:
         super().__init__(coordinator)
-        if product not in profile.PRODUCTS:
+        if product not in profile.ALL_PRODUCTS:
             raise invalid("jerome_model_required")
-        self.profile = profile.PRODUCTS[product]
+        self.profile = profile.ALL_PRODUCTS[product]
         self._link: AppLink | None = None
         self._cleanup_context: CommandContext | None = None
-        self._next_write = 0.0
+        self._pump_at = 0.0
         self._side = "left"
         self._side_supported = False
         self._clock_ready = asyncio.Event()
@@ -112,14 +115,14 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         self._records: list[RepeatAlarm] = []
         self._edited_schedules: dict[int, RepeatAlarm] = {}
         self._deleted_slots: set[int] = set()
-        self._buffer = FrameBuffer()
+        self._buffer = FrameBuffer(split_common=True)
         self._reports: dict[str, dict[str, Value]] = {}
         self._record_changed = asyncio.Event()
         self._expiry: asyncio.TimerHandle | None = None
 
     @property
     def supports_clock_sync(self) -> bool:
-        return True
+        return self.profile.alarm
 
     @property
     def supports_preset_zero_g(self) -> bool:
@@ -142,18 +145,26 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         return False
 
     @property
+    def stop_session_token(self) -> object | None:
+        return self._link
+
+    @property
+    def reconnect_for_explicit_stop(self) -> bool:
+        return not only_releases() and bool(self._running_sides)
+
+    @property
     def retain_live_controller_offline(self) -> bool:
-        return self.profile.split_head
+        return self.profile.side_selector
 
     @property
     def persisted_app_state(self) -> Mapping[str, object] | None:
-        if not self.profile.split_head:
+        if not self.profile.side_selector:
             return None
         return {"side": self._side, "framed": self._side_supported}
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
-        self._side = "right" if self.profile.split_head and state.get("side") == "right" else "left"
-        self._side_supported = self.profile.split_head and state.get("framed") is True
+        self._side = "right" if self.profile.side_selector and state.get("side") == "right" else "left"
+        self._side_supported = self.profile.side_selector and state.get("framed") is True
         self.forward_controller_state_update(SIDE, self._side)
 
     @property
@@ -193,9 +204,14 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         on_delivery: Callable[[], None] | None = None,
         after_write: Callable[[], None] | None = None,
     ) -> bool:
+        queued = self.ble_lock.locked()
         async with self.ble_lock:
-            await asyncio.sleep(max(0, self._next_write - monotonic()))
+            if queued and self._is_current(link):
+                # A busy writer leaves pending frames to the 100 ms pump.
+                # Idle enqueues can write immediately even with a pending tick.
+                await asyncio.sleep((self._pump_at - monotonic()) % TICK_S)
             if not self._is_current(link):
+                note_frame_skipped()
                 raise BedNotConnectedError("jerome_session_ended")
             if (cancel is not None and cancel.is_set()) or (
                 expires_at is not None and monotonic() >= expires_at
@@ -208,7 +224,8 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
             if cancel is not None:
                 admit_frame(cancel)
             response = "write-without-response" not in link.tx.properties
-            self._next_write = monotonic() + TICK_S
+            if self._pump_at <= monotonic():
+                self._pump_at = monotonic() + TICK_S
             self._record_command_trace(
                 link.tx.uuid, frame, characteristic=link.tx, response=response
             )
@@ -249,9 +266,11 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         client = self.client
         if client is None or not client.is_connected:
             raise BedNotConnectedError
-        self.on_disconnect()
+        await self.stop_notify()
+        if client is not self.client or not client.is_connected:
+            raise BedNotConnectedError("jerome_session_ended")
         try:
-            link = select_app_link(client, profile.TRANSPORTS, unique_service=True)
+            link = select_app_link(client, profile.TRANSPORTS)
         except ValueError as err:
             raise invalid("jerome_gatt_route") from err
         self._link = link
@@ -260,18 +279,22 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         try:
             if link.rx is not None:
                 await client.start_notify(link.rx, partial(self._notification, link))
+            probes_at = monotonic() + profile.PROBE_DELAY_S
             action, code = profile.EXIT_MODE
             await self._send(
                 link, codec.function(code, action=action, single=link.query_single), None
             )
-            await asyncio.sleep(profile.PROBE_DELAY_S)
+            await asyncio.sleep(max(0, probes_at - monotonic()))
             for action, code in profile.PROBES:
                 await self._send(
                     link, codec.function(code, action=action, single=link.query_single), None
                 )
-            await self._send(link, codec.calendar(dt_util.now(), build=codec.record_20_len), None)
+            if self.profile.alarm:
+                await self._send(link, codec.calendar(dt_util.now(), build=codec.record_20_len), None)
         except BaseException:
-            self.on_disconnect()
+            if self._link is link:
+                with suppress(Exception):
+                    await self.stop_notify()
             raise
 
     def _notification(
@@ -298,18 +321,18 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
             name, values = report
             self._reports.setdefault(name, {}).update(values)
         event = EXACT.get(frame.hex())
-        if event == "clock_available":
+        if event == "clock_available" and self.profile.alarm:
             self._clock_ready.set()
             if self._clock_status is None:
                 self._clock_status = "available"
                 self.forward_controller_state_update(CLOCK, self._clock_status)
-        elif event == "light_available" and self.profile.wave:
+        elif event == "light_available" and self.profile.light:
             self._light_ready = True
             self.forward_controller_state_update(LIGHT, True)
-        elif event in ("alarm_saved", "alarm_cancelled") and not self.profile.split_head:
+        elif event in ("alarm_saved", "alarm_cancelled") and self.profile.alarm and not self.profile.side_selector:
             self._clock_status = "saved" if event == "alarm_saved" else "cancelled"
             self.forward_controller_state_update(CLOCK, self._clock_status)
-        elif self.profile.split_head and (decoded := RepeatAlarm.decode(frame)) is not None:
+        elif self.supports_repeat_alarms and (decoded := RepeatAlarm.decode(frame)) is not None:
             direction, record = decoded
             if record.slot in self._deleted_slots:
                 return
@@ -347,7 +370,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
     def on_disconnect(self) -> None:
         self._link = None
         self._cleanup_context = None
-        self._next_write = 0.0
+        self._pump_at = 0.0
         self._clock_ready.clear()
         self._clock_status = None
         self._light_ready = False
@@ -369,7 +392,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         )
 
     def _select_side(self, side: str) -> None:
-        if not self.profile.split_head or side not in self._side_options:
+        if not self.profile.side_selector or side not in self._side_options:
             raise invalid("jerome_side_unavailable")
         self._side = side
         self.forward_controller_state_update(SIDE, side)
@@ -380,7 +403,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        if not self.profile.split_head:
+        if not self.profile.side_selector:
             return ()
         return (
             ControllerSelectSpec(
@@ -396,7 +419,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
 
     @property
     def selected_command_target(self) -> str | None:
-        return self._side if self.profile.split_head else None
+        return self._side if self.profile.side_selector else None
 
     def _wire_side(self, link: AppLink) -> int:
         # A Stop scopes itself to each side that runs.
@@ -421,11 +444,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
             note_frame_skipped()
             return
         frame = codec.function(code, side, single=link.query_single)
-        if code not in profile.PRESSED:
-            await self._send(link, frame, cancel)
-            return
-        async with self.releasing(partial(self._stop, link, side, owner=current_command_context())):
-            await self._send(link, frame, cancel)
+        await self._send(link, frame, cancel)
 
     async def _hold(self, code: int, duration_ms: int = 1000) -> None:
         link = self._current_link()
@@ -466,7 +485,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
     @property
     def _stopped_side(self) -> int | None:
         link = self._link
-        if link is None or link.query_single or not self.profile.split_head:
+        if link is None or link.query_single or not self.profile.side_selector:
             return None
         return self._wire_side(link)
 
@@ -483,8 +502,8 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         if (
             context is not None
             and owner is not None
-            and any(previous is owner for previous in context.preempted_contexts)
             and owner.cleanup_stop_sent
+            and any(previous is owner for previous in context.preempted_contexts)
         ):
             owner.cleanup_stop_sent = False
             self._cleanup_context = None
@@ -507,16 +526,20 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
                     press_is_native=True,
                 ),
             )
-            for motor in profile.MOTORS
+            for motor in self.profile.motors
         )
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(HELD_CONTROLS)
+        return tuple(
+            f"{PREFIX}{motor}_{direction}"
+            for motor in self.profile.motors
+            for direction in ("up", "down")
+        )
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if (
-            control not in HELD_CONTROLS
+            control not in self.held_control_options
             or type(duration_ms) is not int
             or not 1 <= duration_ms <= 60000
         ):
@@ -553,12 +576,16 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         return True
 
     @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return self.profile.preset_names == profile.RESTORED_PRESETS
+
+    @property
     def memory_slot_count(self) -> int:
-        return 2 if self.profile.wave else 1
+        return self.profile.memory_slots
 
     @property
     def supports_preset_lounge(self) -> bool:
-        return self.profile.wave
+        return "lounge" in self.profile.preset_names
 
     async def _preset(self, name: str, *, save: bool = False) -> None:
         if name not in self.profile.preset_names:
@@ -588,22 +615,22 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
 
     @property
     def supports_massage_timer(self) -> bool:
-        return self.profile.wave
+        return self.profile.massage_off is not None
 
     @property
     def auto_enable_massage(self) -> bool:
-        return self.profile.wave
+        return self.supports_massage_timer
 
     @property
     def massage_timer_options(self) -> list[int]:
-        return list(profile.MASSAGE_TIMERS) if self.profile.wave else []
+        return list(profile.MASSAGE_TIMERS) if self.supports_massage_timer else []
 
     @property
     def massage_timer_can_turn_off(self) -> bool:
         return False
 
     async def set_massage_timer(self, minutes: int) -> None:
-        if not self.profile.wave or minutes not in profile.MASSAGE_TIMERS:
+        if not self.supports_massage_timer or minutes not in profile.MASSAGE_TIMERS:
             raise invalid("jerome_massage_duration")
         link = self._current_link()
         frame = codec.function(
@@ -616,7 +643,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
 
     @property
     def supports_light_timer(self) -> bool:
-        return self.profile.wave
+        return self.profile.light
 
     @property
     def light_timer_available_fn(self) -> Callable[[BedController], bool]:
@@ -626,7 +653,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
 
     @property
     def light_timer_options(self) -> list[str]:
-        return list(profile.LIGHT_TIMERS) if self.profile.wave else []
+        return list(profile.LIGHT_TIMERS) if self.profile.light else []
 
     async def set_light_timer(self, timer_option: str) -> None:
         self._require_light()
@@ -665,6 +692,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
                 PREFIX + "save_" + name,
                 "Save " + PRESET_NAMES[name],
                 partial(_press, code=profile.PRESETS[name][1], delay_s=profile.PRESET_SAVE_S),
+                enforce_confirmation=self.memory_programming_requires_confirmation,
             )
             for name in self.profile.preset_names
             if not name.startswith("memory_")
@@ -677,12 +705,12 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
                 kind=Kind.PRESET,
             )
         )
-        if not self.profile.wave:
-            return unique_buttons(specs)
         specs.extend(
             massage_button(PREFIX + f"massage_{code:02x}", name, partial(_press, code=code))
-            for name, code in profile.WAVE_MASSAGE.items()
+            for name, code in self.profile.massage.items()
         )
+        if not self.profile.light:
+            return unique_buttons(specs)
         return unique_buttons(
             [
                 *specs,
@@ -709,30 +737,38 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
 
     @property
     def has_dynamic_buttons(self) -> bool:
-        return self.profile.wave
+        return self.profile.light
 
     def controller_button_available(self, key: str) -> bool:
         return not key.startswith(PREFIX + "light_") or self._light_ready
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        if not self.profile.alarm:
+            return ()
         return (
             ControllerStateSensorSpec(
                 PREFIX + "clock",
                 PREFIX + "clock",
                 CLOCK,
                 "mdi:alarm",
-                attribute_keys=(RECORDS,) if self.profile.split_head else (),
+                attribute_keys=(RECORDS,) if self.profile.side_selector else (),
             ),
         )
 
     @property
-    def alarm_capability(self) -> AlarmCapability:
+    def supports_repeat_alarms(self) -> bool:
+        return self.profile.alarm and self.profile.side_selector
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        if not self.profile.alarm:
+            return None
         return AlarmCapability(
             wake_actions=self.profile.preset_names,
-            weekdays=self.profile.split_head,
-            slots=7 if self.profile.split_head else 1,
-            requires_slot=self.profile.split_head,
+            weekdays=self.supports_repeat_alarms,
+            slots=7 if self.supports_repeat_alarms else 1,
+            requires_slot=self.supports_repeat_alarms,
             confirm_actions=frozenset(
                 name for name in self.profile.preset_names if name.startswith("memory_")
             ),
@@ -740,6 +776,8 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         )
 
     async def _require_clock(self, link: AppLink) -> None:
+        if not self.profile.alarm:
+            raise invalid("jerome_clock_not_reported")
         try:
             await asyncio.wait_for(self._clock_ready.wait(), timeout=ALARM_REPLY_WAIT_S)
         except TimeoutError:
@@ -750,14 +788,14 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
     async def check_alarm(self, alarm: AlarmRequest) -> None:
         link = self._current_link()
         await self._require_clock(link)
-        if self.profile.split_head and not alarm.enabled:
+        if self.supports_repeat_alarms and not alarm.enabled:
             await self._read_record(link, alarm.slot)
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         link = self._current_link()
         await self._require_clock(link)
         cancel = self._coordinator.cancel_command
-        if self.profile.split_head:
+        if self.supports_repeat_alarms:
             record = (
                 RepeatAlarm.edited(
                     alarm.slot,
@@ -864,7 +902,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
             if coordinator.connection_generation == generation:
                 raise BedNotConnectedError("jerome_alarm_refresh_needs_link")
             live = coordinator.controller
-            if not isinstance(live, JeromeAdjustableBaseController) or not live.profile.split_head:
+            if not isinstance(live, JeromeAdjustableBaseController) or not live.supports_repeat_alarms:
                 raise invalid("bed_changed")
             controller = live
             link = controller._current_link()
@@ -914,6 +952,8 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
             )
 
     async def sync_clock(self) -> None:
+        if not self.profile.alarm:
+            raise invalid("jerome_clock_not_reported")
         await self.write_command(codec.calendar(dt_util.now(), build=codec.record_20_len))
 
 

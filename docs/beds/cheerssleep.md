@@ -70,7 +70,7 @@ Pick your model in setup. Some models appear under more than one key; each key g
 | ✅ | RMT-Relax v1.202202101448 (47) | `com.rmt.relax` | [RMT-Relax](#rmt-relax) |
 | ✅ | 芝华仕智能床-Z系 v1.202112141512 (15) | `com.cheers.relax` | [CHEERS Z series (BG200 and BH200)](#cheers-z-series-bg200-and-bh200) |
 | ✅ | 博蕊斯 V1.0 (3) | `com.ykd.gerbrsi` | [GERBRSI and Sofaland](#gerbrsi-and-sofaland) |
-| ✅ | 索菲尼 (Sofaland) V1.0 (5) | `com.ykd.sofaland` | [GERBRSI and Sofaland](#gerbrsi-and-sofaland) |
+| ✅ | 索菲尼 (Sofaland) V1.1 (6) | `com.ykd.sofaland` | [GERBRSI and Sofaland](#gerbrsi-and-sofaland) |
 | ✅ | 恩沃智能家居 1.2 (4) | `com.easyctrl.enwo` | [Enwo](#enwo) |
 
 ## Features
@@ -1020,6 +1020,10 @@ the bed keeps moving until it arrives or you press Stop.
 | Whole-bed massage mode 3 | `01 01 09 02 58 02 00 00` | Beds; minutes × 60 on timed pages |
 | Sofa massage mode 1 | `01 01 01 02 00 00 00 00` | Pages TenOne, Ten, SofaoneML3Btn |
 | Sofa massage mode 2 | `01 01 02 02 00 00 00 00` | Pages TenOne, Ten |
+| Airbag massage off | `01 01 20 02 00 00 00 00` | Sofaland model 1076 |
+| Airbag massage mode 1 | `01 01 22 02 00 00 00 00` | Sofaland model 1076 |
+| Airbag massage mode 2 | `01 01 23 02 00 00 00 00` | Sofaland model 1076 |
+| Airbag massage mode 3 | `01 01 24 02 00 00 00 00` | Sofaland model 1076 |
 | Whole-bed massage strength | `01 01 10 02 05 00 00 00` | 5, 8, 10; sent 100 ms after the mode |
 | Head massage strength | `01 01 11 02 05 00 00 00` | 5, 8, 10; sent 200 ms after the mode |
 | Foot massage strength | `01 01 12 02 05 00 00 00` | 5, 8, 10; sent 200 ms after the mode |
@@ -1250,7 +1254,7 @@ sleep band over the same connection; that is not supported.
 
 ### GERBRSI and Sofaland
 
-**Apps:** 博蕊斯 V1.0 (3), `com.ykd.gerbrsi`, and 索菲尼 (Sofaland) V1.0 (5), `com.ykd.sofaland`
+**Apps:** 博蕊斯 V1.0 (3), `com.ykd.gerbrsi`, and 索菲尼 (Sofaland) V1.1 (6), `com.ykd.sofaland`
 
 **Status:** Not yet tested
 
@@ -1325,15 +1329,16 @@ Behaves as the [RMT-Relax family](#rmt-relax-family), except as below.
 | 1024 | 沙发-单电机-H | FourteenOne | one motor | None | 2 | No | No |
 | 1025 | Sofa-OneMotor-ML | SofaoneML3Btn | one motor | None | 2 | Whole | Color, time |
 | 1066 | Sofa-Three-Push | Threepush | all motors, seat 1, seat 2, seat 3 | None | 2 | No | No |
+| 1076 | Sofa-TwoMotor | SofaM3MBtn | all motors, feet, head + back + middle | None | 2 | Airbag | No |
 | 1084 | Sofa-Two-Push | Twopush | all motors, seat 1, seat 2 | None | 2 | No | No |
 | 1501 | EC25 制冷 | FourteenOne | one motor | None | 2 | No | No |
 | 1502 | EC25 体感 | FourteenOne | one motor | None | 2 | No | No |
 | 1510 | EC24 制冷 | FourteenOne | one motor | None | 2 | No | No |
 <!-- /generated -->
 
-The two apps are the same remote under two names: every model both of them list
-has the same motors, page and commands. Model 300 is only in Sofaland, and
-models 1025, 1066, 1084, 1501, 1502 and 1510 are only in GERBRSI.
+The two apps use the same motors, pages and commands on their shared models.
+Models 300 and 1076 are Sofaland models. Models 1025, 1066, 1084, 1501, 1502
+and 1510 are GERBRSI models.
 
 Model 300 and the models from 1000 are sofas. The apps' curtain and clothes airer
 models are not supported, and setup does not offer them.
@@ -1344,6 +1349,10 @@ left back on model 13 and the right back on models 109 to 111 and 118.
 
 #### Controls
 
+- **Airbag massage** (model 1076): choose Off or one of three modes under
+  **Massage mode**. Move the feet, the combined head, back and middle section,
+  or all motors. The model offers Flat and two memory positions. Saving a
+  position asks for confirmation.
 - **Timed massage** (page One, also without memories, and page Fifteen): a mode,
   a strength from 1 to 3 and 10, 20 or 30 minutes for the head, the feet or the
   whole bed. Starting one zone replaces the others. A new strength for a running
@@ -1360,7 +1369,7 @@ clock, which takes only a time and weekdays. Both need at least one weekday.
 
 #### Evidence
 
-Based on 博蕊斯 V1.0 and 索菲尼 V1.0.
+Based on 博蕊斯 V1.0 and 索菲尼 V1.1.
 
 ### Enwo
 
@@ -1480,5 +1489,5 @@ outside this integration.
 
 Based on CheersSleep 2.7.0 (`com.cheers.sleep`), EasyCtrl V1.3 (`com.ykd.newuieasyc`),
 RMT-Relax v1.202202101448 (`com.rmt.relax`), 芝华仕智能床-Z系 v1.202112141512
-(`com.cheers.relax`), 博蕊斯 V1.0 (`com.ykd.gerbrsi`), 索菲尼 V1.0
+(`com.cheers.relax`), 博蕊斯 V1.0 (`com.ykd.gerbrsi`), 索菲尼 V1.1
 (`com.ykd.sofaland`) and 恩沃智能家居 1.2 (`com.easyctrl.enwo`).

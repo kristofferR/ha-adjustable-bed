@@ -108,6 +108,108 @@
           "write"
         ]
       }
+    },
+    "adaptiq-four-characteristics": {
+      "services": {
+        "9987f29a-0000-0000-a9d3-3fcc1d77aa8e": [
+          "9987f29a-0001-0000-a9d3-3fcc1d77aa8e",
+          "9987f29a-0002-0000-a9d3-3fcc1d77aa8e",
+          "9987f29a-0003-0000-a9d3-3fcc1d77aa8e",
+          "9987f29a-0004-0000-a9d3-3fcc1d77aa8e",
+          "9987f29a-0005-0000-a9d3-3fcc1d77aa8e",
+          "9987f29a-0006-0000-a9d3-3fcc1d77aa8e",
+          "9987f29a-0007-0000-a9d3-3fcc1d77aa8e",
+          "9987f29a-0008-0000-a9d3-3fcc1d77aa8e",
+          "9987f29a-000b-0000-a9d3-3fcc1d77aa8e"
+        ],
+        "9987f29a-0000-0001-a9d3-3fcc1d77aa8e": [
+          "9987f29a-0001-0001-a9d3-3fcc1d77aa8e",
+          "9987f29a-0002-0001-a9d3-3fcc1d77aa8e",
+          "9987f29a-0003-0001-a9d3-3fcc1d77aa8e",
+          "9987f29a-0004-0001-a9d3-3fcc1d77aa8e",
+          "9987f29a-0005-0001-a9d3-3fcc1d77aa8e"
+        ],
+        "9987f29a-0000-0003-a9d3-3fcc1d77aa8e": [
+          "9987f29a-0001-0003-a9d3-3fcc1d77aa8e",
+          "9987f29a-0002-0003-a9d3-3fcc1d77aa8e"
+        ],
+        "9987f29a-0000-0006-a9d3-3fcc1d77aa8e": [
+          "9987f29a-0001-0006-a9d3-3fcc1d77aa8e",
+          "9987f29a-0002-0006-a9d3-3fcc1d77aa8e",
+          "9987f29a-0003-0006-a9d3-3fcc1d77aa8e",
+          "9987f29a-0004-0006-a9d3-3fcc1d77aa8e",
+          "9987f29a-0005-0006-a9d3-3fcc1d77aa8e"
+        ],
+        "0000180a-0000-1000-8000-00805f9b34fb": [
+          "00002a25-0000-1000-8000-00805f9b34fb",
+          "00002a26-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "*": [
+          "notify",
+          "read"
+        ],
+        "00002a25-0000-1000-8000-00805f9b34fb": [
+          "read"
+        ],
+        "00002a26-0000-1000-8000-00805f9b34fb": [
+          "read"
+        ],
+        "9987f29a-0001-0006-a9d3-3fcc1d77aa8e": [
+          "notify",
+          "read",
+          "write"
+        ],
+        "9987f29a-0002-0000-a9d3-3fcc1d77aa8e": [
+          "notify",
+          "read",
+          "write"
+        ],
+        "9987f29a-0002-0001-a9d3-3fcc1d77aa8e": [
+          "write"
+        ],
+        "9987f29a-0002-0006-a9d3-3fcc1d77aa8e": [
+          "notify",
+          "read",
+          "write"
+        ],
+        "9987f29a-0003-0001-a9d3-3fcc1d77aa8e": [
+          "notify",
+          "read",
+          "write"
+        ],
+        "9987f29a-0003-0006-a9d3-3fcc1d77aa8e": [
+          "notify",
+          "read",
+          "write"
+        ],
+        "9987f29a-0004-0000-a9d3-3fcc1d77aa8e": [
+          "notify",
+          "read",
+          "write"
+        ],
+        "9987f29a-0004-0001-a9d3-3fcc1d77aa8e": [
+          "notify",
+          "read",
+          "write"
+        ],
+        "9987f29a-0004-0006-a9d3-3fcc1d77aa8e": [
+          "notify",
+          "read",
+          "write"
+        ],
+        "9987f29a-0006-0000-a9d3-3fcc1d77aa8e": [
+          "notify",
+          "read",
+          "write"
+        ],
+        "9987f29a-0008-0000-a9d3-3fcc1d77aa8e": [
+          "notify",
+          "read",
+          "write"
+        ]
+      }
     }
   },
   "scenarios": {
@@ -210,6 +312,113 @@
         "enabled": true,
         "reapply": true,
         "defined_body": true
+      }
+    },
+    "adaptiq:v2": {
+      "bed_type": "adaptiq",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect",
+        "async_after_connect"
+      ],
+      "protocol_variant": "v2",
+      "layout_id": "adaptiq"
+    },
+    "adaptiq:v2:restore-active": {
+      "bed_type": "adaptiq",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect",
+        "async_after_connect"
+      ],
+      "layout_id": "adaptiq-four-characteristics",
+      "restored_state": {
+        "selected": {
+          "base": [
+            6,
+            6,
+            6,
+            6,
+            5
+          ],
+          "posture": "back",
+          "general": 0,
+          "adjustments": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "positions": {
+          "side": {
+            "base": [
+              6,
+              6,
+              6,
+              6,
+              5
+            ],
+            "posture": "side",
+            "general": 0,
+            "adjustments": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "back": {
+            "base": [
+              6,
+              6,
+              6,
+              6,
+              5
+            ],
+            "posture": "back",
+            "general": 0,
+            "adjustments": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "belly": {
+            "base": [
+              6,
+              6,
+              6,
+              6,
+              5
+            ],
+            "posture": "belly",
+            "general": 0,
+            "adjustments": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "assigned": [
+          "side",
+          "back",
+          "belly"
+        ],
+        "enabled": true,
+        "reapply": true,
+        "defined_body": true
+      },
+      "protocol_variant": "v2",
+      "receiver_options": {
+        "flow_after_slots": 3
       }
     }
   }

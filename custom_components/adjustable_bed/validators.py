@@ -18,11 +18,13 @@ from .beds.richmat_classic.profiles import APP_NAMES as RICHMAT_CLASSIC_APPS
 from .beds.richmat_mh.models import RICHMAT_MH_VARIANTS_BY_APP
 from .const import (
     ADAPTER_AUTO,
+    ADAPTIQ_VARIANT_V2,
     ADJUSTABLE_BED_VARIANTS,
     ADJUSTABLE_LUMBAR_VARIANTS,
     ADJUSTAMATTRESS_VARIANTS,
     ALYA_LAYOUTS,
     AUTOMATIC_LABEL,
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
@@ -64,6 +66,7 @@ from .const import (
     BED_TYPE_HEKA,
     BED_TYPE_HJBED,
     BED_TYPE_IBEDFLEX,
+    BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_JOBS,
     BED_TYPE_JUNASLEEP,
     BED_TYPE_KAIDI,
@@ -162,7 +165,7 @@ from .const import (
     ZLEEP_BED_TYPES,
     ZSERIES_VARIANTS,
 )
-from .profiles import relax_remote, smartoffice
+from .profiles import adaptiq, relax_remote, smartoffice
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_VARIANTS
 from .profiles.air_pedic import ROUTES as AIR_PEDIC_ROUTES
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
@@ -196,6 +199,7 @@ from .profiles.heka import CHOICES as HEKA_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.ibedflex import APPS as IBEDFLEX_APPS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
+from .profiles.jerome_adjustable_base import PRODUCT_CHOICES as JEROME_ADJUSTABLE_BASE_PRODUCTS
 from .profiles.jiecang import (
     AVANTI_MODELS,
     DREAM_COMFORT_LAYOUT_CHOICES,
@@ -309,6 +313,7 @@ MLINE_PROTOCOL_LABELS: Final = {
 
 # Single source of truth for bed types with variants
 VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
+    BED_TYPE_ADAPTIQ: {ADAPTIQ_VARIANT_V2: adaptiq.V2_LABEL},
     BED_TYPE_ERGOBQ: {ERGOBQ_VARIANT_1_9: "ErgoBQ BED 1.9"},
     BED_TYPE_ERGOMOTION_SYNC: sync_route_choices(None),
     "taly": {key: profile.name for key, profile in TALY_PROFILES.items()},
@@ -334,6 +339,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_SLEEPTONE: dict(SLEEPTONE_CHOICES),
     "mattresspoint": {"BOX2422": "BOX2422", "BOX2442": "BOX2442"},
     BED_TYPE_PURELY_SLEEP: dict(PURELY_SLEEP_PRODUCTS),
+    BED_TYPE_JEROME_ADJUSTABLE_BASE: JEROME_ADJUSTABLE_BASE_PRODUCTS,
     "ormatek": {"okin15": "Bluetooth name starts with Okin", "okin24": "Bluetooth name starts with SmartBed"},
     "leva": dict(LEVA_RECEIVERS),
     BED_TYPE_LIKIMIO: LIKIMIO_CHOICES,

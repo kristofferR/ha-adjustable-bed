@@ -750,6 +750,10 @@ class CommandContext:
     )
     # A submitted linked frame can bind abort cleanup to its actual wire session.
     paired_abort_stop: CommandOperation | None = field(default=None, repr=False)
+    # The admitted session covers preparation failures. Once the operation
+    # starts, its actual session owns ordinary abort cleanup.
+    paired_abort_at_commit: Callable[[], bool] | None = field(default=None, repr=False)
+    paired_abort_at_start: Callable[[], bool] | None = field(default=None, repr=False)
     paired_frame: PairedFrameWriter | None = field(default=None, repr=False)
     finish_paired_frames: Callable[[], Coroutine[object, object, None]] | None = field(default=None, repr=False)
     active: bool = True
@@ -922,8 +926,16 @@ _CURRENT_COMMAND_CONTEXT: ContextVar[CommandContext | None] = ContextVar(
     "adjustable_bed_command_context", default=None
 )
 
-# None denotes an explicit STOP. Paired aborts can carry a session-bound STOP per address.
-PAIRED_CLEANUP_STOP: ContextVar[Mapping[str, Callable[[], Awaitable[None]]] | None] = ContextVar(
+@dataclass(frozen=True, slots=True)
+class PairedCleanupStop:
+    """A controller-owned release or a guard for ordinary STOP on its original link."""
+
+    operation: Callable[[], Awaitable[None]] | None = None
+    session_is_live: Callable[[], bool] | None = None
+
+
+# None denotes an explicit STOP; an empty mapping denotes ordinary paired cleanup.
+PAIRED_CLEANUP_STOP: ContextVar[Mapping[str, PairedCleanupStop] | None] = ContextVar(
     "paired_cleanup_stop", default=None
 )
 # These receivers may only send an abort release registered by the operation.

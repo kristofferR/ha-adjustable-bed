@@ -3117,6 +3117,7 @@ class CapabilityReport:
     starcode_transport_valid: bool | None = None
     truemotion_transport_valid: bool | None = None
     avocado_transport_valid: bool | None = None
+    jerome_writer_valid: bool | None = None
     avocado_refresh_incomplete: bool = False
     atlas_lift_transport_valid: bool | None = None
     topcare_transport_valid: bool | None = None
@@ -3584,7 +3585,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # Said before the app's own questions, which would lead nowhere.
             return await self._async_show_split("standalone_only", {"app": app})
         # Their unqualified row is its own app choice, even on an entry using another variant.
-        if bed_type in (BED_TYPE_ERGOBQ, BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS) and variant is None:
+        if variant is None and bed_type in (
+            BED_TYPE_ADAPTIQ, BED_TYPE_ERGOBQ, BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS,
+        ):
             variant = VARIANT_AUTO
         hint = self.context.get(SUGGESTED_VARIANT)
         if variant is None and isinstance(hint, str) and bed_type == self.context.get(
@@ -4785,6 +4788,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and (refusal := await self._async_pair_refusal(data)) is not None
         ):
             return await self._async_show_split(*refusal)
+        if (
+            self._migration is not None
+            and data[CONF_BED_TYPE] == self._migration.data.get(CONF_BED_TYPE) == BED_TYPE_ADAPTIQ
+            and data[CONF_ADDRESS] == self._migration.data.get(CONF_ADDRESS)
+        ):
+            # Both models use the same receiver and native bond. Its proof or
+            # source-scoped proxy marker belongs to the staged copy already.
+            if self._resolves_to_saved_setup(data):
+                return await self._async_abort_unchanged()
+            return await self._async_create_selected_app_entry(
+                title=data.get(CONF_NAME, "Adjustable Bed"), data=data
+            )
         if self._migration is not None and grants_one_connection_per_pairing_window(
             data[CONF_BED_TYPE], data.get(CONF_PROTOCOL_VARIANT)
         ):
@@ -4823,6 +4838,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         data = self._manual_data
         self._migration_verified = False
         self._migration_preview = {}
+        if bed_type == data[CONF_BED_TYPE] == BED_TYPE_ADAPTIQ:
+            # The model only changes the visible zones on the same receiver.
+            if variant is not None and variant != (data.get(CONF_PROTOCOL_VARIANT) or VARIANT_AUTO):
+                data[CONF_PROTOCOL_VARIANT] = variant
+            return
         if bed_type == BED_TYPE_QMS_TRIMIX and data[CONF_BED_TYPE] != bed_type:
             data.pop(CONF_QMS_TRIMIX_RECEIVER, None)
         if bed_type == BED_TYPE_COMFORTBASE_ORE and data[CONF_BED_TYPE] != bed_type:
@@ -5364,6 +5384,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._verify_form_shown: bool = False
         self._axis_receiver_errors: dict[str, str] = {}
         self._avocado_disproved_addresses: set[tuple[str, str]] = set()
+        self._jerome_disproved_addresses: set[str] = set()
         self._easyctrl_disproved_addresses: set[str] = set()
         self._gmcontrol_disproved_addresses: set[str] = set()
         self._ortho_falcon_disproved_addresses: set[str] = set()
@@ -6066,7 +6087,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             else None
         )
         route = staged or office or detected or BED_TYPE_DIAGNOSTIC
-        if staged is None and detected == BED_TYPE_ERGOBQ:
+        if staged is None and detected in (BED_TYPE_ADAPTIQ, BED_TYPE_ERGOBQ):
             route = bed_type_choice(detected, detected_variant)
         another = await self._get_config_translation(
             "step.bluetooth_confirm.data.another", "Another app or remote: search every app"
@@ -6863,7 +6884,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         suggested = suggested_app(picked) if picked is not None else None
         default_choice = (
             bed_type_choice(detected, self._detected_variant(detected))
-            if detected == BED_TYPE_ERGOBQ else detected
+            if detected in (BED_TYPE_ADAPTIQ, BED_TYPE_ERGOBQ) else detected
         )
         marker = (
             vol.Required(CONF_BED_TYPE, default=picker.shown(default_choice))
@@ -7113,7 +7134,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if user_input is not None:
             choice = picker(user_input[CONF_BED_TYPE])
             if choice == _FAMILY_NOT_SURE:
-                return await self._async_not_sure()
+                return await self.async_step_not_sure()
             if choice == _OKIN_RECEIVERS:
                 return await self.async_step_okin_receiver()
             bed_type, variant = resolve_bed_type_choice(choice)
@@ -7126,8 +7147,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         )
 
     def _variant_for_app_choice(self, bed_type: str, variant: str | None) -> str | None:
-        if bed_type == BED_TYPE_ERGOBQ:
-            # The plain ErgoBQ row is the explicit choice for the serial-based app.
+        if bed_type in (BED_TYPE_ADAPTIQ, BED_TYPE_ERGOBQ):
+            # The plain rows also name a specific model, independent of the detected one.
             return variant
         return variant or self._detected_variant(bed_type)
 
@@ -7147,17 +7168,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         assert self._discovery_info is not None
         return detect_bed_type_detailed(self._discovery_info).variant
 
-    async def _async_not_sure(self) -> ConfigFlowResult:
+    async def async_step_not_sure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Offer the detected controls before diagnostics, when the device was detected."""
         detected = self._detected_route()
         if detected is None:
             self._app_after_device = None
             return await self.async_step_diagnostic()
+        choice = bed_type_choice(detected, self._detected_variant(detected))
         return self.async_show_menu(
             step_id="not_sure",
             menu_options=["not_sure_detected", "diagnostic"],
             description_placeholders={
-                "detected": str(_bed_type_selector(detected).shown(detected))
+                "detected": str(_bed_type_selector(choice).shown(choice))
             },
         )
 
@@ -7178,7 +7202,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """Ask which Okin receiver it is, by the beds and remotes it came with."""
         if user_input is not None:
             if user_input["choice"] == _FAMILY_NOT_SURE:
-                return await self._async_not_sure()
+                return await self.async_step_not_sure()
             self._selected_bed_type, self._selected_protocol_variant = OKIN_RECEIVER_ROUTES[
                 user_input["choice"]
             ]
@@ -9232,6 +9256,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and isinstance(address, str)
             and (bed_type, address.upper()) in self._avocado_disproved_addresses
         ) or (
+            bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE
+            and isinstance(address, str)
+            and address.upper() in self._jerome_disproved_addresses
+        ) or (
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_EASYCTRL
             and isinstance(address, str)
             and address.upper() in self._easyctrl_disproved_addresses
@@ -9727,6 +9755,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or report.starcode_transport_valid is False
             or report.avocado_transport_valid is False
+            or report.jerome_writer_valid is False
             or report.avocado_refresh_incomplete
             or report.truemotion_transport_valid is False
             or ((report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_transport_valid is False)
@@ -10691,7 +10720,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     _report(SetupAction.CONNECTING)
 
                     async def connect_probe(candidate: BLEDevice) -> BleakClient:
-                        return await establish_connection(
+                        jerome_timeout = (
+                            bed_traits(bed_type, protocol_variant).connection_timeout
+                            if bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE else None
+                        )
+                        attempt = establish_connection(
                             probe_client_class,
                             candidate,
                             address,
@@ -10699,7 +10732,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             timeout=(
                                 STARCODE_APP_CONNECTION_TIMEOUT_SECONDS
                                 if bed_type == BED_TYPE_STARCODE_ABM5_4
-                                else _PROBE_TIMEOUT_SECONDS
+                                else jerome_timeout or _PROBE_TIMEOUT_SECONDS
                             ),
                             use_services_cache=not (
                                 require_fresh_gatt or is_svenson or is_moteck_adapter or is_five_star
@@ -10724,6 +10757,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             ),
                             **probe_options,
                         )
+                        if jerome_timeout is None:
+                            return await attempt
+                        # The connector supplies a backend timeout of its own.
+                        async with asyncio.timeout(jerome_timeout):
+                            return await attempt
 
                     # A slot can disappear on the first connection or after
                     # clearing a proxy cache. Allow one other qualified scanner.
@@ -11624,6 +11662,23 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             ):
                                 writable += 1
                     report.writable_count = writable
+                    if bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE and report.connected:
+                        await async_import_modules(self.hass, "beds.richmat.transport")
+                        from .beds.richmat.transport import select_app_link
+                        from .profiles.jerome_adjustable_base import TRANSPORTS
+
+                        try:
+                            select_app_link(client, TRANSPORTS)
+                        except ValueError:
+                            report.jerome_writer_valid = False
+                            report.writable_count = 0
+                            report.error = await _async_translation(
+                                self.hass, "exceptions", "jerome_gatt_route.message",
+                                str(BedNotConnectedError("jerome_gatt_route")),
+                            )
+                            return report
+                        report.jerome_writer_valid = True
+                        report.writable_count = 1
                     if bed_type == BED_TYPE_BEDTECH:
                         report.bedtech_transport_valid = bedtech_matches_gatt(
                             services, protocol_variant
@@ -12435,6 +12490,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             lines.append(await line("check_truemotion_transport_missing"))
         if report.avocado_transport_valid is False:
             lines.append(await line("check_avocado_transport_missing"))
+        if report.jerome_writer_valid is False and report.error:
+            lines.append(f"❌ {report.error}")
         if report.topcare_transport_valid is False:
             lines.append(await line("check_topcare_transport_missing"))
         if report.gmcontrol_writer_valid is False and report.error:
@@ -12475,6 +12532,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.mlily_classic_transport_valid
             or report.sven_transport_valid is True
             or report.avocado_transport_valid is True
+            or report.jerome_writer_valid is True
             or report.atlas_lift_transport_valid is True
             or report.topcare_transport_valid is True
             or report.comfort_bed_transport_valid is True
@@ -12634,6 +12692,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 self._avocado_disproved_addresses.discard(receiver)
             elif receiver in self._avocado_disproved_addresses:
                 report.avocado_transport_valid = False
+
+        if bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE and isinstance(address, str):
+            address = address.upper()
+            if report.jerome_writer_valid is False:
+                self._jerome_disproved_addresses.add(address)
+            elif report.jerome_writer_valid is True:
+                self._jerome_disproved_addresses.discard(address)
+            elif address in self._jerome_disproved_addresses:
+                report.jerome_writer_valid = False
 
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EASYCTRL and isinstance(address, str):
             address = address.upper()
@@ -12971,6 +13038,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             report.roewa_profile_valid,
             report.konfurt_transport_valid,
             report.avocado_transport_valid,
+            report.jerome_writer_valid,
             report.atlas_lift_transport_valid,
             report.topcare_transport_valid,
             report.comfort_bed_transport_valid,

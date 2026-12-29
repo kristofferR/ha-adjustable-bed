@@ -51,6 +51,7 @@ from .command_scheduler import (
     CommandKind,
     CommandOutcome,
     CommandState,
+    PairedCleanupStop,
     PairedFramesEnded,
     PreparedCommandInvalidated,
     command_resources,
@@ -1075,15 +1076,22 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                     await stop(handle.context)
 
             session_bound = PAIRED_SESSION_BOUND_ABORTS.get()
-            original_stops: dict[str, Callable[[], Awaitable[None]]] = {}
+            original_stops: dict[str, PairedCleanupStop] = {}
             for child, handle in prepared.values():
                 controller = child.capability_controller
+                context = handle.context
                 if child.address in session_bound or (
                     controller is not None and controller.paired_abort_requires_registered_stop
                 ):
-                    original_stops[child.address] = partial(stop_registered_session, handle)
-                elif (stop := handle.context.paired_abort_stop) is not None:
-                    original_stops[child.address] = partial(stop, handle.context)
+                    original_stops[child.address] = PairedCleanupStop(
+                        operation=partial(stop_registered_session, handle)
+                    )
+                elif (stop := context.paired_abort_stop) is not None:
+                    original_stops[child.address] = PairedCleanupStop(operation=partial(stop, context))
+                elif (
+                    session_is_live := context.paired_abort_at_start or context.paired_abort_at_commit
+                ) is not None:
+                    original_stops[child.address] = PairedCleanupStop(session_is_live=session_is_live)
             if original_stops:
                 return await self._pair._stop_children(targets, original_stops=original_stops)
             return await self._pair._stop_children(targets)

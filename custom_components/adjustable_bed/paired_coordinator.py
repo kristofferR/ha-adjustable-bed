@@ -23,7 +23,6 @@ import contextlib
 import logging
 from collections.abc import (
     AsyncGenerator,
-    Awaitable,
     Callable,
     Collection,
     Coroutine,
@@ -50,6 +49,7 @@ from .command_scheduler import (
     HoldClaim,
     HoldLease,
     HoldWindows,
+    PairedCleanupStop,
     command_resources,
     resources_overlap,
 )
@@ -1004,7 +1004,7 @@ class PairedBedCoordinator:
         self,
         targets: list[PairTarget],
         *,
-        original_stops: Mapping[str, Callable[[], Awaitable[None]]] | None = None,
+        original_stops: Mapping[str, PairedCleanupStop] | None = None,
     ) -> dict[str, BaseException]:
         """Send cleanup STOP through the current topology, collecting failures."""
         token = PAIRED_CLEANUP_STOP.set(original_stops or {})

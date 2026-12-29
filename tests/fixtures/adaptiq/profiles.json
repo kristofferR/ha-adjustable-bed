@@ -20,5 +20,8 @@
   ["SQUARE", 80, ["BACK", 0, [0, 0, 0, 0, 0]], [[["profile.share"], ["BACK", 0, [0, 0, 0, 0, 0]], []], [["profile.preview", "0234561"], ["BACK", 0, [0, 0, 0, 0, 0]], []], [["profile.preview", "0234560"], ["BACK", 0, [-3, -2, -1, 0, 2]], ["9a99993e", "cdcccc3e", "0000003f", "9a99193f", "3333333f"]], [["profile.cancel"], ["BACK", 0, [0, 0, 0, 0, 0]], []]]],
   ["ATYPE", 100, ["BACK", 0, [0, 0, 0, 0, 0]], [[["profile.preview", "1999996"], ["BELLY", 0, [2, -1, -4, -4, 2]], ["0000803f", "0000803f", "0000803f", "0000803f", "0000803f"]]]],
   ["SQUARE", 80, ["BACK", 0, [0, 0, 0, 0, 0]], [[["profile.preview", "0555566"], ["BACK", 0, [0, 0, 0, 0, 2]], ["9a99193f", "9a99193f", "9a99193f", "9a99193f", "3333333f"]]]],
-  ["SQUARE", 100, ["BACK", 0, [0, 0, 0, 0, 0]], [[["profile.preview", "0000000"], ["BACK", -7, [-1, -1, -1, -1, 0]], ["cdcccc3d", "cdcccc3d", "cdcccc3d", "cdcccc3d", "cdcccc3d"]]]]
+  ["SQUARE", 100, ["BACK", 0, [0, 0, 0, 0, 0]], [[["profile.preview", "0000000"], ["BACK", -7, [-1, -1, -1, -1, 0]], ["cdcccc3d", "cdcccc3d", "cdcccc3d", "cdcccc3d", "cdcccc3d"]]]],
+  ["ATYPE", 110, ["BELLY", 0, [0, 0, 0, 0, 0]], [[["main.slider", 3, 0.8], ["BELLY", 0, [0, 0, -6, 0, 0]], ["cdcc4c3f", "0000803f", "cdcc4c3f", "0000803f", "cdcc4c3f"]]]],
+  ["VTYPE", 50, ["SIDE", 0, [0, 0, 0, 0, 0]], [[["profile.slider", 2, 0.2], ["SIDE", 0, [0, 3, 0, 0, 0]], ["9a99993e", "cdcc4c3e", "cdcccc3e", "cdcccc3d", "9a99993e"]]]],
+  ["ATYPE", 110, ["BELLY", 1, [0, 0, 0, 0, 0]], [[["store.slider", 4, 0.6], ["BELLY", 1, [0, 0, 0, -9, 0]], ["9a99193f"]]]]
 ]

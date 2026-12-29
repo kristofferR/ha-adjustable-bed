@@ -189,7 +189,10 @@ async def test_aireloom_adapt_routes(
         assert stop == vectors.STOPS["both" if key == "5" else side]
 
 
-def test_adaptiq_characteristic_routes() -> None:
+@pytest.mark.parametrize(
+    "sid", ("adaptiq:restore", "adaptiq:v2", "adaptiq:v2:restore-active")
+)
+def test_adaptiq_characteristic_routes(sid: str) -> None:
     """The same bytes have different effects depending on the destination."""
     vectors = json.loads((FIXTURES / "adaptiq/vectors.json").read_text())
 
@@ -201,6 +204,12 @@ def test_adaptiq_characteristic_routes() -> None:
         yield "action:adaptiq_profile=select", functools.partial(
             controller.profile_action, "select_profile", body="undefined", weight_kg=80, enabled=False
         )
+        if sid == "adaptiq:v2":
+            # On V2 a fifth bound target is reachable via the shared sweep.
+            for level in range(11):
+                yield "action:adaptiq_profile=apply", functools.partial(
+                    controller.profile_action, "apply", adjustments=[level - 5] * 5
+                )
         for args, _, _ in vectors:
             if args["kind"] != "profile":
                 continue
@@ -213,10 +222,18 @@ def test_adaptiq_characteristic_routes() -> None:
                 controller.profile_action, "assign",
                 posture=key, adjustments=edits,
             )
+        yield "action:adaptiq_profile=enable", functools.partial(
+            controller.profile_action, "select_profile", enabled=True
+        )
 
-    drive = asyncio.run(entity_sends(scenario("adaptiq:restore"), family_actions=presets))
+    drive = asyncio.run(entity_sends(scenario(sid), family_actions=presets))
     reached = {(s.char, s.payload.hex()) for s in drive.sends if s.source != "connect"}
-    assert not {(uuid, payload) for _, uuid, payload in vectors} - reached
+    expected = {
+        (uuid, payload)
+        for args, uuid, payload in vectors
+        if not (sid.endswith("restore-active") and args["kind"] == "cell" and args["selector"] == 5)
+    }
+    assert not (missing := expected - reached), sorted(missing)
 
 
 def homelink_cases() -> Iterator[Case]:
@@ -930,6 +947,41 @@ def axisdrive_cases() -> Iterator[Case]:
             if long is not None:
                 rows[f"node{node}:long"] = bytes.fromhex(long)
         yield Case("axisdrive", f"{layout}:{route}", scenario(scenario_id), rows)
+
+
+def jerome_adjustable_cases() -> Iterator[Case]:
+    """Every product's ordinary controls against the fixed Nordic and framed literals."""
+    from tests.test_jerome_adjustable_base import UPDATE
+
+    literals = [
+        (action, inputs["form"], bytes.fromhex(frame))
+        for _, action, inputs, frame in UPDATE["outbound"]
+        if inputs["form"] in ("single", "side") and not inputs.get("side")
+        and not action.startswith("Onboarding")
+    ]
+    restored = dict(zip(
+        range(58, 62), ("restored_l300sh", "restored_s175", "restored_s175sh", "restored_s375"),
+        strict=True,
+    ))
+    catalogs = {
+        restored[row["stored_product"]]: set(row["commands"])
+        for row in UPDATE["restored"]
+        if row["stored_layout"] == 8
+    }
+    wave = {action for action, _, _ in literals if not action.startswith("Restored ")}
+    elevate = {
+        action for action in wave
+        if "massage" not in action.lower() and not action.startswith(("Lounge", "Memory 2", "Under-bed"))
+    }
+    catalogs.update(HARN=elevate, HERN=elevate, HDRN=wave, JERN=wave)
+    for product, actions in catalogs.items():
+        for form, layout in (("single", "dorsal:n1"), ("side", "dorsal")):
+            yield Case(
+                "jerome_adjustable_base", f"{product}:{form}",
+                scenario("jerome_adjustable_base", protocol_variant=product, layout_id=layout),
+                {action: data for action, encoding, data in literals if action in actions and encoding == form},
+                before=(bytes.fromhex("6e0e00037f"),),
+            )
 
 
 def _richmat_product_rows(
@@ -3307,6 +3359,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     zleep_cases,
     sleepone_cases,
     axisdrive_cases,
+    jerome_adjustable_cases,
     sleeptone_cases,
     mlily_remote_cases,
     avanti_cases,

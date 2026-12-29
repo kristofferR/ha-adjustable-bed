@@ -1,4 +1,4 @@
-"""Adaptiq Sleep 1.2.0. Postures are independent of physical bed sides."""
+"""Adaptiq Sleep models. Postures are independent of physical bed sides."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from typing import Final
 from ..execution import ExecutionCapabilities
 
 ADVERTISED_SERVICE: Final = "69a61cf1-4fa6-4734-83d1-b35e5a6d28c9"
+ADVERTISED_SERVICE_V2: Final = "c6bb4c05-83aa-4e70-b8a1-164e0082e507"
+V2_LABEL: Final = "Adaptiq Sleep (Swiss Sense four-zone mattress)"
 MODES: Final = ("off", "breathing_2", "breathing_1", "relax", "gentle_sway")
 DURATIONS: Final = (5, 10, 15)
 INTENSITIES: Final = (0.0, 0.5, 1.0)
@@ -33,12 +35,14 @@ BODIES: Final = {
 @dataclass(frozen=True, slots=True)
 class AdaptiqProfile:
     key: str = "adaptiq"
+    visible_zones: int = 5
     interval_ms: int = 100
     execution: ExecutionCapabilities = ExecutionCapabilities()
 
 
 ADAPTIQ: Final = AdaptiqProfile()
-PROFILES: Final = {ADAPTIQ.key: ADAPTIQ}
+ADAPTIQ_V2: Final = replace(ADAPTIQ, key="adaptiq_v2", visible_zones=4)
+PROFILES: Final = {ADAPTIQ.key: ADAPTIQ, ADAPTIQ_V2.key: ADAPTIQ_V2}
 
 
 def snap(value: float, stops: tuple[float, ...]) -> float:

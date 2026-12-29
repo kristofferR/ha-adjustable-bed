@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from bleak.exc import BleakError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -43,7 +44,7 @@ from tests.test_cheerssleep import make as cheers_make
 REPORTS = json.loads((Path(__file__).parent / "fixtures/relax_remote.json").read_text())
 ADDRESS = "AA:BB:CC:DD:EE:98"
 MODELS = [(kind, int(number)) for kind, report in REPORTS.items() for number in report["models"]]
-# Sofaland is the GERBRSI app under another name.
+# The original Sofaland and GERBRSI models share this profile.
 SOFALAND = json.loads((Path(__file__).parent / "fixtures/sofaland.json").read_text())
 TABLES = [(kind, number, REPORTS[kind]["models"][str(number)]) for kind, number in MODELS]
 TABLES += [("gerbrsi", int(number), row) for number, row in SOFALAND["models"].items()]
@@ -119,8 +120,8 @@ def test_model_tables_match_the_report(bed_type, number, frozen):
     codes |= set() if page.taps or not model.axes else {(app.FLAT, 0)}
     if model.app.keeps:
         codes |= {(app.KEEP, 0)} if model.axes else set()
-    if page.massage and page.massage_off:
-        codes.add((app.MASSAGE_OFF, 0))
+    if page.massage and page.massage_off is not None:
+        codes.add((page.massage_off, 0))
     for zone, modes in page.massage.items():
         times = [m * 60 for m in app.MASSAGE_MINUTES] if page.timed_massage else [0]
         codes |= {(mode, time) for mode in modes for time in times}
@@ -142,13 +143,14 @@ def test_model_tables_match_the_report(bed_type, number, frozen):
     assert model.clocks == frozen.get("clocks", False)
     assert page.climate == frozen.get("climate", False)
     assert model.sleep_rates == frozen.get("rates", False)
+    assert page.stop_once == frozen.get("stop_once", False)
 
 
 def test_the_tables_hold_every_reported_model_and_no_other():
     assert {kind: set(models) for kind, models in app.MODELS.items()} == {
         kind: {int(number) for number in report["models"]} for kind, report in REPORTS.items()
     }
-    assert [len(models) for models in app.MODELS.values()] == [58, 50, 66, 14]
+    assert [len(models) for models in app.MODELS.values()] == [58, 50, 67, 14]
 
 
 @pytest.mark.parametrize(("bed_type", "number"), MODELS)
@@ -197,8 +199,10 @@ async def test_an_unlisted_model_is_never_guessed(variant):
         ((312,), ["enwo"]),
         ((1200,), ["enwo"]),
         ((1003,), ["gerbrsi"]),
+        ((1076,), ["gerbrsi"]),
         # The apps read only the lowest company ID.
         ((45, 100), []),
+        ((45, 1076), []),
         ((9999,), []),
         ((), []),
     ],
@@ -216,7 +220,7 @@ def test_curtains_and_the_airer_are_not_offered_as_beds(company_id):
     assert detect_new_bed(advertisement(company_id)).bed_type is None
 
 
-@pytest.mark.parametrize("company_id", [2, 14, 100, 115, 128, 300, 312, 1200])
+@pytest.mark.parametrize("company_id", [2, 14, 100, 115, 128, 300, 312, 1076, 1200])
 def test_beds_already_set_up_are_reviewed_as_before(company_id):
     info = advertisement(company_id)
     reviewed = detect_bed_type_detailed(info)
@@ -285,14 +289,15 @@ async def test_the_right_bed_of_a_pair_keeps_its_own_model(
         assert staged[CONF_MOTOR_COUNT] == 1
 
 
-async def test_a_discovered_sofa_is_set_up_with_its_model(hass):
+@pytest.mark.parametrize("number", [1003, 1076])
+async def test_a_discovered_sofa_is_set_up_with_its_model(hass, number):
     from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
     from tests.form_helpers import form_answers, select_options
 
     flow = AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {}
     flow._async_transport_note = AsyncMock(return_value="")
-    result = await flow.async_step_bluetooth(advertisement(1003))
+    result = await flow.async_step_bluetooth(advertisement(number))
     assert result["step_id"] == "bluetooth_disambiguate"
     assert select_options(result, "bed_type_choice")["gerbrsi"] == (
         "GERBRSI (博蕊斯) / Sofaland (索菲尼) app"
@@ -301,11 +306,11 @@ async def test_a_discovered_sofa_is_set_up_with_its_model(hass):
     result = await flow.async_step_bluetooth_confirm({CONF_BED_TYPE: "gerbrsi"})
     assert result["step_id"] == "profile_questions"
     answers = form_answers(result)
-    assert "(1003)" in answers[CONF_PROTOCOL_VARIANT]  # The picker answers by label.
+    assert f"({number})" in answers[CONF_PROTOCOL_VARIANT]  # The picker answers by label.
     result = await flow.async_step_profile_questions(answers)
     assert result["step_id"] == "finish_settings"
     data = flow._manual_data
-    assert data[CONF_BED_TYPE] == "gerbrsi" and data[CONF_PROTOCOL_VARIANT] == "1003"
+    assert data[CONF_BED_TYPE] == "gerbrsi" and data[CONF_PROTOCOL_VARIANT] == str(number)
     assert data[CONF_MOTOR_COUNT] == 2 and data[CONF_HAS_MASSAGE] is True
 
 
@@ -784,6 +789,132 @@ def test_sofaland_sends_gerbrsis_frames():
     assert {*app.NOT_BEDS} == {*SOFALAND["not_beds"]}
 
 
+def test_sofaland_v1_1_sends_the_frozen_frames():
+    vectors = Path(__file__).parent / "fixtures/sofaland_v1_1_vectors.json"
+    for name, serial, pid, code, parameter, literal in json.loads(vectors.read_text()):
+        counters = easyctrl.Counters(sequence=serial - 1)
+        build = counters.control if pid == codec.CONTROL else counters.setting
+        assert build(code, parameter).hex() == literal, name
+
+
+async def test_sofaland_v1_1_controls_send_only_their_frames(
+    hass, mock_coordinator_connected, enable_custom_integrations, mock_bleak_client
+):
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    entry, device = await loaded_bed(
+        hass, mock_bleak_client, "gerbrsi", "1076", layout="gerbrsi:1076"
+    )
+    runtime = entry_runtime(hass, entry.entry_id)
+    runtime._on_disconnect(MagicMock())  # A previous client's callback arrives late.
+    assert runtime.is_connected
+    rows = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+
+    def entity(domain, key):
+        (entity_id,) = [
+            row.entity_id for row in rows if row.domain == domain and row.unique_id.endswith(key)
+        ]
+        return entity_id
+
+    async def call(domain, service, **data):
+        await hass.services.async_call(domain, service, data, blocking=True)
+
+    select = entity("select", "controller_select_relax_remote_all_massage")
+    assert hass.states.get(select).attributes["options"] == ["off", "mode_1", "mode_2", "mode_3"]
+    assert [row.entity_id for row in rows if row.domain == "select"] == [select]
+    assert not [row for row in rows if row.domain in ("light", "climate", "number", "sensor")]
+    mock_bleak_client.write_gatt_char.assert_not_awaited()
+    mock_bleak_client.start_notify.assert_not_awaited()
+
+    expected = []
+    with virtual_clock():
+        for key, up, down, stop in (
+            ("all_motors", "1001", "1101", "0100"),
+            ("feet", "0101", "0201", "0001"),
+            ("head_back_middle", "0501", "0601", "0401"),
+        ):
+            cover = entity("cover", key)
+            for direction, code in (("open", up), ("close", down)):
+                await call("cover", f"{direction}_cover", entity_id=cover)
+                expected.extend((code, stop, stop, stop))
+        await call("button", "press", entity_id=entity("button", "preset_flat"))
+        await call(DOMAIN, "stop_all", device_id=device)
+        expected.extend(("1101", "0100"))
+
+        for slot, recall, save in ((1, "1103", "1003"), (2, "1303", "1203")):
+            await call("button", "press", entity_id=entity("button", f"preset_memory_{slot}"))
+            button = entity("button", f"program_memory_{slot}")
+            with raises_key("button_confirmation_required"):
+                await call("button", "press", entity_id=button)
+            await call(DOMAIN, "press_confirmed", entity_id=button, confirmed=True)
+            expected.extend((recall, save))
+
+        for option, code in (("mode_3", "2402"), ("mode_1", "2202"), ("mode_2", "2302"), ("off", "2002")):
+            await call("select", "select_option", entity_id=select, option=option)
+            assert hass.states.get(select).state == option
+            expected.append(code)
+
+        with pytest.raises(ServiceValidationError):
+            await call(DOMAIN, "set_alarm", device_id=device, enabled=False, slot=1)
+
+    writes = mock_bleak_client.write_gatt_char.await_args_list
+    assert [write.args[1].hex() for write in writes] == [
+        f"{serial:02x}01{code}00000000" for serial, code in enumerate(expected, 2)
+    ]
+    assert all(write.args[0].uuid == carrier.WRITE and not write.kwargs["response"] for write in writes)
+
+
+@pytest.mark.parametrize(
+    ("hour", "wake_seconds", "sleep_seconds", "wake_mask", "sleep_mask"),
+    [(7, "100e0000", "70430100", "09", "44"), (9, "70430100", "50270100", "44", "44")],
+)
+async def test_sofaland_sets_and_deletes_both_clocks_through_ha(
+    hass, mock_coordinator_connected, enable_custom_integrations, mock_bleak_client,
+    monkeypatch, hour, wake_seconds, sleep_seconds, wake_mask, sleep_mask,
+):
+    _, device = await loaded_bed(hass, mock_bleak_client, "gerbrsi", "100")
+    monkeypatch.setattr(bed.dt_util, "now", lambda: datetime(2026, 12, 21, hour, tzinfo=UTC))
+    weekdays = ["monday", "thursday"]
+
+    async def alarm(slot, enabled, **data):
+        await hass.services.async_call(
+            DOMAIN, "set_alarm", {"device_id": device, "slot": slot, "enabled": enabled, **data},
+            blocking=True,
+        )
+
+    with virtual_clock():
+        await alarm(1, True, time="08:00", weekdays=weekdays, wake_action="backrest", massage=True)
+        await alarm(2, True, time="06:00", weekdays=weekdays)
+        await alarm(1, False)
+        await alarm(2, False)
+
+    assert [write.args[1].hex() for write in mock_bleak_client.write_gatt_char.await_args_list] == [
+        f"02011004{wake_seconds}", f"0301110404{wake_mask}0000",
+        f"04011304{sleep_seconds}", f"0501140403{sleep_mask}0000",
+        "0601120400000000", "0701150400000000",
+    ]
+
+
+async def test_sofaland_massage_off_leaves_no_pending_force():
+    controller, coordinator = make("gerbrsi", 100)
+    await controller.start_notify()
+
+    async def start_then_stop():
+        start = asyncio.create_task(controller.massage_mode("head", 1))
+        await asyncio.sleep(0.020)
+        coordinator.cancel_command.set()
+        with pytest.raises(asyncio.CancelledError):
+            await start
+        coordinator.cancel_command.clear()
+        await controller.massage_off()
+        await asyncio.sleep(0.200)
+
+    assert await timeline(coordinator, start_then_stop) == [
+        (0, "0201010258020000"),
+        (20, "0301000200000000"),
+    ]
+
+
 @pytest.mark.parametrize("number", [13, 109, 110, 111, 118])
 def test_a_split_back_keeps_the_side_the_app_shows(number):
     names = {"left+right back": "both backs", "foot": "feet", "all": "all motors"}
@@ -863,13 +994,13 @@ def test_password_replies(reply, accepted):
     assert codec.password_reply(bytes.fromhex(reply)) is accepted
 
 
-async def loaded_bed(hass, client, bed_type, number, reply=None):
+async def loaded_bed(hass, client, bed_type, number, reply=None, *, layout="rmt_relax:16"):
     """A set up bed whose receiver answers a password with ``reply``."""
     from scripts.wire_inputs import case
     from scripts.wire_snapshot import FakeServices
 
     callbacks = []
-    client.services = FakeServices(case("rmt_relax:16")[1])
+    client.services = FakeServices(case(layout)[1])
     client.start_notify = AsyncMock(side_effect=lambda char, cb: callbacks.append((char, cb)))
     client.stop_notify = AsyncMock()
 

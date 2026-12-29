@@ -589,12 +589,13 @@ async def test_paired_abort_uses_registered_original_release(hass):
     from custom_components.adjustable_bed.command_scheduler import (
         PAIRED_CLEANUP_STOP,
         PAIRED_SESSION_BOUND_ABORTS,
+        PairedCleanupStop,
     )
 
     c = runtime(hass)
     release = AsyncMock()
     session_scope = PAIRED_SESSION_BOUND_ABORTS.set(frozenset({c.address}))
-    cleanup_scope = PAIRED_CLEANUP_STOP.set({c.address: release})
+    cleanup_scope = PAIRED_CLEANUP_STOP.set({c.address: PairedCleanupStop(operation=release)})
     try:
         await c.async_stop_command()
         release.assert_awaited_once()
