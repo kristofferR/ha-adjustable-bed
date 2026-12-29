@@ -191,6 +191,7 @@ CONF_BEYOSA_CONFIRMED_ADDRESS: Final = "beyosa_confirmed_address"
 CONF_BEYOSA_RECEIVER: Final = "beyosa_receiver"
 JIECANG_APP_PROFILES: Final = {
     "dreamask": "ERGOBALANCE (Dreamask)",
+    "dreamask_v2": "ERGOBALANCE 2.0",
     "dreamotion": "Dream Motion (version 1)",
     "dreamhd": "Dream Motion HD",
     "comfort_motion": "Comfort Motion",
