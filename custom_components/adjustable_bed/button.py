@@ -2145,17 +2145,17 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         if motor is None:
             return attributes
         candidates = ("back", "head") if motor == "head" else ("legs", "feet")
+        direction = "up" if action.endswith("_up") else "down"
         common = next(
             (
                 candidate
                 for candidate in candidates
-                if _paired_motor_available(self._coordinator, candidate)
+                if _paired_motor_available(self._coordinator, candidate, direction=direction)
             ),
             None,
         )
         if common is not None:
             hold = _paired_motor_hold_spec(self._coordinator, common)
-            direction = "up" if action.endswith("_up") else "down"
             if hold is not None:
                 held = hold.up_control if direction == "up" else hold.down_control
                 attributes.update(
@@ -2280,7 +2280,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
             not self._no_direction
             and not _paired_controls_locked(self._coordinator)
             and _paired_motor_available(
-                self._coordinator, self._motor_key,
+                self._coordinator, self._motor_key, direction=self._direction,
                 allow_unknown=isinstance(self._coordinator, SingleAddressPairedCoordinator),
             )
         )
@@ -2400,7 +2400,10 @@ def _paired_hold_lease_attributes(
     return attributes
 
 
-def _paired_motor_available(coordinator: PairedBedCoordinator, motor: str, *, allow_unknown: bool = False) -> bool:
+def _paired_motor_available(
+    coordinator: PairedBedCoordinator, motor: str, *,
+    direction: str | None = None, allow_unknown: bool = False,
+) -> bool:
     """Require an exact current motor capability on every physical side."""
 
     def available(child: EntityRuntime) -> bool:
@@ -2408,7 +2411,10 @@ def _paired_motor_available(coordinator: PairedBedCoordinator, motor: str, *, al
             controller = child.capability_controller
             if controller is None:
                 return allow_unknown
-            return any(spec.key == motor for spec in controller.motor_control_specs)
+            return any(
+                spec.key == motor and (direction != "down" or not spec.opens_only)
+                for spec in controller.motor_control_specs
+            )
 
     return bool(coordinator.children) and all(
         available(child) for child in coordinator.children.values()
