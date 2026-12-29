@@ -43,7 +43,7 @@ so the name does not tell which app's controls your bed needs.
 | ✅ | Sleep Sophie 4.0 (4) | `com.sddq.sophie` | [Sleep Sophie](#sleep-sophie) |
 | ✅ | [BedSense](https://play.google.com/store/apps/details?id=com.fenmenbielei.bedsense) 1.8 (18) | `com.fenmenbielei.bedsense` | [BedSense](#bedsense) |
 | ✅ | Adjustable bed 8.0 (8) | `com.wnhz.shidaodianqi` | [Adjustable bed 8.0](#adjustable-bed-80) |
-| ✅ | [Motion Bed](https://play.google.com/store/apps/details?id=com.sn.blackdianqi) 1.24 (34) | `com.sn.blackdianqi` | [Motion Bed](#motion-bed) |
+| ✅ | [Motion Bed](https://play.google.com/store/apps/details?id=com.sn.blackdianqi) 1.24 (34), 1.36 (36) | `com.sn.blackdianqi` | [Motion Bed](#motion-bed) |
 | ✅ | [ELECTROBED](https://apkpure.net/electrobed/com.sn.b4u) 1.6 (6) | `com.sn.b4u` | [ELECTROBED S3-4](#electrobed-s3-4) |
 | ✅ | [Stareep](https://play.google.com/store/apps/details?id=com.dreame.yuexsleep) 1.1.0 (17) | `com.dreame.yuexsleep` | [Stareep R3 (FI)](stareep.md#r3-fi) |
 
@@ -1031,7 +1031,7 @@ response still need a receiver-side capture.
 
 ### Motion Bed
 
-**App:** [Motion Bed](https://play.google.com/store/apps/details?id=com.sn.blackdianqi) 1.24 (34), `com.sn.blackdianqi`
+**App:** [Motion Bed](https://play.google.com/store/apps/details?id=com.sn.blackdianqi) 1.24 (34) and 1.36 (36), `com.sn.blackdianqi`
 
 **Status:** Not yet tested
 
@@ -1187,7 +1187,9 @@ Select the explicit **Motion Bed app** route and the original case-sensitive Blu
 |-----------|--------|
 | Home startup | 500 ms, home startup frame; 500 ms, clock; 500 ms, bed status; 700 ms, the preset layout's status queries 500 ms apart |
 | Hub startup | 300 ms, hub module status |
-| Motor, air, thermal module startup | 200 ms, the module's startup frame; motor and thermal then send their clock after another 200 ms |
+| Motor module startup | 400 ms, motor clock followed by motor status |
+| Air module startup | 200 ms, air status |
+| Thermal module startup | 400 ms, full thermal status followed by thermal clock |
 | Movement hold | Default 1 s, maximum 10 s, then STOP |
 | Sleep adjustment | Positions every 500 ms while held, then STOP and a query after 100 ms |
 | Calibration debug | Polls every 2 s, at most ten samples |
@@ -1245,6 +1247,10 @@ before any write; persistent changes need `confirmed: true`.
   map, as the app can.
 - Pressure live edits bind their channel explicitly; whole pressure save is one
   47-byte frame.
+- The sleep timer action writes the selected bedtime or fall-timer slot. Use the
+  sleep report action with `kind: timer` to read back the fall-timer slot.
+- A thermal schedule requires an explicit local hour and minute, heat or cool,
+  and a gear from 1 to 4. Use the climate timer switch to enable or disable it.
 
 ##### Control names for `motion_bed_action`
 
@@ -1762,5 +1768,5 @@ parts of an S3-4 bed move for Lift.
   (`com.wnhz.shidaodianqi`).
 - Sleep Sophie: based on Sleep Sophie 4.0 (`com.sddq.sophie`).
 - Sophie: based on Sophie 1.0.6 (`com.sddq.sophienew`).
-- Motion Bed: based on Motion Bed 1.24 (`com.sn.blackdianqi`).
+- Motion Bed: based on Motion Bed 1.24 and 1.36 (`com.sn.blackdianqi`).
 - ELECTROBED S3-4: based on ELECTROBED 1.6 (`com.sn.b4u`).
