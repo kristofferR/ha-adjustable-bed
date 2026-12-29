@@ -1607,7 +1607,7 @@
       "sleep_spa_historical_receiver": "Sleep Spa 1.3.7 controls apply to STAR254255, STAR254256 and STAR254257.",
       "sleep_spa_saved_receiver": "Enter the Bluetooth name of the Sleep Spa receiver.",
       "smartoffice_target_required": "Enter the exact Bluetooth device name or address.",
-      "smartoffice_receiver": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks its write and status channels."
+      "smartoffice_receiver": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks the Bluetooth characteristics it requires."
     }
   },
   "options": {
@@ -29419,7 +29419,7 @@
       "message": "The mount reported a fault during calibration."
     },
     "smartoffice_receiver": {
-      "message": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks its write and status channels."
+      "message": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks the Bluetooth characteristics it requires."
     },
     "medeli_lace_receiver": {
       "message": "The selected bed did not provide a compatible Bluetooth write characteristic."

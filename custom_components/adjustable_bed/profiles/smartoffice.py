@@ -107,6 +107,20 @@ def shared_setup(name: str, manufacturer_data: dict[int, bytes]) -> SharedSetup 
     return None
 
 
+def receiver_name_needs_complete_field(name: str) -> bool:
+    """Require a complete name where appending characters can change the setup route."""
+    if easy_rest.smartbed_name_needs_complete_field(name):
+        return True
+    name = name.upper()
+    if not name.startswith(easy_rest.STAR_PREFIX):
+        return False
+    setup = shared_setup(name, {})
+    return any(
+        prefix.startswith(name) and shared_setup(prefix, {}) != setup
+        for prefixes, _ in easy_rest.STAR_RECEIVERS for prefix in prefixes
+    )
+
+
 def clock_frame(route: SharedSetup, now: datetime) -> bytes:
     """Encode local wall time using the selected receiver's clock format."""
     fields = (now.month, now.day, now.isoweekday(), now.hour, now.minute, now.second)
