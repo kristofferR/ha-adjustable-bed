@@ -235,10 +235,22 @@ def test_compact_names_preserve_connection_requirements() -> None:
     }
 
 
+def test_compact_model_numbers_keep_the_index_and_suffix() -> None:
+    names = ("LS-2[mM]*", "LS-3[mM]*", "LS-4[lL]*", "LS2[Mm]*", "LS3[Mm]*")
+    compact = _compact_names({"local_name": name} for name in names)
+    assert {row["local_name"] for row in compact} == {
+        "LS-[23][mM]*", "LS-4[lL]*", "LS2[Mm]*", "LS3[Mm]*",
+    }
+
+
 def _literal_keys(matcher: dict) -> set[str]:
-    """Expand short HA name classes without changing other matcher fields."""
-    if match := re.fullmatch(r"(.{3})\[([A-Za-z0-9]+)\]\*", matcher.get("local_name", "")):
-        return {_key({**matcher, "local_name": f"{match[1]}{letter}*"}) for letter in match[2]}
+    """Expand compacted classes without changing suffixes or other matcher fields."""
+    name = matcher.get("local_name", "")
+    if match := (
+        re.fullmatch(r"(.{3})\[([A-Za-z0-9]+)\](\*)", name)
+        or re.fullmatch(r"(.{3,})\[([0-9]+)\](.*\*)", name)
+    ):
+        return {_key({**matcher, "local_name": f"{match[1]}{letter}{match[3]}"}) for letter in match[2]}
     return {_key(matcher)}
 
 

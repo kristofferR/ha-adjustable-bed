@@ -12910,7 +12910,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         address = self._pending_entry.get(CONF_ADDRESS)
         bed_type = self._pending_entry.get(CONF_BED_TYPE)
         release_error = None
-        if result is not None and result.detail == "setup_connection_still_connected":
+        if (
+            result is not None
+            and result.detail == "setup_connection_still_connected"
+            and (
+                bed_type == BED_TYPE_SLEEPTONE
+                or self._requires_medeli_lace_proxy_teardown(self._pending_entry)
+            )
+        ):
             release_error = await _async_translation(
                 self.hass, "exceptions", f"{result.detail}.message",
                 str(BedNotConnectedError(result.detail)),
