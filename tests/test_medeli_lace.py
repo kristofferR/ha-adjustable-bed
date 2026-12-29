@@ -6,7 +6,6 @@ import asyncio
 import logging
 from collections.abc import Callable
 from datetime import time
-from itertools import pairwise
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -1893,10 +1892,11 @@ async def test_refresh_terminates_with_its_owner(hass, receiver, monkeypatch, ro
 @pytest.mark.parametrize("motors", [2, 3])
 @pytest.mark.parametrize("cancelled", [False, True])
 async def test_same_arrow_renewal_shares_one_stream_and_scoped_release_ends_it(
-    hass, receiver, monkeypatch, motors, cancelled
+    hass, receiver, motors, cancelled
 ):
-    monkeypatch.setattr(app, "REFRESH", 0.04)
-    entry, _, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    entry, runtime, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    controller = runtime.capability_controller
+    assert isinstance(controller, MedeliLaceController)
     device = er.async_get(hass).async_get(entity(hass, "cover", "back")).device_id
     lease = {CONF_DEVICE_ID: device, "hold_owner": "test-card", "hold_generation": 1}
     axis, motion = ("lumbar", 9) if motors == 3 else ("back", 1)
@@ -1907,31 +1907,32 @@ async def test_same_arrow_renewal_shares_one_stream_and_scoped_release_ends_it(
 
     async def watch(target, data, response):
         if data == key_frames(MEDELI)[motion]:
-            submissions.append(asyncio.get_running_loop().time())
+            submissions.append(round(clock.time() * 1000))
             first.set()
         await write(target, data, response)
 
     link.write_gatt_char = watch
-    async with asyncio.timeout(2), asyncio.TaskGroup() as calls:
-        start = calls.create_task(hass.services.async_call(DOMAIN, "hold_control", hold, blocking=True))
-        await first.wait()
-        await hass.services.async_call(DOMAIN, "hold_control", hold, blocking=True)
-        assert not start.done()
-        await asyncio.sleep(app.REFRESH * 2.5)
-        await hass.services.async_call(
-            DOMAIN, "stop_all", {**lease, "hold_cancelled": cancelled}, blocking=True,
-        )
-        await start
-        before_release = link.keys
-        with pytest.raises(ServiceValidationError) as error:
+    with virtual_clock() as clock:
+        async with asyncio.timeout(2), asyncio.TaskGroup() as calls:
+            start = calls.create_task(hass.services.async_call(DOMAIN, "hold_control", hold, blocking=True))
+            await first.wait()
             await hass.services.async_call(DOMAIN, "hold_control", hold, blocking=True)
-        assert error.value.translation_key == "hold_ended"
-        await asyncio.sleep(app.REFRESH * 2)
-    assert len(before_release) >= 2
-    assert link.keys == before_release == [key_frames(MEDELI)[motion]] * len(submissions)
-    assert all(
-        second - first >= app.REFRESH - 0.002 for first, second in pairwise(submissions)
-    )
+            assert not start.done()
+            # A late second submission must push the third one back too.
+            async with controller.ble_lock:
+                await asyncio.sleep(0.125)
+            await asyncio.sleep(0.125)
+            await hass.services.async_call(
+                DOMAIN, "stop_all", {**lease, "hold_cancelled": cancelled}, blocking=True,
+            )
+            await start
+            before_release = link.keys
+            with pytest.raises(ServiceValidationError) as error:
+                await hass.services.async_call(DOMAIN, "hold_control", hold, blocking=True)
+            assert error.value.translation_key == "hold_ended"
+            await asyncio.sleep(0.4)
+    assert submissions == [100, 225, 325]
+    assert link.keys == before_release == [key_frames(MEDELI)[motion]] * 3
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
