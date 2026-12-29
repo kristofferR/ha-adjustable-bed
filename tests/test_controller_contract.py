@@ -671,6 +671,15 @@ async def _create_controller_for_bed_type(
         # The app's identity is the exact advertised name.
         coordinator.entry.data = {**coordinator.entry.data, const.CONF_BLE_DEVICE_NAME: "QMS-IQ"}
 
+    if bed_type == const.BED_TYPE_FLEXSTEEL_PULSE:
+        variant = variant or "audio"
+        coordinator.entry.data.update({
+            const.CONF_PROTOCOL_VARIANT: variant,
+            const.CONF_PRODUCT_TYPE: "sofa",
+            "capabilities": {bed_type: {"sonic_count": 2}},
+        })
+        return await create_controller(coordinator, bed_type, variant, client)
+
     if bed_type == const.BED_TYPE_FSM_RELAX:
         coordinator.entry.options = {}
         coordinator.entry.entry_id = "contract-fsm-relax"

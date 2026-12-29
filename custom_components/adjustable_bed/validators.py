@@ -51,6 +51,7 @@ from .const import (
     BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FITBED,
+    BED_TYPE_FLEXSTEEL_PULSE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_GALAXY,
     BED_TYPE_GLIDEAWAY_MOTION,
@@ -181,6 +182,7 @@ from .profiles.enso2 import LAYOUT_CHOICES as ENSO2_LAYOUT_CHOICES
 from .profiles.ergomotion_sync import route_choices as sync_route_choices
 from .profiles.ergosportive import VARIANTS as ERGOSPORTIVE_CHOICES
 from .profiles.fitbed import TYPES as FITBED_TYPES
+from .profiles.flexsteel_pulse import MODEL_LABELS as FLEXSTEEL_MODELS
 from .profiles.flexx_link import CHOICES as FLEXX_LINK_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
 from .profiles.glamour import choices as glamour_choices
@@ -312,6 +314,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_DEWERT_SMART_REMOTE: dict(DEWERT_SMART_REMOTE_CHOICES),
     **OKIN_GATEWAY_LAYOUT_CHOICES,
     BED_TYPE_OKIN_REMOTE_BTS: OKIN_SMART_REMOTE_LAYOUTS,
+    BED_TYPE_FLEXSTEEL_PULSE: FLEXSTEEL_MODELS,
     **{
         bed_type: {key: layout.label for key, layout in profile.layouts.items()}
         for bed_type, profile in OKIN_LEGACY_REMOTE_PROFILES.items()

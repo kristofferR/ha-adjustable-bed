@@ -448,6 +448,11 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
         return confirmed or spec.press_fn
     if platform == "media_player":
         action = call["action"]
+        if action == "set_power":
+            enabled = call["value"]
+            if spec.set_power_fn is None or type(enabled) is not bool:
+                raise ValueError("unsupported speaker power")
+            return lambda ctrl: spec.set_power_fn(ctrl, enabled)
         if action == "set_volume":
             level = call["value"]
             if (

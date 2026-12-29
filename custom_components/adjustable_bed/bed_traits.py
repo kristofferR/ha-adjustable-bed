@@ -93,6 +93,7 @@ from .const import (
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FITBED,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FLEXSTEEL_PULSE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
@@ -960,6 +961,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_command_target=True, single_address_native_both=False, connection_timeout=5,
     ),
     BED_TYPE_CALMA: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
+    BED_TYPE_FLEXSTEEL_PULSE: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        scoped_hold_release=True, persistent_connection=True, allow_position_estimates=False,
+    ),
     BED_TYPE_DANDY_HOME: replace(
         _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False,
@@ -1393,6 +1398,7 @@ _SLEEP_RECEIVER_BED_TYPES: Final = ("richmat_nisco", "richmat_mlily_supreme", "b
 
 # Bed types that are not adjustable beds. Every other bed type is a bed.
 _KINDS: Final[dict[str, DeviceKind]] = {
+    BED_TYPE_FLEXSTEEL_PULSE: DeviceKind.SEAT,
     "smart_comfort_synargy": DeviceKind.SEAT,
     "smart_comfort_synergy": DeviceKind.SEAT,
     BED_TYPE_MOTOMOTION: DeviceKind.SEAT,
@@ -1448,6 +1454,8 @@ _KINDS: Final[dict[str, DeviceKind]] = {
 # SmartBed headboards recall bed positions and CHEERS storage platforms are
 # part of the bed itself, so both keep BED.
 _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
+    (BED_TYPE_FLEXSTEEL_PULSE, "cb37"): DeviceKind.BED,
+    (BED_TYPE_FLEXSTEEL_PULSE, "elevate"): DeviceKind.LIFT,
     (BED_TYPE_KEESON, KEESON_VARIANT_SIMON_LI): DeviceKind.SEAT,
     (BED_TYPE_KEESON, KEESON_VARIANT_OKIN_SEATING): DeviceKind.SEAT,
     **{

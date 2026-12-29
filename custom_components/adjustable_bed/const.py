@@ -866,6 +866,7 @@ BED_TYPE_MINAMOTO: Final = "minamoto"
 MINAMOTO_VARIANTS: Final = {"p1": "Name starts with OKIN", "p2": "Name starts with SmartBed"}
 BED_TYPE_BANVILLE: Final = "banville"
 BED_TYPE_CALMA: Final = "calma"
+BED_TYPE_FLEXSTEEL_PULSE: Final = "flexsteel_pulse"
 BED_TYPE_DANDY_HOME: Final = "dandy_home"
 CONF_DANDY_HOME_CONFIRMED_ADDRESS: Final = "dandy_home_confirmed_address"
 BED_TYPE_MPE_V2: Final = "mpe_v2"
@@ -915,6 +916,7 @@ BED_TYPE_STAGEHANDS: Final = "stagehands"  # Stagehands (Ceily / Wally) P1 + P2 
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ERGOMOTION_SYNC,
+        BED_TYPE_FLEXSTEEL_PULSE,
         BED_TYPE_GMCONTROL,
         BED_TYPE_MYISENSE,
         BED_TYPE_ZINUS,
@@ -1570,6 +1572,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_BANVILLE,
+    BED_TYPE_FLEXSTEEL_PULSE,
     BED_TYPE_CALMA,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_EASY_REST,

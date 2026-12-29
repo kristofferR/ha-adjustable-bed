@@ -63,6 +63,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Fangchuibo](beds/fangchuibo.md) | 纺锤波 mattress with firmness for one or two sleepers | |
 | [FitBed](beds/fitbed.md) | Mattress with zone firmness, sleep positions and sleep records | |
 | [Flexispot](beds/flexispot.md) | Flexispot app, EB632, EB703, EB704 and EB803 models, and the GhostBed and Bevmarks apps | |
+| [Flexsteel Pulse](beds/okin-seating.md) | Flexsteel Sonic and Rush, Okin seating and speaker receivers | |
 | [FurniMove / OKIN Smart Remote](beds/furnimove.md) | The FurniMove app, OKIN handset codes and the Dunlopillo app's offline controls | Shared |
 | [GhostBed Massage Topper](beds/ghostbed-topper.md) | Heated massage topper: programs, vibration, timer and temperature | |
 | [Glamour air mattresses](beds/glamour.md) | The Smart Bed, MLS Sleep and 瑞梦思Sleep apps | Shared |

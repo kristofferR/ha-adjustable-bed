@@ -70,3 +70,10 @@ def holds_key(frame: bytes) -> bool:
     if frame[3:4] != b"\x01":
         return False
     return frame[4:5] == b"\x03" or (frame[4:5] == b"\x01" and any(frame[6:]))
+
+
+def software_version(data: bytes) -> str | None:
+    """Decode Common's version reply once the full fixed-width value is present."""
+    if len(data) < 38 or data[3:5] != b"\x05\x82":
+        return None
+    return data[6:38].decode("latin-1").strip("\x00 \t\r\n")

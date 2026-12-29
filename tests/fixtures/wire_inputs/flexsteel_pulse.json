@@ -1,0 +1,363 @@
+{
+  "layouts": {
+    "flexsteel_pulse:nus": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        ]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": [
+          "write-without-response"
+        ],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": [
+          "notify"
+        ]
+      }
+    },
+    "flexsteel_pulse:sonic": {
+      "services": {
+        "0000ff77-0000-1000-8000-00805f9b34fb": [
+          "0000ff88-0000-1000-8000-00805f9b34fb",
+          "0000ff99-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000ff88-0000-1000-8000-00805f9b34fb": [
+          "write-without-response"
+        ],
+        "0000ff99-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ]
+      }
+    },
+    "flexsteel_pulse:tx": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+        ]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": [
+          "write-without-response"
+        ]
+      }
+    },
+    "flexsteel_pulse:rx": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        ]
+      },
+      "properties": {
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": [
+          "notify"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "flexsteel_pulse:audio": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "audio",
+      "entry_data": {
+        "protocol_variant": "audio",
+        "ble_device_name": "FLX_AUDIO",
+        "product_type": "sofa",
+        "disable_angle_sensing": true,
+        "has_massage": true
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true,
+      "environment": {
+        "reconnect_on_disconnect": true
+      },
+      "receiver_options": {
+        "sonic_initially_on": false
+      }
+    },
+    "flexsteel_pulse:rush": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "rush",
+      "entry_data": {
+        "protocol_variant": "rush",
+        "ble_device_name": "FLX_RUSH",
+        "product_type": "sofa",
+        "disable_angle_sensing": true,
+        "has_massage": true
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true,
+      "receiver_options": {
+        "wait_for_thermal_off": true
+      }
+    },
+    "flexsteel_pulse:sofa_okin": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "sofa_okin",
+      "entry_data": {
+        "protocol_variant": "sofa_okin",
+        "ble_device_name": "SOFA-OKIN-FLX",
+        "product_type": "sofa",
+        "disable_angle_sensing": true,
+        "has_massage": true
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:ashley": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "ashley",
+      "entry_data": {
+        "protocol_variant": "ashley",
+        "ble_device_name": "AS_BLE_P2-FLX",
+        "product_type": "sofa",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:ashley_s": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "ashley_s",
+      "entry_data": {
+        "protocol_variant": "ashley_s",
+        "ble_device_name": "AS_BLE_S3-FLX",
+        "product_type": "sofa",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:dot_sonic": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "dot_sonic",
+      "entry_data": {
+        "protocol_variant": "dot_sonic",
+        "ble_device_name": "OKIN-SF06-CTRL-FLX",
+        "product_type": "single",
+        "disable_angle_sensing": true,
+        "has_massage": true
+      },
+      "layout_id": "flexsteel_pulse:sonic",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:dot_air": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "dot_air",
+      "entry_data": {
+        "protocol_variant": "dot_air",
+        "ble_device_name": "OKIN-FLX",
+        "product_type": "sofa",
+        "disable_angle_sensing": true,
+        "has_massage": true
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:yoga_5": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "yoga_5",
+      "entry_data": {
+        "protocol_variant": "yoga_5",
+        "ble_device_name": "YOGA_5-FLX",
+        "product_type": "sofa",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:yoga": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "yoga",
+      "entry_data": {
+        "protocol_variant": "yoga",
+        "ble_device_name": "YOGA-FLX",
+        "product_type": "sofa",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:kuka": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "kuka",
+      "entry_data": {
+        "protocol_variant": "kuka",
+        "ble_device_name": "KUKA-FLX",
+        "product_type": "sofa",
+        "disable_angle_sensing": true,
+        "has_massage": true
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:dot_00": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "dot_00",
+      "entry_data": {
+        "protocol_variant": "dot_00",
+        "ble_device_name": "DOT_BLE_00-FLX",
+        "product_type": "single",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:dot_01": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "dot_01",
+      "entry_data": {
+        "protocol_variant": "dot_01",
+        "ble_device_name": "DOT_BLE_01-FLX",
+        "product_type": "single",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:dot_02": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "dot_02",
+      "entry_data": {
+        "protocol_variant": "dot_02",
+        "ble_device_name": "DOT_BLE_02-FLX",
+        "product_type": "single",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:dot_03": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "dot_03",
+      "entry_data": {
+        "protocol_variant": "dot_03",
+        "ble_device_name": "DOT_BLE_03-FLX",
+        "product_type": "single",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:palliser": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "palliser",
+      "entry_data": {
+        "protocol_variant": "palliser",
+        "ble_device_name": "PALLISER-FLX",
+        "product_type": "single",
+        "disable_angle_sensing": true,
+        "has_massage": true
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb37": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb37",
+      "entry_data": {
+        "protocol_variant": "cb37",
+        "ble_device_name": "SMARTBED7FLX",
+        "product_type": "single",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:elevate": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "elevate",
+      "entry_data": {
+        "protocol_variant": "elevate",
+        "ble_device_name": "ELEVATEFLX",
+        "product_type": "single",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "audio",
+      "entry_data": {
+        "protocol_variant": "audio",
+        "ble_device_name": "FLX_AUDIO",
+        "product_type": "single",
+        "disable_angle_sensing": true,
+        "has_massage": true
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb37_tx_only": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb37",
+      "entry_data": {
+        "protocol_variant": "cb37",
+        "ble_device_name": "SMARTBED7FLX",
+        "product_type": "single",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:tx",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb37_rx_only": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb37",
+      "entry_data": {
+        "protocol_variant": "cb37",
+        "ble_device_name": "SMARTBED7FLX",
+        "product_type": "single",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:rx",
+      "cache_feedback": true,
+      "receiver_options": {
+        "no_tx": true
+      }
+    },
+    "flexsteel_pulse:rush_loveseat": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "rush",
+      "entry_data": {
+        "protocol_variant": "rush",
+        "ble_device_name": "FLX_RUSH",
+        "product_type": "loveseat",
+        "disable_angle_sensing": true,
+        "has_massage": true
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:ashley_early_version": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "ashley",
+      "entry_data": {
+        "protocol_variant": "ashley",
+        "ble_device_name": "AS_BLE_P2-FLX",
+        "product_type": "sofa",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true,
+      "receiver_options": {
+        "early_version": true
+      }
+    }
+  }
+}

@@ -136,6 +136,7 @@ from .const import (
     BED_TYPE_FITBED,
     BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FLEXSTEEL_PULSE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FROLI_REMOTE,
     BED_TYPE_FSM_RELAX,
@@ -939,6 +940,7 @@ def _rests_on_shared_service(
 # Display names for bed types shown in the UI selector. The automatic
 # Leggett & Platt setup is not offered to a new bed, so it is not listed here.
 BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
+    BED_TYPE_FLEXSTEEL_PULSE: "Flexsteel Pulse",
     "ar_connect": "AR Connect (adjustable bed or headboard)",
     "intellibed": "Intellibed Sleep Genius app",
     BED_TYPE_AMINACH: "AMINACH Platinum",
@@ -2580,6 +2582,12 @@ def _detect_with_first_pass(
         return DetectionResult(BED_TYPE_SLEEP_SMARTER, 0.99, ["name:sleep_smarter"])
     if first.name(BED_TYPE_LENART_WALL_BED) and service_info.name == lenart_wall_bed.NAME:
         return DetectionResult(BED_TYPE_LENART_WALL_BED, 0.99, ["name:lenart_wall_bed"])
+    if first.name(BED_TYPE_FLEXSTEEL_PULSE):
+        from .profiles.flexsteel_pulse import identify
+
+        name = advertised_local_name(service_info) or service_info.name
+        if (model := identify(name, service_info.manufacturer_data)) is not None:
+            return DetectionResult(BED_TYPE_FLEXSTEEL_PULSE, 0.99, [f"name:flexsteel_{model.key}"])
     if first.name(BED_TYPE_SOFASIS_HOME):
         return DetectionResult(BED_TYPE_SOFASIS_HOME, 0.9, ["name:sofasis"])
     if first.name(BED_TYPE_AUPING):

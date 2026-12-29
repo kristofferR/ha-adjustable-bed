@@ -1853,6 +1853,41 @@ def nowsleep_cases() -> Iterator[Case]:
         yield Case(bed_type, f"{choice} on {route.key}", case, dict(route.frames))
 
 
+def flexsteel_pulse_cases() -> Iterator[Case]:
+    """The DOT and Palliser models each have a different legacy key table."""
+    from custom_components.adjustable_bed.codec import okin_seating
+    from custom_components.adjustable_bed.profiles import flexsteel_pulse as app
+
+    for model in app.MODELS.values():
+        if model.wire != app.Wire.LEGACY:
+            continue
+        palliser = model.key == "palliser"
+        keys = app.PALLISER_KEYS if palliser else app.DOT_KEYS
+        rows = {
+            f"direction_{index}": okin_seating.legacy(key)
+            for index, key in enumerate(keys)
+        }
+        rows["stop"] = okin_seating.legacy(0)
+        if model.home:
+            rows["home"] = okin_seating.legacy(0x08000000)
+        if model.lock:
+            rows["query"] = okin_seating.LEGACY_QUERY
+            for index, key in enumerate(app.LEGACY_MEMORY):
+                rows[f"recall_{index}"] = okin_seating.legacy(key)
+                rows[f"save_{index}"] = okin_seating.legacy(key, int(not palliser))
+        if palliser:
+            rows["program"] = okin_seating.legacy(app.PALLISER_SAVE)
+            rows["lock"] = okin_seating.legacy(0x20000002)
+            rows.update({
+                f"air_{index}": okin_seating.legacy(key)
+                for index, key in enumerate(app.PALLISER_AIR)
+            })
+        elif model.lock:
+            rows["lock"] = okin_seating.legacy(0x20000000, 1)
+            rows["unlock"] = okin_seating.legacy(0x20000000)
+        yield Case("flexsteel_pulse", model.key, scenario(f"flexsteel_pulse:{model.key}"), rows)
+
+
 def ss_sleep_cases() -> Iterator[Case]:
     """Each SS-Sleep model, with its own motors, positions, presets, massage and light."""
     from custom_components.adjustable_bed.codec.motomotion import binary_command
@@ -3130,6 +3165,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     cheerssleep_cases,
     cheers_z_series_cases,
     nowsleep_cases,
+    flexsteel_pulse_cases,
     ss_sleep_cases,
     innova_sleep_cases,
     hollywood_dreams_cases,
