@@ -1,4 +1,4 @@
-"""Symphony Sleep Sense com.okin.ist 2.8.0 (194), row 133 including repair001.
+"""Symphony Sleep Sense com.okin.ist 2.8.0 and 2.8.3 receiver exchanges.
 
 E-SESSION, E-FRAMES, E-CALENDAR, E-ALARM and G1/G2/G6 distinguish the model,
 selector and sides. Status fields follow LV01–04, PV01–08 and the repaired
@@ -55,6 +55,8 @@ _MOTOR_MASKS = {
     (13, 0): {1, 2, 4, 8, 16, 32, 64, 128},
     (15, 1): {16, 32, 4, 8, 20, 40, 1, 2},
     (15, 2): {64, 128, 4, 8, 68, 136, 1, 2},
+    (16, 0): {1, 2},
+    (17, 0): {1, 2, 4, 8, 16, 32},
     (20, 0): {1, 2, 4, 8, 5, 10, 16, 32, 80, 160},
 }
 # Retained direct probes use legacy words even on selectors with no such page.
@@ -117,6 +119,7 @@ class _Receiver:
     privacy: bool = False
     snore_strength: int = 0
     volume: int = 4
+    speaker_volume: int = 12
     muted: bool = False
     alarms: list[_Alarm] = field(default_factory=lambda: [_Alarm(), _Alarm()])
 
@@ -131,6 +134,14 @@ class _Receiver:
     @property
     def split(self) -> bool:
         return self.product in (10, 15)
+
+    @property
+    def rtg(self) -> bool:
+        return self.product in (16, 17)
+
+    @property
+    def position_wire(self) -> int:
+        return 1 if self.product == 15 else self.wire
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if action == "disconnect":
@@ -157,9 +168,9 @@ class _Receiver:
         match data:
             case b"\x01\xb4\x01":
                 return  # Diagnostic query has no evidence-backed reply for these routes.
-            case b"\x00\xb0" if self.wire == 3:
+            case b"\x00\xb0" if self.wire in (2, 3):
                 reply = self._legacy_massage()
-            case b"\x00\xc0" if self.wire == 3 or self.product == 20:
+            case b"\x00\xc0" if self.wire == 3 or self.product == 20 or self.rtg:
                 reply = self._alarm_reply()
             case b"\xe1\x80\x03\x9b" if self.wire == 1 and not self.soundwave:
                 reply = self._alarm_reply()
@@ -177,11 +188,11 @@ class _Receiver:
                 return  # Legacy head-lift demonstration.
             case _ if self._calendar(data):
                 return
-            case _ if data[:3] == _ALARM_P1 and self.wire == 1 and not self.soundwave:
+            case _ if data[:3] == _ALARM_P1 and self.position_wire == 1 and not self.soundwave:
                 self._store_p1_alarm(data)
             case _ if (
                 len(data) == 9 and data[:2] == b"\x07\x05"
-                and (self.wire == 3 or self.product == 20)
+                and (self.wire == 3 or self.product == 20 or self.rtg)
             ):
                 week, mode, hour, minute, reserved, enabled, side = data[2:]
                 if (
@@ -192,6 +203,8 @@ class _Receiver:
                     and any((week, mode, hour, minute))
                 ):
                     raise ValueError("invalid Symphony P3 alarm flags")
+                if self.selector == 5:
+                    hour, minute = ((value >> 4) * 10 + (value & 15) for value in (hour, minute))
                 self.alarms[max(0, side - 1)] = _Alarm(
                     hour, minute, week, mode, enabled=bool(enabled)
                 )
@@ -208,7 +221,12 @@ class _Receiver:
             date, time = data[4:6], data[6:9]
         elif self.wire == 3 and len(data) == 9 and data[:2] == b"\x07\x04":
             date, time = data[3:5], data[6:9]
-            if not 1 <= data[5] <= 7:
+            if self.selector == 5:
+                month, day, hour, minute, second = (
+                    (value >> 4) * 10 + (value & 15) for value in (*date, *time)
+                )
+                date, time = (month - 1, day), (hour, minute, second)
+            if data[5] not in (range(7) if self.selector == 5 else range(1, 8)):
                 raise ValueError("invalid Symphony P3 weekday")
         elif (
             (self.soundwave or self.wire == 2)
@@ -232,8 +250,21 @@ class _Receiver:
             if self.product == 15 and word == 0x400 or self.product == 0 and self.wire == 1:
                 self._legacy_setting(word)
             return
-        if wire == self.wire and not side and word == 0x20000 and self.product in (0, 10, 15):
-            return  # The split models also send a generic, blind light toggle.
+        if not side and word == 0x20000 and (
+            self.product in (0, 10, 15) and wire == self.wire
+            or self.product == 17 and wire == (1 if self.wire == 1 else 3)
+        ):
+            self.light_on = not self.light_on
+            return
+        if self.rtg and not side and wire == self.wire and word in (
+            {0x08000000} if self.product == 16 else _PRESETS
+        ):
+            return  # One-shot preset, no release key on these pages.
+        if self.product == 17 and not side and wire == (1 if self.wire == 1 else 3) and word in (
+            _LEGACY_MASSAGE | {0x400, 0x800}
+        ):
+            self._legacy_setting(word)
+            return
         if self.product == 20 and self.wire == 2 and wire == 3 and side == 0 and word in (
             0x2000, 0x4000, 0x41000, 0x42000, 0x44000, 0x48000, 0x50000,
         ):
@@ -241,7 +272,7 @@ class _Receiver:
             self.movement = (2, 0)
             return
         expected_side = self.side if self.split else 0
-        if wire != self.wire or side != expected_side:
+        if wire != self.position_wire or side != expected_side:
             raise ValueError(f"wrong Symphony legacy driver or side: {wire}/{side}")
         if not word:
             self._release(wire, side)
@@ -295,7 +326,7 @@ class _Receiver:
                 self.strengths[zone] = (self.strengths[zone] + (-2 if down else 2)) % 10
 
     def _legacy_massage(self) -> bytes | None:
-        if self.product not in (0, 10, 15):
+        if self.product not in (0, 10, 15, 17):
             return None
         head, foot = self.strengths
         if self.wire == 1:
@@ -309,7 +340,7 @@ class _Receiver:
         frame = bytearray(b"\xa5\x0b" + bytes(15))
         seconds = max(1, (self.timer - 1) * 600) if self.timer else 0
         time = seconds.to_bytes(2, "big")
-        if self.product == 10:
+        if self.selector == 6 and self.product in (10, 15, 17):
             # Selector 6 carries a separate duration, wave and head level per side.
             frame[4:8] = bytes.fromhex("02580303")
             frame[11:15] = bytes.fromhex("02580302")
@@ -350,6 +381,27 @@ class _Receiver:
     def _soundwave(self, data: bytes) -> bytes | None:
         if data == _CONFIRM and self.wire == 2:
             return None
+        if self.product == 17 and self.wire == 2 and data in (
+            bytes.fromhex("aa000002010140"), bytes.fromhex("aa000002010141")
+        ):
+            return None
+        if self.rtg and self.wire == 2:
+            if data[:6] == b"\xaa\0\0\x01\x01\x04" and len(data) == 10 and not any(data[7:]):
+                if data[6] == 0:
+                    self._release(2, 0)
+                    self.driver_stop = True
+                elif data[6] in _MOTOR_MASKS[(self.product, 0)] and self.movement is None:
+                    self.movement = (2, 0)
+                else:
+                    raise ValueError("invalid Rooms To Go movement")
+                return None
+            if data == b"\xaa\0\0\x01\x02\0" and self.driver_stop:
+                self.driver_stop = False
+                return None
+            if data[:6] == b"\xaa\0\0\x01\x03\x01" and len(data) == 7 and data[6] in (
+                (9,) if self.product == 16 else (1, 4, 5, 6, 9)
+            ):
+                return None
         if self.soundwave or self.product == 20 and self.wire == 2:
             match data:
                 case b"\x2a\0\0\x03\x81\x01\x01":
@@ -442,7 +494,7 @@ class _Receiver:
                 head, foot = self.strengths
                 time = (self.timer * 600).to_bytes(2, "little")
                 prompt = 0 if self.muted else 16
-                fields = bytes((head, self.volume << 4 | foot, self.sonic, 0, self.wave, prompt))
+                fields = bytes((self.speaker_volume << 4 | head, self.volume << 4 | foot, self.sonic, 0, self.wave, prompt))
                 return bytes.fromhex("2a000006810b00") + fields + time * 2
             case _ if (
                 self.selector == 9
@@ -475,6 +527,8 @@ class _Receiver:
                 self.timer = seconds // 600
             case _ if len(data) == 8 and data[:7] == b"\xaa\0\0\x06\x0d\x02\0" and data[7] <= 15:
                 self.volume = data[7]
+            case _ if len(data) == 8 and data[:7] == b"\xaa\0\0\x06\x04\x02\0" and data[7] <= 15:
+                self.speaker_volume = data[7]
             case _ if (
                 len(data) == 8 and data[:7] == b"\xaa\0\0\x06\x09\x02\0" and data[7] in (1, 2, 3)
             ):
@@ -494,7 +548,7 @@ class _Receiver:
         if declared and (self.product, self.selector) == (12, 9):
             if (
                 "sonic" in self.unanswered
-                and name == "number:symphony_prompt_volume=15"
+                and (name == "number:symphony_prompt_volume=15" or name.startswith("button:symphony_prompt_"))
                 and error == "timeout"
                 and not detail
             ):
@@ -548,7 +602,10 @@ class _Receiver:
 def build(route: Route) -> Recipe | None:
     """Select the last recognized GATT role independently of the control driver."""
     variant, product = route.variant, str(route.entry_data.get("product_type", "0"))
-    if route.bed_type != "symphony" or (product, variant) not in {
+    if route.bed_type != "symphony" or variant is None:
+        return None
+    rtg = product in ("16", "17")
+    if not rtg and (product, variant) not in {
         ("0", "3"),
         ("0", "4"),
         ("10", "6"),
@@ -556,12 +613,13 @@ def build(route: Route) -> Recipe | None:
         ("13", "4"),
         ("13", "8"),
         ("15", "4"),
+        ("15", "6"),
+        ("20", "6"),
         ("20", "7"),
         ("20", "8"),
         ("20", "9"),
     }:
         return None
-    assert variant is not None
     writer = reader = None
     services = route.layout.get("services", {})
     for service, chars in services.items():
@@ -597,7 +655,7 @@ def build(route: Route) -> Recipe | None:
     elif product == "0":
         receiver.strengths = [3, 5] if variant == "4" else [4, 8]
     # Use the explicit 07:30 and encoded week from AL01, AL04, AL05 and AV01.
-    mode = "flat" if product == "20" else "massage" if product == "10" and side == 2 else "memory_1"
+    mode = "flat" if rtg or product == "20" else "massage" if product == "10" and side == 2 else "memory_1"
     extra: dict[str, Description] = {
         "alarm:enable_local": steps(
             method("prepare_alarm"),
@@ -622,12 +680,16 @@ def build(route: Route) -> Recipe | None:
             "child:restored": method("hold_control", "head_up", 1000),
         }
     )
-    if receiver.wire == 2:
+    if receiver.wire == 2 and not rtg:
         axis = "elevation" if product == "13" else "head"
         extra["snore:enable"] = method(
             "configure_snore", enabled=True, axis=axis, strength=1 if product == "13" else 3
         )
         extra["snore:disable"] = method("configure_snore", enabled=False, axis=axis, strength=1)
+    if receiver.wire == 2:
+        extra["speaker:volume"] = {
+            "entity": "media_player", "key": "symphony_speaker", "action": "set_volume", "value": 9,
+        }
     if receiver.missing_status:
         extra["light:explicit"] = method("set_light", color=7, brightness=80)
     elif receiver.soundwave and receiver.wire == 2:
@@ -652,4 +714,7 @@ def build(route: Route) -> Recipe | None:
             method("stop_all"),
         )
     extra["session:unsubscribe"] = method("stop_notify")
-    return Recipe(receiver, extra=extra, renew=(1200, 800), loss_after_ms=155 if loss else None)
+    return Recipe(
+        receiver, extra=extra, renew=(1200, 800), loss_after_ms=155 if loss else None,
+        omit_undeclared_prefixes=("",) if rtg else (),
+    )

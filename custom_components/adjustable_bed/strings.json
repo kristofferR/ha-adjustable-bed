@@ -9759,6 +9759,9 @@
       "symphony_massage": {
         "name": "Current massage timer"
       },
+      "symphony_vibration_timer": {
+        "name": "Current vibration timer"
+      },
       "yamada_alarm_1": {
         "name": "Alarm 1"
       },

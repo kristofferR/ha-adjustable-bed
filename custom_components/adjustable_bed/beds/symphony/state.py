@@ -38,18 +38,35 @@ class Massage:
     # The sonic reply's prompt-sound settings.
     prompt_volume: int | None = None
     prompt_muted: bool | None = None
+    speaker_volume: int | None = None
 
 
 def legacy_massage(
     profile: SymphonyProfile, data: bytes, side: int, old: bytes = b""
 ) -> Massage | None:
+    if profile.product.page == "rtg4200":
+        massage = _decode_legacy_massage(profile, data, side)
+        if old and massage == _decode_legacy_massage(profile, old, side):
+            return None
+        return massage
+    if old and (len(old) < 16 or len(data) < 16 or old[4:16] == data[4:16]):
+        return None
+    return _decode_legacy_massage(profile, data, side)
+
+
+def _decode_legacy_massage(
+    profile: SymphonyProfile, data: bytes, side: int
+) -> Massage | None:
     p1 = data[:3] == b"\xf4\xfe\x16"
     if not p1 and data[:2] != b"\xa5\x0b":
         return None
-    required = 22 if profile.selector == 4 else 15 if profile.selector == 6 else 9
-    if len(data) < required or (
-        old and (len(old) < 16 or len(data) < 16 or old[4:16] == data[4:16])
-    ):
+    if profile.selector == 4:
+        required = 22
+    elif profile.selector == 6:
+        required = 14 if profile.product.page == "rtg4200" and side == 1 else 15
+    else:
+        required = 9
+    if len(data) < required:
         return None
     if profile.selector == 4:
         timer, wave = data[19] & 15, data[21]
@@ -83,7 +100,7 @@ def legacy_massage(
     return Massage(
         running,
         timer if running else 0,
-        wave if running else 0,
+        wave if running or profile.product.page == "rtg4200" else 0,
         head,
         foot if page in ("kgd", "split_p1") else None,
     )
@@ -138,7 +155,8 @@ def soundwave(data: bytes) -> Light | Massage | Snore | Alarm | None:
         elif not sonic and not timer:
             running = False
         return Massage(
-            running, timer, wave, head, foot, sonic, data[8] >> 4, data[12] >> 4 == 0
+            running, timer, wave, head, foot, sonic, data[8] >> 4, data[12] >> 4 == 0,
+            data[7] >> 4,
         )
     if len(data) >= 12 and data[3:6] == b"\x07\x81\x09":
         return Snore(data[6] == 1, data[8], data[11] == 1)
@@ -151,12 +169,18 @@ def alarm(profile: SymphonyProfile, data: bytes, side: int) -> Alarm | None:
         value = soundwave(data)
         return value if isinstance(value, Alarm) else None
     if data[:3] == b"\xed\x80\x03" and page in ("premier", "st800", "hilo", "split_p1"):
+        if page == "split_p1" and profile.selector == 6 and len(data) < 16:
+            return None
         i = 3 + 4 * side if page == "split_p1" else 3
         if len(data) < i + 4:
             return None
         hour, minute, week, mode = data[i : i + 4]
         enabled = week not in (0, 128)
-    elif data[:2] == b"\xa5\x0c" if page == "split_p3" else data[:3] == b"\xa5\x0c\x0e":
+    elif (
+        data[:2] == b"\xa5\x0c"
+        if page == "split_p3"
+        else data[:3] == b"\xa5\x0c\x0e" and not (page == "split_p1" and profile.selector == 6)
+    ):
         wi, mi, hi, ni, ei = (
             (11, 12, 13, 14, 16) if page == "split_p3" and side == 2 else (4, 5, 6, 7, 9)
         )
