@@ -1321,6 +1321,9 @@ KomfyD. Select that receiver's Bluetooth address and confirm its existing
 setup. Home Assistant reads the seating type, supported controls and room
 from the matching advertisement. The connection must report a positive
 destination for the same Bluetooth address. This setup controls one receiver.
+Reselecting the profile in **Reconfigure** keeps the verified receiver record
+when no new advertisement is available. An advertisement that contradicts
+that record stops the change.
 The original **KomfyD app** choice is for bed receivers.
 
 #### Controls
@@ -1405,10 +1408,13 @@ reads the lock state.
 
 A motion press sends one start frame. When it ends, its release uses the
 seat, receiver and connection that started the motion. A roster refresh can
-confirm that same route for release. Selecting a different seat changes
-subsequent controls immediately. During motion, the original cover keeps its
-STOP control until the release settles. A queued control for the previous selection
-is rejected before sending a seat command. A memory recall repeats on
+confirm that same route for release. If delivery fails, use **Stop** to retry
+while the original receiver, connection and source address still match. A source
+change retires the release even if the earlier address returns. Movement and
+memory controls wait for that release while the link remains valid. Selecting
+a different seat changes subsequent controls immediately. During motion, the
+original cover keeps its STOP control until the release settles. A queued control
+for the previous selection is rejected before sending a seat command. A memory recall repeats on
 its original seat until the receiver acknowledges it, the operation is cancelled,
 or the connection changes.
 

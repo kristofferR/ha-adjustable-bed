@@ -5,7 +5,8 @@ from copy import copy
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.config_entries import SOURCE_USER
+from bleak.exc import BleakError
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -18,10 +19,12 @@ from custom_components.adjustable_bed.beds.kaidi.comfy import LOCK_STATUS
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
     BED_TYPE_COMFYDS,
+    BED_TYPE_DIAGNOSTIC,
     BED_TYPE_KOMFYD,
     BED_TYPE_KOMFYD_SEATING,
     CONF_BED_TYPE,
     CONF_CONNECTION_MODE,
+    CONF_DISABLE_ANGLE_SENSING,
     CONF_KAIDI_ROOM_ID,
     CONF_KAIDI_SOFA_ACU_NO,
     CONF_KOMFYD_SEATING_CONFIGURED,
@@ -31,15 +34,16 @@ from custom_components.adjustable_bed.const import (
     DOMAIN,
     KAIDI_NOTIFY_CHAR_UUID,
 )
-from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.errors import BedCommandFailedError, BedNotConnectedError
 from custom_components.adjustable_bed.profiles.komfyd_seating import KomfyDSeatingProfile
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from scripts.wire_beds import Route
 from scripts.wire_beds.kaidi import KaidiSeating
 from scripts.wire_inputs import case
 from scripts.wire_snapshot import FakeServices
-from tests.form_helpers import answer_app
+from tests.form_helpers import answer_app, form_fields, past_fitting_apps
 from tests.test_comfy import no_real_timers  # noqa: F401
+from tests.test_config_flow import _advance_progress
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 ROOM = 0x12345678
@@ -193,6 +197,16 @@ class SeatingHarness:
         callback = self.client.start_notify.await_args.args[1]
         callback(self.client.services.get_characteristic(uuid), bytearray(frame))
 
+    def delay_roster_replies(self, monkeypatch):
+        respond = self.bed.respond
+
+        def wait_for_manual_reply(action, uuid, data, time, notify):
+            if action == "write" and data.startswith(bytes.fromhex("03fffffffffe")):
+                return b""
+            return respond(action, uuid, data, time, notify)
+
+        monkeypatch.setattr(self.bed, "respond", wait_for_manual_reply)
+
     async def start(self):
         self.entry.add_to_hass(self.hass)
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)
@@ -264,6 +278,160 @@ def seat_test_pacing(monkeypatch):
 
 
 @pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
+async def test_komfyd_seating_reconfigure_and_options_own_receiver_record(
+    hass, mock_bleak_client, mock_bluetooth_service_info
+):
+    h = SeatingHarness(hass, mock_bleak_client, entry_data(5, 0x1123))
+    h.entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        h.entry,
+        data={CONF_ADDRESS: ADDRESS, CONF_BED_TYPE: BED_TYPE_DIAGNOSTIC},
+    )
+    assert await hass.config_entries.async_setup(h.entry.entry_id)
+    info = copy(mock_bluetooth_service_info)
+    info.address = ADDRESS
+    info.manufacturer_data = advertisement(5, 0x1123)
+    flows = hass.config_entries.flow
+    options = hass.config_entries.options
+    context = {"source": SOURCE_RECONFIGURE, "entry_id": h.entry.entry_id}
+    receiver = {
+        CONF_PRODUCT_TYPE: 5,
+        CONF_KAIDI_ROOM_ID: ROOM,
+        CONF_KAIDI_SOFA_ACU_NO: 0x1123,
+        CONF_KOMFYD_SEATING_RECEIVER: ADDRESS,
+        CONF_KOMFYD_SEATING_CONFIGURED: True,
+    }
+
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=info),
+        patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=False),
+    ):
+        choice = await flows.async_init(DOMAIN, context=context)
+        choice = await past_fitting_apps(hass, choice)
+        flow_id = choice["flow_id"]
+        questions = await flows.async_configure(flow_id, {CONF_BED_TYPE: BED_TYPE_KOMFYD_SEATING})
+        assert questions["step_id"] == "profile_questions"
+        result = await flows.async_configure(flow_id, {CONF_KOMFYD_SEATING_CONFIGURED: True})
+        result = await _advance_progress(hass, result)
+        assert result["step_id"] == "migration_confirm", result
+        result = await flows.async_configure(flow_id, {"action": "apply"})
+        assert result["type"] is FlowResultType.ABORT
+        assert result["reason"] == "migration_applied"
+        assert h.entry.data[CONF_PROFILE_ID] == BED_TYPE_KOMFYD_SEATING
+        assert receiver.items() <= h.entry.data.items()
+        await hass.async_block_till_done()
+        await h.press("preset_memory_1")
+        h.expect(0x46, 0x29)
+
+        settings = await options.async_init(h.entry.entry_id)
+        flow_id = settings["flow_id"]
+        settings = await options.async_configure(flow_id, {"next_step_id": "settings"})
+        assert settings["step_id"] == "settings"
+        assert CONF_DISABLE_ANGLE_SENSING not in form_fields(settings["data_schema"])
+        result = await options.async_configure(flow_id, {CONF_CONNECTION_MODE: "idle"})
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        assert receiver.items() <= h.entry.data.items()
+        await h.press("preset_memory_1")
+        h.expect(0x46, 0x29)
+
+        choice = await flows.async_init(DOMAIN, context=context)
+        choice = await past_fitting_apps(hass, choice)
+        flow_id = choice["flow_id"]
+        result = await flows.async_configure(flow_id, {CONF_BED_TYPE: BED_TYPE_DIAGNOSTIC})
+        result = await _advance_progress(hass, result)
+        assert result["step_id"] == "migration_confirm", result
+        result = await flows.async_configure(flow_id, {"action": "apply"})
+        assert result["type"] is FlowResultType.ABORT
+        assert result["reason"] == "migration_applied"
+        assert h.entry.data[CONF_BED_TYPE] == BED_TYPE_DIAGNOSTIC
+        assert not receiver.keys() & h.entry.data.keys()
+        await hass.async_block_till_done()
+        assert await hass.config_entries.async_unload(h.entry.entry_id)
+
+
+@pytest.mark.parametrize("observed", ("absent", "same", "actuators", "bed", "actuators_at_apply"))
+@pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
+async def test_komfyd_seating_reselect_keeps_verified_receiver(
+    hass, mock_bleak_client, mock_bluetooth_service_info, observed
+):
+    h = SeatingHarness(
+        hass,
+        mock_bleak_client,
+        {**entry_data(5, 0x1123), CONF_PROFILE_ID: BED_TYPE_KOMFYD_SEATING, CONF_NAME: "Seating"},
+    )
+    await h.start()
+    saved_entry = dict(h.entry.data), dict(h.entry.options)
+    saved_record = {
+        key: h.entry.data[key]
+        for key in (
+            CONF_ADDRESS,
+            CONF_PROFILE_ID,
+            CONF_KOMFYD_SEATING_RECEIVER,
+            CONF_KOMFYD_SEATING_CONFIGURED,
+            CONF_PRODUCT_TYPE,
+            CONF_KAIDI_ROOM_ID,
+            CONF_KAIDI_SOFA_ACU_NO,
+        )
+    }
+    device_id = h.device_id
+    info = copy(mock_bluetooth_service_info)
+    info.address = ADDRESS
+    info.manufacturer_data = {
+        "absent": {},
+        "same": advertisement(5, 0x1123),
+        "actuators": advertisement(5, 0x1023),
+        "bed": advertisement(130, 0x1123),
+        "actuators_at_apply": advertisement(5, 0x1123),
+    }[observed]
+
+    flows = hass.config_entries.flow
+    with (
+        patch(
+            "homeassistant.components.bluetooth.async_last_service_info",
+            return_value=None if observed == "absent" else info,
+        ) as last_info,
+        patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=False),
+    ):
+        choice = await flows.async_init(
+            DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": h.entry.entry_id}
+        )
+        choice = await past_fitting_apps(hass, choice)
+        flow_id = choice["flow_id"]
+        questions = await flows.async_configure(flow_id, {CONF_BED_TYPE: BED_TYPE_KOMFYD_SEATING})
+        assert questions["step_id"] == "profile_questions"
+        result = await flows.async_configure(flow_id, {CONF_KOMFYD_SEATING_CONFIGURED: True})
+        result = await _advance_progress(hass, result)
+        if observed in ("actuators", "bed"):
+            assert result["step_id"] == "profile_questions", result
+            assert result["errors"] == {"base": "komfyd_seating_receiver"}
+            assert saved_record.items() <= h.entry.data.items()
+            last_info.return_value = None
+            result = await flows.async_configure(flow_id, {CONF_KOMFYD_SEATING_CONFIGURED: True})
+            result = await _advance_progress(hass, result)
+        if observed == "actuators_at_apply":
+            assert result.get("step_id") == "migration_confirm", result
+            info.manufacturer_data = advertisement(5, 0x1023)
+            result = await flows.async_configure(flow_id, {"action": "apply"})
+            assert result.get("step_id") == "migration_confirm", result
+            assert result["errors"] == {"base": "komfyd_seating_receiver"}
+            assert (dict(h.entry.data), dict(h.entry.options)) == saved_entry
+            h.expect()
+            info.manufacturer_data = advertisement(5, 0x1123)
+        if result.get("step_id") == "migration_confirm":
+            result = await flows.async_configure(flow_id, {"action": "apply"})
+        assert result["type"] is FlowResultType.ABORT, result
+        assert result["reason"] in ("migration_applied", "migration_unchanged")
+
+    await hass.async_block_till_done()
+    assert saved_record.items() <= h.entry.data.items()
+    assert hass.config_entries.async_get_entry(h.entry.entry_id) is h.entry
+    assert h.device_id == device_id
+    await h.press("preset_memory_1")
+    assert h.writes[-1:] == [HEADER + "290000"]
+
+
+@pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
 async def test_komfyd_seating_store_gate_and_bed_action(hass, mock_bleak_client):
     h = SeatingHarness(hass, mock_bleak_client, entry_data(3, 0x0031))
     await h.start()
@@ -315,6 +483,179 @@ async def test_komfyd_seating_cancels_with_original_release_after_local_bank_cha
     await h.press("stop")
     await motion
     h.expect(0x07, 0x09)
+
+
+@pytest.mark.parametrize("cancelled", (False, True))
+@pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
+async def test_komfyd_seating_stop_retries_only_the_failed_original_release(
+    hass, mock_bleak_client, cancelled
+):
+    h = SeatingHarness(
+        hass,
+        mock_bleak_client,
+        {**entry_data(5, 0x1123), "motor_pulse_delay_ms": 2000 if cancelled else 1},
+    )
+    await h.start()
+    pressed = asyncio.Event()
+    failures = 2
+
+    def fail_release(opcode):
+        nonlocal failures
+        if opcode == 0x07:
+            pressed.set()
+        if opcode == 0x09 and failures:
+            failures -= 1
+            raise BleakError("Release write failed")
+        return False
+
+    h.on_control = fail_release
+    cover = h.entity("cover", "seat_1_lumbar")
+    motion = hass.async_create_task(h.call("cover", "open_cover", cover))
+    await asyncio.wait_for(pressed.wait(), 1)
+    if cancelled:
+        motion.cancel()
+    with pytest.raises(BedCommandFailedError):
+        await motion
+    h.expect(0x07, 0x09)
+
+    await h.select(2)
+    assert h.state(cover).state == "unavailable"
+    with pytest.raises(BedNotConnectedError) as err:
+        await h.press("komfyd_seating_upright")
+    assert err.value.translation_key == "bed_stop_unconfirmed"
+    h.expect()
+    h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("01020000000000000100"))
+    h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("03ffffffffffffeeddccbbaa78563412"))
+    with pytest.raises(BedNotConnectedError) as err:
+        await h.press("stop")
+    assert err.value.translation_key == "bed_stop_unconfirmed"
+    h.expect(0x09)
+    await hass.services.async_call(DOMAIN, "stop_all", {"device_id": h.device_id}, blocking=True)
+    h.expect(0x09)
+    await h.press("stop")
+    h.expect()
+    await h.press("komfyd_seating_upright")
+    h.expect(0x46, 0x20, 0x1D)
+
+
+@pytest.mark.parametrize("changed", ("record", "roster", "source", "link"))
+@pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
+async def test_komfyd_seating_drops_failed_release_after_route_changes(
+    hass, mock_bleak_client, mock_bluetooth_service_info, monkeypatch, changed
+):
+    h = SeatingHarness(hass, mock_bleak_client, entry_data(5, 0x1123))
+    await h.start()
+
+    def fail_release(opcode):
+        if opcode == 0x09:
+            raise BleakError("Release write failed")
+        return False
+
+    h.on_control = fail_release
+    with pytest.raises(HomeAssistantError):
+        await h.call("cover", "open_cover", h.entity("cover", "seat_1_lumbar"))
+    h.expect(0x07, 0x09)
+    assert h.runtime.has_failed_hold_release
+    h.on_control = None
+
+    if changed == "record":
+        info = copy(mock_bluetooth_service_info)
+        info.address = ADDRESS
+        info.manufacturer_data = advertisement(5, 0x1023)
+        with (
+            patch("homeassistant.components.bluetooth.async_last_service_info", return_value=info),
+            pytest.raises(BedNotConnectedError) as err,
+        ):
+            await h.press("stop")
+        assert err.value.translation_key == "bed_stop_unconfirmed"
+    elif changed == "roster":
+        h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("01020000000000000100"))
+        h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("03ffffffffffffeeddccbbaa04030201"))
+        h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("01020000000000000100"))
+        h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("03ffffffffffffeeddccbbaa78563412"))
+    elif changed == "source":
+        h.delay_roster_replies(monkeypatch)
+        h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("010a04030201"))
+        h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("010a44332211"))
+        await hass.async_block_till_done()
+    else:
+        await h.press("disconnect")
+        await h.press("connect")
+        h.expect(0x46)
+
+    assert not h.runtime.has_failed_hold_release
+    write_count = mock_bleak_client.write_gatt_char.await_count
+    await h.press("stop")
+    assert mock_bleak_client.write_gatt_char.await_count == write_count
+    h.expect()
+
+
+@pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
+async def test_komfyd_seating_stop_bounds_an_unanswered_release_retry(
+    hass, mock_bleak_client
+):
+    h = SeatingHarness(hass, mock_bleak_client, entry_data(5, 0x1123))
+    await h.start()
+    releasing = asyncio.Event()
+    resume = asyncio.Event()
+    write = mock_bleak_client.write_gatt_char.side_effect
+
+    async def stall_release(uuid, frame, *, response):
+        await write(uuid, frame, response=response)
+        if frame.hex() == HEADER + "090000":
+            releasing.set()
+            await resume.wait()
+
+    mock_bleak_client.write_gatt_char.side_effect = stall_release
+    motion = hass.async_create_task(
+        h.call("cover", "open_cover", h.entity("cover", "seat_1_lumbar"))
+    )
+    await asyncio.wait_for(releasing.wait(), 1)
+    stop = hass.async_create_task(h.press("stop"))
+    try:
+        _, pending = await asyncio.wait((motion, stop), timeout=1.75)
+    finally:
+        resume.set()
+        results = await asyncio.gather(motion, stop, return_exceptions=True)
+    assert not pending
+    assert isinstance(results[1], BedNotConnectedError)
+    assert results[1].translation_key == "bed_stop_unconfirmed"
+    assert h.runtime.has_failed_hold_release
+    h.expect(0x07, 0x09, 0x09)
+    await h.press("stop")
+    h.expect(0x09)
+    assert not h.runtime.has_failed_hold_release
+
+
+@pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
+async def test_komfyd_seating_cancellation_after_release_submission_needs_no_retry(
+    hass, mock_bleak_client
+):
+    h = SeatingHarness(hass, mock_bleak_client, entry_data(5, 0x1123))
+    await h.start()
+    releasing = asyncio.Event()
+    finish_release = asyncio.Event()
+    write = mock_bleak_client.write_gatt_char.side_effect
+
+    async def delay_release(uuid, frame, *, response):
+        if frame.hex() == HEADER + "090000":
+            releasing.set()
+            await finish_release.wait()
+        await write(uuid, frame, response=response)
+
+    mock_bleak_client.write_gatt_char.side_effect = delay_release
+    cover = h.entity("cover", "seat_1_lumbar")
+    motion = hass.async_create_task(h.call("cover", "open_cover", cover))
+    await asyncio.wait_for(releasing.wait(), 1)
+    motion.cancel()
+    await asyncio.sleep(0)
+    finish_release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await motion
+    h.expect(0x07, 0x09)
+    assert not h.runtime.has_failed_hold_release
+    await h.press("stop")
+    h.expect()
 
 
 @pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
@@ -416,9 +757,21 @@ async def test_komfyd_refuses_stale_or_ambiguous_roster(hass, mock_bleak_client,
     h.expect()
 
 
-@pytest.mark.parametrize("target", ("78563412", "04030201"))
+@pytest.mark.parametrize(
+    ("target", "route_change"),
+    (
+        ("78563412", None),
+        ("04030201", None),
+        ("78563412", "source"),
+        ("78563412", "destination"),
+        ("78563412", "lost_destination"),
+        ("78563412", "destination_claimed"),
+    ),
+)
 @pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
-async def test_komfyd_seating_stop_after_roster_refresh(hass, mock_bleak_client, target):
+async def test_komfyd_seating_stop_after_roster_refresh(
+    hass, mock_bleak_client, monkeypatch, target, route_change
+):
     h = SeatingHarness(
         hass, mock_bleak_client, {**entry_data(5, 0x1123), "motor_pulse_delay_ms": 2000}
     )
@@ -435,15 +788,30 @@ async def test_komfyd_seating_stop_after_roster_refresh(hass, mock_bleak_client,
         h.call("cover", "open_cover", h.entity("cover", "seat_1_lumbar"))
     )
     await asyncio.wait_for(pressed.wait(), 1)
+    if route_change == "source":
+        h.delay_roster_replies(monkeypatch)
+        h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("010a04030201"))
+        h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("010a44332211"))
+    elif route_change is not None:
+        intermediate = {
+            "destination": "ffeeddccbbaa04030201",
+            "lost_destination": "ffeeddccbbaa00000000",
+            "destination_claimed": "01020304050678563412",
+        }[route_change]
+        h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("01020000000000000100"))
+        h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("03ffffffffff" + intermediate))
     h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("01020000000000000100"))
     h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("03ffffffffffffeeddccbbaa" + target))
     stop = hass.async_create_task(h.press("stop"))
     results = await asyncio.gather(motion, stop, return_exceptions=True)
-    if target == "78563412":
+    if target == "78563412" and route_change is None:
         assert results == [None, None]
         h.expect(0x07, 0x09)
     else:
-        assert any(isinstance(result, BedNotConnectedError) for result in results)
+        for result in results:
+            assert isinstance(result, BedNotConnectedError)
+            assert result.translation_key == "bed_lost_during_movement"
+        assert not h.runtime.has_failed_hold_release
         h.expect(0x07)
 
 
@@ -455,7 +823,6 @@ async def test_komfyd_seating_keeps_active_seat_after_idle_disconnect(
 ):
     from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 
-    monkeypatch.setattr(AdjustableBedCoordinator, "_idle_disconnect_delay", lambda _: 0.1)
     h = SeatingHarness(
         hass, mock_bleak_client, {**entry_data(5, 0x1123), CONF_CONNECTION_MODE: "idle"}
     )
@@ -469,7 +836,10 @@ async def test_komfyd_seating_keeps_active_seat_after_idle_disconnect(
     mock_bleak_client.disconnect = AsyncMock(side_effect=observe_disconnect)
     await h.start()
     await h.select(2)
-    await asyncio.wait_for(disconnected.wait(), 1)
+    with monkeypatch.context() as timers:
+        timers.setattr(AdjustableBedCoordinator, "_idle_disconnect_delay", lambda _: 0)
+        h.runtime.resume_disconnect_timer()
+        await asyncio.wait_for(disconnected.wait(), 1)
     await hass.async_block_till_done()
     assert not h.runtime.is_connected
 
@@ -561,13 +931,6 @@ async def test_komfyd_seating_stop_waits_for_same_link_roster_reply(
     await h.start()
     pressed = asyncio.Event()
     waiting_for_roster = asyncio.Event()
-    respond = h.bed.respond
-
-    def delay_roster(action, uuid, data, time, notify):
-        if action == "write" and data.startswith(bytes.fromhex("03fffffffffe")):
-            return b""
-        return respond(action, uuid, data, time, notify)
-
     def observe(opcode):
         if opcode == 0x07:
             pressed.set()
@@ -588,7 +951,7 @@ async def test_komfyd_seating_stop_waits_for_same_link_roster_reply(
         waiting_for_roster.set()
         return await wait()
 
-    monkeypatch.setattr(h.bed, "respond", delay_roster)
+    h.delay_roster_replies(monkeypatch)
     monkeypatch.setattr(roster, "wait", observe_wait)
     h.on_control = observe
     motion = hass.async_create_task(
@@ -604,6 +967,76 @@ async def test_komfyd_seating_stop_waits_for_same_link_roster_reply(
     h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("03ffffffffffffeeddccbbaa78563412"))
     await asyncio.gather(motion, stop)
     h.expect(0x07, 0x09)
+
+
+@pytest.mark.parametrize("route", ("original", "source_changed", "reconnected"))
+@pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
+async def test_komfyd_stop_uses_late_roster_only_on_original_route(
+    hass, mock_bleak_client, monkeypatch, route
+):
+    h = SeatingHarness(
+        hass, mock_bleak_client, {**entry_data(5, 0x1123), "motor_pulse_delay_ms": 2000}
+    )
+    await h.start()
+    pressed = asyncio.Event()
+    roster_waits = asyncio.Queue()
+    loop = asyncio.get_running_loop()
+    respond = h.bed.respond
+
+    def observe(opcode):
+        if opcode == 0x07:
+            pressed.set()
+        return False
+
+    roster = h.runtime.controller._roster
+    wait = roster.wait
+
+    async def observe_wait():
+        roster_waits.put_nowait(loop.time())
+        return await wait()
+
+    h.delay_roster_replies(monkeypatch)
+    monkeypatch.setattr(roster, "wait", observe_wait)
+    h.on_control = observe
+    motion = hass.async_create_task(
+        h.call("cover", "open_cover", h.entity("cover", "seat_1_lumbar"))
+    )
+    await asyncio.wait_for(pressed.wait(), 1)
+    await h.select(2)
+    h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("01020000000000000100"))
+    motion.cancel()
+    started = await asyncio.wait_for(roster_waits.get(), 1)
+    with pytest.raises(BedNotConnectedError) as err:
+        await motion
+    assert err.value.translation_key == "bed_lost_during_movement"
+    assert h.runtime.has_failed_hold_release
+    h.expect(0x07)
+
+    if route == "reconnected":
+        monkeypatch.setattr(h.bed, "respond", respond)
+        await h.press("disconnect")
+        await h.press("connect")
+        h.expect(0x46)
+
+    stop = hass.async_create_task(h.press("stop"))
+    if route != "reconnected":
+        await asyncio.wait_for(roster_waits.get(), 1)
+    if route == "source_changed":
+        h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("010a04030201"))
+        h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("010a44332211"))
+    await asyncio.sleep(max(0, started + 0.34 - loop.time()))
+    h.notify(KAIDI_NOTIFY_CHAR_UUID, bytes.fromhex("03ffffffffffffeeddccbbaa78563412"))
+    if route == "source_changed":
+        with pytest.raises(BedNotConnectedError) as err:
+            await stop
+        assert err.value.translation_key == "bed_stop_unconfirmed"
+    else:
+        await stop
+    if route == "original":
+        h.expect(0x09)
+    else:
+        h.expect()
+    assert not h.runtime.has_failed_hold_release
 
 
 @pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")

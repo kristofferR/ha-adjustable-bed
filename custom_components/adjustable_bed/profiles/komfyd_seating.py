@@ -142,6 +142,23 @@ def seating_record(address: str, manufacturer_data: Mapping[int, bytes]) -> dict
     }
 
 
+def seating_record_conflicts(
+    address: str,
+    advertised_address: str,
+    manufacturer_data: Mapping[int, bytes],
+    profile: KomfyDSeatingProfile,
+) -> bool:
+    """Whether a Kaidi advertisement contradicts the configured seating receiver."""
+    if not manufacturer_data.get(0xFFFF, b"").startswith((b"\xc0\xff", b"\xff\xff\xc0\xff")):
+        return False
+    record = seating_record(address, manufacturer_data)
+    return advertised_address.upper() != address.upper() or (
+        record.get(CONF_PRODUCT_TYPE),
+        record.get(CONF_KAIDI_ROOM_ID),
+        record.get(CONF_KAIDI_SOFA_ACU_NO),
+    ) != (profile.raw_type, profile.room, profile.actuators)
+
+
 def seating_profile(data: Mapping[str, object]) -> KomfyDSeatingProfile:
     address = data.get(CONF_ADDRESS)
     raw = data.get(CONF_PRODUCT_TYPE)

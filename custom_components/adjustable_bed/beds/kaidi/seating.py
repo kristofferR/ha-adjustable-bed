@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Final, NamedTuple, cast
 
 from homeassistant.components import bluetooth
@@ -12,10 +12,14 @@ from ...card import CARD_PRESETS
 from ...codec import kaidi as codec
 from ...command_scheduler import current_command_context
 from ...command_target import admitted_command_target
-from ...const import CONF_KAIDI_ROOM_ID, CONF_KAIDI_SOFA_ACU_NO, CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...errors import BedModelMismatchError, BedNotConnectedError, invalid
-from ...profiles.komfyd_seating import KomfyDSeatingProfile, seating_profile, seating_record
+from ...profiles.komfyd_seating import (
+    KomfyDSeatingProfile,
+    seating_profile,
+    seating_record_conflicts,
+)
+from ..base import RELEASE_ANSWER_SECONDS
 from ..catalog_buttons import confirmed_memory_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -53,6 +57,7 @@ class SeatRoute(NamedTuple):
     source: int
     target: int
     revision: int
+    release_revision: int
 
     @property
     def mesh(self) -> tuple[int, int, int]:
@@ -92,9 +97,12 @@ class KomfyDSeatingController(ComfyController):
         self._bank = 1
         self._selection_revision = 0
         self._roster_revision = 0
+        self._release_revision = 0
+        self._confirmed_destination: int | None = None
         self._other_destinations: set[int] = set()
         self._reported_destination: int | None = None
         self._feedback: _SeatFeedback | None = None
+        self._failed_release: tuple[SeatRoute, Callable[[], Awaitable[None]]] | None = None
         # Reply 46 carries no request ID. Keep its outstanding slot even when
         # the active operation or roster no longer permits applying the reply.
         self._lock_query: _SeatFeedback | None = None
@@ -154,7 +162,16 @@ class KomfyDSeatingController(ComfyController):
         self._reported_destination = None
         self._reset_feedback()
 
+    def _set_confirmed_destination(self, destination: int | None) -> None:
+        # Keep this across roster refreshes so a change cannot revive an earlier release.
+        if self._confirmed_destination is not None and destination != self._confirmed_destination:
+            self._release_revision += 1
+            self._discard_failed_release()
+        self._confirmed_destination = destination
+
     def on_disconnect(self) -> None:
+        self._discard_failed_release()
+        self._confirmed_destination = None
         self._lock_query = None
         super().on_disconnect()
         self._new_roster()
@@ -162,18 +179,10 @@ class KomfyDSeatingController(ComfyController):
     def _check_receiver(self) -> None:
         address = self._coordinator.address
         info = bluetooth.async_last_service_info(self._coordinator.hass, address, connectable=False)
-        if info is None or not info.manufacturer_data.get(0xFFFF, b"").startswith(
-            (b"\xc0\xff", b"\xff\xff\xc0\xff")
+        if info is not None and seating_record_conflicts(
+            address, info.address, info.manufacturer_data, self.profile
         ):
-            return
-        if info.address.upper() != address.upper():
-            raise BedModelMismatchError("komfyd_seating_receiver")
-        record = seating_record(address, info.manufacturer_data)
-        if (
-            record.get(CONF_PRODUCT_TYPE),
-            record.get(CONF_KAIDI_ROOM_ID),
-            record.get(CONF_KAIDI_SOFA_ACU_NO),
-        ) != (self.profile.raw_type, self.profile.room, self.profile.actuators):
+            self._discard_failed_release()
             raise BedModelMismatchError("komfyd_seating_receiver")
 
     def _current_route(self) -> SeatRoute | None:
@@ -189,17 +198,22 @@ class KomfyDSeatingController(ComfyController):
             or not client.is_connected
         ):
             return None
-        return SeatRoute(client, generation, source, target, self._roster_revision)
+        return SeatRoute(client, generation, source, target, self._roster_revision, self._release_revision)
 
     def _check_seat_route(self, route: SeatRoute) -> None:
         if self._current_route() != route:
             raise BedNotConnectedError("komfyd_seating_receiver")
 
     def _check_release_route(self, route: SeatRoute) -> None:
+        self._check_receiver()
+        if route.release_revision != self._release_revision:
+            raise BedNotConnectedError("bed_lost_during_movement")
         if (
             self.client is route.client
             and route.client.is_connected
             and self._mesh_route == (route.generation, route.source, None)
+            and route.target not in self._other_destinations
+            and self._reported_destination in (None, route.target)
             and not self._roster.is_set()
         ):
             raise _SeatRosterPending
@@ -213,18 +227,24 @@ class KomfyDSeatingController(ComfyController):
         route: SeatRoute,
         opcode: int,
         context: CommandContext | None,
+        *,
+        check_retry: Callable[[], None] | None = None,
     ) -> None:
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + _RELEASE_ROSTER_WAIT_S
+        def check() -> None:
+            if check_retry is not None:
+                check_retry()
+            self._check_release_route(route)
+
+        deadline = asyncio.get_running_loop().time() + _RELEASE_ROSTER_WAIT_S
         while True:
             try:
-                self._check_release_route(route)
+                check()
                 await self._send_release(
                     route.target,
                     route.source,
                     opcode,
                     context,
-                    before_write=lambda: self._check_release_route(route),
+                    before_write=check,
                 )
                 return
             except _SeatRosterPending:
@@ -235,6 +255,73 @@ class KomfyDSeatingController(ComfyController):
                         await self._roster.wait()
                 except TimeoutError as err:
                     raise BedNotConnectedError("bed_lost_during_movement") from err
+
+    def _discard_failed_release(self) -> None:
+        if self._failed_release is not None:
+            _, retry = self._failed_release
+            self._failed_release = None
+            self._coordinator.discard_failed_hold_release(retry)
+
+    def _can_retry_release(self, route: SeatRoute) -> bool:
+        if self._coordinator.controller is not self:
+            return False
+        try:
+            self._check_release_route(route)
+        except _SeatRosterPending:
+            return True
+        except BedNotConnectedError:
+            return False
+        return True
+
+    def _discard_stale_release(self) -> None:
+        if self._failed_release is not None and not self._can_retry_release(self._failed_release[0]):
+            self._discard_failed_release()
+
+    def _retain_failed_release(self, route: SeatRoute, opcode: int) -> None:
+        if self._failed_release is not None or not self._can_retry_release(route):
+            return
+
+        def check_retry() -> None:
+            if self._failed_release != (route, retry) or self._coordinator.controller is not self:
+                raise BedNotConnectedError("bed_stop_unconfirmed")
+
+        async def resend() -> None:
+            # STOP itself is shielded. Bound the retry even if no caller can cancel it.
+            async with asyncio.timeout(RELEASE_ANSWER_SECONDS):
+                await self._release_pressed(route, opcode, None, check_retry=check_retry)
+            self._discard_failed_release()
+
+        async def retry() -> None:
+            try:
+                await self._settle_release(resend())
+            except Exception as err:  # noqa: BLE001 - report an unconfirmed stop
+                self._discard_stale_release()
+                raise BedNotConnectedError("bed_stop_unconfirmed") from err
+
+        self._failed_release = (route, retry)
+        self._coordinator.retain_failed_hold_release(retry)
+
+    async def _finish_press(
+        self, route: SeatRoute, opcode: int, context: CommandContext | None
+    ) -> None:
+        released = False
+
+        async def release() -> None:
+            nonlocal released
+            await self._release_pressed(route, opcode, context)
+            released = True
+
+        try:
+            await self._settle_release(release())
+        except (Exception, asyncio.CancelledError) as err:
+            # Cancellation can propagate after the shielded release has succeeded.
+            if not released:
+                self._retain_failed_release(route, opcode)
+                if context is not None:
+                    context.hold_cleanup_error = (
+                        err if isinstance(err, Exception) else BedNotConnectedError("bed_stop_unconfirmed")
+                    )
+            raise
 
     async def _destination(self) -> SeatRoute:
         self._check_receiver()
@@ -260,7 +347,16 @@ class KomfyDSeatingController(ComfyController):
             self.forward_raw_notification(codec.NOTIFY_CHAR_UUID, frame)
             self._control_reply(frame, reply)
             return
-        if isinstance(reply, codec.RosterChange):
+        if (
+            isinstance(reply, codec.OwnAddress)
+            and self._own is not None
+            and (reply.vaddr or codec.BROADCAST) != self._own
+        ):
+            self._set_confirmed_destination(None)
+            self._target = None
+            self._roster.clear()
+            self._new_roster()
+        elif isinstance(reply, codec.RosterChange):
             self._new_roster()
         elif isinstance(reply, codec.PingReply):
             target = reply.signed_vaddr
@@ -271,15 +367,22 @@ class KomfyDSeatingController(ComfyController):
                     self._other_destinations.update((self._reported_destination, target))
                 self._reported_destination = target
                 if target <= 0 or target in self._other_destinations:
+                    self._set_confirmed_destination(None)
                     self._target = None
                     self._roster.set()
+                    self._discard_stale_release()
                     return
+                self._set_confirmed_destination(target)
             else:
                 self._other_destinations.add(target)
+                if self._confirmed_destination == target:
+                    self._set_confirmed_destination(None)
                 if self._target == target:
                     self._target = None
                     self._reset_feedback()
         super()._notification(_sender, data)
+        if isinstance(reply, (codec.RosterChange, codec.PingReply)):
+            self._discard_stale_release()
 
     def _control_reply(self, frame: bytes, reply: codec.ControlReply) -> None:
         lock_reply = reply.command == 0x46
@@ -387,6 +490,9 @@ class KomfyDSeatingController(ComfyController):
 
     async def _motion_route(self) -> SeatRoute:
         route = await self._destination()
+        self._discard_stale_release()
+        if self._failed_release is not None:
+            raise BedNotConnectedError("bed_stop_unconfirmed")
         if self._lock_status == "unknown":
             pending = self._lock_query
             if pending is None:
@@ -449,9 +555,7 @@ class KomfyDSeatingController(ComfyController):
         finally:
             if attempted:
                 try:
-                    await self._settle_release(
-                        self._release_pressed(route, self.profile.opcode(release, bank), context)
-                    )
+                    await self._finish_press(route, self.profile.opcode(release, bank), context)
                 finally:
                     if stop_state is not None:
                         self.forward_controller_state_updates(stop_state(None))

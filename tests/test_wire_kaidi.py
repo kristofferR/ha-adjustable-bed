@@ -455,6 +455,7 @@ async def test_replay_identifies_changed_addresses_owners_and_enrollment() -> No
 @pytest.mark.parametrize(
     ("model", "hold", "release", "moves", "recall", "save", "lock", "unlock"),
     (
+        (None, "21", "1e", {}, (), (), (), ()),
         ("single_preset", "1f", "1c", {}, (), (), (), ()),
         ("two_seats", "21", "1e", {"headrest_open": ("0a", "0c"), "footrest_open": ("0d", "0f"),
                                   "lumbar_open": ("19", "1b")}, ("3a",), ("38",), ("3f",), ("42", "46")),
@@ -468,7 +469,7 @@ def test_komfyd_seating_full_matches_ordinary_wire_rows(
     instant, model, hold, release, moves, recall, save, lock, unlock,
 ):
     snapshot = wire_store.load(family="kaidi")
-    case = snapshot["scenarios"][f"komfyd_seating:{model}"]
+    case = snapshot["scenarios"][f"komfyd_seating:{model}" if model else "komfyd_seating"]
     wire_store.require_full(case)
     trace = timeline(case, snapshot["chars"], instant)
     header = "0378563412204433221101"

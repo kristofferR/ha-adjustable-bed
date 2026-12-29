@@ -5625,6 +5625,30 @@
       "motionbed_middle_down": {
         "name": "Middle section down"
       },
+      "komfyd_seating_headrest_up": {
+        "name": "Raise headrest"
+      },
+      "komfyd_seating_headrest_down": {
+        "name": "Lower headrest"
+      },
+      "komfyd_seating_recline_up": {
+        "name": "Open backrest and footrest"
+      },
+      "komfyd_seating_recline_down": {
+        "name": "Close backrest and footrest"
+      },
+      "komfyd_seating_footrest_up": {
+        "name": "Raise footrest"
+      },
+      "komfyd_seating_footrest_down": {
+        "name": "Lower footrest"
+      },
+      "komfyd_seating_lumbar_up": {
+        "name": "Extend lumbar support"
+      },
+      "komfyd_seating_lumbar_down": {
+        "name": "Retract lumbar support"
+      },
       "komfyd_seating_upright": {
         "name": "Sit upright"
       },

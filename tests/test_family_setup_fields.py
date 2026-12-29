@@ -612,6 +612,7 @@ def _quiet_routes() -> list[tuple[str, str]]:
 
 async def test_the_quiet_bed_types_are_those_whose_controller_reads_positions(hass):
     from custom_components.adjustable_bed.beds.base import BedController
+    from custom_components.adjustable_bed.beds.kaidi.app import KaidiAppController
     from custom_components.adjustable_bed.beds.keeson.controller import KeesonController
     from tests.test_controller_contract import _create_controller_for_bed_type
 
@@ -626,6 +627,12 @@ async def test_the_quiet_bed_types_are_those_whose_controller_reads_positions(ha
             # Native raw extension reads are mandatory session data, never optional
             # angle sensing or the quiet-route Read bed position toggle.
             assert not controller.supports_position_feedback
+            continue
+        if bed_type == const.BED_TYPE_KOMFYD_SEATING:
+            # The ordinary control replies acknowledge lock and memory operations.
+            assert type(controller).read_positions is KaidiAppController.read_positions
+            assert not controller.supports_position_feedback
+            assert not any(bed_type_has_position_feedback(bed_type, v) for v in _routes_of(bed_type))
             continue
         if bed_type in (
             const.BED_TYPE_KONFURT,

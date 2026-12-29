@@ -2482,6 +2482,11 @@ class AdjustableBedCoordinator(
         if self._failed_hold_release is None:
             self._failed_hold_release = retry
 
+    def discard_failed_hold_release(self, retry: Callable[[], Awaitable[None]]) -> None:
+        """Forget this release once its original route is gone or it succeeds."""
+        if self._failed_hold_release is retry:
+            self._failed_hold_release = None
+
     async def _async_fence_refresh_stop(
         self,
         stop: Callable[[], Awaitable[None]],
@@ -2497,7 +2502,7 @@ class AdjustableBedCoordinator(
         async with self._command_lock:
             if (retry := self._failed_hold_release) is not None:
                 await retry()
-                self._failed_hold_release = None
+                self.discard_failed_hold_release(retry)
                 return
             context = current_command_context()
             preempted = context.preempted_contexts if context is not None else ()

@@ -2337,7 +2337,16 @@ def _komfyd_seating_seed(
 ) -> dict[str, Any]:
     from homeassistant.components import bluetooth
 
-    from .profiles.komfyd_seating import seating_record
+    from .profiles.komfyd_seating import seating_profile, seating_record
+
+    try:
+        seating_profile(data)
+    except ValueError:
+        pass
+    else:
+        # Reselecting the profile keeps its verified binding. Check live evidence
+        # separately so a contradictory advertisement cannot replace that binding.
+        return dict(data)
 
     address = data[CONF_ADDRESS]
     info = bluetooth.async_last_service_info(hass, address, connectable=False) or discovered
@@ -2353,14 +2362,22 @@ def _komfyd_seating_seed(
     return result
 
 
-def _komfyd_seating_errors(data: Mapping[str, Any]) -> dict[str, str]:
-    from .profiles.komfyd_seating import seating_profile
+def _komfyd_seating_errors(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
+    from homeassistant.components import bluetooth
+
+    from .profiles.komfyd_seating import seating_profile, seating_record_conflicts
 
     if data.get(CONF_KOMFYD_SEATING_CONFIGURED) is not True:
         return {CONF_KOMFYD_SEATING_CONFIGURED: "komfyd_seating_confirm"}
     try:
-        seating_profile(data)
+        profile = seating_profile(data)
     except ValueError:
+        return {"base": "komfyd_seating_receiver"}
+    address = data[CONF_ADDRESS]
+    info = bluetooth.async_last_service_info(context.hass, address, connectable=False)
+    if info is not None and seating_record_conflicts(
+        address, info.address, info.manufacturer_data, profile
+    ):
         return {"base": "komfyd_seating_receiver"}
     return {}
 
@@ -7657,7 +7674,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={**_BASE[BED_TYPE_KOMFYD_SEATING].owns, CONF_MOTOR_COUNT: 3, CONF_HAS_MASSAGE: False,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
         questions=(Question(CONF_KOMFYD_SEATING_CONFIGURED, default=False),),
-        validate=_komfyd_seating_errors,
+        check=_komfyd_seating_errors,
         seed=_komfyd_seating_seed,
         imports=("profiles.komfyd_seating",),
     ),
