@@ -173,8 +173,9 @@ async def test_app_buttons_follow_the_profile(hass, retain):
     assert ("bed_adjustable_lumbar_save_incline_left" in buttons) is retain
 
 
-def _service_target(profile=BED_TYPE_ADJUSTABLE_LUMBAR):
-    controller = make_controller("OKIN-1")
+def _service_target(profile=BED_TYPE_ADJUSTABLE_LUMBAR, *, controller=None):
+    if controller is None:
+        controller = make_controller("OKIN-1")
     controller.hold_control = AsyncMock()
     coordinator = MagicMock(spec=AdjustableBedCoordinator)
     coordinator.name = "Lumbar"
@@ -305,6 +306,33 @@ ACTIVE = bytes.fromhex("a5 0b 00 00 02 58 a3 42 00 00 00 00 00 00 00 20")
 WHITE_REQUEST = ACTIVE[:-1] + b"\x10"
 STOP_5A = "5A 01 03 10 30 0F A5"
 VOICE_STOP_5A = "5A 01 03 10 30 1F A5"
+
+
+@pytest.mark.parametrize("control", ["head_massage_down", "foot_massage_down"])
+async def test_held_decrease_checks_every_live_massage_report_before_writing(hass, control):
+    await async_register_services(hass)
+    targets = []
+    for _ in range(2):
+        controller = make_controller("STAR254201123", manufacturer=b"STAR")
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        targets.append(_service_target(controller=controller))
+    (_, first), (_, second) = targets
+    first.client.start_notify.await_args.args[1](None, bytearray(ACTIVE))
+    call = {"device_id": ["a", "b"], "control": control, "duration": 1}
+    with patch(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        return_value=([(target, SIDE_BOTH) for target, _ in targets], []),
+    ):
+        with raises_key("option_unavailable", ServiceValidationError):
+            await hass.services.async_call(DOMAIN, "hold_control", call, blocking=True)
+        first.hold_control.assert_not_awaited()
+        second.hold_control.assert_not_awaited()
+
+        second.client.start_notify.await_args.args[1](None, bytearray(ACTIVE))
+        await hass.services.async_call(DOMAIN, "hold_control", call, blocking=True)
+        for _, controller in targets:
+            controller.hold_control.assert_awaited_once_with(control, 1000)
 
 
 def entity_id(hass, platform, key):

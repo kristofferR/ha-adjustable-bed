@@ -911,9 +911,16 @@ class AdjustableLumbarController(_AdjustableAppController):
         steps = lumbar.MASSAGE_STEP_KEYS if self._has_5a else lumbar.MASSAGE_STEP_KEYS[::2]
         return (*HELD_CONTROLS, "memory_1", "memory_2", *steps)
 
-    async def hold_control(self, control: str, duration_ms: int) -> None:
+    @property
+    def held_control_options_require_live(self) -> bool:
+        return self._three_motor_layout
+
+    def validate_hold_control(self, control: str, duration_ms: int) -> None:
+        super().validate_hold_control(control, duration_ms)
         if control in ("head_massage_down", "foot_massage_down"):
             self._require_massage_feedback()
+
+    async def hold_control(self, control: str, duration_ms: int) -> None:
         await super().hold_control(control, duration_ms)
         if control in lumbar.MASSAGE_STEP_KEYS:
             await self.check_massage()
