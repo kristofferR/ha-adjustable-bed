@@ -181,9 +181,13 @@ async def test_hold_control_admission_survives_stop_during_live_preflight(
         check: Callable[[object, object], None],
         *,
         require_live: Callable[[object], bool] | None = None,
-        inspect_live: Callable[[object], bool] | None = None,
+        inspection: bool = False,
+        retain_sequential_link: Callable[[object], bool] | None = None,
+        admit_retained_link: Callable[[], None] | None = None,
+        use_ready_link: bool = False,
     ) -> list[tuple[object, object]]:
-        assert inspect_live is None
+        assert inspection and use_ready_link
+        assert retain_sequential_link is None
         preflight_started.set()
         await finish_preflight.wait()
         for _target, _side in targets:

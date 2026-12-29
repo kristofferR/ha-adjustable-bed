@@ -26,6 +26,8 @@ from custom_components.adjustable_bed.beds.sleep_assistant.softide_state import 
 )
 from custom_components.adjustable_bed.codec import richmat
 from custom_components.adjustable_bed.codec import sleep_assistant as codec
+from custom_components.adjustable_bed.errors import BedCommandTimedOutError
+from custom_components.adjustable_bed.paired_topology import PairedSideError
 from custom_components.adjustable_bed.profiles import myside as myside_app
 from custom_components.adjustable_bed.profiles import softide as app
 from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
@@ -693,6 +695,12 @@ async def softide_pair_and_bed(
     hass, request, mock_establish_connection, mock_async_ble_device_from_address,
     enable_custom_integrations,
 ):
+    standalone_type = getattr(request, "param", None)
+    pair_mode = (
+        const.PAIR_CONNECTION_MODE_SEQUENTIAL
+        if standalone_type == "sequential"
+        else const.PAIR_CONNECTION_MODE_CONCURRENT
+    )
     addresses = (ADDRESS, "AA:BB:CC:DD:01:83", "AA:BB:CC:DD:01:84")
     clients = {
         addr: MagicMock(spec=BleakClient, address=addr, is_connected=True, services=gatt())
@@ -729,12 +737,11 @@ async def softide_pair_and_bed(
                 for model, addr, side in zip(("3", "10"), addresses[:2], ("left", "right"), strict=True)
             ],
             const.CONF_PAIR_MEMBER_ADDRESSES: list(addresses[:2]),
-            "pair_connection_mode": const.PAIR_CONNECTION_MODE_CONCURRENT,
+            "pair_connection_mode": pair_mode,
         },
     )
     pair_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(pair_entry.entry_id)
-    standalone_type = getattr(request, "param", None)
     address = addresses[2]
     if standalone_type == "lattoflex":
         device = lattoflex_receiver(request.getfixturevalue("bluez_transport"), address=address)
@@ -742,6 +749,23 @@ async def softide_pair_and_bed(
         standalone = MockConfigEntry(
             domain=const.DOMAIN, title="Lattoflex", unique_id=address, version=5, minor_version=3,
             data=lattoflex_selection(address),
+        )
+        standalone.add_to_hass(hass)
+    elif standalone_type == "froli":
+        pytest.importorskip("bleak.backends.bluezdbus.client")
+        from tests.test_okin_legacy_remotes import receiver as froli_receiver
+        from tests.test_okin_legacy_remotes import selection as froli_selection
+
+        device = froli_receiver("r1")
+        device.client.address = address
+        clients[address] = device.client
+        standalone = MockConfigEntry(
+            domain=const.DOMAIN, title="Froli", unique_id=address, version=5, minor_version=3,
+            data={
+                **froli_selection(),
+                "address": address,
+                const.CONF_FROLI_REMOTE_RECEIVER: address,
+            },
         )
         standalone.add_to_hass(hass)
     elif standalone_type == "myside":
@@ -769,6 +793,11 @@ async def softide_pair_and_bed(
         standalone.add_to_hass(hass)
     else:
         standalone = entry(hass, model="11", address=address)
+        if standalone_type == "release":
+            hass.config_entries.async_update_entry(
+                standalone,
+                data={**standalone.data, const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_RELEASE},
+            )
     assert await hass.config_entries.async_setup(standalone.entry_id)
     await hass.async_block_till_done()
     registry = dr.async_get(hass)
@@ -783,6 +812,972 @@ async def softide_pair_and_bed(
     yield pair, child.parent_device_id, single_device.id, list(clients.values()), standalone
     for configured in (standalone, pair_entry):
         await hass.config_entries.async_unload(configured.entry_id)
+
+
+@pytest.mark.parametrize("softide_pair_and_bed", ["sequential"], indirect=True)
+@pytest.mark.parametrize("both", (False, True))
+async def test_mixed_hold_respects_sequential_pair_link(hass, softide_pair_and_bed, both):
+    pair, pair_id, single_id, clients, _ = softide_pair_and_bed
+    assert pair.connection_mode == const.PAIR_CONNECTION_MODE_SEQUENTIAL
+    right_bed = pair.children["right"]
+    right = dr.async_get(hass).async_get_child_device_by_identifier(
+        (const.DOMAIN, right_bed.address), pair.entry.entry_id,
+    )
+    assert right is not None
+
+    async def hold():
+        await hass.services.async_call(
+            const.DOMAIN, "hold_control",
+            {"device_id": [pair_id if both else right.id, single_id],
+             "control": "flat", "duration": 0.1},
+            blocking=True,
+        )
+
+    if both:
+        with pytest.raises(ServiceValidationError) as error:
+            await hold()
+        assert error.value.translation_key == "hold_needs_concurrent"
+        assert all(written(client) == [] for client in clients)
+    else:
+        await right_bed.async_disconnect("idle")
+        scope = frozenset({"*"})
+        before_hold = right_bed.command_replacement_generation(scope)
+        await hold()
+        assert right_bed.command_replacement_generation(scope) == before_hold + 1
+        assert written(clients[0]) == []
+        assert all(
+            written(client) == [app.frame("flat"), app.frame("stop")] for client in clients[1:]
+        )
+
+
+@pytest.mark.parametrize("softide_pair_and_bed", ["release"], indirect=True)
+@pytest.mark.parametrize("valid", (True, False))
+async def test_hold_retains_later_receiver_after_its_previous_hold_ends(
+    hass, softide_pair_and_bed, valid,
+):
+    pair, pair_id, single_id, clients, standalone = softide_pair_and_bed
+    started = asyncio.Event()
+    released = asyncio.Event()
+    disconnect = clients[2].disconnect.side_effect
+
+    async def record(_char, frame, **kwargs):
+        if frame == app.frame("back_up"):
+            started.set()
+
+    async def record_disconnect():
+        await disconnect()
+        released.set()
+
+    async def hold(device_ids, control, duration):
+        await hass.services.async_call(
+            const.DOMAIN, "hold_control",
+            {"device_id": device_ids, "control": control, "duration": duration},
+            blocking=True,
+        )
+
+    clients[2].write_gatt_char.side_effect = record
+    clients[2].disconnect.side_effect = record_disconnect
+    previous = asyncio.create_task(hold([single_id], "back_up", 0.25))
+    try:
+        await asyncio.wait_for(started.wait(), 2)
+        if valid:
+            await hold([pair_id, single_id], "back_down", 2)
+        else:
+            await pair.children["right"].controller.stop_notify()
+            with pytest.raises(ServiceValidationError) as refused:
+                await hold([pair_id, single_id], "back_down", 2)
+            assert refused.value.translation_key == "bed_changed"
+    finally:
+        await previous
+    standalone_bed = hass.data[const.DOMAIN][standalone.entry_id]
+    assert standalone_bed.is_connected
+    assert not released.is_set()
+    await asyncio.wait_for(released.wait(), 2)
+    assert not clients[2].is_connected
+
+    down = [app.frame("back_down")] * 7 + [app.frame("stop")] if valid else []
+    assert written(clients[0]) == written(clients[1]) == down
+    assert written(clients[2]) == [app.frame("back_up"), app.frame("stop"), *down]
+
+
+@pytest.mark.parametrize("softide_pair_and_bed", ["sequential"], indirect=True)
+@pytest.mark.parametrize(
+    "outcome",
+    (
+        "reverse", "stop", "single_stop", "reopen_rejected", "peer_rejected", "peer_session_lost",
+        "stop_failed", "stop_unconfirmed", "disconnect_failed",
+    ),
+)
+async def test_mixed_sequential_reversal_checks_the_reopened_side(
+    hass, softide_pair_and_bed, outcome, monkeypatch,
+):
+    pair, _, single_id, clients, standalone = softide_pair_and_bed
+    right = pair.children["right"]
+    other = hass.data[const.DOMAIN][standalone.entry_id]
+    right_device = dr.async_get(hass).async_get_child_device_by_identifier(
+        (const.DOMAIN, right.address), pair.entry.entry_id,
+    )
+    assert right_device is not None
+    started = asyncio.Event()
+    releasing = asyncio.Event()
+    release = asyncio.Event()
+    frames = []
+    previous_session = None
+    original_validate = bed.SoftideController.validate_hold_control
+    cleanup_failed = outcome in ("stop_failed", "stop_unconfirmed", "disconnect_failed")
+
+    def validate(controller, control, duration_ms):
+        if control == "back_down":
+            if outcome == "peer_rejected" and controller is other.controller:
+                raise ValueError("Unsupported on the other bed")
+            if (
+                outcome == "reopen_rejected" and controller is right.controller
+                and right.connection_generation != previous_session
+            ):
+                raise ValueError("Unavailable after reopening")
+        original_validate(controller, control, duration_ms)
+
+    async def record(_char, frame, **kwargs):
+        assert not clients[0].is_connected
+        frames.append((asyncio.get_running_loop().time(), frame))
+        if frame == app.frame("back_up"):
+            started.set()
+        elif outcome in ("stop", "single_stop") and frame == app.frame("stop") and not releasing.is_set():
+            releasing.set()
+            await release.wait()
+        elif outcome == "stop_failed" and frame == app.frame("stop") and not releasing.is_set():
+            releasing.set()
+            raise BleakError("Outgoing STOP failed")
+
+    if outcome == "disconnect_failed":
+        disconnect = right.async_disconnect
+
+        async def fail_disconnect_once(reason, **kwargs):
+            if reason == "sequential_switch" and not releasing.is_set():
+                releasing.set()
+                return False
+            return await disconnect(reason, **kwargs)
+
+        monkeypatch.setattr(right, "async_disconnect", fail_disconnect_once)
+
+    async def hold(device_ids, control, duration):
+        await hass.services.async_call(
+            const.DOMAIN, "hold_control",
+            {"device_id": device_ids, "control": control, "duration": duration},
+            blocking=True,
+        )
+
+    async def stopped_reversal():
+        with pytest.raises(ServiceValidationError) as error:
+            await hold(selected_ids, "back_down", 0.25)
+        assert error.value.translation_key == "action_stopped"
+
+    monkeypatch.setattr(bed.SoftideController, "validate_hold_control", validate)
+    clients[1].write_gatt_char.side_effect = record
+    mixed_ids = [right_device.id, single_id]
+    selected_ids = [right_device.id] if outcome == "single_stop" else mixed_ids
+    with virtual_clock():
+        previous = asyncio.create_task(hold([right_device.id], "back_up", 3))
+        other_hold = (
+            asyncio.create_task(hold([single_id], "back_up", 0.7))
+            if outcome == "reopen_rejected" else None
+        )
+        try:
+            await asyncio.wait_for(started.wait(), 2)
+            previous_session = right.connection_generation
+            await asyncio.sleep(0.1)
+            requested = asyncio.get_running_loop().time()
+            if outcome in ("stop", "single_stop"):
+                async with asyncio.TaskGroup() as group:
+                    group.create_task(stopped_reversal())
+                    try:
+                        await asyncio.wait_for(releasing.wait(), 4)
+                        pair_stops, other_epoch = pair.stop_count("right"), other.stop_epoch
+                        group.create_task(hass.services.async_call(
+                            const.DOMAIN, "stop_all", {"device_id": selected_ids}, blocking=True,
+                        ))
+                        async with asyncio.timeout(1):
+                            while pair.stop_count("right") == pair_stops or (
+                                outcome == "stop" and other.stop_epoch == other_epoch
+                            ):
+                                await asyncio.sleep(0.001)
+                    finally:
+                        release.set()
+            elif outcome == "reverse":
+                await hold(mixed_ids, "back_down", 0.25)
+            elif outcome == "stop_unconfirmed":
+                await right.controller.stop_notify()
+                with pytest.raises(ServiceValidationError) as rejected:
+                    await hold(mixed_ids, "back_down", 0.25)
+                assert rejected.value.translation_key == "bed_changed"
+            elif cleanup_failed:
+                with pytest.raises(PairedSideError) as rejected:
+                    await hold(mixed_ids, "back_down", 0.25)
+                right_error = rejected.value.side_errors["right"]
+                if outcome == "stop_failed":
+                    assert isinstance(right_error.__cause__, BleakError)
+                else:
+                    assert right_error.translation_key == "side_not_released"
+            elif outcome == "peer_session_lost":
+                await other.controller.stop_notify()
+                with pytest.raises(ServiceValidationError) as rejected:
+                    await hold(mixed_ids, "back_down", 0.25)
+                assert rejected.value.translation_key == "bed_changed"
+            else:
+                with pytest.raises(ServiceValidationError, match=(
+                    "Unavailable after reopening" if outcome == "reopen_rejected"
+                    else "Unsupported on the other bed"
+                )):
+                    await hold(mixed_ids, "back_down", 0.25)
+        finally:
+            if cleanup_failed:
+                with pytest.raises(PairedSideError) as ended:
+                    await previous
+                if outcome == "stop_unconfirmed":
+                    assert ended.value.side_errors["right"].translation_key == "bed_stop_unconfirmed"
+            else:
+                await previous
+            if other_hold is not None:
+                await other_hold
+
+    assert written(clients[0]) == []
+    up, down, stop_frame = (app.frame(key) for key in ("back_up", "back_down", "stop"))
+    collected = written(clients[1])
+    if outcome in ("peer_rejected", "peer_session_lost"):
+        assert collected == [up] * 10 + [stop_frame]
+        assert written(clients[2]) == []
+    elif outcome == "stop_unconfirmed":
+        assert collected == [up]
+        assert right.connection_generation == previous_session
+        assert written(clients[2]) == []
+    else:
+        first_stop = next(at for at, frame in frames if frame == stop_frame)
+        assert first_stop - requested < 0.2
+        assert collected.count(up) == 1
+        if outcome == "reverse":
+            first_down = next(at for at, frame in frames if frame == down)
+            assert first_down - requested < 0.35
+            assert right.connection_generation == previous_session + 1
+            assert collected == [up, stop_frame, down, stop_frame]
+            assert written(clients[2]) == [down, stop_frame]
+        else:
+            assert down not in collected
+            if outcome == "reopen_rejected":
+                assert right.connection_generation == previous_session + 1
+                assert written(clients[2]) == [up] * 3 + [stop_frame]
+            elif cleanup_failed:
+                assert right.connection_generation == previous_session
+                assert written(clients[2]) == []
+            else:
+                assert right.connection_generation == previous_session
+                assert written(clients[2]) == ([stop_frame] if outcome == "stop" else [])
+
+
+@pytest.mark.parametrize(
+    ("target", "softide_pair_and_bed", "outgoing", "incoming"),
+    (
+        ("left", "sequential", "hold_control", "hold_control"),
+        ("right", "sequential", "hold_control", "hold_control"),
+        ("standalone", "sequential", "hold_control", "hold_control"),
+        ("standalone_batch", "sequential", "hold_control", "hold_control"),
+        ("cold_peer", "sequential", "hold_control", "hold_control"),
+        ("slow_cold_peer", "sequential", "hold_control", "hold_control"),
+        ("concurrent_batch", None, "hold_control", "hold_control"),
+        ("right", "sequential", "hold_control", "timed_move"),
+        ("right", "sequential", "timed_move", "timed_move"),
+        ("standalone", "sequential", "hold_control", "timed_move"),
+        ("standalone", "sequential", "timed_move", "timed_move"),
+    ),
+    indirect=["softide_pair_and_bed"],
+)
+async def test_softide_reversal_requires_outgoing_stop(
+    hass, softide_pair_and_bed, target, outgoing, incoming, monkeypatch, mock_establish_connection,
+):
+    pair, _, standalone_id, clients, standalone = softide_pair_and_bed
+    other = hass.data[const.DOMAIN][standalone.entry_id]
+    cold_peer = target in ("cold_peer", "slow_cold_peer")
+    if cold_peer:
+        assert await other.async_disconnect("intentional")
+        monkeypatch.setattr(other, "_offline_controller", None)
+        assert other.capability_controller is None
+        if target == "slow_cold_peer":
+            connect = mock_establish_connection.side_effect
+
+            async def slow_connect(cls, device, *args, **kwargs):
+                if device.address == other.address:
+                    # Let the old hold finish and its STOP time out during preflight.
+                    await asyncio.sleep(4.5)
+                return await connect(cls, device, *args, **kwargs)
+
+            mock_establish_connection.side_effect = slow_connect
+    peer_generation = other.connection_generation
+    side = "left" if target == "left" else "right"
+    if target == "standalone_batch":
+        assert await pair.children[side].async_connect()
+    paired_device = dr.async_get(hass).async_get_child_device_by_identifier(
+        (const.DOMAIN, pair.children[side].address), pair.entry.entry_id,
+    )
+    assert paired_device is not None
+    paired = target in pair.children or cold_peer or target == "concurrent_batch"
+    paired_error = paired and pair.connection_mode == const.PAIR_CONNECTION_MODE_SEQUENTIAL
+    device_id = paired_device.id if paired else standalone_id
+    paired_client = clients[0 if side == "left" else 1]
+    client = paired_client if paired else clients[2]
+    up, stop = app.frame("back_up"), app.frame("stop")
+    started, releasing = asyncio.Event(), asyncio.Event()
+
+    async def write(_char, frame, **_kwargs):
+        if frame == up:
+            started.set()
+        if frame == stop and not releasing.is_set():
+            releasing.set()
+            await asyncio.Future()
+
+    async def move(ids, service, direction, duration):
+        fields = (
+            {"control": f"back_{direction}", "duration": duration}
+            if service == "hold_control"
+            else {"motor": "back", "direction": direction, "duration_ms": round(duration * 1000)}
+        )
+        await hass.services.async_call(
+            const.DOMAIN, service, {"device_id": ids, **fields}, blocking=True,
+        )
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        previous = asyncio.create_task(move([device_id], outgoing, "up", 3))
+        if cold_peer or target == "concurrent_batch":
+            selected = [device_id, standalone_id]
+        elif target == "standalone_batch":
+            selected = [paired_device.id, device_id]
+        else:
+            selected = [device_id]
+        error = PairedSideError if paired_error else BedCommandTimedOutError
+        try:
+            await asyncio.wait_for(started.wait(), 2)
+            await asyncio.sleep(0.1)
+            with pytest.raises(error) as rejected:
+                await move(selected, incoming, "down", 0.25)
+            if paired_error:
+                assert isinstance(rejected.value.side_errors[side], BedCommandTimedOutError)
+        finally:
+            with pytest.raises(error):
+                await previous
+    assert written(client) == [up] * (10 if target == "slow_cold_peer" else 1) + [stop]
+    assert all(not written(peer) for peer in clients if peer is not client)
+    if cold_peer:
+        assert other.connection_generation == peer_generation + 1
+
+
+@pytest.mark.parametrize("softide_pair_and_bed", ["sequential"], indirect=True)
+@pytest.mark.parametrize("cold", (False, True))
+@pytest.mark.parametrize("peer_first", (False, True))
+async def test_softide_mixed_hold_requires_outgoing_timed_stop(
+    hass, softide_pair_and_bed, mock_establish_connection, monkeypatch, cold, peer_first,
+):
+    pair, _, standalone_id, clients, standalone = softide_pair_and_bed
+    right = pair.children["right"]
+    right_device = dr.async_get(hass).async_get_child_device_by_identifier(
+        (const.DOMAIN, right.address), pair.entry.entry_id,
+    )
+    assert right_device is not None
+    if cold:
+        peer = hass.data[const.DOMAIN][standalone.entry_id]
+        assert await peer.async_disconnect("intentional")
+        monkeypatch.setattr(peer, "_offline_controller", None)
+        assert peer.capability_controller is None
+    selected = [standalone_id, right_device.id] if peer_first else [right_device.id, standalone_id]
+    replacement = MagicMock(
+        spec=BleakClient, address=right.address,
+        is_connected=False, services=gatt(("write-without-response",)),
+    )
+    connect = mock_establish_connection.side_effect
+    started, stopping = asyncio.Event(), asyncio.Event()
+    up, stop = app.frame("back_up"), app.frame("stop")
+
+    async def write(_char, frame, **_kwargs):
+        if frame == up:
+            started.set()
+        elif frame == stop and not stopping.is_set():
+            stopping.set()
+            await asyncio.Future()
+
+    async def reconnect(cls, device, *args, **kwargs):
+        if device.address == right.address and started.is_set():
+            replacement.is_connected = True
+            return replacement
+        return await connect(cls, device, *args, **kwargs)
+
+    async def disconnect():
+        replacement.is_connected = False
+
+    replacement.disconnect.side_effect = disconnect
+    clients[1].write_gatt_char.side_effect = write
+    mock_establish_connection.side_effect = reconnect
+    previous = asyncio.create_task(hass.services.async_call(
+        const.DOMAIN, "timed_move", {
+            "device_id": [right_device.id], "motor": "back", "direction": "up", "duration_ms": 650,
+        }, blocking=True,
+    ))
+    try:
+        await asyncio.wait_for(started.wait(), 2)
+        await asyncio.sleep(0.1)
+        with pytest.raises(PairedSideError) as rejected:
+            await hass.services.async_call(
+                const.DOMAIN, "hold_control",
+                {"device_id": selected, "control": "back_down", "duration": 0.2}, blocking=True,
+            )
+        assert isinstance(rejected.value.side_errors["right"], BedCommandTimedOutError)
+    finally:
+        with pytest.raises(PairedSideError) as outgoing:
+            await previous
+        assert isinstance(outgoing.value.side_errors["right"], BedCommandTimedOutError)
+    sent = written(clients[1])
+    assert stopping.is_set() and len(sent) >= 2
+    assert sent == [up] * (len(sent) - 1) + [stop]
+    assert all(not written(client) for client in (clients[0], clients[2], replacement))
+
+
+@pytest.mark.parametrize(
+    ("softide_pair_and_bed", "standalone_move", "pause_at", "replace_before_up"),
+    (
+        (None, True, "connect", False), (None, True, "prepare", False),
+        ("sequential", False, "connect", False), (None, False, "prepare", False),
+        (None, True, "prepare", True), ("sequential", False, "connect", True),
+    ),
+    indirect=["softide_pair_and_bed"],
+)
+async def test_softide_reversal_keeps_preparing_move_stop_result(
+    hass, softide_pair_and_bed, mock_establish_connection, monkeypatch,
+    standalone_move, pause_at, replace_before_up,
+):
+    pair, _, standalone_id, clients, standalone = softide_pair_and_bed
+    single = hass.data[const.DOMAIN][standalone.entry_id]
+    right = pair.children["right"]
+    right_device = dr.async_get(hass).async_get_child_device_by_identifier(
+        (const.DOMAIN, right.address), pair.entry.entry_id,
+    )
+    assert right_device is not None
+    if standalone_move:
+        outgoing, peer = single, right
+        outgoing_id, peer_id = standalone_id, right_device.id
+        outgoing_client, peer_client = clients[2], clients[1]
+    else:
+        outgoing, peer = right, single
+        outgoing_id, peer_id = right_device.id, standalone_id
+        outgoing_client, peer_client = clients[1], clients[2]
+    assert await peer.async_disconnect("intentional")
+    if pause_at == "connect":
+        assert await outgoing.async_disconnect("intentional")
+    assert outgoing.capability_controller is not None
+
+    preparing, preflighting = asyncio.Event(), asyncio.Event()
+    resume_outgoing, resume_peer = asyncio.Event(), asyncio.Event()
+    stopped = asyncio.Event()
+    connect = mock_establish_connection.side_effect
+    prepare = bed.SoftideController.prepare_for_movement
+    up, down, stop = (app.frame(action) for action in ("back_up", "back_down", "stop"))
+
+    async def connect_receiver(cls, device, *args, **kwargs):
+        if device.address == peer.address:
+            preflighting.set()
+            await resume_peer.wait()
+        elif pause_at == "connect" and device.address == outgoing.address and not preparing.is_set():
+            preparing.set()
+            await resume_outgoing.wait()
+        return await connect(cls, device, *args, **kwargs)
+
+    async def prepare_receiver(controller):
+        if pause_at == "prepare" and controller.client is outgoing_client and not preparing.is_set():
+            preparing.set()
+            await resume_outgoing.wait()
+        await prepare(controller)
+
+    async def write(_char, frame, **_kwargs):
+        if frame == stop and up in written(outgoing_client) and not stopped.is_set():
+            stopped.set()
+            await asyncio.Future()
+
+    mock_establish_connection.side_effect = connect_receiver
+    monkeypatch.setattr(bed.SoftideController, "prepare_for_movement", prepare_receiver)
+    outgoing_client.write_gatt_char.side_effect = write
+    previous = asyncio.create_task(hass.services.async_call(
+        const.DOMAIN, "timed_move",
+        {"device_id": [outgoing_id], "motor": "back", "direction": "up", "duration_ms": 250},
+        blocking=True,
+    ))
+    pending = None
+    try:
+        await asyncio.wait_for(preparing.wait(), 2)
+        assert not written(outgoing_client)
+        pending = asyncio.create_task(hass.services.async_call(
+            const.DOMAIN, "hold_control",
+            {"device_id": [peer_id, outgoing_id], "control": "back_down", "duration": 0.2},
+            blocking=True,
+        ))
+        await asyncio.wait_for(preflighting.wait(), 2)
+        if replace_before_up:
+            cycle = pair.sequential_cycle if not standalone_move else None
+            if cycle is not None:
+                replaced = cycle.replaced
+            else:
+                active = outgoing.command_scheduler.active
+                assert active is not None
+                replaced = active.context.cancel_event
+            resume_peer.set()
+            await asyncio.wait_for(replaced.wait(), 2)
+            resume_outgoing.set()
+            await asyncio.wait_for(asyncio.gather(previous, pending), 3)
+            assert written(outgoing_client) == [down, stop]
+            assert written(peer_client) == [down, stop]
+            return
+
+        resume_outgoing.set()
+        prior = (await asyncio.gather(previous, return_exceptions=True))[0]
+        if isinstance(prior, PairedSideError):
+            prior = prior.side_errors["right"]
+        assert isinstance(prior, BedCommandTimedOutError)
+        assert written(outgoing_client) == [up, stop]
+        resume_peer.set()
+        with pytest.raises((BedCommandTimedOutError, PairedSideError)) as rejected:
+            await pending
+        failure = rejected.value
+        if isinstance(failure, PairedSideError):
+            failure = failure.side_errors["right"]
+        assert isinstance(failure, BedCommandTimedOutError)
+        assert written(outgoing_client) == [up, stop]
+        assert not written(peer_client)
+    finally:
+        resume_outgoing.set()
+        resume_peer.set()
+        await asyncio.gather(previous, *([pending] if pending else []), return_exceptions=True)
+
+
+@pytest.mark.parametrize(
+    ("old_side", "new_side", "blocked_lane", "replace_before_up"),
+    (
+        ("right", "right", "side", False), ("both", "right", "group", False),
+        ("right", "both", "side", False), ("both", "right", "group", True),
+    ),
+)
+async def test_softide_reversal_keeps_concurrent_hold_admitted_before_locks(
+    hass, softide_pair_and_bed, mock_establish_connection, old_side, new_side, blocked_lane, replace_before_up,
+):
+    pair, pair_id, peer_id, clients, standalone = softide_pair_and_bed
+    right = pair.children["right"]
+    right_device = dr.async_get(hass).async_get_child_device_by_identifier(
+        (const.DOMAIN, right.address), pair.entry.entry_id,
+    )
+    assert right_device is not None
+    peer = hass.data[const.DOMAIN][standalone.entry_id]
+    assert await peer.async_disconnect("intentional")
+    peer_connecting, connect_peer, stop_attempted = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    connect = mock_establish_connection.side_effect
+    up, down, stop = (app.frame(action) for action in ("back_up", "back_down", "stop"))
+
+    async def connect_receiver(cls, device, *args, **kwargs):
+        if device.address == peer.address:
+            peer_connecting.set()
+            await connect_peer.wait()
+        return await connect(cls, device, *args, **kwargs)
+
+    async def write_right(_char, frame, **_kwargs):
+        if frame == stop and up in written(clients[1]) and not stop_attempted.is_set():
+            stop_attempted.set()
+            await asyncio.Future()
+
+    mock_establish_connection.side_effect = connect_receiver
+    clients[1].write_gatt_char.side_effect = write_right
+    topology = pair._topology
+    lane = topology.group_lock if blocked_lane == "group" else topology.side_locks["right"]
+    old_id = pair_id if old_side == "both" else right_device.id
+    new_id = pair_id if new_side == "both" else right_device.id
+    generation = pair.pair_cancel_generation("right", {"*"})
+    previous = pending = None
+    try:
+        async with lane:
+            previous = asyncio.create_task(hass.services.async_call(
+                const.DOMAIN, "timed_move",
+                {"device_id": [old_id], "motor": "back", "direction": "up", "duration_ms": 250},
+                blocking=True,
+            ))
+            async with asyncio.timeout(2):
+                while pair.pair_cancel_generation("right", {"*"}) == generation:
+                    await asyncio.sleep(0)
+            assert not right.command_scheduler.held_commands()
+            pending = asyncio.create_task(hass.services.async_call(
+                const.DOMAIN, "hold_control",
+                {"device_id": [peer_id, new_id], "control": "back_down", "duration": 0.2},
+                blocking=True,
+            ))
+            await asyncio.wait_for(peer_connecting.wait(), 2)
+            if replace_before_up:
+                group, = pair.concurrent_hold_groups("right")
+                holds = [hold for _, hold in group.members.values()]
+                assert all(hold.handle is None for hold in holds)
+                connect_peer.set()
+                async with asyncio.timeout(2):
+                    while not all(hold.replaced for hold in holds):
+                        await asyncio.sleep(0)
+                if old_side == "both":
+                    await asyncio.wait_for(asyncio.shield(pending), 3)
+
+        if replace_before_up:
+            await asyncio.wait_for(asyncio.gather(previous, pending), 3)
+            assert not written(clients[0])
+            assert written(clients[1]) == written(clients[2]) == [down, stop]
+            return
+
+        prior = (await asyncio.gather(previous, return_exceptions=True))[0]
+        if isinstance(prior, PairedSideError):
+            prior = prior.side_errors["right"]
+        assert isinstance(prior, BedCommandTimedOutError)
+        assert stop_attempted.is_set() and up in written(clients[1])
+        connect_peer.set()
+        with pytest.raises((BedCommandTimedOutError, PairedSideError, ServiceValidationError)) as rejected:
+            await pending
+        failure = rejected.value
+        if isinstance(failure, ServiceValidationError):
+            # Failure of a committed Both also dispatches a group STOP.
+            assert old_side == "both" and failure.translation_key == "action_stopped"
+        else:
+            if isinstance(failure, PairedSideError):
+                failure = failure.side_errors["right"]
+            assert isinstance(failure, BedCommandTimedOutError)
+        assert all(down not in written(client) for client in clients)
+        assert not written(clients[2])
+    finally:
+        connect_peer.set()
+        await asyncio.gather(*(task for task in (previous, pending) if task is not None), return_exceptions=True)
+
+
+@pytest.mark.parametrize("left_outcome", ("failed_stop", "failed_after_right_settled", "unstarted", "independent"))
+async def test_softide_right_and_peer_replacement_retires_the_outgoing_group(
+    hass, softide_pair_and_bed, mock_establish_connection, monkeypatch, left_outcome,
+):
+    pair, pair_id, peer_id, clients, standalone = softide_pair_and_bed
+    registry = dr.async_get(hass)
+    left, right = [
+        registry.async_get_child_device_by_identifier(
+            (const.DOMAIN, pair.children[side].address), pair.entry.entry_id,
+        )
+        for side in ("left", "right")
+    ]
+    assert left is not None and right is not None
+    peer = hass.data[const.DOMAIN][standalone.entry_id]
+    assert await peer.async_disconnect("intentional")
+    connect = mock_establish_connection.side_effect
+    prepare = bed.SoftideController.prepare_for_movement
+    peer_connecting, connect_peer = asyncio.Event(), asyncio.Event()
+    resumed_left, left_paused, right_stop, peer_down = (
+        asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event(),
+    )
+    up, down, stop = (app.frame(action) for action in ("back_up", "back_down", "stop"))
+    failing_stop = left_outcome in {"failed_stop", "failed_after_right_settled"}
+    right_already_settled = left_outcome == "failed_after_right_settled"
+
+    async def connect_receiver(cls, device, *args, **kwargs):
+        if device.address == peer.address:
+            peer_connecting.set()
+            await connect_peer.wait()
+        return await connect(cls, device, *args, **kwargs)
+
+    async def prepare_receiver(controller):
+        if not failing_stop and controller.client is clients[0]:
+            left_paused.set()
+            await resumed_left.wait()
+        await prepare(controller)
+
+    async def write_left(_char, frame, **_kwargs):
+        if failing_stop and frame == stop and not left_paused.is_set():
+            left_paused.set()
+            await resumed_left.wait()
+            raise TimeoutError
+
+    async def write_right(_char, frame, **_kwargs):
+        if frame == stop:
+            right_stop.set()
+
+    async def write_peer(_char, frame, **_kwargs):
+        if frame == down:
+            peer_down.set()
+
+    async def timed(device_id):
+        await hass.services.async_call(
+            const.DOMAIN, "timed_move",
+            {"device_id": [device_id], "motor": "back", "direction": "up", "duration_ms": 250},
+            blocking=True,
+        )
+
+    mock_establish_connection.side_effect = connect_receiver
+    monkeypatch.setattr(bed.SoftideController, "prepare_for_movement", prepare_receiver)
+    clients[0].write_gatt_char.side_effect = write_left
+    clients[1].write_gatt_char.side_effect = write_right
+    clients[2].write_gatt_char.side_effect = write_peer
+    independent = left_outcome == "independent"
+    topology = pair._topology
+    lane = topology.side_locks["right"] if independent else topology.group_lock
+    generation = pair.pair_cancel_generation("right", {"*"})
+    tasks = []
+    outgoing = replacement = None
+
+    def reverse():
+        task = asyncio.create_task(hass.services.async_call(
+            const.DOMAIN, "hold_control",
+            {"device_id": [peer_id, right.id], "control": "back_down", "duration": 0.2},
+            blocking=True,
+        ))
+        tasks.append(task)
+        return task
+
+    try:
+        async with lane:
+            previous = asyncio.create_task(timed(right.id if independent else pair_id))
+            tasks.append(previous)
+            if independent:
+                tasks.append(asyncio.create_task(timed(left.id)))
+            async with asyncio.timeout(2):
+                while pair.pair_cancel_generation("right", {"*"}) == generation:
+                    await asyncio.sleep(0)
+            if not independent:
+                outgoing, = pair.concurrent_hold_groups("right")
+            if not right_already_settled:
+                replacement = reverse()
+                await asyncio.wait_for(peer_connecting.wait(), 2)
+        await asyncio.wait_for(asyncio.gather(left_paused.wait(), right_stop.wait()), 2)
+        if right_already_settled:
+            assert outgoing is not None
+            _, right_admission = outgoing.members["right"]
+            assert right_admission.handle is not None
+            await asyncio.wait_for(asyncio.shield(right_admission.handle.future), 2)
+            replacement = reverse()
+            await asyncio.wait_for(peer_connecting.wait(), 2)
+        connect_peer.set()
+        assert replacement is not None
+        if outgoing is not None:
+            _, left_admission = outgoing.members["left"]
+            async with asyncio.timeout(2):
+                while not (left_admission.replaced or peer_down.is_set()):
+                    await asyncio.sleep(0)
+            assert left_admission.replaced
+
+        if failing_stop:
+            assert not peer_down.is_set()
+            resumed_left.set()
+            with pytest.raises(PairedSideError) as failed:
+                await previous
+            assert isinstance(failed.value.side_errors["left"], BedCommandTimedOutError)
+            with pytest.raises(PairedSideError) as rejected:
+                await replacement
+            assert isinstance(rejected.value.side_errors["left"], BedCommandTimedOutError)
+            assert all(down not in written(client) for client in clients)
+        else:
+            if independent:
+                await asyncio.wait_for(peer_down.wait(), 2)
+            else:
+                assert not peer_down.is_set()
+            resumed_left.set()
+            await asyncio.wait_for(asyncio.gather(*tasks), 3)
+            assert written(clients[0]) == ([up, stop] if independent else [])
+            assert written(clients[1]) == [up, stop, down, stop]
+            assert written(clients[2]) == [down, stop]
+    finally:
+        connect_peer.set()
+        resumed_left.set()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+@pytest.mark.parametrize("softide_pair_and_bed", ["sequential"], indirect=True)
+@pytest.mark.parametrize("peer_session", ("stale", "disconnected", "rolled", "valid"))
+async def test_softide_reversal_preflights_both_active_sequential_pairs(
+    hass, softide_pair_and_bed, mock_establish_connection, peer_session,
+):
+    pair, _, _, clients, _ = softide_pair_and_bed
+    addresses = ("AA:BB:CC:DD:01:85", "AA:BB:CC:DD:01:86")
+    peer_clients = {
+        address: MagicMock(spec=BleakClient, address=address, is_connected=True, services=gatt())
+        for address in addresses
+    }
+    original_connect = mock_establish_connection.side_effect
+
+    async def connect(cls, device, *args, **kwargs):
+        if device.address not in peer_clients:
+            return await original_connect(cls, device, *args, **kwargs)
+        client = peer_clients[device.address]
+
+        async def disconnect():
+            client.is_connected = False
+
+        client.is_connected = True
+        client.disconnect.side_effect = disconnect
+        return client
+
+    mock_establish_connection.side_effect = connect
+    peer_entry = MockConfigEntry(
+        domain=const.DOMAIN, title="Softide peer", unique_id="softide_peer",
+        version=5, minor_version=3,
+        data={
+            **pair.entry.data,
+            const.CONF_PAIR_ID: "softide_peer",
+            const.CONF_PAIR_MEMBER_ADDRESSES: list(addresses),
+            const.CONF_PAIR_CHILDREN: [
+                {**child, "address": address}
+                for child, address in zip(pair.entry.data[const.CONF_PAIR_CHILDREN], addresses, strict=True)
+            ],
+        },
+    )
+    peer_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(peer_entry.entry_id)
+    await hass.async_block_till_done()
+    other = hass.data[const.DOMAIN][peer_entry.entry_id]
+    registry = dr.async_get(hass)
+    selected = []
+    for parent in (pair, other):
+        device = registry.async_get_child_device_by_identifier(
+            (const.DOMAIN, parent.children["right"].address), parent.entry.entry_id,
+        )
+        assert device is not None
+        selected.append(device.id)
+    right_clients = (clients[1], peer_clients[addresses[1]])
+    started = {client.address: asyncio.Event() for client in right_clients}
+    frames = []
+    up, down, stop = (app.frame(action) for action in ("back_up", "back_down", "stop"))
+
+    for client in right_clients:
+        def record(_char, frame, *, address=client.address, **_kwargs):
+            frames.append(frame)
+            if frame == up:
+                started[address].set()
+
+        client.write_gatt_char.side_effect = record
+
+    async def hold(ids, control, duration):
+        await hass.services.async_call(
+            const.DOMAIN, "hold_control",
+            {"device_id": ids, "control": control, "duration": duration}, blocking=True,
+        )
+
+    try:
+        valid = peer_session == "valid"
+        with virtual_clock():
+            previous = [asyncio.create_task(hold([device_id], "back_up", 3)) for device_id in selected]
+            try:
+                await asyncio.wait_for(asyncio.gather(*(event.wait() for event in started.values())), 2)
+                await asyncio.sleep(0.1)
+                if valid:
+                    await hold(selected, "back_down", 0.25)
+                elif peer_session == "rolled":
+                    controller = other.children["right"].controller
+                    original_session = controller.command_capability_session
+                    assert original_session is not None
+                    await controller.async_discover_capabilities()
+                    await controller.start_notify()
+                    assert controller.command_capability_session is not None
+                    assert controller.command_capability_session is not original_session
+                    with pytest.raises(PairedSideError) as rejected:
+                        await hold(selected, "back_down", 0.25)
+                    assert rejected.value.side_errors["right"].translation_key == "bed_stop_unconfirmed"
+                else:
+                    if peer_session == "stale":
+                        await other.children["right"].controller.stop_notify()
+                    else:
+                        right_clients[1].is_connected = False
+                    with pytest.raises(ServiceValidationError) as rejected:
+                        await hold(selected, "back_down", 0.25)
+                    assert rejected.value.translation_key == "bed_changed"
+            finally:
+                await previous[0]
+                if valid:
+                    await previous[1]
+                else:
+                    with pytest.raises(PairedSideError) as ended:
+                        await previous[1]
+                    assert ended.value.side_errors["right"].translation_key == "bed_stop_unconfirmed"
+        if valid:
+            assert frames[:frames.index(down)] == [up, up, stop, stop]
+            assert all(written(client) == [up, stop, down, stop] for client in right_clients)
+        else:
+            assert written(right_clients[0]) == [up] * 10 + [stop]
+            assert written(right_clients[1]) == [up]
+    finally:
+        await hass.config_entries.async_unload(peer_entry.entry_id)
+
+
+@pytest.mark.parametrize("leased", (False, True))
+@pytest.mark.parametrize("softide_pair_and_bed", (None, "sequential"), indirect=True)
+@pytest.mark.parametrize("replacement", ("hold_control", "timed_move"))
+async def test_softide_pair_reverses_during_active_hold(hass, softide_pair_and_bed, leased, replacement):
+    pair, pair_id, _, clients, _ = softide_pair_and_bed
+    sequential = pair.connection_mode == const.PAIR_CONNECTION_MODE_SEQUENTIAL
+    if sequential:
+        left = pair.children["left"]
+        device = dr.async_get(hass).async_get_child_device_by_identifier(
+            (const.DOMAIN, left.address), pair.entry.entry_id,
+        )
+        assert device is not None
+        pair_id = device.id
+        assert await left.async_connect()
+    started = asyncio.Event()
+    frames = []
+
+    async def write(_char, frame, **kwargs):
+        frames.append((asyncio.get_running_loop().time(), frame))
+        if frame == app.frame("back_up"):
+            started.set()
+
+    async def move(service, direction, duration, generation):
+        lease = {"hold_owner": "card", "hold_generation": generation} if leased else {}
+        fields = (
+            {"control": f"back_{direction}", "duration": duration}
+            if service == "hold_control"
+            else {"motor": "back", "direction": direction, "duration_ms": round(duration * 1000)}
+        )
+        await hass.services.async_call(
+            const.DOMAIN, service, {"device_id": [pair_id], **fields, **lease},
+            blocking=True,
+        )
+
+    clients[0].write_gatt_char.side_effect = write
+    # Reconnecting imports the already loaded controller. Keep that work on
+    # the virtual clock so a real executor cannot race the 250 ms lease.
+    with patch.object(hass, "async_add_import_executor_job", _tool()._run_inline), virtual_clock():
+        active = asyncio.create_task(move("hold_control", "up", 1.2, 1))
+        try:
+            await asyncio.wait_for(started.wait(), 2)
+            await asyncio.sleep(0.1)
+            reversal = asyncio.get_running_loop().time()
+            await move(replacement, "down", 0.25, 2)
+        finally:
+            await active
+
+    assert next(at for at, frame in frames if frame == app.frame("back_down")) - reversal < 0.35
+    expected = [app.frame(key) for key in ("back_up", "stop", "back_down", "stop")]
+    assert written(clients[0]) == expected
+    assert written(clients[1]) == ([] if sequential else expected)
+
+
+@pytest.mark.parametrize("softide_pair_and_bed", ["froli"], indirect=True)
+async def test_mixed_hold_reconnects_froli_without_replacing_itself(hass, softide_pair_and_bed):
+    _, pair_id, froli_id, clients, standalone = softide_pair_and_bed
+    froli = hass.data[const.DOMAIN][standalone.entry_id]
+    await froli.async_disconnect("idle")
+    scope = frozenset({"*"})
+    before_hold = froli.command_replacement_generation(scope)
+
+    bus = clients[2]._backend._bus
+    bus.call = AsyncMock(side_effect=bus.call)
+    with virtual_clock():
+        await hass.services.async_call(
+            const.DOMAIN, "hold_control",
+            {"device_id": [froli_id, pair_id], "control": "back_up", "duration": 0.25},
+            blocking=True,
+        )
+
+    assert froli.command_replacement_generation(scope) == before_hold + 1
+    frames = [bytes(call.args[0].body[0]).hex() for call in bus.call.await_args_list]
+    assert frames[0] == "040200000001"
+    assert frames[-1] == "040200000000"
+    assert written(clients[0]) == written(clients[1]) == [app.frame("back_up"), app.frame("stop")]
 
 
 @pytest.mark.parametrize("order", ("pair", "pair_first", "standalone_first"))
@@ -1027,6 +2022,90 @@ async def test_lattoflex_first_hold_rechecks_definitively_rejected_write(
             await hold()
         assert attempts == 1
         assert all(written(client) == [] for client in clients[:2])
+
+
+@pytest.mark.parametrize("busy", (True, False))
+async def test_mixed_hold_keeps_newer_standalone_movement(
+    hass, mock_bleak_client, mock_establish_connection, mock_async_ble_device_from_address,
+    enable_custom_integrations, bluez_transport, busy,
+):
+    latto = lattoflex_receiver(bluez_transport, address="AA:BB:CC:DD:01:83")
+    mock_bleak_client.services = gatt()
+
+    async def connect(_cls, device, *args, **kwargs):
+        return latto.client if device.address == latto.client.address else mock_bleak_client
+
+    mock_establish_connection.side_effect = connect
+    mock_async_ble_device_from_address.side_effect = (
+        lambda _hass, address, **kwargs: BLEDevice(address, NAME, {"source": "local"})
+    )
+    latto_entry = MockConfigEntry(
+        domain=const.DOMAIN, title="Lattoflex", unique_id=latto.client.address,
+        version=5, minor_version=3, data=lattoflex_selection(latto.client.address),
+    )
+    latto_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(latto_entry.entry_id)
+    softide_entry = entry(hass, model="11")
+    assert await hass.config_entries.async_setup(softide_entry.entry_id)
+    registry = dr.async_get(hass)
+    devices = [
+        registry.async_get_device_by_identifier((const.DOMAIN, configured.unique_id), configured.entry_id)
+        for configured in (latto_entry, softide_entry)
+    ]
+    assert all(device is not None for device in devices)
+    target_ids = [device.id for device in devices]
+
+    async def hold(targets, control, duration):
+        await hass.services.async_call(
+            const.DOMAIN, "hold_control",
+            {"device_id": targets, "control": control, "duration": duration}, blocking=True,
+        )
+
+    write = latto.client._backend._bus.call
+    send = write.side_effect
+    flat = bytes.fromhex("000e013f0000000000")
+    attempts = 0
+    moving = asyncio.Event()
+    newer = None
+
+    async def softide_write(_char, frame, **kwargs):
+        if frame == app.frame("back_down"):
+            moving.set()
+
+    async def reply(message):
+        nonlocal attempts, newer
+        if bytes(message.body[0]) == flat:
+            attempts += 1
+            if attempts == 1:
+                newer = asyncio.create_task(hold(target_ids[1:], "back_down", 0.7))
+                await moving.wait()
+                if busy:
+                    return bluez_transport.busy
+        return await send(message)
+
+    mock_bleak_client.write_gatt_char.side_effect = softide_write
+    write.side_effect = reply
+    try:
+        with virtual_clock():
+            if busy:
+                with pytest.raises(ServiceValidationError) as error:
+                    await hold(target_ids, "flat", 0.2)
+                assert error.value.translation_key == "action_stopped"
+                assert attempts == 1
+            else:
+                await hold(target_ids, "flat", 0.2)
+                assert attempts >= 1
+            assert newer is not None
+            newer_was_active = not newer.done()
+            await newer
+        assert written(mock_bleak_client) == [app.frame("back_down")] * 3 + [app.frame("stop")]
+        assert newer_was_active
+    finally:
+        if newer is not None and not newer.done():
+            newer.cancel()
+            await asyncio.gather(newer, return_exceptions=True)
+        for configured in (softide_entry, latto_entry):
+            await hass.config_entries.async_unload(configured.entry_id)
 
 
 @pytest.mark.parametrize("upload_failure", (None, "reject", "timeout"))

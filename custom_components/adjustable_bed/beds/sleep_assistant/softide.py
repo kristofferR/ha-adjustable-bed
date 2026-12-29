@@ -505,11 +505,19 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
             await self._send(link, command, cancel, token)
 
     async def _release(self, link: Link, token: object | None) -> None:
+        context = current_command_context()
         if not self._current(link, token, cleanup=True):
+            if (
+                self.profile.route == "primary"
+                and context is not None
+                and context.active_action_key is not None
+                and context.awaits_release
+            ):
+                raise BedNotConnectedError("bed_stop_unconfirmed")
             return
         if self.profile.route == "primary":
             await settled(self._send(link, app.frame("stop"), asyncio.Event(), token, cleanup=True))
-        if (context := current_command_context()) is not None:
+        if context is not None:
             context.cleanup_stop_sent = True
 
     @property
@@ -536,6 +544,9 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
+        if (context := current_command_context()) is not None:
+            link, token = self._live(), self._subscription
+            context.start_hold(control, lambda: self._current(link, token))
         await self.perform(control, duration_ms=duration_ms)
 
     async def _run_program(

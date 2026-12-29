@@ -22,6 +22,7 @@ from collections.abc import (
     Callable,
     Collection,
     Coroutine,
+    Iterable,
     Mapping,
     Sequence,
 )
@@ -72,6 +73,7 @@ from .command_scheduler import (
     check_first_frame,
     command_resources,
     current_command_context,
+    held_movement_intent,
 )
 from .command_target import (
     CommandTargets,
@@ -111,6 +113,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMARTREST,
+    BED_TYPE_SOFTIDE,
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_SVANE,
@@ -173,6 +176,9 @@ if TYPE_CHECKING:
     from .beds.entity_specs import ControllerMotorHoldSpec
     from .beds.limoss.remote import LimossRemoteController
     from .beds.svane.controller import SvaneHoldAdmission
+    from .command_scheduler import CommandContext, CommandHandle, PairedHoldAdmission
+    from .paired_coordinator import ConcurrentHoldGroup
+    from .paired_topology import SequentialCycle
 
 # Bed service modules build their errors with this name.
 _invalid = invalid
@@ -187,12 +193,14 @@ PreflightedSides = list[tuple[BedTarget, BedChild]]
 
 @dataclass(frozen=True, slots=True)
 class _CommandAdmission:
-    """STOP and pair ownership captured before a service preflight can await."""
+    """Command ownership captured before a service preflight can await."""
 
     resources: frozenset[str]
     expected_pair_generations: dict[str, tuple[int, ...]]
     expected_stop_epochs: dict[str, int]
     command_targets: CommandTargets
+    # Standalone scheduler generations are checked separately from route snapshots.
+    expected_replacement_generation: int | None = field(default=None, compare=False)
 
 
 def _capture_command_admission(
@@ -646,7 +654,11 @@ async def _validation_controller(
             return recovered
     if controller is not None:
         return controller
-    controller = await _get_controller_for_service(target)
+    if isinstance(coordinator, PairedBedCoordinator) and _pair_mode(coordinator) == PAIR_CONNECTION_MODE_SEQUENTIAL:
+        async with coordinator.async_own_link(target):
+            controller = await _get_controller_for_service(target)
+    else:
+        controller = await _get_controller_for_service(target)
     preflighted.append((coordinator, target))
     return controller
 
@@ -742,6 +754,21 @@ async def _execute_sided(
                 **extra_kwargs,
             )
         else:
+            if (
+                isinstance(coordinator, AdjustableBedCoordinator)
+                and admission is not None
+                and admission.expected_replacement_generation is not None
+            ):
+                def unreplaced() -> bool:
+                    return (
+                        coordinator.command_replacement_generation(admission.resources)
+                        == admission.expected_replacement_generation
+                    )
+
+                if not unreplaced():
+                    return
+                # Recheck under the scheduler lock before replacing any work.
+                extra_kwargs["admit_if"] = unreplaced
             await coordinator.async_execute_controller_command(
                 command_fn,
                 cancel_running=cancel_running,
@@ -945,6 +972,196 @@ def _pair_mode(parent: BedTarget) -> str | None:
     return parent.connection_mode if isinstance(parent, PairedBedCoordinator) else None
 
 
+@dataclass(frozen=True, slots=True)
+class _ConcurrentHold:
+    parent: PairedBedCoordinator
+    side: str
+    child: AdjustableBedCoordinator
+    admission: _CommandAdmission
+    hold: PairedHoldAdmission
+
+
+@dataclass(frozen=True, slots=True)
+class _OutgoingHolds:
+    """Capture the Softide holds whose cleanup must finish before a replacement moves."""
+
+    sequential: list[tuple[PairedBedCoordinator, str, _CommandAdmission, SequentialCycle]]
+    direct: list[tuple[AdjustableBedCoordinator, CommandHandle]]
+    concurrent: list[_ConcurrentHold]
+    groups: tuple[ConcurrentHoldGroup, ...]
+
+    @classmethod
+    def capture(
+        cls,
+        targets: Sequence[tuple[BedTarget, str]],
+        admissions: Iterable[tuple[tuple[BedTarget, str], _CommandAdmission]],
+    ) -> _OutgoingHolds:
+        # Keep the cycles even when another receiver needs a connection to
+        # discover its capabilities. An outgoing hold can settle during preflight.
+        paired_admissions = tuple(admissions)
+        groups = {
+            group: (parent, admission)
+            for (parent, side), admission in paired_admissions
+            if isinstance(parent, PairedBedCoordinator)
+            for target_side, _ in parent.targets_for(side)
+            if target_side in admission.expected_stop_epochs
+            for group in parent.concurrent_hold_groups(target_side)
+        }
+        # Selecting either side of an outgoing Both replaces that whole admission.
+        concurrent = [
+            _ConcurrentHold(parent, side, child, admission, hold)
+            for group, (parent, admission) in groups.items()
+            for side, (child, hold) in group.members.items()
+        ]
+        tracked_handles = {id(outgoing.hold.handle) for outgoing in concurrent}
+        return cls(
+            [
+                (parent, side, admission, cycle)
+                for (parent, side), admission in paired_admissions
+                if isinstance(parent, PairedBedCoordinator)
+                and _pair_mode(parent) == PAIR_CONNECTION_MODE_SEQUENTIAL
+                and side in admission.expected_stop_epochs
+                for cycle in parent.sequential_hold_cycles(side)
+            ],
+            [
+                (child, active)
+                for parent, side in targets
+                if _pair_mode(parent) != PAIR_CONNECTION_MODE_SEQUENTIAL
+                for child in _command_targets(parent, side)
+                if isinstance(child, AdjustableBedCoordinator) and child.bed_type == BED_TYPE_SOFTIDE
+                for active in child.command_scheduler.held_commands()
+                if id(active) not in tracked_handles
+            ],
+            concurrent,
+            tuple(groups),
+        )
+
+    def __bool__(self) -> bool:
+        return bool(self.sequential or self.direct or self.concurrent)
+
+    @staticmethod
+    def _require_session(child: BedChild, context: CommandContext, side: str | None = None) -> BedController:
+        controller = child.controller
+        if controller is None or controller.command_capability_session is None:
+            raise _bed_changed()
+        if context.hold_session_is_current is None or not context.hold_session_is_current():
+            error = BedNotConnectedError("bed_stop_unconfirmed")
+            if side is not None:
+                raise PairedSideError("hold control", {side: error})
+            raise error
+        return controller
+
+    @staticmethod
+    def _require_release_result(result: BaseException | None) -> None:
+        if isinstance(result, asyncio.CancelledError):
+            raise invalid("action_stopped")
+        if result is not None:
+            raise result
+
+    def _handles(self) -> list[tuple[AdjustableBedCoordinator, CommandHandle]]:
+        return self.direct + [
+            (outgoing.child, handle)
+            for outgoing in self.concurrent
+            if (handle := outgoing.hold.handle) is not None
+        ]
+
+    def _check_direct(self) -> None:
+        for group in self.groups:
+            if group.committed and group.finished.done():
+                self._require_release_result(group.finished.result())
+        for outgoing in self.concurrent:
+            if (cycle := outgoing.hold.sequential_cycle) is not None and cycle.finished.done():
+                self._require_release_result(cycle.finished.result())
+        for child, outgoing in self._handles():
+            if outgoing.future.cancelled():
+                raise invalid("action_stopped")
+            if outgoing.future.done():
+                # Requests that failed while preparing the link owned no release.
+                if outgoing.context.hold_session_is_current is not None:
+                    outgoing.future.result()
+            elif outgoing.context.hold_session_is_current is not None:
+                self._require_session(child, outgoing.context)
+
+    async def release_sequential(
+        self,
+        require_admission: Callable[[], None],
+        validate: Callable[[BedChild, BedController], None],
+    ) -> None:
+        if not self.sequential:
+            return
+        require_admission()
+        self._check_direct()
+        for parent, side, _, cycle in self.sequential:
+            if cycle.finished.done():
+                self._require_release_result(cycle.finished.result())
+                continue
+            child = parent.children[side]
+            if (
+                parent.sequential_cycle is cycle
+                and isinstance(child, AdjustableBedCoordinator)
+                and (active := child.command_scheduler.active) is not None
+                and active.context.hold_lane_cancel is cycle.replaced
+                and not active.future.done() and active.context.hold_session_is_current is not None
+            ):
+                controller = self._require_session(child, active.context, side)
+                try:
+                    with controller_side_scope(child):
+                        validate(child, controller)
+                except ValueError as err:
+                    raise _validation_error(err) from err
+        for parent, side, admission, cycle in self.sequential:
+            if not cycle.finished.done():
+                parent.cancel_sequential_hold_for_replacement(
+                    cycle, side, admission.resources,
+                    expected_generations=admission.expected_pair_generations,
+                    expected_stop_epochs=admission.expected_stop_epochs,
+                )
+        await asyncio.wait([cycle.finished for _, _, _, cycle in self.sequential])
+        require_admission()
+        for _, _, _, cycle in self.sequential:
+            self._require_release_result(cycle.finished.result())
+
+    async def release_direct(self, require_admission: Callable[[], None]) -> None:
+        if not self.direct and not self.concurrent:
+            return
+        require_admission()
+        self._check_direct()
+        handles = self._handles()
+        cycles = []
+        for outgoing in self.concurrent:
+            outgoing.hold.replaced = True
+            if (cycle := outgoing.hold.sequential_cycle) is not None and not cycle.finished.done():
+                outgoing.parent.cancel_sequential_hold_for_replacement(
+                    cycle, outgoing.side, outgoing.admission.resources,
+                    expected_generations=outgoing.admission.expected_pair_generations,
+                    expected_stop_epochs=outgoing.admission.expected_stop_epochs,
+                )
+                cycles.append(cycle.finished)
+        for child, active in handles:
+            child.command_scheduler.replace_hold(active)
+        # Prepared reservations can be retired before the pair reaches commit.
+        # After commit, pair-level STOP cleanup can outlive the child handles.
+        pending = [
+            *(active.future for _, active in handles),
+            *cycles,
+            *(group.finished for group in self.groups if group.committed),
+        ]
+        if pending:
+            await asyncio.wait(pending)
+        # A failed group STOP also advances the peer's stop epoch. Report
+        # the side that failed before checking for unrelated replacements.
+        self._check_direct()
+        require_admission()
+
+
+def _softide_hold_intent(children: Collection[BedChild]) -> contextlib.AbstractContextManager[None]:
+    schedulers = [
+        child.command_scheduler for child in children
+        if isinstance(child, AdjustableBedCoordinator) and child.bed_type == BED_TYPE_SOFTIDE
+    ]
+    return held_movement_intent(schedulers) if schedulers else contextlib.nullcontext()
+
+
 def _child_side(parent: BedTarget, side: str, child: BedChild) -> str:
     """Return the side that runs ``child`` on its own."""
     if not isinstance(parent, PairedBedCoordinator):
@@ -1145,8 +1362,9 @@ def _capture_hold_admissions(
     targets: list[tuple[BedTarget, str]], control: str
 ) -> list[_CommandAdmission]:
     """Capture each target under the resource its hold then runs on, or it looks overtaken."""
-    return [
-        _capture_command_admission(
+    admissions: list[_CommandAdmission] = []
+    for coordinator, side in targets:
+        admission = _capture_command_admission(
             coordinator,
             side,
             {
@@ -1154,8 +1372,17 @@ def _capture_hold_admissions(
                 for target in _command_targets(coordinator, side)
             },
         )
-        for coordinator, side in targets
-    ]
+        if isinstance(coordinator, AdjustableBedCoordinator) and (
+            len(targets) > 1 or coordinator.bed_type == BED_TYPE_SOFTIDE
+        ):
+            admission = dataclasses.replace(
+                admission,
+                expected_replacement_generation=coordinator.command_replacement_generation(
+                    admission.resources
+                ),
+            )
+        admissions.append(admission)
+    return admissions
 
 
 def _require_preset_slot(target: BedChild, controller: BedController, preset: int) -> None:
@@ -2277,6 +2504,7 @@ async def _run_timed_move(
         elif isinstance(coordinator, PairedBedCoordinator):
             pair_replacements[coordinator, side] = admission
 
+    outgoing_holds = _OutgoingHolds.capture(targets, pair_replacements.items())
     svane_controllers = [
         (target, controller)
         for parent, side in targets
@@ -2315,6 +2543,11 @@ async def _run_timed_move(
             raise invalid("action_stopped")
         return True
 
+    def require_admission() -> None:
+        if selection.stopped():
+            raise invalid("action_stopped")
+        require_unreplaced()
+
     def validate_motor_layout(target: BedChild, controller: BedController) -> None:
         available = {spec.key for spec in controller.motor_control_specs}
         if motor not in available:
@@ -2326,9 +2559,7 @@ async def _run_timed_move(
         controller.validate_timed_movement(motor, direction, limit)
 
     def validate_motor(target: BedChild, controller: BedController) -> None:
-        if selection.stopped():
-            raise invalid("action_stopped")
-        require_unreplaced()
+        require_admission()
         validate_motor_layout(target, controller)
         controller.validate_live_motor()
 
@@ -2426,7 +2657,11 @@ async def _run_timed_move(
             if not deferred:
                 require_resources(coordinator, side, command_admission)
         links.require_current()
-        if not links.pending and not deferred_pairs:
+        if outgoing_holds:
+            await outgoing_holds.release_sequential(require_admission, validate_motor)
+            await outgoing_holds.release_direct(require_admission)
+            links.require_current()
+        elif not links.pending and not deferred_pairs:
             replacements.clear()
             pair_replacements.clear()
     except Exception, asyncio.CancelledError:
@@ -2530,7 +2765,10 @@ async def _run_timed_move(
     try:
         for coordinator, side in targets:
             admission = command_admissions[(id(coordinator), side)]
-            with command_target_scope(admission.command_targets):
+            with (
+                command_target_scope(admission.command_targets),
+                _softide_hold_intent(_command_targets(coordinator, side)),
+            ):
                 if isinstance(coordinator, PairedBedCoordinator):
                     async def move_child(
                         target: BedChild, *, parent: PairedBedCoordinator = coordinator, selected_side: str = side,
@@ -2565,9 +2803,10 @@ async def _preflight_each(
     targets: list[tuple[BedTarget, str]],
     check: Callable[[BedChild, BedController], Awaitable[None] | None],
     *,
-    inspect_live: Callable[[BedController], bool] | None = None,
+    inspection: bool = False,
     require_live: Callable[[BedController], bool] | None = None,
     retain_sequential_link: Callable[[BedController], bool] | None = None,
+    admit_retained_link: Callable[[], None] | None = None,
     use_ready_link: bool = False,
 ) -> PreflightedSides:
     """Check every physical target before executing the requested command.
@@ -2576,7 +2815,7 @@ async def _preflight_each(
     failure releases the sides connected only for validation. ``require_live``
     runs that check through the side's scheduler, connecting when needed, and
     keeps the checked link up until its write or ``_release_preflighted``.
-    ``inspect_live`` keeps a selected live check from preempting another command.
+    ``inspection`` keeps live checks and reconnects from preempting another command.
     A caller that needs the same sequential link must select only one side of
     that pair and opt out of the usual disconnect at the end of the check.
     A check that only reads already reported state can opt to use a ready link
@@ -2588,8 +2827,22 @@ async def _preflight_each(
             for target in _command_targets(coordinator, side):
                 controller = await _validation_controller(coordinator, target, preflighted)
                 live = require_live is not None and require_live(controller)
+                retained_pair = (
+                    coordinator
+                    if live
+                    and retain_sequential_link is not None
+                    and retain_sequential_link(controller)
+                    and isinstance(coordinator, PairedBedCoordinator)
+                    and _pair_mode(coordinator) == PAIR_CONNECTION_MODE_SEQUENTIAL
+                    else None
+                )
                 ready_link = False
-                if live and use_ready_link and controller is target.controller and not controller.requires_connection_reset:
+                # A sequential cycle closes its link on exit. Check the next
+                # session under the topology's exclusive link lane.
+                if (
+                    retained_pair is None and live and use_ready_link
+                    and controller is target.controller and not controller.requires_connection_reset
+                ):
                     receiver = target.inner if isinstance(target, SingleAddressSideCoordinator) else target
                     ready_link = receiver.ready_connection_generation is not None
                 if not ready_link and (controller.requires_connection_reset is True or live):
@@ -2605,26 +2858,30 @@ async def _preflight_each(
                         checked = True
 
                     preflighted.append((coordinator, target))
-                    if (
-                        live and retain_sequential_link is not None and retain_sequential_link(controller)
-                        and isinstance(coordinator, PairedBedCoordinator)
-                        and _pair_mode(coordinator) == PAIR_CONNECTION_MODE_SEQUENTIAL
-                    ):
-                        async with coordinator.async_own_link(target):
+                    if retained_pair is not None:
+                        stop_epoch = target.stop_epoch if admit_retained_link is not None else None
+                        async with retained_pair.async_own_link(target, admit=admit_retained_link):
+                            if admit_retained_link is not None:
+                                admit_retained_link()
                             await target.async_execute_controller_command(
                                 check_live, cancel_running=False, skip_disconnect=True,
                                 resource="configuration",
+                                kind=CommandKind.INSPECTION if inspection else CommandKind.COMMAND,
+                                read_positions_after_operation=not inspection,
+                                expected_stop_epoch=stop_epoch,
                             )
+                        if admit_retained_link is not None:
+                            admit_retained_link()
                     else:
                         await _execute_sided(
                             coordinator, _child_side(coordinator, SIDE_BOTH, target), check_live,
                             cancel_running=False, skip_disconnect=True, resource="configuration",
-                            inspection=live and inspect_live is not None and inspect_live(controller),
+                            inspection=inspection,
                         )
                     if not checked:
                         raise _bed_changed()
-                    if live:
-                        # The check started the bed's release timer. In Release mode
+                    if live or inspection:
+                        # The check can start the bed's release timer. In Release mode
                         # the link would drop while the next bed is checked or
                         # written, and a failed reconnect would leave the batch
                         # half-done. The bed's own write starts the timer again.
@@ -3227,7 +3484,7 @@ async def _hold_targets(
         _require_hold_topology(targets)
     shared_receivers: set[int] = set()
 
-    def check(target: BedChild, controller: BedController) -> None:
+    def validate_request(target: BedChild, controller: BedController) -> None:
         _require_held_control(target, controller, control)
         if lease is not None:
             _require_hold_execution(target, controller, control)
@@ -3241,6 +3498,9 @@ async def _hold_targets(
         controller.validate_hold_control(control, duration)
         if not confirmed and controller.hold_control_requires_confirmation(control, duration) is True:
             raise invalid("confirmation_required", action="save the preset")
+
+    def check(target: BedChild, controller: BedController) -> None:
+        validate_request(target, controller)
         if isinstance(target, SingleAddressSideCoordinator) and any(
             spec.shared_across_sides
             and spec.hold is not None
@@ -3254,23 +3514,32 @@ async def _hold_targets(
     if admissions is None:
         admissions = _capture_hold_admissions(targets, control)
     receivers = {getattr(child, "operation_identity", id(child)) for child in children}
-    selection = _Selection.capture(targets) if bob_batch or len(receivers) > 1 else None
     submitted_holds = 0
     checked_links: dict[int, tuple[BedController, object, int]] = {}
     checked_routes: dict[int, str] = {}
-    pending_replacements: dict[int, tuple[BedChild, frozenset[str], int]] = {}
+    pending_replacements: dict[int, tuple[BedChild, frozenset[str], int]] = {
+        id(parent): (parent, admission.resources, generation)
+        for (parent, _), admission in zip(targets, admissions, strict=True)
+        if isinstance(parent, AdjustableBedCoordinator)
+        and (generation := admission.expected_replacement_generation) is not None
+    }
     pending_admissions = {
         (parent, side): admission
         for (parent, side), admission in zip(targets, admissions, strict=True)
         if bob_batch or isinstance(parent, PairedBedCoordinator)
     }
+    outgoing_holds = _OutgoingHolds.capture(targets, pending_admissions.items())
+    selection = (
+        _Selection.capture(targets) if bob_batch or len(receivers) > 1 or outgoing_holds else None
+    )
     call_task = asyncio.current_task()
     if bob_batch:
         for child in children:
-            scope = command_resources(_held_control_resource(child, control) or "motor:*")
-            pending_replacements[id(child)] = (
-                child, scope, child.command_replacement_generation(scope),
-            )
+            if id(child) not in pending_replacements:
+                scope = command_resources(_held_control_resource(child, control) or "motor:*")
+                pending_replacements[id(child)] = (
+                    child, scope, child.command_replacement_generation(scope),
+                )
 
     def receiver(child: BedChild) -> AdjustableBedCoordinator:
         return child.inner if isinstance(child, SingleAddressSideCoordinator) else child
@@ -3289,14 +3558,8 @@ async def _hold_targets(
             if isinstance(child, AdjustableBedCoordinator) and isinstance(controller, GoodVibeController):
                 checked_routes[child.operation_identity] = "right" if controller.choices.side == 1 else "left"
 
-    def require_batch() -> None:
-        # A held movement that has started keeps its own STOP and release.
-        # Bob also needs its route checks at the delayed preset-save threshold.
-        if selection is None or (
-            not bob_batch and (submitted_holds or links is None or not links.pending)
-        ):
-            return
-        if selection.stopped() or any(
+    def require_pending_admissions() -> None:
+        if (selection is not None and selection.stopped()) or any(
             child.command_replacement_generation(scope) != generation
             for child, scope, generation in pending_replacements.values()
         ):
@@ -3306,6 +3569,15 @@ async def _hold_targets(
             for (parent, side), admission in pending_admissions.items()
         ):
             raise invalid("action_stopped")
+
+    def require_batch() -> None:
+        # A held movement that has started keeps its own STOP and release.
+        # Bob also needs its route checks at the delayed preset-save threshold.
+        if selection is None or (
+            not bob_batch and (submitted_holds or links is None or not links.pending)
+        ):
+            return
+        require_pending_admissions()
         if not bob_batch:
             return
         for (parent, side), group, mode in zip(
@@ -3346,16 +3618,13 @@ async def _hold_targets(
         check(target, controller)
         require_batch()
 
+    completed_shared_receivers: set[int] = set()
+
     links = (
         _LiveCommandChecks(targets, "hold", check_live_hold, on_submission=note_submission)
-        if len(receivers) > 1 else None
+        if len(receivers) > 1 or outgoing_holds else None
     )
     live = _LiveCheck(check, links)
-    preflighted = await _preflight_each(
-        targets, check_live, require_live=requires_live,
-        inspect_live=links.requires_live if links is not None else None,
-    )
-    completed_shared_receivers: set[int] = set()
 
     async def hold_checked(controller: BedController) -> None:
         # Automatic link-slot fallback may have changed topology after admission.
@@ -3393,15 +3662,47 @@ async def _hold_targets(
                 control, duration_ms if lease is None else _hold_ceiling(controller, duration_ms)
             )
 
-    hold = live.command(targets, hold_checked)
-
     connection_holds = contextlib.ExitStack()
+    preflighted: PreflightedSides = []
+
+    async def preflight(selected: list[tuple[BedTarget, str]]) -> None:
+        preflighted.extend(await _preflight_each(
+            selected, check_live, require_live=requires_live,
+            inspection=True, use_ready_link=True,
+            retain_sequential_link=links.requires_live if links is not None else None,
+            admit_retained_link=require_pending_admissions,
+        ))
+
     try:
-        if bob_batch:
+        if selection is not None:
+            # Hold the receivers through preflight and dispatch. An older
+            # command finishing in the meantime can rearm a paused idle timer.
             for owner in dict.fromkeys(receiver(child) for child in children):
                 connection_holds.enter_context(owner.hold_command_connection())
+        replacing_targets = {(parent, side) for parent, side, _, _ in outgoing_holds.sequential}
+        await preflight(
+            [target for target in targets if target not in replacing_targets] if replacing_targets else targets
+        )
+        if replacing_targets and (window is None or not window.lapsed):
+            # Check the other receivers before ending a valid hold. Then validate
+            # the replacement on the fresh link after the old cycle releases it.
+            if links is not None:
+                links.require_current()
+            await outgoing_holds.release_sequential(
+                require_batch if bob_batch else require_pending_admissions, validate_request,
+            )
+            await preflight([target for target in targets if target in replacing_targets])
         if links is not None:
             links.require_current()
+        if (outgoing_holds.direct or outgoing_holds.concurrent) and (window is None or not window.lapsed):
+            # Only retire the remaining holds once every selected link has passed
+            # validation, including any sequential sides reopened above.
+            await outgoing_holds.release_direct(require_pending_admissions)
+            if links is not None:
+                links.require_current()
+        if replacing_targets:
+            require_pending_admissions()
+        hold = live.command(targets, hold_checked)
         for (coordinator, side), admission in zip(targets, admissions, strict=True):
             require_batch()
             if window is not None and window.lapsed:
@@ -3458,15 +3759,16 @@ async def _hold_targets(
                 for child in group:
                     checked_links.pop(id(child), None)
                 continue
-            await _execute_sided(
-                coordinator,
-                side,
-                track_held_control(getattr(coordinator, "hass", None), control, hold),
-                cancel_running=True,
-                resource=_held_control_resource(group[0], control),
-                admission=admission,
-                lease=lease,
-            )
+            with _softide_hold_intent(group):
+                await _execute_sided(
+                    coordinator,
+                    side,
+                    track_held_control(getattr(coordinator, "hass", None), control, hold),
+                    cancel_running=True,
+                    resource=_held_control_resource(group[0], control),
+                    admission=admission,
+                    lease=lease,
+                )
             for child in group:
                 checked_links.pop(id(child), None)
     except (Exception, asyncio.CancelledError):
