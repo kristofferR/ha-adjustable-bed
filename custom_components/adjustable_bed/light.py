@@ -485,7 +485,9 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                 _COLOR_MODES[mode] for mode in active_controller.supported_color_modes
                 if mode in _COLOR_MODES
             }
-            if active_modes != (self._attr_supported_color_modes or set()):
+            # HA validates capabilities even while the light is unavailable.
+            # Retain the last valid set, but process feedback only for live modes.
+            if active_modes and active_modes != self._attr_supported_color_modes:
                 self._attr_supported_color_modes = active_modes
                 self._default_rgb_color = _normalize_rgb_color(active_controller.default_light_rgb_color)
                 changed = True
@@ -601,7 +603,10 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             self.async_write_ha_state()
 
     def _require_live_light(self, controller: BedController) -> None:
-        if self.entity_description.key in controller.unavailable_controller_entity_keys:
+        if self.entity_description.key in controller.unavailable_controller_entity_keys or (
+            (controller.has_dynamic_light_color_modes is True or octo_controller(controller) is not None)
+            and not controller.supported_color_modes
+        ):
             raise invalid("not_supported_by_bed", feature="controlling the light")
 
     async def async_turn_on(self, **kwargs: Any) -> None:

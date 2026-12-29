@@ -386,9 +386,17 @@ async def test_reconfigure_updates_the_existing_light_in_both_directions(
         await hass.async_block_till_done()
     assert _entity_id(hass, "light", "under_bed_lights") == light
     assert hass.states.get(light).state == "unavailable"
+    assert hass.states.get(light).attributes["supported_color_modes"] == ["rgb"]
+    with _lookup(advertisement(10012)):
+        await _change_split(hass, entry, current=False, selected=True)
+        await hass.async_block_till_done()
+    assert _entity_id(hass, "light", "under_bed_lights") == light
+    assert hass.states.get(light).state != "unavailable"
+    assert hass.states.get(light).attributes["supported_color_modes"] == ["onoff"]
     client.write_gatt_char.assert_not_awaited()
     client.disconnect.assert_not_awaited()
     mock_establish_connection.assert_not_awaited()
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("with_initial_report", [False, True])
@@ -483,6 +491,7 @@ async def test_reconfigure_rechecks_queued_commands_against_the_new_model(
         await hass.async_block_till_done()
 
     client.write_gatt_char.assert_not_awaited()
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize(
