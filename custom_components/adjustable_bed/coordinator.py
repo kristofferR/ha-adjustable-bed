@@ -37,8 +37,7 @@ from .bed_traits import (
     reads_positions,
     store_read_positions,
 )
-from .beds.base import CONTROLLER_GESTURE_RELEASE
-from .beds.running_position import only_releases
+from .beds.base import CONTROLLER_GESTURE_RELEASE, only_releases
 from .beds.vibradorm.app_state import (
     ControlType,
     VibradormAppSessionIntent,
