@@ -80,10 +80,11 @@ class Profile:
     buffer: type[MedeliBuffer] | type[LaceBuffer]
     notify_attempts: int
     key_attempts: int
-    massage_attempts: int
     status_minimum: int
     snore_minimum: int
     forced_queries: frozenset[Group]
+    retry_unconfirmed_keys: bool = False
+    continue_after_motion_write_error: bool = False
     medeli_mode_selection: bool = False
     light_updates_on_echo: bool = False
     leg_massage_power_flag: bool = False
@@ -113,11 +114,12 @@ MEDELI: Final = Profile(
     aliases=("mdl2m", "mdl3m", "mdl2mtw", "aithinker"),
     buffer=MedeliBuffer,
     notify_attempts=2,
-    key_attempts=1,
-    massage_attempts=2,
+    key_attempts=3,
     status_minimum=2,
     snore_minimum=1,
     forced_queries=frozenset({Group.STATUS, Group.VERSION}),
+    retry_unconfirmed_keys=True,
+    continue_after_motion_write_error=True,
     medeli_mode_selection=True,
     light_updates_on_echo=True,
     top_level_only=False,
@@ -128,7 +130,6 @@ LACE: Final = Profile(
     buffer=LaceBuffer,
     notify_attempts=1,
     key_attempts=3,
-    massage_attempts=3,
     status_minimum=12,
     snore_minimum=108,
     forced_queries=frozenset({Group.STATUS, Group.VERSION, Group.MOTORS, Group.SNORE_HISTORY}),

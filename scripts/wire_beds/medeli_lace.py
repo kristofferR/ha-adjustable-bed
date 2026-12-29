@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from scripts.wire_calls import Description, method, set_value
 
@@ -49,11 +49,19 @@ def reply(group: int, data: bytes) -> bytes:
 
 
 class Bed:
-    def __init__(self, app: str, motors: int, *, report_limits: Iterable[int | None] = ()) -> None:
+    def __init__(
+        self,
+        app: str,
+        motors: int,
+        *,
+        report_limits: Iterable[int | None] = (),
+        initial_echoes: Mapping[int, tuple[int | None, ...]] | None = None,
+    ) -> None:
         self.motors = motors
         self.lace = app == "lace_smart_bed"
         self.report_limits = iter(report_limits)
         self.report_tail: bytes | None = None
+        self.initial_echoes = {key: iter(echoes) for key, echoes in (initial_echoes or {}).items()}
         self.axes = MOTORS | (LUMBAR if motors == 3 else {})
         self.position = {"head": 25, "legs": 25, "lumbar": 25}
         self.light = False
@@ -113,7 +121,9 @@ class Bed:
                     self.mode = key
             else:
                 raise ValueError("unproved key on this layout")
-            return fields
+            scripted = self.initial_echoes.get(key)
+            echo = next(scripted, key) if scripted is not None else key
+            return None if echo is None else bytes((echo,))
         if group == 3 and fields == b"\x01":
             flags = (
                 int(self.light)
@@ -213,8 +223,16 @@ def build(route: Route) -> Recipe | None:
         **set_value("switch", "medeli_lace_report", False),
         "before": {"wait_ms": 21_000 if limits else 13_000},
     }
+    initial_echoes = None
+    if route.bed_type == "medeli":
+        # The first Flat and light-on commands confirm on attempts two and
+        # three. The first level-three leg massage write gets no echo at all.
+        initial_echoes = {0x12: (None, 0x12), 0x28: (0x29, None, 0x28), 0x26: (None,) * 3}
     return Recipe(
-        Bed(route.bed_type, route.entry_data["motor_count"], report_limits=limits),
+        Bed(
+            route.bed_type, route.entry_data["motor_count"], report_limits=limits,
+            initial_echoes=initial_echoes,
+        ),
         extra=extra,
         renew=(600, 300),
         stop_ms=550,

@@ -148,3 +148,9 @@ def test_snore_bitmap(vector):
         list(map(list, codec.snore_minutes(bytes.fromhex(vector["payload"]))))
         == vector["expected_minutes"]
     )
+
+
+def test_snore_bitmap_ignores_the_first_byte_of_each_record():
+    first = bytes.fromhex("00 81 01 00 00 00 00 00 08 ff 02")
+    second = bytes.fromhex("ff 81 01 00 00 00 00 00 08 00 02")
+    assert codec.snore_minutes(first)[:2] == codec.snore_minutes(second)[:2] == ((0, 7, 8, 59), (1,))

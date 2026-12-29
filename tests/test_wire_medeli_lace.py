@@ -5,6 +5,33 @@ import pytest
 from scripts import wire_contract, wire_store
 
 
+@pytest.mark.parametrize("scenario", ["medeli", "medeli:lumbar"])
+@pytest.mark.parametrize("instant", [0, 1])
+def test_medeli_echo_retries_and_exhaustion(scenario, instant):
+    snapshot = wire_store.load(family="medeli_lace")
+    case = snapshot["scenarios"][scenario]
+    wire_store.require_full(case, snapshot)
+    write_ms = snapshot["capture"]["write_ms"]
+    trace = wire_contract.timeline(case, snapshot["chars"], instant, write_ms=write_ms)
+    for command, outbound, echoes in (
+        ("preset_flat", "585a00100100000300010001000112db", [None, "585a00100200000300010001000112dc"]),
+        ("lights_on", "585a00100100000300010001000128f1", [
+            "585a00100200000300010001000129f3", None, "585a00100200000300010001000128f2",
+        ]),
+        ("number:leg_massage_level=3", "585a00100100000300010001000126ef", [None] * 3),
+    ):
+        operations = [
+            (index, op) for index, op in enumerate(trace.operations, 1) if op.command == command
+        ]
+        assert len(operations) == len(echoes)
+        first = operations[0][1].at_ms
+        for attempt, ((index, op), echo) in enumerate(zip(operations, echoes, strict=True)):
+            assert op.kind is False and op.payload == bytes.fromhex(outbound)
+            assert op.at_ms == first + attempt * (write_ms + 300)
+            replies = [(t, frame) for t, trigger, _, _, frame, _ in trace.device if trigger == index]
+            assert replies == ([(op.at_ms + write_ms, echo)] if echo else [])
+
+
 @pytest.mark.parametrize(
     ("scenario", "prefix"), [("medeli:lumbar", "585a00180200"), ("lace_smart_bed:lumbar", "58")]
 )

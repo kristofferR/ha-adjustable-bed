@@ -174,6 +174,7 @@ payload length and a final sum of the preceding bytes modulo 256.
 | Status resume after motion | 1 s |
 | Status resume after a key or setting | 0.5 s |
 | Wait for an echo | 300 ms |
+| Medeli attempts per normal key | Up to 3 |
 | Wait for a motor count or schedule reply | 3 s |
 | Maximum status pause for a missing history reply | 3 s |
 | Snore history | First after 2 s, then every 10 s |
@@ -187,12 +188,16 @@ reply group, and a regular key by its matching key byte. Status carries light,
 leg massage, mode and schedule readings. Snore history records contain
 least-significant-bit-first minute flags.
 
+Each notification subscription starts a fresh reply stream. Home Assistant
+accepts initial status reports once their subscription succeeds.
+
 ### STOP and release behavior
 
 A tap sends one movement frame. A hold refreshes it until release, a stop
-request, cancellation or link loss. Stopping ends the stream of movement
-commands. The app protocol provides no separate STOP frame. The bed does not
-report its position or confirmation that motion has stopped.
+request, cancellation, replacement or link loss. Renewing the same hold
+extends its existing stream. Each movement tick makes a single write attempt.
+The app protocol provides no separate STOP frame. The bed does not report
+its position or confirmation that motion has stopped.
 
 ### Vectors
 
@@ -227,7 +232,19 @@ can be retried during status polling.
 
 Pressing the selected mode again resends its mode key. Its physical effect
 has not been verified. The light can show a matching key echo against an
-existing status reading, then follows the next bed report.
+existing status reading. Its state is unknown until the first status report.
+A bed status received after submission of the acknowledged write takes precedence.
+
+Light, preset and leg massage commands on either layout make up to three
+attempts on the current Bluetooth connection. After each successful write
+Home Assistant waits up to 300 ms for a matching echo. A matching echo ends
+the retries. A missing echo leaves the command unconfirmed.
+
+If notification registration is in progress, key commands wait for it to
+finish so that any initial status reports are applied before the write.
+
+A temporary movement write error on a live connection leaves the next
+scheduled tick in place for the current hold.
 
 #### Notifications
 

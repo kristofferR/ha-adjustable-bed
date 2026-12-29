@@ -19,6 +19,8 @@ if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
     from bleak.backends.service import BleakGATTService
 
+type ReceiveNotification = Callable[[BleakGATTCharacteristic, bytes, bool], None]
+
 
 def _bluez_service(service: BleakGATTService) -> tuple[str, Mapping[str, object]] | None:
     # Bleak's BlueZ service retains the org.bluez.GattService1 record.
@@ -90,21 +92,55 @@ def resolve_roles(client: BleakClient, address: str, profile: app.Profile) -> Ro
     return Roles(write, notify)
 
 
+async def _subscribe_once(
+    client: BleakClient,
+    notify: BleakGATTCharacteristic,
+    callback: ReceiveNotification,
+    is_current: Callable[[], bool],
+) -> bool:
+    # Some backends deliver initial reports inside start_notify. Keep those
+    # reports only if this particular registration succeeds.
+    initial: list[bytes] | None = []
+    accepted = False
+
+    def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+        if sender is not notify or not is_current():
+            return
+        if accepted:
+            callback(notify, bytes(data), False)
+        elif initial is not None:
+            initial.append(bytes(data))
+
+    try:
+        async with asyncio.timeout(app.QUERY_TIMEOUT):
+            await client.start_notify(notify, receive)
+        if not is_current():
+            return False
+        for data in initial:
+            callback(notify, data, True)
+        accepted = True
+        return True
+    finally:
+        initial = None
+
+
 async def subscribe(
     client: BleakClient,
     roles: Roles,
     profile: app.Profile,
-    callback: Callable[[BleakGATTCharacteristic, bytearray], None],
+    callback: ReceiveNotification,
     *,
     attempts: int,
+    is_current: Callable[[], bool],
 ) -> bool:
-    if roles.notify is None:
+    notify = roles.notify
+    if notify is None:
         return False
     for _ in range(attempts):
+        if not is_current():
+            return False
         try:
-            async with asyncio.timeout(app.QUERY_TIMEOUT):
-                await client.start_notify(roles.notify, callback)
-            return True
+            return await _subscribe_once(client, notify, callback, is_current)
         except BleakError, TimeoutError, OSError:
             if profile.notify_attempts == 1:
                 raise BedNotConnectedError("medeli_lace_notifications") from None
@@ -121,8 +157,8 @@ async def probe_layout(client: BleakClient, address: str, profile: app.Profile) 
     reply: asyncio.Future[int] = asyncio.get_running_loop().create_future()
     sent = False
 
-    def receive(_sender: BleakGATTCharacteristic, data: bytearray) -> None:
-        for frame in buffer.push(bytes(data)):
+    def receive(_sender: BleakGATTCharacteristic, data: bytes, initial: bool) -> None:
+        for frame in buffer.push(data):
             result = codec.reply(frame.data)
             if (
                 sent
@@ -134,7 +170,14 @@ async def probe_layout(client: BleakClient, address: str, profile: app.Profile) 
                 if not reply.done():
                     reply.set_result(result.payload[0])
 
-    subscribed = await subscribe(client, roles, profile, receive, attempts=profile.notify_attempts)
+    subscribed = await subscribe(
+        client,
+        roles,
+        profile,
+        receive,
+        attempts=profile.notify_attempts,
+        is_current=lambda: client.is_connected and not reply.done(),
+    )
     try:
         async with asyncio.timeout(app.QUERY_TIMEOUT):
             buffer.mark_submission()
