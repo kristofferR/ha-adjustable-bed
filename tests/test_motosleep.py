@@ -482,6 +482,132 @@ async def test_wrs_level_number_scales_last_selected_binary_color(hass, brightne
                 remove_listener()
 
 
+@pytest.mark.parametrize("page", "AB")
+async def test_rgb_headboard_feedback_preserves_color_across_light_commands(hass, page) -> None:
+    red_green_blue = [
+        bytes.fromhex("24238122008023410d"),
+        bytes.fromhex("242381230040e2410d"),
+        bytes.fromhex("24238124002085410d"),
+    ]
+    off = [
+        bytes.fromhex("242381220000a3410d"),
+        bytes.fromhex("242381230000a2410d"),
+        bytes.fromhex("242381240000a5410d"),
+    ]
+    with virtual_clock():
+        async with _receiver(hass, _moto_name(page)) as (co, client):
+            light = _entity(_light_entities_for(hass, co), "under_bed_lights", hass)
+            level = _entity(_number_entities_for(hass, co), "light_level", hass)
+            remove_listener = co.register_controller_state_callback(light._handle_light_state)
+            try:
+                await light.async_turn_on(rgb_color=(255, 128, 64), brightness=128)
+                assert bedgear.writes(co) == red_green_blue
+                _notify_moto(client, {20: "128", 21: "064", 22: "032"})
+                client.write_gatt_char.reset_mock()
+                await light.async_turn_on(brightness=128)
+                assert bedgear.writes(co) == red_green_blue
+                assert light.rgb_color == (255, 128, 64)
+                assert light.brightness == 128
+
+                client.write_gatt_char.reset_mock()
+                await light.async_turn_off()
+                assert bedgear.writes(co) == off
+                _notify_moto(client, {})
+                assert light.is_on is False
+                assert light.rgb_color == (255, 128, 64)
+                assert light.brightness == 128
+                client.write_gatt_char.reset_mock()
+                await light.async_turn_on()
+                assert bedgear.writes(co) == red_green_blue
+
+                replacement = await _idle_reconnect(co, client)
+                _notify_moto(client, {})
+                assert light.is_on is True
+                _notify_moto(replacement, {20: "000", 21: "352", 22: "048"})
+                assert light.rgb_color == (0, 255, 128)
+                assert light.brightness == 96
+                await level.async_set_native_value(128)
+                assert bedgear.writes(co) == [
+                    bytes.fromhex("242381220000a3410d"),
+                    bytes.fromhex("24238123008022410d"),
+                    bytes.fromhex("242381240040e5410d"),
+                ]
+            finally:
+                remove_listener()
+
+
+@pytest.mark.parametrize("page", "AB")
+@pytest.mark.parametrize(
+    ("color", "brightness", "output", "output_at_128"),
+    [
+        ((255, 128, 0), 40, (40, 0, 0), (128, 64, 0)),
+        ((235, 23, 70), 255, (235, 0, 70), (118, 0, 35)),
+    ],
+)
+async def test_rgb_headboard_echo_keeps_selected_color_and_brightness(
+    hass, page, color, brightness, output, output_at_128,
+) -> None:
+    registers = (0x8122, 0x8123, 0x8124)
+    with virtual_clock():
+        async with _receiver(hass, _moto_name(page)) as (co, client):
+            light = _entity(_light_entities_for(hass, co), "under_bed_lights", hass)
+            remove_listener = co.register_controller_state_callback(light._handle_light_state)
+            previous_color = (255, 255, 255)
+            _notify_moto(client, {20: "255", 21: "255", 22: "255"})
+            assert light.rgb_color == previous_color
+            assert light.brightness == 255
+
+            report = {index: str(channel) for index, channel in enumerate(output, start=20)}
+            pending_states = []
+
+            async def receive_echo(*_args, **_kwargs):
+                if client.write_gatt_char.await_count == 3:
+                    _notify_moto(client, report)
+                    pending_states.append((light.rgb_color, light.brightness))
+
+            client.write_gatt_char.side_effect = receive_echo
+            try:
+                await light.async_turn_on(rgb_color=color, brightness=brightness)
+                assert bedgear.writes(co) == [
+                    binary_command(register, value)
+                    for register, value in zip(registers, output, strict=True)
+                ]
+                assert pending_states == [(previous_color, 255)]
+                assert (light.rgb_color, light.brightness) == (color, brightness)
+
+                _notify_moto(client, report)
+                assert (light.rgb_color, light.brightness) == (color, brightness)
+                client.write_gatt_char.side_effect = None
+                client.write_gatt_char.reset_mock()
+                await light.async_turn_on(brightness=128)
+                assert bedgear.writes(co) == [
+                    binary_command(register, value)
+                    for register, value in zip(registers, output_at_128, strict=True)
+                ]
+            finally:
+                remove_listener()
+
+
+@pytest.mark.parametrize("invalid_rgb", ["invalid", "0x60", "-96", "6é4"])
+async def test_rgb_headboard_ignores_incomplete_and_invalid_color_reports(hass, invalid_rgb) -> None:
+    async with _receiver(hass, _moto_name("A")) as (co, client):
+        characteristic, listener = client.start_notify.await_args.args
+        valid_packet = _report(89, {20: "128", 21: "064", 22: "032"})
+        listener(characteristic, bytearray(b"$prefix  " + valid_packet + b"R\r\n"))
+        assert co.controller_state.get(UNDER_BED_LIGHTS_ON) is True
+        assert co.controller_state.get(UNDER_BED_LIGHTS_RGB) == (255, 128, 64)
+        assert co.controller_state.get(LIGHT_LEVEL) == 128
+
+        packet = _report(89, {18: "2x00", 20: "035", 21: invalid_rgb, 22: "073"})
+        listener(characteristic, bytearray(b"$prefix  " + packet))
+        assert co.controller_state.get(FAN_LEVEL) == 0
+        listener(characteristic, bytearray(b"R\r\n"))
+        assert co.controller_state.get(FAN_LEVEL) == 1
+        assert co.controller_state.get(UNDER_BED_LIGHTS_ON) is True
+        assert co.controller_state.get(UNDER_BED_LIGHTS_RGB) == (255, 128, 64)
+        assert co.controller_state.get(LIGHT_LEVEL) == 128
+
+
 @pytest.mark.parametrize(("stop_ms", "channels"), [(45, 1), (145, 2), (245, 3)])
 async def test_rgb_stop_only_publishes_a_complete_channel_write(hass, stop_ms, channels) -> None:
     with virtual_clock():
@@ -655,7 +781,7 @@ async def test_wrapped_mixer_mode_keeps_delivered_volume_after_idle_reconnect(ha
 def test_moto_status_framing_same_chunk_and_split_reports() -> None:
     receiver = _MotoStatusReceiver()
     assert receiver.feed(b"$1 2") == []
-    assert receiver.feed(b" 3R\r\n$00065 x4R\r\n$9") == ["1 2 3", "00065 4"]
+    assert receiver.feed(b" 3R\r\n$00065 x4R\r\n$9") == ["1 2 3", "00065 x4"]
     assert receiver.feed(b" 8R\r\n") == ["9 8"]
 
 

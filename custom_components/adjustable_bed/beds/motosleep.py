@@ -140,6 +140,12 @@ def _decimal(value: str) -> int | None:
     return int(value) if value.isascii() and value.isdecimal() and len(value) <= 10 else None
 
 
+def _moto_rgb_levels(rgb: tuple[int, int, int], brightness: int) -> tuple[int, int, int]:
+    scaled = (round(channel * brightness / 255) for channel in rgb)
+    red, green, blue = (channel if channel >= 30 else 0 for channel in scaled)
+    return red, green, blue
+
+
 def _alarm_time(time: object) -> tuple[int, int] | None:
     if not isinstance(time, str) or time.count(":") != 1:
         return None
@@ -201,7 +207,7 @@ class _MotoStatusReceiver:
             self._buffer.extend(data[offset:limit])
             if end == -1:
                 break
-            records.append(re.sub(rb"[^0-9 ]", b"", self._buffer).decode().strip())
+            records.append(self._buffer.decode("latin-1"))
             self._buffer.clear()
             data = data[end + 2 :]
         return records
@@ -229,6 +235,7 @@ class MotoSleepController(BedController):
         self._fan_index = 0
         self._setting_report_count = 0
         self._headboard_power_report: tuple[BleakClient, int] | None = None
+        self._headboard_rgb_write: tuple[_Link, tuple[int, int, int]] | None = None
         self._massage_mode = 1
         self._custom_eq = MOTOSLEEP_EQ["custom"]
         self._startup_task: asyncio.Task[None] | None = None
@@ -334,18 +341,20 @@ class MotoSleepController(BedController):
             self._apply_status(text)
 
     def _apply_status(self, text: str) -> None:
-        """Fill in what Home Assistant does not know yet from one status report.
+        """Apply model-specific feedback from one status report.
 
-        The app only reads its cached report when a settings page opens, and a
-        report can describe the bed before or during a write Home Assistant just
-        made, so values Home Assistant sent itself stay.
+        The HHC app reads cached colour and alarm fields when a settings page
+        opens, so those fields only fill gaps in Home Assistant state.
         """
-        tokens = text.split(" ")
+        filtered = text if self.profile.key == "power_bob" else re.sub(r"[^0-9 ]", "", text)
+        tokens = filtered.strip(" ").split(" ")
         if len(tokens) == 44 and self.profile.key == "power_bob":
             return
         if len(tokens) == 89 and self.profile.moto_page is not None:
             self._status_seen = True
-            self._apply_moto_status(tokens)
+            # Each stripped leading space also drops one field from the original report.
+            leading_fields = len(filtered) - len(filtered.lstrip(" "))
+            self._apply_moto_status(tokens, text.split(" ")[leading_fields:])
             return
         layout = STATUS_LIGHT_TOKENS.get(len(tokens))
         if layout is None:
@@ -384,7 +393,7 @@ class MotoSleepController(BedController):
         if updates:
             self.forward_controller_state_updates(*updates)
 
-    def _apply_moto_status(self, tokens: list[str]) -> None:
+    def _apply_moto_status(self, tokens: list[str], raw_tokens: list[str]) -> None:
         updates: list[StateUpdate] = []
         profile = self.profile
         if profile.shared_vibrators:
@@ -409,16 +418,17 @@ class MotoSleepController(BedController):
                     self._fan_index = 2 - level
                 self._setting_report_count += 1
                 updates.append(FAN_LEVEL(level))
-            red, green, blue = (_decimal(tokens[i]) for i in (20, 21, 22))
+            red, green, blue = (_decimal(raw_tokens[i]) for i in (20, 21, 22))
             if red is not None and green is not None and blue is not None:
-                if not profile.rgb_light and (client := self.client) is not None:
-                    self._headboard_power_report = (client, self._coordinator.connection_generation)
-                updates.extend(
-                    (
-                        UNDER_BED_LIGHTS_ON(max(red, green, blue) > 0),
-                        UNDER_BED_LIGHTS_RGB((red & 255, green & 255, blue & 255)),
+                channels = (red & 255, green & 255, blue & 255)
+                if profile.rgb_light:
+                    updates.extend(self._headboard_rgb_updates(channels))
+                else:
+                    if (client := self.client) is not None:
+                        self._headboard_power_report = (client, self._coordinator.connection_generation)
+                    updates.extend(
+                        (UNDER_BED_LIGHTS_ON(max(red, green, blue) > 0), UNDER_BED_LIGHTS_RGB(channels))
                     )
-                )
         if profile.binary_alarm:
             flag, value, minute = (_decimal(tokens[i]) for i in (0, 80, 81))
             if flag is not None and value is not None and minute is not None:
@@ -431,6 +441,27 @@ class MotoSleepController(BedController):
                 updates.append(ALARM_TIME(time))
         if updates:
             self.forward_controller_state_updates(*updates)
+
+    def _headboard_rgb_updates(self, channels: tuple[int, int, int]) -> tuple[StateUpdate, ...]:
+        level = max(channels)
+        power = UNDER_BED_LIGHTS_ON(level > 0)
+        if not level:
+            return (power,)
+        if (pending := self._headboard_rgb_write) is not None:
+            link, output = pending
+            if channels == output and self._owns_link(link):
+                # The write publishes its exact selection once all channels are delivered.
+                return (power,)
+        state = self._coordinator.controller_state
+        selected, brightness = state.get(UNDER_BED_LIGHTS_RGB), state.get(LIGHT_LEVEL)
+        if (
+            selected is not None
+            and brightness is not None
+            and channels == _moto_rgb_levels(selected, brightness)
+        ):
+            return (power,)
+        red, green, blue = (round(channel * 255 / level) for channel in channels)
+        return power, UNDER_BED_LIGHTS_RGB((red, green, blue)), LIGHT_LEVEL(level)
 
     @property
     def supports_clock_sync(self) -> bool:
@@ -1396,34 +1427,42 @@ class MotoSleepController(BedController):
     async def set_light_color_with_level(self, rgb_color: tuple[int, int, int], level: int) -> None:
         if not self.supports_light_level_control:
             raise NotImplementedError("Light brightness is not present on this model")
-        red, green, blue = (round(c * level / 255) for c in rgb_color)
-        await self._write_rgb((red, green, blue), rgb_color if level else None, LIGHT_LEVEL(level))
+        await self._write_rgb(rgb_color, rgb_color if level else None, LIGHT_LEVEL(level), brightness=level)
 
     async def _write_rgb(
         self,
         rgb_color: tuple[int, int, int],
         shown: tuple[int, int, int] | None = None,
         *updates: StateUpdate,
+        brightness: int = 255,
     ) -> None:
         """Publish selected colour independently of the quantized LED output."""
         if not self.profile.rgb_light:
             raise NotImplementedError("RGB light is not present on this model")
-        binary = self.profile.moto_page is not None
-        levels = list(rgb_color) if binary else [int(c / 255 * 120) for c in rgb_color]
-        if binary:
-            levels = [value if value >= 30 else 0 for value in levels]
-        elif shown is not None and any(shown) and not any(levels):
-            # A lit request below the first step keeps its brightest channels on.
-            levels = [1 if c == max(shown) else 0 for c in shown]
+        moto_levels = (
+            _moto_rgb_levels(rgb_color, brightness) if self.profile.moto_page is not None else None
+        )
+        if moto_levels is None:
+            levels = tuple(int(round(c * brightness / 255) / 255 * 120) for c in rgb_color)
+            if shown is not None and any(shown) and not any(levels):
+                # A lit request below the first step keeps its brightest channels on.
+                levels = tuple(1 if c == max(shown) else 0 for c in shown)
+        else:
+            levels = moto_levels
         on = any(levels)
-        if shown is not None and (on or (binary and any(shown))):
+        if shown is not None and (on or (moto_levels is not None and any(shown))):
             updates = (UNDER_BED_LIGHTS_RGB(shown), *updates)
         link = self._link()
-        if binary:
-            with self.sent_state(UNDER_BED_LIGHTS_ON(on), *updates, is_current=partial(self._owns_link, link)):
-                await self._binary_sequence(
-                    tuple(zip((0x8122, 0x8123, 0x8124), levels, strict=True)), link=link,
-                )
+        if moto_levels is not None:
+            if self.profile.moto_page in HEADBOARD_FAN_VALUES:
+                self._headboard_rgb_write = (link, moto_levels)
+            try:
+                with self.sent_state(UNDER_BED_LIGHTS_ON(on), *updates, is_current=partial(self._owns_link, link)):
+                    await self._binary_sequence(
+                        tuple(zip((0x8122, 0x8123, 0x8124), levels, strict=True)), link=link,
+                    )
+            finally:
+                self._headboard_rgb_write = None
             return
         frames = [
             ascii_command(selector, level)
