@@ -63,6 +63,7 @@ def target(
         "memory_slot_count": 4,
         "supports_held_memory_recall": False,
         "validate_memory_recall": MagicMock(),
+        "validate_memory_programming": MagicMock(),
         "preset_memory": AsyncMock(),
         "recall_memory": AsyncMock(),
         "requires_disconnected_transport": False,

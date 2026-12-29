@@ -91,7 +91,8 @@ async def test_prodigy_sleep_remains_compact_on_revision_zero(profile):
     controller = make_controller(profile, revision=0)
     await controller.set_sleep_timer(90, 3)
     controller.write_command.assert_awaited_once_with(
-        bytes.fromhex("0402ff02005a"), repeat_count=10, repeat_delay_ms=100
+        bytes.fromhex("0402ff02005a"), repeat_count=10, repeat_delay_ms=100,
+        expected_client=controller.client,
     )
 
 
@@ -120,9 +121,11 @@ async def test_useries_memory_and_store_are_held_not_prodigy_favorite_sequences(
     assert {key: value for key, value in press.kwargs.items() if key != "deadline"} == {
         "repeat_count": 10,
         "repeat_delay_ms": 100,
+        "expected_client": controller.client,
     }
     assert release.args[0] == bytes.fromhex("040200000000")
     assert release.kwargs["repeat_count"] == 4
+    assert release.kwargs["expected_client"] is controller.client
     controller.write_command.reset_mock()
     await controller.hold_control("store", 500)
     press, release = controller.write_command.await_args_list
@@ -143,7 +146,8 @@ async def test_prodigy_snore_has_distinct_recall_and_held_paths():
     controller = make_controller()
     await controller.preset_anti_snore()
     controller.write_command.assert_awaited_once_with(
-        bytes.fromhex("040200004000"), repeat_count=10, repeat_delay_ms=100
+        bytes.fromhex("040200004000"), repeat_count=10, repeat_delay_ms=100,
+        expected_client=controller.client,
     )
     controller.write_command.reset_mock()
     await controller.hold_control("snore", 500)

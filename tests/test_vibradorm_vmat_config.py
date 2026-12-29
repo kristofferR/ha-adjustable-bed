@@ -18,7 +18,8 @@ from custom_components.adjustable_bed.config_flow import (
     _vibradorm_app_errors,
 )
 from custom_components.adjustable_bed.profiles.vibradorm import VMAT_REMOTES
-from tests.test_vibradorm_vmat import make_vmat
+from tests.hold_lease_wire import virtual_clock
+from tests.test_vibradorm_vmat import frames, make_vmat
 
 pytestmark = pytest.mark.usefixtures("instant_vmat_settle")
 
@@ -557,8 +558,30 @@ async def test_public_setup_transport_write_timeout_never_pairs(hass, mode):
     assert not c.client.is_connected
 
 
-@pytest.mark.asyncio
-async def test_vmat_asks_its_remote_then_enters_existing_bond_flow(hass):
+@pytest.mark.parametrize(("remote", "control", "floor", "action", "packet"), [
+    ("00", "2", False, "back_up", "0b"),
+    ("01", "2", True, "legs_down", "08"),
+    ("02", "2", False, "all_up", "10"),
+    ("03", "2", False, "all_down", "00"),
+    ("04", "2", True, "back_down", "0a"),
+    ("05", "2", True, "legs_up", "09"),
+    ("06", "2", True, "back_up", "0b"),
+    ("07", "8", True, "memory_1", "000e"),
+    ("08", "8", True, "memory_2", "000f"),
+    ("09", "8", True, "memory_3", "000c"),
+    ("10", "8", True, "memory_4", "001a"),
+    ("11", "9", False, "head_up", "0003"),
+    ("12", "2", False, "all_down", "00"),
+    ("13", "1", False, "feet_down", "0004"),
+])
+async def test_vmat_setup_selection_reaches_the_registered_hold_action(
+    hass, remote, control, floor, action, packet
+):
+    from types import SimpleNamespace
+
+    from custom_components.adjustable_bed.controller_factory import create_controller
+    from tests.test_vibradorm_app_services import invoke
+
     flow = AdjustableBedConfigFlow()
     flow.context = {}
     flow.hass = hass
@@ -568,10 +591,44 @@ async def test_vmat_asks_its_remote_then_enters_existing_bond_flow(hass):
     fields = {marker.schema for marker in result["data_schema"].schema}
     assert fields == {const.CONF_VIBRADORM_VMAT_REMOTE}
     with patch.object(flow, "async_step_manual_pairing", new=AsyncMock()) as pairing:
-        await flow.async_step_profile_questions({const.CONF_VIBRADORM_VMAT_REMOTE: "11"})
+        await flow.async_step_profile_questions({const.CONF_VIBRADORM_VMAT_REMOTE: remote})
     pairing.assert_awaited_once()
-    assert flow._manual_data[const.CONF_MOTOR_COUNT] == 3
-    assert flow._manual_data[const.CONF_DISABLE_ANGLE_SENSING] is True
+    data = flow._manual_data
+    assert data[const.CONF_VIBRADORM_CONTROL_TYPE] == control
+    assert data[const.CONF_MOTOR_COUNT] == {"2": 2, "8": 2, "9": 3, "1": 4}[control]
+    assert data[const.CONF_DISABLE_ANGLE_SENSING] is True
+    assert data[const.CONF_VIBRADORM_FLOOR_LIGHT] is floor
+    assert data[const.CONF_HAS_MASSAGE] is (remote in ("12", "13"))
+
+    target = make_vmat(remote)._coordinator
+    target.hass = hass
+    target.bed_type = const.BED_TYPE_VIBRADORM_APP
+    target.entry = SimpleNamespace(data=data)
+    target.is_connected = True
+    controller = await create_controller(target, target.bed_type, "auto", target.client)
+    target.controller = target.capability_controller = controller
+
+    async def execute(command, **kwargs):
+        await command(controller)
+
+    target.async_execute_controller_command = AsyncMock(side_effect=execute)
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    target.client.start_notify.assert_awaited_once()
+    async def write(*args, **kwargs):
+        # A nonzero write time keeps the 100 ms refresh beyond the 100 ms hold.
+        await asyncio.sleep(0.001)
+
+    target.client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await invoke(hass, [(target, const.SIDE_BOTH)], action)
+    basic = control == "2"
+    assert frames(controller) == [packet, "ff" if basic else "00ff"]
+    assert all(
+        call.args[0].uuid.startswith("00001526" if basic else "00001550")
+        and call.kwargs["response"] is basic
+        for call in target.client.write_gatt_char.call_args_list
+    )
 
 
 def test_remote_change_clears_metadata_even_when_control_type_is_unchanged():
@@ -614,7 +671,7 @@ def test_profile_exposes_only_bounded_public_controls(remote):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("remote", ["00", "07", "11", "12", "13"])
+@pytest.mark.parametrize("remote", VMAT_REMOTES)
 async def test_actual_entity_factories_follow_remote_gates(hass, remote):
     from custom_components.adjustable_bed.button import _button_entities_for
     from custom_components.adjustable_bed.light import _light_entities_for
@@ -641,6 +698,77 @@ async def test_actual_entity_factories_follow_remote_gates(hass, remote):
     # The floor light is an on/off light; no arbitrary RGB light.
     assert light_keys == ({"under_bed_lights"} if c.profile.floor_light else set())
     assert "under_bed_lights" not in switch_keys
+
+
+@pytest.mark.parametrize("remote", ["07", "11", "13"])
+async def test_same_save_button_keeps_the_slot_and_asks_before_overwriting(hass, remote):
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.adjustable_bed.button import ControllerActionButton, _button_entities_for
+    from tests.test_malouf_app_entities import configure_entity_runtime
+
+    controller = make_vmat(remote)
+    runtime = configure_entity_runtime(hass, controller, const.BED_TYPE_VIBRADORM_APP)
+
+    async def execute(command, **kwargs):
+        await command(controller)
+
+    runtime.async_execute_controller_command = AsyncMock(side_effect=execute)
+    buttons = _button_entities_for(hass, runtime)
+    matches = [button for button in buttons if button.unique_id == "bed_program_memory_6_left"]
+    assert len(matches) == 1
+    save = matches[0]
+    assert isinstance(save, ControllerActionButton)
+    save.hass = hass
+    assert save.extra_state_attributes["requires_confirmation"]
+    assert "hold_control" not in save.extra_state_attributes
+    with pytest.raises(ServiceValidationError):
+        await save.async_press()
+    assert frames(controller) == []
+    with virtual_clock():
+        await save.async_press_confirmed(True)
+    assert runtime.async_execute_controller_command.await_args.kwargs["cancel_running"] is False
+    assert frames(controller) == ["000d", "800d", "000d", "800d", "001c", *(["00ff"] * 4)]
+
+
+@pytest.mark.parametrize("profiles", [("vmat", "werkmeister"), ("werkmeister", "vmat"), ("vmat", "vmat")])
+async def test_existing_both_save_button_is_kept_when_either_side_needs_confirmation(hass, profiles):
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.adjustable_bed.button import (
+        PairedBedCombinedButton,
+        _combined_button_entities_for,
+    )
+    from tests.test_malouf_app_entities import configure_entity_runtime
+    from tests.test_vibradorm_app import make_controller
+
+    controllers = [
+        make_vmat("13") if profile == "vmat" else make_controller(7, app="werkmeister")
+        for profile in profiles
+    ]
+    children = [configure_entity_runtime(hass, c, const.BED_TYPE_VIBRADORM_APP) for c in controllers]
+    parent = MagicMock(pair_id="pair", children=dict(zip(("left", "right"), children, strict=True)))
+
+    async def execute(command, *, side, **kwargs):
+        assert side == const.SIDE_BOTH
+        for controller in controllers:
+            await command(controller)
+
+    parent.async_execute_controller_command = AsyncMock(side_effect=execute)
+    buttons = _combined_button_entities_for(parent, children)
+    matches = [button for button in buttons if button.unique_id == "pair_program_memory_6_both"]
+    assert len(matches) == 1
+    save = matches[0]
+    assert isinstance(save, PairedBedCombinedButton) and save.available
+    assert save.extra_state_attributes["requires_confirmation"]
+    with pytest.raises(ServiceValidationError):
+        await save.async_press()
+    assert all(not frames(controller) for controller in controllers)
+    with virtual_clock():
+        await save.async_press_confirmed(True)
+    assert parent.async_execute_controller_command.await_args.kwargs["cancel_running"] is False
+    for controller in controllers:
+        assert frames(controller) == ["000d", "800d", "000d", "800d", "001c", *(["00ff"] * 4)]
 
 
 @pytest.mark.asyncio

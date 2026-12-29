@@ -1330,11 +1330,12 @@ class TestOctoPinAuth:
         coordinator.pair_id = "pair"
         coordinator.device_info = {}
         octo = OctoController(MagicMock())
+        _activate_capabilities(octo, _capability(OCTO_FEATURE_MOTORCOUNT, b"\x02", b"\x00"))
         octo._pin_feature_active = True
         octo._has_pin = True
         octo._pin_locked = True
         coordinator.children = {
-            "left": SimpleNamespace(capability_controller=octo),
+            "left": SimpleNamespace(controller_side=None, capability_controller=octo),
         }
         description = next(item for item in BUTTON_DESCRIPTIONS if item.key == "preset_flat")
         stop_description = next(item for item in BUTTON_DESCRIPTIONS if item.key == "stop")

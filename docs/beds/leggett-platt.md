@@ -25,7 +25,7 @@
 | ✅ | [L&P Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.lp2) 2.3.25 | `com.richmat.lp2` |
 | ✅ | L&P Adjustable Base 2.2.1 (legacy) | `com.richmat.lp` |
 | ✅ | [LP Comfort](#lp-comfort-prodigy-hf) 1.16.0 | `com.leggett.patterns` |
-| ✅ | [LP Control](https://play.google.com/store/apps/details?id=com.leggett.android.universal) 2.9.0 (Gen2, Okin and [Richmat](richmat.md#lp-control) receivers) | `com.leggett.android.universal` |
+| ✅ | [LP Control](https://play.google.com/store/apps/details?id=com.leggett.android.universal) 2.13.0 (Gen2, Okin and [Richmat](richmat.md#lp-control) receivers) | `com.leggett.android.universal` |
 
 ## Features
 
@@ -231,6 +231,8 @@ without a saved repeat interval now repeats a held motor command every 110 ms,
 the MlRM cadence, instead of every 100 ms.
 
 ## Gen2 Variant (ASCII Commands)
+
+**Bed moving** reports motion and the target of a saved-position recall. Models with LP Sense also show the frame sensor status and sensitivity. **Refresh bed information** requests the controller versions. **Enable pairing mode** opens pairing on a connected bed.
 
 **Service UUID:** `45e25100-3171-4cfc-ae89-1d83cf8d8071`
 **Format:** ASCII text (UTF-8)
