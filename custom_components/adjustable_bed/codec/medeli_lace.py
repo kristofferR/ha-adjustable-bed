@@ -102,7 +102,7 @@ class _ReplyBuffer:
         self._before_report = None
 
     def mark_report_query(self) -> None:
-        """Mark the first snore query without disturbing pending command replies."""
+        """Mark a snore query without disturbing pending command replies."""
         self._tracks_report_queries = True
         self._before_report = len(self._pending)
 

@@ -32,8 +32,11 @@ Their physical effects and memory behavior have not been verified.
 
 Enable the **Snoring minutes** sensor and turn on **Snore history updates** to
 read the bed's report. The sensor shows total minutes and includes the minute
-indices for each hourly record as an attribute. The schedule, firmware and bed mode sensors are optional. Use a
-Bluetooth connection mode that keeps the link open while you want updates.
+indices for each hourly record as an attribute. Home Assistant pauses status
+polling while it waits for a report and resumes between reports, so changes
+to the light, massage and schedules stay visible. Keep the Bluetooth link
+open while you want updates. The schedule, firmware and bed mode sensors
+are optional.
 
 ## Codec
 
@@ -147,6 +150,7 @@ payload length and a final sum of the preceding bytes modulo 256.
 | Status resume after a key or setting | 0.5 s |
 | Wait for an echo | 300 ms |
 | Wait for a motor count or schedule reply | 3 s |
+| Maximum status pause for a missing history reply | 3 s |
 | Snore history | First after 2 s, then every 10 s |
 <!-- /generated -->
 

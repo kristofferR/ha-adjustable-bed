@@ -24673,11 +24673,11 @@
     },
     "medeli_lace_anti_snore": {
       "name": "Set automatic anti-snore schedule",
-      "description": "Set when a Medeli or Lace Smart Bed responds to snoring.",
+      "description": "Set when a Medeli or Lace Smart Bed responds to snoring. Enter both times even when turning the schedule off.",
       "fields": {
         "device_id": {
           "name": "Bed",
-          "description": "One or more beds used with the Leisi app."
+          "description": "One or more beds set up with Medeli Smart Bed or Lace Smart Bed."
         },
         "enabled": {
           "name": "Turn on",
@@ -24685,11 +24685,11 @@
         },
         "start_time": {
           "name": "Start time",
-          "description": "When the bed starts reacting. Required to turn the response on."
+          "description": "When the bed starts responding to snoring."
         },
         "end_time": {
           "name": "End time",
-          "description": "When the bed stops reacting. Required to turn the response on."
+          "description": "When the bed stops responding to snoring."
         },
         "sensitivity": {
           "name": "Sensitivity",

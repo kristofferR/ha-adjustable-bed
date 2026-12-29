@@ -26,6 +26,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.address_lock import async_get_connect_lock
 from custom_components.adjustable_bed.beds.medeli_lace.controller import (
+    LEG_LEVEL,
     MODE,
     REPORT_ACTIVE,
     SNORE_TOTAL,
@@ -1091,6 +1092,54 @@ async def test_status_cadence_starts_with_initial_query(hass, receiver, monkeypa
             await link.sent.wait()
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert polls[1] - polls[0] == pytest.approx(app.HEARTBEAT, abs=0.13)
+
+
+@pytest.mark.parametrize(("route", "motors"), LAYOUTS)
+async def test_bed_feedback_continues_between_reports(hass, receiver, monkeypatch, route, motors):
+    monkeypatch.setattr(app, "REPORT_START", 0.001)
+    monkeypatch.setattr(app, "ACTION_RESUME", 0.02)
+    entry, runtime, link = await setup(hass, route, motors, receiver)
+    await act(hass, "switch", "turn_on", "medeli_lace_report")
+    await act(hass, "light", "turn_on", "under_bed_lights")
+    await act(hass, "number", "set_value", "leg_massage_level", value=2)
+    async with asyncio.timeout(1):
+        # An earlier status may predate either control. Only the bed reports this level.
+        while runtime.controller_state.get(LEG_LEVEL) != 2:
+            link.sent.clear()
+            await link.sent.wait()
+    await hass.async_block_till_done()
+    assert runtime.controller_state.get(REPORT_ACTIVE) is True
+    assert hass.states.get(entity(hass, "light", "under_bed_lights")).state == "on"
+    assert float(hass.states.get(entity(hass, "number", "leg_massage_level")).state) == 2
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("route", [MEDELI_TYPE, LACE_TYPE])
+async def test_incomplete_report_only_pauses_status_until_timeout(hass, receiver, monkeypatch, route):
+    entry, runtime, link = await setup(hass, route, 2, receiver)
+    monkeypatch.setattr(app, "REPORT_START", 0.001)
+    monkeypatch.setattr(app, "ACTION_RESUME", 0.01)
+    monkeypatch.setattr(app, "QUERY_TIMEOUT", 0.1)
+    publish = link.publish
+    received = {}
+
+    def truncate_report(uuid, frame):
+        group = int.from_bytes(frame[8:10], "big")
+        received[group] = asyncio.get_running_loop().time()
+        publish(uuid, frame[:17] if group == Group.SNORE_HISTORY else frame)
+
+    link.publish = truncate_report
+    link.model.light = True
+    await act(hass, "switch", "turn_on", "medeli_lace_report")
+    async with asyncio.timeout(1):
+        while Group.STATUS not in received:
+            link.sent.clear()
+            await link.sent.wait()
+    await hass.async_block_till_done()
+    assert received[Group.STATUS] - received[Group.SNORE_HISTORY] >= app.QUERY_TIMEOUT - 0.01
+    assert runtime.controller_state.get(REPORT_ACTIVE) is True
+    assert hass.states.get(entity(hass, "light", "under_bed_lights")).state == "on"
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("route", [MEDELI_TYPE, LACE_TYPE])

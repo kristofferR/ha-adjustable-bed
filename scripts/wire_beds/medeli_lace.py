@@ -189,6 +189,14 @@ def build(route: Route) -> Recipe | None:
                 "massage:back_2": set_value("number", "back_massage_level", 2),
             }
         )
+    # Keep history enabled through a light change, a second report and the
+    # following status poll. The receiver only reports the light on status.
+    extra["history:start"] = set_value("switch", "medeli_lace_report", True)
+    extra["history:light"] = method("lights_on")
+    extra["history:stop"] = {
+        **set_value("switch", "medeli_lace_report", False),
+        "before": {"wait_ms": 13_000},
+    }
     return Recipe(
         Bed(route.bed_type, route.entry_data["motor_count"]),
         extra=extra,

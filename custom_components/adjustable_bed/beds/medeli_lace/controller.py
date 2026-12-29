@@ -97,6 +97,7 @@ class MedeliLaceController(BedController):
         self._heartbeat: asyncio.Task[None] | None = None
         self._report: asyncio.Task[None] | None = None
         self._report_active = False
+        self._report_deadline = 0.0
         self._poll_after = 0.0
         self._last_status_poll: float | None = None
         self._status_wake = asyncio.Event()
@@ -328,8 +329,11 @@ class MedeliLaceController(BedController):
         loop = asyncio.get_running_loop()
         while self._current():
             self._status_wake.clear()
-            remaining = self._poll_after - loop.time()
-            if self._pause_depth or self._moving is not None or self._report_active:
+            now = loop.time()
+            if self._report_deadline and now >= self._report_deadline:
+                self._reset_report()
+            remaining = max(self._poll_after, self._report_deadline) - now
+            if self._pause_depth or self._moving is not None:
                 remaining = max(remaining, app.ACTION_RESUME)
             if remaining > 0:
                 try:
@@ -462,6 +466,9 @@ class MedeliLaceController(BedController):
                 and report_current
                 and len(payload) >= self.profile.snore_minimum
             ):
+                if self._report_deadline:
+                    self._report_deadline = 0.0
+                    self._status_wake.set()
                 by_hour = codec.snore_minutes(payload)
                 self.forward_controller_state_updates(
                     SNORE_TOTAL(sum(map(len, by_hour))), SNORE_HOURLY(by_hour)
@@ -905,16 +912,24 @@ class MedeliLaceController(BedController):
             ),
         )
 
+    def _report_submitted(self) -> None:
+        # HA keeps the controls available while history is enabled. Give the
+        # fragmented reply exclusive polling time only until it arrives or expires.
+        self._buffer.mark_report_query()
+        self._report_deadline = asyncio.get_running_loop().time() + app.QUERY_TIMEOUT
+
+    def _reset_report(self) -> None:
+        self._report_deadline = 0.0
+        self._buffer.reset_report()
+
     async def set_report_updates(self, enabled: bool) -> None:
         if not enabled:
-            self._buffer.reset_report()
-            if self._report is not None:
-                self._report.cancel()
-                await asyncio.gather(self._report, return_exceptions=True)
-                self._report = None
-                self._report_active = False
-                self.forward_controller_state_update(REPORT_ACTIVE, False)
-                self._defer_status(0)
+            if (report := self._report) is not None:
+                report.cancel()
+                await asyncio.gather(report, return_exceptions=True)
+                if self._report is report:
+                    # Cancellation before the task starts skips its finally block.
+                    self._finish_report()
             return
         if self._report_active:
             return
@@ -923,7 +938,7 @@ class MedeliLaceController(BedController):
             raise BedNotConnectedError("medeli_lace_notifications")
         if Group.SNORE_HISTORY in self.profile.forced_queries and not roles.without_response:
             raise invalid("medeli_lace_write_mode")
-        self._buffer.reset_report()
+        self._reset_report()
         self._report_active = True
 
         async def first_query() -> None:
@@ -931,13 +946,14 @@ class MedeliLaceController(BedController):
             await self._query(
                 Group.SNORE_HISTORY,
                 counted=True,
-                on_submit=self._buffer.mark_report_query,
+                on_submit=self._report_submitted,
             )
 
         try:
-            await cancellable(first_query(), self._coordinator.cancel_command)
+            with self._pause_status():
+                await cancellable(first_query(), self._coordinator.cancel_command)
         except BaseException:
-            self._buffer.reset_report()
+            self._reset_report()
             raise
         finally:
             self._report_active = False
@@ -955,13 +971,16 @@ class MedeliLaceController(BedController):
             while self._current():
                 await asyncio.sleep(app.REPORT_INTERVAL)
                 if self._moving is None and not self._pause_depth:
-                    await self._query(Group.SNORE_HISTORY)
+                    await self._query(Group.SNORE_HISTORY, on_submit=self._report_submitted)
         except BleakError, TimeoutError, OSError:
             pass
         finally:
-            self._report = None
-            self._report_active = False
-            self._buffer.reset_report()
-            if self._current():
-                self.forward_controller_state_update(REPORT_ACTIVE, False)
-                self._defer_status(0)
+            self._finish_report()
+
+    def _finish_report(self) -> None:
+        self._report = None
+        self._report_active = False
+        self._reset_report()
+        if self._current():
+            self.forward_controller_state_update(REPORT_ACTIVE, False)
+            self._defer_status(0)

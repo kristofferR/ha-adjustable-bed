@@ -126,6 +126,7 @@ def timing() -> str:
                 ("Status resume after a key or setting", f"{app.ACTION_RESUME:g} s"),
                 ("Wait for an echo", f"{app.ECHO_TIMEOUT * 1000:g} ms"),
                 ("Wait for a motor count or schedule reply", f"{app.QUERY_TIMEOUT:g} s"),
+                ("Maximum status pause for a missing history reply", f"{app.QUERY_TIMEOUT:g} s"),
                 (
                     "Snore history",
                     f"First after {app.REPORT_START:g} s, then every {app.REPORT_INTERVAL:g} s",
