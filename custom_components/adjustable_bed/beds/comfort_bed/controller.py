@@ -217,7 +217,15 @@ class ComfortBedController(AtlasLiftController):
         async def write() -> None:
             async with self.ble_lock:
                 self._current_link(link)
-                if cancel.is_set() or caller is not None and caller.cancelling():
+                context = current_command_context()
+                if (
+                    cancel.is_set()
+                    or caller is not None and caller.cancelling()
+                    or (
+                        context is not None and context.cancel_event is cancel
+                        and context.caller_is_cancelling is not None and context.caller_is_cancelling()
+                    )
+                ):
                     note_frame_skipped()
                     raise asyncio.CancelledError
                 if before_write is not None:

@@ -229,10 +229,14 @@ def render_jiecang_profiles() -> str:
             for key, profile in profiles.items()
         ),
     )
-    layouts: dict[tuple[jiecang_profiles.Layout, tuple[jiecang_codec.Axis, ...]], list[str]] = {}
+    layouts: dict[
+        tuple[jiecang_profiles.Layout, tuple[jiecang_codec.Axis, ...], tuple[jiecang_codec.MassageZone, ...]],
+        list[str],
+    ] = {}
     for key, profile in profiles.items():
         for layout, axes in profile.layouts.items():
-            layouts.setdefault((layout, axes), []).append(key)
+            zones = jiecang_profiles.massage_zones(layout, profile)
+            layouts.setdefault((layout, axes, zones), []).append(key)
     layout_table = _table(
         (
             "Layout",
@@ -248,10 +252,10 @@ def render_jiecang_profiles() -> str:
                 ", ".join(axes),
                 _hex(jiecang_profiles.motion_payload(layout)),
                 "yes" if jiecang_profiles.is_bilateral(layout) else "no",
-                ", ".join(jiecang_profiles.massage_zones(layout)),
+                ", ".join(zones),
                 _names(keys),
             )
-            for (layout, axes), keys in sorted(
+            for (layout, axes, zones), keys in sorted(
                 layouts.items(), key=lambda item: list(JIECANG_APP_LAYOUTS).index(item[0][0])
             )
         ),

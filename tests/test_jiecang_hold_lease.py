@@ -27,7 +27,7 @@ from tests.hold_lease_wire import intervals, leased_hold
 from tests.jiecang_vectors import FROZEN_FRAMES as JIECANG_FRAMES
 from tests.logicdata_vectors import FROZEN_FRAMES as LOGICDATA_FRAMES
 
-JIECANG_STREAM = ("dreamask", "dreamask_v2", "dreamotion", "dreamhd")
+JIECANG_STREAM = ("dreamask", "dreamask_v2", "dreamotion", "dreamotion_108", "dreamhd")
 LOGICDATA_STREAM = ("phone", "tablet", "sleep_smart")
 CASES = [("jiecang", key) for key in JIECANG_STREAM] + [
     ("logicdata", key) for key in LOGICDATA_STREAM
@@ -196,7 +196,10 @@ async def test_finite_pulses_are_unchanged_without_a_lease(family: str, key: str
         SCENARIOS[key], _back_up, end_after_s=END_AFTER_S, end="expire", leased=False
     )
     frames = [write.data.hex() for write in (*wire.held, *wire.after)]
-    if family == "jiecang":
+    if key == "dreamotion_108":
+        # A tap sends one movement before the two releases, regardless of pulse count.
+        motion = 1
+    elif family == "jiecang":
         final = jiecang.APP_PROFILES[key].hold.final_frame
         motion = wire.pulse_count + final
     else:

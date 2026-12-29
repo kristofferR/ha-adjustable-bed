@@ -62,10 +62,11 @@ async def service_target(hass: HomeAssistant):
     coordinator.controller_side = None
     coordinator.capability_controller = controller
 
-    async def execute(command, **kwargs):
+    async def execute(command, *args, **kwargs):
         await command(controller)
 
     coordinator.async_execute_controller_command = AsyncMock(side_effect=execute)
+    coordinator.async_stop_motor = AsyncMock(side_effect=execute)
     with (
         patch(
             "custom_components.adjustable_bed.services._resolve_sided_targets",
@@ -180,6 +181,7 @@ async def test_wake_uses_coordinator_cancellation(hass: HomeAssistant, service_t
         preset="memory_2", head_level=1, foot_level=2
     )
     assert coordinator.async_execute_controller_command.await_args.kwargs["cancel_running"]
+    assert coordinator.async_execute_controller_command.await_args.kwargs["expected_stop_epoch"] == coordinator.stop_epoch
 
 
 async def test_rename_is_serialized_as_configuration(hass: HomeAssistant, service_target):
@@ -277,7 +279,7 @@ async def test_stop_wake_interrupts_through_coordinator(hass: HomeAssistant, ser
         DOMAIN, SERVICE_JIECANG_STOP_WAKE, {"device_id": "bed"}, blocking=True
     )
     controller.stop_wake_routine.assert_awaited_once_with()
-    assert coordinator.async_execute_controller_command.await_args.kwargs["cancel_running"]
+    assert coordinator.async_stop_motor.await_args.args[1] == "*"
     controller.configure_clock_alarm.assert_not_awaited()
 
 

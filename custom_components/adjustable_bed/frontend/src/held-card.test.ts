@@ -25,6 +25,7 @@ interface CardUnderTest {
   _hold: MotorHold;
   _massage(bed: BedEntities): TemplateResult;
   _utility(bed: BedEntities): TemplateResult;
+  _presets(bed: BedEntities): TemplateResult;
   _actionTile(id: string): TemplateResult;
   disconnectedCallback(): void;
 }
@@ -510,6 +511,61 @@ test.each(["tap", "hold", "cancel"] as const)("memory tile handles %s with one g
           { domain: "button", service: "press", data: { entity_id: id } },
         ] : []);
       }
+      clock.advance(1000);
+      expect(clock.tasks.size).toBe(0);
+    } finally {
+      f.finish();
+      f.card.disconnectedCallback();
+    }
+  }));
+});
+
+test("Dream Motion Flat sends a press on tap and releases only its own hold", async () => {
+  await withKeyboard(() => withHoldClock(async (clock) => {
+    const f = fixture();
+    const id = "button.dream_motion_flat";
+    f.hass.entities[id] = {
+      entity_id: id, platform: "adjustable_bed", device_id: "bed", translation_key: "preset_flat",
+    };
+    f.hass.states[id] = {
+      entity_id: id, state: "unknown", last_changed: "", last_updated: "",
+      attributes: {
+        held_control: "flat", hold_start_delay_ms: 200, hold_release_delay_ms: 0,
+        hold_lease_mode: "stream", tap_before_hold: true,
+      },
+    };
+    const bed = bedEntitiesForDevice(f.hass, "bed");
+    expect(bed.presets).toEqual([id]);
+    const button = tile(f.card._presets(bed));
+    const pointer = (type: string) => ({
+      type, pointerId: 1, button: 0, isPrimary: true,
+      currentTarget: { setPointerCapture() {} }, preventDefault() {},
+    }) as unknown as PointerEvent;
+    try {
+      handler(button, "pointerdown")(pointer("pointerdown"));
+      clock.advance(199);
+      expect(f.calls).toEqual([]);
+      handler(button, "pointerup")(pointer("pointerup"));
+      handler(button, "click")(Object.assign(new Event("click"), { detail: 1 }));
+      expect(f.calls).toEqual([{ domain: "button", service: "press", data: { entity_id: id } }]);
+
+      handler(button, "pointerdown")(pointer("pointerdown"));
+      clock.advance(200);
+      const hold = f.calls[1];
+      expect(hold).toEqual({
+        domain: "adjustable_bed", service: "hold_control", data: {
+          device_id: ["bed"], control: "flat", duration: 0.75,
+          hold_owner: expect.any(String), hold_generation: expect.any(Number),
+        },
+      });
+      handler(button, "pointerup")(pointer("pointerup"));
+      handler(button, "click")(Object.assign(new Event("click"), { detail: 1 }));
+      expect(f.calls).toHaveLength(3);
+      expect(f.calls[2]).toEqual({
+        domain: "adjustable_bed", service: "stop_all", data: {
+          device_id: "bed", hold_owner: hold.data.hold_owner, hold_generation: hold.data.hold_generation,
+        },
+      });
       clock.advance(1000);
       expect(clock.tasks.size).toBe(0);
     } finally {

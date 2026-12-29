@@ -187,11 +187,13 @@ LOGICDATA_APP_TRANSPORTS: Final = {
 CONF_JIECANG_APP_PROFILE: Final = "jiecang_app_profile"
 CONF_JIECANG_APP_LAYOUT: Final = "jiecang_app_layout"
 CONF_JIECANG_APP_TRANSPORT: Final = "jiecang_app_transport"
+JIECANG_DREAMOTION_108: Final = "dreamotion_108"
 CONF_BEYOSA_CONFIRMED_ADDRESS: Final = "beyosa_confirmed_address"
 CONF_BEYOSA_RECEIVER: Final = "beyosa_receiver"
 JIECANG_APP_PROFILES: Final = {
     "dreamask": "ERGOBALANCE (Dreamask)",
     "dreamask_v2": "ERGOBALANCE 2.0",
+    JIECANG_DREAMOTION_108: "Dream Motion 1.0.8",
     "dreamotion": "Dream Motion (version 1)",
     "dreamhd": "Dream Motion HD",
     "comfort_motion": "Comfort Motion",

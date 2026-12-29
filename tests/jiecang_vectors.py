@@ -7,7 +7,10 @@ toggle). The legacy route has no accepted report;
 its vectors are the frames the pre-v5 controller sent.
 """
 
+from tests.dreamotion_108_vectors import CASES as DREAMOTION_108_CASES
+
 FROZEN_FRAMES: dict[str, frozenset[str]] = {
+    "dreamotion_108": frozenset(frame.hex() for frame in DREAMOTION_108_CASES.values()),
     # pre-v5 JiecangController (smartbed-mqtt reverse engineering)
     "legacy": frozenset(
         {

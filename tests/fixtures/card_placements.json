@@ -158,6 +158,9 @@
  "binary_sensor:dauphin_massage_active": {
   "card_section": "massage"
  },
+ "binary_sensor:dreamotion_alarm_enabled": {
+  "card_section": "hidden"
+ },
  "binary_sensor:dunlopillo_under_bed_light": {
   "card_section": "hidden"
  },
@@ -1767,6 +1770,9 @@
  "button:dream_motion_refresh": {
   "card_section": "hidden"
  },
+ "button:dreamotion_refresh_light": {
+  "card_section": "hidden"
+ },
  "button:dreamotion_smart_back": {
   "card_section": "massage"
  },
@@ -1784,6 +1790,9 @@
  },
  "button:dreamotion_smart_save_light": {
   "card_section": "lighting"
+ },
+ "button:dreamotion_toggle_automatic_light": {
+  "card_section": "utility"
  },
  "button:dynasty_base_a_flat_zero_g": {
   "card_section": "presets"
@@ -7287,6 +7296,12 @@
  "number:dreamotion_smart_white_noise_volume": {
   "card_section": "audio"
  },
+ "number:dreamotion_split_left_massage": {
+  "card_section": "massage"
+ },
+ "number:dreamotion_split_right_massage": {
+  "card_section": "massage"
+ },
  "number:dreamsense_light_seconds": {
   "card_section": "lighting"
  },
@@ -10325,6 +10340,9 @@
   "card_section": "hidden"
  },
  "sensor:dreamask_alarm_time": {
+  "card_section": "hidden"
+ },
+ "sensor:dreamotion_alarm_time": {
   "card_section": "hidden"
  },
  "sensor:dreamotion_smart_back": {

@@ -593,6 +593,34 @@ def dream_motion_cases() -> Iterator[Case]:
         )
 
 
+def dreamotion_108_cases() -> Iterator[Case]:
+    """Dream Motion 1.0.8 motions, presets, memories, massage and light per layout."""
+    from tests.dreamotion_108_vectors import CASES, MOVEMENT
+
+    for layout, opcodes in MOVEMENT.items():
+        bilateral = layout in ("standard_4_bilateral", "split_after_bilateral")
+        split = layout in ("standard_3_split_upper", "split_series", "split_after_bilateral")
+        motion_payload = "0000" if layout == "standard_4_bilateral" else "01"
+        preset_payload = "0000" if bilateral else "01"
+        zone_prefix = "00" if bilateral else "08"
+        zones = ("12", "22") if bilateral or split else ("12", "14")
+        variants = {
+            "standard_3_neck": "g3", "standard_3_hi_low": "g3",
+            "standard_4_legacy": "g3", "split_series": "g3",
+        }
+        labels = [
+            *(op + motion_payload for op in opcodes.split()),
+            *(op + preset_payload for op in ("07", "08", "09")),
+            "0a0000", "0b0000", "0c0000", "0d0000", "280000", "290000", "0f0000", "4e0000",
+            *(zone + zone_prefix + level for zone in zones for level in ("00", "02", "03", "04")),
+            "110000" if bilateral else "1108", "160000" if bilateral else "160a",
+        ]
+        if layout == "split_after_bilateral":
+            labels.extend(zone + "08" + level for zone in zones for level in ("00", "02", "03", "04"))
+        sid = f"jiecang_app:dreamotion_108:{layout}:{variants.get(layout, 'g1')}"
+        yield Case("dreamotion_108", layout, scenario(sid), {key: CASES[bytes.fromhex(key)] for key in labels})
+
+
 def dream_comfort_cases() -> Iterator[Case]:
     """Dream Comfort 1.0.0: the controls each of its seven layouts shows, as report vector ids."""
     from tests.jiecang_vectors import DREAM_COMFORT
@@ -3613,6 +3641,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     avanti_cases,
     vitapur_cases,
     dream_motion_cases,
+    dreamotion_108_cases,
     dream_comfort_cases,
     smart_bed_lea_cases,
     dream_relax_cases,

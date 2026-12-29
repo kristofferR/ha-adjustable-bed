@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import nullcontext
+from contextlib import AsyncExitStack, nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -12,14 +12,17 @@ from bleak import BleakClient
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed.beds.comfort_motion import ComfortMotionController
+from custom_components.adjustable_bed.beds.jiecang import controller as jiecang_controller
 from custom_components.adjustable_bed.beds.jiecang.app import JiecangAppController
 from custom_components.adjustable_bed.beds.jiecang.controller import JiecangProfileController
 from custom_components.adjustable_bed.beds.jiecang.dreamask import DreamaskController
+from custom_components.adjustable_bed.command_scheduler import PAIRED_CLEANUP_STOP
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
     BED_TYPE_JIECANG_APP,
@@ -35,14 +38,18 @@ from custom_components.adjustable_bed.const import (
     CONF_PAIR_MODE,
     CONF_SIDE,
     DOMAIN,
+    JIECANG_DREAMOTION_108,
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
     PAIR_MODE_SEPARATE_ADDRESS,
+    SIDE_BOTH,
     SIDE_LEFT,
     SIDE_RIGHT,
 )
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+from custom_components.adjustable_bed.paired_topology import PairedSideError
+from custom_components.adjustable_bed.pairing import build_pair_entry_data
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from tests.error_helpers import raises_key
 from tests.form_helpers import NEW_BED_ROUTES, finish_new_bed, start_new_bed
@@ -99,6 +106,7 @@ def dreamask_ble(mock_bleak_client, monkeypatch):
         legacy_light="123406000400020040", address=_ADDRESS, client=None, register=True,
     ):
         client = mock_bleak_client if client is None else client
+        client.address = address
         discovered = []
         by_uuid = {}
         for service, output, notification, name in roles:
@@ -124,7 +132,7 @@ def dreamask_ble(mock_bleak_client, monkeypatch):
         client.services.get_service.side_effect = {s.uuid: s for s in discovered}.get
 
         async def subscribe(characteristic, callback):
-            callbacks[characteristic.uuid] = callback
+            callbacks[getattr(characteristic, "uuid", characteristic)] = callback
 
         def receive(hex_string):
             if callbacks:
@@ -935,7 +943,10 @@ async def test_wake_rejects_replacement_of_a_checked_link_even_with_same_client(
     assert not _frames(second_client)
 
 
-async def _setup_dreamask_pair(hass, dreamask_ble, establish, find_device, *, right_layout, mode):
+async def _setup_dreamask_pair(
+    hass, dreamask_ble, establish, find_device, *, right_layout, mode,
+    left_profile="dreamask_v2", right_profile="dreamask_v2",
+):
     right_address = "AA:BB:CC:DD:EE:FE"
     left, left_client, _ = dreamask_ble(hass, layout="standard_2", register=False)
     right, right_client, _ = dreamask_ble(
@@ -957,7 +968,7 @@ async def _setup_dreamask_pair(hass, dreamask_ble, establish, find_device, *, ri
 
         client.disconnect.side_effect = disconnect
     establish.side_effect = connect
-    entry = MockConfigEntry(domain=DOMAIN, title="ERGOBALANCE pair", version=4, data={
+    data = {
         CONF_PAIR_ID: "ergobalance-pair",
         CONF_PAIR_MODE: PAIR_MODE_SEPARATE_ADDRESS,
         CONF_PAIR_CONNECTION_MODE: mode,
@@ -965,10 +976,14 @@ async def _setup_dreamask_pair(hass, dreamask_ble, establish, find_device, *, ri
         CONF_BED_TYPE: BED_TYPE_JIECANG_APP,
         CONF_NAME: "ERGOBALANCE pair",
         CONF_PAIR_CHILDREN: [
-            {**left.data, CONF_SIDE: SIDE_LEFT},
-            {**right.data, CONF_SIDE: SIDE_RIGHT},
+            {**left.data, CONF_SIDE: SIDE_LEFT, CONF_JIECANG_APP_PROFILE: left_profile},
+            {**right.data, CONF_SIDE: SIDE_RIGHT, CONF_JIECANG_APP_PROFILE: right_profile},
         ],
-    })
+    }
+    if "comfort_motion" in (left_profile, right_profile):
+        data = build_pair_entry_data(*data[CONF_PAIR_CHILDREN], name="ERGOBALANCE pair")
+        data[CONF_PAIR_CONNECTION_MODE] = mode
+    entry = MockConfigEntry(domain=DOMAIN, title="ERGOBALANCE pair", version=4, data=data)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -976,13 +991,699 @@ async def _setup_dreamask_pair(hass, dreamask_ble, establish, find_device, *, ri
     assert isinstance(runtime, PairedBedCoordinator)
     assert runtime.connection_mode == mode
     registry = dr.async_get(hass)
-    parent = registry.async_get_device_by_identifier((DOMAIN, "ergobalance-pair"), entry.entry_id)
+    parent = registry.async_get_device_by_identifier((DOMAIN, entry.data[CONF_PAIR_ID]), entry.entry_id)
     assert parent is not None
     left_device = registry.async_get_child_device_by_identifier((DOMAIN, _ADDRESS), entry.entry_id)
     assert left_device is not None
     left_client.write_gatt_char.reset_mock()
     right_client.write_gatt_char.reset_mock()
     return parent.id, left_device.id, left_client, right_client
+
+
+@pytest.mark.parametrize(("key", "report"), [
+    ("preset_memory_2", "f2f20e024104007e"),
+    ("preset_yoga", "f2f20e02dd04007e"),
+])
+async def test_both_preset_preflights_a_mixed_pairs_reconnected_receiver(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations, key, report,
+):
+    _, _, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_CONCURRENT,
+        left_profile=JIECANG_DREAMOTION_108,
+    )
+    button = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"ergobalance-pair_{key}_both")
+    assert button is not None
+    entry, = hass.config_entries.async_entries(DOMAIN)
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, PairedBedCoordinator)
+    assert await runtime.children[SIDE_RIGHT].async_disconnect()
+    normal_write = right.write_gatt_char.side_effect
+
+    async def write(role, frame, *, response):
+        if frame.hex() == "f1f100024000427e":
+            sender, receive = right.start_notify.await_args.args
+            receive(sender, bytearray.fromhex(report))
+        else:
+            await normal_write(role, frame, response=response)
+
+    right.write_gatt_char.side_effect = write
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    assert not _frames(left)
+    assert all(frame.startswith("f1f100") for frame in _frames(right))
+
+
+@pytest.mark.parametrize("action", ["button", "goto_preset", "save_preset"])
+async def test_mixed_memory_waits_for_the_automatic_layout(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations, action,
+):
+    parent, _, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="auto", mode=PAIR_CONNECTION_MODE_CONCURRENT, left_profile=JIECANG_DREAMOTION_108,
+    )
+    entry, = hass.config_entries.async_entries(DOMAIN)
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, PairedBedCoordinator)
+    peer = runtime.children[SIDE_RIGHT]
+    assert await peer.async_disconnect(reason="idle_timeout")
+    send = right.write_gatt_char.side_effect
+
+    async def delay_parts(role, frame, *, response):
+        if frame.hex() != "f1f1000140417e":
+            await send(role, frame, response=response)
+
+    right.write_gatt_char.side_effect = delay_parts
+    button = er.async_get(hass).async_get_entity_id("button", DOMAIN, "ergobalance-pair_preset_memory_2_both")
+    assert button is not None
+    with pytest.raises(HomeAssistantError):
+        if action == "button":
+            await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+        else:
+            fields = {"device_id": parent, "preset": 2}
+            if action == "save_preset":
+                fields["confirmed"] = True
+            await hass.services.async_call(DOMAIN, action, fields, blocking=True)
+    assert isinstance(peer.controller, DreamaskController)
+    assert peer.controller.memory_slot_count == 2
+    assert peer.controller.protocol_diagnostics["layout"] is None
+    if action == "button":
+        # A second press sees the partial layout on the already-open link.
+        with raises_key("action_rejected", ServiceValidationError):
+            await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    assert not _frames(left)
+    assert all(frame.startswith("f1f100") for frame in _frames(right))
+
+
+@pytest.mark.parametrize(("static_side", "failing_side"), [
+    (SIDE_LEFT, SIDE_LEFT),
+    (SIDE_LEFT, SIDE_RIGHT),
+    (SIDE_RIGHT, SIDE_RIGHT),
+])
+@pytest.mark.parametrize("action", ["button", "goto_preset", "save_preset"])
+async def test_mixed_memory_waits_for_both_receiver_connections(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations, static_side, failing_side, action,
+):
+    parent, _, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_CONCURRENT,
+        left_profile=JIECANG_DREAMOTION_108 if static_side == SIDE_LEFT else "dreamask_v2",
+        right_profile=JIECANG_DREAMOTION_108 if static_side == SIDE_RIGHT else "dreamask_v2",
+    )
+    entry, = hass.config_entries.async_entries(DOMAIN)
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, PairedBedCoordinator)
+    for child in runtime.children.values():
+        assert await child.async_disconnect()
+    connecting = asyncio.Event()
+    fail = asyncio.Event()
+
+    async def fail_connection(*, reset_timer):
+        assert not reset_timer
+        connecting.set()
+        await fail.wait()
+        return False
+
+    async def command():
+        if action == "button":
+            button = er.async_get(hass).async_get_entity_id("button", DOMAIN, "ergobalance-pair_preset_memory_2_both")
+            assert button is not None
+            await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+        else:
+            fields = {"device_id": parent, "preset": 2}
+            if action == "save_preset":
+                fields["confirmed"] = True
+            await hass.services.async_call(DOMAIN, action, fields, blocking=True)
+
+    def command_frames(client):
+        return [frame for frame in _frames(client) if not frame.startswith("f1f100")]
+
+    with patch.object(runtime.children[failing_side], "async_ensure_connected", side_effect=fail_connection):
+        task = asyncio.create_task(command())
+        try:
+            async with asyncio.timeout(2):
+                await connecting.wait()
+                assert not command_frames(left) and not command_frames(right)
+                fail.set()
+                with pytest.raises(HomeAssistantError):
+                    await task
+        finally:
+            fail.set()
+            await asyncio.gather(task, return_exceptions=True)
+    assert not command_frames(left) and not command_frames(right)
+
+    await command()
+    expected = "f1f10c0200000e7e" if action == "save_preset" else "f1f10d0200000f7e"
+    assert expected in command_frames(left) and expected in command_frames(right)
+
+
+@pytest.mark.parametrize("action", ["button", "goto_preset", "save_preset"])
+async def test_mixed_memory_accepts_comfort_motion_without_a_report_session(
+    hass, monkeypatch, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations, action,
+):
+    parent, _, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_CONCURRENT,
+        right_profile="comfort_motion",
+    )
+    entry, = hass.config_entries.async_entries(DOMAIN)
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, PairedBedCoordinator)
+    comfort = runtime.children[SIDE_RIGHT].controller
+    assert isinstance(comfort, ComfortMotionController)
+    assert not comfort.command_capabilities_require_live("memory")
+    # A static peer needs only its ready connection, even with no report session.
+    monkeypatch.setattr(ComfortMotionController, "command_capability_session", property(lambda self: None))
+    assert comfort.command_capability_session is None
+    if action == "button":
+        button = er.async_get(hass).async_get_entity_id(
+            "button", DOMAIN, f"{entry.data[CONF_PAIR_ID]}_preset_memory_2_both",
+        )
+        assert button is not None
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    else:
+        fields = {"device_id": parent, "preset": 2}
+        if action == "save_preset":
+            fields["confirmed"] = True
+        await hass.services.async_call(DOMAIN, action, fields, blocking=True)
+
+    opcode, checksum = ("0c", "0e") if action == "save_preset" else ("0d", "0f")
+    assert f"f1f1{opcode}020000{checksum}7e" in _frames(left)
+    assert f"f1f1{opcode}0101{checksum}7e" in _frames(right)
+
+
+async def test_mixed_memory_refuses_a_reconnected_static_peer(
+    hass, dreamask_ble, mock_coordinator_connected,
+    mock_establish_connection, mock_async_ble_device_from_address, enable_custom_integrations,
+):
+    parent, _, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_CONCURRENT,
+        left_profile="comfort_motion",
+    )
+    entry, = hass.config_entries.async_entries(DOMAIN)
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, PairedBedCoordinator)
+    comfort = runtime.children[SIDE_LEFT]
+    peer = runtime.children[SIDE_RIGHT]
+    old_controller = comfort.controller
+    old_generation = comfort.ready_connection_generation
+    assert isinstance(old_controller, ComfortMotionController) and old_generation is not None
+    original = peer.async_execute_controller_command
+
+    async def replace_during_preflight(command, **kwargs):
+        assert kwargs["resource"] == "configuration"
+        await original(command, **kwargs)
+        assert await comfort.async_disconnect()
+        assert await comfort.async_connect()
+        assert comfort.client is left and comfort.ready_connection_generation != old_generation
+        left.write_gatt_char.reset_mock()
+
+    with (
+        patch.object(peer, "async_execute_controller_command", side_effect=replace_during_preflight),
+        raises_key("bed_changed", ServiceValidationError),
+    ):
+        await hass.services.async_call(DOMAIN, "goto_preset", {"device_id": parent, "preset": 2}, blocking=True)
+    assert not _frames(left) and not _frames(right)
+
+
+@pytest.mark.parametrize("case", ["unwritten", "partial", "failed_write", "unknown"])
+async def test_late_both_yoga_refusal_only_skips_stop_for_known_unwritten_pair(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations, case,
+):
+    _, _, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_CONCURRENT,
+        left_profile=JIECANG_DREAMOTION_108,
+    )
+    entry, = hass.config_entries.async_entries(DOMAIN)
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, PairedBedCoordinator)
+    first = runtime.children[SIDE_LEFT].controller
+    second = runtime.children[SIDE_RIGHT].controller
+    assert isinstance(first, JiecangAppController) and isinstance(second, DreamaskController)
+    button = er.async_get(hass).async_get_entity_id(
+        "button", DOMAIN, f"{entry.data[CONF_PAIR_ID]}_preset_yoga_both",
+    )
+    assert button is not None
+    peer_waiting = asyncio.Event()
+    first_waiting = asyncio.Event()
+    finish_write = asyncio.Event()
+    stop_requested = asyncio.Event()
+    submitted = case in ("partial", "failed_write")
+    yoga = "f1f1280200002a7e"
+    real_write = left.write_gatt_char.side_effect
+
+    async def wrote(role, frame, *, response):
+        if frame.hex() == yoga:
+            first_waiting.set()
+            if case == "failed_write":
+                await finish_write.wait()
+                raise OSError("GATT write failed after submission")
+        await real_write(role, frame, response=response)
+
+    left.write_gatt_char.side_effect = wrote
+
+    def signal_acquire(lock, event):
+        real_acquire = lock.acquire
+
+        async def acquire():
+            event.set()
+            return await real_acquire()
+
+        return patch.object(lock, "acquire", side_effect=acquire)
+
+    receiver = runtime.children[SIDE_RIGHT]
+    original_stop = receiver.admit_stop_command
+
+    def stop(**kwargs):
+        stop_requested.set()
+        return original_stop(**kwargs)
+
+    task = None
+    try:
+        with patch.object(receiver, "admit_stop_command", side_effect=stop):
+            async with asyncio.timeout(2):
+                async with AsyncExitStack() as locks:
+                    await locks.enter_async_context(second._ble_lock)
+                    locks.enter_context(signal_acquire(second._ble_lock, peer_waiting))
+                    if not submitted:
+                        await locks.enter_async_context(first._ble_lock)
+                        locks.enter_context(signal_acquire(first._ble_lock, first_waiting))
+                    task = asyncio.create_task(hass.services.async_call(
+                        "button", "press", {"entity_id": button}, blocking=True,
+                    ))
+                    await peer_waiting.wait()
+                    await first_waiting.wait()
+                    if case == "unknown":
+                        second._software = None
+                    else:
+                        sender, receive = right.start_notify.await_args.args
+                        receive(sender, bytearray.fromhex("f2f20e02dd04007e"))
+                if case == "failed_write":
+                    await stop_requested.wait()
+                    finish_write.set()
+                with pytest.raises(HomeAssistantError):
+                    await task
+    finally:
+        finish_write.set()
+        if task is not None:
+            await asyncio.gather(task, return_exceptions=True)
+
+    assert yoga not in _frames(right)
+    assert (yoga in _frames(left)) == submitted
+    if case == "unwritten":
+        assert not _frames(left) and not _frames(right)
+    else:
+        assert _RELEASE in _frames(right)
+
+
+@pytest.mark.parametrize("profile", [JIECANG_DREAMOTION_108, "dreamotion"])
+@pytest.mark.parametrize("reconnect", [False, True])
+async def test_both_yoga_abort_releases_only_on_the_checked_links(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations, profile, reconnect,
+):
+    _, left_device, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_CONCURRENT, left_profile=profile,
+    )
+    entry, = hass.config_entries.async_entries(DOMAIN)
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, PairedBedCoordinator)
+    first = runtime.children[SIDE_LEFT]
+    peer = runtime.children[SIDE_RIGHT]
+    second = peer.controller
+    assert isinstance(second, DreamaskController)
+    original_generation = first.ready_connection_generation
+    peer_generation = peer.ready_connection_generation
+    button = er.async_get(hass).async_get_entity_id(
+        "button", DOMAIN, f"{entry.data[CONF_PAIR_ID]}_preset_yoga_both",
+    )
+    assert button is not None
+    yoga_submitted = asyncio.Event()
+    finish_write = asyncio.Event()
+    peer_waiting = asyncio.Event()
+    left_frames = []
+    original_write = left.write_gatt_char.side_effect
+    original_stop_children = runtime._stop_children
+    original_acquire = second._ble_lock.acquire
+    yoga = "f1f1280200002a7e"
+
+    async def write(role, frame, *, response):
+        left_frames.append((first.ready_connection_generation, frame.hex()))
+        if frame.hex() == yoga:
+            yoga_submitted.set()
+            await finish_write.wait()
+        await original_write(role, frame, response=response)
+
+    async def acquire():
+        peer_waiting.set()
+        return await original_acquire()
+
+    async def change_link_before_abort(targets, **kwargs):
+        left.is_connected = False
+        first._on_disconnect(left)
+        finish_write.set()
+        if reconnect:
+            assert await first.async_connect()
+            assert first.client is left
+            assert first.ready_connection_generation != original_generation
+        return await original_stop_children(targets, **kwargs)
+
+    left.write_gatt_char.side_effect = write
+    mock_establish_connection.reset_mock()
+    task = None
+    try:
+        with patch.object(runtime, "_stop_children", side_effect=change_link_before_abort):
+            async with asyncio.timeout(2):
+                async with second._ble_lock:
+                    with patch.object(second._ble_lock, "acquire", side_effect=acquire):
+                        task = asyncio.create_task(hass.services.async_call(
+                            "button", "press", {"entity_id": button}, blocking=True,
+                        ))
+                        await yoga_submitted.wait()
+                        await peer_waiting.wait()
+                        sender, receive = right.start_notify.await_args.args
+                        receive(sender, bytearray.fromhex("f2f20e02dd04007e"))
+                with pytest.raises(PairedSideError) as err:
+                    await task
+    finally:
+        finish_write.set()
+        if task is not None:
+            await asyncio.gather(task, return_exceptions=True)
+
+    assert [(generation, frame) for generation, frame in left_frames if not frame.startswith("f1f100")] == [
+        (original_generation, yoga),
+    ]
+    assert mock_establish_connection.await_count == int(reconnect)
+    assert peer.ready_connection_generation == peer_generation
+    assert _frames(right) == [_RELEASE, _RELEASE]
+    assert isinstance(err.value.side_errors["left (stop)"], BedNotConnectedError)
+    if reconnect:
+        current = first.ready_connection_generation
+        left_frames.clear()
+        await hass.services.async_call(DOMAIN, "stop_all", {"device_id": left_device}, blocking=True)
+        stop_frames = [_RELEASE, _RELEASE] if profile == JIECANG_DREAMOTION_108 else [
+            _BACK[0], _BACK[0], "f1f14e004e7e", _RELEASE,
+        ]
+        assert left_frames == [(current, frame) for frame in stop_frames]
+
+
+async def test_checked_yoga_stop_bounds_a_stalled_release_write(
+    hass, dreamask_ble, mock_coordinator_connected, enable_custom_integrations, monkeypatch,
+):
+    entry, client, _ = dreamask_ble(hass, layout="standard_2")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    receiver = entry_runtime(hass, entry.entry_id)
+    controller = receiver.controller
+    assert isinstance(controller, DreamaskController)
+    session = controller.command_capability_session
+    generation = receiver.ready_connection_generation
+    assert session is not None and generation is not None
+
+    async def stall(*_args, **_kwargs):
+        await asyncio.Event().wait()
+
+    client.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = stall
+    monkeypatch.setattr(jiecang_controller, "RELEASE_TIMEOUT_S", 0.025)
+    async with asyncio.timeout(1) as outer_timeout:
+        with pytest.raises(TimeoutError):
+            await controller.stop_on_checked_link(session, generation)
+    assert not outer_timeout.expired()
+    assert receiver.ready_connection_generation == generation
+    assert _frames(client) == [_RELEASE]
+
+
+@pytest.mark.parametrize(("profile", "reconnect_before_release"), [
+    (JIECANG_DREAMOTION_108, False),
+    ("dreamotion", False),
+    (JIECANG_DREAMOTION_108, True),
+])
+async def test_unload_waits_for_both_yoga_abort_release(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations, profile, reconnect_before_release,
+):
+    _, _, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_CONCURRENT, left_profile=profile,
+    )
+    entry, = hass.config_entries.async_entries(DOMAIN)
+    pair = entry_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    receiver = pair.children[SIDE_LEFT]
+    peer = pair.children[SIDE_RIGHT].controller
+    assert isinstance(peer, DreamaskController)
+    button = er.async_get(hass).async_get_entity_id(
+        "button", DOMAIN, f"{entry.data[CONF_PAIR_ID]}_preset_yoga_both",
+    )
+    assert button is not None
+    generation = receiver.ready_connection_generation
+    assert generation is not None
+    yoga_submitted = asyncio.Event()
+    release_writing = asyncio.Event()
+    finish_release = asyncio.Event()
+    shutdown_draining = asyncio.Event()
+    shutdown_drained = asyncio.Event()
+    cleanup_frames = []
+    order = []
+    original_write = left.write_gatt_char.side_effect
+    original_disconnect = left.disconnect.side_effect
+    original_stop = receiver._async_send_stop_command
+    scheduler = receiver.command_scheduler
+    original_drain = scheduler.async_drain_admitted_stops
+
+    async def write(role, frame, *, response):
+        if frame.hex() == "f1f1280200002a7e":
+            yoga_submitted.set()
+        if PAIRED_CLEANUP_STOP.get() is not None:
+            cleanup_frames.append((receiver.ready_connection_generation, frame.hex()))
+            if frame[2] == 0x4E and not release_writing.is_set():
+                release_writing.set()
+                await finish_release.wait()
+            if frame.hex() == _RELEASE:
+                order.append("release")
+        await original_write(role, frame, response=response)
+
+    async def disconnect():
+        order.append("disconnect")
+        await original_disconnect()
+
+    async def before_release(cleanup):
+        release_writing.set()
+        await finish_release.wait()
+        await original_stop(cleanup)
+
+    async def drain():
+        shutdown_draining.set()
+        await original_drain()
+        shutdown_drained.set()
+
+    left.write_gatt_char.side_effect = write
+    left.disconnect.side_effect = disconnect
+    mock_establish_connection.reset_mock()
+    tasks = []
+    delay_stop = (
+        patch.object(receiver, "_async_send_stop_command", side_effect=before_release)
+        if reconnect_before_release else nullcontext()
+    )
+    try:
+        with delay_stop, patch.object(scheduler, "async_drain_admitted_stops", side_effect=drain):
+            async with asyncio.timeout(3):
+                async with peer._ble_lock:
+                    tasks.append(press := asyncio.create_task(hass.services.async_call(
+                        "button", "press", {"entity_id": button}, blocking=True,
+                    )))
+                    await yoga_submitted.wait()
+                    sender, receive = right.start_notify.await_args.args
+                    receive(sender, bytearray.fromhex("f2f20e02dd04007e"))
+                await release_writing.wait()
+                if reconnect_before_release:
+                    left.is_connected = False
+                    receiver._on_disconnect(left)
+                    assert await receiver.async_connect()
+                    assert receiver.client is left and receiver.ready_connection_generation != generation
+                tasks.append(unload := asyncio.create_task(hass.config_entries.async_unload(entry.entry_id)))
+                await shutdown_draining.wait()
+                assert not shutdown_drained.is_set()
+                assert left.is_connected
+                finish_release.set()
+                assert await unload
+                with pytest.raises(HomeAssistantError) as error:
+                    await press
+    finally:
+        finish_release.set()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    if reconnect_before_release:
+        assert not cleanup_frames
+        assert order == ["disconnect"]
+        assert isinstance(error.value, PairedSideError)
+        assert isinstance(error.value.side_errors["left (stop)"], BedNotConnectedError)
+    else:
+        assert cleanup_frames and all(when == generation for when, _ in cleanup_frames)
+        assert order[-2:] == ["release", "disconnect"]
+    assert mock_establish_connection.await_count == int(reconnect_before_release)
+
+
+@pytest.mark.parametrize("explicit_stop", [False, True])
+async def test_queued_both_memory_survives_yoga_abort_unless_stopped(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations, explicit_stop,
+):
+    parent, _, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_CONCURRENT,
+        left_profile=JIECANG_DREAMOTION_108,
+    )
+    entry, = hass.config_entries.async_entries(DOMAIN)
+    pair = entry_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    stop_epochs = [child.stop_epoch for child in pair.children.values()]
+    peer = pair.children[SIDE_RIGHT].controller
+    assert isinstance(peer, DreamaskController)
+    registry = er.async_get(hass)
+    yoga = registry.async_get_entity_id("button", DOMAIN, f"{entry.data[CONF_PAIR_ID]}_preset_yoga_both")
+    memory = registry.async_get_entity_id("button", DOMAIN, f"{entry.data[CONF_PAIR_ID]}_preset_memory_2_both")
+    assert yoga is not None and memory is not None
+
+    yoga_sent = asyncio.Event()
+    abort_pending = asyncio.Event()
+    memory_queued = asyncio.Event()
+    begin_cleanup = asyncio.Event()
+    cleanup_writing = asyncio.Event()
+    finish_cleanup = asyncio.Event()
+    explicit_admitted = asyncio.Event()
+    write_left, write_right = left.write_gatt_char.side_effect, right.write_gatt_char.side_effect
+    stop_children = pair._stop_children
+    execute = pair.async_execute_controller_command
+    stop_targets = pair._async_stop_targets
+
+    async def left_write(role, frame, *, response):
+        if frame.hex() == "f1f1280200002a7e":
+            yoga_sent.set()
+        await write_left(role, frame, response=response)
+
+    async def right_write(role, frame, *, response):
+        if frame.hex() == _RELEASE and not cleanup_writing.is_set():
+            cleanup_writing.set()
+            await finish_cleanup.wait()
+        await write_right(role, frame, response=response)
+
+    async def abort(targets, **kwargs):
+        abort_pending.set()
+        await begin_cleanup.wait()
+        return await stop_children(targets, **kwargs)
+
+    async def observe_recall(command, **kwargs):
+        if abort_pending.is_set() and kwargs.get("side") == SIDE_BOTH:
+            memory_queued.set()
+        await execute(command, **kwargs)
+
+    async def observe_explicit_stop(*args, **kwargs):
+        explicit_admitted.set()
+        await stop_targets(*args, **kwargs)
+
+    async def press(button):
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+
+    left.write_gatt_char.side_effect = left_write
+    right.write_gatt_char.side_effect = right_write
+    tasks = []
+    try:
+        with (
+            patch.object(pair, "_stop_children", side_effect=abort),
+            patch.object(pair, "async_execute_controller_command", side_effect=observe_recall),
+            patch.object(pair, "_async_stop_targets", side_effect=observe_explicit_stop),
+        ):
+            async with asyncio.timeout(2):
+                async with peer._ble_lock:
+                    tasks.append(yoga_press := asyncio.create_task(press(yoga)))
+                    await yoga_sent.wait()
+                    sender, receive = right.start_notify.await_args.args
+                    receive(sender, bytearray.fromhex("f2f20e02dd04007e"))
+                await abort_pending.wait()
+                tasks.append(memory_press := asyncio.create_task(press(memory)))
+                await memory_queued.wait()
+                begin_cleanup.set()
+                await cleanup_writing.wait()
+                stop = None
+                if explicit_stop:
+                    tasks.append(stop := asyncio.create_task(hass.services.async_call(
+                        DOMAIN, "stop_all", {"device_id": parent}, blocking=True,
+                    )))
+                    await explicit_admitted.wait()
+                finish_cleanup.set()
+                with pytest.raises(HomeAssistantError):
+                    await yoga_press
+                await memory_press
+                if stop is not None:
+                    await stop
+    finally:
+        begin_cleanup.set()
+        finish_cleanup.set()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    assert ("f1f10d0200000f7e" in _frames(left)) is (not explicit_stop)
+    assert _frames(right) == [_RELEASE, _RELEASE] + (
+        [_RELEASE, _RELEASE] if explicit_stop else ["f1f10d0200000f7e", _RELEASE]
+    )
+    assert [child.stop_epoch for child in pair.children.values()] == [
+        epoch + int(explicit_stop) for epoch in stop_epochs
+    ]
+
+
+@pytest.mark.parametrize(("profile", "error"), [
+    ("dreamotion", None),
+    ("dreamotion", "option_unavailable"),
+    ("dreamask_v2", None),
+    ("dreamask_v2", "option_unavailable"),
+    (JIECANG_DREAMOTION_108, "live_capabilities_sequential"),
+])
+async def test_sequential_yoga_checks_each_link_for_released_profiles(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations, profile, error,
+):
+    _, _, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_SEQUENTIAL,
+        left_profile=profile, right_profile=profile,
+    )
+    entry, = hass.config_entries.async_entries(DOMAIN)
+    button = er.async_get(hass).async_get_entity_id(
+        "button", DOMAIN, f"{entry.data[CONF_PAIR_ID]}_preset_yoga_both",
+    )
+    assert button is not None
+    if error == "option_unavailable":
+        original = right.write_gatt_char.side_effect
+
+        async def revoke_after_connect(role, frame, *, response):
+            await original(role, frame, response=response)
+            if frame.hex() == "f1f100024000427e":
+                sender, receive = right.start_notify.await_args.args
+                if isinstance(sender, str):
+                    sender = right.services.get_characteristic(sender)
+                disabled = "f2f20e02dd04007e" if profile == "dreamask_v2" else "f2f20e00040000"
+                receive(sender, bytearray.fromhex(disabled))
+
+        right.write_gatt_char.side_effect = revoke_after_connect
+
+    with raises_key(error, ServiceValidationError) if error is not None else nullcontext():
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+
+    yoga = "f1f1280200002a7e"
+    assert [frame for frame in _frames(left) if not frame.startswith("f1f100")] == (
+        [] if profile == JIECANG_DREAMOTION_108 else [yoga, _RELEASE]
+    )
+    assert [frame for frame in _frames(right) if not frame.startswith("f1f100")] == (
+        [] if error is not None else [yoga, _RELEASE]
+    )
 
 
 @pytest.mark.parametrize(("right_layout", "request_data"), [
@@ -1072,6 +1773,32 @@ async def test_yoga_is_rechecked_after_the_wake_delay(
     assert not _frames(left) and not _frames(right)
 
 
+async def test_memory_revoked_at_the_writer_sends_neither_preset_nor_release(
+    hass, dreamask_ble, mock_coordinator_connected, enable_custom_integrations,
+):
+    entry, client, receive = dreamask_ble(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    controller = entry_runtime(hass, entry.entry_id).controller
+    assert isinstance(controller, DreamaskController)
+    assert controller.memory_slot_count == 2
+    client.write_gatt_char.reset_mock()
+    acquire = controller._ble_lock.acquire
+
+    async def lose_slot():
+        receive("f2f20e024104007e")
+        return await acquire()
+
+    with (
+        patch.object(controller._ble_lock, "acquire", side_effect=lose_slot),
+        raises_key("invalid_preset_number", ServiceValidationError),
+    ):
+        await hass.services.async_call(DOMAIN, "goto_preset", {
+            "device_id": _device(hass, entry), "preset": 2,
+        }, blocking=True)
+    assert not _frames(client)
+
+
 @pytest.mark.parametrize(("service", "fields", "reply"), [
     ("goto_preset", {"preset": 2}, "f2f20e024104007e"),
     ("save_preset", {"preset": 2, "confirmed": True}, "f2f20e024104007e"),
@@ -1111,6 +1838,50 @@ async def test_batch_checks_the_reconnected_receivers_memory_or_layout(
         }, blocking=True)
     assert not _frames(left)
     assert all(frame.startswith("f1f100") for frame in _frames(right))
+
+
+@pytest.mark.parametrize("profile", ["dreamask", "dreamhd", "dreamotion", "dreamask_v2", JIECANG_DREAMOTION_108])
+async def test_sequential_pair_yoga_alarm_preserves_released_route(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations, profile,
+):
+    parent, _, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_SEQUENTIAL,
+        left_profile=profile, right_profile=profile,
+    )
+    needs_both = profile in ("dreamask_v2", JIECANG_DREAMOTION_108)
+    with raises_key("live_capabilities_sequential", ServiceValidationError) if needs_both else nullcontext():
+        await hass.services.async_call(DOMAIN, "set_alarm", {
+            "device_id": parent, "enabled": True, "time": "06:30:00", "wake_action": "yoga",
+        }, blocking=True)
+    for client in (left, right):
+        assert [frame for frame in _frames(client) if frame.startswith("f1f151")] == (
+            [] if needs_both else ["f1f15108010000061e060000847e"]
+        )
+
+
+async def test_sequential_yoga_alarm_requires_both_capability_reports_before_reconnecting(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations,
+):
+    def missing_right_report(*args, **kwargs):
+        if kwargs.get("address") is not None:
+            kwargs["software"] = None
+        return dreamask_ble(*args, **kwargs)
+
+    parent, _, left, right = await _setup_dreamask_pair(
+        hass, missing_right_report, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_SEQUENTIAL,
+        left_profile="dreamotion", right_profile="dreamotion",
+    )
+    mock_establish_connection.reset_mock()
+    with raises_key("alarm_wake_action_not_supported", ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "set_alarm", {
+            "device_id": parent, "enabled": True, "time": "06:30:00", "wake_action": "yoga",
+        }, blocking=True)
+    mock_establish_connection.assert_not_awaited()
+    assert not _frames(left) and not _frames(right)
 
 
 async def test_sequential_pair_refuses_both_alarms_before_opening_links(

@@ -74,6 +74,7 @@ def make_controller(monkeypatch):
         coordinator = SimpleNamespace(
             address="AA:BB:CC:DD:EE:FF",
             client=client,
+            connection_generation=1,
             cancel_command=asyncio.Event(),
             motor_pulse_count=3,
             position_started_at=None,
@@ -430,6 +431,8 @@ async def test_first_auto_light_press_after_reconnect_waits_for_the_report(make_
 
 async def test_clock_reply_uses_coordinator_serialization(make_controller):
     controller, coordinator, client = make_controller()
+    await controller.start_notify()
+    client.write_gatt_char.reset_mock()
 
     async def execute(callback, **_kwargs):
         await callback(controller)
@@ -440,9 +443,7 @@ async def test_clock_reply_uses_coordinator_serialization(make_controller):
     )
     await controller._clock_task
     assert packets(client)[0][:4] == bytes.fromhex("f1f15007")
-    assert coordinator.async_execute_controller_command.call_args.kwargs == {
-        "cancel_running": False
-    }
+    assert coordinator.async_execute_controller_command.call_args.kwargs == {"cancel_running": False}
 
 
 async def test_light_timeouts_outside_the_app_options_are_never_written(make_controller):
