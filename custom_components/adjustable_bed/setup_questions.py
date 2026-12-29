@@ -5271,6 +5271,19 @@ def _adjustable_bed_layout_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _sleep_spa_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    name = data.get(CONF_BLE_DEVICE_NAME, "")
+    normalized = name.strip().upper() if isinstance(name, str) else ""
+    if not sleep_spa.saved_receiver(normalized) and not normalized.startswith("SMARTBED"):
+        return {CONF_BLE_DEVICE_NAME: "sleep_spa_saved_receiver"}
+    if (
+        data.get(CONF_PROTOCOL_VARIANT) == sleep_spa.HISTORICAL_VARIANT
+        and not normalized.startswith(sleep_spa.HISTORICAL_PREFIXES)
+    ):
+        return {CONF_PROTOCOL_VARIANT: "sleep_spa_historical_receiver"}
+    return {}
+
+
 SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     **dict.fromkeys((BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE), SetupProfile(
         owns={
@@ -8762,17 +8775,27 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_DISABLE_ANGLE_SENSING: False,
             CONF_PROTOCOL_VARIANT: SET_BY_PROFILE,
         },
-        questions=(_EXACT_NAME, Question(CONF_PRODUCT_TYPE, sleep_spa.PRODUCTS, REQUIRED)),
-        validate=lambda data: (
-            {} if sleep_spa.saved_receiver(data.get(CONF_BLE_DEVICE_NAME))
-            else {CONF_BLE_DEVICE_NAME: "sleep_spa_saved_receiver"}
+        questions=(
+            _EXACT_NAME,
+            Question(CONF_PRODUCT_TYPE, sleep_spa.PRODUCTS, REQUIRED),
+            Question(CONF_PROTOCOL_VARIANT, sleep_spa.VARIANTS, "auto", advanced=True),
         ),
+        validate=_sleep_spa_errors,
         derive=lambda data: {
-            CONF_MOTOR_COUNT: 4 if data[CONF_PRODUCT_TYPE] == "s9000" else 3,
-            CONF_HAS_MASSAGE: sleep_spa.saved_receiver(data.get(CONF_BLE_DEVICE_NAME)) == "j47",
+            CONF_MOTOR_COUNT: sleep_spa.motor_count(
+                sleep_spa.saved_receiver(data.get(CONF_BLE_DEVICE_NAME)), data[CONF_PRODUCT_TYPE],
+            ),
+            CONF_HAS_MASSAGE: bool(
+                (receiver := sleep_spa.saved_receiver(data.get(CONF_BLE_DEVICE_NAME)))
+                and (receiver.cb25 or receiver.value == "cb37_common" and data[CONF_PRODUCT_TYPE] == "s5000")
+            ),
             CONF_BLE_DEVICE_NAME: data[CONF_BLE_DEVICE_NAME].strip(),
         },
-        title=lambda _data: "Sleep Spa Technology",
+        title=lambda data: (
+            sleep_spa.HISTORICAL_LABEL
+            if data.get(CONF_PROTOCOL_VARIANT) == sleep_spa.HISTORICAL_VARIANT
+            else sleep_spa.CURRENT_LABEL
+        ),
     ),
     # An ELEVATE may itself be the main of AdjustableM5X5 lifts.
     **{

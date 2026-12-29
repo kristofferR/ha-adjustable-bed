@@ -109,6 +109,7 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_PLUS,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPYS_BOX25,
@@ -258,6 +259,7 @@ from .profiles.ronco_motion import CHOICES as RONCO_MOTION_VARIANTS
 from .profiles.saatva import CHOICES as SAATVA_CHOICES
 from .profiles.silksnow import CHOICES as SILKSNOW_CHOICES
 from .profiles.sinca_comfort import PROTOCOL_LABELS as SINCA_RECEIVERS
+from .profiles.sleep_spa import VARIANTS as SLEEP_SPA_VARIANTS
 from .profiles.sleeptime import SELECTORS as SLEEPTIME_SELECTORS
 from .profiles.sleeptone import CHOICES as SLEEPTONE_CHOICES
 from .profiles.smartlife import APPS as SMARTLIFE_APPS
@@ -433,6 +435,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_RONDURE: RONDURE_VARIANTS,
     BED_TYPE_QPLUS_APP: QPLUS_VARIANTS,
     BED_TYPE_SLEEP_NUMBER: SLEEP_NUMBER_VARIANTS,
+    BED_TYPE_SLEEP_SPA: SLEEP_SPA_VARIANTS,
     BED_TYPE_SLEEPYS_BOX25: SLEEPYS_BOX25_VARIANTS,
     BED_TYPE_MINAMOTO: MINAMOTO_VARIANTS,
     # The MlRM remote, or LP Control on the same Richmat receiver.

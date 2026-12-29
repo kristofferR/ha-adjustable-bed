@@ -1604,7 +1604,8 @@
       "ibedflex_code": "The mattress refused this bed key. Check it and try again.",
       "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
       "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits.",
-      "sleep_spa_saved_receiver": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257.",
+      "sleep_spa_historical_receiver": "Sleep Spa 1.3.7 controls apply to STAR254255, STAR254256 and STAR254257.",
+      "sleep_spa_saved_receiver": "Enter the Bluetooth name of the Sleep Spa receiver.",
       "smartoffice_target_required": "Enter the exact Bluetooth device name or address.",
       "smartoffice_receiver": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks its write and status channels."
     }
@@ -2930,7 +2931,8 @@
       "homelink_unavailable": "Wait until the bed reports its angles.",
       "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
       "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits.",
-      "sleep_spa_saved_receiver": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257."
+      "sleep_spa_historical_receiver": "Sleep Spa 1.3.7 controls apply to STAR254255, STAR254256 and STAR254257.",
+      "sleep_spa_saved_receiver": "Enter the Bluetooth name of the Sleep Spa receiver."
     },
     "progress": {
       "connecting": "Connecting over Bluetooth…",
@@ -7218,15 +7220,6 @@
       },
       "sleep_spa_reset_eq": {
         "name": "Reset equalizer"
-      },
-      "sleep_spa_play": {
-        "name": "Play or pause audio"
-      },
-      "sleep_spa_previous": {
-        "name": "Previous track"
-      },
-      "sleep_spa_next": {
-        "name": "Next track"
       },
       "sleep_spa_volume_up": {
         "name": "Increase speaker volume"
@@ -12055,6 +12048,18 @@
       "motosleep_sound_vibration": {
         "name": "Sound vibration level"
       },
+      "sleep_spa_massage_remaining": {
+        "name": "Massage time remaining"
+      },
+      "sleep_spa_head": {
+        "name": "Head massage intensity"
+      },
+      "sleep_spa_foot": {
+        "name": "Foot massage intensity"
+      },
+      "sleep_spa_revision": {
+        "name": "Software revision"
+      },
       "sleep_spa_model": {
         "name": "Receiver model"
       },
@@ -14024,6 +14029,9 @@
           }
         }
       },
+      "sleep_spa_massage_active": {
+        "name": "Massage running"
+      },
       "sleep_spa_moving": {
         "name": "Bed moving"
       },
@@ -15561,6 +15569,9 @@
       },
       "stagehands_head_light_brightness": {
         "name": "Head light brightness"
+      },
+      "sleep_spa_both": {
+        "name": "Combined massage intensity"
       },
       "sleep_spa_head": {
         "name": "Head massage intensity"
@@ -20010,6 +20021,14 @@
         "light": {
           "name": "Light",
           "description": "Turn on the light when the alarm goes off."
+        },
+        "light_color": {
+          "name": "Alarm light color",
+          "description": "Color to set when the alarm goes off. Leave unset to keep the current light."
+        },
+        "massage_mode": {
+          "name": "Alarm massage mode",
+          "description": "Massage level or sonic mode to use when the alarm goes off."
         },
         "light_effect": {
           "name": "Light effect",
@@ -29031,10 +29050,25 @@
       "message": "Choose Both sides, Side A or Side B for Member's Mark Base Remote."
     },
     "sleep_spa_saved_receiver": {
-      "message": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257."
+      "message": "Enter the Bluetooth name of the Sleep Spa receiver."
     },
     "sleep_spa_receiver_mismatch": {
       "message": "The Bluetooth receiver reports a different Sleep Spa model. Enter the Bluetooth name shown for this receiver."
+    },
+    "sleep_spa_cb37_writer": {
+      "message": "The Sleep Spa receiver needs a Nordic UART characteristic that supports writing without response."
+    },
+    "sleep_spa_alarm_state_unknown": {
+      "message": "The bed did not report its current alarms. Try again when the bed is reachable."
+    },
+    "sleep_spa_alarm_conflict": {
+      "message": "Choose a different time for the sleep and wake alarms."
+    },
+    "sleep_spa_sonic_level_unknown": {
+      "message": "The bed did not report its current sonic massage levels. Try again when the bed is reachable."
+    },
+    "sleep_spa_light_color_unknown": {
+      "message": "Refresh the light while it is showing a custom color before setting brightness."
     },
     "sleep_spa_audio_input_unknown": {
       "message": "The bed did not report its current audio input. Try again when the bed is reachable."
@@ -31095,6 +31129,32 @@
         "wave": "Wave",
         "breath": "Breath",
         "undulation": "Undulation"
+      }
+    },
+    "set_alarm_light_color": {
+      "options": {
+        "off": "Off",
+        "white": "White",
+        "red": "Red",
+        "orange": "Orange",
+        "yellow": "Yellow",
+        "green": "Green",
+        "blue": "Blue",
+        "purple": "Purple"
+      }
+    },
+    "set_alarm_massage_mode": {
+      "options": {
+        "off": "Off",
+        "level_1": "Level 1",
+        "level_2": "Level 2",
+        "level_3": "Level 3",
+        "normal_1": "Normal 1",
+        "normal_2": "Normal 2",
+        "normal_3": "Normal 3",
+        "acoustic_1": "Acoustic 1",
+        "acoustic_2": "Acoustic 2",
+        "acoustic_3": "Acoustic 3"
       }
     },
     "set_alarm_light_effect": {

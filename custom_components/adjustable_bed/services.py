@@ -48,7 +48,9 @@ from homeassistant.util import dt as dt_util
 
 from .adapter import select_adapter
 from .alarm import (
+    ALARM_LIGHT_COLORS,
     ALARM_LIGHT_EFFECTS,
+    ALARM_MASSAGE_MODES,
     ALARM_SOUNDS,
     ALARM_WRITE_ADMISSION,
     MASSAGE_ZONES,
@@ -4241,6 +4243,8 @@ def _check_alarm(
         raise invalid("alarm_sound_not_supported", device_name=device_name, sound=alarm.sound)
     for name, value, choices in (
         ("light_effect", alarm.light_effect, capability.light_effects),
+        ("light_color", alarm.light_color, capability.light_colors),
+        ("massage_mode", alarm.massage_mode, capability.massage_modes),
         ("light_duration", alarm.light_duration, capability.light_durations),
     ):
         if name in given and value not in choices:
@@ -5526,6 +5530,8 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 vol.Optional(ATTR_SOUND): vol.In(ALARM_SOUNDS),
                 vol.Optional("light"): cv.boolean,
                 vol.Optional("light_effect"): vol.In(ALARM_LIGHT_EFFECTS),
+                vol.Optional("light_color"): vol.In(ALARM_LIGHT_COLORS),
+                vol.Optional("massage_mode"): vol.In(ALARM_MASSAGE_MODES),
                 vol.Optional("light_duration"): vol.All(_whole_number, vol.Range(min=1, max=60)),
                 vol.Optional("confirm_custom_position"): cv.boolean,
                 vol.Optional("confirm_slot_overwrite"): cv.boolean,
