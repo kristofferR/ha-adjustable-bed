@@ -160,7 +160,7 @@ async def test_rtg4200_reconciles_an_identical_vibration_report(selector, during
 @pytest.mark.parametrize(
     ("selector", "clocks", "query"),
     [
-        (4, ["e780011a0b1d0708093d"] * 2, "e180039b"),
+        (4, ["e780017e0b1d070809d9"] * 2, "e180039b"),
         (6, ["07041a0b1d02070809"], "00c0"),
         (8, ["aa00000301071a0c1d02070809"], "00c0"),
         (9, ["aa00000301071a0c1d02070809"], "00c0"),
@@ -351,12 +351,12 @@ def test_bad_massage_followups_preserve_the_last_valid_report(
         assert ctrl._old_massage[1] == bytes.fromhex(valid)
 
 
-def test_released_massage_guard_preserves_the_short_initial_record_rule():
+def test_short_initial_massage_report_does_not_block_a_valid_followup():
     profile = app.SymphonyProfile(app.PRODUCTS["0"], 3)
     initial = bytes.fromhex("a50b00000258030204")
     followup = bytes.fromhex("a50b000000000000000000000000000000")
     assert state.legacy_massage(profile, initial, 1) == state.Massage(True, 2, 3, 3, None)
-    assert state.legacy_massage(profile, followup, 1, initial) is None
+    assert state.legacy_massage(profile, followup, 1, initial) == state.Massage(False, 0, 0, 0, None)
     split = app.SymphonyProfile(app.PRODUCTS["10"], 6)
     assert state.legacy_massage(split, bytes.fromhex("a50b000002580302000000012c04"), 1) is None
 

@@ -18,12 +18,12 @@ def products() -> str:
                 (
                     p.name,
                     str(p.value),
-                    ", ".join(p.axes),
+                    ", ".join((*p.axes, *(("head + foot",) if p.combined else ()))),
                     p.page,
                     p.massage or "None",
                     "Yes" if p.light else "No",
                 )
-                for p in app.PRODUCTS.values()
+                for p in app.CATALOG_PRODUCTS.values()
             ),
         )
     )
@@ -78,6 +78,10 @@ def commands() -> str:
     for key in app.AUDIO_KEYS:
         rows.append((key.replace("_", " "), "P2", _hex(app.audio_key(key))))
     rows += [
+        ("under-bed light on", "P2", _hex(app.light_power(True))),
+        ("under-bed light off", "P2", _hex(app.light_power(False))),
+        ("Change light color from 4 at brightness 40", "P2", _hex(app.change_light(4, 40, change="color"))),
+        ("Change light brightness from 40 at color 4", "P2", _hex(app.change_light(4, 40, change="brightness"))),
         ("reset speaker", "P2", _hex(app.speaker_setting(app.SPEAKER_RESET))),
         ("speaker volume 12", "P2", _hex(app.speaker_volume(12))),
         ("prompt sound volume 15", "P2", _hex(app.prompt_volume(app.VOLUME_MAX))),

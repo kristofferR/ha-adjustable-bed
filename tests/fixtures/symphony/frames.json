@@ -218,7 +218,7 @@
       "week": 128,
       "mode_index": 0
     },
-    "expected_bytes": "aa 00 00 03 02 07 01 80 01 01 17 3b 00"
+    "expected_bytes": "aa 00 00 03 02 07 01 80 09 01 17 3b 00"
   },
   {
     "id": "AV03",

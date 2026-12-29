@@ -92,7 +92,7 @@ PRODUCTS: Final = {
         massage="ss400",
         combined=True,
     ),
-    "12": Product("ES700", 12, ("head", "feet", "elevation", "lumbar"), "soundwave", None),
+    "12": Product("ES700", 12, ("head", "feet", "lumbar", "elevation"), "soundwave", None),
     "13": Product(
         "SS800 (Superior Sleep 800)",
         13,
@@ -116,6 +116,8 @@ PRODUCTS: Final = {
         True,
     ),
 }
+# The dormant HILO layout remains usable by saved entries from earlier releases.
+CATALOG_PRODUCTS: Final = {key: product for key, product in PRODUCTS.items() if key != "20"}
 
 WORDS: Final = {
     "flat": 0x08000000,
@@ -173,7 +175,7 @@ ALARM_CHOICES: Final = {
     "split_p3": ("zero_g", "flat", "memory_1", "memory_2", "anti_snore", "massage"),
     "rtg2950": ("flat",),
     "rtg4200": ("zero_g", "flat", "memory_1", "memory_2", "massage"),
-    "soundwave": tuple(P3_MODES),
+    "soundwave": ("zero_g", "flat", "memory_1", "memory_2", "massage"),
 }
 EXECUTION: Final = ExecutionCapabilities(hold="latched")
 
@@ -251,7 +253,9 @@ class SymphonyProfile:
 
     @property
     def timed_alarm_page(self) -> bool:
-        return self.rtg or (self.selector == 6 and self.product.page == "split_p1")
+        return self.rtg or (
+            self.selector == 6 and self.product.page not in ("soundwave", "hilo")
+        )
 
     def movement_wire(self, axis: str) -> Wire:
         """The format that moves one axis: two of them don't follow the page's own."""
@@ -369,7 +373,7 @@ def preset(profile: SymphonyProfile, name: str, side: int, *, save: bool = False
     )
 
 
-def clock(selector: int, now: datetime, *, rtg: bool = False) -> bytes:
+def clock(selector: int, now: datetime) -> bytes:
     fields = (
         now.year - 2000,
         now.month - 1,
@@ -380,8 +384,6 @@ def clock(selector: int, now: datetime, *, rtg: bool = False) -> bytes:
         now.second,
     )
     if selector == 4:
-        if rtg:
-            return keeson.clock_fields((*fields[:3], *fields[4:]))
         return keeson.clock(now)
     if selector == 5:
 
@@ -504,8 +506,26 @@ def light(color: int, brightness: int) -> bytes:
     )
 
 
+def light_power(on: bool) -> bytes:
+    return okin_soundwave.record(4, 1, (0, int(on)), size=5)
+
+
+def change_light(color: int, brightness: int, *, change: Literal["color", "brightness"]) -> bytes:
+    """Advance one reported value, leaving the inputs untouched until the next reply."""
+    if change == "color":
+        color = color + 1 if color < 7 else 0
+    else:
+        index = (brightness if brightness <= 80 else 0) // 10
+        brightness = 10 * (index + 1 if index < 8 else 1)
+    return light(color, brightness)
+
+
 def soundwave_alarm(hour: int, minute: int, week: int, mode_index: int) -> bytes:
-    return okin_soundwave.record(3, 2, (1, week, max(1, min(9, mode_index)), 1, hour, minute, 0))
+    if mode_index < 1:
+        mode_index = 9
+    elif mode_index > 9:
+        mode_index = 1
+    return okin_soundwave.record(3, 2, (1, week, mode_index, 1, hour, minute, 0))
 
 
 def sonic_timer(current: int) -> bytes:

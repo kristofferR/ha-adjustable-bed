@@ -59,6 +59,22 @@ _MOTOR_MASKS = {
     (17, 0): {1, 2, 4, 8, 16, 32},
     (20, 0): {1, 2, 4, 8, 5, 10, 16, 32, 80, 160},
 }
+# The rendered selector-6 position groups (the fifth SS800 axis uses AA).
+_SELECTOR6_MASKS = {
+    1: {1, 2, 4, 8},
+    2: {1, 2, 4, 8, 64, 128},
+    3: {1, 2, 4, 8, 5, 10, 64, 128},
+    4: {1, 2, 4, 8, 16, 32, 64, 128},
+    5: {1, 2, 4, 8, 5, 10, 64, 128},
+    6: {1, 2, 4, 8, 16, 32, 64, 128},
+    8: {1, 2, 4, 8, 5, 10, 64, 128},
+    9: {1, 2, 4, 8, 16, 32, 64, 128},
+    11: {1, 2, 4, 8, 5, 10, 64, 128},
+    12: {1, 2, 4, 8, 16, 32, 64, 128},
+    14: {1, 2, 4, 8, 5, 10},
+}
+_PREMIER_MASSAGE = {3, 4, 8, 9}
+_SELECTOR6_MASSAGE = {0, 5, 6, 10, 11, 14, 15, 17} | _PREMIER_MASSAGE
 # Retained direct probes use legacy words even on selectors with no such page.
 _BLIND_MASSAGE = {0x100, 0x200, 0x400, 0x800, 0x00800000, 0x01000000}
 _LEGACY_MASSAGE = {0x100, 0x200, 0x02000000, 0x10000000}
@@ -253,6 +269,7 @@ class _Receiver:
         if not side and word == 0x20000 and (
             self.product in (0, 10, 15) and wire == self.wire
             or self.product == 17 and wire == (1 if self.wire == 1 else 3)
+            or self.selector == 6 and wire == 3 and self.product not in (2, 12, 13, 16, 20)
         ):
             self.light_on = not self.light_on
             return
@@ -272,6 +289,8 @@ class _Receiver:
             self.movement = (2, 0)
             return
         expected_side = self.side if self.split else 0
+        if self.selector == 6 and self.product == 10 and wire == 3 and not word and not side:
+            return  # The massage release is generic, unlike the movement release.
         if wire != self.position_wire or side != expected_side:
             raise ValueError(f"wrong Symphony legacy driver or side: {wire}/{side}")
         if not word:
@@ -280,8 +299,11 @@ class _Receiver:
             raise ValueError("new Symphony press before STOP")
         elif (
             word in _MOTOR_MASKS.get((self.product, side), ())
+            or self.selector == 6 and word in _SELECTOR6_MASKS.get(self.product, ())
             or self.product in (0, 10, 15)
             and word in _PRESETS
+            or self.selector == 6 and self.product in _SELECTOR6_MASKS and not self.soundwave
+            and word in ({0x08000000, 0x1000} if self.product == 1 else _PRESETS)
             or self.product == 20
             and word in _HILO_PRESETS_AND_SAVES
         ):
@@ -293,6 +315,9 @@ class _Receiver:
             and word == 0xC00
             or self.split
             and word == (0x400 if self.product == 10 and side == 2 else 0x800)
+            or self.selector == 6 and self.product in _SELECTOR6_MASSAGE and word in (
+                _LEGACY_MASSAGE | {0xC00, 0x01800000, 0x80000, 0x400, 0x800}
+            )
         ):
             self._legacy_setting(word)
         else:
@@ -315,18 +340,20 @@ class _Receiver:
             # Change the compared strength fields when starting/stopping.
             if not self.timer:
                 self.strengths[:] = [0, 0]
-        elif word == 0x10000000:
-            self.wave = (self.wave + 1) % 5
+        elif word in (0x10000000, 0x80000):
+            self.wave = (self.wave + (1 if word == 0x10000000 else -1)) % 5
         else:
-            down = word in (0x00800000, 0x01000000)
+            down = word in (0x00800000, 0x01000000, 0x01800000)
             # Split P3 uses the foot-strength key for the right head.
             foot = self.product != 10 and word in (0x400, 0x01000000)
-            zones = (0, 1) if word == 0xC00 else (int(foot),)
+            zones = (0, 1) if word in (0xC00, 0x01800000) else (int(foot),)
             for zone in zones:
                 self.strengths[zone] = (self.strengths[zone] + (-2 if down else 2)) % 10
 
     def _legacy_massage(self) -> bytes | None:
-        if self.product not in (0, 10, 15, 17):
+        if self.product not in (0, 10, 15, 17) and not (
+            self.selector == 6 and self.product in _SELECTOR6_MASSAGE
+        ):
             return None
         head, foot = self.strengths
         if self.wire == 1:
@@ -567,6 +594,13 @@ class _Receiver:
                     == "No fresh light state; explicitly provide both color and brightness"
                 ):
                     return "The silent light query leaves the other setting unknown"
+        if declared and self.soundwave and error == "ServiceValidationError":
+            if name == "switch:symphony_light=off" and detail == "The bed has not reported that its light is on.":
+                return "Turning off requires a report that the light is on."
+            if name == "alarm:disable_local" and detail == "The bed has not reported an enabled alarm.":
+                return "Closing an alarm requires a report that the alarm is enabled."
+            if name in _LIGHT_SETTINGS and detail == "This receiver cannot report the light settings. Provide both color and brightness.":
+                return "This receiver cannot supply the companion setting for a single-field update."
         if error != "ValueError":
             return None
         if not declared:
@@ -605,11 +639,14 @@ def build(route: Route) -> Recipe | None:
     if route.bed_type != "symphony" or variant is None:
         return None
     rtg = product in ("16", "17")
-    if not rtg and (product, variant) not in {
+    selector6_catalog = variant == "6" and int(product) in (
+        set(_SELECTOR6_MASKS) | {0, 10, 13, 15, 16, 17}
+    )
+    soundwave = product in ("12", "13") and variant in ("8", "9")
+    if not rtg and not selector6_catalog and not soundwave and (product, variant) not in {
         ("0", "3"),
         ("0", "4"),
         ("10", "6"),
-        ("12", "9"),
         ("13", "4"),
         ("13", "8"),
         ("15", "4"),
@@ -655,7 +692,7 @@ def build(route: Route) -> Recipe | None:
     elif product == "0":
         receiver.strengths = [3, 5] if variant == "4" else [4, 8]
     # Use the explicit 07:30 and encoded week from AL01, AL04, AL05 and AV01.
-    mode = "flat" if rtg or product == "20" else "massage" if product == "10" and side == 2 else "memory_1"
+    mode = "flat" if rtg or product in ("1", "20") else "massage" if product == "10" and side == 2 else "memory_1"
     extra: dict[str, Description] = {
         "alarm:enable_local": steps(
             method("prepare_alarm"),
@@ -670,7 +707,7 @@ def build(route: Route) -> Recipe | None:
     extra.update(
         {
             "alarm:disable_local": steps(
-                method("prepare_alarm"),
+                method("prepare_alarm", enabling=False),
                 method("set_alarm", enabled=False, hour=7, minute=30, week=0, mode=mode),
             ),
             "child:enable": set_value("switch", "symphony_child_mode", True),
@@ -690,7 +727,7 @@ def build(route: Route) -> Recipe | None:
         extra["speaker:volume"] = {
             "entity": "media_player", "key": "symphony_speaker", "action": "set_volume", "value": 9,
         }
-    if receiver.missing_status:
+    if receiver.missing_status or receiver.soundwave and receiver.wire != 2:
         extra["light:explicit"] = method("set_light", color=7, brightness=80)
     elif receiver.soundwave and receiver.wire == 2:
         # Exercise a cold restart and the next timer step after the off switch.
@@ -716,5 +753,5 @@ def build(route: Route) -> Recipe | None:
     extra["session:unsubscribe"] = method("stop_notify")
     return Recipe(
         receiver, extra=extra, renew=(1200, 800), loss_after_ms=155 if loss else None,
-        omit_undeclared_prefixes=("",) if rtg else (),
+        omit_undeclared_prefixes=("",) if rtg or selector6_catalog and product not in ("10", "15") else (),
     )

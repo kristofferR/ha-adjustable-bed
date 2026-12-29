@@ -433,6 +433,68 @@ async def test_registered_split_alarm_hydrates_peer_and_repeats_captured_frame(h
     assert controller._alarm_cache is not None
 
 
+@pytest.mark.parametrize("product", ("10", "15", "12"))
+async def test_queued_alarm_mutation_uses_feedback_at_gatt_dispatch(hass, monkeypatch, product):
+    soundwave = product == "12"
+    _, controller, client, receivers, device = await target(
+        hass, monkeypatch, product=product, selector=9 if soundwave else 6,
+    )
+    await async_register_services(hass)
+    query, initial, updated = {
+        "10": ("00c0", "a50c0e008101080a0001008205070b0001", "a50c0e008101080a0001008205090f0001"),
+        "15": ("00c0", "ed800300000000080a810d070b821100", "ed800300000000080a810d09108a1300"),
+        "12": ("2a000003810101", "2a000003810701810901081100", "2a000003810701000000000000"),
+    }[product]
+    required_queries = 1 if soundwave else 2
+    queries = 0
+    lane_tasks = []
+
+    async def queue_new_report():
+        lane = controller.ble_lock
+        async with lane:
+            queued = asyncio.Event()
+            acquire = lane.acquire
+
+            async def watch():
+                queued.set()
+                return await acquire()
+
+            with monkeypatch.context() as patch:
+                patch.setattr(lane, "acquire", watch)
+                async with asyncio.timeout(2):
+                    await queued.wait()
+                receivers[0](None, bytes.fromhex(updated))
+
+    async def write(_char, frame, **kwargs):
+        nonlocal queries
+        if frame.hex() == query:
+            queries += 1
+            if queries <= required_queries:
+                receivers[0](None, bytes.fromhex(initial))
+            if queries == required_queries:
+                lane_tasks.append(asyncio.create_task(queue_new_report()))
+                await asyncio.sleep(0)
+
+    client.write_gatt_char.side_effect = write
+    fields = {"device_id": device, "enabled": not soundwave}
+    if not soundwave:
+        fields.update(time="09:15:00", weekdays=["monday"], wake_action="memory_1")
+    with virtual_clock():
+        try:
+            if product == "15":
+                await hass.services.async_call(DOMAIN, "set_alarm", fields, blocking=True)
+            else:
+                with pytest.raises(ServiceValidationError):
+                    await hass.services.async_call(DOMAIN, "set_alarm", fields, blocking=True)
+        finally:
+            await asyncio.gather(*lane_tasks)
+    mutations = [frame for frame in packets(client) if frame.startswith(("0705", "ed8003", "aa00000302"))]
+    if product == "15":
+        assert mutations == ["ed800300000000090f821109108a132e"]
+    else:
+        assert not mutations
+
+
 async def test_stopping_the_first_bed_holds_back_the_second_beds_waiting_alarm(hass, monkeypatch):
     first, _, first_client, _, first_device = await target(hass, monkeypatch)
     second, controller, client, _, device = await target(hass, monkeypatch)
@@ -477,7 +539,7 @@ async def test_split_p3_midnight_conflict_only_blocks_enabling(hass, monkeypatch
     alarms = bytes.fromhex("a50c0e003e0500000001003e0500000001")
 
     async def write(_char, frame, **kwargs):
-        if frame == bytes.fromhex("00c0"):
+        if enabled and frame == bytes.fromhex("00c0"):
             receivers[0](None, alarms)
 
     client.write_gatt_char.side_effect = write
@@ -495,7 +557,8 @@ async def test_split_p3_midnight_conflict_only_blocks_enabling(hass, monkeypatch
     if enabled:
         assert alarm_writes == []
     else:
-        assert alarm_writes == [{1: "070500000000000001", 2: "070500000000000002"}[side]] * 2
+        assert alarm_writes == [{1: "070500000000000001", 2: "070500000000000002"}[side]]
+        assert writes[-2:] == [alarm_writes[0], "00c0"]
 
 
 @pytest.fixture
