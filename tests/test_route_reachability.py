@@ -3415,6 +3415,29 @@ def motosleep_cases() -> Iterator[Case]:
         )
 
 
+def symphony_cases() -> Iterator[Case]:
+    """Exercise selector 6 on every selectable layout and both split receivers."""
+    from custom_components.adjustable_bed.profiles import symphony
+
+    for key, product in symphony.CATALOG_PRODUCTS.items():
+        for side in (1, 2) if product.page in ("split_p1", "split_p3") else (1,):
+            profile = symphony.SymphonyProfile(product, 6, side)
+            axes = product.axes + (("head_foot",) if product.combined else ())
+            rows = {
+                f"cover:{axis}:{direction}": symphony.movement(profile, axis, direction == "open", side)
+                for axis in axes
+                for direction in ("open", "close")
+            }
+            for save, names in ((False, profile.presets), (True, profile.saves)):
+                for name in names:
+                    action = f"preset_{name}"
+                    if save:
+                        action = f"program_{name}" if name.startswith("memory_") else f"symphony_save_{name}"
+                    rows[f"button:{action}:press"] = symphony.preset(profile, name, side, save=save)
+            route = f"{key}:6" + (":right" if side == 2 else "")
+            yield Case("symphony", route, scenario(f"symphony:{route}"), rows)
+
+
 def sleep_spa_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.profiles import sleep_spa as profile
 
@@ -3588,6 +3611,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     sealy_motionflex_cases,
     smartoffice_cases,
     motosleep_cases,
+    symphony_cases,
     vibradorm_vmat_cases,
     ruf_motor2_cases,
     sleep_spa_cases,
@@ -3721,6 +3745,10 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
             action for packet in sent if (action := command(packet, target.key, target.address))
         }
     rows = case.rows(drive.controller) if callable(case.rows) else case.rows
+    if case.family == "symphony":
+        # A hold, a service call or the other side can send the same frame.
+        writes = {(send.source, send.payload) for send in drive.sends}
+        return sorted(label for label, frame in rows.items() if (label, frame) not in writes), drive.failures
     missing = sorted(
         label
         for label, frames in rows.items()
