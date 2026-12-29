@@ -249,7 +249,10 @@ def test_eshine_sends_only_frozen_frames(key):
     frozen = FROZEN_FRAMES[key] | SETTING_FRAMES[key]
     now = datetime.fromisoformat("2026-11-03T14:47:09+01:00")
     sent = {
-        *eshine.COMMANDS.values(),
+        *(eshine.COMMANDS[name] for name in profiles.ESHINE_PROFILES[key].keys),
+        eshine.COMMANDS["query_state"],
+        eshine.COMMANDS["query_alarm"],
+        eshine.COMMANDS["disable_alarm"],
         eshine.clock_frame(now),
         eshine.clock_frame(now.replace(year=1999)),
         eshine.alarm_frame(now, 16, 30, "zero_g"),

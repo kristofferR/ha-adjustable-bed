@@ -799,7 +799,7 @@ STARCODE_ABM5_4_PROFILES: Final[Mapping[str, OkinNFrameProfile]] = MappingProxyT
     }
 )
 
-# eShine (com.okin.eshine 1.1.8): one key table in the app's order; each
+# eShine (com.okin.eshine 1.2.0): one key table in the app's order; each
 # product selector exposes part of it.
 ESHINE_KEYS: Final = MappingProxyType(
     {
@@ -817,6 +817,7 @@ ESHINE_KEYS: Final = MappingProxyType(
         "light": 0x00020000,
         "flat": 0x08000000,
         "reading": 0x00002000,
+        "memory_1": 0x00010000,
         "massage_foot_strength": 0x00000400,
         "massage_head_strength": 0x00000800,
         "massage_timer": 0x00000200,
@@ -827,9 +828,16 @@ ESHINE_KEYS: Final = MappingProxyType(
 )
 ESHINE_REFRESH_MS: Final = 300
 """Held keys write at once, then every 300 ms; one STOP follows 200 ms after release."""
+ESHINE_MEMORY_SAVE_MS: Final = 5500
+"""The app's sustained Memory gesture uses the recall key for 5.5 seconds."""
+ESHINE_MEMORY_RECALL_MAX_MS: Final = 5000
+"""Leave time for the delayed release before reaching the sustained gesture."""
 
 
-def _eshine(key: str, name: str, *, massage: bool, pillow: bool) -> OkinNFrameProfile:
+def _eshine(
+    key: str, name: str, *, massage: bool = False, light: bool = False,
+    pillow: bool = False, memory: bool = False,
+) -> OkinNFrameProfile:
     return OkinNFrameProfile(
         key=key,
         name=name,
@@ -842,23 +850,32 @@ def _eshine(key: str, name: str, *, massage: bool, pillow: bool) -> OkinNFramePr
             {
                 action: word
                 for action, word in ESHINE_KEYS.items()
-                if (massage or not action.startswith(("massage_", "light")))
+                if (massage or not action.startswith("massage_"))
+                and (light or action != "light")
                 and (pillow or not action.startswith("pillow_"))
+                and (memory or action != "memory_1")
+                and (not memory or action not in {"reading", "tv"})
             }
         ),
         # Presets and the light are held keys too; massage keys are one write.
         hold=Hold(repeat_ms=ESHINE_REFRESH_MS, releases=1, release_after_ms=200),
         execution=STREAM_HOLD,
+        memory_slots=int(memory),
     )
 
 
 ESHINE_PROFILES: Final[Mapping[str, OkinNFrameProfile]] = MappingProxyType(
     {
-        "eshine_e2000": _eshine("eshine_e2000", "eShine E2000", massage=False, pillow=False),
+        "eshine_e2000": _eshine("eshine_e2000", "eShine E2000"),
         "eshine_e30003100": _eshine(
-            "eshine_e30003100", "eShine E3000 / E3100", massage=True, pillow=False
+            "eshine_e30003100", "eShine E3000 / E3100", massage=True, light=True
         ),
-        "eshine_e5000": _eshine("eshine_e5000", "eShine E5000", massage=True, pillow=True),
+        "eshine_e3101g": _eshine(
+            "eshine_e3101g", "eShine E3101G", light=True, memory=True
+        ),
+        "eshine_e5000": _eshine(
+            "eshine_e5000", "eShine E5000", massage=True, light=True, pillow=True
+        ),
     }
 )
 
