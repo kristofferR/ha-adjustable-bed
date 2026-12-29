@@ -65,6 +65,11 @@ def accepts(data: bytes, secondary: bool) -> bool:
     return head in _SHARED or (not secondary and head in _PRIMARY)
 
 
+def public_reply(data: bytes) -> bool:
+    """Complete version or initialization replies on a shared receiver name."""
+    return (len(data) == 6 and data.startswith(VERSION)) or data == INITIALIZE + b"\x01"
+
+
 def pressure(payload: bytes) -> tuple[int, ...]:
     if not payload:
         return ()

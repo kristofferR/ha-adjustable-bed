@@ -57,7 +57,10 @@ Families may declare the same signal, but must agree on `connectable`. A name a
 shorter declared prefix already admits gets no matcher of its own. Four-character
 names with the same three literal index characters and the same connection
 requirement share a glob for the fourth character. For example, `ABCR*` and
-`ABCS*` become `ABC[RS]*`. Detection still uses the individual family hints. CI runs
+`ABCS*` become `ABC[RS]*`. Model digits after the index can also share a glob
+when the prefix, suffix and connection requirement agree. For example,
+`MDL-2[mM]*` and `MDL-3[mM]*` become `MDL-[23][mM]*`.
+Detection still uses the individual family hints. CI runs
 the script with `--check`, and `tests/test_bluetooth_matchers.py` checks that:
 
 - the manifest holds exactly the hints' matchers, less the covered prefixes;
