@@ -1324,6 +1324,36 @@
  "button:bryte_right_skip_wake": {
   "card_section": "utility"
  },
+ "button:bt9000_frame_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "bt9000_frame"
+ },
+ "button:bt9000_frame_front_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "bt9000_frame_front"
+ },
+ "button:bt9000_frame_front_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "bt9000_frame_front"
+ },
+ "button:bt9000_frame_rear_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "bt9000_frame_rear"
+ },
+ "button:bt9000_frame_rear_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "bt9000_frame_rear"
+ },
+ "button:bt9000_frame_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "bt9000_frame"
+ },
  "button:calma_reset_memory": {
   "card_section": "presets",
   "card_role": "save"
@@ -5778,6 +5808,18 @@
   "card_section": "motors",
   "card_motor": "both_tilts"
  },
+ "cover:bt9000_frame": {
+  "card_section": "motors",
+  "card_motor": "bt9000_frame"
+ },
+ "cover:bt9000_frame_front": {
+  "card_section": "motors",
+  "card_motor": "bt9000_frame_front"
+ },
+ "cover:bt9000_frame_rear": {
+  "card_section": "motors",
+  "card_motor": "bt9000_frame_rear"
+ },
  "cover:chair_position": {
   "card_section": "motors",
   "card_motor": "chair_position"
@@ -6921,6 +6963,12 @@
  },
  "number:bryte_right_firmness": {
   "card_section": "firmness"
+ },
+ "number:bt9000_bass": {
+  "card_section": "audio"
+ },
+ "number:bt9000_sonic_massage": {
+  "card_section": "massage"
  },
  "number:btvibro_dynamic": {
   "card_section": "massage"

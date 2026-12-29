@@ -7124,6 +7124,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         )
         for model, profile in BEDTECH_APP_PROFILES.items()
     },
+    "bedtech:bt9000": SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 4,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, BEDTECH_VARIANTS),),
+    ),
     # The product the Hush Base app shows sets every control; nothing detects it.
     "hush_base": _asking("hush_base", questions=(Question(CONF_PROTOCOL_VARIANT, _hush_products),)),
     "silksnow": _asking("silksnow", questions=(Question(CONF_PROTOCOL_VARIANT, _silksnow_products),)),

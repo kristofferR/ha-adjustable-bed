@@ -114,6 +114,27 @@ def sleep_mac(data: bytes) -> str | None:
 
 
 @dataclass(frozen=True, slots=True)
+class BT9000Status:
+    rgb: tuple[int, int, int]
+    brightness: int
+    music_mode: int
+    music: int
+    bass: int
+    massage: int
+    light_on: bool
+
+
+def bt9000_status(data: bytes) -> BT9000Status | None:
+    """BedTech uses unsigned levels, with length as its only packet check."""
+    if len(data) < 17:
+        return None
+    return BT9000Status(
+        (data[4], data[5], data[6]), data[7], data[8], data[9], data[10], data[11],
+        data[16] == 1,
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class BasicState:
     light: bool
     mode: int | None

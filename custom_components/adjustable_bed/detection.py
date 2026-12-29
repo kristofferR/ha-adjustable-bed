@@ -582,6 +582,7 @@ from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.auto_pilot_2 import PREFIXES as AUTO_PILOT_2_NAMES
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
+from .profiles.bedtech import BT9000
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.bobpowerbase import SCAN_KEYWORDS as BOB_SCAN_KEYWORDS
 from .profiles.bryte import advertised as bryte_identity
@@ -1512,6 +1513,7 @@ APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     (BED_TYPE_STAR_ELEVATE, STAR_ELEVATE_VARIANT_M1X12): "Adjustable Comfort M1X12 app, Elevate lift",
     (BED_TYPE_REMACRO, REMACRO_VARIANT_THE_BRICK): "The Brick app (Remacro)",
     (BED_TYPE_REMACRO, REMACRO_VARIANT_JEROMES): "Jerome's app (Remacro)",
+    (BED_TYPE_BEDTECH, BT9000): "BedTech app: BT9000",
     (BED_TYPE_SIMMONS_PLUS, SIMMONS_PLUS_VARIANT_HK): "SIMMONS HK app",
     (BED_TYPE_ZSERIES, ZSERIES_VARIANT_Z230): "Customatic Z-Series app (Z-230)",
     (BED_TYPE_ZSERIES, ZSERIES_VARIANT_Z280): "Customatic Z-Series app (Z-280)",
@@ -2511,6 +2513,13 @@ def suggested_app(service_info: BluetoothServiceInfoBleak) -> str | None:
     return None
 
 
+def _listed_remacro_model(service_info: BluetoothServiceInfoBleak) -> bool:
+    """Keep the model-specific app picker when the shared service has a known Remacro ID."""
+    from .beds.remacro.protocol import advertised_model_id, apps_listing
+
+    return bool(apps_listing(advertised_model_id(service_info.manufacturer_data)))
+
+
 def detect_bed_type_detailed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
     """Detect a bed type with its confidence, signals and alternative app candidates."""
     # The first pass matches the declared discovery hints, as the manifest does.
@@ -2926,6 +2935,24 @@ def _detect_with_first_pass(
         elif result.bed_type != "easyctrl":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "easyctrl"]))
             result.signals.append("manufacturer:easyctrl_app_candidate")
+    if first.service(BED_TYPE_BEDTECH) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        from .codec import cheerssleep as ee
+
+        if {ee.SERVICE, ee.WRITE, ee.NOTIFY}.intersection(
+            uuid.lower() for uuid in service_info.service_uuids or ()
+        ):
+            signal = "app_hint:bedtech_bt9000"
+            if result.bed_type is None:
+                result = DetectionResult(BED_TYPE_BEDTECH, 0.3, [*result.signals, signal])
+            elif result.bed_type != BED_TYPE_BEDTECH and new_device and not (
+                result.bed_type == BED_TYPE_REMACRO and _listed_remacro_model(service_info)
+            ):
+                result.ambiguous_types = list(dict.fromkeys([
+                    *(result.ambiguous_types or ()), BED_TYPE_BEDTECH,
+                ]))
+                result.signals.append(signal)
     # Dawn House scans case-sensitive substrings, without a service filter.
     if any(name in (service_info.name or "") for name in ("KSWF07S", "KSWF19S")):
         if result.bed_type is None:

@@ -630,21 +630,14 @@ def fafacasa_cases() -> Iterator[Case]:
 
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
-    from tests.bedtech_vectors import ROUTES, VECTORS
+    from tests.bedtech_vectors import APP_FRAMES
 
-    frames = {row["command"]: bytes.fromhex(row["hex"]) for row in VECTORS if row["hex"] != "NO_WRITE"}
-    for model in sorted({row["model"] for row in ROUTES}):
+    for model, frames in sorted(APP_FRAMES.items()):
         yield Case(
             "bedtech",
             model,
-            scenario(f"bedtech:{model.lower()}"),
-            {
-                f"{row['ui_action']}[{command!r}]": frames[command]
-                for row in ROUTES
-                if row["model"] == model and row["disposition"] == "REACHABLE"
-                for command in row["commands"]
-                if command in frames
-            },
+            scenario(f"bedtech:{model}"),
+            frames,
             family_actions=_bedtech_app_commands,
         )
 

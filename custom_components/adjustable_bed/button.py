@@ -1112,14 +1112,13 @@ def _combined_button_entities_for(
     # buttons, and paired setup creates no combined cover — so add per-motor
     # "both sides" up/down motion buttons from the cover descriptors.
     entities.extend(_combined_motor_buttons_for(coordinator, eligible))
-    if not isinstance(coordinator, SingleAddressPairedCoordinator):
-        # A shared description (e.g. an OCTO memory recall) keeps its key.
-        taken = {entity.unique_id for entity in entities}
-        entities.extend(
-            entity
-            for entity in _combined_controller_buttons_for(coordinator, eligible)
-            if entity.unique_id not in taken
-        )
+    # A shared description (e.g. an OCTO memory recall) keeps its key.
+    taken = {entity.unique_id for entity in entities}
+    entities.extend(
+        entity
+        for entity in _combined_controller_buttons_for(coordinator, eligible)
+        if entity.unique_id not in taken
+    )
     return entities
 
 
@@ -1165,9 +1164,20 @@ def _combined_controller_buttons_for(
         return
     with controller_side_scope(children[0]):
         specs = controller.controller_button_specs
+    single_address = isinstance(coordinator, SingleAddressPairedCoordinator)
+    native_both = single_address and len({
+        id(child) for _, child in coordinator.targets_for(SIDE_BOTH)
+    }) == 1
     remotes = _key_names(children)
     for spec in specs:
         if not spec.combine_sides:
+            continue
+        if single_address and not (
+            native_both and spec.enforce_confirmation and spec.combine_confirmed
+            and spec.key in controller.replaced_standard_button_keys
+        ):
+            # Keep existing combined IDs when a standard button becomes a
+            # confirmed spec. A one-link pair must send the save only once.
             continue
         matches = [match for child in children if (match := _child_combined_spec(child, spec))]
         if len(matches) != len(children):

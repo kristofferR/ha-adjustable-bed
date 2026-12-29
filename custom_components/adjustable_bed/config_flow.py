@@ -207,6 +207,7 @@ from .const import (
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
+    BED_TYPE_BEDTECH,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
@@ -662,6 +663,7 @@ from .profiles import ergoguest as ergoguest_app
 from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, svenson
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
+from .profiles.bedtech import matches_gatt as bedtech_matches_gatt
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.ibedflex import CONF_USER_CODE as CONF_IBEDFLEX_USER_CODE
 from .profiles.ibedflex import valid_code as valid_ibedflex_code
@@ -2108,6 +2110,7 @@ def _shared_receiver_choice(result: DetectionResult) -> bool:
         or result.bed_type == BED_TYPE_LINAK and BED_TYPE_VINDO in alternatives
         or result.bed_type == BED_TYPE_OCTO and BED_TYPE_COSYWORLD in alternatives
         or result.bed_type == BED_TYPE_RICHMAT and BED_TYPE_AEROFLEX in alternatives
+        or "app_hint:bedtech_bt9000" in result.signals and BED_TYPE_BEDTECH in alternatives
         or result.bed_type in (BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND)
         and BED_TYPE_PURPLE_POWERBASE in alternatives
     )
@@ -3057,6 +3060,7 @@ class CapabilityReport:
     via_proxy: bool = False
     service_count: int = 0
     writable_count: int = 0
+    bedtech_transport_valid: bool | None = None
     manufacturer: str | None = None
     model: str | None = None
     position_feedback: bool = False
@@ -3734,7 +3738,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if staged is not None and _is_checked_ore(staged):
             return True
         if staged is not None and staged.get(CONF_BED_TYPE) in (
-            BED_TYPE_AMBIENT, BED_TYPE_BANVILLE, *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES,
+            BED_TYPE_AMBIENT, BED_TYPE_BANVILLE, BED_TYPE_BEDTECH, *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES,
             BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DANDY_HOME,
             BED_TYPE_DAUPHIN, BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -9346,6 +9350,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 _is_dr_oz(self._pending_entry)
                 or self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AEROFLEX_BED
                 or is_axisdrive(self._pending_entry)
+                or (
+                    self._migration is not None
+                    and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BEDTECH
+                )
             ),
             svenson_layout=self._pending_entry.get(CONF_PRODUCT_TYPE),
             **(
@@ -9550,6 +9558,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.easyctrl_transport_valid is False
             or report.mattresspoint_uart_valid is False
             or report.gmcontrol_writer_valid is False
+            or report.bedtech_transport_valid is False
+            or (
+                self._migration is not None
+                and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BEDTECH
+                and report.bedtech_transport_valid is not True
+            )
             or report.sleeptime_uart_valid is False
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SLEEPTONE
@@ -9745,6 +9759,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self._format_capabilities(report)
         if report is not None and report.error and (
             report.ergoguest_transport_valid is False
+            or report.bedtech_transport_valid is False
             or report.sleeptone_gatt_valid is False
             or self._pending_entry.get(CONF_BED_TYPE) in (
                 BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED,
@@ -11365,6 +11380,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             ):
                                 writable += 1
                     report.writable_count = writable
+                    if bed_type == BED_TYPE_BEDTECH:
+                        report.bedtech_transport_valid = bedtech_matches_gatt(
+                            services, protocol_variant
+                        )
+                        if not report.bedtech_transport_valid:
+                            error = BedNotConnectedError("bedtech_transport_mismatch")
+                            report.error = await _async_translation(
+                                self.hass, "exceptions",
+                                "bedtech_transport_mismatch.message", str(error),
+                            )
+                            return report
                     if bed_type == BED_TYPE_GMCONTROL:
                         await async_import_modules(self.hass, "beds.richmat_legacy.gmcontrol")
                         from .beds.richmat_legacy.gmcontrol import select_writer as gmcontrol_writer
@@ -12124,6 +12150,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if report.banville_receiver_valid is False and report.error:
             lines.append(report.error)
 
+        if report.bedtech_transport_valid is False and report.error:
+            lines.append(f"❌ {report.error}")
+
         if report.harlequin_receiver_valid is False and report.error:
             lines.append(report.error)
 
@@ -12671,6 +12700,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or roomi_unverified
         ) or report.avocado_refresh_incomplete or any(valid is False for valid in (
             report.gmcontrol_writer_valid,
+            report.bedtech_transport_valid,
             report.cheers_smart_bed_writer_valid,
             report.sven_transport_valid,
             report.easyctrl_transport_valid,
