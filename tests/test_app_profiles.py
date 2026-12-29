@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.config_flow import (
 from custom_components.adjustable_bed.const import (
     BED_TYPE_CUSTOMATIC_CLARITY,
     BED_TYPE_FSM_RELAX,
+    BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_KEESON,
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LINAK,
@@ -232,6 +233,32 @@ async def test_setup_resolves_an_app_entry_to_its_bed_type_and_variant(
         BED_TYPE_KEESON,
         variant,
     )
+
+
+@pytest.mark.parametrize(
+    "product",
+    ["HARN", "HERN", "HDRN", "JERN", "restored_l300sh", "restored_s175", "restored_s175sh", "restored_s375"],
+)
+async def test_jerome_setup_preserves_explicit_product_identity(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, product: str,
+) -> None:
+    from custom_components.adjustable_bed.profile_id import profile_route_from_data
+
+    flow = AdjustableBedConfigFlow()
+    flow.hass = hass
+    flow.context = {}
+    monkeypatch.setattr(flow, "_verification_possible", lambda: False)
+    await start_new_bed(flow, "typed", BED_TYPE_JEROME_ADJUSTABLE_BASE, "AA:BB:CC:DD:EE:02")
+    entry = await finish_new_bed(
+        flow, await flow.async_step_profile_questions({CONF_PROTOCOL_VARIANT: product})
+    )
+    assert entry["type"] == "create_entry", (entry.get("step_id"), entry.get("errors"))
+    saved = entry["data"]
+    assert (saved[CONF_BED_TYPE], saved[CONF_PROTOCOL_VARIANT]) == (BED_TYPE_JEROME_ADJUSTABLE_BASE, product)
+    assert profile_route_from_data(saved).variant == product
+    assert saved[CONF_MOTOR_COUNT] == (3 if product == "restored_s375" else 2)
+    side_profile = per_side_profile(BED_TYPE_JEROME_ADJUSTABLE_BASE, product)
+    assert side_profile is not None and CONF_PROTOCOL_VARIANT in side_profile.keys
 
 
 def test_americanstar_profile_owns_massage_and_per_side_layout() -> None:

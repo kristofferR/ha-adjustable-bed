@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime, timedelta, timezone
 
 from custom_components.adjustable_bed import const as _const
@@ -2098,8 +2098,11 @@ def render_bobpowerbase() -> str:
         ),
     )
     return _block(
-        _table(("Product", "Stored selector", "Controls", "Sides"), (
-            (product.label, key, ", ".join(product.actions), ", ".join(map(str, product.sides)))
+        _table(("Product", "Stored selector", "Controls", "Sides", "Light page"), (
+            (
+                product.label, key, ", ".join(product.actions), ", ".join(map(str, product.sides)),
+                "After capability reply" if product.light else "Unavailable",
+            )
             for key, product in CATALOG.products.items()
         )),
         _table(("Installation", "Stored layout"), ((label, key) for key, label in LAYOUTS.items())),
@@ -2116,8 +2119,8 @@ def render_bobpowerbase() -> str:
         _table(("Helper / example", "Characteristic write"), (
             ("STOP left", _hex(codec.function(0x6E))),
             ("STOP right", _hex(codec.function(0x6E, 1))),
-            ("Light off left", _hex(codec.function(0x75))),
-            ("Light off right", _hex(codec.function(0x75, 1))),
+            ("Ultra light off (Nordic)", _hex(codec.function(goodvibe_frames.LIGHT_OFF, single=True))),
+            ("Ultra light off (default left)", _hex(codec.function(goodvibe_frames.LIGHT_OFF))),
             *[(f"Light timeout {minute} min", _hex(goodvibe_frames.light_duration(minute * 60)))
               for minute in (0, 5)],
             ("RGB red", _hex(codec.rgb(255, 0, 0))),
@@ -2128,7 +2131,7 @@ def render_bobpowerbase() -> str:
         )),
         _table(("Rule", "Value"), (
             ("Scan (case-sensitive substring)", ", ".join(SCAN_KEYWORDS)),
-            ("Refresh / FIFO pacing", f"{CATALOG.bed.tick_ms} ms"),
+            ("Movement refresh / pending startup write interval", f"{CATALOG.bed.tick_ms} ms"),
             ("Program threshold", f"{CATALOG.bed.program_ms} ms"),
             ("Light timeout update delay", f"{CATALOG.bed.light_delay_ms} ms"),
             ("Partial notification expiry", f"{CATALOG.bed.receive_expiry_s:g} s"),
@@ -2516,16 +2519,17 @@ def render_jerome_adjustable_models() -> str:
     from custom_components.adjustable_bed.profiles import jerome_adjustable_base as jerome
 
     return _block(_table(
-        ("Model", "Product", "Memory slots", "Massage and light", "Alarm"),
+        ("Model", "Setup ID", "Memory slots", "Massage", "Light", "Alarm"),
         (
             (
                 model.name,
                 f"`{code}`",
-                "2" if model.wave else "1",
-                "Yes" if model.wave else "No",
-                "Repeat" if model.split_head else "Countdown",
+                str(model.memory_slots),
+                "Yes" if model.massage_off is not None else "No",
+                "Yes" if model.light else "No",
+                ("Repeat" if model.side_selector else "Countdown") if model.alarm else "None",
             )
-            for code, model in jerome.PRODUCTS.items()
+            for code, model in jerome.ALL_PRODUCTS.items()
         ),
     ))
 
@@ -2534,9 +2538,15 @@ def render_jerome_adjustable_commands() -> str:
     from custom_components.adjustable_bed.beds.richmat.jerome_adjustable_base import PRESET_NAMES
     from custom_components.adjustable_bed.profiles import jerome_adjustable_base as jerome
 
+    products = tuple(jerome.ALL_PRODUCTS.values())
+
+    def model_names(selected: Iterable[jerome.Product]) -> str:
+        names = [model.name for model in selected]
+        return "All models" if len(names) == len(products) else ", ".join(names)
+
     rows = [
-        (f"{label} {direction}", code, "All models")
-        for name, label in (("head", "Head"), ("feet", "Foot"), ("head_feet", "Head and foot"))
+        (f"{label} {direction}", code, model_names(model for model in products if name in model.motors))
+        for name, label in (("head", "Head"), ("feet", "Foot"), ("head_feet", "Head and foot"), ("lumbar", "Lumbar"))
         for direction, code in zip(("up", "down"), jerome.MOTORS[name], strict=True)
     ]
     rows += [
@@ -2545,18 +2555,22 @@ def render_jerome_adjustable_commands() -> str:
         ("Flat (long press)", jerome.FLAT_LONG_PRESS, "All models"),
     ]
     rows += [
-        (f"{PRESET_NAMES[name]} {gesture}", code, "Wave" if name in ("lounge", "memory_2") else "All models")
+        (f"{PRESET_NAMES[name]} {gesture}", code, model_names(model for model in products if name in model.preset_names))
         for name, codes in jerome.PRESETS.items()
         for gesture, code in zip(("recall", "save"), codes, strict=True)
     ]
-    rows += [(label, code, "Wave") for label, code in jerome.WAVE_MASSAGE.items()]
-    rows += [(f"Massage {minutes} min", code, "Wave") for minutes, code in jerome.MASSAGE_TIMERS.items()]
+    massage_rows = dict.fromkeys(row for model in products for row in model.massage.items())
+    rows += [(label, code, model_names(model for model in products if model.massage.get(label) == code)) for label, code in massage_rows]
+    rows += [
+        (f"Massage {minutes} min", code, model_names(model for model in products if model.massage_off is not None))
+        for minutes, code in jerome.MASSAGE_TIMERS.items()
+    ]
     rows += [
         ("Light toggle", jerome.LIGHT_TOGGLE, "Wave after light reply"),
         ("Light off", jerome.LIGHT_OFF, "Wave after light reply"),
     ]
     return _block(_table(
-        ("Control", "Models", "Nordic", "WiLinke left/default", "WiLinke right (SH)"),
+        ("Control", "Models", "Nordic", "WiLinke left/default", "WiLinke right"),
         (
             (label, models, _hex(codec.encode("nordic", code)), _hex(codec.command(code)), _hex(codec.command(code, 1)))
             for label, code, models in rows
@@ -2582,8 +2596,10 @@ def render_jerome_adjustable_timing() -> str:
         _table(
             ("Operation", "Timing"),
             (
-                ("Probes", f"Start {jerome.PROBE_DELAY_S:g} s after exit mode"),
-                ("Local clock", "After the probes"),
+                ("Bluetooth connection timeout", f"{jerome.CONNECT_TIMEOUT_S:g} s per attempt"),
+                ("Probes", f"Start {jerome.PROBE_DELAY_S:g} s after discovery"),
+                ("Local clock", "After the probes on models with alarms"),
+                ("Pending writes", f"Idle writes start immediately. A busy writer checks pending writes every {jerome.TICK_MS} ms."),
                 ("Movement", f"First tick after {jerome.TICK_MS} ms, then every {jerome.TICK_MS} ms"),
                 ("Preset save", f"One write after {jerome.PRESET_SAVE_S:g} s"),
                 ("Flat (long press)", f"One write after {jerome.FLAT_LONG_PRESS_S:g} s"),

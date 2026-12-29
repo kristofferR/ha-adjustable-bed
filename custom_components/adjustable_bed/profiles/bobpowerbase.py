@@ -1,4 +1,4 @@
-"""Power Bob Base 1.0.9's four explicit products over the proven Richmat codec."""
+"""Power Bob Base's four products over the Richmat codec."""
 
 from typing import Final
 
@@ -70,7 +70,7 @@ PRODUCTS: Final = {
         (*_MOTORS, *_ULTRA, "reset", "music", *_MASSAGE, *PRESETS)
         if key.startswith("ultra") else (*_MOTORS, "reset", "light", *PRESETS),
         PRESETS, (0, 1) if key.endswith("_sh") else (0,),
-        True, "normal", True, "deviceSleepMonitoringNone", False,
+        key.startswith("ultra"), "normal", True, "deviceSleepMonitoringNone", False,
     )
     for key, label in PROFILE_CHOICES.items()
 }
@@ -112,4 +112,10 @@ CATALOG: Final = Catalog(
     "bobpowerbase", "Power Bob Base", WIRE, ACTIONS, PRODUCTS, {},
     bed=BedRuntime(100, 3000, 200, 0.5, tuple(range(16))),
     labels=LABELS,
+    startup=(
+        ("deviceFunctionItemExitLimit", 0),
+        ("deviceFunctionItemCheckClock", 1),
+        ("deviceFunctionItemCheckLight", 1),
+        ("deviceFunctionItemCheckMusic", 1),
+    ),
 )

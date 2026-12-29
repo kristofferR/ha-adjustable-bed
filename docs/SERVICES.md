@@ -145,7 +145,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`octo_reset_defaults`](#octo_reset_defaults) | Receiver: reset settings | Restore receiver defaults after explicit confirmation. The receiver disconnects five seconds after the reset command. |
 | [`okimiki`](#okimiki) | Okimiki: settings | Press or save a control, set the light, or read and set the alarms of the selected Okimiki product. Set the clock with Set bed clock. |
 | [`ormatek_smartbed_change_wake_up`](#ormatek_smartbed_change_wake_up) | OrmatekSmartBed: change saved wake-up | Enables, disables or deletes a previously programmed wake-up slot. |
-| [`bobpowerbase`](#bobpowerbase) | Power Bob Base: settings | Sets the repeating alarms and the light of a Power Bob Base, when the bed reports them. Set the clock with Set bed clock. |
+| [`bobpowerbase`](#bobpowerbase) | Power Bob Base: settings | Manages repeating alarms and the Ultra light controls when the bed reports light capability. Set the clock with Set bed clock. |
 | [`rmcontrol_anti_snore`](#rmcontrol_anti_snore) | RMControl: anti-snore | Turns anti-snore on or off, or sets how it responds to snoring. |
 | [`reverie_pairlink_alarm_comfort`](#reverie_pairlink_alarm_comfort) | Reverie: set alarm comfort | Sets every comfort value the Pairlink alarm uses, including the ones that stay the same. |
 | [`reverie_run_routine`](#reverie_run_routine) | Reverie: run routine | Run a routine of comfort steps on the selected Reverie bed. It replaces any routine the bed is running. |
@@ -848,8 +848,8 @@ stores the calculated settings separately for each mattress.
 | Operation | What it does |
 |---|---|
 | `apply`, `select_posture` | Send all five zones. Choose `back`, `belly`, `side` or `undefined` for calculation. A new posture uses the selected adjustments until you save its own. Replace `general` with an integer from −5 through 5 or supply five integer `adjustments`. |
-| `edit_zone`, `store_edit` | Set `zone` (1–5) to an absolute `level` (0–1 in tenths), even if the suggested firmness exceeds the slider range. The first sends all recalculated targets. The store version sends only that zone. |
-| `onboarding_edit` | Reproduce the app's initial setup. Sliders 1–4 set the next zone's adjustment to zero or one. Slider 5 sends all five unchanged. Use `edit_zone` for ordinary changes. |
+| `edit_zone`, `store_edit` | Set a visible `zone` (1–5 on V1, 1–4 on V2) to an absolute `level` (0–1 in tenths), even if the suggested firmness exceeds the slider range. The first sends all recalculated targets. The store version sends only that zone. |
+| `onboarding_edit` | Reproduce the app's initial setup. Sliders 1–4 set the next zone's adjustment to zero or one. V1's slider 5 sends all five unchanged. Use `edit_zone` for ordinary changes. |
 | `preview_code`, `import_code` | Supply a seven-digit `comfort_code` as text. Preview needs a defined body shape and immediately changes the bed without saving. Import sends the targets again and selects the result. Neither writes the automatic presets. |
 | `reset_zones`, `reset` | Clear zone adjustments while keeping the overall adjustment, or clear both. Both send all targets. |
 | `assign`, `remove`, `unassign` | Assign or delete the selected posture and send all three presets. Use `unassign` to keep its saved values. Missing assignments send zeros. Removing a required preset disables detection. |
@@ -858,11 +858,15 @@ stores the calculated settings separately for each mattress.
 | `generate` | Copy the selected adjustments to missing postures and send all presets. Existing presets stay intact. Assign the source first to assign the generated postures too. |
 | `save_main` | Send the selected preset and current targets. Set `assigned` to true to assign this position, or false to preserve a different assignment. An unassigned preset sends zeros. |
 | `save_profile`, `save_position` | Send all presets. Saving a position also sends the current targets. Use `assign` to replace an automatic preset with a different imported position. |
-| `select_profile` | Update presets, detection and targets. Set `enabled` to request detection with three assigned presets. Set `reapply` to true to send the presets and targets on subsequent connections, or false to stop doing so. |
+| `select_profile` | Update presets, detection and targets. Set `enabled` to request detection with three assigned presets. Set `reapply` to true to send the presets on subsequent connections and send targets when Flow is off. Set it to false to turn off replay. |
 
 Before clearing any unassigned preset, the integration turns off detection.
 If that write fails, it leaves the presets untouched. This also applies when
 restoring an incomplete profile on reconnect.
+
+Posture presets always contain five firmness values. A V2 sweep sends the fifth
+target if the mattress exposes it. Use `apply` without extra fields to resend
+your saved firmness after previewing a comfort code.
 
 If a change is interrupted after a preset clear starts, the saved posture
 is kept, but its assignment and automatic replay are disabled. Assign the
@@ -3576,7 +3580,7 @@ bases and air units have no bed memory.
 ## Power Bob Base
 
 <a id="bobpowerbase"></a>
-**`bobpowerbase`**: Sets the repeating alarms and the light of a Power Bob Base, when the bed reports them. Set the clock with Set bed clock.
+**`bobpowerbase`**: Manages repeating alarms and the Ultra light controls when the bed reports light capability. Set the clock with Set bed clock.
 
 | Field | Name | Meaning |
 |-------|------|---------|
@@ -3584,23 +3588,32 @@ bases and air units have no bed memory.
 | `action` | Alarm preset | For Save repeating alarm: the position the bed moves to when the alarm goes off. One of `anti_snore` (Anti-snore), `zero_gravity`, `tv`, `memory_1` or `memory_2`. |
 | `datetime` | Alarm date and time | For Save repeating alarm: when it goes off, with a time zone. Only the hour and minute count. |
 | `alarm_id` | Alarm slot | Alarm number, 1 to 7. Leave unset when adding a repeating alarm to use the first free number. Set it when the bed's alarm list may be incomplete. Delete needs it. |
+| `confirmed` | Confirm deletion | Set to `true` to delete the selected alarm. |
 | `weekdays` | Repeat weekdays | For a repeating alarm: the days it repeats, 0 Monday to 6 Sunday. Leave empty for once. Any of `0` (Monday), `1` (Tuesday), `2` (Wednesday), `3` (Thursday), `4` (Friday), `5` (Saturday) or `6` (Sunday). |
 | `enabled` | Enabled | For Save repeating alarm: whether the alarm is on. Default on. |
 | `seconds` | Light duration | For Set light duration: whole minutes from 0 to 15, given in seconds. 0 keeps the light on. |
-| `rgb_color` | Light color | For Light color: the color. A product with an eight-color palette accepts only those colors. |
+| `rgb_color` | Light color | For Set light color: the color of the Ultra light. |
 
 ### Power Bob Base configuration
 
-`adjustable_bed.bobpowerbase` sets the repeating alarms and the light once the
-bed reports its light; set the clock with [`sync_clock`](#sync_clock). The alarm
+`adjustable_bed.bobpowerbase` manages repeating alarms on all four models.
+A split-head bed with one Bluetooth receiver shares its settings and alarm slots
+across both sides. Each action runs once on that receiver.
+Set the clock with [`sync_clock`](#sync_clock). The alarm
 positions are `anti_snore`, `zero_gravity`, `tv`, `memory_1` and `memory_2`; a
 new alarm takes a `datetime` with a time zone. Days run from 0 Monday to 6
 Sunday, an empty list means once, and `enabled` turns the alarm on or off. Give
 `alarm_id` when the bed's alarm list may be incomplete. The light duration is
-whole minutes from 0 to 15, given in seconds; 0 keeps it on.
+whole minutes from 0 to 15, given in seconds, with 0 for always on. Ultra and
+Ultra SH provide color, duration and Off after a fresh light capability reply.
+Off uses the default left address of each receiver. Elite and Elite SH have a
+separate bed-light button that follows the selected side.
 
 The bed's buttons move it, recall and save positions. Held movement uses
-`hold_control` with the bed's `goodvibe_` control names. SH products have left
+`hold_control` with the bed's `goodvibe_` control names. To program a position, send
+[`press_confirmed`](#press_confirmed) to its Save button or use a fixed-duration preset
+hold of at least three seconds with `confirmed: true`.
+SH products have left
 and right controls. Holding both sides with a renewable hold needs a combined
 bed that moves both sides at once. See [Power Bob Base](beds/richmat.md#power-bob-base).
 

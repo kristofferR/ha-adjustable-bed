@@ -23,7 +23,6 @@ import contextlib
 import logging
 from collections.abc import (
     AsyncGenerator,
-    Awaitable,
     Callable,
     Collection,
     Coroutine,
@@ -50,6 +49,7 @@ from .command_scheduler import (
     HoldClaim,
     HoldLease,
     HoldWindows,
+    PairedCleanupStop,
     command_resources,
     resources_overlap,
 )
@@ -994,7 +994,7 @@ class PairedBedCoordinator:
         self,
         targets: list[PairTarget],
         *,
-        original_stops: Mapping[str, Callable[[], Awaitable[None]]] | None = None,
+        original_stops: Mapping[str, PairedCleanupStop] | None = None,
     ) -> dict[str, BaseException]:
         """Send cleanup STOP through the current topology, collecting failures."""
         token = PAIRED_CLEANUP_STOP.set(original_stops or {})
@@ -1372,6 +1372,12 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
         """Cancel only this logical side's resources on the shared scheduler."""
         self._single_inner.request_command_cancel(
             resources=self._scoped_command_resources(resource, resources)
+        )
+
+    def command_replacement_generation(self, resources: frozenset[str]) -> int:
+        """Read replacing admissions that affect this logical side."""
+        return self._single_inner.command_replacement_generation(
+            self._scoped_command_resources(resources=resources)
         )
 
     async def async_prepare_command_operation(

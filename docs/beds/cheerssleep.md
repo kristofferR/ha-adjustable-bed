@@ -65,12 +65,12 @@ Pick your model in setup. Some models appear under more than one key; each key g
 
 | Analyzed | App | Package ID | Profile |
 |----------|-----|------------|---------|
-| ✅ | [EasyCtrl](https://play.google.com/store/apps/details?id=com.ykd.newuieasyc) V1.3 (19) | `com.ykd.newuieasyc` | [EasyCtrl](#easyctrl) |
+| ✅ | [EasyCtrl (易控)](https://play.google.com/store/apps/details?id=com.ykd.newuieasyc) V1.4 (20) | `com.ykd.newuieasyc` | [EasyCtrl](#easyctrl) |
 | ✅ | [CheersSleep](https://play.google.com/store/apps/details?id=com.cheers.sleep) 2.9.0 (111) | `com.cheers.sleep` | [CheersSleep](#cheerssleep-profile) |
 | ✅ | RMT-Relax v1.202202101448 (47) | `com.rmt.relax` | [RMT-Relax](#rmt-relax) |
 | ✅ | 芝华仕智能床-Z系 v1.202112141512 (15) | `com.cheers.relax` | [CHEERS Z series (BG200 and BH200)](#cheers-z-series-bg200-and-bh200) |
 | ✅ | 博蕊斯 V1.0 (3) | `com.ykd.gerbrsi` | [GERBRSI and Sofaland](#gerbrsi-and-sofaland) |
-| ✅ | 索菲尼 (Sofaland) V1.0 (5) | `com.ykd.sofaland` | [GERBRSI and Sofaland](#gerbrsi-and-sofaland) |
+| ✅ | 索菲尼 (Sofaland) V1.1 (6) | `com.ykd.sofaland` | [GERBRSI and Sofaland](#gerbrsi-and-sofaland) |
 | ✅ | 恩沃智能家居 1.2 (4) | `com.easyctrl.enwo` | [Enwo](#enwo) |
 
 ## Features
@@ -649,7 +649,7 @@ field interpretation. For setup, commands and feedback, see
 
 ### EasyCtrl
 
-**App:** [EasyCtrl](https://play.google.com/store/apps/details?id=com.ykd.newuieasyc) V1.3 (19), `com.ykd.newuieasyc`
+**App:** [EasyCtrl (易控)](https://play.google.com/store/apps/details?id=com.ykd.newuieasyc) V1.4 (20), `com.ykd.newuieasyc`
 
 **Status:** Not yet tested
 
@@ -700,6 +700,7 @@ Only the bed models below are offered. Storage-bed movement and the proven sofa-
 | 311 | Electric-bed | All motors, Left head, Right head | 2 | 2 | None | No | No | Yes | One press frame | 0, 20, 40 |
 | 312 | Bed-FourMotor | All motors, Left back, Left legs, Right back, Right legs | 4 | 3 | anti_snore, tv, zero_g | Head/all/foot | No | Yes | 100 ms | 0, 20, 40 |
 | 324 | Bed-TwoMotor | All motors, Back, Legs | 2 | 3 | zero_g | No | RGB | Yes | 100 ms | 0, 20, 40 |
+| 325 | Bed-TwoMotor | All motors, Back, Legs | 2 | 1 | anti_snore, tv, zero_g | No | On/off | Yes | 100 ms | 0, 20, 40 |
 | 1077 | Sofa-Bed | All motors | 1 | 2 | None | No | No | No | One press frame | 0, 20, 40 |
 | 1091 | Sofa-Four-seat | All motors, Seat 1, Seat 2, Seat 3, Seat 4 | 4 | 2 | None | No | No | No | One press frame | 0, 20, 40 |
 | 1102 | Sofa-Four-seat | All motors, Seat 1, Seat 2, Seat 3, Seat 4 | 4 | 0 | None | No | No | No | One press frame | 0, 20, 40 |
@@ -839,6 +840,9 @@ Each physical group gets a cover with Up, Down and Stop. Combined **Back and hea
 | 324 | All motors | `all` | `02 01 10 01 00 00 00 00` | `02 01 11 01 00 00 00 00` | `03 01 01 00 00 00 00 00` |
 | 324 | Back | `back` | `02 01 01 01 00 00 00 00` | `02 01 02 01 00 00 00 00` | `03 01 00 01 00 00 00 00` |
 | 324 | Legs | `legs` | `02 01 05 01 00 00 00 00` | `02 01 06 01 00 00 00 00` | `03 01 04 01 00 00 00 00` |
+| 325 | All motors | `all` | `02 01 10 01 00 00 00 00` | `02 01 11 01 00 00 00 00` | `03 01 01 00 00 00 00 00` |
+| 325 | Back | `back` | `02 01 01 01 00 00 00 00` | `02 01 02 01 00 00 00 00` | `03 01 00 01 00 00 00 00` |
+| 325 | Legs | `legs` | `02 01 05 01 00 00 00 00` | `02 01 06 01 00 00 00 00` | `03 01 04 01 00 00 00 00` |
 | 1077 | All motors | `all` | `02 01 10 01 00 00 00 00` | `02 01 11 01 00 00 00 00` | `03 01 01 00 00 00 00 00` |
 | 1091 | All motors | `all` | `02 01 10 01 00 00 00 00` | `02 01 11 01 00 00 00 00` | `03 01 01 00 00 00 00 00` |
 | 1091 | Seat 1 | `seat_1` | `02 01 01 01 00 00 00 00` | `02 01 02 01 00 00 00 00` | `03 01 00 01 00 00 00 00` |
@@ -921,29 +925,33 @@ The example carrier frames show one serial value. Control serials increment befo
 | Short flat threshold | 400 |
 | Before each KEEP | 50 |
 | Massage stop → mode → power, RGB delay → persist | 120 |
-| Wake/sleep countdown → action | 150 |
-| Model 324 initial light query | 200 |
+| Wake countdown → action, other models | 150 |
+| Wake countdown → action, model 325 | 200 |
+| Sleep countdown → action | 150 |
+| Initial light query, models 324 and 325 | 200 |
 <!-- /generated -->
 
 Movement repeats only where the selected model streams. Normal release sends its selected STOP triplet. Model 300 sends one flat-down frame followed by three incrementing STOP frames on every release, regardless of duration; it never sends KEEP. Other short Flat taps either use KEEP or remain latched as listed by their model behavior. A finite motor movement and cancellation always finish with the proven STOP, including when the phone app would omit cancellation cleanup.
 
 Every scheduled STOP is attempted while that connection remains current, even if an earlier STOP write fails. Any failure is reported after cleanup; an existing movement error remains the primary error.
 
+Model 325 gives Back, Legs and All motors their own controls. Back and Legs release with their selected STOP. All Up and timed All Down release with three cached global STOP frames. The separate Stop button sends one incrementing global STOP. A short Flat preset uses three KEEP frames. Saving Memory 1 requires confirmation.
+
 All follow-up writes stay on the connection that started the operation. A changed or disconnected link invalidates callbacks and delayed settings. STOP cleanup finishes before the command lane is released. No other model's timing is applied.
 
 #### Notifications
 
-The P1 status parser retains the app's first-substring lookup, with bounded handling of short records and unknown tags. Model 324 consumes both light events: value 1 means on and every other value means off. Other status values stay in protocol diagnostics. Position, temperature and sleep physiology sensors are unavailable for this app.
+The P1 status parser retains the app's first-substring lookup, with bounded handling of short records and unknown tags. Models 324 and 325 consume both light events. A value of 1 means on and every other value means off. Model 325 has an on/off light whose switch uses the latest received or commanded state. Other status values stay in protocol diagnostics. Position, temperature and sleep physiology sensors are unavailable for this app.
 
 #### Services
 
-Use the standard **hold_control** action for any advertised Up/Down control, or **timed_move** with an action motor key from the generated table. Every target is checked for the group and duration before any bed moves. Use the shared memory and preset actions as well. **set_alarm** supports repeat weekdays, optional back movement and massage. At least one repeat day is required. The bed receives a local-time countdown and relative weekday mask; it has no clock synchronization packet. Disabling deletes the wake schedule.
+Use the standard **hold_control** action for any advertised Up/Down control, or **timed_move** with an action motor key from the generated table. Every target is checked for the group and duration before any bed moves. Use the shared memory and preset actions as well. **set_alarm** supports repeat weekdays, optional back movement and massage. Model 325 accepts an empty weekday list to schedule the next occurrence. Other EasyCtrl models require at least one repeat day. The bed receives a local-time countdown and relative weekday mask. Disabling deletes the wake schedule.
 
 **Sleep countdown** lets you choose one to 120 minutes and enable or disable the bed's regular sleep schedule. The countdown setting is applied when its switch is enabled. Phone ringtones, network setup, cloud reports, accounts and firmware updates are outside this integration.
 
 #### Evidence
 
-Based on EasyCtrl V1.3 (19).
+Based on EasyCtrl V1.3 (19) and V1.4 (20).
 
 ### RMT-Relax family
 
@@ -1020,6 +1028,10 @@ the bed keeps moving until it arrives or you press Stop.
 | Whole-bed massage mode 3 | `01 01 09 02 58 02 00 00` | Beds; minutes × 60 on timed pages |
 | Sofa massage mode 1 | `01 01 01 02 00 00 00 00` | Pages TenOne, Ten, SofaoneML3Btn |
 | Sofa massage mode 2 | `01 01 02 02 00 00 00 00` | Pages TenOne, Ten |
+| Airbag massage off | `01 01 20 02 00 00 00 00` | Sofaland model 1076 |
+| Airbag massage mode 1 | `01 01 22 02 00 00 00 00` | Sofaland model 1076 |
+| Airbag massage mode 2 | `01 01 23 02 00 00 00 00` | Sofaland model 1076 |
+| Airbag massage mode 3 | `01 01 24 02 00 00 00 00` | Sofaland model 1076 |
 | Whole-bed massage strength | `01 01 10 02 05 00 00 00` | 5, 8, 10; sent 100 ms after the mode |
 | Head massage strength | `01 01 11 02 05 00 00 00` | 5, 8, 10; sent 200 ms after the mode |
 | Foot massage strength | `01 01 12 02 05 00 00 00` | 5, 8, 10; sent 200 ms after the mode |
@@ -1250,7 +1262,7 @@ sleep band over the same connection; that is not supported.
 
 ### GERBRSI and Sofaland
 
-**Apps:** 博蕊斯 V1.0 (3), `com.ykd.gerbrsi`, and 索菲尼 (Sofaland) V1.0 (5), `com.ykd.sofaland`
+**Apps:** 博蕊斯 V1.0 (3), `com.ykd.gerbrsi`, and 索菲尼 (Sofaland) V1.1 (6), `com.ykd.sofaland`
 
 **Status:** Not yet tested
 
@@ -1325,15 +1337,16 @@ Behaves as the [RMT-Relax family](#rmt-relax-family), except as below.
 | 1024 | 沙发-单电机-H | FourteenOne | one motor | None | 2 | No | No |
 | 1025 | Sofa-OneMotor-ML | SofaoneML3Btn | one motor | None | 2 | Whole | Color, time |
 | 1066 | Sofa-Three-Push | Threepush | all motors, seat 1, seat 2, seat 3 | None | 2 | No | No |
+| 1076 | Sofa-TwoMotor | SofaM3MBtn | all motors, feet, head + back + middle | None | 2 | Airbag | No |
 | 1084 | Sofa-Two-Push | Twopush | all motors, seat 1, seat 2 | None | 2 | No | No |
 | 1501 | EC25 制冷 | FourteenOne | one motor | None | 2 | No | No |
 | 1502 | EC25 体感 | FourteenOne | one motor | None | 2 | No | No |
 | 1510 | EC24 制冷 | FourteenOne | one motor | None | 2 | No | No |
 <!-- /generated -->
 
-The two apps are the same remote under two names: every model both of them list
-has the same motors, page and commands. Model 300 is only in Sofaland, and
-models 1025, 1066, 1084, 1501, 1502 and 1510 are only in GERBRSI.
+The two apps use the same motors, pages and commands on their shared models.
+Models 300 and 1076 are Sofaland models. Models 1025, 1066, 1084, 1501, 1502
+and 1510 are GERBRSI models.
 
 Model 300 and the models from 1000 are sofas. The apps' curtain and clothes airer
 models are not supported, and setup does not offer them.
@@ -1344,6 +1357,10 @@ left back on model 13 and the right back on models 109 to 111 and 118.
 
 #### Controls
 
+- **Airbag massage** (model 1076): choose Off or one of three modes under
+  **Massage mode**. Move the feet, the combined head, back and middle section,
+  or all motors. The model offers Flat and two memory positions. Saving a
+  position asks for confirmation.
 - **Timed massage** (page One, also without memories, and page Fifteen): a mode,
   a strength from 1 to 3 and 10, 20 or 30 minutes for the head, the feet or the
   whole bed. Starting one zone replaces the others. A new strength for a running
@@ -1360,7 +1377,7 @@ clock, which takes only a time and weekdays. Both need at least one weekday.
 
 #### Evidence
 
-Based on 博蕊斯 V1.0 and 索菲尼 V1.0.
+Based on 博蕊斯 V1.0 and 索菲尼 V1.1.
 
 ### Enwo
 
@@ -1478,7 +1495,7 @@ outside this integration.
 
 ### Analysis provenance
 
-Based on CheersSleep 2.7.0 (`com.cheers.sleep`), EasyCtrl V1.3 (`com.ykd.newuieasyc`),
+Based on CheersSleep 2.7.0 (`com.cheers.sleep`), EasyCtrl V1.3–1.4 (`com.ykd.newuieasyc`),
 RMT-Relax v1.202202101448 (`com.rmt.relax`), 芝华仕智能床-Z系 v1.202112141512
-(`com.cheers.relax`), 博蕊斯 V1.0 (`com.ykd.gerbrsi`), 索菲尼 V1.0
+(`com.cheers.relax`), 博蕊斯 V1.0 (`com.ykd.gerbrsi`), 索菲尼 V1.1
 (`com.ykd.sofaland`) and 恩沃智能家居 1.2 (`com.easyctrl.enwo`).

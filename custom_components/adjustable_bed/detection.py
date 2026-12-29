@@ -39,6 +39,7 @@ from .bluetooth_freshness import (
 from .bluetooth_transport import advertised_local_name
 from .codec.ergobq import IDENTITY_SERVICE as ERGOBQ_IDENTITY_SERVICE
 from .const import (
+    ADAPTIQ_VARIANT_V2,
     BED_TYPE_ADAPTIQ,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
@@ -563,6 +564,7 @@ from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
 from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, PURELY_SLEEP_NAME_HINT, TOPCARE_NAME_HINT
 from .profiles import (
+    adaptiq,
     aeroflex_bed,
     ahb_mybed,
     btvibro,
@@ -1371,7 +1373,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AIRELOOM_ADAPT: "Aireloom Adapt / React (mattress)",
     BED_TYPE_IBEDFLEX: "iBedFLEX and BlueTec apps (tube mattress)",
     BED_TYPE_AIRWAVY: "AirWavy app (air mattress)",
-    BED_TYPE_ADAPTIQ: "Adaptiq Sleep (Swiss Sense)",
+    BED_TYPE_ADAPTIQ: "Adaptiq Sleep (Swiss Sense five-zone bed)",
     BED_TYPE_LOGICDATA_AIR_PUMP: "Logicdata Sleep Smart air mattress pump",
     BED_TYPE_MALOUF_APP: "Malouf Base / Lucid Base apps",
     BED_TYPE_SCOTT_LIVING: "Scott Living",
@@ -1431,6 +1433,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
+    (BED_TYPE_ADAPTIQ, ADAPTIQ_VARIANT_V2): adaptiq.V2_LABEL,
     (BED_TYPE_ERGOBQ, ERGOBQ_VARIANT_1_9): "ErgoBQ BED app (1.9)",
     **{(BED_TYPE_SMARTOFFICE, key): label for key, label in smartoffice_app.CHOICES.items()},
     **{(BED_TYPE_KEESON, key): label for key, label in ERGOMOTION_SYNC_CHOICES.items()},
@@ -2548,6 +2551,16 @@ def _detect_with_first_pass(
         name = smartoffice_app.receiver_name(advertised_local_name(service_info), service_info.name)
         if (model := smartoffice_app.office_model(name)) is not None:
             return DetectionResult(BED_TYPE_SMARTOFFICE, 0.95, [f"name:smartoffice_{model}"])
+    if first.service(BED_TYPE_ADAPTIQ):
+        signal = (
+            "service:adaptiq_v2"
+            if any(
+                uuid.lower() == adaptiq.ADVERTISED_SERVICE_V2
+                for uuid in service_info.service_uuids or ()
+            )
+            else "service:adaptiq"
+        )
+        return DetectionResult(BED_TYPE_ADAPTIQ, 1.0, [signal])
     if first.manufacturer(BED_TYPE_HOMELINK):
         from .codec.homelink import COMPANY
         from .profiles.homelink import pending_bed
@@ -2637,8 +2650,6 @@ def _detect_with_first_pass(
         )
     if bluetec:
         return DetectionResult(BED_TYPE_IBEDFLEX, 0.3, ["name:ibedflex"])
-    if first.service(BED_TYPE_ADAPTIQ):
-        return DetectionResult(BED_TYPE_ADAPTIQ, 1.0, ["service:adaptiq"])
     if first.name(BED_TYPE_INTEX):
         from .profiles.intex import identify
 

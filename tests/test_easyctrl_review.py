@@ -25,7 +25,7 @@ from custom_components.adjustable_bed.runtime_data import loaded_runtime
 from custom_components.adjustable_bed.setup_questions import _easyctrl_settings
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _patch_gate
-from tests.test_easyctrl import make
+from tests.test_easyctrl import V1_4_VECTORS, make
 
 
 @pytest.mark.parametrize("failed", [(0,), (1,), (0, 1, 2)])
@@ -311,6 +311,173 @@ def codes(target):
         (int.from_bytes(call.args[1][2:4], "little"), int.from_bytes(call.args[1][4:], "little"))
         for call in target.client.write_gatt_char.call_args_list
     ]
+
+
+@pytest.mark.parametrize("model", [14, 16, 123, 325])
+async def test_public_explicit_stop_sends_one_global_frame(hass, ha_beds, model):
+    target = await ha_beds(model)
+    target.client.write_gatt_char.reset_mock()
+    await hass.services.async_call(
+        "button", "press", {"entity_id": entity(target, "stop", "button")}, blocking=True
+    )
+    writes = [call.args[1].hex() for call in target.client.write_gatt_char.call_args_list]
+    expected = V1_4_VECTORS["timing"].get(f"{model}-explicit-stop-only", [[0, "0201010000000000"]])
+    assert writes == [frame for _, frame in expected]
+
+
+async def test_model325_public_presets_confirmed_memory_and_controls(hass, ha_beds):
+    target = await ha_beds(325)
+    button_ids = {row.unique_id.removeprefix(target.runtime.address + "_")
+                  for row in target.rows if row.domain == "button"}
+    assert {"preset_tv", "preset_anti_snore", "preset_zero_g", "easyctrl_sleep"} <= button_ids
+    assert not {"preset_memory_2", "program_memory_2", "easyctrl_save_light"} & button_ids
+    assert not any(row.domain == "select" for row in target.rows)
+    save = entity(target, "program_memory_1", "button")
+    attributes = hass.states.get(save).attributes
+    assert attributes["card_role"] == "save"
+    assert "held_control" not in attributes
+    target.client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        for preset in ("preset_anti_snore", "preset_tv", "preset_zero_g", "easyctrl_sleep", "preset_memory_1"):
+            await hass.services.async_call(
+                "button", "press", {"entity_id": entity(target, preset, "button")}, blocking=True
+            )
+        assert codes(target) == [(code, 0) for code in (0x301, 0x302, 0x303, 0x380, 0x311)]
+        target.client.write_gatt_char.reset_mock()
+        action = {"device_id": target.device, "preset": 1}
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call("button", "press", {"entity_id": save}, blocking=True)
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(const.DOMAIN, "save_preset", action, blocking=True)
+        target.client.write_gatt_char.assert_not_awaited()
+        await hass.services.async_call(
+            const.DOMAIN, "press_confirmed", {"entity_id": save, "confirmed": True}, blocking=True
+        )
+        await hass.services.async_call(
+            const.DOMAIN, "save_preset", {**action, "confirmed": True}, blocking=True
+        )
+    assert codes(target) == [(0x310, 0), (0x310, 0)]
+
+
+async def test_model325_public_light_uses_unsolicited_status_and_commands(hass, ha_beds):
+    target = await ha_beds(325)
+    light = entity(target, "under_bed_lights", "light")
+    assert hass.states.get(light).attributes["supported_color_modes"] == ["onoff"]
+    target.client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await hass.services.async_call("light", "toggle", {"entity_id": light}, blocking=True)
+        assert codes(target) == [(0x501, 0xFFFFFF80)]
+        assert hass.states.get(light).state == "on"
+        rx, writer = target.client.start_notify.await_args_list
+        for call, report, state, opcode in (
+            (rx, "a58205030100", "on", 0x500),
+            (writer, "b28225030200", "off", 0x501),
+        ):
+            char, callback = call.args
+            callback(char, bytearray.fromhex(report))
+            assert hass.states.get(light).state == state
+            await hass.services.async_call("light", "toggle", {"entity_id": light}, blocking=True)
+            assert codes(target)[-1] == (opcode, 0xFFFFFF80)
+        await hass.services.async_call("light", "turn_off", {"entity_id": light}, blocking=True)
+        assert codes(target)[-1] == (0x500, 0xFFFFFF80)
+        assert hass.states.get(light).state == "off"
+
+
+@pytest.mark.parametrize(
+    ("service", "subscription", "payload", "reported", "opcode"),
+    [
+        ("turn_on", 0, "a58205030000", "off", 0x501),
+        ("turn_off", 1, "b28225030100", "on", 0x500),
+    ],
+)
+async def test_model325_light_report_during_write_wins(
+    hass, ha_beds, service, subscription, payload, reported, opcode
+):
+    target = await ha_beds(325)
+    light = entity(target, "under_bed_lights", "light")
+    data = {"entity_id": light}
+    char, callback = target.client.start_notify.await_args_list[subscription].args
+    report = bytearray.fromhex(payload)
+    callback(char, report)
+    assert hass.states.get(light).state == reported
+
+    async def report_during_write(*_args, **_kwargs):
+        # An identical report still supersedes the command's pending state.
+        callback(char, report)
+        assert hass.states.get(light).state == reported
+
+    target.client.write_gatt_char.reset_mock()
+    target.client.write_gatt_char.side_effect = report_during_write
+    await hass.services.async_call("light", service, data, blocking=True)
+
+    assert codes(target) == [(opcode, 0xFFFFFF80)]
+    assert hass.states.get(light).state == reported
+
+    target.client.write_gatt_char.side_effect = None
+    await hass.services.async_call("light", "toggle", data, blocking=True)
+    assert codes(target) == [(opcode, 0xFFFFFF80)] * 2
+
+
+async def test_model325_public_wake_and_sleep_countdowns(hass, ha_beds):
+    target = await ha_beds(325)
+    events = []
+    with virtual_clock() as clock:
+        async def write(_, frame, **_kwargs):
+            events.append((round(clock.time() * 1000), int.from_bytes(frame[2:4], "little")))
+
+        target.client.write_gatt_char.reset_mock()
+        target.client.write_gatt_char.side_effect = write
+        await hass.services.async_call(
+            const.DOMAIN, "set_alarm",
+            {"device_id": target.device, "enabled": True, "time": "07:30",
+             "weekdays": [], "wake_action": "backrest"},
+            blocking=True,
+        )
+        assert [event[1] for event in events] == [0x410, 0x411]
+        assert events[1][0] - events[0][0] == 200
+        assert codes(target)[-1] == (0x411, 2)
+        await hass.services.async_call(
+            const.DOMAIN, "set_alarm", {"device_id": target.device, "enabled": False}, blocking=True
+        )
+        await hass.services.async_call(
+            "number", "set_value",
+            {"entity_id": entity(target, "easyctrl_sleep_minutes", "number"), "value": 2},
+            blocking=True,
+        )
+        switch = {"entity_id": entity(target, "easyctrl_sleep", "switch")}
+        await hass.services.async_call("switch", "turn_on", switch, blocking=True)
+        await hass.services.async_call("switch", "turn_off", switch, blocking=True)
+        assert events[-2][0] - events[-3][0] == 150
+    assert codes(target)[2:] == [(0x412, 0), (0x441, 120), (0x442, 3), (0x443, 0)]
+
+
+async def test_model325_stop_then_reverse_leaves_no_stale_refresh(hass, ha_beds):
+    target = await ha_beds(325)
+    writes = []
+    start = asyncio.Event()
+    data = {"device_id": target.device, "motor": "back"}
+    with virtual_clock() as clock:
+        async def write(_, frame, **_kwargs):
+            writes.append((round(clock.time() * 1000), int.from_bytes(frame[2:4], "little")))
+            start.set()
+
+        target.client.write_gatt_char.side_effect = write
+        first = asyncio.create_task(hass.services.async_call(
+            const.DOMAIN, "timed_move", {**data, "direction": "up", "duration_ms": 1000}, blocking=True
+        ))
+        await start.wait()
+        await asyncio.sleep(0.03)
+        await hass.services.async_call(
+            "cover", "stop_cover", {"entity_id": entity(target, "back", "cover")},
+            blocking=True,
+        )
+        await asyncio.gather(first, return_exceptions=True)
+        await hass.services.async_call(
+            const.DOMAIN, "timed_move", {**data, "direction": "down", "duration_ms": 130}, blocking=True
+        )
+        await asyncio.sleep(0.3)
+    assert [op for _, op in writes] == [0x101, 0x100, 0x100, 0x100, 1, 0x102, 0x102, 0x100, 0x100, 0x100]
+    assert writes[6][0] - writes[5][0] == 100
 
 
 async def test_public_massage_timer_uses_selected_zone_and_per_zone_history(hass, ha_beds):

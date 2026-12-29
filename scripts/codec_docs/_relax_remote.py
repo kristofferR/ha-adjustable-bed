@@ -148,6 +148,8 @@ def _models(remote: app.App) -> str:
         if page.massage:
             zones = ", ".join("whole" if zone == "all" else zone for zone in page.massage)
             massage = f"{zones}{' (timed)' if page.timed_massage else ''}".capitalize()
+            if model.number == 1076 and remote is app.GERBRSI:
+                massage = "Airbag"
         return (
             str(model.number),
             model.name or "(none)",
@@ -188,9 +190,11 @@ def _commands() -> str:
                     label = "Zero gravity (GERBRSI pages Two and Three)"
                 presets.setdefault(label, code)
     timed = app.MODELS["gerbrsi"][100].page.massage
-    # Sofa pages number their own massage from the first head code.
+    # Older sofa pages number their own massage from the first head code.
     sofas: dict[int, list[str]] = {}
     for model in app.MODELS["gerbrsi"].values():
+        if model.number == 1076:
+            continue
         for code in () if "head" in model.page.massage else model.page.massage.get("all", ()):
             pages = sofas.setdefault(code, [])
             if model.page_name not in pages:
@@ -221,6 +225,13 @@ def _commands() -> str:
     rows += [
         (f"Sofa massage mode {mode}", control(code), f"Pages {', '.join(pages)}")
         for mode, (code, pages) in enumerate(sofas.items(), 1)
+    ]
+    airbag = app.MODELS["gerbrsi"][1076].page
+    airbag_codes = (airbag.massage_off, *airbag.massage["all"])
+    rows += [
+        (f"Airbag massage {f'mode {mode}' if mode else 'off'}", control(code), "Sofaland model 1076")
+        for mode, code in enumerate(airbag_codes)
+        if code is not None
     ]
     rows += [
         (

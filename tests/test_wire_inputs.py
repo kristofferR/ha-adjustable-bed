@@ -95,6 +95,7 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
         easyctrl,
         flexx_link,
         flexx_motion,
+        jerome_adjustable_base,
         l2motion,
         leva,
         lp_comfort,
@@ -198,6 +199,11 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
         for model in avocado_2.PROFILES for route in ("n1", "w1")
         if (model, route) != (scenarios["avocado_2"].protocol_variant, "n1")
     )
+    jerome = [s for s in scenarios.values() if s.bed_type == const.BED_TYPE_JEROME_ADJUSTABLE_BASE]
+    assert {s.protocol_variant for s in jerome} == set(jerome_adjustable_base.ALL_PRODUCTS)
+    assert {s.layout_id for s in jerome} >= {
+        "dorsal", "dorsal:n1", *(f"topcare:w{i}" for i in range(1, 6))
+    }
     for product, profile in flexx_link.PROFILES.items():
         expected.update(
             f"flexx_link:{product}:gatt:{route}" for route in ((1,) if profile.side else (0, 1))

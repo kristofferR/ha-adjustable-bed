@@ -1,4 +1,4 @@
-"""EasyCtrl V1.3 (19): manufacturer-selected bed routes on the P1 carrier."""
+"""EasyCtrl bed routes selected by manufacturer key on the P1 carrier."""
 
 from __future__ import annotations
 
@@ -40,6 +40,11 @@ class EasyCtrlProfile:
     alarm_delay_ms: int = 150
     query_delay_ms: int = 200
     release_ms: tuple[int, ...] = (0, 20, 40)
+    cached_flat_stop: bool = False
+    light_feedback: bool = False
+    wake_delay_ms: int = 150
+    wake_requires_repeat_days: bool = True
+    explicit_stop_ms: tuple[int, ...] | None = None
 
     @property
     def motor_count(self) -> int:
@@ -686,6 +691,31 @@ MODELS: Final = {
         True,
         True,
         False,
+        cached_flat_stop=True,
+        light_feedback=True,
+    ),
+    325: EasyCtrlProfile(
+        key=325,
+        page="BedSleepZGLedTvBtnActivity",
+        axes=(
+            Axis("all", "All motors", 0x110, 0x111, 0x001),
+            Axis("back", "Back", 0x101, 0x102, 0x100),
+            Axis("legs", "Legs", 0x105, 0x106, 0x104),
+        ),
+        stream=True,
+        memory=1,
+        presets=("anti_snore", "tv", "zero_g"),
+        massage=False,
+        light=True,
+        rgb=False,
+        alarm=True,
+        flat_keep=True,
+        flat_latched=False,
+        cached_flat_stop=True,
+        light_feedback=True,
+        wake_delay_ms=200,
+        wake_requires_repeat_days=False,
+        explicit_stop_ms=(0,),
     ),
     1077: EasyCtrlProfile(
         1077,
@@ -778,6 +808,7 @@ APP_MODEL_NAMES: Final = {
     311: "Electric-bed",
     312: "Bed-FourMotor",
     324: "Bed-TwoMotor",
+    325: "Bed-TwoMotor",
     1077: "Sofa-Bed",
     1091: "Sofa-Four-seat",
     1102: "Sofa-Four-seat",

@@ -84,6 +84,7 @@ from .const import (
     BED_TYPE_AVOCADO_2,
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_BEST_MATTRESS_POWER,
+    BED_TYPE_BOBPOWERBASE,
     BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -158,6 +159,7 @@ from .position_estimate import (
     track_stream_member,
 )
 from .profile_id import entry_profile_id, profile_route
+from .profiles.bobpowerbase import PRESETS as BOB_PRESETS
 from .profiles.hugel import EXECUTION as HUGEL_EXECUTION
 from .profiles.smartrest import EXECUTION as SMARTREST_EXECUTION
 from .runtime_data import loaded_runtime
@@ -2816,6 +2818,11 @@ async def handle_hold_control(call: ServiceCall) -> None:
             )
         return
     if lease is not None:
+        if control.startswith("goodvibe_") and control.removeprefix("goodvibe_") in BOB_PRESETS and any(
+            child.bed_type == BED_TYPE_BOBPOWERBASE
+            for parent, side in targets for child in _command_targets(parent, side)
+        ):
+            raise invalid("control_hold_renewal_not_supported")
         _require_hold_topology(targets)
         if route == "svane" or control == "floor_hold":
             raise invalid(
@@ -2859,7 +2866,10 @@ async def handle_hold_control(call: ServiceCall) -> None:
 
         await _hold_vmatbasic_floor(targets, control, duration_ms)
     else:
-        await _hold_targets(targets, control, duration_ms, admissions=admissions)
+        await _hold_targets(
+            targets, control, duration_ms, admissions=admissions,
+            confirmed=call.data.get("confirmed") is True,
+        )
 
 
 def _declares_hold(targets: list[tuple[BedTarget, str]], control: str) -> bool:
@@ -3009,14 +3019,17 @@ async def _hold_targets(
     lease: HoldLease | None = None,
     admissions: Sequence[_CommandAdmission] | None = None,
     window: HoldWindow | None = None,
+    confirmed: bool = False,
 ) -> None:
     """Preflight the whole selection before starting any held write sequence."""
+    children = [child for parent, side in targets for child in _command_targets(parent, side)]
+    bob_batch = len(children) > 1 and any(child.bed_type == BED_TYPE_BOBPOWERBASE for child in children)
     bounded_catalog = lease is None and all(
-        child.bed_type == "bobpowerbase" or (
+        child.bed_type == BED_TYPE_BOBPOWERBASE or (
             child.bed_type == BED_TYPE_LINAK
             and profile_route(entry_profile_id(child.entry.data)).variant == LINAK_VARIANT_TEMPUR_RELAX
         )
-        for parent, side in targets for child in _command_targets(parent, side)
+        for child in children
     )
     if not bounded_catalog:
         _require_hold_topology(targets)
@@ -3034,6 +3047,8 @@ async def _hold_targets(
             else duration_ms
         )
         controller.validate_hold_control(control, duration)
+        if not confirmed and controller.hold_control_requires_confirmation(control, duration) is True:
+            raise invalid("confirmation_required", action="save the preset")
         if isinstance(target, SingleAddressSideCoordinator) and any(
             spec.shared_across_sides
             and spec.hold is not None
@@ -3047,9 +3062,80 @@ async def _hold_targets(
     if admissions is None:
         admissions = _capture_hold_admissions(targets, control)
     live = _LiveCheck(check)
-    preflighted = await _preflight_each(
-        targets, live.preflight, require_live=lambda c: c.held_control_options_require_live is True,
-    )
+    selection = _Selection.capture(targets) if bob_batch else None
+    checked_links: dict[int, tuple[BedController, object, int]] = {}
+    checked_routes: dict[int, str] = {}
+    pending_replacements: dict[int, tuple[BedChild, frozenset[str], int]] = {}
+    pending_admissions = dict(zip(targets, admissions, strict=True)) if bob_batch else {}
+    call_task = asyncio.current_task()
+    if selection is not None:
+        for child in children:
+            scope = command_resources(_held_control_resource(child, control) or "motor:*")
+            pending_replacements[id(child)] = (
+                child, scope, child.command_replacement_generation(scope),
+            )
+
+    def receiver(child: BedChild) -> AdjustableBedCoordinator:
+        return child.inner if isinstance(child, SingleAddressSideCoordinator) else child
+
+    def remember_link(child: BedChild, controller: BedController) -> None:
+        if (session := controller.command_capability_session) is None:
+            raise _bed_changed()
+        checked_links[id(child)] = (controller, session, receiver(child).connection_generation)
+
+    def check_live(child: BedChild, controller: BedController) -> None:
+        live.preflight(child, controller)
+        if bob_batch and child.bed_type == BED_TYPE_BOBPOWERBASE:
+            remember_link(child, controller)
+            from .beds.goodvibe.controller import GoodVibeController
+
+            if isinstance(child, AdjustableBedCoordinator) and isinstance(controller, GoodVibeController):
+                checked_routes[child.operation_identity] = "right" if controller.choices.side == 1 else "left"
+
+    def require_batch() -> None:
+        if selection is None:
+            return
+        if selection.stopped() or any(
+            child.command_replacement_generation(scope) != generation
+            for child, scope, generation in pending_replacements.values()
+        ):
+            raise invalid("action_stopped")
+        if any(
+            _capture_command_admission(parent, side, admission.resources) != admission
+            for (parent, side), admission in pending_admissions.items()
+        ):
+            raise invalid("action_stopped")
+        for (parent, side), group, mode in zip(
+            selection.targets, selection.children, selection.modes, strict=True,
+        ):
+            if _pair_mode(parent) != mode or tuple(map(id, _command_targets(parent, side))) != tuple(map(id, group)):
+                raise _bed_changed()
+            for child in group:
+                if (link := checked_links.get(id(child))) is None:
+                    continue
+                controller, session, generation = link
+                owner = receiver(child)
+                if owner.connection_generation != generation:
+                    raise _bed_changed()
+                if (
+                    child.controller is controller and controller.command_capability_session is session
+                    and (child.is_connected or mode == PAIR_CONNECTION_MODE_SEQUENTIAL)
+                ):
+                    continue
+                if (
+                    mode != PAIR_CONNECTION_MODE_SEQUENTIAL or child.is_connected
+                    or owner.last_disconnect_reason != "sequential_switch"
+                ):
+                    raise _bed_changed()
+
+    def requires_live(controller: BedController) -> bool:
+        # A Bob receiver's framing and ability to address Right can change
+        # when it reconnects. Check the live link before writing to any bed.
+        return controller.held_control_options_require_live is True or (
+            bob_batch and controller._coordinator.bed_type == BED_TYPE_BOBPOWERBASE
+        )
+
+    preflighted = await _preflight_each(targets, check_live, require_live=requires_live)
     completed_shared_receivers: set[int] = set()
 
     async def hold_checked(controller: BedController) -> None:
@@ -3062,20 +3148,59 @@ async def _hold_targets(
                 return
             if (context := current_command_context()) is not None:
                 window.commands.append(context)
-        await controller.hold_control(
-            control, duration_ms if lease is None else _hold_ceiling(controller, duration_ms)
-        )
+        if selection is not None:
+            for (parent, _), group in zip(selection.targets, selection.children, strict=True):
+                if not isinstance(parent, PairedBedCoordinator):
+                    continue
+                cycle = parent.sequential_cycle
+                if cycle is None or cycle.task is not call_task or not parent.cycle_is_current(cycle):
+                    continue
+                for child in group:
+                    if (link := checked_links.get(id(child))) is None or link[0] is controller:
+                        continue
+                    owner = receiver(child)
+                    if (
+                        child.controller is controller and owner.connection_creator_task is cycle.task
+                        and owner.connection_generation == link[2] + 1
+                    ):
+                        # The one-link topology reopened this side itself. The
+                        # live check above already validated the new controller.
+                        remember_link(child, controller)
+            require_batch()
+        with check_first_frame(require_batch) if bob_batch else contextlib.nullcontext():
+            await controller.hold_control(
+                control, duration_ms if lease is None else _hold_ceiling(controller, duration_ms)
+            )
 
     hold = live.command(targets, hold_checked)
 
+    connection_holds = contextlib.ExitStack()
     try:
+        if bob_batch:
+            for owner in dict.fromkeys(receiver(child) for child in children):
+                connection_holds.enter_context(owner.hold_command_connection())
         for (coordinator, side), admission in zip(targets, admissions, strict=True):
+            require_batch()
             if window is not None and window.lapsed:
                 # Renewals stopped during preflight: never replace another command.
                 break
+            group = _command_targets(coordinator, side)
+            pending_admissions.pop((coordinator, side), None)
+            if checked_routes:
+                admission = dataclasses.replace(
+                    admission,
+                    command_targets=CommandTargets(
+                        {**admission.command_targets.selected, **checked_routes},
+                        admission.command_targets.supports,
+                    ),
+                )
+            for child in group:
+                # Its own scheduler now owns cancellation for the side being
+                # dispatched. Keep observing peers that have not been admitted.
+                pending_replacements.pop(id(child), None)
             if isinstance(coordinator, SingleAddressPairedCoordinator) and any(
                 _plan_key(target) in shared_receivers
-                for target in _command_targets(coordinator, side)
+                for target in group
             ):
                 stop_epochs = {
                     id(child): admission.expected_stop_epochs.get(target_side)
@@ -3106,16 +3231,20 @@ async def _hold_targets(
                     expected_pair_generations=admission.expected_pair_generations,
                     expected_stop_epochs=admission.expected_stop_epochs,
                 )
+                for child in group:
+                    checked_links.pop(id(child), None)
                 continue
             await _execute_sided(
                 coordinator,
                 side,
                 track_held_control(getattr(coordinator, "hass", None), control, hold),
                 cancel_running=True,
-                resource=_held_control_resource(_command_targets(coordinator, side)[0], control),
+                resource=_held_control_resource(group[0], control),
                 admission=admission,
                 lease=lease,
             )
+            for child in group:
+                checked_links.pop(id(child), None)
     except (Exception, asyncio.CancelledError):
         await _release_preflighted(preflighted)
         raise
@@ -3123,6 +3252,8 @@ async def _hold_targets(
         # A stale scheduler admission is a normal no-op after STOP, so restore
         # the idle deadline on links opened during preflight on either path.
         await _release_preflighted(preflighted)
+    finally:
+        connection_holds.close()
 
 
 def _alarm_request(call: ServiceCall) -> AlarmRequest:
@@ -4425,6 +4556,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 **hold_fields,
                 **HOLD_LEASE_FIELDS,
                 vol.Required(ATTR_CONTROL): cv.string,
+                vol.Optional("confirmed"): cv.boolean,
             }
         ),
     )

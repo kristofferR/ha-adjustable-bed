@@ -189,7 +189,10 @@ async def test_aireloom_adapt_routes(
         assert stop == vectors.STOPS["both" if key == "5" else side]
 
 
-def test_adaptiq_characteristic_routes() -> None:
+@pytest.mark.parametrize(
+    "sid", ("adaptiq:restore", "adaptiq:v2", "adaptiq:v2:restore-active")
+)
+def test_adaptiq_characteristic_routes(sid: str) -> None:
     """The same bytes have different effects depending on the destination."""
     vectors = json.loads((FIXTURES / "adaptiq/vectors.json").read_text())
 
@@ -201,6 +204,12 @@ def test_adaptiq_characteristic_routes() -> None:
         yield "action:adaptiq_profile=select", functools.partial(
             controller.profile_action, "select_profile", body="undefined", weight_kg=80, enabled=False
         )
+        if sid == "adaptiq:v2":
+            # On V2 a fifth bound target is reachable via the shared sweep.
+            for level in range(11):
+                yield "action:adaptiq_profile=apply", functools.partial(
+                    controller.profile_action, "apply", adjustments=[level - 5] * 5
+                )
         for args, _, _ in vectors:
             if args["kind"] != "profile":
                 continue
@@ -213,10 +222,18 @@ def test_adaptiq_characteristic_routes() -> None:
                 controller.profile_action, "assign",
                 posture=key, adjustments=edits,
             )
+        yield "action:adaptiq_profile=enable", functools.partial(
+            controller.profile_action, "select_profile", enabled=True
+        )
 
-    drive = asyncio.run(entity_sends(scenario("adaptiq:restore"), family_actions=presets))
+    drive = asyncio.run(entity_sends(scenario(sid), family_actions=presets))
     reached = {(s.char, s.payload.hex()) for s in drive.sends if s.source != "connect"}
-    assert not {(uuid, payload) for _, uuid, payload in vectors} - reached
+    expected = {
+        (uuid, payload)
+        for args, uuid, payload in vectors
+        if not (sid.endswith("restore-active") and args["kind"] == "cell" and args["selector"] == 5)
+    }
+    assert not (missing := expected - reached), sorted(missing)
 
 
 def homelink_cases() -> Iterator[Case]:
@@ -930,6 +947,41 @@ def axisdrive_cases() -> Iterator[Case]:
             if long is not None:
                 rows[f"node{node}:long"] = bytes.fromhex(long)
         yield Case("axisdrive", f"{layout}:{route}", scenario(scenario_id), rows)
+
+
+def jerome_adjustable_cases() -> Iterator[Case]:
+    """Every product's ordinary controls against the fixed Nordic and framed literals."""
+    from tests.test_jerome_adjustable_base import UPDATE
+
+    literals = [
+        (action, inputs["form"], bytes.fromhex(frame))
+        for _, action, inputs, frame in UPDATE["outbound"]
+        if inputs["form"] in ("single", "side") and not inputs.get("side")
+        and not action.startswith("Onboarding")
+    ]
+    restored = dict(zip(
+        range(58, 62), ("restored_l300sh", "restored_s175", "restored_s175sh", "restored_s375"),
+        strict=True,
+    ))
+    catalogs = {
+        restored[row["stored_product"]]: set(row["commands"])
+        for row in UPDATE["restored"]
+        if row["stored_layout"] == 8
+    }
+    wave = {action for action, _, _ in literals if not action.startswith("Restored ")}
+    elevate = {
+        action for action in wave
+        if "massage" not in action.lower() and not action.startswith(("Lounge", "Memory 2", "Under-bed"))
+    }
+    catalogs.update(HARN=elevate, HERN=elevate, HDRN=wave, JERN=wave)
+    for product, actions in catalogs.items():
+        for form, layout in (("single", "dorsal:n1"), ("side", "dorsal")):
+            yield Case(
+                "jerome_adjustable_base", f"{product}:{form}",
+                scenario("jerome_adjustable_base", protocol_variant=product, layout_id=layout),
+                {action: data for action, encoding, data in literals if action in actions and encoding == form},
+                before=(bytes.fromhex("6e0e00037f"),),
+            )
 
 
 def _richmat_product_rows(
@@ -1813,6 +1865,43 @@ def cheerssleep_cases() -> Iterator[Case]:
             "cheerssleep", str(key), scenario(f"cheerssleep:{key}"), rows,
             before=(bytes.fromhex("eed00000112233640132463c0032000001"),),
         )
+
+
+def easyctrl_cases() -> Iterator[Case]:
+    vectors = json.loads((FIXTURES / "easyctrl" / "v1_4_vectors.json").read_text())
+    rows = {
+        row["action"]: bytes.fromhex(row["expected_bytes"])[1:]
+        for row in vectors["transmit"]
+        if row["inputs"]["kind"] in {"control", "query"}
+    }
+    rows.update({
+        "all up": bytes.fromhex("01100100000000"),
+        "all down": bytes.fromhex("01110100000000"),
+        "global STOP": bytes.fromhex("01010000000000"),
+        "KEEP": bytes.fromhex("01030000000000"),
+        "back up": bytes.fromhex("01010100000000"),
+        "back down": bytes.fromhex("01020100000000"),
+        "back STOP": bytes.fromhex("01000100000000"),
+        "legs up": bytes.fromhex("01050100000000"),
+        "legs down": bytes.fromhex("01060100000000"),
+        "legs STOP": bytes.fromhex("01040100000000"),
+    })
+    yield Case("easyctrl", "325", scenario("easyctrl:325"), rows, family_actions=_easyctrl_alarms)
+
+
+def _easyctrl_alarms(controller: Any) -> Iterator[Operation]:
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    # Monday, Saturday and Sunday yield the frozen action mask 0x61.
+    alarm = AlarmRequest(
+        enabled=True, hour=7, minute=30, weekdays=(0, 5, 6),
+        wake_action="backrest", massage=True,
+        reference_time=datetime(2026, 12, 28, 7, 29, tzinfo=UTC),
+    )
+    yield "action:set_alarm", lambda: controller.configure_alarm(alarm)
+    yield "action:delete_alarm", lambda: controller.configure_alarm(replace(alarm, enabled=False))
+    yield "number:sleep_countdown=120", lambda: controller.set_sleep_minutes(120.0)
+    yield "switch:sleep_countdown=on", lambda: controller.sleep_timer(True)
 
 
 def cheers_z_series_cases() -> Iterator[Case]:
@@ -3240,6 +3329,27 @@ def best_mattress_power_cases() -> Iterator[Case]:
                    selected, keys | probes)
 
 
+def bobpowerbase_cases() -> Iterator[Case]:
+    """Drive each product's frozen commands through its entities and startup."""
+    rows = json.loads((FIXTURES / "bobpowerbase/commands_110.json").read_text())
+    for sid in sorted(scenario_ids("bobpowerbase:")):
+        _, product, transport = sid.split(":") if sid.count(":") == 2 else ("", "", "")
+        if not product or transport not in ("n1", "w1", "w2", "w3", "w4", "w5"):
+            continue
+        protocol = "P1" if transport == "n1" else "P2"
+        supported = {
+            key: bytes.fromhex(row["frame"])
+            for key, row in rows.items()
+            if key.startswith(protocol)
+            and "fallback" not in key
+            and "with-right-selected" not in key
+            and product in row.get("products", (product,))
+            and (not key.endswith("-1") or product.endswith("_sh"))
+        }
+        yield Case("bobpowerbase", f"{product}:{transport}", scenario(sid), supported,
+                   before=(bytes.fromhex("6e0e00037f"),))
+
+
 def vibradorm_vmat_cases() -> Iterator[Case]:
     """Every VMAT wire layout has a route through its actual entities or actions."""
     from tests.vibradorm_vectors import CBI, FROZEN
@@ -3282,6 +3392,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     vibradorm_vmat_cases,
     sleep_spa_cases,
     best_mattress_power_cases,
+    bobpowerbase_cases,
     ibedflex_cases,
     btvibro_cases,
     richmat_early_cases,
@@ -3344,6 +3455,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     zleep_cases,
     sleepone_cases,
     axisdrive_cases,
+    jerome_adjustable_cases,
     sleeptone_cases,
     mlily_remote_cases,
     avanti_cases,
@@ -3367,6 +3479,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ergomotion_sync_cases,
     okin_coway_cases,
     adjustable_lumbar_cases,
+    easyctrl_cases,
 )
 
 
@@ -3387,7 +3500,7 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
     if case.family == "cnzxa":
         # Remove only the changing sequence/checksum header, retaining option and body.
         sent = {packet[7:] for packet in sent}
-    if case.family == "relax_remote":
+    if case.family in {"easyctrl", "relax_remote"}:
         sent = {packet[1:] for packet in sent}  # The serial counts on.
     if case.family == "sleepyq":
         # An encrypted command goes out in two parts.

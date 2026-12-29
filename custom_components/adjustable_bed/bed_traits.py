@@ -327,6 +327,7 @@ from .profiles import heka, relax_remote, richmat_remote_apps, smartoffice, zlee
 from .profiles.ai_bed import ADAPTIVE_MODELS
 from .profiles.btvibro import MATTRESSES as BTVIBRO_MATTRESSES
 from .profiles.homelink import MAX_ANGLES as HOMELINK_MAX_ANGLES
+from .profiles.jerome_adjustable_base import CONNECT_TIMEOUT_S as JEROME_CONNECT_TIMEOUT_S
 from .profiles.stareep import MI_MOTOR_MODELS
 from .profiles.taly import PROFILES as TALY_PROFILES
 
@@ -1036,7 +1037,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     BED_TYPE_MLILY_REMOTE: replace(_NO_ANGLES, connection_scoped_state=True, single_address_native_both=False),
     BED_TYPE_HJBED: _NO_ANGLES,
-    BED_TYPE_JEROME_ADJUSTABLE_BASE: _NO_ANGLES_SCOPED,
+    BED_TYPE_JEROME_ADJUSTABLE_BASE: replace(
+        _NO_ANGLES_SCOPED, connection_timeout=JEROME_CONNECT_TIMEOUT_S, session_bound_stop=True,
+    ),
     BED_TYPE_RICHMAT_APP: _NO_ANGLES,
     BED_TYPE_RICHMAT_APP_SLEEP: _NO_ANGLES,
     BED_TYPE_HUSH_BASE: _NO_ANGLES,

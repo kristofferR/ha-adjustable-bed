@@ -257,7 +257,7 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
 
     @property
     def supports_massage_off_control(self) -> bool:
-        return self.supports_massage and self.profile.page.massage_off
+        return self.supports_massage and self.profile.page.massage_off is not None
 
     @property
     def auto_enable_massage(self) -> bool:
@@ -332,12 +332,13 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
 
     async def _stops(self, link: Link, *, primary_error: BaseException | None = None) -> bool:
         """Send the app's STOP frames for every motor, the first one right away."""
-        first = self.profile.app.release_ms[0]
+        timing = self.profile.app.release_ms
+        offsets = (0,) if self.profile.page.stop_once else tuple(at - timing[0] for at in timing)
         cached = self.profile.app.refresh_ms is not None
         return await self._release_burst(
             link,
             lambda: self.local.counters.control(app.STOP, cached=cached),
-            tuple(at - first for at in self.profile.app.release_ms),
+            offsets,
             primary_error=primary_error,
         )
 
@@ -647,7 +648,8 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
 
     async def massage_off(self) -> None:
         zones = self.profile.page.massage
-        if not self.supports_massage_off_control:
+        code = self.profile.page.massage_off
+        if not zones or code is None:
             raise self._unsupported()
         updates = [MASSAGE_MODE[zone]("off") for zone in zones]
         if self.supports_massage_timer:
@@ -657,7 +659,7 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
             self.local.running = None
 
         with self._sent(*updates, commit=commit):
-            await self._control(app.MASSAGE_OFF)
+            await self._control(code)
 
     async def massage_mode(self, zone: str, mode: int) -> None:
         codes = self.profile.page.massage.get(zone)
@@ -885,7 +887,7 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
                 _MODE_NAMES[zone],
                 MASSAGE_MODE[zone],
                 (
-                    *(("off",) if self.profile.page.massage_off else ()),
+                    *(("off",) if self.supports_massage_off_control else ()),
                     *(f"mode_{mode}" for mode in range(1, len(codes) + 1)),
                 ),
                 lambda ctrl, value, zone=zone: require_controller(

@@ -19569,6 +19569,10 @@
           "name": "Duration",
           "description": "How long to hold, 0.1 to 60 seconds. Some controls always use their own timing."
         },
+        "confirmed": {
+          "name": "Confirm preset save",
+          "description": "Confirm a hold that saves a preset on Power Bob Base."
+        },
         "side": {
           "name": "Side",
           "description": "Which side of a combined bed to target. Leave unset to target the whole bed, or the side whose device you selected."
@@ -22484,7 +22488,7 @@
     },
     "bobpowerbase": {
       "name": "Power Bob Base: settings",
-      "description": "Sets the repeating alarms and the light of a Power Bob Base, when the bed reports them. Set the clock with Set bed clock.",
+      "description": "Manages repeating alarms and the Ultra light controls when the bed reports light capability. Set the clock with Set bed clock.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -22510,6 +22514,10 @@
           "name": "Alarm slot",
           "description": "Alarm number, 1 to 7. Leave unset when adding a repeating alarm to use the first free number. Set it when the bed's alarm list may be incomplete. Delete needs it."
         },
+        "confirmed": {
+          "name": "Confirm deletion",
+          "description": "Confirm that you want to delete the selected alarm."
+        },
         "weekdays": {
           "name": "Repeat weekdays",
           "description": "For a repeating alarm: the days it repeats, 0 Monday to 6 Sunday. Leave empty for once."
@@ -22524,7 +22532,7 @@
         },
         "rgb_color": {
           "name": "Light color",
-          "description": "For Light color: the color. A product with an eight-color palette accepts only those colors."
+          "description": "For Set light color: the color of the Ultra light."
         }
       }
     },
@@ -23803,7 +23811,7 @@
     },
     "adaptiq_profile": {
       "name": "Adaptiq Sleep firmness profile",
-      "description": "Apply a comfort code, adjust the five zones or save posture presets on one mattress. Preview changes the mattress immediately. A new body shape and weight start a new profile.",
+      "description": "Apply a comfort code, adjust firmness or save posture presets on one mattress. Preview changes the mattress immediately. A new body shape and weight start a new profile.",
       "fields": {
         "device_id": {
           "name": "Mattress"
@@ -23842,7 +23850,8 @@
           "name": "Enable detection during onboarding or profile selection"
         },
         "reapply": {
-          "name": "Reapply targets and all posture presets on every connection"
+          "name": "Restore posture presets and firmness on reconnect",
+          "description": "Restore firmness only when the mattress is not running a relaxation program."
         },
         "assigned": {
           "name": "Use this position for automatic detection when saving"
@@ -27004,7 +27013,7 @@
       "message": "Aminach Control does not offer memory presets."
     },
     "jerome_gatt_route": {
-      "message": "The bed must provide one supported writable Jerome Bluetooth service."
+      "message": "The bed must provide a supported Jerome Bluetooth write channel."
     },
     "jerome_session_ended": {
       "message": "The Jerome bed session has ended."

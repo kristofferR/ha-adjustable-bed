@@ -60,7 +60,7 @@ async def test_registered_light_action_waits_for_post_startup_reply_with_bounded
         else:
             assert startup_finished.is_set()
             frames = [item.args[1] for item in client.write_gatt_char.await_args_list]
-            assert len(frames) == 4 and frames[-1][3:6] == bytes((8, 3, 1))
+            assert len(frames) == 5 and frames[-1][3:6] == bytes((8, 3, 1))
             delivered.append(len(frames))
             client.start_notify.await_args.args[1](None, bytearray(LIGHT_REPLY))
 
@@ -92,7 +92,7 @@ async def test_registered_light_action_waits_for_post_startup_reply_with_bounded
         colors = [item.args[1] for item in client.write_gatt_char.await_args_list if item.args[1] == codec.rgb(1, 2, 3)]
         assert colors == ([codec.rgb(1, 2, 3)] if outcome == "delayed_reply" else [])
         if outcome == "delayed_reply":
-            assert delivered == [4]
+            assert delivered == [5]
         if outcome == "stop":
             assert codec.function(0x6E) in [item.args[1] for item in client.write_gatt_char.await_args_list]
         if second is not None:

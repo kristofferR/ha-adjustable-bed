@@ -4,7 +4,7 @@ and 恩沃智能家居 1.2 (4).
 ``tests/fixtures/relax_remote.json`` holds the frozen model tables of the four
 reports: motors, page commands and settings of every company ID. The bed checks
 serials, gesture timing and the commands its model's page offers.
-GERBRSI's model 300 comes from 索菲尼 V1.0 (5), the same app under another name.
+The GERBRSI table also includes models 300 and 1076 from 索菲尼 V1.1 (6).
 
 Synthetic: the storage bed's password, the reply latency and the serial in the
 reply, the write properties, and Enwo's heat levels, temperature, humidity and
@@ -82,6 +82,7 @@ class Remote(SynData):
         # Up, Stop and Down are taps on this page, with no Flat.
         self.storage = app == "rmt_relax" and not codes
         self.flat = (_FLAT, 0) in self.taps
+        self.stop_once: bool = row.get("stop_once", False)
         self.screen_four = row.get("screen") == "Four"
         self.locked: bool = row.get("password", False)
         self.password = password
@@ -223,7 +224,7 @@ class Remote(SynData):
         if code != _STOP:
             raise ValueError("a motor STOP without a press")
         self.release, self.release_code = [now], code
-        self.release_size = len(_GESTURES[self.app].release_ms)
+        self.release_size = 1 if self.stop_once else len(_GESTURES[self.app].release_ms)
 
     def _tap(self, code: int, value: int, now: int) -> None:
         self._end_flat()
@@ -308,7 +309,8 @@ class Remote(SynData):
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
         if declared:
             if name == "fault:link_loss" and self.lost_during_hold and "Connect" in error:
-                return "The link dropped while the back motor was held."
+                part = "foot" if self.number == "1076" else "back"
+                return f"The link dropped while the {part} motor was held."
             if name == "alarm:never_repeat" and error == "ServiceValidationError":
                 return "The app sends no clock without a weekday."
             if name == "alarm:sleep_action" and error == "ServiceValidationError":
@@ -534,8 +536,9 @@ def _extra(bed: Remote, options: Mapping[str, Any]) -> dict[str, wire_calls.Desc
             "password:new": wire_calls.method("send_password", "012345", change=False),
         }
     if options.get("drop_hold"):
+        motor = options.get("drop_hold_motor", "head_back" if bed.app == "enwo" else "back")
         extra["fault:link_loss"] = wire_calls.method(
-            "hold_control", "head_back_up" if bed.app == "enwo" else "back_up", 1000
+            "hold_control", f"{motor}_up", 1000
         )
         extra["after_reconnect:flat"] = wire_calls.method("preset_flat")
     return extra
@@ -548,7 +551,8 @@ def build(route: Route) -> Recipe | None:
     if number not in _tables()[route.bed_type]["models"]:
         return None
     services = route.layout.get("services", {})
-    if not {TX, RX}.issubset(services.get(SERVICE, ())):
+    required = {TX} if route.bed_type == "gerbrsi" else {TX, RX}
+    if not required.issubset(services.get(SERVICE, ())):
         return None
     if not {"write", "write-without-response"}.intersection(gatt_properties(route.layout, TX)):
         return None
