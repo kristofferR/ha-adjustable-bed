@@ -1323,9 +1323,9 @@ GATEWAY_FRAMES: frozenset[str] = frozenset(
     }
 )
 
-# LP Control 2.9.0 (com.leggett.android.universal) on an LP BED receiver: every
-# key its report lists, in the plain frame it always sends (alarm and timer at
-# 90 minutes). Its profile keeps Prodigy CE's receiver frames, so those count too.
+# LP Control 2.9.0 and 2.13.0 (com.leggett.android.universal) on LP BED.
+# The app lists the plain keys. The existing CU170 revision selector also sends
+# their R0 envelopes when 1721 is absent. Alarms and timers use 90 minutes.
 FROZEN_FRAMES["lp_control"] = FROZEN_FRAMES["prodigy4"] | frozenset(
     {
             "040200000000",
@@ -1349,6 +1349,9 @@ FROZEN_FRAMES["lp_control"] = FROZEN_FRAMES["prodigy4"] | frozenset(
             "040200080000",
             "040200100000",
             "040200200000",
+            "e5fe1600080000fe",
+            "e5fe1600100000f6",
+            "e5fe1600200000e6",
             "040200800000",
             "040201000000",
             "040208000000",

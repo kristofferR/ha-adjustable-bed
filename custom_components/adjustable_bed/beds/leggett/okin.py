@@ -1285,13 +1285,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
             self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, None)
             raise
 
-    # Massage methods
-    #
-    # There is deliberately no ``massage_off`` override: massage power is a
-    # single toggle keycode with no discrete off. ``supports_massage_off_control``
-    # detects the capability by checking whether the subclass overrides
-    # ``massage_off``, so overriding it just to raise NotImplementedError would
-    # advertise a massage-off button that can only ever fail (issue #368).
+    # Only LP Control has a separate massage stop and individual zone toggles.
     async def massage_head_up(self) -> None:
         """Increase head massage intensity."""
         await self._tap_keycode(self.profile.keys["massage_head_up"], "massage_head_up")

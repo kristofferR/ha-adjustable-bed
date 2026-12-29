@@ -593,6 +593,12 @@ def test_lp_control_revision_zero_keeps_its_gateway_commands(cases: dict[str, Tr
         "stop_all", KEY, (0, bytes.fromhex("e5fe160004000002")),
         *_burst(ZERO_R0, 4, 100, 7), response=False,
     )
+    bed.writes("massage_head_toggle", KEY, (0, bytes.fromhex("e5fe1600080000fe")), response=False)
+    bed.writes("massage_foot_toggle", KEY, (0, bytes.fromhex("e5fe1600100000f6")), response=False)
+    bed.writes(
+        "massage_toggle", KEY, (0, bytes.fromhex("e5fe1600200000e6")),
+        *_burst(ZERO_R0, 4, 100, 107), response=False,
+    )
     for save in ("memory_program_3", "button:program_memory_3"):
         bed.writes(
             save, KEY, *_burst(bytes.fromhex("e5fe160001000005"), 30, 200),
