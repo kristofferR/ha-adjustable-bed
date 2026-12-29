@@ -239,6 +239,9 @@
  "binary_sensor:flexirest_zero_g_saved": {
   "card_section": "hidden"
  },
+ "binary_sensor:flexsteel_sonic_online": {
+  "card_section": "hidden"
+ },
  "binary_sensor:floyd_battery_mode": {
   "card_section": "hidden"
  },
@@ -2317,6 +2320,12 @@
   "card_role": "up",
   "card_motor": "flexispot_left_back"
  },
+ "button:flexsteel_home": {
+  "card_section": "presets"
+ },
+ "button:flexsteel_refresh": {
+  "card_section": "hidden"
+ },
  "button:foot_end_tilt_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -3949,6 +3958,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "qms_trimix_waist"
+ },
+ "button:recline_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "recline"
+ },
+ "button:recline_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "recline"
  },
  "button:relax_remote_back_feet_down": {
   "card_section": "motors",
@@ -6553,6 +6572,10 @@
   "card_section": "motors",
   "card_motor": "qms_trimix_waist"
  },
+ "cover:recline": {
+  "card_section": "motors",
+  "card_motor": "recline"
+ },
  "cover:relax_remote_back_feet": {
   "card_section": "motors",
   "card_motor": "relax_remote_back_feet"
@@ -7319,6 +7342,18 @@
  "number:flexispot_upper_massage": {
   "card_section": "massage"
  },
+ "number:flexsteel_bass": {
+  "card_section": "audio"
+ },
+ "number:flexsteel_sonic_channel": {
+  "card_section": "audio"
+ },
+ "number:flexsteel_sonic_intensity": {
+  "card_section": "audio"
+ },
+ "number:flexsteel_treble": {
+  "card_section": "audio"
+ },
  "number:ghostbed_feet_massage": {
   "card_section": "massage"
  },
@@ -7348,6 +7383,12 @@
   "card_section": "motors",
   "card_role": "estimate",
   "card_motor": "head"
+ },
+ "number:heating_pad_level": {
+  "card_section": "utility"
+ },
+ "number:heating_pad_timer": {
+  "card_section": "utility"
  },
  "number:heka_back": {
   "card_section": "massage"
@@ -8414,6 +8455,12 @@
   "card_role": "estimate",
   "card_motor": "tv_lift"
  },
+ "number:ventilation_level": {
+  "card_section": "utility"
+ },
+ "number:ventilation_timer": {
+  "card_section": "utility"
+ },
  "number:vibradorm_app_floor_timer_minutes": {
   "card_section": "lighting",
   "card_role": "pending_timer_minutes"
@@ -8796,6 +8843,15 @@
  },
  "select:flexispot_right_sensitivity": {
   "card_section": "utility"
+ },
+ "select:flexsteel_air_mode": {
+  "card_section": "utility"
+ },
+ "select:flexsteel_playback_mode": {
+  "card_section": "audio"
+ },
+ "select:flexsteel_stereo_role": {
+  "card_section": "audio"
  },
  "select:flexx_motion_color": {
   "card_section": "lighting"
@@ -9223,6 +9279,9 @@
  "select:ruf_richmat_sleep_mode": {
   "card_section": "utility"
  },
+ "select:seat_side": {
+  "card_section": "utility"
+ },
  "select:sensai_left_air_mode": {
   "card_section": "firmness"
  },
@@ -9645,6 +9704,9 @@
  },
  "sensor:ahb_mybed_right_pressure": {
   "card_section": "firmness"
+ },
+ "sensor:air_massage_remaining": {
+  "card_section": "hidden"
  },
  "sensor:aireloom_adapt_pressure_1": {
   "card_section": "hidden"
@@ -10440,6 +10502,12 @@
  "sensor:flexirest_wave": {
   "card_section": "hidden"
  },
+ "sensor:flexsteel_hardware": {
+  "card_section": "hidden"
+ },
+ "sensor:flexsteel_software": {
+  "card_section": "hidden"
+ },
  "sensor:fsm_relax_hardware_version": {
   "card_section": "hidden"
  },
@@ -10524,6 +10592,9 @@
   "card_section": "hidden"
  },
  "sensor:heart_rate_variability_right": {
+  "card_section": "hidden"
+ },
+ "sensor:heating_pad_remaining": {
   "card_section": "hidden"
  },
  "sensor:heka_activation": {
@@ -12483,6 +12554,9 @@
  "sensor:ultramatic_b_timer": {
   "card_section": "massage"
  },
+ "sensor:ventilation_remaining": {
+  "card_section": "hidden"
+ },
  "sensor:vibradorm_app_device_name": {
   "card_section": "hidden"
  },
@@ -12720,6 +12794,9 @@
  "switch:ai_bed_music_auto_stop": {
   "card_section": "audio"
  },
+ "switch:air_massage": {
+  "card_section": "massage"
+ },
  "switch:aireloom_outlet": {
   "card_section": "utility"
  },
@@ -12927,6 +13004,9 @@
  "switch:casper_music_bluetooth": {
   "card_section": "audio"
  },
+ "switch:child_lock": {
+  "card_section": "utility"
+ },
  "switch:cnzxa_automatic_air": {
   "card_section": "utility"
  },
@@ -13037,6 +13117,9 @@
  },
  "switch:harlequin_massage": {
   "card_section": "massage"
+ },
+ "switch:heating_pad": {
+  "card_section": "utility"
  },
  "switch:heka_side_1": {
   "card_section": "utility"
@@ -13465,6 +13548,9 @@
  "switch:solaire_auto_fill": {
   "card_section": "utility"
  },
+ "switch:sonic_massage": {
+  "card_section": "massage"
+ },
  "switch:stagehands_head_light": {
   "card_section": "lighting"
  },
@@ -13641,6 +13727,9 @@
  },
  "switch:under_bed_lights": {
   "card_section": "lighting"
+ },
+ "switch:ventilation": {
+  "card_section": "utility"
  },
  "switch:vibradorm_app_massage_automatic": {
   "card_section": "massage"

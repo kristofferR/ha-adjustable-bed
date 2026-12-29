@@ -555,14 +555,15 @@ class TestDetectBedTypeByServiceUUID:
         ] + (["name:starcode_abm5_4_app_candidate"] if other_app else [])
 
     @pytest.mark.parametrize("name", ["FLX_AUDIO", "FLX_RUSH"])
-    def test_shared_nordic_uart_does_not_imply_sleepys_or_elevate(self, name: str):
-        """Unrelated app devices sharing NUS must remain unidentified."""
+    def test_flexsteel_names_select_flexsteel_on_shared_nordic_uart(self, name: str):
+        """Use the Flexsteel name before generic Nordic UART choices."""
         service_info = _make_service_info(
             name=name,
             service_uuids=[NORDIC_UART_SERVICE_UUID],
         )
+        service_info.advertisement.local_name = name
         result = detect_bed_type_detailed(service_info)
-        assert result.bed_type is None
+        assert result.bed_type == "flexsteel_pulse"
 
     def test_detect_sleepstar_as_distinct_sleep_monitor_protocol(self):
         """SLEEPSTAR must not be conflated with either direct StarCode family."""

@@ -1,0 +1,33 @@
+{"id":"R1","parser":"countdown","input_hex":"01 0f 14 32","subtype":"heat","expected":{"on":true,"duration":15,"remaining":15,"intensity":50}}
+{"id":"R2","parser":"countdown","input_hex":"00 1e 05 64","subtype":"ventilation","expected":{"on":false,"duration":30,"remaining":5,"intensity":100}}
+{"id":"R3","parser":"countdown","input_hex":"01 1e 0c 32 02 01","subtype":"air","expected":{"on":true,"duration":30,"remaining":12,"intensity":50,"mode":2,"channel":1}}
+{"id":"R4","parser":"countdown","input_hex":"01 1e 0c","subtype":"air","expected":null}
+{"id":"R5","parser":"version_full","input_hex":"12 34 02 48 31 02 53 32","address":1,"expected":{"uid":4660,"hardware":"H1","software":"S2"}}
+{"id":"R6","parser":"version_full","input_hex":"12 34 02 48 31 03 53 32","address":2,"expected":null}
+{"id":"R7","parser":"version_full","input_hex":"12 34 02 48 31 02 53 32","address":255,"expected":null}
+{"id":"R8","parser":"response","input_hex":"a5 5a 00 02 04 0d 01 03 01 0f 0a 32","group":13,"expected":[2,"01 0f 0a 32"]}
+{"id":"R9","parser":"response","input_hex":"a5 5a 00 01 08 01 f0 03 00 0a 01 04 01 0f 0a 32","group":10,"expected":[1,"01 0f 0a 32"]}
+{"id":"R10","parser":"response","input_hex":"a5 5a 00 01 08 01 f0 03 00 0a 01 06 01 0f 0a 32","group":10,"expected":null}
+{"id":"lock-direct","parser":"lock","input_hex":"A5 5A 00 02 02 01 01 03 01 00","expected":{"address":2,"locked":true}}
+{"id":"lock-direct-other-group","parser":"lock","input_hex":"A5 5A 00 02 02 02 01 03 01 00","expected":null}
+{"id":"lock-nested","parser":"lock","input_hex":"A5 5A 00 01 05 01 F0 03 00 01 01 01 00","expected":{"address":1,"locked":false}}
+{"id":"lock-nested-other-group","parser":"lock","input_hex":"A5 5A 00 01 05 01 F0 03 00 02 01 01 01","expected":null}
+{"id":"lock-nested-truncated","parser":"lock","input_hex":"A5 5A 00 02 05 01 F0 03 00 01 01 02 01","expected":null}
+{"id":"version-singleton","parser":"version_packet","input_hex":"A5 5A 00 02 07 01 17 03 01 12 34 01 48 01 53","expected":[{"address":2,"uid":4660,"hardware":"H","software":"S"}]}
+{"id":"version-outer-ff","parser":"version_packet","input_hex":"A5 5A 00 FF 07 01 17 03 01 12 34 01 48 01 53","expected":[{"address":null,"uid":4660,"hardware":"H","software":"S"}]}
+{"id":"version-multiple","parser":"version_packet","input_hex":"A5 5A 00 01 0D 01 17 03 02 12 34 01 48 01 53 00 11 01 58 01 59","expected":[{"address":null,"uid":4660,"hardware":"H","software":"S"},{"address":null,"uid":17,"hardware":"X","software":"Y"}]}
+{"id":"version-prefix-only","parser":"version_packet","input_hex":"A5 5A 00 01 0C 01 17 03 02 12 34 01 48 01 53 00 11 01 58 01","expected":[{"address":null,"uid":4660,"hardware":"H","software":"S"}]}
+{"id":"version-outer-length","parser":"version_packet","input_hex":"A5 5A 00 02 08 01 17 03 01 12 34 01 48 01 53","expected":[]}
+{"id":"version-nested","parser":"version_packet","input_hex":"A5 5A 00 01 10 01 F0 03 00 02 19 01 5A 01 16 06 12 34 01 48 01 53 01 19","expected":[{"address":1,"uid":4660,"hardware":"H","software":"S"}]}
+{"id":"version-nested-overrun","parser":"version_packet","input_hex":"A5 5A 00 02 0A 01 F0 03 00 01 20 01 48 01 19 04 41 42","expected":[{"address":2,"hardware":"H"}]}
+{"id":"sonic-complete","parser":"flex_sonic","input_hex":"01 02 03 00 01 01 20 00 00 00 00 00 FF 00 02 FE 32 AA FF","expected":{"cache":[100,50],"state":{"intensity":[100,50],"volume":16,"bass":1,"treble":100,"mode":2},"online":true},"age_ms":2700,"current_side":true}
+{"id":"sonic-other-seat","parser":"flex_sonic","input_hex":"01 02 03 00 01 01 20 00 00 00 00 00 FF 00 02 FE 32 AA FF","expected":{"cache":null,"state":{"intensity":[100,50],"volume":16,"bass":1,"treble":100,"mode":2},"online":true},"age_ms":2700,"current_side":false}
+{"id":"sonic-cached-before-truncated-mode","parser":"flex_sonic","input_hex":"01 02 03 00 01 01 20 00 00 00 00 00 FF 00 02 FE 32 AA","expected":{"cache":[100,50],"state":null,"online":true},"age_ms":2700,"current_side":true}
+{"id":"sonic-truncated-intensity","parser":"flex_sonic","input_hex":"01 02 03 00 01 01 20 00 00 00 00 00 FF 00 05 FE 32","expected":{"cache":null,"state":null,"online":true},"age_ms":2700,"current_side":true}
+{"id":"sonic-base-minimum","parser":"flex_sonic","input_hex":"01 02 03 00 01 01 20 00 00 00 00 00 FF 00 00 FE","expected":{"cache":null,"state":null,"online":false},"age_ms":2700,"current_side":true}
+{"id":"sonic-echo-window","parser":"flex_sonic","input_hex":"01 02 03 00 01 01 20 00 00 00 00 00 FF 00 02 FE 32 AA FF","expected":{"cache":null,"state":null,"online":false},"age_ms":2699,"current_side":true}
+{"id":"sonic-invalid-bluetooth","parser":"flex_sonic","input_hex":"01 03 03 00 01 01 20 00 00 00 00 00 FF 00 02 FE 32 AA FF","expected":{"cache":null,"state":null,"online":true},"age_ms":2700,"current_side":true}
+{"id":"cb37-before-dispatch-threshold","parser":"cb37_software","input_hex":"2a 00 00 05 82 00 56 00 00 00 00 00 00 00 00 00 00 00","expected":{"dispatch":false,"version":null}}
+{"id":"cb37-dispatch-with-short-slice","parser":"cb37_software","input_hex":"2a 00 00 05 82 00 56 00 00 00 00 00 00 00 00 00 00 00 00","expected":{"dispatch":true,"version":null}}
+{"id":"cb37-complete-version","parser":"cb37_software","input_hex":"2a 00 00 05 82 00 20 43 42 33 37 2e 31 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20","expected":{"dispatch":true,"version":"CB37.1"}}
+{"id":"sonic-unresolved","parser":"flex_sonic","input_hex":"01 02 03 00 01 01 20 00 00 00 00 00 FF 00 02 FE 32 AA FF","expected":{"online":false,"state":null,"cache":null},"age_ms":2700,"current_side":true,"resolved":false}

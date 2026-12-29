@@ -123,6 +123,7 @@ class ControllerNumberSpec:
     scheduler_resource: str | None = field(default=None, kw_only=True)
     # Reject a queued value if the selected destination or its scale changed.
     target_identity: object = field(default=None, kw_only=True)
+    translation_placeholders: Mapping[str, str] | None = field(default=None, kw_only=True)
     assumed_state: bool = field(default=False, kw_only=True)
     card: CardPlacement = field(default=CARD_UTILITY, kw_only=True)
     entity_category: EntityCategory | None = field(default=None, kw_only=True)

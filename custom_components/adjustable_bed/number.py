@@ -551,6 +551,7 @@ class AdjustableBedControllerNumber(AdjustableBedEntity, NumberEntity):
         )
         self._attr_unique_id = coordinator.entity_unique_id(self.entity_description.key)
         self._attr_translation_key = spec.translation_key
+        self._attr_translation_placeholders = spec.translation_placeholders or {}
         self._unregister_callback: Callable[[], None] | None = None
 
     @property

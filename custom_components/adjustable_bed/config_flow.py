@@ -251,6 +251,7 @@ from .const import (
     BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FANGCHUIBO,
+    BED_TYPE_FLEXSTEEL_PULSE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
@@ -1961,6 +1962,11 @@ def _motor_count_options(
     protocol_variant: str = DEFAULT_PROTOCOL_VARIANT,
 ) -> list[int]:
     """Return motor counts supported by the selected protocol."""
+    if bed_type == BED_TYPE_FLEXSTEEL_PULSE:
+        from .profiles.flexsteel_pulse import MODELS
+
+        model = MODELS.get(protocol_variant)
+        return [1, 2, 3] if model is None or model.key.startswith("ashley") else [max(1, model.motors)]
     if bed_type == BED_TYPE_SMARTOFFICE:
         return [smartoffice.MOTOR_COUNTS.get(protocol_variant, DEFAULT_MOTOR_COUNT)]
     if bed_type == BED_TYPE_OKIN_REMOTE_BTS:

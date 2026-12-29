@@ -1,0 +1,200 @@
+{"id":"P1-01-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":1,"mode":2,"payload":[]},"expected_bytes":"A5 5A AF 01 00 02 01 02"}
+{"id":"P1-01-2","protocol":"P1","inputs":{"address":2,"group":2,"opcode":1,"mode":2,"payload":[]},"expected_bytes":"A5 5A 09 02 00 02 01 02"}
+{"id":"P1-02-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":2,"mode":2,"payload":[]},"expected_bytes":"A5 5A 90 01 00 02 02 02"}
+{"id":"P1-02-2","protocol":"P1","inputs":{"address":2,"group":2,"opcode":2,"mode":2,"payload":[]},"expected_bytes":"A5 5A 36 02 00 02 02 02"}
+{"id":"P1-03-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":3,"mode":2,"payload":[]},"expected_bytes":"A5 5A 85 01 00 02 03 02"}
+{"id":"P1-03-2","protocol":"P1","inputs":{"address":2,"group":2,"opcode":3,"mode":2,"payload":[]},"expected_bytes":"A5 5A 23 02 00 02 03 02"}
+{"id":"P1-04-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":4,"mode":2,"payload":[]},"expected_bytes":"A5 5A EE 01 00 02 04 02"}
+{"id":"P1-04-2","protocol":"P1","inputs":{"address":2,"group":2,"opcode":4,"mode":2,"payload":[]},"expected_bytes":"A5 5A 48 02 00 02 04 02"}
+{"id":"P1-05-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":5,"mode":2,"payload":[]},"expected_bytes":"A5 5A FB 01 00 02 05 02"}
+{"id":"P1-05-2","protocol":"P1","inputs":{"address":2,"group":2,"opcode":5,"mode":2,"payload":[]},"expected_bytes":"A5 5A 5D 02 00 02 05 02"}
+{"id":"P1-06-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":6,"mode":2,"payload":[]},"expected_bytes":"A5 5A C4 01 00 02 06 02"}
+{"id":"P1-06-2","protocol":"P1","inputs":{"address":2,"group":2,"opcode":6,"mode":2,"payload":[]},"expected_bytes":"A5 5A 62 02 00 02 06 02"}
+{"id":"P1-07-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":7,"mode":2,"payload":[]},"expected_bytes":"A5 5A D1 01 00 02 07 02"}
+{"id":"P1-07-2","protocol":"P1","inputs":{"address":2,"group":2,"opcode":7,"mode":2,"payload":[]},"expected_bytes":"A5 5A 77 02 00 02 07 02"}
+{"id":"P1-08-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":8,"mode":2,"payload":[]},"expected_bytes":"A5 5A 12 01 00 02 08 02"}
+{"id":"P1-08-2","protocol":"P1","inputs":{"address":2,"group":2,"opcode":8,"mode":2,"payload":[]},"expected_bytes":"A5 5A B4 02 00 02 08 02"}
+{"id":"P1-09-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":9,"mode":2,"payload":[]},"expected_bytes":"A5 5A 07 01 00 02 09 02"}
+{"id":"P1-09-2","protocol":"P1","inputs":{"address":2,"group":2,"opcode":9,"mode":2,"payload":[]},"expected_bytes":"A5 5A A1 02 00 02 09 02"}
+{"id":"P1-10-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":240,"mode":2,"payload":[]},"expected_bytes":"A5 5A AE 01 00 02 F0 02"}
+{"id":"P1-10-2","protocol":"P1","inputs":{"address":2,"group":2,"opcode":240,"mode":2,"payload":[]},"expected_bytes":"A5 5A 08 02 00 02 F0 02"}
+{"id":"P1-11-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":17,"mode":2,"payload":[0]},"expected_bytes":"A5 5A 84 01 01 02 11 02 00"}
+{"id":"P1-11-2","protocol":"P1","inputs":{"address":1,"group":2,"opcode":17,"mode":2,"payload":[1]},"expected_bytes":"A5 5A 83 01 01 02 11 02 01"}
+{"id":"P1-11-3","protocol":"P1","inputs":{"address":1,"group":2,"opcode":17,"mode":2,"payload":[2]},"expected_bytes":"A5 5A 8A 01 01 02 11 02 02"}
+{"id":"P1-11-4","protocol":"P1","inputs":{"address":1,"group":2,"opcode":17,"mode":2,"payload":[3]},"expected_bytes":"A5 5A 8D 01 01 02 11 02 03"}
+{"id":"P1-11-5","protocol":"P1","inputs":{"address":2,"group":2,"opcode":17,"mode":2,"payload":[0]},"expected_bytes":"A5 5A FF 02 01 02 11 02 00"}
+{"id":"P1-11-6","protocol":"P1","inputs":{"address":2,"group":2,"opcode":17,"mode":2,"payload":[1]},"expected_bytes":"A5 5A F8 02 01 02 11 02 01"}
+{"id":"P1-11-7","protocol":"P1","inputs":{"address":2,"group":2,"opcode":17,"mode":2,"payload":[2]},"expected_bytes":"A5 5A F1 02 01 02 11 02 02"}
+{"id":"P1-11-8","protocol":"P1","inputs":{"address":2,"group":2,"opcode":17,"mode":2,"payload":[3]},"expected_bytes":"A5 5A F6 02 01 02 11 02 03"}
+{"id":"P1-12-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":18,"mode":2,"payload":[0]},"expected_bytes":"A5 5A 39 01 01 02 12 02 00"}
+{"id":"P1-12-2","protocol":"P1","inputs":{"address":1,"group":2,"opcode":18,"mode":2,"payload":[1]},"expected_bytes":"A5 5A 3E 01 01 02 12 02 01"}
+{"id":"P1-12-3","protocol":"P1","inputs":{"address":1,"group":2,"opcode":18,"mode":2,"payload":[2]},"expected_bytes":"A5 5A 37 01 01 02 12 02 02"}
+{"id":"P1-12-4","protocol":"P1","inputs":{"address":1,"group":2,"opcode":18,"mode":2,"payload":[3]},"expected_bytes":"A5 5A 30 01 01 02 12 02 03"}
+{"id":"P1-12-5","protocol":"P1","inputs":{"address":2,"group":2,"opcode":18,"mode":2,"payload":[0]},"expected_bytes":"A5 5A 42 02 01 02 12 02 00"}
+{"id":"P1-12-6","protocol":"P1","inputs":{"address":2,"group":2,"opcode":18,"mode":2,"payload":[1]},"expected_bytes":"A5 5A 45 02 01 02 12 02 01"}
+{"id":"P1-12-7","protocol":"P1","inputs":{"address":2,"group":2,"opcode":18,"mode":2,"payload":[2]},"expected_bytes":"A5 5A 4C 02 01 02 12 02 02"}
+{"id":"P1-12-8","protocol":"P1","inputs":{"address":2,"group":2,"opcode":18,"mode":2,"payload":[3]},"expected_bytes":"A5 5A 4B 02 01 02 12 02 03"}
+{"id":"P1-13-1","protocol":"P1","inputs":{"address":1,"group":1,"opcode":1,"mode":3,"payload":[]},"expected_bytes":"A5 5A 15 01 00 01 01 03"}
+{"id":"P1-13-2","protocol":"P1","inputs":{"address":2,"group":1,"opcode":1,"mode":3,"payload":[]},"expected_bytes":"A5 5A B3 02 00 01 01 03"}
+{"id":"P1-14-1","protocol":"P1","inputs":{"address":1,"group":1,"opcode":4,"mode":3,"payload":[]},"expected_bytes":"A5 5A 54 01 00 01 04 03"}
+{"id":"P1-14-2","protocol":"P1","inputs":{"address":2,"group":1,"opcode":4,"mode":3,"payload":[]},"expected_bytes":"A5 5A F2 02 00 01 04 03"}
+{"id":"P1-15-1","protocol":"P1","inputs":{"address":1,"group":1,"opcode":22,"mode":3,"payload":[]},"expected_bytes":"A5 5A 29 01 00 01 16 03"}
+{"id":"P1-15-2","protocol":"P1","inputs":{"address":2,"group":1,"opcode":22,"mode":3,"payload":[]},"expected_bytes":"A5 5A 8F 02 00 01 16 03"}
+{"id":"P1-16-1","protocol":"P1","inputs":{"address":1,"group":10,"opcode":1,"mode":3,"payload":[]},"expected_bytes":"A5 5A F9 01 00 0A 01 03"}
+{"id":"P1-16-2","protocol":"P1","inputs":{"address":2,"group":10,"opcode":1,"mode":3,"payload":[]},"expected_bytes":"A5 5A 5F 02 00 0A 01 03"}
+{"id":"P1-17-1","protocol":"P1","inputs":{"address":1,"group":10,"opcode":2,"mode":3,"payload":[]},"expected_bytes":"A5 5A C6 01 00 0A 02 03"}
+{"id":"P1-17-2","protocol":"P1","inputs":{"address":2,"group":10,"opcode":2,"mode":3,"payload":[]},"expected_bytes":"A5 5A 60 02 00 0A 02 03"}
+{"id":"P1-18-1","protocol":"P1","inputs":{"address":1,"group":10,"opcode":3,"mode":3,"payload":[]},"expected_bytes":"A5 5A D3 01 00 0A 03 03"}
+{"id":"P1-18-2","protocol":"P1","inputs":{"address":2,"group":10,"opcode":3,"mode":3,"payload":[]},"expected_bytes":"A5 5A 75 02 00 0A 03 03"}
+{"id":"P1-19-1","protocol":"P1","inputs":{"address":1,"group":10,"opcode":5,"mode":3,"payload":[15]},"expected_bytes":"A5 5A 05 01 01 0A 05 03 0F"}
+{"id":"P1-19-2","protocol":"P1","inputs":{"address":2,"group":10,"opcode":5,"mode":3,"payload":[15]},"expected_bytes":"A5 5A 7E 02 01 0A 05 03 0F"}
+{"id":"P1-20-1","protocol":"P1","inputs":{"address":1,"group":10,"opcode":6,"mode":3,"payload":[50]},"expected_bytes":"A5 5A 0B 01 01 0A 06 03 32"}
+{"id":"P1-20-2","protocol":"P1","inputs":{"address":2,"group":10,"opcode":6,"mode":3,"payload":[50]},"expected_bytes":"A5 5A 70 02 01 0A 06 03 32"}
+{"id":"P1-20-3","protocol":"P1","inputs":{"address":1,"group":10,"opcode":6,"mode":3,"payload":[0]},"expected_bytes":"A5 5A 95 01 01 0A 06 03 00"}
+{"id":"P1-20-4","protocol":"P1","inputs":{"address":2,"group":10,"opcode":6,"mode":3,"payload":[100]},"expected_bytes":"A5 5A D5 02 01 0A 06 03 64"}
+{"id":"P1-21-1","protocol":"P1","inputs":{"address":1,"group":11,"opcode":1,"mode":3,"payload":[]},"expected_bytes":"A5 5A 92 01 00 0B 01 03"}
+{"id":"P1-21-2","protocol":"P1","inputs":{"address":2,"group":11,"opcode":1,"mode":3,"payload":[]},"expected_bytes":"A5 5A 34 02 00 0B 01 03"}
+{"id":"P1-22-1","protocol":"P1","inputs":{"address":1,"group":11,"opcode":2,"mode":3,"payload":[]},"expected_bytes":"A5 5A AD 01 00 0B 02 03"}
+{"id":"P1-22-2","protocol":"P1","inputs":{"address":2,"group":11,"opcode":2,"mode":3,"payload":[]},"expected_bytes":"A5 5A 0B 02 00 0B 02 03"}
+{"id":"P1-23-1","protocol":"P1","inputs":{"address":1,"group":11,"opcode":3,"mode":3,"payload":[]},"expected_bytes":"A5 5A B8 01 00 0B 03 03"}
+{"id":"P1-23-2","protocol":"P1","inputs":{"address":2,"group":11,"opcode":3,"mode":3,"payload":[]},"expected_bytes":"A5 5A 1E 02 00 0B 03 03"}
+{"id":"P1-24-1","protocol":"P1","inputs":{"address":1,"group":11,"opcode":5,"mode":3,"payload":[15]},"expected_bytes":"A5 5A 13 01 01 0B 05 03 0F"}
+{"id":"P1-24-2","protocol":"P1","inputs":{"address":2,"group":11,"opcode":5,"mode":3,"payload":[15]},"expected_bytes":"A5 5A 68 02 01 0B 05 03 0F"}
+{"id":"P1-25-1","protocol":"P1","inputs":{"address":1,"group":11,"opcode":7,"mode":3,"payload":[2]},"expected_bytes":"A5 5A E6 01 01 0B 07 03 02"}
+{"id":"P1-25-2","protocol":"P1","inputs":{"address":2,"group":11,"opcode":7,"mode":3,"payload":[2]},"expected_bytes":"A5 5A 9D 02 01 0B 07 03 02"}
+{"id":"P1-26-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":1,"mode":3,"payload":[]},"expected_bytes":"A5 5A 84 01 00 0C 01 03"}
+{"id":"P1-26-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":1,"mode":3,"payload":[]},"expected_bytes":"A5 5A 22 02 00 0C 01 03"}
+{"id":"P1-27-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":2,"mode":3,"payload":[]},"expected_bytes":"A5 5A BB 01 00 0C 02 03"}
+{"id":"P1-27-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":2,"mode":3,"payload":[]},"expected_bytes":"A5 5A 1D 02 00 0C 02 03"}
+{"id":"P1-28-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":3,"mode":3,"payload":[]},"expected_bytes":"A5 5A AE 01 00 0C 03 03"}
+{"id":"P1-28-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":3,"mode":3,"payload":[]},"expected_bytes":"A5 5A 08 02 00 0C 03 03"}
+{"id":"P1-29-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":6,"mode":3,"payload":[]},"expected_bytes":"A5 5A EF 01 00 0C 06 03"}
+{"id":"P1-29-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":6,"mode":3,"payload":[]},"expected_bytes":"A5 5A 49 02 00 0C 06 03"}
+{"id":"P1-30-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":7,"mode":3,"payload":[]},"expected_bytes":"A5 5A FA 01 00 0C 07 03"}
+{"id":"P1-30-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":7,"mode":3,"payload":[]},"expected_bytes":"A5 5A 5C 02 00 0C 07 03"}
+{"id":"P1-31-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":8,"mode":3,"payload":[]},"expected_bytes":"A5 5A 39 01 00 0C 08 03"}
+{"id":"P1-31-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":8,"mode":3,"payload":[]},"expected_bytes":"A5 5A 9F 02 00 0C 08 03"}
+{"id":"P1-32-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":9,"mode":3,"payload":[]},"expected_bytes":"A5 5A 2C 01 00 0C 09 03"}
+{"id":"P1-32-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":9,"mode":3,"payload":[]},"expected_bytes":"A5 5A 8A 02 00 0C 09 03"}
+{"id":"P1-33-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":10,"mode":3,"payload":[]},"expected_bytes":"A5 5A 13 01 00 0C 0A 03"}
+{"id":"P1-33-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":10,"mode":3,"payload":[]},"expected_bytes":"A5 5A B5 02 00 0C 0A 03"}
+{"id":"P1-34-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":16,"mode":3,"payload":[]},"expected_bytes":"A5 5A C6 01 00 0C 10 03"}
+{"id":"P1-34-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":16,"mode":3,"payload":[]},"expected_bytes":"A5 5A 60 02 00 0C 10 03"}
+{"id":"P1-35-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":17,"mode":3,"payload":[]},"expected_bytes":"A5 5A D3 01 00 0C 11 03"}
+{"id":"P1-35-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":17,"mode":3,"payload":[]},"expected_bytes":"A5 5A 75 02 00 0C 11 03"}
+{"id":"P1-36-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":18,"mode":3,"payload":[]},"expected_bytes":"A5 5A EC 01 00 0C 12 03"}
+{"id":"P1-36-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":18,"mode":3,"payload":[]},"expected_bytes":"A5 5A 4A 02 00 0C 12 03"}
+{"id":"P1-37-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":19,"mode":3,"payload":[]},"expected_bytes":"A5 5A F9 01 00 0C 13 03"}
+{"id":"P1-37-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":19,"mode":3,"payload":[]},"expected_bytes":"A5 5A 5F 02 00 0C 13 03"}
+{"id":"P1-38-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":23,"mode":3,"payload":[8]},"expected_bytes":"A5 5A 10 01 01 0C 17 03 08"}
+{"id":"P1-38-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":23,"mode":3,"payload":[8]},"expected_bytes":"A5 5A 6B 02 01 0C 17 03 08"}
+{"id":"P1-38-3","protocol":"P1","inputs":{"address":1,"group":12,"opcode":23,"mode":3,"payload":[0]},"expected_bytes":"A5 5A 28 01 01 0C 17 03 00"}
+{"id":"P1-38-4","protocol":"P1","inputs":{"address":2,"group":12,"opcode":23,"mode":3,"payload":[16]},"expected_bytes":"A5 5A 23 02 01 0C 17 03 10"}
+{"id":"P1-39-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":25,"mode":3,"payload":[50]},"expected_bytes":"A5 5A 9A 01 01 0C 19 03 32"}
+{"id":"P1-39-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":25,"mode":3,"payload":[50]},"expected_bytes":"A5 5A E1 02 01 0C 19 03 32"}
+{"id":"P1-39-3","protocol":"P1","inputs":{"address":1,"group":12,"opcode":25,"mode":3,"payload":[0]},"expected_bytes":"A5 5A 04 01 01 0C 19 03 00"}
+{"id":"P1-39-4","protocol":"P1","inputs":{"address":2,"group":12,"opcode":25,"mode":3,"payload":[100]},"expected_bytes":"A5 5A 44 02 01 0C 19 03 64"}
+{"id":"P1-40-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":26,"mode":3,"payload":[50]},"expected_bytes":"A5 5A 27 01 01 0C 1A 03 32"}
+{"id":"P1-40-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":26,"mode":3,"payload":[50]},"expected_bytes":"A5 5A 5C 02 01 0C 1A 03 32"}
+{"id":"P1-40-3","protocol":"P1","inputs":{"address":1,"group":12,"opcode":26,"mode":3,"payload":[0]},"expected_bytes":"A5 5A B9 01 01 0C 1A 03 00"}
+{"id":"P1-40-4","protocol":"P1","inputs":{"address":2,"group":12,"opcode":26,"mode":3,"payload":[100]},"expected_bytes":"A5 5A F9 02 01 0C 1A 03 64"}
+{"id":"P1-41-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":30,"mode":3,"payload":[2,50,50]},"expected_bytes":"A5 5A 5F 01 03 0C 1E 03 02 32 32"}
+{"id":"P1-41-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":30,"mode":3,"payload":[2,50,50]},"expected_bytes":"A5 5A 6A 02 03 0C 1E 03 02 32 32"}
+{"id":"P1-42-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":30,"mode":3,"payload":[2,10,50]},"expected_bytes":"A5 5A 0E 01 03 0C 1E 03 02 0A 32"}
+{"id":"P1-42-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":30,"mode":3,"payload":[2,10,50]},"expected_bytes":"A5 5A 3B 02 03 0C 1E 03 02 0A 32"}
+{"id":"P1-43-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":33,"mode":3,"payload":[0]},"expected_bytes":"A5 5A B4 01 01 0C 21 03 00"}
+{"id":"P1-43-2","protocol":"P1","inputs":{"address":1,"group":12,"opcode":33,"mode":3,"payload":[1]},"expected_bytes":"A5 5A B3 01 01 0C 21 03 01"}
+{"id":"P1-43-3","protocol":"P1","inputs":{"address":1,"group":12,"opcode":33,"mode":3,"payload":[2]},"expected_bytes":"A5 5A BA 01 01 0C 21 03 02"}
+{"id":"P1-43-4","protocol":"P1","inputs":{"address":2,"group":12,"opcode":33,"mode":3,"payload":[0]},"expected_bytes":"A5 5A CF 02 01 0C 21 03 00"}
+{"id":"P1-43-5","protocol":"P1","inputs":{"address":2,"group":12,"opcode":33,"mode":3,"payload":[1]},"expected_bytes":"A5 5A C8 02 01 0C 21 03 01"}
+{"id":"P1-43-6","protocol":"P1","inputs":{"address":2,"group":12,"opcode":33,"mode":3,"payload":[2]},"expected_bytes":"A5 5A C1 02 01 0C 21 03 02"}
+{"id":"P1-44-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":35,"mode":3,"payload":[0,8,50,50,2,50,50]},"expected_bytes":"A5 5A 9E 01 07 0C 23 03 00 08 32 32 02 32 32"}
+{"id":"P1-44-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":35,"mode":3,"payload":[0,8,50,50,2,50,50]},"expected_bytes":"A5 5A 79 02 07 0C 23 03 00 08 32 32 02 32 32"}
+{"id":"P1-45-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":35,"mode":3,"payload":[1,8,70,0,2,0,0]},"expected_bytes":"A5 5A 98 01 07 0C 23 03 01 08 46 00 02 00 00"}
+{"id":"P1-45-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":35,"mode":3,"payload":[1,8,70,0,2,0,0]},"expected_bytes":"A5 5A 7F 02 07 0C 23 03 01 08 46 00 02 00 00"}
+{"id":"P1-46-1","protocol":"P1","inputs":{"address":1,"group":12,"opcode":35,"mode":3,"payload":[2,8,50,100,2,100,100]},"expected_bytes":"A5 5A 78 01 07 0C 23 03 02 08 32 64 02 64 64"}
+{"id":"P1-46-2","protocol":"P1","inputs":{"address":2,"group":12,"opcode":35,"mode":3,"payload":[2,8,50,100,2,100,100]},"expected_bytes":"A5 5A 9F 02 07 0C 23 03 02 08 32 64 02 64 64"}
+{"id":"P1-47-1","protocol":"P1","inputs":{"address":1,"group":13,"opcode":1,"mode":3,"payload":[]},"expected_bytes":"A5 5A EF 01 00 0D 01 03"}
+{"id":"P1-47-2","protocol":"P1","inputs":{"address":2,"group":13,"opcode":1,"mode":3,"payload":[]},"expected_bytes":"A5 5A 49 02 00 0D 01 03"}
+{"id":"P1-48-1","protocol":"P1","inputs":{"address":1,"group":13,"opcode":2,"mode":3,"payload":[]},"expected_bytes":"A5 5A D0 01 00 0D 02 03"}
+{"id":"P1-48-2","protocol":"P1","inputs":{"address":2,"group":13,"opcode":2,"mode":3,"payload":[]},"expected_bytes":"A5 5A 76 02 00 0D 02 03"}
+{"id":"P1-49-1","protocol":"P1","inputs":{"address":1,"group":13,"opcode":3,"mode":3,"payload":[]},"expected_bytes":"A5 5A C5 01 00 0D 03 03"}
+{"id":"P1-49-2","protocol":"P1","inputs":{"address":2,"group":13,"opcode":3,"mode":3,"payload":[]},"expected_bytes":"A5 5A 63 02 00 0D 03 03"}
+{"id":"P1-50-1","protocol":"P1","inputs":{"address":1,"group":13,"opcode":5,"mode":3,"payload":[15]},"expected_bytes":"A5 5A 67 01 01 0D 05 03 0F"}
+{"id":"P1-50-2","protocol":"P1","inputs":{"address":2,"group":13,"opcode":5,"mode":3,"payload":[15]},"expected_bytes":"A5 5A 1C 02 01 0D 05 03 0F"}
+{"id":"P1-51-1","protocol":"P1","inputs":{"address":1,"group":13,"opcode":6,"mode":3,"payload":[50]},"expected_bytes":"A5 5A 69 01 01 0D 06 03 32"}
+{"id":"P1-51-2","protocol":"P1","inputs":{"address":2,"group":13,"opcode":6,"mode":3,"payload":[50]},"expected_bytes":"A5 5A 12 02 01 0D 06 03 32"}
+{"id":"P1-51-3","protocol":"P1","inputs":{"address":1,"group":13,"opcode":6,"mode":3,"payload":[0]},"expected_bytes":"A5 5A F7 01 01 0D 06 03 00"}
+{"id":"P1-51-4","protocol":"P1","inputs":{"address":2,"group":13,"opcode":6,"mode":3,"payload":[100]},"expected_bytes":"A5 5A B7 02 01 0D 06 03 64"}
+{"id":"P2-01","protocol":"P2","inputs":{"key":4,"command_type":0},"expected_bytes":"05 02 00 00 00 04 00"}
+{"id":"P2-02","protocol":"P2","inputs":{"key":8,"command_type":0},"expected_bytes":"05 02 00 00 00 08 00"}
+{"id":"P2-03","protocol":"P2","inputs":{"key":1073741824,"command_type":0},"expected_bytes":"05 02 40 00 00 00 00"}
+{"id":"P2-04","protocol":"P2","inputs":{"key":2147483648,"command_type":0},"expected_bytes":"05 02 80 00 00 00 00"}
+{"id":"P2-05","protocol":"P2","inputs":{"key":1,"command_type":0},"expected_bytes":"05 02 00 00 00 01 00"}
+{"id":"P2-06","protocol":"P2","inputs":{"key":2,"command_type":0},"expected_bytes":"05 02 00 00 00 02 00"}
+{"id":"P2-07","protocol":"P2","inputs":{"key":16,"command_type":0},"expected_bytes":"05 02 00 00 00 10 00"}
+{"id":"P2-08","protocol":"P2","inputs":{"key":32,"command_type":0},"expected_bytes":"05 02 00 00 00 20 00"}
+{"id":"P2-09","protocol":"P2","inputs":{"key":134217728,"command_type":0},"expected_bytes":"05 02 08 00 00 00 00"}
+{"id":"P2-10","protocol":"P2","inputs":{"key":0,"command_type":0},"expected_bytes":"05 02 00 00 00 00 00"}
+{"id":"P2-11","protocol":"P2","inputs":{"key":8192,"command_type":0},"expected_bytes":"05 02 00 00 20 00 00"}
+{"id":"P2-12","protocol":"P2","inputs":{"key":16384,"command_type":0},"expected_bytes":"05 02 00 00 40 00 00"}
+{"id":"P2-13","protocol":"P2","inputs":{"key":8192,"command_type":1},"expected_bytes":"05 02 00 00 20 00 01"}
+{"id":"P2-14","protocol":"P2","inputs":{"key":16384,"command_type":1},"expected_bytes":"05 02 00 00 40 00 01"}
+{"id":"P2-15","protocol":"P2","inputs":{"key":536870912,"command_type":1},"expected_bytes":"05 02 20 00 00 00 01"}
+{"id":"P2-16","protocol":"P2","inputs":{"key":536870912,"command_type":0},"expected_bytes":"05 02 20 00 00 00 00"}
+{"id":"P2-17","protocol":"P2","inputs":{"key":null,"command_type":null},"expected_bytes":"00 B0"}
+{"id":"P3-26-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":1,"mode":3,"payload":[]},"expected_bytes":"A5 5A 84 01 00 0C 01 03"}
+{"id":"P3-27-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":2,"mode":3,"payload":[]},"expected_bytes":"A5 5A BB 01 00 0C 02 03"}
+{"id":"P3-28-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":3,"mode":3,"payload":[]},"expected_bytes":"A5 5A AE 01 00 0C 03 03"}
+{"id":"P3-29-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":6,"mode":3,"payload":[]},"expected_bytes":"A5 5A EF 01 00 0C 06 03"}
+{"id":"P3-30-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":7,"mode":3,"payload":[]},"expected_bytes":"A5 5A FA 01 00 0C 07 03"}
+{"id":"P3-31-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":8,"mode":3,"payload":[]},"expected_bytes":"A5 5A 39 01 00 0C 08 03"}
+{"id":"P3-32-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":9,"mode":3,"payload":[]},"expected_bytes":"A5 5A 2C 01 00 0C 09 03"}
+{"id":"P3-33-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":10,"mode":3,"payload":[]},"expected_bytes":"A5 5A 13 01 00 0C 0A 03"}
+{"id":"P3-34-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":16,"mode":3,"payload":[]},"expected_bytes":"A5 5A C6 01 00 0C 10 03"}
+{"id":"P3-35-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":17,"mode":3,"payload":[]},"expected_bytes":"A5 5A D3 01 00 0C 11 03"}
+{"id":"P3-36-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":18,"mode":3,"payload":[]},"expected_bytes":"A5 5A EC 01 00 0C 12 03"}
+{"id":"P3-37-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":19,"mode":3,"payload":[]},"expected_bytes":"A5 5A F9 01 00 0C 13 03"}
+{"id":"P3-38-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":23,"mode":3,"payload":[8]},"expected_bytes":"A5 5A 10 01 01 0C 17 03 08"}
+{"id":"P3-38-3","protocol":"P3","inputs":{"address":1,"group":12,"opcode":23,"mode":3,"payload":[0]},"expected_bytes":"A5 5A 28 01 01 0C 17 03 00"}
+{"id":"P3-39-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":25,"mode":3,"payload":[50]},"expected_bytes":"A5 5A 9A 01 01 0C 19 03 32"}
+{"id":"P3-39-3","protocol":"P3","inputs":{"address":1,"group":12,"opcode":25,"mode":3,"payload":[0]},"expected_bytes":"A5 5A 04 01 01 0C 19 03 00"}
+{"id":"P3-40-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":26,"mode":3,"payload":[50]},"expected_bytes":"A5 5A 27 01 01 0C 1A 03 32"}
+{"id":"P3-40-3","protocol":"P3","inputs":{"address":1,"group":12,"opcode":26,"mode":3,"payload":[0]},"expected_bytes":"A5 5A B9 01 01 0C 1A 03 00"}
+{"id":"P3-41-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":30,"mode":3,"payload":[2,50,50]},"expected_bytes":"A5 5A 5F 01 03 0C 1E 03 02 32 32"}
+{"id":"P3-42-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":30,"mode":3,"payload":[2,10,50]},"expected_bytes":"A5 5A 0E 01 03 0C 1E 03 02 0A 32"}
+{"id":"P3-43-1","protocol":"P3","inputs":{"address":1,"group":12,"opcode":33,"mode":3,"payload":[0]},"expected_bytes":"A5 5A B4 01 01 0C 21 03 00"}
+{"id":"P3-43-2","protocol":"P3","inputs":{"address":1,"group":12,"opcode":33,"mode":3,"payload":[1]},"expected_bytes":"A5 5A B3 01 01 0C 21 03 01"}
+{"id":"P3-43-3","protocol":"P3","inputs":{"address":1,"group":12,"opcode":33,"mode":3,"payload":[2]},"expected_bytes":"A5 5A BA 01 01 0C 21 03 02"}
+{"id":"P2-PAL-01-1","protocol":"P2","inputs":{"key":1,"command_type":0},"expected_bytes":"05 02 00 00 00 01 00"}
+{"id":"P2-PAL-02-1","protocol":"P2","inputs":{"key":2,"command_type":0},"expected_bytes":"05 02 00 00 00 02 00"}
+{"id":"P2-PAL-03-1","protocol":"P2","inputs":{"key":4,"command_type":0},"expected_bytes":"05 02 00 00 00 04 00"}
+{"id":"P2-PAL-04-1","protocol":"P2","inputs":{"key":8,"command_type":0},"expected_bytes":"05 02 00 00 00 08 00"}
+{"id":"P2-PAL-05-1","protocol":"P2","inputs":{"key":16,"command_type":0},"expected_bytes":"05 02 00 00 00 10 00"}
+{"id":"P2-PAL-06-1","protocol":"P2","inputs":{"key":32,"command_type":0},"expected_bytes":"05 02 00 00 00 20 00"}
+{"id":"P2-PAL-07-1","protocol":"P2","inputs":{"key":0,"command_type":0},"expected_bytes":"05 02 00 00 00 00 00"}
+{"id":"P2-PAL-08-1","protocol":"P2","inputs":{"key":8192,"command_type":0},"expected_bytes":"05 02 00 00 20 00 00"}
+{"id":"P2-PAL-09-1","protocol":"P2","inputs":{"key":16384,"command_type":0},"expected_bytes":"05 02 00 00 40 00 00"}
+{"id":"P2-PAL-10-1","protocol":"P2","inputs":{"key":4096,"command_type":0},"expected_bytes":"05 02 00 00 10 00 00"}
+{"id":"P2-PAL-10-2","protocol":"P2","inputs":{"key":8192,"command_type":0},"expected_bytes":"05 02 00 00 20 00 00"}
+{"id":"P2-PAL-11-1","protocol":"P2","inputs":{"key":4096,"command_type":0},"expected_bytes":"05 02 00 00 10 00 00"}
+{"id":"P2-PAL-11-2","protocol":"P2","inputs":{"key":16384,"command_type":0},"expected_bytes":"05 02 00 00 40 00 00"}
+{"id":"P2-PAL-12-1","protocol":"P2","inputs":{"key":536870914,"command_type":0},"expected_bytes":"05 02 20 00 00 02 00"}
+{"id":"P2-PAL-13-1","protocol":"P2","inputs":{"key":null,"command_type":0},"expected_bytes":"00 B0"}
+{"id":"P2-PAL-14-1","protocol":"P2","inputs":{"key":256,"command_type":0},"expected_bytes":"05 02 00 00 01 00 00"}
+{"id":"P2-PAL-15-1","protocol":"P2","inputs":{"key":512,"command_type":0},"expected_bytes":"05 02 00 00 02 00 00"}
+{"id":"P2-PAL-16-1","protocol":"P2","inputs":{"key":1024,"command_type":0},"expected_bytes":"05 02 00 00 04 00 00"}
+{"id":"P2-PAL-17-1","protocol":"P2","inputs":{"key":2048,"command_type":0},"expected_bytes":"05 02 00 00 08 00 00"}
+{"id":"P1-YOGA-1-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":10,"mode":2,"payload":[]},"expected_bytes":"a5 5a 38 01 00 02 0a 02"}
+{"id":"P1-YOGA-1-2","protocol":"P1","inputs":{"address":2,"group":2,"opcode":10,"mode":2,"payload":[]},"expected_bytes":"a5 5a 9e 02 00 02 0a 02"}
+{"id":"P1-YOGA-2-1","protocol":"P1","inputs":{"address":1,"group":2,"opcode":11,"mode":2,"payload":[]},"expected_bytes":"a5 5a 2d 01 00 02 0b 02"}
+{"id":"P1-YOGA-2-2","protocol":"P1","inputs":{"address":2,"group":2,"opcode":11,"mode":2,"payload":[]},"expected_bytes":"a5 5a 8b 02 00 02 0b 02"}
+{"id":"P2-PAL-SAVE-0","protocol":"P2","inputs":{"key":4096,"command_type":0},"expected_bytes":"05 02 00 00 10 00 00"}
+{"id":"P2-PAL-SAVE-3","protocol":"P2","inputs":{"key":4096,"command_type":0},"expected_bytes":"05 02 00 00 10 00 00"}
+{"id":"P4-01","protocol":"P4","inputs":{"operation":"config","page_mask":1},"expected_bytes":"2A 00 00 05 81 09 01 FF FF 00 00 22 25 12 4B"}
+{"id":"P4-02","protocol":"P4","inputs":{"operation":"config","page_mask":2},"expected_bytes":"2A 00 00 05 81 09 02 FF FF 00 00 22 25 12 4B"}
+{"id":"P4-03","protocol":"P4","inputs":{"operation":"config","page_mask":128},"expected_bytes":"2A 00 00 05 81 09 80 FF FF 00 00 22 25 12 4B"}
+{"id":"P4-04","protocol":"P4","inputs":{"operation":"clock","clock":[2026,12,29,2,4,26,40,1]},"expected_bytes":"AA 00 00 03 01 08 1A 0C 1D 02 04 1A 28 01"}
+{"id":"P4-05","protocol":"P4","inputs":{"operation":"clock","clock":[2026,12,27,7,23,59,58,-5]},"expected_bytes":"AA 00 00 03 01 08 1A 0C 1B 07 17 3B 3A FB"}
+{"id":"P4-06","protocol":"P4","inputs":{"operation":"version"},"expected_bytes":"2A 00 00 05 82 00"}
+{"id":"P5-01","protocol":"P5","inputs":{},"expected_bytes":"5A 0B 00 A5"}

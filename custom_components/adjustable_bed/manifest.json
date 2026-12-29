@@ -1456,6 +1456,18 @@
       "local_name": "FLR[MN]*"
     },
     {
+      "local_name": "FLX_[aA][uU][dD][iI][oO]*"
+    },
+    {
+      "local_name": "FLX_[rR][uU][sS][hH]*"
+    },
+    {
+      "local_name": "FLx_[aA][uU][dD][iI][oO]*"
+    },
+    {
+      "local_name": "FLx_[rR][uU][sS][hH]*"
+    },
+    {
       "local_name": "FMR[MN]*"
     },
     {
@@ -1505,6 +1517,18 @@
     },
     {
       "local_name": "Fc200*"
+    },
+    {
+      "local_name": "FlX_[aA][uU][dD][iI][oO]*"
+    },
+    {
+      "local_name": "FlX_[rR][uU][sS][hH]*"
+    },
+    {
+      "local_name": "Flx_[aA][uU][dD][iI][oO]*"
+    },
+    {
+      "local_name": "Flx_[rR][uU][sS][hH]*"
     },
     {
       "local_name": "G1RN*"
@@ -4742,7 +4766,31 @@
       "local_name": "fC200*"
     },
     {
+      "local_name": "fLX_[aA][uU][dD][iI][oO]*"
+    },
+    {
+      "local_name": "fLX_[rR][uU][sS][hH]*"
+    },
+    {
+      "local_name": "fLx_[aA][uU][dD][iI][oO]*"
+    },
+    {
+      "local_name": "fLx_[rR][uU][sS][hH]*"
+    },
+    {
       "local_name": "fc200*"
+    },
+    {
+      "local_name": "flX_[aA][uU][dD][iI][oO]*"
+    },
+    {
+      "local_name": "flX_[rR][uU][sS][hH]*"
+    },
+    {
+      "local_name": "flx_[aA][uU][dD][iI][oO]*"
+    },
+    {
+      "local_name": "flx_[rR][uU][sS][hH]*"
     },
     {
       "local_name": "gVR[Mm]*"

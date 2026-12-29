@@ -72,6 +72,13 @@ def holds_key(frame: bytes) -> bool:
     return frame[4:5] == b"\x03" or (frame[4:5] == b"\x01" and any(frame[6:]))
 
 
+def software_version(data: bytes) -> str | None:
+    """Decode Common's version reply once the full fixed-width value is present."""
+    if len(data) < 38 or data[3:5] != b"\x05\x82":
+        return None
+    return data[6:38].decode("latin-1").strip("\x00 \t\r\n")
+
+
 def configuration_notice(data: bytes) -> tuple[int, int] | None:
     """Return the received page and the advertised page mask, when present."""
     if len(data) < 20 or data[3:5] != b"\x05\x81":

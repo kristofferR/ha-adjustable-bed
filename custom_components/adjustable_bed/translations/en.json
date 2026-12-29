@@ -4142,6 +4142,12 @@
       "headrest_down": {
         "name": "Headrest down"
       },
+      "recline_up": {
+        "name": "Recline up"
+      },
+      "recline_down": {
+        "name": "Recline down"
+      },
       "lounge_up": {
         "name": "Lounge up"
       },
@@ -7160,6 +7166,12 @@
       "sleep_spa_volume_down": {
         "name": "Decrease speaker volume"
       },
+      "flexsteel_home": {
+        "name": "Home position"
+      },
+      "flexsteel_refresh": {
+        "name": "Refresh settings"
+      },
       "smartoffice_height_up": {
         "name": "Raise desk"
       },
@@ -7983,6 +7995,9 @@
       },
       "bt9000_frame": {
         "name": "Whole frame"
+      },
+      "recline": {
+        "name": "Recline"
       },
       "smartoffice_height": {
         "name": "Desk height"
@@ -11866,6 +11881,21 @@
       "sleep_spa_usb_track": {
         "name": "USB track"
       },
+      "heating_pad_remaining": {
+        "name": "Heating pad time remaining"
+      },
+      "air_massage_remaining": {
+        "name": "Air massage time remaining"
+      },
+      "ventilation_remaining": {
+        "name": "Ventilation time remaining"
+      },
+      "flexsteel_hardware": {
+        "name": "Hardware version"
+      },
+      "flexsteel_software": {
+        "name": "Software version"
+      },
       "smartoffice_desk_status": {
         "name": "Desk status",
         "state": {
@@ -12959,6 +12989,21 @@
       },
       "sleep_spa_massage": {
         "name": "Massage"
+      },
+      "heating_pad": {
+        "name": "Heating pad"
+      },
+      "air_massage": {
+        "name": "Air massage"
+      },
+      "ventilation": {
+        "name": "Ventilation"
+      },
+      "sonic_massage": {
+        "name": "Sonic massage"
+      },
+      "child_lock": {
+        "name": "Child lock"
       }
     },
     "binary_sensor": {
@@ -13727,6 +13772,9 @@
       },
       "sleep_spa_light_on": {
         "name": "Under-bed light"
+      },
+      "flexsteel_sonic_online": {
+        "name": "Sonic module online"
       }
     },
     "number": {
@@ -15298,6 +15346,30 @@
       },
       "bt9000_sonic_massage": {
         "name": "Sonic massage level"
+      },
+      "heating_pad_level": {
+        "name": "Heating pad intensity"
+      },
+      "heating_pad_timer": {
+        "name": "Heating pad timer"
+      },
+      "ventilation_level": {
+        "name": "Ventilation intensity"
+      },
+      "ventilation_timer": {
+        "name": "Ventilation timer"
+      },
+      "flexsteel_bass": {
+        "name": "Bass"
+      },
+      "flexsteel_treble": {
+        "name": "Treble"
+      },
+      "flexsteel_sonic_intensity": {
+        "name": "Sonic massage intensity"
+      },
+      "flexsteel_sonic_channel": {
+        "name": "Sonic massage intensity, channel {channel}"
       }
     },
     "select": {
@@ -18145,6 +18217,37 @@
           "rock": "Rock",
           "jazz": "Jazz",
           "relax": "Relax",
+          "game": "Game"
+        }
+      },
+      "seat_side": {
+        "name": "Seat",
+        "state": {
+          "left": "Left",
+          "right": "Right"
+        }
+      },
+      "flexsteel_air_mode": {
+        "name": "Air massage mode",
+        "state": {
+          "mode_1": "Mode 1",
+          "mode_2": "Mode 2",
+          "mode_3": "Mode 3"
+        }
+      },
+      "flexsteel_stereo_role": {
+        "name": "Speaker stereo role",
+        "state": {
+          "primary": "Primary",
+          "secondary": "Secondary",
+          "single": "Single speaker"
+        }
+      },
+      "flexsteel_playback_mode": {
+        "name": "Speaker sound mode",
+        "state": {
+          "music": "Music",
+          "movie": "Movie",
           "game": "Game"
         }
       },
@@ -28516,6 +28619,18 @@
     },
     "sleep_spa_audio_input_unknown": {
       "message": "The bed did not report its current audio input. Try again when the bed is reachable."
+    },
+    "flexsteel_programming_unresolved": {
+      "message": "A Palliser memory save was interrupted. Complete a confirmed save before recalling a position."
+    },
+    "flexsteel_program_state_storage": {
+      "message": "Home Assistant could not record the Palliser memory save state. Check available storage and try again."
+    },
+    "flexsteel_lock_unknown": {
+      "message": "The receiver has not reported whether the child lock is on. Refresh settings and try again."
+    },
+    "flexsteel_sonic_channels_unknown": {
+      "message": "The sonic module has not reported its settings. Refresh settings and try again."
     },
     "smartoffice_calibration_failed": {
       "message": "The mount reported a fault during calibration."
