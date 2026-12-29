@@ -1072,6 +1072,16 @@ def rmcontrol_2141_cases() -> Iterator[Case]:
         yield Case("rmcontrol_2141", sid.removeprefix("rmcontrol:2141:"), setup, rows)
 
 
+def richmat_blbm_cases() -> Iterator[Case]:
+    from scripts.wire_beds.richmat_blbm import LAYOUT_KEYS, MOVEMENT, PRESETS
+
+    for layout, keys in LAYOUT_KEYS.items():
+        yield Case(
+            "richmat_blbm", layout, scenario(f"richmat_classic_apps:blbm:{layout}"),
+            {name: bytes.fromhex(frame) for name, frame in (MOVEMENT | PRESETS | keys).items()},
+        )
+
+
 def richmat_early_cases() -> Iterator[Case]:
     """Every distinct key row of the five early Richmat apps, on each connection it works on."""
     from custom_components.adjustable_bed.codec import richmat as codec
@@ -3460,6 +3470,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ibedflex_cases,
     btvibro_cases,
     rmcontrol_2141_cases,
+    richmat_blbm_cases,
     richmat_early_cases,
     richmat_ascii_cases,
     glamour_cases,

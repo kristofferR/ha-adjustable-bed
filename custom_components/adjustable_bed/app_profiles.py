@@ -329,7 +329,7 @@ from .const import (
     SOLACE_VARIANT_WOOSA,
     STAR_ELEVATE_VARIANT_M1X12,
 )
-from .profiles import adaptiq, moteck_tba3
+from .profiles import adaptiq, moteck_tba3, richmat_blbm
 from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
 from .profiles.richmat_early import APPS as RICHMAT_EARLY_APPS
@@ -829,6 +829,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
 }
 _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_ADAPTIQ, ADAPTIQ_VARIANT_V2): SideProfile(adaptiq.V2_LABEL, variant_owned=True),
+    (BED_TYPE_RICHMAT_CLASSIC_APPS, richmat_blbm.APP): SideProfile(
+        richmat_blbm.NAME, variant_owned=True,
+    ),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "innova2"): SideProfile("Innova Control", variant_owned=True),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "homezone"): SideProfile(
         "Home Zone Adjustable", variant_owned=True
