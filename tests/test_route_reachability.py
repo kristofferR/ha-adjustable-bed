@@ -1244,6 +1244,32 @@ def purple_powerbase_cases() -> Iterator[Case]:
             )
 
 
+def ergomotion_sync_cases() -> Iterator[Case]:
+    vectors = json.loads((FIXTURES / "ergomotion_sync_vectors.json").read_text())
+    snore_on = next(
+        bytes.fromhex(row["input"]) for row in vectors["notifications"]
+        if row["id"] == "snore-valid-after-invalid"
+    )
+    for remote, route in vectors["profiles"].items():
+        suffix = ":cached_dock" if remote == "P2-A" else ""
+        dock = route["name"] == "Ergo_dock"
+        drives = dict(vectors["frames"][remote])
+        if remote == "P3-S2":
+            drives.pop("dock_query")
+        if dock:
+            drives.update(vectors["frames"]["P2-settings"])
+        yield Case(
+            "ergomotion_sync",
+            remote,
+            scenario(
+                f"ergomotion_sync:{route['variant']}{suffix}",
+                startup=["async_discover_capabilities", "start_notify", "async_refresh_diagnostics"],
+            ),
+            {name: bytes.fromhex(value) for name, value in drives.items()},
+            before=(snore_on,) if dock else (),
+        )
+
+
 def keeson_cases() -> Iterator[Case]:
     """Keeson receivers: each variant's preset, memory and held-control words.
 
@@ -3021,32 +3047,6 @@ def btvibro_cases() -> Iterator[Case]:
     for app in APPS:
         setup = scenario("btvibro" if app == "auto" else f"btvibro:{app}")
         yield Case("btvibro", app, setup, lines(app), family_actions=_btvibro_actions)
-
-
-def ergomotion_sync_cases() -> Iterator[Case]:
-    vectors = json.loads((FIXTURES / "ergomotion_sync_vectors.json").read_text())
-    snore_on = next(
-        bytes.fromhex(row["input"]) for row in vectors["notifications"]
-        if row["id"] == "snore-valid-after-invalid"
-    )
-    for remote, route in vectors["profiles"].items():
-        suffix = ":cached_dock" if remote == "P2-A" else ""
-        dock = route["name"] == "Ergo_dock"
-        drives = dict(vectors["frames"][remote])
-        if remote == "P3-S2":
-            drives.pop("dock_query")
-        if dock:
-            drives.update(vectors["frames"]["P2-settings"])
-        yield Case(
-            "ergomotion_sync",
-            remote,
-            scenario(
-                f"ergomotion_sync:{route['variant']}{suffix}",
-                startup=["async_discover_capabilities", "start_notify", "async_refresh_diagnostics"],
-            ),
-            {name: bytes.fromhex(value) for name, value in drives.items()},
-            before=(snore_on,) if dock else (),
-        )
 
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
