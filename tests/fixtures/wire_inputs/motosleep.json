@@ -54,6 +54,35 @@
           "notify"
         ]
       }
+    },
+    "motosleep:dual": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": [
+          "0000ffe1-0000-1000-8000-00805f9b34fb",
+          "0000ffe2-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000fff0-0000-1000-8000-00805f9b34fb": [
+          "fff1fff2-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000ffe1-0000-1000-8000-00805f9b34fb": [
+          "write"
+        ],
+        "0000ffe2-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ],
+        "0000fff1-0000-1000-8000-00805f9b34fb": [
+          "write"
+        ],
+        "0000fff2-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ],
+        "fff1fff2-0000-1000-8000-00805f9b34fb": [
+          "write",
+          "notify"
+        ]
+      }
     }
   },
   "scenarios": {
@@ -293,6 +322,356 @@
     "motosleep:moto_lift_table_fff0": {
       "bed_type": "motosleep",
       "layout_id": "motosleep:fff0",
+      "entry_data": {
+        "ble_device_name": "MOTOB00T1BANX0"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB00T1BANX0"
+      }
+    },
+    "motosleep:hhc_zero": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000000CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000000CM00"
+      }
+    },
+    "motosleep:hhc_one": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000010CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000010CM00"
+      }
+    },
+    "motosleep:hhc_two": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000023CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000023CM00"
+      }
+    },
+    "motosleep:hhc_three": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000034CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000034CM00"
+      }
+    },
+    "motosleep:hhc_four": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000044CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000044CM00"
+      }
+    },
+    "motosleep:hhc_five": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000050CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000050CM00"
+      }
+    },
+    "motosleep:hhc_five_new": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000050CM0I"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000050CM0I"
+      }
+    },
+    "motosleep:hhc_six": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000060CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000060CM00"
+      }
+    },
+    "motosleep:hhc_six_new": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000060CM0I"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000060CM0I"
+      }
+    },
+    "motosleep:hhc_seven": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000070CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000070CM00"
+      }
+    },
+    "motosleep:hhc_seven_head_only": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000070CMH0"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000070CMH0"
+      }
+    },
+    "motosleep:hhc_seven_zero_gravity": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000070CM0Z"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000070CM0Z"
+      }
+    },
+    "motosleep:hhc_seven_head_only_zero_gravity": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000070CMHZ"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000070CMHZ"
+      }
+    },
+    "motosleep:hhc_eight": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000082CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000082CM00"
+      }
+    },
+    "motosleep:hhc_eight_new": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000082CM0I"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000082CM0I"
+      }
+    },
+    "motosleep:hhc_nine": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000090CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000090CM00"
+      }
+    },
+    "motosleep:hhc_a15": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000015CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000015CM00"
+      }
+    },
+    "motosleep:hhc_d345": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000035CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000035CM00"
+      }
+    },
+    "motosleep:hhc_d345_36": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000036CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000036CM00"
+      }
+    },
+    "motosleep:hhc_d345_lower": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC00000C0CMH0"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC00000C0CMH0"
+      }
+    },
+    "motosleep:hhc_six_zg": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC00000D0CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC00000D0CM00"
+      }
+    },
+    "motosleep:hhc_e": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC00000E0CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC00000E0CM00"
+      }
+    },
+    "motosleep:hhc_f": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC00000F0CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC00000F0CM00"
+      }
+    },
+    "motosleep:hhc_h": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC00000H0CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC00000H0CM00"
+      }
+    },
+    "motosleep:moto_page_0_without_model_stop": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0004BAN00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0004BAN00"
+      }
+    },
+    "motosleep:moto_page_1_without_model_stop": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0014BAN00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0014BAN00"
+      }
+    },
+    "motosleep:moto_page_2_without_model_stop": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0024BAN00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0024BAN00"
+      }
+    },
+    "motosleep:moto_page_3_without_model_stop": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0034BAN00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0034BAN00"
+      }
+    },
+    "motosleep:moto_page_4_without_model_stop": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0044BAN00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0044BAN00"
+      }
+    },
+    "motosleep:moto_page_5_without_model_stop": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0054BAN00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0054BAN00"
+      }
+    },
+    "motosleep:moto_page_6_without_model_stop": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0064BAN00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0064BAN00"
+      }
+    },
+    "motosleep:moto_page_7_without_model_stop": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0074BAN00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0074BAN00"
+      }
+    },
+    "motosleep:moto_page_8_without_model_stop": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0084BAN00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0084BAN00"
+      }
+    },
+    "motosleep:moto_page_9_without_model_stop": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0094BAN00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0094BAN00"
+      }
+    },
+    "motosleep:moto_lift_table_dual_characteristic": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep:dual",
       "entry_data": {
         "ble_device_name": "MOTOB00T1BANX0"
       },

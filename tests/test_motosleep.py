@@ -63,6 +63,7 @@ from custom_components.adjustable_bed.select import _select_entities_for
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.state_keys import (
     LIGHT_LEVEL,
+    MASSAGE_TIMER_MINUTES,
     UNDER_BED_LIGHTS_ON,
     UNDER_BED_LIGHTS_RGB,
 )
@@ -1165,6 +1166,7 @@ async def test_settings_frames_follow_the_name(name, timer, red) -> None:
     [
         ({"ffe1": ["write", "notify"]}, "ffe1"),  # The bed of issue #445.
         ({"ffe1": ["write"], "ffe2": ["notify"]}, "ffe2"),
+        ({"ffe1": ["write-without-response", "notify"]}, "ffe1"),
         ({"ffe1": []}, "ffe1"),
     ],
 )
@@ -1198,9 +1200,9 @@ async def test_character_11_selects_the_wrapped_frames() -> None:
     """The app wraps every key when it is an M."""
     controller, client = _controller("HHC0000015CMEF")
     await controller.preset_flat()
-    client.write_gatt_char.assert_awaited_once_with(
-        MOTOSLEEP_CHAR_UUID, b"$#$OR\r", response=True
-    )
+    assert client.write_gatt_char.await_args_list == [
+        call(MOTOSLEEP_CHAR_UUID, b"$#$OR\r", response=True)
+    ] * 3
 
 
 def test_panel_e_can_save_the_anti_snore_position() -> None:
@@ -1300,9 +1302,30 @@ def test_binary_moto_selector_matrix(page: str, profile_id: str) -> None:
         ("T", {"lift": (0x0008, 0x0004)}),
     ],
 )
-def test_binary_moto_motor_matrix(page: str, expected_motors: dict[str, tuple[int, int]]) -> None:
-    """Every binary page exposes only its app-rendered actuator matrix."""
-    assert resolve_motosleep_profile(_moto_name(page)).motors == expected_motors
+async def test_binary_moto_motor_matrix(hass, page: str, expected_motors: dict[str, tuple[int, int]]) -> None:
+    """Drive the app's direction words and both STOP policies through the covers."""
+    expected_fixed = {
+        "0": {"back", "legs"}, "1": {"back", "legs"}, "2": {"back", "legs"},
+        "3": {"back", "legs"}, "4": {"back", "legs"}, "5": {"back", "legs"},
+        "6": set(), "7": {"back", "legs"}, "8": {"back", "legs"}, "9": set(), "T": {"lift"},
+    }.get(page, set())
+    with virtual_clock():
+        async with _receiver(hass, _moto_name(page, feature="A")) as (co, client):
+            assert co.controller.profile.motors == expected_motors
+            covers = _cover_entities_for(hass, co)
+            for initial in (True, False):
+                if not initial:
+                    _notify_moto(client, {})
+                for motor, (up, down) in expected_motors.items():
+                    cover = _entity(covers, motor, hass)
+                    for move, opcode in ((cover.async_open_cover, up), (cover.async_close_cover, down)):
+                        client.write_gatt_char.reset_mock()
+                        await move()
+                        word = opcode.to_bytes(2, "big")
+                        frame = b"$#" + word + bytes((0, 0, word[0] ^ word[1], 65, 13))
+                        stop = _ALT_STOP if motor in {"head_tilt", "lift", "foot_tilt"} and page == "9" else _ZERO
+                        tail = [stop] * 6 if initial or motor in expected_fixed else []
+                        assert bedgear.writes(co) == [frame] * co.motor_pulse_count + tail
 
 
 def test_binary_moto_unknown_name_is_conservative() -> None:
@@ -1604,16 +1627,361 @@ async def test_panel_e_auxiliary_action_writes_exact_frame() -> None:
     client.write_gatt_char.assert_awaited_once_with(MOTOSLEEP_CHAR_UUID, b"$W", response=True)
 
 
-def test_control_characteristic_prefers_ffe1_and_falls_back_to_fff1() -> None:
-    """The controller follows both APKs' discovered write-role precedence."""
-    controller, client = _controller("HHC00000G0CDEF")
-    fff1 = MagicMock(uuid="0000fff1-0000-1000-8000-00805f9b34fb")
-    client.services = [MagicMock(characteristics=[fff1])]
-    assert controller.control_characteristic_uuid == fff1.uuid
+@pytest.mark.parametrize(
+    "last", ["ffe0", "ffe2_compatibility", "fff0", "incomplete", "propertyless", "dual", "indicate"]
+)
+async def test_moto_gatt_selects_last_coherent_route(hass, last) -> None:
+    def char(uuid, *properties):
+        return SimpleNamespace(uuid=uuid, properties=properties)
 
-    ffe1 = MagicMock(uuid="0000ffe1-0000-1000-8000-00805f9b34fb")
-    client.services = [MagicMock(characteristics=[fff1, ffe1])]
-    assert controller.control_characteristic_uuid == ffe1.uuid
+    ffe1 = char("0000ffe1-0000-1000-8000-00805f9b34fb", "write", "notify")
+    ffe_writer = char(ffe1.uuid, "write")
+    ffe2 = char("0000ffe2-0000-1000-8000-00805f9b34fb", "notify")
+    fff1 = char("0000fff1-0000-1000-8000-00805f9b34fb", "write")
+    fff2 = char("0000fff2-0000-1000-8000-00805f9b34fb", "notify")
+    dual = char("fff1fff2-0000-1000-8000-00805f9b34fb", "write", "notify")
+    indicate = char(ffe1.uuid, "write", "indicate")
+    ffe = SimpleNamespace(uuid="0000ffe0-0000-1000-8000-00805f9b34fb", characteristics=[ffe1])
+    ffe_compatibility = SimpleNamespace(uuid=ffe.uuid, characteristics=[ffe_writer, ffe2])
+    fff = SimpleNamespace(uuid="0000fff0-0000-1000-8000-00805f9b34fb", characteristics=[fff1, fff2])
+    stale = SimpleNamespace(uuid=fff.uuid, characteristics=[fff1])
+    propertyless = SimpleNamespace(uuid=fff.uuid, characteristics=[char(fff1.uuid)])
+    indicate_service = SimpleNamespace(uuid=ffe.uuid, characteristics=[indicate])
+    dual_service = SimpleNamespace(uuid=fff.uuid, characteristics=[fff1, fff2, dual])
+    services, writer, reader = {
+        "ffe0": ([fff, ffe], ffe1, ffe1),
+        "ffe2_compatibility": ([ffe_compatibility], ffe_writer, ffe2),
+        "fff0": ([ffe, fff], fff1, fff2),
+        "incomplete": ([ffe, stale], ffe1, ffe1),
+        "propertyless": ([ffe, propertyless], ffe1, ffe1),
+        "dual": ([ffe, dual_service], dual, dual),
+        "indicate": ([indicate_service], indicate, indicate),
+    }[last]
+
+    async with _receiver(hass, _moto_name("9")) as (co, client):
+        client.services = services
+        client.start_notify.reset_mock()
+        await co.controller.start_notify()
+        client.start_notify.assert_awaited_once_with(reader, ANY)
+        home = _entity(_button_entities_for(hass, co), "preset_flat", hass)
+        await home.async_press()
+        assert client.write_gatt_char.await_args.args[0] is writer
+        assert bedgear.writes(co) == [bytes.fromhex("24235555000000410d")]
+
+
+@pytest.mark.parametrize("name", ["HHC0000015CDEF", "Unidentified receiver"])
+async def test_legacy_write_waiting_on_gatt_resolves_current_ffe1(hass, name):
+    async with _receiver(hass, name) as (co, client):
+        def services(handle):
+            misleading = SimpleNamespace(
+                uuid="0000fff0-0000-1000-8000-00805f9b34fb",
+                characteristics=[SimpleNamespace(
+                    uuid="fff1ffe1-0000-1000-8000-00805f9b34fb", handle=12, properties=["write"]
+                )],
+            )
+            writer = SimpleNamespace(uuid=MOTOSLEEP_CHAR_UUID, handle=handle, properties=["write", "indicate"])
+            return [misleading, SimpleNamespace(uuid=MOTOSLEEP_SERVICE_UUID, characteristics=[writer])], writer
+
+        client.services, first = services(11)
+        assert co.controller.control_characteristic_uuid == first.uuid
+        async with co.controller._ble_lock:
+            button = _entity(_button_entities_for(hass, co), "preset_flat", hass)
+            action = asyncio.create_task(button.async_press())
+            await hass.async_block_till_done()
+            client.write_gatt_char.assert_not_awaited()
+            client.services, refreshed = services(21)
+        await action
+        frame = b"$O" if name.startswith("HHC") else b"$#$OR\r"
+        client.write_gatt_char.assert_awaited_once_with(refreshed, frame, response=not name.startswith("HHC"))
+
+
+async def test_wr219_reads_stop_permission_on_an_indication_only_channel(hass):
+    with virtual_clock():
+        async with _receiver(hass, _moto_name("9", feature="A")) as (co, client):
+            characteristic = client.services[0].characteristics[0]
+            characteristic.properties = ["write", "indicate"]
+            await co.controller.stop_notify()
+            client.start_notify.reset_mock()
+            await co.controller.start_notify()
+            _notify_moto(client, {})
+            tilt = _entity(_cover_entities_for(hass, co), "head_tilt", hass)
+            await tilt.async_open_cover()
+            assert bedgear.writes(co) == [bytes.fromhex("242390310000a1410d")] * co.motor_pulse_count
+
+
+async def test_wr219_refresh_and_release_resolve_live_proxy_handles(hass, monkeypatch):
+    with virtual_clock():
+        async with _receiver(hass, _moto_name("9")) as (co, client):
+            def services(handle, *, reuse=False):
+                service = BleakGATTService(None, 1, MOTOSLEEP_SERVICE_UUID)
+                table = BleakGATTServiceCollection()
+                table.add_service(service)
+                table.add_characteristic(BleakGATTCharacteristic(
+                    None, handle, MOTOSLEEP_CHAR_UUID, ["write", "notify"], lambda: 20, service,
+                ))
+                if reuse:
+                    table.add_characteristic(BleakGATTCharacteristic(
+                        None, 11, "00002a24-0000-1000-8000-00805f9b34fb", ["write"], lambda: 20, service,
+                    ))
+                return table
+
+            client.services = services(11)
+            proxy = SimpleNamespace(
+                _client=object(), _address_as_int=int(co.address.replace(":", ""), 16),
+                _source="proxy", is_connected=True,
+            )
+            monkeypatch.setattr(motosleep, "esphome_peer", lambda *_: proxy)
+            monkeypatch.setattr(proxy_write, "esphome_backend", lambda _: proxy)
+            monkeypatch.setattr(proxy_write, "client_source", lambda _: proxy._source)
+            handles = []
+
+            async def write(characteristic, _data, *, response):
+                assert response
+                handles.append(characteristic.handle)
+                if len(handles) == 1:
+                    client.services = services(21, reuse=True)
+
+            client.write_gatt_char.side_effect = write
+            cover = _entity(_cover_entities_for(hass, co), "head_tilt", hass)
+            await cover.async_open_cover()
+            assert handles == [11, *[21] * (co.motor_pulse_count - 1 + 6)]
+
+
+async def test_moto_command_does_not_write_to_a_matching_uuid_under_an_unrelated_service(hass):
+    async with _receiver(hass, _moto_name("9")) as (co, client):
+        stray = SimpleNamespace(uuid=MOTOSLEEP_CHAR_UUID, properties=["write", "notify"])
+        client.services = [SimpleNamespace(
+            uuid="0000180a-0000-1000-8000-00805f9b34fb", characteristics=[stray]
+        )]
+        home = _entity(_button_entities_for(hass, co), "preset_flat", hass)
+        with pytest.raises(HomeAssistantError):
+            await home.async_press()
+        client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize("no_foot", [False, True])
+@pytest.mark.parametrize("zero_gravity", [False, True])
+@pytest.mark.parametrize("mode", ["0", "M"])
+async def test_panel_seven_separate_massage_and_second_slot_gates(hass, no_foot, zero_gravity, mode):
+    name = f"HHC0000070C{mode}{'H' if no_foot else '0'}{'Z' if zero_gravity else '0'}"
+    with virtual_clock():
+        async with _receiver(hass, name) as (co, client):
+            buttons = _button_entities_for(hass, co)
+            expected = {
+                "massage_head_toggle": ["C"],
+                "massage_all_off": ["D"],
+                "program_memory_1": ["Z"],
+                "preset_memory_1": ["U"],
+            }
+            if not no_foot:
+                expected["massage_foot_toggle"] = ["B"]
+            if zero_gravity:
+                expected["preset_zero_g"] = ["T"] * 3
+            else:
+                expected.update({"preset_memory_2": ["V"], "program_memory_2": ["a"]})
+            keys = {button.entity_description.key for button in buttons if hasattr(button, "entity_description")}
+            assert ("massage_foot_toggle" in keys) is (not no_foot)
+            assert ("preset_zero_g" in keys) is zero_gravity
+            assert ("preset_memory_2" in keys) is (not zero_gravity)
+            assert ("program_memory_2" in keys) is (not zero_gravity)
+            for key, letters in expected.items():
+                client.write_gatt_char.reset_mock()
+                await _entity(buttons, key, hass).async_press()
+                assert bedgear.writes(co) == [
+                    (f"$#${letter}R\r" if mode == "M" else f"${letter}").encode() for letter in letters
+                ]
+
+
+@pytest.mark.parametrize(
+    ("ending", "delay", "expected"),
+    [("release", 0.05, [50, 150, 250]), ("release", 0.25, [100, 200, 250, 350, 450]),
+     ("release", 0.55, [100, 200, 300, 400, 500]), ("cancel", 0.05, []), ("expire", 0.1, []),
+     ("stop_during_tail", 0.05, [50])],
+)
+async def test_panel_seven_zero_gravity_card_lease(hass, ending, delay, expected):
+    await async_register_services(hass)
+    with virtual_clock() as clock:
+        async with _receiver(hass, "hhc0000070c0hz") as (co, client):
+            buttons = _button_entities_for(hass, co)
+            button = _entity(buttons, "preset_zero_g", hass)
+            assert button.extra_state_attributes["held_control"] == "preset_zero_g"
+            assert not any(b.unique_id.endswith("_massage_foot_toggle") for b in buttons)
+            hold = {"device_id": ["bed"], "hold_owner": "card", "hold_generation": 1}
+            started = clock.time()
+            attempts = []
+
+            async def write(_char, frame, **kwargs):
+                assert frame == b"$T" or (ending == "stop_during_tail" and frame == b"$b")
+                if frame == b"$T":
+                    attempts.append(round((clock.time() - started) * 1000))
+
+            client.write_gatt_char.side_effect = write
+            with patch(
+                "custom_components.adjustable_bed.services._resolve_sided_targets",
+                return_value=([(co, "both")], []),
+            ):
+                movement = asyncio.create_task(hass.services.async_call(
+                    DOMAIN, "hold_control",
+                    {**hold, "control": "preset_zero_g", "duration": delay if ending == "expire" else 1},
+                    blocking=True,
+                ))
+                if ending != "expire":
+                    await asyncio.sleep(delay)
+                    release = asyncio.create_task(hass.services.async_call(
+                        DOMAIN, "stop_all", {**hold, "hold_cancelled": ending == "cancel"}, blocking=True,
+                    ))
+                    if ending == "stop_during_tail":
+                        await asyncio.sleep(0.025)
+                        await hass.services.async_call(
+                            DOMAIN, "stop_all", {"device_id": ["bed"]}, blocking=True,
+                        )
+                    await release
+                await movement
+            assert attempts == expected
+
+
+@pytest.mark.parametrize("cancelled", [False, True])
+async def test_panel_seven_short_card_release_during_connection(hass, cancelled):
+    await async_register_services(hass)
+    with virtual_clock():
+        async with _receiver(hass, "HHC0000070CMHZ") as (co, client):
+            client.is_connected = False
+            preparing = asyncio.Event()
+            ready = asyncio.Event()
+
+            async def connect(**_kwargs):
+                preparing.set()
+                await ready.wait()
+                client.is_connected = True
+                co._link_ready = True
+                return True
+
+            gesture = {"device_id": ["bed"], "hold_owner": "cold-card", "hold_generation": 1}
+            with (
+                patch.object(co, "async_ensure_connected", side_effect=connect),
+                patch(
+                    "custom_components.adjustable_bed.services._resolve_sided_targets",
+                    return_value=([(co, "both")], []),
+                ),
+            ):
+                movement = asyncio.create_task(hass.services.async_call(
+                    DOMAIN, "hold_control", {**gesture, "control": "preset_zero_g", "duration": 1},
+                    blocking=True,
+                ))
+                await asyncio.wait_for(preparing.wait(), 1)
+                await asyncio.sleep(0.05)
+                release = asyncio.create_task(hass.services.async_call(
+                    DOMAIN, "stop_all", {**gesture, "hold_cancelled": cancelled}, blocking=True,
+                ))
+                await asyncio.sleep(0.025)
+                client.write_gatt_char.assert_not_awaited()
+                ready.set()
+                await asyncio.gather(movement, release)
+            assert bedgear.writes(co) == ([] if cancelled else [b"$#$TR\r"] * 3)
+
+
+@pytest.mark.parametrize("secondary", "5678")
+async def test_wr1140_save_buttons_never_recall_a_position(hass, secondary):
+    with virtual_clock() as clock:
+        async with _receiver(hass, f"HHC000009{secondary}CM00") as (co, client):
+            buttons = _button_entities_for(hass, co)
+            for slot, save, recall in ((1, b"$#$ZR\r", b"$#$UR\r"), (2, b"$#$aR\r", b"$#$VR\r")):
+                client.write_gatt_char.reset_mock()
+                start = clock.now
+                await _entity(buttons, f"program_memory_{slot}", hass).async_press()
+                assert clock.now == start
+                assert bedgear.writes(co) == [save]
+                await _entity(buttons, f"preset_memory_{slot}", hass).async_press()
+                assert clock.now == pytest.approx(start + 0.1)
+                assert bedgear.writes(co) == [save, recall]
+
+
+@pytest.mark.parametrize("model", "FGH")
+async def test_hhc_massage_mode_has_a_binary_action_and_clear(hass, model):
+    with virtual_clock():
+        async with _receiver(hass, f"HHC00000{model}0CM00") as (co, _):
+            await _entity(_button_entities_for(hass, co), "motosleep_massage_mode", hass).async_press()
+            assert bedgear.writes(co) == [
+                bytes.fromhex("242382e2000060410d"),
+                bytes.fromhex("242381290000a8410d"),
+            ]
+
+
+@pytest.mark.parametrize("page", "012345678")
+async def test_wrs_named_preset_saves_are_confirmed_and_do_not_recall(hass, page):
+    async with _receiver(hass, _moto_name(page)) as (co, client):
+        buttons = _button_entities_for(hass, co)
+        frames = {
+            "anti_snore": "2423811a00009b410d",
+            "tv": "2423811b00009a410d",
+            "zero_g": "2423811c00009d410d",
+        }
+        if page in "023456":
+            frames["flat"] = "2423811f00009e410d"
+        assert {
+            button.unique_id.rsplit("motosleep_save_", 1)[1]
+            for button in buttons if "motosleep_save_" in button.unique_id
+        } == set(frames)
+        for name, expected in frames.items():
+            button = _entity(buttons, f"motosleep_save_{name}", hass)
+            client.write_gatt_char.reset_mock()
+            with pytest.raises(ServiceValidationError):
+                await button.async_press()
+            client.write_gatt_char.assert_not_awaited()
+            await button.async_press_confirmed(True)
+            assert bedgear.writes(co) == [bytes.fromhex(expected)]
+
+
+@pytest.mark.parametrize(
+    ("zone", "status", "frame", "release"),
+    [(0, 76, "2423840b00008f410d", []), (1, 77, "24238415000091410d", [_ZERO] * 6)],
+)
+async def test_wr219_massage_reads_feedback_at_first_tick(hass, zone, status, frame, release):
+    with virtual_clock():
+        async with _receiver(hass, _moto_name("9", feature="U")) as (co, client):
+            button = _entity(_button_entities_for(hass, co), f"motosleep_vibration_{zone}", hass)
+            press = asyncio.create_task(button.async_press())
+            await asyncio.sleep(0.05)
+            client.write_gatt_char.assert_not_awaited()
+            _notify_moto(client, {status: "2"})
+            await press
+            assert bedgear.writes(co) == [bytes.fromhex(frame), *release]
+
+
+@pytest.mark.parametrize(
+    ("feature", "values"),
+    [("U", {76: "1", 77: "2"}), ("A", {18: "25", 19: "35", 25: "1200"})],
+)
+async def test_wr219_report_drives_massages_and_timer(hass, feature, values):
+    with virtual_clock():
+        async with _receiver(hass, _moto_name("9", feature=feature)) as (co, client):
+            _notify_moto(client, {**values, 88: "0"})
+            buttons = _button_entities_for(hass, co)
+            head = _entity(buttons, "motosleep_vibration_0", hass)
+            foot = _entity(buttons, "motosleep_vibration_1", hass)
+            await head.async_press()
+            await head.async_press()
+            await foot.async_press()
+            assert bedgear.writes(co) == [
+                *[bytes.fromhex("2423840a00008e410d")] * 2,
+                bytes.fromhex("24238415000091410d"),
+                *[_ZERO] * 6,
+            ]
+            timer = _entity(_select_entities_for(hass, co), "massage_timer", hass)
+            assert timer.options == ["10 min", "20 min", "30 min"]
+            if feature == "A":
+                assert timer.current_option == "20 min"
+            client.write_gatt_char.reset_mock()
+            for minutes, frame in (
+                (10, "242381340258ef410d"), (20, "2423813404b001410d"), (30, "242381340708ba410d")
+            ):
+                await timer.async_select_option(f"{minutes} min")
+                assert co.controller_state.get(MASSAGE_TIMER_MINUTES) == minutes
+                assert bedgear.writes(co)[-1] == bytes.fromhex(frame)
+            replacement = await _idle_reconnect(co, client)
+            assert timer.current_option is None
+            await head.async_press()
+            assert replacement.write_gatt_char.await_args.args[1] == bytes.fromhex("2423840900008d410d")
 
 
 async def test_power_bob_presets_and_memory_are_single_raw_no_response_writes() -> None:
