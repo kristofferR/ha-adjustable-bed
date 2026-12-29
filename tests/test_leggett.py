@@ -266,6 +266,7 @@ class TestLeggettOkinController:
             cancel_event=cancel_event,
             response=False,
             wall_clock_pacing=True,
+            expected_client=None,
         )
 
     async def test_motor_surface_matches_cu170_actuators(self):
@@ -301,10 +302,12 @@ class TestLeggettOkinController:
         assert move_call.kwargs == {
             "repeat_count": 10,
             "repeat_delay_ms": 100,
+            "expected_client": coordinator.client,
         }
         assert release_call.args == (bytes.fromhex("040200000000"),)
         assert release_call.kwargs["repeat_count"] == 4
         assert release_call.kwargs["cancel_event"].is_set() is False
+        assert release_call.kwargs["expected_client"] is coordinator.client
 
     @pytest.mark.parametrize("stored_delay", [0, 1, 100, 300])
     async def test_motor_stream_uses_the_proven_pulse_delay(self, stored_delay: int):
@@ -341,7 +344,9 @@ class TestLeggettOkinController:
         controller.write_command.assert_awaited_once()
         call = controller.write_command.await_args
         assert call.args == (bytes.fromhex(f"0402{keycode}"),)
-        assert call.kwargs == {"repeat_count": 10, "repeat_delay_ms": 100}
+        assert call.kwargs == {
+            "repeat_count": 10, "repeat_delay_ms": 100, "expected_client": controller.client,
+        }
 
     async def test_store_keycode_is_never_a_recall(self):
         """0x10000 arms an overwrite and must not appear in the recall ladder."""
@@ -821,13 +826,14 @@ class TestLeggettGen2Capabilities:
         return LeggettGen2Controller(coordinator, manufacturer_data={0x092D: payload})
 
     async def test_a_failed_stop_after_a_move_is_reported(
-        self, hass: HomeAssistant, mock_leggett_gen2_config_entry
+        self, hass: HomeAssistant, mock_leggett_gen2_config_entry, mock_bleak_client
     ):
         """The bed may still be moving, so the move must not report success."""
         c = self._controller(hass, mock_leggett_gen2_config_entry, 5)
-        c.write_command = AsyncMock(side_effect=[None, BleakError("stop lost")])
+        c._coordinator._client = mock_bleak_client
+        mock_bleak_client.write_gatt_char.side_effect = [None, BleakError("stop lost")]
 
-        with pytest.raises(BleakError, match="stop lost"):
+        with patch.object(c, "leased_hold_refreshes", return_value=1), pytest.raises(BleakError, match="stop lost"):
             await c.move_head_up()
 
     async def test_rgb_bed_with_pillow_lumbar(
@@ -1681,7 +1687,7 @@ class TestLeggettPositionNotifications:
 
         chars = [c.args[0] for c in mock_bleak_client.start_notify.call_args_list]
         assert LEGGETT_GEN2_READ_CHAR_UUID in chars
-        assert coordinator.controller._notify_started is True
+        assert coordinator.controller._state_subscription is not None
 
     async def test_light_state_notification_parses_on_off(
         self,

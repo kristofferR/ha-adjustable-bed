@@ -320,13 +320,22 @@
  "binary_sensor:leggett_alarm_indicator": {
   "card_section": "hidden"
  },
+ "binary_sensor:leggett_gen2_moving": {
+  "card_section": "hidden"
+ },
  "binary_sensor:leggett_sleep_timer_indicator": {
   "card_section": "hidden"
  },
  "binary_sensor:linak_position_feedback_fault": {
   "card_section": "hidden"
  },
+ "binary_sensor:lp_control_anti_snore": {
+  "card_section": "hidden"
+ },
  "binary_sensor:lp_control_audio_playing": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:lp_control_locked": {
   "card_section": "hidden"
  },
  "binary_sensor:luna_light_state": {
@@ -11018,6 +11027,9 @@
  },
  "sensor:lp_comfort_software_version": {
   "card_section": "hidden"
+ },
+ "sensor:lp_control_alarm_0": {
+  "card_section": "utility"
  },
  "sensor:lp_control_alarm_1": {
   "card_section": "utility"

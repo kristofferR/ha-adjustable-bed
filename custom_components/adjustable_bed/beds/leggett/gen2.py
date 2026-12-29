@@ -45,14 +45,21 @@ from typing import TYPE_CHECKING, Any, Final
 from bleak.exc import BleakError
 
 from ...card import CARD_MASSAGE
-from ...codec.leggett_gen2 import LeggettGen2Commands as LeggettGen2Commands
 from ...codec.leggett_gen2 import (
+    LP_CONTROL_RESPONSE_UUID,
+    LP_ESP_VERSION,
+    LP_PAIR_ENABLE,
+    LP_STM_VERSION,
     control_lock,
     lp_comfort_massage_level,
+    lp_control_motion,
+    lp_control_sense_status,
+    lp_control_stop_uses_fixed_mode,
     lp_sense,
     massage_wave_speed,
     rgb_default,
 )
+from ...codec.leggett_gen2 import LeggettGen2Commands as LeggettGen2Commands
 from ...command_scheduler import Delivery, command_frames_counted, delivered
 from ...const import (
     LEGGETT_GEN2_READ_CHAR_UUID,
@@ -60,6 +67,7 @@ from ...const import (
     LEGGETT_VARIANT_MLRM,
 )
 from ...controller_state import StateKey, StateUpdate
+from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...state_keys import (
     LIGHT_LEVEL,
@@ -72,7 +80,12 @@ from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import cancellable, settled_within
 from ..catalog_buttons import Kind, catalog_button
-from ..entity_specs import ControllerButtonSpec, ControllerSelectSpec
+from ..entity_specs import (
+    ControllerButtonSpec,
+    ControllerSelectSpec,
+    ControllerStateBinarySensorSpec,
+    ControllerStateSensorSpec,
+)
 from .gen2_profiles import (
     Gen2Capabilities,
     capabilities_for_product,
@@ -82,17 +95,25 @@ from .gen2_profiles import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from bleak import BleakClient
+
     from ...coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
 _WAVE_SPEED: Final = StateKey[str | None]("leggett_gen2_wave_speed")
 _LP_SENSE: Final = StateKey[str | None]("leggett_gen2_lp_sense")
+_LP_SENSE_STATUS: Final = StateKey[str | None]("leggett_gen2_lp_sense_status")
+_MOVING: Final = StateKey[bool | None]("leggett_gen2_moving")
+_MOVING_TO_MEMORY: Final = StateKey[bool | None]("leggett_gen2_moving_to_memory")
+_MEMORY_TARGET: Final = StateKey[int | None]("leggett_gen2_memory_target")
+_PRESET_HOLD_S: Final = 0.5
+_INFO_REPLY_S: Final = 0.5
 # The massage page's wave speeds (``WSP 0:<speed>``).
 _WAVE_SPEEDS: Final = {"slow": 0, "medium": 1, "fast": 2}
 # The settings page's LP Sense choices, most sensitive first.
 _LP_SENSE_LEVELS: Final = {
-    "legacy": ("high", "medium", "low", "off"),
+    "legacy": ("high", "medium_high", "medium", "medium_low", "low", "off"),
     "levels": ("high", "medium_high", "medium", "medium_low", "low", "off"),
 }
 # The bed reports the older scale with six codes, two of them for a second time.
@@ -142,7 +163,10 @@ class LeggettGen2Controller(BedController):
         # The last brightness the light showed while on, kept across an off
         # report so Save light default never stores an invented value.
         self._shown_alpha: int | None = None
-        self._notify_started = False
+        self._state_subscription: object | None = None
+        self._lock_report = asyncio.Event()
+        self._unanswered_version_client: BleakClient | None = None
+        self._version_replies: dict[bytes, bytes] = {}
         # Index into the model's massage-mode cycle for massage_mode_step().
         self._massage_mode_idx = 0
         # Zones that the bed reported on this connection and no step has moved since.
@@ -341,15 +365,45 @@ class LeggettGen2Controller(BedController):
     async def set_remote_control_lock(self, enabled: bool) -> None:
         if not self._caps.lock:
             raise self.not_supported("the bed lock")
-        with self.sent_state(REMOTE_CONTROL_LOCK(enabled)):
-            await self.write_command(control_lock(enabled))
+        client = self.client
+        if client is None:
+            raise BedNotConnectedError
+        cancel = self._coordinator.cancel_command
+        state = self._coordinator.controller_state
+
+        def await_report() -> None:
+            self._lock_report.clear()
+            self.forward_controller_state_updates(REMOTE_CONTROL_LOCK(None))
+
+        await self._write_gatt_with_retry(
+            self.control_characteristic_uuid, control_lock(enabled), response=self._write_with_response,
+            expected_client=client, on_submit=await_report,
+        )
+        if cancel.is_set() or state.get(REMOTE_CONTROL_LOCK) is enabled:
+            return
+        self._lock_report.clear()
+        await self._write_gatt_with_retry(
+            self.control_characteristic_uuid, LeggettGen2Commands.GET_STATE,
+            response=self._write_with_response, expected_client=client, track_command_write=False,
+        )
+        try:
+            async with asyncio.timeout(_INFO_REPLY_S):
+                await cancellable(self._lock_report.wait(), cancel)
+        except TimeoutError as err:
+            raise invalid("lp_comfort_lock_unconfirmed") from err
+        if self.client is not client or not client.is_connected:
+            raise BedNotConnectedError
+        if state.get(REMOTE_CONTROL_LOCK) is not enabled:
+            raise invalid("lp_comfort_lock_unconfirmed")
 
     async def set_lp_sense(self, option: str) -> None:
         options = _LP_SENSE_LEVELS.get(self._caps.lp_sense, ())
         if option not in options:
             raise self.not_supported(f"LP Sense {option}")
+        index = options.index(option)
+        code = (0, 0, 1, 2, 2, 3)[index] if self._caps.lp_sense == "legacy" else index
         with self.sent_state(_LP_SENSE(option)):
-            await self.write_command(lp_sense(options.index(option)))
+            await self.write_command(lp_sense(code))
 
     @property
     def supports_light_level_control(self) -> bool:
@@ -440,13 +494,36 @@ class LeggettGen2Controller(BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        if self._caps.light not in ("rgb", "single"):
-            return ()
-        spec = catalog_button(
+        pair = ControllerButtonSpec(
+            "leggett_gen2_pair", "Enable pairing mode", _pair_enable,
+            config=True, entity_registry_enabled_default=False,
+        )
+        info = ControllerButtonSpec(
+            "leggett_gen2_refresh", "Refresh bed information", _refresh_information,
+            diagnostic=True, inspection=True, entity_registry_enabled_default=False,
+        )
+        if self._caps.light in ("rgb", "single") and (spec := catalog_button(
             "save_light_default", "Save light default", _save_light_default, kind=Kind.LIGHT,
             cancel_movement=False,
-        )
-        return (spec,) if spec is not None else ()
+        )) is not None:
+            return (pair, info, spec)
+        return (pair, info)
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        return (ControllerStateBinarySensorSpec(
+            _MOVING, _MOVING, _MOVING, "mdi:bed",
+            attribute_keys=(_MOVING_TO_MEMORY, _MEMORY_TARGET),
+            entity_category=None, entity_registry_enabled_default=True,
+        ),)
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        if self._caps.lp_sense == "none":
+            return ()
+        return (ControllerStateSensorSpec(
+            _LP_SENSE_STATUS, _LP_SENSE_STATUS, _LP_SENSE_STATUS, "mdi:motion-sensor",
+        ),)
 
     # Gen2 models head/foot as the primary "back"/"legs" controls; the base's
     # extra "head"/"feet" specs (added at higher motor_count) would be duplicates.
@@ -472,17 +549,55 @@ class LeggettGen2Controller(BedController):
             spec for spec in super().motor_control_specs if present.get(spec.key, False)
         )
 
+    @property
+    def timed_move_owns_release(self) -> bool:
+        """Each move releases its actuator on its original BLE connection."""
+        return True
+
     # Motor control methods - Gen2 re-sends the move command every 200 ms while
     # held and sends an explicit per-actuator stop on release (matching the app).
     async def _move_with_stop(
         self, command: bytes, stop_command: bytes = LeggettGen2Commands.MOTOR_STOP_ALL
     ) -> None:
         """Execute a movement command and always send a stop at the end."""
-        async with self.releasing(
-            lambda: self.write_command(stop_command, cancel_event=asyncio.Event())
-        ):
+        self._check_unlocked()
+        client = self.client
+        if client is None:
+            raise BedNotConnectedError
+        submitted = False
+
+        def note_submission() -> None:
+            nonlocal submitted
+            submitted = True
+
+        async def release() -> None:
+            if not submitted:
+                return
+            await self._write_gatt_with_retry(
+                self.control_characteristic_uuid, stop_command,
+                cancel_event=asyncio.Event(), expected_client=client, response=self._write_with_response,
+            )
+
+        async with self.releasing(release):
             count = self.leased_hold_refreshes(200) or 25
-            await self.write_command(command, repeat_count=count, repeat_delay_ms=200)
+            await self._write_gatt_with_retry(
+                self.control_characteristic_uuid, command, expected_client=client,
+                repeat_count=count, repeat_delay_ms=200, wall_clock_pacing=True,
+                response=self._write_with_response, settle_write=True, write_timeout=0.5,
+                before_write=self._check_unlocked, on_submit=note_submission,
+            )
+
+    def _check_unlocked(self) -> None:
+        state = self._coordinator.controller_state
+        # An explicit None means a submitted lock change still needs a report.
+        # The coordinator holds that uncertainty across controller replacement.
+        if REMOTE_CONTROL_LOCK not in state:
+            return
+        locked = state[REMOTE_CONTROL_LOCK]
+        if locked is None:
+            raise invalid("lp_comfort_lock_unknown")
+        if locked:
+            raise invalid("lp_comfort_control_locked")
 
     async def _stop(self, stop_command: bytes) -> None:
         """Send a stop command (per-actuator or stop-all)."""
@@ -581,12 +696,82 @@ class LeggettGen2Controller(BedController):
         await self._stop(LeggettGen2Commands.MOTOR_STOP_ALL)
 
     # Preset methods
+    @property
+    def supports_preset_flat(self) -> bool:
+        return self._caps.has_flat
+
+    @property
+    def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
+        retained = super().retained_entity_keys
+        if self.supports_preset_flat:
+            return retained
+        return retained | {("button", "preset_flat")}
+
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        return ("flat",) if self.supports_preset_flat else ()
+
+    async def hold_control(self, control: str, duration_ms: int) -> None:
+        if control not in self.held_control_options:
+            raise self.not_supported(f"holding {control}")
+        await self._activate_position(LeggettGen2Commands.PRESET_FLAT, duration_ms)
+
+    async def recall_memory(self, slot: int, *, hold_ms: int) -> None:
+        await self._activate_position(self._memory_command(slot), hold_ms)
+
+    def validate_memory_recall(self, memory_num: int) -> None:
+        super().validate_memory_recall(memory_num)
+        self._check_unlocked()
+
+    def validate_memory_programming(self, memory_num: int) -> None:
+        self._check_unlocked()
+
+    def command_capabilities_require_live(self, action: str) -> bool:
+        return action == "memory" and self._caps.lock
+
+    @property
+    def command_capability_session(self) -> object | None:
+        client = self.client
+        return client if client is not None and client.is_connected else None
+
+    def validate_button_press(self, key: str) -> None:
+        super().validate_button_press(key)
+        if key.startswith(("preset_", "program_memory_")):
+            self._check_unlocked()
+
+    async def _activate_position(self, command: bytes, duration_ms: int) -> None:
+        self._check_unlocked()
+        if duration_ms < _PRESET_HOLD_S * 1000:
+            return
+        client = self.client
+        if client is None:
+            raise BedNotConnectedError
+        cancel = self._coordinator.cancel_command
+        await cancellable(asyncio.sleep(_PRESET_HOLD_S), cancel)
+        if not cancel.is_set():
+            await self._write_position(command, client)
+
+    async def _write_position(self, command: bytes, client: BleakClient | None = None) -> None:
+        self._check_unlocked()
+        client = client if client is not None else self.client
+        if client is None:
+            raise BedNotConnectedError
+        await self._write_gatt_with_retry(
+            self.control_characteristic_uuid, command, response=self._write_with_response,
+            expected_client=client, before_write=self._check_unlocked,
+        )
+
     async def preset_flat(self) -> None:
         """Go to flat position. The app sends a position once, and the bed runs on by itself."""
-        await self.write_command(LeggettGen2Commands.PRESET_FLAT)
+        if not self.supports_preset_flat:
+            raise self.not_supported("the Flat preset")
+        await self._write_position(LeggettGen2Commands.PRESET_FLAT)
 
     async def preset_memory(self, memory_num: int) -> None:
         """Go to memory preset."""
+        await self._write_position(self._memory_command(memory_num))
+
+    def _memory_command(self, memory_num: int) -> bytes:
         commands = {
             1: LeggettGen2Commands.PRESET_UNWIND,
             2: LeggettGen2Commands.PRESET_SLEEP,
@@ -595,7 +780,7 @@ class LeggettGen2Controller(BedController):
         }
         if not (command := commands.get(memory_num)):
             raise self.not_supported(f"memory preset {memory_num}")
-        await self.write_command(command)
+        return command
 
     async def program_memory(self, memory_num: int) -> None:
         """Program current position to memory."""
@@ -607,7 +792,7 @@ class LeggettGen2Controller(BedController):
         }
         if not (command := commands.get(memory_num)):
             raise self.not_supported(f"saving memory preset {memory_num}")
-        await self.write_command(command)
+        await self._write_position(command)
 
     async def preset_zero_g(self) -> None:
         """Go to zero gravity position (not supported on Gen2)."""
@@ -615,7 +800,7 @@ class LeggettGen2Controller(BedController):
 
     async def preset_anti_snore(self) -> None:
         """Go to anti-snore position."""
-        await self.write_command(LeggettGen2Commands.PRESET_ANTI_SNORE)
+        await self._write_position(LeggettGen2Commands.PRESET_ANTI_SNORE)
 
     async def _toggle_light(self, target: bool | None) -> None:
         # UBL TOGGLE is the only on/off command. A STATE report can arrive
@@ -661,13 +846,20 @@ class LeggettGen2Controller(BedController):
         client = self.client
         if client is None or not client.is_connected:
             raise ConnectionError("Not connected to bed")
-        if not self._notify_started:
+        if self._state_subscription is None:
+            subscription = self._state_subscription = object()
+
+            def receive(sender: object, data: bytearray) -> None:
+                if self._state_subscription is subscription and self.client is client and client.is_connected:
+                    self._handle_state_notification(sender, data)
+
             try:
                 async with self._ble_lock:
                     await client.start_notify(
-                        LEGGETT_GEN2_READ_CHAR_UUID, self._handle_state_notification
+                        LEGGETT_GEN2_READ_CHAR_UUID, receive
                     )
             except (BleakError, TimeoutError):
+                self._state_subscription = None
                 # Without a light, a failure costs only the reported settings.
                 if self._caps.light != "none" or not client.is_connected:
                     raise
@@ -676,7 +868,6 @@ class LeggettGen2Controller(BedController):
                     self._coordinator.address,
                 )
                 return
-            self._notify_started = True
             _LOGGER.debug("Started Gen2 STATE notifications for %s", self._coordinator.address)
             # Proactively request current state so light on/off is resolved before
             # any user action — otherwise a toggle issued while state is unknown
@@ -687,20 +878,88 @@ class LeggettGen2Controller(BedController):
     async def stop_notify(self) -> None:
         """Unsubscribe from the STATE characteristic."""
         client = self.client
-        if client is not None and client.is_connected and self._notify_started:
+        subscribed = self._state_subscription is not None
+        self._state_subscription = None
+        if client is not None and client.is_connected and subscribed:
             with contextlib.suppress(Exception):
                 async with self._ble_lock:
                     await client.stop_notify(LEGGETT_GEN2_READ_CHAR_UUID)
-        self._notify_started = False
+
+    def on_disconnect(self) -> None:
+        self._state_subscription = None
+        self._unanswered_version_client = None
+        if _MOVING in self._coordinator.controller_state:
+            self.forward_controller_state_updates(_MOVING(None), _MOVING_TO_MEMORY(None), _MEMORY_TARGET(None))
+
+    async def refresh_information(self) -> None:
+        """Read a fresh state and the missing versions, in the app's query order."""
+        await self.write_command(LeggettGen2Commands.GET_STATE)
+        client = self.client
+        reply_char = client.services.get_characteristic(LP_CONTROL_RESPONSE_UUID) if client else None
+        if client is None or reply_char is None or self._unanswered_version_client is client:
+            return
+
+        reply: asyncio.Future[bytes] | None = None
+
+        def receive(_sender: object, data: bytearray) -> None:
+            if self.client is client and client.is_connected:
+                value = bytes(data)
+                self.forward_raw_notification(LP_CONTROL_RESPONSE_UUID, value)
+                if reply is not None and not reply.done():
+                    reply.set_result(value)
+
+        def mark_unanswered() -> None:
+            # Replies carry no query identifier. A late reply would be
+            # indistinguishable from the next version on this link.
+            self._unanswered_version_client = client
+
+        async with self.ble_lock:
+            await client.start_notify(LP_CONTROL_RESPONSE_UUID, receive)
+        try:
+            for frame in (LP_STM_VERSION, LP_ESP_VERSION):
+                if frame in self._version_replies:
+                    continue
+                reply = asyncio.get_running_loop().create_future()
+                try:
+                    async with asyncio.timeout(_INFO_REPLY_S):
+                        await self._write_gatt_with_retry(
+                            self.control_characteristic_uuid, frame, expected_client=client,
+                            response=self._write_with_response, on_submit=mark_unanswered,
+                        )
+                        self._version_replies[frame] = await reply
+                        self._unanswered_version_client = None
+                except TimeoutError:
+                    break
+        finally:
+            reply = None
+            if self.client is client and client.is_connected:
+                async with self.ble_lock:
+                    await client.stop_notify(LP_CONTROL_RESPONSE_UUID)
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, Any]:
+        mode = self._caps.stop_mode
+        if (stm := self._version_replies.get(LP_STM_VERSION)) and (esp := self._version_replies.get(LP_ESP_VERSION)):
+            if lp_control_stop_uses_fixed_mode(stm, esp):
+                mode = "fixed"
+        return {
+            "stm_version": self._version_replies.get(LP_STM_VERSION, b"").decode(errors="replace"),
+            "esp_version": self._version_replies.get(LP_ESP_VERSION, b"").decode(errors="replace"),
+            "dashboard_stop_mode": mode,
+        }
 
     def _handle_state_notification(self, _sender: Any, data: bytearray) -> None:
         """Publish what a Gen2 STATE frame reports, as the app's StateChangeParser reads it."""
         self.forward_raw_notification(LEGGETT_GEN2_READ_CHAR_UUID, bytes(data))
-        if updates := [
+        updates = [
             *self._reported_massage(data),
             *self._reported_settings(data),
             *self._reported_light(data),
-        ]:
+        ]
+        if (movement := lp_control_motion(data)) is not None:
+            moving, recalling, target = movement
+            updates.extend((_MOVING(moving), _MOVING_TO_MEMORY(recalling), _MEMORY_TARGET(target if recalling else None)))
+        if updates:
             self.forward_controller_state_updates(*updates)
 
     def _reported_massage(self, data: bytearray) -> list[StateUpdate]:
@@ -735,10 +994,11 @@ class LeggettGen2Controller(BedController):
             return []
         updates: list[StateUpdate] = []
         if self._caps.lock:
+            self._lock_report.set()
             updates.append(REMOTE_CONTROL_LOCK(bool(data[12] & 0x80)))
-        options = _LP_SENSE_REPORTED.get(self._caps.lp_sense, ())
-        if (code := data[12] & 0x0F) < len(options):
-            updates.append(_LP_SENSE(options[code]))
+        if options := _LP_SENSE_REPORTED.get(self._caps.lp_sense):
+            code = data[12] & 0x0F
+            updates.extend((_LP_SENSE(options[code] if code < len(options) else "off"), _LP_SENSE_STATUS(lp_control_sense_status(data))))
         return updates
 
     def _reported_light(self, data: bytearray) -> list[StateUpdate]:
@@ -877,7 +1137,7 @@ class LeggettGen2Controller(BedController):
 
     async def massage_mode_step(self) -> None:
         """Step to the next massage mode (MMODE), cycling the model's modes."""
-        if self._notify_started and not self._mode_reported.is_set():
+        if self._state_subscription is not None and not self._mode_reported.is_set():
             # A press that opened the link can be faster than the bed's report.
             with contextlib.suppress(TimeoutError):
                 async with asyncio.timeout(_MODE_REPORT_WAIT_S):
@@ -929,6 +1189,14 @@ async def _select_lp_sense(controller: BedController, option: str) -> None:
 
 async def _save_light_default(controller: BedController) -> None:
     await _gen2(controller).save_light_default()
+
+
+async def _pair_enable(controller: BedController) -> None:
+    await controller.write_command(LP_PAIR_ENABLE)
+
+
+async def _refresh_information(controller: BedController) -> None:
+    await _gen2(controller).refresh_information()
 
 
 _WAVE_SPEED_SELECT: Final = ControllerSelectSpec(

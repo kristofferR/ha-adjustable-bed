@@ -50,6 +50,7 @@ from .command_scheduler import (
     CommandHandle,
     CommandKind,
     CommandOutcome,
+    CommandState,
     PairedCleanupStop,
     PairedFramesEnded,
     PreparedCommandInvalidated,
@@ -84,6 +85,7 @@ BED_CONTROL_PASSIVE_SIDE: ContextVar[str | None] = ContextVar("bed_control_passi
 
 type PairTarget = tuple[str, BedChild]
 type ChildOperation = Callable[[BedChild], Coroutine[Any, Any, None]]
+type LinkedPreparation = Callable[[], Awaitable[None]]
 type ChildCommand = Callable[[BedController], Coroutine[Any, Any, None]]
 type ConnectionAttemptCursor = tuple[int | None, Mapping[str, object] | None]
 type GuardedDisconnect = Callable[[str], Coroutine[Any, Any, bool | None]]
@@ -557,6 +559,7 @@ class PairTopology(ABC):
         expected_stop_epochs: Mapping[str, int] | None,
         reservation_kind: CommandKind = CommandKind.GROUP,
         expected_controller: BedController | None = None,
+        prepare_linked: LinkedPreparation | None = None,
     ) -> None:
         """Admit and execute one command on its target sides."""
 
@@ -634,6 +637,7 @@ class _SideLaneTopology(PairTopology):
         expected_stop_epochs: Mapping[str, int] | None,
         reservation_kind: CommandKind = CommandKind.GROUP,
         expected_controller: BedController | None = None,
+        prepare_linked: LinkedPreparation | None = None,
     ) -> None:
         """Run one lane command without connection-mode fallback."""
         if len(targets) == 1:
@@ -682,6 +686,7 @@ class _SideLaneTopology(PairTopology):
                         entry_cancel=entry_cancel,
                         expected_stop_epochs=expected_stop_epochs,
                         reservation_kind=reservation_kind,
+                        prepare_linked=prepare_linked,
                     )
             finally:
                 self._admission.active_children = set()
@@ -794,6 +799,7 @@ class _SideLaneTopology(PairTopology):
         entry_cancel: Mapping[str, tuple[int, ...]],
         expected_stop_epochs: Mapping[str, int] | None = None,
         reservation_kind: CommandKind = CommandKind.GROUP,
+        prepare_linked: LinkedPreparation | None = None,
     ) -> None:
         """Run one command across several sides under the group lock."""
 
@@ -903,6 +909,7 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
         expected_stop_epochs: Mapping[str, int] | None,
         reservation_kind: CommandKind = CommandKind.GROUP,
         expected_controller: BedController | None = None,
+        prepare_linked: LinkedPreparation | None = None,
     ) -> None:
         attempt_cursors = {
             target_side: connection_attempt_cursor(child)
@@ -919,6 +926,7 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                 expected_stop_epochs=expected_stop_epochs,
                 reservation_kind=reservation_kind,
                 expected_controller=expected_controller,
+                prepare_linked=prepare_linked,
             )
         except ConnectionModeChanged:
             raise
@@ -937,6 +945,7 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
         entry_cancel: Mapping[str, tuple[int, ...]],
         expected_stop_epochs: Mapping[str, int] | None = None,
         reservation_kind: CommandKind = CommandKind.GROUP,
+        prepare_linked: LinkedPreparation | None = None,
     ) -> None:
         """Prepare every physical scheduler, then commit the linked command."""
         from .coordinator import AdjustableBedCoordinator
@@ -1252,6 +1261,21 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                             for child, handle in prepared.values()
                         )
                         myisense_pair = sessions.enter_context(Pair.admit(members, pending=pending))
+
+                if prepare_linked is not None:
+                    try:
+                        await prepare_linked()
+                    except Exception:
+                        if admission.admission_was_cancelled(
+                            targets, resources, entry_cancel, expected_stop_epochs,
+                        ):
+                            return
+                        raise
+                    if any(
+                        handle.state is not CommandState.PREPARED or handle.context.cancel_event.is_set()
+                        for _, handle in prepared.values()
+                    ):
+                        return
 
                 if admission.admission_was_cancelled(
                     targets, resources, entry_cancel, expected_stop_epochs
@@ -1572,7 +1596,10 @@ class SequentialTwoLinkTopology(PairTopology):
         expected_stop_epochs: Mapping[str, int] | None,
         reservation_kind: CommandKind = CommandKind.GROUP,
         expected_controller: BedController | None = None,
+        prepare_linked: LinkedPreparation | None = None,
     ) -> None:
+        if prepare_linked is not None:
+            raise invalid("live_capabilities_sequential")
         del cancel_running
         admission = self._admission
         async with contextlib.AsyncExitStack() as lane:
@@ -1973,8 +2000,11 @@ class SingleLinkSideAwareTopology(_SideLaneTopology):
         entry_cancel: Mapping[str, tuple[int, ...]],
         expected_stop_epochs: Mapping[str, int] | None = None,
         reservation_kind: CommandKind = CommandKind.GROUP,
+        prepare_linked: LinkedPreparation | None = None,
     ) -> None:
         """Serialize non-native both over the one physical command lock."""
+        if prepare_linked is not None:
+            raise invalid("single_command_target_required")
         del cancel_running
         admission = self._admission
         if not admission.stop_epochs_match(targets, expected_stop_epochs):

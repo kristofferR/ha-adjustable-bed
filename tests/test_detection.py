@@ -425,6 +425,17 @@ class TestDetectBedTypeByServiceUUID:
         cp = _make_service_info(name="Smart Bed", manufacturer_data={0x092D: b"CP\x00\x00"})
         assert detect_bed_type(cp) == BED_TYPE_LEGGETT_GEN2
 
+        # The app selects the profile from the four final bytes of its first
+        # manufacturer value, before considering the shared Okin service.
+        first = _make_service_info(
+            name="LP BED", service_uuids=["62741523-52f9-8864-b1ab-3b3a8d65950b"],
+            manufacturer_data={0x04C: bytes.fromhex("5850aabb1a270000"), 0x092D: b"ZZ"},
+        )
+        assert detect_bed_type(first) == BED_TYPE_LEGGETT_GEN2
+
+        chair = _make_service_info(name="Lift chair", manufacturer_data={0x092D: bytes.fromhex("43502e270000")})
+        assert detect_bed_type(chair) != BED_TYPE_LEGGETT_GEN2
+
         # Same company id but an unrelated payload must NOT match.
         other = _make_service_info(name="Smart Bed", manufacturer_data={0x092D: b"ZZ\x00\x00"})
         assert detect_bed_type(other) != BED_TYPE_LEGGETT_GEN2

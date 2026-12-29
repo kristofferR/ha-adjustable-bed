@@ -8631,6 +8631,29 @@
           }
         }
       },
+      "leggett_gen2_lp_sense_status": {
+        "name": "Frame sensor status",
+        "state": {
+          "initializing": "Initializing",
+          "clear": "Clear",
+          "triggered": "Triggered",
+          "error": "Error"
+        }
+      },
+      "lp_control_alarm_0": {
+        "name": "Alarm 0",
+        "state_attributes": {
+          "lp_control_alarm_0_enabled": {
+            "name": "Enabled"
+          },
+          "lp_control_alarm_0_weekdays": {
+            "name": "Weekdays"
+          },
+          "lp_control_alarm_0_wake_action": {
+            "name": "Wake action"
+          }
+        }
+      },
       "lp_control_alarm_1": {
         "name": "Alarm 1",
         "state_attributes": {
@@ -13174,6 +13197,23 @@
       },
       "morpheus_massage_active": {
         "name": "Massage active"
+      },
+      "lp_control_anti_snore": {
+        "name": "Anti-snore active"
+      },
+      "lp_control_locked": {
+        "name": "Control lock"
+      },
+      "leggett_gen2_moving": {
+        "name": "Bed moving",
+        "state_attributes": {
+          "leggett_gen2_moving_to_memory": {
+            "name": "Moving to a saved position"
+          },
+          "leggett_gen2_memory_target": {
+            "name": "Target position"
+          }
+        }
       },
       "lp_control_audio_playing": {
         "name": "Music playing"
@@ -30697,6 +30737,9 @@
         "heat": "Heat",
         "sleep_aid": "Sleep aid",
         "sleep": "Sleep",
+        "sleep_1": "Sleep 1",
+        "sleep_2": "Sleep 2",
+        "sleep_3": "Sleep 3",
         "deep_sleep": "Deep sleep",
         "get_up": "Help getting up",
         "wake_up": "Wake-up",

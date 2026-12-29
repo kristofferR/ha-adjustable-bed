@@ -406,6 +406,9 @@ LEGGETT_POSITION_HOLD_MS: Final = 30_000
 """How long the integration streams a held position key: a usability choice."""
 LEGGETT_STORE_HOLD_MS: Final = (5_000, 2_000)
 """Arm with the store key, then hold the slot key, both at 100 ms."""
+LP_CONTROL_STORE_REPEATS: Final = 30
+LP_CONTROL_STORE_INTERVAL_MS: Final = 200
+LP_CONTROL_STORE_SETTLE_S: Final = 1.0
 LEGGETT_CONTROL_MODE: Final = Tap(repeats=55, repeat_ms=100, releases=1)
 """The settings dialog's 55 attempts, then one explicit zero frame."""
 LEGGETT_EXECUTION: Final = ExecutionCapabilities(hold="stream")
@@ -473,18 +476,22 @@ def _leggett(
 
 
 def _lp_control() -> OkinNFrameProfile:
-    """LP Control 2.9.0 on an LP BED receiver: the Prodigy CE receiver's controls.
+    """LP Control on the LP BED receiver.
 
     Its keys are Prodigy CE's, but Zero Gravity is a tile that recalls memory 1,
     there is no control-mode setting, its timer
     runs Flat or memory 1 or 2 after any time to 23:59, and its alarm uses the
-    ``FD20`` prefix of its cancel. Timing stays Prodigy CE's, measured on this
-    receiver's CU170 box (#368, #916).
+    ``FD20`` prefix of its cancel. Held actuator motion keeps the hardware-tested
+    CU170 refresh cadence (#368, #916).
     """
     prodigy = _leggett("prodigy4", "Prodigy CE", ("head", "feet", "pillow", "lumbar"), 4, settings=False)
     keys = dict(prodigy.keys)
     keys["zero_g"] = keys["memory_1"]
-    return replace(prodigy, key="lp_control", name="LP Control", keys=MappingProxyType(keys))
+    keys.update(massage_stop=0x100, massage_step=0x200000, massage_head_toggle=0x080000, massage_foot_toggle=0x100000)
+    return replace(
+        prodigy, key="lp_control", name="LP Control", keys=MappingProxyType(keys),
+        recall=Tap(),
+    )
 
 
 LEGGETT_PROFILES: Final[Mapping[LeggettKey, OkinNFrameProfile]] = MappingProxyType(

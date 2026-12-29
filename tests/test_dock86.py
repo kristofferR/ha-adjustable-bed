@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from homeassistant.components.cover import CoverEntityFeature
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.beds.richmat_app.catalog import (
     ACTIONS,
@@ -155,12 +156,23 @@ async def test_a_blank_key_is_refused_and_up_still_moves(coordinator, clocked):
     assert sent[0] != "6e0100006f"
 
 
-def test_a_pairs_down_button_stays_but_is_unavailable(coordinator):
-    ctrl = controller(coordinator, "AERM")
-    spec = next(spec for spec in ctrl.motor_control_specs if spec.opens_only)
-    pair = MagicMock(children={})
-    up, down = (PairedBedCombinedMotorButton(pair, spec, way) for way in ("up", "down"))
-    assert up.available and not down.available
+@pytest.mark.parametrize(("left", "right"), [("AERM", "AERM"), ("AERM", "BGRM"), ("BGRM", "AERM")])
+async def test_a_pairs_down_button_stays_but_is_unavailable(coordinator, left, right):
+    controllers = {side: controller(coordinator, product) for side, product in (("left", left), ("right", right))}
+    pair = MagicMock(children={
+        side: MagicMock(controller_side=None, capability_controller=ctrl)
+        for side, ctrl in controllers.items()
+    })
+    one_way = {spec.key for ctrl in controllers.values() for spec in ctrl.motor_control_specs if spec.opens_only}
+    assert one_way
+    for key in one_way:
+        spec = next(spec for spec in controllers["left"].motor_control_specs if spec.key == key)
+        up, down = (PairedBedCombinedMotorButton(pair, spec, way) for way in ("up", "down"))
+        assert up.available and not down.available
+        with pytest.raises(ServiceValidationError):
+            await down.async_press()
+    pair.async_execute_controller_command.assert_not_called()
+    coordinator.client.write_gatt_char.assert_not_awaited()
 
 
 def test_the_lock_button_asks_first(coordinator):
