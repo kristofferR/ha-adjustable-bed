@@ -44,7 +44,7 @@ from ...const import (
     resolve_richmat_remote_code,
     richmat_remote_has_combined_head_feet,
 )
-from ...profiles.richmat import GGRM_ACTIONS, RICHMAT, Button, RichmatProfile
+from ...profiles.richmat import GGRM_ACTIONS, RICHMAT, RMCONTROL_2141_PREFIX, Button, RichmatProfile
 from ...profiles.richmat_stop import StopKeys, stop_keys
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
@@ -1047,6 +1047,16 @@ async def build_controller(ctx: BuildContext) -> BedController:
     coordinator = ctx.coordinator
     variant = ctx.variant
     client = ctx.client
+
+    rmcontrol_product = ctx.data.get(CONF_RMCONTROL_PRODUCT, "")
+    if rmcontrol_product and variant in {RICHMAT_VARIANT_PREFIX55, RICHMAT_VARIANT_PREFIXAA}:
+        raise ValueError("RMControl app profiles require Nordic or WiLinke transport")
+    if rmcontrol_product and rmcontrol_product.startswith(RMCONTROL_2141_PREFIX):
+        await ctx.preload("rmcontrol.current")
+        from ..rmcontrol.current import build_2141_controller
+
+        return build_2141_controller(ctx, rmcontrol_product)
+
     remote = _remote_code(ctx)
     names: _ControllerNames = {
         "entry_title": coordinator.entry.title,
@@ -1054,13 +1064,10 @@ async def build_controller(ctx: BuildContext) -> BedController:
         "device_name": ctx.device_name,
     }
 
-    rmcontrol_product = ctx.data.get(CONF_RMCONTROL_PRODUCT, "")
     if rmcontrol_product:
         await ctx.preload("rmcontrol.controller")
         from ..rmcontrol.controller import RmcontrolController, detect_rmcontrol_transport
 
-        if variant in {RICHMAT_VARIANT_PREFIX55, RICHMAT_VARIANT_PREFIXAA}:
-            raise ValueError("RMControl app profiles require Nordic or WiLinke transport")
         if client is None or not client.is_connected:
             raise ConnectionError("Cannot select RMControl transport: client not connected")
         framed, char_uuid, write_with_response = await detect_rmcontrol_transport(client)

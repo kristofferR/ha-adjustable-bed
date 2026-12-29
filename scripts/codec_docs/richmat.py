@@ -26,7 +26,7 @@ from custom_components.adjustable_bed.beds.leggett.lp_legacy_profiles import (
 )
 from custom_components.adjustable_bed.beds.luniosmart.discovery import ALIASES as LUNIO_ALIASES
 from custom_components.adjustable_bed.beds.luuna import controller as luuna_bed
-from custom_components.adjustable_bed.beds.richmat.labels import FAN_KEYS
+from custom_components.adjustable_bed.beds.richmat.labels import FAN_KEYS, function_label
 from custom_components.adjustable_bed.beds.richmat_classic import dynasty as dynasty_frames
 from custom_components.adjustable_bed.beds.richmat_classic import protocol as classic_frames
 from custom_components.adjustable_bed.beds.richmat_classic import (
@@ -39,7 +39,10 @@ from custom_components.adjustable_bed.beds.richmat_mh import controller as mh_be
 from custom_components.adjustable_bed.beds.richmat_mh import protocol as mh_frames
 from custom_components.adjustable_bed.beds.richmat_mh import thomas as thomas_bed
 from custom_components.adjustable_bed.beds.rmcontrol import controller as rmcontrol_bed
+from custom_components.adjustable_bed.beds.rmcontrol import current as rmcontrol_2141
+from custom_components.adjustable_bed.beds.rmcontrol import products_2141 as rmcontrol_products
 from custom_components.adjustable_bed.beds.rmcontrol import protocol as rmcontrol_frames
+from custom_components.adjustable_bed.beds.rmcontrol import protocol_2141 as rmcontrol_frames_2141
 from custom_components.adjustable_bed.beds.ruf_richmat.profiles import (
     DISPLAY_NAMES as RUF_RICHMAT_APP_NAMES,
 )
@@ -106,9 +109,9 @@ from scripts.codec_docs import (
     _tss_remote,
 )
 from scripts.codec_docs._awmotion import BLOCKS as AWMOTION_BLOCKS
+from scripts.codec_docs._bedflex import BLOCKS as BEDFLEX_BLOCKS
 from scripts.codec_docs._bedsmart import BLOCKS as BEDSMART_BLOCKS
 from scripts.codec_docs._common import Block, _block, _hex, _table
-from scripts.codec_docs._bedflex import BLOCKS as BEDFLEX_BLOCKS
 from scripts.codec_docs._diamond_mattress import BLOCKS as DIAMOND_MATTRESS_BLOCKS
 from scripts.codec_docs._dreamsense import BLOCKS as DREAMSENSE_BLOCKS
 from scripts.codec_docs._innova_control import render as render_innova_control
@@ -1105,6 +1108,39 @@ def render_rmcontrol_startup() -> str:
     )
 
 
+def render_rmcontrol_2141_commands() -> str:
+    action = rmcontrol_frames_2141.action_frame
+    rows = []
+    for code in rmcontrol_products.PRODUCTS_2141:
+        for detail in rmcontrol_products.product_profile(code).actions:
+            name = function_label(detail.action)
+            if detail.getter == rmcontrol_products.ALARMS:
+                rows.append((code, name, "Wake action", _hex(bytes((detail.short_opcode,))), ""))
+                continue
+            gesture = "Hold" if detail.operate == "sustainPress" else "Tap"
+            rows.append((code, name, gesture, _hex(action(detail.short_opcode, 0, False)),
+                         _hex(action(detail.nordic_short_opcode, 0, True))))
+            if detail.operate == "shortAndLongPress":
+                rows.append((code, name, "Long press", _hex(action(detail.long_opcode, 0, False)),
+                             _hex(action(detail.long_opcode, 0, True))))
+
+    return _block(
+        _table(("Function", "Framed (left)", "Nordic"), (
+            ("Exit Limit", _hex(action(0, 0, False, "deviceFunctionItemExitLimit")), "`00`"),
+            ("Check clock", _hex(action(1, 0, False, "deviceFunctionItemCheckClock")), "`01`"),
+            ("Check light", _hex(action(1, 0, False, "deviceFunctionItemCheckLight")), "`01`"),
+            ("STOP", _hex(action(0x6E, 0, False)), _hex(action(0x6E, 0, True))),
+        )),
+        _table(("Product", "Control", "Gesture", "Framed (left) or alarm operand", "Nordic"), rows),
+        _table(("Product", "Light duration", "Frame"), (
+            (code, label, _hex(rmcontrol_frames.build_light_timer(seconds)))
+            for code, timers in (("ADRM", rmcontrol_2141.LIGHT_TIMERS),
+                                 ("RNRN", rmcontrol_2141.RNRN_LIGHT_TIMERS))
+            for label, seconds in timers.items()
+        )),
+    )
+
+
 def render_hjbed_startup() -> str:
     probe = hjbed_bed.MENU_PROBE_S
     return _block(
@@ -1755,6 +1791,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "hjbed-commands", render_hjbed_commands),
     (GUIDE, "richmat-catalog-timing", render_richmat_catalog_timing),
     (GUIDE, "rmcontrol-startup", render_rmcontrol_startup),
+    (GUIDE, "rmcontrol-2141-commands", render_rmcontrol_2141_commands),
     (GUIDE, "hjbed-startup", render_hjbed_startup),
     (GUIDE, "eshine-commands", render_eshine_commands),
     (GUIDE, "goodvibe-commands", render_goodvibe_commands),
