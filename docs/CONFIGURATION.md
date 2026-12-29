@@ -509,6 +509,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | King Koil (SUTA) app | `suta_king_koil` | 1 | 150 ms |
 | King Koil Bed app | `kingkoil` | 10 | 300 ms |
 | KONFURT app | `konfurt` | 4 | 300 ms |
+| Lace Smart Bed (蕾丝智能床) | `lace_smart_bed` | 1 | 100 ms |
 | Lattoflex app | `lattoflex` | 1 | 100 ms |
 | Leggett & Platt MlRM remote | `leggett_wilinke` | 10 | 110 ms |
 | Limoss and Stawett remotes | `limoss` | 12 | 80 ms |
@@ -524,6 +525,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Malouf Base / Lucid Base apps | `malouf_app` | 7 | 150 ms |
 | Malouf remote, older receiver | `malouf_legacy_okin` | 7 | 150 ms |
 | Mattress1st Remote app | `mattress1st` | 1 | 100 ms |
+| Medeli Smart Bed (美得丽智能床) | `medeli` | 1 | 100 ms |
 | meise.motion app | `meise_motion` | 1 | 200 ms |
 | MOBE Motion Bed (MOBE 모션베드) app | `mobe_motionbed` | 2 | 300 ms |
 | Morpheus Bed app | `morpheus` | 1 | 300 ms |

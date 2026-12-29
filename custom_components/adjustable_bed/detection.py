@@ -189,6 +189,7 @@ from .const import (
     BED_TYPE_KINGSDOWN,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
@@ -219,6 +220,7 @@ from .const import (
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_MATTRESS1ST,
+    BED_TYPE_MEDELI,
     BED_TYPE_MEISEMOBELL,
     BED_TYPE_MIANCHONG_SLEEP,
     BED_TYPE_MINAMOTO,
@@ -578,6 +580,7 @@ from .profiles import (
     lacloud_pharaoh,
     leisi,
     lenart_wall_bed,
+    medeli_lace,
     nowsleep,
     pmt,
     purple_powerbase,
@@ -1189,6 +1192,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_MOK_PLANET: "Mok Planet app (莫克星球, SDC100 bed)",
     BED_TYPE_EMONS: "Emons Motion Bed app",
     BED_TYPE_LANGJUE: "Comfort Smart Bed app",
+    BED_TYPE_MEDELI: medeli_lace.MEDELI.label,
+    BED_TYPE_LACE_SMART_BED: medeli_lace.LACE.label,
     BED_TYPE_LEISI: f"{leisi.APP_LABEL} app",
     BED_TYPE_LINX: "Linx app",
     BED_TYPE_RESTONIC: "Restonic app",
@@ -2442,6 +2447,27 @@ def _offer_blbm(
             *(result.ambiguous_types or ()), BED_TYPE_RICHMAT_CLASSIC_APPS,
         ]))
     result.signals.append(RICHMAT_BLBM_APP_CANDIDATE)
+
+
+def _offer_medeli_lace(
+    service_info: BluetoothServiceInfoBleak, device_name: str | None, result: DetectionResult,
+) -> None:
+    """Keep common factory names ambiguous and never infer a layout from them."""
+    advertised = advertised_local_name(service_info)
+    platform_name = device_name if isinstance(device_name, str) else None
+    medeli_name = advertised if isinstance(advertised, str) and advertised else platform_name
+    names_by_app = {BED_TYPE_MEDELI: medeli_name, BED_TYPE_LACE_SMART_BED: platform_name}
+    apps = [
+        bed_type for bed_type, profile in medeli_lace.PROFILES.items()
+        if profile.matches(names_by_app[bed_type])
+    ]
+    if apps:
+        found = [result.bed_type] if result.bed_type else []
+        result.bed_type, *others = dict.fromkeys([*found, *(result.ambiguous_types or ()), *apps])
+        if not found:
+            result.confidence = 0.3
+        result.ambiguous_types = others or None
+        result.signals.append("name:medeli_lace_app_candidate")
 
 
 def _offer_mianchong(service_info: BluetoothServiceInfoBleak, result: DetectionResult) -> None:
@@ -3869,6 +3895,11 @@ def _detect_shared_app_candidates(
                 *(result.ambiguous_types or ()), BED_TYPE_BEST_MATTRESS_POWER,
             ]))
             result.signals.append(signal)
+    if not any(
+        signal.startswith("excluded:") or signal == "name:suta_accessory"
+        for signal in result.signals
+    ):
+        _offer_medeli_lace(service_info, device_name, result)
     return result
 
 

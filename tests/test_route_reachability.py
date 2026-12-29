@@ -348,6 +348,19 @@ def leisi_cases() -> Iterator[Case]:
         )
 
 
+def medeli_lace_cases() -> Iterator[Case]:
+    """Each proved key has a control on every layout where the app sends it."""
+    from tests.test_medeli_lace_vectors import LACE, MEDELI, key_frames
+
+    for app, data in (("medeli", MEDELI), ("lace_smart_bed", LACE)):
+        for motors, sid in ((2, app), (3, f"{app}:lumbar")):
+            yield Case(
+                "medeli_lace", sid, scenario(sid),
+                {f"key {code:02x}": frame for code, frame in key_frames(data).items()
+                 if motors == 3 or code not in {9, 10}},
+            )
+
+
 def _moteck_bed_control_actions(controller: Any) -> Iterator[Operation]:
     """The routine action, with every choice it offers."""
     from tests.moteck_bed_control_vectors import ROUTINES
@@ -3481,6 +3494,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     sensai_cases,
     auping_cases,
     leisi_cases,
+    medeli_lace_cases,
     mobe_motionbed_cases,
     mok_planet_cases,
     moteck_bed_control_cases,

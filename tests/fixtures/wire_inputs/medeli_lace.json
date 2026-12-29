@@ -1,0 +1,48 @@
+{
+  "layouts": {
+    "medeli_lace": {
+      "services": {
+        "bbeb5500-0000-4000-8000-000000000001": [
+          "bbeb5501-0000-4000-8000-000000000001",
+          "bbeb5502-0000-4000-8000-000000000001",
+          "bbeb5503-0000-4000-8000-000000000001",
+          "bbeb5504-0000-4000-8000-000000000001"
+        ]
+      },
+      "properties": {
+        "bbeb5501-0000-4000-8000-000000000001": ["write", "notify"],
+        "bbeb5502-0000-4000-8000-000000000001": ["notify"],
+        "bbeb5503-0000-4000-8000-000000000001": ["write", "write-without-response"],
+        "bbeb5504-0000-4000-8000-000000000001": ["indicate"]
+      }
+    }
+  },
+  "scenarios": {
+    "medeli": {
+      "bed_type": "medeli",
+      "entry_data": {"motor_count": 2, "disable_angle_sensing": true, "has_massage": true},
+      "layout_id": "medeli_lace",
+      "startup": ["async_on_connect", "async_after_connect"]
+    },
+    "medeli:lumbar": {
+      "bed_type": "medeli",
+      "environment": {"motor_count": 3},
+      "entry_data": {"motor_count": 3, "disable_angle_sensing": true, "has_massage": true},
+      "layout_id": "medeli_lace",
+      "startup": ["async_on_connect", "async_after_connect"]
+    },
+    "lace_smart_bed": {
+      "bed_type": "lace_smart_bed",
+      "entry_data": {"motor_count": 2, "disable_angle_sensing": true, "has_massage": true},
+      "layout_id": "medeli_lace",
+      "startup": ["async_on_connect", "async_after_connect"]
+    },
+    "lace_smart_bed:lumbar": {
+      "bed_type": "lace_smart_bed",
+      "environment": {"motor_count": 3},
+      "entry_data": {"motor_count": 3, "disable_angle_sensing": true, "has_massage": true},
+      "layout_id": "medeli_lace",
+      "startup": ["async_on_connect", "async_after_connect"]
+    }
+  }
+}

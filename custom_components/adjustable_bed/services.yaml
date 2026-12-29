@@ -317,6 +317,33 @@ aeroflex_aroma_timers:
           options: [both, left, right]
           translation_key: side
 
+medeli_lace_anti_snore:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    enabled:
+      required: true
+      selector:
+        boolean:
+    start_time:
+      required: true
+      selector:
+        time:
+    end_time:
+      required: true
+      selector:
+        time:
+    sensitivity:
+      default: high
+      selector:
+        select:
+          options: [low, medium, high]
+          translation_key: leisi_snore_sensitivity
+
 leisi_snore_response:
   fields:
     device_id:

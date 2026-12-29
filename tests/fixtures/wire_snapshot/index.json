@@ -1904,6 +1904,12 @@
       "mattresspoint:BOX2422",
       "mattresspoint:BOX2442"
     ],
+    "medeli_lace": [
+      "lace_smart_bed",
+      "lace_smart_bed:lumbar",
+      "medeli",
+      "medeli:lumbar"
+    ],
     "meise_motion": [
       "meise_motion",
       "meise_motion:okin:four",

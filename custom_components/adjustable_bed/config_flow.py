@@ -130,6 +130,7 @@ from .beds.ibedflex.code import CodeStatus, async_check_code
 from .beds.kaidi.metadata import add_kaidi_entry_metadata, resolve_kaidi_advertisement
 from .beds.linak.support import claimed_support_entries, support_selection_valid
 from .beds.octo.auth import OctoPinStatus, async_verify_octo_pin
+from .beds.proxy_write import close_proxy_link, proxy_disconnect_confirmation
 from .beds.remacro.discovery import remacro_entry_problem, remacro_manufacturer_data
 from .beds.remacro.protocol import add_remacro_model, app_for_variant
 from .beds.richmat_classic.profiles import APP_NAMES as RICHMAT_CLASSIC_APP_NAMES
@@ -166,6 +167,7 @@ from .bluetooth_transport import (
     async_prepare_fresh_proxy_gatt,
     client_source,
     client_uses_esphome_proxy,
+    esphome_backend,
     is_esphome_proxy_path,
     require_fresh_proxy_device,
     require_fresh_proxy_reconnect,
@@ -284,6 +286,7 @@ from .const import (
     BED_TYPE_KING_CARE,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
     BED_TYPE_LEGGETT_GEN2,
@@ -306,6 +309,7 @@ from .const import (
     BED_TYPE_M_MOTION,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
+    BED_TYPE_MEDELI,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -745,6 +749,7 @@ _LOGGER = logging.getLogger(__name__)
 CONFIGURED_RETRY_PREFIX = "configured_retry::"
 
 _MYISENSE_TYPES: Final = (BED_TYPE_MYISENSE, BED_TYPE_MYISENSE_PUMP)
+_MEDELI_LACE_TYPES: Final = (BED_TYPE_MEDELI, BED_TYPE_LACE_SMART_BED)
 _ROLE_CHECK_TYPES: Final = (
     BED_TYPE_NEUMA,
     BED_TYPE_SLEEP_SPA,
@@ -2762,6 +2767,8 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_HILDING_ANDERS,
         BED_TYPE_AUPING,
         BED_TYPE_LEISI,
+        BED_TYPE_MEDELI,
+        BED_TYPE_LACE_SMART_BED,
         BED_TYPE_SOFASIS_HOME,
         BED_TYPE_MOK_PLANET,
         BED_TYPE_EMONS,
@@ -3172,6 +3179,7 @@ class CapabilityReport:
     electrobed_transport_valid: bool | None = None
     qms_trimix_receiver_valid: bool = False
     softide_335_receiver_valid: bool = False
+    medeli_lace_motor_count: int | None = None
     lattoflex_axis_mask: int | None = None
     comfortbase_ore_receiver_valid: bool = False
     jd_jingzao_receiver_valid: bool = False
@@ -3855,7 +3863,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_AEROFLEX_BED, BED_TYPE_LP_COMFORT, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_SEALY_SMART_LIFE, *_ROLE_CHECK_TYPES,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_ERGOMOTION_SYNC, BED_TYPE_HARLEQUIN,
             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
-            BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
+            BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, *_MEDELI_LACE_TYPES, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
             BED_TYPE_FLEXX_LINK, "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
@@ -4164,9 +4172,32 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         data = self._pending_entry
         return lambda client: self._migration_endpoint_check(client, data)
 
+    def _requires_medeli_lace_proxy_teardown(self, staged: Mapping[str, Any] | None) -> bool:
+        """Use verified teardown when either side of the change uses these apps."""
+        return (
+            self._migration is not None and self._migration.data.get(CONF_BED_TYPE) in _MEDELI_LACE_TYPES
+        ) or (staged is not None and staged.get(CONF_BED_TYPE) in _MEDELI_LACE_TYPES)
+
     @contextlib.asynccontextmanager
-    async def _migration_transport_operation(self) -> AsyncGenerator[None]:
+    async def _migration_transport_operation(
+        self, *, staged: Mapping[str, Any] | None = None,
+    ) -> AsyncGenerator[None]:
         """Release the old runtime under its normal locks for one validation task."""
+        staged = staged or self._pending_entry or self._manual_data
+        verify_proxy = self._requires_medeli_lace_proxy_teardown(staged)
+        if verify_proxy and staged is not None:
+            lock = async_get_connect_lock(self.hass, staged[CONF_ADDRESS])
+            if lock.proxy_disconnect_pending:
+                # Clear the previous link before taking the normal migration
+                # lock or waiting for a bed that may not be advertising yet.
+                if self._operation is not None:
+                    self.async_report_action(SetupAction.DISCONNECTING)
+                try:
+                    await lock.async_confirm_proxy_disconnect()
+                except Exception as err:
+                    raise BedNotConnectedError("setup_connection_still_connected") from err
+                if lock.proxy_disconnect_pending:
+                    raise BedNotConnectedError("setup_connection_still_connected")
         if self._migration is None:
             yield
             return
@@ -4175,7 +4206,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         runtime = self._migration_runtime()
         if isinstance(runtime, AdjustableBedCoordinator | SingleAddressPairedCoordinator):
-            async with runtime.async_transport_operation("profile_migration"):
+            gate = (
+                runtime.async_transport_operation("profile_migration", proxy_disconnect_timeout=_PROBE_TIMEOUT_SECONDS)
+                if verify_proxy
+                else runtime.async_transport_operation("profile_migration")
+            )
+            async with gate:
                 yield
         else:
             assert self._manual_data is not None
@@ -4389,6 +4425,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # The answer resolves to the saved route: nothing to migrate.
             return await self._async_abort_unchanged()
         for side, saved, staged in receivers:
+            if (
+                (saved.get(CONF_BED_TYPE) in _MEDELI_LACE_TYPES or staged.get(CONF_BED_TYPE) in _MEDELI_LACE_TYPES)
+                and async_get_connect_lock(self.hass, staged[CONF_ADDRESS]).proxy_disconnect_pending
+            ):
+                return self.async_abort(reason="setup_connection_still_connected")
             kept = _limoss_remote_features_left(saved, staged)
             if kept is not None and not await _async_turn_off_limoss_remote_features(
                 loaded_runtime(self.hass, entry.entry_id), *kept, side=side
@@ -7832,8 +7873,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self._async_pairing_worker_reserved()
         assert self._manual_data is not None
         self._migration_endpoints_checked = False
-        async with self._migration_transport_operation():
-            result = await self._async_pairing_worker_reserved()
+        try:
+            async with self._migration_transport_operation(staged=self._manual_data):
+                result = await self._async_pairing_worker_reserved()
+        except BedNotConnectedError as err:
+            if err.translation_key != "setup_connection_still_connected":
+                raise
+            self._migration_verified = False
+            return OperationResult(outcome=OperationOutcome.CONNECTION_FAILED, detail=err.translation_key)
         self._migration_verified = (
             result.succeeded
             and self._migration_endpoints_checked
@@ -8209,6 +8256,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """Describe what the operation achieved, in the user's language."""
         if result is None:
             return await self._pairing_text("no_run")
+        if result.detail == "setup_connection_still_connected":
+            return await _async_translation(
+                self.hass, "exceptions", f"{result.detail}.message",
+                str(BedNotConnectedError(result.detail)),
+            )
 
         if (
             result.outcome is OperationOutcome.BOND_VERIFICATION_FAILED
@@ -8878,9 +8930,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """Retain first-selection intent only in this running Home Assistant session."""
         if _is_purple_smart_base(data) and not self._purple_probe_verified(data):
             return await self._finish_with_verify(data, title)
+        bed_type = data.get(CONF_BED_TYPE)
         if (
-            data.get(CONF_BED_TYPE) == BED_TYPE_SLEEPTONE
-            and not await self._async_previous_probe_released(data[CONF_ADDRESS])
+            bed_type in (BED_TYPE_SLEEPTONE, *_MEDELI_LACE_TYPES)
+            and (
+                (
+                    bed_type in _MEDELI_LACE_TYPES
+                    and async_get_connect_lock(self.hass, data[CONF_ADDRESS]).proxy_disconnect_pending
+                )
+                or not await self._async_previous_probe_released(data[CONF_ADDRESS])
+            )
         ):
             return self.async_abort(reason="setup_connection_still_connected")
         if data.get(CONF_BED_TYPE) == BED_TYPE_DEWERT_SMART_REMOTE:
@@ -9185,6 +9244,23 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if self._migration is not None:
             if self._migration_requires_check and not self._migration_verified:
                 return self.async_abort(reason="migration_verification_required")
+            if (
+                not self._migration_verified
+                and self._requires_medeli_lace_proxy_teardown(data)
+                and (
+                    async_get_connect_lock(self.hass, data[CONF_ADDRESS]).proxy_disconnect_pending
+                    or client_uses_esphome_proxy(getattr(self._migration_runtime(), "client", None))
+                )
+            ):
+                # Some routes can be staged without a probe. Release the old
+                # proxy link without opening an extra connection to the new route.
+                try:
+                    async with self._migration_transport_operation(staged=data):
+                        pass
+                except BedNotConnectedError as err:
+                    if err.translation_key != "setup_connection_still_connected":
+                        raise
+                    return self.async_abort(reason=err.translation_key)
             data = dict(data)
             if data.get(CONF_BED_TYPE) != self._migration.data.get(CONF_BED_TYPE):
                 # The running bed type's own settings must not steer the final
@@ -9316,7 +9392,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_ERGOMOTION_SYNC, BED_TYPE_HARLEQUIN,
                 BED_TYPE_JD_JINGZAO,
-                BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
+                BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, *_MEDELI_LACE_TYPES, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
                 BED_TYPE_AEROFLEX, *OKIN_KEY_REMOTE_BED_TYPES, BED_TYPE_FLEXX_LINK,
                 BED_TYPE_MORPHEUS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP,
                 BED_TYPE_ZINUS,
@@ -9586,8 +9662,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         )
 
     async def _async_probe_worker(self) -> OperationResult:
-        async with self._migration_transport_operation():
-            result = await self._async_probe_worker_reserved()
+        assert self._pending_entry is not None
+        try:
+            async with self._migration_transport_operation():
+                result = await self._async_probe_worker_reserved()
+        except BedNotConnectedError as err:
+            if err.translation_key != "setup_connection_still_connected":
+                raise
+            self._migration_verified = False
+            return OperationResult(
+                outcome=OperationOutcome.CONNECTION_FAILED,
+                detail="setup_connection_still_connected",
+                payload=CapabilityReport(disconnect_failed=True),
+            )
         if self._migration is not None:
             self._migration_verified = result.succeeded
         return result
@@ -9732,6 +9819,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST else {}
             ),
         )
+        if report.connected and report.medeli_lace_motor_count is not None:
+            pending[CONF_MOTOR_COUNT] = report.medeli_lace_motor_count
         if report.connected and report.lattoflex_axis_mask is not None:
             capabilities = dict(self._pending_entry.get("capabilities") or {})
             capabilities[BED_TYPE_LATTOFLEX] = {"axis_mask": report.lattoflex_axis_mask}
@@ -10309,6 +10398,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_garvee = bed_type == BED_TYPE_RICHMAT_APP and protocol_variant == GARVEE_VARIANT
         is_lp_comfort = bed_type == BED_TYPE_LP_COMFORT
         is_okin_gateway = bed_type in OKIN_GATEWAY_APP_TYPES
+        is_medeli_lace = bed_type in _MEDELI_LACE_TYPES
         is_svenson = svenson.is_route(bed_type, protocol_variant)
         is_five_star = cheers.is_five_star(bed_type, protocol_variant)
         five_star_add = is_five_star and not self._switching_back
@@ -10344,6 +10434,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or is_garvee
             or is_lp_comfort
             or is_okin_gateway
+            or is_medeli_lace
             or bed_type in (
                 BED_TYPE_AMINACH_CONTROL,
                 BED_TYPE_BANVILLE,
@@ -10686,6 +10777,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 calma_requires_revision = route.needs_revision
 
         client: BleakClient | None = None
+        confirm_probe_proxy = None
         m_firm_scanner = None
         lift_bed_route = None
         # Hold the address lock until the probe has fully released the client,
@@ -10705,13 +10797,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             connect_lock = async_get_connect_lock(self.hass, address)
             if is_moteck_adapter and connect_lock.proxy_disconnect_pending:
                 await connect_lock.async_confirm_proxy_disconnect()
-            if is_svenson and connect_lock.retained_setup_client is not None:
+            if (is_svenson or is_medeli_lace) and connect_lock.retained_setup_client is not None:
+                release_key = "svenson_probe_release" if is_svenson else "setup_connection_still_connected"
                 try:
                     await connect_lock.async_release_setup_client()
                 except Exception as err:
-                    raise BedNotConnectedError("svenson_probe_release") from err
+                    raise BedNotConnectedError(release_key) from err
                 if connect_lock.retained_setup_client is not None:
-                    raise BedNotConnectedError("svenson_probe_release")
+                    raise BedNotConnectedError(release_key)
             async with connect_lock:
                 try:
                     if is_five_star and (
@@ -10849,7 +10942,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 BED_TYPE_OKIN_REMOTE_BTS, *OKIN_LEGACY_REMOTE_BED_TYPES,
                                 *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
                                 *OKIN_GATEWAY_APP_TYPES, BED_TYPE_MORPHEUS, BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VINDO,
-                                BED_TYPE_SEALY_SMART_LIFE,
+                                BED_TYPE_SEALY_SMART_LIFE, *_MEDELI_LACE_TYPES,
                                 *_ROLE_CHECK_TYPES, BED_TYPE_ZINUS,
                             ),
                             **probe_options,
@@ -10867,6 +10960,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             client = await connect_probe(device)
                             if client_tracker is not None:
                                 client_tracker(client)
+                            if is_medeli_lace and (proxy := esphome_backend(client)) is not None:
+                                confirm_probe_proxy = proxy_disconnect_confirmation(
+                                    client, proxy,
+                                    error_key="setup_connection_still_connected",
+                                    timeout=_PROBE_TIMEOUT_SECONDS,
+                                )
                             if mattress_gate is not None and (
                                 cleared := await async_prepare_fresh_proxy_gatt(
                                     client, evidence.path, expected_peer=address, expected_source=evidence.source,
@@ -11397,6 +11496,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         from .beds.tsi_rfp import qualify_receiver
 
                         qualify_receiver(client, address)
+                        report.writable_count = 1
+                        return report
+                    if bed_type in _MEDELI_LACE_TYPES:
+                        await async_import_modules(self.hass, "beds.medeli_lace.link")
+                        from .beds.medeli_lace.link import probe_layout
+                        from .profiles.medeli_lace import PROFILES as MEDELI_LACE_PROFILES
+
+                        _report(SetupAction.READING_CAPABILITIES)
+                        report.medeli_lace_motor_count = await probe_layout(
+                            client, address, MEDELI_LACE_PROFILES[bed_type],
+                        )
                         report.writable_count = 1
                         return report
                     if is_morpheus:
@@ -12214,7 +12324,21 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.richmat_blbm_receiver_error = err.translation_key
                     raise
                 finally:
-                    if client is not None:
+                    if confirm_probe_proxy is not None:
+                        _report(SetupAction.DISCONNECTING)
+                        try:
+                            await close_proxy_link(
+                                connect_lock, confirm_probe_proxy,
+                                error_key="setup_connection_still_connected",
+                            )
+                        except Exception as err:
+                            report.disconnect_failed = True
+                            raise BedNotConnectedError("setup_connection_still_connected") from err
+                        finally:
+                            # The address lock owns any unresolved proxy teardown.
+                            if client_tracker is not None:
+                                client_tracker(None)
+                    elif client is not None:
                         _report(SetupAction.DISCONNECTING)
                         try:
                             await client.disconnect()
@@ -12320,7 +12444,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if is_mattress1st:
                 report.mattress1st_receiver_valid = False
             if is_softide_335 or is_qms_trimix or is_adjustable_lift_bed or is_lattoflex or iflex_receiver or is_mattress1st or is_cheers_smart_butler or migration_check is not None or bed_type in (
-                BED_TYPE_DEWERT_SMART_REMOTE,
+                BED_TYPE_DEWERT_SMART_REMOTE, *_MEDELI_LACE_TYPES,
                 BED_TYPE_AMBIENT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DORSAL,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
                 *OKIN_GATEWAY_APP_TYPES,
@@ -12364,6 +12488,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         BED_TYPE_BANVILLE,
                         BED_TYPE_CHEERS_SMART_BED,
                         BED_TYPE_ERGOMOTION_SYNC,
+                        *_MEDELI_LACE_TYPES,
                         *LOWRIDER_CODEC_BED_TYPES,
                         BED_TYPE_LUFFABENZPRO3,
                         BED_TYPE_OKIN_COWAY,
@@ -12785,15 +12910,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         address = self._pending_entry.get(CONF_ADDRESS)
         bed_type = self._pending_entry.get(CONF_BED_TYPE)
         release_error = None
-        if (
-            bed_type == BED_TYPE_SLEEPTONE
-            and result is not None
-            and result.detail == "setup_connection_still_connected"
-        ):
+        if result is not None and result.detail == "setup_connection_still_connected":
             release_error = await _async_translation(
                 self.hass, "exceptions", f"{result.detail}.message",
                 str(BedNotConnectedError(result.detail)),
             )
+        medeli_lace_link_open = False
+        if bed_type in _MEDELI_LACE_TYPES and isinstance(address, str):
+            lock = async_get_connect_lock(self.hass, address)
+            medeli_lace_link_open = lock.proxy_disconnect_pending or lock.retained_setup_client is not None
+        medeli_lace_unverified = bed_type in _MEDELI_LACE_TYPES and (
+            result is None or not result.succeeded or report.medeli_lace_motor_count is None
+            or medeli_lace_link_open
+        )
         harlequin_unverified = (
             bed_type == BED_TYPE_HARLEQUIN
             and not self._harlequin_probe_valid(self._pending_entry, report)
@@ -12963,17 +13092,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             retained_vindo_link = selecting_vindo and async_get_connect_lock(
                 self.hass, self._pending_entry[CONF_ADDRESS]
             ).retained_setup_client is not None
-            # Optional Vindö verification can proceed after an unreachable probe.
-            # A failed transport reservation returns no capability report.
+            # Optional Vindö verification can proceed if the probe was
+            # unreachable after releasing the old link.
             allow_unreachable_vindo = (
                 selecting_vindo
                 and not self._migration_requires_check
                 and isinstance(probe, CapabilityReport)
+                and release_error is None
             )
             if (
                 report.roewa_profile_valid is not False
                 and not retained_vindo_link
                 and not axis_unverified
+                and not medeli_lace_unverified
                 and (
                     not _is_purple_smart_base(self._pending_entry)
                     or self._purple_probe_verified(self._pending_entry)
@@ -13144,6 +13275,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         transport_mismatch = (
             sync_unverified
             or report.richmat_blbm_receiver_error is not None
+            or medeli_lace_unverified
             or (
                 cheers.is_five_star(bed_type, self._pending_entry.get(CONF_PROTOCOL_VARIANT))
                 and (result is None or not result.succeeded or report.cheers_smart_bed_writer_valid is not True)
@@ -13226,7 +13358,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 self._discovery_info = None
                 self._typed_address = None
                 return await self.async_step_manual()
-            if transport_mismatch and user_input.get("action") == "change_app":
+            if transport_mismatch and not medeli_lace_link_open and user_input.get("action") == "change_app":
                 self._verify_form_shown = False
                 self._operation = None
                 if self._discovery_info is None:
@@ -13287,7 +13419,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         schema: dict[vol.Marker, Any] = {}
         if transport_mismatch:
-            actions = ["retry", "change_app"]
+            actions = ["retry"] if medeli_lace_link_open else ["retry", "change_app"]
             if axis_unverified:
                 actions.insert(1, "change_receiver")
             schema[vol.Required("action", default="retry")] = SelectSelector(
@@ -13347,6 +13479,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             capabilities = release_error
         elif sync_unverified and report.error:
             capabilities = report.error
+        elif medeli_lace_unverified:
+            capabilities = (
+                await self._format_capabilities(report)
+                if report.disconnect_failed or not report.error else report.error
+            )
         elif axis_error is not None:
             capabilities = await _async_translation(
                 self.hass, "exceptions", f"{axis_error}.message", report.error or "",

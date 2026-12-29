@@ -203,6 +203,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`ai_mattress`](#ai_mattress) | AI MATTRESS controls | Set firmness, recall saved settings or edit heat schedules and water pad plans. |
 | [`ai_bed_qc`](#ai_bed_qc) | AI Bed production-line QC check | Run confirmed hardware checks on an ESP32 M3 AI Bed and return the verdicts. |
 | [`mpe_set_firmness`](#mpe_set_firmness) | Set mattress firmness | Apply several adaptive mattress zone settings in one command. |
+| [`medeli_lace_anti_snore`](#medeli_lace_anti_snore) | Set automatic anti-snore schedule | Set when a Medeli or Lace Smart Bed responds to snoring. |
 | [`leisi_snore_response`](#leisi_snore_response) | Set Leisi snore response | Save the hours in which a Leisi bed reacts to snoring. The bed keeps the setting until you change it or turn it off. |
 | [`mpe_set_sleep_schedule`](#mpe_set_sleep_schedule) | Set adaptive sleep schedule | Set the adaptive mattress sleep window. |
 | [`ergobq_diy`](#ergobq_diy) | ErgoBQ: DIY mode | Run a saved ErgoBQ DIY mode (11 to 30). |
@@ -2972,6 +2973,24 @@ result per bed and `side`, with the alarms it heard and `complete: false`: the
 bed may have more alarms than it sent. The alarms are also attributes of the
 diagnostic Model sensor, which is disabled by default; turn it on to see them.
 See the [Majestic Home guide](beds/richmat.md#majestic-home).
+
+## Medeli and Lace Smart Bed
+
+<a id="medeli_lace_anti_snore"></a>
+
+`adjustable_bed.medeli_lace_anti_snore` configures the snore response on the
+selected Medeli or Lace Smart Bed. Supply both times when enabling or disabling
+the schedule. Sensitivity can be `low`, `medium` or `high`.
+
+```yaml
+action: adjustable_bed.medeli_lace_anti_snore
+data:
+  device_id: your_bed_device_id
+  enabled: true
+  start_time: "23:00:00"
+  end_time: "05:00:00"
+  sensitivity: high
+```
 
 ## meise.motion
 

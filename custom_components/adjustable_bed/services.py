@@ -4382,6 +4382,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.linx.services import register_services as register_linx_services
     from .beds.logicdata.app_services import async_register_logicdata_app_services
     from .beds.majestichome.services import async_register_majestichome_services
+    from .beds.medeli_lace.services import register_services as register_medeli_lace_services
     from .beds.meise_motion.services import register_services as register_meise_motion_services
     from .beds.mianchong.services import register_services as register_mianchong_services
     from .beds.mlily_classic.services import async_register_mlily_classic_settings
@@ -4480,6 +4481,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_bryte_services,
         register_ergobq_services,
         register_ar_connect_services,
+        register_medeli_lace_services,
         register_leisi_services,
         register_linx_services,
         register_ifit_services,
