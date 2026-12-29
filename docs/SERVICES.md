@@ -4397,7 +4397,7 @@ massage adjustment buttons are not offered here; use the bed's buttons, and
 | `suffix` | Step | Two-digit step for massage, massage level or fan commands, such as 00 or 20. |
 | `logical_side` | Mattress side | For mattress and heating commands that target one side. One of `left` or `right`. |
 | `value` | Value | Needed when a mattress or heating command offers several values. |
-| `confirmed` | Confirm reset | Required (`true`) when running `reset_on` on an ES204 bed. Defaults to false. |
+| `confirmed` | Confirm action | Required (`true`) for `reset_on` on ES204 or `delete_alarm` with Smart Home 3.23.37. Defaults to false. |
 
 ## SUTA Smart Home commands
 

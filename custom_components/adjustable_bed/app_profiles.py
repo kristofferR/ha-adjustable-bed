@@ -328,6 +328,7 @@ from .const import (
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
     STAR_ELEVATE_VARIANT_M1X12,
+    SUTA_VARIANT_32337,
 )
 from .profiles import adaptiq, moteck_tba3, richmat_blbm
 from .profiles.ativita import PROFILES as ATIVITA_PROFILES
@@ -830,6 +831,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
 }
 _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_ADAPTIQ, ADAPTIQ_VARIANT_V2): SideProfile(adaptiq.V2_LABEL, variant_owned=True),
+    ("suta", SUTA_VARIANT_32337): SideProfile("SUTA Smart Home app (3.23.37)", variant_owned=True),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, richmat_blbm.APP): SideProfile(
         richmat_blbm.NAME, variant_owned=True,
     ),

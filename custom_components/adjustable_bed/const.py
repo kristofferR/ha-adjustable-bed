@@ -1238,6 +1238,7 @@ BED_TYPE_SUTA_KING_KOIL: Final = "suta_king_koil"
 BED_TYPE_TRUEMOTION: Final = "truemotion"
 BED_TYPE_AI_BED: Final = "ai_bed"
 BED_TYPE_SUTA: Final = "suta"  # SUTA Smart Home AT protocol (ASCII + CRLF)
+SUTA_VARIANT_32337: Final = "smart_home_3_23_37"
 BED_TYPE_SUTA_INTRETECH: Final = "suta_intretech"  # SUTA (Intretech) 0xAF/0xBF + legacy 5-byte
 BED_TYPE_SVEN: Final = "sven"
 BED_TYPE_ROEWA: Final = "roewa"

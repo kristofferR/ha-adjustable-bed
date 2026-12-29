@@ -3755,6 +3755,33 @@ def test_sofasis_routes(sid: str) -> None:
     assert reached == expected
 
 
+def test_suta_current_panel_routes() -> None:
+    """Every released text route has a Home Assistant operation in both captures."""
+    from scripts import wire_contract, wire_inputs, wire_store
+
+    setup = wire_inputs.load_inputs("suta")
+    snapshot = wire_store.load(family="suta")
+    panels = json.loads((FIXTURES / "suta/current_receiver.json").read_text())
+    covered = set()
+    for sid, configured in setup.scenarios.items():
+        if not (panel := configured.receiver_options.get("current_panel")):
+            continue
+        covered.add(panel)
+        for instant in (0, 1):
+            trace = wire_contract.timeline(snapshot["scenarios"][sid], snapshot["chars"], instant)
+            frames = {
+                op.payload[:-2].decode()
+                for op in trace.operations
+                if type(op.kind) is bool and op.payload.isascii() and op.payload.endswith(b"\r\n")
+            }
+            missing = [
+                key for key, (stem, suffixes) in panels[panel].items()
+                if not any(frame.startswith(stem) if suffixes else frame == stem for frame in frames)
+            ]
+            assert not missing, f"{sid} at instant {instant}: {missing}"
+    assert set(panels) - covered == {"MattressControllerDrawerFragment"}
+
+
 @pytest.mark.parametrize(
     ("sid", "expected_keys"),
     [

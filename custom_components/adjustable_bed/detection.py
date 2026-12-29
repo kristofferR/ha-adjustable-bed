@@ -540,6 +540,7 @@ from .const import (
     STAR_ELEVATE_NAME_PATTERNS,
     STAR_ELEVATE_VARIANT_M1X12,
     SUTA_SERVICE_UUID,
+    SUTA_VARIANT_32337,
     SVANE_HEAD_SERVICE_UUID,
     SVANE_NAME_PATTERNS,
     SVANE_VARIANT_JENSEN_LINON,
@@ -1461,6 +1462,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     (BED_TYPE_ADAPTIQ, ADAPTIQ_VARIANT_V2): adaptiq.V2_LABEL,
+    (BED_TYPE_SUTA, SUTA_VARIANT_32337): "SUTA Smart Home app (3.23.37)",
     (BED_TYPE_ERGOBQ, ERGOBQ_VARIANT_1_9): "ErgoBQ BED app (1.9)",
     **{(BED_TYPE_SMARTOFFICE, key): label for key, label in smartoffice_app.CHOICES.items()},
     **{(BED_TYPE_KEESON, key): label for key, label in ERGOMOTION_SYNC_CHOICES.items()},

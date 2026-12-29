@@ -348,6 +348,9 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.profiles.simmons_blue import (
         LAYOUTS as SIMMONS_BLUE_LAYOUTS,
     )
+    from custom_components.adjustable_bed.profiles.suta import (
+        CURRENT_ROUTES as SUTA_CURRENT_ROUTES,
+    )
     from custom_components.adjustable_bed.profiles.suta import ROUTES as SUTA_ROUTES
     from custom_components.adjustable_bed.profiles.zleep import Feature as ZleepFeature
 
@@ -525,6 +528,11 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             for route in SUTA_ROUTES:
                 name = "SUTA-unknown" if route == "fallback" else "SUTA" if route == "short-name" else route.split("*")[0]
                 yield SutaController(controller._coordinator, name=name)
+            for name in SUTA_CURRENT_ROUTES["single"]:
+                if name.startswith("SUTA-"):
+                    yield SutaController(
+                        controller._coordinator, name=name, variant="smart_home_3_23_37",
+                    )
         elif isinstance(controller, OreDualRouteController):
             for route in ("P1", "P2"):
                 yield variant(controller, _route=route, profile=controller._profile_for(route))
