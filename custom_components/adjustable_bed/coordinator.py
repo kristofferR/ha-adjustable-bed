@@ -1232,7 +1232,7 @@ class AdjustableBedCoordinator(
         if CONTROLLER_GESTURE_RELEASE.get():
             return False
         if self._bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE:
-            from .beds.running_position import RunningPosition, only_releases
+            from .beds.running_position import RunningPosition
 
             return (
                 not only_releases()
@@ -2203,8 +2203,6 @@ class AdjustableBedCoordinator(
         bedtech_preset_stop = self.binds_stop_to_connected_preset
         jerome_explicit_stop = False
         if self._bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE and not current_link_only:
-            from .beds.running_position import only_releases
-
             jerome_explicit_stop = not only_releases()
         current_link_only = (
             current_link_only
