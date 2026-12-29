@@ -121,6 +121,7 @@ class Richmat:
         self.lamp = bool(route.receiver_options.get("lamp"))
         self.aroma = bool(route.receiver_options.get("aroma"))
         self.initial_alarm = bool(route.receiver_options.get("initial_alarm_report"))
+        self.split_feedback = self.app == _JEROME and bool(route.receiver_options.get("split_feedback"))
         self.angle: int | None = route.receiver_options.get("initial_angle")
         if self.angle is not None and (
             (self.app != _JEROME and product not in {"F0RM", "P4RN", "UTRM", "URRM"})
@@ -187,7 +188,9 @@ class Richmat:
 
     def _report_clock(self, notify: Notify) -> None:
         self.clock_seen = True
-        notify(self.link.rx, _CLOCK_PRESENT)
+        # F07, L03 and L04 precede the clock capability in the same callback.
+        feedback = bytes.fromhex("6e200b02010201040206ab 6e903b2a63 6e90ae29d5") if self.split_feedback else b""
+        notify(self.link.rx, feedback + _CLOCK_PRESENT)
 
     def _report_light(self, notify: Notify) -> None:
         self.lamp_seen = True
@@ -419,7 +422,8 @@ class Richmat:
             self.schedule = None
         elif self.app != _AVOCADO_2 and self.product in _JEROME_REPEAT | {"P4RN"} and data == _LIST:
             if self.schedule:
-                notify(self.link.rx, _checked(bytes.fromhex("6e200d050102") + self.schedule))
+                short = bytes.fromhex("6e20070501029d") if self.split_feedback else b""
+                notify(self.link.rx, short + _checked(bytes.fromhex("6e200d050102") + self.schedule))
         else:
             raise ValueError(f"unexpected {self.app} time frame {data.hex()}")
 
@@ -569,6 +573,8 @@ def build(route: Route) -> Recipe | None:
         if bed.app == _PURELY
         else ("motors",) if bed.app == _AVOCADO_2 else ()
     )
+    if bed.split_feedback:
+        observed = ("reports",)
 
     loss_after_ms = None
     if bed.app == _PURELY and product == "F0RM":

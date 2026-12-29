@@ -16,9 +16,11 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from custom_components.adjustable_bed.alarm import WEEKDAYS, AlarmRequest
 from custom_components.adjustable_bed.beds.richmat import jerome_adjustable_base as bed
 from custom_components.adjustable_bed.beds.richmat.jerome_alarm import RepeatAlarm
+from custom_components.adjustable_bed.beds.richmat.jerome_diagnostics import decode_reports
 from custom_components.adjustable_bed.beds.richmat_app import protocol
 from custom_components.adjustable_bed.beds.richmat_app.receive import EXACT, FrameBuffer
 from custom_components.adjustable_bed.codec import richmat as codec
+from custom_components.adjustable_bed.command_scheduler import Delivery, delivered
 from custom_components.adjustable_bed.profiles import jerome_adjustable_base as p
 from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
@@ -274,9 +276,8 @@ async def test_live_picker_models_and_transport_startup(create, model, transport
     [("HARN", "n1", None, "00"), ("HDRN", "w1", None, "6e0100006f"),
      ("JERN", "w2", "right", "6e01010070")],
 )
-async def test_flat_long_press_writes_once_at_three_seconds(create, monkeypatch, model, transport, side, expected):
+async def test_flat_long_press_writes_once_at_three_seconds(create, model, transport, side, expected):
     with virtual_clock() as clock:
-        monkeypatch.setattr(bed, "monotonic", clock.time)
         coordinator, controller = await create(model, transport)
         if side is not None:
             controller._select_side(side)
@@ -292,9 +293,8 @@ async def test_flat_long_press_writes_once_at_three_seconds(create, monkeypatch,
     assert sent == [(3, expected)]
 
 
-async def test_cancelled_flat_long_press_sends_no_frame(create, monkeypatch):
-    with virtual_clock() as clock:
-        monkeypatch.setattr(bed, "monotonic", clock.time)
+async def test_cancelled_flat_long_press_sends_no_frame(create):
+    with virtual_clock():
         coordinator, controller = await create("HERN", "w1")
         coordinator.client.write_gatt_char.reset_mock()
         button = next(spec for spec in controller.controller_button_specs
@@ -329,6 +329,34 @@ async def test_side_change_and_early_release_keep_admitted_end(create, monkeypat
     coordinator.client.write_gatt_char.side_effect = flip_side
     await controller.hold_control("jerome_adjustable_base_head_up", 100)
     assert writes(coordinator) == ["6e01002493", "6e01006edd"]
+
+
+async def test_hold_resumes_after_a_stale_refresh_without_replaying_it(create, monkeypatch):
+    coordinator, controller = await create("JERN", "w1")
+    controller._select_side("right")
+    written = []
+    with virtual_clock() as clock:
+        monkeypatch.setattr(bed, "TICK_S", 0.1)
+        await controller.start_notify()
+        await asyncio.sleep(0.2)
+        clock.begin_phase()
+
+        async def write(_char, frame, **_kwargs):
+            written.append((round(clock.elapsed * 1000), frame.hex()))
+            if frame == b"\x01":
+                await asyncio.sleep(0.245)
+
+        coordinator.client.write_gatt_char.side_effect = write
+        asyncio.get_running_loop().call_later(0.45, coordinator.cancel_command.set)
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(controller.write_command(b"\x01"))
+            tasks.create_task(controller.hold_control("jerome_adjustable_base_head_up", 800))
+
+    assert written[0] == (0, "01")
+    assert written[-1] == (450, "6e01016ede")
+    refreshes = written[1:-1]
+    assert refreshes and all(300 <= at <= 400 and frame == "6e01012494" for at, frame in refreshes)
+    assert len({at for at, _ in refreshes}) == len(refreshes)
 
 
 async def test_reconnect_cannot_receive_end_or_old_notifications(create):
@@ -383,8 +411,11 @@ async def test_shared_receive_reports_are_link_local_diagnostics(create, route):
     notify(coordinator, codec.record_20_len(3, 1, 2, (0,)).hex())  # Missing power byte.
     notify(coordinator, codec.record_20_len(6, 3, 2, (*b"band-name",)).hex())
     notify(coordinator, "6e16010186")
-    notify(coordinator, codec.record_20_len(9, 3, 2, (0, 1)).hex())
     assert controller.protocol_diagnostics == observed
+    notify(coordinator, "6e20090903020001a6")
+    assert controller.protocol_diagnostics["reports"]["music_status"] == {"ble": True}
+    assert not controller.controller_media_player_specs
+    assert writes(coordinator) == []
     controller.on_disconnect()
     await controller.start_notify()
     callback(sender, bytearray.fromhex("6e200903010200019e"))
@@ -394,17 +425,49 @@ async def test_shared_receive_reports_are_link_local_diagnostics(create, route):
 async def test_legacy_reports_use_jerome_massage_and_check_bit_order(create):
     coordinator, controller = await create("JERN", "n1")
     notify(coordinator, "6e903b2a63")
-    notify(coordinator, codec.frame(0x6E, 0x90, 0xA2, 0x9C).hex())
+    notify(coordinator, "6e90ae29d5")
     notify(coordinator, codec.frame(0x6E, 0x90, 0xC2, 0x20).hex())
     notify(coordinator, codec.frame(0x6E, 0x90, 0xC3, 0x21).hex())
     assert controller.protocol_diagnostics == {
         "reports": {
-            "motor_status": {"no": 3, "status": 2, "angle": 42},
-            "massage_status": {"mode": 1, "massage1": 2, "massage2": 3, "massage3": 4},
+            "motor_status": {"no": 2, "status": 3, "angle": 42},
+            "massage_status": {"mode": 7, "massage1": 1, "massage2": 5, "massage3": 0},
             "check_status": {"status": "stop"},
             "check_result": {"type": "motor", "number": 2, "status": "normal"},
         }
     }
+    notify(coordinator, "6e90c2f0b0")
+    assert controller.protocol_diagnostics["reports"]["check_status"] == {"status": "start"}
+
+
+@pytest.mark.parametrize(
+    ("frame", "active"),
+    [("6e90ba00b8", None), ("6e90b100af", "usb"), ("6e90b0802e", "playing"),
+     ("6e90b040ee", "shake"), ("6e90b020ce", "ble")],
+)
+def test_legacy_music_feedback_uses_each_independent_bit(frame, active):
+    assert list(decode_reports(bytes.fromhex(frame))) == [
+        ("music_status", {key: key == active for key in ("usb", "playing", "shake", "ble")})
+    ]
+
+
+@pytest.mark.parametrize(
+    ("frame", "zones"),
+    [("6e200b02010201040206ab", ("head", "foot")),
+     ("6e200b02010302040106ac", ("foot", "head"))],
+)
+async def test_split_massage_feedback_precedes_following_clock(create, frame, zones):
+    data = bytes.fromhex(frame)
+    assert list(decode_reports(data)) == list(zip(
+        ("massage", "massage"), ({zones[0]: 4}, {zones[1]: 6}), strict=True
+    ))
+    coordinator, controller = await create("JERN", "w1")
+    notify(coordinator, frame[:12])
+    assert controller.protocol_diagnostics == {}
+    notify(coordinator, frame[12:] + "6e09010078")
+    report = controller.protocol_diagnostics["reports"]["massage"]
+    assert list(report.items()) == [(zones[0], 4), (zones[1], 6)]
+    assert controller._clock_ready.is_set()
 
 
 @pytest.mark.parametrize("clock_prefix", range(6))
@@ -417,7 +480,7 @@ async def test_legacy_checksum_header_byte_keeps_the_next_notification(create, c
         assert not controller._clock_ready.is_set()
         notify(coordinator, clock[clock_prefix * 2:])
     assert controller.protocol_diagnostics["reports"]["motor_status"] == {
-        "no": 3, "status": 2, "angle": 53,
+        "no": 2, "status": 3, "angle": 53,
     }
     assert controller._clock_ready.is_set()
     await controller.check_alarm(AlarmRequest(enabled=False, reference_time=NOW))
@@ -533,26 +596,45 @@ async def test_writerless_discovery_rejects_without_leaking_writes_to_next_link(
     assert writes(coordinator) == ["00", "01", "01", "01", "6e200d080301380b1a173b055b"]
 
 
-async def test_probe_window_starts_at_discovery_completion(create, monkeypatch):
+async def test_writer_only_link_skips_subscription_and_keeps_manual_controls(create):
+    coordinator, controller = await create("HARN", "w1")
+    client = make_client(codec.TRANSPORTS["n1"])
+    writer = client.services[0].characteristics[1]
+    wrong_uuid = SimpleNamespace(uuid="unrelated", properties=["write"])
+    indicate_only = SimpleNamespace(uuid="indicate-only", properties=["indicate"])
+    client.services[0].characteristics = [wrong_uuid, indicate_only, writer]
+    coordinator.client = client
+
+    await controller.start_notify()
+    await controller.preset_flat()
+
+    client.start_notify.assert_not_awaited()
+    assert writes(coordinator) == ["00", "01", "01", "01", "6e200d080301380b1a173b055b", "31"]
+    assert all(call.args[0] is writer for call in client.write_gatt_char.await_args_list)
+
+
+@pytest.mark.parametrize(("exit_delay", "first_probe_ms"), [(0.2, 1000), (1.25, 1300)])
+async def test_probe_window_starts_at_discovery_completion(create, monkeypatch, exit_delay, first_probe_ms):
     coordinator, controller = await create("HARN", "w1")
     with virtual_clock() as clock:
-        monkeypatch.setattr(bed, "monotonic", clock.time)
+        monkeypatch.setattr(bed, "TICK_S", 0.1)
         monkeypatch.setattr(p, "PROBE_DELAY_S", 1)
         sent = []
 
         async def write(_char, frame, **_kwargs):
             sent.append((round(clock.time() * 1000), frame.hex()))
             if frame == bytes.fromhex("6e02010071"):
-                await asyncio.sleep(0.2)
+                await asyncio.sleep(exit_delay)
 
         coordinator.client.write_gatt_char.side_effect = write
         await controller.start_notify()
 
-    assert sent[:4] == [
+    assert sent == [
         (0, "6e02010071"),
-        (1000, "6e08010178"),
-        (1000, "6e0a000179"),
-        (1000, "6e15010185"),
+        (first_probe_ms, "6e08010178"),
+        (first_probe_ms + 100, "6e0a000179"),
+        (first_probe_ms + 200, "6e15010185"),
+        (first_probe_ms + 300, "6e200d080301380b1a173b055b"),
     ]
 
 
@@ -565,7 +647,6 @@ async def test_write_pump_dispatches_idle_and_backlogged_frames_and_drops_stale_
     sent = []
 
     with virtual_clock() as clock:
-        monkeypatch.setattr(bed, "monotonic", clock.time)
         monkeypatch.setattr(bed, "TICK_S", 0.1)
         await controller.start_notify()
         await asyncio.sleep(0.2)
@@ -700,11 +781,48 @@ async def test_public_alarm_with_clock_reply_after_payload_marker(ha_beds, packe
         notify(target, packet[split * 2:])
     if packet == "6e90a06e0c":
         assert target.controller.protocol_diagnostics["reports"]["massage_status"] == {
-            "mode": 0, "massage1": 1, "massage2": 5, "massage3": 6,
+            "mode": 0, "massage1": 6, "massage2": 5, "massage3": 1,
         }
     notify(target, "6e09010078")
     await call("set_alarm", enabled=False)
     assert writes(target) == ["6e05000073", "6e06000074"]
+
+
+@pytest.mark.parametrize("partial_gap", [0.499, 0.501])
+async def test_short_alarm_record_keeps_valid_replies_and_bounded_carry(ha_beds, partial_gap):
+    _, add, call = ha_beds
+    target = await add("JERN", connection_mode="always")
+    short = "6e20070501029d"
+    head, tail = "6e200d0501", "020100062d58a1d0"
+    with virtual_clock():
+        # A malformed record cannot suppress a coalesced valid reply or keep an
+        # incomplete record alive past the ordinary receive deadline.
+        notify(target, short + head)
+        await asyncio.sleep(partial_gap)
+        notify(target, tail)
+        if partial_gap < 0.5:
+            await call("set_alarm", enabled=False, slot=1)
+            assert writes(target) == ["6e200d0501010100062d58a0ce"]
+        else:
+            assert target.controller_state[bed.RECORDS] == []
+            notify(target, short + head + tail)
+            await call("set_alarm", enabled=False, slot=1)
+            assert writes(target) == ["6e200d0501010100062d58a0ce"]
+
+
+async def test_split_feedback_is_visible_in_ha_diagnostics(hass, ha_beds, enable_custom_integrations):
+    from custom_components.adjustable_bed.const import DOMAIN
+    from custom_components.adjustable_bed.diagnostics import async_get_config_entry_diagnostics
+
+    _, add, _ = ha_beds
+    target = await add("JERN", connection_mode="always")
+    hass.data.setdefault(DOMAIN, {})[target.entry.entry_id] = target
+    notify(target, "6e200b02010201040206ab" "6e903b2a63" "6e90ae29d5")
+    result = await async_get_config_entry_diagnostics(hass, target.entry)
+    reports = result["controller"]["protocol_state"]["reports"]
+    assert reports["massage"] == {"head": 4, "foot": 6}
+    assert reports["motor_status"] == {"no": 2, "status": 3, "angle": 42}
+    assert reports["massage_status"] == {"mode": 7, "massage1": 1, "massage2": 5, "massage3": 0}
 
 
 @pytest.mark.parametrize(
@@ -751,6 +869,137 @@ async def test_public_cover_stop_interrupts_motion_and_lets_alarm_finish(
             settle.set()
 
     assert writes(target) == expected
+
+
+@pytest.mark.parametrize(
+    ("stop_before_low", "reject_high"),
+    [pytest.param(True, False, id="before-low"), pytest.param(False, False, id="between-frames"),
+     pytest.param(False, True, id="rejected-high")],
+)
+async def test_public_stop_all_respects_countdown_first_frame_admission(
+    ha_beds, monkeypatch, stop_before_low, reject_high,
+):
+    _, add, call = ha_beds
+    monkeypatch.setattr(bed, "TICK_S", 0.1)
+    monkeypatch.setattr(bed.dt_util, "now", lambda: NOW)
+
+    with virtual_clock() as clock:
+        target = await add("HARN", connection_mode="always")
+        controller = target.controller
+        client = target.client
+        await asyncio.sleep(0.1)
+        clock.begin_phase()
+        low, high, stop_frame = "6e052c009f", "6e060158cd", "6e01006edd"
+        ready = asyncio.Event()
+        frames = []
+        outcomes = []
+        send = controller._send
+        configure = controller.configure_alarm
+
+        async def track_alarm(alarm):
+            with delivered(outcomes.append):
+                await configure(alarm)
+
+        async def track_attempt(link, frame, cancel, **kwargs):
+            if frame.hex() == low:
+                ready.set()
+            return await send(link, frame, cancel, **kwargs)
+
+        async def record_write(_characteristic, frame, **_kwargs):
+            frames.append((round(clock.elapsed * 1000), frame.hex()))
+            if frame.hex() == high:
+                await asyncio.sleep(0.007)
+                if reject_high:
+                    raise BleakError("receiver rejected high frame")
+
+        async def set_alarm():
+            if reject_high:
+                with raises_key("bluetooth_command_failed"):
+                    await call("set_alarm", enabled=True, time="04:59", wake_action="tv")
+            else:
+                await call("set_alarm", enabled=True, time="04:59", wake_action="tv")
+
+        monkeypatch.setattr(controller, "configure_alarm", track_alarm)
+        monkeypatch.setattr(controller, "_send", track_attempt)
+        client.write_gatt_char.side_effect = record_write
+
+        if stop_before_low:
+            await controller.ble_lock.acquire()
+        async with asyncio.TaskGroup() as commands:
+            commands.create_task(set_alarm())
+            try:
+                await asyncio.wait_for(ready.wait(), 1)
+                if not stop_before_low:
+                    await asyncio.sleep(0.025)
+                    assert frames == [(0, low)]
+                epoch = target.stop_epoch
+                commands.create_task(call("stop_all"))
+                async with asyncio.timeout(1):
+                    while target.stop_epoch == epoch:
+                        await asyncio.sleep(0)
+            finally:
+                if stop_before_low:
+                    controller.ble_lock.release()
+
+    if stop_before_low:
+        assert frames == [(0, stop_frame)]
+        assert outcomes == [Delivery.NONE]
+    else:
+        assert frames == [(0, low), (100, high), (107, stop_frame)]
+        assert outcomes == [Delivery.PARTIAL if reject_high else Delivery.SENT]
+
+
+async def test_public_countdown_reports_partial_delivery_when_link_is_replaced(
+    ha_beds, mock_establish_connection, monkeypatch,
+):
+    _, add, call = ha_beds
+    monkeypatch.setattr(bed, "TICK_S", 0.1)
+    with virtual_clock() as clock:
+        target = await add("HARN", connection_mode="always")
+        old = target.client
+        controller = target.controller
+        disconnected = mock_establish_connection.await_args.kwargs["disconnected_callback"]
+        replacement = make_client(codec.TRANSPORTS["w1"])
+        replacement.mtu_size = old.mtu_size
+        replacement.read_gatt_char = AsyncMock()
+        replacement_started = []
+        replacement.start_notify.side_effect = lambda *_: replacement_started.append(round(clock.elapsed * 1000))
+        mock_establish_connection.side_effect = AsyncMock(return_value=replacement)
+        await asyncio.sleep(0.1)
+        clock.begin_phase()
+
+        low_written = asyncio.Event()
+        outcomes = []
+        configure = controller.configure_alarm
+
+        async def track_alarm(alarm):
+            with delivered(outcomes.append):
+                await configure(alarm)
+
+        async def write_low(_characteristic, frame, **_kwargs):
+            if frame.hex() == "6e05000073":
+                low_written.set()
+
+        monkeypatch.setattr(controller, "configure_alarm", track_alarm)
+        old.write_gatt_char.side_effect = write_low
+        setting = asyncio.create_task(call("set_alarm", enabled=False))
+        try:
+            await asyncio.wait_for(low_written.wait(), 1)
+            await asyncio.sleep(0.025)
+            old.is_connected = False
+            disconnected(old)
+            assert await target.async_connect()
+            with raises_key("jerome_session_ended", bed.BedNotConnectedError):
+                await setting
+        finally:
+            await asyncio.gather(setting, return_exceptions=True)
+
+    assert replacement_started == [25]
+    assert target.client is replacement
+    assert written_frames(old) == ["6e05000073"]
+    assert writes(target)[:4] == ["6e02010071", "6e08010178", "6e0a000179", "6e15010185"]
+    assert len(writes(target)) == 5  # The replacement's probes and calendar only.
+    assert outcomes == [Delivery.PARTIAL]
 
 
 @pytest.mark.parametrize("model", p.RESTORED_PRODUCTS)
@@ -862,6 +1111,58 @@ async def test_connection_timeout_settles_each_attempt_before_retry(ha_beds, moc
 
     assert len(timeouts) >= 2
     assert set(timeouts) == {5.0}
+
+
+@pytest.mark.parametrize("failure", ["discovery", "empty_discovery", "subscription", "timeout"])
+async def test_ha_drops_failed_startup_before_reconnecting(ha_beds, mock_establish_connection, failure):
+    _, add, call = ha_beds
+    target = await add("HARN", connection_mode="always")
+    assert await target.async_disconnect("test")
+    failed = make_client(codec.TRANSPORTS["w1"])
+    fallback = make_client(codec.TRANSPORTS["w1"])
+    if failure == "empty_discovery":
+        failed.services.clear()
+    for client in (failed, fallback):
+        client.disconnect = AsyncMock(side_effect=lambda client=client: setattr(client, "is_connected", False))
+        client.read_gatt_char = AsyncMock()
+        client.mtu_size = 23
+
+    elapsed = []
+    with virtual_clock() as clock:
+        async def subscribe(*_args):
+            if failure == "subscription":
+                raise BleakError("descriptor rejected")
+            started = clock.time()
+            try:
+                await asyncio.sleep(30)
+            finally:
+                elapsed.append(clock.time() - started)
+
+        failed.start_notify.side_effect = subscribe
+        attempts = iter((BleakError("discovery failed") if failure == "discovery" else failed, fallback))
+
+        async def connect(*_args, **_kwargs):
+            client = next(attempts)
+            if isinstance(client, Exception):
+                raise client
+            if client is fallback and failure != "discovery":
+                failed.disconnect.assert_awaited_once()
+                if failure != "empty_discovery":
+                    failed.stop_notify.assert_awaited_once()
+            return client
+
+        mock_establish_connection.side_effect = connect
+        assert await target.async_connect()
+        if failed.start_notify.await_count:
+            sender, callback = failed.start_notify.await_args.args
+            callback(sender, bytearray.fromhex("6e09010078"))
+
+    assert elapsed == ([15.0] if failure == "timeout" else [])
+    assert target.client is fallback
+    failed.write_gatt_char.assert_not_awaited()
+    assert target.controller_state[bed.CLOCK] is None
+    await call("goto_preset", preset=1)
+    assert written_frames(fallback)[-1] == "6e01002e9d"
 
 
 async def _select_ha_side(target, side):

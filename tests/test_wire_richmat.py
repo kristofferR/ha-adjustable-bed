@@ -579,16 +579,26 @@ def test_wave_sh_repeat_schedule_is_read_back_from_the_list(
     snapshot: wire_store.Snapshot, instant: int
 ) -> None:
     t = _timeline(snapshot, _WAVE, instant)
-    assert _replies(t, "connect") == [("6e08010178", "6e09010078"), ("6e0a000179", "6e0e00037f")]
+    assert _replies(t, "connect") == [
+        ("6e08010178", "6e200b02010201040206ab6e903b2a636e90ae29d56e09010078"),
+        ("6e0a000179", "6e0e00037f"),
+    ]
+    assert _published(t, "reports")[0] == {
+        "massage": {"head": 4, "foot": 6},
+        "motor_status": {"no": 2, "status": 3, "angle": 42},
+        "massage_status": {"mode": 7, "massage1": 1, "massage2": 5, "massage3": 0},
+    }
+    startup_writes = [op.at_ms for op in t.operations if op.command == "connect" and isinstance(op.kind, bool)]
+    assert startup_writes == [0, 1000, 1100, 1200, 1300]
     assert _frames(t, "light_timer_5 min") == ["6e0b012ca6"]
     assert _frames(t, "sync_clock") == [
         ("6e200d08030138010203041a03", "6e200d0803013807100214111d")[instant]
     ]
     # Jerome's 1.0.3 vectors V125 and V127. The list record uses operation 02.
     assert _frames(t, "alarm:set") == ["6e200d0501010100062d58a1cf", "6e2008050100009c"]
-    assert _replies(t, "alarm:set") == [("6e2008050100009c", "6e200d0501020100062d58a1d0")]
+    assert _replies(t, "alarm:set") == [("6e2008050100009c", "6e20070501029d6e200d0501020100062d58a1d0")]
     assert _frames(t, "alarm:cancel") == ["6e200d0501010100062d58a0ce"]
-    assert t.published[-1] == [
+    assert [event for event in t.published if event[3] == "jerome_adjustable_base_records"][-1] == [
         t.device[-1][0],
         len(t.device),
         "state",
@@ -604,6 +614,20 @@ def test_wave_sh_repeat_schedule_is_read_back_from_the_list(
             }
         ],
     ]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_wave_countdown_queues_the_high_part_on_the_next_pump_tick(
+    snapshot: wire_store.Snapshot, instant: int,
+) -> None:
+    timeline = _timeline(snapshot, "jerome_adjustable_base:nordic", instant)
+    last_high_ms = None
+    for command in ("alarm:set", "alarm:cancel"):
+        low, high = [op for op in timeline.operations if op.command == command and isinstance(op.kind, bool)]
+        assert (low.payload[:2], high.payload[:2]) == (b"\x6e\x05", b"\x6e\x06")
+        # Cancel arrives just after the SET acknowledgement, with its pump still armed.
+        assert high.at_ms == (low.at_ms if last_high_ms is None else last_high_ms) + 100
+        last_high_ms = high.at_ms
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -743,8 +767,8 @@ async def test_replay_rejects_a_valid_but_disabled_wave_alarm_report() -> None:
     data = wire_store.load(family="richmat")
     assert await wire_snapshot.replay(data, [_WAVE], require_full=True) == {}
     record = data["scenarios"][_WAVE]["info"]["device"][-1]
-    assert record[4] == "6e200d0501020100062d58a1d0"
-    record[4] = "6e200d0501020100062d58a0cf"
+    assert record[4] == "6e20070501029d6e200d0501020100062d58a1d0"
+    record[4] = "6e20070501029d6e200d0501020100062d58a0cf"
     failures = await wire_snapshot.replay(data, [_WAVE], require_full=True)
     assert "jerome_adjustable_base_records" in failures[_WAVE]
 

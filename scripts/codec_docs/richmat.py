@@ -2636,9 +2636,10 @@ def render_jerome_adjustable_timing() -> str:
             ("Operation", "Timing"),
             (
                 ("Bluetooth connection timeout", f"{jerome.CONNECT_TIMEOUT_S:g} s per attempt"),
-                ("Probes", f"Start {jerome.PROBE_DELAY_S:g} s after discovery"),
-                ("Local clock", "After the probes on models with alarms"),
-                ("Pending writes", f"Idle writes start immediately. A busy writer checks pending writes every {jerome.TICK_MS} ms."),
+                ("Notification subscription timeout", f"{jerome.NOTIFY_ENABLE_TIMEOUT_S:g} s"),
+                ("Probes", f"Enqueued together {jerome.PROBE_DELAY_S:g} s after discovery and subscription"),
+                ("Local clock", "Enqueued after the probes on models with alarms"),
+                ("Pending writes", f"Idle writes start immediately. Pending writes run on the {jerome.TICK_MS} ms pump."),
                 ("Movement", f"First tick after {jerome.TICK_MS} ms, then every {jerome.TICK_MS} ms"),
                 ("Preset save", f"One write after {jerome.PRESET_SAVE_S:g} s"),
                 ("Flat (long press)", f"One write after {jerome.FLAT_LONG_PRESS_S:g} s"),

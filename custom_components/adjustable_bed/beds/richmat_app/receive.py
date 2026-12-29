@@ -68,6 +68,13 @@ def common(b: bytes, *, massage_msb_first: bool = False) -> dict[str, Value]:
     return {}
 
 
+def massage_strengths(frame: bytes) -> Iterator[tuple[str, int]]:
+    """Yield the understood zone and strength pairs in wire order."""
+    for i in range(6, len(frame) - 2, 2):
+        if frame[i] in (1, 2):
+            yield "head" if frame[i] == 1 else "foot", frame[i + 1]
+
+
 def extended(b: bytes) -> dict[str, Value]:
     """One verified leaf; malformed payloads fail before an incomplete model is published."""
     if len(b) < 7 or b[2] != len(b) or b[5] not in (2, 3):
@@ -86,11 +93,7 @@ def extended(b: bytes) -> dict[str, Value]:
             return {"position": b[6], "angle": b[8]}
     if g == 2:
         if o == 1 and (b[2] - 7) % 2 == 0:
-            return {
-                ("head" if b[i] == 1 else "foot"): b[i + 1]
-                for i in range(6, b[2] - 1, 2)
-                if b[i] in (1, 2)
-            }
+            return dict(massage_strengths(b))
         if n > 7 and o in (2, 4, 5):
             return {{2: "mode", 4: "frequency", 5: "shake_strength"}[o]: b[7]}
         if n > 7 and o == 6:

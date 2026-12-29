@@ -50,7 +50,7 @@
     "bedflex": {"bed_type": "bedflex", "entry_data": {"has_massage": false, "disable_angle_sensing": true, "motor_pulse_count": 1, "motor_pulse_delay_ms": 0}, "layout_id": "atlas_lift:w1", "startup": ["async_on_connect"]},
     "diamond_mattress": {"bed_type": "diamond_mattress", "entry_data": {"product_type": "af_dm05", "has_massage": true, "disable_angle_sensing": true}, "layout_id": "atlas_lift:w1", "startup": ["async_on_connect"]},
     "diamond_mattress:af_dm06": {"bed_type": "diamond_mattress", "entry_data": {"product_type": "af_dm06", "has_massage": false, "disable_angle_sensing": true}, "layout_id": "atlas_lift:w1", "startup": ["async_on_connect"], "properties": ["write"], "property_target": "d44bc439-abfd-45a2-b575-925416129600"},
-    "jerome_adjustable_base": {"bed_type": "jerome_adjustable_base", "protocol_variant": "JERN", "layout_id": "dorsal", "receiver_options": {"lamp": true, "initial_angle": 30}},
+    "jerome_adjustable_base": {"bed_type": "jerome_adjustable_base", "protocol_variant": "JERN", "layout_id": "dorsal", "receiver_options": {"lamp": true, "initial_angle": 30, "split_feedback": true}},
     "jerome_adjustable_base:nordic": {"bed_type": "jerome_adjustable_base", "protocol_variant": "HDRN", "layout_id": "dorsal:n1", "receiver_options": {"initial_angle": 30}},
     "jerome_adjustable_base:HARN:w2": {"bed_type": "jerome_adjustable_base", "protocol_variant": "HARN", "layout_id": "topcare:w2", "receiver_options": {"initial_angle": 30}},
     "jerome_adjustable_base:HERN:w3": {"bed_type": "jerome_adjustable_base", "protocol_variant": "HERN", "layout_id": "topcare:w3", "receiver_options": {"initial_angle": 30}},

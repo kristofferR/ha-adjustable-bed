@@ -22348,10 +22348,12 @@ your Jerome model, choose the ELEVATE or WAVE model from the bed label. Standard
 Split Head and Split in the Android setup use the same commands for each model.
 
 Home Assistant requires a writable channel from [Transports](#transports).
-When several supported services are present, the first matching writer and
-notification characteristic are selected independently, and the last supported
-service sets the command framing. Models with a side selector offer
-**Controlled side** on framed connections. The selector uses the same Bluetooth
+The first matching writer must advertise **Write**. Home Assistant uses
+write without response if that writer also advertises it. The first
+**Notify** characteristic is selected independently across supported services,
+and the last supported service sets the command framing. A receiver without a
+notification characteristic can run manual controls. Models with a side selector
+offer **Controlled side** on framed connections. The selector uses the same Bluetooth
 address and service for both sides. Nordic UART control has a single destination.
 Each Home Assistant bed entry keeps its own side selection.
 
@@ -22444,9 +22446,10 @@ and timer settings apply to the receiver.
 | Operation | Timing |
 |---|---|
 | Bluetooth connection timeout | 5 s per attempt |
-| Probes | Start 1 s after discovery |
-| Local clock | After the probes on models with alarms |
-| Pending writes | Idle writes start immediately. A busy writer checks pending writes every 100 ms. |
+| Notification subscription timeout | 15 s |
+| Probes | Enqueued together 1 s after discovery and subscription |
+| Local clock | Enqueued after the probes on models with alarms |
+| Pending writes | Idle writes start immediately. Pending writes run on the 100 ms pump. |
 | Movement | First tick after 100 ms, then every 100 ms |
 | Preset save | One write after 3 s |
 | Flat (long press) | One write after 3 s |
@@ -22460,14 +22463,18 @@ save and cancel acknowledgements update **Bed alarm status**. On SH models,
 the sensor lists records the connected bed reports. Exact duplicates in a
 list are ignored. An update replaces the first record with the same slot.
 A partial notification expires when another fragment fails to arrive within
-the receive window in the timing table.
+the receive window in the timing table. Short alarm records are discarded
+individually, so a valid reply in the same notification can still update the list.
 
 #### Services
 
 On ELEVATE and WAVE, use [`sync_clock`](../SERVICES.md#sync_clock) to send local
 calendar time and [`set_alarm`](../SERVICES.md#set_alarm) to set an alarm. The
-non-SH Jerome models count down to the next occurrence. On SH models, choose the slot and weekdays
-to add or replace an alarm. Empty weekdays schedule it once. For SH alarms,
+non-SH Jerome models count down to the next occurrence. After the first
+countdown write succeeds, the second uses the same Bluetooth link
+before a pending STOP runs. A link loss between packets fails the action.
+On SH models, choose the slot and weekdays to add or replace an alarm. Empty
+weekdays schedule it once. For SH alarms,
 setting `enabled: false` changes the enabled bit of the alarm the bed reports
 for that slot. Saving an edit refreshes the list, so a subsequent disable uses
 the newly reported record.
@@ -22501,9 +22508,10 @@ to ensure that old replies cannot be used for the next change.
 
 Based on Jerome's Adjustable Base 1.0.4, with the 1.0.3 app used to identify the
 four restored model choices. Integration diagnostics can show the latest
-decoded reports on the active BLE link, including motor and massage status,
-lights and accessory settings. Controls follow the selected model and its
-capability replies. Receiver and actuator behaviour await hardware testing.
+decoded reports on the active BLE link, including motor status, separate head
+and foot massage strengths, light state and bed audio feedback. Controls
+follow the selected model and its capability replies. Hardware behavior is
+unverified.
 
 ### Jerome's power base
 
