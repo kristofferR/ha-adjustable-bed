@@ -59,7 +59,7 @@ the same over Bluetooth, so pick the app you use in setup (see
 | ✅ | Beyosa 1.0.0 (1) | `com.beyosa.bed` | [Beyosa](#beyosa) |
 | ✅ | [Jiecang Bed / Comfort Motion](https://play.google.com/store/apps/details?id=com.jiecang.app.android.jiecangbed) 2.2.1 (28) | `com.jiecang.app.android.jiecangbed` | [Comfort Motion](#comfort-motion-app); the legacy route covers the same beds |
 | ✅ | LOGICDATA MOTIONrelax | `com.logicdata.motionrelax` | [Legacy route](#legacy-route); app profiles in the [LOGICDATA app family](#logicdata-app-family) |
-| ✅ | [MOTIONrelax phone](https://play.google.com/store/apps/details?id=com.logicdata.app.android.bed) 1.0.6 (7) | `com.logicdata.app.android.bed` | [MOTIONrelax phone and tablet](#motionrelax-phone-and-tablet) |
+| ✅ | [MOTIONrelax phone](https://play.google.com/store/apps/details?id=com.logicdata.app.android.bed) 1.1.2 (11) | `com.logicdata.app.android.bed` | [MOTIONrelax phone and tablet](#motionrelax-phone-and-tablet) |
 | ✅ | [MOTIONrelax tablet](https://play.google.com/store/apps/details?id=com.logicdata.app.android.pad.bed) 1.0.4 (5) | `com.logicdata.app.android.pad.bed` | [MOTIONrelax phone and tablet](#motionrelax-phone-and-tablet) |
 | ✅ | [Sleep Smart Air Mattress](https://play.google.com/store/apps/details?id=com.logicdata.app.mattress.bed) 1.0.0 (1) | `com.logicdata.app.mattress.bed` | [Sleep Smart Air Mattress (bed)](#sleep-smart-air-mattress-bed); the pump is a [separate bed type](logicdata-sleep-smart.md) |
 | ✅ | [ERGOBALANCE](https://play.google.com/store/apps/details?id=com.jiecang.dreamask.app.android.bed) 1.0.8 (8) | `com.jiecang.dreamask.app.android.bed` | [ERGOBALANCE (Dreamask)](#ergobalance-dreamask) |
@@ -99,7 +99,7 @@ The LOGICDATA app profiles:
 | Lights | ✅ (a light that shows its state; no brightness or RGB) | ✅ (under-bed toggle) |
 | Clock | ✅ Phone app (both families); ❌ tablet | ✅ (set when the bed asks for it) |
 | Alarm | ✅ Phone app with P1; ❌ tablet | ❌ |
-| Factory Reset | ❌ | ⚠️ (disabled by default) |
+| Reset | ⚠️ Phone only, resets saved positions with confirmation, disabled by default | ⚠️ Factory reset, disabled by default |
 | Bluetooth Rename | ✅ (T1 or T3) | ✅ (T1 or T3) |
 
 Enable massage and light controls only when fitted.
@@ -447,7 +447,7 @@ No profile sends the timer frame (`F1 F1 0E 00 0E 7E`, timer function).
 
 | Command | Bytes (hex) | Profiles |
 |---------|-------------|----------|
-| Factory reset | `F1 F1 1D 02 00 00 1F 7E` | Sleep Smart only; deletes stored memories |
+| Reset | `F1 F1 1D 02 00 00 1F 7E` | Reset saved positions on MOTIONrelax phone, factory reset on Sleep Smart |
 | Massage parameters query | `F1 F1 00 02 08 00 0A 7E` | Sleep Smart's massage tab |
 | LOGICDATA light toggle | P1 `F1 F1 0F 00 0F 7E`, MOTIONrelax P2 `F1 F1 0F 02 00 00 11 7E` | Sleep Smart sends the P1 toggle for every family |
 
@@ -1175,6 +1175,7 @@ The tables below come from the profile data.
 | `split_series` (Split series) | back, right_back, legs | back, right | MOTIONrelax phone app, MOTIONrelax tablet app |
 | `split_series` (Split series) | back, legs, both | back, right | Sleep Smart Air Mattress app (bed base) |
 | `middle` (Middle layout) | back, legs | none | MOTIONrelax phone app, MOTIONrelax tablet app |
+| `vienna_split` (Vienna with left and right massage (2 motors)) | back, legs | back, right | MOTIONrelax phone app |
 <!-- /generated -->
 
 - Movement repeats at the refresh interval for the motor pulse count; on normal
@@ -1190,7 +1191,8 @@ The tables below come from the profile data.
 
 The apps do not validate checksum/trailer or declared payload lengths; HA
 preserves that and only guards field bounds. Status replies `05`/`06` (any header,
-9+ bytes) report the light and massage levels, the right zone in `split_series`.
+9+ bytes) report the light and massage levels. The second level describes the
+right zone in `split_series` and `vienna_split`, and the legs on other layouts.
 
 #### Evidence
 
@@ -1200,7 +1202,7 @@ apps (`tests/test_logicdata_vectors.py`).
 ### MOTIONrelax phone and tablet
 
 **App:** [MOTIONrelax phone](https://play.google.com/store/apps/details?id=com.logicdata.app.android.bed)
-1.0.6 (7), `com.logicdata.app.android.bed`, and
+1.1.2 (11), `com.logicdata.app.android.bed`, and
 [MOTIONrelax tablet](https://play.google.com/store/apps/details?id=com.logicdata.app.android.pad.bed)
 1.0.4 (5), `com.logicdata.app.android.pad.bed`.
 
@@ -1216,8 +1218,12 @@ Behaves as the [LOGICDATA app family](#logicdata-app-family), except as below.
   or split-upper controls; four motors; and split-series controls. Standard
   layouts have independent massage and under-bed light settings. The middle-motor
   family provides back, legs, flat, two memory slots and lighting.
-- Vienna and Toronto are aliases for two-motor layouts with different massage
-  settings.
+- For Vienna and Toronto select **Back and legs (2 motors)**. Enable massage
+  for Vienna and leave it off for Toronto. For Middle Rail choose P2.
+- If Vienna shows separate left and right massage controls but only back and
+  leg movement, choose **Vienna with left and right massage (2 motors)** and
+  enable massage. This can happen after restoring a split setup. Use **Split
+  series** only if your bed also has a separate right back motor.
 - If the bed's family reply contradicts the configured family, controls other
   than release are refused until the bed is reconfigured. The disabled-by-default
   `logicdata_app_family_match` sensor shows the result.
@@ -1233,6 +1239,7 @@ Behaves as the [LOGICDATA app family](#logicdata-app-family), except as below.
 |--------|----------|
 | Presets and memory recall | One frame, then the touch release |
 | Memory save | The save frame at the memory-save offsets |
+| Reset saved positions (phone only) | One reset frame after confirmation, with no movement or release |
 | Light toggle | Toggle, then the light releases |
 | Massage mode | Phone: two releases. Tablet: none |
 | Held flat or memory (P2) | `adjustable_bed.logicdata_hold_preset`: refresh, then the touch release |
@@ -1242,6 +1249,14 @@ Behaves as the [LOGICDATA app family](#logicdata-app-family), except as below.
 - For the middle family, `adjustable_bed.logicdata_hold_preset` holds flat,
   memory 1 or memory 2 for a chosen duration and releases on completion or
   cancellation. Ordinary one-shot preset buttons remain available.
+- **Reset saved positions** is available on the phone profile for Vienna,
+  Toronto and Middle Rail while the bed is connected. It is disabled by
+  default. Enable it on the device page only to restore all preset memories.
+  Connect to the bed, then confirm on the card or
+  use [`adjustable_bed.press_confirmed`](../SERVICES.md#press_confirmed).
+  The app describes a double click and a separate reference movement by
+  selecting Back or Legs and holding Down. Home Assistant never starts that
+  movement after a reset. The app does not wait for a reset response.
 
 > [!NOTE]
 > A P2 flat tap is followed by the short release, as a held flat is, so movement
@@ -1281,7 +1296,7 @@ being answered. The tablet decodes neither clock nor alarm replies.
 
 #### Evidence
 
-Based on MOTIONrelax phone 1.0.6 (7) and MOTIONrelax tablet 1.0.4 (5).
+Based on MOTIONrelax phone 1.1.2 (11) and MOTIONrelax tablet 1.0.4 (5).
 
 For a recent MOTIONrelax recall, pressing Stop sends two Back up writes
 100 ms apart, followed by the ordinary short release.

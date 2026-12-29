@@ -1,4 +1,4 @@
-"""LOGICDATA receivers for MOTIONrelax phone 1.0.6 (com.logicdata.app.android.bed),
+"""LOGICDATA receivers for MOTIONrelax phone 1.1.2 (com.logicdata.app.android.bed),
 tablet 1.0.4 (com.logicdata.app.android.pad.bed, corrected report) and Sleep Smart
 1.0.0 (com.logicdata.app.mattress.bed, revision 005), including its separate pump.
 
@@ -171,7 +171,7 @@ class App:
         config = route.entry_data
         self.profile = config.get("logicdata_app_profile", "phone")
         self.middle = config.get("logicdata_app_family", "p1") == "p2"
-        self.split = config.get("logicdata_app_layout") == "split_series"
+        self.layout = config.get("logicdata_app_layout", "standard_2")
         self.massage = config.get("has_massage", False)
         self.sleep_smart = self.profile == "sleep_smart"
         self.silent = route.receiver_options.get("silent_status", False)
@@ -253,9 +253,9 @@ class App:
             raise ValueError("control sent after packet-family mismatch")
         payload = b"\0\0" if self.middle else b"\x01"
         axes = {1, 2, 3, 4}
-        if self.split:
+        if self.layout == "split_series":
             axes |= {0x20, 0x21}
-        elif not self.middle:
+        elif not self.middle and self.layout != "vienna_split":
             axes |= {5, 6}
         presets = {8, 11}
         if not self.sleep_smart:
@@ -285,7 +285,10 @@ class App:
                 raise ValueError("invalid phone alarm")
             self.alarm = b"\xf2\xf2\x51\x08" + body + b"\0\x7e"
             notify(rx, self.alarm)
-        elif op == 0x1D and self.sleep_smart and body == b"\0\0":
+        elif op == 0x1D and body == b"\0\0" and (
+            self.sleep_smart
+            or (self.profile == "phone" and self.layout in ("standard_2", "vienna_split", "middle"))
+        ):
             return
         elif self.massage and op == 0x11 and body == b"\x08":
             self.levels = [0, 0]
@@ -298,7 +301,7 @@ class App:
                 notify(rx, bytes((0xF2, 0xF2, 13, 1, self.mode)))
         elif (
             self.massage
-            and op in (0x12, 0x22 if self.split else 0x14)
+            and op in (0x12, 0x22 if self.layout in ("split_series", "vienna_split") else 0x14)
             and body in (b"\x08\0", b"\x08\x02", b"\x08\x03", b"\x08\x04")
         ):
             self.levels[int(op != 0x12)] = body[1]
@@ -422,7 +425,8 @@ def build(route: Route) -> Recipe | None:
         or family not in ("p1", "p2")
         or profile not in ("phone", "tablet", "sleep_smart")
         or (family == "p2") != (layout == "middle")
-        or layout not in ("standard_2", "middle", "split_series")
+        or layout not in ("standard_2", "middle", "split_series", "vienna_split")
+        or (layout == "vienna_split" and profile != "phone")
         or (layout == "split_series" and profile == "sleep_smart")
         or (profile == "sleep_smart" and family != "p1")
         or (family == "p2" and config.get("has_massage"))

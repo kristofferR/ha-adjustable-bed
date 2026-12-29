@@ -20,7 +20,7 @@ def _census(profile: profiles.LogicdataProfile) -> set[str]:
     )
     frames = {command for schedule in schedules for _, command in schedule}
     frames.add(codec.SHORT_RELEASE)
-    if profile.factory_reset:
+    if profile.factory_reset or profile.reset_memory_layouts:
         frames.add(codec.FACTORY_RESET)
     for family in profiles.FAMILIES:
         for layout, axes in profile.layouts.items():

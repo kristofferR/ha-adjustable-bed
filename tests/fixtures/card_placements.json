@@ -2864,6 +2864,10 @@
  "button:logicdata_app_query_massage": {
   "card_section": "massage"
  },
+ "button:logicdata_app_reset_memory": {
+  "card_section": "presets",
+  "card_role": "save"
+ },
  "button:lounge_down": {
   "card_section": "motors",
   "card_role": "down",

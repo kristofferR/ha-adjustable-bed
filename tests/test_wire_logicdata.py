@@ -161,6 +161,10 @@ def test_app_traffic(sid: str, instant: int) -> None:
         assert clocks == [row[0] for row in requests] == [2807, 3107]
         assert all(trace.operations[row[1] - 1].payload.hex() == "f1f10000007e" for row in requests)
     elif profile == "phone":
+        if ":split_series:" in sid:
+            assert "button:logicdata_app_reset_memory" not in writes
+        else:
+            assert writes["button:logicdata_app_reset_memory"] == [(0, "f1f11d0200001f7e")]
         assert clocks == [
             row["at_ms"] + t
             for key, row in rows.items()
