@@ -111,7 +111,7 @@ async def factory_controllers() -> list[BedController]:
         RICHMAT_REMOTE_APPS,
     )
     from custom_components.adjustable_bed.controller_factory import create_controller
-    from custom_components.adjustable_bed.profiles import dauphin, richmat_early
+    from custom_components.adjustable_bed.profiles import dauphin, richmat_blbm, richmat_early
     from custom_components.adjustable_bed.profiles.comfort_enhancement3 import REMOTES
     from custom_components.adjustable_bed.profiles.ff_frame import ELECTROBED_SCAN_NAMES
     from custom_components.adjustable_bed.profiles.keeson import JD_JINGZAO_LAYOUTS
@@ -267,6 +267,17 @@ async def factory_controllers() -> list[BedController]:
         for variant in get_variants_for_bed_type(bed_type) or ():
             if variant == VARIANT_AUTO:
                 # Auto selection needs a live advertisement; the default covers it.
+                continue
+            if richmat_blbm.is_route(bed_type, variant):
+                for layout in richmat_blbm.LAYOUTS:
+                    coordinator = _FactoryCoordinator()
+                    coordinator.entry.data = {
+                        CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant,
+                        CONF_PRODUCT_TYPE: layout,
+                    }
+                    controllers.append(
+                        await create_controller(coordinator, bed_type, variant, client=None)
+                    )
                 continue
             if bed_type == BED_TYPE_RICHMAT_CLASSIC_APPS and variant in richmat_early.APPS:
                 # These layouts have every entity between them, on the bare connection.

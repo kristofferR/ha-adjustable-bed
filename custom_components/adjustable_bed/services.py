@@ -1097,6 +1097,8 @@ def _timed_move_resource(target: BedChild, motor: str) -> str:
             )
         if spec is not None:
             return spec.scheduler_resource or f"motor:{spec.position_key or spec.key}"
+        if isinstance(controller, BedController) and (resource := controller.pending_motor_resource(motor)):
+            return resource
     return f"motor:{motor}"
 
 
@@ -1261,7 +1263,13 @@ async def async_save_preset(targets: list[tuple[BedTarget, str]], preset: int, *
 
         # Validate that every targeted side can program this slot before
         # programming any, so a multi-target call never half-executes.
-        links = _LiveCommandChecks(targets, "memory", check)
+        def requires_live_save(controller: BedController) -> bool:
+            return (
+                controller.command_capabilities_require_live("memory_save") is True
+                or controller.command_capabilities_require_live("memory") is True
+            )
+
+        links = _LiveCommandChecks(targets, requires_live_save, check)
         live = _LiveCheck(check, links)
         preflighted = await _preflight_each(
             targets, live.preflight, require_live=links.requires_live, retain_sequential_link=links.requires_live,
@@ -2308,7 +2316,7 @@ async def _run_timed_move(
         and len(parent.children) > 1
         and any(
             isinstance(controller := child.capability_controller, BedController)
-            and controller.command_capabilities_require_live("motor_press") is True
+            and controller.motor_press_requires_live(motor) is True
             for child in _command_targets(parent, side)
         )
     }
@@ -2384,7 +2392,8 @@ async def _run_timed_move(
                 if deferred:
                     if (controller := target.capability_controller) is not None:
                         with controller_side_scope(target):
-                            validate_motor_layout(target, controller)
+                            if controller.pending_motor_resource(motor) is None:
+                                validate_motor_layout(target, controller)
                     continue
                 await plan(coordinator, target)
                 if target not in links.pending and (controller := target.capability_controller) is not None:

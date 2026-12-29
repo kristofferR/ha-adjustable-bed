@@ -255,8 +255,9 @@ class TestPairedSetup:
         self, hass: HomeAssistant
     ) -> None:
         """A failed first connect can recover before capability validation."""
-        from types import SimpleNamespace
         from unittest.mock import MagicMock
+
+        from custom_components.adjustable_bed.beds.sleepys.box25 import SleepysBox25Controller
 
         data = _paired_entry_data()
         data[CONF_BED_TYPE] = BED_TYPE_SLEEPYS_BOX25
@@ -285,9 +286,7 @@ class TestPairedSetup:
             if child.address == LEFT_ADDR and attempts[child.address] == 1:
                 return False
             child._client = MagicMock(is_connected=True)
-            child._controller = SimpleNamespace(
-                controller_entity_discovery_complete=True, newly_enabled_entities=frozenset()
-            )
+            child._controller = SleepysBox25Controller(child)
             return True
 
         with (

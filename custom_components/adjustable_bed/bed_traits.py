@@ -324,7 +324,7 @@ from .const import (
     resolve_explicit_bed_type,
     resolve_folded_route,
 )
-from .profiles import heka, relax_remote, richmat_remote_apps, smartoffice, zleep
+from .profiles import heka, relax_remote, richmat_blbm, richmat_remote_apps, smartoffice, zleep
 from .profiles.ai_bed import ADAPTIVE_MODELS
 from .profiles.btvibro import MATTRESSES as BTVIBRO_MATTRESSES
 from .profiles.homelink import MAX_ANGLES as HOMELINK_MAX_ANGLES
@@ -679,7 +679,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     **dict.fromkeys(
         KEESON_LAYOUT_APP_BED_TYPES - {BED_TYPE_QPLUS_APP, BED_TYPE_SERTA_MP_REMOTE}, _NO_ANGLES
     ),
-    BED_TYPE_ADJUSTABLE_BED: _NO_ANGLES,
+    BED_TYPE_ADJUSTABLE_BED: replace(_NO_ANGLES, session_bound_stop=True),
     BED_TYPE_ADJUSTABLE_LUMBAR: replace(_NO_ANGLES, session_bound_stop=True),
     BED_TYPE_SUPERIOR_SLEEP: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     BED_TYPE_RIZE_HOME: _NO_ANGLES_SCOPED,
@@ -1646,6 +1646,8 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
             connection_scoped_state=True, connection_timeout=CONNECTION_TIMEOUT_S,
         )
     if resolved == BED_TYPE_RICHMAT_CLASSIC_APPS and protocol_variant == "svenson":
+        return replace(traits, session_bound_stop=True)
+    if richmat_blbm.is_route(resolved, protocol_variant):
         return replace(traits, session_bound_stop=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "dreamlab2":
         return replace(traits, single_address_native_both=False, owns_device_info_reads=True)

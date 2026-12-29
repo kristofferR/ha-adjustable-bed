@@ -513,6 +513,7 @@ from .const import (
     VMATBASIC_PROFILES,
 )
 from .import_executor import async_import_modules
+from .profiles import adjustable_bed as adjustable_bed_app
 from .profiles import (
     aeroflex,
     aeroflex_bed,
@@ -550,6 +551,7 @@ from .profiles import (
     pmt,
     purple_powerbase,
     relax_remote,
+    richmat_blbm,
     richmat_early,
     richmat_page_apps,
     sealy_smart_life,
@@ -5223,6 +5225,17 @@ _MPE_COMFORT: Final[FieldCondition] = {
 }
 
 
+def _adjustable_bed_layout_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    name = data.get(CONF_BLE_DEVICE_NAME)
+    layout = adjustable_bed_app.layout_for_name(name, data.get(CONF_PRODUCT_TYPE))
+    if data.get(CONF_PROTOCOL_VARIANT) == "adjustable_bed_okin":
+        layout = "legacy"
+    return {
+        CONF_MOTOR_COUNT: 3 if layout == "legacy" else 2,
+        CONF_HAS_MASSAGE: layout in ("legacy", "massage", "split"),
+    }
+
+
 SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     **dict.fromkeys((BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE), SetupProfile(
         owns={
@@ -5727,6 +5740,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         for key, profile in ortho_app.PROFILES.items()
     },
     **_BASE,
+    BED_TYPE_ADJUSTABLE_BED: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(
+            Question(CONF_PRODUCT_TYPE, adjustable_bed_app.LAYOUT_CHOICES, "legacy"),
+        ),
+        derive=_adjustable_bed_layout_settings,
+    ),
     "suta_king_koil": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 150},
@@ -6130,6 +6154,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         ),
         title=_classic_title,
         seed=_svenson_seed,
+    ),
+    f"{BED_TYPE_RICHMAT_CLASSIC_APPS}:{richmat_blbm.APP}": SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: richmat_blbm.TICK_MS,
+        },
+        questions=(Question(
+            CONF_PRODUCT_TYPE, {key: layout.label for key, layout in richmat_blbm.LAYOUTS.items()},
+        ),),
+        validate=lambda data: (
+            {} if data.get(CONF_PRODUCT_TYPE) in richmat_blbm.LAYOUTS
+            else {CONF_PRODUCT_TYPE: "richmat_classic_layout"}
+        ),
+        title=_classic_title,
     ),
     # The early apps read the layout from the Bluetooth name, or ask for it.
     **{

@@ -567,6 +567,9 @@ from .discovery_hints import (
 from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
 from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, PURELY_SLEEP_NAME_HINT, TOPCARE_NAME_HINT
+from .discovery_hints.richmat_blbm import BLBM_NAME, BLBM_SHARED_NAME
+from .discovery_hints.richmat_blbm import HINTS as BLBM_HINTS
+from .discovery_hints.richmat_blbm import SHARED_PREFIXES as BLBM_SHARED_PREFIXES
 from .profiles import (
     adaptiq,
     aeroflex_bed,
@@ -698,6 +701,7 @@ RICHMAT_CODE_PATTERN = re.compile(r"^([a-z0-9]{2}r[mn]|zr[a-z0-9]{2})", re.IGNOR
 # letter. Otherwise words such as "Firmware", "WARMUP" or "TERMINAL" would
 # look like codes.
 _RICHMAT_ADVERTISED_CODE = re.compile(r"^(?:[A-Z0-9]{2}R[MN]|ZR[A-Z0-9]{2}|UaRM)(?![A-Za-z])")
+RICHMAT_BLBM_APP_CANDIDATE: Final = "name:richmat_blbm_app_candidate"
 
 KEESON_FALLBACK_SERVICE_UUIDS: frozenset[str] = frozenset(
     service_uuid.lower() for service_uuid, _ in KEESON_FALLBACK_GATT_PAIRS
@@ -945,7 +949,7 @@ def _rests_on_shared_service(
         # App prefixes do not corroborate an unrelated shared-UUID receiver.
         and not any(
             isinstance(hint, ManufacturerHint)
-            or isinstance(hint, NameHint) and not hint.bed_types.issubset(
+            or isinstance(hint, NameHint) and hint not in BLBM_HINTS and not hint.bed_types.issubset(
                 {
                     "avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES,
                     "softide", BED_TYPE_SMART_AIR_BED, BED_TYPE_CHEERS_Z_SERIES, BED_TYPE_SS_SLEEP,
@@ -2398,7 +2402,48 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
                     *(result.ambiguous_types or ()), BED_TYPE_PURPLE_POWERBASE,
                 ]))
             result.signals.append("app_hint:purple_powerbase")
+    if result.bed_type == BED_TYPE_RICHMAT and result.confidence < 0.7 and not first.service(BED_TYPE_RICHMAT):
+        name = advertised_local_name(service_info) or service_info.name or ""
+        if (
+            name[:4].upper() in BLBM_SHARED_PREFIXES
+            and name[4:5].isalpha()
+            and _RICHMAT_ADVERTISED_CODE.match(name) is None
+        ):
+            # Several apps match these same four letters. A word continuation is
+            # insufficient to list the device in a new setup.
+            return DetectionResult(None, 0.0, ["name:unconfirmed_richmat_word_prefix"])
+    _offer_blbm(service_info, first, result)
     return result
+
+
+def _offer_blbm(
+    service_info: BluetoothServiceInfoBleak, first: FirstPass, result: DetectionResult,
+) -> None:
+    """Add the iPhone app after existing receiver and app choices are settled."""
+    if (
+        not service_info.service_uuids
+        or not getattr(getattr(service_info, "device", None), "name", None)
+        or any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        return
+    if BLBM_NAME not in first.hints:
+        if BLBM_SHARED_NAME not in first.hints:
+            return
+        if _RICHMAT_ADVERTISED_CODE.match(advertised_local_name(service_info) or "") is None:
+            # A shared word prefix needs independent receiver evidence. Check
+            # the receiver before new-setup ranking discounts shared services.
+            if not first.service(BED_TYPE_RICHMAT):
+                return
+            receiver = _detect_bed_type_detailed(service_info, first=first)
+            if receiver.bed_type != BED_TYPE_RICHMAT or receiver.confidence < 0.7:
+                return
+    if result.bed_type is None:
+        result.bed_type, result.confidence = BED_TYPE_RICHMAT_CLASSIC_APPS, 0.3
+    elif result.bed_type != BED_TYPE_RICHMAT_CLASSIC_APPS:
+        result.ambiguous_types = list(dict.fromkeys([
+            *(result.ambiguous_types or ()), BED_TYPE_RICHMAT_CLASSIC_APPS,
+        ]))
+    result.signals.append(RICHMAT_BLBM_APP_CANDIDATE)
 
 
 def _offer_mianchong(service_info: BluetoothServiceInfoBleak, result: DetectionResult) -> None:
@@ -2565,7 +2610,10 @@ def _listed_remacro_model(service_info: BluetoothServiceInfoBleak) -> bool:
 def detect_bed_type_detailed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
     """Detect a bed type with its confidence, signals and alternative app candidates."""
     # The first pass matches the declared discovery hints, as the manifest does.
-    return _detect_with_first_pass(service_info, first_pass(service_info))
+    first = first_pass(service_info)
+    result = _detect_with_first_pass(service_info, first)
+    _offer_blbm(service_info, first, result)
+    return result
 
 
 def _detect_with_first_pass(
@@ -4130,6 +4178,17 @@ def _detect_bed_type_with_app_candidates(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_RICHMAT_APP]))
             result.signals.append("name:richmat_app_candidate")
 
+    if first.name(BED_TYPE_POSH_LAVISH) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        # These wizard IDs also identify a Richmat receiver. Establish that
+        # candidate before RUF can claim a name-only match.
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_RICHMAT, 0.3, [*result.signals])
+        if result.bed_type == BED_TYPE_RICHMAT:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_POSH_LAVISH]
+            result.signals.append("app_hint:posh_lavish")
+
     if (
         first.name(BED_TYPE_RUF_BETTEN)
         and (
@@ -4145,16 +4204,6 @@ def _detect_bed_type_with_app_candidates(
                 *(result.ambiguous_types or ()), BED_TYPE_RUF_BETTEN,
             ]))
         result.signals.append("name:ruf_betten_app_candidate")
-
-    if first.name(BED_TYPE_POSH_LAVISH) and not any(
-        signal.startswith("excluded:") for signal in result.signals
-    ):
-        # These app-local wizard IDs are also valid names for other Richmat apps.
-        if result.bed_type is None:
-            result = DetectionResult(BED_TYPE_RICHMAT, 0.3, [*result.signals])
-        if result.bed_type == BED_TYPE_RICHMAT:
-            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_POSH_LAVISH]
-            result.signals.append("app_hint:posh_lavish")
 
     for avocado in (BED_TYPE_AVOCADO_PLUS, BED_TYPE_AVOCADO_2):
         if first.name(avocado) and not any(signal.startswith("excluded:") for signal in result.signals):

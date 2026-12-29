@@ -151,6 +151,7 @@ from .bluetooth_freshness import (
 )
 from .bluetooth_transport import (
     ConnectionPath,
+    FreshProxyBleakClient,
     PathPrediction,
     TransportClass,
     advertised_local_name,
@@ -594,6 +595,7 @@ from .detection import (
     HIDDEN_APP_CHOICES,
     PRODUCT_QUESTION_BED_TYPES,
     PROTOCOL_ROUTES,
+    RICHMAT_BLBM_APP_CANDIDATE,
     bed_type_choice,
     bed_type_label,
     detect_bed_type,
@@ -678,7 +680,15 @@ from .profiles import aeroflex as aeroflex_profile
 from .profiles import cheers_smart_bed as cheers
 from .profiles import ergoguest as ergoguest_app
 from .profiles import ergomotion_sync as sync_app
-from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, smartoffice, svenson
+from .profiles import (
+    gmmotors_302,
+    lp_control,
+    relax_remote,
+    richmat_blbm,
+    sealy_smart_life,
+    smartoffice,
+    svenson,
+)
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
 from .profiles.bedtech import matches_gatt as bedtech_matches_gatt
@@ -1848,6 +1858,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_ZINUS,
         BED_TYPE_ADJUSTABLE_LIFT_BED,
         BED_TYPE_AEROFLEX_BED,
+        BED_TYPE_ADJUSTABLE_BED,
         *BEYOND_SLEEP_BED_TYPES,
         *MOTECK_ADAPTER_BED_TYPES,
         BED_TYPE_OKIN_REMOTE_BTS,
@@ -3154,6 +3165,8 @@ class CapabilityReport:
     ergoguest_transport_valid: bool | None = None
     mattresspoint_uart_valid: bool | None = None
     gmcontrol_writer_valid: bool | None = None
+    richmat_blbm_receiver_verified: bool = False
+    richmat_blbm_receiver_error: str | None = None
     sleeptime_uart_valid: bool | None = None
     sleeptone_gatt_valid: bool | None = None
     calma_uart_valid: bool | None = None
@@ -3823,6 +3836,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             staged.get(CONF_BED_TYPE), staged.get(CONF_PROTOCOL_VARIANT),
         ):
             return True
+        if staged is not None and richmat_blbm.is_route(
+            staged.get(CONF_BED_TYPE), staged.get(CONF_PROTOCOL_VARIANT),
+        ):
+            return True
         if staged is not None and cheers.is_five_star(
             staged.get(CONF_BED_TYPE), staged.get(CONF_PROTOCOL_VARIANT)
         ):
@@ -3852,6 +3869,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_endpoint_check(self, client: BleakClient, data: dict[str, Any]) -> None:
         """Run the staged route's family check on the candidate link."""
         self._migration_preview = {}
+        if richmat_blbm.is_route(data.get(CONF_BED_TYPE), data.get(CONF_PROTOCOL_VARIANT)):
+            from .beds.richmat_blbm import select_link
+
+            select_link(client, data[CONF_ADDRESS])
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_SMARTOFFICE:
             from .beds.smartoffice import resolve_receiver
 
@@ -4041,6 +4063,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
     async def _async_import_endpoint_check(self, data: Mapping[str, Any]) -> None:
         """Import what the staged route's family check reads, off the event loop."""
+        if richmat_blbm.is_route(data.get(CONF_BED_TYPE), data.get(CONF_PROTOCOL_VARIANT)):
+            await async_import_modules(self.hass, "beds.richmat_blbm")
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_SMARTOFFICE:
             await async_import_modules(self.hass, "beds.smartoffice")
             return
@@ -4133,6 +4158,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and not _is_dr_oz(self._pending_entry)
             and not is_axisdrive(self._pending_entry)
             and not _is_checked_ore(self._pending_entry)
+            and not richmat_blbm.is_route(
+                self._pending_entry.get(CONF_BED_TYPE), self._pending_entry.get(CONF_PROTOCOL_VARIANT),
+            )
         ):
             return None
         data = self._pending_entry
@@ -5076,6 +5104,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if family.settled(visit):
             return await self._async_continue_route()
         offered = family.offered(visit)
+        if (
+            family is RICHMAT_FAMILY
+            and not visit.guided
+            and self._another_app_step == family.step
+            and visit.discovery is not None
+            and RICHMAT_BLBM_APP_CANDIDATE not in detect_new_bed(visit.discovery).signals
+        ):
+            offered.pop(richmat_blbm.APP, None)
         # A redraw can add new matches, but a name-only advertisement must not
         # invalidate app choices already displayed for this receiver.
         address = str(visit.data.get(CONF_ADDRESS, "")).upper()
@@ -5412,6 +5448,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._jerome_disproved_addresses: set[str] = set()
         self._easyctrl_disproved_addresses: set[str] = set()
         self._gmcontrol_disproved_addresses: set[str] = set()
+        self._blbm_receiver_errors: dict[str, str] = {}
         self._ortho_falcon_disproved_addresses: set[str] = set()
         self._pin_form_shown: bool = False
         # The result step whose guided-change check failed; the failure form
@@ -6037,6 +6074,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             display_name = CANDIDATE_LABELS.get(bed_type) or route_label(
                 {CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant}
             )
+            if bed_type == BED_TYPE_RICHMAT_CLASSIC_APPS and RICHMAT_BLBM_APP_CANDIDATE in detection.signals:
+                display_name = f"{richmat_blbm.NAME} / {display_name}"
             options.append(SelectOptionDict(value=bed_type, label=display_name))
 
         # Every app stays one choice away, with a translated label
@@ -6117,10 +6156,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         another = await self._get_config_translation(
             "step.bluetooth_confirm.data.another", "Another app or remote: search every app"
         )
+        app_rows = _bed_type_rows(route)
+        if RICHMAT_BLBM_APP_CANDIDATE not in detection.signals:
+            # A shared Classic family candidate can suggest other apps on its own.
+            blbm_choice = bed_type_choice(BED_TYPE_RICHMAT_CLASSIC_APPS, richmat_blbm.APP)
+            app_rows = {label: choice for label, choice in app_rows.items() if choice != blbm_choice}
         options = [
             *(
                 SelectOptionDict(value=choice, label=label)
-                for label, choice in _bed_type_rows(route).items()
+                for label, choice in app_rows.items()
                 if office is None or choice != bed_type_choice(BED_TYPE_SMARTOFFICE, smartoffice.SHARED)
             ),
             SelectOptionDict(value=_ANOTHER_APP, label=another),
@@ -9314,6 +9358,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and isinstance(address, str)
             and address.upper() in self._gmcontrol_disproved_addresses
         ) or (
+            richmat_blbm.is_route(bed_type, entry_data.get(CONF_PROTOCOL_VARIANT))
+            and isinstance(address, str)
+            and address.upper() in self._blbm_receiver_errors
+        ) or (
             entry_data.get(CONF_BED_TYPE) in ORTHO_APP_BED_TYPES
             and isinstance(address, str)
             and address.upper() in self._ortho_falcon_disproved_addresses
@@ -10040,6 +10088,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         assert self._pending_entry is not None
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGOMOTION_SYNC and report is not None:
             return report.error or await self._format_capabilities(report)
+        if report is not None and report.richmat_blbm_receiver_error is not None:
+            return await self._format_capabilities(report)
         if report is not None and report.smartrest_backend_error is not None:
             return await self._smartrest_backend_failure(report.smartrest_backend_error)
         if report is not None and (key := report.hilding_anders_receiver_error) is not None:
@@ -10236,6 +10286,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_hilding_anders = bed_type == BED_TYPE_HILDING_ANDERS
         is_dauphin = bed_type == BED_TYPE_DAUPHIN
         is_mattress1st = bed_type == BED_TYPE_MATTRESS1ST
+        is_blbm = richmat_blbm.is_route(bed_type, protocol_variant)
         is_titan_10 = bed_type == BED_TYPE_ORTHO_TITAN_10
         is_okin_key_remote = bed_type in OKIN_KEY_REMOTE_BED_TYPES
         aireloom = bed_type == BED_TYPE_AIRELOOM_REMOTE
@@ -10255,7 +10306,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ) else None
         if purple_variant is not None:
             report.purple_receiver_valid = False
-        require_fresh_gatt = require_fresh_gatt or is_checked_ore or is_luna or bed_type in (
+        require_fresh_gatt = require_fresh_gatt or is_checked_ore or is_luna or is_blbm or bed_type in (
             BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS, *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI,
         )
         is_moteck_adapter = bed_type in MOTECK_ADAPTER_BED_TYPES
@@ -10940,6 +10991,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         )
                     if is_svenson and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("svenson_receiver")
+                    if is_blbm:
+                        if not client.is_connected:
+                            raise BedNotConnectedError()
+                        if client.address.casefold() != address.casefold():
+                            raise BedNotConnectedError(richmat_blbm.RECEIVER_ERROR)
                     if is_cheers_smart_butler and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("cheers_smart_butler_gatt")
                     if bed_type == BED_TYPE_DEWERT_SMART_REMOTE and client.address.casefold() != address.casefold():
@@ -10983,9 +11039,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 if (actual_source is None and not is_cheers_smart_butler) or is_okin_key_remote
                                 else None
                             ),
-                            **({"expected_peer": address, "expected_source": evidence.source} if is_okin_key_remote else {}),
+                            expected_peer=address if is_okin_key_remote or is_blbm else None,
+                            expected_source=evidence.source if is_okin_key_remote else None,
                         )
                     ) is not None:
+                        if is_blbm:
+                            # Keep setup blocked until the refreshed table passes the receiver check.
+                            report.richmat_blbm_receiver_error = "fresh_gatt_proxy_cache"
+                            device = require_fresh_proxy_device(self.hass, address, proxy_source)
                         if bed_type == BED_TYPE_AXIS:
                             # Keep setup blocked until fresh roles and identity are verified.
                             report.axis_receiver_error = "fresh_gatt_proxy_cache"
@@ -10994,7 +11055,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await previous.disconnect()
                         if previous.is_connected:
                             raise BedNotConnectedError("fresh_gatt_proxy_cache")
-                        if softide_335_route is not None or lift_bed_route is not None:
+                        if is_blbm:
+                            client = None
+                            if client_tracker is not None:
+                                client_tracker(None)
+                            client = await establish_connection(
+                                FreshProxyBleakClient, device, address, max_attempts=1,
+                                timeout=_PROBE_TIMEOUT_SECONDS, use_services_cache=False, source=proxy_source,
+                            )
+                        elif softide_335_route is not None or lift_bed_route is not None:
                             client = await connect_probe(device)
                         else:
                             client = await establish_connection(
@@ -11011,7 +11080,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             verify_okin_peer(client, address)
                         require_fresh_proxy_reconnect(
                             client, previous, proxy_source,
-                            **({"expected_peer": address} if is_okin_key_remote else {}),
+                            expected_peer=address if is_okin_key_remote or is_blbm else None,
                         )
                         if is_cheers_smart_butler and client.address.casefold() != address.casefold():
                             raise BedNotConnectedError("cheers_smart_butler_gatt")
@@ -11687,6 +11756,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         return report
                     if migration_check is not None:
                         migration_check(client)
+                        if is_blbm:
+                            report.richmat_blbm_receiver_verified = True
+                            report.richmat_blbm_receiver_error = None
                         if bed_type in SONIC_RECEIVER_TYPES:
                             report.beyond_sleep_receiver_valid = True
                             report.service_count = len(list(client.services))
@@ -12145,6 +12217,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 except SmartrestManagementBackendError as err:
                     report.smartrest_backend_error = err
                     raise
+                except BedNotConnectedError as err:
+                    if is_blbm and err.translation_key in (richmat_blbm.RECEIVER_ERROR, "fresh_gatt_proxy_cache"):
+                        report.richmat_blbm_receiver_error = err.translation_key
+                    raise
                 finally:
                     if client is not None:
                         _report(SetupAction.DISCONNECTING)
@@ -12346,6 +12422,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
     async def _format_capabilities(self, report: CapabilityReport) -> str:
         """Build the ✅/❌/⚠️/ℹ️ checklist shown in verify_connection."""
+
+        if (key := report.richmat_blbm_receiver_error) is not None:
+            return await _async_translation(
+                self.hass, "exceptions", f"{key}.message", str(BedNotConnectedError(key)),
+            )
 
         async def line(key: str, **values: str) -> str:
             text = await self._get_config_translation(
@@ -12751,6 +12832,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 # A timeout cannot turn an incompatible writer into a valid one.
                 report.gmcontrol_writer_valid = False
 
+        if (
+            richmat_blbm.is_route(bed_type, self._pending_entry.get(CONF_PROTOCOL_VARIANT))
+            and isinstance(address, str)
+        ):
+            receiver_address = address.upper()
+            if (key := report.richmat_blbm_receiver_error) is not None:
+                self._blbm_receiver_errors[receiver_address] = key
+            elif report.richmat_blbm_receiver_verified and result is not None and result.succeeded:
+                self._blbm_receiver_errors.pop(receiver_address, None)
+            # An inconclusive retry cannot undo a live receiver check failure.
+            report.richmat_blbm_receiver_error = self._blbm_receiver_errors.get(receiver_address)
+
         if bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS) and isinstance(address, str):
             receiver = (bed_type, address.upper())
             if report.avocado_transport_valid is False:
@@ -13058,6 +13151,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         )
         transport_mismatch = (
             sync_unverified
+            or report.richmat_blbm_receiver_error is not None
             or (
                 cheers.is_five_star(bed_type, self._pending_entry.get(CONF_PROTOCOL_VARIANT))
                 and (result is None or not result.succeeded or report.cheers_smart_bed_writer_valid is not True)
