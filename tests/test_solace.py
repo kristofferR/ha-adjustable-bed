@@ -450,7 +450,19 @@ async def test_motionflex_qms2_alarm_requires_report_on_the_writing_link(
         callback = mock_bleak_client.start_notify.await_args.args[1]
         callback(SOLACE_CHAR_UUID, bytearray.fromhex(frame))
 
+    receive("FFFFFFFF010004130F0600000000040100")
+    assert hass.states.get(entity).attributes["solace_alarm_mode"] == "zero_g_left"
+    assert hass.states.get(button).state != "unavailable"
+    # An unrecognised mode must not look like a promise of no movement.
+    receive("FFFFFFFF010004130F0600000000070100")
+    assert hass.states.get(entity).attributes.get("solace_alarm_mode") is None
+    assert hass.states.get(button).state == "unavailable"
+    receive("FFFFFFFF010004130F2561000000030100")
+    assert hass.states.get(entity).attributes.get("solace_alarm_time") is None
+    assert hass.states.get(button).state == "unavailable"
+
     receive("FFFFFFFF010004130F0600000000030100")
+    assert hass.states.get(entity).attributes["solace_alarm_mode"] == "no_action"
     assert hass.states.get(button).state != "unavailable"
     await coordinator.async_disconnect(serialize_with_commands=True)
     mock_async_ble_device_from_address.return_value.name = mock_solace_config_entry.data[CONF_ADDRESS]

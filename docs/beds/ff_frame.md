@@ -639,6 +639,8 @@ See [Timing](#timing). Presets are single writes without STOP.
   built-in buzzer.
   Enable the **Reapply reported alarm** button to resave a schedule reported
   on the current connection, including a stored left- or right-side wake mode.
+  If the reported time is invalid or the wake mode is unrecognized, that
+  value stays unknown and the button is unavailable.
 - `adjustable_bed.sync_clock` sends Home Assistant's local time to MotionFlex.
 - `adjustable_bed.solace_audio` (5.1.0) is gone: the **Music track** select
   and the **Speaker** replace its track and volume operations. The Speaker's

@@ -209,7 +209,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         self._notification_token: object | None = None
         self._reported_presets: set[str] = set()
         self._solace_notify_targets: tuple[str | BleakGATTCharacteristic, ...] = ()
-        self._alarm_status: codec.MotionFlexAlarmStatus | None = None
+        self._reapplicable_alarm: codec.MotionFlexAlarmStatus | None = None
         self._reported_alarm_massage: bool | None = None
         self._reported_speaker: bool | None = None
         self._alarm_reported = asyncio.Event()
@@ -584,7 +584,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
     def _clear_alarm_session(self) -> None:
         self._notification_token = None
         self._solace_notify_targets = ()
-        self._alarm_status = None
+        self._reapplicable_alarm = None
         self._reported_alarm_massage = None
         self._reported_speaker = None
         self._alarm_reported.set()
@@ -714,7 +714,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             self._alarm_ack.set()
         if (alarm := codec.motionflex_alarm_status(data)) is None:
             return
-        self._alarm_status = alarm
+        self._reapplicable_alarm = None
         self._alarm_report_revision += 1
         self._reported_alarm_massage = bool(alarm.schedule and alarm.schedule[6] == 1)
         self._reported_speaker = alarm.audio
@@ -726,15 +726,19 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             ))
             return
         hour, minute, _, days, _, mode, massage, sound = alarm.schedule
-        time = f"{hour:02x}:{minute:02x}"
+        time = f"{hour:02x}{minute:02x}"
+        valid_time = time.isdecimal() and int(time[:2]) < 24 and int(time[2:]) < 60
+        wake_action = _MOTION_FLEX_ALARM_MODES.get(mode)
+        if valid_time and wake_action is not None:
+            self._reapplicable_alarm = alarm
         if alarm.audio:
             sound_name = f"music_{sound - 0x10}" if 0x11 <= sound <= 0x15 else "none"
         else:
             sound_name = "alarm" if sound == 1 else "none"
         updates.extend((
-            ALARM_TIME(time),
+            ALARM_TIME(f"{time[:2]}:{time[2:]}") if valid_time else StateUpdate(ALARM_TIME, None),
             ALARM_WEEKDAYS(",".join(str(day) for day in range(1, 8) if days & (1 << day))),
-            ALARM_MODE(_MOTION_FLEX_ALARM_MODES.get(mode, "no_action")),
+            ALARM_MODE(wake_action) if wake_action is not None else StateUpdate(ALARM_MODE, None),
             ALARM_MASSAGE(massage == 1),
             ALARM_SOUND(sound_name),
         ))
@@ -923,7 +927,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             return self.solace_audio_available
         if self._motion_flex:
             if key == "solace_reapply_alarm":
-                return self._alarm_status is not None and bool(self._alarm_status.schedule)
+                return self._reapplicable_alarm is not None
         return super().controller_button_available(key)
 
     @property
@@ -1319,15 +1323,11 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
 
     async def reapply_motion_flex_alarm(self) -> None:
         """Resave a schedule from this connection, including its retained wake mode."""
-        alarm = self._alarm_status
-        if not self._motion_flex or alarm is None or not alarm.schedule:
+        alarm = self._reapplicable_alarm
+        if not self._motion_flex or alarm is None:
             raise invalid("solace_alarm_needs_report")
         h, m, _, days, _, mode, massage, sound = alarm.schedule
         time = f"{h:02x}{m:02x}"
-        if not time.isdecimal() or int(time[:2]) >= 24 or int(time[2:]) >= 60:
-            raise invalid("solace_alarm_needs_report")
-        if mode not in _MOTION_FLEX_ALARM_MODES:
-            raise invalid("solace_alarm_needs_report")
         if alarm.audio:
             sound = sound if 0x11 <= sound <= 0x15 else 0
         else:
@@ -1355,7 +1355,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         def arm_ack() -> None:
             ack.clear()
             self._alarm_ack = ack
-            self._alarm_status = None
+            self._reapplicable_alarm = None
             self.forward_controller_state_updates(
                 *(StateUpdate(key, None) for key in (
                     ALARM_ENABLED, ALARM_TIME, ALARM_WEEKDAYS,
