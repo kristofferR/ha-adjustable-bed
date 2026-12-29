@@ -55,9 +55,29 @@ from tests.state_helpers import state_writer
 
 FIXTURES = json.loads((Path(__file__).parent / "fixtures/keeson_layout_app/vectors.json").read_text())
 STRINGS = Path(__file__).parent.parent / "custom_components/adjustable_bed/strings.json"
+QPLUS_FRAMES = json.loads(
+    (Path(__file__).parent / "fixtures/keeson_layout_app/qplus_frames.json").read_text()
+)
 APPS = tuple(APP_LAYOUTS)
 ALARM_APPS = tuple(app for app in APPS if app_profile(app).alarm is not None)
 NOW = datetime(2026, 10, 27, 10, 0, tzinfo=ZoneInfo("Europe/Oslo"))
+
+
+@pytest.mark.parametrize(("mask", "frames"), QPLUS_FRAMES["p1"].items())
+def test_qplus_19_p1_codec_matches_all_frozen_selectors(mask, frames):
+    word = int(mask, 16)
+    for side, expected in frames.items():
+        packed = (
+            codec.frame(word)
+            if side == "Both"
+            else codec.frame(word, header=0xE6, side={"A": 1, "B": 2, "Right": 0}[side])
+        )
+        assert packed == bytes.fromhex(expected)
+
+
+@pytest.mark.parametrize(("mask", "expected"), QPLUS_FRAMES["mx"].items())
+def test_qplus_19_mx_codec_matches_all_reachable_masks(mask, expected):
+    assert codec.p2(int(mask, 16)) == bytes.fromhex(expected)
 
 
 def coordinator():
@@ -504,10 +524,31 @@ async def test_qplus_independent_last_gatt_matches_not_style_or_service_pair():
     later.characteristics = [tx]
     coord.client.services += [service, later]
     ctrl.on_disconnect()
+    coord.client.start_notify.reset_mock()
     await ctrl.start_notify()
     assert ctrl._rx is rx and ctrl._tx is tx
     assert coord.client.write_gatt_char.await_args.args[0] is tx
     assert coord.client.write_gatt_char.await_args.kwargs["response"] is False
+    earlier, last = [call.args for call in coord.client.start_notify.await_args_list]
+    assert earlier[0].uuid == FFE4 and last[0] is rx
+    for (characteristic, notify), code in ((earlier, 1), (last, 2)):
+        report = bytearray(16)
+        report[14] = code
+        notify(characteristic, report)
+        assert coord.controller_state["app_timer_status"] == code * 10
+
+
+async def test_qplus_extra_reader_refusal_keeps_selected_reader():
+    from bleak.exc import BleakError
+
+    ctrl, coord = await ready("qplus_app", "H")
+    rx = MagicMock(uuid=NUS_RX, properties=["notify"])
+    coord.client.services += [MagicMock(characteristics=[rx])]
+    coord.client.start_notify.side_effect = [BleakError("Unsupported CCCD"), None]
+    ctrl.on_disconnect()
+    await ctrl.start_notify()
+    assert ctrl._subscribed == [rx]
+    assert packets(coord) == [bytes.fromhex("e5fe160000000006")]
 
 
 @pytest.mark.parametrize(
@@ -531,11 +572,7 @@ async def test_declared_actions_dispatch_exact_event_lifecycle(app, layout):
                 assert wire[3] == codec.frame(0)
                 assert not any(p[:3] == b"\xe5\xfe\x16" and len(p) != 8 for p in wire)
         elif action.mode == "pulse":
-            if app == "qplus_app" and layout == "MX":
-                assert wire[1:] == [b"\0\xb0"] * 3
-                assert [w.args[0] for w in ctrl._wait.await_args_list] == [300, 300, 300, 300]
-            else:
-                assert wire == [ctrl._frame(action.mask), codec.frame(0)]
+            assert wire == [ctrl._frame(action.mask), codec.frame(0)]
         elif action.mode == "tap_zeros":
             assert wire[1:] == [codec.frame(0)] * 3
             assert [w.args[0] for w in ctrl._wait.await_args_list] == [300, 100, 100]
@@ -543,7 +580,9 @@ async def test_declared_actions_dispatch_exact_event_lifecycle(app, layout):
             assert wire == [ctrl._frame(action.mask)] * 2
             assert [w.args[0] for w in ctrl._wait.await_args_list] == [100]
         elif app == "qplus_app" and layout == "MX":
-            assert wire[1:] == [b"\0\xb0"] * 2
+            assert wire[1:] == [b"\0\xb0"] * (
+                5 if action.key in {"massage_head", "massage_foot", "massage_timer"} else 2
+            )
         else:
             assert wire == [ctrl._frame(action.mask)]
 
@@ -617,6 +656,28 @@ async def test_mx_zero_g_is_a_single_preset_followed_by_status_queries():
     await preset.press_fn(ctrl)
     assert packets(coord) == [bytes.fromhex("040200001000"), b"\0\xb0", b"\0\xb0"]
     assert [wait.args[0] for wait in ctrl._wait.await_args_list] == [500, 300]
+
+
+async def test_mx_massage_queries_remain_on_the_session_that_sent_the_key():
+    coord = coordinator()
+    ctrl = AppController(coord, app_profile("qplus_app", "MX"))
+    first, next_client = coord.client, coordinator().client
+
+    async def replace_client():
+        await asyncio.sleep(0.55)
+        ctrl.on_disconnect()
+        coord.client = next_client
+        await ctrl.start_notify()
+
+    with virtual_clock():
+        await ctrl.start_notify()
+        first.write_gatt_char.reset_mock()
+        await asyncio.gather(ctrl._run_action("massage_timer"), replace_client())
+
+    assert [call.args[1] for call in first.write_gatt_char.await_args_list] == [
+        bytes.fromhex("040200000200"), codec.STATUS_QUERY,
+    ]
+    assert packets(coord) == [codec.STATUS_QUERY] * 3  # Only the new link's startup.
 
 
 async def test_mx_tv_key_is_a_preset_not_a_light():
@@ -760,7 +821,12 @@ async def test_source_action_receipts(receipt):
     """Profile gates and bytes are checked against an independent source fixture."""
     ctrl, coord = await ready(receipt["app"], receipt["layout"])
     await ctrl._run_action(receipt["key"])
-    assert [p.hex() for p in packets(coord)] == receipt["attempted_frames_300ms_adapter"]
+    expected = receipt["attempted_frames_300ms_adapter"]
+    if (receipt["app"], receipt["layout"]) == ("qplus_app", "MX") and receipt["key"] in {
+        "massage_head", "massage_foot", "massage_timer"
+    }:
+        expected = [*expected, "00b0", "00b0"]
+    assert [p.hex() for p in packets(coord)] == expected
 
 
 async def test_old_session_writer_waiting_for_ble_lane_cannot_write_to_new_client():

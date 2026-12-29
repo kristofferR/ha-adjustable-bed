@@ -52,7 +52,11 @@ def test_source_owned_specs_project_flat_metadata_and_keep_side(app, layout):
         button = ControllerActionButton(runtime, spec)
         attrs = button.extra_state_attributes
         assert attrs["bed_side"] == "left"
-        if spec.key in source_actions and source_actions[spec.key].mode in ("held", "held_zeros"):
+        if app == "qplus_app" and spec.key == "reset":
+            assert spec.hold is None
+            assert spec.enforce_confirmation and spec.confirmed_press_fn is not None
+            assert attrs == {"bed_side": "left", "requires_confirmation": True}
+        elif spec.key in source_actions and source_actions[spec.key].mode in ("held", "held_zeros"):
             assert spec.hold == ControllerHoldSpec(spec.key, 0, delay)
             assert attrs == {
                 "bed_side": "left",

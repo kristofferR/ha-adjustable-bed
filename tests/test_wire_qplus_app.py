@@ -1,4 +1,4 @@
-"""Q-Plus 1.8 repaired P1, MX and alarm vectors against the recorded exchanges."""
+"""Q-Plus P1, MX and alarm vectors against the recorded exchanges."""
 
 from __future__ import annotations
 
@@ -130,15 +130,18 @@ def test_layout_gates_subscriptions_leases_and_alarm_dispatch(instant: int) -> N
                 assert row["intended"] and row["writes"] == []
         stream = wire_contract.timeline(case, data["chars"], instant)
         writes: dict[str, list[tuple[int, str]]] = {}
+        subscriptions = []
         for op in stream.operations:
             if op.kind == "notify":
-                assert op.characteristic == rx and op.at_ms == commands[op.command]["at_ms"]
+                assert op.at_ms == commands[op.command]["at_ms"]
+                if op.command == "connect":
+                    subscriptions.append(op.characteristic)
                 continue
             assert op.characteristic == tx and op.kind is (not ffe)
             writes.setdefault(op.command, []).append(
                 (op.at_ms - commands[op.command]["at_ms"], op.payload.hex())
             )
-        assert stream.operations[0] == (0, "connect", rx, "notify", b"")
+        assert subscriptions == ([_FFE_RX] if ffe else [_FFE_RX, _NUS_RX])
         assert writes["connect"] == (
             [(300, "00b0"), (607, "00b0"), (914, "00b0")] if mx else [(0, release)]
         )
@@ -226,21 +229,31 @@ def test_mx_query_feedback_table_capacity_and_new_link(instant: int) -> None:
     assert frames("button:mx_memory1") == [_MEMORY] * 10 + ["00b0"] * 3
     assert frames("button:zero_g") == ["040200001000", "00b0", "00b0"]
     assert frames("rename:ascii") == ["ef024245442d4100000000000000000000d5"]  # V10
+    assert frames("rename:trimmed") == frames("rename:ascii")
     # V26 copies one byte for one Java character under the UTF-8 assumption.
     assert frames("rename:utf8") == ["ef02c300000000000000000000000000004b"]
     assert frames("alarm:three") == ["ed8003071eff1008008100090faa1000"]  # V19
     assert commands["alarm:overflow"]["intended"] and not frames("alarm:overflow")
-    assert frames("button:massage_timer") == ["040200000200"] + ["00b0"] * 3
+    assert frames("alarm:reorder_weekly") == ["ed800308008100090faa100a00ff101b"]
+    assert frames("alarm:earlier_slot") == [
+        ("ed8002053737000a3737100000000095", "ed8002062804000b2804100000000017")[instant]
+    ]
+    for key, frame in (
+        ("massage_head", "040200000800"),
+        ("massage_foot", "040200000400"),
+        ("massage_timer", "040200000200"),
+    ):
+        name = f"button:{key}"
+        start = commands[name]["at_ms"]
+        requests = [(op.at_ms - start, op.payload.hex()) for op in stream.operations if op.command == name]
+        assert requests == [(0, frame), *((ms, "00b0") for ms in (500, 600, 800, 900, 1200))]
     start = commands["button:massage_timer"]["at_ms"]
-    assert [
-        op.at_ms - start for op in stream.operations if op.command == "button:massage_timer"
-    ] == [0, 607, 914, 1221]
     initial, timer, loss, restored = stream.device
-    assert timer[0] == start + 614 and timer[4] == restored[4] == _TIMER
+    assert timer[0] == start + 507 and timer[4] == restored[4] == _TIMER
     for event, name, index in (
-        (initial, "connect", 0),
-        (timer, "button:massage_timer", 0),
-        (restored, "reconnect:fault:link_loss", 1),
+        (initial, "connect", 1),
+        (timer, "button:massage_timer", 1),
+        (restored, "reconnect:fault:link_loss", 3),
     ):
         request = stream.operations[event[1] - 1]
         assert (request.command, request.payload.hex()) == (name, "00b0")
@@ -266,7 +279,7 @@ def test_mx_query_feedback_table_capacity_and_new_link(instant: int) -> None:
         and completed == fault["at_ms"] + 7
     )
     assert commands["reconnect:fault:link_loss"]["handles"][-2:] == [[260, _NUS_RX], [261, _NUS_TX]]
-    assert frames("reconnect:fault:link_loss") == ["", "00b0", "00b0", "00b0"]
+    assert frames("reconnect:fault:link_loss") == ["", "", "00b0", "00b0", "00b0"]
     assert frames("after_reconnect:hold") == [_MEMORY] * 5 + ["00b0"] * 3
 
 

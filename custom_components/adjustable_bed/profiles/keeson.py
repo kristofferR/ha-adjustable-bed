@@ -855,6 +855,7 @@ class AppAction:
     name: str
     mask: int
     mode: Literal["held", "single", "double", "pulse", "held_zeros", "tap_zeros"]
+    status_queries_ms: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -885,8 +886,6 @@ class AppProfile:
     """Keys the layout's private P2 builder accepts; any other key is sent as zero."""
     rename_units: int = 14
     """UTF-16 units the rename caller accepts; 0 when the app has no name writer."""
-    rename_trimmed: bool = True
-    """The rename caller applies Java ``String.trim``; otherwise outer spaces are rejected."""
     clock: bool = True
     clock_init_delay_ms: int | None = None
     shutdown_count: int = 0
@@ -945,6 +944,10 @@ _EMMAS_ROLES: Final = AppRoles(
         ("0000ff90-0000-1000-8000-00805f9b34fb", "0000ff91-0000-1000-8000-00805f9b34fb"),
     ),
 )
+
+# MX massage posts +500/+800 ms queries, then a +300/+600/+900 ms group after
+# a 300 ms pause. Store both groups on one timeline.
+_MX_MASSAGE_QUERIES_MS: Final = (500, 600, 800, 900, 1200)
 
 _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {
     ("tempur_curve", "standard"): (
@@ -1345,9 +1348,9 @@ _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {
         AppAction("zero_g", "Zero_G", 0x1000, "single"),
         AppAction("flat", "Flat", 0x8000000, "single"),
         AppAction("light", "Light", 0x4000, "single"),
-        AppAction("massage_head", "Massage head", 0x800, "pulse"),
-        AppAction("massage_foot", "Massage foot", 0x400, "pulse"),
-        AppAction("massage_timer", "Massage timer", 0x200, "pulse"),
+        AppAction("massage_head", "Massage head", 0x800, "single", _MX_MASSAGE_QUERIES_MS),
+        AppAction("massage_foot", "Massage foot", 0x400, "single", _MX_MASSAGE_QUERIES_MS),
+        AppAction("massage_timer", "Massage timer", 0x200, "single", _MX_MASSAGE_QUERIES_MS),
     ),
     ("serta_mp_remote", "standard"): (
         AppAction("flat", "Flat", 0x8000000, "single"),
@@ -1454,6 +1457,7 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         else AlarmTableScheduleSpec(
             0 if app in ("omazz_adjusto_iii", "ergomotion_app") else 128,
             16 if app == "qplus_app" else 3,
+            order_by_time=app == "qplus_app",
         )
     )
     return AppProfile(
@@ -1470,7 +1474,6 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         else 15
         if app in ("row_control", "ergomotion_app", "emmas_remote")
         else 14,
-        rename_trimmed=app not in ("qplus_app", "emmas_remote"),
         rename_utf8=app == "emmas_remote",
         clock=app not in ("serta_mp_remote", "qplus_app", "lotus_slimflex", "emmas_remote"),
         clock_init_delay_ms=2000

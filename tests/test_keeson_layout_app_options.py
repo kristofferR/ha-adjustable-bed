@@ -12,16 +12,25 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import _async_update_listener, _build_paired_children
 from custom_components.adjustable_bed.button import ControllerActionButton, _button_entities_for
-from custom_components.adjustable_bed.const import DOMAIN
+from custom_components.adjustable_bed.const import (
+    CONF_DISABLE_ANGLE_SENSING,
+    CONF_READ_POSITIONS,
+    DOMAIN,
+    PAIR_CONNECTION_MODE_CONCURRENT,
+    PAIR_CONNECTION_MODE_SEQUENTIAL,
+    SIDE_LEFT,
+    SIDE_RIGHT,
+)
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
 from custom_components.adjustable_bed.paired_devices import child_device_info
-from custom_components.adjustable_bed.pairing import get_child
+from custom_components.adjustable_bed.pairing import effective_child_data, get_child
 from custom_components.adjustable_bed.profiles.keeson import APP_LAYOUTS, DEFAULT_LAYOUTS
 from custom_components.adjustable_bed.services import async_register_services
 
 from .entry_entities import async_add_entry_entities
+from .form_helpers import suggested
 from .test_keeson_layout_app import coordinator as transport
 
 NONDEFAULTS = [
@@ -270,6 +279,37 @@ async def test_options_preserve_qplus_wire_selector(
         "both": ("e5fe160100000005", "e5fe160000000006"),
     }
     assert frames(client) == [bytes.fromhex(v) for v in expected[selector]]
+
+
+@pytest.mark.parametrize("mode", [PAIR_CONNECTION_MODE_CONCURRENT, PAIR_CONNECTION_MODE_SEQUENTIAL])
+@pytest.mark.parametrize("mx_side", [SIDE_LEFT, SIDE_RIGHT])
+async def test_mixed_qplus_pair_configure_reads_only_the_position_receiver(
+    hass, enable_custom_integrations, mode, mx_side,
+):
+    p1_side = SIDE_RIGHT if mx_side == SIDE_LEFT else SIDE_LEFT
+    config = paired_entry(
+        hass, "qplus_app",
+        "MX" if mx_side == SIDE_LEFT else "M2",
+        "MX" if mx_side == SIDE_RIGHT else "M2",
+        **{p1_side: {CONF_DISABLE_ANGLE_SENSING: False}},
+    )
+    hass.config_entries.async_update_entry(config, data={**config.data, "pair_connection_mode": mode})
+
+    menu = await hass.config_entries.options.async_init(config.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        menu["flow_id"], {"next_step_id": "settings"},
+    )
+    assert suggested(form, CONF_READ_POSITIONS) is True
+    # Leaving the form as shown retains the different settings on both links.
+    await save_options(hass, config, idle_disconnect_seconds=56)
+    assert effective_child_data(config.data, p1_side)[CONF_DISABLE_ANGLE_SENSING] is False
+    assert effective_child_data(config.data, mx_side)[CONF_DISABLE_ANGLE_SENSING] is True
+
+    for read in (False, True):
+        await save_options(hass, config, **{CONF_READ_POSITIONS: read})
+        assert effective_child_data(config.data, p1_side)[CONF_DISABLE_ANGLE_SENSING] is (not read)
+        assert effective_child_data(config.data, mx_side)[CONF_DISABLE_ANGLE_SENSING] is True
+        assert CONF_DISABLE_ANGLE_SENSING not in config.data
 
 
 async def test_options_preserve_custom_serta_memories_per_physical_child(

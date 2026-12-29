@@ -1,7 +1,6 @@
-"""Q-Plus Adjustable Remote, com.sbi.costco 1.8 (13), 2026-10-26 repair-001.
+"""Q-Plus Adjustable Remote, com.sbi.costco 1.9 (15).
 
-The accepted report E06-E25 and the October 27 MX Memory1 repair-002
-establish the two writers and release paths. Memory 1 is an opaque key.
+The direct BLE frames and release paths also apply to 1.8. Memory 1 is an opaque key.
 Service grouping, ATT modes, link loss, pulse travel, refresh expiry, timer
 cycling and the choice and timing of notifications are synthetic. The parser
 handles pulse reports even though the app's Angle screen is unreachable.
@@ -48,11 +47,15 @@ class QPlus:
 
     loss_deadline_ms = 7
 
-    def __init__(self, product: str, side: int, tx: str, rx: str) -> None:
+    def __init__(
+        self, product: str, side: int, tx: str, rx: str, *, readers: tuple[str, ...] = ()
+    ) -> None:
         self.product, self.side = product, side
         self.tx, self.rx = tx, rx
         self.mx = product == "MX"
-        self.subscribed = self.initialized = False
+        self.readers = readers or (rx,)
+        self.subscribed: set[str] = set()
+        self.initialized = False
         self.lost_link = False
         self.held = 0
         self.last_ms = 0
@@ -162,14 +165,15 @@ class QPlus:
         if action == "before":
             if not self.initialized or self.held:
                 raise ValueError("Q-Plus missing initialization or release")
-        elif action == "subscribe" and uuid == self.rx and not self.subscribed:
-            self.subscribed = True
+        elif action == "subscribe" and uuid in self.readers and uuid not in self.subscribed:
+            self.subscribed.add(uuid)
         elif action == "disconnect":
             self.lost_link = self.initialized
-            self.subscribed = self.initialized = False
+            self.subscribed.clear()
+            self.initialized = False
             self.held = 0
             self.reported_timer = self.reported_pulses = None
-        elif action != "write" or uuid != self.tx or not self.subscribed:
+        elif action != "write" or uuid != self.tx or self.rx not in self.subscribed:
             raise ValueError("Q-Plus requires the selected characteristic and a subscription")
         elif self.mx and (data == _QUERY or data.startswith(b"\x04\x02")):
             self._p2(data, now_ms, notify)
@@ -267,7 +271,8 @@ def build(route: Route) -> Recipe | None:
     rx = next((uuid for uuid in reversed(chars) if uuid in (_FFE_RX, _NUS_RX)), None)
     if tx is None or rx is None:
         return None
-    bed = QPlus(product, side, tx, rx)
+    readers = tuple(uuid for uuid in chars if uuid in (_FFE_RX, _NUS_RX))
+    bed = QPlus(product, side, tx, rx, readers=readers)
     weekly = _alarm(1, 7, 30, tuple(range(7)))
     extra = {
         "alarm:weekly": weekly,
@@ -282,10 +287,14 @@ def build(route: Route) -> Recipe | None:
             {
                 "rename:ascii": method("rename_device", "BED-A"),  # V10
                 "rename:utf8": method("rename_device", "é"),  # V26 assumes UTF-8.
+                "rename:trimmed": method("rename_device", " BED-A "),
                 "alarm:repeat": weekly,
                 "alarm:sunday": _alarm(2, 8, 0, (6,), wake=False),
                 "alarm:three": _alarm(3, 9, 15, (0, 2, 4)),  # V19
                 "alarm:overflow": _alarm(4, 10, 0, (1,)),
+                "alarm:reorder_weekly": _alarm(1, 10, 0, tuple(range(7))),
+                "alarm:later_slot": _alarm(5, 14, 0, ()),
+                "alarm:earlier_slot": _alarm(6, 9, 0, (), wake=False),
                 "fault:link_loss": method("hold_control", "mx_memory1", 500),
                 "after_reconnect:hold": method("hold_control", "mx_memory1", 500),
             }

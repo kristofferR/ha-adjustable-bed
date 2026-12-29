@@ -678,6 +678,7 @@ def keeson_layout_app_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.const import CONF_PRODUCT_TYPE
 
     receipts = json.loads((FIXTURES / "keeson_layout_app/action_receipts.json").read_text())
+    qplus = json.loads((FIXTURES / "keeson_layout_app/qplus_frames.json").read_text())
     by_layout: dict[tuple[str, str], dict[str, bytes]] = {}
     for receipt in receipts["receipts"]:
         frames = receipt["attempted_frames_300ms_adapter"]
@@ -685,6 +686,23 @@ def keeson_layout_app_cases() -> Iterator[Case]:
             bytes.fromhex(frames[0])
         )
     for (app, layout), rows in sorted(by_layout.items()):
+        if app == "qplus_app" and layout != "MX":
+            for variant, side in (("both", "Both"), ("side_a", "A"), ("side_b", "B")):
+                yield Case(
+                    app,
+                    f"{layout}:{variant}",
+                    scenario("qplus_app", protocol_variant=variant, entry_data={CONF_PRODUCT_TYPE: layout}),
+                    {
+                        key: bytes.fromhex(qplus["p1"][f"{int.from_bytes(frame[3:7], 'little'):08x}"][side])
+                        for key, frame in rows.items()
+                    },
+                )
+            continue
+        if app == "qplus_app":
+            rows = {
+                key: bytes.fromhex(qplus["mx"][frame[2:].hex()])
+                for key, frame in rows.items()
+            }
         yield Case(
             app,
             layout,
