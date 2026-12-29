@@ -18,6 +18,7 @@ from custom_components.adjustable_bed.config_flow import (
     _vibradorm_app_errors,
 )
 from custom_components.adjustable_bed.profiles.vibradorm import VMAT_REMOTES
+from tests.hold_lease_wire import virtual_clock
 from tests.test_vibradorm_vmat import frames, make_vmat
 
 pytestmark = pytest.mark.usefixtures("instant_vmat_settle")
@@ -614,7 +615,13 @@ async def test_vmat_setup_selection_reaches_the_registered_hold_action(
     await controller.async_discover_capabilities()
     await controller.start_notify()
     target.client.start_notify.assert_awaited_once()
-    await invoke(hass, [(target, const.SIDE_BOTH)], action)
+    async def write(*args, **kwargs):
+        # A nonzero write time keeps the 100 ms refresh beyond the 100 ms hold.
+        await asyncio.sleep(0.001)
+
+    target.client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await invoke(hass, [(target, const.SIDE_BOTH)], action)
     basic = control == "2"
     assert frames(controller) == [packet, "ff" if basic else "00ff"]
     assert all(
@@ -718,7 +725,8 @@ async def test_same_save_button_keeps_the_slot_and_asks_before_overwriting(hass,
     with pytest.raises(ServiceValidationError):
         await save.async_press()
     assert frames(controller) == []
-    await save.async_press_confirmed(True)
+    with virtual_clock():
+        await save.async_press_confirmed(True)
     assert runtime.async_execute_controller_command.await_args.kwargs["cancel_running"] is False
     assert frames(controller) == ["000d", "800d", "000d", "800d", "001c", *(["00ff"] * 4)]
 
@@ -756,7 +764,8 @@ async def test_existing_both_save_button_is_kept_when_either_side_needs_confirma
     with pytest.raises(ServiceValidationError):
         await save.async_press()
     assert all(not frames(controller) for controller in controllers)
-    await save.async_press_confirmed(True)
+    with virtual_clock():
+        await save.async_press_confirmed(True)
     assert parent.async_execute_controller_command.await_args.kwargs["cancel_running"] is False
     for controller in controllers:
         assert frames(controller) == ["000d", "800d", "000d", "800d", "001c", *(["00ff"] * 4)]

@@ -177,16 +177,17 @@ async def test_all_mood_speed_positions(remote, speed, toggle):
 ])
 async def test_pending_timer_flags_apply_only_on_next_floor_write(remote, expected):
     c = make_vmat(remote)
-    await c.execute_app_action("floor_timer_toggle")
-    assert frames(c) == []
-    await c.set_light_level(1)
-    for count, minutes in enumerate((1, 60), 1):
-        await c.set_pending_floor_timer(minutes)
-        assert frames(c) == expected[:count]
+    with virtual_clock():
+        await c.execute_app_action("floor_timer_toggle")
+        assert frames(c) == []
         await c.set_light_level(1)
-    await c.execute_app_action("floor_timer_toggle")
-    assert frames(c) == expected[:-1]
-    await c.set_light_level(1)
+        for count, minutes in enumerate((1, 60), 1):
+            await c.set_pending_floor_timer(minutes)
+            assert frames(c) == expected[:count]
+            await c.set_light_level(1)
+        await c.execute_app_action("floor_timer_toggle")
+        assert frames(c) == expected[:-1]
+        await c.set_light_level(1)
     assert frames(c) == expected
 
 
@@ -195,7 +196,8 @@ async def test_pending_timer_flags_apply_only_on_next_floor_write(remote, expect
 async def test_complete_nine_frame_save_sequence(v):
     c = make_vmat("13")
     c._session.toggle = v["toggle"]
-    await c.program_memory_confirmed(v["slot"])
+    with virtual_clock():
+        await c.program_memory_confirmed(v["slot"])
     assert frames(c) == [bytes.fromhex(f["bytes"]).hex() for f in v["frames"]]
     assert all(call.args[0].uuid == CBI and call.kwargs["response"] is False for call in c.client.write_gatt_char.call_args_list)
 
@@ -449,13 +451,14 @@ async def test_automatic_individual_restore_clamps_and_exact_off_restore_order(r
 @pytest.mark.parametrize(("remote", "group"), [("12", 0x00), ("13", 0x10)])
 async def test_automatic_massage_down_keeps_an_already_zero_restored_zone(remote, group):
     c = make_vmat(remote)
-    await c.execute_app_action("massage_individual")
-    await c.massage_head_toggle()
-    for _ in range(3):
-        await c.massage_head_down()
+    with virtual_clock():
+        await c.execute_app_action("massage_individual")
+        await c.massage_head_toggle()
+        for _ in range(3):
+            await c.massage_head_down()
 
-    await c.execute_app_action("massage_automatic")
-    await c.massage_head_down()
+        await c.execute_app_action("massage_automatic")
+        await c.massage_head_down()
 
     assert frames(c)[-3:] == [
         f"{group | 0x80:02x}3400", f"{group:02x}300101000300000000",
@@ -469,11 +472,12 @@ async def test_release_never_writes_to_a_replacement_connection(remote):
     other = make_vmat(remote).client
     written = asyncio.Event()
     c.client.write_gatt_char.side_effect = lambda *args, **kwargs: written.set()
-    hold = asyncio.create_task(c.hold_control("back_up", 1000))
-    await written.wait()
-    c._coordinator.client = other
-    with pytest.raises(ConnectionError, match="Not connected"):
-        await hold
+    with virtual_clock():
+        hold = asyncio.create_task(c.hold_control("back_up", 1000))
+        await written.wait()
+        c._coordinator.client = other
+        with pytest.raises(ConnectionError, match="Not connected"):
+            await hold
     other.write_gatt_char.assert_not_awaited()
 
 
