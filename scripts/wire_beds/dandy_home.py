@@ -1,9 +1,7 @@
-"""DANDY HOME 1.0.50 (55), sealed A73 report, follow-up and corrected RECHECK.
+"""DANDY HOME 1.0.51 (63) UART motion and alarm replies.
 
-E03/E05/E06/E10–E14 establish Nordic UART, motion words and the three
-alarm dialects. RECHECK determines weekday bits and the preset mapping.
-The initially empty slot, persistence across links and immediate readback
-are synthetic. Motion has no feedback or storage receipt.
+Receiver state, persistence across links and immediate readback are synthetic.
+Motion has no feedback or storage receipt.
 """
 
 from __future__ import annotations
@@ -50,11 +48,13 @@ class DandyHome:
     # The controller next checks the dead link on its 300 ms motion refresh.
     loss_deadline_ms = 300
 
-    def __init__(self, dialect: Dialect | None) -> None:
+    def __init__(
+        self, dialect: Dialect | None, initial_alarm: tuple[int, int, int, int] = (0, 0, 0, 0),
+    ) -> None:
         self.dialect = dialect
         self.motion = 0
         self.clock: datetime | None = None
-        self.alarm = (0, 0, 0, 0)
+        self.alarm = initial_alarm
         self.subscribed = False
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
@@ -209,12 +209,15 @@ def build(route: Route) -> Recipe | None:
         ("repeat_tue_thu_sat", [1, 3, 5], "memory_3"),
         ("clear", [], "none"),
     )
+    unknown_preset = route.receiver_options.get("unknown_preset") is True
+    if unknown_preset:
+        schedules = (("clear_observed", [], "none"), *schedules)
     extra = {
         f"alarm:{name}": method(
             "configure_alarm",
             {
                 "alarm": {
-                    "enabled": name != "clear",
+                    "enabled": not name.startswith("clear"),
                     "hour": 6,
                     "minute": 37,
                     "weekdays": weekdays,
@@ -230,13 +233,13 @@ def build(route: Route) -> Recipe | None:
     }
     observed = ("sync_clock", "button:dandy_home_alarm_status_refresh", *extra)
     loss_after_ms = None
-    if dialect == "version_6":
+    if dialect == "version_6" and not unknown_preset:
         extra["fault:link_loss"] = method("move", "back", True, 1)
         extra["after_reconnect:back_up"] = method("move_back_up")
         loss_after_ms = 155
 
     return Recipe(
-        DandyHome(dialect),
+        DandyHome(dialect, (6, 30, 0xAA, 0x3E) if unknown_preset else (0, 0, 0, 0)),
         extra=extra,
         timed_lease=True,
         observe_after=dict.fromkeys(observed, ("alarm_status",)) if dialect else {},
