@@ -222,6 +222,12 @@ under-bed lamp on P4 and P5. P4 also offers Bed up and Bed down. If you choose
 individual controls for a P5 remote, select the DawnHouse control for Bed in
 and Bed out.
 
+In a manual three-column layout with `o7`, the app hides the first preset
+until it has matching firmware information. Only P3 reports the versions
+needed here (MCU 2.05 or later and Bluetooth 2.18 or later). Other routes
+keep any separate Home shortcut for that preset. If your remote shows
+different buttons, select the individual controls you see.
+
 The app's Sleep button for model 18 sends a neutral key in the P3 wire trace.
 Home Assistant exposes the P3 sleep routine as reported state.
 

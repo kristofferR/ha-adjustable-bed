@@ -323,6 +323,20 @@ async def test_manual_catalog_tags_keep_remote_motion_and_preset_order(hass, mas
     assert not profile.firmware_gated
 
 
+@pytest.mark.parametrize("route", ["p1", "p2", "p4", "p5"])
+async def test_manual_layout_omits_only_the_unreachable_firmware_widget(hass, route):
+    saved = await _picker(
+        hass, route, app.TAG_LAYOUT, **{app.CONF_MODEL_TAGS: ["o1", "o7", "o3", "o4"]},
+    )
+    profile = app.selected(saved)
+    assert "anti_snore" not in profile.controls
+    assert not profile.firmware_gated
+    assert {"sleep_routine", "relax", "tv"} <= profile.controls
+
+    saved[app.CONF_MODEL_TAGS] = ["o3", "o7", "o1", "o4"]
+    assert {"relax", "anti_snore"} <= app.selected(saved).controls
+
+
 @pytest.mark.parametrize("source", [SOURCE_USER, SOURCE_RECONFIGURE])
 async def test_managed_picker_validates_and_preserves_manual_tags(
     hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, source,

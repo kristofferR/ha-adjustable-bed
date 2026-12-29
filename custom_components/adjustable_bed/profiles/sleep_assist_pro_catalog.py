@@ -321,6 +321,10 @@ def controls_for(row: PickerModel, route: Route) -> PickerControls:
         )
         else frozenset()
     )
+    if route != "p3":
+        # Only P3 can confirm the firmware for the first three-column widget.
+        # Home shortcuts and a second visible copy remain independent.
+        remote.difference_update(gated)
     name = row.name.casefold()
     dawn = route in ("p4", "p5") and ("dawnhouse" in name or "dawn house" in name) and {"o5", "o6"} <= tags
     sport = route == "p3" and "ergosportive" in name
