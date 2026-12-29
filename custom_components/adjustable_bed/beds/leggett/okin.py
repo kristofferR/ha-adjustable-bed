@@ -203,6 +203,10 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         return frozenset(range(1, self.memory_slot_count + 1)) if self._app_profile == "lp_control" else frozenset()
 
     @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        return frozenset(f"program_memory_{slot}" for slot in self.memory_slots_programmed_by_presets)
+
+    @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         return tuple(confirmed_memory_button(slot) for slot in sorted(self.memory_slots_programmed_by_presets))
 
@@ -1218,10 +1222,8 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
     async def _tap_keycode(self, command: int, context: str) -> None:
         """Send a keycode as a short press, then release it.
 
-        Lights and massage are ordinary held keycodes in the app, not one-shot
-        recalls: a tap leaves one 100 ms interval after writing before release.
-        Sending the frame alone can leave the key asserted, so the next press of the same
-        control may not register.
+        Held light and massage controls leave one tap interval after writing
+        before sending the profile's release frames.
         """
         client = self.client
         if client is None:

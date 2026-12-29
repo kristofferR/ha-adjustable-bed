@@ -32,6 +32,7 @@ from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from scripts.wire_snapshot import FakeClock, virtual_time
 from tests.conftest import mock_bleak_client as bleak_client_fixture
 from tests.pair_mode import CONF_PAIR_CONNECTION_MODE
+from tests.test_leggett_app_entities import app_ble as okin_client_fixture
 from tests.test_paired_setup import LEFT_ADDR, PAIR_ID, RIGHT_ADDR, _paired_entry_data
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -791,6 +792,78 @@ async def test_confirmed_save_checks_the_pair_before_writing_any_receiver(
     assert _writes(clients[LEFT_ADDR]).count(save) == (0 if locked else 30)
     assert _writes(clients[RIGHT_ADDR]).count(save) == (0 if locked else 30)
     assert _writes(clients[ADDRESS]).count(save) == (30 if not locked and standalone is not None else 0)
+
+
+@pytest.mark.parametrize("confirmed_side", [const.SIDE_LEFT, const.SIDE_RIGHT])
+@pytest.mark.parametrize("confirmed_type", [const.BED_TYPE_LEGGETT_WILINKE, const.BED_TYPE_LEGGETT_OKIN])
+async def test_mixed_gen2_and_lp_control_keep_the_confirmed_both_save_buttons(
+    hass, mock_coordinator_connected, mock_establish_connection, mock_async_ble_device_from_address,
+    enhanced_ble, enable_custom_integrations, confirmed_side, confirmed_type,
+):
+    gen2 = bleak_client_fixture.__wrapped__()
+    richmat = confirmed_type == const.BED_TYPE_LEGGETT_WILINKE
+    confirmed_ble = enhanced_ble if richmat else okin_client_fixture.__wrapped__(bleak_client_fixture.__wrapped__())
+    data = _paired_entry_data()
+    data[const.CONF_BED_TYPE] = confirmed_type
+    clients = {}
+    for child in data[const.CONF_PAIR_CHILDREN]:
+        child[const.CONF_CONNECTION_MODE] = const.CONNECTION_MODE_ALWAYS
+        if child[const.CONF_SIDE] != confirmed_side:
+            child[const.CONF_BED_TYPE] = const.BED_TYPE_LEGGETT_GEN2
+            clients[child[CONF_ADDRESS]] = gen2
+            continue
+        child[const.CONF_BED_TYPE] = confirmed_type
+        clients[child[CONF_ADDRESS]] = confirmed_ble
+        if richmat:
+            child.update({
+                const.CONF_PROTOCOL_VARIANT: lp_control.VARIANT,
+                const.CONF_PRODUCT_TYPE: "head_feet",
+                "capabilities": {
+                    const.BED_TYPE_LEGGETT_WILINKE: {"enhanced": True, "capabilities": CAPABILITIES},
+                },
+            })
+        else:
+            child[const.CONF_LEGGETT_APP_PROFILE] = "lp_control"
+    mock_async_ble_device_from_address.side_effect = lambda _hass, address, **kwargs: SimpleNamespace(
+        address=address, name="LP Control", details={"source": "local"},
+    )
+
+    async def connect(_client_class, device, *_args, **_kwargs):
+        client = clients[device.address]
+        client.address = device.address
+        client.is_connected = True
+        return client
+
+    mock_establish_connection.side_effect = connect
+    entry = MockConfigEntry(domain=const.DOMAIN, unique_id=PAIR_ID, data=data, version=4)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    registry = er.async_get(hass)
+    buttons = {}
+    for slot in (1, 2, 3):
+        button = registry.async_get_entity_id("button", const.DOMAIN, f"{PAIR_ID}_program_memory_{slot}_both")
+        assert button is not None
+        assert hass.states.get(button).attributes["requires_confirmation"] is True
+        buttons[slot] = button
+
+    button = buttons[3]
+    gen2.write_gatt_char.reset_mock()
+    confirmed_ble.write_gatt_char.reset_mock()
+    with virtual_time(FakeClock()):
+        with pytest.raises(ServiceValidationError) as rejected:
+            await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+        assert rejected.value.translation_key == "button_confirmation_required"
+        gen2.write_gatt_char.assert_not_awaited()
+        confirmed_ble.write_gatt_char.assert_not_awaited()
+        await hass.services.async_call(
+            const.DOMAIN, "press_confirmed", {"entity_id": button, "confirmed": True}, blocking=True,
+        )
+    assert _writes(gen2) == [b"SMEM 3"]
+    if richmat:
+        assert _writes(confirmed_ble) == [bytes.fromhex("6e01002d9c")] * 30
+    else:
+        assert _writes(confirmed_ble) == [bytes.fromhex("040200010000")] * 30 + [bytes.fromhex("040200004000")]
 
 
 async def test_sleep_alarm_checks_every_receivers_mode_before_writing(
@@ -1854,15 +1927,22 @@ async def test_alarm_action_uses_receiver_status_and_separate_frame7_aliases(
     hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations, now, clock
 ):
     entry = _entry(hass)
-    controller = await _setup(hass, entry)
     registry = er.async_get(hass)
+    entity = registry.async_get_or_create("sensor", const.DOMAIN, f"{ADDRESS}_lp_control_alarm_3", config_entry=entry)
+    controller = await _setup(hass, entry)
     alarm = next(spec for spec in controller.controller_state_sensor_specs if spec.key.endswith("_3"))
     status = hass.data[const.DOMAIN][entry.entry_id].controller_state
     receive = _receiver(enhanced_ble)
     first = _report(0x05, 0x01, 3, 0, 6, 45, 0x45, 0x21)
     sleep = _report(0x0B, 0x03, 0, 1)
     receive(sleep, first)
+    assert status[alarm.attribute_keys[-1]] == "sleep_1"
+    receive(_report(0x0B, 0x03, 0, 0))
     assert status[alarm.attribute_keys[-1]] == "zero_g"
+    receive(sleep)
+    assert status[alarm.attribute_keys[-1]] == "sleep_1"
+    await hass.async_block_till_done()
+    assert hass.states.get(entity.entity_id).attributes["lp_control_alarm_3_wake_action"] == "sleep_1"
     receive(_report(0x05, 0x01, 3, 0, 7, 5, 0x45, 1))
     assert status[alarm.state_key] == "07:05"
     assert status[alarm.attribute_keys[-1]] == "sleep_1"
@@ -1870,8 +1950,7 @@ async def test_alarm_action_uses_receiver_status_and_separate_frame7_aliases(
     receive(_report(0x05, 0x01, 3, 0, 7, 10, 0x45, 1), b"\x6e\x20\x06\x05\x02\x02")
     assert status[alarm.state_key] == "07:10"
 
-    entity = registry.async_get_entity_id("sensor", const.DOMAIN, f"{ADDRESS}_lp_control_alarm_3")
-    device_id = registry.async_get(entity).device_id
+    device_id = registry.async_get(entity.entity_id).device_id
     enhanced_ble.write_gatt_char.reset_mock()
     with patch("custom_components.adjustable_bed.beds.leggett.lp_control.dt_util.now", return_value=now):
         await hass.services.async_call(
@@ -1892,7 +1971,9 @@ async def test_alarm_action_uses_receiver_status_and_separate_frame7_aliases(
     callback(SimpleNamespace(uuid=const.LEGGETT_RICHMAT_CHAR_UUID), bytearray(_writes(enhanced_ble)[0]))
     assert status[alarm.state_key] == "07:10"
     receive(_report(0x05, 0x02, 3, opcode=3))
+    receive(_report(0x0B, 0x03, 0, 0))
     assert status[alarm.state_key] is None
+    assert status[alarm.attribute_keys[-1]] is None
 
 
 @pytest.mark.parametrize(("properties", "with_response"), [

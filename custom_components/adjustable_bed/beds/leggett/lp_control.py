@@ -114,7 +114,7 @@ class _AlarmKeys(NamedTuple):
     weekdays: StateKey[tuple[str, ...] | None]
     wake_action: StateKey[str | None]
 
-    def show(self, alarm: lp_control.AlarmSlot | None) -> tuple[StateUpdate, ...]:
+    def show(self, alarm: lp_control.AlarmSlot | None, *, frame7: bool = False) -> tuple[StateUpdate, ...]:
         """One slot's state; None is an empty slot."""
         if alarm is None:
             return (self.time(None), self.enabled(None), self.weekdays(None), self.wake_action(None))
@@ -123,7 +123,7 @@ class _AlarmKeys(NamedTuple):
             self.time(time),
             self.enabled(alarm.enabled),
             self.weekdays(tuple(WEEKDAYS[day] for day in alarm.weekdays)),
-            self.wake_action(alarm.action),
+            self.wake_action(alarm.wake_action(frame7=frame7)),
         )
 
 
@@ -196,6 +196,7 @@ class LpControlRichmatController(RichmatProfileController):
         self._frame7 = frame7 if enhanced else None
         self._frame7_client: BleakClient | None = None
         self._frame7_report = asyncio.Event()
+        self._alarm_slots: dict[int, lp_control.AlarmSlot] = {}
         self._rx_client: BleakClient | None = None
         self._model_client: BleakClient | None = None
         self._confirmed_model_client: BleakClient | None = None
@@ -386,6 +387,10 @@ class LpControlRichmatController(RichmatProfileController):
     @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
         return frozenset(range(1, self.memory_slot_count + 1))
+
+    @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        return frozenset(f"program_memory_{slot}" for slot in self.memory_slots_programmed_by_presets)
 
     def controller_button_available(self, key: str) -> bool:
         if key in _AUDIO_BUTTON_KEYS:
@@ -597,7 +602,7 @@ class LpControlRichmatController(RichmatProfileController):
                     self._refresh_combined_massage()
                     self._persist_reported_capabilities()
             elif sender.uuid.lower() == lp_control.RX and self._rx_client is client:
-                self._show(lp_control.decode(value, frame7=self._frame7_client is client and self._frame7 is True), client)
+                self._show(lp_control.decode(value), client)
 
         for uuid in (lp_control.MODEL_NUMBER, lp_control.RX):
             char = client.services.get_characteristic(uuid)
@@ -620,6 +625,7 @@ class LpControlRichmatController(RichmatProfileController):
         self._model_client = self._rx_client = None
         self._frame7_client = None
         self._frame7_report.set()
+        self._alarm_slots.clear()
         try:
             for client, uuid in subscriptions:
                 if client is not None and client.is_connected:
@@ -635,6 +641,7 @@ class LpControlRichmatController(RichmatProfileController):
         self._model_client = self._rx_client = None
         self._frame7_client = None
         self._frame7_report.set()
+        self._alarm_slots.clear()
         self._session = None
         self._valid_massage_zone = None
 
@@ -686,6 +693,7 @@ class LpControlRichmatController(RichmatProfileController):
     async def _write_state_read(self, frame: bytes, *, client: BleakClient | None, background: bool = False) -> None:
         def clear_alarms() -> None:
             # The receiver returns existing slots only.
+            self._alarm_slots.clear()
             self.forward_controller_state_updates(
                 *(update for keys in _ALARMS.values() for update in keys.show(None))
             )
@@ -701,6 +709,8 @@ class LpControlRichmatController(RichmatProfileController):
         updates: list[StateUpdate] = []
         light: tuple[int, int, int] | None = None
         levels: dict[str, int | None] = {}
+        changed_slots: dict[int, lp_control.AlarmSlot | None] = {}
+        was_frame7 = self._frame7_client is client and self._frame7 is True
         for report in reports:
             match report:
                 case lp_control.MassageLevel(zone, level):
@@ -722,9 +732,22 @@ class LpControlRichmatController(RichmatProfileController):
                         updates.append(key(on))
                 case lp_control.LightColor(rgb):
                     light = rgb
-                case lp_control.AlarmSlot(slot=slot) | lp_control.AlarmDeleted(slot=slot):
-                    if keys := _ALARMS.get(slot):
-                        updates += keys.show(report if isinstance(report, lp_control.AlarmSlot) else None)
+                case lp_control.AlarmSlot(slot=slot) if slot in _ALARMS:
+                    self._alarm_slots[slot] = changed_slots[slot] = report
+                case lp_control.AlarmDeleted(slot=slot) if slot in _ALARMS:
+                    self._alarm_slots.pop(slot, None)
+                    changed_slots[slot] = None
+        frame7 = self._frame7_client is client and self._frame7 is True
+        for slot, alarm in changed_slots.items():
+            updates += _ALARMS[slot].show(alarm, frame7=frame7)
+        if frame7 != was_frame7:
+            # The state query returns alarms before Frame7. Reinterpret keys
+            # already reported on this link when its actual mode changes.
+            for slot, alarm in self._alarm_slots.items():
+                if slot not in changed_slots:
+                    action = alarm.wake_action(frame7=frame7)
+                    if action != alarm.wake_action(frame7=was_frame7):
+                        updates.append(_ALARMS[slot].wake_action(action))
         if light is not None:
             # The last colour wins, matched against what was published before.
             updates += self._light_report(light)

@@ -523,7 +523,7 @@ Entry pulse settings are the configured motor pulse count and delay.
 | Prodigy 2 | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | 55 × 100 ms, 1 STOP |
 | Prodigy CE | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | 55 × 100 ms, 1 STOP |
 | U Series | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | n/a |
-| LP Control | once, no STOP | once, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | n/a |
+| LP Control | once, no STOP | once, no STOP | 30 store writes at 200 ms intervals, 1 s after the final interval, then one slot write | n/a | head/foot toggle and massage stop once; other taps once, then 100 ms, 4 STOP | n/a |
 | SIMMONS SmartBed names | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | SIMMONS OKIN names | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | OKIN SleepEase | n/a | n/a | n/a | n/a | n/a | n/a |
@@ -571,16 +571,18 @@ Entry pulse settings are the configured motor pulse count and delay.
 | Adjustable bed (Lumbar) 36_33_04a | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | Adjustable bed (Lumbar) 25_42_02 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 
-Leggett Okin profiles also stream Flat for 30000 ms, and Prodigy 2 and 2L their
-memories and Snore as well. They program a favorite by holding the store key 5000
-ms, then the slot 2000 ms. Customatic named memory controls hold 2700 ms with no
-STOP. SIMMONS saves Custom Mode by holding its recall key 5500 ms. AdjustableM5X4
-presets and recalls are held keys on its refresh; it streams Flat for 600 ms and
-saves or resets for 6000 ms. SleepEase P1 presets are held keys on its refresh
-too, as are eShine presets, its Flat + Zero-G chord and its light; its massage
-keys are one write. The OKIN Bedding apps hold every action to its own deadline,
-saves for 5000 ms except Rize Remedy II, whose save chord has no threshold; see
-their profiles.
+Prodigy and U Series profiles also stream Flat for 30000 ms. Prodigy 2 and 2L also
+stream their memories and Snore. Prodigy profiles save a favorite by holding the
+store key 5000 ms, then the slot 2000 ms. The LP Control row gives its separate
+timing for Flat, memory recall and memory save.
+
+Customatic named memory controls hold 2700 ms with no STOP. SIMMONS saves Custom
+Mode by holding its recall key 5500 ms. AdjustableM5X4 presets and recalls are
+held keys on its refresh; it streams Flat for 600 ms and saves or resets for 6000
+ms. SleepEase P1 presets are held keys on its refresh too, as are eShine presets,
+its Flat + Zero-G chord and its light; its massage keys are one write. The OKIN
+Bedding apps hold every action to its own deadline, saves for 5000 ms except Rize
+Remedy II, whose save chord has no threshold; see their profiles.
 <!-- /generated -->
 
 ### Aliases
@@ -1950,17 +1952,18 @@ lumbar.
 - **Zero-G** recalls memory 1 (`0x00001000`), and Anti-Snore memory 3, as the
   app's tiles do. Memories 1 to 4 can all be saved.
 - **Stop massage** sends a dedicated key. **Massage**, **Head massage** and **Foot massage** have separate toggle keys.
+  **Head massage**, **Foot massage** and **Stop massage** send one write per tap, as in the app.
 - The sleep timer runs Flat, memory 1 or memory 2, and the alarm uses the
   `FD20` prefix; see [Services](#services).
 
 #### Timing
 
-Flat, memory recall, alarms and timers send one command. Revision 1 uses the
-six-byte frame, and revision 0 uses the gateway envelope for keys and alarms.
-Setting a sleep timer always uses the six-byte frame. Saving a memory requires
-confirmation and sends 30 store commands at 200 ms intervals, then waits one
-second before sending the slot once. Held actuator motion keeps the CU170
-receiver's hardware-tested 100 ms refresh and release sequence.
+See [One-shot timing](#one-shot-timing) for Flat, memory recall and the
+confirmed memory-save sequence. Alarms and timers send one command. Revision 1
+uses the six-byte frame, and revision 0 uses the gateway envelope for keys and
+alarms. Setting a sleep timer always uses the six-byte frame. Held actuator
+motion keeps the CU170 receiver's refresh and release sequence in
+[Hold and release timing](#hold-and-release-timing).
 
 #### Evidence
 

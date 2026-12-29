@@ -3314,6 +3314,7 @@
 [80724,75,"state","lp_control_bed_detection",false],
 [80931,76,"state","lp_control_press_and_hold",false],
 [81138,77,"state","lp_control_special_memory",false],
+[81345,78,"state","lp_control_alarm_1_wake_action","sleep_1"],
 [83296,79,"state","lp_control_alarm_1",null],
 [83296,79,"state","lp_control_alarm_1_enabled",null],
 [83296,79,"state","lp_control_alarm_1_weekdays",null],

@@ -165,7 +165,7 @@ class LeggettGen2Controller(BedController):
         self._shown_alpha: int | None = None
         self._state_subscription: object | None = None
         self._lock_report = asyncio.Event()
-        self._reply: asyncio.Future[bytes] | None = None
+        self._unanswered_version_client: BleakClient | None = None
         self._version_replies: dict[bytes, bytes] = {}
         # Index into the model's massage-mode cycle for massage_mode_step().
         self._massage_mode_idx = 0
@@ -887,6 +887,7 @@ class LeggettGen2Controller(BedController):
 
     def on_disconnect(self) -> None:
         self._state_subscription = None
+        self._unanswered_version_client = None
         if _MOVING in self._coordinator.controller_state:
             self.forward_controller_state_updates(_MOVING(None), _MOVING_TO_MEMORY(None), _MEMORY_TARGET(None))
 
@@ -895,15 +896,22 @@ class LeggettGen2Controller(BedController):
         await self.write_command(LeggettGen2Commands.GET_STATE)
         client = self.client
         reply_char = client.services.get_characteristic(LP_CONTROL_RESPONSE_UUID) if client else None
-        if client is None or reply_char is None:
+        if client is None or reply_char is None or self._unanswered_version_client is client:
             return
 
+        reply: asyncio.Future[bytes] | None = None
+
         def receive(_sender: object, data: bytearray) -> None:
-            if self.client is client:
+            if self.client is client and client.is_connected:
                 value = bytes(data)
                 self.forward_raw_notification(LP_CONTROL_RESPONSE_UUID, value)
-                if (reply := self._reply) is not None and not reply.done():
+                if reply is not None and not reply.done():
                     reply.set_result(value)
+
+        def mark_unanswered() -> None:
+            # Replies carry no query identifier. A late reply would be
+            # indistinguishable from the next version on this link.
+            self._unanswered_version_client = client
 
         async with self.ble_lock:
             await client.start_notify(LP_CONTROL_RESPONSE_UUID, receive)
@@ -911,16 +919,19 @@ class LeggettGen2Controller(BedController):
             for frame in (LP_STM_VERSION, LP_ESP_VERSION):
                 if frame in self._version_replies:
                     continue
-                self._reply = reply = asyncio.get_running_loop().create_future()
-                with contextlib.suppress(TimeoutError):
+                reply = asyncio.get_running_loop().create_future()
+                try:
                     async with asyncio.timeout(_INFO_REPLY_S):
                         await self._write_gatt_with_retry(
                             self.control_characteristic_uuid, frame, expected_client=client,
-                            response=self._write_with_response,
+                            response=self._write_with_response, on_submit=mark_unanswered,
                         )
                         self._version_replies[frame] = await reply
+                        self._unanswered_version_client = None
+                except TimeoutError:
+                    break
         finally:
-            self._reply = None
+            reply = None
             if self.client is client and client.is_connected:
                 async with self.ble_lock:
                     await client.stop_notify(LP_CONTROL_RESPONSE_UUID)

@@ -346,14 +346,18 @@ class LightColor:
 
 @dataclass(frozen=True, slots=True)
 class AlarmSlot:
-    """One stored alarm; ``action`` is None for a key outside ``ALARM_ACTIONS``."""
+    """One stored alarm, including its mode-dependent wake key."""
 
     slot: int
     hour: int
     minute: int
-    action: str | None
+    action_code: int
     weekdays: tuple[int, ...]
     enabled: bool
+
+    def wake_action(self, *, frame7: bool) -> str | None:
+        actions = _FRAME7_ALARM_BY_CODE if frame7 else _ALARM_ACTION_BY_CODE
+        return actions.get(self.action_code)
 
 
 @dataclass(frozen=True, slots=True)
@@ -412,7 +416,7 @@ def _massage_level(zone_code: int, level: int) -> MassageLevel | None:
     return None if zone is None else MassageLevel(zone, level if level <= 3 else 0)
 
 
-def _decode(record: bytes, *, frame7: bool) -> list[Report]:
+def _decode(record: bytes) -> list[Report]:
     """What one record reports. The app matches its function and attribute only."""
     size = len(record)
     if size < 8:
@@ -432,13 +436,12 @@ def _decode(record: bytes, *, frame7: bool) -> list[Report]:
         return [LightColor((record[7], record[8], record[9]))]
     if key == (0x05, 0x01) and size > 12:
         repeats = record[11]
-        actions = _FRAME7_ALARM_BY_CODE if frame7 else _ALARM_ACTION_BY_CODE
         return [
             AlarmSlot(
                 slot=record[6],
                 hour=record[8],
                 minute=record[9],
-                action=actions.get(record[10]),
+                action_code=record[10],
                 weekdays=tuple(day for day in range(7) if repeats & 1 << (7 - day)),
                 enabled=bool(repeats & 1),
             )
@@ -467,10 +470,10 @@ _REPORT_ORDER: Final = {
 }
 
 
-def decode(data: bytes, *, frame7: bool = False) -> list[Report]:
-    """Decode groups in receiver-state order, using Frame7 from callback entry."""
+def decode(data: bytes) -> list[Report]:
+    """Decode groups in receiver-state order."""
     ordered = sorted(
         (record for record in records(data) if len(record) >= 8),
         key=lambda record: _REPORT_ORDER.get((record[3], record[4]), len(_REPORT_ORDER)),
     )
-    return [report for record in ordered for report in _decode(record, frame7=frame7)]
+    return [report for record in ordered for report in _decode(record)]

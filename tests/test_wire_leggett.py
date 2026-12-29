@@ -490,6 +490,9 @@ def test_control_local_clock_then_alarm_and_reconnect_readback(cases: dict[str, 
     stored = bed.report(RECONNECT, bytes.fromhex("6e2008050100009c"), RX, response, 1)
     assert stored["lp_control_alarm_3_wake_action"] == "flat"
     assert {**params, "lp_control_alarm_1_wake_action": "zero_g"}.items() <= stored.items()
+    assert bed.report(
+        RECONNECT, bytes.fromhex("6e20080b030000a4"), RX, bytes.fromhex("6e20090b03020001a8"), 1,
+    ) == {"lp_control_alarm_1_wake_action": "sleep_1"}
     bed.writes("alarm:delete", WRITER, (0, bytes.fromhex("6e2008050201019f")))
 
 

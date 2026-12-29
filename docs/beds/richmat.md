@@ -2385,7 +2385,9 @@ lumbar and foot; pillow, head, lumbar and foot; or two heads and a foot), and
 whether the base has massage and an under-bed light. **Automatic** uses the reported motor layout when a model number is available. It uses the pillow, head and foot layout as its default on a receiver without a model number. Existing manual layouts still work on those receivers. The app's products are
 bundled motor layouts: Prodigy PT and Symmetry SP have a pillow, head and foot,
 S-Cape HF a head and foot, and Bas-X HC and MFRM 51 a head. Writes use the W1
-write characteristic `d44bc439-abfd-45a2-b575-925416129600` with response.
+characteristic `d44bc439-abfd-45a2-b575-925416129600`. The controller writes
+without a response when the characteristic advertises `write-without-response`
+and omits `read`. In all other cases it writes with a response.
 
 #### Controls
 

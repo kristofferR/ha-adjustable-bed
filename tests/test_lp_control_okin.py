@@ -1,5 +1,6 @@
-"""LP Control 2.9.0 on an LP BED receiver: its own Okin profile."""
+"""LP Control on an LP BED receiver: its own Okin profile."""
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -79,8 +80,8 @@ async def test_lp_control_reaches_its_positions_saves_and_timers(
             await coordinator.async_execute_controller_command(fn)
         return [write for write in _writes(app_ble) if write != frame(0)]
 
-    # Zero Gravity recalls memory 1, with Prodigy CE's recall burst on this receiver.
-    assert set(await run(lambda c: c.preset_zero_g())) == {frame(0x1000)}
+    # The LP Control Zero Gravity tile recalls memory 1 with a single write.
+    assert await run(lambda c: c.preset_zero_g()) == [frame(0x1000)]
     # A timer to Flat after 90 minutes: FF, the Flat position 10, then the minutes.
     assert set(await run(lambda c: c.set_sleep_timer(90, 0))) == {bytes.fromhex("0402ff10005a")}
     assert set(await run(lambda c: c.set_sleep_timer(90, 1))) == {bytes.fromhex("0402ff00005a")}
@@ -188,3 +189,58 @@ async def test_memory_button_requires_confirmation(
             const.DOMAIN, "press_confirmed", {"entity_id": button, "confirmed": True}, blocking=True,
         )
     assert _writes(app_ble) == [bytes.fromhex(store)] * 30 + [bytes.fromhex(slot)]
+
+
+@pytest.mark.parametrize(("revision", "head", "foot"), [
+    (0, "e5fe1600080000fe", "e5fe1600100000f6"),
+    (1, "040200080000", "040200100000"),
+])
+async def test_consecutive_massage_zone_presses_each_send_the_apps_single_write(
+    hass, mock_coordinator_connected, app_ble, enable_custom_integrations, revision, head, foot,  # noqa: F811
+):
+    if revision == 0:
+        service, = app_ble.services
+        service.characteristics[:] = [
+            char for char in service.characteristics if char.uuid != const.LEGGETT_OKIN_REVISION_SELECTOR_CHAR_UUID
+        ]
+    entry = _entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    app_ble.write_gatt_char.reset_mock()
+    registry = er.async_get(hass)
+    for zone in ("head", "foot"):
+        button = registry.async_get_entity_id("button", const.DOMAIN, f"{ADDRESS}_massage_{zone}_toggle")
+        for _ in range(2):
+            await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    assert _writes(app_ble) == [bytes.fromhex(head)] * 2 + [bytes.fromhex(foot)] * 2
+
+
+async def test_stop_during_memory_save_settle_never_sends_the_abandoned_slot(
+    hass, mock_coordinator_connected, app_ble, enable_custom_integrations,  # noqa: F811
+):
+    entry = _entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    save = registry.async_get_entity_id("button", const.DOMAIN, f"{ADDRESS}_program_memory_3")
+    recall = registry.async_get_entity_id("button", const.DOMAIN, f"{ADDRESS}_preset_memory_1")
+    device_id = registry.async_get(save).device_id
+    store = bytes.fromhex("040200010000")
+    burst_finished = asyncio.Event()
+
+    async def written(_uuid, payload, **_kwargs):
+        if payload == store and app_ble.write_gatt_char.await_count == 30:
+            burst_finished.set()
+
+    app_ble.write_gatt_char.reset_mock()
+    app_ble.write_gatt_char.side_effect = written
+    with virtual_time(FakeClock()):
+        pending_save = asyncio.create_task(hass.services.async_call(
+            const.DOMAIN, "press_confirmed", {"entity_id": save, "confirmed": True}, blocking=True,
+        ))
+        await asyncio.wait_for(burst_finished.wait(), timeout=10)
+        await hass.services.async_call(const.DOMAIN, "stop_all", {"device_id": device_id}, blocking=True)
+        await pending_save
+        assert _writes(app_ble) == [store] * 30 + [bytes.fromhex("040200040000")] + [frame(0)] * 4
+        await hass.services.async_call("button", "press", {"entity_id": recall}, blocking=True)
+        assert _writes(app_ble)[35:] == [bytes.fromhex("040200001000")]

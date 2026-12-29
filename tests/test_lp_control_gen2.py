@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.codec.leggett_gen2 import LP_CONTROL_RESPONSE_UUID
 from custom_components.adjustable_bed.state_keys import (
     LIGHT_LEVEL,
     UNDER_BED_LIGHTS_ON,
@@ -69,6 +70,51 @@ async def _call(hass, client, domain: str, service: str, data: dict) -> list[byt
     client.write_gatt_char.reset_mock()
     await hass.services.async_call(domain, service, data, blocking=True)
     return [write for write in _writes(client) if write != b"GET STATE"]
+
+
+async def test_version_timeout_keeps_late_stm_out_of_esp_diagnostics(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, monkeypatch,
+):
+    client = mock_bleak_client
+    entry = await _setup(hass, 10010)
+    registry = er.async_get(hass)
+    entity = _entity_id(hass, "button", "leggett_gen2_refresh")
+    registry.async_update_entity(entity, disabled_by=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.leggett.gen2._INFO_REPLY_S", 0.02)
+
+    async def refresh():
+        return await _call(hass, client, "button", "press", {"entity_id": entity})
+
+    def response_handler():
+        return next(
+            call.args[1] for call in reversed(client.start_notify.await_args_list)
+            if call.args[0] == LP_CONTROL_RESPONSE_UUID
+        )
+
+    assert await refresh() == [b"STM VER"]
+    late_stm = response_handler()
+    late_stm(None, bytearray(b"0.3.2"))
+    assert await refresh() == []
+    assert _writes(client) == [b"GET STATE"]
+    assert coordinator.controller.protocol_diagnostics["stm_version"] == ""
+    assert coordinator.controller.protocol_diagnostics["esp_version"] == ""
+
+    await coordinator.async_disconnect("idle_timeout", serialize_with_commands=True)
+
+    async def reply(_uuid, data, **_kwargs):
+        if data == b"STM VER":
+            late_stm(None, bytearray(b"0.3.2"))
+            response_handler()(None, bytearray(b"0.1.0"))
+        elif data == b"ESP VER":
+            response_handler()(None, bytearray(b"1.4"))
+
+    client.write_gatt_char.side_effect = reply
+    assert await refresh() == [b"STM VER", b"ESP VER"]
+    assert coordinator.controller.protocol_diagnostics["stm_version"] == "0.1.0"
+    assert coordinator.controller.protocol_diagnostics["esp_version"] == "1.4"
 
 
 async def test_timed_move_releases_the_actuator_once(
