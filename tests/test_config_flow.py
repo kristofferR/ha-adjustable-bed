@@ -4189,14 +4189,21 @@ async def test_jerome_setup_verification_uses_the_runtime_writer_and_deadline(
         assert kwargs["timeout"] == 5
         if receiver == "slow":
             try:
-                await asyncio.sleep(8)
+                # Let the event loop process timers on both sides of the deadline.
+                for elapsed in (4.99, 5.0):
+                    clock.return_value = start + elapsed
+                    await asyncio.sleep(0)
+                    await asyncio.sleep(0)
             except asyncio.CancelledError:
+                assert clock.return_value == start + 5
                 cancelled.set()
                 raise
         return client
 
     connect = AsyncMock(side_effect=connect_probe)
+    start = hass.loop.time()
     with (
+        patch.object(hass.loop, "time", return_value=start) as clock,
         patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=True),
         _patch_gate("hci0", -55),
         patch("bleak_retry_connector.establish_connection", connect),
