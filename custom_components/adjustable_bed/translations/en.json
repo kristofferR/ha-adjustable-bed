@@ -4226,6 +4226,24 @@
       "storage_lift_down": {
         "name": "Storage lift down"
       },
+      "bt9000_frame_front_up": {
+        "name": "Front of frame up"
+      },
+      "bt9000_frame_front_down": {
+        "name": "Front of frame down"
+      },
+      "bt9000_frame_rear_up": {
+        "name": "Rear of frame up"
+      },
+      "bt9000_frame_rear_down": {
+        "name": "Rear of frame down"
+      },
+      "bt9000_frame_up": {
+        "name": "Whole frame up"
+      },
+      "bt9000_frame_down": {
+        "name": "Whole frame down"
+      },
       "t_flat_up": {
         "name": "T-flat up"
       },
