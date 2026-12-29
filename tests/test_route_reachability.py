@@ -630,21 +630,14 @@ def fafacasa_cases() -> Iterator[Case]:
 
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
-    from tests.bedtech_vectors import ROUTES, VECTORS
+    from tests.bedtech_vectors import APP_FRAMES
 
-    frames = {row["command"]: bytes.fromhex(row["hex"]) for row in VECTORS if row["hex"] != "NO_WRITE"}
-    for model in sorted({row["model"] for row in ROUTES}):
+    for model, frames in sorted(APP_FRAMES.items()):
         yield Case(
             "bedtech",
             model,
-            scenario(f"bedtech:{model.lower()}"),
-            {
-                f"{row['ui_action']}[{command!r}]": frames[command]
-                for row in ROUTES
-                if row["model"] == model and row["disposition"] == "REACHABLE"
-                for command in row["commands"]
-                if command in frames
-            },
+            scenario(f"bedtech:{model}"),
+            frames,
             family_actions=_bedtech_app_commands,
         )
 
@@ -1777,6 +1770,21 @@ def innova_sleep_cases() -> Iterator[Case]:
                 key: tuple(codec.key(opcode, counter) for counter in range(256))
                 for key, opcode in codes.items()
             },
+        )
+
+
+def cheerssleep_cases() -> Iterator[Case]:
+    from tests.cheerssleep_vectors import VECTORS_290
+
+    for key in range(288, 298):
+        rows = {
+            v["id"]: bytes.fromhex(v["expected_bytes"])
+            for v in VECTORS_290
+            if v["id"].startswith("N") and key in v["models"] and int(v["id"][1:4]) <= 67
+        }
+        yield Case(
+            "cheerssleep", str(key), scenario(f"cheerssleep:{key}"), rows,
+            before=(bytes.fromhex("eed00000112233640132463c0032000001"),),
         )
 
 
@@ -3099,6 +3107,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     bedflex_cases,
     diamond_mattress_cases,
     gmmotors_302_cases,
+    cheerssleep_cases,
     cheers_z_series_cases,
     nowsleep_cases,
     ss_sleep_cases,

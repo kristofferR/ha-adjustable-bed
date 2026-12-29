@@ -36,19 +36,29 @@ Pick your model in setup. Some models appear under more than one key; each key g
 | 140 | CS-B500YA | NewEightActivity | P2 | back, legs, lumbar | 2 memories, ZZ/TV/ZG, light, split sides |
 | 141 | CS-B500YM | NewNineActivity | P2 | back, legs, lumbar | 2 memories, light, vibration, split sides |
 | 142 | BA210 | NewTwoActivity1 | P2 | back, legs |  |
-| 145 | CS-B200I | NewMusicBed200IActivity | P2 | back, legs | 2 memories, ZZ/TV/ZG, light, sonic I/HI, RGB |
+| 145 | CS-B200I | NewMusicBed200IActivity | P2 | back, legs | 2 memories, ZZ/TV/ZG, light, sonic and audio, RGB |
 | 153 | CS-B200AS | NewMusicBedActivity | P2 | back, legs | 2 memories, ZZ/TV/ZG, light, sonic AS, RGB |
 | 154 | CS-B300AS | NewMusicBed300ASActivity | P2 | back, legs, lumbar | 2 memories, ZZ/TV/ZG, light, sonic AS, RGB |
 | 169 | CS-B200MS | NewMusicBedActivity | P2 | back, legs | 2 memories, ZZ/TV/ZG, light, sonic AS, RGB |
-| 170 | CS-B300I | NewMusicBed300IActivity | P2 | back, legs, lumbar | 2 memories, ZZ/TV/ZG, light, sonic I/HI, RGB |
-| 171 | CS-B400I | NewMusicBed400IActivity | P2 | back, legs, lumbar, head | 2 memories, ZZ/TV/ZG, light, sonic I/HI, RGB |
-| 172 | CS-B500YI | NewMusicBed500IActivity | P2 | back, legs, lumbar | 2 memories, ZZ/TV/ZG, light, split sides, sonic I/HI, RGB |
-| 173 | CS-B500XL | NewMusicBed500xlActivity | P2 | back, legs, lumbar, lift_head, lift_foot, lift | 2 memories, ZZ/TV/ZG, light, sonic I/HI, RGB |
-| 174 | CS-B600I | NewMusicBed600IActivity | P2 | back, legs, lumbar, head, lift_head, lift_foot, lift | 2 memories, ZZ/TV/ZG, light, sonic I/HI, RGB |
+| 170 | CS-B300I | NewMusicBed300IActivity | P2 | back, legs, lumbar | 2 memories, ZZ/TV/ZG, light, sonic and audio, RGB |
+| 171 | CS-B400I | NewMusicBed400IActivity | P2 | back, legs, lumbar, head | 2 memories, ZZ/TV/ZG, light, sonic and audio, RGB |
+| 172 | CS-B500YI | NewMusicBed500IActivity | P2 | back, legs, lumbar | 2 memories, ZZ/TV/ZG, light, split sides, sonic and audio, RGB |
+| 173 | CS-B500XL | NewMusicBed500xlActivity | P2 | back, legs, lumbar, lift_head, lift_foot, lift | 2 memories, ZZ/TV/ZG, light, sonic and audio, RGB |
+| 174 | CS-B600I | NewMusicBed600IActivity | P2 | back, legs, lumbar, head, lift_head, lift_foot, lift | 2 memories, ZZ/TV/ZG, light, sonic and audio, RGB |
 | 175 | CS-BX200 | NewBx200Activity | P2 | back, legs |  |
 | 176 | CB-B200M2 | B200m2Activity | P2 | back, legs | 2 memories, light, vibration |
 | 177 | CB-B300M2 | B300m2Activity | P2 | back, legs, lumbar | 2 memories, light, vibration |
-| 179 | BS20HI | BS20HIActivity | P2 | back, legs | 2 memories, ZZ/TV/ZG, light, sonic I/HI |
+| 179 | BS20HI | BS20HIActivity | P2 | back, legs | 2 memories, ZZ/TV/ZG, light, sonic and audio |
+| 288 | AS-100 | As100Activity | P3 | storage_lift | light, RGB |
+| 289 | AS-200 | As200Activity | P3 | left_back, right_back, storage_lift | 1 memory, light, RGB |
+| 290 | CS-300Y | Cs300yActivity | P3 | left_back, right_back, legs, all |  |
+| 291 | BS-300YMD | Cs300ymActivity | P3 | left_back, right_back, legs, all | 2 memories, light, vibration |
+| 292 | CS-400M | Cs400msActivity | P3 | neck, back, lumbar, legs | 2 memories, light, vibration |
+| 293 | CS-400I | Cs400iActivity | P3 | neck, back, lumbar, legs | 2 memories, ZZ/TV/ZG, light, sonic and audio, RGB |
+| 294 | BS-300YM | Cs300ymhActivity | P3 | back, legs, all | 2 memories, light, vibration, split sides |
+| 295 | CS-300M | Cs300mActivity | P3 | back, lumbar, legs, all | 2 memories, light, vibration |
+| 296 | CS-200M | Cs200mActivity | P3 | back, legs, all | 2 memories, light, vibration |
+| 297 | CS-200 | Cs200Activity | P3 | back, legs, all |  |
 <!-- /generated -->
 
 ## Apps
@@ -56,7 +66,7 @@ Pick your model in setup. Some models appear under more than one key; each key g
 | Analyzed | App | Package ID | Profile |
 |----------|-----|------------|---------|
 | ✅ | [EasyCtrl](https://play.google.com/store/apps/details?id=com.ykd.newuieasyc) V1.3 (19) | `com.ykd.newuieasyc` | [EasyCtrl](#easyctrl) |
-| ✅ | [CheersSleep](https://play.google.com/store/apps/details?id=com.cheers.sleep) v2.7.0 (40) | `com.cheers.sleep` | [CheersSleep](#cheerssleep-profile) |
+| ✅ | [CheersSleep](https://play.google.com/store/apps/details?id=com.cheers.sleep) 2.9.0 (111) | `com.cheers.sleep` | [CheersSleep](#cheerssleep-profile) |
 | ✅ | RMT-Relax v1.202202101448 (47) | `com.rmt.relax` | [RMT-Relax](#rmt-relax) |
 | ✅ | 芝华仕智能床-Z系 v1.202112141512 (15) | `com.cheers.relax` | [CHEERS Z series (BG200 and BH200)](#cheers-z-series-bg200-and-bh200) |
 | ✅ | 博蕊斯 V1.0 (3) | `com.ykd.gerbrsi` | [GERBRSI and Sofaland](#gerbrsi-and-sofaland) |
@@ -69,20 +79,19 @@ Pick your model in setup. Some models appear under more than one key; each key g
 |---------|-----------|
 | Motor control | Back, feet, waist, neck, separate lifts or storage lift, by model |
 | Position feedback | ❌ |
-| Memory | Two slots, recall and save, on models that have them |
+| Memory | One or two slots, recall and save, depending on model |
 | Presets | ZZ (anti-snore), TV and zero gravity on some models |
 | Massage | Vibration; sonic massage up and down on AS models; sonic zones, modes and level on I/HI models |
 | Speaker | The bed's own speaker on the AS and I/HI models: tracks, play and pause (AS, with reported playback), volume (I/HI, reported) and bass |
-| Lighting | On/off on P1, toggle on P2, RGB and brightness on RGB layouts |
-| Split sides | Five models, from one receiver; on P1 models both sides share the foot motor |
+| Lighting | On/off on P1, toggle on P2 and P3, RGB and brightness on color layouts |
+| Split sides | Six side-selectable models use one receiver. P1 split models share the foot motor. |
 | Bed sensors | Per side: in bed, asleep, heart rate, breathing and snoring (as the bed reports them, without units) |
 
 ## Choosing a profile
 
 Choose **CheersSleep app**, then the exact model and its number (the key). The
-model's app screen decides whether the bed uses P1 or P2. Notifications that
-report the bed's manufacturer data are handled the same way for both formats.
-No Bluetooth name rule or PIN is used.
+model determines the command format. The advertisement determines whether
+the receiver permits the alternate GATT UUIDs. Setup requires no PIN.
 
 <!-- generated:cheerssleep-profiles -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -90,7 +99,8 @@ No Bluetooth name rule or PIN is used.
 | Format | Movement | Release | Tap burst | Startup |
 |---|---|---|---|---|
 | P1 | One frame; the hold is latched for up to 10 s | STOP for the same motor 120 ms after release | One write | Pages Two and Two1: up to 20 address queries, each after a 120 ms wait |
-| P2 | Repeats every 100 ms while held, within the hold limit | Zero key at once, for both sides | Command at 0, 100 and 200 ms; release at 300, 400, 500 and 500 ms; an interrupted tap keeps its counter | Simple pages send a B0 query; pages with navigation send a D0 query for side 0 when the parent page resumes or a destination opens |
+| P2 | Repeats every 100 ms while held, within the hold limit | Zero key at once, for both sides | Three command frames and three release frames, 100 ms apart. Each burst starts fresh. | Simple pages send a B0 query; pages with navigation send a D0 query for side 0 when the parent page resumes or a destination opens |
+| P3 | Repeats every 100 ms while held | Unscoped little-endian zero for every motor release | Most controls send once. CS-400I color and sound levels use the three-plus-three setting burst. | AS-100 and CS-400I query D0. AS-200 queries B0 and D0. The other models query B0. |
 <!-- /generated -->
 
 ### Aliases
@@ -119,23 +129,25 @@ increment it only when the held command changes, and sleep-module address
 queries increment it after sending. Settings use a separate counter that
 increments after sending.
 
-P2 frames, in order:
+P2 and P3 frames, in order:
 
 | Frame | Bytes |
 |---|---|
-| Normal command | `EE`, type 1, length 5, a big-endian 32-bit key, the side, `C0` |
-| Setting | `EE`, type 2, an opcode and three value bytes, `C0` |
-| Query | `B0` or `D0`, length 1 |
+| Normal command | `EE`, type 1, length 5, a 32-bit key (P2 big-endian, P3 little-endian), the side, `C0` |
+| Setting | `EE 02 05`, an opcode, three value bytes, the side and `C0` |
+| Query | `EE`, `B0` or `D0`, length 1, the side and `C0` |
 
 Side 1 is sent as `AA`, side 2 as `BB`, and any other side as its low byte.
-Neither format has a checksum, encryption or authentication.
+The formats have no checksum or application authentication.
 
 ### Write mode
 
 The app keeps Android's default write mode. The integration writes with
-response and needs the write property on the exact service and characteristic.
-Bleak turns on notifications; the app's extra local registration does not add
-a second subscription.
+response and subscribes to notifications through Home Assistant. An
+advertisement with a usable manufacturer 89 record allows the first service
+containing `3587` when the exact UUID is absent. Inside that service, the first
+characteristic containing `3588` or `3589` can supply its respective role when
+the exact characteristic is absent. The receiver must expose WRITE and NOTIFY.
 
 ### Command encoders
 
@@ -174,6 +186,53 @@ targets one side.
 | P2 | 0 (or selected side) | 600I neck | `EE 01 05 00 00 04 00 00 C0` | `EE 01 05 00 00 08 00 00 C0` | `EE 01 05 00 00 00 00 00 C0` |
 <!-- /generated -->
 
+BS-300YM (294) sets key bit 30 on the left side and uses separate left back and
+combined lift masks. The side byte stays zero. All P3 motor releases send the
+same zero key.
+
+<!-- generated:cheerssleep-p3-movement -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Key | Target | Axis | Up | Down |
+|---|---|---|---|---|
+| 288 | Shared receiver | storage_lift | `EE 01 05 10 00 00 00 00 C0` | `EE 01 05 20 00 00 00 00 C0` |
+| 289 | Shared receiver | left_back | `EE 01 05 01 00 00 00 00 C0` | `EE 01 05 02 00 00 00 00 C0` |
+| 289 | Shared receiver | right_back | `EE 01 05 04 00 00 00 00 C0` | `EE 01 05 08 00 00 00 00 C0` |
+| 289 | Shared receiver | storage_lift | `EE 01 05 10 00 00 00 00 C0` | `EE 01 05 20 00 00 00 00 C0` |
+| 290 | Shared receiver | left_back | `EE 01 05 01 00 00 00 00 C0` | `EE 01 05 02 00 00 00 00 C0` |
+| 290 | Shared receiver | right_back | `EE 01 05 04 00 00 00 00 C0` | `EE 01 05 08 00 00 00 00 C0` |
+| 290 | Shared receiver | legs | `EE 01 05 10 00 00 00 00 C0` | `EE 01 05 20 00 00 00 00 C0` |
+| 290 | Shared receiver | all | `EE 01 05 15 00 00 00 00 C0` | `EE 01 05 2A 00 00 00 00 C0` |
+| 291 | Shared receiver | left_back | `EE 01 05 01 00 00 00 00 C0` | `EE 01 05 02 00 00 00 00 C0` |
+| 291 | Shared receiver | right_back | `EE 01 05 04 00 00 00 00 C0` | `EE 01 05 08 00 00 00 00 C0` |
+| 291 | Shared receiver | legs | `EE 01 05 10 00 00 00 00 C0` | `EE 01 05 20 00 00 00 00 C0` |
+| 291 | Shared receiver | all | `EE 01 05 15 00 00 00 00 C0` | `EE 01 05 2A 00 00 00 00 C0` |
+| 292 | Shared receiver | neck | `EE 01 05 01 00 00 00 00 C0` | `EE 01 05 02 00 00 00 00 C0` |
+| 292 | Shared receiver | back | `EE 01 05 04 00 00 00 00 C0` | `EE 01 05 08 00 00 00 00 C0` |
+| 292 | Shared receiver | lumbar | `EE 01 05 10 00 00 00 00 C0` | `EE 01 05 20 00 00 00 00 C0` |
+| 292 | Shared receiver | legs | `EE 01 05 40 00 00 00 00 C0` | `EE 01 05 80 00 00 00 00 C0` |
+| 293 | Shared receiver | neck | `EE 01 05 01 00 00 00 00 C0` | `EE 01 05 02 00 00 00 00 C0` |
+| 293 | Shared receiver | back | `EE 01 05 04 00 00 00 00 C0` | `EE 01 05 08 00 00 00 00 C0` |
+| 293 | Shared receiver | lumbar | `EE 01 05 10 00 00 00 00 C0` | `EE 01 05 20 00 00 00 00 C0` |
+| 293 | Shared receiver | legs | `EE 01 05 40 00 00 00 00 C0` | `EE 01 05 80 00 00 00 00 C0` |
+| 294 | Right | back | `EE 01 05 04 00 00 00 00 C0` | `EE 01 05 08 00 00 00 00 C0` |
+| 294 | Right | legs | `EE 01 05 40 00 00 00 00 C0` | `EE 01 05 80 00 00 00 00 C0` |
+| 294 | Right | all | `EE 01 05 44 00 00 00 00 C0` | `EE 01 05 88 00 00 00 00 C0` |
+| 295 | Shared receiver | back | `EE 01 05 01 00 00 00 00 C0` | `EE 01 05 02 00 00 00 00 C0` |
+| 295 | Shared receiver | lumbar | `EE 01 05 04 00 00 00 00 C0` | `EE 01 05 08 00 00 00 00 C0` |
+| 295 | Shared receiver | legs | `EE 01 05 10 00 00 00 00 C0` | `EE 01 05 20 00 00 00 00 C0` |
+| 295 | Shared receiver | all | `EE 01 05 15 00 00 00 00 C0` | `EE 01 05 2A 00 00 00 00 C0` |
+| 296 | Shared receiver | back | `EE 01 05 01 00 00 00 00 C0` | `EE 01 05 02 00 00 00 00 C0` |
+| 296 | Shared receiver | legs | `EE 01 05 04 00 00 00 00 C0` | `EE 01 05 08 00 00 00 00 C0` |
+| 296 | Shared receiver | all | `EE 01 05 05 00 00 00 00 C0` | `EE 01 05 0A 00 00 00 00 C0` |
+| 297 | Shared receiver | back | `EE 01 05 01 00 00 00 00 C0` | `EE 01 05 02 00 00 00 00 C0` |
+| 297 | Shared receiver | legs | `EE 01 05 04 00 00 00 00 C0` | `EE 01 05 08 00 00 00 00 C0` |
+| 297 | Shared receiver | all | `EE 01 05 05 00 00 00 00 C0` | `EE 01 05 0A 00 00 00 00 C0` |
+| 294 | Left | back | `EE 01 05 01 00 00 40 00 C0` | `EE 01 05 02 00 00 40 00 C0` |
+| 294 | Left | legs | `EE 01 05 40 00 00 40 00 C0` | `EE 01 05 80 00 00 40 00 C0` |
+| 294 | Left | all | `EE 01 05 41 00 00 40 00 C0` | `EE 01 05 82 00 00 40 00 C0` |
+<!-- /generated -->
+
 #### Presets, memory, massage and lights
 
 The app labels the ZZ icon anti-snore; that names the button and says nothing
@@ -202,6 +261,48 @@ motor-stop action once.
 | sonic_mode_1 | Unavailable | `EE 01 05 00 00 00 CC 00 C0` |
 | sonic_mode_2 | Unavailable | `EE 01 05 00 00 03 0C 00 C0` |
 | sonic_switch | Unavailable | `EE 01 05 00 00 0C 0C 00 C0` |
+<!-- /generated -->
+
+P3 memory uses setting 08 to recall and 06 to save. The first value is a
+one-based slot. On BS-300YM the second value is 1 for left and 0 for right.
+The other models leave that value at zero.
+
+<!-- generated:cheerssleep-p3-controls -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Control | P3 frame |
+|---|---|
+| Motor release | `EE 01 05 00 00 00 00 00 C0` |
+| Flat | `EE 01 05 00 00 00 08 00 C0` |
+| Flat, BS-300YM left | `EE 01 05 00 00 00 48 00 C0` |
+| Memory 1 recall | `EE 02 05 08 01 00 00 00 C0` |
+| Memory 2 save, BS-300YM left | `EE 02 05 06 02 01 00 00 C0` |
+| Light selector 1 | `EE 02 05 04 01 00 00 00 C0` |
+| Light selector 2 | `EE 02 05 04 02 00 00 00 C0` |
+| CS-400I color tab light toggle | `EE 01 05 00 00 02 00 00 C0` |
+| RGB, example 17/34/51 | `EE 02 05 05 11 22 33 00 C0` |
+| Brightness 100 | `EE 02 05 0A 64 00 00 00 C0` |
+| Setting release | `EE 02 05 AA 00 00 00 00 C0` |
+| Basic query | `EE B0 01 00 C0` |
+| Music and color query | `EE D0 01 00 C0` |
+| head | `EE 01 05 00 00 20 00 00 C0` |
+| foot | `EE 01 05 00 00 40 00 00 C0` |
+| mode | `EE 01 05 00 00 00 10 00 C0` |
+| anti_snore | `EE 01 05 00 80 00 00 00 C0` |
+| tv | `EE 01 05 00 40 00 00 00 C0` |
+| zero_g | `EE 01 05 00 10 00 00 00 C0` |
+| sonic_back | `EE 01 05 03 03 00 00 00 C0` |
+| sonic_foot | `EE 01 05 03 0C 00 00 00 C0` |
+| sonic_toggle | `EE 01 05 3C 00 00 00 00 C0` |
+| sonic_mode_1 | `EE 01 05 CC 00 00 00 00 C0` |
+| sonic_mode_2 | `EE 01 05 0C 03 00 00 00 C0` |
+| sonic_switch | `EE 01 05 0C 0C 00 00 00 C0` |
+| previous_track | `EE 01 05 0F 00 00 00 00 C0` |
+| play_pause | `EE 01 05 C3 00 00 00 00 C0` |
+| next_track | `EE 01 05 33 00 00 00 00 C0` |
+| sonic level 60 | `EE 02 05 0B 03 3C 00 00 C0` |
+| volume level 60 | `EE 02 05 0B 01 3C 00 00 C0` |
+| bass level 60 | `EE 02 05 0B 02 3C 00 00 C0` |
 <!-- /generated -->
 
 <!-- generated:cheerssleep-massage-settings -->
@@ -372,7 +473,7 @@ bytes 7 and 8 are the signed head and foot levels. NewNine applies only the
 massage fields to the selected side. Pages with only a light never gain
 massage controls.
 
-A D0 reply needs seventeen bytes:
+P2 position and color decoding uses seventeen bytes. AS playback uses the first ten bytes:
 
 | Byte | Meaning |
 |---|---|
@@ -394,13 +495,14 @@ values, and a late reply cannot update the next connection.
 Every held control has a time limit, and its cleanup runs on the link it
 started on even if the command is cancelled. P1 sends the STOP for the same
 motor or group after its release delay. P2 sends the zero-key release to both
-sides, plus the side releases a tap sends. A fresh tap sends seven writes over
-six steps; the last step sends the release twice. An interrupted tap keeps its
-counter.
+sides. A fresh tap starts at its first command frame and sends three command
+frames and three release frames. P3 motor release uses one zero key. A new
+CS-400I home sonic key replaces the pending 120 ms sonic release. This timer
+is independent of the motor hold.
 
 STOP sends the motor-stop action once, also during an automatic preset or
-memory move. P2 sends it to the selected side; P1 uses its shared motor-stop.
-Cancelling a command never suppresses these writes.
+memory move. P2 sends it to the selected side and P1 uses its shared motor-stop.
+P3 sends a zero key. Cancelling movement preserves its release.
 
 On non-split I/HI models, releasing a sonic mode button sends a D0 query
 200 ms later. **Position500i does not.** The app's side-toggle queries are not
@@ -408,20 +510,20 @@ sent, because the integration has no side picker.
 
 ### Vectors
 
-`tests/test_cheerssleep_vectors.py` checks the app's literal frames, the fixed caller expansions, counters and rollover, burst persistence and the parsers. These come from the app, not from captures of a bed.
+`tests/test_cheerssleep_vectors.py` checks the app's literal frames, the fixed caller expansions, counters and rollover, the P3 key order, and the parsers. The wire snapshots exercise held movement and feedback on simulated receivers.
 
 ## Profiles
 
 ### CheersSleep profile
 
-**App:** [CheersSleep](https://play.google.com/store/apps/details?id=com.cheers.sleep) v2.7.0 (40), `com.cheers.sleep`
+**App:** [CheersSleep](https://play.google.com/store/apps/details?id=com.cheers.sleep) 2.9.0 (111), `com.cheers.sleep`
 
 **Status:** Not yet tested
 
 #### Setup
 
 1. Choose **CheersSleep app**.
-2. Choose the model key the app shows. All 36 keys are offered, in setup and in
+2. Choose the model key the app shows. All 46 keys are supported, in setup and in
    Reconfigure. The bed's name and services cannot identify the model.
 
 The model key sets the motors, presets, massage and lights. On a bed with two
@@ -432,11 +534,12 @@ side, as the app does when it opens. Use **Add Left, Right and Both controls**
 in Configure to get separate Left and Right devices on the same Bluetooth
 address.
 
-Discovery needs the advertised service. The first manufacturer entry, in
-numeric order, gives the model key: for ID 89 the key is 89 plus payload byte 2
-(signed); for any other ID the ID is the key. Short or unknown records are
-ignored. Setup, Reconfigure and imported entries save the chosen key as
-`product_type`.
+A manufacturer record at ID 89 with at least three bytes takes precedence.
+The model key is 89 plus the unsigned third payload byte. Otherwise, the first
+manufacturer ID in numeric order can select a model. Unknown keys are ignored.
+Home Assistant uses the shared service or a matching extended manufacturer
+record to suggest CheersSleep. You can also choose the app directly. Existing
+entries keep the saved model key.
 
 On split models, P1 foot and Flat stay shared by both sides. A timed foot move
 for both P1 sides runs once on the receiver for the requested time; back and
@@ -447,8 +550,25 @@ depends on the bed's firmware and still needs testing.
 
 Covers appear only for the model's motors, with timed and held controls
 within the integration's hold limits. Presets and memory use the app's command
-paths; saves ask for confirmation. Massage buttons, sonic level, RGB light and
-massage state sensors appear where the model has them.
+paths. P3 saves require confirmation. Massage buttons, sonic level, RGB light
+and massage state sensors appear where the model has them.
+
+AS-100 controls the storage lift and color light. AS-200 adds two separately
+controlled backs, a foot light and one memory slot. Models with a combined
+lift expose it alongside their individual motors. The five P3 vibration
+models report zone levels and rhythm; their under-bed lamps have toggle
+buttons. BS-300YM exposes left and right controls on one receiver.
+
+If the AS-200 color light's power is unknown, use **Toggle light**. On and
+Off become usable once the bed reports the light's power.
+
+On CS-400I, **Switch sonic control mode** sends the bed's Bluetooth audio
+mode key after three seconds. A timed hold shorter than three seconds only
+refreshes status. The bed reports music mode, Bluetooth audio session and
+sonic zones. Its Speaker controls volume and track navigation while the bed
+reports music mode. Play/pause is a separate button because this model
+does not report playback. Use the ambient-light and light-strip buttons or the color light.
+Color and brightness changes require the color light to be on. The `light_brightness` action can set the level to zero while keeping power on.
 
 AS and I/HI models get a **Speaker** media player in the card's Audio
 section, with next and previous track. On AS models it plays and pauses and
@@ -500,12 +620,17 @@ no separate P2 on and off frames.
 #### State
 
 P1 massage levels are counted by the integration, not reported by the bed.
-P2 state comes from the bed's replies. Raw sleep fields keep the bed's values,
-with no units added.
+P2 and P3 state comes from the bed's replies. Raw sleep fields keep the bed's
+values without inferred units.
 
-A D0 reply updates the light at once. Brightness 0 to 100 % maps to Home
-Assistant's 0 to 255; a value outside that range leaves brightness unknown.
-Colour and brightness are cleared when the connection ends.
+P3 AS-200 uses B0 byte 9 for the foot light. The five vibration models use B0
+bytes 6–8 for rhythm and levels. CS-400I uses D0 bytes 8, 12 and 13 for audio
+mode, massage program and zones, and signed bytes 9–11 for volume, bass and
+sonic level. P3 color layouts use D0 bytes 4–7 for RGB and brightness and byte
+16 for power. The integration refreshes color and audio state every second
+while the receiver stays connected and idle.
+
+Brightness 0–100 maps to Home Assistant's 0–255. The color layouts cap the reported value at 100. Color and brightness clear when the connection ends.
 
 #### Limitations
 
@@ -513,6 +638,14 @@ Wi-Fi and network setup, cloud services, accounts, firmware updates, audio the
 phone itself plays, and the app's phone, desk and seating features are outside
 this Bluetooth bed
 integration. Massage that the bed itself reports is supported.
+
+### BedTech BT9000
+
+The BedTech app's BT9000 uses the shared EE key, setting and music-query
+formats. It sends side byte 0, selects split sides by receiver address, and
+ends a hold by stopping the refresh. Its audio and light status uses its own
+field interpretation. For setup, commands and feedback, see
+[BedTech BT9000](bt9000.md).
 
 ### EasyCtrl
 

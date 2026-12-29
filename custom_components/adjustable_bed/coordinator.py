@@ -1255,6 +1255,16 @@ class AdjustableBedCoordinator(
         return self.position_may_run
 
     @property
+    def binds_stop_to_connected_preset(self) -> bool:
+        """A connected preset interrupt belongs to its admitted BLE session."""
+        return (
+            self._bed_type == BED_TYPE_BEDTECH
+            and self.position_may_run
+            and self.is_connected
+            and bed_traits(self._bed_type, self._protocol_variant).cancellation_only_stop
+        )
+
+    @property
     def controller(self) -> BedController | None:
         """Return the bed controller."""
         return self._controller
@@ -2136,8 +2146,9 @@ class AdjustableBedCoordinator(
         *,
         current_link_only: bool = False,
         resources: Collection[str] = ALL_COMMAND_RESOURCES,
+        side: str | None = None,
     ) -> asyncio.Task[None]:
-        """Reserve STOP before yielding, optionally on its admitted link alone."""
+        """Reserve STOP before yielding, optionally scoped to one logical side."""
         _LOGGER.info("Stop requested - cancelling current command")
         opens_link = not current_link_only and self.stop_opens_link
         aviada_stop = (
@@ -2176,7 +2187,12 @@ class AdjustableBedCoordinator(
         client = self._client
         traits = bed_traits(self._bed_type, self._protocol_variant)
         cancellation_only = traits.cancellation_only_stop
-        current_link_only = current_link_only or (traits.session_bound_stop and not opens_link)
+        # A connected BedTech preset interrupt belongs to its admitted link.
+        # A fresh STOP for an offline preset can still open one.
+        bedtech_preset_stop = self.binds_stop_to_connected_preset
+        current_link_only = current_link_only or bedtech_preset_stop or (
+            traits.session_bound_stop and not opens_link
+        )
         distinct_stop = traits.session_bound_stop and not CONTROLLER_GESTURE_RELEASE.get()
         requires_ack = traits.requires_stop_ack
         stop_session = getattr(controller, "stop_session_token", None) if current_link_only else None
@@ -2256,15 +2272,17 @@ class AdjustableBedCoordinator(
             ):
                 if requires_ack:
                     self._unconfirmed_stop_link = (client, generation)
-                await self._async_deliver_stop(controller.stop_all if cleanup is None else cleanup)
+                with controller.side_scope(side) if side is not None else contextlib.nullcontext():
+                    await self._async_deliver_stop(controller.stop_all if cleanup is None else cleanup)
                 if requires_ack:
                     self._unconfirmed_stop_link = None
             elif (
-                self._controller is not None and self.is_connected
+                not bedtech_preset_stop and self._controller is not None and self.is_connected
                 and any(c.cleanup_stop_relinked for c in context.preempted_contexts)
             ):
                 # The interrupted movement already replaced the link this STOP was meant for.
-                await self._controller.stop_all()
+                with self._controller.side_scope(side) if side is not None else contextlib.nullcontext():
+                    await self._controller.stop_all()
             elif current_link_only or requires_ack:
                 raise BedNotConnectedError
 
@@ -2322,6 +2340,10 @@ class AdjustableBedCoordinator(
                         lambda: stop_current_session(context),
                         attempt_stop_after_cleanup_error=traits.stop_after_cleanup_error,
                     )
+                elif bedtech_preset_stop:
+                    await self._async_send_stop_command(
+                        lambda: stop_current_session(context), expected_generation=generation,
+                    )
                 elif original_stop is not None:
                     await self._async_send_stop_command(original_stop)
                 elif self._is_dr_oz_profile() and context.preempted_contexts:
@@ -2332,14 +2354,18 @@ class AdjustableBedCoordinator(
                         lambda: stop_current_session(context),
                         expected_generation=generation if current_link_only else None,
                     )
+                elif side is not None:
+                    await self._async_send_stop_command(side=side)
                 else:
                     await self._async_send_stop_command()
 
         return self._command_scheduler.admit_stop(stop_operation, resources)
 
-    async def async_stop_command(self, *, current_link_only: bool = False) -> None:
+    async def async_stop_command(
+        self, *, current_link_only: bool = False, side: str | None = None,
+    ) -> None:
         """Stop this receiver and settle the admitted wire operation."""
-        stop_task = self.admit_stop_command(current_link_only=current_link_only)
+        stop_task = self.admit_stop_command(current_link_only=current_link_only, side=side)
         try:
             await asyncio.shield(stop_task)
         except asyncio.CancelledError:
@@ -2472,8 +2498,13 @@ class AdjustableBedCoordinator(
         cleanup: Callable[[], Awaitable[None]] | None = None,
         *,
         expected_generation: int | None = None,
+        side: str | None = None,
     ) -> None:
         """Send STOP while owning the legacy wire and connection lifecycle lane."""
+        async def stop_controller(controller: BedController) -> None:
+            with controller.side_scope(side) if side is not None else contextlib.nullcontext():
+                await controller.stop_all()
+
         # STOP remains outside the ordinary scheduler lane so it can preempt it,
         # then waits for any cancelled controller cleanup to release the wire lock.
         async with self._command_demand_scope(), self._command_lock:
@@ -2495,7 +2526,7 @@ class AdjustableBedCoordinator(
                     if controller.disconnected_transport_ready is not True:
                         raise BedNotConnectedError("pairlink_not_ready", device_name=self.name)
                 else:
-                    await self._async_stop_unconfirmed_link(lambda current: current.stop_all())
+                    await self._async_stop_unconfirmed_link(stop_controller)
                     if not await self.async_ensure_connected(reset_timer=False):
                         _LOGGER.debug("Cannot send stop: not connected to bed")
                         raise self._not_connected_error()
@@ -2525,7 +2556,7 @@ class AdjustableBedCoordinator(
 
                 # Use controller's stop_all method which knows the correct protocol
                 with bluetooth_errors_translated():
-                    await self._async_deliver_stop(controller.stop_all)
+                    await self._async_deliver_stop(lambda: stop_controller(controller))
                 _LOGGER.info("Stop command sent")
             finally:
                 if (
@@ -3141,7 +3172,7 @@ class AdjustableBedCoordinator(
         opens_link = not require_current_link and self.stop_opens_link
         require_current_link = require_current_link or (
             traits.session_bound_stop and not opens_link
-        )
+        ) or self.binds_stop_to_connected_preset
         stop_session = getattr(controller, "stop_session_token", None) if require_current_link else None
 
         async def stop_current_link(context: CommandContext) -> None:

@@ -316,19 +316,107 @@ MODELS: Final[dict[int, Model]] = {
         light=True,
         sonic=True,
     ),
+    288: Model(
+        288,
+        "AS-100",
+        "As100Activity",
+        "p3",
+        ("storage_lift",),
+        light=True,
+        rgb=True,
+        combined=False,
+    ),
+    289: Model(
+        289,
+        "AS-200",
+        "As200Activity",
+        "p3",
+        ("left_back", "right_back", "storage_lift"),
+        memory=1,
+        light=True,
+        rgb=True,
+        combined=False,
+    ),
+    290: Model(290, "CS-300Y", "Cs300yActivity", "p3", ("left_back", "right_back", "legs", "all")),
+    291: Model(
+        291,
+        "BS-300YMD",
+        "Cs300ymActivity",
+        "p3",
+        ("left_back", "right_back", "legs", "all"),
+        memory=2,
+        light=True,
+        massage=True,
+    ),
+    292: Model(
+        292,
+        "CS-400M",
+        "Cs400msActivity",
+        "p3",
+        ("neck", "back", "lumbar", "legs"),
+        memory=2,
+        light=True,
+        massage=True,
+        combined=False,
+    ),
+    293: Model(
+        293,
+        "CS-400I",
+        "Cs400iActivity",
+        "p3",
+        ("neck", "back", "lumbar", "legs"),
+        memory=2,
+        presets=True,
+        light=True,
+        sonic=True,
+        rgb=True,
+        combined=False,
+    ),
+    294: Model(
+        294,
+        "BS-300YM",
+        "Cs300ymhActivity",
+        "p3",
+        ("back", "legs", "all"),
+        memory=2,
+        light=True,
+        massage=True,
+        split=True,
+    ),
+    295: Model(
+        295,
+        "CS-300M",
+        "Cs300mActivity",
+        "p3",
+        ("back", "lumbar", "legs", "all"),
+        memory=2,
+        light=True,
+        massage=True,
+    ),
+    296: Model(
+        296,
+        "CS-200M",
+        "Cs200mActivity",
+        "p3",
+        ("back", "legs", "all"),
+        memory=2,
+        light=True,
+        massage=True,
+    ),
+    297: Model(297, "CS-200", "Cs200Activity", "p3", ("back", "legs", "all")),
 }
+
+
+def uses_extended_gatt(manufacturer: Mapping[int, bytes]) -> bool:
+    return len(manufacturer.get(89, b"")) >= 3
 
 
 def advertisement(manufacturer: Mapping[int, bytes]) -> tuple[Model, bool] | None:
     if not manufacturer:
         return None
-    first = min(manufacturer)  # Android SparseArray keyAt(0), not insertion order.
-    new = first == 89
+    new = uses_extended_gatt(manufacturer)
     if new:
-        payload = manufacturer[first]
-        if len(payload) < 3:
-            return None
-        key = 89 + codec.signed(payload[2])
+        key = 89 + manufacturer[89][2]
     else:
-        key = first
+        key = min(manufacturer)  # Android SparseArray keyAt(0), not insertion order.
     return (MODELS[key], new) if key in MODELS else None

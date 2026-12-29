@@ -176,9 +176,11 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
     if name in ("ergobq.custom_schedule", "ergobq.diy_schedule", "ergobq.run_diy"):
         from custom_components.adjustable_bed.codec import ergobq
 
+        program_hex = data.pop("program_hex", None)
+        program = bytes.fromhex(program_hex) if program_hex is not None else None
         if name == "ergobq.run_diy":
-            mode = ergobq.integer(data["mode"], 11, 30)
-            return lambda ctrl: ctrl.publish(ergobq.run_diy(mode))
+            mode = data["mode"] if program is not None else ergobq.integer(data["mode"], 11, 30)
+            return lambda ctrl: ctrl.publish(ergobq.run_diy(mode, program))
         if name == "ergobq.custom_schedule":
             for zone in ("head", "legs"):
                 if zone in data:
@@ -187,7 +189,7 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
                 data["light"] = ergobq.Light(**data["light"])
             record = ergobq.custom_schedule(**data)
         else:
-            record = ergobq.diy_schedule(**data)
+            record = ergobq.diy_schedule(**data, program=program)
         return lambda ctrl: ctrl.publish((ergobq.raw(41, record),))
     if name == "taly.airbag":
         from custom_components.adjustable_bed.beds.taly.airbag import AirbagAction

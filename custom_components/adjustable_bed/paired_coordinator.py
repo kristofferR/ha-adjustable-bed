@@ -60,6 +60,7 @@ from .command_target import (
 )
 from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
+    BED_TYPE_BEDTECH,
     BED_TYPE_EASY_REST,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GOODVIBE,
@@ -822,7 +823,23 @@ class PairedBedCoordinator:
         remaining: list[PairTarget] = []
         tasks: dict[str, asyncio.Task[None]] = {}
         errors: dict[str, BaseException] = {}
+        preset_stops: dict[tuple[str, str | None], asyncio.Task[None]] = {}
         for side, child in targets:
+            physical = child.inner if isinstance(child, SingleAddressSideCoordinator) else child
+            if (
+                child.bed_type == BED_TYPE_BEDTECH
+                and physical.position_started_at is not None
+                and physical.binds_stop_to_connected_preset
+            ):
+                logical_side = child.controller_side
+                key = (physical.address, logical_side)
+                try:
+                    if key not in preset_stops:
+                        preset_stops[key] = physical.admit_stop_command(side=logical_side)
+                    tasks[side] = preset_stops[key]
+                except Exception as err:
+                    errors[side] = err
+                continue
             if isinstance(child, SingleAddressSideCoordinator) or (
                 child.bed_type not in (
                     BED_TYPE_ADJUSTABLE_LUMBAR,

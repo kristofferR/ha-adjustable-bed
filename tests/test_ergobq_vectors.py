@@ -8,10 +8,12 @@ import pytest
 from custom_components.adjustable_bed.codec import ergobq as codec
 from custom_components.adjustable_bed.codec import ff_frame, keeson, richmat
 
-VECTORS = json.loads((Path(__file__).parent / "fixtures/ergobq/vectors.json").read_text())
+FIXTURES = Path(__file__).parent / "fixtures/ergobq"
+VECTORS = json.loads((FIXTURES / "vectors.json").read_text())
+UPDATE_VECTORS = json.loads((FIXTURES / "vectors_1_9.json").read_text())
 
 
-@pytest.mark.parametrize("row", VECTORS, ids=lambda row: row["id"])
+@pytest.mark.parametrize("row", VECTORS + UPDATE_VECTORS, ids=lambda row: row["id"])
 def test_frozen_p1_literals(row):
     args = row["inputs"]
     packet = codec.frame(args["command"], bytes.fromhex(args["payload_hex"]))
@@ -27,7 +29,7 @@ def test_frozen_p1_literals(row):
                 entries.append(codec.boolean(id, value))
             elif type(value) is int:
                 entries.append(
-                    codec.enumeration(id, value) if id in (6, 9, 10) else codec.number(id, value)
+                    codec.enumeration(id, value) if id in (6, 7, 8, 9, 10) else codec.number(id, value)
                 )
             else:
                 assert isinstance(value, bytes)

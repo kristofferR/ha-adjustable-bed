@@ -22,6 +22,7 @@ from ...command_scheduler import note_frame_skipped, note_frame_written
 from ...const import (
     BED_TYPE_JIECANG_APP,
     CONF_HAS_LIGHT,
+    CONF_HAS_MASSAGE,
     CONF_JIECANG_APP_LAYOUT,
     CONF_JIECANG_APP_PROFILE,
     CONF_JIECANG_APP_TRANSPORT,
@@ -32,6 +33,7 @@ from ...profiles.jiecang import (
     APP_LAYOUT_AXES,
     APP_PROFILES,
     COMFORT_MOTION,
+    DREAMASK_V2,
     DREAMHD,
     QUERY_LIGHT,
     Layout,
@@ -121,6 +123,7 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
         layout: str,
         transport: str = "auto",
         has_light: bool = True,
+        stop_recalled_positions: bool = True,
     ) -> None:
         app = APP_PROFILES.get(profile)
         if app is None or app is COMFORT_MOTION:
@@ -132,7 +135,7 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
             raise ValueError("Layout unavailable in Dream Motion HD")
         if transport not in ("auto", *app.transports):
             raise ValueError("Unknown Jiecang app transport")
-        super().__init__(coordinator, app, selected, stop_recalled_positions=True)
+        super().__init__(coordinator, app, selected, stop_recalled_positions=stop_recalled_positions)
         self._layout: Layout = selected
         self.dreamhd = app is DREAMHD
         self._candidates: tuple[TransportKey, ...] = tuple(
@@ -154,7 +157,8 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
         self._alarm: codec.AlarmState | None = None
         self._alarm_visible = False
         self._massage = dict.fromkeys(massage_zones(self._layout), 0)
-        self.forward_controller_state_updates(*self._massage_levels())
+        if app is not DREAMASK_V2:
+            self.forward_controller_state_updates(*self._massage_levels())
         self._clock_task: asyncio.Task[None] | None = None
         self._hd_light = DreamHDLightControls()
 
@@ -690,7 +694,7 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
         return next(value for value in _WAKE_PRESETS if value == preset)
 
     @property
-    def alarm_capability(self) -> AlarmCapability:
+    def alarm_capability(self) -> AlarmCapability | None:
         yoga = ("yoga",) if self.supports_preset_yoga else ()
         return AlarmCapability(
             wake_actions=("flat", "zero_g", "anti_snore", "memory_1", "memory_2", *yoga),
@@ -779,6 +783,11 @@ def require_app_transport(client: BleakClient, data: Mapping[str, Any]) -> None:
     profile = data[CONF_JIECANG_APP_PROFILE]
     layout = data[CONF_JIECANG_APP_LAYOUT]
     transport = data.get(CONF_JIECANG_APP_TRANSPORT, "auto")
+    if profile == DREAMASK_V2.key:
+        from .dreamask import select_roles
+
+        select_roles(client, transport)
+        return
     controller: JiecangProfileController
     if profile == COMFORT_MOTION.key:
         from ..comfort_motion import ComfortMotionController
@@ -792,6 +801,17 @@ def require_app_transport(client: BleakClient, data: Mapping[str, Any]) -> None:
 async def build_controller(ctx: BuildContext) -> BedController:
     """Build the controller for the stored app profile."""
     data = ctx.data
+    if data[CONF_JIECANG_APP_PROFILE] == DREAMASK_V2.key:
+        await ctx.preload("jiecang.dreamask")
+        from .dreamask import DreamaskController
+
+        return DreamaskController(
+            ctx.coordinator,
+            layout=data[CONF_JIECANG_APP_LAYOUT],
+            transport=data.get(CONF_JIECANG_APP_TRANSPORT, "auto"),
+            has_light=data.get(CONF_HAS_LIGHT, True),
+            has_massage=data.get(CONF_HAS_MASSAGE, False),
+        )
     if data[CONF_JIECANG_APP_PROFILE] == "comfort_motion":
         await ctx.preload("comfort_motion")
         from ..comfort_motion import ComfortMotionController

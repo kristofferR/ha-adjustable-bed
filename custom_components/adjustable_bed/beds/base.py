@@ -73,6 +73,7 @@ from .entity_specs import (
     POSITION_UNIT_DEGREES,
     ControllerButtonSpec,
     ControllerHoldSpec,
+    ControllerLightSpec,
     ControllerMediaPlayerSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
@@ -246,10 +247,13 @@ class BedController(GattWriter):
             data: The raw notification data bytes.
             log_payload: Include bytes in debug logs. Private channels log only their length.
         """
-        if characteristic_uuid.lower() == cheerssleep_codec.NOTIFY:
+        if cheerssleep_codec.matches_characteristic(characteristic_uuid, "3589"):
             # Several apps share this channel, so a bed can report a sleeper's rates
             # whichever app it is set up with.
-            log_payload = log_payload and not relax_remote_codec.private_notification(data)
+            log_payload = log_payload and not (
+                cheerssleep_codec.private_notification(data)
+                or relax_remote_codec.private_notification(data)
+            )
         _LOGGER.debug(
             "GATT notify from %s (%s): %s",
             self._coordinator.address,
@@ -736,6 +740,20 @@ class BedController(GattWriter):
 
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
         """Validate controller-specific timed limits before any target moves."""
+
+    @property
+    def timed_move_owns_release(self) -> bool:
+        """Whether the motor command releases on its own original link."""
+        return False
+
+    def command_capabilities_require_live(self, action: str) -> bool:
+        """Whether this action depends on capabilities checked on its writing link."""
+        return False
+
+    @property
+    def command_capability_session(self) -> object | None:
+        """Identity of the live session used to validate a command."""
+        return None
 
     def timed_move_repeat_count(self, duration_ms: int, pulse_delay_ms: int) -> int:
         """Plan repeats including the immediate first write."""
@@ -1597,6 +1615,11 @@ class BedController(GattWriter):
         return ()
 
     @property
+    def controller_light_specs(self) -> tuple[ControllerLightSpec, ...]:
+        """Return additional independently reported lights."""
+        return ()
+
+    @property
     def controller_media_player_specs(self) -> tuple[ControllerMediaPlayerSpec, ...]:
         """Return the bed speaker, when it reports its own state."""
         return ()
@@ -1813,6 +1836,11 @@ class BedController(GattWriter):
     @property
     def supports_automatic_light(self) -> bool:
         """Return whether motion-triggered under-bed lighting can be selected."""
+        return False
+
+    @property
+    def automatic_light_requires_live_state(self) -> bool:
+        """Whether an automatic-light switch needs feedback from the current link."""
         return False
 
     @property

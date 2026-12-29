@@ -191,6 +191,7 @@ CONF_BEYOSA_CONFIRMED_ADDRESS: Final = "beyosa_confirmed_address"
 CONF_BEYOSA_RECEIVER: Final = "beyosa_receiver"
 JIECANG_APP_PROFILES: Final = {
     "dreamask": "ERGOBALANCE (Dreamask)",
+    "dreamask_v2": "ERGOBALANCE 2.0",
     "dreamotion": "Dream Motion (version 1)",
     "dreamhd": "Dream Motion HD",
     "comfort_motion": "Comfort Motion",
@@ -1078,6 +1079,7 @@ BED_TYPE_THRIVESLEEP: Final = "thrivesleep"
 BED_TYPE_SUPER_COLCHONES: Final = "super_colchones"
 BED_TYPE_SONICSLEEP: Final = "sonicsleep"
 BED_TYPE_ERGOBQ: Final = "ergobq"
+ERGOBQ_VARIANT_1_9: Final = "v1_9"
 BED_TYPE_LUNIOSMART: Final = "luniosmart"
 BED_TYPE_SILKSNOW: Final = "silksnow"
 BED_TYPE_HUSH_BASE: Final = "hush_base"
@@ -1152,7 +1154,7 @@ LIMOSS_REMOTE_CONFIG_KEYS: Final = frozenset(
         *CONF_REVERSE_MOTORS,
     }
 )
-BED_TYPE_BEDTECH: Final = "bedtech"  # BedTech 5-byte ASCII protocol
+BED_TYPE_BEDTECH: Final = "bedtech"  # BedTech app, including BT9000
 BED_TYPE_JENSEN: Final = "jensen"  # Jensen JMC400/LinON Entry (6-byte commands)
 BED_TYPE_SLEEP_NUMBER: Final = "sleep_number"  # Sleep Number Climate 360 / Fuzion bamkey BLE
 BED_TYPE_SLEEP_NUMBER_MCR: Final = "sleep_number_mcr"  # Sleep Number BAM/MCR BLE
@@ -2927,6 +2929,7 @@ VARIANT_SIGNALS: Final = {
     "name:okin_ffe": (BED_TYPE_KEESON, KEESON_VARIANT_OKIN),
     "name:stagehands_ceily": (BED_TYPE_STAGEHANDS, "ceily"),
     "name:stagehands_wally": (BED_TYPE_STAGEHANDS, "wally"),
+    "service_data:ergobq_bed": (BED_TYPE_ERGOBQ, ERGOBQ_VARIANT_1_9),
 }
 
 # Bed types schema 5.14 saves as the bed type and variant that built the same

@@ -3800,6 +3800,9 @@
       "vitapur_refresh": {
         "name": "Refresh bed settings"
       },
+      "dreamask_automatic_light": {
+        "name": "Toggle automatic light"
+      },
       "dream_motion_automatic_light": {
         "name": "Toggle automatic light"
       },
@@ -4225,6 +4228,24 @@
       },
       "storage_lift_down": {
         "name": "Storage lift down"
+      },
+      "bt9000_frame_front_up": {
+        "name": "Front of frame up"
+      },
+      "bt9000_frame_front_down": {
+        "name": "Front of frame down"
+      },
+      "bt9000_frame_rear_up": {
+        "name": "Rear of frame up"
+      },
+      "bt9000_frame_rear_down": {
+        "name": "Rear of frame down"
+      },
+      "bt9000_frame_up": {
+        "name": "Whole frame up"
+      },
+      "bt9000_frame_down": {
+        "name": "Whole frame down"
       },
       "t_flat_up": {
         "name": "T-flat up"
@@ -5821,6 +5842,12 @@
       },
       "ore_ultramatic_massage_wave": {
         "name": "Massage wave"
+      },
+      "cheerssleep_ambient_light_toggle": {
+        "name": "Toggle ambient light"
+      },
+      "cheerssleep_strip_light_toggle": {
+        "name": "Toggle light strip"
       },
       "cheerssleep_refresh": {
         "name": "Refresh bed state"
@@ -7758,6 +7785,15 @@
       },
       "storage_lift": {
         "name": "Storage lift"
+      },
+      "bt9000_frame_front": {
+        "name": "Front of frame"
+      },
+      "bt9000_frame_rear": {
+        "name": "Rear of frame"
+      },
+      "bt9000_frame": {
+        "name": "Whole frame"
       }
     },
     "sensor": {
@@ -10274,6 +10310,9 @@
       "vitapur_alarm_time": {
         "name": "Wake alarm"
       },
+      "dreamask_alarm_time": {
+        "name": "Alarm time"
+      },
       "dream_motion_alarm_time": {
         "name": "Wake alarm"
       },
@@ -11595,6 +11634,12 @@
       }
     },
     "light": {
+      "cheerssleep_foot_light": {
+        "name": "Foot light"
+      },
+      "cheerssleep_position_light": {
+        "name": "Position light"
+      },
       "under_bed_lights": {
         "name": "Under-bed lights"
       }
@@ -13055,6 +13100,12 @@
       },
       "richmat_mh_smart_set_lock": {
         "name": "Smart set lock"
+      },
+      "cheerssleep_music_mode": {
+        "name": "Music mode"
+      },
+      "cheerssleep_bluetooth_audio": {
+        "name": "Bluetooth audio session"
       },
       "cheerssleep_left_asleep": {
         "name": "Left asleep"
@@ -14887,6 +14938,12 @@
       },
       "stagehands_head_light_brightness": {
         "name": "Head light brightness"
+      },
+      "bt9000_bass": {
+        "name": "Bass level"
+      },
+      "bt9000_sonic_massage": {
+        "name": "Sonic massage level"
       }
     },
     "select": {
@@ -18626,7 +18683,7 @@
     },
     "ergobq_schedule": {
       "name": "Schedule (ErgoBQ BED)",
-      "description": "Write a complete local schedule. Status: 0 delete, 1 disabled, 2 enabled.",
+      "description": "Write a complete local schedule. Status 0 deletes, 1 disables, and 2 enables. The ErgoBQ BED 1.9 profile requires confirmation to delete.",
       "fields": {
         "device_id": {
           "name": "Device id"
@@ -18639,6 +18696,9 @@
         },
         "status": {
           "name": "Status"
+        },
+        "confirmed": {
+          "name": "Confirm deletion"
         },
         "hour": {
           "name": "Hour"
@@ -19454,11 +19514,15 @@
         },
         "sleeper": {
           "name": "Sleeper",
-          "description": "Which part of the bed the button acts on: the first or second sleeper, both, or one sleeper's head with the shared foot. Default both sleepers."
+          "description": "Choose a sleeper or both sleepers. With no selection, a combined BT9000 uses its left receiver and other models use both."
         },
         "side": {
           "name": "Side",
           "description": "Optional side of a combined bed. It must agree with the sleeper."
+        },
+        "confirm": {
+          "name": "Confirm memory overwrite",
+          "description": "Allow the action to replace the saved position in the selected memory slot."
         }
       }
     },
@@ -22009,7 +22073,7 @@
         },
         "value": {
           "name": "Value",
-          "description": "Number for the selected control: head or foot massage level 1 to 4 (0 steps to the next level; some models only step), sonic level 0 to 100, light color save delay 10 to 120, snore response or out-of-bed setting 0 or 1, timed massage speed 1 to 3, or memory 1 or 2."
+          "description": "Number for the selected control: head or foot massage level 1 to 4 (0 steps to the next level; some models only step), sonic level or color light brightness 0 to 100, light color save delay 10 to 120, snore response or out-of-bed setting 0 or 1, timed massage speed 1 to 3, or memory 1 or 2."
         },
         "rgb": {
           "name": "Color",
@@ -24219,6 +24283,24 @@
     "neomotion_light_state": {
       "message": "Wait for the bed to report its light settings before changing them."
     },
+    "dreamask_wake_capabilities_unknown": {
+      "message": "The bed has not reported the options needed for this wake routine. Try again after it reports its settings."
+    },
+    "dreamask_wake_sequential": {
+      "message": "Run this wake routine on one side at a time, or use concurrent Bluetooth connections for the pair. Flat without massage can run on both sides when their layouts are selected manually."
+    },
+    "live_capabilities_sequential": {
+      "message": "Run this action on one side at a time, or use concurrent Bluetooth connections for the pair. This action needs current settings from each receiver."
+    },
+    "dreamask_gatt": {
+      "message": "This bed does not expose command and notification roles for the selected Bluetooth receiver."
+    },
+    "dreamask_name": {
+      "message": "Use 1 to 20 letters (A–Z, a–z) or digits for the Bluetooth name."
+    },
+    "dreamask_name_length": {
+      "message": "This Bluetooth receiver accepts names of 1 to 9 or 16 to 20 characters."
+    },
     "neomotion_name": {
       "message": "Use 1 to 20 letters (A–Z, a–z) or digits for the Bluetooth name."
     },
@@ -25074,6 +25156,9 @@
     "ergobq_massage_state_required": {
       "message": "Wait for the bed to report its current massage settings before changing one setting."
     },
+    "ergobq_position_required": {
+      "message": "Wait for the bed to report the motor position before moving it one step."
+    },
     "ronco_motion_request": {
       "message": "This action is unavailable for the selected Ronco Motion layout."
     },
@@ -25674,6 +25759,12 @@
     "ruf_richmat_legacy_mode_loading": {
       "message": "Home Assistant is restoring the bed's command mode. Try again in a moment."
     },
+    "cheerssleep_color_light_required": {
+      "message": "Turn on the color light before changing its color or brightness."
+    },
+    "cheerssleep_music_mode_required": {
+      "message": "Switch the bed to music mode before using its audio controls."
+    },
     "light_state_unknown": {
       "message": "The light's state is not known yet. Use the bed's remote or Toggle light once so the bed reports it, then try again."
     },
@@ -26006,6 +26097,9 @@
     },
     "lp_comfort_timed_move_expired": {
       "message": "No movement was sent before the deadline. Try a longer duration."
+    },
+    "bedtech_transport_mismatch": {
+      "message": "The receiver does not expose the Bluetooth controls for the selected BedTech model. Choose the model that matches your bed."
     },
     "bed_gatt_access_denied": {
       "message": "The receiver denied access to its Bluetooth feedback channel."
@@ -28549,6 +28643,7 @@
         "smart_bed_lea": "Smart Bed and Smart Bed LEA apps",
         "vitapur_risepro": "Vitapur RisePro app",
         "dreamask": "ERGOBALANCE app (Dreamask)",
+        "dreamask_v2": "ERGOBALANCE 2.0 app",
         "dreamotion": "Dream Motion app (version 1)",
         "dream_motion": "Dream Motion app (version 2)",
         "dream_comfort": "Dream Comfort app",
@@ -29598,7 +29693,19 @@
         "memory2": "Memory 2",
         "memory2_save": "Save memory 2",
         "stop": "Stop",
-        "connection_test": "Connection test"
+        "connection_test": "Connection test",
+        "audio_previous": "Previous track",
+        "audio_play_pause": "Play or pause music",
+        "audio_next": "Next track",
+        "frame_front_up": "Front of frame up",
+        "frame_front_down": "Front of frame down",
+        "frame_rear_up": "Rear of frame up",
+        "frame_rear_down": "Rear of frame down",
+        "frame_both_up": "Whole frame up",
+        "frame_both_down": "Whole frame down",
+        "head_massage_down": "Head massage down",
+        "foot_massage_down": "Foot massage down",
+        "massage_timer10": "Massage timer, 10 minutes"
       }
     },
     "bedtech_app_command_sleeper": {
@@ -30048,7 +30155,8 @@
         "zero_g": "Zero gravity",
         "anti_snore": "Anti-snore",
         "memory_1": "Memory 1",
-        "memory_2": "Memory 2"
+        "memory_2": "Memory 2",
+        "yoga": "Yoga"
       }
     },
     "linak_move_simultaneously_second_motor": {
@@ -30208,6 +30316,7 @@
         "query_shared": "Read shared state",
         "position_light_toggle": "Toggle light (position screen)",
         "color_light_toggle": "Toggle light (color screen)",
+        "light_brightness": "Set color light brightness",
         "massage_head": "Cycle head massage",
         "massage_foot": "Cycle foot massage",
         "massage_mode": "Cycle massage mode",

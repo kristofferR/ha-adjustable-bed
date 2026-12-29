@@ -24,12 +24,12 @@ def models() -> str:
                     ", ".join(
                         name
                         for name, enabled in (
-                            ("2 memories", m.memory),
+                            (f"{m.memory} {'memory' if m.memory == 1 else 'memories'}", m.memory),
                             ("ZZ/TV/ZG", m.presets),
                             ("light", m.light),
                             ("vibration", m.massage),
                             ("split sides", m.split),
-                            ("sonic I/HI", m.sonic),
+                            ("sonic and audio", m.sonic),
                             ("sonic AS", m.as_layout),
                             ("RGB", m.rgb),
                         )
@@ -115,8 +115,15 @@ def profiles() -> str:
                     "P2",
                     "Repeats every 100 ms while held, within the hold limit",
                     "Zero key at once, for both sides",
-                    "Command at 0, 100 and 200 ms; release at 300, 400, 500 and 500 ms; an interrupted tap keeps its counter",
+                    "Three command frames and three release frames, 100 ms apart. Each burst starts fresh.",
                     "Simple pages send a B0 query; pages with navigation send a D0 query for side 0 when the parent page resumes or a destination opens",
+                ),
+                (
+                    "P3",
+                    "Repeats every 100 ms while held",
+                    "Unscoped little-endian zero for every motor release",
+                    "Most controls send once. CS-400I color and sound levels use the three-plus-three setting burst.",
+                    "AS-100 and CS-400I query D0. AS-200 queries B0 and D0. The other models query B0.",
                 ),
             ),
         )
@@ -130,6 +137,68 @@ BLOCKS: list[Block] = [
     (GUIDE, "cheerssleep-controls", controls),
     (GUIDE, "cheerssleep-profiles", profiles),
 ]
+
+
+def p3_movement() -> str:
+    normal = app.PROFILES["p3"].normal
+    rows = [
+        (
+            str(key),
+            "Right" if key == 294 else "Shared receiver",
+            axis,
+            _hex(normal(up)),
+            _hex(normal(down)),
+        )
+        for key, axes in app.P3_AXES.items()
+        for axis, (up, down) in axes.items()
+    ]
+    rows.extend(
+        (
+            "294",
+            "Left",
+            axis,
+            _hex(normal(up | app.LEFT_KEY_BIT)),
+            _hex(normal(down | app.LEFT_KEY_BIT)),
+        )
+        for axis, (up, down) in app.P3_LEFT_AXES.items()
+    )
+    return _block(_table(("Key", "Target", "Axis", "Up", "Down"), rows))
+
+
+def p3_controls() -> str:
+    normal = app.PROFILES["p3"].normal
+    rows = [
+        ("Motor release", _hex(normal(0))),
+        ("Flat", _hex(normal(0x08000000))),
+        ("Flat, BS-300YM left", _hex(normal(0x08000000 | app.LEFT_KEY_BIT))),
+        ("Memory 1 recall", _hex(codec.setting(8, 1))),
+        ("Memory 2 save, BS-300YM left", _hex(codec.setting(6, 2, 1))),
+        ("Light selector 1", _hex(codec.setting(4, 1))),
+        ("Light selector 2", _hex(codec.setting(4, 2))),
+        ("CS-400I color tab light toggle", _hex(normal(0x20000))),
+        ("RGB, example 17/34/51", _hex(codec.setting(5, 17, 34, 51))),
+        ("Brightness 100", _hex(codec.setting(10, 100))),
+        ("Setting release", _hex(codec.setting(0xAA))),
+        ("Basic query", _hex(codec.query())),
+        ("Music and color query", _hex(codec.query(True))),
+    ]
+    rows.extend((name, _hex(normal(word))) for name, word in app.P2_MASSAGE.items())
+    rows.extend((name, _hex(normal(word))) for name, (_, word) in app.PRESETS.items())
+    rows.extend((name, _hex(normal(word))) for name, word in app.SONIC.items())
+    rows.extend((name, _hex(normal(word))) for name, word in app.I_MUSIC.items())
+    rows.extend(
+        (f"{name} level 60", _hex(codec.setting(11, channel, 60)))
+        for name, channel in app.I_LEVELS.items()
+    )
+    return _block(_table(("Control", "P3 frame"), rows))
+
+
+BLOCKS.extend(
+    [
+        (GUIDE, "cheerssleep-p3-movement", p3_movement),
+        (GUIDE, "cheerssleep-p3-controls", p3_controls),
+    ]
+)
 
 
 def massage_and_settings() -> str:

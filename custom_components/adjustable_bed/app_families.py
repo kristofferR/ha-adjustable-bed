@@ -848,7 +848,7 @@ JIECANG_FAMILY: Final = AppFamily(
     requires_check=lambda data: data.get(CONF_BED_TYPE) in (BED_TYPE_JIECANG_APP, BED_TYPE_BEYOSA),
     asks_for=lambda data: data.get(CONF_BED_TYPE) == BED_TYPE_DUROFLEX_WAVE,
     endpoint_check=_jiecang_transport,
-    check_imports=("beds.jiecang.app", "beds.jiecang.beyosa", "beds.comfort_motion"),
+    check_imports=("beds.jiecang.app", "beds.jiecang.dreamask", "beds.jiecang.beyosa", "beds.comfort_motion"),
 )
 
 

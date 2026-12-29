@@ -232,7 +232,7 @@ async def test_all_targets_are_validated_before_writing(
     [
         (SERVICE_SET_ALARM, {"enabled": True, "weekdays": ["holiday"]}),
         (SERVICE_SET_ALARM, {"enabled": True, "time": "25:00:00"}),
-        (SERVICE_JIECANG_WAKE, {"preset": "yoga"}),
+        (SERVICE_JIECANG_WAKE, {"preset": "tv"}),
         (SERVICE_JIECANG_WAKE, {"right_level": -1}),
         (SERVICE_JIECANG_WAKE, {"head_level": 4}),
         (SERVICE_JIECANG_WAKE, {"device_id": []}),

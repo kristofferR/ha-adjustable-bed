@@ -468,7 +468,7 @@ def supports_single_address_pairing(
     if bed_type == BED_TYPE_FITBED:
         return protocol_variant == "double"
     if bed_type == "cheerssleep":
-        return str(product_type) in {"51", "52", "140", "141", "172"}
+        return str(product_type) in {"51", "52", "140", "141", "172", "294"}
     if bed_type == BED_TYPE_MLILY_REMOTE:
         return product_type == "double"
     if bed_type == BED_TYPE_SYMPHONY:

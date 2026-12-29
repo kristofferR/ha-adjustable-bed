@@ -35,6 +35,11 @@ from ..entity_specs import MotorControlSpec
 from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
+    from bleak import BleakClient
+    from bleak.backends.characteristic import BleakGATTCharacteristic
+
     from ...codec.jiecang import Axis, Preset
     from ...coordinator import AdjustableBedCoordinator
 
@@ -79,6 +84,17 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
     def control_characteristic_uuid(self) -> str:
         return self._write_uuid
 
+    def _write_client(self) -> BleakClient | None:
+        return self.client
+
+    @property
+    def _write_characteristic(self) -> BleakGATTCharacteristic | None:
+        """The exact GATT role, when a profile selects it on connection."""
+        return None
+
+    def _tracks_write(self, command: bytes) -> bool:
+        return True
+
     @property
     def _name_rule(self) -> NameRule:
         if self.profile.name_rule is None:
@@ -93,17 +109,23 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         cancel_event: asyncio.Event | None = None,
     ) -> None:
         """Write once per application action, without inventing ACK or retry packets."""
-        if self.client is None or not self.client.is_connected:
+        client = self._write_client()
+        if client is None or client is not self.client or not client.is_connected:
             raise ConnectionError("Not connected to bed")
         if not self._write_uuid:
             self._select_transport()
         cancel = cancel_event if cancel_event is not None else self._coordinator.cancel_command
+        characteristic = self._write_characteristic
+        uuid = self._write_uuid
+        response = self._write_with_response
+        tracked = self._tracks_write(command)
         self._record_command_trace(
-            self._write_uuid,
+            uuid,
             command,
-            response=self._write_with_response,
+            response=response,
             repeat_count=repeat_count,
             repeat_delay_ms=repeat_delay_ms,
+            characteristic=characteristic,
         )
         loop = asyncio.get_running_loop()
         started = loop.time()
@@ -113,24 +135,35 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
                 if self.profile.fixed_rate:
                     delay = index * repeat_delay_ms - (loop.time() - started) * 1000
                 if await self._pause(delay, cancel):
-                    note_frame_skipped()
+                    if tracked:
+                        note_frame_skipped()
                     return
             elif cancel.is_set():
-                note_frame_skipped()
+                if tracked:
+                    note_frame_skipped()
                 return
             async with self._ble_lock:
-                client = self.client
-                if client is None or not client.is_connected or (
-                    self._tap_client is not None and client is not self._tap_client
-                ):
-                    raise BedNotConnectedError
-                admit_frame(cancel)
+                try:
+                    if (
+                        client is not self._write_client() or client is not self.client or not client.is_connected
+                        or self._tap_client is not None and client is not self._tap_client
+                    ):
+                        raise BedNotConnectedError
+                except BedNotConnectedError:
+                    if tracked:
+                        note_frame_skipped()
+                    raise
+                if cancel.is_set():
+                    if tracked:
+                        note_frame_skipped()
+                    return
+                if tracked:
+                    admit_frame(cancel)
                 self._frame_submitted(command)
-                await client.write_gatt_char(
-                    self._write_uuid, command, response=self._write_with_response
-                )
+                await client.write_gatt_char(characteristic or uuid, command, response=response)
                 self._frame_written(command)
-                note_frame_written(cancel)
+                if tracked:
+                    note_frame_written(cancel)
 
     @staticmethod
     async def _pause(milliseconds: float, cancel: asyncio.Event) -> bool:
@@ -145,7 +178,10 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
             return False
         return True
 
-    async def _schedule(self, schedule: Schedule) -> bool:
+    async def _schedule(
+        self, schedule: Schedule, *,
+        write_frame: Callable[[bytes, asyncio.Event], Awaitable[None]] | None = None,
+    ) -> bool:
         """Send frames at absolute offsets until the command is cancelled."""
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
@@ -153,7 +189,10 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         for offset, command in schedule:
             if await self._pause(offset - (loop.time() - started) * 1000, cancel):
                 return False
-            await self.write_command(command, cancel_event=cancel)
+            if write_frame is None:
+                await self.write_command(command, cancel_event=cancel)
+            else:
+                await write_frame(command, cancel)
         return not cancel.is_set()
 
     async def _send_releases(self, releases: Schedule, interrupted: asyncio.Event) -> None:

@@ -47,6 +47,7 @@ from .state_keys import (
 
 if TYPE_CHECKING:
     from .beds.base import BedController
+    from .beds.entity_specs import ControllerLightSpec
     from .beds.octo.controller import OctoController
 
 _LOGGER = logging.getLogger(__name__)
@@ -159,6 +160,18 @@ def _light_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> list
     if octo is not None and not octo.supports_lights:
         return []
 
+    lights = _primary_lights_for(coordinator, controller, octo)
+    lights.extend(
+        AdjustableBedOnOffLight(coordinator, LightEntityDescription(key=spec.key), spec=spec)
+        for spec in controller.controller_light_specs
+    )
+    return lights
+
+
+def _primary_lights_for(
+    coordinator: EntityRuntime, controller: BedController, octo: OctoController | None
+) -> list[LightEntity]:
+    """Keep the primary lamp's registry identity independent of any extra lamps."""
     toggle_only = (
         controller.supports_light_toggle_control
         and not controller.supports_discrete_light_control
@@ -739,7 +752,10 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         if (
             not kwargs
             and controller is not None
-            and controller.has_dynamic_light_color_modes is True
+            and (
+                controller.has_dynamic_light_color_modes is True
+                or (self.is_on is None and controller.exposes_light_toggle_with_feedback is True)
+            )
             and controller.supports_light_state_feedback
             and controller.supports_light_toggle_control
         ):
@@ -852,19 +868,25 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         self,
         coordinator: EntityRuntime,
         description: LightEntityDescription,
+        spec: ControllerLightSpec | None = None,
     ) -> None:
         """Initialize the on/off light."""
-        super().__init__(coordinator, CARD_LIGHTING)
+        super().__init__(coordinator, spec.card if spec is not None else CARD_LIGHTING)
         self.entity_description = description
         self._attr_translation_key = description.translation_key or description.key
         self._attr_unique_id = coordinator.entity_unique_id(description.key)
         self._attr_is_on: bool | None = None
+        self._spec = spec
         controller = coordinator.capability_controller
-        self._feedback_only = controller is not None and controller.supports_light_state_feedback
-        self._initialize_off = controller is not None and controller.light_state_starts_off
+        self._feedback_only = spec is not None or (
+            controller is not None and controller.supports_light_state_feedback
+        )
+        self._initialize_off = (
+            spec is None and controller is not None and controller.light_state_starts_off
+        )
         # The app's intended level stands in for a readback the bed never sends.
         self._level_intent = (
-            controller is not None and controller.light_switch_follows_level_intent
+            spec is None and controller is not None and controller.light_switch_follows_level_intent
         )
         self._attr_assumed_state = self._level_intent or (
             controller is not None and controller.light_state_is_assumed
@@ -957,9 +979,10 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                 return
             self._attr_is_on = is_on
         else:
-            key = sided(UNDER_BED_LIGHTS_ON, self._coordinator.controller_side)
+            state_key = self._spec.state_key if self._spec is not None else UNDER_BED_LIGHTS_ON
+            key = sided(state_key, self._coordinator.controller_side)
             if key not in state:
-                key = UNDER_BED_LIGHTS_ON
+                key = state_key
             if key not in state:
                 return
             value = state[key]
@@ -978,6 +1001,8 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
 
     def _schedule_auto_off(self, *, restart: bool = False) -> None:
         """Follow a bed whose light switches itself off after a set time."""
+        if self._spec is not None:
+            return
         controller = self._coordinator.controller
         if controller is None and self._attr_is_on:
             return  # Offline: the bed's own timer keeps running, so keep ours.
@@ -1019,7 +1044,10 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             nonlocal generation, owner
             owner = ctrl
             generation = self._state_generation
-            await ctrl.lights_on()
+            if self._spec is None:
+                await ctrl.lights_on()
+            else:
+                await self._spec.set_on_fn(ctrl, True)
 
         def show(delivery: Delivery) -> None:
             # Published state wins; a value sent only in part is unknown.
@@ -1047,7 +1075,10 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             nonlocal generation, owner
             owner = ctrl
             generation = self._state_generation
-            await ctrl.lights_off()
+            if self._spec is None:
+                await ctrl.lights_off()
+            else:
+                await self._spec.set_on_fn(ctrl, False)
 
         def show(delivery: Delivery) -> None:
             if (
@@ -1070,7 +1101,9 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             return
 
         async def toggle(ctrl: BedController) -> None:
-            if ctrl.supports_light_toggle_control:
+            if self._spec is not None:
+                await self._spec.toggle_fn(ctrl)
+            elif ctrl.supports_light_toggle_control:
                 await ctrl.lights_toggle()
             elif ctrl.supports_discrete_light_control:
                 if not isinstance(self.is_on, bool):

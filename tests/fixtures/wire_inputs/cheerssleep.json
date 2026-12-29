@@ -1,6 +1,7 @@
 {
   "layouts": {
-    "cheerssleep": {"services": {"6e403587-b5a3-f393-e0a9-e50e24dcca9e": ["6e403588-b5a3-f393-e0a9-e50e24dcca9e", "6e403589-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e403588-b5a3-f393-e0a9-e50e24dcca9e": ["write"], "6e403589-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
+    "cheerssleep": {"services": {"6e403587-b5a3-f393-e0a9-e50e24dcca9e": ["6e403588-b5a3-f393-e0a9-e50e24dcca9e", "6e403589-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e403588-b5a3-f393-e0a9-e50e24dcca9e": ["write"], "6e403589-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}},
+    "cheerssleep_extended": {"services": {"00003587-0000-1000-8000-00805f9b34fb": ["00003588-0000-1000-8000-00805f9b34fb", "00003589-0000-1000-8000-00805f9b34fb"]}, "properties": {"00003588-0000-1000-8000-00805f9b34fb": ["write"], "00003589-0000-1000-8000-00805f9b34fb": ["notify"]}}
   },
   "scenarios": {
     "cheerssleep": {"bed_type": "cheerssleep", "entry_data": {"product_type": "45"}, "startup": ["async_discover_capabilities", "async_on_connect:none"], "receiver_options": {"drop_mac": true}},
@@ -28,6 +29,17 @@
     "cheerssleep:176": {"bed_type": "cheerssleep", "entry_data": {"product_type": "176"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "cheerssleep:177": {"bed_type": "cheerssleep", "entry_data": {"product_type": "177"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "cheerssleep:179": {"bed_type": "cheerssleep", "entry_data": {"product_type": "179"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "cheerssleep:288": {"bed_type": "cheerssleep", "entry_data": {"product_type": "288"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "cheerssleep:289": {"bed_type": "cheerssleep", "entry_data": {"product_type": "289"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "cheerssleep:290": {"bed_type": "cheerssleep", "entry_data": {"product_type": "290"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "cheerssleep:291": {"bed_type": "cheerssleep", "entry_data": {"product_type": "291"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "cheerssleep:292": {"bed_type": "cheerssleep", "entry_data": {"product_type": "292"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "cheerssleep:293": {"bed_type": "cheerssleep", "entry_data": {"product_type": "293"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "cheerssleep:294": {"bed_type": "cheerssleep", "entry_data": {"product_type": "294"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "cheerssleep:294_extended": {"bed_type": "cheerssleep", "entry_data": {"product_type": "294"}, "factory_kwargs": {"manufacturer_data": {"1": "", "89": "0000cd"}}, "layout_id": "cheerssleep_extended", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "cheerssleep:295": {"bed_type": "cheerssleep", "entry_data": {"product_type": "295"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "cheerssleep:296": {"bed_type": "cheerssleep", "entry_data": {"product_type": "296"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "cheerssleep:297": {"bed_type": "cheerssleep", "entry_data": {"product_type": "297"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "cheerssleep:45": {"bed_type": "cheerssleep", "entry_data": {"product_type": "45"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "cheerssleep:46": {"bed_type": "cheerssleep", "entry_data": {"product_type": "46"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "cheerssleep:47": {"bed_type": "cheerssleep", "entry_data": {"product_type": "47"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},

@@ -1409,31 +1409,31 @@ Not yet confirmed on a real bed.
 
 | Field | Name | Meaning |
 |-------|------|---------|
-| `action` | Button | The button to press. Only buttons your model has can run. One of `head_up`, `head_down`, `foot_up`, `foot_down`, `pillow_up`, `pillow_down`, `lumbar_up`, `lumbar_down`, `preset_flat` (Flat), `preset_zero_g` (Zero gravity), `preset_anti_snore` (Anti-snore), `preset_tv` (TV), `light_toggle` (Toggle light), `massage_on`, `massage_off`, `head_massage_up`, `foot_massage_up`, `massage_mode`, `massage_timer20` (Massage timer, 20 minutes), `memory1` (Memory 1), `memory1_save` (Save memory 1), `memory2` (Memory 2), `memory2_save` (Save memory 2), `stop` or `connection_test`. |
-| `sleeper` | Sleeper | Which part of the bed the button acts on: the first or second sleeper, both, or one sleeper's head with the shared foot. Default both sleepers. One of `1` (First sleeper), `2` (Second sleeper), `3` (Both sleepers), `4` (First head, shared foot) or `5` (Second head, shared foot). |
+| `action` | Button | Press a button the model supports. BT9000 adds `frame_front_up`, `frame_front_down`, `frame_rear_up`, `frame_rear_down`, `frame_both_up`, `frame_both_down`, `audio_previous`, `audio_play_pause`, and `audio_next`. |
+| `sleeper` | Sleeper | See the sleeper choices below. |
+| `side` | Side | Optional side of a combined bed. It must agree with any sleeper selection. |
+| `confirm` | Confirm memory overwrite | Set to `true` to save a memory position. |
 
 ### BedTech app
 
-
 `bedtech_app_command` presses a button of the selected
-[BedTech 7.1.3 model](beds/richmat.md#bedtech). Both receivers of a combined bed
-must use the same model. `action` names a button from the model's main screen,
-such as `head_up`, `foot_down`, `head_massage_up`, `massage_timer20`,
-`preset_flat`, `memory1_save` or `light_toggle` (the app's own names, such as
-`headUp`, still work in existing automations). A movement button moves for the
-bed's usual number of steps; use `timed_move` for a set time or a renewable
-hold. `connection_test` raises the first head for two seconds. Setup never moves
-the bed. A button the model does not have fails before any bed moves.
+[BedTech model](beds/richmat.md#bedtech). Both receivers of a combined bed
+must use the same model. Existing camel-case action names such as `headUp`
+continue to work. Use `confirm: true` with `memory1_save` or `memory2_save`
+to replace the stored position. `connection_test` raises the first head for
+two seconds. A regular movement action uses the configured pulse count.
 
-| `sleeper` | Model with two receivers | FH model with one receiver |
+| `sleeper` | Two receivers | FH model with one receiver |
 |---|---|---|
-| `1` / `2` | First / second receiver | The first head's button as it is |
-| `3` (default) | Both receivers | Both heads; other buttons stay as they are |
-| `4` / `5` | First / second head; foot buttons and Stop reach both receivers | First / second head; the shared foot, memory and massage stay as they are |
+| `1` / `2` | First / second receiver | First head |
+| `3` | Both receivers | Both heads; shared commands go out once |
+| `4` / `5` | First / second head with foot buttons and Stop on both receivers | First / second head and shared foot |
 
-Select the combined bed for the shared foot. Selecting one side's device, or a
-`side`, limits the request to that side; a `side` that disagrees with `sleeper`
-is refused. A standalone FH receiver can also pick its head with `sleeper`.
+With no sleeper selection, a combined BT9000 targets its left side for position
+controls and stops all assigned receivers with `stop`. Commands such as
+`audio_previous`, `audio_play_pause` and `audio_next`
+use the first assigned BT9000 receiver. Earlier models default to both sleepers.
+An explicit side target must agree with the sleeper selection.
 
 ```yaml
 action: adjustable_bed.bedtech_app_command
@@ -1442,10 +1442,6 @@ data:
   action: foot_up
   sleeper: 4
 ```
-
-This example raises both foot sections and picks the first head for head
-buttons. On these models `stop` ends movement, and massage off is its own
-button. Not yet confirmed on real beds.
 
 ## BetterLiving2
 
@@ -1576,8 +1572,8 @@ each operation and how to add the separate sleep sensor and remote.
 
 | Field | Name | Meaning |
 |-------|------|---------|
-| `operation` | Control | A control this model offers. The controls marked for older models work only on models that use the older app screens. One of `query` (Read bed state), `query_shared` (Read shared state), `position_light_toggle` (Toggle light (position screen)), `color_light_toggle` (Toggle light (color screen)), `massage_head` (Cycle head massage), `massage_foot` (Cycle foot massage), `massage_mode` (Cycle massage mode), `sonic_back` (Sonic back zone), `sonic_foot` (Sonic foot zone), `sonic_toggle` (Toggle sonic massage), `sonic_mode_1` (Sonic massage mode 1), `sonic_mode_2` (Sonic massage mode 2), `sonic_switch` (Switch sonic control mode), `sonic_increase` (Increase sonic level), `sonic_decrease` (Decrease sonic level), `sonic_level` (Set sonic level), `rgb_preview` (Preview light color), `rgb2_preview` (Preview white light), `rgb_commit` (Save light color), `rgb2_commit` (Save white light), `snore_setting` (Snore response setting), `out_of_bed_setting` (Out-of-bed setting), `yb_massage` (Timed massage), `seven_motion` (Move one side (older models)), `ten_motion` (Move by part (older models)), `ten_recall` (Recall memory (older models)), `ten_save` (Save memory (older models)), `newten_motion` (Move by part (older models, second layout)), `newten_recall` (Recall memory (older models, second layout)) or `newten_save` (Save memory (older models, second layout)). |
-| `value` | Value | Number for the selected control: head or foot massage level 1 to 4 (0 steps to the next level; some models only step), sonic level 0 to 100, light color save delay 10 to 120, snore response or out-of-bed setting 0 or 1, timed massage speed 1 to 3, or memory 1 or 2. |
+| `operation` | Control | A control this model offers. The controls marked for older models work only on models that use the older app screens. One of `query` (Read bed state), `query_shared` (Read shared state), `position_light_toggle` (Toggle light (position screen)), `color_light_toggle` (Toggle light (color screen)), `light_brightness` (Set color light brightness), `massage_head` (Cycle head massage), `massage_foot` (Cycle foot massage), `massage_mode` (Cycle massage mode), `sonic_back` (Sonic back zone), `sonic_foot` (Sonic foot zone), `sonic_toggle` (Toggle sonic massage), `sonic_mode_1` (Sonic massage mode 1), `sonic_mode_2` (Sonic massage mode 2), `sonic_switch` (Switch sonic control mode), `sonic_increase` (Increase sonic level), `sonic_decrease` (Decrease sonic level), `sonic_level` (Set sonic level), `rgb_preview` (Preview light color), `rgb2_preview` (Preview white light), `rgb_commit` (Save light color), `rgb2_commit` (Save white light), `snore_setting` (Snore response setting), `out_of_bed_setting` (Out-of-bed setting), `yb_massage` (Timed massage), `seven_motion` (Move one side (older models)), `ten_motion` (Move by part (older models)), `ten_recall` (Recall memory (older models)), `ten_save` (Save memory (older models)), `newten_motion` (Move by part (older models, second layout)), `newten_recall` (Recall memory (older models, second layout)) or `newten_save` (Save memory (older models, second layout)). |
+| `value` | Value | Number for the selected control: head or foot massage level 1 to 4 (0 steps to the next level; some models only step), sonic level or color light brightness 0 to 100, light color save delay 10 to 120, snore response or out-of-bed setting 0 or 1, timed massage speed 1 to 3, or memory 1 or 2. |
 | `rgb` | Color | Red, green and blue, each 0 to 255. |
 | `brightness` | Brightness | Light brightness, 0 to 255, for the light color controls of older models. |
 | `duration_ms` | Duration | How long to hold the control, in milliseconds; the move controls take up to 10000. For Timed massage, 300 sets 5 minutes and 900 sets 15 minutes. |
@@ -1592,7 +1588,8 @@ Choose a control your model offers. The controls marked for older models only
 work on models that use the older app screens; Move one side takes `axis` and
 an optional `sleeper` that must match the selected side, and Move by part takes
 `position`, `up` and `duration_ms`. The light color controls take `rgb`,
-`brightness` and a save delay in `value`; the white light variants use white.
+`brightness` and a save delay in `value`. For AS-100, AS-200 and CS-400I,
+`light_brightness` takes `value` from 0 to 100 while the color light is on.
 The [CheersSleep guide](beds/cheerssleep.md) lists which models have which
 controls and which settings each side keeps. Not yet confirmed on a real bed.
 
@@ -1767,9 +1764,10 @@ massage action), plus a `light` object with `on`, `brightness` 0–100, `red`,
 `green`, `blue` 0–255 and auto-off `minutes` 0–120. Omitted action objects are
 explicitly off/zero. Synchronized head/legs parameters must match. A DIY
 schedule takes `mode` and optional existing app `program_hex` instead.
-Every schedule request, including disable/delete, sends a complete explicit
-record. Reading, editing or merging an existing schedule collection is not
-supported. `sync_clock` sends local HA time; device acceptance is unverified.
+Every request, including a disable or delete, sends a complete record. Set
+`confirmed: true` to delete a task with the ErgoBQ BED 1.9 profile. Enable the
+**Reported schedules** diagnostic sensor to see the receiver's schedule list.
+`sync_clock` sends local HA time. Device acceptance is unverified.
 
 ```yaml
 action: adjustable_bed.ergobq_schedule

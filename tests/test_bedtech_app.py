@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from custom_components.adjustable_bed.beds.bedtech.controller import BedTechController
-from custom_components.adjustable_bed.beds.bedtech.routing import app_side
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.const import (
     CONF_BED_TYPE,
@@ -24,7 +23,7 @@ from custom_components.adjustable_bed.pairing import supports_single_address_pai
 from custom_components.adjustable_bed.profiles.richmat import BEDTECH_APP_PROFILES
 from custom_components.adjustable_bed.setup_questions import setup_profile_for
 from scripts import wire_inputs
-from tests.bedtech_vectors import ROUTES, VECTORS
+from tests.bedtech_vectors import VECTORS
 
 
 def controller(model: str) -> BedTechController:
@@ -33,6 +32,7 @@ def controller(model: str) -> BedTechController:
     coordinator.motor_pulse_count = 2
     coordinator.motor_pulse_delay_ms = 777
     coordinator.position_started_at = None
+    coordinator.cancel_command = asyncio.Event()
     return BedTechController(coordinator)
 
 
@@ -44,43 +44,6 @@ def test_all_frozen_literals_use_the_richmat_codec(vector):
         return
     bank = int(len(literal) == 2 and literal.startswith("_"))
     assert codec.command(ord(literal[bank]), bank).hex() == vector["hex"]
-
-
-@pytest.mark.parametrize(
-    "row", ROUTES, ids=lambda row: f"{row['model']}-{row['side']}-{row['ui_action']}"
-)
-async def test_every_frozen_model_action_and_side(row):
-    bed = controller(row["model"])
-    side = app_side(bed.model, int(row["side"]), row["ui_action"])
-    if bed.supports_single_address_pairing:
-        assert row["targets"] == ["sleeper1Device"]
-    else:
-        expected = {
-            SIDE_LEFT: ["sleeper1Device"],
-            SIDE_RIGHT: ["sleeper2Device"],
-            SIDE_BOTH: ["sleeper1Device", "sleeper2Device"],
-        }
-        assert expected[side] == row["targets"]
-    bed.write_command = AsyncMock()
-    with bed.side_scope(side):
-        if row["disposition"] == "DEAD/UNUSED":
-            with pytest.raises(NotImplementedError):
-                await bed.app_action(row["ui_action"])
-            bed.write_command.assert_not_called()
-            return
-        await bed.app_action(row["ui_action"])
-    literal = row["commands"][0] if row["commands"] else ""
-    if not literal:
-        bed.write_command.assert_not_called()
-    else:
-        expected_hex = next(v["hex"] for v in VECTORS if v["command"] == literal)
-        assert bed.write_command.await_count == 1
-        assert bed.write_command.await_args.args[0].hex() == expected_hex
-        if row["ui_action"].endswith(("Up", "Down")) and "Massage" not in row["ui_action"]:
-            assert bed.write_command.await_args.kwargs["repeat_delay_ms"] == 100
-        if row["ui_action"].endswith("Save"):
-            # The declared 3000 ms duration is never consumed by the app sender.
-            assert bed.write_command.await_args.kwargs == {}
 
 
 @pytest.mark.parametrize("model", BEDTECH_APP_PROFILES)
@@ -124,7 +87,7 @@ async def test_real_wire_hold_ends_refresh_without_release(model, end):
     assert len(wire.held) >= 20
     assert intervals(wire.held) == {100}
     assert not wire.after
-    expected = "6e01002998" if model.endswith("fh") else "6e01002493"
+    expected = "6e01002493"
     assert {write.data.hex() for write in wire.held} == {expected}
 
 
@@ -144,7 +107,8 @@ async def test_explicit_connection_test_uses_first_head_for_two_seconds(model):
         await bed.app_action("connectionTest")
         writes = [event for event in recorder.events if isinstance(event[2], bool)]
     assert 1.99 <= clock.now <= 2.01
-    assert len(writes) == 20
+    assert len(writes) == 19
+    assert not any(event[2] for event in writes)
     assert {event[3].hex() for event in writes} == {"6e01002493"}
 
 

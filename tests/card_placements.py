@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import NamedTuple, cast
 from unittest.mock import MagicMock, patch
 
+from homeassistant.components.light import LightEntityDescription
 from homeassistant.helpers.entity import Entity
 
 from custom_components.adjustable_bed.beds.base import BedController
@@ -48,7 +49,12 @@ from custom_components.adjustable_bed.button import (
     PairedBedGestureReleaseButton,
     PairedBedStopButton,
 )
-from custom_components.adjustable_bed.card import CARD_CLIMATE, CardPlacement, CardRole, motor_card
+from custom_components.adjustable_bed.card import (
+    CARD_CLIMATE,
+    CardPlacement,
+    CardRole,
+    motor_card,
+)
 from custom_components.adjustable_bed.climate import (
     FOOTWARMING_CLIMATE_DESCRIPTION,
     SLEEP_NUMBER_THERMAL_CLIMATE_DESCRIPTION,
@@ -215,6 +221,13 @@ def spec_entities(controller: BedController) -> Iterator[Placed]:
             yield Placed(PairedBedCombinedControllerSwitch, (spec,), spec.translation_key, spec.card)
     for spec in controller.controller_media_player_specs:
         yield Placed(AdjustableBedMediaPlayer, (spec,), SPEAKER_TRANSLATION_KEY, spec.card)
+    for spec in controller.controller_light_specs:
+        yield Placed(
+            AdjustableBedOnOffLight,
+            (LightEntityDescription(key=spec.key), spec),
+            spec.key,
+            spec.card,
+        )
     for cls, specs in (
         (AdjustableBedControllerSelect, controller.controller_select_specs),
         (AdjustableBedControllerNumber, controller.controller_number_specs),
