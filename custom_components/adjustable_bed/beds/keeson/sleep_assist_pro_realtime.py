@@ -40,6 +40,7 @@ _KEYS: Final[dict[SleepSide, _ReadingKeys]] = {
 @dataclass(slots=True)
 class _Side:
     movement: int = 0
+    pending: tuple[RealtimeReading, int] | None = None
     tick: asyncio.TimerHandle | None = None
     stale: asyncio.TimerHandle | None = None
 
@@ -91,26 +92,33 @@ class Realtime:
             self._fragment_expiry = loop.call_at(deadline, self._expire_fragment)
         for reading in readings:
             state = self._sides[reading.side]
-            if state.tick is not None:
+            # A faster stream replaces the sample, never the next display deadline.
+            state.pending = (reading, 0) if reading.status else None
+            if state.pending is not None and state.tick is None:
+                state.tick = loop.call_later(1, self._tick, reading.side)
+            elif state.pending is None and state.tick is not None:
                 state.tick.cancel()
                 state.tick = None
-            if reading.status:
-                state.tick = loop.call_later(1, self._tick, reading, 0)
 
     def _expire_fragment(self) -> None:
         self._fragment_expiry = None
         self._stream.clear()
 
-    def _tick(self, reading: RealtimeReading, index: int) -> None:
-        keys, state = _KEYS[reading.side], self._sides[reading.side]
+    def _tick(self, side: SleepSide) -> None:
+        keys, state = _KEYS[side], self._sides[side]
         state.tick = None
+        if state.pending is None:
+            return
+        reading, index = state.pending
+        state.pending = None
         status = reading.status[index]
         loop = asyncio.get_running_loop()
         if state.stale is not None:
             state.stale.cancel()
         state.stale = loop.call_later(STALE_SECONDS, self._clear, reading.side)
         if index + 1 < len(reading.status):
-            state.tick = loop.call_later(1, self._tick, reading, index + 1)
+            state.pending = (reading, index + 1)
+            state.tick = loop.call_later(1, self._tick, side)
         if status == 1:
             self._publish(keys.heart(None), keys.breath(None), keys.movement(None))
             return
@@ -136,5 +144,6 @@ class Realtime:
                 state.tick = None
             if state.stale is not None:
                 state.stale.cancel()
+            state.pending = None
             state.movement = 0
             self._clear(side)

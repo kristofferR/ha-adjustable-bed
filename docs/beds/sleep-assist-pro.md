@@ -162,8 +162,9 @@ FF02 reports. Home Assistant prefers notifications and uses indications on
 receivers whose FF02 characteristic only supports indications. The lamp and
 timer update independently of command delivery.
 
-P5 also sends live sleep readings on FF02. Home Assistant displays each
-reported sample at the app's one-second cadence. The movement count starts
+P5 also sends live sleep readings on FF02. Home Assistant updates each side
+once per second. If several reports arrive between updates, the latest report
+supplies the next sample. The movement count starts
 again when the bed reconnects. Readings become unknown when the bed reports
 no reading, disconnects, or goes 10 seconds without a displayed sample.
 

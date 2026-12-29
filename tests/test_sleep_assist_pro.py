@@ -417,6 +417,33 @@ async def test_hold_cancellation_and_route_cleanup(route, monkeypatch):
     assert round((times[-1] - times[0]) * 1000) == 800
 
 
+@pytest.mark.parametrize("route", ("p1", "p2", "p3"))
+async def test_cancel_during_first_preset_release_preserves_both_writes(route):
+    profile = selected(route, ["anti_snore"])
+    ctrl, _, client, _ = connected(profile, (app.TRANSPORTS[route][-1],))
+    await ctrl.async_discover_capabilities()
+    await ctrl.start_notify()
+    release = sleep_assist_pro.release(route, profile.device_id)
+    started, finish = asyncio.Event(), asyncio.Event()
+    times = []
+    with virtual_clock() as clock:
+        async def write(_char, data, *, response):
+            if data == release:
+                times.append(round(clock.time() * 1000))
+                started.set()
+                await finish.wait()
+
+        client.write_gatt_char.side_effect = write
+        hold = asyncio.create_task(ctrl.hold_control("anti_snore", 400))
+        async with asyncio.timeout(3):
+            await started.wait()
+        hold.cancel()
+        finish.set()
+        with pytest.raises(asyncio.CancelledError):
+            await hold
+    assert times == [1200, 1700]
+
+
 @pytest.mark.parametrize("replace_link", [False, True])
 async def test_cancelled_flat_releases_only_the_starting_p3_link(replace_link):
     profile = selected("p3", ["flat"])
@@ -1075,8 +1102,12 @@ async def test_p5_live_sleep_readings_share_the_existing_ha_link(
 
         replacement = prefix + b'"data":{"heart":71,"breath":12,"status":[2,2]}}'
         notify(reading)
-        notify(replacement)
-        await asyncio.sleep(1.1)
+        # Repeated fresh reports must not push the next display tick back forever.
+        for _ in range(4):
+            await asyncio.sleep(0.24)
+            notify(replacement)
+        assert state(sides[0]) == hidden
+        await asyncio.sleep(0.14)
         assert state(sides[0]) == ("71", "12", "2")
         notify(reading[:23])
         await runtime.async_disconnect()

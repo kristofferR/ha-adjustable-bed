@@ -36,7 +36,7 @@ from ...state_keys import (
 )
 from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
-from ..cancellation import cancellable, settled
+from ..cancellation import attempt_all, cancellable, settled
 from ..catalog_buttons import MASSAGE_KEY, PRESET_KEY
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -1014,8 +1014,10 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                 await self._release(link, 800, subscribed=route != "p4", motor=True)
             elif attempted and held and route in ("p1", "p2", "p3"):
                 released_at = loop.time()
-                await self._release(link, 800)
-                await self._release(link, self._remaining_delay(released_at, 1300))
+                await settled(attempt_all((
+                    lambda: self._release(link, 800),
+                    lambda: self._release(link, self._remaining_delay(released_at, 1300)),
+                )))
             elif attempted and not held:
                 if one_shot and route in ("p1", "p3"):
                     await self._release(
