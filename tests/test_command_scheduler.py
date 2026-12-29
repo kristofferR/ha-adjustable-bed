@@ -22,6 +22,8 @@ from custom_components.adjustable_bed.command_scheduler import (
 
 async def test_different_resources_queue_without_cancelling_active() -> None:
     scheduler = DeviceCommandScheduler("queue")
+    back = command_resources("motor:back")
+    legs = command_resources("motor:legs")
     first_started = asyncio.Event()
     release_first = asyncio.Event()
     events: list[str] = []
@@ -40,23 +42,29 @@ async def test_different_resources_queue_without_cancelling_active() -> None:
         scheduler.execute(
             CommandIntent(
                 first,
-                resources=command_resources("motor:back"),
+                resources=back,
                 replacement_key="motor:back",
             )
         )
     )
     await first_started.wait()
+    back_generation = scheduler.replacement_generation(back)
+    leg_generation = scheduler.replacement_generation(legs)
+    motors_generation = scheduler.replacement_generation(command_resources("motor:*"))
     second_task = asyncio.create_task(
         scheduler.execute(
             CommandIntent(
                 second,
-                resources=command_resources("motor:legs"),
+                resources=legs,
                 replacement_key="motor:legs",
             )
         )
     )
     await asyncio.sleep(0)
 
+    assert scheduler.replacement_generation(back) == back_generation
+    assert scheduler.replacement_generation(legs) > leg_generation
+    assert scheduler.replacement_generation(command_resources("motor:*")) > motors_generation
     assert events == ["back:start"]
     release_first.set()
     await asyncio.gather(first_task, second_task)

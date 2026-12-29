@@ -913,6 +913,7 @@ BED_TYPE_AIR_PEDIC: Final = "air_pedic"
 BED_TYPE_KINGSDOWN: Final = "kingsdown"
 BED_TYPE_MIANCHONG_SLEEP: Final = "mianchong_sleep"
 BED_TYPE_STAGEHANDS: Final = "stagehands"  # Stagehands (Ceily / Wally) P1 + P2 HMAC
+BED_TYPE_BEST_MATTRESS_POWER: Final = "best_mattress_power"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ERGOMOTION_SYNC,
@@ -932,6 +933,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_ORTHOWELL_SMART,
         *GLAMOUR_BED_TYPES,
         BED_TYPE_RICHMAT_THOMAS,
+        BED_TYPE_BEST_MATTRESS_POWER,
         BED_TYPE_POSH_LAVISH,
         "intellibed",
         BED_TYPE_QMS_TRIMIX,
@@ -1629,6 +1631,7 @@ SUPPORTED_BED_TYPES: Final = [
     # Explicit Richmat MH app profiles
     BED_TYPE_RICHMAT_REVIVE,
     BED_TYPE_RICHMAT_BEST_MATTRESS,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_RICHMAT_BLVD_HOME,
     BED_TYPE_RICHMAT_HARMONY,
     BED_TYPE_POSH_LAVISH,
@@ -3985,6 +3988,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # Richmat MH apps: KEEP repeats at each control's own interval (100 ms for
     # every motor); the count bounds an HA hold.
     **dict.fromkeys(RICHMAT_MH_APPS, (10, 100)),
+    BED_TYPE_BEST_MATTRESS_POWER: (10, 100),
     **dict.fromkeys((BED_TYPE_RMBED, BED_TYPE_RM_SMART_BED), (12, 80)),  # 80 ms KEEP refresh
     BED_TYPE_FAFACASA: (8, 120),  # 120 ms hold refresh
     # Malouf New OKIN (Nordic): 100ms delay → 10 repeats = 1.0s total

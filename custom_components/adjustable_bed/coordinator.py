@@ -1068,6 +1068,10 @@ class AdjustableBedCoordinator(
         """Return this bed's command scheduler."""
         return self._command_scheduler
 
+    def command_replacement_generation(self, resources: frozenset[str]) -> int:
+        """Snapshot newer command ownership using the scheduler's actual resource scope."""
+        return self._command_scheduler.replacement_generation(self._protocol_command_resources(resources))
+
     @property
     def connection_generation(self) -> int:
         """Return a count that advances each time a new connection is established."""

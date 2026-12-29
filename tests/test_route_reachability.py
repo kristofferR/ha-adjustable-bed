@@ -3161,9 +3161,31 @@ def smartoffice_cases() -> Iterator[Case]:
         yield Case("smartoffice", variant, scenario(sid), rows)
 
 
+def best_mattress_power_cases() -> Iterator[Case]:
+    from scripts.wire_beds.best_mattress_power import _KEYS, _MOTION, _PROBES, _checked
+
+    for sid in scenario_ids("best_mattress_power"):
+        selected = scenario(sid)
+        product = selected.protocol_variant
+        motion = bytes.fromhex("24252627" + _MOTION[product])
+        controls = bytes.fromhex(_KEYS[product])
+        keys = {
+            f"{code:02x}": bytes((code,)) if sid.endswith(":nordic")
+            else _checked(bytes((0x6E, 0x01, 0, code)))
+            for code in (*motion, *controls, 0x6E)
+        }
+        probes = {
+            f"startup_{i}": bytes((packet[3],)) if sid.endswith(":nordic") else packet
+            for i, packet in enumerate(_PROBES)
+        }
+        yield Case("best_mattress_power", sid.removeprefix("best_mattress_power:"),
+                   selected, keys | probes)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     smartoffice_cases,
     sleep_spa_cases,
+    best_mattress_power_cases,
     ibedflex_cases,
     btvibro_cases,
     richmat_early_cases,

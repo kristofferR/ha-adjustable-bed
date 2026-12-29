@@ -25758,6 +25758,15 @@
     "device_rename_not_supported": {
       "message": "{device_name} cannot change its Bluetooth name."
     },
+    "best_mattress_control_unavailable": {
+      "message": "This control is unavailable for the selected Best Mattress model or receiver version."
+    },
+    "best_mattress_write_unavailable": {
+      "message": "The bed did not expose a compatible Bluetooth write characteristic."
+    },
+    "best_mattress_version_unavailable": {
+      "message": "The bed did not report its control protocol version."
+    },
     "clock_sync_not_supported": {
       "message": "{device_name} has no clock to set."
     },
@@ -29312,6 +29321,7 @@
         "rmcontrol": "RMControl app",
         "revive": "Revive Control app",
         "best_mattress": "Best Mattress app",
+        "best_mattress_power": "Best Mattress Power Base app (2.0.1)",
         "blvd_home": "Blvd Home app",
         "harmony": "HARMONY app",
         "posh_lavish": "Posh+ Lavish app",

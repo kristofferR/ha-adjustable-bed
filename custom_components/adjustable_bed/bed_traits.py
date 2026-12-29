@@ -40,6 +40,7 @@ from .const import (
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEVMARKS,
     BED_TYPE_BEYOND_SLEEP,
@@ -661,6 +662,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     # Head, reclining and lumbar travel as the apps' Position screen scales it.
     "smart_comfort_synargy": _PERCENT_FEEDBACK_SCOPED,
     "smart_comfort_synergy": _PERCENT_FEEDBACK_SCOPED,
+    BED_TYPE_BEST_MATTRESS_POWER: BedTraits(
+        position_feedback=True, connection_scoped_state=True, connection_timeout=5,
+        single_address_native_both=False, session_bound_stop=True, scoped_hold_release=True,
+    ),
     **dict.fromkeys(RICHMAT_MH_BED_TYPES, _NO_ANGLES),
     # Each connection asks for the bed's version, features and angles for 3 to 7 seconds.
     **dict.fromkeys(("rmbed", "rm_smart_bed", "fafacasa"), _NO_ANGLES_SCOPED),

@@ -741,6 +741,10 @@ class BedController(GattWriter):
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
         """Validate controller-specific timed limits before any target moves."""
 
+    def timed_movement_requires_live(self, motor: str) -> bool:
+        """Whether a timed move must validate this motor on the writing link."""
+        return self.command_capabilities_require_live("motor")
+
     @property
     def timed_move_owns_release(self) -> bool:
         """Whether the motor command releases on its own original link."""

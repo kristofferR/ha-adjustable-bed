@@ -83,6 +83,7 @@ from .const import (
     BED_TYPE_ASKONA,
     BED_TYPE_AVOCADO_2,
     BED_TYPE_AVOCADO_PLUS,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -1404,7 +1405,7 @@ def _position_config(
             and not controller.supports_position_feedback
         )
         or (
-            bed_type in (BED_TYPE_SLEEPYS_ELITE_APP, BED_TYPE_STARCODE_M1X12)
+            bed_type in (BED_TYPE_BEST_MATTRESS_POWER, BED_TYPE_SLEEPYS_ELITE_APP, BED_TYPE_STARCODE_M1X12)
             and not controller.position_number_specs
         )
     ) and not supports_direct_position_control:
@@ -2112,18 +2113,26 @@ async def _async_timed_move(
     lease: HoldLease | None = None,
 ) -> None:
     """Share the bounded service path with declared-hold entity fallbacks."""
+    selection = _Selection.capture(targets)
     # Resolve each selected motor resource from any offline capability
     # controller before preflight can connect or wait. The scheduler and pair
     # snapshots then reject a STOP or replacement that overtakes this event.
     command_admissions: dict[tuple[int, str], _CommandAdmission] = {}
+    replacements: dict[BedChild, tuple[frozenset[str], int]] = {}
+    pair_replacements: dict[tuple[PairedBedCoordinator, str], _CommandAdmission] = {}
     for coordinator, side in targets:
         physical_resources = {
             _timed_move_resource(target, motor)
             for target in _command_targets(coordinator, side)
         }
-        command_admissions[(id(coordinator), side)] = _capture_command_admission(
-            coordinator, side, physical_resources
-        )
+        admission = _capture_command_admission(coordinator, side, physical_resources)
+        command_admissions[(id(coordinator), side)] = admission
+        if isinstance(coordinator, AdjustableBedCoordinator):
+            replacements[coordinator] = (
+                admission.resources, coordinator.command_replacement_generation(admission.resources),
+            )
+        elif isinstance(coordinator, PairedBedCoordinator):
+            pair_replacements[coordinator, side] = admission
 
     svane_controllers = [
         (target, controller)
@@ -2150,15 +2159,35 @@ async def _async_timed_move(
     stop_epoch_by_target: dict[int, int] = {}
     shared_motors: set[int] = set()
 
+    def require_unreplaced() -> bool:
+        if any(
+            isinstance(target, AdjustableBedCoordinator)
+            and target.command_replacement_generation(resources) != generation
+            for target, (resources, generation) in replacements.items()
+        ) or any(
+            parent.pair_cancel_generation(side, admission.resources) != generation
+            for (parent, _), admission in pair_replacements.items()
+            for side, generation in admission.expected_pair_generations.items()
+        ):
+            raise invalid("action_stopped")
+        return True
+
     def validate_motor(target: BedChild, controller: BedController) -> None:
+        if selection.stopped():
+            raise invalid("action_stopped")
+        require_unreplaced()
         available = {spec.key for spec in controller.motor_control_specs}
         if motor not in available:
             raise invalid(
                 "invalid_motor_for_bed_type", motor=motor, device_name=target.name,
                 valid_motors=", ".join(sorted(available)),
             )
+        limit = _hold_ceiling(controller, duration_ms) if lease is not None else duration_ms
+        controller.validate_timed_movement(motor, direction, limit)
 
-    links = _LiveCommandChecks(targets, "motor", validate_motor)
+    links = _LiveCommandChecks(
+        targets, lambda controller: controller.timed_movement_requires_live(motor) is True, validate_motor,
+    )
     live_targets = [
         (parent, _child_side(parent, side, target))
         for parent, side in targets
@@ -2169,7 +2198,9 @@ async def _async_timed_move(
         if live_targets:
             preflighted.extend(await _preflight_each(
                 live_targets, links.record, require_live=links.requires_live, retain_sequential_link=links.requires_live,
+                use_ready_link=True,
             ))
+            links.require_current()
         for coordinator, side in targets:
             for target in _command_targets(coordinator, side):
                 target_key = _plan_key(target)
@@ -2204,6 +2235,9 @@ async def _async_timed_move(
                     "bed_changed"
                 )
         links.require_current()
+        if not links.pending:
+            replacements.clear()
+            pair_replacements.clear()
     except Exception, asyncio.CancelledError:
         await _release_preflighted(preflighted)
         raise
@@ -2226,6 +2260,7 @@ async def _async_timed_move(
     completed_shared_motors: set[int] = set()
 
     async def move(target: BedChild) -> None:
+        require_unreplaced()
         if lease is not None:
             # Slot fallback can happen after preflight, before topology dispatch.
             _require_hold_topology(targets)
@@ -2235,6 +2270,7 @@ async def _async_timed_move(
         command, pulse_count, pulse_delay_ms, resource = plans[target_key]
         if streamed:
             assert not isinstance(target, SingleAddressSideCoordinator)
+            replacements.pop(target, None)
             svane_admission = svane_admissions.get(_plan_key(target))
             if svane_admission is not None and svane_admission.released(
                 "head" if motor == "back" else "feet"
@@ -2264,9 +2300,22 @@ async def _async_timed_move(
             return
 
         async def admitted_move(controller: BedController) -> None:
+            # Admission itself advances this receiver's counter. The pending
+            # receivers still have to match before the first frame.
+            replacements.pop(target, None)
             await links.execute(controller, command)
 
-        if lease is not None:
+        if isinstance(target, AdjustableBedCoordinator) and target in replacements:
+            await target.async_execute_controller_command(
+                admitted_move,
+                resource=resource,
+                pulse_count=pulse_count,
+                pulse_delay_ms=pulse_delay_ms,
+                expected_stop_epoch=stop_epoch_by_target.get(_plan_key(target)),
+                lease=lease,
+                admit_if=require_unreplaced,
+            )
+        elif lease is not None:
             await target.async_execute_controller_command(
                 admitted_move,
                 resource=resource,
@@ -2295,9 +2344,18 @@ async def _async_timed_move(
                     resources = {
                         plans[_plan_key(target)][3] for target in _command_targets(coordinator, side)
                     }
+
+                    async def move_child(
+                        target: BedChild, *, parent: PairedBedCoordinator = coordinator, selected_side: str = side,
+                    ) -> None:
+                        # The pair already checked and advanced its own admission.
+                        pair_replacements.pop((parent, selected_side), None)
+                        await move(target)
+
+                    require_unreplaced()
                     await coordinator.async_run_child_operation(
                         "timed move",
-                        move,
+                        move_child,
                         side=side,
                         resources=resources,
                         expected_pair_generations=admission.expected_pair_generations,
@@ -2318,6 +2376,7 @@ async def _preflight_each(
     *,
     require_live: Callable[[BedController], bool] | None = None,
     retain_sequential_link: Callable[[BedController], bool] | None = None,
+    use_ready_link: bool = False,
 ) -> PreflightedSides:
     """Check every physical target before executing the requested command.
 
@@ -2327,6 +2386,8 @@ async def _preflight_each(
     keeps the checked link up until its write or ``_release_preflighted``.
     A caller that needs the same sequential link must select only one side of
     that pair and opt out of the usual disconnect at the end of the check.
+    A check that only reads already reported state can opt to use a ready link
+    immediately, so a replacing command need not wait for active movement.
     """
     preflighted: PreflightedSides = []
     try:
@@ -2334,7 +2395,11 @@ async def _preflight_each(
             for target in _command_targets(coordinator, side):
                 controller = await _validation_controller(coordinator, target, preflighted)
                 live = require_live is not None and require_live(controller)
-                if controller.requires_connection_reset is True or live:
+                ready_link = False
+                if live and use_ready_link and controller is target.controller and not controller.requires_connection_reset:
+                    receiver = target.inner if isinstance(target, SingleAddressSideCoordinator) else target
+                    ready_link = receiver.ready_connection_generation is not None
+                if not ready_link and (controller.requires_connection_reset is True or live):
                     checked = False
 
                     async def check_live(
@@ -2371,6 +2436,9 @@ async def _preflight_each(
                         # half-done. The bed's own write starts the timer again.
                         target.pause_disconnect_timer()
                     continue
+                if ready_link:
+                    preflighted.append((coordinator, target))
+                    target.pause_disconnect_timer()
                 with controller_side_scope(target):
                     if (pending := check(target, controller)) is not None:
                         await pending
@@ -3637,10 +3705,15 @@ async def handle_sync_clock(call: ServiceCall) -> None:
         _capture_command_admission(coordinator, side, ("configuration",))
         for coordinator, side in targets
     ]
-    live = _LiveCheck(check)
-    preflighted = await _preflight_each(targets, live.preflight)
+    links = _LiveCommandChecks(targets, "clock", check)
+    live = _LiveCheck(check, links)
+    preflighted = await _preflight_each(
+        targets, live.preflight, require_live=links.requires_live, retain_sequential_link=links.requires_live,
+    )
     command = live.command(targets, sync)
+    unwritten = _operation_marks(preflighted) if links.pending else []
     try:
+        links.require_current()
         for (coordinator, side), admission in zip(targets, admissions, strict=True):
             inspection = any(
                 child.bed_type in {BED_TYPE_EASY_REST, BED_TYPE_HARLEQUIN}
@@ -3658,6 +3731,7 @@ async def handle_sync_clock(call: ServiceCall) -> None:
     except Exception, asyncio.CancelledError:
         await _release_preflighted(preflighted)
         raise
+    _resume_unwritten(unwritten)
 
 
 # English text of the support-bundle notifications, used when no translation loads.
