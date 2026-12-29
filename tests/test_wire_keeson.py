@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from copy import deepcopy
 
 import pytest
@@ -26,6 +27,79 @@ def snapshot() -> dict:
 
 def _run(snapshot: dict, sid: str, instant: int) -> wire_contract.Timeline:
     return wire_contract.timeline(snapshot["scenarios"][sid], snapshot["chars"], instant)
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_sleep_assist_pro_records_motor_stop_and_query_on_their_original_roles(
+    snapshot: dict, instant: int
+) -> None:
+    ff04 = "0000ff04-0000-1000-8000-00805f9b34fb"
+    b002 = "0000b002-0000-1000-8000-00805f9b34fb"
+    p5 = _run(snapshot, "sleep_assist_pro:p5:ksslbed", instant)
+    p4 = _run(snapshot, "sleep_assist_pro:p4", instant)
+    for run, command, uuid, expected in (
+        (p5, "lease:expire", ff04, "AA050300040000"),
+        (p5, "lease:stop", ff04, "AA050300040000"),
+        (p5, "button:sleep_assist_pro_refresh_status", ff04, "AA00030002XXXX"),
+        (p4, "preset_zero_g", b002, "AA00030002XXXX"),
+    ):
+        writes = [op for op in run.operations if op.command == command]
+        assert all(op.characteristic == uuid and op.kind is True for op in writes)
+        assert all(0 < len(op.payload) <= 20 for op in writes)
+        stream = b"".join(op.payload for op in writes).decode()
+        decoder = json.JSONDecoder()
+        frames = []
+        while stream:
+            frame, end = decoder.raw_decode(stream)
+            frames.append(frame)
+            stream = stream[end:]
+        tail = frames[-1]
+        assert tail["cmd"] == expected
+        assert tail["type"] == 12
+        assert tail["id"] == ("KSSLBED_TEST" if uuid == ff04 else "KSWF012345678901")
+        assert tail["ts"] != 0
+        if command in ("lease:expire", "lease:stop"):
+            assert {frame["cmd"] for frame in frames[:-1]} == {"AA010805014000000000B94D"}
+        if uuid == b002:
+            assert [frame["cmd"]["key"] for frame in frames[:-1]] == ["00001000", "00000000"]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_sleep_assist_pro_records_passive_ff02_readings_at_both_clocks(
+    snapshot: dict, instant: int
+) -> None:
+    ff02 = "0000ff02-0000-1000-8000-00805f9b34fb"
+    hidden = (None, None, None)
+    single = b'{"data":{"heart":61,"breath":14,', b'"status":[0,1,2]}}'
+    split = (
+        b'{"id":"KSSLBED03-LAB","data":{"heart":44,"breath":8,"status":[0,1,2]}}'
+        b'{"id":"KSSLBED06-LAB","data":{"heart":52,"breath":9,"status":[2]}}',
+    )
+    for route, chunks, readings in (
+        ("kspsbed", single, {"": [
+            (1000, (61, 14, 0)), (2000, hidden), (3000, (61, 14, 1)), (13000, hidden),
+        ]}),
+        ("ksslbed", split, {
+            "left_": [(1000, (44, 8, 0)), (2000, hidden), (3000, (44, 8, 1)), (13000, hidden)],
+            "right_": [(1000, (52, 9, 1)), (11000, hidden)],
+        }),
+    ):
+        run = _run(snapshot, f"sleep_assist_pro:p5:{route}", instant)
+        assert [
+            (kind, char, bytes.fromhex(payload))
+            for ms, _, kind, char, payload, _ in run.device if ms == 0
+        ] == [("notify", ff02, chunk) for chunk in chunks]
+        assert [
+            (op.at_ms, op.characteristic)
+            for op in run.operations if op.kind == "notify"
+        ] == [(0, ff02)]
+        for side, expected in readings.items():
+            for index, measure in enumerate(("heart_rate", "breathing_rate", "body_movement_count")):
+                assert [
+                    (ms, value)
+                    for ms, _, kind, key, value in run.published
+                    if ms and kind == "state" and key == f"sleep_assist_pro_{side}{measure}"
+                ] == [(ms, value[index]) for ms, value in expected]
 
 
 @pytest.mark.parametrize("variant", ["ergomotion_sync_mancini", "ergomotion_sync_rio_6"])

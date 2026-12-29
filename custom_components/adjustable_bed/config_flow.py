@@ -377,7 +377,9 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SIMMONS_PLUS,
+    BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
@@ -721,7 +723,9 @@ _LOGGER = logging.getLogger(__name__)
 CONFIGURED_RETRY_PREFIX = "configured_retry::"
 
 _MYISENSE_TYPES: Final = (BED_TYPE_MYISENSE, BED_TYPE_MYISENSE_PUMP)
-_ROLE_CHECK_TYPES: Final = (BED_TYPE_NEUMA, BED_TYPE_TEC_MOON, BED_TYPE_VISPRING, *_MYISENSE_TYPES)
+_ROLE_CHECK_TYPES: Final = (
+    BED_TYPE_NEUMA, BED_TYPE_SLEEP_SPA, BED_TYPE_TEC_MOON, BED_TYPE_VISPRING, *_MYISENSE_TYPES,
+)
 _OKIN_5A_RECEIVER_KEYS: Final = {
     BED_TYPE_RIZE_AVIADA: CONF_RIZE_AVIADA_RECEIVER,
     **IFLEX_RECEIVER_KEYS,
@@ -1798,6 +1802,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
     {
         BED_TYPE_PURPLE_POWERBASE,
         BED_TYPE_AXIS,
+        BED_TYPE_SLEEP_ASSIST_PRO,
         BED_TYPE_ERGOMOTION_SYNC,
         BED_TYPE_JD_JINGZAO,
         BED_TYPE_COMFORTBASE_ORE,
@@ -1813,6 +1818,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_SLEEPYQ,
         BED_TYPE_KING_CARE,
         BED_TYPE_NEUMA,
+        BED_TYPE_SLEEP_SPA,
         BED_TYPE_TEC_MOON,
         BED_TYPE_SMART_AIR_BED,
         *PV20_BED_TYPES,
@@ -3822,6 +3828,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
             verify_receiver(client, address, info)
             return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_SPA:
+            from .beds.sleep_spa.transport import require_gatt_roles, require_receiver
+
+            address = data[CONF_ADDRESS]
+            observed = async_last_advertised_name(self.hass, address)
+            if observed is None:
+                device = bluetooth.async_ble_device_from_address(
+                    self.hass, address, connectable=True
+                )
+                observed = device.name if device is not None else None
+            require_receiver(data.get(CONF_BLE_DEVICE_NAME), observed)
+            require_gatt_roles(client)
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_TEC_MOON:
             from .beds.tec_moon import select_link
 
@@ -3965,6 +3984,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_NEUMA:
             await async_import_modules(self.hass, "beds.neuma")
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_SPA:
+            await async_import_modules(self.hass, "beds.sleep_spa.transport")
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_TEC_MOON:
             await async_import_modules(self.hass, "beds.tec_moon")
@@ -12028,6 +12050,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         BED_TYPE_MLILY_CLASSIC,
                         BED_TYPE_OKIN_REMOTE_BTS,
                         BED_TYPE_SHERWOOD,
+                        BED_TYPE_SLEEP_SPA,
                         BED_TYPE_TEC_MOON,
                         *OKIN_LEGACY_REMOTE_BED_TYPES,
                     )

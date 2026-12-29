@@ -267,6 +267,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEP_SMARTER,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
@@ -548,6 +549,7 @@ from .profiles import (
     sealy_smart_life,
     secret_motionbed,
     simmons_plus,
+    sleep_spa,
     sleeptone,
     smart_life_base,
     softide_335,
@@ -849,6 +851,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_FURNIMOVE: _FIXED_LAYOUT | {CONF_HAS_MASSAGE, CONF_PROTOCOL_VARIANT},
     BED_TYPE_STARCODE_M5X5: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_STARCODE_M1X12: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_SLEEP_SPA: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     # The app step asks for massage; the pulse count bounds a held control.
     BED_TYPE_FSM_RELAX: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_CARESSE_LIMOSS: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
@@ -3899,7 +3902,12 @@ def _sleep_assist_pro_validate(data: Mapping[str, Any]) -> dict[str, str]:
     try:
         sleep_assist_pro_app.selected(data)
     except ValueError as err:
-        return {str(err): "sleep_assist_pro_invalid_selection"}
+        field = str(err)
+        return {field: (
+            "sleep_assist_pro_realtime_unavailable"
+            if field == sleep_assist_pro_app.CONF_SLEEP_LAYOUT
+            else "sleep_assist_pro_invalid_selection"
+        )}
     return {}
 
 
@@ -3908,7 +3916,26 @@ def _sleep_assist_pro_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
     return {
         CONF_MOTOR_COUNT: max(2, len(profile.controls & {"head", "feet", "tilt", "side_b", "lumbar"})),
         CONF_HAS_MASSAGE: not sleep_assist_pro_app.MASSAGE.keys().isdisjoint(profile.controls),
+        CONF_HAS_LIGHT: profile.light,
+        CONF_MOTOR_PULSE_DELAY_MS: profile.motion_interval_ms,
     }
+
+
+_SLEEP_ASSIST_PRO_CUSTOM: Final[FieldCondition] = {
+    "field": sleep_assist_pro_app.CONF_MODEL,
+    "operator": ConditionOperator.NOT_IN,
+    "value": list(sleep_assist_pro_app.MODELS),
+}
+
+
+def _sleep_assist_pro_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    seeded = _discovered_name_seed(hass, data, discovered)
+    if sleep_assist_pro_app.CONF_MODEL not in seeded and sleep_assist_pro_app.CONF_CONTROLS not in seeded:
+        if (model := sleep_assist_pro_app.detected_model(seeded.get(CONF_BLE_DEVICE_NAME))) is not None:
+            seeded[sleep_assist_pro_app.CONF_MODEL] = model
+    return seeded
 
 
 # A listed series sets the remote's keys; Other asks for them.
@@ -5383,16 +5410,19 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_HAS_MASSAGE: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_PROTOCOL_VARIANT: "auto",
-            CONF_MOTOR_PULSE_DELAY_MS: sleep_assist_pro_app.MOTION_INTERVAL_MS,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
         },
         questions=(
             Question(CONF_BLE_DEVICE_NAME, text=True),
-            Question(CONF_PRODUCT_TYPE, default="", text=True),
+            Question(sleep_assist_pro_app.CONF_MODEL, sleep_assist_pro_app.MODEL_CHOICES,
+                     sleep_assist_pro_app.CUSTOM_MODEL),
+            Question(sleep_assist_pro_app.CONF_SLEEP_LAYOUT, sleep_assist_pro_app.SLEEP_LAYOUTS, "off"),
+            Question(CONF_PRODUCT_TYPE, default="", text=True, when=_SLEEP_ASSIST_PRO_CUSTOM),
             Question(sleep_assist_pro_app.CONF_CONTROLS, sleep_assist_pro_app.CONTROL_CHOICES,
-                     [], multiple=True),
-            Question(CONF_HAS_LIGHT, default=False),
+                     [], multiple=True, when=_SLEEP_ASSIST_PRO_CUSTOM),
+            Question(CONF_HAS_LIGHT, default=False, when=_SLEEP_ASSIST_PRO_CUSTOM),
         ),
-        seed=_discovered_name_seed,
+        seed=_sleep_assist_pro_seed,
         validate=_sleep_assist_pro_validate,
         derive=_sleep_assist_pro_derive,
     ),
@@ -8489,6 +8519,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda _data: _NO_PULSE_CHOICE,
         title=lambda _data: "Adjustable Comfort M1X12",
         imports=_LIFT_IMPORTS,
+    ),
+    BED_TYPE_SLEEP_SPA: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+            CONF_DISABLE_ANGLE_SENSING: False,
+            CONF_PROTOCOL_VARIANT: SET_BY_PROFILE,
+        },
+        questions=(_EXACT_NAME, Question(CONF_PRODUCT_TYPE, sleep_spa.PRODUCTS, REQUIRED)),
+        validate=lambda data: (
+            {} if sleep_spa.saved_receiver(data.get(CONF_BLE_DEVICE_NAME))
+            else {CONF_BLE_DEVICE_NAME: "sleep_spa_saved_receiver"}
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: 4 if data[CONF_PRODUCT_TYPE] == "s9000" else 3,
+            CONF_HAS_MASSAGE: sleep_spa.saved_receiver(data.get(CONF_BLE_DEVICE_NAME)) == "j47",
+            CONF_BLE_DEVICE_NAME: data[CONF_BLE_DEVICE_NAME].strip(),
+        },
+        title=lambda _data: "Sleep Spa Technology",
     ),
     # An ELEVATE may itself be the main of AdjustableM5X5 lifts.
     **{

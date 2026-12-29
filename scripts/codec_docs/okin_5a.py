@@ -12,7 +12,7 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.profiles import okin_5a as okin_5a_profiles
 from custom_components.adjustable_bed.profiles import rize_aviada as aviada
 from custom_components.adjustable_bed.profiles import rize_contempo_iii as rize
-from custom_components.adjustable_bed.profiles import sealy
+from custom_components.adjustable_bed.profiles import sealy, sleep_spa
 from custom_components.adjustable_bed.profiles.ifit import IFIT
 from custom_components.adjustable_bed.profiles.ifit_transformer import IFIT_TRANSFORMER
 from custom_components.adjustable_bed.profiles.jerome_c3 import JEROME_C3
@@ -405,3 +405,39 @@ def render_rize_aviada_commands() -> str:
 
 
 BLOCKS += [(GUIDE, "rize-aviada-commands", render_rize_aviada_commands)]
+
+
+def render_sleep_spa_commands() -> str:
+    motor_labels = {"back": "Head", "legs": "Foot", "lumbar": "Lumbar", "pillow": "Neck"}
+    keys = [
+        (f"{motor_labels[axis]} {direction}", key)
+        for axis, pair in sleep_spa.MOTORS.items()
+        for direction, key in zip(("up", "down"), pair, strict=True)
+    ]
+    keys += [("STOP", sleep_spa.STOP)]
+    keys += [(label.replace("_", " ").capitalize(), key) for label, key in sleep_spa.PRESETS.items()]
+    keys += [
+        ("Reset saved positions" if name == "reset" else f"Save {name.replace('_', ' ')}", key)
+        for name, key in sleep_spa.SAVE.items()
+    ]
+    keys += [("Massage on", sleep_spa.MASSAGE_POWER[True]),
+             ("Massage off", sleep_spa.MASSAGE_POWER[False])]
+    ordinary = _table(
+        ("Control", "StarCode", "Bitmap"),
+        ((label, _hex(key.frame(True)), _hex(key.frame(False))) for label, key in keys),
+    )
+    callbacks = _table(
+        ("Callback", "Frames in order"),
+        (
+            ("Wake", _hex(okin_5a_codec.WAKE)),
+            ("J47 color cycle", " → ".join(map(_hex, (sleep_spa.CYCLE.frame(True), okin_5a_codec.STOP)))),
+            ("255 / 256 color cycle", "Two cycle keys, followed by the active STOP"),
+            ("Sonic page refresh", " → ".join(map(_hex, sleep_spa.SONIC_ENTRY))),
+            ("Sonic mode or frequency follow-up", " → ".join(map(_hex, sleep_spa.SONIC_STATUS))),
+            ("Play USB audio", " → ".join(map(_hex, sleep_spa.USB_SELECTION))),
+        ),
+    )
+    return _block([*ordinary, "", *callbacks])
+
+
+BLOCKS += [(GUIDE, "sleep-spa-commands", render_sleep_spa_commands)]

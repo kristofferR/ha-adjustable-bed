@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime
+from pathlib import Path
+
 import pytest
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds.starcode.m1x12_protocol import clock_packet
 from custom_components.adjustable_bed.codec import okin_5a as codec
+from custom_components.adjustable_bed.codec import okin_nframe
 from custom_components.adjustable_bed.const import VARIANT_AUTO
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.profiles.okin_5a import PROFILES
@@ -96,3 +102,43 @@ def test_key_frames_are_normal_frames():
 def test_starcode_encoders_reject_values_outside_their_fields(build):
     with pytest.raises(ValueError):
         build()
+
+
+def _sleep_spa_framed(
+    operation: str, values: list[int], star: bool, repeats: int, releases: bool,
+) -> bytes:
+    commands = (
+        {"key": codec.normal, "extended": codec.extended, "query": codec.request,
+         "progress": codec.position_target}
+        if star else
+        {"key": okin_nframe.frame40, "extended": okin_nframe.extended,
+         "query": okin_nframe.request, "progress": okin_nframe.position_target}
+    )
+    args = values[:2] if operation == "extended" and not star else values
+    frame = commands[operation](*args)
+    stop = codec.STOP if star else okin_nframe.frame40(0)
+    return frame * repeats + (stop if releases else b"")
+
+
+_SLEEP_SPA_BUILDERS = {
+    "bitmap": okin_nframe.frame40,
+    "star": codec.normal,
+    "framed": _sleep_spa_framed,
+    "star_sequence": lambda keys: b"".join(map(codec.normal, keys)),
+    "star_extended": lambda key, a, b, c, release: codec.extended(key, a, b, c)
+    + (codec.STOP if release else b""),
+    "star_keep": lambda: codec.WAKE,
+    "j47_clock": lambda *fields: clock_packet(datetime(*fields)),
+    "j47_alarm": lambda slot, fields, enabled: codec.alarm_setting(0x15 + slot, fields, enabled=enabled),
+}
+_SLEEP_SPA_VECTORS = json.loads(
+    (Path(__file__).parent / "fixtures" / "sleep_spa_vectors.json").read_text()
+)
+
+
+@pytest.mark.parametrize(
+    ("identifier", "packet", "fields", "literal"), _SLEEP_SPA_VECTORS,
+    ids=[row[0] for row in _SLEEP_SPA_VECTORS],
+)
+def test_sleep_spa_frozen_codec_frames(identifier, packet, fields, literal):
+    assert _SLEEP_SPA_BUILDERS[packet](*fields) == bytes.fromhex(literal), identifier

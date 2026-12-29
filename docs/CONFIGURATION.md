@@ -252,6 +252,7 @@ label wherever it appears:
 | **App product, model or layout** (`product_type`) | Caresse (Limoss), FSM Relax, Limoss Remote, stawett Remote and PM Control | The product chosen in the app |
 | **Reverse motor 1** to **Reverse motor 4** (`reverse_motor_1` to `reverse_motor_4`) | FSM Relax, Limoss Remote, stawett Remote and PM Control, Caresse (Limoss, first two only) | The app's per-channel direction flags, sent with every movement |
 | **Exact Bluetooth name** (`ble_device_name`) | Motion Bed, MotoMotion, AdjustableM5X5, Adjustable Comfort M1X12 | The unchanged advertised name that identifies the app profile |
+| **Sleep readings** (`sleep_assist_pro_sleep_layout`) | Sleep Assist Pro | Off by default. On a compatible KSPSBED or KSSLBED receiver with built-in sleep readings, select one sleeper or both sides separately. |
 
 The adapter choice is a preference. Home Assistant can select another path when
 connecting; diagnostics record the actual adapter or proxy used.
@@ -565,8 +566,9 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | SIMMONS app | `simmons` | 4 | 300 ms |
 | Simmons Blue app | `simmons_blue` | 5 | 200 ms |
 | SIMMONS+ app: SIMMONS HK | `simmons_plus` `simmons_hk` | 5 | 200 ms |
-| Sleep Assist Pro | `sleep_assist_pro` | 10 | 200 ms |
+| Sleep Assist Pro | `sleep_assist_pro` | 10 | 250 ms |
 | Sleep AZ app | `sleep_az` | 1 | 300 ms |
+| Sleep Spa Technology (S5000 / S9000) | `sleep_spa` | 3 | 100 ms |
 | Sleeptime Australia app | `sleeptime` | 4 | 300 ms |
 | Sleeptone app (S5000) | `sleeptone` | 3 | 200 ms |
 | Smart Bed and Smart Bed LEA apps | `smart_bed_lea` | 1 | 200 ms |
