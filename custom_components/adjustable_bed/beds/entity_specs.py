@@ -12,7 +12,7 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfLength, UnitOfTime
 
-from ..card import CARD_AUDIO, CARD_HIDDEN, CARD_UTILITY, CardPlacement, CardSection
+from ..card import CARD_AUDIO, CARD_HIDDEN, CARD_UTILITY, CardPlacement, CardRole, CardSection
 from ..controller_state import AnyStateKey, StateKey
 from ..state_keys import DESK_HEIGHT
 
@@ -186,6 +186,19 @@ class ControllerSwitchSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class ControllerLightSpec:
+    """An additional on/off lamp whose state the bed reports separately."""
+
+    key: str
+    state_key: StateKey[bool | None]
+    set_on_fn: Callable[[BedController, bool], Awaitable[None]]
+    toggle_fn: MotorCommandCallable
+    card: CardPlacement = field(
+        default=CardPlacement(CardSection.LIGHTING, CardRole.STATE), kw_only=True
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class ControllerMediaPlayerSpec:
     """The bed's own speaker as one media player, named "Speaker" on every bed.
 
@@ -221,6 +234,7 @@ class ControllerMediaPlayerSpec:
     )
     play_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     pause_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
+    play_pause_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     next_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     previous_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     # An absolute level in the bed's steps, and/or volume keys.

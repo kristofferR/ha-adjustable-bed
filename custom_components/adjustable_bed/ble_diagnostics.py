@@ -1345,7 +1345,10 @@ class BLEDiagnosticRunner:
 
     @staticmethod
     def _private_relax_remote_value(uuid: str, payload: bytes) -> bool:
-        return uuid == cheerssleep_codec.NOTIFY and relax_remote_codec.private_notification(payload)
+        return cheerssleep_codec.matches_characteristic(uuid, "3589") and (
+            cheerssleep_codec.private_notification(payload)
+            or relax_remote_codec.private_notification(payload)
+        )
 
     def _private_mattress_value(self, uuid: str) -> bool:
         if self._aireloom_capture and (uuid in aireloom_adapt.SERVICES or uuid in auto_pilot_2.PRIVATE or uuid in DEVICE_INFO_CHARS.values()):

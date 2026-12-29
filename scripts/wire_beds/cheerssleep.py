@@ -19,6 +19,7 @@ from scripts import wire_calls
 from scripts.wire_calls import method, steps
 
 from . import Bed, Notify, Recipe, Route
+from ._cheerssleep_p3 import build as build_p3
 
 # Both reports establish these roles and P1 fields. The two apps select
 # different write modes, notification subscriptions and release schedules.
@@ -152,6 +153,7 @@ class CheersSleep(SynData):
         self.rgb = bytes.fromhex("112233")
         self.brightness = 100
         self.playing = False
+        self.as_position_light = False
         self.music_mode = True
         self.levels = [50, 70, 60]  # D0 volume, bass and sonic massage.
         self.saved: set[tuple[int, int]] = set()
@@ -165,7 +167,7 @@ class CheersSleep(SynData):
                 self.held = None
             if self.held is not None or self.press:
                 raise ValueError("CheersSleep press ended without release")
-            if self.burst_step not in (0, 3):
+            if self.burst_step != 0:
                 raise ValueError("Incomplete P2 release burst")
             if self.save_after is not None:
                 raise ValueError("Missing P1 RGB save")
@@ -252,7 +254,7 @@ class CheersSleep(SynData):
         color = self.rgb + bytes((self.brightness,)) if self.model in _RGB else bytes(4)
         if self.model in _AS:
             # The AS position-page lamp (byte 8) is distinct from the RGB lamp (16).
-            status = bytes((0, self.playing, 0, 0, 0))
+            status = bytes((self.as_position_light, self.playing, 0, 0, 0))
         else:
             mode = (
                 self.panels[0xAA].mode | self.panels[0xBB].mode << 4
@@ -272,21 +274,38 @@ class CheersSleep(SynData):
             if self.burst_step:
                 self.burst_step += 1
             return  # A refresh is not a second toggle.
+        if (
+            self.model in _RGB
+            and self.press == bytes.fromhex("ee01050002000000c0")
+            and data == bytes.fromhex("ee0205aa00000000c0")
+        ):
+            # The RGB tab uses setting release while the position page uses zero.
+            self.release = data
         if (self.press or self.burst_step) and data == self.release:
             if self.burst_step:
                 if self.burst_step < 3:
                     raise ValueError("Early release in a P2 tap burst")
-                self.burst_step = (self.burst_step + 1) % 7
+                if (
+                    self.model in _AS
+                    and self.burst_step == 3
+                    and self.press == bytes.fromhex("ee01050002000000c0")
+                ):
+                    if data[1] == 2:
+                        self.panels[0].light = not self.panels[0].light
+                    else:
+                        self.as_position_light = not self.as_position_light
+                    self._report(0, notify)
+                self.burst_step = (self.burst_step + 1) % 6
             self.press = b""
             return
         if self.press:
             raise ValueError("Previous P2 key requires its matching release")
         if self.burst_step:
-            # Interrupt after three callbacks. Cleanup sent one release outside
-            # the runnable, so the next tap still owes all four releases.
+            # Explicit STOP cancels the remaining app callbacks. The next
+            # burst starts with a clean counter.
             stop = bytes((0xEE, 1, 5, 0x40, 0, 0, 0, self.release[-2], 0xC0))
             if self.burst_step == 4 and data == stop:
-                self.burst_step = 3
+                self.burst_step = 0
                 return
             raise ValueError("Incomplete P2 release burst")
         if len(data) not in (5, 9) or data[0] != 0xEE or data[-1] != 0xC0:
@@ -350,6 +369,8 @@ class CheersSleep(SynData):
             return True
         panel = self.panels[side]
         if word == _LIGHT and self.model not in _SIMPLE:
+            if self.model in _AS:
+                return False  # The release distinguishes two different light switches.
             # Position500i tags its key with a side, but D0 reports one lamp.
             lamp = self.panels[0] if self.model in _SHARED else panel
             lamp.light = not lamp.light
@@ -444,6 +465,8 @@ def _massage_cycle(*, right: bool = False) -> wire_calls.Description:
 
 
 def build(route: Route) -> Recipe | None:
+    if (modern := build_p3(route)) is not None:
+        return modern
     selected = select_route(route, "cheerssleep", _MODELS)
     if selected is None:
         return None
@@ -469,6 +492,8 @@ def build(route: Route) -> Recipe | None:
     if model in _AS:
         extra["speaker:play"] = method("set_playing", True)
         extra["speaker:pause"] = method("set_playing", False)
+        extra["speaker:toggle"] = steps(method("toggle_as_playback"), method("toggle_as_playback"))
+        extra["light:position"] = _request("position_light_toggle")
     if model in _SONIC:
         extra["speaker:volume"] = method("set_level", "volume", 37)
     if model in _SHARED:

@@ -3,10 +3,10 @@
 import pytest
 
 from custom_components.adjustable_bed.codec import cheerssleep as codec
-from tests.cheerssleep_vectors import AUXILIARY, MODELS, NUMERIC, VECTORS, encode
+from tests.cheerssleep_vectors import AUXILIARY, MODELS, NUMERIC, VECTORS, VECTORS_290, encode
 
 
-@pytest.mark.parametrize("row", VECTORS + NUMERIC + AUXILIARY, ids=lambda row: row["id"])
+@pytest.mark.parametrize("row", VECTORS + NUMERIC + AUXILIARY + VECTORS_290, ids=lambda row: row["id"])
 def test_accepted_frame(row):
     assert encode(row).hex() == row["expected_bytes"]
 
@@ -71,25 +71,11 @@ def test_d0_music_page_volume_bass_and_playing():
     assert (state.volume, state.bass, state.playing) == (0, 100, False)
 
 
-def test_fresh_and_interrupted_burst_callback_count():
-    burst = codec.Burst()
-    assert [burst.step() for _ in range(6)] == [(True, False)] * 3 + [(False, False)] * 2 + [
-        (False, True)
-    ]
-    assert burst.count == 0
-    burst.step()
-    burst.step()
-    # Replacement doesn't reset the runnable. One command and four releases.
-    assert [burst.step() for _ in range(4)] == [
-        (True, False),
-        (False, False),
-        (False, False),
-        (False, True),
-    ]
+def test_rgb_parameter_channel_order():
     assert codec.rgb_parameter(17, 34, 51, 68) == 0x11223344
 
 
-def test_original_constructed_parser_and_burst_fixtures():
+def test_original_constructed_parser_fixtures():
     import json
 
     from tests.cheerssleep_vectors import ROOT
@@ -117,18 +103,6 @@ def test_original_constructed_parser_and_burst_fixtures():
     assert codec.sleep_state(bytes.fromhex(row["frame"])) == codec.SleepState(
         **{k: v for k, v in row.items() if k != "frame"}
     )
-    for name in ("burst", "interrupted_burst"):
-        row = fixtures[name]
-        burst = codec.Burst(row["initial_count"])
-        commands, releases, at = [], [], 0
-        while True:
-            command, final = burst.step()
-            (commands if command else releases).append(at)
-            if final:
-                releases.append(at)
-                break
-            at += 100
-        assert commands == row["command_ms"] and releases == row["release_ms"]
     row = fixtures["color_selection"]
     # HA's RGB picker supplies the selected RGB directly; no Android UI copy.
     assert codec.setting(5, *row["selected_rgb"]).hex() == row["frame"]

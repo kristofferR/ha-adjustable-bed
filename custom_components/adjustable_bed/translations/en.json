@@ -5819,6 +5819,12 @@
       "ore_ultramatic_massage_wave": {
         "name": "Massage wave"
       },
+      "cheerssleep_ambient_light_toggle": {
+        "name": "Toggle ambient light"
+      },
+      "cheerssleep_strip_light_toggle": {
+        "name": "Toggle light strip"
+      },
       "cheerssleep_refresh": {
         "name": "Refresh bed state"
       },
@@ -11580,6 +11586,12 @@
       }
     },
     "light": {
+      "cheerssleep_foot_light": {
+        "name": "Foot light"
+      },
+      "cheerssleep_position_light": {
+        "name": "Position light"
+      },
       "under_bed_lights": {
         "name": "Under-bed lights"
       }
@@ -13040,6 +13052,12 @@
       },
       "richmat_mh_smart_set_lock": {
         "name": "Smart set lock"
+      },
+      "cheerssleep_music_mode": {
+        "name": "Music mode"
+      },
+      "cheerssleep_bluetooth_audio": {
+        "name": "Bluetooth audio session"
       },
       "cheerssleep_left_asleep": {
         "name": "Left asleep"
@@ -21994,7 +22012,7 @@
         },
         "value": {
           "name": "Value",
-          "description": "Number for the selected control: head or foot massage level 1 to 4 (0 steps to the next level; some models only step), sonic level 0 to 100, light color save delay 10 to 120, snore response or out-of-bed setting 0 or 1, timed massage speed 1 to 3, or memory 1 or 2."
+          "description": "Number for the selected control: head or foot massage level 1 to 4 (0 steps to the next level; some models only step), sonic level or color light brightness 0 to 100, light color save delay 10 to 120, snore response or out-of-bed setting 0 or 1, timed massage speed 1 to 3, or memory 1 or 2."
         },
         "rgb": {
           "name": "Color",
@@ -25658,6 +25676,12 @@
     },
     "ruf_richmat_legacy_mode_loading": {
       "message": "Home Assistant is restoring the bed's command mode. Try again in a moment."
+    },
+    "cheerssleep_color_light_required": {
+      "message": "Turn on the color light before changing its color or brightness."
+    },
+    "cheerssleep_music_mode_required": {
+      "message": "Switch the bed to music mode before using its audio controls."
     },
     "light_state_unknown": {
       "message": "The light's state is not known yet. Use the bed's remote or Toggle light once so the bed reports it, then try again."
@@ -30190,6 +30214,7 @@
         "query_shared": "Read shared state",
         "position_light_toggle": "Toggle light (position screen)",
         "color_light_toggle": "Toggle light (color screen)",
+        "light_brightness": "Set color light brightness",
         "massage_head": "Cycle head massage",
         "massage_foot": "Cycle foot massage",
         "massage_mode": "Cycle massage mode",

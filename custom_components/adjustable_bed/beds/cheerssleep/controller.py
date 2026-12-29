@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+from collections import defaultdict
 from collections.abc import Callable
+from contextlib import nullcontext
+from contextvars import Context
 from dataclasses import dataclass, field
 from time import monotonic
 from typing import TYPE_CHECKING, Final, Literal, cast
@@ -11,8 +15,9 @@ from typing import TYPE_CHECKING, Final, Literal, cast
 from homeassistant.const import EntityCategory
 
 from ...app_session import app_session
-from ...card import CARD_MASSAGE, CARD_UTILITY
+from ...card import CARD_LIGHT_TOGGLE, CARD_MASSAGE, CARD_UTILITY, memory_card
 from ...codec import cheerssleep as codec
+from ...command_scheduler import Delivery, command_frames_not_counted, delivered, note_frame_skipped
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey, sided
 from ...errors import invalid
@@ -24,6 +29,7 @@ from ..catalog_buttons import MUSIC_KEYS, Kind, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
+    ControllerLightSpec,
     ControllerMediaPlayerSpec,
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
@@ -39,6 +45,7 @@ from ..entity_specs import (
 from ..lifecycle import ControllerSession
 from ..syndata import Link, SynDataController
 from . import state_keys as keys
+from .catalog import uses_extended_gatt
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -47,6 +54,7 @@ if TYPE_CHECKING:
 # Standalone split entries control the left side, like the app's initial selection.
 # Native Left/Right side devices target each side.
 STANDALONE_SIDE: Final = 1
+_LOGGER = logging.getLogger(__name__)
 
 # The bed speaker's controls, named for the person at the bed.
 _MUSIC_LABELS: Final = {
@@ -67,10 +75,26 @@ _SLIDERS: Final = ("sonic", "bass")
 @dataclass(slots=True)
 class LocalState:
     counters: codec.Counters = field(default_factory=codec.Counters)
-    burst: codec.Burst = field(default_factory=codec.Burst)
     light: bool = False
     presets: dict[int, str | None] = field(default_factory=dict)
     massage: dict[int, list[int]] = field(default_factory=lambda: {1: [0, 0, 0], 2: [0, 0, 0]})
+
+
+@dataclass(slots=True)
+class LightFeedback:
+    reported: bool | None = None
+    pending: bool | Literal["unknown"] | None = None
+    revision: int = 0
+
+    def observe(self, on: bool) -> None:
+        self.revision += 1
+        self.reported = on
+        if self.pending in ("unknown", on):
+            self.pending = None
+
+
+class _TapAlreadySatisfied(Exception):
+    """The requested power was reported before the toggle could be sent."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,26 +122,34 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         coordinator: AdjustableBedCoordinator,
         model: app.Model = app.MODELS[45],
         *,
-        new_notifications: bool = False,
+        extended_gatt: bool = False,
     ) -> None:
         super().__init__(coordinator)
         self.model = model
         self.profile = app.PROFILES[model.format]
-        self.new_notifications = new_notifications
+        self.extended_gatt = extended_gatt
         self._link: Link | None = None
         self.local = app_session(
             coordinator.hass, coordinator.address, ("cheerssleep", str(model.key)), LocalState
         )
         self._counters = self.local.counters
-        self._burst = self.local.burst
         self._presets = self.local.presets
         self._massage = self.local.massage
         self._rgb: tuple[int, int, int] | None = None
         self._brightness: int | None = None
-        self._light_feedback: dict[int, bool] = {}
-        self._light_pending: dict[int, bool | None] = {}
+        self._lights: defaultdict[int, LightFeedback] = defaultdict(LightFeedback)
+        self._secondary_light = LightFeedback()
         self._mac: str | None = None
-        if model.format == "p2" and model.light:
+        self._sonic_release: asyncio.Task[None] | None = None
+        self._sonic_query: asyncio.Task[None] | None = None
+        self._sonic_state: codec.SonicState | None = None
+        self._audio_state: codec.AudioState | None = None
+        self._as_playing = False
+        self._as_playback_revision = 0
+        self._last_track = float("-inf")
+        self._color_edit_until = 0.0
+        self._audio_edit_until = 0.0
+        if self.supports_light_state_feedback:
             self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
             if model.split and not model.rgb:
                 self.forward_controller_state_updates(
@@ -135,7 +167,7 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
 
     @property
     def commands_share_timer(self) -> bool:
-        return self.model.format == "p2"
+        return self.model.format != "p1"
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -162,6 +194,19 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         return bool(self.model.memory)
 
     @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return self.model.format == "p3" and self.supports_memory_programming
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        # These slots have a confirmed controller button in place of the stock save button.
+        return (
+            frozenset(range(1, self.model.memory + 1))
+            if self.memory_programming_requires_confirmation
+            else frozenset()
+        )
+
+    @property
     def supports_preset_zero_g(self) -> bool:
         return self.model.presets
 
@@ -175,7 +220,7 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
 
     @property
     def supports_preset_flat(self) -> bool:
-        return True
+        return self.model.key != 288
 
     @property
     def supports_massage(self) -> bool:
@@ -183,11 +228,27 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
 
     @property
     def supports_lights(self) -> bool:
-        return self.model.light
+        return self.model.light and (self.model.format != "p3" or self.model.rgb)
 
     @property
     def supports_light_toggle_control(self) -> bool:
-        return self.model.light
+        return self.supports_lights
+
+    @property
+    def exposes_light_toggle_with_feedback(self) -> bool:
+        return self.model.key == 289
+
+    @property
+    def exposes_light_toggle_beside_light(self) -> bool:
+        return self.exposes_light_toggle_with_feedback
+
+    @property
+    def preserves_unknown_rgb_power(self) -> bool:
+        return self.model.key == 289
+
+    @property
+    def publishes_rgb_light_state(self) -> bool:
+        return self.model.key == 289
 
     @property
     def supports_discrete_light_control(self) -> bool:
@@ -195,11 +256,11 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
 
     @property
     def supports_explicit_light_on_control(self) -> bool:
-        return self.model.light
+        return self.supports_lights
 
     @property
     def supports_light_state_feedback(self) -> bool:
-        return self.model.light and self.model.format == "p2"
+        return self.supports_lights and self.model.format != "p1"
 
     @property
     def supports_light_color_control(self) -> bool:
@@ -243,42 +304,98 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         try:
             try:
                 async with timer:
+                    if self.model.format == "p3":
+                        await self._press(
+                            link,
+                            lambda: frame,
+                            duration_ms,
+                            self.profile.refresh_ms,
+                            pace_from_submission=True,
+                        )
+                        return
                     while not cancel.is_set() and monotonic() < deadline:
                         await self._send(frame, link)
                         remaining = deadline - monotonic()
                         if remaining <= 0:
                             break
-                        await _pause(
-                            remaining
-                            if latched
-                            else min(self.profile.refresh_ms / 1000, remaining),
-                            cancel,
-                        )
+                        interval = self.profile.refresh_ms / 1000
+                        if latched or remaining <= interval:
+                            await _pause(remaining, cancel)
+                            break
+                        if not await _pause(interval, cancel):
+                            break
             except TimeoutError:
                 if not timer.expired():
                     raise
         finally:
             await self._release(link, release, self.profile.release_ms if latched else 0)
 
-    async def _tap(self, command: bytes, release: bytes | None = None) -> None:
+    async def _tap(
+        self,
+        command: bytes | Callable[[], bytes | None],
+        release: bytes | None = None,
+        *,
+        on_first_delivery: Callable[[], None] | None = None,
+    ) -> bool:
         link = self._live()
-        if release is None:
-            await self._send(command, link)
-            return
         cancel = self._coordinator.cancel_command
+        if isinstance(command, bytes):
+            fixed, choose = command, None
+        else:
+            fixed, choose = None, command
+        submitted: bytes | None = fixed
         finished = False
+        start = monotonic()
+
+        def select_frame() -> bytes:
+            nonlocal submitted
+            assert choose is not None
+            frame = choose()
+            if frame is None:
+                raise _TapAlreadySatisfied
+            submitted = frame
+            return frame
+
+        def complete(delivery: Delivery) -> None:
+            if (
+                delivery is Delivery.SENT
+                and submitted is not None
+                and self._current(link)
+                and on_first_delivery is not None
+            ):
+                on_first_delivery()
+
         try:
-            while not cancel.is_set():
-                use_command, final = self._burst.step()
-                await self._send(command if use_command else release, link)
-                if final:
-                    await self._send(release, link, cleanup=True)
-                    finished = True
-                    return
-                if not await _pause(self.profile.refresh_ms / 1000, cancel):
-                    return
+            if cancel.is_set():
+                note_frame_skipped()
+                return False
+            with delivered(complete) if on_first_delivery is not None else nullcontext():
+                await self._send(fixed if fixed is not None else select_frame, link)
+            pressed = submitted
+            if pressed is None:
+                return False
+            if release is not None:
+                for index, frame in enumerate(
+                    (pressed, pressed, release, release, release), start=1
+                ):
+                    interval = self.profile.refresh_ms / 1000
+                    delay = (
+                        max(0.0, start + index * interval - monotonic())
+                        if self.model.format == "p3"
+                        else interval
+                    )
+                    if delay > 0:
+                        await _pause(delay, cancel)
+                    if cancel.is_set():
+                        note_frame_skipped()
+                        return False
+                    await self._send(frame, link)
+            finished = True
+            return True
+        except _TapAlreadySatisfied:
+            return False
         finally:
-            if not finished:
+            if release is not None and not finished and (submitted is not None or cancel.is_set()):
                 await self._release(link, release)
 
     def _motion(
@@ -305,6 +422,13 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             return self._counters.control(
                 values[0 if up else 1], held=True
             ), self._counters.control(values[2], held=True)
+        if self.model.format == "p3":
+            axes = (
+                app.P3_LEFT_AXES
+                if self.model.split and selected == 1
+                else app.P3_AXES[self.model.key]
+            )
+            return self._p3_key(axes[axis][0 if up else 1], selected), self.profile.normal(0)
         if axis == "all":
             values = (21, 42) if "lumbar" in self.model.axes else (5, 10)
         elif axis == "head":
@@ -312,6 +436,9 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         else:
             values = app.P2_AXES[axis]
         return codec.normal(values[0 if up else 1], selected), codec.normal(0)
+
+    def _p3_key(self, word: int, selected: int = 0) -> bytes:
+        return self.profile.normal(word | (app.LEFT_KEY_BIT if selected == 1 else 0))
 
     async def move_axis(self, axis: str, up: bool, duration_ms: int | None = None) -> None:
         if duration_ms is None:
@@ -376,11 +503,12 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
     async def stop_all(self) -> None:
         link = self._live()
         selected = 0 if self.model.format == "p1" else self._side()
-        frame = (
-            self._counters.control(1)
-            if self.model.format == "p1"
-            else codec.normal(0x40000000, selected)
-        )
+        if self.model.format == "p1":
+            frame = self._counters.control(1)
+        elif self.model.format == "p3":
+            frame = self.profile.normal(0)
+        else:
+            frame = codec.normal(0x40000000, selected)
         self._invalidate_preset(selected)
         await self._release(link, frame)
 
@@ -390,6 +518,11 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
     move_feet_stop = stop_all
 
     async def preset_flat(self) -> None:
+        if not self.supports_preset_flat:
+            raise NotImplementedError("This model does not expose a flat preset")
+        if self.model.format == "p3":
+            await self._tap(self._p3_key(0x08000000, self._side()))
+            return
         self._invalidate_preset(0 if self.model.format == "p1" else self._side())
         await self._tap(
             self._counters.control(0x111)
@@ -403,6 +536,9 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             raise NotImplementedError("This model has no memory controls")
         self.validate_memory_recall(memory_num)
         selected = self._side()
+        if self.model.format == "p3":
+            await self._tap(codec.setting(8, memory_num, int(selected == 1)))
+            return
         self._invalidate_preset(selected)
         command = (
             (0x6530 if selected == 1 else 0x6538) + memory_num - 1
@@ -417,10 +553,18 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         )
 
     async def program_memory(self, memory_num: int) -> None:
+        if self.memory_programming_requires_confirmation:
+            raise invalid("button_confirmation_required")
+        await self.program_memory_confirmed(memory_num)
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
         if not self.model.memory:
             raise NotImplementedError("This model has no memory controls")
         self.validate_memory_recall(memory_num)
         selected = self._side()
+        if self.model.format == "p3":
+            await self._tap(codec.setting(6, memory_num, int(selected == 1)))
+            return
         command = (
             (0x6540 if selected == 1 else 0x6548) + memory_num - 1
             if self.model.split
@@ -436,6 +580,10 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
     async def _preset(self, name: str) -> None:
         if not self.model.presets:
             raise NotImplementedError("This model has no ZZ/TV/ZG controls")
+        legacy, modern = app.PRESETS[name]
+        if self.model.format == "p3":
+            await self._tap(self.profile.normal(modern))
+            return
         selected = self._side()
         if self._presets.get(selected) == name:
             self._invalidate_preset(selected)
@@ -445,7 +593,6 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                 else codec.normal(0x40000000, selected)
             )
             return
-        legacy, modern = app.PRESETS[name]
         if self.model.split:
             legacy = (0x6511 if selected == 1 else 0x6521) + (legacy - 0x301)
         await self._tap(
@@ -470,22 +617,80 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             raise NotImplementedError("This model has no light controls")
         if self.model.format == "p1":
             await self._light(not self.local.light)
+        elif self.model.format == "p3" and not self.model.rgb:
+            await self._tap(codec.setting(4, 1))
         else:
             await self._toggle_light(0 if self.model.rgb else self._side())
 
-    async def _toggle_light(self, selected: int) -> None:
-        self._live()
-        previous = self._light_feedback.get(selected)
-        # Keep the guard if a write is cancelled or fails: its physical effect is unknown.
-        self._light_pending[selected] = (
-            None if previous is None or selected in self._light_pending else not previous
+    async def _toggle_light(self, selected: int, requested: bool | None = None) -> None:
+        if self.model.key in (288, 289):
+            command, release = codec.setting(4, 1), None
+        elif self.model.key == 293:
+            command, release = self.profile.normal(0x20000), codec.setting(0xAA)
+        elif self.model.rgb:
+            command, release = codec.normal(0x20000), codec.setting(0xAA)
+        else:
+            command, release = codec.normal(0x20000, selected), codec.normal(0, selected)
+        await self._tap_light(
+            self._lights[selected],
+            command,
+            release,
+            requested,
+            codec.query(self.model.shared or self.model.rgb, selected),
         )
-        await self._tap(codec.normal(0x20000, selected), codec.normal(0, selected))
+
+    async def _tap_light(
+        self,
+        light: LightFeedback,
+        command: bytes,
+        release: bytes | None,
+        requested: bool | None,
+        query: bytes,
+    ) -> None:
+        link = self._live()
+        if requested is not None:
+            if light.pending is not None:
+                raise invalid("light_state_unknown")
+            if not await self.await_report(
+                lambda: light.reported is not None, lambda: self._send(query, link)
+            ):
+                if self._coordinator.cancel_command.is_set():
+                    return
+                raise invalid("light_state_unknown")
+            self._live(link)
+
+        submitted_revision = 0
+        expected: bool | Literal["unknown"] = "unknown"
+
+        def prepare() -> bytes | None:
+            nonlocal expected, submitted_revision
+            current = light.reported
+            if requested is not None:
+                if current is None or light.pending is not None:
+                    raise invalid("light_state_unknown")
+                if current == requested:
+                    return None
+            expected = "unknown" if current is None or light.pending is not None else not current
+            submitted_revision = light.revision
+            return command
+
+        def acknowledge() -> None:
+            # A delayed report of the old power cannot acknowledge the new toggle.
+            confirmed = light.revision != submitted_revision and expected in (
+                "unknown",
+                light.reported,
+            )
+            light.pending = None if confirmed else expected
+
+        if (
+            await self._tap(prepare, release, on_first_delivery=acknowledge)
+            and self.model.format == "p3"
+        ):
+            with command_frames_not_counted():
+                await self._send(query, link)
 
     def _observe_light(self, selected: int, enabled: bool) -> None:
-        self._light_feedback[selected] = enabled
-        if selected in self._light_pending and self._light_pending[selected] in (None, enabled):
-            del self._light_pending[selected]
+        self._lights[selected].observe(enabled)
         updates = (
             [sided(UNDER_BED_LIGHTS_ON, {1: "left", 2: "right"}[selected])(enabled)]
             if selected
@@ -496,24 +701,11 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         self.forward_controller_state_updates(*updates)
 
     async def _light(self, enabled: bool) -> None:
-        if not self.model.light:
+        if not self.supports_lights:
             raise NotImplementedError("This model has no light controls")
-        if self.model.format == "p2":
-            self._live()
+        if self.model.format != "p1":
             selected = 0 if self.model.rgb else self._side()
-            if selected in self._light_pending:
-                raise invalid("light_state_unknown")
-            # A reconnect forgets the light: ask as on connect (the side's query,
-            # unscoped for the shared RGB light) and wait for its report.
-            if not await self.await_report(
-                lambda: self._light_feedback.get(selected) is not None,
-                lambda: self._send(codec.query(self.model.shared, selected), self._live()),
-            ):
-                if self._coordinator.cancel_command.is_set():
-                    return
-                raise invalid("light_state_unknown")
-            if self._light_feedback[selected] != enabled:
-                await self._toggle_light(selected)
+            await self._toggle_light(selected, enabled)
             return
         await self._tap(self._counters.control(0x501 if enabled else 0x500))
         self.local.light = enabled
@@ -532,19 +724,92 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             raise ValueError(
                 "This bed model has no color light, or a color value is outside 0 to 255"
             )
-        await self._tap(codec.setting(5, *rgb_color), codec.setting(0xAA))
+        await self._set_color_value(codec.setting(5, *rgb_color), rgb=rgb_color)
 
     async def set_light_level(self, level: int) -> None:
         if not self.model.rgb:
             raise NotImplementedError("This model has no brightness control")
         if not 0 <= level <= 100:
             raise ValueError("Choose a brightness from 0 to 100")
-        await self._tap(codec.setting(10, level), codec.setting(0xAA))
+        await self._set_color_value(codec.setting(10, level), level=level)
+
+    @property
+    def controller_light_specs(self) -> tuple[ControllerLightSpec, ...]:
+        key = (
+            keys.FOOT_LIGHT
+            if self.model.key == 289
+            else keys.POSITION_LIGHT
+            if self.model.as_layout
+            else None
+        )
+        if key is None:
+            return ()
+        return (
+            ControllerLightSpec(
+                str(key),
+                key,
+                lambda ctrl, on: require_controller(
+                    ctrl, CheersSleepController
+                ).set_secondary_light(on),
+                lambda ctrl: require_controller(
+                    ctrl, CheersSleepController
+                ).toggle_secondary_light(),
+            ),
+        )
+
+    async def set_secondary_light(self, on: bool) -> None:
+        await self.toggle_secondary_light(on)
+
+    async def toggle_secondary_light(self, requested: bool | None = None) -> None:
+        if self.model.key != 289 and not self.model.as_layout:
+            raise NotImplementedError("This model has no separate light")
+        if self.model.key == 289:
+            command, release = codec.setting(4, 2), None
+        else:
+            command, release = codec.normal(0x20000), codec.normal(0)
+        await self._tap_light(
+            self._secondary_light, command, release, requested, codec.query(self.model.as_layout)
+        )
+
+    def _observe_secondary_light(self, key: StateKey[bool | None], on: bool) -> None:
+        self._secondary_light.observe(on)
+        self.forward_controller_state_updates(key(on))
+
+    async def _set_color_value(
+        self, frame: bytes, *, rgb: tuple[int, int, int] | None = None, level: int | None = None
+    ) -> None:
+        if self.model.format == "p2":
+            await self._tap(frame, codec.setting(0xAA))
+            return
+        link = self._live()
+        light = self._lights[0]
+        if not await self.await_report(
+            lambda: light.reported is True and light.pending is None,
+            lambda: self._send(codec.query(True), link),
+        ):
+            if self._coordinator.cancel_command.is_set():
+                note_frame_skipped()
+                return
+            raise invalid("cheerssleep_color_light_required")
+        self._color_edit_until = monotonic() + app.COLOR_EDIT_MS / 1000
+        update = UNDER_BED_LIGHTS_RGB(rgb) if rgb is not None else LIGHT_LEVEL(level)
+
+        def commit() -> None:
+            if rgb is not None:
+                self._rgb = rgb
+            else:
+                self._brightness = level
+
+        with self._sent(update, commit=commit):
+            await self._tap(frame, codec.setting(0xAA) if self.model.key == 293 else None)
 
     async def massage_action(self, action: str, value: int = 0) -> None:
         if not self.model.massage:
             raise ValueError("This model has no conventional vibration controls")
         selected = self._side()
+        if self.model.format == "p3":
+            await self._tap(self._p3_key(app.P2_MASSAGE[action], selected))
+            return
         state = self._massage[selected or 1]
         if self.model.format == "p2":
             word = app.P2_MASSAGE[action]
@@ -572,7 +837,7 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         self._massage[selected or 1] = next_state
         self._publish_massage(selected, next_state)
 
-    def _publish_massage(self, selected: int, state: list[int]) -> None:
+    def _publish_massage(self, selected: int, state: list[int] | tuple[int, int, int]) -> None:
         side = {1: "left", 2: "right"}.get(selected)
         updates = [
             sided(key, side)(value)
@@ -619,6 +884,18 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         name, direction = control.rsplit("_", 1)
         if control == "sonic_switch":
             link = self._live()
+            if self.model.key == 293:
+                cancel = self._coordinator.cancel_command
+                try:
+                    if duration_ms < app.SONIC_MODE_HOLD_MS:
+                        await _pause(duration_ms / 1000, cancel)
+                    elif await _pause(app.SONIC_MODE_HOLD_MS / 1000, cancel):
+                        await self._sonic_key(control, query=False)
+                        if duration_ms > app.SONIC_MODE_HOLD_MS:
+                            await _pause((duration_ms - app.SONIC_MODE_HOLD_MS) / 1000, cancel)
+                finally:
+                    self._queue_sonic_query(link)
+                return
             try:
                 await self._hold(
                     codec.normal(app.SONIC[control], self._side()), codec.normal(0), duration_ms
@@ -637,6 +914,16 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
 
     async def sonic_action(self, action: str) -> None:
         if self.model.sonic and action in app.SONIC and action != "sonic_switch":
+            if self.model.key == 293:
+                state = self._sonic_state
+                if state and (
+                    (action in ("sonic_back", "sonic_foot") and state.mode in (1, 2))
+                    or (action in ("sonic_mode_1", "sonic_mode_2") and state.bluetooth)
+                ):
+                    note_frame_skipped()
+                    return
+                await self._sonic_key(action)
+                return
             await self._tap(
                 codec.normal(app.SONIC[action], self._side()), codec.normal(0, self._side())
             )
@@ -645,8 +932,61 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         else:
             raise ValueError("This sonic control is unavailable on the chosen model")
 
+    def _delayed_frame(self, link: Link, frame: bytes, delay_ms: int) -> asyncio.Task[None]:
+        async def send() -> None:
+            await asyncio.sleep(delay_ms / 1000)
+            if self._current(link):
+                try:
+                    await self._send(frame, link, cleanup=True)
+                except Exception:
+                    _LOGGER.debug("CheersSleep delayed write failed", exc_info=True)
+
+        # This callback can outlive the request that queued it. It never inherits
+        # that request's delivery accounting or resets another command's STOP.
+        return asyncio.create_task(send(), context=Context())
+
+    def _queue_sonic_query(self, link: Link) -> None:
+        if self._sonic_query is not None:
+            self._sonic_query.cancel()
+        self._sonic_query = self._delayed_frame(link, codec.query(True), app.SONIC_QUERY_MS)
+
+    async def _sonic_key(self, action: str, *, query: bool = True) -> None:
+        link = self._live()
+        if self._sonic_release is not None:
+            self._sonic_release.cancel()
+        self._sonic_release = self._delayed_frame(
+            link, self.profile.normal(0), app.SONIC_RELEASE_MS
+        )
+        await self._send(self.profile.normal(app.SONIC[action]), link)
+        if query:
+            self._queue_sonic_query(link)
+
+    async def _require_music_mode(self, link: Link) -> None:
+        if (
+            not await self.await_report(
+                lambda: self._audio_state is not None, lambda: self._send(codec.query(True), link)
+            )
+            or self._audio_state is None
+            or not self._audio_state.music
+        ):
+            raise invalid("cheerssleep_music_mode_required")
+
     async def music_action(self, action: str) -> None:
         """Tap a bed speaker key with side 0, as both music pages do."""
+        if self.model.key == 293 and action in app.I_MUSIC:
+            link = self._live()
+            await self._require_music_mode(link)
+            now = monotonic()
+            if now - self._last_track < app.TRACK_INTERVAL_MS / 1000:
+                note_frame_skipped()
+                return
+            self._last_track = now
+            try:
+                await self._send(self.profile.normal(app.I_MUSIC[action]), link)
+            finally:
+                remaining_ms = max(0, round(app.SONIC_RELEASE_MS - (monotonic() - now) * 1000))
+                await self._release(link, self.profile.normal(0), remaining_ms)
+            return
         if self.model.as_layout and action in app.AS_MUSIC:
             command = codec.setting(11, *app.AS_MUSIC[action])
         elif self.model.sonic and action in app.I_MUSIC:
@@ -660,21 +1000,38 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         if not self.model.as_layout:
             raise ValueError("This bed model's speaker has no such control")
         link = self._live()
-        await self._tap(
-            codec.setting(11, *(app.AS_PLAY if playing else app.AS_PAUSE)),
-            codec.setting(0xAA),
-        )
+        await self._tap_as_playback(playing)
         # A delivered key does not prove playback changed: show only the D0 reply.
         await self._send(codec.query(True), link)
+
+    async def _tap_as_playback(self, requested: bool | None) -> None:
+        submitted_revision = 0
+        playing = False
+
+        def prepare() -> bytes:
+            nonlocal playing, submitted_revision
+            playing = not self._as_playing if requested is None else requested
+            submitted_revision = self._as_playback_revision
+            return codec.setting(11, *(app.AS_PLAY if playing else app.AS_PAUSE))
+
+        def acknowledge() -> None:
+            if self._as_playback_revision == submitted_revision:
+                self._as_playing = playing
+
+        await self._tap(prepare, codec.setting(0xAA), on_first_delivery=acknowledge)
+
+    async def toggle_as_playback(self) -> None:
+        """The AS music page has one key driven by byte 9 of D0."""
+        if not self.model.as_layout:
+            raise NotImplementedError("This model has no playback toggle")
+        await self._tap_as_playback(None)
 
     @property
     def controller_media_player_specs(self) -> tuple[ControllerMediaPlayerSpec, ...]:
         """The bed speaker: AS models report playback, I/HI models the volume."""
 
         def music(action: str) -> MotorCommandCallable:
-            return lambda ctrl: require_controller(ctrl, CheersSleepController).music_action(
-                action
-            )
+            return lambda ctrl: require_controller(ctrl, CheersSleepController).music_action(action)
 
         if self.model.as_layout:
             return (
@@ -687,6 +1044,9 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                     pause_fn=lambda ctrl: require_controller(
                         ctrl, CheersSleepController
                     ).set_playing(False),
+                    play_pause_fn=lambda ctrl: require_controller(
+                        ctrl, CheersSleepController
+                    ).toggle_as_playback(),
                     # The music page's keys it replaces are off by default.
                     entity_registry_enabled_default=False,
                     next_fn=music("next_track"),
@@ -710,8 +1070,10 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        result = []
-        if self.model.light and self.model.format == "p2":
+        result: list[ControllerButtonSpec] = []
+        if self.model.format == "p3":
+            result.extend(self._new_model_buttons())
+        if self.model.format == "p3" or (self.model.light and self.model.format == "p2"):
             result.append(
                 ControllerButtonSpec(
                     "cheerssleep_refresh",
@@ -720,7 +1082,8 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                     translation_key="cheerssleep_refresh",
                     # Connect queries one side, so a split bed's other side
                     # only gets light feedback from this button.
-                    diagnostic=not (self.model.split and not self.model.rgb),
+                    diagnostic=self.model.format == "p3"
+                    or not (self.model.split and not self.model.rgb),
                     card=CARD_UTILITY,
                 )
             )
@@ -764,12 +1127,15 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                     f"cheerssleep_{action}",
                     action.replace("_", " "),
                     lambda ctrl, action=action, held=held: (
-                        require_controller(ctrl, CheersSleepController).hold_control(action, 1000)
+                        require_controller(ctrl, CheersSleepController).hold_control(
+                            action, app.SONIC_MODE_HOLD_MS if self.model.key == 293 else 1000
+                        )
                         if held
                         else require_controller(ctrl, CheersSleepController).sonic_action(action)
                     ),
                     translation_key=f"cheerssleep_{action}",
-                    hold=ControllerHoldSpec(action) if held else None,
+                    hold=ControllerHoldSpec(action) if held and self.model.key != 293 else None,
+                    cancel_movement=self.model.key != 293 or held,
                     card=CARD_MASSAGE,
                 )
             )
@@ -804,6 +1170,53 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             result.append(spec)
         return tuple(result)
 
+    def _new_model_buttons(self) -> list[ControllerButtonSpec]:
+        result = [
+            ControllerButtonSpec(
+                f"program_memory_{slot}",
+                f"Save memory {slot}",
+                lambda ctrl, slot=slot: ctrl.program_memory(slot),
+                translation_key=f"program_memory_{slot}",
+                icon="mdi:content-save",
+                requires_confirmation=True,
+                enforce_confirmation=True,
+                confirmed_press_fn=lambda ctrl, slot=slot: ctrl.program_memory_confirmed(slot),
+                card=memory_card(slot, save=True),
+            )
+            for slot in range(1, self.model.memory + 1)
+        ]
+        lamps: tuple[tuple[int, str, str], ...] = ()
+        if self.model.key in (291, 292, 294, 295, 296):
+            lamps = ((1, "toggle_light", "Toggle light"),)
+        elif self.model.key == 293:
+            lamps = (
+                (1, "cheerssleep_ambient_light_toggle", "Toggle ambient light"),
+                (2, "cheerssleep_strip_light_toggle", "Toggle light strip"),
+            )
+        for selector, key, name in lamps:
+            result.append(
+                ControllerButtonSpec(
+                    key,
+                    name,
+                    lambda ctrl, selector=selector: require_controller(
+                        ctrl, CheersSleepController
+                    ).toggle_position_light(selector),
+                    translation_key=key,
+                    icon="mdi:lightbulb",
+                    card=CARD_LIGHT_TOGGLE,
+                )
+            )
+        return result
+
+    async def toggle_position_light(self, selector: int) -> None:
+        options = (1, 2) if self.model.key == 293 else (2,) if self.model.key == 289 else (1,)
+        if self.model.format != "p3" or not self.model.light or selector not in options:
+            raise NotImplementedError("This model does not expose that light")
+        await self._tap(codec.setting(4, selector))
+        if self.model.key == 288:
+            with command_frames_not_counted():
+                await self.refresh_state()
+
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
         if not self.model.sonic:
@@ -831,11 +1244,12 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                 "Only the I and HI models have this slider. Choose a level from 0 to 100"
             )
         link = self._live()
+        if self.model.key == 293:
+            await self._require_music_mode(link)
+            self._audio_edit_until = monotonic() + app.AUDIO_EDIT_MS / 1000
         # The bed reports levels only when queried. The sliders show what was
         # sent; the speaker shows only the volume the bed reports, so ask it.
-        shown = (
-            (_LEVELS[name](value),) if name != "volume" and self._burst.sends_command else ()
-        )
+        shown = (_LEVELS[name](value),) if name != "volume" else ()
         with self.sent_state(*shown, is_current=lambda: self._link is link):
             await self._tap(codec.setting(11, app.I_LEVELS[name], value), codec.setting(0xAA))
         if name == "volume":
@@ -852,14 +1266,22 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                 )
         if op in ("position_light_toggle", "color_light_toggle"):
             if (
-                self.model.format != "p2"
+                self.model.format == "p1"
                 or not self.model.light
                 or op == "color_light_toggle"
                 and not self.model.rgb
             ):
                 raise ValueError("This bed model has no such light")
+        elif op == "light_brightness":
+            if self.model.format != "p3" or not self.model.rgb or not 0 <= request.value <= 100:
+                raise ValueError("Choose a brightness from 0 to 100 on a model with a color light")
         elif op in ("query", "query_shared"):
-            if self.model.format != "p2" or not self.model.light:
+            valid = (
+                (self.model.rgb if op == "query_shared" else self.model.key not in (288, 293))
+                if self.model.format == "p3"
+                else self.model.format == "p2" and self.model.light
+            )
+            if not valid:
                 raise ValueError("This bed model cannot report that")
         elif op in (
             "rgb_preview",
@@ -906,7 +1328,7 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                 or not 0 <= request.value <= 4
             ):
                 raise ValueError("Choose a massage control this bed offers")
-            if self.model.format == "p2" and request.value:
+            if self.model.format != "p1" and request.value:
                 raise ValueError(
                     "This bed steps through massage settings and cannot set a level directly. Leave the value empty or set it to 0 to step to the next setting"
                 )
@@ -927,13 +1349,20 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         link = self._live()
         if op in ("position_light_toggle", "color_light_toggle"):
             selected = 0 if op == "color_light_toggle" else self._side()
-            if op == "position_light_toggle" and self.model.rgb:
+            if op == "position_light_toggle" and (self.model.key == 289 or self.model.as_layout):
+                await self.toggle_secondary_light()
+            elif self.model.format == "p3" and op == "position_light_toggle":
+                await self.toggle_position_light(1)
+            elif op == "position_light_toggle" and self.model.rgb:
                 # This position-page light is separate from the shared RGB light.
                 await self._tap(codec.normal(0x20000, selected), codec.normal(0, selected))
             else:
                 await self._toggle_light(selected)
+        elif op == "light_brightness":
+            await self.set_light_level(request.value)
         elif op in ("query", "query_shared"):
-            await self._send(codec.query(op == "query_shared", self._side()), link)
+            selected = 0 if self.model.format == "p3" else self._side()
+            await self._send(codec.query(op == "query_shared", selected), link)
         elif op.startswith("massage_"):
             await self.massage_action(op[8:], request.value)
         elif op == "sonic_level":
@@ -994,7 +1423,12 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
 
     async def refresh_state(self) -> None:
         link = self._live()
-        if self.model.format == "p2":
+        if self.model.format == "p3":
+            if self.model.key not in (288, 293):
+                await self._send(codec.query(), link)
+            if self.model.rgb:
+                await self._send(codec.query(True), link)
+        elif self.model.format == "p2":
             await self._send(codec.query(self.model.shared, self._side()), link)
         elif self.model.key in (45, 53):
             await self._send(self._counters.mac_query(), link)
@@ -1002,9 +1436,20 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True  # No Device Information read in the accepted app session.
 
+    @property
+    def diagnostic_poll_interval(self) -> float | None:
+        # HA has no active tab. Follow the app's tab cadence only on a live, idle link.
+        return app.TAB_POLL_SECONDS if self.model.format == "p3" and self.model.rgb else None
+
+    async def async_refresh_diagnostics(self) -> None:
+        if self.diagnostic_poll_interval is not None:
+            await self._send(codec.query(True), self._live())
+
     async def async_on_connect(self, session: ControllerSession) -> None:
         await self.start_notify()
-        if self.model.format == "p2" and self.model.light:
+        if self.model.format == "p3":
+            await self.refresh_state()
+        elif self.model.format == "p2" and self.model.light:
             # Parent navigation resume is unscoped even on Position500i.
             if self.model.shared:
                 await self._send(codec.query(True), self._live())
@@ -1026,8 +1471,29 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         if client is None or not client.is_connected:
             raise ConnectionError("CheersSleep is disconnected")
         service = next((s for s in client.services if s.uuid.lower() == codec.SERVICE), None)
-        write = service.get_characteristic(codec.WRITE) if service else None
-        notify = service.get_characteristic(codec.NOTIFY) if service else None
+        if service is None and self.extended_gatt:
+            service = next((s for s in client.services if "3587" in s.uuid.lower()), None)
+        write = service.get_characteristic(codec.WRITE) if service is not None else None
+        notify = service.get_characteristic(codec.NOTIFY) if service is not None else None
+        if service is not None and self.extended_gatt:
+            if write is None:
+                write = next(
+                    (
+                        c
+                        for c in service.characteristics
+                        if codec.matches_characteristic(c.uuid, "3588")
+                    ),
+                    None,
+                )
+            if notify is None:
+                notify = next(
+                    (
+                        c
+                        for c in service.characteristics
+                        if codec.matches_characteristic(c.uuid, "3589")
+                    ),
+                    None,
+                )
         if (
             write is None
             or notify is None
@@ -1056,7 +1522,7 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         ):
             return
         raw = bytes(data)
-        self.forward_raw_notification(codec.NOTIFY, raw)
+        self.forward_raw_notification(link.notify.uuid, raw)
         if self.model.format == "p1":
             if (mac := codec.sleep_mac(raw)) is not None:
                 self._mac = mac
@@ -1068,6 +1534,13 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                     )
                 )
             return
+        if self.model.format == "p3":
+            self._receive_new_model(raw)
+            return
+        if self.model.as_layout and (playing := codec.playback_state(raw)) is not None:
+            self._as_playback_revision += 1
+            self._as_playing = playing
+            self.forward_controller_state_updates(keys.PLAYING(playing))
         basic = codec.basic_state(raw, massage=self.model.massage)
         if basic:
             if not self.model.rgb:
@@ -1085,29 +1558,28 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                     self._publish_massage(selected, [state.head, state.foot, state.mode])
         if not self.model.shared:
             return
+        if self.model.rgb and (color := codec.color_state(raw)) is not None:
+            self._rgb, self._brightness = color.rgb, color.brightness
+            self._observe_light(0, color.light)
+            self.forward_controller_state_updates(
+                UNDER_BED_LIGHTS_RGB(color.rgb), LIGHT_LEVEL(color.brightness)
+            )
+        if self.model.sonic and (audio := codec.audio_state(raw)) is not None:
+            self.forward_controller_state_updates(
+                keys.SONIC_LEVEL(audio.sonic),
+                keys.VOLUME(audio.volume),
+                keys.BASS(audio.bass),
+                keys.MUSIC_MODE(audio.music),
+            )
         shared = codec.shared_state(raw, as_layout=self.model.as_layout)
         if shared:
-            if self.model.rgb:
-                color = codec.shared_state(raw)
-                assert color is not None
-                self._rgb, self._brightness = color.rgb, color.brightness
-                self._observe_light(0, color.light)
-                self.forward_controller_state_updates(
-                    UNDER_BED_LIGHTS_RGB(color.rgb),
-                    LIGHT_LEVEL(color.brightness if 0 <= color.brightness <= 100 else None),
-                )
-            else:
+            if self.model.as_layout:
+                self._observe_secondary_light(keys.POSITION_LIGHT, shared.light)
+            elif not self.model.rgb:
                 selected = {0xAA: 1, 0xBB: 2}.get(raw[3]) if self.model.split else 0
                 if selected is not None:
                     self._observe_light(selected, shared.light)
-            if self.model.as_layout:
-                self.forward_controller_state_updates(keys.PLAYING(shared.playing))
             if self.model.sonic:
-                self.forward_controller_state_updates(
-                    keys.SONIC_LEVEL(shared.level),
-                    keys.VOLUME(shared.volume),
-                    keys.BASS(shared.bass),
-                )
                 for selected in (1, 2) if self.model.split else (0,):
                     state = codec.shared_state(raw, selected=selected)
                     if state:
@@ -1117,13 +1589,50 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                         if selected == STANDALONE_SIDE:
                             self.forward_controller_state_updates(keys.MODE(state.mode))
 
+    def _receive_new_model(self, raw: bytes) -> None:
+        if self.model.massage and (cycle := codec.cycle_state(raw)) is not None:
+            self._publish_massage(0, cycle)
+        if self.model.key == 289 and (basic := codec.basic_state(raw, massage=False)):
+            self._observe_secondary_light(keys.FOOT_LIGHT, basic.light)
+        if self.model.rgb and (color := codec.color_state(raw)) is not None:
+            empty = not color.light and color.rgb == (0, 0, 0) and color.brightness == 0
+            if self.model.key == 288 or (self.model.key == 293 or not empty):
+                self._observe_light(0, color.light)
+            if monotonic() >= self._color_edit_until and (self.model.key == 293 or not empty):
+                self._rgb, self._brightness = color.rgb, color.brightness
+                self.forward_controller_state_updates(
+                    UNDER_BED_LIGHTS_RGB(color.rgb), LIGHT_LEVEL(color.brightness)
+                )
+        if self.model.key != 293:
+            return
+        if (sonic := codec.sonic_state(raw)) is not None:
+            self._sonic_state = sonic
+            self._publish_massage(0, (sonic.head, sonic.foot, sonic.mode))
+            self.forward_controller_state_updates(keys.BLUETOOTH_AUDIO(sonic.bluetooth))
+        if (audio := codec.audio_state(raw)) is not None and monotonic() >= self._audio_edit_until:
+            self._audio_state = audio
+            self.forward_controller_state_updates(
+                keys.MUSIC_MODE(audio.music),
+                keys.VOLUME(audio.volume),
+                keys.BASS(audio.bass),
+                keys.SONIC_LEVEL(audio.sonic),
+            )
+
     def on_disconnect(self) -> None:
         self._link = None
         self._mac = None
         self._rgb = None
         self._brightness = None
-        self._light_feedback.clear()
-        self._light_pending.clear()
+        self._lights.clear()
+        self._secondary_light = LightFeedback()
+        for task in (self._sonic_release, self._sonic_query):
+            if task is not None:
+                task.cancel()
+        self._sonic_release = self._sonic_query = None
+        self._sonic_state = self._audio_state = None
+        self._as_playing = False
+        self._last_track = float("-inf")
+        self._color_edit_until = self._audio_edit_until = 0.0
         if self.model.split and not self.model.rgb and self.model.format == "p2":
             self.forward_controller_state_updates(
                 sided(UNDER_BED_LIGHTS_ON, "left")(None),
@@ -1137,6 +1646,10 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             keys.VOLUME(None),
             keys.BASS(None),
             keys.PLAYING(None),
+            keys.FOOT_LIGHT(None),
+            keys.POSITION_LIGHT(None),
+            keys.MUSIC_MODE(None),
+            keys.BLUETOOTH_AUDIO(None),
         )
         for side in (None, "left", "right"):
             self.forward_controller_state_updates(
@@ -1166,12 +1679,12 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             )
             for key, level in (
                 ((keys.HEAD, True), (keys.FOOT, True), (keys.MODE, False))
-                if self.model.massage
+                if self.model.massage or self.model.key == 293
                 else ((keys.MODE, False),)
                 if self.model.sonic
                 else ()
             )
-            for key in (sided(key, self.command_side),)
+            for key in (sided(key, self.command_side if self.model.format != "p3" else None),)
         ]
         # Sleep notifications name their side; a native side device shows only its own.
         for side, fields in self._sleep_fields():
@@ -1211,6 +1724,13 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
         specs: list[ControllerStateBinarySensorSpec] = []
+        indicators = ((keys.MUSIC_MODE, "mdi:music"),) if self.model.sonic else ()
+        if self.model.key == 293:
+            indicators += ((keys.BLUETOOTH_AUDIO, "mdi:bluetooth"),)
+        for state_key, icon in indicators:
+            specs.append(
+                ControllerStateBinarySensorSpec(str(state_key), str(state_key), state_key, icon)
+            )
         for side, fields in self._sleep_fields():
             specs.append(
                 sleep_flag_binary_sensor_spec(
@@ -1241,7 +1761,8 @@ async def _pause(seconds: float, cancel: asyncio.Event) -> bool:
 
 
 async def build_controller(ctx: BuildContext) -> CheersSleepController:
-    found = app.advertisement(ctx.manufacturer_data or {})
+    manufacturer = ctx.manufacturer_data or {}
+    found = app.advertisement(manufacturer)
     key = int(
         ctx.data.get(
             CONF_PRODUCT_TYPE, found[0].key if found else 134 if ctx.variant == "p2" else 45
@@ -1250,5 +1771,5 @@ async def build_controller(ctx: BuildContext) -> CheersSleepController:
     if key not in app.MODELS:
         raise ValueError("Choose an accepted CheersSleep model key")
     return CheersSleepController(
-        ctx.coordinator, app.MODELS[key], new_notifications=found[1] if found else False
+        ctx.coordinator, app.MODELS[key], extended_gatt=uses_extended_gatt(manufacturer)
     )

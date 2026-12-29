@@ -1,4 +1,4 @@
-"""CheersSleep v2.7.0/code40: all 36 accepted catalog keys remain distinct."""
+"""CheersSleep model routing and wire timing."""
 
 from __future__ import annotations
 
@@ -23,12 +23,16 @@ class CheersSleepProfile:
     def frames(self) -> dict[str, bytes]:
         if self.key == "p1":
             return {"head_up": codec.p1(2, 1, 257), "stop": codec.p1(3, 1, 256)}
-        return {"head_up": codec.normal(1), "stop": codec.normal(0), "query": codec.query()}
+        return {"head_up": self.normal(1), "stop": self.normal(0), "query": codec.query()}
+
+    def normal(self, key: int, selected: int = 0) -> bytes:
+        return codec.normal(key, selected, order="little" if self.key == "p3" else "big")
 
 
 PROFILES: Final = {
     "p1": CheersSleepProfile("p1", ExecutionCapabilities(hold="latched"), release_ms=120),
     "p2": CheersSleepProfile("p2", STREAM_HOLD),
+    "p3": CheersSleepProfile("p3", STREAM_HOLD),
 }
 
 
@@ -61,6 +65,32 @@ P2_AXES: Final = {
     "lift_foot": (256, 512),
     "lift": (320, 640),
 }
+_STORAGE: Final = {"storage_lift": (0x10, 0x20)}
+_SPLIT_BACKS: Final = {"left_back": (1, 2), "right_back": (4, 8)}
+_NECK_BED: Final = {"neck": (1, 2), "back": (4, 8), "lumbar": (16, 32), "legs": (64, 128)}
+_TWO_MOTORS: Final = {"back": (1, 2), "legs": (4, 8), "all": (5, 10)}
+_Y: Final = {**_SPLIT_BACKS, "legs": (16, 32), "all": (21, 42)}
+P3_AXES: Final = {
+    288: _STORAGE,
+    289: {**_SPLIT_BACKS, **_STORAGE},
+    290: _Y,
+    291: _Y,
+    292: _NECK_BED,
+    293: _NECK_BED,
+    294: {"back": (4, 8), "legs": (64, 128), "all": (68, 136)},
+    295: {"back": (1, 2), "lumbar": (4, 8), "legs": (16, 32), "all": (21, 42)},
+    296: _TWO_MOTORS,
+    297: _TWO_MOTORS,
+}
+P3_LEFT_AXES: Final = {"back": (1, 2), "legs": (64, 128), "all": (65, 130)}
+LEFT_KEY_BIT: Final = 0x40000000
+SONIC_MODE_HOLD_MS: Final = 3000
+SONIC_RELEASE_MS: Final = 120
+SONIC_QUERY_MS: Final = 200
+TRACK_INTERVAL_MS: Final = 400
+COLOR_EDIT_MS: Final = 2500
+AUDIO_EDIT_MS: Final = 1500
+TAB_POLL_SECONDS: Final = 1.0
 PRESETS: Final = {"anti_snore": (0x301, 0x8000), "tv": (0x302, 0x4000), "zero_g": (0x303, 0x1000)}
 SONIC: Final = {
     "sonic_back": 0x303,
@@ -94,6 +124,10 @@ AXIS_LABELS: Final = {
     "lift_head": "cheerssleep_lift_head",
     "lift_foot": "cheerssleep_lift_foot",
     "lift": "cheerssleep_lift",
+    "left_back": "left_back",
+    "right_back": "right_back",
+    "neck": "neck",
+    "storage_lift": "storage_lift",
 }
 
 # Level0 is off. Wave intensities have no zero member and retain the right-head typo.
