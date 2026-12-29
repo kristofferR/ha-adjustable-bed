@@ -60,6 +60,7 @@ from .command_target import (
     require_single_command_target,
 )
 from .const import (
+    BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_BEDTECH,
     BED_TYPE_EASY_REST,
@@ -905,6 +906,7 @@ class PairedBedCoordinator:
                 continue
             if isinstance(child, SingleAddressSideCoordinator) or (
                 child.bed_type not in (
+                    BED_TYPE_ADJUSTABLE_BED,
                     BED_TYPE_ADJUSTABLE_LUMBAR,
                     BED_TYPE_EASY_REST,
                     BED_TYPE_MEISE_MOTION,

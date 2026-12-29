@@ -204,7 +204,7 @@ class GattWriter(ABC):
             characteristic: Exact discovered destination when duplicate UUIDs
                      require a particular characteristic instance.
             expected_client: Optional connection identity checked after acquiring
-                     the BLE lock, so queued writes cannot migrate on reconnect.
+                     the BLE lock. Releases default to the client at entry.
             before_write: Synchronous validation immediately before transmission,
                      under the BLE lock, after all connection and cancellation checks.
             command_factory: Rebuild a caller's mode-dependent frame at the final
@@ -239,6 +239,9 @@ class GattWriter(ABC):
         running_cancel = self._coordinator.cancel_command
         effective_cancel = cancel_event or running_cancel
         releasing = cancel_event is not None and cancel_event is not running_cancel
+        if releasing and expected_client is None:
+            # A reconnect during the repeat delay must not inherit this release.
+            expected_client = client
         failure: Exception | None = None
         logged_command = self.loggable_hex(command)
         if lane_reserved and not self._ble_lock.locked():
@@ -338,7 +341,12 @@ class GattWriter(ABC):
                     if track_command_write:
                         admit_frame(effective_cancel)
                     if before_write is not None:
-                        before_write()
+                        try:
+                            before_write()
+                        except BedNotConnectedError as err:
+                            if failure is not None:
+                                raise failure from err
+                            raise
                     outbound = command_factory() if command_factory is not None else command
                     if command_factory is not None or skip_if_busy:
                         self._record_command_trace(
@@ -363,6 +371,16 @@ class GattWriter(ABC):
                         if i < repeat_count - 1:
                             note_frame_skipped()
                         raise
+                    except OSError as err:
+                        # Backend I/O failures can use OSError instead of BleakError.
+                        # Keep the release attempts on the same live client.
+                        if not releasing or isinstance(err, TimeoutError):
+                            raise
+                        if client is not self.client or not client.is_connected:
+                            if failure is None:
+                                raise
+                            raise failure from err
+                        failure = failure or err
             except (BleakError, TimeoutError) as err:
                 if isinstance(err, TimeoutError):
                     _LOGGER.debug("Write timed out for %s to %s", logged_command, char_uuid)

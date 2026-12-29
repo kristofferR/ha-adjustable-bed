@@ -39,17 +39,31 @@ async def settled[T](
     return result
 
 
-async def attempt_all(steps: Iterable[Callable[[], Awaitable[object]]]) -> None:
+async def attempt_all(
+    steps: Iterable[Callable[[], Awaitable[object]]],
+    *,
+    link_is_current: Callable[[], bool] | None = None,
+) -> None:
     """Run every step of a STOP or release, then raise the first failure.
 
     One lost write must not leave the other motors, sides or repeats without theirs.
-    A lost link ends it: nothing else can reach the bed.
+    A lost link ends it. A caller that can verify its original session may
+    distinguish a single backend ConnectionError from an actual disconnect.
     """
     failure: Exception | None = None
     for step in steps:
         try:
+            if link_is_current is not None and not link_is_current():
+                raise BedNotConnectedError()
             await step()
-        except (BedNotConnectedError, ConnectionError) as error:
+        except ConnectionError as error:
+            if (
+                not isinstance(error, BedNotConnectedError)
+                and link_is_current is not None
+                and link_is_current()
+            ):
+                failure = failure or error
+                continue
             if failure is None:
                 raise
             raise failure from error

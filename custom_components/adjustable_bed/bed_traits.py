@@ -679,7 +679,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     **dict.fromkeys(
         KEESON_LAYOUT_APP_BED_TYPES - {BED_TYPE_QPLUS_APP, BED_TYPE_SERTA_MP_REMOTE}, _NO_ANGLES
     ),
-    BED_TYPE_ADJUSTABLE_BED: _NO_ANGLES,
+    BED_TYPE_ADJUSTABLE_BED: replace(_NO_ANGLES, session_bound_stop=True),
     BED_TYPE_ADJUSTABLE_LUMBAR: replace(_NO_ANGLES, session_bound_stop=True),
     BED_TYPE_SUPERIOR_SLEEP: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     BED_TYPE_RIZE_HOME: _NO_ANGLES_SCOPED,

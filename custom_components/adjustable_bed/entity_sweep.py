@@ -57,7 +57,11 @@ def _retained_identities(
     for runtime in runtimes:
         with controller_side_scope(runtime):
             controller = runtime.capability_controller
-            if controller is None or not controller.controller_entity_discovery_complete:
+            if (
+                controller is None
+                or not controller.controller_entity_discovery_complete
+                or controller.defer_entity_reconciliation is True
+            ):
                 return None
             keys = controller.retained_entity_keys
             retained.update(_entity_identities(coordinator, runtime, keys))

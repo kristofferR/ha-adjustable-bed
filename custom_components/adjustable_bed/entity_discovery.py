@@ -9,7 +9,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.entity import Entity
 
 from .beds.lifecycle import CapabilitySnapshotPolicy
-from .const import BED_TYPE_MEISE_MOTION, BED_TYPE_MOTOSLEEP
+from .const import (
+    BED_TYPE_ADJUSTABLE_BED,
+    BED_TYPE_ADJUSTABLE_LUMBAR,
+    BED_TYPE_MEISE_MOTION,
+    BED_TYPE_MOTOSLEEP,
+)
 from .entity_runtime import EntityRuntime, controller_side_scope
 from .entity_sweep import PlatformEntities
 from .profile_id import entry_profile_id
@@ -77,12 +82,14 @@ def async_setup_dynamic_entities(
         for runtime in (coordinator, *additional_coordinators):
             with controller_side_scope(runtime):
                 controller = runtime.capability_controller
+                if controller is not None and controller.defer_entity_reconciliation is True:
+                    # A temporary fallback cannot establish or withdraw controls.
+                    return
                 if controller is None or not controller.controller_entity_discovery_complete:
                     # A queued sweep can outlive this live controller and see
                     # a complete offline cache. Keep previously built rows
                     # until a complete discovery can authoritatively replace them.
                     identities.update(known)
-                    break
         current_ids = identities
         async_add_entities.publish(record, identities)
         # Forget added entities whose rows a sweep retired, so they can return.
@@ -118,9 +125,10 @@ def async_setup_dynamic_entities(
             discover()
 
     for runtime in (coordinator, *additional_coordinators):
-        if runtime.bed_type in (BED_TYPE_MEISE_MOTION, BED_TYPE_MOTOSLEEP):
-            # The live receiver determines these entities, even when a side
-            # had no controller at platform setup.
+        if runtime.bed_type in (
+            BED_TYPE_ADJUSTABLE_BED, BED_TYPE_ADJUSTABLE_LUMBAR, BED_TYPE_MEISE_MOTION, BED_TYPE_MOTOSLEEP,
+        ):
+            # A new link can restore controls even when the saved snapshot is unchanged.
             entry.async_on_unload(runtime.register_connection_state_callback(discover_on_connect))
             continue
         controller = runtime.capability_controller

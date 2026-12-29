@@ -4121,3 +4121,41 @@ def test_stagehands_routes_reach_every_model_command(model_key: str, v2: bool) -
             )
         )
     assert expected_frames <= set(sent), f"Missing frames: {expected_frames - set(sent)}"
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+def test_adjustable_bed_layouts_reach_every_current_literal(instant: int) -> None:
+    from scripts import wire_contract, wire_store
+
+    vectors = Path(__file__).parent / "fixtures" / "adjustable_bed_43_vectors.tsv"
+    snapshot = wire_store.load(family="adjustable_lumbar")
+    scenarios = snapshot["scenarios"]
+    surfaces = {
+        ("25_42_02", "legacy"): ("adjustable_bed_star",),
+        ("25_42_02", "normal"): ("p1_normal",),
+        ("25_42_02", "normalBaseMotor"): ("p1_base",),
+        ("25_42_02", "normalTwoMotor"): ("p1_massage",),
+        ("25_42_02", "split"): ("p1_split",),
+        ("35_22_01", "legacy"): ("adjustable_bed_star_5a",),
+        ("35_22_01", "normal"): ("p2_normal",),
+        ("35_22_01", "normalBaseMotor"): ("p2_base",),
+        ("35_22_01", "normalTwoMotor"): ("p2_massage",),
+        ("35_22_01", "split"): ("p2_split", "p2_split_right"),
+        ("36_33_04a", "legacy"): ("adjustable_bed_okin",),
+    }
+    observed = {}
+    for surface, variants in surfaces.items():
+        frames = set()
+        for variant in variants:
+            entry = scenarios[f"adjustable_bed:{variant}"]
+            wire_store.require_full(entry, snapshot)
+            operations, _, _ = wire_contract.timeline(entry, snapshot["chars"], instant)
+            frames.update(op.payload.hex() for op in operations if type(op.kind) is bool)
+        observed[surface] = frames
+
+    missing = []
+    for row in vectors.read_text().splitlines():
+        table, action, layout, side, frame = row.split("\t")
+        if frame not in observed[table, layout]:
+            missing.append((table, action, layout, side, frame))
+    assert missing == []

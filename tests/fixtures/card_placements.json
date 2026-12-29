@@ -9675,6 +9675,18 @@
  "sensor:adaptiq_side_firmness": {
   "card_section": "hidden"
  },
+ "sensor:adjustable_bed_foot_intensity": {
+  "card_section": "hidden"
+ },
+ "sensor:adjustable_bed_head_intensity": {
+  "card_section": "hidden"
+ },
+ "sensor:adjustable_bed_intensity": {
+  "card_section": "hidden"
+ },
+ "sensor:adjustable_bed_wave": {
+  "card_section": "hidden"
+ },
  "sensor:adjustable_lite_massage_timer": {
   "card_section": "hidden"
  },
@@ -12802,6 +12814,9 @@
  },
  "switch:adaptiq_detection": {
   "card_section": "firmness"
+ },
+ "switch:adjustable_bed_massage": {
+  "card_section": "massage"
  },
  "switch:adjustamattress_alarm": {
   "card_section": "utility"

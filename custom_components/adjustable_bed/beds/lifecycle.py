@@ -86,3 +86,6 @@ class CapabilitySnapshotPolicy:
     reconcile_on_persistent_link: bool = False
     # Also persist after each operation: the first command can resolve it.
     after_operations: bool = False
+    # Refresh offline capabilities on each observation, even when a proven
+    # snapshot is unchanged. Keep a temporary fallback separate from that proof.
+    refresh_offline_on_snapshot: bool = False
