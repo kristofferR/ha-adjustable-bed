@@ -1168,6 +1168,10 @@ class BedController(GattWriter):
         """Return True when saving requires an explicit acknowledgement."""
         return False
 
+    async def prepare_memory_programming(self, memory_num: int) -> Callable[[], None] | None:
+        """Get any live slot prerequisite the shared save action must retain."""
+        return None
+
     async def program_memory_confirmed(self, memory_num: int) -> None:
         """Save a memory after confirmation was checked by the caller."""
         await self.program_memory(memory_num)

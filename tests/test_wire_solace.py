@@ -74,9 +74,9 @@ class Trace:
         assert row["status"] == "error" and row["error"] == error and row["intended"]
         assert self.writes(name) == []
 
-    def reported(
-        self, name: str, trigger: str, reply: str, *, since: int = 0, **expected: object
-    ) -> None:
+    def publications(
+        self, name: str, trigger: str, reply: str, *, since: int = 0
+    ) -> list[tuple[str, object]]:
         """Bind a publication to the specific operation, its callback and its subscription."""
         number, op = next(
             (n, op)
@@ -92,11 +92,16 @@ class Trace:
             subscription = sum(o.kind == "notify" for o in self.run.operations[:number]) - 1
             event = [at, number, "notify", _FFE1, reply, subscription]
         index = self.run.device.index(event) + 1
-        values = {
-            key: value
+        return [
+            (key, value)
             for time, ordinal, kind, key, value in self.run.published
             if (time, ordinal, kind) == (at, index, "state")
-        }
+        ]
+
+    def reported(
+        self, name: str, trigger: str, reply: str, *, since: int = 0, **expected: object
+    ) -> None:
+        values = dict(self.publications(name, trigger, reply, since=since))
         assert wire_contract.same_json({key: values[key] for key in expected}, expected)
 
 
@@ -112,7 +117,7 @@ def traces(request: pytest.FixtureRequest) -> dict[str, Trace]:
 def test_transport_and_motion_cleanup(traces: dict[str, Trace]) -> None:
     for sid, trace in traces.items():
         sleep = sid.startswith("sleep_sophie:")
-        dual = sid in {"sophie", "sleep_sophie:C", "flexirest:qms2"}
+        dual = sid in {"sophie", "sleep_sophie:C", "flexirest:qms2", "motion_flex:qms4"}
         panel = sleep or sid.startswith(("sophie", "flexirest:"))
         response = not sleep and sid != "sophie:unreported"
         start_ops = []
@@ -126,7 +131,8 @@ def test_transport_and_motion_cleanup(traces: dict[str, Trace]) -> None:
             else:
                 assert op.kind is response and op.payload.startswith(b"\xff" * 4)
                 assert service == (_LAST if dual else None)
-        services = [_FIRST, _LAST] if dual and sleep else [_LAST if dual else None]
+        subscribe_all = sleep or sid == "motion_flex:qms4"
+        services = [_FIRST, _LAST] if dual and subscribe_all else [_LAST if dual else None]
         assert start_ops == [
             (name, offset, kind, service)
             for name in ("connect", _RECONNECT)
@@ -370,8 +376,38 @@ def test_variant_startup_and_clocks(traces: dict[str, Trace]) -> None:
         assert trace.writes("sync_clock") == [(0, trace.clock(trace.rows["sync_clock"]["at_ms"]))]
 
 
+def test_motion_flex_alarm_reports_and_reprogramming(traces: dict[str, Trace]) -> None:
+    for sid, retained in (
+        (_MOTION, "0645008a010401150305"),
+        ("motion_flex:qms", "0645008a010601150505"),
+        ("motion_flex:qms2", "0730008a01020100d804"),
+        ("motion_flex:qms4", "0645008a010501150405"),
+    ):
+        trace = traces[sid]
+        assert trace.writes("button:solace_reapply_alarm") == [(0, "0100021301" + retained)]
+        audio = sid != "motion_flex:qms2"
+        disabled = "01000213a1000000000003" + ("0000b604" if audio else "0100b704")
+        assert trace.writes("disable_alarm") == [(0, disabled)]
+        reply = _FF + "01000413" + ("a10000000000030000" if audio else "af0000000000030100")
+        updates = trace.publications("disable_alarm", disabled, reply)
+        # The next write starts on the same clock tick and clears the just-reported schedule.
+        assert [value for key, value in updates if key == "solace_alarm_enabled"] == [False, None]
+        assert ("solace_audio_available", audio) in updates
+        write = "01000213010645008a010201" + ("150105" if audio else "01ed04")
+        assert trace.writes("program_local_alarm") == [(0, write)]
+        trace.reported(
+            "program_local_alarm", write, _FF + "01000413" + ("1f" if audio else "0f") + write[10:-4],
+            solace_alarm_enabled=True,
+            solace_alarm_time="06:45",
+            solace_alarm_weekdays="1,3,7",
+            solace_alarm_mode="memory_1",
+            solace_alarm_massage=True,
+            solace_alarm_sound="music_5" if audio else "alarm",
+        )
+
+
 def test_alarm_choices_and_readback(traces: dict[str, Trace]) -> None:
-    for sid in (*_SOPHIE, *_FLEX, _MOTION):
+    for sid in (*_SOPHIE, *_FLEX):
         trace = traces[sid]
         disabled = "01000213a10000000000030000b604"
         assert trace.writes("disable_alarm") == [(0, disabled)]
@@ -386,54 +422,31 @@ def test_alarm_choices_and_readback(traces: dict[str, Trace]) -> None:
                 flexirest_alarm_audio=audio,
             )
         else:
-            if sid == _MOTION:
-                trace.reported(
-                    "disable_alarm",
-                    disabled,
-                    _FF + "0100030b01",
-                    solace_alarm_enabled=False,
-                    solace_audio_available=True,
-                )
-            else:
-                trace.reported(
-                    "disable_alarm", disabled, _FF + "0100030b00", sophie_alarm_enabled=False
-                )
+            trace.reported(
+                "disable_alarm", disabled, _FF + "0100030b00", sophie_alarm_enabled=False
+            )
         enabled = {
             "sophie:qms2": "0730008a01020000d704",
             "sophie:side_alarm": "0730008a01040101db04",
             "flexirest:qms2": "07300022010200138204",
             "flexirest:standard": "07300022010201017104",
             "flexirest:fault": "07300022010201017104",
-            _MOTION: "0645008a010201150105",
         }.get(sid, "0730008a01020100d804")
         write = "0100021301" + enabled
-        reply = _FF + "01000413" + ("1f" if sid in ("flexirest:qms2", _MOTION) else "0f") + enabled[:-4]
+        reply = _FF + "01000413" + ("1f" if sid == "flexirest:qms2" else "0f") + enabled[:-4]
         assert trace.writes("program_local_alarm") == [(0, write)]
-        if sid == _MOTION:
-            trace.reported(
-                "program_local_alarm",
-                write,
-                reply,
-                solace_alarm_enabled=True,
-                solace_alarm_time="06:45",
-                solace_alarm_weekdays="1,3,7",
-                solace_alarm_mode="memory_1",
-                solace_alarm_massage=True,
-                solace_alarm_sound="music_5",
-            )
-        else:
-            trace.reported(
-                "program_local_alarm",
-                write,
-                reply,
-                sophie_alarm_enabled=True,
-                sophie_alarm_time="07:30",
-                sophie_alarm_weekdays="1,5" if sid in _FLEX else "1,3,7",
-                sophie_alarm_mode="zero_g_left" if sid == "sophie:side_alarm" else "memory_1",
-                sophie_alarm_massage=not sid.endswith(":qms2"),
-                sophie_alarm_ring=sid
-                in {"sophie:side_alarm", "flexirest:standard", "flexirest:fault"},
-            )
+        trace.reported(
+            "program_local_alarm",
+            write,
+            reply,
+            sophie_alarm_enabled=True,
+            sophie_alarm_time="07:30",
+            sophie_alarm_weekdays="1,5" if sid in _FLEX else "1,3,7",
+            sophie_alarm_mode="zero_g_left" if sid == "sophie:side_alarm" else "memory_1",
+            sophie_alarm_massage=not sid.endswith(":qms2"),
+            sophie_alarm_ring=sid
+            in {"sophie:side_alarm", "flexirest:standard", "flexirest:fault"},
+        )
         if sid.endswith(":qms2"):
             trace.rejected("qms2_alarm_massage")
     traces["sophie:side_alarm"].rejected("memory_alarm")

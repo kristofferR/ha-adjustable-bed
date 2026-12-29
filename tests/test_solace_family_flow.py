@@ -50,7 +50,7 @@ async def test_qms_bed_asks_the_app_and_keep_saves_the_name_route(hass):
     result = await flow.async_step_solace_family()
     options = result["data_schema"].schema["choice"].config["options"]
     assert options == [
-        "name_route", "homekobo", "sophie", "sleep_sophie", "flexirest", "woosa", "motion_bed", "bedsense", "keep",
+        "name_route", "motion_flex", "homekobo", "sophie", "sleep_sophie", "flexirest", "woosa", "motion_bed", "bedsense", "keep",
     ]
     with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
         kept = await flow.async_step_solace_family({"choice": "keep"})
@@ -64,6 +64,22 @@ async def test_homekobo_answer_saves_its_own_variant(hass):
     with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
         await flow.async_step_solace_family({"choice": "homekobo"})
     assert finish.call_args.args[0][const.CONF_PROTOCOL_VARIANT] == const.SOLACE_VARIANT_HOMEKOBO
+
+
+async def test_sealy_motionflex_choice_saves_its_own_profile(hass):
+    flow = setup_flow(hass)
+    with patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=False):
+        result = await flow.async_step_solace_family({"choice": "motion_flex"})
+        assert result["step_id"] == "profile_questions"
+        result = await finish_new_bed(
+            flow, await flow.async_step_profile_questions({const.CONF_BLE_DEVICE_NAME: "Room QMS2"}),
+        )
+    assert result["type"] == "create_entry"
+    data = result["data"]
+    assert data[const.CONF_BED_TYPE] == const.BED_TYPE_SOLACE
+    assert data[const.CONF_PROTOCOL_VARIANT] == const.SOLACE_VARIANT_MOTION_FLEX
+    assert data[const.CONF_BLE_DEVICE_NAME] == "Room QMS2"
+    assert resolve_profile_id(data) == "solace:motion_flex"
 
 
 async def test_woosa_shows_its_own_controls_before_choosing_it(hass):

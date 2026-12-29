@@ -432,6 +432,10 @@ def render_ff_frame_audio() -> str:
         (f"Music volume {level}", _hex(ff_codec.summed(0x01, 0x14, bytes((level,)))))
         for level in range(1, 6)
     ]
+    rows += [
+        (f"Alarm sound preview {track}", _hex(frame))
+        for track, frame in enumerate(C.ALARM_MUSIC_PREVIEWS, 1)
+    ]
     return _block(f"Routes: {_routes(_has('audio'))}.", _table(("Command", "Bytes (hex)"), rows))
 
 

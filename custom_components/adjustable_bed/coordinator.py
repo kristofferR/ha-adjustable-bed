@@ -189,6 +189,7 @@ from .const import (
     RICHMAT_MH_BED_TYPES,
     RICHMAT_REMOTE_AUTO,
     SIDE_BOTH,
+    SOLACE_VARIANT_MOTION_FLEX,
     SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_WOOSA,
     STARCODE_GROUP_BED_TYPES,
@@ -733,7 +734,7 @@ class AdjustableBedCoordinator(
         """Remember the advertising name used by protocol capability routing."""
         if (
             self._bed_type == BED_TYPE_SOLACE
-            and self._protocol_variant == SOLACE_VARIANT_SLEEP_SOPHIE
+            and self._protocol_variant in {SOLACE_VARIANT_SLEEP_SOPHIE, SOLACE_VARIANT_MOTION_FLEX}
             and is_mac_like_name(device_name)
         ):
             return

@@ -2685,6 +2685,7 @@ NAME_RULE_VARIANTS_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_STARCODE_M1X12: frozenset({VARIANT_AUTO}),
     **{bed_type: frozenset({VARIANT_AUTO}) for bed_type in RICHMAT_MH_APPS if bed_type not in (BED_TYPE_RICHMAT_THOMAS, BED_TYPE_POSH_LAVISH)},
 }
+SOLACE_VARIANT_MOTION_FLEX: Final = "motion_flex"
 SOLACE_VARIANT_FLEXIREST: Final = "flexirest"
 SOLACE_VARIANT_SOPHIE: Final = "sophie"
 SOLACE_VARIANT_SLEEP_SOPHIE: Final = "sleep_sophie"
@@ -2692,6 +2693,7 @@ SOLACE_VARIANT_WOOSA: Final = "woosa"
 SOLACE_VARIANT_HOMEKOBO: Final = "homekobo"
 SOLACE_VARIANTS: Final = {
     VARIANT_AUTO: AUTOMATIC_LABEL,
+    SOLACE_VARIANT_MOTION_FLEX: "Sealy MotionFlex app",
     SOLACE_VARIANT_HOMEKOBO: "HomeKobo app",
     SOLACE_VARIANT_WOOSA: "Woosa Sleep app",
     SOLACE_VARIANT_SOPHIE: "Sophie app",

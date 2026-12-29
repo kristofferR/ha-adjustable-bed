@@ -110,6 +110,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMARTREST,
+    BED_TYPE_SOLACE,
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_SVANE,
@@ -131,6 +132,8 @@ from .const import (
     SIDE_BOTH,
     SIDE_LEFT,
     SIDE_RIGHT,
+    SOLACE_VARIANT_HOMEKOBO,
+    SOLACE_VARIANT_MOTION_FLEX,
 )
 from .const import (
     TIMED_MOVE_MOTOR_OPTIONS as TIMED_MOVE_MOTOR_OPTIONS,
@@ -169,7 +172,7 @@ from .support_logs import async_setup_support_logs
 if TYPE_CHECKING:
     from homeassistant.helpers.entity import Entity
 
-    from .beds.entity_specs import ControllerMotorHoldSpec
+    from .beds.entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec
     from .beds.limoss.remote import LimossRemoteController
     from .beds.svane.controller import SvaneHoldAdmission
 
@@ -862,15 +865,21 @@ class _LiveCommandChecks:
         *,
         sequential_error: str = "live_capabilities_sequential",
         linked_receivers: Collection[BedChild] = (),
+        validate_selection: Callable[[], None] | None = None,
     ) -> None:
         self.action = action
         self.validate = validate
         self.sequential_error = sequential_error
         self.linked_receivers = frozenset(linked_receivers)
+        self.validate_selection = validate_selection
         self.pending: dict[BedChild, tuple[BedController, object]] = {}
+        self.prerequisites: dict[BedController, Callable[[], None]] = {}
         self.shared_pairs: dict[BedChild, BedTarget] = {}
+        by_parent: dict[PairedBedCoordinator, set[BedChild]] = {}
         for parent, side in targets:
-            group = _command_targets(parent, side)
+            if isinstance(parent, PairedBedCoordinator):
+                by_parent.setdefault(parent, set()).update(_command_targets(parent, side))
+        for parent, group in by_parent.items():
             if len(group) > 1 and len({child.operation_identity for child in group}) > 1:
                 self.shared_pairs.update((child, parent) for child in group)
         for child in self.shared_pairs:
@@ -899,13 +908,20 @@ class _LiveCommandChecks:
             self.pending[child] = (controller, session)
 
     def require_current(self) -> None:
+        if self.validate_selection is not None:
+            self.validate_selection()
         for child, (controller, session) in self.pending.items():
             self._require_retainable(child)
-            if child.controller is not controller or controller.command_capability_session is not session:
+            if (
+                child.controller is not controller or not child.is_connected
+                or controller.command_capability_session is not session
+            ):
                 raise _bed_changed()
             try:
                 with controller_side_scope(child):
                     self.validate(child, controller)
+                    if (check := self.prerequisites.get(controller)) is not None:
+                        check()
             except ValueError as err:
                 raise _validation_error(err) from err
 
@@ -926,8 +942,12 @@ class _LiveCommandChecks:
     ) -> None:
         self.require_current()
         self.require_writer(controller)
-        if self.pending:
-            with check_first_frame(self.require_current):
+        if self.pending or self.validate_selection is not None:
+            def admit() -> None:
+                self.require_current()
+                self.prerequisites.pop(controller, None)
+
+            with check_first_frame(admit):
                 await command(controller)
         else:
             await command(controller)
@@ -994,6 +1014,10 @@ class _Selection:
     def stopped(self) -> bool:
         """Return whether a STOP reached any selected side since the capture."""
         return _stop_marks(self.targets, self.children) != self.stops
+
+    def require_running(self) -> None:
+        if self.stopped():
+            raise invalid("action_stopped")
 
     def require_unchanged(self, call: ServiceCall, *, check_mode: bool = True) -> None:
         """Refuse changed targets. Read-only queries can allow a topology fallback."""
@@ -1226,10 +1250,16 @@ async def handle_save_preset(call: ServiceCall) -> None:
     targets, missing = _resolve_sided_targets(hass, device_ids, explicit_side)
     if missing:
         raise _missing_device_error(missing[0])
-    await async_save_preset(targets, preset, confirmed=confirmed)
+    await async_save_preset(targets, preset, confirmed=confirmed, call=call)
 
 
-async def async_save_preset(targets: list[tuple[BedTarget, str]], preset: int, *, confirmed: bool) -> None:
+async def async_save_preset(
+    targets: list[tuple[BedTarget, str]],
+    preset: int,
+    *,
+    confirmed: bool,
+    call: ServiceCall | None = None,
+) -> None:
     """Preflight and save a standard slot for actions and combined buttons."""
     from .beds.limoss.remote_services import (
         _limoss_remote_reload_transaction,
@@ -1238,6 +1268,35 @@ async def async_save_preset(targets: list[tuple[BedTarget, str]], preset: int, *
 
     targets = _primary_app_targets(targets)
     admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]
+    selection = _Selection.capture(targets, primary_feature="favorites")
+    multi_receiver = len({child.operation_identity for group in selection.children for child in group}) > 1
+
+    def can_reroute(child: BedChild) -> bool:
+        return child.bed_type == BED_TYPE_SOLACE and child.entry.data.get(CONF_PROTOCOL_VARIANT) in (
+            None, "auto", SOLACE_VARIANT_HOMEKOBO,
+        )
+
+    # A cached Common route can become MotionFlex as soon as it reconnects.
+    routed = {
+        child: parent for (parent, _), group in zip(targets, selection.children, strict=True)
+        for child in group if multi_receiver and can_reroute(child)
+    }
+    linked = {child for child, parent in routed.items() if _pair_mode(parent) != PAIR_CONNECTION_MODE_SEQUENTIAL}
+    may_save_motionflex = any(
+        can_reroute(child) or (
+            child.bed_type == BED_TYPE_SOLACE
+            and child.entry.data.get(CONF_PROTOCOL_VARIANT) == SOLACE_VARIANT_MOTION_FLEX
+        )
+        for group in selection.children for child in group
+    )
+    guard_selection = may_save_motionflex and (
+        multi_receiver or confirmed and any(isinstance(parent, PairedBedCoordinator) for parent, _ in targets)
+    )
+
+    def check_selection() -> None:
+        selection.require_running()
+        if call is not None:
+            selection.require_unchanged(call)
 
     def check(target: BedChild, controller: BedController) -> None:
         if not controller.supports_memory_programming:
@@ -1261,10 +1320,29 @@ async def async_save_preset(targets: list[tuple[BedTarget, str]], preset: int, *
 
         # Validate that every targeted side can program this slot before
         # programming any, so a multi-target call never half-executes.
-        links = _LiveCommandChecks(targets, "memory", check)
+        def needs_live_slot(controller: BedController) -> bool:
+            return controller.command_capabilities_require_live("memory_programming") is True
+
+        links = _LiveCommandChecks(
+            targets,
+            lambda controller: needs_live_slot(controller)
+            or controller.command_capabilities_require_live("memory") is True,
+            check,
+            linked_receivers=linked,
+            validate_selection=check_selection if guard_selection else None,
+        )
         live = _LiveCheck(check, links)
+
+        async def preflight(target: BedChild, controller: BedController) -> None:
+            live.preflight(target, controller)
+            if needs_live_slot(controller) and (
+                check_slot := await controller.prepare_memory_programming(preset)
+            ) is not None:
+                links.prerequisites[controller] = check_slot
+
         preflighted = await _preflight_each(
-            targets, live.preflight, require_live=links.requires_live, retain_sequential_link=links.requires_live,
+            targets, preflight, require_live=links.requires_live, retain_sequential_link=links.requires_live,
+            verify_receiver=routed.__contains__,
         )
 
         async def save(controller: BedController) -> None:
@@ -1357,6 +1435,68 @@ async def async_press_paired_motor(
             expected_stop_epochs=admission.expected_stop_epochs,
             prepare_linked=partial(_prepare_linked_motor, pair, links),
         )
+
+
+async def async_press_prepared_buttons(
+    actions: Sequence[tuple[BedTarget, str, ControllerButtonSpec]],
+    selections: Sequence[_Selection],
+) -> None:
+    """Admit child-button saves as one selection before sending any setting frame."""
+    targets = [(parent, side) for parent, side, _ in actions]
+    if any(selection.targets != (target,) for selection, target in zip(selections, targets, strict=True)):
+        raise _bed_changed()
+
+    def require_running() -> None:
+        for selection in selections:
+            selection.require_running()
+
+    require_running()
+    children = [selection.children[0][0] for selection in selections]
+    if len({child.operation_identity for child in children}) != len(children):
+        raise invalid("confirmed_live_button_targets")
+    requested = dict(zip(children, (spec for _, _, spec in actions), strict=True))
+    admissions = [_capture_command_admission(parent, side) for parent, side in targets]
+    ready: dict[BedController, ControllerButtonSpec] = {}
+
+    def check(child: BedChild, controller: BedController) -> ControllerButtonSpec:
+        spec = requested[child]
+        for active in controller.controller_button_specs:
+            if (
+                active.key == spec.key and active.requires_confirmation
+                and active.confirmation_key == spec.confirmation_key
+                and active.prepare_combined_fn is not None
+                and controller.controller_button_available(active.key)
+            ):
+                controller.validate_button_press(active.key)
+                return active
+        raise invalid("not_supported_by_bed", feature=spec.name)
+
+    links = _LiveCommandChecks(
+        targets, lambda _: True, check, validate_selection=require_running,
+    )
+
+    async def preflight(child: BedChild, controller: BedController) -> None:
+        spec = check(child, controller)
+        assert spec.prepare_combined_fn is not None
+        links.prerequisites[controller] = await spec.prepare_combined_fn(controller)
+        links.record(child, controller)
+        ready[controller] = spec
+
+    preflighted = await _preflight_each(
+        targets, preflight, require_live=links.requires_live, retain_sequential_link=links.requires_live,
+    )
+
+    async def press(controller: BedController) -> None:
+        async def write(active: BedController) -> None:
+            spec = ready[active]
+            await (spec.confirmed_press_fn or spec.press_fn)(active)
+
+        await links.execute(controller, write)
+
+    await _execute_preflighted(
+        targets, preflighted, press, resource=None, cancel_running=True,
+        admissions=admissions, translate_side_errors=True,
+    )
 
 
 async def _cancel_held_button(entity: Entity, _call: ServiceCall) -> None:
@@ -2534,6 +2674,7 @@ async def _preflight_each(
     require_live: Callable[[BedController], bool] | None = None,
     retain_sequential_link: Callable[[BedController], bool] | None = None,
     use_ready_link: bool = False,
+    verify_receiver: Callable[[BedChild], bool] | None = None,
 ) -> PreflightedSides:
     """Check every physical target before executing the requested command.
 
@@ -2545,13 +2686,17 @@ async def _preflight_each(
     that pair and opt out of the usual disconnect at the end of the check.
     A check that only reads already reported state can opt to use a ready link
     immediately, so a replacing command need not wait for active movement.
+    ``verify_receiver`` forces validation on the connected profile even if its
+    cached profile needs no live data.
     """
     preflighted: PreflightedSides = []
     try:
         for coordinator, side in targets:
             for target in _command_targets(coordinator, side):
                 controller = await _validation_controller(coordinator, target, preflighted)
-                live = require_live is not None and require_live(controller)
+                live = (require_live is not None and require_live(controller)) or (
+                    verify_receiver is not None and verify_receiver(target)
+                )
                 ready_link = False
                 if live and use_ready_link and controller is target.controller and not controller.requires_connection_reset:
                     receiver = target.inner if isinstance(target, SingleAddressSideCoordinator) else target

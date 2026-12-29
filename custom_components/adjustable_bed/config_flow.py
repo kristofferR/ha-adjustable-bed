@@ -559,6 +559,7 @@ from .const import (
     SIDE_BOTH,
     SIDE_LEFT,
     SIDE_RIGHT,
+    SOLACE_VARIANT_MOTION_FLEX,
     SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
@@ -2075,6 +2076,7 @@ def _motor_count_options(
         return [3] if protocol_variant in OKIN_CST_THREE_MOTOR_VARIANTS else [2]
     if bed_type == BED_TYPE_SOLACE and protocol_variant in (
         SOLACE_VARIANT_WOOSA, SOLACE_VARIANT_SOPHIE, SOLACE_VARIANT_SLEEP_SOPHIE,
+        SOLACE_VARIANT_MOTION_FLEX,
     ):
         return [2]
     return [2, 3, 4]

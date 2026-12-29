@@ -534,6 +534,7 @@ from .const import (
     SOLACE_SERVICE_UUID,
     SOLACE_VARIANT_FLEXIREST,
     SOLACE_VARIANT_HOMEKOBO,
+    SOLACE_VARIANT_MOTION_FLEX,
     SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
@@ -608,6 +609,7 @@ from .profiles.easy_rest import advertised_receiver as advertised_easy_rest_rece
 from .profiles.easyctrl import advertised_model as easyctrl_model
 from .profiles.ergobq import product as ergobq_product
 from .profiles.fangchuibo import MODULE_NAME as FANGCHUIBO_MODULE_NAME
+from .profiles.ff_frame import accepts_motion_flex_name
 from .profiles.flexirest import accepts_name as accepts_flexirest_name
 from .profiles.ibedflex import APPS as IBEDFLEX_APPS
 from .profiles.ibedflex import FOUND_BY_NAME as IBEDFLEX_NAMES
@@ -1534,6 +1536,7 @@ APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     (BED_TYPE_KEESON, KEESON_VARIANT_DYNASTY_BASES): "Dynasty Bases app",
     (BED_TYPE_KEESON, KEESON_VARIANT_RESTONIC_A): "Restonic BT app, remote A",
     (BED_TYPE_KEESON, KEESON_VARIANT_RESTONIC_B): "Restonic BT app, remote B",
+    (BED_TYPE_SOLACE, SOLACE_VARIANT_MOTION_FLEX): "Sealy MotionFlex app",
     (BED_TYPE_SOLACE, SOLACE_VARIANT_HOMEKOBO): "HomeKobo app",
     (BED_TYPE_SOLACE, SOLACE_VARIANT_WOOSA): "Woosa Sleep app",
     (BED_TYPE_SOLACE, SOLACE_VARIANT_SOPHIE): "Sophie app",
@@ -4035,7 +4038,8 @@ def _detect_bed_type_with_app_candidates(
         result.signals.append("name:richmat_classic_app_candidate")
     # App name rules add candidates without replacing an existing route.
     # Each app reads the exact name, not a normalized shared prefix.
-    if (accepts_sophie_name(service_info.name) or accepts_flexirest_name(service_info.name)) and not any(
+    motion_flex_name = accepts_motion_flex_name(service_info.name)
+    if (motion_flex_name or accepts_sophie_name(service_info.name) or accepts_flexirest_name(service_info.name)) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):
         if result.bed_type is None:
@@ -4045,6 +4049,8 @@ def _detect_bed_type_with_app_candidates(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SOLACE]))
         if accepts_sophie_name(service_info.name):
             result.signals.append("name:sophie_app_candidate")
+        if motion_flex_name:
+            result.signals.append("name:sealy_motion_flex_app_candidate")
         if accepts_flexirest_name(service_info.name):
             result.signals.append("name:flexirest_app_candidate")
     if bedgear_eligible(service_info.name) and not any(

@@ -37,7 +37,7 @@ so the name does not tell which app's controls your bed needs.
 | Analyzed | App | Package ID | Profile |
 |----------|-----|------------|---------|
 | ✅ | [HomeKobo](https://play.google.com/store/apps/details?id=com.ly.homekobo) 1.4 | `com.ly.homekobo` | [Solace name routes](#solace-name-routes) (Home K1, Home K2, Home W4) |
-| ✅ | [Sealy MotionFlex](https://play.google.com/store/apps/details?id=com.sealy.motionflex) 1.0.3 | `com.sealy.motionflex` | [Solace name routes](#solace-name-routes) (MotionFlex) |
+| ✅ | [Sealy MotionFlex](https://play.google.com/store/apps/details?id=com.sealy.motionflex) 1.0.5 | `com.sealy.motionflex` | [Solace name routes](#solace-name-routes) (MotionFlex) |
 | ✅ | [Sweet Night](https://play.google.com/store/apps/details?id=com.sn.dianqi) 1.0.6 | `com.sn.dianqi` | [Solace name routes](#solace-name-routes) (common) |
 | ✅ | [Woosa Sleep](https://play.google.com/store/apps/details?id=com.sn.woosa) 1.1.9 (13) | `com.sn.woosa` | [Woosa Sleep](#woosa-sleep) |
 | ✅ | Sleep Sophie 4.0 (4) | `com.sddq.sophie` | [Sleep Sophie](#sleep-sophie) |
@@ -93,6 +93,7 @@ or a bed detected as Solace, asks which app you use:
 | Answer | Route |
 |---|---|
 | Sealy MotionFlex or Sweet Night app | [Solace name routes](#solace-name-routes), variant `auto` |
+| Sealy MotionFlex app | [Solace name routes](#solace-name-routes), variant `motion_flex` |
 | HomeKobo app | [Solace name routes](#solace-name-routes), variant `homekobo` |
 | Woosa Sleep app | [Woosa Sleep](#woosa-sleep), after a note on its own Favourite, massage, light and alarm controls |
 | Sleep Sophie app | [Sleep Sophie](#sleep-sophie), variant `sleep_sophie` |
@@ -123,7 +124,7 @@ it. **Configure** keeps routine settings; the app changes only through
 | Home W4 | `home_w4` | back, legs | yes | 2 slots | Q2 | massage | light timer | none |
 | Home K1 | `home_k1` | back, legs, head, hip | yes | 2 slots | Q1 | massage, circulation | light timer | none |
 | Home K2 | `home_k2` | back, legs, head, lumbar | yes | 2 slots | Q1 (Q2 for compound names) | massage, circulation | light timer | none |
-| MotionFlex | `motion_flex` | back, legs | yes | 2 slots | Q2 | none | light levels, light timer | relaxing bedtime, audio, alarm, clock sync |
+| MotionFlex | `motion_flex` | back, legs | yes | 2 slots | Q2 | massage | light levels, light timer | relaxing bedtime, audio, alarm, clock sync |
 | Woosa Sleep | `woosa` | back, legs | yes | 1 slot | Woosa | massage | light levels, light timer | alarm |
 | Sophie | `sophie` | back, legs | yes | 2 slots | Named03 / fallback09 | massage | light levels, light timer | none |
 | Sleep Sophie | `sleep_sophie` | back, legs | yes | 2 slots | Seven name-selected schedules | massage | light timer | none |
@@ -299,16 +300,16 @@ Woosa saves its Favourite slot with the program frame only.
 
 | Command | Bytes (hex) | Routes |
 |---|---|---|
-| Head + | `FF FF FF FF 05 00 00 00 10 D6 CC` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Head - | `FF FF FF FF 05 00 00 00 11 17 0C` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Foot + | `FF FF FF FF 05 00 00 00 12 57 0D` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Foot - | `FF FF FF FF 05 00 00 00 13 96 CD` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Stop | `FF FF FF FF 05 00 00 00 1C D6 C9` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Timer 10 min | `FF FF FF FF 05 00 00 00 16 56 CE` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Timer 20 min | `FF FF FF FF 05 00 00 00 17 97 0E` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Timer 30 min | `FF FF FF FF 05 00 00 00 18 D7 0A` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Wave + | `FF FF FF FF 05 00 00 00 14 D7 0F` | Home W4, Home K1, Home K2, Sophie, Sleep Sophie |
-| Wave - | `FF FF FF FF 05 00 00 00 15 16 CF` | Home W4, Home K1, Home K2, Sophie, Sleep Sophie |
+| Head + | `FF FF FF FF 05 00 00 00 10 D6 CC` | Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
+| Head - | `FF FF FF FF 05 00 00 00 11 17 0C` | Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
+| Foot + | `FF FF FF FF 05 00 00 00 12 57 0D` | Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
+| Foot - | `FF FF FF FF 05 00 00 00 13 96 CD` | Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
+| Stop | `FF FF FF FF 05 00 00 00 1C D6 C9` | Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
+| Timer 10 min | `FF FF FF FF 05 00 00 00 16 56 CE` | Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
+| Timer 20 min | `FF FF FF FF 05 00 00 00 17 97 0E` | Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
+| Timer 30 min | `FF FF FF FF 05 00 00 00 18 D7 0A` | Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
+| Wave + | `FF FF FF FF 05 00 00 00 14 D7 0F` | Home W4, Home K1, Home K2, MotionFlex, Sophie, Sleep Sophie |
+| Wave - | `FF FF FF FF 05 00 00 00 15 16 CF` | Home W4, Home K1, Home K2, MotionFlex, Sophie, Sleep Sophie |
 | Cycle full body | `FF FF FF FF 05 00 05 00 E4 C7 4A` | Home K1, Home K2 |
 | Cycle head | `FF FF FF FF 05 00 05 00 E3 86 88` | Home K1, Home K2 |
 | Cycle leg | `FF FF FF FF 05 00 05 00 E5 06 8A` | Home K1, Home K2 |
@@ -391,6 +392,11 @@ Routes: MotionFlex.
 | Music volume 3 | `FF FF FF FF 01 00 14 0B 03 1F 04` |
 | Music volume 4 | `FF FF FF FF 01 00 14 0B 04 20 04` |
 | Music volume 5 | `FF FF FF FF 01 00 14 0B 05 21 04` |
+| Alarm sound preview 1 | `FF FF FF FF 01 00 13 0B 81 9C 04` |
+| Alarm sound preview 2 | `FF FF FF FF 01 00 13 0B 82 9D 04` |
+| Alarm sound preview 3 | `FF FF FF FF 01 00 13 0B 83 9E 04` |
+| Alarm sound preview 4 | `FF FF FF FF 01 00 13 0B 84 9F 04` |
+| Alarm sound preview 5 | `FF FF FF FF 01 00 13 0B 85 A0 04` |
 <!-- /generated -->
 
 #### Queries
@@ -511,7 +517,7 @@ profile can send is among its frozen literals.
 
 ### Solace name routes
 
-**App:** [HomeKobo](https://play.google.com/store/apps/details?id=com.ly.homekobo) 1.4, `com.ly.homekobo`; [Sealy MotionFlex](https://play.google.com/store/apps/details?id=com.sealy.motionflex) 1.0.3, `com.sealy.motionflex`; [Sweet Night](https://play.google.com/store/apps/details?id=com.sn.dianqi) 1.0.6, `com.sn.dianqi`
+**App:** [HomeKobo](https://play.google.com/store/apps/details?id=com.ly.homekobo) 1.4, `com.ly.homekobo`; [Sealy MotionFlex](https://play.google.com/store/apps/details?id=com.sealy.motionflex) 1.0.5, `com.sealy.motionflex`; [Sweet Night](https://play.google.com/store/apps/details?id=com.sn.dianqi) 1.0.6, `com.sn.dianqi`
 
 **Status:** Partly tested (the legacy S4-Y layout is user-confirmed; the app routes need testing)
 
@@ -564,8 +570,27 @@ observed Bluetooth name. Detection is limited to names beginning with the values
   K2. Both send the same frame ([Massage](#massage)).
 - Home K1 also has a Music position (`FF FF FF FF 05 00 00 00 28 D7 1E`) and Leg
   relaxation (`FF FF FF FF 05 00 00 00 29 16 DE`), each sent once.
+- For a bed used with Sealy MotionFlex, choose **Sealy MotionFlex app** even if
+  the Bluetooth name contains a shared `QMS` label. The automatic route still
+  recognizes names starting with `SealyMF`. If the bed exposes FFE1 under
+  several services, MotionFlex listens on each one and sends to the last.
+- MotionFlex: back and foot massage steps, wave frequency, and 10-, 20- and
+  30-minute timers. Select an active duration again or select **Off** to clear
+  the timer and stop massage. The **Save or clear** preset buttons require
+  confirmation because the bed clears an already saved position. A memory
+  position the bed reports as cleared must be saved again before recall.
+  If the position has not been reported on the open link, Home Assistant
+  queries it before choosing which frame to send. Home Assistant waits for a
+  new report after any save or clear before it will choose the next branch.
+  A save or clear across receivers needs every selected position reported on
+  open links. Select the matching **Both** button or select one **Save or
+  clear** button per receiver. When the bed does not report a position,
+  enable its **Save current position** button to save it explicitly. An
+  explicit save can replace an existing position.
 - MotionFlex: brightness 0-10, where level 0 is off; every route with presets
   except Legacy S4-Y has the three light timers ([Lights](#lights)).
+  Selecting an active MotionFlex light timer again clears its displayed
+  selection.
 - MotionFlex: relaxing bedtime, **Music** and **Music off** buttons, a
   **Music track** select (tracks 1-5) showing the track last sent, and a
   **Speaker** media player that sets the volume (levels 1-5) and shows the
@@ -573,8 +598,11 @@ observed Bluetooth name. Detection is limited to names beginning with the values
   asked, so the volume query follows the startup queries, again on its own if a
   command interrupts them, and every volume change. With the **Release**
   Bluetooth connection the link can close before the startup query, so the
-  volume stays unknown until the first change. A no-alarm reply that reports no
-  audio makes the Speaker unavailable.
+  volume stays unknown until the first change. The bed must report a speaker
+  before its music, volume, alarm sound preview and relaxing bedtime controls
+  are available. Each write needs a report from the current connection. For a
+  Both action, both sides must report a speaker before either side sends.
+  With sequential Bluetooth switching, use each side's controls separately.
 
 #### Timing
 
@@ -591,19 +619,30 @@ See [Timing](#timing). Presets are single writes without STOP.
   set or clear individual flags on both query families.
 - MotionFlex: brightness (`FF FF FF FF 05 00 01`, level in the next byte),
   music volume (`FF FF FF FF 01 00 15 0B`, the low nibble of the next byte,
-  read as the 1-5 level the app's slider sets; other values are unknown),
+  read as a decimal digit. Digits 1–5 map to HA volume steps, digits 0 and 6–9
+  have no corresponding step, and A–F do not update the volume),
   no-alarm and audio availability (`FF FF FF FF 01 00 03 0B`) and alarm
   settings (`FF FF FF FF 01 00 04 13`) are decoded into controller state.
+  An unset reply clears the stored schedule attributes. A save acknowledgement
+  alone does not update the **Alarm** sensor. That sensor updates from a
+  complete receiver status.
 
 #### Services
 
 - `adjustable_bed.set_alarm` (MotionFlex) programs enabled state, time,
   weekdays, bed action, massage and sound ([Clock and alarm](#clock-and-alarm)).
+  QMS2 beds hide alarm massage and must report the alarm first so Home
+  Assistant can keep that setting when editing the alarm. Audio-equipped beds
+  offer five sounds and **Preview alarm sound** buttons. Other beds offer the
+  built-in buzzer.
+  Enable the **Reapply reported alarm** button to resave a schedule reported
+  on the current connection, including a stored left- or right-side wake mode.
+- `adjustable_bed.sync_clock` sends Home Assistant's local time to MotionFlex.
 - `adjustable_bed.solace_audio` (5.1.0) is gone: the **Music track** select
   and the **Speaker** replace its track and volume operations. The Speaker's
   `volume_level` is (`volume` - 1) / 4 of the old 1-5 `volume`. Its volume
-  query is sent by the Speaker itself, and its alarm sound preview has no
-  replacement ([migration](../SERVICES.md#solace)).
+  query is sent by the Speaker itself. Use the **Preview alarm sound** buttons
+  on Sealy MotionFlex ([migration](../SERVICES.md#solace)).
 
 #### Evidence
 

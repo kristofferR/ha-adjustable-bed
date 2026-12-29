@@ -18,36 +18,52 @@ from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_AUDIO
+from ...card import CARD_AUDIO, CARD_HIDDEN, CARD_PRESET_SAVE, memory_card
 from ...codec import ff_frame as codec
-from ...command_scheduler import command_frames_counted, copy_context_without_command
+from ...command_scheduler import (
+    Delivery,
+    command_frames_counted,
+    command_frames_not_counted,
+    copy_context_without_command,
+    delivered,
+)
 from ...const import (
     SOLACE_CHAR_UUID,
     SOLACE_VARIANT_HOMEKOBO,
+    SOLACE_VARIANT_MOTION_FLEX,
     SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_WOOSA,
 )
 from ...controller_state import StateKey, StateUpdate
+from ...errors import invalid
 from ...profiles.ff_frame import (
+    MOTION_FLEX_MASSAGE_REPLIES,
+    SOLACE_PROFILES,
     SolaceCommands,
     SolaceProfile,
+    accepts_motion_flex_name,
     resolve_solace_profile,
     solace_query_family,
 )
-from ...state_keys import LIGHT_LEVEL
+from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES
 from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
+from ..cancellation import cancellable
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMediaPlayerSpec,
     ControllerSelectSpec,
     ControllerStateBinarySensorSpec,
+    ControllerStateSensorSpec,
     MotorControlSpec,
 )
 from ..family_actions import SolaceAudioActions
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
+    from bleak.backends.characteristic import BleakGATTCharacteristic
+
     from ...coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,6 +74,7 @@ MUSIC_TRACK: Final = StateKey[str | None]("solace_music_track")
 # The music panel's five tracks and volume levels.
 MUSIC_TRACKS: Final = tuple(str(track) for track in range(1, 6))
 AUDIO_VOLUME_MAX: Final = 5
+_ALARM_ACK_TIMEOUT = 1.5
 AUDIO_AVAILABLE: Final = StateKey[bool]("solace_audio_available")
 ALARM_ENABLED: Final = StateKey[bool]("solace_alarm_enabled")
 ALARM_TIME: Final = StateKey[str]("solace_alarm_time")
@@ -65,6 +82,10 @@ ALARM_WEEKDAYS: Final = StateKey[str]("solace_alarm_weekdays")
 ALARM_MODE: Final = StateKey[str]("solace_alarm_mode")
 ALARM_MASSAGE: Final = StateKey[bool]("solace_alarm_massage")
 ALARM_SOUND: Final = StateKey[str]("solace_alarm_sound")
+MASSAGE_BACK: Final = StateKey[int]("solace_back_massage_level")
+MASSAGE_FOOT: Final = StateKey[int]("solace_foot_massage_level")
+MASSAGE_FREQUENCY: Final = StateKey[int]("solace_massage_frequency")
+_MASSAGE_KEYS = (MASSAGE_BACK, MASSAGE_FOOT, MASSAGE_FREQUENCY)
 
 
 def preset_selected(key: str) -> StateKey[bool]:
@@ -79,6 +100,12 @@ def reported_volume(value: int) -> int | None:
 
 
 _SOLACE_ALARM_MODES = {"zero_g": 0x01, "memory_1": 0x02, "no_action": 0x03}
+_MOTION_FLEX_ALARM_MODES = {
+    **{value: key for key, value in _SOLACE_ALARM_MODES.items()},
+    4: "zero_g_left",
+    5: "zero_g_right",
+    6: "zero_g",
+}
 _SOLACE_ALARM_SOUNDS = {
     "none": 0x00,
     "alarm": 0x01,
@@ -134,27 +161,67 @@ def build_solace_alarm_command(
 
 # Shared wake actions and this app's mode names, default first.
 _ALARM_MODES: Final = {"none": "no_action", "zero_g": "zero_g", "memory_1": "memory_1"}
+_NAMED_PRESET_PROGRAM: Final = {
+    "tv": (SolaceCommands.PROGRAM_TV, SolaceCommands.PROGRAM_TV_DESELECTED),
+    "zero_g": (SolaceCommands.PROGRAM_ZERO_G, SolaceCommands.PROGRAM_ZERO_G_DESELECTED),
+    "anti_snore": (SolaceCommands.PROGRAM_ANTI_SNORE, SolaceCommands.PROGRAM_ANTI_SNORE_DESELECTED),
+}
+_MEMORY_PROGRAM: Final = {
+    1: (SolaceCommands.PROGRAM_MEMORY_1, SolaceCommands.PROGRAM_MEMORY_1_SELECTED),
+    2: (SolaceCommands.PROGRAM_MEMORY_2, SolaceCommands.PROGRAM_MEMORY_2_SELECTED),
+}
+_MOTION_FLEX_PROGRAM: Final = {
+    **{f"memory_{slot}": frames for slot, frames in _MEMORY_PROGRAM.items()},
+    **_NAMED_PRESET_PROGRAM,
+}
+_MOTION_FLEX_PRESET_QUERIES: Final = dict(zip(
+    ("memory_1", "memory_2", "tv", "zero_g", "anti_snore"),
+    SolaceCommands.QUERY_Q2,
+    strict=True,
+))
+_MOTION_FLEX_SAVE_CONFIRMATION: Final = "solace_confirm_save_or_clear"
+_LIGHT_TIMER_DEADLINE: Final = StateKey[float]("solace_light_timer_deadline")
+_MASSAGE_TIMER_DEADLINE: Final = StateKey[float]("solace_massage_timer_deadline")
+_LIGHT_TIMER_SECONDS: Final = {"10 min": 600, "8 hours": 28800, "10 hours": 36000}
 
 
 def _has_speaker(controller: BedController) -> bool:
-    return not require_controller(controller, SolaceController).reports_no_audio
+    return isinstance(controller, SolaceController) and controller.solace_audio_available
 
 
 class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAudioActions):
     """Controller for Solace beds."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator, *, homekobo: bool = False) -> None:
-        """Initialize the Solace controller; ``homekobo`` is the explicit HomeKobo app choice."""
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, *, homekobo: bool = False,
+        motion_flex: bool = False,
+    ) -> None:
+        """Initialize the name route or an explicit Solace app choice."""
         super().__init__(coordinator)
         self._homekobo = homekobo
+        self._explicit_motion_flex = motion_flex
         self._query_task: asyncio.Task[None] | None = None
+        self._notification_token: object | None = None
+        self._solace_notify_targets: tuple[str | BleakGATTCharacteristic, ...] = ()
+        self._alarm_status: codec.MotionFlexAlarmStatus | None = None
+        self._reported_alarm_massage: bool | None = None
+        self._reported_speaker: bool | None = None
+        self._alarm_reported = asyncio.Event()
+        self._alarm_ack: asyncio.Event | None = None
+        self._alarm_report_revision = 0
         _LOGGER.debug("SolaceController initialized")
 
     # ProfileExecution only reads profile; this controller derives it.
     @property
     def profile(self) -> SolaceProfile:  # ty: ignore[incompatible-property-override]
         """Return the profile for the latest observed BLE name."""
+        if self._explicit_motion_flex:
+            return SOLACE_PROFILES["motion_flex"]
         return resolve_solace_profile(self._coordinator.ble_device_name, homekobo=self._homekobo)
+
+    @property
+    def _motion_flex(self) -> bool:
+        return self.profile.key == "motion_flex"
 
     @property
     def protocol_diagnostics(self) -> dict[str, str]:
@@ -171,7 +238,10 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             return ()
 
         async def track(c: BedController, option: str) -> None:
-            await require_controller(c, SolaceController).solace_select_music(int(option))
+            controller = require_controller(c, SolaceController)
+            if not controller.supports_solace_audio:
+                raise invalid("solace_audio_unavailable")
+            await controller.solace_select_music(int(option))
 
         return (
             ControllerSelectSpec(
@@ -194,7 +264,10 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             return ()
 
         async def volume(c: BedController, level: int) -> None:
-            await require_controller(c, SolaceController).solace_set_audio_volume(level)
+            controller = require_controller(c, SolaceController)
+            if not controller.supports_solace_audio:
+                raise invalid("solace_audio_unavailable")
+            await controller.solace_set_audio_volume(level)
 
         return (
             ControllerMediaPlayerSpec(
@@ -211,6 +284,41 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
     def reports_no_audio(self) -> bool:
         """Whether the bed's alarm reply said it has no audio; the profile decides until then."""
         return self._coordinator.controller_state.get(AUDIO_AVAILABLE) is False
+
+    @property
+    def solace_audio_available(self) -> bool:
+        if self._motion_flex:
+            return self._coordinator.controller_state.get(AUDIO_AVAILABLE) is True
+        return self.supports_solace_audio and not self.reports_no_audio
+
+    @property
+    def solace_audio_needs_live_report(self) -> bool:
+        return self._motion_flex
+
+    async def async_prepare_solace_audio(self) -> Callable[[], None]:
+        if not self._motion_flex:
+            return await super().async_prepare_solace_audio()
+        await self._wait_for_motion_flex_alarm_report("solace_audio_unavailable")
+        token = self._notification_token
+
+        def check_speaker() -> None:
+            if token is None or self._notification_token is not token or self._reported_speaker is not True:
+                raise invalid("solace_audio_unavailable")
+
+        check_speaker()
+        return check_speaker
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        if not self._motion_flex:
+            return ()
+        return tuple(
+            ControllerStateSensorSpec(
+                key, key, key, "mdi:vibrate",
+                entity_registry_enabled_default=True, entity_category=None,
+            )
+            for key in _MASSAGE_KEYS
+        )
 
     @property
     def controller_state_binary_sensor_specs(
@@ -253,6 +361,31 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         """Return the accepted preset-status query family for this name route."""
         return solace_query_family(self.profile, self._coordinator.ble_device_name)
 
+    def _motion_flex_characteristics(
+        self, client: BleakClient | None,
+    ) -> tuple[BleakGATTCharacteristic, ...]:
+        if not self._motion_flex or client is None:
+            return ()
+        return tuple(
+            char for service in client.services for char in service.characteristics
+            if char.uuid.lower() == SOLACE_CHAR_UUID
+        )
+
+    async def write_command(
+        self, command: bytes, repeat_count: int = 1, repeat_delay_ms: int = 100,
+        cancel_event: asyncio.Event | None = None,
+    ) -> None:
+        client = self.client
+        chars = self._motion_flex_characteristics(client)
+        if not chars:
+            await super().write_command(command, repeat_count, repeat_delay_ms, cancel_event)
+            return
+        await self._write_gatt_with_retry(
+            SOLACE_CHAR_UUID, command, repeat_count=repeat_count, repeat_delay_ms=repeat_delay_ms,
+            cancel_event=cancel_event, response=self._write_with_response,
+            characteristic=chars[-1], expected_client=client,
+        )
+
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         """Subscribe to FFE1 and request the five preset-selection states."""
         self._notify_callback = callback
@@ -261,10 +394,33 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             _LOGGER.warning("Cannot start Solace notifications: not connected")
             return
 
-        try:
-            await client.start_notify(SOLACE_CHAR_UUID, self._handle_notification)
-        except BleakError as err:
-            _LOGGER.debug("Could not start Solace notifications: %s", err)
+        if self._motion_flex:
+            self._clear_alarm_session()
+        token = self._notification_token = object()
+        generation = self._coordinator.connection_generation
+        if self._motion_flex:
+            self.forward_controller_state_updates(
+                *(StateUpdate(preset_selected(key), None) for key in _MOTION_FLEX_PRESET_QUERIES)
+            )
+
+        def receive(sender: object, data: bytearray) -> None:
+            if (
+                self._notification_token is token
+                and self.client is client
+                and self._coordinator.connection_generation == generation
+            ):
+                self._handle_notification(sender, data)
+
+        # The app subscribes to each discovered FFE1 but writes to the last one.
+        self._solace_notify_targets = ()
+        for target in self._motion_flex_characteristics(client) or (SOLACE_CHAR_UUID,):
+            try:
+                await client.start_notify(target, receive)
+            except BleakError as err:
+                _LOGGER.debug("Could not start Solace notifications: %s", err)
+            else:
+                self._solace_notify_targets += (target,)
+        if not self._solace_notify_targets:
             return
         query_family = self._query_family
         if query_family is None:
@@ -283,12 +439,13 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         """Issue the app-proven startup query sequence without delaying setup."""
         if self._coordinator.controller is not self:
             return
-        self.forward_controller_state_updates(
-            *(
-                preset_selected(key)(False)
-                for key in ("tv", "zero_g", "memory_1", "memory_2", "anti_snore")
+        if not self._motion_flex:
+            self.forward_controller_state_updates(
+                *(
+                    preset_selected(key)(False)
+                    for key in ("tv", "zero_g", "memory_1", "memory_2", "anti_snore")
+                )
             )
-        )
         queries = SolaceCommands.QUERY_Q1 if query_family == "q1" else SolaceCommands.QUERY_Q2
 
         async def run_queries(controller: BedController) -> None:
@@ -302,7 +459,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 queries_with_accessories = (*queries, SolaceCommands.LIGHT_STATUS_QUERY)
             else:
                 queries_with_accessories = queries
-            if self.supports_solace_audio:
+            if self.supports_solace_audio and not self.reports_no_audio:
                 queries_with_accessories = (
                     *queries_with_accessories,
                     SolaceCommands.AUDIO_VOLUME_QUERY,
@@ -337,6 +494,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                     or task.cancelling()
                     or volume_asked.is_set()
                     or not self.supports_solace_audio
+                    or self.reports_no_audio
                 ):
                     raise
             else:
@@ -386,16 +544,35 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
 
     async def stop_notify(self) -> None:
         """Stop the FFE1 state subscription."""
+        targets = self._solace_notify_targets
+        self._clear_alarm_session()
         client = self.client
         if self._query_task is not None:
             self._query_task.cancel()
             self._query_task = None
         if client is None or not client.is_connected:
             return
-        try:
-            await client.stop_notify(SOLACE_CHAR_UUID)
-        except BleakError as err:
-            _LOGGER.debug("Could not stop Solace notifications: %s", err)
+        for target in targets:
+            try:
+                await client.stop_notify(target)
+            except BleakError as err:
+                _LOGGER.debug("Could not stop Solace notifications: %s", err)
+
+    def on_disconnect(self) -> None:
+        self._clear_alarm_session()
+        super().on_disconnect()
+
+    def _clear_alarm_session(self) -> None:
+        self._notification_token = None
+        self._solace_notify_targets = ()
+        self._alarm_status = None
+        self._reported_alarm_massage = None
+        self._reported_speaker = None
+        self._alarm_reported.set()
+        self._alarm_reported = asyncio.Event()
+        if self._alarm_ack is not None:
+            self._alarm_ack.set()
+            self._alarm_ack = None
 
     def _handle_notification(self, _: object, data: bytearray) -> None:
         """Forward and parse the app-proven substring-based state replies."""
@@ -447,6 +624,12 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             if frame in data:
                 updates.append(preset_selected(key)(selected))
 
+        if self._motion_flex:
+            self._parse_motion_flex_status(data, updates)
+            if updates:
+                self.forward_controller_state_updates(*updates)
+            return
+
         volume_prefix = bytes.fromhex("FF FF FF FF 01 00 15 0B")
         if (volume_index := data.find(volume_prefix)) >= 0 and len(data) > volume_index + 8:
             updates.append(AUDIO_VOLUME(reported_volume(data[volume_index + 8])))
@@ -490,6 +673,52 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         if updates:
             self.forward_controller_state_updates(*updates)
 
+    def _parse_motion_flex_status(self, data: bytes, updates: list[StateUpdate]) -> None:
+        if (volume := codec.motionflex_volume_digit(data)) is not None:
+            updates.append(AUDIO_VOLUME(reported_volume(volume)))
+        if codec.HEADER + b"\x05\x00\x01" in data and len(data) > 7:
+            level = data[7]
+            updates.append(LIGHT_LEVEL(level if level <= self.light_level_max else None))
+            if level == 0:
+                updates.append(LIGHT_TIMER_OPTION("Off"))
+        for key, replies in zip(_MASSAGE_KEYS, MOTION_FLEX_MASSAGE_REPLIES, strict=True):
+            if replies[0][:8] not in data:
+                continue
+            for level, reply in enumerate(replies, start=int(key is MASSAGE_FREQUENCY)):
+                if reply in data:
+                    updates.append(key(level))
+                    break
+            break
+
+        if self._alarm_ack is not None and codec.motionflex_alarm_ack(data):
+            self._alarm_ack.set()
+        if (alarm := codec.motionflex_alarm_status(data)) is None:
+            return
+        self._alarm_status = alarm
+        self._alarm_report_revision += 1
+        self._reported_alarm_massage = bool(alarm.schedule and alarm.schedule[6] == 1)
+        self._reported_speaker = alarm.audio
+        self._alarm_reported.set()
+        updates.extend((ALARM_ENABLED(alarm.enabled), AUDIO_AVAILABLE(alarm.audio)))
+        if not alarm.schedule:
+            updates.extend(StateUpdate(key, None) for key in (
+                ALARM_TIME, ALARM_WEEKDAYS, ALARM_MODE, ALARM_MASSAGE, ALARM_SOUND,
+            ))
+            return
+        hour, minute, _, days, _, mode, massage, sound = alarm.schedule
+        time = f"{hour:02x}:{minute:02x}"
+        if alarm.audio:
+            sound_name = f"music_{sound - 0x10}" if 0x11 <= sound <= 0x15 else "none"
+        else:
+            sound_name = "alarm" if sound == 1 else "none"
+        updates.extend((
+            ALARM_TIME(time),
+            ALARM_WEEKDAYS(",".join(str(day) for day in range(1, 8) if days & (1 << day))),
+            ALARM_MODE(_MOTION_FLEX_ALARM_MODES.get(mode, "no_action")),
+            ALARM_MASSAGE(massage == 1),
+            ALARM_SOUND(sound_name),
+        ))
+
     # Capability properties
     @property
     def supports_preset_flat(self) -> bool:
@@ -519,7 +748,163 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             )
             for key, name, frame in self.profile.scenes
         )
-        return tuple(button for button in buttons if button is not None)
+        specs = tuple(button for button in buttons if button is not None)
+        if not self._motion_flex:
+            return specs
+        return specs + tuple(
+            ControllerButtonSpec(
+                f"program_memory_{slot}",
+                f"Save or clear memory {slot}",
+                lambda ctrl, slot=slot: require_controller(ctrl, SolaceController)._program_motion_flex_preset(
+                    f"memory_{slot}", _MEMORY_PROGRAM[slot],
+                ),
+                translation_key=f"solace_program_memory_{slot}",
+                card=memory_card(slot, save=True),
+                requires_confirmation=True,
+                enforce_confirmation=True,
+                confirmation_key=_MOTION_FLEX_SAVE_CONFIRMATION,
+                combine_confirmed=True,
+                prepare_combined_fn=lambda ctrl, slot=slot: require_controller(
+                    ctrl, SolaceController,
+                ).prepare_memory_programming(slot),
+            )
+            for slot in (1, 2)
+        ) + tuple(
+            ControllerButtonSpec(
+                f"solace_program_{key}",
+                f"Save or clear {label} position",
+                lambda ctrl, key=key: require_controller(ctrl, SolaceController)._program_named_position(key),
+                translation_key=f"solace_program_{key}",
+                card=CARD_PRESET_SAVE,
+                requires_confirmation=True,
+                enforce_confirmation=True,
+                confirmation_key=_MOTION_FLEX_SAVE_CONFIRMATION,
+                combine_confirmed=True,
+                prepare_combined_fn=lambda ctrl, key=key: require_controller(
+                    ctrl, SolaceController,
+                )._prepare_motion_flex_preset(key),
+            )
+            for key, label in (("tv", "TV"), ("zero_g", "zero gravity"), ("anti_snore", "anti-snore"))
+        ) + (
+            ControllerButtonSpec(
+                "solace_reapply_alarm",
+                "Reapply reported alarm",
+                lambda ctrl: require_controller(ctrl, SolaceController).reapply_motion_flex_alarm(),
+                translation_key="solace_reapply_alarm",
+                requires_confirmation=True,
+                enforce_confirmation=True,
+                requires_live_connection=True,
+                combine_sides=False,
+                entity_registry_enabled_default=False,
+            ),
+        ) + tuple(
+            ControllerButtonSpec(
+                f"solace_save_{key}",
+                "Save current position",
+                lambda ctrl, key=key: require_controller(ctrl, SolaceController)._save_motion_flex_position(key),
+                translation_key=f"solace_save_{key}",
+                card=CARD_HIDDEN,
+                config=True,
+                requires_confirmation=True,
+                enforce_confirmation=True,
+                confirmation_key="solace_confirm_explicit_save",
+                combine_sides=False,
+                entity_registry_enabled_default=False,
+            )
+            for key in _MOTION_FLEX_PROGRAM
+        ) + tuple(
+            ControllerButtonSpec(
+                f"solace_alarm_preview_{track}",
+                f"Preview alarm sound {track}",
+                lambda ctrl, track=track: require_controller(ctrl, SolaceController)._preview_alarm_sound(track),
+                translation_key=f"solace_alarm_preview_{track}",
+                cancel_movement=False,
+                prepare_combined_fn=lambda ctrl: require_controller(
+                    ctrl, SolaceController,
+                ).async_prepare_solace_audio(),
+            )
+            for track in range(1, 6)
+        )
+
+    async def _program_named_position(self, key: str) -> None:
+        await self._program_motion_flex_preset(key, _NAMED_PRESET_PROGRAM[key])
+
+    async def _prepare_motion_flex_preset(self, key: str) -> Callable[[], None]:
+        """Read the slot on this link before deciding whether the gesture saves or clears."""
+        client = self.client
+        token = self._notification_token
+
+        def require_link() -> None:
+            if (
+                not self._motion_flex or token is None or self._notification_token is not token
+                or self.client is not client or client is None or not client.is_connected
+                or not self._solace_notify_targets
+            ):
+                raise invalid("solace_preset_needs_status")
+
+        require_link()
+        selected = preset_selected(key)
+        if self._coordinator.controller_state.get(selected) is None:
+            # This command owns the lane, so the detached startup scan cannot
+            # answer for it. The app receives a positive marker for saved slots.
+            with command_frames_not_counted():
+                await self.write_command(_MOTION_FLEX_PRESET_QUERIES[key])
+            await cancellable(
+                asyncio.sleep(self.profile.query_spacing_ms / 1000),
+                self._coordinator.cancel_command,
+            )
+
+        saved = self._coordinator.controller_state.get(selected)
+        if saved is None:
+            raise invalid("solace_preset_state_unknown")
+
+        def require_status() -> None:
+            require_link()
+            if self._coordinator.controller_state.get(selected) is not saved:
+                raise invalid("solace_preset_state_unknown")
+
+        require_status()
+        return require_status
+
+    async def _program_motion_flex_preset(self, key: str, frames: tuple[bytes, bytes]) -> None:
+        require_status = await self._prepare_motion_flex_preset(key)
+        saved = self._coordinator.controller_state.get(preset_selected(key)) is True
+        await self._write_motion_flex_memory(
+            key, frames[saved], before_write=require_status,
+        )
+
+    async def _write_motion_flex_memory(
+        self, key: str, frame: bytes, *,
+        before_write: Callable[[], None] | None = None,
+    ) -> None:
+        client = self.client
+        chars = self._motion_flex_characteristics(client)
+        await self._write_gatt_with_retry(
+            SOLACE_CHAR_UUID, frame, response=self._write_with_response,
+            characteristic=chars[-1] if chars else None, expected_client=client,
+            before_write=before_write,
+            on_submit=lambda: self.forward_controller_state_updates(StateUpdate(preset_selected(key), None)),
+        )
+
+    async def _save_motion_flex_position(self, key: str) -> None:
+        """Write the save frame only when the user selects the explicit save action."""
+        if not self._motion_flex:
+            raise invalid("not_supported_by_bed", feature="Save current position")
+        await self._write_motion_flex_memory(key, _MOTION_FLEX_PROGRAM[key][0])
+
+    @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        if self._motion_flex:
+            return frozenset({"program_memory_1", "program_memory_2"})
+        return super().replaced_standard_button_keys
+
+    def controller_button_available(self, key: str) -> bool:
+        if key.startswith("solace_alarm_preview_"):
+            return self.solace_audio_available
+        if self._motion_flex:
+            if key == "solace_reapply_alarm":
+                return self._alarm_status is not None and bool(self._alarm_status.schedule)
+        return super().controller_button_available(key)
 
     @property
     def supports_relaxing_bedtime(self) -> bool:
@@ -539,6 +924,11 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
     @property
     def solace_alarm_sound_options(self) -> tuple[str, ...]:
         """Sounds accepted by this app profile's alarm action."""
+        if self._motion_flex:
+            if self.solace_audio_available:
+                return ("none", "music_1", "music_2", "music_3", "music_4", "music_5")
+            if self.reports_no_audio:
+                return ("alarm", "none")
         return ("none", "alarm", "music_1", "music_2", "music_3", "music_4", "music_5")
 
     @property
@@ -555,6 +945,18 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
     def supports_memory_programming(self) -> bool:
         """Return whether the two numbered memories can be programmed."""
         return self.profile.presets
+
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        """The same gesture clears a slot that is already programmed."""
+        return self._motion_flex
+
+    def command_capabilities_require_live(self, action: str) -> bool:
+        return (action == "memory_programming" and self._motion_flex) or super().command_capabilities_require_live(action)
+
+    @property
+    def command_capability_session(self) -> object | None:
+        return self._notification_token
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -671,28 +1073,38 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             2: SolaceCommands.PRESET_MEMORY_2,
         }
         if command := commands.get(memory_num):
+            if self._motion_flex:
+                self.validate_memory_recall(memory_num)
             await self._send_preset(command)
         else:
             _LOGGER.warning("Invalid memory preset number: %d (valid: 1-2)", memory_num)
 
+    def validate_memory_recall(self, memory_num: int) -> None:
+        super().validate_memory_recall(memory_num)
+        if (
+            self._motion_flex
+            and self._coordinator.controller_state.get(preset_selected(f"memory_{memory_num}")) is False
+        ):
+            raise invalid("solace_memory_empty")
+
     async def program_memory(self, memory_num: int) -> None:
         """Program current position to memory."""
-        commands = {
-            1: (
-                SolaceCommands.PROGRAM_MEMORY_1_SELECTED
-                if self._preset_is_selected("memory_1")
-                else SolaceCommands.PROGRAM_MEMORY_1
-            ),
-            2: (
-                SolaceCommands.PROGRAM_MEMORY_2_SELECTED
-                if self._preset_is_selected("memory_2")
-                else SolaceCommands.PROGRAM_MEMORY_2
-            ),
-        }
-        if command := commands.get(memory_num):
-            await self.write_command(command)
+        if self._motion_flex:
+            raise invalid("button_confirmation_required")
+        if frames := _MEMORY_PROGRAM.get(memory_num):
+            key = f"memory_{memory_num}"
+            await self.write_command(frames[self._preset_is_selected(key)])
         else:
             _LOGGER.warning("Invalid memory program number: %d (valid: 1-2)", memory_num)
+
+    async def prepare_memory_programming(self, memory_num: int) -> Callable[[], None]:
+        return await self._prepare_motion_flex_preset(f"memory_{memory_num}")
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
+        if self._motion_flex and (frames := _MEMORY_PROGRAM.get(memory_num)) is not None:
+            await self._program_motion_flex_preset(f"memory_{memory_num}", frames)
+        else:
+            await super().program_memory_confirmed(memory_num)
 
     async def preset_zero_g(self) -> None:
         """Go to zero gravity position (single-shot, bed moves autonomously)."""
@@ -723,24 +1135,40 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
 
     async def preset_relaxing_bedtime(self) -> None:
         """Run the MotionFlex relaxing-bedtime preset."""
-        await self._send_preset(SolaceCommands.PRESET_RELAXING_BEDTIME)
+        await self._write_audio(SolaceCommands.PRESET_RELAXING_BEDTIME)
+
+    async def _write_motion_flex_audio(self, frame: bytes) -> None:
+        if not self._motion_flex:
+            raise invalid("solace_audio_unavailable")
+        check_speaker = await self.async_prepare_solace_audio()
+        client = self.client
+        chars = self._motion_flex_characteristics(client)
+        await self._write_gatt_with_retry(
+            SOLACE_CHAR_UUID, frame, response=self._write_with_response,
+            characteristic=chars[-1] if chars else None, expected_client=client,
+            before_write=check_speaker,
+        )
+
+    async def _write_audio(self, frame: bytes) -> None:
+        if self._motion_flex:
+            await self._write_motion_flex_audio(frame)
+        else:
+            await self.write_command(frame, cancel_event=asyncio.Event())
 
     async def solace_music_toggle(self) -> None:
         """Send the MotionFlex short-press music action."""
-        await self.write_command(SolaceCommands.MUSIC_TOGGLE, cancel_event=asyncio.Event())
+        await self._write_audio(SolaceCommands.MUSIC_TOGGLE)
 
     async def solace_music_off(self) -> None:
         """Send the MotionFlex long-press/dialog-save music action."""
-        await self.write_command(SolaceCommands.MUSIC_OFF, cancel_event=asyncio.Event())
+        await self._write_audio(SolaceCommands.MUSIC_OFF)
 
     async def solace_select_music(self, track: int) -> None:
         """Play one of the music panel's five tracks."""
         if not 1 <= track <= len(MUSIC_TRACKS):
             raise ValueError("Choose a track from 1 to 5")
         with self.sent_state(MUSIC_TRACK(str(track))):
-            await self.write_command(
-                codec.summed(0x01, 0x13, bytes((track,))), cancel_event=asyncio.Event()
-            )
+            await self._write_audio(codec.summed(0x01, 0x13, bytes((track,))))
 
     async def solace_set_audio_volume(self, level: int) -> None:
         """Set the music volume to one of the app's levels, 1 to 5.
@@ -749,12 +1177,28 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         """
         if not 1 <= level <= AUDIO_VOLUME_MAX:
             raise ValueError("Choose a volume from 1 to 5")
-        if self.reports_no_audio:
+        if not self._motion_flex and self.reports_no_audio:
             raise self.not_supported("music on a bed that reports no audio")
-        await self.write_command(
-            codec.summed(0x01, 0x14, bytes((level,))), cancel_event=asyncio.Event()
-        )
-        await self.write_command(SolaceCommands.AUDIO_VOLUME_QUERY, cancel_event=asyncio.Event())
+        await self._write_audio(codec.summed(0x01, 0x14, bytes((level,))))
+        await self._write_audio(SolaceCommands.AUDIO_VOLUME_QUERY)
+
+    async def _preview_alarm_sound(self, track: int) -> None:
+        await self._write_motion_flex_audio(SolaceCommands.ALARM_MUSIC_PREVIEWS[track - 1])
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return self._motion_flex
+
+    async def sync_clock(self) -> None:
+        if not self.supports_clock_sync:
+            await super().sync_clock()
+            return
+        await self.write_command(build_solace_clock_command(dt_util.now()))
+
+    @property
+    def _alarm_massage_allowed(self) -> bool:
+        name = self._coordinator.ble_device_name
+        return not self._motion_flex or (accepts_motion_flex_name(name) and "QMS2" not in name.upper())
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
@@ -763,9 +1207,36 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         return AlarmCapability(
             wake_actions=tuple(_ALARM_MODES),
             weekdays=True,
-            massage=True,
-            sounds=("alarm", *(s for s in self.solace_alarm_sound_options if s != "alarm")),
+            massage=self._alarm_massage_allowed,
+            sounds=self.solace_alarm_sound_options if self._motion_flex
+            else ("alarm", *(s for s in self.solace_alarm_sound_options if s != "alarm")),
+            writes_disabled_schedule=self._motion_flex,
+            live_check=self._motion_flex,
         )
+
+    async def check_alarm(self, alarm: AlarmRequest) -> None:
+        await self._check_motion_flex_alarm(alarm.massage, alarm.sound)
+
+    async def _check_motion_flex_alarm(self, massage: bool, sound: str) -> None:
+        if massage and not self._alarm_massage_allowed:
+            raise invalid("solace_alarm_massage_hidden")
+        if not self._alarm_massage_allowed:
+            await self._wait_for_motion_flex_alarm_report("solace_alarm_needs_status")
+        elif sound != "none":
+            await self._wait_for_motion_flex_alarm_report("solace_alarm_sound_unavailable")
+        if sound not in self.solace_alarm_sound_options:
+            raise invalid("solace_alarm_sound_unavailable")
+
+    async def _wait_for_motion_flex_alarm_report(self, error_key: str) -> None:
+        token = self._notification_token
+        if token is not None and not self._alarm_reported.is_set():
+            try:
+                async with asyncio.timeout(_ALARM_ACK_TIMEOUT):
+                    await cancellable(self._alarm_reported.wait(), self._coordinator.cancel_command)
+            except TimeoutError as err:
+                raise invalid(error_key) from err
+        if token is None or self._notification_token is not token or not self._alarm_reported.is_set():
+            raise invalid(error_key)
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         # The app numbers Monday 1 through Sunday 7.
@@ -791,6 +1262,11 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         sound: str,
     ) -> None:
         """Program the MotionFlex alarm surface."""
+        if self._motion_flex:
+            await self._check_motion_flex_alarm(massage, sound)
+            if not self._alarm_massage_allowed:
+                assert self._reported_alarm_massage is not None
+                massage = self._reported_alarm_massage
         frame = build_solace_alarm_command(
             enabled=enabled,
             hour=hour,
@@ -800,6 +1276,9 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             massage=massage,
             sound=sound,
         )
+        if self._motion_flex:
+            await self._write_motion_flex_alarm(frame)
+            return
         with command_frames_counted():
             await self.write_command(frame, cancel_event=asyncio.Event())
         self.forward_controller_state_updates(
@@ -810,6 +1289,80 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             ALARM_MASSAGE(massage),
             ALARM_SOUND(sound),
         )
+
+    async def reapply_motion_flex_alarm(self) -> None:
+        """Resave a schedule from this connection, including its retained wake mode."""
+        alarm = self._alarm_status
+        if not self._motion_flex or alarm is None or not alarm.schedule:
+            raise invalid("solace_alarm_needs_report")
+        h, m, _, days, _, mode, massage, sound = alarm.schedule
+        time = f"{h:02x}{m:02x}"
+        if not time.isdecimal() or int(time[:2]) >= 24 or int(time[2:]) >= 60:
+            raise invalid("solace_alarm_needs_report")
+        if mode not in _MOTION_FLEX_ALARM_MODES:
+            raise invalid("solace_alarm_needs_report")
+        if alarm.audio:
+            sound = sound if 0x11 <= sound <= 0x15 else 0
+        else:
+            sound = int(sound == 1)
+        days &= 0xFE
+        await self._write_motion_flex_alarm(codec.alarm(
+            switch=0x01 if alarm.enabled else 0xA1,
+            hour=int(time[:2]), minute=int(time[2:]), weekday_mask=days, repeat=bool(days),
+            mode=mode, massage=massage == 1, sound=sound,
+        ))
+
+    async def _write_motion_flex_alarm(self, frame: bytes) -> None:
+        ack = asyncio.Event()
+        token = self._notification_token
+        revision = self._alarm_report_revision
+        acknowledged = False
+
+        def require_report() -> None:
+            if (
+                token is None or self._notification_token is not token
+                or self._alarm_report_revision != revision
+            ):
+                raise invalid("solace_alarm_needs_status")
+
+        def arm_ack() -> None:
+            ack.clear()
+            self._alarm_ack = ack
+            self._alarm_status = None
+            self.forward_controller_state_updates(
+                *(StateUpdate(key, None) for key in (
+                    ALARM_ENABLED, ALARM_TIME, ALARM_WEEKDAYS,
+                    ALARM_MODE, ALARM_MASSAGE, ALARM_SOUND,
+                )),
+            )
+
+        try:
+            client = self.client
+            chars = self._motion_flex_characteristics(client)
+            with command_frames_counted():
+                await self._write_gatt_with_retry(
+                    SOLACE_CHAR_UUID, frame, response=self._write_with_response,
+                    characteristic=chars[-1] if chars else None,
+                    expected_client=client, before_write=require_report, on_submit=arm_ack,
+                )
+            if self._alarm_ack is None and not ack.is_set():
+                return  # The shared writer skipped this frame.
+            try:
+                async with asyncio.timeout(_ALARM_ACK_TIMEOUT):
+                    await cancellable(ack.wait(), self._coordinator.cancel_command)
+            except TimeoutError as err:
+                raise invalid("solace_alarm_no_ack") from err
+            if self._alarm_ack is not ack:
+                raise invalid("solace_alarm_needs_status")
+            acknowledged = True
+        finally:
+            if self._alarm_ack is ack:
+                self._alarm_ack = None
+                if not acknowledged and self._alarm_report_revision == revision:
+                    self._reported_alarm_massage = None
+                    self._reported_speaker = None
+                    self._alarm_reported = asyncio.Event()
+                    self.forward_controller_state_updates(StateUpdate(AUDIO_AVAILABLE, None))
 
     def _preset_is_selected(self, key: str) -> bool:
         """Return the last state proven by a query response or command echo."""
@@ -881,6 +1434,9 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
 
     async def massage_off(self) -> None:
         """Stop all massage."""
+        if self._motion_flex:
+            await self.set_massage_timer(0)
+            return
         await self.write_command(SolaceCommands.MASSAGE_STOP)
 
     # Hip motor support — not all Solace/QMS beds have a hip motor.
@@ -948,8 +1504,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
 
     async def lights_off(self) -> None:
         """Turn lights off."""
-        with self.sent_state(LIGHT_LEVEL(0)):
-            await self.write_command(SolaceCommands.LIGHT_LEVELS[0])
+        await self._write_light_level(0)
 
     @property
     def supports_light_level_control(self) -> bool:
@@ -964,11 +1519,16 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
     async def set_light_level(self, level: int) -> None:
         """Set light level (0-10)."""
         if 0 <= level <= 10:
-            # The bed reports no level: show it only as far as it was sent.
-            with self.sent_state(LIGHT_LEVEL(level)):
-                await self.write_command(SolaceCommands.LIGHT_LEVELS[level])
+            await self._write_light_level(level)
         else:
             _LOGGER.warning("Invalid light level: %d (valid: 0-10)", level)
+
+    async def _write_light_level(self, level: int) -> None:
+        updates = [LIGHT_LEVEL(level)]
+        if self._motion_flex and level == 0:
+            updates.append(LIGHT_TIMER_OPTION("Off"))
+        with self.sent_state(*updates):
+            await self.write_command(SolaceCommands.LIGHT_LEVELS[level])
 
     # Light timer control
     @property
@@ -996,8 +1556,19 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             "8 hours": SolaceCommands.LIGHT_TIMER_8_HOURS,
             "10 hours": SolaceCommands.LIGHT_TIMER_10_HOURS,
         }
-        if cmd := commands.get(timer_option):
-            await self.write_command(cmd)
+        if self._motion_flex and timer_option == "Off":
+            await self.lights_off()
+        elif cmd := commands.get(timer_option):
+            if self._motion_flex:
+                current = self._coordinator.controller_state.get(LIGHT_TIMER_OPTION)
+                if timer_option == current and self._timer_is_running(_LIGHT_TIMER_DEADLINE):
+                    timer_option = "Off"
+                await self._set_timer(
+                    cmd, _LIGHT_TIMER_DEADLINE, _LIGHT_TIMER_SECONDS.get(timer_option, 0),
+                    LIGHT_TIMER_OPTION(timer_option),
+                )
+            else:
+                await self.write_command(cmd)
         else:
             _LOGGER.warning("Invalid light timer option: %s", timer_option)
 
@@ -1048,6 +1619,21 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         """Return available timer durations in minutes."""
         return [10, 20, 30]
 
+    def _timer_is_running(self, deadline: StateKey[float]) -> bool:
+        end = self._coordinator.controller_state.get(deadline)
+        return end is not None and end > asyncio.get_running_loop().time()
+
+    async def _set_timer(
+        self, frame: bytes, deadline: StateKey[float], seconds: int, *updates: StateUpdate,
+    ) -> None:
+        def record(result: Delivery) -> None:
+            if result is Delivery.SENT:
+                end = asyncio.get_running_loop().time() + seconds if seconds else None
+                self.forward_controller_state_updates(*updates, StateUpdate(deadline, end))
+
+        with delivered(record):
+            await self.write_command(frame)
+
     async def set_massage_timer(self, minutes: int) -> None:
         """Set massage auto-off timer (0=off, 10/20/30 minutes)."""
         commands = {
@@ -1056,7 +1642,17 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             20: SolaceCommands.MASSAGE_TIMER_20_MIN,
             30: SolaceCommands.MASSAGE_TIMER_30_MIN,
         }
-        if cmd := commands.get(minutes):
+        if (
+            self._motion_flex and minutes == self._coordinator.controller_state.get(MASSAGE_TIMER_MINUTES)
+            and self._timer_is_running(_MASSAGE_TIMER_DEADLINE)
+        ):
+            minutes = 0
+        if (cmd := commands.get(minutes)) and self._motion_flex:
+            updates = [MASSAGE_TIMER_MINUTES(minutes)]
+            if minutes == 0:
+                updates.extend(key(0) for key in _MASSAGE_KEYS)
+            await self._set_timer(cmd, _MASSAGE_TIMER_DEADLINE, minutes * 60, *updates)
+        elif cmd:
             await self.write_command(cmd)
         else:
             _LOGGER.warning("Invalid massage timer: %d min (valid: 0, 10, 20, 30)", minutes)
@@ -1086,4 +1682,7 @@ async def build_controller(ctx: BuildContext) -> BedController:
         from ..woosa import WoosaController
 
         return WoosaController(ctx.coordinator)
-    return SolaceController(ctx.coordinator, homekobo=ctx.variant == SOLACE_VARIANT_HOMEKOBO)
+    return SolaceController(
+        ctx.coordinator, homekobo=ctx.variant == SOLACE_VARIANT_HOMEKOBO,
+        motion_flex=ctx.variant == SOLACE_VARIANT_MOTION_FLEX,
+    )

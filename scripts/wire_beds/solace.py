@@ -1,4 +1,4 @@
-"""FFE1 from HomeKobo 1.4, Sweet Night 1.0.6 and Sealy MotionFlex 1.0.3,
+"""FFE1 from HomeKobo 1.4, Sweet Night 1.0.6 and Sealy MotionFlex 1.0.5,
 Sealy FlexiRest 1.0.4 (corrected K1), com.sddq.sophienew 1.0.6 (A124-001)
 and com.sddq.sophie 4.0 (corrected A161). The manual fallback uses the
 pre-v5 frames in tests/ff_frame_vectors.py and docs/beds/ff_frame.md.
@@ -24,6 +24,7 @@ _MOTORS = {"05000000039701", "0500000004d6c3", "05000000065702", "050000000796c2
 _HEAD_HIP = {"050000000116c0", "050000000256c1", "050000000d16c5", "050000000e56c4"}
 _PANELS = {"sophie", "sleep_sophie", "flexirest"}
 _CLOCKS = {"sophie", "flexirest", "motion_flex"}
+_MASSAGE_PANELS = _PANELS | {"motion_flex"}
 
 # Literal tails following the four FF bytes. In particular the D814 header
 # tap and the D700 motor release have identical bodies and different trailers.
@@ -177,13 +178,13 @@ class Solace:
     def __init__(self, profile: str, name: str, route: Route) -> None:
         self.profile = profile
         self.reports = route.receiver_options.get("reports") is not False
-        self.audio = profile == "motion_flex" or (
+        self.audio = (profile == "motion_flex" and route.receiver_options.get("audio") is not False) or (
             profile == "flexirest" and route.receiver_options.get("audio") is True
         )
         self.side_alarm = profile == "sophie" and any(
             token in name.upper() for token in ("QMS-430", "QMS-444", "QMS-DFQ")
         )
-        self.no_alarm_massage = profile in {"sophie", "flexirest"} and "QMS2" in name.upper()
+        self.no_alarm_massage = profile in {"sophie", "flexirest", "motion_flex"} and "QMS2" in name.upper()
         services = [s for s, chars in route.layout.get("services", {}).items() if _FFE1 in chars]
         self.writer = services[-1] if services else None
         if profile == "sleep_sophie":
@@ -195,6 +196,7 @@ class Solace:
         else:
             self.queries = _Q2
         self.query_index = 0
+        self.silent_preset_query = False
         self.held = False
         # The fixture chooses which slots were already programmed on this bed.
         self.saved: set[int] = (
@@ -206,7 +208,10 @@ class Solace:
         self.levels = [2, 0, 0] if profile == "sleep_sophie" else [0, 0, 0]
         self.volume = 2
         self.alarm = bytes.fromhex("0100030b00")
-        if profile == "flexirest":
+        if profile == "motion_flex" and self.audio:
+            mode = int(route.receiver_options.get("retained_mode", 4))
+            self.alarm = bytes.fromhex(f"010004131f0645008a01{mode:02x}0115")
+        elif profile in {"flexirest", "motion_flex"}:
             status = "1f" if self.audio else "0f"
             self.alarm = bytes.fromhex(f"01000413{status}0730008a01020100")
         self.audio_reported = False
@@ -215,6 +220,8 @@ class Solace:
         self, action: str, service: str, uuid: str, data: bytes, now_ms: int, notify: Notify
     ) -> bytes:
         if service != self.writer:
+            if self.profile == "motion_flex" and action == "subscribe" and uuid == _FFE1:
+                return b""
             if self.profile != "sleep_sophie" or action not in {"subscribe", "read"}:
                 raise ValueError("expected the last FFE1 service")
             if uuid != _FFE1:
@@ -234,7 +241,7 @@ class Solace:
             raise ValueError("unexpected characteristic")
         if action == "subscribe":
             self.query_index = 0
-            if self.profile == "sophie" and self.reports:
+            if self.profile in {"sophie", "motion_flex"} and self.reports:
                 # N7/N8 can arrive unsolicited. No alarm query is established.
                 notify(uuid, _HEADER + self.alarm)
         elif action == "read" and self.profile == "sleep_sophie":
@@ -249,15 +256,20 @@ class Solace:
         return b""
 
     def _query(self, tail: str) -> bytes | None:
-        if self.profile == "unverified" or tail != self.queries[self.query_index]:
+        if self.profile == "motion_flex":
+            if tail not in self.queries:
+                raise ValueError(f"unexpected MotionFlex preset query {tail}")
+        elif self.profile == "unverified" or tail != self.queries[self.query_index]:
             raise ValueError(f"unexpected Solace query {tail}")
-        self.query_index = (self.query_index + 1) % len(self.queries)
+        else:
+            self.query_index = (self.query_index + 1) % len(self.queries)
         if self.profile == "sleep_sophie":
             # F2 uses the preceding local write echo as context. E/F/G's
             # other registers do not establish the visible memory slots.
             slot = _SLEEP_SLOTS.get(tail)
             return bytes((0, slot)) if slot is not None and slot in self.saved else None
         slot = _SLOTS[self.queries.index(tail)]
+        self.silent_preset_query = slot not in self.saved
         if slot not in self.saved:
             return None
         if self.queries == _Q2:
@@ -290,7 +302,7 @@ class Solace:
                 if profile != "sleep_sophie":  # Sleep Sophie already consumes a local echo.
                     return data
         elif tail in _MASSAGE:
-            if profile in _PANELS:
+            if profile in _MASSAGE_PANELS:
                 zone, down = divmod(data[8] - 0x10, 2)
                 self.levels[zone] = max(0, min(3, self.levels[zone] + (-1 if down else 1)))
                 level = _LEVELS[zone][self.levels[zone]]
@@ -326,7 +338,10 @@ class Solace:
                 return data[:8] + bytes((self.volume,))
             if opcode == 0x14 and 1 <= value <= 5:
                 self.volume = value
-            elif opcode != 0x13 or value not in (0, 1, 2, 3, 4, 5, 255):
+            elif opcode != 0x13 or value not in (
+                (0, 1, 2, 3, 4, 5, 0x81, 0x82, 0x83, 0x84, 0x85, 255)
+                if profile == "motion_flex" else (0, 1, 2, 3, 4, 5, 255)
+            ):
                 raise ValueError("invalid Solace audio selection")
         elif tail in _PRESETS:
             if profile in _PANELS and data[7] and data[8] not in self.saved:
@@ -357,18 +372,26 @@ class Solace:
         # FlexiRest C064 with an empty weekday list (not D4's nonempty
         # all-false map). N6 preserves the audio flag on disable.
         if data[8:-2] == bytes.fromhex("a10000000000030000"):
+            if self.profile == "motion_flex" and self.audio:
+                # N-ALARM-ACK accepts this configured disabled status too.
+                self.alarm = bytes.fromhex("01000413a10000000000030000")
+                return _HEADER + self.alarm
             self.alarm = bytes((1, 0, 3, 11, self.audio))
             return _HEADER + self.alarm
         switch, hour, minute, seconds, days, repeat, mode, massage, sound = data[8:-2]
         if (
-            switch != 1
+            switch not in ((1, 0xA1) if self.profile == "motion_flex" else (1,))
             or _decimal(hour) > 23
             or _decimal(minute) > 59
             or seconds
             or days & 1
             or repeat != bool(days)
             or massage not in (0, 1)
-            or mode not in ((3, 4, 5, 6) if self.side_alarm else (1, 2, 3))
+            or mode not in (
+                (3, 4, 5, 6) if self.side_alarm
+                else (1, 2, 3, 4, 5, 6) if self.profile == "motion_flex"
+                else (1, 2, 3)
+            )
             or not (
                 sound == 0
                 or (sound == 1 and not (self.profile == "flexirest" and self.audio))
@@ -377,11 +400,21 @@ class Solace:
         ):
             raise ValueError("invalid Solace alarm fields")
         # N8 (Sophie) and N7 (FlexiRest). 0F and AF say that the bed has no speaker.
-        status = 0x1F if self.audio else 0x0F
+        if switch == 0xA1:
+            status = 0xA1 if self.audio else 0xAF
+        else:
+            status = 0x1F if self.audio else 0x0F
         self.alarm = bytes((1, 0, 4, 19, status)) + data[9:-2]
         return _HEADER + self.alarm
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            self.profile == "motion_flex"
+            and self.silent_preset_query
+            and error == "ServiceValidationError"
+            and detail.startswith("The bed has not reported whether this position is saved.")
+        ):
+            return "An unanswered Q2 read does not authorize a save"
         if (
             self.profile == "flexirest"
             and self.audio_reported
@@ -392,6 +425,26 @@ class Solace:
             and detail == "Contract Test Bed does not support music on a bed that reports no audio."
         ):
             return "FlexiRest reported no audio in its alarm status"
+        if (
+            self.profile == "motion_flex"
+            and not self.audio
+            and error == "ServiceValidationError"
+            and detail == "The bed has not reported that it has a speaker."
+        ):
+            return "The reported alarm status says the bed has no speaker"
+        if (
+            self.profile == "motion_flex"
+            and self.no_alarm_massage
+            and name == "qms2_alarm_massage"
+            and detail == "This bed does not offer an alarm massage setting."
+        ):
+            return "QMS2 hides alarm massage"
+        if (
+            self.profile == "motion_flex"
+            and name == "clear_then_recall"
+            and detail == "Save this memory position before recalling it."
+        ):
+            return "The preceding clear echo marks memory 1 as empty"
         if error != "ValueError":
             return None
         silent = self.profile == "sophie" and not self.reports
@@ -468,7 +521,7 @@ def _alarm(
 
 
 def build(route: Route) -> Recipe | None:
-    if route.bed_type != "solace" or route.variant not in {None, "auto", "homekobo", *_PANELS}:
+    if route.bed_type != "solace" or route.variant not in {None, "auto", "homekobo", "motion_flex", *_PANELS}:
         return None
     raw = str(route.entry_data.get("ble_device_name", ""))
     name = raw.strip().upper()
@@ -479,7 +532,7 @@ def build(route: Route) -> Recipe | None:
         name = (
             raw if profile == "sleep_sophie" else raw.translate(str.maketrans(":;<=>?", "ABCDEF"))
         )
-    elif name.startswith("SEALYMF"):
+    elif route.variant == "motion_flex" or name.startswith("SEALYMF"):
         profile = "motion_flex"
     elif name.startswith(("QMS-IQ", "QMS-I06", "QMS-LQ", "QMS-L04", "QMS-NQ", "QMS3")):
         profile = "home_k1"
@@ -495,9 +548,12 @@ def build(route: Route) -> Recipe | None:
     if profile in _PANELS and bed.reports:
         extra["recall_after_clear"] = method("preset_memory", 1)
     if profile != "unverified" and bed.reports:
-        extra["save_and_recall"] = steps(method("program_memory", 1), method("preset_memory", 1))
+        save = "program_memory_confirmed" if profile == "motion_flex" else "program_memory"
+        if profile == "motion_flex":
+            extra["clear_then_recall"] = steps(method(save, 1), method("preset_memory", 1))
+        extra["save_and_recall"] = steps(method(save, 1), method("preset_memory", 1))
         if profile not in _PANELS:
-            extra["toggle_memory_2"] = method("program_memory", 2)
+            extra["toggle_memory_2"] = method(save, 2)
     disabled = _alarm("none", enabled=False, hour=0, minute=0, weekdays=(), massage=False)
     if profile in _CLOCKS:
         if profile in {"sophie", "motion_flex"} and bed.reports:
@@ -506,7 +562,10 @@ def build(route: Route) -> Recipe | None:
             extra["program_local_alarm"] = _alarm("zero_g_left", sound="alarm")
             extra["memory_alarm"] = _alarm("memory_1")
         elif profile == "motion_flex":
-            extra["program_local_alarm"] = _alarm("memory_1", hour=6, minute=45, sound="music_5")
+            extra["program_local_alarm"] = _alarm(
+                "memory_1", hour=6, minute=45, massage=not bed.no_alarm_massage,
+                sound="music_5" if bed.audio else "alarm",
+            )
         elif profile == "flexirest":
             extra["program_local_alarm"] = _alarm(
                 "memory_1",
@@ -539,6 +598,23 @@ def build(route: Route) -> Recipe | None:
     if bed.audio:
         for level in range(1, 5):
             extra[f"solace_volume_{level}"] = method("solace_set_audio_volume", level)
+    if profile == "motion_flex":
+        for key in ("tv", "zero_g", "anti_snore"):
+            extra[f"save_then_clear:{key}"] = steps(
+                press(f"solace_save_{key}"), press(f"solace_program_{key}"),
+            )
+        extra["repeat_massage_timer"] = steps(
+            method("set_massage_timer", 10), method("set_massage_timer", 10)
+        )
+        extra["repeat_light_timer"] = steps(
+            method("set_light_timer", "10 min"), method("set_light_timer", "10 min")
+        )
+        extra["light_off_controls"] = steps(
+            method("set_light_level", 5), method("set_light_timer", "10 min"),
+            method("set_light_timer", "Off"),
+            method("set_light_level", 5), method("set_light_timer", "8 hours"),
+            method("lights_off"),
+        )
     # Let detached name-route queries finish before the first manual press.
     startup = (
         ({"wait_ms": 4000},) if profile in {"home_k1", "home_k2", "common", "motion_flex"} else ()
@@ -548,6 +624,7 @@ def build(route: Route) -> Recipe | None:
         bed,
         startup=startup,
         extra=extra,
+        first_command="button:solace_reapply_alarm" if profile == "motion_flex" else None,
         finite=finite,
         renew=None if finite else (1200, 800),
         loss_after_ms=150 if loss else None,

@@ -3677,6 +3677,54 @@
       "solace_music_toggle": {
         "name": "Music"
       },
+      "solace_program_memory_1": {
+        "name": "Save or clear memory 1"
+      },
+      "solace_program_memory_2": {
+        "name": "Save or clear memory 2"
+      },
+      "solace_save_memory_1": {
+        "name": "Save current position to memory 1"
+      },
+      "solace_save_memory_2": {
+        "name": "Save current position to memory 2"
+      },
+      "solace_save_tv": {
+        "name": "Save current position as TV"
+      },
+      "solace_save_zero_g": {
+        "name": "Save current position as zero gravity"
+      },
+      "solace_save_anti_snore": {
+        "name": "Save current position as anti-snore"
+      },
+      "solace_program_tv": {
+        "name": "Save or clear TV position"
+      },
+      "solace_program_zero_g": {
+        "name": "Save or clear zero gravity position"
+      },
+      "solace_program_anti_snore": {
+        "name": "Save or clear anti-snore position"
+      },
+      "solace_reapply_alarm": {
+        "name": "Reapply reported alarm"
+      },
+      "solace_alarm_preview_1": {
+        "name": "Preview alarm sound 1"
+      },
+      "solace_alarm_preview_2": {
+        "name": "Preview alarm sound 2"
+      },
+      "solace_alarm_preview_3": {
+        "name": "Preview alarm sound 3"
+      },
+      "solace_alarm_preview_4": {
+        "name": "Preview alarm sound 4"
+      },
+      "solace_alarm_preview_5": {
+        "name": "Preview alarm sound 5"
+      },
       "solace_music_off": {
         "name": "Music off"
       },
@@ -8027,6 +8075,15 @@
       },
       "purple_legs_massage_strength": {
         "name": "Legs massage intensity"
+      },
+      "solace_back_massage_level": {
+        "name": "Back massage level"
+      },
+      "solace_foot_massage_level": {
+        "name": "Foot massage level"
+      },
+      "solace_massage_frequency": {
+        "name": "Massage frequency"
       },
       "adjustable_lumbar_massage_wave": {
         "name": "Massage wave"
@@ -27076,6 +27133,42 @@
     "motionflex_light_timer": {
       "message": "Choose Always On or a duration from 1 to 15 minutes."
     },
+    "solace_confirm_explicit_save": {
+      "message": "Confirm saving the bed’s current position. This can replace a saved position."
+    },
+    "solace_preset_state_unknown": {
+      "message": "The bed has not reported whether this position is saved. Use the corresponding Save current position button to save it explicitly."
+    },
+    "solace_audio_requires_concurrent": {
+      "message": "Both sides must be connected at the same time to verify their speakers. Use either side’s audio controls separately."
+    },
+    "solace_confirm_save_or_clear": {
+      "message": "Confirm this action. A saved position will be cleared. An empty position will store the bed’s current position."
+    },
+    "solace_preset_needs_status": {
+      "message": "Reconnect to the bed to read the saved position before changing it."
+    },
+    "solace_alarm_needs_status": {
+      "message": "The bed must report its alarm settings before Home Assistant can preserve its massage setting."
+    },
+    "solace_memory_empty": {
+      "message": "Save this memory position before recalling it."
+    },
+    "solace_audio_unavailable": {
+      "message": "The bed has not reported that it has a speaker."
+    },
+    "solace_alarm_massage_hidden": {
+      "message": "This bed does not offer an alarm massage setting."
+    },
+    "solace_alarm_sound_unavailable": {
+      "message": "Choose a sound available on this bed."
+    },
+    "solace_alarm_needs_report": {
+      "message": "The bed has not reported a valid alarm schedule on this connection."
+    },
+    "solace_alarm_no_ack": {
+      "message": "The bed did not acknowledge the alarm write."
+    },
     "motionflex_alarm_list": {
       "message": "The bed did not return its previously reported alarms. Refresh the list and try again. If you deleted them somewhere else, disconnect the bed first."
     },
@@ -27861,6 +27954,12 @@
     },
     "single_command_target_required": {
       "message": "Choose one physical receiver. Select Left or Right on this combined bed, or target one bed device."
+    },
+    "confirmed_live_button_targets": {
+      "message": "Choose one confirmed button, or select only Save or clear buttons with one button per receiver."
+    },
+    "confirmed_live_button_unavailable": {
+      "message": "All selected buttons must be available to save or clear a position. Check the selection and try again."
     },
     "easyctrl_control": {
       "message": "Choose a control, value and duration supported by this EasyCtrl model."
@@ -29426,6 +29525,7 @@
     "solace_family_choice": {
       "options": {
         "name_route": "Sealy MotionFlex or Sweet Night app",
+        "motion_flex": "Sealy MotionFlex app",
         "homekobo": "HomeKobo app",
         "woosa": "Woosa Sleep app",
         "motion_bed": "Motion Bed app",

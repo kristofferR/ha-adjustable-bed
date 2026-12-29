@@ -62,6 +62,10 @@ class ControllerButtonSpec:
     combine_confirmed: bool = field(default=False, kw_only=True)
     # A standard memory save uses the shared preset action on a paired parent.
     save_preset_slot: int | None = field(default=None, kw_only=True)
+    # Recheck this live prerequisite on every paired target before the first write.
+    prepare_combined_fn: Callable[[BedController], Awaitable[Callable[[], None]]] | None = field(
+        default=None, kw_only=True
+    )
     # Re-evaluate negotiated availability on connect and disconnect.
     requires_live_connection: bool = field(default=False, kw_only=True)
     # A maintenance action (e.g. a refresh for a bed that never pushes state):

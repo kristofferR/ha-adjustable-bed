@@ -1,7 +1,7 @@
 """Profiles over the FFFF frame codec.
 
 ``SOLACE_PROFILES`` are the ``solace`` bed type's routes: the name-selected
-HomeKobo 1.4, Sealy MotionFlex 1.0.3 and Sweet Night 1.0.6 routes, the explicit
+HomeKobo 1.4, Sealy MotionFlex 1.0.5 and Sweet Night 1.0.6 routes, the explicit
 Woosa Sleep 1.1.9 variant, and two routes without a report (the user-confirmed
 S4-Y layout and unidentified manual entries). ``BEDSENSE`` is BedSense 1.8
 and ``ELECTROBED_S3_4`` is the ELECTROBED 1.6 manual-motion route.
@@ -98,6 +98,7 @@ class SolaceCommands:
     MUSIC_TOGGLE = summed(0x01, 0x13, b"\xff")
     MUSIC_OFF = summed(0x01, 0x13, b"\x00")
     AUDIO_VOLUME_QUERY = summed(0x01, 0x15, b"\x00")
+    ALARM_MUSIC_PREVIEWS = tuple(summed(0x01, 0x13, bytes((0x80 + track,))) for track in range(1, 6))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -211,6 +212,7 @@ SOLACE_PROFILES: Final[dict[str, SolaceProfile]] = {
             presets=True,
             memory_slots=2,
             queries="q2",
+            massage=True,
             light_levels=True,
             light_timer=True,
             relaxing_bedtime=True,
@@ -273,6 +275,12 @@ _HOME_K1_PRIMARY_NAMES = ("qms-iq", "qms-i06", "qms-lq", "qms-l04")
 _HOME_K1_FALLBACK_NAMES = ("qms-nq", "qms3")
 _HOME_K2_NAMES = ("qms-jq-d", "qms4")
 _LEGACY_S4_Y_PATTERN = re.compile(r"^s4-y-\d+-[a-z0-9]+$", re.IGNORECASE)
+MOTION_FLEX_SCAN_NAMES: Final = ("QMS", "SealyMF")
+
+
+def accepts_motion_flex_name(name: str | None) -> bool:
+    """Match the app's case-sensitive advertisement substrings."""
+    return bool(name and any(token in name for token in MOTION_FLEX_SCAN_NAMES))
 
 
 def resolve_solace_profile(device_name: str, *, homekobo: bool = False) -> SolaceProfile:
@@ -327,6 +335,14 @@ WOOSA_MASSAGE_REPLIES: Final = {
     "foot": tuple(control(code, arg=2) for code in (0x00, 0x21, 0x22, 0x23)),
     "mode": tuple(control(code, arg=3) for code in range(0x24, 0x28)),
 }
+
+# MotionFlex's three massage indicators recognize complete literal echoes
+# from the same controls and report format as the FFFF massage panel.
+MOTION_FLEX_MASSAGE_REPLIES: Final = (
+    tuple(control(value, arg=1) for value in (0, 0x1E, 0x1F, 0x20)),
+    tuple(control(value, arg=2) for value in (0, 0x21, 0x22, 0x23)),
+    tuple(control(value, arg=3) for value in range(0x24, 0x28)),
+)
 WOOSA_SAVES: Final = {
     "memory_1": SolaceCommands.PROGRAM_MEMORY_1,
     "love": SolaceCommands.PROGRAM_ANTI_SNORE,
