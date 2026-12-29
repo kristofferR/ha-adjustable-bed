@@ -1,4 +1,4 @@
-"""Motion Bed 1.24 (34) P1 frames, including the corrected K4 split-pad vectors."""
+"""Motion Bed legacy and modular wire behavior at both capture instants."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import pytest
 
 from scripts import wire_contract, wire_snapshot, wire_store
 from scripts.wire_beds import Route
-from scripts.wire_beds.motion_bed import MotionBed, build
+from scripts.wire_beds.motion_bed import ModularMotionBed, MotionBed, build
 
 IQ, S4, SPLIT = "motion_bed", "motion_bed:s4_n", "motion_bed:qms_430"
 FFE1 = "0000ffe1-0000-1000-8000-00805f9b34fb"
@@ -56,6 +56,15 @@ SPLIT_QUERIES = (
     "ffffffff03007600097edc",
     "ffffffff03007f0009aede",
 )
+HUB = "motion_bed:tl_q"
+MOTOR = "motion_bed:tl_b"
+AIR = "motion_bed:tl_a"
+THERMAL = "motion_bed:tl_w"
+HUB_QUERY = "ffffffff010026140f0000000000000000004604"
+ALL_MODULES = "ffffffff01002714000a00000b00000c00000000"
+MOTOR_STATUS = "ffffffff01002a14000000000000000000003b04"
+THERMAL_FULL = "fffffffffe1000000000000000aa4d8b"
+THERMAL_POLL = "fffffffffe1000010000000000aa5d4b"
 
 
 @pytest.fixture
@@ -146,7 +155,7 @@ def test_receiver_selection_and_refusals_require_the_matching_route_and_state() 
     first, second = build(route), build(route)
     assert first and second and first.bed is not second.bed
     assert build(replace(route, layout={"services": {LAST: []}})) is None
-    assert build(replace(route, entry_data={"ble_device_name": "TL-B"})) is None
+    assert build(replace(route, entry_data={"ble_device_name": "TL-C"})) is None
     assert build(replace(route, bed_type="woosa")) is None
     refusal = ("head_up", "ValueError", "Use the explicitly named Motion Bed movement control")
     assert first.bed.intended(*refusal, declared=False)
@@ -173,6 +182,137 @@ def test_receiver_selection_and_refusals_require_the_matching_route_and_state() 
         )
         is None
     )
+
+
+def test_modular_receiver_moves_only_the_bound_direction_and_releases() -> None:
+    bed, notify = ModularMotionBed("TL-B", LAST), Mock()
+    bed.respond("subscribe", FFE1, b"", 0, notify)
+    with pytest.raises(ValueError, match="unsupported Motion Bed module write"):
+        bed.respond("write", FFE1, bytes.fromhex(BACK), 0, notify)
+    bed.respond("write", FFE1, bytes.fromhex("ffffffff0500000004d6c3"), 0, notify)
+    bed.respond("write", FFE1, bytes.fromhex(STOP), 650, notify)
+    assert bed.positions == bytes([10, 10, 8, 10]) and bed.moving is None
+    notify.assert_not_called()
+
+
+def test_136_sleep_requests_keep_the_released_bytes_and_reported_slots(
+    snapshot: wire_store.Snapshot,
+) -> None:
+    for instant in (0, 1):
+        trace = wire_contract.timeline(snapshot["scenarios"][IQ], snapshot["chars"], instant)
+        assert _writes(trace, "sleep_timer:bedtime") == [(0, "ffffffff02000d0b081e04")]
+        assert _writes(trace, "sleep_timer:fall") == [(0, "ffffffff0200150b042204")]
+        bedtime = _reported(
+            trace, "sleep_timer:bedtime_status", "ffffffff02000e0b001704", "ffffffff02000e0b0800"
+        )
+        assert bedtime["sleep_timer"] == 8 and bedtime["fall_timer"] is None
+        fall = _reported(
+            trace, "sleep_report:timer", "ffffffff0200160b001f04", "ffffffff0200160b04"
+        )
+        assert fall["fall_timer"] == 4 and fall["sleep_timer"] == 8
+        month = _reported(
+            trace,
+            "sleep_report:month",
+            "ffffffff0200030b1e2a04",
+            "ffffffff020003141e50643c030501283c",
+        )
+        assert month["month_days"] == 30 and month["month_average_sleep"] == 8.0
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_modular_startup_and_both_clocks(snapshot: wire_store.Snapshot, instant: int) -> None:
+    def timeline(sid: str) -> wire_contract.Timeline:
+        return wire_contract.timeline(snapshot["scenarios"][sid], snapshot["chars"], instant)
+
+    motor_clock = ("ffffffff01000111030405052601024904", "ffffffff0100011102195604260716c704")[
+        instant
+    ]
+    heat_clock = (
+        "fffffffffe14000700002601020304050500aedf",
+        "fffffffffe1400070000260716021956040001e6",
+    )[instant]
+    assert _writes(timeline(MOTOR), "connect") == [(400, motor_clock), (407, MOTOR_STATUS)]
+    assert _writes(timeline(THERMAL), "connect") == [(400, THERMAL_FULL), (407, heat_clock)]
+    assert _writes(timeline(AIR), "connect") == [(200, "ffffffffff14020900000000000000000000a640")]
+    assert _writes(timeline(AIR), "stop_all") == [(0, "ffffffffff0b0100005cf0")]
+    assert not _writes(timeline(AIR), "sync_clock")
+    assert snapshot["scenarios"][AIR]["commands"]["sync_clock"]["intended"]
+    hub = timeline(HUB)
+    assert _writes(hub, "connect") == [(300, HUB_QUERY)]
+    present = _reported(hub, "connect", HUB_QUERY, ALL_MODULES)
+    assert all(present[f"{module}_module_present"] for module in ("motor", "air", "thermal"))
+    assert present["active_module"] == "motor"
+    assert _reported(hub, "module:query", HUB_QUERY, ALL_MODULES)["motor_module_present"] is True
+    # These are manual clock writes. The registered hub STOP test exercises
+    # startup timing and command serialization with the real coordinator.
+    assert _writes(hub, "sync_clock:thermal") == [
+        (
+            0,
+            (
+                "fffffffffe140007000026010203041205001edb",
+                "fffffffffe140007000026071602200304001d6a",
+            )[instant],
+        )
+    ]
+    assert _writes(hub, "sync_clock:motor") == [
+        (
+            0,
+            (
+                "ffffffff01000111030412052601025604",
+                "ffffffff01000111022003042607167b04",
+            )[instant],
+        )
+    ]
+    for trace in (hub, timeline(MOTOR)):
+        assert _writes(trace, "lease:expire") == [(0, "ffffffff0500000004d6c3"), (650, STOP)]
+        assert _writes(trace, "lease:stop") == [
+            (0, "ffffffff0500000004d6c3"),
+            (325, STOP),
+            (332, STOP),
+        ]
+        alarm = _reported(
+            trace,
+            "set_alarm:enabled",
+            "ffffffff01000213010630008201010101cf04",
+            "ffffffff010004130f06300082010101010000",
+        )
+        assert alarm["alarm_enabled"] is True and alarm["alarm_weekday_mask"] == 0x82
+    assert _writes(hub, "module:delete_air") == [(0, "ffffffff010028140b0000000000000001004504")]
+    assert (
+        _reported(
+            hub, "module:query_after_delete", HUB_QUERY, "ffffffff01002714000a00000000000c00000000"
+        )["air_module_present"]
+        is False
+    )
+    assert _writes(hub, "module:bind_air") == [(0, "ffffffff010028140b0123456789ab0000004806")]
+    assert any(
+        event[4] == ALL_MODULES
+        and event[0] > max(op.at_ms for op in hub.operations if op.command == "module:bind_air")
+        for event in hub.device
+    )
+
+
+@pytest.mark.parametrize("sid", [HUB, THERMAL])
+def test_thermal_schedule_reports_the_explicit_time_and_valid_gear(
+    snapshot: wire_store.Snapshot, sid: str
+) -> None:
+    for instant in (0, 1):
+        trace = wire_contract.timeline(snapshot["scenarios"][sid], snapshot["chars"], instant)
+        assert _writes(trace, "thermal:schedule") == [
+            (0, "fffffffffe14000200002130000204000000f145")
+        ]
+        assert _writes(trace, "thermal:timer_on") == [(0, "fffffffffe1000030000010000aa7f77")]
+        status = _reported(
+            trace, "thermal:status", THERMAL_FULL, "fffffffffe140000011104213002043025190000"
+        )
+        assert status["thermal_timer_enabled"] is True
+        assert (status["thermal_timer_hour"], status["thermal_timer_minute"]) == ("21", "30")
+        assert (status["thermal_timer_mode"], status["thermal_timer_gear"]) == (2, "04")
+        assert status["thermal_temperature"] == 30.25 and status["thermal_low_water"] is True
+        periodic = _reported(
+            trace, "thermal:status", THERMAL_POLL, "fffffffffe140001010104000000002503"
+        )
+        assert periodic["thermal_temperature"] == 25.3
 
 
 @pytest.mark.parametrize("sid", [IQ, S4, SPLIT])

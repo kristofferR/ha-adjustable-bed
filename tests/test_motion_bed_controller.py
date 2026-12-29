@@ -67,6 +67,8 @@ def rig_for(name: str = "QMS-IQ", *, stub_startup: bool = True) -> Rig:
     coordinator.address = "AA:BB:CC:DD:EE:01"
     coordinator.client = client
     coordinator.cancel_command = asyncio.Event()
+    coordinator.command_scheduler.has_pending_stop = False
+    coordinator.command_scheduler.async_drain_admitted_stops = AsyncMock()
     coordinator.hass.async_create_task.side_effect = asyncio.create_task
     controller = MotionBedController(coordinator, selection=select_motion_bed(name))
     coordinator.controller = controller
@@ -655,18 +657,15 @@ async def test_home_startup_preserves_source_clock_sync_and_fragment_event_delay
     await rig.controller.stop_notify()
 
 
-async def test_module_removed_during_startup_delay_never_receives_following_clock(monkeypatch):
+async def test_module_removed_during_status_write_never_receives_following_clock(monkeypatch):
     rig = rig_for("TL-Q")
     await rig.controller.async_discover_capabilities()
     rig.controller._state = replace(rig.controller._state, thermal_module_present=True)
     rig.controller._active_module = "thermal"
-    count = 0
-    async def sleep(delay):
-        nonlocal count
-        count += 1
-        if count == 2:
-            rig.controller._state = replace(rig.controller._state, thermal_module_present=False)
-    monkeypatch.setattr("custom_components.adjustable_bed.beds.motion_bed.controller.asyncio.sleep", sleep)
+    async def remove_module(*_args, **_kwargs):
+        rig.controller._state = replace(rig.controller._state, thermal_module_present=False)
+    rig.client.write_gatt_char.side_effect = remove_module
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.motion_bed.controller.asyncio.sleep", AsyncMock())
     await rig.controller._module_startup("thermal")
     assert rig.writes == [SOURCE_COMMANDS["LengnuanFragment:183"]]
     await rig.controller.stop_notify()

@@ -25,6 +25,26 @@
       "bed_type": "motion_bed",
       "entry_data": {"ble_device_name": "QMS-430"},
       "receiver_options": {"left_tv_saved": true}
+    },
+    "motion_bed:tl_a": {
+      "bed_type": "motion_bed",
+      "entry_data": {"ble_device_name": "TL-A"},
+      "layout_id": "motion_bed"
+    },
+    "motion_bed:tl_b": {
+      "bed_type": "motion_bed",
+      "entry_data": {"ble_device_name": "TL-B"},
+      "layout_id": "motion_bed"
+    },
+    "motion_bed:tl_w": {
+      "bed_type": "motion_bed",
+      "entry_data": {"ble_device_name": "TL-W"},
+      "layout_id": "motion_bed"
+    },
+    "motion_bed:tl_q": {
+      "bed_type": "motion_bed",
+      "entry_data": {"ble_device_name": "TL-Q"},
+      "layout_id": "motion_bed"
     }
   }
 }
