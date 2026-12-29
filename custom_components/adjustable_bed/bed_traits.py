@@ -228,6 +228,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEP_SMARTER,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPSTAR,
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_BOX25,
@@ -235,6 +236,7 @@ from .const import (
     BED_TYPE_SMART_BASE,
     BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SMART_LIFE_BASE,
+    BED_TYPE_SMARTOFFICE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SMATIC,
     BED_TYPE_SOFASIS_HOME,
@@ -319,7 +321,7 @@ from .const import (
     resolve_explicit_bed_type,
     resolve_folded_route,
 )
-from .profiles import heka, relax_remote, richmat_remote_apps, zleep
+from .profiles import heka, relax_remote, richmat_remote_apps, smartoffice, zleep
 from .profiles.ai_bed import ADAPTIVE_MODELS
 from .profiles.btvibro import MATTRESSES as BTVIBRO_MATTRESSES
 from .profiles.homelink import MAX_ANGLES as HOMELINK_MAX_ANGLES
@@ -330,7 +332,7 @@ from .profiles.taly import PROFILES as TALY_PROFILES
 class DeviceKind(StrEnum):
     """What a bed type controls.
 
-    CARE_BED, TV_LIFT and COUNTER_LIFT have no bed type yet.
+    CARE_BED and COUNTER_LIFT have no bed type yet.
     """
 
     BED = "bed"
@@ -670,7 +672,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         KEESON_LAYOUT_APP_BED_TYPES - {BED_TYPE_QPLUS_APP, BED_TYPE_SERTA_MP_REMOTE}, _NO_ANGLES
     ),
     BED_TYPE_ADJUSTABLE_BED: _NO_ANGLES,
-    BED_TYPE_ADJUSTABLE_LUMBAR: _NO_ANGLES,
+    BED_TYPE_ADJUSTABLE_LUMBAR: replace(_NO_ANGLES, session_bound_stop=True),
     BED_TYPE_SUPERIOR_SLEEP: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     BED_TYPE_RIZE_HOME: _NO_ANGLES_SCOPED,
     **dict.fromkeys(OKIN_KEY_REMOTE_BED_TYPES, replace(
@@ -767,6 +769,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES, cancellation_only_stop=True, single_address_native_both=False,
     ),
     BED_TYPE_GHOSTBED: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
+    BED_TYPE_SMARTOFFICE: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        single_address_native_both=False, session_bound_stop=True, single_command_target=True,
+    ),
     BED_TYPE_FLEXISPOT: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
     BED_TYPE_JALON_BED: _NO_ANGLES_SCOPED,
     **dict.fromkeys(
@@ -1312,6 +1318,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         position_feedback=True, percentage_positions=True, persistent_connection=True
     ),
     BED_TYPE_SLEEPSTAR: _PERCENT_FEEDBACK_SCOPED,
+    BED_TYPE_SLEEP_SPA: replace(
+        _PERCENT_FEEDBACK_SCOPED, owns_device_info_reads=True,
+        single_address_native_both=False, session_bound_stop=True,
+    ),
     BED_TYPE_SLEEPTRACKER: _NO_ANGLES,
     # Only the BOX25 control boxes report head, foot and lumbar; the controller
     # narrows the others.
@@ -1443,6 +1453,8 @@ _KINDS: Final[dict[str, DeviceKind]] = {
 # SmartBed headboards recall bed positions and CHEERS storage platforms are
 # part of the bed itself, so both keep BED.
 _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
+    **{(BED_TYPE_SMARTOFFICE, key): DeviceKind.DESK if model.desk else DeviceKind.TV_LIFT
+       for key, model in smartoffice.OFFICE_MODELS.items()},
     (BED_TYPE_KEESON, KEESON_VARIANT_SIMON_LI): DeviceKind.SEAT,
     (BED_TYPE_KEESON, KEESON_VARIANT_OKIN_SEATING): DeviceKind.SEAT,
     **{
@@ -1598,6 +1610,11 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
         )
     if resolved == BED_TYPE_LINAK and protocol_variant in {"carpe_diem", "tempur_relax"}:
         return replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True)
+    if resolved == BED_TYPE_LINAK and protocol_variant == "bed_control_6_2":
+        return replace(
+            _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_scoped_state=True,
+            session_bound_stop=True, cancellation_only_stop=True, single_address_native_both=False,
+        )
     if resolved == "richmat_classic_apps" and protocol_variant == "lp2":
         return replace(traits, owns_device_info_reads=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "jerome2":

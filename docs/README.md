@@ -127,6 +127,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Sleep Assist Pro](beds/sleep-assist-pro.md) | The Sleep Assist Pro app and its five Bluetooth routes | |
 | [Sleep Number](beds/sleep_number.md) | Sleep Number Fuzion and BAM/MCR bases ([commands](beds/sleep-number-services.md)) | |
 | [Sleep Smarter](beds/sleep-smarter.md) | Ormatek bases with the Sleep Smarter app | |
+| [Sleep Spa Technology](beds/okin-5a.md#sleep-spa-technology) | S5000 and S9000 with a Sleep Spa STAR254 receiver | Shared |
 | [SleepSpa S9000AI](beds/sleepstar.md) | The SleepSpa S9000AI | |
 | [Sleeptracker](beds/sleeptracker.md) | The Tempur Sleeptracker-AI processor | |
 | [Sleepy's Elite](beds/sleepys.md) | The MFRM Sleepy's Elite app and the BOX15, BOX24 and BOX25 receivers | |
@@ -134,6 +135,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Smart Comfort seats](beds/smart-comfort.md) | Smart Comfort by SYNARGY and Smart Comfort (SYNERGY) | |
 | [Smart Zone Bed](beds/smart-zone-bed.md) | 2ZONE, iZONE, 6ZONE, [Saatva Solaire and Digital Sleep](beds/smart-zone-bed.md#saatva-solaire) and [Smart Air Bed](beds/smart-zone-bed.md#smart-air-bed) mattress pressure controls | Shared |
 | [SmartBed app](beds/smartbed.md) | SmartBed receiver profiles and headboards | |
+| [SmartOffice](beds/smartoffice.md) | OKIN SmartOffice standing desks and TV mounts | |
 | [Snore Monitor](beds/onlysnore.md) | The Snore Monitor app | |
 | [Sofasis](beds/sofasis.md) | Sofasis Home and Sofasis Home Bluetooth: sofa beds, recliners and bars with one motor per unit | |
 | [Softide BLE remotes](beds/softide-eebb.md) | Luxury 2.0 Remote, Softide BLE H and Softide BLE M | |

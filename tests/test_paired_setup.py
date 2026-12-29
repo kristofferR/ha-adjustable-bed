@@ -4927,7 +4927,9 @@ class TestOfflineSafeBedTypes:
                 assert isinstance(controller, EshineOkinController)
                 assert controller.profile.key == expected
                 assert controller.has_pillow_support == (expected == "eshine_e5000")
-                assert controller.supports_massage == (expected != "eshine_e2000")
+                assert controller.supports_massage == (expected in {"eshine_e30003100", "eshine_e5000"})
+                assert controller.supports_lights == (expected != "eshine_e2000")
+                assert controller.supports_memory_presets == (expected == "eshine_e3101g")
             else:
                 assert controller is None
 

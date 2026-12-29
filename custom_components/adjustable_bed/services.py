@@ -73,6 +73,7 @@ from .command_scheduler import (
     current_command_context,
 )
 from .command_target import (
+    CommandTargets,
     capture_command_targets,
     command_target_scope,
     require_single_command_target,
@@ -118,6 +119,7 @@ from .const import (
     CONF_PROTOCOL_VARIANT,
     DEFAULT_MOTOR_COUNT,
     DOMAIN,
+    LINAK_VARIANT_BED_CONTROL_6_2,
     LINAK_VARIANT_TEMPUR_RELAX,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_KEY_REMOTE_BED_TYPES,
@@ -185,7 +187,7 @@ class _CommandAdmission:
     resources: frozenset[str]
     expected_pair_generations: dict[str, tuple[int, ...]]
     expected_stop_epochs: dict[str, int]
-    command_targets: dict[int, str]
+    command_targets: CommandTargets
 
 
 def _capture_command_admission(
@@ -203,6 +205,10 @@ def _capture_command_admission(
             if split_both
             else coordinator.targets_for(side)
         )
+        if coordinator.is_bed_control_pair() and any(
+            resource == "*" or resource.startswith("motor:") for resource in scope
+        ):
+            targets = coordinator.targets_for(SIDE_BOTH)
         pair_generations = {
             target_side: coordinator.pair_cancel_generation(target_side, scope)
             for target_side, _child in targets
@@ -2306,6 +2312,7 @@ async def _async_timed_move(
                         resources=resources,
                         expected_pair_generations=admission.expected_pair_generations,
                         expected_stop_epochs=admission.expected_stop_epochs,
+                        reserve_bed_control_peer=True,
                     )
                 else:
                     await move(coordinator)
@@ -2722,6 +2729,8 @@ async def handle_hold_control(call: ServiceCall) -> None:
     targets = _call_targets(call)
     if str(call.data[ATTR_CONTROL]).startswith("memory_"):
         targets = _primary_app_targets(targets)
+    elif call.data[ATTR_CONTROL] == "home":
+        targets = _primary_app_targets(targets, "home")
     from .beds.limoss.remote_services import _hold_limoss_remote
     from .beds.richmat_classic.profiles import current_control_name
     from .beds.svane.services import _hold_svane
@@ -2807,7 +2816,9 @@ def _declares_hold(targets: list[tuple[BedTarget, str]], control: str) -> bool:
             return SMARTREST_EXECUTION.hold_for(control) is not None
         return (
             target.bed_type == BED_TYPE_LINAK
-            and profile_route(entry_profile_id(target.entry.data)).variant == LINAK_VARIANT_TEMPUR_RELAX
+            and profile_route(entry_profile_id(target.entry.data)).variant in {
+                LINAK_VARIANT_TEMPUR_RELAX, LINAK_VARIANT_BED_CONTROL_6_2,
+            }
         )
 
     executing = [

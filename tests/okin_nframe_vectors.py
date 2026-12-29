@@ -52,7 +52,27 @@ RESTFUL_FRAMES = (
     ("massage-off", "massage_off", "0c 02 02 00 00 00 00 00 00 00 00 00 00 00"),
 )
 
-ESHINE = ("eshine_e2000", "eshine_e30003100", "eshine_e5000")
+# Eshine Sleep app's literal keys by product.
+_ESHINE_COMMON = frozenset({
+    "05020000000000", "05020000000100", "05020000000200",
+    "05020000000400", "05020000000800", "05020000100000",
+    "05020000800000", "05020800000000", "05020800100000",
+})
+_ESHINE_READING_TV = {"05020000200000", "05020000400000"}
+_ESHINE_MASSAGE = {
+    "05020000010000", "05020000020000", "05020000040000",
+    "05020000080000", "05020200000000", "05021000000000",
+}
+_ESHINE_LIGHT = {"05020002000000"}
+_ESHINE_FRAMES = {
+    "eshine_e2000": _ESHINE_COMMON | _ESHINE_READING_TV,
+    "eshine_e30003100": _ESHINE_COMMON | _ESHINE_READING_TV | _ESHINE_MASSAGE | _ESHINE_LIGHT,
+    "eshine_e3101g": _ESHINE_COMMON | _ESHINE_LIGHT | {"05020001000000"},
+    "eshine_e5000": (
+        _ESHINE_COMMON | _ESHINE_READING_TV | _ESHINE_MASSAGE | _ESHINE_LIGHT
+        | {"05020000001000", "05020000002000"}
+    ),
+}
 
 SIMMONS_BLUE_CONTROLS = {
     "stop": "05020000000000",
@@ -1251,34 +1271,7 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "08020800800000000000",
         }
     ),
-    # com.okin.eshine 1.1.8 report: one command table, every selector
-    **dict.fromkeys(
-        ESHINE,
-        frozenset(
-            {
-                "05020000000000",
-                "05020000000100",
-                "05020000000200",
-                "05020000000400",
-                "05020000000800",
-                "05020000001000",
-                "05020000002000",
-                "05020000010000",
-                "05020000020000",
-                "05020000040000",
-                "05020000080000",
-                "05020000100000",
-                "05020000200000",
-                "05020000400000",
-                "05020000800000",
-                "05020002000000",
-                "05020200000000",
-                "05020800000000",
-                "05020800100000",
-                "05021000000000",
-            }
-        ),
-    ),
+    **_ESHINE_FRAMES,
 }
 
 # RF-Gateway envelopes the pre-v5 gateway controllers sent for the Okimat and
@@ -1393,7 +1386,7 @@ SETUP_FRAMES: dict[str, frozenset[str]] = {
 # Requests, clock and alarm frames: ``00 <code>``, ``07 04`` and ``07 05``. The
 # The eShine vectors set the clock for 2026-11-03 14:47:09 and for 1999.
 SETTING_FRAMES: dict[str, frozenset[str]] = dict.fromkeys(
-    ESHINE,
+    _ESHINE_FRAMES,
     frozenset(
         {
             "00b0",

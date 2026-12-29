@@ -9,6 +9,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.exc import BleakError
 from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
@@ -23,7 +24,7 @@ from ...card import (
     CARD_UTILITY,
 )
 from ...codec import keeson, okin_nframe, okin_soundwave
-from ...command_scheduler import Delivery, delivered
+from ...command_scheduler import Delivery, delivered, note_frame_skipped
 from ...const import (
     CONF_BLE_DEVICE_NAME,
     CONF_PRODUCT_TYPE,
@@ -39,6 +40,7 @@ from ..cancellation import attempt_all, settled
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
+    ControllerMediaPlayerSpec,
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
@@ -74,7 +76,9 @@ class LocalSession:
     child: bool = False
 
 
-_MAINTENANCE_BUTTONS: Final = frozenset({"refresh", "alarm_refresh", "diagnostic", "light_refresh"})
+_MAINTENANCE_BUTTONS: Final = frozenset({
+    "refresh", "alarm_refresh", "diagnostic", "light_refresh", "refresh_settings",
+})
 
 # Massage on/off and sonic on/off are the massage switches.
 _SWITCHED_MASSAGE: Final = frozenset({"on", "off", "sonic_on", "sonic_off", "bed_on", "bed_off"})
@@ -86,6 +90,10 @@ _MASSAGE_LABELS: Final = {
     "timer": "Cycle massage timer",
     "wave_next": "Next massage wave",
     "wave_previous": "Previous massage wave",
+    "bed_head_strength": "Cycle head vibration strength",
+    "bed_foot_strength": "Cycle foot vibration strength",
+    "bed_timer": "Cycle vibration timer",
+    "bed_wave_next": "Next vibration wave",
 }
 _PRESET_NAMES: Final = {"zero_g": "zero gravity", "anti_snore": "anti-snore", "tv": "TV"}
 
@@ -96,14 +104,21 @@ class SymphonyController(KeesonController):
     # No motor-position reader or telemetry is inherited from the word family.
     read_positions = BedController.read_positions
 
-    def __init__(self, coordinator: AdjustableBedCoordinator, profile: app.SymphonyProfile) -> None:
+    def __init__(
+        self,
+        coordinator: AdjustableBedCoordinator,
+        profile: app.SymphonyProfile,
+        *,
+        previous_selector: int | None = None,
+    ) -> None:
         super().__init__(coordinator, char_uuid=NUS_WRITE)
         self.profile = app.word_profile(profile)
         self.app = profile
+        self._previous_selector = previous_selector
         sides = (1, 2) if self.supports_single_address_pairing else (profile.side,)
         self.position_frames = frozenset(
             app.preset(profile, key, side)
-            for key in profile.presets if profile.preset_wire(key) != "P2"
+            for key in profile.presets if profile.rtg or profile.preset_wire(key) != "P2"
             for side in sides
         )
         if self.position_frames:
@@ -162,6 +177,10 @@ class SymphonyController(KeesonController):
         return "memory_1" in self.app.saves
 
     @property
+    def supports_preset_zero_g(self) -> bool:
+        return "zero_g" in self.app.presets
+
+    @property
     def supports_preset_anti_snore(self) -> bool:
         return "anti_snore" in self.app.presets
 
@@ -192,6 +211,12 @@ class SymphonyController(KeesonController):
     @property
     def persisted_app_state_key(self) -> str:
         return self.app.key
+
+    @property
+    def previous_app_state_key(self) -> str | None:
+        if self._previous_selector is None or self._previous_selector == self.app.selector:
+            return None
+        return replace(self.app, selector=self._previous_selector).key
 
     @property
     def persisted_app_state(self) -> dict[str, bool]:
@@ -268,6 +293,8 @@ class SymphonyController(KeesonController):
         cancel_event: asyncio.Event | None = None,
         *,
         on_submit: Callable[[], None] | None = None,
+        wall_clock_pacing: bool = False,
+        guard_child: bool = False,
     ) -> None:
         if not self._ready or self._writer is None or self._link is None:
             raise ConnectionError("Symphony session is unavailable")
@@ -276,6 +303,9 @@ class SymphonyController(KeesonController):
         def current() -> None:
             if not self._ready or generation != self._generation:
                 raise ConnectionError("Queued write belongs to an earlier Symphony session")
+            if guard_child and self.local.child:
+                note_frame_skipped()
+                self._admit()
 
         await self._write_gatt_with_retry(
             self.control_characteristic_uuid,
@@ -287,6 +317,7 @@ class SymphonyController(KeesonController):
             characteristic=self._writer,
             expected_client=self._link,
             before_write=current,
+            wall_clock_pacing=wall_clock_pacing,
             on_submit=on_submit,
         )
 
@@ -317,7 +348,7 @@ class SymphonyController(KeesonController):
         budget = asyncio.timeout_at(deadline)
         try:
             async with budget:
-                await self.write_command(frame)
+                await self.write_command(frame, guard_child=True)
                 await _wait_unless_cancelled(event, deadline - asyncio.get_running_loop().time())
         except TimeoutError:
             if not budget.expired():
@@ -379,7 +410,7 @@ class SymphonyController(KeesonController):
         side, generation, client = self._side(), self._generation, self._link
         releases = app.releases(self.app, side, self.app.product.axes)
 
-        if not self._position_may_run:
+        if self.app.rtg or not self._position_may_run:
             await self._cleanup(releases, generation, client)
             return
 
@@ -400,14 +431,14 @@ class SymphonyController(KeesonController):
         self._admit()
         side = self._side()
         frame = app.preset(self.app, name, side, save=save)
-        if self.app.product.page == "soundwave":
-            await self.write_command(frame)
+        if self.app.rtg or self.app.product.page == "soundwave":
+            await self.write_command(frame, guard_child=True)
         else:
             # Explicit HA taps have no artificial Android gesture duration.
             # Preserve the page's release after both recall and HILO Save.
             generation, client = self._generation, self._link
             try:
-                await self.write_command(frame)
+                await self.write_command(frame, guard_child=True)
             finally:
                 await self._cleanup((app.stops(self.app, side),), generation, client)
 
@@ -420,18 +451,24 @@ class SymphonyController(KeesonController):
     async def program_memory(self, memory_num: int) -> None:
         await self.recall(f"memory_{memory_num}", save=True)
 
+    def _clock_frames(self) -> tuple[bytes, ...]:
+        frame = app.clock(self.app.selector, dt_util.now(), rtg=self.app.rtg)
+        return (frame, frame) if self.app.selector == 4 else (frame,)
+
     async def sync_clock(self) -> None:
         generation = self._generation
-        frame = app.clock(self.app.selector, dt_util.now())
-        await self.write_command(frame)
-        if self.app.selector == 4 and generation == self._generation:
-            await self.write_command(frame)  # Source fall-through sends the same snapshot twice.
+        for frame in self._clock_frames():
+            if generation != self._generation:
+                return
+            await self.write_command(frame)
 
     @property
     def supports_clock_sync(self) -> bool:
         return True
 
-    def _state_query(self) -> bytes:
+    def _state_query(self) -> bytes | None:
+        if self.app.rtg and self.app.selector == 4:
+            return None  # The P1 zero word is a motor STOP on these models.
         return (
             okin_soundwave.query(7)
             if self.app.sonic
@@ -442,9 +479,75 @@ class SymphonyController(KeesonController):
 
     async def query_state(self) -> None:
         generation = self._generation
-        await self.write_command(self._state_query())
+        if (frame := self._state_query()) is not None:
+            await self.write_command(frame)
         if self.app.sonic and generation == self._generation:
             await self.write_command(okin_soundwave.query(6))
+
+    async def _on_current_link(self, generation: int, delay: float) -> bool:
+        cancel = self._coordinator.cancel_command
+        await _wait_unless_cancelled(cancel, delay)
+        return not cancel.is_set() and generation == self._generation and self._ready
+
+    async def _query_selector6_state(self, *, include_alarm: bool = False) -> None:
+        generation = self._generation
+        loop = asyncio.get_running_loop()
+        repeat_at = loop.time() + 0.3
+        pending = okin_nframe.request(0xB0)
+        await self.write_command(pending)
+        if include_alarm:
+            pending = self._alarm_query()
+            await self.write_command(pending)
+        # Both submissions own the command lane. The alarm query replaces the
+        # pending state request before the 300 ms callback reads it.
+        if await self._on_current_link(generation, repeat_at - loop.time()):
+            await self.write_command(pending)
+            if include_alarm:
+                await self.query_alarm()
+
+    async def refresh_state(self) -> None:
+        if self.app.selector == 6 and self.supports_single_address_pairing:
+            await self._query_selector6_state(include_alarm=True)
+        elif self.app.product.page == "rtg4200":
+            await self._rtg_massage_state()
+        else:
+            await self.query_state()
+
+    async def refresh_settings(self) -> None:
+        generation = self._generation
+        loop = asyncio.get_running_loop()
+        repeat_at = loop.time() + 0.3
+        state_query = okin_nframe.request(0xB0)
+        await self.write_command(state_query)
+        if self.app.selector == 9:
+            await self.write_command(okin_soundwave.query(7))
+            await self.write_command(okin_soundwave.query(6))
+            return
+        await self.write_command(state_query)
+        pending = state_query
+        if self.app.selector == 8:
+            pending = okin_soundwave.query(6)
+            await self.write_command(pending)
+        if await self._on_current_link(generation, repeat_at - loop.time()):
+            await self.write_command(pending)
+
+    async def _rtg_massage_state(self, release: Releases = ()) -> None:
+        generation, client = self._generation, self._link
+        selector = self.app.selector
+        if selector == 4:
+            # The generic P1 state request is only sent on the Kingsdown split page.
+            await self._cleanup(release, generation, client)
+            return
+        frame = okin_soundwave.query(7) if selector == 9 else okin_nframe.request(0xB0)
+        loop = asyncio.get_running_loop()
+        repeat_at = loop.time() + (1 if selector == 5 else 0.3)
+        try:
+            await self.write_command(frame)
+        finally:
+            if release:
+                await self._cleanup(release, generation, client)
+        if selector != 9 and await self._on_current_link(generation, repeat_at - loop.time()):
+            await self.write_command(frame)
 
     def _alarm_query(self) -> bytes:
         return (
@@ -524,22 +627,52 @@ class SymphonyController(KeesonController):
             )
         return frames
 
+    async def _submit_timed_frame(self, frame: bytes, *, guard_child: bool = False) -> float | None:
+        loop = asyncio.get_running_loop()
+        submitted: float | None = None
+
+        def record_submission() -> None:
+            nonlocal submitted
+            submitted = loop.time()
+
+        await self.write_command(frame, on_submit=record_submission, guard_child=guard_child)
+        return submitted
+
+    async def _prepare_timed_alarm(self, generation: int) -> bool:
+        if not await self._on_current_link(generation, 0.2):
+            return False
+        loop = asyncio.get_running_loop()
+        submitted = loop.time()
+        query = self._alarm_query()
+        # P1 submits both copies of one clock snapshot as a single stage.
+        # Space each query from the latest submission even if the lane was busy.
+        for delay, frame in (
+            *((0, clock) for clock in self._clock_frames()), (0.1, query), (0.1, query)
+        ):
+            if not await self._on_current_link(generation, submitted + delay - loop.time()):
+                return False
+            at = await self._submit_timed_frame(frame)
+            if at is None:
+                return False
+            submitted = at
+        return True
+
     async def prepare_alarm(self) -> None:
         generation = self._generation
         self._alarm_received.clear()
         self._alarm_cache, self._alarm_at = None, None
-        if self.app.product.page == "soundwave":
-            await self.write_command(app.clock(9, dt_util.now()))
+        if self.app.timed_alarm_page:
+            if not await self._prepare_timed_alarm(generation):
+                return
         else:
-            await self.sync_clock()
-        await _wait_unless_cancelled(self._coordinator.cancel_command, 0.1)
-        if generation != self._generation:
-            raise ConnectionError("The alarm request belongs to an earlier session")
-        await self.query_alarm()
-        await _wait_unless_cancelled(self._coordinator.cancel_command, 0.1)
-        if generation != self._generation:
-            raise ConnectionError("The alarm request belongs to an earlier session")
-        await self.query_alarm()
+            if self.app.product.page == "soundwave":
+                await self.write_command(app.clock(9, dt_util.now()))
+            else:
+                await self.sync_clock()
+            for _ in range(2):
+                if not await self._on_current_link(generation, 0.1):
+                    return
+                await self.query_alarm()
         if self.app.product.page in ("split_p1", "split_p3"):
             try:
                 await asyncio.wait_for(self._alarm_received.wait(), 2)
@@ -567,15 +700,28 @@ class SymphonyController(KeesonController):
             mode=mode,
         )
         generation, client = self._generation, self._link
+        if self.app.timed_alarm_page:
+            loop = asyncio.get_running_loop()
+            submitted = await self._submit_timed_frame(frames[0], guard_child=True)
+            if submitted is None:
+                return
+            split_set = enabled and self.app.product.page == "split_p1"
+            if split_set and await self._on_current_link(generation, submitted + 0.1 - loop.time()):
+                await self.query_alarm()
+            if await self._on_current_link(generation, submitted + 0.3 - loop.time()):
+                await self.query_alarm()
+                if not split_set and (enabled or self.app.product.page == "split_p1"):
+                    await self.query_alarm()
+            return
         for frame in frames:
             if generation != self._generation:
                 return
-            await self.write_command(frame)
+            await self.write_command(frame, guard_child=True)
             if self.app.product.page != "soundwave":
                 await _wait_unless_cancelled(self._coordinator.cancel_command, 0.3)
                 if generation != self._generation or client is not self._link:
                     return
-                await self.write_command(frame)
+                await self.write_command(frame, guard_child=True)
         if generation == self._generation:
             await self.query_alarm()
 
@@ -605,14 +751,14 @@ class SymphonyController(KeesonController):
             self._position_started(self._frame_side(frame))
 
         on_submit = mark_demo if demo and not self.app.sonic else None
-        await self.write_command(frame, on_submit=on_submit)
+        await self.write_command(frame, on_submit=on_submit, guard_child=True)
         if not self.app.sonic:
             await _wait_unless_cancelled(self._coordinator.cancel_command, 0.3)
             if generation != self._generation:
                 return
-            await self.write_command(frame, on_submit=on_submit)
-        if generation == self._generation:
-            await self.write_command(self._state_query())
+            await self.write_command(frame, on_submit=on_submit, guard_child=True)
+        if generation == self._generation and (query := self._state_query()) is not None:
+            await self.write_command(query)
 
     async def set_light(self, *, color: int | None = None, brightness: int | None = None) -> None:
         self._admit()
@@ -639,7 +785,7 @@ class SymphonyController(KeesonController):
                 )
             color = self._light.color if color is None else color
             brightness = self._light.brightness if brightness is None else brightness
-        await self.write_command(app.light(color, brightness))
+        await self.write_command(app.light(color, brightness), guard_child=True)
         if generation == self._generation:
             await self.write_command(okin_soundwave.query(4))
 
@@ -651,16 +797,24 @@ class SymphonyController(KeesonController):
         if self.app.product.page == "soundwave":
             if on is None:
                 raise ValueError("Choose the explicit light On or Off action")
-            await self.write_command(okin_soundwave.record(4, 1, (0, int(on)), size=5))
+            await self.write_command(
+                okin_soundwave.record(4, 1, (0, int(on)), size=5), guard_child=True
+            )
             if generation == self._generation:
                 await self.write_command(okin_soundwave.query(4))
         else:
             await self.write_command(
-                app.encode_word("P1" if self.app.selector == 4 else "P3", app.WORDS["light"])
+                app.encode_word("P1" if self.app.selector == 4 else "P3", app.WORDS["light"]),
+                guard_child=True,
             )
 
     async def massage_action(self, action: str) -> None:
         self._admit()
+        if self.app.product.page == "rtg4200" and (not self.app.sonic or action.startswith("bed_")):
+            if action not in self.massage_actions:
+                raise ValueError("This massage page has no requested control")
+            await self._rtg_massage(action.removeprefix("bed_"))
+            return
         generation = self._generation
         stop: Releases = ()
         if self.app.sonic:
@@ -727,13 +881,45 @@ class SymphonyController(KeesonController):
                 stop = (app.stops(self.app, side, wire=wire),)
         client = self._link
         try:
-            await self.write_command(frame)
+            await self.write_command(frame, guard_child=True)
         finally:
             if stop:
                 await self._cleanup(stop, generation, client)
-        # No query reads the product page's massage on the sonic selectors.
+        # SoundWave controls refresh their own status. The Settings action owns
+        # the separate anti-snore read.
         if generation == self._generation and action not in ("bed_on", "bed_off"):
-            await self.query_state()
+            if self.app.sonic:
+                await self.write_command(okin_soundwave.query(6))
+            else:
+                await self.query_state()
+
+    async def _rtg_massage(self, action: str) -> None:
+        key = {"on": "massage_on", "off": "massage_off"}.get(action, action)
+        wire = self.app.wire
+        toggle = key in ("massage_on", "massage_off")
+        frame = app.encode_word("P3" if wire == "P2" and not toggle else wire, app.WORDS[key])
+        release = (app.stops(self.app, 0),) if toggle else ()
+        generation, client = self._generation, self._link
+        running = k.BED_MASSAGE if self.app.sonic else k.MASSAGE
+        updates = (running(key == "massage_on"),) if toggle else ()
+
+        def invalidate_previous_report() -> None:
+            self._old_massage.pop(self.app.side, None)
+
+        def awaiting_report() -> bool:
+            # A report received during the acknowledgement wins as well.
+            return generation == self._generation and self.app.side not in self._old_massage
+
+        try:
+            with self.sent_state(*updates, is_current=awaiting_report):
+                await self.write_command(
+                    frame, on_submit=invalidate_previous_report if toggle else None, guard_child=True
+                )
+        except BaseException:
+            if release:
+                await self._cleanup(release, generation, client)
+            raise
+        await self._rtg_massage_state(release)
 
     def _require_audio(self) -> None:
         self._admit()
@@ -743,37 +929,74 @@ class SymphonyController(KeesonController):
     async def audio_key(self, key: str) -> None:
         """Previous track, play or pause, or next track on the bed's speaker."""
         self._require_audio()
-        await self.write_command(app.audio_key(key))
+        await self.write_command(app.audio_key(key), guard_child=True)
 
     async def reset_speaker(self) -> None:
         self._require_audio()
-        await self.write_command(app.speaker_setting(app.SPEAKER_RESET))
+        if await self._on_current_link(self._generation, 0.25):
+            await self.write_command(
+                app.speaker_setting(app.SPEAKER_RESET), 17, 250,
+                wall_clock_pacing=True, guard_child=True,
+            )
 
-    async def set_prompt_volume(self, volume: int) -> None:
-        """Set the prompt-sound volume; 0 also mutes it, as the app's last step down does."""
+    async def set_speaker_volume(self, volume: int) -> None:
         self._require_audio()
         generation = self._generation
-        current = self._sonic_state
-        if volume and current is None:
+        with self.sent_state(k.SPEAKER_VOLUME(volume), is_current=lambda: generation == self._generation):
+            await self.write_command(app.speaker_volume(volume), guard_child=True)
+        if generation == self._generation:
+            await self.write_command(okin_soundwave.query(6))
+
+    async def _current_soundwave_status(self) -> state.Massage:
+        generation = self._generation
+        if self._sonic_state is None:
             self._massage_received.clear()
             await self.write_command(okin_soundwave.query(6))
             await asyncio.wait_for(self._massage_received.wait(), 2)
             self._admit()
-            current = self._sonic_state
-            if generation != self._generation or current is None:
-                raise BedNotConnectedError
-        with self.sent_state(
-            k.PROMPT_VOLUME(volume), is_current=lambda: generation == self._generation
-        ):
-            await self.write_command(app.prompt_volume(volume))
-        # 0 mutes; the app's step up unmutes a muted prompt sound.
+        if generation != self._generation or self._sonic_state is None:
+            raise BedNotConnectedError
+        return self._sonic_state
+
+    async def step_prompt_volume(self, action: str) -> None:
+        self._require_audio()
+        current = await self._current_soundwave_status()
+        assert current.prompt_volume is not None
+        if action == "up":
+            volume = min(app.VOLUME_MAX, current.prompt_volume + 3)
+            mute = app.PROMPT_UNMUTE if current.prompt_muted else None
+        else:
+            volume = max(0, current.prompt_volume - 3)
+            mute = app.PROMPT_MUTE if action == "mute" else None
+        await self._write_prompt_volume(volume, mute)
+
+    async def set_prompt_volume(self, volume: int) -> None:
+        """Set the prompt-sound volume; 0 also mutes it, as the app's last step down does."""
+        self._require_audio()
         mute = (
             app.PROMPT_MUTE
             if not volume
             else app.PROMPT_UNMUTE
-            if current is not None and current.prompt_muted
+            if (await self._current_soundwave_status()).prompt_muted
             else None
         )
+        await self._write_prompt_volume(volume, mute)
+
+    async def _write_prompt_volume(self, volume: int, mute: int | None) -> None:
+        generation = self._generation
+
+        def remember_volume(delivery: Delivery) -> None:
+            if generation != self._generation or self._sonic_state is None:
+                return
+            if delivery is Delivery.SENT:
+                self._sonic_state = replace(self._sonic_state, prompt_volume=volume)
+            elif delivery is Delivery.PARTIAL:
+                self._sonic_state = None
+
+        with self.sent_state(
+            k.PROMPT_VOLUME(volume), is_current=lambda: generation == self._generation
+        ), delivered(remember_volume):
+            await self.write_command(app.prompt_volume(volume), guard_child=True)
         if mute is not None:
 
             def record(delivery: Delivery) -> None:
@@ -788,7 +1011,7 @@ class SymphonyController(KeesonController):
                     self._sonic_state = None
 
             with delivered(record):
-                await self.write_command(app.speaker_setting(mute))
+                await self.write_command(app.speaker_setting(mute), guard_child=True)
         if generation == self._generation:
             await self.write_command(okin_soundwave.query(6))
 
@@ -809,6 +1032,11 @@ class SymphonyController(KeesonController):
                 *(
                     ("bed_on", "bed_off")
                     if self.app.product.massage not in (None, "split_p1", "split_p3")
+                    else ()
+                ),
+                *(
+                    ("bed_head_strength", "bed_foot_strength", "bed_timer", "bed_wave_next")
+                    if self.app.product.page == "rtg4200"
                     else ()
                 ),
             )
@@ -863,14 +1091,17 @@ class SymphonyController(KeesonController):
             return spec
 
         buttons = [
-            button("refresh", "Refresh bed state", lambda c: c.query_state()),
-            button("alarm_refresh", "Refresh alarm", lambda c: c.query_alarm()),
+            button("alarm_refresh", "Refresh alarm", lambda c: c.prepare_alarm() if c.app.timed_alarm_page else c.query_alarm()),
             button(
                 "diagnostic",
                 "Request diagnostic status",
                 lambda c: c.write_command(okin_nframe.parameter_record(0xB4, (1,))),
             ),
         ]
+        if self._state_query() is not None:
+            buttons.insert(0, button("refresh", "Refresh bed state", lambda c: c.refresh_state()))
+        if self.app.selector in (6, 8, 9):
+            buttons.append(button("refresh_settings", "Refresh settings", lambda c: c.refresh_settings()))
         for name in self.app.saves:
             # The shared Save to Memory buttons send the same memory saves.
             slot = name.removeprefix("memory_")
@@ -917,12 +1148,25 @@ class SymphonyController(KeesonController):
             buttons.append(
                 button(
                     "massage_" + action,
-                    _MASSAGE_LABELS.get(action, "Massage " + action.replace("_", " ")),
+                    _MASSAGE_LABELS[action],
                     lambda c, action=action: c.massage_action(action),
                     CARD_MASSAGE,
                 )
             )
         if self.app.sonic:
+            for action, label in (
+                ("down", "Lower prompt volume"),
+                ("mute", "Mute prompt sound"),
+                ("up", "Raise prompt volume"),
+            ):
+                spec = catalog_button(
+                    "symphony_prompt_" + action,
+                    label,
+                    lambda c, action=action: selected(c).step_prompt_volume(action),
+                    cancel_movement=False,
+                )
+                assert spec is not None
+                buttons.append(spec)
             for key, label in (
                 ("previous_track", "Previous music track"),
                 ("play_pause", "Play or pause music"),
@@ -947,6 +1191,21 @@ class SymphonyController(KeesonController):
             assert spec is not None
             buttons.append(spec)
         return tuple(buttons)
+
+    @property
+    def controller_media_player_specs(self) -> tuple[ControllerMediaPlayerSpec, ...]:
+        if not self.app.sonic:
+            return ()
+        return (
+            ControllerMediaPlayerSpec(
+                "symphony_speaker",
+                volume_key=k.SPEAKER_VOLUME,
+                volume_max=app.VOLUME_MAX,
+                set_volume_fn=lambda c, volume: selected(c).set_speaker_volume(volume),
+                next_fn=lambda c: selected(c).audio_key("next_track"),
+                previous_fn=lambda c: selected(c).audio_key("previous_track"),
+            ),
+        )
 
     @property
     def _privacy_settable(self) -> bool:
@@ -1061,6 +1320,7 @@ class SymphonyController(KeesonController):
                     "symphony_bed_massage",
                     "symphony_bed_massage",
                     bed,
+                    k.BED_MASSAGE if self.app.product.page == "rtg4200" else None,
                     icon="mdi:vibrate",
                     card=CARD_MASSAGE,
                 )
@@ -1154,6 +1414,16 @@ class SymphonyController(KeesonController):
                     card=CARD_MASSAGE_TIMER,
                 )
             )
+        if self.app.product.page == "rtg4200" and self.app.sonic:
+            specs.append(
+                massage_timer_sensor_spec(
+                    "symphony_vibration_timer",
+                    "symphony_vibration_timer",
+                    k.BED_TIMER,
+                    attribute_keys=(k.BED_MASSAGE, k.BED_WAVE, k.BED_HEAD, k.BED_FOOT),
+                    card=CARD_MASSAGE_TIMER,
+                )
+            )
         return tuple(specs)
 
     @property
@@ -1242,6 +1512,7 @@ class SymphonyController(KeesonController):
                     k.PRIVACY(bool(packet[19] & 2) if index == 19 else packet[18] == 1)
                 )
         sides = (1, 2) if self.supports_single_address_pairing else (self.app.side,)
+        separate_legacy_massage = self.app.product.page == "rtg4200"
         for side in sides:
             massage = (
                 value
@@ -1253,30 +1524,39 @@ class SymphonyController(KeesonController):
                     self._sonic_state = massage
                     self._massage_received.set()
                     self.forward_controller_state_updates(
-                        k.PROMPT_VOLUME(value.prompt_volume)
+                        k.PROMPT_VOLUME(value.prompt_volume), k.SPEAKER_VOLUME(value.speaker_volume)
                     )
-                self._old_massage[side] = packet
-                self._publish(k.MASSAGE, massage.running, side)
-                self._publish(k.TIMER, massage.timer_index * 10, side)
-                self._publish(k.WAVE, massage.wave, side)
-                self._publish(k.HEAD, massage.head, side)
-                self._publish(k.FOOT, massage.foot, side)
-                self._publish(k.SONIC, massage.sonic, side)
-                self._publish(
-                    k.PREMIER,
-                    "0" if not massage.timer_index else str(massage.timer_index) + "0",
-                    side,
-                )
+                # Released products publish one massage state across both formats.
+                if not separate_legacy_massage or massage is not value:
+                    self._old_massage[side] = packet
+                if separate_legacy_massage and self.app.sonic and massage is not value:
+                    self.forward_controller_state_updates(
+                        k.BED_MASSAGE(massage.running), k.BED_TIMER(massage.timer_index * 10),
+                        k.BED_WAVE(massage.wave), k.BED_HEAD(massage.head), k.BED_FOOT(massage.foot),
+                    )
+                else:
+                    self._publish(k.MASSAGE, massage.running, side)
+                    self._publish(k.TIMER, massage.timer_index * 10, side)
+                    self._publish(k.WAVE, massage.wave, side)
+                    self._publish(k.HEAD, massage.head, side)
+                    self._publish(k.FOOT, massage.foot, side)
+                    self._publish(k.SONIC, massage.sonic, side)
+                    self._publish(k.PREMIER, str(massage.timer_index * 10), side)
             alarm = state.alarm(self.app, packet, side)
             if alarm is not None:
                 self._alarm_cache = packet
                 self._alarm_at = asyncio.get_running_loop().time()
                 self._alarm_received.set()
                 self._publish(k.ALARM, alarm.enabled, side)
-                if not alarm.enabled and self.app.product.page != "soundwave":
-                    now = dt_util.now()
-                    self._publish(k.HOUR, now.hour, side)
-                    self._publish(k.MINUTE, now.minute, side)
+                if not alarm.enabled:
+                    if self.app.rtg:
+                        self._publish(k.HOUR, None, side)
+                        self._publish(k.MINUTE, None, side)
+                        self._publish(k.MODE, None, side)
+                    elif self.app.product.page != "soundwave":
+                        now = dt_util.now()
+                        self._publish(k.HOUR, now.hour, side)
+                        self._publish(k.MINUTE, now.minute, side)
                 for key, field in (
                     (k.WEEK, alarm.week),
                     (k.MODE, alarm.mode),
@@ -1288,16 +1568,33 @@ class SymphonyController(KeesonController):
                         self._publish(key, field, side)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        previous_reader = self._reader
         self._roles()
         client = self.client
         assert client is not None and self._reader is not None
+        reader = self._reader
+        already_notifying = self._ready and self._link is client and previous_reader is reader
         self._generation += 1
         generation = self._generation
         self._link, self._ready, self._notify_callback = client, True, callback
+
+        def receive(_sender: BleakGATTCharacteristic, data: bytearray) -> None:
+            self._notify(generation, client, bytes(data))
+
         try:
-            await client.start_notify(
-                self._reader, lambda _sender, data: self._notify(generation, client, bytes(data))
-            )
+            if already_notifying:
+                await client.stop_notify(reader)
+            else:
+                try:
+                    await client.start_notify(reader, receive)
+                except BleakError:
+                    pass  # One retry on the same characteristic and link.
+                else:
+                    return
+            await asyncio.sleep(1)
+            if generation != self._generation or self.client is not client or not client.is_connected:
+                raise BedNotConnectedError
+            await client.start_notify(reader, receive)
         except BaseException:
             self.on_disconnect()
             raise
@@ -1332,6 +1629,13 @@ class SymphonyController(KeesonController):
             k.PROMPT_VOLUME,
         ):
             self.forward_controller_state_updates(key(None))
+        if self.app.sonic:
+            self.forward_controller_state_updates(k.SPEAKER_VOLUME(None))
+            if self.app.product.page == "rtg4200":
+                self.forward_controller_state_updates(
+                    k.BED_MASSAGE(None), k.BED_TIMER(None), k.BED_WAVE(None),
+                    k.BED_HEAD(None), k.BED_FOOT(None),
+                )
         for side in (1, 2) if self.supports_single_address_pairing else (self.app.side,):
             self._publish(k.MASSAGE, None, side)
             self._publish(k.TIMER, None, side)
@@ -1380,7 +1684,14 @@ class SymphonyController(KeesonController):
         await self.sync_clock()
         if not session.is_current() or generation != self._generation:
             return
-        await self.query_state()
+        if self.app.rtg:
+            await self._rtg_massage_state()
+            if self.app.sonic and session.is_current() and generation == self._generation:
+                await self.write_command(okin_soundwave.query(6))
+        elif self.app.selector == 6:
+            await self._query_selector6_state()
+        else:
+            await self.query_state()
         if not session.is_current() or generation != self._generation:
             return
         if self.app.product.page == "soundwave":
@@ -1402,13 +1713,17 @@ async def build_controller(ctx: BuildContext) -> SymphonyController:
         int(product)
         product = "0"
     selector = ctx.variant or str(ctx.data.get(CONF_PROTOCOL_VARIANT, "0"))
+    previous_selector = None
     if selector not in app.SELECTORS:
         if selector != "auto":
             raise ValueError("Choose a source-proven Symphony selector")
         # Old Auto entries can use this app's own scan rule, never a model guess.
         name = ctx.live_device_name or ctx.data.get(CONF_BLE_DEVICE_NAME, "")
-        selector = str(app.selector_from_scan(name, ctx.manufacturer_data or {}))
+        manufacturer = ctx.manufacturer_data or {}
+        selector = str(app.selector_from_scan(name, manufacturer))
+        if selector == "6" and "SMARTBED466" in name.upper():
+            # Existing Auto entries may have a preference under the old selector.
+            previous_selector = app.selector_from_scan(name, manufacturer, recognize_smartbed466=False)
     side = 2 if ctx.data.get(CONF_SYMPHONY_SIDE) == "right" else 1
-    return SymphonyController(
-        ctx.coordinator, app.SymphonyProfile(app.PRODUCTS[product], int(selector), side)
-    )
+    profile = app.SymphonyProfile(app.PRODUCTS[product], int(selector), side)
+    return SymphonyController(ctx.coordinator, profile, previous_selector=previous_selector)

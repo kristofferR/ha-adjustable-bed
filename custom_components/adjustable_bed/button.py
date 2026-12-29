@@ -971,7 +971,9 @@ def _has_dynamic_buttons(runtime: EntityRuntime) -> bool:
     controller = runtime.capability_controller
     return (
         controller.has_dynamic_buttons if controller is not None
-        else runtime.bed_type == "linak" and entry_profile_id(runtime.entry.data) == "linak:tempur_relax"
+        else runtime.bed_type == "linak" and entry_profile_id(runtime.entry.data) in {
+            "linak:tempur_relax", "linak:bed_control_6_2",
+        }
     )
 
 

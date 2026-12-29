@@ -128,6 +128,7 @@ from .bed_traits import (
 from .beds.homelink import setup as homelink
 from .beds.ibedflex.code import CodeStatus, async_check_code
 from .beds.kaidi.metadata import add_kaidi_entry_metadata, resolve_kaidi_advertisement
+from .beds.linak.support import claimed_support_entries, support_selection_valid
 from .beds.octo.auth import OctoPinStatus, async_verify_octo_pin
 from .beds.remacro.discovery import remacro_entry_problem, remacro_manufacturer_data
 from .beds.remacro.protocol import add_remacro_model, app_for_variant
@@ -377,7 +378,9 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SIMMONS_PLUS,
+    BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
@@ -385,6 +388,7 @@ from .const import (
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_SMARTOFFICE,
     BED_TYPE_SOFASIS_HOME,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
@@ -445,6 +449,8 @@ from .const import (
     CONF_LEGS_MAX_ANGLE,
     CONF_LIMOSS_REMOTE_STATE,
     CONF_LIMOSS_REMOTE_THEME,
+    CONF_LINAK_LA10,
+    CONF_LINAK_SUPPORT_ENTRY,
     CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS,
     CONF_MALOUF_APP_PROFILE,
     CONF_MORPHEUS_RECEIVER,
@@ -515,6 +521,7 @@ from .const import (
     KEESON_VARIANT_OKIN,
     LEGGETT_APP_MOTOR_COUNTS,
     LEGGETT_APP_PROFILES,
+    LINAK_VARIANT_BED_CONTROL_6_2,
     LOWRIDER_CODEC_BED_TYPES,
     MAX_IDLE_DISCONNECT_SECONDS,
     MOTECK_ADAPTER_BED_TYPES,
@@ -617,6 +624,7 @@ from .pairing import (
     effective_child_data,
     get_child,
     inheritable_child_fields,
+    is_bed_control_6_2,
     is_paired,
     iter_children,
     name_after_swap,
@@ -662,7 +670,7 @@ from .profiles import aeroflex as aeroflex_profile
 from .profiles import cheers_smart_bed as cheers
 from .profiles import ergoguest as ergoguest_app
 from .profiles import ergomotion_sync as sync_app
-from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, svenson
+from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, smartoffice, svenson
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
 from .profiles.bedtech import matches_gatt as bedtech_matches_gatt
@@ -721,7 +729,14 @@ _LOGGER = logging.getLogger(__name__)
 CONFIGURED_RETRY_PREFIX = "configured_retry::"
 
 _MYISENSE_TYPES: Final = (BED_TYPE_MYISENSE, BED_TYPE_MYISENSE_PUMP)
-_ROLE_CHECK_TYPES: Final = (BED_TYPE_NEUMA, BED_TYPE_TEC_MOON, BED_TYPE_VISPRING, *_MYISENSE_TYPES)
+_ROLE_CHECK_TYPES: Final = (
+    BED_TYPE_NEUMA,
+    BED_TYPE_SLEEP_SPA,
+    BED_TYPE_SMARTOFFICE,
+    BED_TYPE_TEC_MOON,
+    BED_TYPE_VISPRING,
+    *_MYISENSE_TYPES,
+)
 _OKIN_5A_RECEIVER_KEYS: Final = {
     BED_TYPE_RIZE_AVIADA: CONF_RIZE_AVIADA_RECEIVER,
     **IFLEX_RECEIVER_KEYS,
@@ -1798,6 +1813,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
     {
         BED_TYPE_PURPLE_POWERBASE,
         BED_TYPE_AXIS,
+        BED_TYPE_SLEEP_ASSIST_PRO,
         BED_TYPE_ERGOMOTION_SYNC,
         BED_TYPE_JD_JINGZAO,
         BED_TYPE_COMFORTBASE_ORE,
@@ -1813,6 +1829,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_SLEEPYQ,
         BED_TYPE_KING_CARE,
         BED_TYPE_NEUMA,
+        BED_TYPE_SLEEP_SPA,
         BED_TYPE_TEC_MOON,
         BED_TYPE_SMART_AIR_BED,
         *PV20_BED_TYPES,
@@ -1943,6 +1960,8 @@ def _motor_count_options(
     protocol_variant: str = DEFAULT_PROTOCOL_VARIANT,
 ) -> list[int]:
     """Return motor counts supported by the selected protocol."""
+    if bed_type == BED_TYPE_SMARTOFFICE:
+        return [smartoffice.MOTOR_COUNTS.get(protocol_variant, DEFAULT_MOTOR_COUNT)]
     if bed_type == BED_TYPE_OKIN_REMOTE_BTS:
         from .profiles.okin_remote_bts import LAYOUTS
 
@@ -2003,7 +2022,9 @@ def _motor_count_options(
         if protocol_variant in ("standard", "cb", "dacheng"):
             return [2, 3, 4]
         return [2, 3, 4, 5]
-    if bed_type in ("symphony", BED_TYPE_DAUPHIN, BED_TYPE_LANGJUE):
+    if bed_type == "symphony":
+        return [1, 2, 3, 4, 5]
+    if bed_type in (BED_TYPE_DAUPHIN, BED_TYPE_LANGJUE):
         # Hidden and derived from the selected model, including five-motor layouts.
         return [2, 3, 4, 5]
     if bed_type in {
@@ -3516,6 +3537,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         data = self._manual_data
         if bed_type == BED_TYPE_HOMELINK:
             return "homelink_new_entry"
+        if bed_type == BED_TYPE_LINAK and variant == LINAK_VARIANT_BED_CONTROL_6_2:
+            return self._remacro_variant_error(
+                bed_type, variant, data[CONF_ADDRESS], saved_la10=data.get(CONF_LINAK_LA10) is True,
+            )
         # An app that does not list the bed's model would only trade its
         # controls for the fallback ones.
         if bed_type == BED_TYPE_REMACRO and variant is not None:
@@ -3530,6 +3555,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if profile is not None and not profile.questions and profile.check is not None:
             return next(iter(profile.check(FlowContext(self.hass), data).values()), None)
         return None
+
+    def _bed_control_reconfigure_error(self, setup: Mapping[str, Any]) -> str | None:
+        if not is_bed_control_6_2(setup):
+            return None
+        return self._remacro_variant_error(
+            BED_TYPE_LINAK, LINAK_VARIANT_BED_CONTROL_6_2, setup[CONF_ADDRESS],
+            saved_la10=setup.get(CONF_LINAK_LA10) is True,
+        )
 
     async def _async_reconfigure_chosen(
         self, bed_type: str, variant: str | None
@@ -3613,16 +3646,24 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             current = next(iter(routes))
         if user_input is not None and user_input.get(CONF_PROTOCOL_VARIANT) in routes:
             chosen = user_input[CONF_PROTOCOL_VARIANT]
-            if chosen != (data.get(CONF_PROTOCOL_VARIANT) or VARIANT_AUTO):
-                # The saved route, even unsaved as auto, keeps its settings.
-                self._select_family_route(bed_type, chosen)
-            return await self._async_reconfigure_continue(exact=True)
+            error = (
+                self._reconfigure_choice_error(bed_type, chosen)
+                if bed_type == BED_TYPE_LINAK and chosen == LINAK_VARIANT_BED_CONTROL_6_2 else None
+            )
+            if error is None:
+                if chosen != (data.get(CONF_PROTOCOL_VARIANT) or VARIANT_AUTO):
+                    # The saved route, even unsaved as auto, keeps its settings.
+                    self._select_family_route(bed_type, chosen)
+                return await self._async_reconfigure_continue(exact=True)
+        else:
+            error = None
         field = _choice_field(routes)
         return self.async_show_form(
             step_id="reconfigure_route",
             data_schema=vol.Schema(
                 {vol.Required(CONF_PROTOCOL_VARIANT, default=_shown(field, current)): field}
             ),
+            errors={"base": error} if error else None,
             description_placeholders={"bed_type": bed_type_label(bed_type)},
         )
 
@@ -3635,6 +3676,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """
         assert self._manual_data is not None
         bed_type = self._manual_data[CONF_BED_TYPE]
+        if is_bed_control_6_2(self._manual_data):
+            if error := self._bed_control_reconfigure_error(self._manual_data):
+                return self.async_abort(reason=error)
+            self._manual_data = self._maybe_add_advertisement_metadata(self._manual_data)
         # The destination's own family checks its link before the review.
         self._migration_family = next(
             (family for family in GUIDED_FAMILIES if bed_type in family.managed | family.asks),
@@ -3776,6 +3821,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_endpoint_check(self, client: BleakClient, data: dict[str, Any]) -> None:
         """Run the staged route's family check on the candidate link."""
         self._migration_preview = {}
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SMARTOFFICE:
+            from .beds.smartoffice import resolve_receiver
+
+            resolve_receiver(
+                self.hass, data[CONF_ADDRESS], client,
+                data.get(CONF_PROTOCOL_VARIANT, ""), data.get(CONF_BLE_DEVICE_NAME, ""),
+            )
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_AEROFLEX_BED:
             from .beds.richmat.aeroflex import select_receiver
             from .bluetooth_transport import async_last_advertised_local_name
@@ -3821,6 +3874,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             address = data[CONF_ADDRESS]
             info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
             verify_receiver(client, address, info)
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_SPA:
+            from .beds.sleep_spa.transport import require_gatt_roles, require_receiver
+
+            address = data[CONF_ADDRESS]
+            observed = async_last_advertised_name(self.hass, address)
+            if observed is None:
+                device = bluetooth.async_ble_device_from_address(
+                    self.hass, address, connectable=True
+                )
+                observed = device.name if device is not None else None
+            require_receiver(data.get(CONF_BLE_DEVICE_NAME), observed)
+            require_gatt_roles(client)
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_TEC_MOON:
             from .beds.tec_moon import select_link
@@ -3944,6 +4010,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
     async def _async_import_endpoint_check(self, data: Mapping[str, Any]) -> None:
         """Import what the staged route's family check reads, off the event loop."""
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SMARTOFFICE:
+            await async_import_modules(self.hass, "beds.smartoffice")
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_AEROFLEX_BED:
             await async_import_modules(self.hass, "beds.richmat.aeroflex")
             return
@@ -3965,6 +4034,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_NEUMA:
             await async_import_modules(self.hass, "beds.neuma")
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_SPA:
+            await async_import_modules(self.hass, "beds.sleep_spa.transport")
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_TEC_MOON:
             await async_import_modules(self.hass, "beds.tec_moon")
@@ -4287,6 +4359,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             data = with_profile_ids(
                 rebuild_single_address_pair_entry_data(entry.data, data), options
             )
+        staged_supports: set[str] = set()
+        for _side, _saved, staged in receivers:
+            if error := self._bed_control_reconfigure_error(staged):
+                return self.async_abort(reason=error)
+            if not support_selection_valid(self.hass, staged, entry.entry_id):
+                return self.async_abort(reason="linak_support_unavailable")
+            if is_bed_control_6_2(staged) and isinstance(support := staged.get(CONF_LINAK_SUPPORT_ENTRY), str) and support != "none":
+                if support in staged_supports:
+                    return self.async_abort(reason="linak_support_unavailable")
+                staged_supports.add(support)
         for _side, _saved, staged in receivers:
             self._record_selected_app_intent(dict(staged))
         selection = self._migration_selection_label(receivers[0][2])
@@ -4369,6 +4451,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             profile = setup_profile_for(right)
             assert profile is not None and profile.seed is not None
             right = profile.seed(self.hass, right, None)
+        if is_bed_control_6_2(left):
+            for key in (CONF_LINAK_LA10, CONF_LINAK_SUPPORT_ENTRY, CONF_MOTOR_COUNT, CONF_HAS_MASSAGE):
+                right.pop(key, None)
+                if key in saved_right:
+                    right[key] = saved_right[key]
+            right = self._maybe_add_advertisement_metadata(right)
         return right
 
     def _stage_relax_remote_right_model(
@@ -4515,6 +4603,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         error: str | None = None
         if left.get(CONF_BED_TYPE) != right.get(CONF_BED_TYPE):
             error = "mismatched_bed_types"
+        elif is_bed_control_6_2(left) != is_bed_control_6_2(right):
+            error = "linak_bed_control_pair"
+        elif problem := self._bed_control_reconfigure_error(right):
+            error = problem
+        elif is_bed_control_6_2(left):
+            # Independent live section masks govern each new 6.2 group.
+            self._pair_layouts = {}
         elif bed_type == BED_TYPE_VMATBASIC and not vmatbasic_pair_supported(left, right):
             error = "vmatbasic_link_profile"
         elif bed_type == BED_TYPE_AEROFLEX and not aeroflex_pair_supported(left, right):
@@ -4661,6 +4756,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self._async_new_bed_settings("route")
         assert self._manual_data is not None
         data = self._manual_data
+        if self._migration is not None and (error := self._bed_control_reconfigure_error(data)):
+            return self.async_abort(reason=error)
         if self._migration is not None and data[CONF_BED_TYPE] != self._migration.data.get(
             CONF_BED_TYPE
         ):
@@ -5469,7 +5566,22 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         *,
         manufacturer_data: dict[int, bytes] | None = None,
     ) -> dict[str, Any]:
-        """Cache advertisement selectors: Kaidi room/VADDR or the Remacro model."""
+        """Cache the app selectors that can change after discovery."""
+        if (
+            entry_data.get(CONF_BED_TYPE) == BED_TYPE_LINAK
+            and entry_data.get(CONF_PROTOCOL_VARIANT) == LINAK_VARIANT_BED_CONTROL_6_2
+        ):
+            from .codec.linak import ArtifactParseError, BedControlProduct
+            from .profiles.linak import bed_control_product
+
+            info = bluetooth.async_last_service_info(self.hass, entry_data[CONF_ADDRESS], connectable=True)
+            data = manufacturer_data if manufacturer_data is not None else info.manufacturer_data if info else None
+            try:
+                if bed_control_product(data) is BedControlProduct.LA10:
+                    return {**entry_data, CONF_LINAK_LA10: True}
+            except ArtifactParseError:
+                pass
+            return entry_data
         if entry_data.get(CONF_BED_TYPE) == BED_TYPE_REMACRO:
             return add_remacro_model(
                 entry_data,
@@ -5491,8 +5603,22 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         protocol_variant: str,
         address: str,
         manufacturer_data: dict[int, bytes] | None = None,
+        *,
+        saved_la10: bool = False,
     ) -> str | None:
         """Return a form error when the chosen app does not list the bed's model."""
+        if bed_type == BED_TYPE_LINAK and protocol_variant == LINAK_VARIANT_BED_CONTROL_6_2:
+            from .codec.linak import ArtifactParseError, BedControlProduct
+            from .profiles.linak import bed_control_product
+
+            info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
+            data = manufacturer_data if manufacturer_data is not None else info.manufacturer_data if info else None
+            try:
+                if bed_control_product(data, allow_unpaired_la10=saved_la10) is not BedControlProduct.FILTERED:
+                    return None
+            except ArtifactParseError:
+                pass
+            return "linak_bed_control_product_not_in_app"
         if bed_type == BED_TYPE_LINAK and protocol_variant == "tempur_relax":
             from .profiles.linak import tempur_advertisement_allowed
 
@@ -5925,7 +6051,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 )
                 self._another_app_step = None
                 self._final_settings_pending = False
-        route = staged or detected or BED_TYPE_DIAGNOSTIC
+        office = (
+            bed_type_choice(BED_TYPE_SMARTOFFICE, detected_variant)
+            if detected == BED_TYPE_SMARTOFFICE and detected_variant in smartoffice.OFFICE_MODELS
+            else None
+        )
+        route = staged or office or detected or BED_TYPE_DIAGNOSTIC
         if staged is None and detected == BED_TYPE_ERGOBQ:
             route = bed_type_choice(detected, detected_variant)
         another = await self._get_config_translation(
@@ -5935,6 +6066,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             *(
                 SelectOptionDict(value=choice, label=label)
                 for label, choice in _bed_type_rows(route).items()
+                if office is None or choice != bed_type_choice(BED_TYPE_SMARTOFFICE, smartoffice.SHARED)
             ),
             SelectOptionDict(value=_ANOTHER_APP, label=another),
         ]
@@ -5951,7 +6083,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             bed_type, variant = resolve_bed_type_choice(choice)
             return await self._async_start_new_bed(bed_type, variant)
         if route not in {option["value"] for option in options} or (
-            resolve_bed_type_choice(route)[0] in VARIANT_REQUIRED_BED_TYPES and len(options) > 2
+            office is None and resolve_bed_type_choice(route)[0] in VARIANT_REQUIRED_BED_TYPES
+            and len(options) > 2
         ):
             # A bed type that runs only as one of its apps suggests none of them.
             route = None
@@ -6155,7 +6288,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             drawn = variant
             if len(routes) >= 2 and chosen in routes:
                 variant = chosen
-            if bed_type == BED_TYPE_LINAK and variant == "tempur_relax":
+            if bed_type == BED_TYPE_LINAK and variant in {"tempur_relax", LINAK_VARIANT_BED_CONTROL_6_2}:
                 await async_import_modules(self.hass, "codec.linak", "profiles.linak")
             entry, errors = self._new_bed_entry(submitted, variant, hidden, signals, drawn)
             if not errors:
@@ -6833,6 +6966,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             right = by_id.get(selected_ids[1]) if selected_ids is not None else None
             left_layout = await self._pair_layout_snapshot(left) if left is not None else None
             right_layout = await self._pair_layout_snapshot(right) if right is not None else None
+            left_6_2 = left is not None and is_bed_control_6_2(left.data)
+            right_6_2 = right is not None and is_bed_control_6_2(right.data)
             if left is None or right is None:
                 errors["base"] = "pair_bed_missing"
             elif left.entry_id == right.entry_id:
@@ -6845,6 +6980,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 errors[CONF_PAIR_SELECTION] = "same_address"
             elif self._offline_safe_bed_type(left) != self._offline_safe_bed_type(right):
                 errors["base"] = "mismatched_bed_types"
+            elif left_6_2 != right_6_2:
+                errors["base"] = "linak_bed_control_pair"
             elif self._offline_safe_bed_type(
                 left
             ) == BED_TYPE_VMATBASIC and not vmatbasic_pair_supported(left.data, right.data):
@@ -6871,13 +7008,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 left.data, right.data,
             ):
                 errors["base"] = "aeroflex_pair"
-            elif left_layout is None or right_layout is None:
+            elif not left_6_2 and (left_layout is None or right_layout is None):
                 errors["base"] = "pairing_needs_capabilities"
             elif self._offline_safe_bed_type(left) == BED_TYPE_TRUEMOTION and not truemotion_pair_supported(
                 left.data, right.data,
             ):
                 errors["base"] = "truemotion_pair"
-            elif not pair_layouts_match(
+            elif not left_6_2 and left_layout is not None and right_layout is not None and not pair_layouts_match(
                 self._offline_safe_bed_type(left), left_layout, right_layout
             ):
                 errors["base"] = "mismatched_motor_layouts"
@@ -6909,6 +7046,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 )
                 await self.async_set_unique_id(pair_data[CONF_PAIR_ID])
                 self._abort_if_unique_id_configured()
+                if {left.entry_id, right.entry_id} & claimed_support_entries(self.hass):
+                    return self.async_abort(reason="linak_support_in_use")
                 # Do NOT remove the originals here. They stay loaded (so the user
                 # keeps two working beds) until the pair entry's setup re-homes
                 # their entity/device registry rows onto the pair and removes them
@@ -8941,6 +9080,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if (pair_step := await self._async_continue_pair(data)) is not None:
                 return pair_step
             return await self._async_show_migration_confirm()
+        if not support_selection_valid(self.hass, data):
+            return self.async_abort(reason="linak_support_unavailable")
         self._record_selected_app_intent(data)
         if data.get(CONF_BED_TYPE) == BED_TYPE_SVANE:
             data.update(_svane_fixed_settings(data.get(CONF_PROTOCOL_VARIANT, VARIANT_AUTO)))
@@ -12028,6 +12169,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         BED_TYPE_MLILY_CLASSIC,
                         BED_TYPE_OKIN_REMOTE_BTS,
                         BED_TYPE_SHERWOOD,
+                        BED_TYPE_SLEEP_SPA,
                         BED_TYPE_TEC_MOON,
                         *OKIN_LEGACY_REMOTE_BED_TYPES,
                     )

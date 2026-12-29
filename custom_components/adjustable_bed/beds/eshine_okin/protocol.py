@@ -1,4 +1,4 @@
-"""com.okin.eshine 1.1.8 clock, alarm and reply rules, independent of the E6000 app.
+"""Eshine Sleep clock, alarm and reply rules, independent of the E6000 app.
 
 Key words and hold timing are the ``ESHINE_PROFILES`` data; every frame is an
 Okin N-frame (``codec/okin_nframe.py``). HA deliberately
@@ -26,7 +26,7 @@ COMMANDS: Final = {
 HELD: Final = frozenset(
     action for action in ESHINE_KEYS if action != "stop" and not action.startswith("massage_")
 )
-POSITIONS: Final = ("flat", "zero_g", "anti_snore", "tv", "reading")
+POSITIONS: Final = ("flat", "zero_g", "anti_snore", "tv", "reading", "memory_1")
 MOTORS: Final = tuple(key for key in ESHINE_KEYS if key.endswith(("_up", "_down")))
 ALARM_TYPES: Final = {"zero_g": 1, "flat": 9, "massage": 8}
 type StateValue = int | bool | str

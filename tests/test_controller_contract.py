@@ -621,6 +621,12 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_SLEEPYS_ELITE_APP:
         coordinator.entry.data[const.CONF_SLEEPYS_ELITE_SELECTOR] = "BOX24"
 
+    if bed_type == const.BED_TYPE_SLEEP_SPA:
+        coordinator.entry.data.update({
+            const.CONF_PRODUCT_TYPE: "s9000",
+            const.CONF_BLE_DEVICE_NAME: "STAR254257",
+        })
+
     if bed_type == const.BED_TYPE_STARCODE_M1X12:
         coordinator.entry.data.update(
             {

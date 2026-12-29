@@ -249,6 +249,13 @@ async def factory_controllers() -> list[BedController]:
             for prefix in choices(bed_type):
                 controllers.append(await _create_controller_for_bed_type(bed_type, prefix))
             continue
+        if bed_type == "sleep_spa":
+            for name, product in (("STAR254255", "s5000"), ("STAR254257", "s5000"),
+                                  ("STAR254257", "s9000")):
+                coordinator = _FactoryCoordinator()
+                coordinator.entry.data.update(ble_device_name=name, product_type=product)
+                controllers.append(await create_controller(coordinator, bed_type, None, client=None))
+            continue
         default = await _create_controller_for_bed_type(bed_type)
         controllers.append(default)
         for motor_count in _motor_count_options(bed_type):

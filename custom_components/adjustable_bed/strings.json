@@ -784,6 +784,8 @@
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "read_positions": "Read bed position",
+          "sleep_assist_pro_model": "Bed model",
+          "sleep_assist_pro_sleep_layout": "Sleep readings",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_series": "Bed series",
           "sleep_assistant_presets": "Presets",
@@ -904,6 +906,8 @@
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
+          "sleep_assist_pro_model": "Choose your bed model, or choose Other to select the controls shown in Sleep Assist Pro.",
+          "sleep_assist_pro_sleep_layout": "Choose the readings shown in the app for this bed. Use Off unless your Bluetooth ID starts with KSPSBED or KSSLBED and your bed has built-in sleep readings.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_series": "The series chosen for this bed in the app. It sets the remote's presets, massage and light, and the bed's lift and lowering settings. Choose Other if your series is not listed, then choose its controls.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
@@ -931,6 +935,7 @@
               "ble_device_name": "Exact Bluetooth name",
               "enso2_property_fallback": "Property-based Bluetooth receiver",
               "protocol_variant": "Control box type",
+              "linak_support_entry": "Support receiver",
               "logicdata_app_transport": "Bluetooth connection",
               "malouf_app_transport": "Bluetooth connection",
               "starcode_abm5_4_command_selector": "Control box type",
@@ -958,6 +963,7 @@
               "richmat_classic_third_service": "Turn on only if the bed offers none of the app's usual Bluetooth services. The app then uses another one it finds.",
               "enso2_property_fallback": "Use the third Bluetooth service only when your receiver uses the app’s property-based fallback.",
               "protocol_variant": "Automatic reads the control box type from the bed. Change it only if the bed responds wrongly.",
+              "linak_support_entry": "An independently configured Bed Control 6.2 receiver that supports this side of the bed.",
               "logicdata_app_transport": "Automatic finds the bed's connection. Change it only if the bed has more than one.",
               "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
               "starcode_abm5_4_command_selector": "Automatic works for most beds. Choose the control box type only if the bed responds wrongly.",
@@ -1346,6 +1352,9 @@
       "verifying_pin": "Checking PIN acceptance…"
     },
     "abort": {
+      "linak_bed_control_product_not_in_app": "This Bluetooth receiver is outside the Bed Control 6.2 app’s supported products or is out of pairing mode.",
+      "linak_support_in_use": "One of the chosen beds is configured as a support receiver. Remove that assignment before combining it as a bed side.",
+      "linak_support_unavailable": "The selected support receiver is no longer available. Choose another standalone Bed Control 6.2 receiver or leave it unassigned.",
       "setup_connection_still_connected": "Home Assistant could not close the previous Bluetooth connection to the bed. Close the connection and try setup again.",
       "cheers_smart_butler_gatt": "Home Assistant could not verify the Bluetooth command channels for the selected CHEERS Smart Butler receiver.",
       "aeroflex_receiver": "Home Assistant could not verify the selected Aeroflex receiver.",
@@ -1562,7 +1571,8 @@
       "smart_life_base_id": "Enter the Bluetooth ID ending in eight digits, or leave it empty if your receiver uses the movement controls without one.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "ergomotion_sync_select_remote": "Select the remote that matches your bed.",
-      "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
+      "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and bed model. If you chose Other, select the controls shown in Sleep Assist Pro.",
+      "sleep_assist_pro_realtime_unavailable": "Choose Off, or select a sleep layout for a bed whose Bluetooth ID starts with KSPSBED or KSSLBED.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
       "sleep_assistant_invalid_settings": "Check the selected model settings and device identity.",
       "choice_not_listed": "Pick a row from the list. Type part of a name to search, then choose the matching row.",
@@ -1577,6 +1587,9 @@
       "alya_layout_invalid": "The selected Alya layout is missing its required Bluetooth write/notify roles. Choose the layout shown in your app.",
       "ergobq_identity": "Select an ErgoBQ BED product, a valid six-byte serial (or leave blank), and a valid channel stamp.",
       "mattresspoint_gatt": "The Bluetooth device lacks the write-without-response and status channels MattressPoint needs. Check the device and selected app.",
+      "linak_bed_control_pair": "Both beds must use the Bed Control 6.2 app.",
+      "linak_bed_control_product_not_in_app": "This Bluetooth receiver is outside the Bed Control 6.2 app’s supported products or is out of pairing mode.",
+      "linak_support_unavailable": "The selected support receiver is no longer available. Choose another standalone Bed Control 6.2 receiver or leave it unassigned.",
       "tempur_product_not_in_app": "This advertised SDK product is excluded by the Tempur Relax Control app. Choose the app for your device.",
       "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed.",
       "bryte_receiver": "Wake a supported Bryte Balance mattress so Home Assistant can check its Bluetooth advertisement.",
@@ -1589,7 +1602,10 @@
       "ai_mattress_name": "Enter the full Bluetooth device name for a supported AI MATTRESS model. Check the capitalization and suffix.",
       "ibedflex_code": "The mattress refused this bed key. Check it and try again.",
       "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
-      "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits."
+      "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits.",
+      "sleep_spa_saved_receiver": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257.",
+      "smartoffice_target_required": "Enter the exact Bluetooth device name or address.",
+      "smartoffice_receiver": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks its write and status channels."
     }
   },
   "options": {
@@ -1707,6 +1723,7 @@
           "gmmotors_302_child": "Remote for a ZRS0 or ZRS1 code",
           "enso2_property_fallback": "Property-based Bluetooth receiver",
           "motion_bed_restored": "Use a profile restored by the app",
+          "linak_support_entry": "Support receiver",
           "starcode_lift_entries": "Independently addressed lifts",
           "starcode_m5x5_profile": "AdjustableM5X5 bed class",
           "qms_trimix_receiver": "Bluetooth address",
@@ -1783,6 +1800,8 @@
           "ergo_wellness_dual_readings": "Separate sleep readings for each side",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
+          "sleep_assist_pro_model": "Bed model",
+          "sleep_assist_pro_sleep_layout": "Sleep readings",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_series": "Bed series",
           "sleep_assistant_presets": "Presets",
@@ -1859,6 +1878,7 @@
           "softide_335_yoga": "Enable only if the Softide app shows Yoga mode for this bed.",
           "motion_bed_restored": "Turn on only if the app restored this profile from a backup.",
           "motion_bed_movement": "Automatic follows the bed's name. Change it only if the movement buttons are wrong.",
+          "linak_support_entry": "An independently configured Bed Control 6.2 receiver that supports this side of the bed.",
           "starcode_lift_entries": "Lifts this bed controls, from the beds already set up here: up to three AdjustableM5X5 or DewertOkin ELEVATE lifts when this bed runs the AdjustableM5X5 app, or up to two ELEVATE lifts set to Adjustable Comfort M1X12 when it runs that app. Each lift keeps its own Bluetooth address and controls.",
           "starcode_m5x5_profile": "The bed class that matches the start of the bed's Bluetooth name. ELEVATE lifts are set up as DewertOkin Elevate lift (two motors).",
           "sleeptracker_unit_number": "Leave at 0 unless the bed has more than one processor. Then use the number the app shows for this one.",
@@ -1923,6 +1943,8 @@
           "serta_mp_memory_4_foot": "Only if you changed memory 4 in the app: its foot angle, in degrees.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
+          "sleep_assist_pro_model": "Choose your bed model, or choose Other to select the controls shown in Sleep Assist Pro.",
+          "sleep_assist_pro_sleep_layout": "Choose the readings shown in the app for this bed. Use Off unless your Bluetooth ID starts with KSPSBED or KSSLBED and your bed has built-in sleep readings.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_series": "The series chosen for this bed in the app. It sets the remote's presets, massage and light, and the bed's lift and lowering settings. Choose Other if your series is not listed, then choose its controls.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
@@ -2144,6 +2166,7 @@
           "fsm_relax_memory_names": "Memory names",
           "starcode_m5x5_profile": "AdjustableM5X5 bed class",
           "starcode_m1x12_profile": "M1X12 app profile",
+          "linak_support_entry": "Support receiver",
           "starcode_lift_entries": "Independently addressed lifts",
           "serta_mp_memory_1_head": "Memory 1 head angle",
           "serta_mp_memory_1_foot": "Memory 1 foot angle",
@@ -2166,6 +2189,8 @@
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "read_positions": "Read bed position",
+          "sleep_assist_pro_model": "Bed model",
+          "sleep_assist_pro_sleep_layout": "Sleep readings",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_series": "Bed series",
           "sleep_assistant_presets": "Presets",
@@ -2265,6 +2290,7 @@
           "ergomotion4_product_name": "The product name exactly as the app shows it.",
           "starcode_m5x5_profile": "The bed class that matches the start of the bed's Bluetooth name. ELEVATE lifts are set up as DewertOkin Elevate lift (two motors).",
           "starcode_m1x12_profile": "The profile that matches the bed's Bluetooth name.",
+          "linak_support_entry": "An independently configured Bed Control 6.2 receiver that supports this side of the bed.",
           "starcode_lift_entries": "Lifts this bed controls, from the beds already set up here: up to three AdjustableM5X5 or DewertOkin ELEVATE lifts when this bed runs the AdjustableM5X5 app, or up to two ELEVATE lifts set to Adjustable Comfort M1X12 when it runs that app. Each lift keeps its own Bluetooth address and controls.",
           "serta_mp_memory_1_head": "Only if you changed memory 1 in the app: its head angle, in degrees.",
           "serta_mp_memory_1_foot": "Only if you changed memory 1 in the app: its foot angle, in degrees.",
@@ -2276,6 +2302,8 @@
           "serta_mp_memory_4_foot": "Only if you changed memory 4 in the app: its foot angle, in degrees.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
+          "sleep_assist_pro_model": "Choose your bed model, or choose Other to select the controls shown in Sleep Assist Pro.",
+          "sleep_assist_pro_sleep_layout": "Choose the readings shown in the app for this bed. Use Off unless your Bluetooth ID starts with KSPSBED or KSSLBED and your bed has built-in sleep readings.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_series": "The series chosen for this bed in the app. It sets the remote's presets, massage and light, and the bed's lift and lowering settings. Choose Other if your series is not listed, then choose its controls.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
@@ -2466,6 +2494,7 @@
           "fsm_relax_memory_names": "Memory names",
           "starcode_m5x5_profile": "AdjustableM5X5 bed class",
           "starcode_m1x12_profile": "M1X12 app profile",
+          "linak_support_entry": "Support receiver",
           "starcode_lift_entries": "Independently addressed lifts",
           "serta_mp_memory_1_head": "Memory 1 head angle",
           "serta_mp_memory_1_foot": "Memory 1 foot angle",
@@ -2488,6 +2517,8 @@
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "read_positions": "Read bed position",
+          "sleep_assist_pro_model": "Bed model",
+          "sleep_assist_pro_sleep_layout": "Sleep readings",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_series": "Bed series",
           "sleep_assistant_presets": "Presets",
@@ -2587,6 +2618,7 @@
           "ergomotion4_product_name": "The product name exactly as the app shows it.",
           "starcode_m5x5_profile": "The bed class that matches the start of the bed's Bluetooth name. ELEVATE lifts are set up as DewertOkin Elevate lift (two motors).",
           "starcode_m1x12_profile": "The profile that matches the bed's Bluetooth name.",
+          "linak_support_entry": "An independently configured Bed Control 6.2 receiver that supports this side of the bed.",
           "starcode_lift_entries": "Lifts this bed controls, from the beds already set up here: up to three AdjustableM5X5 or DewertOkin ELEVATE lifts when this bed runs the AdjustableM5X5 app, or up to two ELEVATE lifts set to Adjustable Comfort M1X12 when it runs that app. Each lift keeps its own Bluetooth address and controls.",
           "serta_mp_memory_1_head": "Only if you changed memory 1 in the app: its head angle, in degrees.",
           "serta_mp_memory_1_foot": "Only if you changed memory 1 in the app: its foot angle, in degrees.",
@@ -2598,6 +2630,8 @@
           "serta_mp_memory_4_foot": "Only if you changed memory 4 in the app: its foot angle, in degrees.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
+          "sleep_assist_pro_model": "Choose your bed model, or choose Other to select the controls shown in Sleep Assist Pro.",
+          "sleep_assist_pro_sleep_layout": "Choose the readings shown in the app for this bed. Use Off unless your Bluetooth ID starts with KSPSBED or KSSLBED and your bed has built-in sleep readings.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_series": "The series chosen for this bed in the app. It sets the remote's presets, massage and light, and the bed's lift and lowering settings. Choose Other if your series is not listed, then choose its controls.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
@@ -2788,6 +2822,7 @@
     },
     "error": {
       "cnzxa_receiver": "Wake the ZXA bed and choose the layout that matches its Bluetooth name and controls.",
+      "linak_support_unavailable": "The selected support receiver is no longer available. Choose another standalone Bed Control 6.2 receiver or leave it unassigned.",
       "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "invalid_pairlink_role": "Choose how Home Assistant joins the Pairlink network.",
@@ -2876,7 +2911,8 @@
       "smart_life_base_id": "Enter the Bluetooth ID ending in eight digits, or leave it empty if your receiver uses the movement controls without one.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "ergomotion_sync_select_remote": "Select the remote that matches your bed.",
-      "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
+      "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and bed model. If you chose Other, select the controls shown in Sleep Assist Pro.",
+      "sleep_assist_pro_realtime_unavailable": "Choose Off, or select a sleep layout for a bed whose Bluetooth ID starts with KSPSBED or KSSLBED.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
       "sleep_assistant_invalid_settings": "Check the selected model settings and device identity.",
       "choice_not_listed": "Pick a row from the list. Type part of a name to search, then choose the matching row.",
@@ -2891,7 +2927,8 @@
       "homelink_name": "Enter a name of up to 12 ASCII or six Japanese characters.",
       "homelink_unavailable": "Wait until the bed reports its angles.",
       "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
-      "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits."
+      "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits.",
+      "sleep_spa_saved_receiver": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257."
     },
     "progress": {
       "connecting": "Connecting over Bluetooth…",
@@ -3120,6 +3157,9 @@
       },
       "morpheus_reset_memory": {
         "name": "Reset saved positions"
+      },
+      "linak_home": {
+        "name": "Home"
       },
       "release_held_control": {
         "name": "Release held control"
@@ -3420,6 +3460,9 @@
       },
       "ergoguest_anti_snore_query": {
         "name": "Refresh anti-snore sensitivity"
+      },
+      "sleep_assist_pro_refresh_status": {
+        "name": "Refresh bed status"
       },
       "sleep_assist_pro_refresh_info": {
         "name": "Refresh bed information"
@@ -7029,6 +7072,105 @@
       },
       "stagehands_refresh_status": {
         "name": "Refresh status"
+      },
+      "sleep_spa_cycle": {
+        "name": "Cycle light color"
+      },
+      "sleep_spa_back_up": {
+        "name": "Head up"
+      },
+      "sleep_spa_back_down": {
+        "name": "Head down"
+      },
+      "sleep_spa_legs_up": {
+        "name": "Foot up"
+      },
+      "sleep_spa_legs_down": {
+        "name": "Foot down"
+      },
+      "sleep_spa_lumbar_up": {
+        "name": "Lumbar up"
+      },
+      "sleep_spa_lumbar_down": {
+        "name": "Lumbar down"
+      },
+      "sleep_spa_pillow_up": {
+        "name": "Neck up"
+      },
+      "sleep_spa_pillow_down": {
+        "name": "Neck down"
+      },
+      "sleep_spa_refresh_light": {
+        "name": "Refresh light"
+      },
+      "sleep_spa_reading": {
+        "name": "Reading"
+      },
+      "sleep_spa_refresh_alarm": {
+        "name": "Refresh alarms"
+      },
+      "sleep_spa_save_zero_g": {
+        "name": "Save zero gravity position"
+      },
+      "sleep_spa_save_reading": {
+        "name": "Save reading position"
+      },
+      "sleep_spa_save_tv": {
+        "name": "Save TV position"
+      },
+      "sleep_spa_save_reset": {
+        "name": "Reset saved positions"
+      },
+      "sleep_spa_refresh_massage": {
+        "name": "Refresh massage"
+      },
+      "sleep_spa_refresh_sonic": {
+        "name": "Refresh sonic massage and speaker"
+      },
+      "sleep_spa_refresh_speaker": {
+        "name": "Refresh speaker"
+      },
+      "sleep_spa_usb": {
+        "name": "Play USB audio"
+      },
+      "sleep_spa_bluetooth": {
+        "name": "Use Bluetooth audio"
+      },
+      "sleep_spa_reset_eq": {
+        "name": "Reset equalizer"
+      },
+      "sleep_spa_play": {
+        "name": "Play or pause audio"
+      },
+      "sleep_spa_previous": {
+        "name": "Previous track"
+      },
+      "sleep_spa_next": {
+        "name": "Next track"
+      },
+      "sleep_spa_volume_up": {
+        "name": "Increase speaker volume"
+      },
+      "sleep_spa_volume_down": {
+        "name": "Decrease speaker volume"
+      },
+      "smartoffice_height_up": {
+        "name": "Raise desk"
+      },
+      "smartoffice_height_down": {
+        "name": "Lower desk"
+      },
+      "smartoffice_tilt_up": {
+        "name": "Tilt TV up"
+      },
+      "smartoffice_tilt_down": {
+        "name": "Tilt TV down"
+      },
+      "smartoffice_rotation_up": {
+        "name": "Rotate TV right"
+      },
+      "smartoffice_rotation_down": {
+        "name": "Rotate TV left"
       }
     },
     "cover": {
@@ -7815,6 +7957,18 @@
       "storage_lift": {
         "name": "Storage lift"
       },
+      "sleep_spa_back": {
+        "name": "Head"
+      },
+      "sleep_spa_legs": {
+        "name": "Foot"
+      },
+      "sleep_spa_lumbar": {
+        "name": "Lumbar"
+      },
+      "sleep_spa_pillow": {
+        "name": "Neck"
+      },
       "bt9000_frame_front": {
         "name": "Front of frame"
       },
@@ -7823,9 +7977,30 @@
       },
       "bt9000_frame": {
         "name": "Whole frame"
+      },
+      "smartoffice_height": {
+        "name": "Desk height"
+      },
+      "smartoffice_tilt": {
+        "name": "TV tilt"
+      },
+      "smartoffice_rotation": {
+        "name": "TV rotation"
       }
     },
     "sensor": {
+      "adjustable_lumbar_massage_wave": {
+        "name": "Massage wave"
+      },
+      "massage_head_intensity": {
+        "name": "Massage head intensity"
+      },
+      "massage_intensity": {
+        "name": "Massage intensity"
+      },
+      "massage_foot_intensity": {
+        "name": "Massage foot intensity"
+      },
       "lenart_wall_bed_cycles": {
         "name": "Cycle count"
       },
@@ -9653,6 +9828,9 @@
       },
       "symphony_massage": {
         "name": "Current massage timer"
+      },
+      "symphony_vibration_timer": {
+        "name": "Current vibration timer"
       },
       "yamada_alarm_1": {
         "name": "Alarm 1"
@@ -11680,6 +11858,50 @@
       },
       "stagehands_registered_users": {
         "name": "Registered users"
+      },
+      "sleep_spa_model": {
+        "name": "Receiver model"
+      },
+      "sleep_spa_input": {
+        "name": "Speaker input"
+      },
+      "sleep_spa_usb_track": {
+        "name": "USB track"
+      },
+      "smartoffice_desk_status": {
+        "name": "Desk status",
+        "state": {
+          "normal": "Normal",
+          "duty_cycle_timeout": "Duty cycle exceeded",
+          "temperature_high": "High temperature",
+          "overweight": "Overweight",
+          "short_circuit": "Short circuit",
+          "error_1": "Error 1",
+          "error_2": "Error 2",
+          "error_3": "Error 3",
+          "error_4": "Error 4",
+          "error_5": "Error 5",
+          "error_6": "Error 6",
+          "error_7": "Error 7",
+          "error_8": "Error 8",
+          "error_9": "Error 9"
+        }
+      },
+      "smartoffice_tv_status": {
+        "name": "Mount status",
+        "state": {
+          "normal": "Normal",
+          "resetting": "Calibrating",
+          "motor_disconnected": "Motor disconnected",
+          "overload": "Overload"
+        }
+      },
+      "smartoffice_tv_mode": {
+        "name": "Movement mode",
+        "state": {
+          "manual": "Manual",
+          "auto": "Automatic"
+        }
       }
     },
     "light": {
@@ -12736,6 +12958,9 @@
       },
       "stagehands_head_light": {
         "name": "Head light"
+      },
+      "sleep_spa_massage": {
+        "name": "Massage"
       }
     },
     "binary_sensor": {
@@ -13499,6 +13724,28 @@
       },
       "stagehands_emergency_stop": {
         "name": "Emergency stop"
+      },
+      "sleep_spa_alarm_1": {
+        "name": "First alarm",
+        "state_attributes": {
+          "sleep_spa_alarm_time_1": {
+            "name": "Alarm time"
+          }
+        }
+      },
+      "sleep_spa_alarm_2": {
+        "name": "Second alarm",
+        "state_attributes": {
+          "sleep_spa_alarm_time_2": {
+            "name": "Alarm time"
+          }
+        }
+      },
+      "sleep_spa_moving": {
+        "name": "Bed moving"
+      },
+      "sleep_spa_light_on": {
+        "name": "Under-bed light"
       }
     },
     "number": {
@@ -15007,6 +15254,60 @@
       },
       "stagehands_head_light_brightness": {
         "name": "Head light brightness"
+      },
+      "sleep_spa_head": {
+        "name": "Head massage intensity"
+      },
+      "sleep_spa_foot": {
+        "name": "Foot massage intensity"
+      },
+      "sleep_spa_noise_volume": {
+        "name": "White noise volume"
+      },
+      "sleep_spa_cutoff": {
+        "name": "Speaker cutoff frequency"
+      },
+      "sleep_spa_eq_band_1": {
+        "name": "Equalizer band 1"
+      },
+      "sleep_spa_eq_band_2": {
+        "name": "Equalizer band 2"
+      },
+      "sleep_spa_eq_band_3": {
+        "name": "Equalizer band 3"
+      },
+      "sleep_spa_eq_band_4": {
+        "name": "Equalizer band 4"
+      },
+      "sleep_spa_eq_band_5": {
+        "name": "Equalizer band 5"
+      },
+      "sleep_spa_eq_band_6": {
+        "name": "Equalizer band 6"
+      },
+      "sleep_spa_eq_band_7": {
+        "name": "Equalizer band 7"
+      },
+      "sleep_spa_eq_band_8": {
+        "name": "Equalizer band 8"
+      },
+      "sleep_spa_eq_band_9": {
+        "name": "Bass gain"
+      },
+      "sleep_spa_eq_band_10": {
+        "name": "Treble gain"
+      },
+      "sleep_spa_back_position": {
+        "name": "Head position"
+      },
+      "sleep_spa_legs_position": {
+        "name": "Foot position"
+      },
+      "sleep_spa_lumbar_position": {
+        "name": "Lumbar position"
+      },
+      "sleep_spa_pillow_position": {
+        "name": "Neck position"
       },
       "bt9000_bass": {
         "name": "Bass level"
@@ -17786,6 +18087,81 @@
           "white": "White",
           "warm": "Warm",
           "custom": "Custom"
+        }
+      },
+      "sleep_spa_light_mode": {
+        "name": "Light mode",
+        "state": {
+          "palette": "Palette",
+          "custom": "Custom"
+        }
+      },
+      "sleep_spa_light_color": {
+        "name": "Light color",
+        "state": {
+          "off": "Off",
+          "white": "White",
+          "red": "Red",
+          "orange": "Orange",
+          "yellow": "Yellow",
+          "green": "Green",
+          "blue": "Blue",
+          "purple": "Purple"
+        }
+      },
+      "sleep_spa_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "0": "Mode 0",
+          "1": "Mode 1",
+          "2": "Mode 2",
+          "3": "Mode 3",
+          "4": "Mode 4",
+          "5": "Mode 5",
+          "6": "Mode 6"
+        }
+      },
+      "sleep_spa_frequency": {
+        "name": "Sonic massage frequency",
+        "state": {
+          "0": "Off",
+          "30": "30 Hz",
+          "40": "40 Hz",
+          "50": "50 Hz"
+        }
+      },
+      "sleep_spa_sonic_type": {
+        "name": "Massage type",
+        "state": {
+          "normal": "Normal",
+          "sonic": "Sonic"
+        }
+      },
+      "sleep_spa_noise": {
+        "name": "Noise sound",
+        "state": {
+          "off": "Off",
+          "pink": "Pink",
+          "white": "White",
+          "brown": "Brown"
+        }
+      },
+      "sleep_spa_eq_preset": {
+        "name": "Equalizer preset",
+        "state": {
+          "pop": "Pop",
+          "classical": "Classical",
+          "rock": "Rock",
+          "jazz": "Jazz",
+          "relax": "Relax",
+          "game": "Game"
+        }
+      },
+      "smartoffice_desk_unit": {
+        "name": "Desk display units",
+        "state": {
+          "cm": "Centimeters",
+          "inch": "Inches"
         }
       }
     },
@@ -24855,6 +25231,18 @@
     "roewa_name": {
       "message": "Choose a name of at most {limit} characters."
     },
+    "linak_bed_control_pair": {
+      "message": "Both beds must use the Bed Control 6.2 app."
+    },
+    "linak_support_unavailable": {
+      "message": "The Bed Control support receiver is unavailable or belongs to another bed. Check the receiver selected during setup."
+    },
+    "linak_capability_read_failed": {
+      "message": "The bed did not finish Bed Control 6.2 Bluetooth setup. Make sure it is in range and try again."
+    },
+    "linak_alarm_recurrence": {
+      "message": "Choose a one-time alarm or every day."
+    },
     "tempur_name_readback": {
       "message": "The name was written, but the device name could not be read back. The saved name is retained."
     },
@@ -28100,6 +28488,24 @@
     },
     "stagehands_invalid_user_name": {
       "message": "User name must be non-empty and at most 32 UTF-8 bytes."
+    },
+    "sleep_spa_gatt_roles": {
+      "message": "Sleep Spa requires a Nordic UART write and notification channel and the Software Revision characteristic (2A28)."
+    },
+    "sleep_spa_saved_receiver": {
+      "message": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257."
+    },
+    "sleep_spa_receiver_mismatch": {
+      "message": "The Bluetooth receiver reports a different Sleep Spa model. Enter the Bluetooth name shown for this receiver."
+    },
+    "sleep_spa_audio_input_unknown": {
+      "message": "The bed did not report its current audio input. Try again when the bed is reachable."
+    },
+    "smartoffice_calibration_failed": {
+      "message": "The mount reported a fault during calibration."
+    },
+    "smartoffice_receiver": {
+      "message": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks its write and status channels."
     }
   },
   "issues": {

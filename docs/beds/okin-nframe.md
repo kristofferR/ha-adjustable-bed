@@ -51,7 +51,7 @@ their setup choices, controls and alarms.
 | [Harlequin adjustable mattress](#harlequin-adjustable-mattress) | Okin 24 and XiaoBao receivers, including split variants |
 | [Sleepy's legacy CB25](#sleepys-legacy-cb25) | Sleepy's Elite BOX25 receivers whose Device Information manufacturer is not `star` |
 | [AdjustableM5X4](#adjustablem5x4) | StarCode beds operated with the AdjustableM5X4 app |
-| [eShine](#eshine) | eShine app products E2000, E3000/E3100 (one selector) and E5000 |
+| [eShine](#eshine) | Eshine Sleep app products E2000, E3000/E3100 (one selector), E3101G and E5000 |
 | [Okin CST](#okin-cst) | Mattress Firm 900-O / Rize MF900, Rize Sanctuary, Resident, Aviada, Bob, Contempo, Rize II Carefree and Clarity, Support, Nectar Motion (Nectar Move) |
 | [Independence](#independence-customatic-demo) | Beds controlled with the Independence (Customatic Demo) app |
 | [Jordan's Serenity](#jordans-serenity) | Beds controlled with the Jordan's Serenity app |
@@ -149,7 +149,7 @@ Customatic app profiles.
 | ✅ | [Morpheus Bed](https://play.google.com/store/apps/details?id=com.okin.morpheus) 1.0.0 (1) | `com.okin.morpheus` | [Morpheus Bed](#morpheus-bed) |
 | ✅ | [Adjustable bed](https://play.google.com/store/apps/details?id=com.okin.bedding.adjustbed) 1.2.1 (33) | `com.okin.bedding.adjustbed` | [Adjustable bed app](#adjustable-bed-app) |
 | ✅ | [Adjustable bed(Lumbar)](https://play.google.com/store/apps/details?id=com.okin.bedding.adjustablelumbar) 1.2.2 (code 33) | `com.okin.bedding.adjustablelumbar` | [Adjustable bed (Lumbar)](#adjustable-bed-lumbar) |
-| ✅ | [eShine](https://play.google.com/store/apps/details?id=com.okin.eshine) 1.1.8 (22) | `com.okin.eshine` | [eShine](#eshine) (E2000, E3000/E3100, E5000) |
+| ✅ | [Eshine Sleep](https://play.google.com/store/apps/details?id=com.okin.eshine) 1.2.0 (24) | `com.okin.eshine` | [eShine](#eshine) (E2000, E3000/E3100, E3101G, E5000) |
 | ✅ | [Leva Smart App](https://play.google.com/store/apps/details?id=com.levasleep.bedremote) 1.0.3 (23) | `com.levasleep.bedremote` | [Leva Bed Remote](#leva-bed-remote) |
 
 ⚠️ These apps are not fully checked, so the profile listed for them may not
@@ -193,7 +193,7 @@ The 40-bit profiles:
 | Presets | ✅ Flat; Zero-G, TV/PC, Anti-snore on a regular bed | ✅ Held (P1) or one-shot (P2) recalls | ✅ Flat, TV, Zero-G, Anti-snore, Lounge | ✅ Flat, TV, Lounge, Zero-G, Anti-snore | ✅ Held Flat, Zero-G, Anti-snore, Reading, TV, Flat + Zero-G |
 | Memory presets | ✅ Custom Mode, saved by a 5.5 s hold | ✅ Two recalls | ✅ 2 slots with save | ✅ Memory A, named saves and reset | ❌ |
 | Massage | ❌ | ✅ | ✅ | ✅ Intensity, wave and timer once massage is on | ✅ E3000/E3100, E5000 |
-| Under-bed lights | ✅ | ✅ Toggle | ✅ | ✅ By selector | ✅ E3000/E3100, E5000: hold-to-use toggle that shows its state |
+| Under-bed lights | ✅ | ✅ Toggle | ✅ | ✅ By selector | ✅ E3000/E3100, E3101G, E5000: hold-to-use toggle that shows its state |
 | Alarms and clock | ✅ Two slots, clock sync | ✅ | ❌ | ❌ | ✅ Next-occurrence alarm, clock sync |
 | Left and right on one address | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Hold until release | ✅ | ❌ | ✅ | ✅ | ✅ |
@@ -349,6 +349,7 @@ are unchanged.
 | AdjustableM5X4 BOX1220 | `starcode_abm5_4_box1220` | `starcode_abm5_4` | 40-bit | plain frame | without response | head, foot | 1 |
 | eShine E2000 | `eshine_e2000` | `eshine_okin` | 40-bit | plain frame | without response | head, feet | 0 |
 | eShine E3000 / E3100 | `eshine_e30003100` | `eshine_okin` | 40-bit | plain frame | without response | head, feet | 0 |
+| eShine E3101G | `eshine_e3101g` | `eshine_okin` | 40-bit | plain frame | without response | head, feet | 1 |
 | eShine E5000 | `eshine_e5000` | `eshine_okin` | 40-bit | plain frame | without response | head, feet, pillow | 0 |
 | Rize Sanctuary | `cst_sanctuary` | `okin_cst` | 96-bit | plain frame | with response | head, feet | 2 |
 | Rize Resident | `cst_resident` | `okin_cst` | 96-bit | plain frame | with response | head, feet | 4 |
@@ -440,6 +441,7 @@ are unchanged.
 | AdjustableM5X4 BOX1220 | n/a | n/a | moves with its own frames |
 | eShine E2000 | 300 ms | entry pulse count; until release with a renewable hold | 1 STOP, 200 ms after the last write |
 | eShine E3000 / E3100 | 300 ms | entry pulse count; until release with a renewable hold | 1 STOP, 200 ms after the last write |
+| eShine E3101G | 300 ms | entry pulse count; until release with a renewable hold | 1 STOP, 200 ms after the last write |
 | eShine E5000 | 300 ms | entry pulse count; until release with a renewable hold | 1 STOP, 200 ms after the last write |
 | Rize Sanctuary | entry pulse delay | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
 | Rize Resident | entry pulse delay | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
@@ -472,8 +474,8 @@ are unchanged.
 | Sleeptone BOX24 | 200 ms | entry pulse count; until release with a renewable hold | 1 STOP, 200 ms after release or cancellation |
 | OKIN 64-bit Nordic UART | entry pulse delay | entry pulse count | 1 STOP |
 | OKIN 64-bit OKIN service | entry pulse delay | entry pulse count | 1 STOP |
-| Adjustable bed (Lumbar) 36_33_04a | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 300 ms |
-| Adjustable bed (Lumbar) 25_42_02 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 300 ms |
+| Adjustable bed (Lumbar) 36_33_04a | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms |
+| Adjustable bed (Lumbar) 25_42_02 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms |
 
 Entry pulse settings are the configured motor pulse count and delay.
 
@@ -531,9 +533,10 @@ Entry pulse settings are the configured motor pulse count and delay.
 | AdjustableM5X4 BOX25 | n/a | n/a | n/a | n/a | once, no STOP | n/a |
 | AdjustableM5X4 BOX15 | n/a | n/a | n/a | n/a | once, no STOP | n/a |
 | AdjustableM5X4 BOX1220 | n/a | n/a | n/a | n/a | once, no STOP | n/a |
-| eShine E2000 | n/a | n/a | n/a | n/a | n/a | n/a |
-| eShine E3000 / E3100 | n/a | n/a | n/a | n/a | once, no STOP | n/a |
-| eShine E5000 | n/a | n/a | n/a | n/a | once, no STOP | n/a |
+| eShine E2000 | held preset, then STOP | n/a | n/a | n/a | n/a | n/a |
+| eShine E3000 / E3100 | held preset, then STOP | n/a | n/a | n/a | Night Light held, STOP, then state query / massage once, then state query | n/a |
+| eShine E3101G | held preset, then STOP | held up to 5000 ms, then STOP | confirmed 5500 ms hold, then STOP | n/a | Night Light held, STOP, then state query | n/a |
+| eShine E5000 | held preset, then STOP | n/a | n/a | n/a | Night Light held, STOP, then state query / massage once, then state query | n/a |
 | Rize Sanctuary | 6 × 100 ms, 2 STOP | 6 × 100 ms, 2 STOP | n/a | n/a | 6 × 100 ms, 2 STOP | n/a |
 | Rize Resident | 6 × 100 ms, 2 STOP | 6 × 100 ms, 2 STOP | n/a | n/a | 6 × 100 ms, 2 STOP | n/a |
 | Rize Aviada | 6 × 100 ms, 2 STOP | 6 × 100 ms, 2 STOP | n/a | n/a | 6 × 100 ms, 2 STOP | n/a |
@@ -904,7 +907,7 @@ their profiles hold only the shared keys; BOX25_STAR sends StarCode only.
 |---|---|---|---|
 | Wave massage | `0x0010000000` | eShine E3000 / E3100, eShine E5000 | `05 02 10 00 00 00 00` |
 | STOP / release | `0x0000000000` | all | `05 02 00 00 00 00 00` |
-| TV | `0x0000004000` | all | `05 02 00 00 40 00 00` |
+| TV | `0x0000004000` | eShine E2000, eShine E3000 / E3100, eShine E5000 | `05 02 00 00 40 00 00` |
 | Anti-snore / Snore | `0x0000008000` | all | `05 02 00 00 80 00 00` |
 | Zero-G | `0x0000001000` | all | `05 02 00 00 10 00 00` |
 | Feet down | `0x0000000008` | all | `05 02 00 00 00 08 00` |
@@ -913,15 +916,16 @@ their profiles hold only the shared keys; BOX25_STAR sends StarCode only.
 | Head up | `0x0000000001` | all | `05 02 00 00 00 01 00` |
 | Pillow down | `0x0000000020` | eShine E5000 | `05 02 00 00 00 20 00` |
 | Pillow up | `0x0000000010` | eShine E5000 | `05 02 00 00 00 10 00` |
-| Under-bed light toggle | `0x0000020000` | eShine E3000 / E3100, eShine E5000 | `05 02 00 02 00 00 00` |
+| Under-bed light toggle | `0x0000020000` | eShine E3000 / E3100, eShine E3101G, eShine E5000 | `05 02 00 02 00 00 00` |
 | Flat | `0x0008000000` | all | `05 02 08 00 00 00 00` |
-| Reading | `0x0000002000` | all | `05 02 00 00 20 00 00` |
+| Reading | `0x0000002000` | eShine E2000, eShine E3000 / E3100, eShine E5000 | `05 02 00 00 20 00 00` |
 | Foot massage strength step | `0x0000000400` | eShine E3000 / E3100, eShine E5000 | `05 02 00 00 04 00 00` |
 | Head massage strength step | `0x0000000800` | eShine E3000 / E3100, eShine E5000 | `05 02 00 00 08 00 00` |
 | Massage timer step | `0x0000000200` | eShine E3000 / E3100, eShine E5000 | `05 02 00 00 02 00 00` |
 | Massage off | `0x0002000000` | eShine E3000 / E3100, eShine E5000 | `05 02 02 00 00 00 00` |
 | `massage_on` | `0x0000000100` | eShine E3000 / E3100, eShine E5000 | `05 02 00 00 01 00 00` |
 | Flat + Zero-G chord | `0x0008001000` | all | `05 02 08 00 10 00 00` |
+| Memory 1 | `0x0000010000` | eShine E3101G | `05 02 00 01 00 00 00` |
 
 The app's one key table; each product selector exposes the rows listed for it.
 
@@ -3615,24 +3619,25 @@ Based on AdjustableM5X4 1.0.1 (`com.starcode.abm5_4`).
 
 ### eShine
 
-**App:** [eShine](https://play.google.com/store/apps/details?id=com.okin.eshine) 1.1.8 (22), `com.okin.eshine`
+**App:** [Eshine Sleep](https://play.google.com/store/apps/details?id=com.okin.eshine) 1.2.0 (24), `com.okin.eshine`
 
-**Status:** Partly tested (E3000 / E3100; E2000 and E5000 need testing)
+**Status:** Partly tested (E3000 / E3100; E2000, E3101G and E5000 are hardware unverified)
 
 E3000 / E3100 was tested on two beds in [discussion #1011](https://github.com/kristofferR/ha-adjustable-bed/discussions/1011):
 movement, presets, the under-bed lights, massage and the alarm sensor work.
 Combining the two beds was not tried.
 
 One profile per product selector in the app: E2000 (`eshine_e2000`),
-E3000/E3100 (`eshine_e30003100`, one selector) and E5000 (`eshine_e5000`). They
+E3000/E3100 (`eshine_e30003100`, one selector), E3101G (`eshine_e3101g`) and E5000 (`eshine_e5000`). They
 share the app's key table, timing, clock and alarm, and differ in the keys they
 expose. The [E6000 app profile](richmat.md#eshine) uses a different app and controller.
 
 #### Setup
 
-Select **eShine app (E2000)**, **eShine app (E3000 / E3100)** or **eShine app
-(E5000)**, the same selector used in the app. Choose the product explicitly: the name and service do not identify the
-model. The app accepts a case-sensitive `Smartbed` substring anywhere in a device
+Select **eShine app (E2000)**, **eShine app (E3000 / E3100)**,
+**eShine app (E3101G)** or **eShine app (E5000)** to match the product in the app.
+The name and service are shared by several models. The app accepts a
+case-sensitive `Smartbed` substring anywhere in a device
 name. `Smartbed` advertisements offer an app candidate; they never select the
 product. Identical names at different addresses remain separate devices.
 Automatic discovery uses the existing advertised Nordic UART service registration.
@@ -3661,19 +3666,19 @@ Dynamic clock fields use their low eight bits.
 
 #### Controls
 
-| Feature | E2000 | E3000 / E3100 | E5000 |
-|---------|-------|---------------|-------|
-| Motor Control | ✅ Head, Foot | ✅ Head, Foot | ✅ Head, Foot, Head Tilt |
-| Position Feedback | ❌ | ❌ | ❌ |
-| Named Presets | ✅ Flat, Zero Gravity, Anti Snore, Reading, Watch TV | ✅ Same | ✅ Same |
-| Flat + Zero Gravity chord | ✅ | ✅ | ✅ |
-| Numbered Memory Slots | ❌ | ❌ | ❌ |
-| Massage | ❌ | ✅ On/off, separate strengths, wave, timer | ✅ Same |
-| Night Light | ❌ | ✅ Held toggle and feedback | ✅ Same |
-| Local Clock / Alarm | ✅ Zero Gravity / Flat | ✅ Zero Gravity / Flat / Massage | ✅ Same |
-| Single-address Split / Coupling | ❌ | ❌ | ❌ |
-| HA two-address pair | ✅ Independent sides | ✅ Independent sides | ✅ Independent sides |
-| Hold until release | ✅ ([renewable](../SERVICES.md#renewable-holds): 300 ms refresh, STOP 200 ms after the lease ends) | ✅ Same | ✅ Same |
+| Feature | E2000 | E3000 / E3100 | E3101G | E5000 |
+|---------|-------|---------------|--------|-------|
+| Motor Control | ✅ Head, Foot | ✅ Head, Foot | ✅ Head, Foot | ✅ Head, Foot, Head Tilt |
+| Position Feedback | ❌ | ❌ | ❌ | ❌ |
+| Named Presets | ✅ Flat, Zero Gravity, Anti Snore, Reading, Watch TV | ✅ Same | ✅ Flat, Zero Gravity, Anti Snore | ✅ Same as E2000 |
+| Flat + Zero Gravity chord | ✅ | ✅ | ✅ | ✅ |
+| Numbered Memory Slots | ❌ | ❌ | ✅ One | ❌ |
+| Massage | ❌ | ✅ On/off, separate strengths, wave, timer | ❌ | ✅ On/off, separate strengths, wave, timer |
+| Night Light | ❌ | ✅ Held toggle and feedback | ✅ Same | ✅ Same |
+| Local Clock / Alarm | ✅ Zero Gravity / Flat | ✅ Zero Gravity / Flat / Massage | ✅ Zero Gravity / Flat | ✅ Zero Gravity / Flat / Massage |
+| Single-address Split / Coupling | ❌ | ❌ | ❌ | ❌ |
+| HA two-address pair | ✅ Independent sides | ✅ Independent sides | ✅ Independent sides | ✅ Independent sides |
+| Hold until release | ✅ [Renewable](../SERVICES.md#renewable-holds), 300 ms refresh and STOP 200 ms after the lease ends | ✅ Same | ✅ Same | ✅ Same |
 
 Every control sends a row of the [eShine keys](#eshine-keys) table; the Profiles
 column lists the products that expose it.
@@ -3683,11 +3688,12 @@ column lists the products that expose it.
 | Head, Foot, Head Tilt (E5000) | `head_*`, `feet_*`, `pillow_*` | Held |
 | Flat, Zero Gravity, Anti Snore, Reading, Watch TV | `flat`, `zero_g`, `anti_snore`, `reading`, `tv` | Held |
 | Flat + Zero Gravity chord | `flat_zero_g` | Held |
+| Memory (E3101G) | `memory_1` | Short hold to recall, confirmed sustained hold to save |
 | Night Light | `light` | Held toggle, then a state query |
 | Massage on, off | `massage_on`, `massage_off` | One write, then a state query |
 | Head and Foot strength, timer | `massage_head_strength`, `massage_foot_strength`, `massage_timer` | One increment or cycle, then a state query |
 | Massage wave | `massage_wave` | One increment, only while massage is reported on |
-| STOP | `stop` | Ends a movement, also a preset that runs by itself: Head up, then STOP. The bed's remote has no Stop key and massage keeps running |
+| STOP | `stop` | Releases the held key. On E2000, E3000/E3100 and E5000, HA uses Head up followed by STOP to interrupt a running preset. |
 
 | Request | Bytes | Description |
 |---|---|---|
@@ -3705,11 +3711,16 @@ device-information parsers.
 ##### eShine sustained presets and chord
 
 Use `adjustable_bed.hold_control` with `flat`, `zero_g`, `anti_snore`, `reading`,
-`tv` or `flat_zero_g` and a duration in seconds. The same held bytes are used for
-long holds. The app's 5.5-second Set/Reset toast does not prove physical saving or
-reset success; there is no separate save/reset packet or numbered memory command.
-The ordinary preset buttons use a bounded pulse window rather than an assumed
-one-shot motion.
+`tv` or `flat_zero_g` when the product offers that control. The ordinary preset
+buttons use a bounded pulse window. The app's 5.5-second messages confirm that a
+gesture reached its duration. Firmware saving or reset is unverified.
+
+On E3101G, **Memory** recalls slot 1. The recall button, `adjustable_bed.goto_preset`
+and `hold_control` with `memory_1` bound a recall to five seconds plus release.
+**Save memory** requires confirmation. In an automation, call
+`adjustable_bed.save_preset` with `preset: 1` and `confirmed: true`. This holds
+the same key for 5.5 seconds, then releases it. The bed provides no separate
+write acknowledgment or read-back of the saved position.
 
 #### Timing
 
@@ -3720,7 +3731,7 @@ table; the rest of the app's sequences:
 |-----------|--------|
 | Held movement, presets, chord and Night Light | Immediate write, refresh every 300 ms while held |
 | Release / STOP | Captured literal after 200 ms, with uncancelled cleanup to original session |
-| Night Light state refresh | 300 ms after release request |
+| Night Light state refresh | 100 ms after the STOP write completes |
 | Massage increment/on/off | One write, query after 50 ms, no movement STOP |
 | Light on/off, massage toggle and wave after a reconnect | Query state first, wait up to 2 s for the reply (a Home Assistant bound) |
 | Clock | Wait 100 ms, clock write, alarm query after 200 ms |
@@ -3728,13 +3739,21 @@ table; the rest of the app's sequences:
 | Connect | Subscribe once, query massage/light, wait 200 ms, query alarm |
 
 HA serializes operations and bounds held controls to at most 60 seconds.
-Cancellation/error release uses shielded, drained `finally` cleanup; delayed work
-cannot migrate to another session. Timing describes requested writes, not
-measured on-air or firmware timing.
+A cancelled press drains its release on the starting connection. If that
+connection stays open after a failed STOP, a new press first retries the
+release. A replacement connection starts with fresh controls. These are
+requested write timings.
+
+STOP can preempt the status request that follows a Night Light release.
+If the release write fails, the next on/off action retries STOP on the same
+connection before querying the light. A light press clears its cached value
+for on/off decisions. Reports that arrive during the next status write are
+held until that write succeeds on the same link. A failed or cancelled write
+leaves the next on/off action waiting for a fresh report.
 
 #### Notifications
 
-The profile parses its own replies (`eshine_okin_protocol.py`):
+The profile parses its own replies (`beds/eshine_okin/protocol.py`).
 
 | Header | Fields |
 |--------|--------|
@@ -3747,6 +3766,7 @@ massage zeroes its displayed wave/strengths while preserving raw observations.
 Alarm actions map 1/9/8 to Zero Gravity/Flat/Massage; unknown action is reported as
 unknown. Overflow hours/minutes normalize in the local reference date; raw fields
 remain available. Received actions never enable additional product capabilities.
+E3101G uses the light field and reports alarm state independently.
 
 HA ignores incomplete or unknown notifications atomically. In particular, the
 app's unknown `fe 16` marker is not treated as a fragmentation format and
@@ -3760,7 +3780,7 @@ cannot suppress the next valid delivery. State is invalidated on disconnect.
 |---------|-------|-------------|
 | Local clock | `07 04 YY MM DD WW hh mm ss` | Year minus 2000; weekday Monday=1 through Sunday=7 |
 | Enable alarm | `07 05 days action hh mm 00 01 01` | `days` is one next-occurrence day bit, Sunday bit0 |
-| Alarm action | `01` / `09` / `08` | Zero Gravity / Flat / Massage; Massage unavailable on E2000 |
+| Alarm action | `01` / `09` / `08` | Zero Gravity / Flat / Massage. E2000 and E3101G offer Zero Gravity and Flat. |
 
 `adjustable_bed.set_alarm` accepts `enabled`, minute-precision `time` and
 `wake_action` (`zero_g`, `flat`, `massage`). A time at or before now selects tomorrow.
@@ -3780,7 +3800,7 @@ data:
 
 #### Evidence
 
-Based on eShine 1.1.8 (22); its key, request, clock and alarm frames are in
+Based on Eshine Sleep 1.2.0 (24). The key, request, clock and alarm frames are in
 `tests/okin_nframe_vectors.py`.
 
 - Not yet tested on hardware, including what STOP stops and whether a long-hold
@@ -3789,7 +3809,7 @@ Based on eShine 1.1.8 (22); its key, request, clock and alarm frames are in
 
 ###### eShine analysis provenance
 
-Based on eShine 1.1.8 (`com.okin.eshine`).
+Based on Eshine Sleep 1.2.0 (`com.okin.eshine`).
 
 ### Okin CST
 
@@ -5298,7 +5318,7 @@ Hardware effects, watchdogs, retail compatibility, real replies and preset stora
 
 ### Adjustable bed (Lumbar)
 
-**App:** [Adjustable bed(Lumbar)](https://play.google.com/store/apps/details?id=com.okin.bedding.adjustablelumbar) 1.2.2 (code 33), `com.okin.bedding.adjustablelumbar`
+**App:** [Adjustable bed(Lumbar)](https://play.google.com/store/apps/details?id=com.okin.bedding.adjustablelumbar) 1.2.1 (code 43), `com.okin.bedding.adjustablelumbar`
 
 **Status:** Partly tested (an earlier version ran on a BOX25 Star control box; the current profile needs testing)
 
@@ -5360,8 +5380,11 @@ Existing entries keep their bed type until you change it.
 
 - The manufacturer match is case-sensitive and exact: `STAR` followed by a NUL
   byte selects `25_42_02`.
-- Any other name, including `smartbed` (which the app's scan accepts), has no
-  table in the app, so the connection is refused with `auto`.
+- A Star name beginning with `star254201` selects the three-motor app layout.
+  Other supported names use the legacy layout. The layout and manufacturer
+  checks are independent. Both layouts control head, feet and lumbar.
+- Names such as `smartbed` have no dedicated table. With `auto`, Home Assistant
+  requires a supported name so each link starts with its own command table.
 
 | Variant | Meaning |
 |---|---|
@@ -5378,7 +5401,7 @@ Existing entries keep their bed type until you change it.
 
 ###### Home Assistant setup
 
-Choose **Adjustable bed (Lumbar) app** manually. OKIN and Star names and the shared services do not identify this app. `auto` applies the app's name rule: a name starting with `okin` uses the OKIN-service table; a name starting with `star` uses a Nordic UART table chosen by the Device Information manufacturer. Any other name needs a fixed variant. Head, foot and lumbar are fixed, as is the 100 ms refresh. The variant belongs to each physical bed: split a two-address pair before changing it.
+Choose **Adjustable bed (Lumbar) app** manually. OKIN and Star names and the shared services do not identify this app. `auto` applies the app's name rule: a name starting with `okin` uses the OKIN-service table; a name starting with `star` uses a Nordic UART table chosen by the Device Information manufacturer. Any other name needs a fixed variant. Head, foot and lumbar are fixed, as is the 100 ms refresh. For the three-motor layout, Home Assistant needs the bed's `star254201` Bluetooth name. The variant belongs to each physical bed: split a two-address pair before changing it.
 
 #### Controls
 
@@ -5388,102 +5411,111 @@ Choose **Adjustable bed (Lumbar) app** manually. OKIN and Star names and the sha
 |---------|-----------|
 | Motor Control | ✅ Head, Feet, Lumbar |
 | Position Feedback | ❌ |
-| Memory Presets | ❌ No numbered-memory action (see [Notes](#notes-8)) |
-| Flat / Zero Gravity / Lounge / Incline / Anti-Snore | ✅ |
-| Preset saves | ⚠️ Save Zero Gravity / Lounge / Incline / Anti-Snore (storage unverified) |
-| Massage | ✅ Wave 1–3, intensity +/−, off, on (voice route), check |
-| Lights | ⚠️ One light frame (Toggle light); no light on/off |
-| Timers / Alarms | ❌ |
-| BLE Pairing | ❌ No pairing, PIN or handshake |
+| Numbered memory | Recall 1 and 2 on the three-motor layout. Save and initialize on `35_22_01` only, with confirmation. |
+| Named presets | Flat, Zero Gravity, Lounge, Incline and Anti-Snore. The card asks before saving a named preset. |
+| Massage | Wave 1–3, combined intensity, on/off and refresh. The three-motor layout adds individual increases. `35_22_01` adds individual decreases, next mode and 10/20/30-minute timers to that layout. |
+| Lights | Held toggle on all tables. The three-motor layout on `35_22_01` adds on/off and brightness steps. Enable the optional light entity to use the new on/off commands. |
+| BLE Pairing | No application PIN or pairing handshake. |
 
 ##### Commands
 
-###### Motor Control
+<!-- generated:adjustable-lumbar-commands -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| Control | `25_42_02` / `36_33_04a` | `35_22_01` |
-|---|---|---|
-| Head up / down | `08 02 00 00 00 01 00 00 00 00` / `…02…` | `5A 01 03 10 30 00 A5` / `…30 01 A5` |
-| Foot up / down | `08 02 00 00 00 04 00 00 00 00` / `…08…` | `5A 01 03 10 30 02 A5` / `…30 03 A5` |
-| Lumbar up / down | `08 02 00 00 00 10 00 00 00 00` / `…20…` | `5A 01 03 10 30 06 A5` / `…30 07 A5` |
-| STOP | `08 02 00 00 00 00 00 00 00 00` | `5A 01 03 10 30 0F A5` |
-
-###### Presets
-
-| Control | `25_42_02` / `36_33_04a` | `35_22_01` |
-|---|---|---|
-| Flat | `08 02 08 00 00 00 00 00 00 00` | `5A 01 03 10 30 10 A5` |
-| Zero gravity | `08 02 00 00 10 00 00 00 00 00` | `5A 01 03 10 30 13 A5` |
-| Lounge (app: LEISURE) | `08 02 00 00 20 00 00 00 00 00` | `5A 01 03 10 30 12 A5` |
-| Incline (app: INCLINE) | `08 02 00 00 40 00 00 00 00 00` | `5A 01 03 10 30 11 A5` |
-| Anti-snore | `08 02 00 00 80 00 00 00 00 00` | `5A 01 03 10 30 16 A5` |
-| Save zero gravity / lounge / incline / anti-snore | `08 02 08 00 10…` / `…20…` / `…40…` / `…80…` | `5A 01 03 10 30 90/91/92/93 A5` |
-
-###### Lights
-
-| Control | `25_42_02` / `36_33_04a` | `35_22_01` |
-|---|---|---|
-| Light | `08 02 00 02 00 00 00 00 00 00` | `5A 01 03 10 30 71 A5` |
-
-###### Massage
-
-| Control | `25_42_02` / `36_33_04a` | `35_22_01` |
-|---|---|---|
-| Massage wave 1 / 2 / 3 | `08 02 00 00 00 00 00 08 00 00` / `…10…` / `…20…` | `5A 01 03 10 30 52/53/54 A5` |
-| Massage stop | `08 02 02 00 00 00 00 00 00 00` | `5A 01 03 10 30 6F A5` |
-| Massage intensity + / − | `08 02 00 00 0C 00 00 00 00 00` / `08 02 01 80 00 00 00 00 00 00` | `5A 01 03 10 40 60 A5` / `…40 61 A5` |
-| Massage on (voice route) | `08 02 00 00 01 00 00 00 00 00` | `5A 01 03 10 30 52 A5` |
-| Voice pre-STOP | ordinary STOP | `5A 01 03 10 30 1F A5` |
-| Check massage (raw query) | `02 04` | `5A B0 00 A5` |
+| Control | `25_42_02` | `35_22_01` | `36_33_04a` |
+|---|---|---|---|
+| head_up | `08 02 00 00 00 01 00 00 00 00` | `5A 01 03 10 30 00 A5` | `08 02 00 00 00 01 00 00 00 00` |
+| head_down | `08 02 00 00 00 02 00 00 00 00` | `5A 01 03 10 30 01 A5` | `08 02 00 00 00 02 00 00 00 00` |
+| feet_up | `08 02 00 00 00 04 00 00 00 00` | `5A 01 03 10 30 02 A5` | `08 02 00 00 00 04 00 00 00 00` |
+| feet_down | `08 02 00 00 00 08 00 00 00 00` | `5A 01 03 10 30 03 A5` | `08 02 00 00 00 08 00 00 00 00` |
+| lumbar_up | `08 02 00 00 00 10 00 00 00 00` | `5A 01 03 10 30 06 A5` | `08 02 00 00 00 10 00 00 00 00` |
+| lumbar_down | `08 02 00 00 00 20 00 00 00 00` | `5A 01 03 10 30 07 A5` | `08 02 00 00 00 20 00 00 00 00` |
+| stop | `08 02 00 00 00 00 00 00 00 00` | `5A 01 03 10 30 0F A5` | `08 02 00 00 00 00 00 00 00 00` |
+| flat | `08 02 08 00 00 00 00 00 00 00` | `5A 01 03 10 30 10 A5` | `08 02 08 00 00 00 00 00 00 00` |
+| anti_snore | `08 02 00 00 80 00 00 00 00 00` | `5A 01 03 10 30 16 A5` | `08 02 00 00 80 00 00 00 00 00` |
+| lounge | `08 02 00 00 20 00 00 00 00 00` | `5A 01 03 10 30 12 A5` | `08 02 00 00 20 00 00 00 00 00` |
+| incline | `08 02 00 00 40 00 00 00 00 00` | `5A 01 03 10 30 11 A5` | `08 02 00 00 40 00 00 00 00 00` |
+| zero_g | `08 02 00 00 10 00 00 00 00 00` | `5A 01 03 10 30 13 A5` | `08 02 00 00 10 00 00 00 00 00` |
+| save_anti_snore | `08 02 08 00 80 00 00 00 00 00` | `5A 01 03 10 30 93 A5` | `08 02 08 00 80 00 00 00 00 00` |
+| save_lounge | `08 02 08 00 20 00 00 00 00 00` | `5A 01 03 10 30 91 A5` | `08 02 08 00 20 00 00 00 00 00` |
+| save_incline | `08 02 08 00 40 00 00 00 00 00` | `5A 01 03 10 30 92 A5` | `08 02 08 00 40 00 00 00 00 00` |
+| save_zero_g | `08 02 08 00 10 00 00 00 00 00` | `5A 01 03 10 30 90 A5` | `08 02 08 00 10 00 00 00 00 00` |
+| light | `08 02 00 02 00 00 00 00 00 00` | `5A 01 03 10 30 71 A5` | `08 02 00 02 00 00 00 00 00 00` |
+| wave_1 | `08 02 00 00 00 00 00 08 00 00` | `5A 01 03 10 30 52 A5` | `08 02 00 00 00 00 00 08 00 00` |
+| wave_2 | `08 02 00 00 00 00 00 10 00 00` | `5A 01 03 10 30 53 A5` | `08 02 00 00 00 00 00 10 00 00` |
+| wave_3 | `08 02 00 00 00 00 00 20 00 00` | `5A 01 03 10 30 54 A5` | `08 02 00 00 00 00 00 20 00 00` |
+| massage_stop | `08 02 02 00 00 00 00 00 00 00` | `5A 01 03 10 30 6F A5` | `08 02 02 00 00 00 00 00 00 00` |
+| massage_up | `08 02 00 00 0C 00 00 00 00 00` | `5A 01 03 10 40 60 A5` | `08 02 00 00 0C 00 00 00 00 00` |
+| massage_down | `08 02 01 80 00 00 00 00 00 00` | `5A 01 03 10 40 61 A5` | `08 02 01 80 00 00 00 00 00 00` |
+| massage_on | `08 02 00 00 01 00 00 00 00 00` | `5A 01 03 10 30 52 A5` | `08 02 00 00 01 00 00 00 00 00` |
+| voice_stop | `08 02 00 00 00 00 00 00 00 00` | `5A 01 03 10 30 1F A5` | `08 02 00 00 00 00 00 00 00 00` |
+| voice_head_up | — | `5A 01 03 10 40 00 A5` | — |
+| voice_head_down | — | `5A 01 03 10 40 01 A5` | — |
+| voice_feet_up | — | `5A 01 03 10 40 02 A5` | — |
+| voice_feet_down | — | `5A 01 03 10 40 03 A5` | — |
+| voice_lumbar_up | — | `5A 01 03 10 40 06 A5` | — |
+| voice_lumbar_down | — | `5A 01 03 10 40 07 A5` | — |
+| memory_1 | `08 02 00 01 00 00 00 00 00 00` | `5A 01 03 10 30 1A A5` | — |
+| memory_2 | `08 02 00 04 00 00 00 00 00 00` | `5A 01 03 10 30 1B A5` | — |
+| save_memory_1 | — | `5A 01 03 10 30 94 A5` | — |
+| save_memory_2 | — | `5A 01 03 10 30 95 A5` | — |
+| reset_memories | — | `5A 01 03 10 40 37 A5` | — |
+| head_massage_up | `08 02 00` | `5A 01 03 10 30 60 A5` | — |
+| head_massage_down | `08 02 00` | `5A 01 03 10 30 61 A5` | — |
+| foot_massage_up | `08 02 00` | `5A 01 03 10 30 62 A5` | — |
+| foot_massage_down | `08 02 00` | `5A 01 03 10 30 63 A5` | — |
+| next_massage_mode | — | `5A 01 03 10 30 58 A5` | — |
+| light_on | — | `5A 01 03 10 30 73 A5` | — |
+| light_off | — | `5A 01 03 10 30 74 A5` | — |
+| light_up | — | `5A 01 03 10 30 80 A5` | — |
+| light_down | — | `5A 01 03 10 30 81 A5` | — |
+| white_light | — | `5A 01 03 10 30 89 A5` | — |
+| Connect status query | `00 0B` | `5A 0B 00 A5` | `00` |
+| Massage status query | `02 04` | `5A B0 00 A5` | `02 04` |
+| Massage timer, 10 min | — | `5A E0 04 07 01 00 00 A5` | — |
+| Massage timer, 20 min | — | `5A E0 04 07 02 00 00 A5` | — |
+| Massage timer, 30 min | — | `5A E0 04 07 03 00 00 A5` | — |
+<!-- /generated -->
 
 #### Timing
 
 ##### Timing and controls
 
-Held app controls write immediately and then every 100 ms. Releasing writes
-STOP immediately and again 300 ms later; both STOPs use fresh cancel events and
-are always attempted.
+After subscribing, Home Assistant sends the table's status query at 100 ms and
+massage query at 400 ms. Held commands refresh every 100 ms. Release sends STOP
+immediately and again after 100 ms, including on cancellation.
 
-| Home Assistant control | Behavior |
-|---|---|
-| Head, Feet and Lumbar covers | Stream for the configured pulse count at 100 ms (default 10, about 1 s), then the release STOPs. Motor count and pulse delay are fixed. |
-| Flat, Zero Gravity, Lounge, Incline, Anti-Snore presets; Toggle light; Massage +/−; Wave 1–3 | App tap: one write, then the release STOPs. Use `hold_control` to hold longer. |
-| Massage off | Massage stop, then the release STOPs (the release replaces the app's +100 ms repeat). |
-| Save Zero Gravity / Lounge / Incline / Anti-Snore | Holds the Flat+preset save frame for 6 s, when the app reports "Setup" (its help text says 5 s), then the release STOPs. Whether the bed stores the position is unverified. |
-| Massage On | The app's voice route: one pre-STOP, then the massage-on frame twice, 100 ms apart. It is the only path to this frame. |
-| Check Massage | The massage page's raw query, written once. No reply is parsed. |
-| Stop | The release STOPs. On the star table the app's `stopVoice` follows each of them, as [Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes. On the other tables Stop taps Head up first while a preset may run, because the app has no interrupt for them. STOP has no side parameter; its physical scope is unverified. |
+Ordinary motor buttons use the configured pulse count. Alternate voice motor
+commands are disabled diagnostic buttons. If enabled, each runs for a bounded
+pulse of up to one second and sends the table's release sequence. On
+`35_22_01`, an explicit Stop also uses the app's voice interrupt. On the other
+tables, it taps Head up before release if a recalled position may still be
+running. A named preset save holds the app's save key for six seconds.
+Home Assistant sends the numbered save key directly after confirmation so it
+does not first recall a position.
+
+The three-motor massage controls refresh after release. Decrease, next mode,
+next timer and timer selection need a current active massage report. The timer
+select waits for bed feedback to show the chosen duration. Massage Off uses
+the app's ungated voice command when current feedback is unavailable. Choose
+the idle or always-connected mode if you want feedback to stay available
+between controls.
 
 #### Notifications
 
-##### Notifications
-
-Replies are not parsed. In every shipped table the massage-status dispatch can
-never match, alarm frames are only logged and the remaining callbacks have no
-consumers. Raw replies still appear in support bundles.
+On `35_22_01`, reports beginning with `A5 0B` carry massage time, wave and head
+and foot intensity. The timer reads the time word in bytes 4–5, rounded up in
+units of 600. The low nibble of byte 6 gives wave. Byte 7 carries foot in the high
+nibble and head in the low nibble. A light field of 1 in the high nibble of
+byte 15 calls for the white-light command and a follow-up query 300 ms later.
+These operations belong to the connection that delivered the report. Raw
+notifications on `25_42_02` and `36_33_04a` remain available in diagnostics.
+No table reports motor positions.
 
 #### Evidence
 
-##### Notes
-
-- The app has no numbered-memory action, position feedback, light
-  on/off, timers, alarms or firmware update path. Constants for those in its
-  tables are never sent. This describes the shipped app, not a hardware
-  capability verdict.
-- [Issue #670](https://github.com/kristofferR/ha-adjustable-bed/issues/670)
-  reports working numbered memory controls before 4.1.0, so their loss is a
-  compatibility regression requiring the previous working bed type/variant,
-  exact recall/save buttons and current diagnostics. The app has no
-  numbered-memory save sequence; named preset saves above
-  must not be presented as equivalent replacements or guessed numbered-slot
-  mappings.
-- Not exposed: the app's speech-recognition commands (the same frames are
-  available as buttons; voice movement is excluded because the app sends no
-  STOP after it), and its chord edge cases (the first held preset briefly
-  recalls before the save starts; an unsupported chord only stops).
-
-###### Lumbar analysis provenance
-
-Based on Adjustable bed (Lumbar) 1.2.2.
+The protocol comes from Adjustable bed (Lumbar) Android version code 43.
+Physical effects and memory storage for this version remain unverified.
 
 ### Rize Home (Remedy III / Contempo IV)
 

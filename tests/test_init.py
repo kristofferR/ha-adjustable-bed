@@ -2072,8 +2072,8 @@ class TestServices:
         coordinator = hass.data[DOMAIN][mock_config_entry.entry_id]
         original_preflight = linak_services._preflight_each
 
-        async def after_preflight(*args):
-            checked = await original_preflight(*args)
+        async def after_preflight(*args, **kwargs):
+            checked = await original_preflight(*args, **kwargs)
             if change == "stop":
                 await hass.services.async_call(
                     DOMAIN, SERVICE_STOP_ALL, {"device_id": device_id}, blocking=True

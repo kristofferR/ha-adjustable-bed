@@ -1,0 +1,137 @@
+{
+  "layouts": {
+    "sleep_spa": {
+      "services": {
+        "0000180a-0000-1000-8000-00805f9b34fb": [
+          "00002a28-0000-1000-8000-00805f9b34fb",
+          "00002a29-0000-1000-8000-00805f9b34fb"
+        ],
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        ]
+      },
+      "properties": {
+        "00002a28-0000-1000-8000-00805f9b34fb": [
+          "read"
+        ],
+        "00002a29-0000-1000-8000-00805f9b34fb": [
+          "read"
+        ],
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": [
+          "write-without-response"
+        ],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": [
+          "notify"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "sleep_spa:257:s5000:1:star": {
+      "bed_type": "sleep_spa",
+      "layout_id": "sleep_spa",
+      "entry_data": {
+        "ble_device_name": "STAR254257",
+        "product_type": "s5000",
+        "motor_count": 3,
+        "has_massage": true,
+        "disable_angle_sensing": false
+      },
+      "receiver_options": {
+        "star": true,
+        "model": 1
+      }
+    },
+    "sleep_spa:257:s9000:2:bitmap": {
+      "bed_type": "sleep_spa",
+      "layout_id": "sleep_spa",
+      "entry_data": {
+        "ble_device_name": "STAR254257",
+        "product_type": "s9000",
+        "motor_count": 4,
+        "has_massage": true,
+        "disable_angle_sensing": false
+      },
+      "receiver_options": {
+        "star": false,
+        "model": 2
+      }
+    },
+    "sleep_spa:257:s9000:3:star": {
+      "bed_type": "sleep_spa",
+      "layout_id": "sleep_spa",
+      "entry_data": {
+        "ble_device_name": "STAR254257",
+        "product_type": "s9000",
+        "motor_count": 4,
+        "has_massage": true,
+        "disable_angle_sensing": false
+      },
+      "receiver_options": {
+        "star": true,
+        "model": 3
+      }
+    },
+    "sleep_spa": {
+      "bed_type": "sleep_spa",
+      "layout_id": "sleep_spa",
+      "entry_data": {
+        "ble_device_name": "STAR254255",
+        "product_type": "s5000",
+        "motor_count": 3,
+        "has_massage": false,
+        "disable_angle_sensing": false
+      },
+      "receiver_options": {
+        "star": false,
+        "model": 1
+      }
+    },
+    "sleep_spa:255:s9000:1:star": {
+      "bed_type": "sleep_spa",
+      "layout_id": "sleep_spa",
+      "entry_data": {
+        "ble_device_name": "STAR254255",
+        "product_type": "s9000",
+        "motor_count": 4,
+        "has_massage": false,
+        "disable_angle_sensing": false
+      },
+      "receiver_options": {
+        "star": true,
+        "model": 1
+      }
+    },
+    "sleep_spa:256:s5000:1:star": {
+      "bed_type": "sleep_spa",
+      "layout_id": "sleep_spa",
+      "entry_data": {
+        "ble_device_name": "STAR254256",
+        "product_type": "s5000",
+        "motor_count": 3,
+        "has_massage": false,
+        "disable_angle_sensing": false
+      },
+      "receiver_options": {
+        "star": true,
+        "model": 1
+      }
+    },
+    "sleep_spa:256:s9000:1:bitmap": {
+      "bed_type": "sleep_spa",
+      "layout_id": "sleep_spa",
+      "entry_data": {
+        "ble_device_name": "STAR254256",
+        "product_type": "s9000",
+        "motor_count": 4,
+        "has_massage": false,
+        "disable_angle_sensing": false
+      },
+      "receiver_options": {
+        "star": false,
+        "model": 1
+      }
+    }
+  }
+}

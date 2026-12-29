@@ -79,6 +79,7 @@ def commands() -> str:
         rows.append((key.replace("_", " "), "P2", _hex(app.audio_key(key))))
     rows += [
         ("reset speaker", "P2", _hex(app.speaker_setting(app.SPEAKER_RESET))),
+        ("speaker volume 12", "P2", _hex(app.speaker_volume(12))),
         ("prompt sound volume 15", "P2", _hex(app.prompt_volume(app.VOLUME_MAX))),
         ("mute prompt sound", "P2", _hex(app.speaker_setting(app.PROMPT_MUTE))),
         ("unmute prompt sound", "P2", _hex(app.speaker_setting(app.PROMPT_UNMUTE))),

@@ -1,7 +1,7 @@
-"""Symphony Sleep Sense 2.8.0 (194): independent product and driver choices.
+"""Symphony Sleep Sense: independent product and driver choices.
 
-Source: Symphony Sleep Sense 2.8.0 models, closures, calendar and alarms. This is the
-app's dispatch domain. It does not assert hardware compatibility for every cell.
+Models, closures, calendar and alarms from the app's dispatch domain.
+Selecting a product does not establish which receiver is installed.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ SELECTORS: Final = {
     "3": "CB.24.42.X",
     "4": "CB.23.43.12A / CB.13.X",
     "5": "CB.24.54.04",
-    "6": "CB.24.42.17",
+    "6": "CB.24.42.17 / CB.24.42.66",
     "7": "CB.27.42.04",
     "8": "CB.27.42.10 / 11, CB.37.42.01, D6",
     "9": "New Sleep Smart",
@@ -102,8 +102,10 @@ PRODUCTS: Final = {
     ),
     "14": Product("ES500KGD", 14, ("head", "feet"), "normal", "kgd", combined=True),
     "15": Product(
-        "ES500KGD-SHQ/SHK", 15, ("head", "feet", "elevation"), "split_p1", "split_p1", combined=True
+        "Kingsdown ES500-SHQ/SHK (ES500KGD)", 15, ("head", "feet", "elevation"), "split_p1", "split_p1", combined=True
     ),
+    "16": Product("Rooms To Go 2950 (RTG2950)", 16, ("head",), "rtg2950", None, False),
+    "17": Product("Rooms To Go 4200 (RTG4200)", 17, ("head", "feet", "lumbar"), "rtg4200", "kgd"),
     "20": Product(
         "ST800HILO (Storage Series)",
         20,
@@ -169,6 +171,8 @@ ALARM_CHOICES: Final = {
     "hilo": ("zero_g", "flat", "memory_1", "tv", "reading", "anti_snore"),
     "split_p1": ("zero_g", "flat", "memory_1", "memory_2", "anti_snore", "massage"),
     "split_p3": ("zero_g", "flat", "memory_1", "memory_2", "anti_snore", "massage"),
+    "rtg2950": ("flat",),
+    "rtg4200": ("zero_g", "flat", "memory_1", "memory_2", "massage"),
     "soundwave": tuple(P3_MODES),
 }
 EXECUTION: Final = ExecutionCapabilities(hold="latched")
@@ -181,7 +185,13 @@ def scan_matches(name: str, manufacturer: Mapping[int, bytes]) -> bool:
     )
 
 
-def selector_from_scan(name: str, manufacturer: Mapping[int, bytes], cached: int = 0) -> int:
+def selector_from_scan(
+    name: str,
+    manufacturer: Mapping[int, bytes],
+    cached: int = 0,
+    *,
+    recognize_smartbed466: bool = True,
+) -> int:
     """Source overwrite order, with 0x59 (not tagged Smi 178)."""
     if cached:
         return cached
@@ -192,7 +202,7 @@ def selector_from_scan(name: str, manufacturer: Mapping[int, bytes], cached: int
         result = 9 if len(data) >= 7 and data[6] & 128 else 2
     if "SMART" in upper:
         result = 5 if len(data) == 5 and data[-1] == 5 else 3
-    if "SMARTBED417" in upper:
+    if "SMARTBED417" in upper or (recognize_smartbed466 and "SMARTBED466" in upper):
         result = 6
     if "SMARTBED7404" in upper:
         result = 7
@@ -235,6 +245,14 @@ class SymphonyProfile:
     def sonic(self) -> bool:
         return self.selector in (8, 9)
 
+    @property
+    def rtg(self) -> bool:
+        return self.product.page in ("rtg2950", "rtg4200")
+
+    @property
+    def timed_alarm_page(self) -> bool:
+        return self.rtg or (self.selector == 6 and self.product.page == "split_p1")
+
     def movement_wire(self, axis: str) -> Wire:
         """The format that moves one axis: two of them don't follow the page's own."""
         if axis == "elevation" and self.product.value == 13:
@@ -252,6 +270,8 @@ class SymphonyProfile:
 
     @property
     def presets(self) -> tuple[str, ...]:
+        if self.product.page == "rtg2950":
+            return ("flat",)
         if self.product.page == "st800":
             return ("zero_g", "flat")
         if self.product.page == "hilo":
@@ -349,7 +369,7 @@ def preset(profile: SymphonyProfile, name: str, side: int, *, save: bool = False
     )
 
 
-def clock(selector: int, now: datetime) -> bytes:
+def clock(selector: int, now: datetime, *, rtg: bool = False) -> bytes:
     fields = (
         now.year - 2000,
         now.month - 1,
@@ -360,6 +380,8 @@ def clock(selector: int, now: datetime) -> bytes:
         now.second,
     )
     if selector == 4:
+        if rtg:
+            return keeson.clock_fields((*fields[:3], *fields[4:]))
         return keeson.clock(now)
     if selector == 5:
 
@@ -405,10 +427,7 @@ def clock(selector: int, now: datetime) -> bytes:
 
 
 def alarm_week(mask: int, requested: datetime, now: datetime) -> int:
-    """Name the day of a one-time alarm.
-
-    For later on a Sunday the app overflows into the repeat bit; Sunday is bit 0.
-    """
+    """Name the day of a one-time alarm. Sunday is bit 0."""
     if mask > 0 and mask != 128:
         return mask
     passed = int(requested.timestamp() * 1000) <= int(now.timestamp() * 1000)
@@ -511,6 +530,10 @@ def audio_key(key: str) -> bytes:
 
 def prompt_volume(volume: int) -> bytes:
     return okin_soundwave.record(6, 13, (0, volume))
+
+
+def speaker_volume(volume: int) -> bytes:
+    return okin_soundwave.record(6, 4, (0, volume))
 
 
 def speaker_setting(value: int) -> bytes:

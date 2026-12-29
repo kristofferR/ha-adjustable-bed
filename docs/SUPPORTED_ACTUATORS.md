@@ -367,8 +367,7 @@ and [request bed support](https://github.com/kristofferR/ha-adjustable-bed/issue
 
 ### TOPSKY TV MOUNT
 
-The **TOPSKY TV MOUNT** app controls a TV mount, not a bed, so
-it is outside this integration. Other Okin apps and beds are not affected.
+Use the [OKIN SmartOffice profile](beds/smartoffice.md#tv-mounts) for TopSky, TopSky 73P and Dot TV models supported by SmartOffice. The separate **TOPSKY TV MOUNT** app has no dedicated profile.
 
 ### SmartSofa
 
