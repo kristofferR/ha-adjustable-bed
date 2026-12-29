@@ -7732,8 +7732,14 @@
       "hjbed_sofa_travel": {
         "name": "Sofa travel"
       },
+      "wsilver_mattress_left_legs": {
+        "name": "Left mattress leg support"
+      },
       "ruf_richmat_mattress_left_pillow": {
         "name": "Left mattress pillow"
+      },
+      "wsilver_mattress_right_legs": {
+        "name": "Right mattress leg support"
       },
       "ruf_richmat_mattress_right_pillow": {
         "name": "Right mattress pillow"
@@ -17237,6 +17243,24 @@
           "30_minutes": "30 minutes"
         }
       },
+      "wsilver_mattress_left_legs_duration": {
+        "name": "Left mattress leg support duration",
+        "state": {
+          "20_minutes": "20 minutes",
+          "40_minutes": "40 minutes",
+          "60_minutes": "60 minutes",
+          "off": "Off"
+        }
+      },
+      "wsilver_mattress_right_legs_duration": {
+        "name": "Right mattress leg support duration",
+        "state": {
+          "20_minutes": "20 minutes",
+          "40_minutes": "40 minutes",
+          "60_minutes": "60 minutes",
+          "off": "Off"
+        }
+      },
       "ruf_richmat_sleep_mode": {
         "name": "Sleep sensor mode",
         "state": {
@@ -20307,8 +20331,8 @@
           "description": "Select an Avocado Plus slot and allow replacing its schedule. Required for Avocado 2.0 schedule writes and for the first alarm change on a SIMMONS+ or SIMMONS HK bed, which replaces all three of its alarms."
         },
         "confirm_custom_position": {
-          "name": "Confirm saved position",
-          "description": "Required to wake at a saved custom position. Check the saved angles first: extreme positions can be unsafe."
+          "name": "Confirm wake action",
+          "description": "Required for ESRN Alarm Mode and for waking at a saved custom position. Check any saved angles first because extreme positions can be unsafe."
         },
         "side": {
           "name": "Side",
@@ -22448,6 +22472,28 @@
         "pause_hours": {
           "name": "Mode 3 pause",
           "description": "Pause time in hours."
+        }
+      }
+    },
+    "wsilver_countdown_alarm": {
+      "name": "W.Silver countdown alarm",
+      "description": "Sets or clears the separate countdown on a W.Silver AMRN bed.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more AMRN beds to control."
+        },
+        "slot": {
+          "name": "Slot",
+          "description": "Slots 1, 2 and 3 recall memory positions 1, 2 and 3."
+        },
+        "time": {
+          "name": "Time",
+          "description": "Local wake time. Omit it to clear this slot."
+        },
+        "side": {
+          "name": "Side",
+          "description": "The side of a combined bed to control."
         }
       }
     },
@@ -26855,7 +26901,7 @@
       "message": "{device_name} cannot play \"{sound}\". Choose another sound."
     },
     "alarm_confirmation_required": {
-      "message": "Waking {device_name} at its saved position can be unsafe at extreme angles. Check the saved position, then turn on the confirmation."
+      "message": "Confirm the selected wake action for {device_name}. Check any saved angles first because extreme positions can be unsafe."
     },
     "pairlink_not_ready": {
       "message": "{device_name} is not ready over Pairlink yet. Wait a moment, then try again."
@@ -31538,6 +31584,7 @@
         "breastfeeding": "Breastfeeding position",
         "wake_mode_1": "Wake mode 1",
         "wake_mode_2": "Wake mode 2",
+        "alarm_mode": "Alarm Mode",
         "last_saved": "Last saved wake mode",
         "flat_sleep": "Flat sleep",
         "leisure": "Leisure",

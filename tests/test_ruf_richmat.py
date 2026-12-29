@@ -143,6 +143,16 @@ def test_every_model_exposes_unique_real_entities(app):
                 assert len(keys) == len(set(keys)), (app, model, version, keys)
 
 
+def test_wsilver_model_roster_excludes_placeholders_and_undefined_speaker_action():
+    assert len(MODEL_IDS["wsilver2"]) == 573
+    assert resolve_model("wsilver2", "auto", "VHRN0123") == ("vhrn", None)
+    assert resolve_model("wsilver2", "auto", "VSRN0123") == (None, "unknown_model")
+    assert resolve_model("wsilver2", "auto", "QRRM0123") == (None, "choose_model")
+    assert resolve_model("wsilver2", "auto", "4I") == (None, "no_name")
+    for model in ("egrn", "f2rn"):
+        assert all(spec.key_code != 0xD9 for spec in make("wsilver2", model).controller_button_specs)
+
+
 @pytest.mark.parametrize("app", MODEL_IDS)
 def test_every_motor_cover_has_a_translated_name(app):
     """An untranslated cover key names the cover after its device alone (#711)."""
@@ -796,7 +806,7 @@ def test_restored_normal_mattress_matches_all_accepted_vectors():
 
 
 async def test_verified_intensity_ranges_are_exposed_and_writes_preserve_other_zone(delays):
-    for app, expected in [("wsilver2", 8), ("americanstar", 20), ("bailey2", 20), ("tx", 18)]:
+    for app, expected in [("wsilver2", 20), ("americanstar", 20), ("bailey2", 20), ("tx", 18)]:
         assert sum(len(make(app, m, "0001")._intensities()) for m in MODEL_IDS[app]) == expected
     c = make("wsilver2", "7irm", "0001")
     await c.write_massage_intensity("head", 2)
@@ -822,6 +832,42 @@ async def test_normal_pillow_cancellation_uses_its_own_stop():
     assert frames(c) == ["5e02060066"]
 
 
+async def test_wsilver_mattress_release_stays_on_starting_client():
+    c = make("wsilver2", "bfrm_mattress")
+    c._normal_ready = True
+    original = c.client
+    replacement = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+
+    async def replace_link(*_args, **_kwargs):
+        original.is_connected = False
+        c._coordinator.client = c._gatt_client = replacement
+        c._coordinator.connection_generation += 1
+
+    original.write_gatt_char.side_effect = replace_link
+    with pytest.raises(BedNotConnectedError), virtual_clock():
+        await c.normal_pillow("left", 1)
+    assert [bytes(call.args[1]).hex() for call in original.write_gatt_char.await_args_list] == ["5e01060166"]
+    replacement.write_gatt_char.assert_not_awaited()
+
+
+async def test_wsilver_version_supersedes_unsent_fallback_queries():
+    from tests.wsilver_vectors import INIT_V2
+
+    c = make("wsilver2", "4i")
+    sent = []
+
+    async def write(frame):
+        sent.append(frame.hex())
+        if frame.hex() == "6e02010071":
+            c._apply(Event("version", "0002"))
+
+    c._write_query = write
+    with virtual_clock():
+        await c._run_session_setup()
+    assert sent == [INIT_V2[0], "6e02010071", *INIT_V2[1:]]
+    assert c.route == "D"
+
+
 def test_calendar_capability_and_position_gates_are_model_specific():
     for app in ("wsilver2", "americanstar", "bailey2", "tx"):
         model = next(
@@ -844,7 +890,7 @@ def test_calendar_capability_and_position_gates_are_model_specific():
 async def test_set_alarm_writes_the_mattress_alarm(hass):
     from tests.alarm_helpers import call_set_alarm
 
-    c = make("wsilver2", "bfrm_mattress")
+    c = make("americanstar", "bfrm_mattress")
     c._normal_ready = True
     await call_set_alarm(
         hass,
@@ -1029,12 +1075,12 @@ async def test_set_alarm_off_keeps_the_reported_calendar_slot(hass):
     answers = True
     writes: list[bytes] = []
 
-    async def write(frame, *args, **kwargs):
+    async def write(_characteristic, frame, **kwargs):
         writes.append(bytes(frame))
         if frame == query and answers:
             c._calendar_alarms[3] = dict(record)
 
-    c.write_command = AsyncMock(side_effect=write)
+    c.client.write_gatt_char = AsyncMock(side_effect=write)
     sleep = AsyncMock()
     with patch("custom_components.adjustable_bed.beds.ruf_richmat.controller.asyncio.sleep", sleep):
         await call_set_alarm(hass, c, {"enabled": False, "slot": 3})

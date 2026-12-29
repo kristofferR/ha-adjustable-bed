@@ -2,6 +2,13 @@
 
 # Mode-zero frames from the shared key writer and its model-specific listeners.
 CONTROLS = {
+    "vhrn": {
+        "combined_up": "6e01002998",
+        "combined_down": "6e01002a99",
+        "tv": "6e010058c7",
+        "tv_save": "6e010064d3",
+        "factory_reset": "6e010062d1",
+    },
     "durn": {
         "swing": "6e0100d847",
         "swing_sleep": "6e010076e5",

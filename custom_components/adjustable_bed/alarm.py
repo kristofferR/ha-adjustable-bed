@@ -69,6 +69,7 @@ WAKE_ACTIONS: Final = (
     "wake_up",
     "wake_mode_1",
     "wake_mode_2",
+    "alarm_mode",
     "last_saved",
     "leisure",
     "gaming",

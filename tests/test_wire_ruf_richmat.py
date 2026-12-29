@@ -31,6 +31,7 @@ _2I = "richmat_americanstar:model_2i"
 _3I = "richmat_tx:model_3i"
 _LDRM = "richmat_tx:model_ldrm"
 _L4RM = "wsilver_products:model_l4rm"
+_7IRM = "wsilver_products:model_7irm"
 _MODE = "ruf_richmat_legacy_command_mode"
 _WAIT = "Home Assistant is restoring the bed's command mode. Try again in a moment."
 _UNKNOWN = "The app has no model for this Bluetooth name; choose the model explicitly"
@@ -156,7 +157,10 @@ def _run(sid: str, instant: int) -> tuple[dict, wire_contract.Timeline]:
     info = case["info"]
     assert info["receiver"] == "model" and not info.get("gaps")
     assert not info.get("interrupted_writes")
-    assert info["time_controls"] == (["alarm"] if sid in {_RUF, _RUF_VER1, _J2RM, _2I, _3I} else [])
+    if sid == _7IRM:
+        assert info["time_controls"] == ["clock", "alarm"]
+    else:
+        assert info["time_controls"] == (["alarm"] if sid in {_RUF, _RUF_VER1, _J2RM, _2I, _3I} else [])
     commands = dict(
         wire_contract.ordered(case["commands"], info["second"]["commands"] if instant else {})
     )
@@ -217,6 +221,8 @@ def test_app_session_and_selected_control_vectors(sid: str, instant: int, vector
         init = _MAP2_INIT
     else:
         assert not any(key.endswith("_angle") for _, _, _, key, _ in run.published)
+    if sid == _L4RM:
+        init.insert(2, "6e0a000179")
     delay = 300 if app == "tx" else 100
     assert writes["connect"] == [(0, "")] + [
         (delay + 307 * i, frame) for i, frame in enumerate(init)
@@ -368,6 +374,13 @@ def test_diagnostic_page_and_results_require_the_capability(sid: str, instant: i
         assert _feedback(run, "connect", query, "6e90d10200") == {}
         assert _feedback(run, start, "6e88c210c8", "6e90c331f2") == {
             "richmat_mh_detection_results": {"motor_3": "pass"}
+        }
+    if sid == _L4RM:
+        assert _feedback(run, start, "6e88c210c8", "6e90c3410507") == {
+            "richmat_mh_detection_results": {"motor_4": "pass"}
+        }
+        assert _feedback(run, start, "6e88c210c8", "6e90c34105076e90c421e3") == {
+            "richmat_mh_detection_results": {"motor_4": "pass", "massager_2": "pass"}
         }
     assert _feedback(run, stop, "6e88c220d8", "6e90c220e0") == {"richmat_mh_detection": "stopped"}
     if sid in (_J2RM, _LDRM):
@@ -699,8 +712,12 @@ _CLOCKS = {
         ("6e13021497", "6e1409ff8a"),
     ),
     "4i": (
-        ("6e13030488", "6e1412ff93"),
-        ("6e13021497", "6e1409ff8a"),
+        ("6e13030488", "6e1413ff94"),
+        ("6e13021497", "6e140aff8b"),
+    ),
+    "7irm": (
+        ("6e13030488", "6e1416ff97"),
+        ("6e13021497", "6e140dff8e"),
     ),
     "amrn": (
         ("6e13030488", "6e1416ff97"),
@@ -734,3 +751,69 @@ def test_wsilver_clock_frames_at_both_instants(model: str, instant: int) -> None
         init = [op for op in timeline.operations if op.command == "connect" and op.payload]
         assert tuple(op.payload.hex() for op in init) == INIT_V2
         assert [op.at_ms for op in init] == [100, *(107 + i * 307 for i in range(8))]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_wsilver_4i_massage_sliders_at_both_instants(instant: int) -> None:
+    data = wire_store.load(family=_FAMILY)
+    case = data["scenarios"]["wsilver_products:model_4i"]
+    timeline = wire_contract.timeline(case, data["chars"], instant, write_ms=7)
+    frames = {
+        op.command: (op.at_ms - case["commands"][op.command]["at_ms"], op.payload.hex())
+        for op in timeline.operations
+        if op.command.startswith("number:richmat_mh_") and "_massage_intensity=" in op.command
+    }
+    assert frames == {
+        "number:richmat_mh_head_massage_intensity=0": (100, "6e200902010101009c"),
+        "number:richmat_mh_head_massage_intensity=7": (100, "6e20090201010107a3"),
+        "number:richmat_mh_foot_massage_intensity=0": (100, "6e200902010102009d"),
+        "number:richmat_mh_foot_massage_intensity=7": (100, "6e20090201010207a4"),
+    }
+
+
+@pytest.mark.parametrize(("instant", "first_frames"), [
+    (0, ("6e054601ba", "6e054602bb", "6e054603bc")),
+    (1, ("6e057201e6", "6e057202e7", "6e057203e8")),
+])
+def test_wsilver_fixed_countdowns_at_both_instants(instant, first_frames):
+    _, run = _run(_7IRM, instant)
+    for slot, first, second, reply in zip(
+        (1, 2, 3), first_frames, ("6e06012ea3", "6e06012fa4", "6e060130a5"),
+        ("6e90402e6c6e07010177", "6e90402f6d6e07020178", "6e9040306e6e07030179"), strict=True,
+    ):
+        name = f"alarm:slot_{slot}"
+        writes = [op for op in run.operations if op.command == name]
+        assert [op.payload.hex() for op in writes] == [first, second]
+        assert writes[1].at_ms - writes[0].at_ms == 157
+        state = _feedback(run, name, second, reply)
+        assert state["richmat_mh_alarm"] == "set"
+        assert state["wsilver_call_alarm_results"][str(slot)] == "set"
+
+
+@pytest.mark.parametrize(("instant", "low"), [(0, "6e054600b9"), (1, "6e057200e5")])
+@pytest.mark.parametrize("suffix", ["", ":ver1"])
+def test_esrn_alarm_mode_at_both_instants(instant, low, suffix):
+    data = wire_store.load(family=_FAMILY)
+    case = data["scenarios"][f"wsilver_products:model_esrn{suffix}"]
+    assert case["info"]["time_controls"] == ["alarm"] and not case["info"].get("gaps")
+    run = wire_contract.timeline(case, data["chars"], instant, write_ms=7)
+    for name, first, second, fragment, status in (
+        ("alarm:alarm_mode", low, "6e0601f56a", "0177", "set"),
+        ("alarm:cancel", "6e05000073", "6e06000074", "0278", "cancelled"),
+    ):
+        frames = [op for op in run.operations if op.command == name]
+        assert [op.payload.hex() for op in frames] == [first, second]
+        assert all(op.characteristic == _N1_TX and op.kind is False for op in frames)
+        assert frames[1].at_ms - frames[0].at_ms == 307
+        assert _feedback(run, name, second, fragment)["richmat_mh_alarm"] == status
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+@pytest.mark.parametrize("model", ["egrn", "f2rn"])
+def test_wsilver_music_lock_is_absent_from_audio_routes(instant, model):
+    data = wire_store.load(family=_FAMILY)
+    case = data["scenarios"][f"wsilver_products:model_{model}"]
+    run = wire_contract.timeline(case, data["chars"], instant, write_ms=7)
+    codes = {op.payload[3] for op in run.operations if op.payload.startswith(b"\x6e\x01")}
+    assert {0xD4, 0xD5, 0xD6, 0xD7, 0xD8} <= codes
+    assert 0xD9 not in codes

@@ -7,18 +7,12 @@ validation reads no file. Edited by hand alongside the data; a test checks they 
 from typing import Final
 
 WSILVER_ADDED_MODELS: Final = (
-    "2i",
-    "3i",
-    "4i",
-    "djrn",
-    "dkrn",
-    "dlrn",
-    "durn",
-    "e2rn",
-    "efrn",
-    "elrn",
-    "enrn",
-    "f2rn",
+    "2i", "3i", "3i_2", "4i", "4i_2", "4it", "5i", "6i", "7i", "bvrm", "bwrm", "dbrn", "ddrn",
+    "dern", "dirn", "djrn", "dkrn", "dlrn", "dmrn", "dnrn", "dorn", "dprn", "dqrn", "drrn", "dtrn",
+    "durn", "dvrn", "dxrn", "dyrn", "dzrn", "e1rn", "e2rn", "e3rn", "e4rn", "efrn", "egrn", "ehrn",
+    "eirn", "ejrn", "ekrn", "elrn", "emrn", "enrn", "eprn", "esrn", "eurn", "evrn", "ewrn", "exrn",
+    "eyrn", "ezrn", "f1rn", "f2rn", "f5rn", "f6rn", "f7rn", "f8rn", "f9rn", "farn", "fbrn", "fcrn",
+    "jvrm", "mnrn", "mprn", "vhrn",
 )
 
 # fmt: off

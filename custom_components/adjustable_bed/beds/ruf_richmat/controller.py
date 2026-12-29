@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
@@ -15,11 +15,16 @@ from ...alarm import AlarmCapability, AlarmError
 from ...alarm import AlarmRequest as SharedAlarm
 from ...card import CARD_AUDIO, CARD_MASSAGE, CARD_UTILITY, CardPlacement, CardRole, CardSection
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, recheck_next_frame
+from ...command_scheduler import (
+    Delivery,
+    delivered,
+    note_frame_skipped,
+    recheck_next_frame,
+)
 from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, invalid
 from ..base import require_controller
-from ..catalog_buttons import catalog_button, unique_buttons
+from ..catalog_buttons import MUSIC_LOCK_CODE, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerNumberSpec,
@@ -28,14 +33,19 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+from ..lifecycle import CapabilitySnapshotPolicy
 from ..richmat_mh.controller import (
     _ALARM_POSITIONS,
+    ALARM_STATUS_KEY,
     ANGLE_KEYS,
     AXIS_LABELS,
     INTENSITY_KEYS,
     LIGHT_TIMER_KEY,
     LIGHT_TIMER_MINUTES_KEY,
+    MEMORY_ARRIVAL_KEY,
     MOTOR_MODE_KEY,
+    SNORE_KEY,
+    SNORE_OPTIONS,
     Axis,
     Control,
     Features,
@@ -46,7 +56,10 @@ from ..richmat_mh.controller import (
     _invoke,
 )
 from ..richmat_mh.protocol import (
-    ALARM_OPTION_CODES,
+    ALARM_OPTIONS,
+    ANGLE_SEND_DELAY_S,
+    BUFFER_RESET_LEN,
+    CALLBACK_FUNCTION_SNORE,
     DATA_TABLE_LEN,
     EXTENDED_ANGLE_QUERY,
     INIT_VER0,
@@ -55,17 +68,34 @@ from ..richmat_mh.protocol import (
     MOTOR_MODE_BITS,
     RX_ALARM,
     RX_ALARM_MULTI,
+    RX_AROMA,
+    RX_CALLBACK_PREFIX,
     RX_DETECTION,
     RX_HEAD_DETECTION,
+    RX_HEAD_ERROR,
+    RX_HEAD_MASSAGE,
+    RX_HEAD_MEMORY_ARRIVAL,
+    RX_HEAD_MOTOR_ANGLE,
+    RX_HEAD_MOTOR_MODE,
+    RX_LED,
+    RX_MATTRESS,
+    RX_SNORE_PREFIX,
+    RX_SPEECH,
     STOP_DELAY_S,
     TX_ALARM,
+    TX_AROMA,
     TX_DETECTION,
     TX_EXIT_ONE_MIN,
+    TX_LED,
+    TX_MATTRESS,
     TX_MOTOR_ANGLES,
+    TX_SNORE,
+    TX_SPEECH,
     TX_VERSION,
     WAIST_SIDES,
     Classifier,
     Event,
+    ResultType,
     angle_frame,
     chk_sum,
     clock_frames,
@@ -80,7 +110,6 @@ from ..richmat_mh.protocol import (
     waist_reply_pieces,
 )
 from . import wsilver
-from .models import WSILVER_ADDED_MODELS
 from .profiles import Field, fields, legacy_command_modes, profiles
 from .protocol import AlarmRequest
 
@@ -123,10 +152,7 @@ def load_app_model(app: str, model_id: str) -> Model | None:
     base_id = model_id.removesuffix("_mattress")
     row = profiles(app).get(base_id)
     if row is None or (
-        model_id != base_id and (
-            app not in ("wsilver2", "americanstar", "tx")
-            or app == "wsilver2" and base_id in WSILVER_ADDED_MODELS
-        )
+        model_id != base_id and app not in ("wsilver2", "americanstar", "tx")
     ):
         return None
     f = row["fields"]
@@ -159,6 +185,9 @@ MUSIC_VALUES: Final = StateKey[dict[str, object]]("ruf_richmat_music_values")
 USB_MUSIC: Final = StateKey[bool | None]("wsilver_usb_music")
 CALENDAR_ALARMS: Final = StateKey[dict[int, dict[str, int]]]("ruf_richmat_calendar_alarms")
 CALENDAR_ALARM_COUNT: Final = StateKey[int]("ruf_richmat_calendar_alarm_count")
+CALL_ALARM_RESULTS: Final = StateKey[dict[int, str]]("wsilver_call_alarm_results")
+ANGLE_RANGES: Final = StateKey[dict[int, tuple[int, int]]]("wsilver_angle_ranges")
+WSILVER_SNAPSHOT_POLICY: Final = CapabilitySnapshotPolicy(reconcile_on_persistent_link=True)
 
 
 def _mattress_alarm_key(side: str) -> StateKey[str | None]:
@@ -167,6 +196,51 @@ def _mattress_alarm_key(side: str) -> StateKey[str | None]:
 
 def _mattress_setting_key(side: str, setting: str) -> StateKey[str | None]:
     return StateKey[str | None](f"ruf_richmat_mattress_{side}_{setting}")
+
+
+_WSILVER_RECORD_HEADS: Final = (
+    "6e90", "6e07", "6e09", "6e20", "5e01", "5e02", "5e03", "5e1a", "5e1b",
+    RX_LED, RX_AROMA, RX_SPEECH, RX_SNORE_PREFIX, RX_CALLBACK_PREFIX,
+)
+
+
+def _wsilver_record_boundary(tail: str) -> bool:
+    return tail.startswith(_WSILVER_RECORD_HEADS) or any(
+        head.startswith(tail) for head in _WSILVER_RECORD_HEADS
+    )
+
+
+def _wsilver_mattress_reply_size(buf: str, alarm_size: int) -> int | None:
+    """Size of a short mattress setting or a longer alarm readback, in hex digits."""
+    if len(buf) < 10 or buf[4:6] != "0b":
+        return 10
+    short = chk_sum(buf[:10])
+    long = len(buf) >= alarm_size and chk_sum(buf[:alarm_size])
+    if short and long:
+        short_boundary = _wsilver_record_boundary(buf[10:])
+        long_boundary = _wsilver_record_boundary(buf[alarm_size:])
+        if short_boundary == long_boundary:
+            return None
+        return 10 if short_boundary else alarm_size
+    if long:
+        return alarm_size
+    if short or buf.startswith(_WSILVER_RECORD_HEADS, 10):
+        return 10
+    # Five bytes without a valid short checksum can still start an alarm report.
+    return alarm_size
+
+
+def _wsilver_diagnostic_size(buf: str) -> int | None:
+    """Find a verified diagnostic boundary within its supported length range."""
+    boundaries = [
+        end for end in range(10, min(DATA_TABLE_LEN, len(buf) - 9), 2)
+        if buf.startswith(_WSILVER_RECORD_HEADS, end) and chk_sum(buf[:end])
+    ]
+    if boundaries:
+        # The checksum can also validate the concatenation when a frame ends
+        # in zero. Multiple plausible splits leave the length unknown.
+        return boundaries[0] if len(boundaries) == 1 else None
+    return len(buf) if 10 <= len(buf) < DATA_TABLE_LEN and chk_sum(buf) else 10
 
 
 class _UsbModeAlreadySet(Exception):
@@ -181,36 +255,55 @@ class AppClassifier(Classifier):
         self.app = app
         self.music = False
         self.diagnostics_enabled = False
+        self._countdown_intent: dict[int, int] = {}
+        self._receipts: dict[tuple[int, int], Literal["alarm", "snore", "ambiguous"]] = {}
+
+    def expect_result(self, kind: ResultType) -> None:
+        if self.app == "wsilver2" and kind == "SNORE":
+            # Anti-snore shares the slot-one countdown cancel receipt.
+            self._expect_receipt((1, 2), "snore")
+        else:
+            super().expect_result(kind)
+
+    def expect_countdown(self, slot: int, *, enabled: bool) -> None:
+        """Track the latest setting and any distinct outcomes still in flight."""
+        outcome = 1 if enabled else 2
+        self._countdown_intent[slot] = outcome
+        self._expect_receipt((slot, outcome), "alarm")
+
+    def _expect_receipt(self, key: tuple[int, int], kind: Literal["alarm", "snore"]) -> None:
+        self._receipts[key] = "ambiguous" if key in self._receipts else kind
+
+    def _wsilver_receipt(self, frame: str) -> Event | None:
+        slot, outcome = bytes.fromhex(frame)[2:4]
+        key = (slot, outcome)
+        kind = self._receipts.get(key)
+        # There is no request ID to resolve overlapping identical receipts.
+        # A notification cannot make this key unique again on this link.
+        if kind is None or kind == "ambiguous":
+            return None
+        del self._receipts[key]
+        if kind == "snore" or self._countdown_intent[slot] == outcome:
+            return Event(kind, frame)
+        return None
 
     def feed(self, data: bytes) -> list[Event]:
+        if self.app == "wsilver2":
+            return self._feed_wsilver(data)
         if self.app == "ruf":
             if self.buffer and self._is_complete_ruf_feedback(data.hex()):
                 self.buffer = ""
             return super().feed(data)
         buf = self.buffer + data.hex()
-        if self.app in ("bailey2", "americanstar", "wsilver2"):
+        if self.app in ("bailey2", "americanstar"):
             if version := reported_version(buf):
                 self.buffer = ""
                 return [Event("version", version)]
             # The app's 0002 init never sets INIT, so it keeps this reply buffered and
             # misses every extended reply behind it. Consume it as an init reply.
-            if self.app != "wsilver2" and self.rx_type == "NONE" and buf in (RX_ALARM, RX_ALARM_MULTI):
+            if self.rx_type == "NONE" and buf in (RX_ALARM, RX_ALARM_MULTI):
                 self.buffer = ""
                 return [Event("init", buf)]
-        if self.app == "wsilver2" and buf.startswith("6e09") and len(buf) >= 10:
-            self.buffer = ""
-            reply, tail = buf[:10], buf[10:]
-            events = [Event("init", reply)] if reply in (RX_ALARM, RX_ALARM_MULTI) else []
-            if tail:
-                events.extend(self.feed(bytes.fromhex(tail)))
-            return events
-        if self.app == "wsilver2" and self.rx_type == "ALARM" and buf.startswith("6e07"):
-            # These acknowledgements are one five-byte reply. A short or invalid
-            # result ends this receipt, so the next command starts clean.
-            self._done()
-            if len(buf) == 10 and finalize(bytes.fromhex(buf)).hex() == buf:
-                return [Event("alarm", buf)]
-            return []
         if buf.startswith("6e90b") or (self.music and buf.startswith("6e90d")):
             self.music = True
             self.buffer = ""
@@ -230,6 +323,106 @@ class AppClassifier(Classifier):
                 return []
             return [Event("extended", buf)]
         return super().feed(data)
+
+    def _feed_wsilver(self, data: bytes) -> list[Event]:
+        """Frame the replies with known boundaries before dispatching their callbacks."""
+        incoming = data.hex()
+        # A recognized fresh header can replace an abandoned fragment. A
+        # payload or checksum byte equal to 5e or 6e can also be a continuation.
+        if incoming.startswith(_WSILVER_RECORD_HEADS) and (
+            len(incoming) >= 10 or self.buffer in ("6e", "5e")
+        ):
+            self.buffer = ""
+        buf = self.buffer + incoming
+        self.buffer = ""
+        events: list[Event] = []
+        while buf:
+            event = None
+            if buf.startswith("6e9000"):
+                end = next((i for i in range(8, len(buf), 2) if buf[i:i + 2] == "ff"), None)
+                if end is None:
+                    self.buffer = buf if len(buf) < DATA_TABLE_LEN else ""
+                    break
+                size = end + 2
+                if version := reported_version(buf[:size]):
+                    event = Event("version", version)
+            elif buf.startswith("6e20"):
+                size = int(buf[4:6], 16) * 2 if len(buf) >= 6 else 16
+                if size < 16:
+                    break
+                if len(buf) >= size:
+                    event = Event("extended", buf[:size])
+            elif buf.startswith("5e1a"):
+                size = 56
+                if len(buf) >= size and buf[6:8] == "01" and chk_sum(buf[:size]):
+                    events.append(Event("init", RX_MATTRESS))
+                    event = Event("mattress_init", buf[:size])
+            elif buf.startswith("5e1b"):
+                size = 62
+                if len(buf) >= size and buf[6:8] == "01" and chk_sum(buf[:size]):
+                    event = Event("waist_init", buf[:size])
+            elif buf.startswith(("5e01", "5e02", "5e03")):
+                waist = buf.startswith("5e03")
+                boundary = _wsilver_mattress_reply_size(buf, 18 if waist else 16)
+                if boundary is None:
+                    break
+                size = boundary
+                if len(buf) >= size and chk_sum(buf[:size]):
+                    event = Event("waist" if waist else "mattress", buf[:size])
+            elif buf.startswith("6e09"):
+                size = 10
+                if buf[:size] in (RX_ALARM, RX_ALARM_MULTI):
+                    event = Event("init", buf[:size])
+            elif buf.startswith("6e07"):
+                size = 10
+                if len(buf) < size:
+                    if self._receipts:
+                        self.buffer = buf
+                    break
+                if chk_sum(buf[:size]):
+                    event = self._wsilver_receipt(buf[:size])
+            elif buf.startswith("6e90b") or (self.music and buf.startswith("6e90d")):
+                size = 10
+                if len(buf) >= size:
+                    self.music = True
+                    event = Event("music", buf[:size])
+            elif buf.startswith((RX_LED, RX_AROMA, RX_SPEECH, RX_SNORE_PREFIX, RX_CALLBACK_PREFIX)):
+                size = 10
+                if len(buf) >= size and chk_sum(buf[:size]):
+                    event = Event("init", buf[:size])
+            elif buf.startswith(RX_HEAD_DETECTION) and (
+                self.diagnostics_enabled or self.rx_type == "INIT"
+            ):
+                boundary = _wsilver_diagnostic_size(buf)
+                if boundary is None:
+                    break
+                size = boundary
+                if len(buf) >= size and chk_sum(buf[:size]):
+                    event = detection_event(buf[:size])
+                    self.diagnostics_enabled |= event.kind == "detection_available"
+                elif len(buf) < DATA_TABLE_LEN:
+                    self.buffer = buf
+                    break
+            elif buf.startswith((
+                RX_HEAD_MOTOR_MODE, RX_HEAD_MOTOR_ANGLE, RX_HEAD_MASSAGE,
+                RX_HEAD_MEMORY_ARRIVAL, RX_HEAD_ERROR,
+            )):
+                size = 10
+                if len(buf) >= size:
+                    events.extend(super().feed(bytes.fromhex(buf[:size])))
+            else:
+                received = super().feed(bytes.fromhex(buf))
+                if len(self.buffer) > BUFFER_RESET_LEN:
+                    self.buffer = ""
+                events.extend(received)
+                break
+            if len(buf) < size:
+                self.buffer = buf
+                break
+            if event is not None:
+                events.append(event)
+            buf = buf[size:]
+        return events
 
     def _is_complete_ruf_feedback(self, notification: str) -> bool:
         """Keep a fresh feedback frame separate so its own checksum is checked."""
@@ -340,6 +533,8 @@ class RufRichmatController(RichmatMhController):
     def normal_settings(self) -> dict[str, tuple[int, dict[str, int]]]:
         from .protocol import NORMAL_SETTINGS
 
+        if self._app == "wsilver2":
+            return {**NORMAL_SETTINGS, "mode": (5, {**NORMAL_SETTINGS["mode"][1], "lumbar": 5})}
         return NORMAL_SETTINGS
 
     def __init__(
@@ -353,6 +548,14 @@ class RufRichmatController(RichmatMhController):
         super().__init__(
             coordinator, app=app, protocol_variant=protocol_variant, device_name=device_name
         )
+        self._esrn_alarm_mode = app == "wsilver2" and self._base_model == "esrn"
+        if app == "wsilver2":
+            options = dict(wsilver.ADDITIONAL_ALARM_OPTIONS)
+            if self._esrn_alarm_mode:
+                options[wsilver.ALARM_MODE_CODE] = wsilver.ALARM_MODE
+            self._alarm_options = {**ALARM_OPTIONS, **options}
+            self._alarm_option_codes = {option: code for code, option in self._alarm_options.items()}
+            self._alarm_positions = {**_ALARM_POSITIONS, **{option: option for option in options.values()}}
         self._classifier = AppClassifier(app)
         self._ruf_notification_client: BleakClient | None = None
         self._normal_selected = bool(protocol_variant and protocol_variant.endswith("_mattress"))
@@ -366,16 +569,29 @@ class RufRichmatController(RichmatMhController):
         self._normal_values: dict[tuple[int, int], int] = {}
         self._ranges: dict[int, tuple[int, int]] = {}
         self._version_reply = asyncio.Event()
+        self._early_events: list[Event] | None = None
+        self._late_setup: asyncio.Task[None] | None = None
+        self._late_setup_version: str | None = None
         self._capability_session: tuple[int, SessionFlags] | None = None
         self._usb_music_on: bool | None = None
         self._usb_music_revision = 0
         self._calendar_alarms: dict[int, dict[str, int]] = {}
+        self._call_alarm_results: dict[int, str] = {}
+        self._music_values: dict[str, object] = {}
 
     def capability_snapshot(self):
         snapshot = super().capability_snapshot()
         if snapshot is not None:
             snapshot.update(app=self._app, normal_ready=self._normal_ready)
         return snapshot
+
+    @property
+    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy | None:
+        return WSILVER_SNAPSHOT_POLICY if self._app == "wsilver2" else None
+
+    @property
+    def has_dynamic_controller_entities(self) -> bool:
+        return self._app == "wsilver2"
 
     @property
     def route(self) -> str:
@@ -387,6 +603,9 @@ class RufRichmatController(RichmatMhController):
                 version, call_page = self._pending.version, self._pending.call_page
             if version == VER2:
                 return "D" if self._base_model in wsilver.SHORT_MODELS else "L"
+            if version == "0001" and call_page and self.model and any(c.route == "C" for c in self.model.controls):
+                return "C"
+            return "L"
         if version == VER2 and call_page:
             return (
                 "D"
@@ -402,14 +621,38 @@ class RufRichmatController(RichmatMhController):
 
     @property
     def _model_has_call_alarm(self) -> bool:
-        field = "alarmMap2" if self._base_model in wsilver.SHORT_MODELS else "alarmMap"
-        return bool(self.model and _feature(self._app, self._base_model, field))
+        return bool(self.model and any(
+            _feature(self._app, self._base_model, key) for key in ("alarmMap", "alarmMap2")
+        ))
+
+    def _call_alarm_entries(self, version: str) -> tuple[tuple[str | None, int], ...]:
+        if not self.model:
+            return ()
+        extended = version == VER2 and self._base_model in wsilver.SHORT_MODELS
+        return _alarm_entries(_entity_map(self._app, self._base_model, "alarmMap", extended))
 
     def _controls(self) -> tuple[Control, ...]:
-        controls = tuple(c for c in self.model.controls if c.route == self.route) if self.model else ()
-        if self._app == "wsilver2":
-            return tuple(c._replace(keep_ms=wsilver.KEEP_MS) if c.keep_ms else c for c in controls)
-        return controls
+        if self.model is None:
+            return ()
+        route = self.route
+        controls = tuple(c for c in self.model.controls if c.route == route)
+        if self._app != "wsilver2":
+            return controls
+        if route == "L" and self._base_model in wsilver.MUSIC_LOCK_MODELS:
+            # The signed D9 tap has no dedicated result or established effect.
+            controls = tuple(
+                c for c in controls
+                if not (c.code == MUSIC_LOCK_CODE and c.kind == "press" and not c.keep_ms)
+            )
+        dev = self._pending.dev if self._pending is not None else self._dev
+        if dev.get("speech"):
+            input_route = "T" if route == "D" else "S"
+            used = {c.code for c in controls}
+            controls += tuple(
+                c._replace(route=route) for c in self.model.controls
+                if c.route == input_route and c.code not in used
+            )
+        return tuple(c._replace(keep_ms=wsilver.KEEP_MS) if c.keep_ms else c for c in controls)
 
     def _legacy_command_mode_table(self, model_id: str) -> Mapping[str, int]:
         return legacy_command_modes(self._app, model_id)
@@ -559,8 +802,25 @@ class RufRichmatController(RichmatMhController):
         options = tuple(SNORE_OPTIONS[c] for c in f.snore_list if c in SNORE_OPTIONS)
         return ("off", *options) if options else ()
 
+    async def set_snore(self, option: str) -> None:
+        if self._app != "wsilver2":
+            await super().set_snore(option)
+            return
+        if option not in self._snore_options():
+            raise invalid("option_unavailable")
+        code = 0 if option == "off" else next(code for code, name in SNORE_OPTIONS.items() if name == option)
+
+        def expect_cancel() -> None:
+            self._classifier.expect_result("SNORE")
+
+        with self.sent_state(SNORE_KEY(option)):
+            await self._write_richmat_command(
+                codec.frame(0x6E, 0x13, self._legacy_mode, code),
+                on_submit=expect_cancel if code == 0 else None,
+            )
+
     def _smart_light_lock(self) -> bool:
-        return False  # The declared flag has no reachable sending listener in these five apps.
+        return self._app == "wsilver2" and super()._smart_light_lock()
 
     def _detection_page(self) -> bool:
         return self._detection and (self.route == "L" or self._app == "ruf")
@@ -569,20 +829,41 @@ class RufRichmatController(RichmatMhController):
         return self._app != "ruf" and super()._smart_set_lock()
 
     def _alarm_page(self) -> bool:
-        if self._app == "wsilver2" and self._version == VER2:
-            # The call-page clock is proven; its alarm actions still need the
-            # actual widget-to-action bindings. Keep the existing calendar path.
-            return False
+        if self._app == "wsilver2" and self._version in ("0001", VER2):
+            if self._esrn_alarm_mode and self._version == "0001" and self.route == "L":
+                return super()._alarm_page()
+            return self._silver_call_alarm()
         return self._app != "ruf" and super()._alarm_page()
 
-    def _call_clock(self) -> bool:
+    def _silver_call_alarm(self) -> bool:
         return (
             self._app == "wsilver2"
-            and self._version == VER2
+            and self._version in ("0001", VER2)
             and self._call_page
             and bool(self._dev.get("alarm"))
-            and self._model_has_call_alarm
+            and bool(self._call_alarm_entries(self._version))
         )
+
+    def _multi_alarm(self) -> bool:
+        if self._silver_call_alarm():
+            return self._base_model in wsilver.THREE_SLOT_MODELS
+        return super()._multi_alarm()
+
+    @property
+    def richmat_mh_alarm_positions(self) -> tuple[str, ...]:
+        if not self._silver_call_alarm():
+            return super().richmat_mh_alarm_positions
+        if self._multi_alarm():
+            return ()
+        return tuple(self._alarm_options[code] for _, code in self._call_alarm_entries(self._version))
+
+    @property
+    def richmat_mh_alarm_massages(self) -> tuple[str, ...]:
+        # No signed call map supplies the massage section.
+        return () if self._silver_call_alarm() else super().richmat_mh_alarm_massages
+
+    def _call_clock(self) -> bool:
+        return self._silver_call_alarm()
 
     @property
     def supports_clock_sync(self) -> bool:
@@ -591,6 +872,8 @@ class RufRichmatController(RichmatMhController):
     def command_capabilities_require_live(self, action: str) -> bool:
         if action == "alarm":
             return self.alarm_capability_requires_live
+        if self._app == "wsilver2" and action in ("richmat_mh_aroma", "richmat_mh_light_color"):
+            return True
         # The calendar clock is model-defined. The call-page clock depends on
         # both the version and the alarm capability of this session.
         return action == "clock" and self._app == "wsilver2" and self._model_has_call_alarm
@@ -606,8 +889,10 @@ class RufRichmatController(RichmatMhController):
         if not self.supports_clock_sync:
             raise NotImplementedError
         now = dt_util.now()
+        client, generation = self._gatt_client, self._coordinator.connection_generation
         if self._call_clock():
             for frame in clock_frames(now.hour, now.minute, now.second):
+                self._require_wsilver_link(client, generation)
                 await self.write_command(frame)
         else:
             from .protocol import calendar_clock
@@ -615,7 +900,43 @@ class RufRichmatController(RichmatMhController):
             first, second = calendar_clock(now)
             await self.write_command(first)
             await asyncio.sleep(0.2)
+            self._require_wsilver_link(client, generation)
             await self.write_command(second)
+
+    def _require_wsilver_link(self, client: BleakClient | None, generation: int) -> None:
+        if client is None or not self._owns_gatt(client) or self._coordinator.connection_generation != generation:
+            raise BedNotConnectedError
+
+    async def _write_countdown(
+        self, frames: Sequence[bytes], sleep_s: float, *, slot: int, enabled: bool,
+    ) -> None:
+        if self._app != "wsilver2":
+            await super()._write_countdown(frames, sleep_s, slot=slot, enabled=enabled)
+            return
+        classifier = self._classifier
+        assert isinstance(classifier, AppClassifier)
+        await self._write_wsilver_sequence(
+            frames, sleep_s, on_last_submit=lambda: classifier.expect_countdown(slot, enabled=enabled),
+        )
+
+    async def _write_sequence(self, frames: Sequence[bytes], sleep_s: float) -> None:
+        if self._app == "wsilver2":
+            await self._write_wsilver_sequence(frames, sleep_s)
+        else:
+            await super()._write_sequence(frames, sleep_s)
+
+    async def _write_wsilver_sequence(
+        self, frames: Sequence[bytes], sleep_s: float, *, on_last_submit: Callable[[], None] | None = None,
+    ) -> None:
+        client, generation = self._gatt_client, self._coordinator.connection_generation
+        for index, frame in enumerate(frames):
+            if index:
+                await asyncio.sleep(sleep_s)
+            self._require_wsilver_link(client, generation)
+            if on_last_submit is not None and index == len(frames) - 1:
+                await self._write_richmat_command(frame, cancel_event=asyncio.Event(), on_submit=on_last_submit)
+            else:
+                await self.write_command(frame, cancel_event=asyncio.Event())
 
     def _silver_usb_control(self) -> Control | None:
         if self._app != "wsilver2" or self._base_model not in wsilver.USB_MODELS:
@@ -624,15 +945,36 @@ class RufRichmatController(RichmatMhController):
 
     def _taps(self) -> tuple[Tap, ...]:
         taps = super()._taps()
-        if not self._silver_usb_control():
-            return taps
-        return tuple(tap for tap in taps if tap.code != wsilver.USB_CODE)
+        hidden = {wsilver.USB_CODE} if self._silver_usb_control() else set()
+        if self._silver_combined_up():
+            hidden.add(0x29)
+        return tuple(tap for tap in taps if tap.code not in hidden)
+
+    def _silver_combined_up(self) -> Control | None:
+        if self._app != "wsilver2" or (self._base_model, self.route) not in (("4i", "D"), ("elrn", "L")):
+            return None
+        return next((row for row in self._controls() if row.code == 0x29), None)
+
+    async def _move_silver_combined_up(self) -> None:
+        control = self._silver_combined_up()
+        if control is None:
+            raise invalid("option_unavailable")
+        count = self.leased_hold_refreshes(control.keep_ms) or self._coordinator.motor_pulse_count
+        await self._run_control(control, repeat_count=count)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs = super().controller_button_specs
         if self._app != "wsilver2":
             return specs
+        if self._smart_light_lock():
+            specs = (*specs, ControllerButtonSpec(
+                "wsilver_toggle_light_lock",
+                "Toggle under-bed light lock",
+                lambda ctrl: _invoke(ctrl, "toggle_light_lock"),
+                icon="mdi:lock-outline",
+                cancel_movement=False,
+            ))
         names = {code: name for _, name, code in wsilver.SPECIAL_TAPS.get(self._base_model, ())}
         if not names:
             return specs
@@ -644,6 +986,16 @@ class RufRichmatController(RichmatMhController):
             ) if spec.key_code in names else spec
             for spec in specs
         ))
+
+    async def toggle_light_lock(self) -> None:
+        if not self._smart_light_lock():
+            raise invalid("option_unavailable")
+        await self.write_command(control_frame(0xC0))
+
+    async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
+        if self._app == "wsilver2" and self._light_page() == "btn_led":
+            rgb_color = wsilver.BUTTON_LIGHT_COLORS.get(rgb_color, rgb_color)
+        await super().set_light_color(rgb_color)
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
@@ -715,6 +1067,11 @@ class RufRichmatController(RichmatMhController):
 
     async def tap(self, code: int) -> None:
         control = next((c for c in self._controls() if c.code == code), None)
+        if control is None and self._app == "wsilver2" and self._light_page() == "btn_led" and self.model:
+            control = next(
+                (c._replace(route="L") for c in self.model.controls if c.route == "B" and c.code == code),
+                None,
+            )
         if control is None:
             raise ValueError("This command is not on the selected app/model page")
         count = self._coordinator.motor_pulse_count if control.keep_ms else 1
@@ -826,6 +1183,15 @@ class RufRichmatController(RichmatMhController):
             await super()._release_with_mode(mode)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        if self._app == "wsilver2":
+            self._classifier = AppClassifier(self._app)
+            events = self._early_events = []
+            try:
+                await super().start_notify(callback)
+            finally:
+                if self._early_events is events:
+                    self._early_events = None
+            return
         if self._app == "ruf":
             # Every subscription owns its own receive type and partial frame.
             self._classifier = AppClassifier(self._app)
@@ -834,6 +1200,7 @@ class RufRichmatController(RichmatMhController):
 
     async def stop_notify(self) -> None:
         self._ruf_notification_client = None
+        self._cancel_late_setup()
         await super().stop_notify()
 
     def _handle_notification(self, sender: object, data: bytearray) -> None:
@@ -849,11 +1216,12 @@ class RufRichmatController(RichmatMhController):
     async def _run_session_setup(self) -> None:
         pending = self._pending = SessionFlags()
         self._capability_session = None
-        if self._app == "wsilver2":
-            self._classifier._done()
         self._normal_ready = False
         self._normal_values.clear()
         self._version_reply.clear()
+        early, self._early_events = self._early_events, None
+        for event in early or ():
+            self._apply(event)
         try:
             await asyncio.sleep(0.3 if self._app == "tx" else 0.1)
             await self._write_query(TX_VERSION)
@@ -864,33 +1232,110 @@ class RufRichmatController(RichmatMhController):
                     pass  # No version reply: run the legacy list.
             else:
                 await asyncio.sleep(0.3)
-            if pending.version != VER2:
-                self._classifier.rx_type = "INIT"
-            if pending.version == VER2 and self._app in ("ruf", "bailey2", "americanstar", "wsilver2"):
-                tasks, delay = INIT_VER2, 0.3
-            elif pending.version == "0001":
-                tasks = INIT_VER1 + (() if self._app == "tx" else (MUSIC_QUERY,))
-                delay = 0.4
-            elif self._app == "wsilver2":
-                tasks, delay = (TX_EXIT_ONE_MIN, TX_DETECTION), 0.3
-                if self._base_model == "ufrm":
-                    # Its countdown page is gated by the Check Clock reply.
-                    tasks = (TX_EXIT_ONE_MIN, TX_ALARM, TX_DETECTION)
-            else:
-                tasks, delay = INIT_VER0 + (() if self._app == "tx" else (MUSIC_QUERY,)), 0.3
-            if self._app == "wsilver2" and self._base_model in wsilver.USB_MODELS and MUSIC_QUERY not in tasks:
-                tasks = (*tasks, MUSIC_QUERY)
-            for frame in tasks:
-                await self._write_query(frame)
-                await asyncio.sleep(delay)
+            await self._run_init_queries(pending)
         finally:
             if self._pending is pending:
                 self._pending = None
+        self._publish_setup(pending)
+
+    def _init_frames(self, version: str) -> tuple[tuple[bytes, ...], float]:
+        if version == VER2 and self._app in ("ruf", "bailey2", "americanstar", "wsilver2"):
+            tasks, delay = INIT_VER2, 0.3
+        elif version == "0001":
+            tasks, delay = INIT_VER1 + (() if self._app == "tx" else (MUSIC_QUERY,)), 0.4
+        elif self._app == "wsilver2":
+            # Ask for the reports required by this model or explicit mattress selection.
+            features = self._features
+            queries = []
+            if features:
+                if features.alarm and not self._calendar_page():
+                    queries.append(TX_ALARM)
+                if features.led or features.btn_led:
+                    queries.append(TX_LED)
+                if features.aroma:
+                    queries.append(TX_AROMA)
+                if features.snore and self._base_model not in wsilver.SNORE_WITHOUT_REPORT:
+                    queries.append(TX_SNORE)
+            if self._normal_selected:
+                queries.append(TX_MATTRESS)
+            if self.model and any(control.route == "S" for control in self.model.controls):
+                queries.append(TX_SPEECH)
+            tasks, delay = (TX_EXIT_ONE_MIN, *queries, TX_DETECTION), 0.3
+        else:
+            tasks, delay = INIT_VER0 + (() if self._app == "tx" else (MUSIC_QUERY,)), 0.3
+        if self._app == "wsilver2" and self._base_model in wsilver.USB_MODELS and MUSIC_QUERY not in tasks:
+            tasks = (*tasks, MUSIC_QUERY)
+        return tasks, delay
+
+    async def _run_init_queries(self, pending: SessionFlags) -> None:
+        while True:
+            version = pending.version
+            tasks, delay = self._init_frames(version)
+            if version != VER2:
+                self._classifier.rx_type = "INIT"
+            for frame in tasks:
+                if self._app == "wsilver2" and pending.version != version:
+                    break
+                await self._write_query(frame)
+                await asyncio.sleep(delay)
+            if self._app != "wsilver2" or pending.version == version:
+                return
+
+    def _publish_setup(self, pending: SessionFlags) -> None:
         self._version, self._call_page = pending.version, pending.call_page
         self._dev, self._waist, self._detection = pending.dev, pending.waist, pending.detection
         if self._app == "wsilver2":
             self._capability_session = (self._coordinator.connection_generation, pending)
         self._persist_snapshot()
+
+    def _cancel_late_setup(self) -> None:
+        self._late_setup_version = None
+        if self._late_setup is not None:
+            self._late_setup.cancel()
+            self._late_setup = None
+
+    def _schedule_late_setup(self, version: str) -> None:
+        """Queue a version transition behind any current command on this link."""
+        if self._late_setup_version in (version, VER2):
+            return
+        client = self._gatt_client
+        if client is None or not self._owns_gatt(client):
+            return
+        self._cancel_late_setup()
+        self._late_setup_version = version
+        generation = self._coordinator.connection_generation
+
+        def current() -> bool:
+            return self._owns_gatt(client) and self._coordinator.connection_generation == generation
+
+        async def initialize(_controller: object) -> None:
+            if not current():
+                return
+            pending = self._pending = SessionFlags(version=version, waist=self._waist)
+            self._normal_ready = False
+            self._normal_values.clear()
+            self._ranges.clear()
+            try:
+                await self._run_init_queries(pending)
+            finally:
+                if self._pending is pending:
+                    self._pending = None
+            if current():
+                self._publish_setup(pending)
+
+        async def run_when_idle() -> None:
+            try:
+                await self._coordinator.async_execute_controller_command(
+                    initialize, cancel_running=False, read_positions_after_operation=False,
+                    expected_controller=self, admit_if=current,
+                )
+            finally:
+                if current() and self._late_setup_version == version:
+                    self._late_setup_version = None
+
+        self._late_setup = self._coordinator.hass.async_create_background_task(
+            run_when_idle(), "W.Silver version initialization",
+        )
 
     def _angle_queries(self) -> tuple[tuple[bytes, ...], float]:
         # The same list and spacing as this firmware's connection setup.
@@ -899,6 +1344,27 @@ class RufRichmatController(RichmatMhController):
         return TX_MOTOR_ANGLES, 0.4
 
     def _apply(self, event: Event) -> None:
+        if self._early_events is not None:
+            self._early_events.append(event)
+            return
+        if self._app == "wsilver2" and event.kind == "version":
+            version = self._pending.version if self._pending else self._version
+            # A duplicate report is already served. VER2 supersedes VER1 on
+            # this connection; restored snapshots are superseded during setup.
+            if version == event.data or version == VER2:
+                return
+            if self._pending is None:
+                self._schedule_late_setup(event.data)
+                return
+            self._pending.version = event.data
+            self._pending.call_page = False
+            self._pending.dev.clear()
+            self._ranges.clear()
+            self._measured_angles.clear()
+            self._normal_ready = False
+            self._normal_values.clear()
+            self._version_reply.set()
+            return
         if self._pending is None and event.kind in (
             "version",
             "init",
@@ -912,9 +1378,8 @@ class RufRichmatController(RichmatMhController):
                 self._apply(event)
             finally:
                 self._pending = None
-            self._version, self._call_page = pending.version, pending.call_page
-            self._dev, self._detection, self._waist = pending.dev, pending.detection, pending.waist
-            self._persist_snapshot()
+            if pending != self._capability_session_snapshot():
+                self._publish_setup(pending)
             return
         if event.kind == "version":
             if self._pending:
@@ -954,19 +1419,60 @@ class RufRichmatController(RichmatMhController):
                 values["volume" if raw[2] == 0xD1 else "intensity"] = (
                     raw[3] - 256 if raw[3] > 127 else raw[3]
                 )
+            if self._app == "wsilver2":
+                self._music_values.update(values)
+                values = dict(self._music_values)
             self.forward_controller_state_updates(MUSIC_STATUS("reported"), MUSIC_VALUES(values))
             return
         if event.kind == "extended":
             self._extended(bytes.fromhex(event.data))
             return
+        if self._app == "wsilver2":
+            if event.kind == "alarm" and self._silver_call_alarm():
+                slot, result = bytes.fromhex(event.data)[2:4]
+                if slot in range(1, 4 if self._multi_alarm() else 2) and result in (1, 2):
+                    state = "set" if result == 1 else "cancelled"
+                    self._call_alarm_results[slot] = state
+                    self.forward_controller_state_updates(
+                        ALARM_STATUS_KEY(state), CALL_ALARM_RESULTS(dict(self._call_alarm_results))
+                    )
+                return
+            if event.kind == "init" and event.data.startswith(RX_CALLBACK_PREFIX):
+                self._apply_lock(event.data[6:8], event.data[4:6])
+                if event.data[6:8] == CALLBACK_FUNCTION_SNORE:
+                    self._apply_snore(event.data)
+                return
+            if event.kind == "memory_arrival" and self.route == "D":
+                self._arrivals += 1
+                for members in self._memory_groups():
+                    recall = members[0]
+                    if recall.kind == "recall" and int(event.data, 16) == recall.code:
+                        self.forward_controller_state_update(MEMORY_ARRIVAL_KEY, recall.label)
+                        break
+                return
         super()._apply(event)
+
+    def _capability_session_snapshot(self) -> SessionFlags | None:
+        return self._capability_session[1] if self._capability_session is not None else None
 
     def _apply_init(self, rx: str) -> None:
         # RUF uses the shared parser/cache but never mounts generic control pages.
-        if self._app == "wsilver2" and self._pending and self._pending.version == VER2:
-            if rx == RX_ALARM and self._model_has_call_alarm:
-                self._pending.dev["alarm"] = True
-                self._pending.call_page = True
+        if self._app == "wsilver2" and self._pending:
+            pending = self._pending
+            if rx == RX_SPEECH:
+                pending.dev["speech"] = True
+            if pending.version != VER2:
+                flag = {RX_LED: "led", RX_AROMA: "aroma", RX_MATTRESS: "mattress"}.get(rx)
+                if flag is not None:
+                    pending.dev[flag] = True
+                if rx.startswith(RX_SNORE_PREFIX):
+                    pending.dev["snore"] = True
+            if pending.version == "0001":
+                pending.call_page = True
+            if rx == RX_ALARM or (pending.version != VER2 and rx == RX_ALARM_MULTI):
+                pending.dev["alarm"] = True
+                if pending.version == VER2:
+                    pending.call_page = bool(self._call_alarm_entries(pending.version))
             return
         super()._apply_init(rx)
         if self._pending and self._pending.version == VER2:
@@ -974,6 +1480,12 @@ class RufRichmatController(RichmatMhController):
 
     def _extended(self, frame: bytes) -> None:
         device, prop = frame[3:5]
+        if self._app == "wsilver2":
+            sizes = {(1, 3): (10, 13), (1, 5): (17,), (2, 1): (9, 11)}
+            if (device, prop) in sizes and len(frame) not in sizes[device, prop]:
+                return
+            if device in (1, 2, 0x0B) and self.route != "D":
+                return
         if self._app != "wsilver2" and self._pending and self._pending.version == VER2:
             self._pending.call_page = True
         if device == 1 and prop == 3:
@@ -985,7 +1497,12 @@ class RufRichmatController(RichmatMhController):
                     self._apply_angle(frame[offset], str(frame[offset + 2]))
         elif device == 1 and prop == 5 and len(frame) == 17:
             for offset in (6, 11):
-                self._ranges[frame[offset]] = (0, frame[offset + 4])
+                motor = frame[offset]
+                self._ranges[motor] = (0, frame[offset + 4])
+                if self._app == "wsilver2" and (value := self._measured_angles.get(motor)) is not None:
+                    self._apply_angle(motor, value)
+            if self._app == "wsilver2":
+                self.forward_controller_state_update(ANGLE_RANGES, dict(self._ranges))
         elif device == 1 and prop == 4:
             self._apply_motor_mode(format(frame[6] + 1, "02b"))
         elif device == 0x0B and prop == 2:
@@ -1005,8 +1522,10 @@ class RufRichmatController(RichmatMhController):
             self._publish_calendar_alarms()
         elif device == 2 and prop == 1 and len(frame) in (9, 11):
             values = dict(self._intensity)
-            for offset in (6, 8) if len(frame) == 11 else (6,):
-                zone = {1: "head", 2: "foot"}.get(frame[offset])
+            combined = len(frame) == 11
+            for index, offset in enumerate((6, 8) if combined else (6,)):
+                channel = index + 1 if self._app == "wsilver2" and combined else frame[offset]
+                zone = {1: "head", 2: "foot"}.get(channel)
                 if zone:
                     values[zone] = frame[offset + 1] if frame[offset + 1] <= 7 else 1
             self._apply_intensity(values)
@@ -1018,16 +1537,32 @@ class RufRichmatController(RichmatMhController):
         )
 
     async def set_angle(self, bits: int, angle: int) -> None:
-        spec = next((x for x in self._angles() if x[0] == bits), None)
-        if spec is None or not spec[2] <= angle <= spec[3]:
+        def validate_range(*, final_check: bool = False) -> None:
+            spec = next((x for x in self._angles() if x[0] == bits), None)
+            if spec is not None and spec[2] <= angle <= spec[3]:
+                return
+            if final_check:
+                note_frame_skipped()
+                if spec is None:
+                    raise invalid("option_unavailable")
+                raise invalid("value_out_of_range", min=spec[2], max=spec[3], step=1)
             raise ValueError("Angle is outside the selected model's reported range")
-        await asyncio.sleep(0.1)
-        frame = (
-            codec.record_20_len(1, 3, 1, bytes((bits, 0, abs(angle))))
-            if self.route == "D"
-            else angle_frame(bits, angle)
-        )
-        await self.write_command(frame)
+
+        def frame() -> bytes:
+            if self._app == "wsilver2":
+                validate_range(final_check=True)
+            if self.route == "D":
+                return codec.record_20_len(1, 3, 1, bytes((bits, 0, abs(angle))))
+            return angle_frame(bits, angle)
+
+        validate_range()
+        client, generation = self._gatt_client, self._coordinator.connection_generation
+        await asyncio.sleep(ANGLE_SEND_DELAY_S)
+        if self._app == "wsilver2":
+            self._require_wsilver_link(client, generation)
+            await self._write_richmat_command(b"", command_factory=frame)
+        else:
+            await self.write_command(frame())
         await self.follow_autonomous_move()
 
     async def set_motor_mode(self, option: str) -> None:
@@ -1045,18 +1580,35 @@ class RufRichmatController(RichmatMhController):
         self.forward_controller_state_update(MOTOR_MODE_KEY, option)
 
     async def write_massage_intensity(self, zone: str, value: int) -> None:
-        spec = next((x for x in self._intensities() if x[0] == zone), None)
-        if spec is None or not spec[2] <= value <= spec[3]:
-            raise ValueError("Intensity is outside the selected model's range")
-        values = {**self._intensity, zone: value}
-        frame = (
-            codec.record_20_len(2, 1, 1, bytes((1 if zone == "head" else 2, value)))
-            if self.route == "D"
-            else massage_intensity_frame(values["head"], values["foot"])
-        )
-        await self.write_command(frame)
-        self._intensity = values
-        self.forward_controller_state_update(INTENSITY_KEYS[zone], value)
+        def frame() -> bytes:
+            spec = next((x for x in self._intensities() if x[0] == zone), None)
+            if spec is None or not spec[2] <= value <= spec[3]:
+                if self._app == "wsilver2":
+                    note_frame_skipped()
+                raise ValueError("Intensity is outside the selected model's range")
+            if self.route == "D":
+                return codec.record_20_len(2, 1, 1, bytes((1 if zone == "head" else 2, value)))
+            values = {**self._intensity, zone: value}
+            return massage_intensity_frame(values["head"], values["foot"])
+
+        if self._app != "wsilver2":
+            values = {**self._intensity, zone: value}
+            await self.write_command(frame())
+            self._intensity = values
+            self.forward_controller_state_update(INTENSITY_KEYS[zone], value)
+            return
+
+        client, generation = self._gatt_client, self._coordinator.connection_generation
+        await asyncio.sleep(wsilver.MASSAGE_SEND_DELAY_S)
+        self._require_wsilver_link(client, generation)
+
+        def show(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT:
+                self._intensity[zone] = value
+                self.forward_controller_state_update(INTENSITY_KEYS[zone], value)
+
+        with delivered(show):
+            await self._write_richmat_command(b"", command_factory=frame)
 
     # The normal mattress's saved Boolean is represented by an explicit HA variant.
     # A fresh model or a waist reply alone never grants these controls.
@@ -1073,38 +1625,67 @@ class RufRichmatController(RichmatMhController):
         if side not in (1, 2):
             return
         self._normal_ready = True
-        for offset in range(0, 20, 2):
-            self._normal_values[side, body[offset]] = body[offset + 1]
+        if self._app == "wsilver2":
+            # The selected side is byte 19, embedded in the property/value table.
+            for offset in range(4, 22, 2):
+                self._normal_values[side, raw[offset]] = raw[offset + 1]
+        else:
+            for offset in range(0, 20, 2):
+                self._normal_values[side, body[offset]] = body[offset + 1]
         if body[20] == 0x0B:
             self._normal_reply(finalize([0x5E, side, *body[20:25], 0]))
-        self._publish_normal()
+        self._publish_normal(side_number=side if self._app == "wsilver2" else None)
 
     def _normal_reply(self, raw: bytes) -> None:
         if not self._normal_ready or len(raw) not in (5, 8) or raw[1] not in (1, 2):
             return
         self._normal_values[raw[1], raw[2]] = raw[3]
         if raw[2] == 0x0B:
+            time_set = len(raw) == 8 and raw[3] != 0
+            if self._app == "wsilver2":
+                time_set = time_set and raw[3] != 0x10 and raw[5] < 24 and raw[6] < 60
             self.forward_controller_state_update(
                 _mattress_alarm_key("left" if raw[1] == 1 else "right"),
-                f"{raw[5]:02d}:{raw[6]:02d}" if len(raw) == 8 and raw[3] else "off",
+                f"{raw[5]:02d}:{raw[6]:02d}" if time_set else "off",
             )
-        self._publish_normal()
+        if self._app == "wsilver2":
+            self._publish_normal(side_number=raw[1], property_code=raw[2])
+        else:
+            self._publish_normal()
 
-    def _publish_normal(self) -> None:
+    def _publish_normal(
+        self, *, side_number: int | None = None, property_code: int | None = None,
+    ) -> None:
         values: list[StateUpdate] = []
         for side, side_no in (("left", 1), ("right", 2)):
+            if side_number is not None and side_no != side_number:
+                continue
             for setting, (code, options) in self.normal_settings.items():
+                if property_code is not None and code != property_code:
+                    continue
                 raw = self._normal_values.get((side_no, code))
                 values.append(
                     _mattress_setting_key(side, setting)(
                         next((name for name, value in options.items() if value == raw), None)
                     )
                 )
-        self.forward_controller_state_updates(*values)
+        if values:
+            self.forward_controller_state_updates(*values)
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         specs = list(super().controller_state_sensor_specs)
+        if self._silver_call_alarm() and self._multi_alarm():
+            specs = [
+                replace(spec, attribute_keys=(CALL_ALARM_RESULTS,))
+                if spec.key == ALARM_STATUS_KEY else spec
+                for spec in specs
+            ]
+        if self._app == "wsilver2" and self.route == "D" and self._memory_groups():
+            specs.append(ControllerStateSensorSpec(
+                MEMORY_ARRIVAL_KEY, MEMORY_ARRIVAL_KEY, MEMORY_ARRIVAL_KEY, "mdi:map-marker-check",
+                entity_registry_enabled_default=False,
+            ))
         if self._app != "ruf":
             specs.append(
                 ControllerStateSensorSpec(
@@ -1153,10 +1734,14 @@ class RufRichmatController(RichmatMhController):
             for side in ("left", "right"):
                 for setting, (_code, options) in self.normal_settings.items():
                     key = _mattress_setting_key(side, setting)
+                    translation = (
+                        f"wsilver_mattress_{side}_legs_duration"
+                        if self._app == "wsilver2" and setting == "pillow_duration" else key
+                    )
                     specs.append(
                         ControllerSelectSpec(
                             key,
-                            key,
+                            translation,
                             key,
                             tuple(options),
                             lambda ctrl, option, s=side, f=setting: _invoke(
@@ -1174,12 +1759,26 @@ class RufRichmatController(RichmatMhController):
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         specs = super().motor_control_specs
+        if self._silver_combined_up():
+            specs = (*specs, MotorControlSpec(
+                key="head_feet",
+                translation_key="head_feet",
+                open_fn=lambda ctrl: _invoke(ctrl, "_move_silver_combined_up"),
+                close_fn=lambda ctrl: _invoke(ctrl, "stop_all"),
+                stop_fn=lambda ctrl: _invoke(ctrl, "stop_all"),
+                scheduler_resource="*",
+                opens_only=True,
+                key_codes=(0x29, None),
+            ))
         if not self._normal_ready:
             return specs
         return specs + tuple(
             MotorControlSpec(
                 key=f"ruf_richmat_mattress_{side}_pillow",
-                translation_key=f"ruf_richmat_mattress_{side}_pillow",
+                translation_key=(
+                    f"wsilver_mattress_{side}_legs" if self._app == "wsilver2"
+                    else f"ruf_richmat_mattress_{side}_pillow"
+                ),
                 open_fn=lambda ctrl, s=side: _invoke(ctrl, "normal_pillow", s, 1),
                 close_fn=lambda ctrl, s=side: _invoke(ctrl, "normal_pillow", s, 2),
                 stop_fn=lambda ctrl, s=side: _invoke(ctrl, "normal_pillow_stop", s),
@@ -1197,9 +1796,12 @@ class RufRichmatController(RichmatMhController):
             or option not in spec[1]
         ):
             raise ValueError("The selected mattress has not reported this setting")
-        await self.write_command(
-            mattress_frame(1 if side == "left" else 2, spec[0], spec[1][option])
-        )
+        frame = mattress_frame(1 if side == "left" else 2, spec[0], spec[1][option])
+        if self._app != "wsilver2":
+            await self.write_command(frame)
+            return
+        with self.sent_state(_mattress_setting_key(side, setting)(option)):
+            await self.write_command(frame)
 
     async def normal_pillow_stop(self, side: str) -> None:
         if not self._normal_ready or side not in ("left", "right"):
@@ -1211,22 +1813,45 @@ class RufRichmatController(RichmatMhController):
     async def normal_pillow(self, side: str, direction: int) -> None:
         if not self._normal_ready or side not in ("left", "right") or direction not in (1, 2):
             raise ValueError("The selected mattress has no initialized pillow")
+        client, generation = self.client, self._coordinator.connection_generation
+        cancel = self._coordinator.cancel_command
+
+        async def release() -> None:
+            if (
+                client is not None and self._owns_gatt(client)
+                and self._coordinator.connection_generation == generation
+            ):
+                await self.normal_pillow_stop(side)
+
         try:
             await self.write_command(mattress_frame(1 if side == "left" else 2, 6, direction))
             # One DOWN packet, no refresh. HA bounds the user's hold by its configured pulse window.
             count, delay = self.motor_pulse_settings()
             try:
                 await asyncio.wait_for(
-                    self._coordinator.cancel_command.wait(), count * delay / 1000
+                    cancel.wait(), count * delay / 1000
                 )
             except TimeoutError:
                 pass
         finally:
-            await self.normal_pillow_stop(side)
+            if self._app == "wsilver2":
+                await self._release_after(0, release)
+            else:
+                await self.normal_pillow_stop(side)
 
     @property
     def supports_ruf_richmat_alarms(self) -> bool:
         return self._normal_ready or self._calendar_page()
+
+    @property
+    def supports_wsilver_fixed_alarm(self) -> bool:
+        """AMRN has a second alarm page alongside its released weekly alarm."""
+        return self._base_model == "amrn" and self._silver_call_alarm() and self._multi_alarm()
+
+    async def set_wsilver_fixed_alarm(self, alarm: SharedAlarm) -> None:
+        if not self.supports_wsilver_fixed_alarm:
+            raise invalid("option_unavailable")
+        await super().configure_alarm(alarm)
 
     def _calendar_page(self) -> bool:
         return bool(
@@ -1239,11 +1864,21 @@ class RufRichmatController(RichmatMhController):
     @property
     def alarm_capability_requires_live(self) -> bool:
         # These countdown pages depend on the current link's Check Clock reply.
-        return self._app == "wsilver2" and self._base_model in ("ufrm", "7irm")
+        return self._app == "wsilver2" and (
+            self._normal_selected
+            or not self._calendar_page() and (
+                self._model_has_call_alarm or bool(self._features and self._features.alarm)
+            )
+        )
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
         inherited = super().alarm_capability
+        if inherited is not None and wsilver.ALARM_MODE in inherited.wake_actions:
+            inherited = replace(
+                inherited, wake_actions=("none", wsilver.ALARM_MODE), requires_wake_action=True,
+                confirm_actions=frozenset({wsilver.ALARM_MODE}),
+            )
         calendar, mattress = self._calendar_page(), self._normal_ready
         if not calendar and not mattress:
             return inherited
@@ -1253,8 +1888,8 @@ class RufRichmatController(RichmatMhController):
             codes = set(_ints(_feature(self._app, model.model_id, "alarmList")))
             wake_actions = tuple(
                 action
-                for action, option in _ALARM_POSITIONS.items()
-                if ALARM_OPTION_CODES[option] in codes
+                for action, option in self._alarm_positions.items()
+                if self._alarm_option_codes[option] in codes
             )
             bed = AlarmCapability(wake_actions=wake_actions, slots=7)
         elif inherited is not None:
@@ -1263,6 +1898,8 @@ class RufRichmatController(RichmatMhController):
                 slots=inherited.slots,
                 massage=inherited.massage,
                 massage_zones=inherited.massage_zones,
+                confirm_actions=inherited.confirm_actions,
+                requires_wake_action=inherited.requires_wake_action,
             )
         else:
             bed = AlarmCapability()
@@ -1272,11 +1909,16 @@ class RufRichmatController(RichmatMhController):
             # Turning a calendar slot off first reads it from every bed.
             live_check=calendar,
             # The app asks for a position before saving a calendar alarm.
-            requires_wake_action=calendar,
+            requires_wake_action=calendar or bed.requires_wake_action,
             weekdays=True,
             mattress_sides=sides,
             massage_intensities=3 if sides else 0,
         )
+
+    def _alarm_fields(self, alarm: SharedAlarm) -> dict[str, Any]:
+        if alarm.enabled and alarm.wake_action == wsilver.ALARM_MODE and not alarm.confirm_custom_position:
+            raise invalid("alarm_confirmation_required", device_name=self._coordinator.name)
+        return super()._alarm_fields(alarm)
 
     def _app_alarm(self, alarm: SharedAlarm) -> AlarmRequest | None:
         """Return this app's own request, or None for the inherited bed alarm."""
@@ -1300,20 +1942,8 @@ class RufRichmatController(RichmatMhController):
         if not self._calendar_page():
             return None
         if not alarm.enabled:
-            # Turning a slot off keeps its reported time, days and position.
-            observed = self._calendar_alarms.get(alarm.slot)
-            if observed is None:
-                raise AlarmError("alarm_refresh_needed", "Refresh the bed alarms, then try again")
-            return AlarmRequest(
-                family="calendar",
-                enabled=False,
-                hour=observed["hour"],
-                minute=observed["minute"],
-                slot=alarm.slot,
-                mode=observed["mode"],
-                weekdays=tuple(day for day in range(7) if observed["week"] & (1 << (7 - day))),
-            )
-        option = _ALARM_POSITIONS.get(alarm.wake_action)
+            return self._disabled_calendar_slot(alarm.slot)
+        option = self._alarm_positions.get(alarm.wake_action)
         if option is None:
             raise ValueError("Choose a wake position from this bed's alarm list")
         return AlarmRequest(
@@ -1322,8 +1952,24 @@ class RufRichmatController(RichmatMhController):
             hour=alarm.hour,
             minute=alarm.minute,
             slot=alarm.slot,
-            mode=ALARM_OPTION_CODES[option],
+            mode=self._alarm_option_codes[option],
             weekdays=alarm.weekdays,
+        )
+
+    def _disabled_calendar_slot(self, slot: int) -> AlarmRequest:
+        """Turn a slot off while preserving its last reported settings."""
+        observed = self._calendar_alarms.get(slot)
+        if observed is None:
+            raise AlarmError("alarm_refresh_needed", "Refresh the bed alarms, then try again")
+        return AlarmRequest(
+            family="calendar",
+            enabled=False,
+            hour=observed["hour"],
+            minute=observed["minute"],
+            slot=slot,
+            mode=observed["mode"],
+            weekdays=tuple(day for day in range(7) if observed["week"] & (1 << (7 - day))),
+            bed=observed["bed"],
         )
 
     def validate_alarm(self, alarm: SharedAlarm) -> None:
@@ -1357,10 +2003,21 @@ class RufRichmatController(RichmatMhController):
         # Read again if a reconnect between the check and the write lost the slot.
         await self._read_calendar_slot(alarm)
         request = self._app_alarm(alarm)
-        if request is None:
-            await super().configure_alarm(alarm)
-        else:
+        if request is not None:
             await self.ruf_richmat_alarm(request)
+            return
+        start = alarm.reference_time
+        if (
+            self._esrn_alarm_mode and alarm.enabled and alarm.wake_action == wsilver.ALARM_MODE
+            and (alarm.hour, alarm.minute) == (start.hour, start.minute)
+        ):
+            # ESRN uses a fixed full-day delay for matching clock readings.
+            now = dt_util.now().replace(second=0, microsecond=0).timestamp()
+            chosen = start.replace(second=0, microsecond=0).timestamp()
+            minutes = max(1, 1440 - round((now - chosen) / 60))
+            await self.richmat_mh_alarm(minutes=minutes, **self._alarm_fields(alarm))
+            return
+        await super().configure_alarm(alarm)
 
     def validate_ruf_richmat_alarm(self, request: AlarmRequest) -> None:
         request.validate()
@@ -1378,26 +2035,38 @@ class RufRichmatController(RichmatMhController):
         from .protocol import alarm_frame, calendar_clock
 
         self.validate_ruf_richmat_alarm(request)
+        client, generation = self._gatt_client, self._coordinator.connection_generation
+
+        async def write(frame: bytes) -> None:
+            if self._app == "wsilver2":
+                self._require_wsilver_link(client, generation)
+            await self.write_command(frame)
+
         now = dt_util.now()
         if request.family == "calendar":
-            await self.write_command(codec.record_20_len(5, 1, 0, (0,)))
+            await write(codec.record_20_len(5, 1, 0, (0,)))
             for frame in calendar_clock(now):
                 await asyncio.sleep(0.2)
-                await self.write_command(frame)
+                await write(frame)
         if request.family == "calendar":
-            from dataclasses import replace
-
             request = replace(
                 request, bed=self._calendar_alarms.get(request.slot, {}).get("bed", 0)
             )
         recheck_next_frame()
-        await self.write_command(alarm_frame(request, now))
+        if self._app == "wsilver2" and request.family == "calendar" and not request.enabled and not request.delete:
+            slot = request.slot
+            self._require_wsilver_link(client, generation)
+            await self._write_richmat_command(
+                b"", command_factory=lambda: alarm_frame(self._disabled_calendar_slot(slot), now),
+            )
+        else:
+            await write(alarm_frame(request, now))
         if request.family == "calendar":
             await asyncio.sleep(0.3)
             # Rebuild the list from readback so absent slots do not survive a deletion.
             self._calendar_alarms.clear()
             self._publish_calendar_alarms()
-            await self.write_command(codec.record_20_len(5, 1, 0, (0,)))
+            await write(codec.record_20_len(5, 1, 0, (0,)))
 
     async def write_light_timer(self, seconds: int, shown: int) -> None:
         await super().write_light_timer(seconds, shown)
@@ -1406,11 +2075,20 @@ class RufRichmatController(RichmatMhController):
 
     def on_disconnect(self) -> None:
         self._ruf_notification_client = None
+        self._early_events = None
+        self._cancel_late_setup()
         super().on_disconnect()
         self._capability_session = None
         self._normal_ready = False
         self._normal_values.clear()
         self._ranges.clear()
+        if self._app == "wsilver2":
+            self._call_alarm_results.clear()
+            # The next write needs a current reply. Keep the last reported
+            # schedule visible while the receiver is idle.
+            self._calendar_alarms.clear()
+            self._music_values.clear()
+            self.forward_controller_state_updates(CALL_ALARM_RESULTS({}))
         if self._silver_usb_control():
             self._show_usb_music(None)
 

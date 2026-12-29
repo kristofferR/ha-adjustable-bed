@@ -382,6 +382,7 @@ def reported_version(frame: str) -> str | None:
     return None
 
 
+ResultType = Literal["ALARM", "SNORE"]
 RxType = Literal["NONE", "INIT", "MOTOR_MODE", "MOTOR_ANGLE", "MASSAGE", "UBL_LOCK",
                  "MEMORY_ARRIVAL", "MUSIC", "ERROR", "ALARM", "SNORE"]
 
@@ -401,6 +402,9 @@ class Classifier:
     events: list[Event] = field(default_factory=list)
     extended_versions: bool = False
     report_waist_off: bool = False
+
+    def expect_result(self, kind: ResultType) -> None:
+        self.rx_type = kind
 
     def feed(self, data: bytes) -> list[Event]:
         self.events = []

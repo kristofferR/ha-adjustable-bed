@@ -1464,14 +1464,64 @@ def richmat_brand_app_cases() -> Iterator[Case]:
 
 def wsilver_cases() -> Iterator[Case]:
     """Each verified updated W.Silver widget reaches the selected model's GATT role."""
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
     from tests.wsilver_vectors import CONTROLS, SHORT_LAYOUTS
 
     for model, rows in (CONTROLS | SHORT_LAYOUTS).items():
         yield Case(
             "wsilver_products",
             model,
-            scenario(f"wsilver_products:model_{model}"),
+            scenario(
+                "wsilver_products:auto_vhrn" if model == "vhrn" else f"wsilver_products:model_{model}"
+            ),
             {label: bytes.fromhex(frame) for label, frame in rows.items()},
+        )
+    legacy = json.loads(gzip.decompress((FIXTURES / "wsilver_legacy_vectors.json.gz").read_bytes()))
+    for model, frames in legacy.items():
+        yield Case(
+            "wsilver_products",
+            f"{model}:legacy",
+            scenario(
+                "wsilver_products:model_6brm",
+                id=f"wsilver_products:model_{model}:legacy",
+                protocol_variant=f"model_{model}",
+            ),
+            {frame[6:8]: bytes.fromhex(frame) for frame in frames},
+            before=(bytes.fromhex("6e90b0600e"),) if model in ("e2rn", "enrn") else (),
+        )
+
+    def esrn_alarms(controller: Any) -> Iterator[Operation]:
+        async def alarm_mode() -> None:
+            now = dt_util.now()
+            at = now + timedelta(minutes=15)
+            await controller.configure_alarm(AlarmRequest(
+                enabled=True, hour=at.hour, minute=at.minute, wake_action="alarm_mode",
+                confirm_custom_position=True, reference_time=now,
+            ))
+
+        yield "action:set_alarm:alarm_mode", alarm_mode
+
+        async def cancel() -> None:
+            await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=dt_util.now()))
+
+        yield "action:set_alarm:cancel", cancel
+
+    before = (bytes.fromhex("6e09010078"),)
+    for route in ("", ":ver1"):
+        reports = (bytes.fromhex("6e900001ff"), *before) if route else before
+        yield Case(
+            "wsilver_products", f"esrn:alarm{route}", scenario(f"wsilver_products:model_esrn{route}"),
+            {
+                "alarm mode low minutes": bytes.fromhex("6e050f0082"),
+                "alarm mode high minutes and operand": bytes.fromhex("6e0600f569"),
+                "cancel first": bytes.fromhex("6e05000073"),
+                "cancel second": bytes.fromhex("6e06000074"),
+            },
+            before=reports, family_actions=esrn_alarms,
         )
 
 

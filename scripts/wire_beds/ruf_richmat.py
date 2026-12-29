@@ -100,6 +100,7 @@ _KEYS = {
         bytes.fromhex("2b 2e 31 3c 46 48 4c 4e 50 5e 5f 61 63 69"),
     ),
     (_SILVER, "6brm"): (80, _BOTH, b""),
+    (_SILVER, "iprm"): (80, _BOTH, b"\x31"),
     # Fkprm's frozen FunList and legacy menu rows in the 1.1.23 inventory.
     (_SILVER, "kprm"): (
         80,
@@ -108,21 +109,39 @@ _KEYS = {
     ),
     (_SILVER, "l4rm"): (80, _HEAD_FEET, bytes.fromhex("31 3c 45 46 66 69")),
     (_SILVER, "2i"): (80, _HEAD_FEET, bytes.fromhex("2b 2e 31")),
-    (_SILVER, "3i"): (80, _HEAD_FEET, bytes.fromhex("2b 2e 31")),
-    (_SILVER, "4i"): (80, _HEAD_FEET, bytes.fromhex("2b 2e 31 3c 48 5e 5f 61 63")),
+    (_SILVER, "3i"): (80, _HEAD_FEET, bytes.fromhex("2b 2c 2e 2f 31 45 62 66")),
+    (_SILVER, "4i"): (
+        80, _HEAD_FEET + b"\x29",
+        bytes.fromhex("2b 2c 2d 2e 2f 30 31 3c 45 46 48 58 5e 5f 61 62 63 64 66 69"),
+    ),
+    (_SILVER, "7irm"): (80, _BOTH + bytes.fromhex("3f 40 41 42"), bytes.fromhex(
+        "2b 2c 2d 2e 2f 30 31 3c 45 46 48 4c 4e 58 59 5e 5f 61 62 63 64 65 66 69",
+    )),
+    (_SILVER, "vhrn"): (80, _BOTH, bytes.fromhex("2b 2e 31 45 46 58 62 64 66 69")),
     (_SILVER, "ufrm"): (
         80,
         _BOTH,
         bytes.fromhex("2b 2c 2e 2f 31 3c 45 48 4c 4e 58 59 5e 5f 61 63 64 65 66"),
     ),
-    (_SILVER, "durn"): (80, _HEAD_FEET, bytes.fromhex("31 45 58 59 76 d8")),
-    (_SILVER, "dlrn"): (80, _HEAD_FEET, bytes.fromhex("31 d6 d8")),
-    (_SILVER, "djrn"): (80, _HEAD_FEET + bytes.fromhex("41 42"), bytes.fromhex("31 fe")),
-    (_SILVER, "dkrn"): (80, _HEAD_FEET + bytes.fromhex("41 42"), bytes.fromhex("31 fe")),
-    (_SILVER, "elrn"): (80, _HEAD_FEET, bytes.fromhex("31 3d f8")),
-    (_SILVER, "efrn"): (80, _HEAD_FEET, bytes.fromhex("31 e0")),
-    (_SILVER, "e2rn"): (80, _HEAD_FEET, bytes.fromhex("31 c4")),
-    (_SILVER, "enrn"): (80, _HEAD_FEET, bytes.fromhex("31 c4")),
+    (_SILVER, "durn"): (80, _BOTH, bytes.fromhex("2b 2e 31 3c 45 48 4c 4e 58 59 5e 5f 61 63 76 d8")),
+    (_SILVER, "dlrn"): (80, _HEAD_FEET, bytes.fromhex("2b 2e 31 3c 45 48 4c 4e 5e 5f 61 63 66 d6 d8 f2 f3 f6 f7")),
+    (_SILVER, "djrn"): (
+        80, _HEAD_FEET + bytes.fromhex("41 42"),
+        bytes.fromhex("2b 2c 2e 2f 31 45 46 48 4c 4e 58 5e 5f 61 63 64 66 69 fe"),
+    ),
+    (_SILVER, "dkrn"): (
+        80, _HEAD_FEET + bytes.fromhex("41 42"), bytes.fromhex("2b 2e 31 45 58 64 66 fe"),
+    ),
+    (_SILVER, "elrn"): (80, _HEAD_FEET + b"\x29", bytes.fromhex("31 3d 45 4c 4e 58 64 66 f8")),
+    (_SILVER, "efrn"): (
+        80, _HEAD_FEET + bytes.fromhex("3f 40 41 42"), bytes.fromhex("2b 2c 2e 2f 31 46 48 5e 5f 61 63 69 e0"),
+    ),
+    (_SILVER, "e2rn"): (
+        80, _HEAD_FEET, bytes.fromhex("2b 2e 31 3c 45 46 48 4c 4e 5e 5f 61 63 66 69 c4 d2 d3 d4 d5 d6 d7 d8"),
+    ),
+    (_SILVER, "enrn"): (
+        80, _HEAD_FEET, bytes.fromhex("2b 2c 2e 2f 31 45 46 48 4c 4e 5e 5f 61 63 66 69 86 c4 d2 d3 d4 d5 d6 d7 d8"),
+    ),
     (_SILVER, "d1rn"): (
         80,
         _HEAD_FEET + bytes.fromhex("3f 40 41 42"),
@@ -158,7 +177,17 @@ _KEYS = {
         _HEAD_FEET + bytes.fromhex("3f 40 41 42"),
         bytes.fromhex("2b 2e 31 3c 45 46 48 4c 4e 58 59 5e 5f 61 63 64 65 66 69 e0"),
     ),
-    (_SILVER, "f2rn"): (80, _HEAD_FEET + bytes.fromhex("5b 72 5c 74"), bytes.fromhex("31")),
+    (_SILVER, "f2rn"): (
+        80, _HEAD_FEET + bytes.fromhex("43 44 5b 72 5c 74"),
+        bytes.fromhex("2b 2e 31 3c 45 46 48 4c 4e 5e 5f 61 63 66 69 d4 d5 d6 d7 d8"),
+    ),
+    (_SILVER, "esrn"): (
+        80, _HEAD_FEET, bytes.fromhex("31 45 58 59 64 65 66 86 f2 f3"),
+    ),
+    (_SILVER, "egrn"): (
+        80, _HEAD_FEET + bytes.fromhex("3f 40 41 42"),
+        bytes.fromhex("2b 2e 31 3c 45 46 48 4c 4e 5e 5f 61 63 66 69 75 d4 d5 d6 d7 d8"),
+    ),
 }
 # Matrix of receiver states covered by the selected reports and test layouts.
 _OPTIONS = {
@@ -171,13 +200,30 @@ _OPTIONS = {
     (_TX, "ldrm"): {"diagnostics"},
     (_SILVER, "l4rm"): {"diagnostics"},
     (_SILVER, "ufrm"): {"countdown"},
+    (_SILVER, "esrn"): {"countdown", "ver1"},
+    (_SILVER, "egrn"): {"countdown"},
     (_SILVER, "2i"): {"ver2", "call_clock"},
     (_SILVER, "3i"): {"ver2", "call_clock"},
     (_SILVER, "4i"): {"ver2", "call_clock"},
+    (_SILVER, "7irm"): {"ver2", "call_clock"},
     (_SILVER, "czrn"): {"calendar"},
     (_SILVER, "d2rn"): {"calendar"},
+    (_SILVER, "f2rn"): {"calendar"},
     (_SILVER, "amrn"): {"ver2", "call_clock", "calendar"},
     **{(_SILVER, model): {"usb"} for model in ("d1rn", "e2rn", "enrn")},
+    (_SILVER, "e2rn"): {"usb", "calendar"},
+}
+_SILVER_PROBES = {
+    "kprm": (_ALARM, "6e0a000179"),
+    "l4rm": ("6e0a000179",),
+    "ufrm": (_ALARM,),
+    "esrn": (_ALARM,),
+    "egrn": (_ALARM, "6e0a000179"),
+    "efrn": (_ALARM, "6e0a000179"),
+    "d1rn": (_ALARM, "6e0a000179"),
+    "anrn": (_ALARM,),
+    "czrn": ("6e0a000179",),
+    "f2rn": ("6e0a000179",),
 }
 _MODE = "ruf_richmat_legacy_command_mode"
 _NO_MODEL = "The app has no model for this Bluetooth name; choose the model explicitly"
@@ -220,12 +266,16 @@ class Remote:
         self.app, self.model = app, model
         self.tx, self.rx = tx, rx
         self.interval, self.keep, self.once = _KEYS[app, model]
-        self._angles = {1: 35, 2: 30} if {"ver1", "ver2"} & options and model != "amrn" else {}
+        self._angles = (
+            {1: 35, 2: 30}
+            if {"ver1", "ver2"} & options and (app != _SILVER or model in ("2i", "3i", "4i"))
+            else {}
+        )
         self.startup: tuple[str, ...] = (
             _MAP2 if "ver2" in options else _RUF_VERSION_ONE if "ver1" in options else _STARTUP[app]
         )
-        if app == _SILVER and model == "ufrm":
-            self.startup = (_VERSION, _EXIT, _ALARM, _DETECTION)
+        if app == _SILVER and not {"ver1", "ver2"} & options:
+            self.startup = (_VERSION, _EXIT, *_SILVER_PROBES.get(model, ()), _DETECTION)
         if "usb" in options:
             self.startup = (*self.startup, _MUSIC)
         self.options = options
@@ -237,6 +287,7 @@ class Remote:
         self._pressed: tuple[int, int] | None = None
         self._last_ms = 0
         self._low: int | None = None
+        self._alarm_slot = 0
         self._lost_right = False
         self._testing = False
 
@@ -300,7 +351,8 @@ class Remote:
         elif frame == _ALARM and {"countdown", "call_clock"} & self.options:
             if self.app == _SILVER and self.model == "4i":
                 notify(self.rx, bytes.fromhex("6e09000077"))
-            notify(self.rx, bytes.fromhex("6e09010078"))
+            reply = "6e09010179" if self.app == _SILVER and self.model == "esrn" and "ver1" in self.options else "6e09010078"
+            notify(self.rx, bytes.fromhex(reply))
         elif self.app == _SILVER and self.model == "4i" and frame == "6e20080b020000a3":
             notify(self.rx, bytes.fromhex("6e20090b02020001a7"))
         elif self.app == _SILVER and self.model == "4i" and frame == "6e20080201000099":
@@ -324,7 +376,8 @@ class Remote:
         elif self._pressed is not None:
             raise ValueError("expected END before another command")
         elif (
-            "countdown" in self.options and len(data) == 5 and data[0] == 0x6E and data[1] in (5, 6)
+            {"countdown", "call_clock"} & self.options
+            and len(data) == 5 and data[0] == 0x6E and data[1] in (5, 6)
         ):
             self._alarm(data, notify)
         elif (
@@ -363,6 +416,9 @@ class Remote:
             notify(self.rx, bytes.fromhex("6e90c210d0"))
             if self.app == _RUF:
                 notify(self.rx, bytes.fromhex("6e90c331f2"))
+            elif self.app == _SILVER:
+                notify(self.rx, bytes.fromhex("6e90c3410507"))
+                notify(self.rx, bytes.fromhex("6e90c34105076e90c421e3"))
         elif "diagnostics" in self.options and data.hex() == "6e88c220d8" and self._testing:
             self._testing = False
             notify(self.rx, bytes.fromhex("6e90c220e0"))
@@ -382,6 +438,7 @@ class Remote:
     def _key(self, mode: int, code: int, now_ms: int, notify: Notify) -> None:
         if mode and not (
             self.model == "karm" and mode == 1 and "restoring_mode" not in self.options
+            or self.app == _SILVER and self.model == "7irm" and mode in (1, 2)
         ):
             raise ValueError("unsupported command mode")
         if code == 0x6E:
@@ -411,17 +468,31 @@ class Remote:
         self._pressed, self._last_ms = (mode, code), now_ms
 
     def _alarm(self, data: bytes, notify: Notify) -> None:
-        if data[1] == 5 and data[3] == 0 and self._low is None:
+        multi_slot = self.app == _SILVER and self.model in ("7irm", "amrn")
+        esrn = self.app == _SILVER and self.model == "esrn"
+        slots = (1, 2, 3) if multi_slot else (0,)
+        if data[1] == 5 and data[3] in slots and self._low is None:
             self._low = data[2]
+            self._alarm_slot = data[3]
             return
         if data[1] != 6 or self._low is None:
             raise ValueError("expected low minutes then high minutes and action")
         minutes = data[2] * 256 + self._low
-        if not (data[3] == 0x2E and 1 <= minutes <= 1440 or data[3] == minutes == 0):
-            raise ValueError("expected memory 1 or cancellation")
+        expected_key = 0x2D + self._alarm_slot if multi_slot else 0x2E
+        if esrn:
+            expected_key = 0xF5
+        if not (data[3] == expected_key and 1 <= minutes <= 1440 or data[3] == minutes == 0):
+            raise ValueError("expected the slot's memory action or cancellation")
         self._low = None
         if self.app in (_TX, _SILVER):
-            notify(self.rx, bytes.fromhex("6e07010177" if minutes else "6e07010278"))
+            result = _sum(bytes((0x6E, 0x07, self._alarm_slot or 1, 1 if minutes else 2)))
+            if multi_slot and minutes:
+                arrival = _sum(bytes((0x6E, 0x90, 0x40, expected_key)))
+                result = arrival + result
+            if esrn:
+                notify(self.rx, result[:3])
+                result = result[3:]
+            notify(self.rx, result)
 
     def _call_clock(self, data: bytes) -> None:
         if data[1] == 0x13 and not self._hm_pending and data[2] < 24 and data[3] < 60:
@@ -495,7 +566,10 @@ class Remote:
         return None
 
 
-def _alarm_call(enabled: bool, side: str | None = None, *, daily: bool = True) -> Description:
+def _alarm_call(
+    enabled: bool, side: str | None = None, *, daily: bool = True, slot: int | None = None,
+    wake_action: str = "memory_1",
+) -> Description:
     return method(
         "configure_alarm",
         {
@@ -506,7 +580,9 @@ def _alarm_call(enabled: bool, side: str | None = None, *, daily: bool = True) -
                 "reference_time": "local_start",
                 "record_identity": None,
                 "weekdays": list(range(7)) if enabled and side and daily else [],
-                "wake_action": "none" if side or not enabled else "memory_1",
+                "wake_action": "none" if side or not enabled or slot is not None else wake_action,
+                **({"confirm_custom_position": True} if wake_action == "alarm_mode" and enabled else {}),
+                **({"slot": slot, "slot_provided": True} if slot is not None else {}),
                 "mattress_side": side,
                 "massage_intensity": 3 if side else 1,
             }
@@ -565,8 +641,17 @@ def build(route: Route) -> Recipe | None:
         for side in ("left", "right", "both"):
             extra[f"alarm:cancel_{side}"] = _alarm_call(False, side)
     if "countdown" in options or "calendar" in options:
-        extra["alarm:memory_1"] = _alarm_call(True)
+        wake_action = "alarm_mode" if app == _SILVER and model == "esrn" else "memory_1"
+        extra[f"alarm:{wake_action}"] = _alarm_call(True, wake_action=wake_action)
         extra["alarm:cancel"] = _alarm_call(False)
+    if "call_clock" in options and model != "amrn":
+        if model == "7irm":
+            for slot in (1, 2, 3):
+                extra[f"alarm:slot_{slot}"] = _alarm_call(True, slot=slot)
+                extra[f"alarm:cancel_slot_{slot}"] = _alarm_call(False, slot=slot)
+        else:
+            extra["alarm:memory_1"] = _alarm_call(True)
+            extra["alarm:cancel"] = _alarm_call(False)
     if drop:
         extra["mode:left"] = set_value("select", _MODE, "left")
         extra["left:head"] = cover("head", "open")
@@ -579,7 +664,7 @@ def build(route: Route) -> Recipe | None:
         lease_up=True,
         lease_setup=(
             set_value("number", "richmat_mh_back_angle", 20)
-            if app != _RUF and "ver2" in options and model != "amrn" else None
+            if app != _RUF and "ver2" in options and model in ("2i", "3i", "4i") else None
         ),
         extra=extra,
         loss_after_ms=50 if drop else None,

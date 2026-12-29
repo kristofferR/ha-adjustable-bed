@@ -158,6 +158,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`richmat_app`](#richmat_app) | Richmat app: settings | Sets the light, alarm, heated blanket, sleep sensing and other options of a Richmat app bed. Only the options your product has can run. Read a setting first before changing it. |
 | [`richmat_mh_aroma`](#richmat_mh_aroma) | Richmat app: aroma timing | Sets the three aroma timing sliders of a Richmat app bed. |
 | [`richmat_mh_light_color`](#richmat_mh_light_color) | Richmat app: light color | Sets the color of the light, or of the button lights, on a Richmat app bed. |
+| [`wsilver_countdown_alarm`](#wsilver_countdown_alarm) | W.Silver countdown alarm | Sets or clears the separate countdown on a W.Silver AMRN bed. |
 | [`askona_position`](#askona_position) | Manage Askona saved positions | Saves, recalls, lists or deletes local positions for Askona beds. |
 | [`dorsal_alarm`](#dorsal_alarm) | Manage Dorsal alarms | Reads, creates, replaces, toggles or deletes an alarm on a Dorsal receiver. |
 | [`majestichome`](#majestichome) | Majestic Home: settings | Read, create, edit, turn on or off, or delete the bed's alarms. Set the clock with Set bed clock. |
@@ -3871,6 +3872,21 @@ massage zones it accepts.
 |-------|------|---------|
 | `rgb_color` | Color | Red, green and blue, 0 to 255. |
 
+<a id="wsilver_countdown_alarm"></a>
+**`wsilver_countdown_alarm`** sets or clears the countdown on a W.Silver AMRN
+bed after it reports support. The weekly alarm on the same receiver uses
+[`set_alarm`](#set_alarm).
+
+A STOP on any selected bed cancels the pending countdown settings before the
+first Bluetooth write.
+
+| Field | Meaning |
+|-------|---------|
+| `device_id` | One or more AMRN beds. |
+| `slot` | Slot 1, 2 or 3 recalls memory position 1, 2 or 3. |
+| `time` | Local wake time to the minute. Omit it to clear the slot. |
+| `side` | Which side of a combined bed to use. |
+
 ### Maxprime settings
 
 Use `richmat_classic` with `operation: query` to refresh the alarm, light and
@@ -3889,8 +3905,16 @@ See the [Maxprime guide](beds/richmat.md#maxprime).
 Bed and vibrating-mattress alarms use [`set_alarm`](#set_alarm); the bed counts
 down to the alarm time, and the mattress alarm runs once or every day.
 `richmat_mh_aroma` sends the aroma page's three timing settings, and
-`richmat_mh_light_color` sets the light color on models without a light on/off
-button.
+`richmat_mh_light_color` sets the color of supported under-bed or button lights.
+
+For either action, a call that includes a W.Silver bed checks every selected
+receiver on its current Bluetooth connection before writing the settings. On
+a combined bed that connects to one side at a time, call the action separately
+for each side.
+
+For W.Silver **ESRN**, use `set_alarm` with `wake_action: alarm_mode`, a time,
+and `confirm_custom_position: true`. Use `enabled: false` on its own to clear
+the alarm. The receiver's behavior at alarm time is undocumented.
 
 ### Richmat 4.2.0 configuration
 
