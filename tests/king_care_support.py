@@ -152,6 +152,8 @@ async def attach(hass, client, monkeypatch, model="s7_double", *, wrapped=False)
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Mattress",
+        # A random entry ID in migration logs can contain the private alarm digits.
+        entry_id="king_care_test",
         unique_id=ADDRESS,
         data={
             **flow._manual_data,
