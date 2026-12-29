@@ -15,7 +15,8 @@ are not yet tested on hardware.
 
 | App | Package ID | Profile |
 |-----|------------|---------|
-| SUTA Smart Home 3.20.0 (80) | `com.shuta.smart_home` | [SUTA Smart Home](#choosing-a-profile) |
+| SUTA Smart Home 3.23.37 (129) | `com.shuta.smart_home` | [SUTA Smart Home app (3.23.37)](#suta-smart-home-32337) |
+| SUTA Smart Home 3.20.0 (80) | `com.shuta.smart_home` | [SUTA Smart Home app](#suta-smart-home-family) |
 | SUTA (older app) | `com.shuta.suta_old` | [SUTA Smart Home](#choosing-a-profile) |
 | King Koil 1.16.12 (28) | `com.suta.king_koil` | [King Koil (SUTA)](#king-koil-suta) |
 | trueMotion 2.7.9 (44) | `com.trueBlue.trueMotion` | [trueMotion](#truemotion) |
@@ -38,9 +39,12 @@ are not yet tested on hardware.
 
 ## Choosing a profile
 
-Choose the app you use with the bed. The rest of this section describes
-SUTA Smart Home. See the profile setup for [trueMotion](#truemotion) or
-[Zinus M666](#zinus-m666).
+Check the version in your app before choosing a profile. For
+[SUTA Smart Home 3.23.37](#suta-smart-home-32337), select the entry with
+that version number. Existing entries keep the [3.20.0 layout](#suta-smart-home-family)
+until you change the profile in **Reconfigure**. The table below describes
+the older layout. See the separate setup instructions for [trueMotion](#truemotion),
+[King Koil](#king-koil-suta) and [Zinus M666](#zinus-m666).
 
 Enter the complete, case-sensitive Bluetooth name in setup or Configure.
 The display title does not select a panel. Names shorter than nine characters
@@ -2802,4 +2806,4 @@ sensors, analytics, phone/audio and unrelated seating/drawer/accessory
 infrastructure are outside this integration's bed feature boundary.
 Dormant resources are not capabilities.
 
-Based on SUTA Smart Home 3.20.0 (`com.shuta.smart_home`, version code 80).
+Based on SUTA Smart Home 3.20.0 (80) and 3.23.37 (129), both `com.shuta.smart_home`.
