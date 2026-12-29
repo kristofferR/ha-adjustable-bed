@@ -20,7 +20,6 @@ from ..command_scheduler import current_command_context, note_frame_skipped
 from ..const import CONF_BLE_DEVICE_NAME
 from ..controller_state import StateUpdate
 from ..errors import BedNotConnectedError, invalid
-from ..execution import HOLD_CEILING_MS
 from ..profiles import ergomotion_sync as app
 from ..state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, StateKey
 from .base import BedController, ProfileExecution, require_controller
@@ -337,7 +336,7 @@ class ErgomotionSyncController(ProfileExecution[app.Remote], BedController):
             try:
                 await cancellable(asyncio.sleep(app.MOVE_DELAY_S), cancel)
                 await self._write(link, wire.CLEAR, cancel, track=False)
-                budget_ms = min(self.leased_hold_ms(press_ms), HOLD_CEILING_MS)
+                budget_ms = self.leased_hold_ms(press_ms)
                 deadline = loop.time() + budget_ms / 1000
                 while not cancel.is_set() and loop.time() < deadline:
                     next_write = loop.time() + app.REPEAT_MS / 1000

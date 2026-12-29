@@ -572,6 +572,25 @@ async def test_failed_type_flag_attempt_does_not_block_poll_or_replay_on_reconne
     assert all(call.kwargs["response"] for call in second.write_gatt_char.await_args_list)
 
 
+async def test_finite_hold_outlasts_the_renewable_lease_ceiling(hass):
+    client = make_client("Ergo_dock")
+    coordinator = coordinator_for(hass, "Ergo_dock", client)
+    ctrl = await connect(coordinator, "asend")
+    sent: list[tuple[float, bytes]] = []
+
+    async def record(_char, data, *, response):
+        sent.append((clock.time(), data))
+
+    client.write_gatt_char.side_effect = record
+    with virtual_clock() as clock:
+        await ctrl.hold_control("back_up", 45_000)
+
+    assert sent[0][1] == sent[-1][1] == wire.CLEAR
+    assert sent[-1][0] - sent[1][0] == pytest.approx(45)
+    assert sent[-2][1] == bytes.fromhex("05014000000000")
+    assert sent[-1][0] - sent[-2][0] <= app.REPEAT_MS / 1000 + 1e-6
+
+
 async def test_movement_never_releases_on_a_replacement_link(hass):
     first = make_client("Ergo_dock")
     coordinator = coordinator_for(hass, "Ergo_dock", first)
