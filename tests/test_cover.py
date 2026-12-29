@@ -213,6 +213,7 @@ def test_cover_requires_both_directions_to_support_a_control_scoped_lease() -> N
         capability_controller=SimpleNamespace(
             execution=ExecutionCapabilities(hold="stream", hold_controls=frozenset({"back_up"})),
             motor_control_specs=(motor,),
+            live_withdrawal_entity_keys=frozenset(),
             static_traits=BedTraits(),
         ),
         entity_side=None,

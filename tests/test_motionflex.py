@@ -1336,7 +1336,7 @@ async def test_native_rgb_color_on_and_idempotent_close_with_basic_toggle_retain
     await controller.stop_notify()
     assert not controller.supports_discrete_light_control
     assert not controller.supports_explicit_light_on_control
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(ServiceValidationError, match="controlling the light"):
         await entity.async_turn_off()
     with pytest.raises(ServiceValidationError):
         await entity.async_turn_on(rgb_color=(1, 2, 3))
