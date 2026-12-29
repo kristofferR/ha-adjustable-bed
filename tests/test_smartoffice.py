@@ -11,12 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 import bleak_retry_connector
 import pytest
 from aioesphomeapi.core import BluetoothGATTAPIError
-from aioesphomeapi.model import (
-    BluetoothGATTCharacteristic,
-    BluetoothGATTError,
-    BluetoothGATTService,
-    BluetoothGATTServices,
-)
+from aioesphomeapi.model import BluetoothGATTError, BluetoothGATTServices
 from bleak import BleakScanner
 from bleak.backends.bluezdbus.manager import BlueZManager, Message, Variant
 from bleak.backends.bluezdbus.scanner import BleakScannerBlueZDBus
@@ -1151,7 +1146,9 @@ async def test_local_fallback_rejects_reconnect_after_name_is_invalidated(
 
         change({}, ["Name"])
         change({"RSSI": Variant("n", -52)})
-        device, advertisement = scanner.get_discovered_device_advertisement_data(ADDRESS)
+        snapshot = scanner.get_discovered_device_advertisement_data(ADDRESS)
+        assert snapshot is not None
+        device, advertisement = snapshot
         assert advertisement.local_name is None and device.name == "Desk_BT_100"
         assert not await bed.coordinator.async_connect()
         mock_bleak_client.start_notify.assert_awaited_once()
@@ -1182,10 +1179,17 @@ async def test_real_esphome_connection_selects_a_proven_scanner(
     journal = []
     lost_slot = False
     tx, rx = app.UART_GATT[1:]
-    service = BluetoothGATTService(uuid=app.UART_GATT[0], handle=1, characteristics=[
-        BluetoothGATTCharacteristic(uuid=tx, handle=2, properties=4),
-        BluetoothGATTCharacteristic(uuid=rx, handle=3, properties=16),
-    ])
+    services = BluetoothGATTServices.from_dict({
+        "address": peer,
+        "services": [{
+            "uuid": app.UART_GATT[0],
+            "handle": 1,
+            "characteristics": [
+                {"uuid": tx, "handle": 2, "properties": 4},
+                {"uuid": rx, "handle": 3, "properties": 16},
+            ],
+        }],
+    })
 
     def proxy(scanner, available):
         wire = MagicMock()
@@ -1203,7 +1207,7 @@ async def test_real_esphome_connection_selects_a_proven_scanner(
 
         wire.bluetooth_device_connect = connect
         wire.bluetooth_device_disconnect = AsyncMock()
-        wire.bluetooth_gatt_get_services = AsyncMock(return_value=BluetoothGATTServices(address=peer, services=[service]))
+        wire.bluetooth_gatt_get_services = AsyncMock(return_value=services)
         wire.bluetooth_gatt_start_notify = notify
         wire.bluetooth_gatt_write = AsyncMock()
         device = MagicMock(ble_connections_free=2)
