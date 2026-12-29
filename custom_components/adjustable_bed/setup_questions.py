@@ -4428,7 +4428,7 @@ def _suta_derive(data: Mapping[str, Any]) -> dict[str, Any]:
     from .profiles.suta import profile_for_name
 
     name = str(data.get(CONF_BLE_DEVICE_NAME, ""))
-    profile = profile_for_name(name)
+    profile = profile_for_name(name, data.get(CONF_PROTOCOL_VARIANT))
     return {CONF_DISABLE_ANGLE_SENSING: not name.startswith("SUTA-RBHC"),
             CONF_MOTOR_PULSE_DELAY_MS: profile.refresh_ms or 150 if profile else 150}
 
@@ -4443,7 +4443,10 @@ def _suta_errors(data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.suta import profile_for_name
 
     name = data.get(CONF_BLE_DEVICE_NAME)
-    profile = profile_for_name(name) if isinstance(name, str) and name.startswith("SUTA-") else None
+    profile = (
+        profile_for_name(name, data.get(CONF_PROTOCOL_VARIANT))
+        if isinstance(name, str) and name.startswith("SUTA-") else None
+    )
     return {} if profile is not None and profile.key != "MattressControllerDrawerFragment" else {CONF_BLE_DEVICE_NAME: "suta_name"}
 
 

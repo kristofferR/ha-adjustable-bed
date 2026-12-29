@@ -20,6 +20,7 @@ from homeassistant.helpers.selector import (
 
 from .beds.linak.support import claimed_support_entries
 from .const import (
+    BED_TYPE_SUTA,
     BED_TYPE_TRUEMOTION,
     CONF_BED_TYPE,
     CONF_PROTOCOL_VARIANT,
@@ -32,7 +33,9 @@ from .pairing import (
     is_paired,
     pair_member_addresses,
     standalone_only_app,
+    suta_pair_supported,
     truemotion_pair_supported,
+    uses_suta_panels,
 )
 from .profiles.myisense import PAIRED as MYISENSE_PAIRED
 from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFILES
@@ -93,7 +96,7 @@ def active_pairing_candidates(hass: HomeAssistant) -> list[ConfigEntry]:
     protocols = Counter(_protocol(entry) for entry in standalone)
     return [
         entry for entry in standalone if protocols[_protocol(entry)] >= 2 and (
-            _protocol(entry) not in (BED_TYPE_TRUEMOTION, "myisense", *MATCHED_BASES) or any(
+            _protocol(entry) not in (BED_TYPE_SUTA, BED_TYPE_TRUEMOTION, "myisense", *MATCHED_BASES) or any(
                 other is not entry and (_can_pair(entry, other) or _can_pair(other, entry))
                 for other in standalone
             )
@@ -102,6 +105,8 @@ def active_pairing_candidates(hass: HomeAssistant) -> list[ConfigEntry]:
 
 
 def _can_pair(left: ConfigEntry, right: ConfigEntry) -> bool:
+    if uses_suta_panels(left.data, right.data):
+        return suta_pair_supported(left.data, right.data)
     if (app := _protocol(left)) == _protocol(right) and app in MATCHED_BASES:
         layout = left.data.get(CONF_PROTOCOL_VARIANT)
         return layout in MATCHED_BASES[app] and layout == right.data.get(CONF_PROTOCOL_VARIANT)

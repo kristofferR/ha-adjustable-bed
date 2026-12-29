@@ -32,10 +32,35 @@ def timing() -> str:
     ))
 
 
+def current_commands() -> str:
+    routes = _table(
+        ("Setup", "Bluetooth name rule", "Panel"),
+        (
+            (mode, route, panel or "No panel")
+            for mode, values in app.CURRENT_ROUTES.items()
+            for route, panel in values.items()
+        ),
+    )
+    rows = []
+    for key, profile in app.CURRENT_PROFILES.items():
+        commands = list(profile.commands.items())
+        commands.extend(("panel_stop", command) for command in profile.stop_click)
+        for action, command in commands:
+            parameters = ", ".join(command.suffixes)
+            if len(command.suffixes) > 10:
+                parameters = f"{command.suffixes[0]} to {command.suffixes[-1]}"
+            rows.append((key, action, command.text, parameters or "—",
+                         f"{command.count} / {command.delay_ms} / {command.interval_ms}"))
+    return _block(routes, _table(
+        ("Panel", "Action", "Command before CRLF", "Suffix", "Count / initial / interval ms"), rows,
+    ))
+
+
 BLOCKS: list[Block] = [
     (GUIDE, "suta-routes", routes),
     (GUIDE, "suta-commands", commands),
     (GUIDE, "suta-timing", timing),
+    (GUIDE, "suta-32337", current_commands),
 ]
 
 
