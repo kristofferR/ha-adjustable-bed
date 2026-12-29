@@ -604,6 +604,17 @@
       "berun:v8",
       "berun:v9"
     ],
+    "best_mattress_power": [
+      "best_mattress_power",
+      "best_mattress_power:BFRM",
+      "best_mattress_power:MQRN",
+      "best_mattress_power:MTRN",
+      "best_mattress_power:UTRM",
+      "best_mattress_power:V0RM",
+      "best_mattress_power:VORM",
+      "best_mattress_power:mixed",
+      "best_mattress_power:nordic"
+    ],
     "beyond_sleep": [
       "beyond_sleep",
       "beyond_sleep:no_manufacturer",

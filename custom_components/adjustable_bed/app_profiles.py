@@ -46,6 +46,7 @@ from .const import (
     BED_TYPE_BEDFLEX,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEVMARKS,
     BED_TYPE_BF,
@@ -792,6 +793,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_SIMMONS_PLUS: SideProfile(
         "SIMMONS+ / SIMMONS HK", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True
     ),
+    BED_TYPE_BEST_MATTRESS_POWER: SideProfile("Best Mattress Power Base", variant_owned=True),
     **dict.fromkeys(RICHMAT_MH_BED_TYPES, SideProfile("Richmat app model", variant_owned=True)),
     "richmat_sleep_receiver": SideProfile("Richmat sleep receiver app", variant_owned=True),
     BED_TYPE_REMACRO: SideProfile("Remacro app", variant_owned=True),

@@ -74,6 +74,7 @@ from .const import (
     # Full auto-detection requires connecting to examine GATT characteristics.
     BED_TYPE_BEDTECH,
     BED_TYPE_BEDTECH_BED_CONTROL,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEVMARKS,
     BED_TYPE_BEYOND_SLEEP,
@@ -1202,6 +1203,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "motionflex": "MotionFlex app",
     BED_TYPE_RICHMAT_REVIVE: "Revive Control app",
     BED_TYPE_RICHMAT_BEST_MATTRESS: "Best Mattress app",
+    BED_TYPE_BEST_MATTRESS_POWER: "Best Mattress Power Base app (2.0.1)",
     BED_TYPE_RICHMAT_BLVD_HOME: "Blvd Home app",
     BED_TYPE_POSH_LAVISH: "Posh+ Lavish app",
     BED_TYPE_RICHMAT_HARMONY: "HARMONY app",
@@ -1643,6 +1645,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_GERBRSI,
         BED_TYPE_ENWO,
         BED_TYPE_DAUPHIN,
+        BED_TYPE_BEST_MATTRESS_POWER,
         BED_TYPE_RICHMAT_THOMAS,
         BED_TYPE_POSH_LAVISH,
         BED_TYPE_DEWERT_SMART_REMOTE,
@@ -3771,6 +3774,19 @@ def _detect_shared_app_candidates(
     ):
         result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_MEISEMOBELL]
         result.signals.append("name:meisemobell_app_candidate")
+    # Shared names add an app choice after all existing receiver and app matches.
+    if first.name(BED_TYPE_BEST_MATTRESS_POWER) and not any(
+        signal.startswith("excluded:") or signal == "name:suta_accessory" for signal in result.signals
+    ):
+        signal = "name:best_mattress_power_app_candidate"
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_BEST_MATTRESS_POWER, 0.3
+            result.signals.append(signal)
+        elif result.bed_type != BED_TYPE_BEST_MATTRESS_POWER:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_BEST_MATTRESS_POWER,
+            ]))
+            result.signals.append(signal)
     return result
 
 

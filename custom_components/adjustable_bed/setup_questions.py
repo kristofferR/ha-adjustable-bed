@@ -77,6 +77,7 @@ from .const import (
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDFLEX,
     BED_TYPE_BEDSENSE,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEVMARKS,
     BED_TYPE_BEYOND_SLEEP,
@@ -840,6 +841,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_MINAMOTO: _FIXED_LAYOUT | {CONF_MOTOR_PULSE_COUNT, CONF_HAS_MASSAGE},
     BED_TYPE_SIMMONS: _FIXED_LAYOUT,
     **dict.fromkeys(RICHMAT_MH_BED_TYPES, _FIXED_LAYOUT),
+    BED_TYPE_BEST_MATTRESS_POWER: _FIXED_LAYOUT | _ALWAYS_MASSAGE,
     "richmat_sleep_receiver": _FIXED_LAYOUT,
     BED_TYPE_ADAPTIQ: GENERIC_FIELDS,
     BED_TYPE_LOGICDATA_AIR_PUMP: _FIXED_LAYOUT,
@@ -6287,6 +6289,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         ),
         validate=_richmat_errors,
         imports=("beds.rmcontrol.profiles",),
+    ),
+    BED_TYPE_BEST_MATTRESS_POWER: _asking(
+        BED_TYPE_BEST_MATTRESS_POWER,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_BEST_MATTRESS_POWER), lambda _data: REQUIRED),
+        ),
     ),
     # Each Richmat MH app's model sets its controls. Auto applies the app's name
     # rule to the raw Bluetooth name setup stores.

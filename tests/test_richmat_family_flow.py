@@ -56,6 +56,7 @@ APPS = [
     "mlily_classic",
     "revive",
     "best_mattress",
+    "best_mattress_power",
     "blvd_home",
     "harmony",
     "posh_lavish",

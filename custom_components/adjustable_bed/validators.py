@@ -31,6 +31,7 @@ from .const import (
     BED_TYPE_AVANTI_MOTION,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
+    BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CHEERS_SMART_BED,
@@ -168,6 +169,7 @@ from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.askona import MODEL_CHOICES as ASKONA_MODELS
 from .profiles.banville import CHOICES as BANVILLE_VARIANTS
 from .profiles.berun import PROFILES as BERUN_PROFILES
+from .profiles.best_mattress import VARIANTS as BEST_MATTRESS_POWER_VARIANTS
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.btvibro import APPS as BTVIBRO_APPS
 from .profiles.casper import CASPER_BASE_VARIANTS
@@ -460,6 +462,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "relax_motion": RELAX_MOTION_ROUTES,
     BED_TYPE_YAMADA: {"p1": "P1 control box", "p2": "P2 control box"},
     BED_TYPE_BETTERLIVING2: {"p1": "P1 control box", "p2": "P2 control box", "p3": "P3 control box"},
+    BED_TYPE_BEST_MATTRESS_POWER: BEST_MATTRESS_POWER_VARIANTS,
     **{bed_type: RICHMAT_MH_VARIANTS_BY_APP[app] for bed_type, app in RICHMAT_MH_APPS.items()},
     "richmat_sleep_receiver": {"wsilver2": "W.Silver Products", "americanstar": "AMERICANSTAR",
                                "bailey2": "Bailey's Bed Control", "tx": "TX",
