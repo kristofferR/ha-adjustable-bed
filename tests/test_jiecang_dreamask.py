@@ -99,6 +99,7 @@ def dreamask_ble(mock_bleak_client, monkeypatch):
         legacy_light="123406000400020040", address=_ADDRESS, client=None, register=True,
     ):
         client = mock_bleak_client if client is None else client
+        client.address = address
         discovered = []
         by_uuid = {}
         for service, output, notification, name in roles:
