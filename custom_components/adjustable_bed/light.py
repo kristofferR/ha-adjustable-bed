@@ -160,10 +160,18 @@ def _light_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> list
     if octo is not None and not octo.supports_lights:
         return []
 
-    additional: list[LightEntity] = [
+    lights = _primary_lights_for(coordinator, controller, octo)
+    lights.extend(
         AdjustableBedOnOffLight(coordinator, LightEntityDescription(key=spec.key), spec=spec)
         for spec in controller.controller_light_specs
-    ]
+    )
+    return lights
+
+
+def _primary_lights_for(
+    coordinator: EntityRuntime, controller: BedController, octo: OctoController | None
+) -> list[LightEntity]:
+    """Keep the primary lamp's registry identity independent of any extra lamps."""
     toggle_only = (
         controller.supports_light_toggle_control
         and not controller.supports_discrete_light_control
@@ -175,19 +183,19 @@ def _light_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> list
     if controller.supports_light_color_control or (
         controller.has_dynamic_light_color_modes is True and controller.supports_lights
     ):
-        return [AdjustableBedLight(coordinator, LIGHT_DESCRIPTION), *additional]
+        return [AdjustableBedLight(coordinator, LIGHT_DESCRIPTION)]
 
     if octo is not None and octo.uses_legacy_light_switch and octo.supports_discrete_light_control:
         # Main exposed OCTO's on/off-only capability as a switch. Keep its
         # registry identity and automations stable across this upgrade.
-        return additional
+        return []
 
     if controller.supports_light_state_feedback or controller.supports_discrete_light_control:
-        return [AdjustableBedOnOffLight(coordinator, LIGHT_DESCRIPTION), *additional]
+        return [AdjustableBedOnOffLight(coordinator, LIGHT_DESCRIPTION)]
 
     if toggle_only and controller.exposes_assumed_toggle_light:
-        return [AdjustableBedAssumedLight(coordinator), *additional]
-    return additional
+        return [AdjustableBedAssumedLight(coordinator)]
+    return []
 
 
 class AdjustableBedAssumedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
