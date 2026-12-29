@@ -103,6 +103,7 @@ from .profiles import (
     heka,
     king_care,
     sensai,
+    sleep_assist_pro,
     sleepyq,
     smart_zone_bed,
     smartlife,
@@ -408,6 +409,16 @@ class BLEDiagnosticRunner:
             and self.coordinator.address.upper() == self.address
             and self.coordinator.bed_type in (BED_TYPE_AI_BED, BED_TYPE_MPE_V2)
             and self.coordinator.entry.data.get(CONF_PROTOCOL_VARIANT) in ai_bed.ADAPTIVE_MODELS
+        )
+
+    @staticmethod
+    def _private_sleep_assist_pro_channel(uuid: str, service_uuid: object) -> bool:
+        # 00EE/FF02 can carry headerless sleep fragments. FF02 is shared by other services.
+        transport = sleep_assist_pro.EE00
+        return uuid == transport.notify_uuid and (
+            not isinstance(service_uuid, str)
+            or not service_uuid
+            or service_uuid.lower() == transport.service_uuid
         )
 
     def _private_sleepyq_channel(self, uuid: str) -> bool:
@@ -965,6 +976,7 @@ class BLEDiagnosticRunner:
             if (
                 self._private_sensai_channel(uuid)
                 or self._private_sleepyq_channel(uuid)
+                or self._private_sleep_assist_pro_channel(uuid, getattr(target, "service_uuid", None))
                 # Track private fragments even when the shared channel already hides them.
                 or self._private_richmat_value(uuid, bytes(value), self._richmat_reads)
                 or (avocado is not None and avocado.privacy_revision != revision)
@@ -1183,7 +1195,23 @@ class BLEDiagnosticRunner:
 
     def _raw_notify_callback(self, characteristic_uuid: str, data: bytes) -> None:
         """Handle raw notification from coordinator's controller."""
-        task = asyncio.create_task(self._handle_notification(characteristic_uuid, data))
+        service_uuid = None
+        if characteristic_uuid.lower() == sleep_assist_pro.EE00.notify_uuid:
+            # The controller reports only the UUID. Resolve ownership before the
+            # queued callback can outlive this connection's service table.
+            owners = {
+                service.uuid.lower()
+                for service in self._safe_services() or ()
+                if any(
+                    char.uuid.lower() == sleep_assist_pro.EE00.notify_uuid
+                    for char in service.characteristics
+                )
+            }
+            if len(owners) == 1:
+                (service_uuid,) = owners
+        task = asyncio.create_task(
+            self._handle_notification(characteristic_uuid, data, service_uuid=service_uuid)
+        )
         self._background_tasks.add(task)
         task.add_done_callback(self._background_tasks.discard)
 
@@ -1275,7 +1303,9 @@ class BLEDiagnosticRunner:
 
     def _notification_handler_sync(self, uuid: str, sender: object, data: bytearray) -> None:
         """Synchronous notification handler that schedules async processing."""
-        task = self.hass.async_create_task(self._handle_notification(uuid, bytes(data)))
+        task = self.hass.async_create_task(
+            self._handle_notification(uuid, bytes(data), service_uuid=getattr(sender, "service_uuid", None))
+        )
         self._background_tasks.add(task)
         task.add_done_callback(self._background_tasks.discard)
 
@@ -1421,7 +1451,9 @@ class BLEDiagnosticRunner:
             or _has_private_json_data(document, configured_ergo_wellness_ids(self.hass))
         )
 
-    async def _handle_notification(self, characteristic_uuid: str, data: bytes | bytearray) -> None:
+    async def _handle_notification(
+        self, characteristic_uuid: str, data: bytes | bytearray, *, service_uuid: object = None
+    ) -> None:
         """Handle an incoming notification."""
         timestamp = datetime.now(UTC).isoformat()
         payload = bytes(data)
@@ -1429,6 +1461,7 @@ class BLEDiagnosticRunner:
         sensitive = (
             self._private_mattress_value(uuid)
             or uuid in _PRIVATE_CHARACTERISTICS
+            or self._private_sleep_assist_pro_channel(uuid, service_uuid)
             or (
                 uuid == heka.IO
                 and (heka_codec.private(payload) or fitbed_codec.private(payload))

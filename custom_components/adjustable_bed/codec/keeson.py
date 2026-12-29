@@ -171,14 +171,22 @@ def json_packet(
     payload: dict[str, object] = {"cmd": dict(command), "code": code}
     if device_id is not None:
         payload["dvid"] = device_id
-    text = json.dumps(payload, separators=(",", ":"), sort_keys=True, ensure_ascii=False)
     if gson:
-        text = text.translate(_GSON_ESCAPES)
-    return text.encode("utf-8")
+        return gson_packet(payload, sort_keys=True)
+    return json.dumps(payload, separators=(",", ":"), sort_keys=True, ensure_ascii=False).encode()
 
 
 # Default Gson escapes HTML-sensitive characters and JavaScript line separators.
 _GSON_ESCAPES: Final = str.maketrans({char: f"\\u{ord(char):04x}" for char in "<>&='\u2028\u2029"})
+
+
+def gson_packet(payload: Mapping[str, object], *, sort_keys: bool = False) -> bytes:
+    """Encode a Gson object with the default HTML-safe string escapes."""
+    return (
+        json.dumps(dict(payload), separators=(",", ":"), sort_keys=sort_keys, ensure_ascii=False)
+        .translate(_GSON_ESCAPES)
+        .encode()
+    )
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:

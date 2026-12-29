@@ -3869,7 +3869,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # Keeson: 100ms delay → 10 repeats = 1.0s total
     # Source: com.sfd.ergomotion ANALYSIS.md
     BED_TYPE_KEESON: (10, 100),
-    BED_TYPE_SLEEP_ASSIST_PRO: (10, 200),
+    BED_TYPE_SLEEP_ASSIST_PRO: (10, 250),
     # Malouf Legacy OKIN: 150ms delay → 7 repeats = 1.05s total
     # Source: com.malouf.bedbase / com.lucid.bedbase ANALYSIS.md
     BED_TYPE_MALOUF_LEGACY_OKIN: (7, 150),
