@@ -2388,8 +2388,11 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
             if selection.targets != ((self._coordinator, SIDE_BOTH),):
                 raise BedNotConnectedError
             selection.require_running()
-        # A mixed pair keeps the standard numbered button's description.
-        if (slot := spec.save_preset_slot or self.entity_description.memory_slot) is not None:
+        slot = spec.save_preset_slot
+        if slot is None and spec.prepare_combined_fn is not None:
+            # Mixed MotionFlex pairs keep the standard numbered button.
+            slot = self.entity_description.memory_slot
+        if slot is not None:
             from .services import async_save_preset
 
             if not self.available:
@@ -2435,6 +2438,14 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                     )
                 with controller_side_scope(child):
                     controller.validate_memory_recall(description.memory_slot)
+        if self._spec is None and description.is_program_button and description.memory_slot is not None:
+            from .services import async_save_preset, solace_save_can_reroute
+
+            # Reconnecting either side can turn an ordinary save into a clear
+            # that requires confirmation. Check both profiles before writing.
+            if any(solace_save_can_reroute(child) for child in self._coordinator.children.values()):
+                await async_save_preset([(self._coordinator, SIDE_BOTH)], description.memory_slot, confirmed=False)
+                return
         press_fn = _check_solace_button(description, description.press_fn)
         if self._spec is not None and self._spec.inspection:
             await self._coordinator.async_execute_controller_inspection(

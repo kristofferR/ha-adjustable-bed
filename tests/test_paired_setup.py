@@ -1319,6 +1319,9 @@ class TestPairedSetup:
         elif case == "common":
             names[RIGHT_ADDR] = "QMS2"
             variants[RIGHT_ADDR] = "auto"
+        elif case == "cached_common":
+            names = dict.fromkeys(speakers, "QMS2")
+            variants = dict.fromkeys(speakers, "auto")
         elif case in {"sophie", "sleep_sophie"}:
             names[RIGHT_ADDR] = "QMS-MQ-1520" if case == "sophie" else "KQ-MQ"
             variants[RIGHT_ADDR] = case
@@ -1529,6 +1532,82 @@ class TestPairedSetup:
             assert sent == {LEFT_ADDR: [], RIGHT_ADDR: []}
         else:
             assert sent == {LEFT_ADDR: [clear], RIGHT_ADDR: [clear if path == "reroute" else save]}
+
+    @pytest.mark.parametrize("motionflex_pair", ["cached_common"], indirect=True)
+    @pytest.mark.parametrize("reconnected", ["QMS2", "SealyMF"])
+    @pytest.mark.parametrize("mode", ["concurrent", "left_active", "right_active"])
+    async def test_both_memory_button_rechecks_auto_profile_before_clearing(
+        self, hass, motionflex_pair, reconnected, mode,
+    ):
+        from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
+
+        row = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_program_memory_1_both")
+        assert row is not None and not hass.states.get(row).attributes.get("requires_confirmation")
+        motionflex_pair.callbacks[LEFT_ADDR](SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0306000A"))
+        disconnect = SIDE_LEFT if mode == "right_active" else SIDE_RIGHT
+        await motionflex_pair.pair.children[disconnect].async_disconnect(serialize_with_commands=True)
+        if mode == "right_active":
+            right = motionflex_pair.clients[RIGHT_ADDR]
+
+            def release_right():
+                right.is_connected = False
+                motionflex_pair.names[RIGHT_ADDR] = reconnected
+
+            right.disconnect.side_effect = release_right
+        else:
+            motionflex_pair.names[RIGHT_ADDR] = reconnected
+        if mode != "concurrent":
+            motionflex_pair.pair._adopt_connection_mode(PAIR_CONNECTION_MODE_SEQUENTIAL)
+
+        press = hass.services.async_call("button", "press", {"entity_id": row}, blocking=True)
+        save, clear = "ffffffff050000a00a2f07", "ffffffff050000af0a2af7"
+        if reconnected == "SealyMF":
+            with pytest.raises(ServiceValidationError) as error:
+                await press
+            assert error.value.translation_key == "button_confirmation_required"
+            expected = {LEFT_ADDR: [], RIGHT_ADDR: []}
+        else:
+            await press
+            expected = {LEFT_ADDR: [save if mode == "right_active" else clear], RIGHT_ADDR: [save]}
+        assert {
+            address: [call.args[1].hex() for call in client.write_gatt_char.await_args_list
+                      if call.args[1].hex() in {save, clear}]
+            for address, client in motionflex_pair.clients.items()
+        } == expected
+
+    @pytest.mark.parametrize("motionflex_pair", ["cached_common"], indirect=True)
+    async def test_stop_during_sequential_save_handoff_does_not_open_left(
+        self, hass, motionflex_pair, mock_establish_connection,
+    ):
+        pair = motionflex_pair.pair
+        await pair.children[SIDE_LEFT].async_disconnect(serialize_with_commands=True)
+        pair._adopt_connection_mode(PAIR_CONNECTION_MODE_SEQUENTIAL)
+        mock_establish_connection.reset_mock()
+        row = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_program_memory_1_both")
+        right = motionflex_pair.clients[RIGHT_ADDR]
+        releasing, resume = asyncio.Event(), asyncio.Event()
+
+        async def release_right():
+            releasing.set()
+            await resume.wait()
+            right.is_connected = False
+
+        right.disconnect.side_effect = release_right
+        save = asyncio.create_task(hass.services.async_call("button", "press", {"entity_id": row}, blocking=True))
+        try:
+            await asyncio.wait_for(releasing.wait(), 2)
+            count = pair.stop_count(SIDE_RIGHT)
+            stop = asyncio.create_task(pair.async_stop_command(side=SIDE_RIGHT))
+            async with asyncio.timeout(2):
+                while pair.stop_count(SIDE_RIGHT) == count:
+                    await asyncio.sleep(0)
+        finally:
+            resume.set()
+        await stop
+        with pytest.raises(ServiceValidationError) as error:
+            await save
+        assert error.value.translation_key == "action_stopped"
+        assert all(call.args[1].address != LEFT_ADDR for call in mock_establish_connection.await_args_list)
 
     @pytest.mark.parametrize("motionflex_pair", [True], indirect=True, ids=["explicit-saves"])
     @pytest.mark.parametrize("target", ["mixed-buttons", "label"])

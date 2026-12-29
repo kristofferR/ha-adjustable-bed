@@ -45,6 +45,7 @@ from homeassistant.helpers.service import (
 )
 from homeassistant.util import dt as dt_util
 
+from .adapter import select_adapter
 from .alarm import (
     ALARM_LIGHT_EFFECTS,
     ALARM_SOUNDS,
@@ -120,6 +121,7 @@ from .const import (
     BED_TYPE_ZSERIES,
     CONF_BED_TYPE,
     CONF_MOTOR_COUNT,
+    CONF_PREFERRED_ADAPTER,
     CONF_PROTOCOL_VARIANT,
     DEFAULT_MOTOR_COUNT,
     DOMAIN,
@@ -164,6 +166,7 @@ from .position_estimate import (
 )
 from .profile_id import entry_profile_id, profile_route
 from .profiles.bobpowerbase import PRESETS as BOB_PRESETS
+from .profiles.ff_frame import resolve_solace_profile
 from .profiles.hugel import EXECUTION as HUGEL_EXECUTION
 from .profiles.smartrest import EXECUTION as SMARTREST_EXECUTION
 from .runtime_data import loaded_runtime
@@ -1264,6 +1267,35 @@ async def handle_save_preset(call: ServiceCall) -> None:
     await async_save_preset(targets, preset, confirmed=confirmed, call=call)
 
 
+def solace_save_can_reroute(child: BedChild) -> bool:
+    """Could this receiver switch to a confirmation-only profile on reconnect?"""
+    return child.bed_type == BED_TYPE_SOLACE and child.entry.data.get(CONF_PROTOCOL_VARIANT) in (
+        None, "auto", SOLACE_VARIANT_HOMEKOBO,
+    )
+
+
+async def _check_sequential_solace_save(
+    child: AdjustableBedCoordinator, preset: int, *, confirmed: bool,
+) -> None:
+    """Check the peer's advertised route without disconnecting the active side.
+
+    Opening the peer just for preflight clears the active side's selected-slot
+    report, which changes a Clear into a Save. The actual writer is checked too.
+    """
+    data = child.entry.data
+    device = (await select_adapter(child.hass, child.address, data.get(CONF_PREFERRED_ADAPTER))).device
+    if device is None:
+        raise invalid("bed_unavailable", device_name=child.name)
+    route = resolve_solace_profile(
+        device.name or child.ble_device_name,
+        homekobo=data.get(CONF_PROTOCOL_VARIANT) == SOLACE_VARIANT_HOMEKOBO,
+    )
+    if route.key == "motion_flex":
+        raise invalid("live_capabilities_sequential" if confirmed else "button_confirmation_required")
+    if not route.presets or preset > route.memory_slots:
+        raise invalid("option_unavailable")
+
+
 async def async_save_preset(
     targets: list[tuple[BedTarget, str]],
     preset: int,
@@ -1283,13 +1315,8 @@ async def async_save_preset(
     selection = button_selection or _Selection.capture(targets, primary_feature="favorites")
     multi_receiver = len({child.operation_identity for group in selection.children for child in group}) > 1
 
-    def can_reroute(child: BedChild) -> bool:
-        return child.bed_type == BED_TYPE_SOLACE and child.entry.data.get(CONF_PROTOCOL_VARIANT) in (
-            None, "auto", SOLACE_VARIANT_HOMEKOBO,
-        )
-
     def may_save_motionflex(child: BedChild) -> bool:
-        return can_reroute(child) or (
+        return solace_save_can_reroute(child) or (
             child.bed_type == BED_TYPE_SOLACE
             and child.entry.data.get(CONF_PROTOCOL_VARIANT) == SOLACE_VARIANT_MOTION_FLEX
         )
@@ -1298,9 +1325,15 @@ async def async_save_preset(
     # A cached Common route can become MotionFlex as soon as it reconnects.
     routed = {
         child: parent for (parent, _), group in target_groups
-        for child in group if multi_receiver and can_reroute(child)
+        for child in group if multi_receiver and solace_save_can_reroute(child)
     }
     linked = {child for child, parent in routed.items() if _pair_mode(parent) != PAIR_CONNECTION_MODE_SEQUENTIAL}
+    # Take the one-link lane for the first writer before checking the peer.
+    # The peer may advertise its new name only after the old link closes.
+    first_writers = {
+        group[0] for _, group in target_groups
+        if any(child in routed and child not in linked for child in group[1:])
+    }
     for (parent, _), group in target_groups:
         if (
             confirmed and _pair_mode(parent) == PAIR_CONNECTION_MODE_CONCURRENT
@@ -1309,7 +1342,6 @@ async def async_save_preset(
         ):
             # Both writers must be connected before either side can save or clear.
             linked.update(group)
-    verify_receivers = routed.keys() | linked
     guard_selection = button_selection is not None or any(
         may_save_motionflex(child) for group in selection.children for child in group
     ) and (
@@ -1361,6 +1393,11 @@ async def async_save_preset(
         live = _LiveCheck(check, links)
 
         async def preflight(target: BedChild, controller: BedController) -> None:
+            if (
+                target in routed and target not in linked and isinstance(target, AdjustableBedCoordinator)
+                and not target.is_connected
+            ):
+                await _check_sequential_solace_save(target, preset, confirmed=confirmed)
             live.preflight(target, controller)
             if needs_live_slot(controller) and (
                 check_slot := await controller.prepare_memory_programming(preset)
@@ -1368,8 +1405,9 @@ async def async_save_preset(
                 links.prerequisites[controller] = check_slot
 
         preflighted = await _preflight_each(
-            targets, preflight, require_live=links.requires_live, retain_sequential_link=links.requires_live,
-            verify_receiver=verify_receivers.__contains__,
+            targets, preflight, require_live=links.requires_live, retain_sequential_link=lambda _: True,
+            verify_receiver=(linked | first_writers).__contains__,
+            admit_retained_link=check_selection if guard_selection else None,
         )
 
         async def save(controller: BedController) -> None:
@@ -2703,6 +2741,7 @@ async def _preflight_each(
     retain_sequential_link: Callable[[BedController], bool] | None = None,
     use_ready_link: bool = False,
     verify_receiver: Callable[[BedChild], bool] | None = None,
+    admit_retained_link: Callable[[], None] | None = None,
 ) -> PreflightedSides:
     """Check every physical target before executing the requested command.
 
@@ -2747,11 +2786,16 @@ async def _preflight_each(
                         and isinstance(coordinator, PairedBedCoordinator)
                         and _pair_mode(coordinator) == PAIR_CONNECTION_MODE_SEQUENTIAL
                     ):
+                        stop_epoch = target.stop_epoch if admit_retained_link is not None else None
                         async with coordinator.async_own_link(target):
+                            if admit_retained_link is not None:
+                                admit_retained_link()
                             await target.async_execute_controller_command(
                                 check_live, cancel_running=False, skip_disconnect=True,
-                                resource="configuration",
+                                resource="configuration", expected_stop_epoch=stop_epoch,
                             )
+                        if admit_retained_link is not None:
+                            admit_retained_link()
                     else:
                         await _execute_sided(
                             coordinator, _child_side(coordinator, SIDE_BOTH, target), check_live,
