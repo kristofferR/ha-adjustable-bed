@@ -19569,6 +19569,10 @@
           "name": "Duration",
           "description": "How long to hold, 0.1 to 60 seconds. Some controls always use their own timing."
         },
+        "confirmed": {
+          "name": "Confirm preset save",
+          "description": "Confirm a hold that saves a preset on Power Bob Base."
+        },
         "side": {
           "name": "Side",
           "description": "Which side of a combined bed to target. Leave unset to target the whole bed, or the side whose device you selected."
@@ -22484,7 +22488,7 @@
     },
     "bobpowerbase": {
       "name": "Power Bob Base: settings",
-      "description": "Sets the repeating alarms and the light of a Power Bob Base, when the bed reports them. Set the clock with Set bed clock.",
+      "description": "Manages repeating alarms and the Ultra light controls when the bed reports light capability. Set the clock with Set bed clock.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -22510,6 +22514,10 @@
           "name": "Alarm slot",
           "description": "Alarm number, 1 to 7. Leave unset when adding a repeating alarm to use the first free number. Set it when the bed's alarm list may be incomplete. Delete needs it."
         },
+        "confirmed": {
+          "name": "Confirm deletion",
+          "description": "Confirm that you want to delete the selected alarm."
+        },
         "weekdays": {
           "name": "Repeat weekdays",
           "description": "For a repeating alarm: the days it repeats, 0 Monday to 6 Sunday. Leave empty for once."
@@ -22524,7 +22532,7 @@
         },
         "rgb_color": {
           "name": "Light color",
-          "description": "For Light color: the color. A product with an eight-color palette accepts only those colors."
+          "description": "For Set light color: the color of the Ultra light."
         }
       }
     },

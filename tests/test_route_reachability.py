@@ -3240,11 +3240,33 @@ def best_mattress_power_cases() -> Iterator[Case]:
                    selected, keys | probes)
 
 
+def bobpowerbase_cases() -> Iterator[Case]:
+    """Drive each product's frozen commands through its entities and startup."""
+    rows = json.loads((FIXTURES / "bobpowerbase/commands_110.json").read_text())
+    for sid in sorted(scenario_ids("bobpowerbase:")):
+        _, product, transport = sid.split(":") if sid.count(":") == 2 else ("", "", "")
+        if not product or transport not in ("n1", "w1", "w2", "w3", "w4", "w5"):
+            continue
+        protocol = "P1" if transport == "n1" else "P2"
+        supported = {
+            key: bytes.fromhex(row["frame"])
+            for key, row in rows.items()
+            if key.startswith(protocol)
+            and "fallback" not in key
+            and "with-right-selected" not in key
+            and product in row.get("products", (product,))
+            and (not key.endswith("-1") or product.endswith("_sh"))
+        }
+        yield Case("bobpowerbase", f"{product}:{transport}", scenario(sid), supported,
+                   before=(bytes.fromhex("6e0e00037f"),))
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     smartoffice_cases,
     motosleep_cases,
     sleep_spa_cases,
     best_mattress_power_cases,
+    bobpowerbase_cases,
     ibedflex_cases,
     btvibro_cases,
     richmat_early_cases,
