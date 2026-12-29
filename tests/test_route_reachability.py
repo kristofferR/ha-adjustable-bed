@@ -2117,11 +2117,27 @@ def nowsleep_cases() -> Iterator[Case]:
 
 
 def flexsteel_pulse_cases() -> Iterator[Case]:
-    """The DOT and Palliser models each have a different legacy key table."""
+    """Drive the legacy keys, seating air patterns, and proven receiver startup."""
     from custom_components.adjustable_bed.codec import okin_seating
     from custom_components.adjustable_bed.profiles import flexsteel_pulse as app
 
     for model in app.MODELS.values():
+        setup = scenario(f"flexsteel_pulse:{model.key}")
+        if model.wire == app.Wire.SEATING and okin_seating.Group.AIR in model.accessories:
+            rows = {
+                "climb": (bytes.fromhex("a55aef01010b070301"), bytes.fromhex("a55a9402010b070301")),
+                "pulse": (bytes.fromhex("a55ae601010b070302"), bytes.fromhex("a55a9d02010b070302")),
+                "wave": (bytes.fromhex("a55ae101010b070303"), bytes.fromhex("a55a9a02010b070303")),
+                "read_air": (bytes.fromhex("a55a9201000b0103"), bytes.fromhex("a55a3402000b0103")),
+            }
+            yield Case("flexsteel_pulse", model.key, setup, rows)
+            continue
+        if model.wire == app.Wire.DESK:
+            yield Case("flexsteel_pulse", model.key, setup, {"startup": bytes.fromhex("0000aa1000000055")})
+            continue
+        if model.wire == app.Wire.F23:
+            yield Case("flexsteel_pulse", model.key, setup, {"clock": bytes.fromhex("5a14074a010205030405a5")})
+            continue
         if model.wire != app.Wire.LEGACY:
             continue
         palliser = model.key == "palliser"
@@ -2148,7 +2164,7 @@ def flexsteel_pulse_cases() -> Iterator[Case]:
         elif model.lock:
             rows["lock"] = okin_seating.legacy(0x20000000, 1)
             rows["unlock"] = okin_seating.legacy(0x20000000)
-        yield Case("flexsteel_pulse", model.key, scenario(f"flexsteel_pulse:{model.key}"), rows)
+        yield Case("flexsteel_pulse", model.key, setup, rows)
 
 
 def ss_sleep_cases() -> Iterator[Case]:

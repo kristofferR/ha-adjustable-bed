@@ -8,10 +8,11 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
+from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...card import CARD_PRESETS
-from ...codec import okin_5a, okin_cb37
+from ...codec import okin_5a, okin_cb37, okin_flexsteel_feedback, smartoffice_desk
 from ...codec import okin_seating as codec
 from ...codec.okin_seating import Group
 from ...command_scheduler import (
@@ -20,7 +21,7 @@ from ...command_scheduler import (
     note_frame_skipped,
 )
 from ...const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE, CONF_PROTOCOL_VARIANT
-from ...controller_state import StateKey
+from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, failed, invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, STREAM_HOLD, ExecutionCapabilities
 from ...profiles import flexsteel_pulse as app
@@ -31,12 +32,15 @@ from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
+    ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
 from ..gatt_write import GattWriteDeadlineExpired, gatt_write_deadline
 from ..lifecycle import CapabilitySnapshotPolicy
+from ..uart_roles import device_info_characteristic
 from .accessories import SIDE, Accessories
+from .feedback import ReceiverFeedback
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine, Mapping
@@ -53,17 +57,19 @@ HARDWARE: Final = StateKey[str | None]("flexsteel_hardware")
 SOFTWARE: Final = StateKey[str | None]("flexsteel_software")
 CONFIG_LOADED: Final = StateKey[bool | None]("flexsteel_config_loaded")
 _STARTUP_CONFIG_SECONDS = 12
+_FLEX_BROADCAST_MODELS = frozenset(("audio", "rush", "sofa_okin", "kuka", "dot_air"))
 
 
 class _VersionAfterStop(Exception):
     """STOP was admitted before the background version request reached the wire."""
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class Link:
     client: BleakClient
     writer: BleakGATTCharacteristic | None
     notifier: BleakGATTCharacteristic | None
+    next_sender_tick: float = 0.0
     # A held command's release belongs to the same live connection as its writes.
     unreleased_seats: set[int] = field(default_factory=set)
 
@@ -123,13 +129,16 @@ class FlexsteelController(Accessories):
         self._motor_count = model.motors
         if model.key in app.ASHLEY_MOTOR_PREFIXES:
             self._motor_count = motors or app.ashley_motors(model.key, name) or model.motors
+        elif count := app.yoga_motors(model.key, name):
+            self._motor_count = min(count, len(app.AXES))
         self._link: Link | None = None
         self._session: ControllerSession | None = None
         self._jobs: set[asyncio.Task[None]] = set()
-        self._pages: set[int] = set()
+        self._pages: dict[int, okin_flexsteel_feedback.Fields] = {}
         self._requested_pages: set[int] = set()
         self._page_mask: int | None = None
         self._send_config_pages = False
+        self._feedback = ReceiverFeedback(model, self.forward_controller_state_updates)
         self._startup_accessories()
 
     @property
@@ -188,7 +197,7 @@ class FlexsteelController(Accessories):
 
     @property
     def supports_clock_sync(self) -> bool:
-        return self.model.wire == app.Wire.CB37 and (
+        return self.model.wire in (app.Wire.CB37, app.Wire.F23) and (
             self._link is None or self._link.writer is not None
         )
 
@@ -199,8 +208,20 @@ class FlexsteelController(Accessories):
         client = session.client
         if client is None:
             raise BedNotConnectedError
-        link = self._link = _find_link(client, self.model)
+        link = _find_link(client, self.model)
+        revision = device_info_characteristic(client.services, "software_revision")
+        if self.model.device_info and (revision is None or "read" not in revision.properties):
+            raise BedNotConnectedError("bed_missing_service")
+        self._link = link
         self._session = session
+        if self.model.wire == app.Wire.CB37:
+            self._reset_pages()
+            self._send_config_pages = False
+        self._feedback.connected()
+        if self.model.device_info and revision is not None:
+            self._background(self._read_revision(link, revision))
+            # Start the revision read without waiting for its response.
+            await asyncio.sleep(0)
         self.forward_controller_state_updates(SIDE("left" if self.address_byte == 1 else "right"))
         if link.notifier is not None:
             async with self._ble_lock:
@@ -208,19 +229,49 @@ class FlexsteelController(Accessories):
         if link.writer is None:
             return
         if self.model.wire == app.Wire.CB37:
-            self._reset_pages()
-            self._send_config_pages = False
             self._background(self._retry_config(link))
             await self._startup(link, okin_cb37.QUERY_CONFIG)
             await self._startup(link, self._clock_frame())
             await self._startup(link, okin_cb37.QUERY_SOFTWARE)
             self._send_config_pages = True
             self._request_missing_pages(link)
-        elif self.model.wire == app.Wire.ELEVATE:
-            await self._startup(link, okin_5a.request(0x0B))
+        elif self.model.device_info:
+            if self.model.wire == app.Wire.ELEVATE:
+                await self._start_frames(link, (okin_5a.WAKE,))
+            else:
+                manufacturer = device_info_characteristic(client.services, "manufacturer_name")
+                if manufacturer is not None and "read" in manufacturer.properties:
+                    name = await self._read_info(link, manufacturer, timeout=1)
+                    if self._link is not link:
+                        return
+                    self._feedback.star_code = name is not None and name.lower() == "star"
+                frames = (okin_5a.WAKE,) if self._feedback.star_code else ()
+                if self.model.wire == app.Wire.F23:
+                    frames = (*frames, self._clock_frame())
+                await self._start_frames(link, frames)
+        elif self.model.wire == app.Wire.DESK:
+            await self._start_frames(link, (smartoffice_desk.frame(0x1000),) * 2)
         elif self.model.wire == app.Wire.SEATING:
             self._background(self._query_version(link))
         await self._refresh_accessories(link, startup=True)
+
+    async def _read_info(
+        self, link: Link, characteristic: BleakGATTCharacteristic, *, timeout: float
+    ) -> str | None:
+        try:
+            async with asyncio.timeout(timeout):
+                value = await link.client.read_gatt_char(characteristic)
+        except (BleakError, OSError, TimeoutError):
+            return None
+        return bytes(value).decode("latin-1") if self._link is link else None
+
+    async def _read_revision(self, link: Link, revision: BleakGATTCharacteristic) -> None:
+        if (version := await self._read_info(link, revision, timeout=5)) is not None:
+            try:
+                self._feedback.version = int(version)
+            except ValueError:
+                self._feedback.version = 0
+            self.forward_controller_state_updates(SOFTWARE(version))
 
     def _background(self, job: Coroutine[Any, Any, None]) -> None:
         task = asyncio.create_task(job, context=copy_context_without_command())
@@ -233,11 +284,30 @@ class FlexsteelController(Accessories):
             _LOGGER.debug("Flexsteel receiver follow-up failed", exc_info=error)
 
     def on_disconnect(self) -> None:
+        had_link = self._link is not None
         self._link = None
         self._session = None
         for task in self._jobs:
             task.cancel()
+        self._feedback.reset()
         self._startup_accessories()
+        self._pages.clear()
+        self._requested_pages.clear()
+        self._page_mask = None
+        self._send_config_pages = False
+        if had_link:
+            self._clear_link_state()
+
+    def _clear_link_state(self) -> None:
+        state = self._coordinator.controller_state
+        unknown = {update.key: update for update in self._unknown_accessories()}
+        for spec in (*self.controller_state_sensor_specs, *self.controller_state_binary_sensor_specs):
+            for key in (spec.state_key, *spec.attribute_keys):
+                unknown[key] = StateUpdate(key, None)
+        unknown[CONFIG_LOADED] = CONFIG_LOADED(None)
+        self.forward_controller_state_updates(
+            *(update for key, update in unknown.items() if state.get(key) is not None)
+        )
 
     async def stop_notify(self) -> None:
         if (
@@ -286,6 +356,26 @@ class FlexsteelController(Accessories):
         if self._link is link:
             await self._send(link, data, cancel=asyncio.Event(), track=False)
             await asyncio.sleep(app.TICK_MS / 1000)
+
+    async def _start_frames(self, link: Link, frames: tuple[bytes, ...]) -> None:
+        for frame in frames:
+            await self._send_on_tick(link, frame, track=False)
+
+    async def _send_on_tick(self, link: Link, frame: bytes, *, track: bool) -> None:
+        """Share the initializer's sender interval with explicit clock writes."""
+        loop = asyncio.get_running_loop()
+        cancel = self._coordinator.cancel_command if track else asyncio.Event()
+        if (delay := link.next_sender_tick - loop.time()) > 0:
+            await cancellable(asyncio.sleep(delay), cancel)
+        if self._link is not link:
+            if track:
+                raise BedNotConnectedError
+            return
+
+        def submitted() -> None:
+            link.next_sender_tick = loop.time() + app.TICK_MS / 1000
+
+        await self._send(link, frame, cancel=cancel, track=track, on_submit=submitted)
 
     async def _query_version(self, link: Link) -> None:
         await asyncio.sleep(0.2)
@@ -357,6 +447,11 @@ class FlexsteelController(Accessories):
 
     def _clock_frame(self) -> bytes:
         now = dt_util.now()
+        if self.model.wire == app.Wire.F23:
+            return okin_5a.clock((
+                (now.year - 4000) & 0xFF, now.month, now.day, now.isoweekday(),
+                now.hour, now.minute, now.second,
+            ))
         offset = now.utcoffset()
         return okin_cb37.clock(
             (
@@ -372,9 +467,13 @@ class FlexsteelController(Accessories):
         )
 
     async def sync_clock(self) -> None:
-        if self.model.wire != app.Wire.CB37:
+        if self.model.wire not in (app.Wire.CB37, app.Wire.F23):
             raise self.not_supported("clock synchronization")
-        await self._send(self._live(), self._clock_frame())
+        link, frame = self._live(), self._clock_frame()
+        if self.model.wire == app.Wire.F23:
+            await self._send_on_tick(link, frame, track=True)
+        else:
+            await self._send(link, frame)
 
     def _receive(self, link: Link, _sender: BleakGATTCharacteristic, data: bytearray) -> None:
         if link is not self._link or link.notifier is None:
@@ -386,25 +485,32 @@ class FlexsteelController(Accessories):
                 self._cb37_report(link, raw)
             case app.Wire.LEGACY:
                 self._legacy_report(raw)
+                if self.model.key == "palliser":
+                    self._feedback.palliser(raw)
             case app.Wire.SEATING | app.Wire.SONIC:
                 self._seating_report(raw)
+            case app.Wire.CB24 | app.Wire.CB25 | app.Wire.F23:
+                self._feedback.bedding(raw, asyncio.get_running_loop().time())
+            case app.Wire.DESK | app.Wire.TV:
+                self._feedback.office(raw, asyncio.get_running_loop().time())
 
     def _cb37_report(self, link: Link, raw: bytes) -> None:
         if (version := okin_cb37.software_version(raw)) is not None:
             self.forward_controller_state_updates(SOFTWARE(version))
-        if raw[3:5] != b"\x05\x81" or len(raw) < 20 or not 1 <= raw[7] <= 8:
+        if (notice := okin_flexsteel_feedback.cb37_page(raw)) is None:
+            self._feedback.cb37(raw, self._pages.get(1, self._pages.get(0, {})))
             return
-        page = raw[7]
-        self._pages.add(page)
-        if page == 1:
-            self._page_mask = raw[6] | 1
+        page, mask, fields = notice
+        self._pages[page] = fields
+        if page in (0, 1):
+            self._page_mask = mask
         self._request_missing_pages(link)
 
     def _request_missing_pages(self, link: Link) -> None:
         if not self._send_config_pages or self._page_mask is None:
             return
-        wanted = {i + 1 for i in range(8) if self._page_mask & (1 << i)}
-        missing = wanted - self._pages
+        wanted = {i + 1 for i in range(1, 8) if self._page_mask & (1 << i)}
+        missing = wanted - self._pages.keys()
         if not missing:
             self.forward_controller_state_updates(CONFIG_LOADED(True))
         if link.writer is not None:
@@ -418,15 +524,55 @@ class FlexsteelController(Accessories):
             await self._startup(link, okin_cb37.configuration(page))
 
     def _seating_report(self, raw: bytes) -> None:
-        for row in codec.reports(raw):
-            if row.address not in (1, 2):
+        broadcast = None
+        if (
+            self.model.key in _FLEX_BROADCAST_MODELS
+            and len(raw) >= 9
+            and raw[:2] == b"\xa5\x5a"
+            and raw[5:7] == b"\x01\xf0"
+        ):
+            broadcast = codec.parse_broadcast(raw)
+        rows = broadcast.records if broadcast is not None else tuple(codec.reports(raw))
+        for row in rows:
+            if row.address not in (1, 2, 0xFF):
                 continue
             for version in codec.versions(row):
                 self._version(version)
             if row.group == Group.SONIC:
                 self._sonic_report(row)
-            elif row.address == self.address_byte and row.opcode == 1:
-                self._accessory_report(row.group, row.payload)
+            elif row.opcode == 1:
+                self._accessory_report(row.address, row.group, row.payload)
+
+        secondary_reported: set[str] = set()
+        if self.model.key == "dot_air":
+            secondary_rows = rows if broadcast is not None else okin_flexsteel_feedback.dot_air_reports(raw)
+            for row in secondary_rows:
+                if (secondary := okin_flexsteel_feedback.dot_air(row)) is not None:
+                    self._feedback.seating(row.address, self.address_byte, *secondary)
+                    secondary_reported.add(secondary[0])
+
+        if broadcast is not None and broadcast.complete:
+            self._finish_broadcast(raw[3], rows, secondary_reported)
+
+    def _finish_broadcast(
+        self, address: int, rows: tuple[codec.Report, ...], secondary_reported: set[str]
+    ) -> None:
+        if address not in (1, 2, 0xFF):
+            return
+        present = {
+            row.group
+            for row in rows
+            if row.opcode == 1
+            and len(row.payload) >= {Group.SONIC: 17, Group.COOL: 4}.get(row.group, 0)
+        }
+        for group, online in self._reported_online.get(address, {}).items():
+            if online and group not in present:
+                self._set_reported_online(address, group, False)
+        if self.model.key == "dot_air":
+            self._feedback.finish_seating_broadcast(address, self.address_byte, secondary_reported)
+
+    def _seat_feedback_updates(self, address: int) -> tuple[StateUpdate, ...]:
+        return self._feedback.for_seat(address)
 
     def _version(self, version: codec.Version) -> None:
         if version.address != self.address_byte:
@@ -447,6 +593,13 @@ class FlexsteelController(Accessories):
         return {
             "model": self.model.key,
             "config_pages": sorted(self._pages),
+            "configuration": self._pages,
+            "receiver_state": self._feedback.details,
+            "seating_state": self._feedback.by_seat,
+            "accessory_online": {
+                seat: {group.name.lower(): online for group, online in states.items()}
+                for seat, states in self._reported_online.items()
+            },
             "sonic": self._sonic_diagnostics,
         }
 
@@ -521,7 +674,7 @@ class FlexsteelController(Accessories):
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        specs = super().controller_state_sensor_specs
+        specs = (*super().controller_state_sensor_specs, *self._feedback.sensors)
         if self.model.wire == app.Wire.SEATING:
             specs = (
                 *specs,
@@ -529,7 +682,7 @@ class FlexsteelController(Accessories):
                     "flexsteel_hardware", "flexsteel_hardware", HARDWARE, "mdi:chip"
                 ),
             )
-        if self.model.wire in (app.Wire.SEATING, app.Wire.CB37):
+        if self.model.wire in (app.Wire.SEATING, app.Wire.CB37) or self.model.device_info:
             specs = (
                 *specs,
                 ControllerStateSensorSpec(
@@ -537,6 +690,10 @@ class FlexsteelController(Accessories):
                 ),
             )
         return specs
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        return (*super().controller_state_binary_sensor_specs, *self._feedback.binary_sensors)
 
     @property
     def supports_preset_zero_g(self) -> bool:

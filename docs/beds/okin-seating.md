@@ -9,8 +9,8 @@
 Flexsteel Sonic and Flexsteel Rush recliners and sofas are the main
 Flexsteel Pulse models. The receiver list also includes Okin sofa,
 Okin air massage, Ashley, Yoga, Kuka, DOT, Palliser and the standalone
-Okin SF06 sonic module. The CB37 and Elevate entries provide connection
-and receiver information features for their respective receivers.
+Okin SF06 sonic module. The receiver list also includes Okin CB24, CB25,
+CB37, F23, Star Elevate, DeskBt, DotDesk and TopSky models.
 
 ## Apps
 
@@ -28,7 +28,10 @@ and receiver information features for their respective receivers.
 | Seat ventilation | Flexsteel Rush |
 | Speaker and sonic massage | Okin SF06 |
 | Configuration, version and local clock | CB37 Common |
-| Connection keep-alive | Star Elevate |
+| Software revision and connection setup | CB25 Star, F23 and Star Elevate |
+| Local clock synchronization | F23 and CB37 Common |
+| Desk height and fault status | DeskBt and DotDesk |
+| Mount movement, mode and fault status | TopSky, TopSky 73P and Dot TV |
 
 ## Choosing a profile
 
@@ -52,6 +55,7 @@ use one set of controls.
 |---|---|---|---|
 | Nordic UART | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` |
 | Okin SF06 | `0000ff77-0000-1000-8000-00805f9b34fb` | `0000ff88-0000-1000-8000-00805f9b34fb` | `0000ff99-0000-1000-8000-00805f9b34fb` |
+| DotDesk | `00001000-0000-1000-8000-00805f9b34fb` | `00001001-0000-1000-8000-00805f9b34fb` | `00001002-0000-1000-8000-00805f9b34fb` |
 <!-- /generated -->
 
 ### Framing and checksum
@@ -99,7 +103,9 @@ and a final type byte.
 | Air massage on | `A5 5A AD 01 00 0B 02 03` |
 | Air massage off | `A5 5A B8 01 00 0B 03 03` |
 | Air massage timer, 15 minutes | `A5 5A 13 01 01 0B 05 03 0F` |
-| Air massage mode 2 | `A5 5A E6 01 01 0B 07 03 02` |
+| Air massage Climb | `A5 5A EF 01 01 0B 07 03 01` |
+| Air massage Pulse | `A5 5A E6 01 01 0B 07 03 02` |
+| Air massage Wave | `A5 5A E1 01 01 0B 07 03 03` |
 | Read ventilation | `A5 5A EF 01 00 0D 01 03` |
 | Ventilation on | `A5 5A D0 01 00 0D 02 03` |
 | Ventilation off | `A5 5A C5 01 00 0D 03 03` |
@@ -168,14 +174,17 @@ and a final type byte.
 | CB37 configuration page 2 | `2A 00 00 05 81 09 02 FF FF 00 00 22 25 12 4B` |
 | CB37 local clock, 2026-12-29 04:26:40 UTC+1 | `AA 00 00 03 01 08 1A 0C 1D 02 04 1A 28 01` |
 | CB37 software version | `2A 00 00 05 82 00` |
-| Star Elevate keep-connection | `5A 0B 00 A5` |
+| Star keep-connection | `5A 0B 00 A5` |
+| F23 local clock, 2026-12-29 12:34:56 | `5A 14 07 4A 0C 1D 02 0C 22 38 A5` |
+| DeskBt and DotDesk startup, sent twice | `00 00 AA 10 00 00 00 55` |
 <!-- /generated -->
 
 ### Responses
 
-The Flexsteel Pulse route offers directional movement with unknown motor positions. The integration publishes child lock, accessory
-power, timers and speaker state when the receiver reports them. Sonic massage
-channels become available after the sonic module reports its channel count.
+Seating profiles publish child lock, accessory power, timers and speaker
+state when the receiver reports them. Sonic massage channels become
+available after the receiver reports its channel count. CB25 and F23
+report head, foot and lumbar position percentages as diagnostic sensors.
 
 ### STOP and release behavior
 
@@ -221,13 +230,37 @@ are checked by [the Flexsteel Pulse tests](../../tests/test_flexsteel_pulse.py).
 | Okin DOT BLE 03 | `DOT_BLE_03` | Nordic UART |
 | Palliser | `PALLISER` | Nordic UART |
 | Okin CB37 common | `SMARTBED` | Nordic UART |
+| Okin CB2420 | `SMARTBED` | Nordic UART |
+| Okin CB1221 | `SMARTBED` | Nordic UART |
+| Okin CB1221 light strip | `SMARTBED` | Nordic UART |
+| Okin CB2422 | `SMARTBED` | Nordic UART |
+| Okin CB2442 | `SMARTBED` | Nordic UART |
+| Okin CB2454 | `SMARTBED` | Nordic UART |
+| Okin CB2420 Open Protocol | `SMARTBED` | Nordic UART |
+| Okin CB254257 | `STAR254257` | Nordic UART |
+| Okin CB254206 | `STAR254206` | Nordic UART |
+| Okin CB254201 / CB254202 | `STAR254202`, `STAR254201` | Nordic UART |
+| Okin F23 Star | `STAR254205`, `STAR255401`, `STAR254203` | Nordic UART |
+| Okin Star kneading | `STAR255402`, `STAR255403` | Nordic UART |
+| Okin CB25 Star | `STAR25` | Nordic UART |
 | Star Elevate | `ELEVATE` | Nordic UART |
+| DotDesk standing desk | `BLE#` | DotDesk |
+| DeskBt standing desk | `DESK_BT_` | Nordic UART |
+| TopSky TV mount | `TOPSKYTV` | Nordic UART |
+| TopSky 73P TV mount | `TOPSKY-73P` | Nordic UART |
+| Dot TV mount | `DOTTV` | Nordic UART |
 <!-- /generated -->
 
 The app's device picker matches names containing `FLX`. A receiver
 advertising Nordic UART alone does not identify which app it uses.
 The Okin air-massage receiver also advertises adjacent `A6 A8` bytes
-under company ID 178.
+under company ID 178. For `SMARTBED` advertisements Home Assistant checks
+for CB37 first, then uses the CB24 manufacturer record or name series.
+The specific Star model prefixes take precedence over the generic `STAR25`
+prefix. Choose **Okin CB25 Star** manually for a CB254206 that needs the
+older 1.3.1 setup sequence.
+When a desk or mount matches both Flexsteel Pulse and OKIN SmartOffice,
+setup offers both apps.
 
 #### Controls
 
@@ -235,6 +268,7 @@ Flexsteel Sonic offers recline, headrest and lumbar movement, Home, memory
 positions, child lock, heat, air massage and speaker controls. Rush also
 controls seat ventilation. Its heat and ventilation controls turn off the
 opposite accessory before raising a level or switching on.
+Air massage offers **Climb**, **Pulse** and **Wave** on compatible seats.
 
 The Bluetooth speaker includes power, volume, play, pause and track
 selection. Supported sonic modules also offer bass, treble, stereo role,
@@ -242,10 +276,17 @@ sound mode and massage intensity. Ashley can report a different number of
 motors. DOT 00 has directional travel and Home while DOT 01, 02 and 03 also
 offer two memory positions and child lock. Palliser offers its own travel,
 child lock, air massage modes, and recall of memory 2 and zero gravity.
+The stereo role follows the receiver's feedback. The sonic module's
+diagnostic entity also reports whether the other speaker is connected.
 
 Use a separate save action to store a position. Saving asks for confirmation.
 Palliser offers confirmed saves for Memory 2 and Zero gravity. If a save
 is interrupted, complete a confirmed save before recalling a position.
+
+The bedding, desk and TV receiver profiles expose connection setup and
+read-only feedback. Desk height is available as a distance sensor. The
+diagnostic sensors for accessory state, position and mount status can be
+enabled in the device's entity list.
 
 #### Timing
 
@@ -256,7 +297,10 @@ mark the module online before all fields have arrived.
 #### Notifications
 
 On connection the modern seating route reads the version and supported
-accessory states. Star Elevate sends its single keep-connection command.
+accessory states. CB25 and F23 read the software revision and send a
+keep-connection command when the manufacturer reports `Star`. Star
+Elevate reads the software revision and sends the keep-connection command
+on every connection. F23 also sets the local clock.
 The CB37 Common entry reads software and configuration and sets the local
 clock. It repeats configuration once after 12 seconds, including after a
 successful initial exchange. Its notification and command roles can be
@@ -265,8 +309,8 @@ present independently.
 #### Services
 
 Use `adjustable_bed.save_preset` with confirmation to save a numbered
-memory. The CB37 Common entry offers `adjustable_bed.sync_clock` when
-the receiver can accept commands.
+memory. F23 and CB37 Common offer `adjustable_bed.sync_clock` when the
+receiver can accept commands.
 
 #### Evidence
 

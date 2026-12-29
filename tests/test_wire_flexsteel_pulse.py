@@ -136,7 +136,10 @@ async def test_file_only_replay_rejects_changed_sonic_state(snapshot):
 
     unaltered = _scenario(snapshot, "dot_sonic")
     changed = deepcopy(unaltered)
-    report = next(row for row in changed["info"]["device"] if row[2] == "notify")
+    report = next(
+        row for row in changed["info"]["device"]
+        if row[2] == "notify" and row[4][6:8] == "01"
+    )
     assert report[4][18:20] == "02"
     report[4] = report[4][:18] + "03" + report[4][20:]
     small = {**snapshot, "scenarios": {f"{FAMILY}:dot_sonic": changed}}
@@ -214,3 +217,70 @@ def test_wire_palliser_only_exposes_complete_saves(snapshot, instant):
     for slot in (1, 4):
         assert commands[f"memory_program_{slot}"]["intended"]
         assert commands[f"memory_program_{slot}"]["writes"] == []
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+@pytest.mark.parametrize(
+    ("model", "keep"),
+    (
+        ("f23", True), ("cb254206", True), ("cb254257", True), ("kneading", True),
+        ("f23_not_star", False), ("f23_read_error", False), ("f23_no_manufacturer", False),
+    ),
+)
+def test_f23_startup_and_clock_while_revision_is_read(snapshot, instant, model, keep):
+    trace = _scenario(snapshot, model)
+    commands = _commands(trace, instant)
+    clock = ("5a14074a010205030405a5", "5a14074a071004021338a5")[instant]
+    assert _frames(commands["connect"]) == (["5a0b00a5"] if keep else []) + [clock]
+    assert _frames(commands["sync_clock"]) == [clock]
+    connect, sync = commands["connect"], commands["sync_clock"]
+    startup_ticks = [row[0] for row in connect["writes"] if row[2] is False]
+    assert startup_ticks == ([0, 50] if keep else [0])
+    assert sync["at_ms"] + sync["writes"][0][0] - connect["at_ms"] - startup_ticks[-1] == 50
+    read = [str(row[1]).split("-")[0] for row in commands["connect"]["writes"] if row[2] == "read"]
+    assert read == (["00002a28"] if model == "f23_no_manufacturer" else ["00002a28", "00002a29"])
+    assert any(
+        row[2:5] == ["value", "00002a28-0000-1000-8000-00805f9b34fb", "313735"]
+        for row in trace["info"]["device"]
+    )
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+@pytest.mark.parametrize(("model", "tx", "rx"), [
+    ("desk_bt", "6e400002", "6e400003"), ("dot_desk", "00001001", "00001002"),
+])
+def test_desk_startup_reaches_two_ticks_and_both_reports(snapshot, instant, model, tx, rx):
+    trace = _scenario(snapshot, model)
+    connect = _commands(trace, instant)["connect"]
+    assert _frames(connect) == ["0000aa1000000055"] * 2
+    subscribe, movement = connect["writes"]
+    assert subscribe[1].startswith(rx) and subscribe[2] == "notify"
+    assert movement[1].startswith(tx) and movement[4:] == [2, 50]
+    assert [row[4] for row in trace["info"]["device"] if row[2] == "notify"] == [
+        "aa0a003701", "aa0a003701",
+    ]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+@pytest.mark.parametrize("model", ("cb25_star", "cb254202", "elevate"))
+def test_star_base_keeps_once_and_does_not_set_a_clock(snapshot, instant, model):
+    trace = _scenario(snapshot, model)
+    commands = _commands(trace, instant)
+    assert _frames(commands["connect"]) == ["5a0b00a5"]
+    assert commands["sync_clock"]["intended"]
+    assert not commands["sync_clock"]["writes"]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_cb37_page_zero_uses_only_secondary_mask_bits(snapshot, instant):
+    trace = _scenario(snapshot, "cb37_page_zero")
+    commands = _commands(trace, instant)
+    startup = _frames(commands["connect"])
+    assert startup[0] == PAGE_1
+    assert startup[2:] == [SOFTWARE, PAGE_2, PAGE_1, PAGE_2]
+    assert startup.count(PAGE_1) == 2
+    pages = [
+        row[4][14:16] for row in trace["info"]["device"]
+        if row[2] == "notify" and row[4].startswith("2a00000581")
+    ]
+    assert pages == ["00", "02", "00", "02"]

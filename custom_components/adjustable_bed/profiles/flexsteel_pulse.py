@@ -9,6 +9,7 @@ from enum import StrEnum
 from typing import Final
 
 from ..codec.okin_seating import Group
+from . import smartoffice
 
 NUS: Final = tuple(f"6e40000{role}-b5a3-f393-e0a9-e50e24dcca9e" for role in (1, 2, 3))
 DOT_SONIC: Final = tuple(f"0000ff{role}-0000-1000-8000-00805f9b34fb" for role in (77, 88, 99))
@@ -22,7 +23,12 @@ class Wire(StrEnum):
     LEGACY = "legacy"
     SONIC = "sonic"
     CB37 = "cb37"
+    CB24 = "cb24"
+    CB25 = "cb25"
+    F23 = "f23"
     ELEVATE = "elevate"
+    DESK = "desk"
+    TV = "tv"
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,8 +50,22 @@ class Model:
 
     @property
     def gatt(self) -> tuple[str, str, str]:
+        if self.key == "dot_desk":
+            return smartoffice.DESK_GATT
         service, write, notify = DOT_SONIC if self.wire == Wire.SONIC else NUS
         return service, write, notify
+
+    @property
+    def device_info(self) -> bool:
+        return self.wire in (Wire.CB25, Wire.F23, Wire.ELEVATE)
+
+    @property
+    def feedback_accessories(self) -> tuple[Group, ...]:
+        return (Group.HEAT, Group.AIR) if self.key == "yoga_5" else self.accessories
+
+
+def _receiver(key: str, label: str, prefix: str, wire: Wire) -> Model:
+    return Model(key, label, prefix, wire, motors=0, lock=False, home=False, slots=0)
 
 
 _FLEX: Final = (Group.HEAT, Group.AIR, Group.SONIC)
@@ -92,7 +112,24 @@ MODELS: Final = {
             accessories=(Group.AIR,),
         ),
         Model("cb37", "Okin CB37 common", "SMARTBED", Wire.CB37, 0, False, False, 0),
-        Model("elevate", "Star Elevate", "ELEVATE", Wire.ELEVATE, 0, False, False, 0),
+        _receiver("cb2420", "Okin CB2420", "SMARTBED", Wire.CB24),
+        _receiver("cb1221", "Okin CB1221", "SMARTBED", Wire.CB24),
+        _receiver("cb1221_light", "Okin CB1221 light strip", "SMARTBED", Wire.CB24),
+        _receiver("cb2422", "Okin CB2422", "SMARTBED", Wire.CB24),
+        _receiver("cb2442", "Okin CB2442", "SMARTBED", Wire.CB24),
+        _receiver("cb2454", "Okin CB2454", "SMARTBED", Wire.CB24),
+        _receiver("cb2420_open", "Okin CB2420 Open Protocol", "SMARTBED", Wire.CB24),
+        _receiver("cb254257", "Okin CB254257", "STAR254257", Wire.F23),
+        _receiver("cb254206", "Okin CB254206", "STAR254206", Wire.F23),
+        _receiver("cb254202", "Okin CB254201 / CB254202", "STAR254202", Wire.CB25),
+        _receiver("f23", "Okin F23 Star", "STAR254205", Wire.F23),
+        _receiver("kneading", "Okin Star kneading", "STAR255402", Wire.F23),
+        _receiver("cb25_star", "Okin CB25 Star", "STAR25", Wire.CB25),
+        _receiver("elevate", "Star Elevate", "ELEVATE", Wire.ELEVATE),
+        *(
+            _receiver(key, model.label, model.prefix.upper(), Wire.DESK if model.desk else Wire.TV)
+            for key, model in smartoffice.OFFICE_MODELS.items()
+        ),
     )
 }
 
@@ -105,6 +142,30 @@ PALLISER_SAVE: Final = 0x1000
 PALLISER_AIR: Final = (0x10000, 0x20000, 0x40000, 0x80000)
 KUKA_TONES: Final = ((50, 50, 50), (0, 70, 0), (100, 50, 100))
 ASHLEY_MOTOR_PREFIXES: Final = {"ashley": "AS_BLE_P", "ashley_s": "AS_BLE_S"}
+CB24_RECORDS: Final = {
+    0: "cb2420",
+    1: "cb1221",
+    0x31: "cb1221_light",
+    2: "cb2422",
+    4: "cb2442",
+}
+CB24_SERIES: Final = dict(
+    zip("012458", ("cb2420", "cb1221", "cb2422", "cb2442", "cb2454", "cb2420_open"), strict=True)
+)
+CB24_COUNTS: Final = {
+    "cb2420": (2, 0),
+    "cb1221": (2, 1),
+    "cb1221_light": (2, 1),
+    "cb2422": (2, 1),
+    "cb2442": (4, 1),
+    "cb2454": (5, 1),
+    "cb2420_open": (2, 0),
+}
+STAR_ALIASES: Final = {
+    "cb254202": ("STAR254201",),
+    "f23": ("STAR255401", "STAR254203"),
+    "kneading": ("STAR255403",),
+}
 
 
 def cb37_series(name: str) -> bool:
@@ -121,15 +182,31 @@ def identify(name: str, manufacturer: Mapping[int, bytes]) -> Model | None:
     upper = name.upper()
     if "FLX" not in upper:
         return None
+    if upper.startswith("SMARTBED"):
+        if cb37_series(upper):
+            return MODELS["cb37"]
+        for value in manufacturer.values():
+            for start in range(len(value) - 4):
+                if value[start : start + 4] == b"DOT\x00":
+                    if (key := CB24_RECORDS.get(value[start + 4])) is not None:
+                        return MODELS[key]
+        key = CB24_SERIES.get(upper[8:9])
+        return MODELS[key] if key is not None else None
     for model in MODELS.values():
-        if not upper.startswith(model.prefix):
-            continue
-        if model.key == "cb37" and not cb37_series(upper):
+        if not upper.startswith((model.prefix, *STAR_ALIASES.get(model.key, ()))):
             continue
         if model.key == "dot_air" and b"\xa6\xa8" not in manufacturer.get(178, b""):
             continue
         return model
     return None
+
+
+def yoga_motors(key: str, name: str) -> int | None:
+    if key not in ("yoga", "yoga_5"):
+        return None
+    _, _, suffix = name.partition("_")
+    segment = suffix.partition("_")[0]
+    return int(segment) if segment.isascii() and segment.isdecimal() and len(segment) == 1 else None
 
 
 def ashley_motors(key: str, name: str) -> int | None:

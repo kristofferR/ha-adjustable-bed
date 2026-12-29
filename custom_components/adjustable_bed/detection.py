@@ -2652,10 +2652,26 @@ def _detect_with_first_pass(
     service_info: BluetoothServiceInfoBleak, first: FirstPass, *, new_device: bool = False
 ) -> DetectionResult:
     """Classify an advertisement using the shared discovery hints."""
+    flexsteel_signal = None
+    if first.name(BED_TYPE_FLEXSTEEL_PULSE):
+        from .profiles.flexsteel_pulse import identify
+
+        name = advertised_local_name(service_info) or service_info.name
+        if (model := identify(name, service_info.manufacturer_data)) is not None:
+            flexsteel_signal = f"name:flexsteel_{model.key}"
+
     if first.name(BED_TYPE_SMARTOFFICE):
         name = smartoffice_app.receiver_name(advertised_local_name(service_info), service_info.name)
         if (model := smartoffice_app.office_model(name)) is not None:
-            return DetectionResult(BED_TYPE_SMARTOFFICE, 0.95, [f"name:smartoffice_{model}"])
+            signal = f"name:smartoffice_{model}"
+            if flexsteel_signal is not None:
+                return DetectionResult(
+                    BED_TYPE_SMARTOFFICE, 0.5, [signal, flexsteel_signal],
+                    ambiguous_types=[BED_TYPE_FLEXSTEEL_PULSE],
+                )
+            return DetectionResult(BED_TYPE_SMARTOFFICE, 0.95, [signal])
+    if flexsteel_signal is not None:
+        return DetectionResult(BED_TYPE_FLEXSTEEL_PULSE, 0.99, [flexsteel_signal])
     if first.service(BED_TYPE_ADAPTIQ):
         signal = (
             "service:adaptiq_v2"
@@ -2711,12 +2727,6 @@ def _detect_with_first_pass(
         return DetectionResult(BED_TYPE_SLEEP_SMARTER, 0.99, ["name:sleep_smarter"])
     if first.name(BED_TYPE_LENART_WALL_BED) and service_info.name == lenart_wall_bed.NAME:
         return DetectionResult(BED_TYPE_LENART_WALL_BED, 0.99, ["name:lenart_wall_bed"])
-    if first.name(BED_TYPE_FLEXSTEEL_PULSE):
-        from .profiles.flexsteel_pulse import identify
-
-        name = advertised_local_name(service_info) or service_info.name
-        if (model := identify(name, service_info.manufacturer_data)) is not None:
-            return DetectionResult(BED_TYPE_FLEXSTEEL_PULSE, 0.99, [f"name:flexsteel_{model.key}"])
     if first.name(BED_TYPE_SOFASIS_HOME):
         return DetectionResult(BED_TYPE_SOFASIS_HOME, 0.9, ["name:sofasis"])
     if first.name(BED_TYPE_AUPING):
