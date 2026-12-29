@@ -8773,7 +8773,6 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_HAS_MASSAGE: SET_BY_PROFILE,
             CONF_MOTOR_PULSE_DELAY_MS: 100,
             CONF_DISABLE_ANGLE_SENSING: False,
-            CONF_PROTOCOL_VARIANT: SET_BY_PROFILE,
         },
         questions=(
             _EXACT_NAME,

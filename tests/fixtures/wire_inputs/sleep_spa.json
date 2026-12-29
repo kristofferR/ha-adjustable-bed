@@ -168,13 +168,13 @@
     "sleep_spa:255-historical": {
       "bed_type": "sleep_spa",
       "layout_id": "sleep_spa",
+      "protocol_variant": "sleep_spa_f23",
       "entry_data": {
         "ble_device_name": "STAR254255",
         "product_type": "s5000",
         "motor_count": 3,
         "has_massage": true,
-        "disable_angle_sensing": false,
-        "protocol_variant": "sleep_spa_f23"
+        "disable_angle_sensing": false
       },
       "receiver_options": {
         "kind": "f23",

@@ -18,7 +18,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...codec import okin_5a, okin_cb37, okin_nframe
 from ...command_scheduler import note_frame_skipped, recheck_next_frame
-from ...const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE, CONF_PROTOCOL_VARIANT
+from ...const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE
 from ...errors import BedModelMismatchError, BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles import easy_rest
@@ -967,7 +967,7 @@ async def build_controller(ctx: BuildContext) -> BedController:
     observed = ctx.advertisement_local_name or ctx.advertisement_name or ctx.live_device_name
     receiver = require_receiver(
         saved, observed, ctx.manufacturer_data,
-        historical=ctx.data.get(CONF_PROTOCOL_VARIANT) == app.HISTORICAL_VARIANT,
+        historical=ctx.variant == app.HISTORICAL_VARIANT,
         saved_entry=True,
     )
     product = ctx.data.get(CONF_PRODUCT_TYPE)
