@@ -5,6 +5,8 @@ from typing import Final
 
 LP_ESP_VERSION: Final = b"ESP VER"
 LP_STM_VERSION: Final = b"STM VER"
+LP_PAIR_ENABLE: Final = b"PAIR ENABLE"
+LP_CONTROL_RESPONSE_UUID: Final = "45e25102-3171-4cfc-ae89-1d83cf8d8071"
 LP_SERIAL: Final = b"ESP SERIAL"
 LP_ERROR_LOOKUP: Final = b"FLOOKUP"
 LP_ERROR_GET: Final = b"FGET"
@@ -236,6 +238,30 @@ def control_lock(enabled: bool) -> bytes:
 def lp_sense(level: int) -> bytes:
     """LP Control's LP Sense sensitivity for the frame sensor (``LPSENS 0:<level>``)."""
     return f"LPSENS 0:{level}".encode("ascii")
+
+
+def lp_control_motion(data: bytes | bytearray) -> tuple[bool, bool, int] | None:
+    """Return moving, moving to memory and target index, independently of angle."""
+    if len(data) <= 14:
+        return None
+    flags = data[14]
+    return bool(flags & 0x80), bool(flags & 0x40), flags & 0x3F
+
+
+def lp_control_sense_status(data: bytes | bytearray) -> str:
+    """The LP Sense high nibble from a state record with the settings bytes."""
+    return {0: "initializing", 2: "triggered", 3: "error"}.get(data[11] >> 4, "clear")
+
+
+def lp_control_stop_uses_fixed_mode(stm: bytes, esp: bytes) -> bool:
+    """The app weights dotted integer parts as decimal places for STOP mode."""
+    def number(raw: bytes) -> float:
+        return sum(
+            int(part) / 10**index
+            for index, part in enumerate(raw.split(b".")) if part.isdigit()
+        )
+
+    return number(stm) < 0.302 or number(esp) < 1.4
 
 
 def rgb_default(rgb: tuple[int, int, int], alpha: int) -> bytes:

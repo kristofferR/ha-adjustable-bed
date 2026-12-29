@@ -20,6 +20,7 @@ from .beds.goodvibe.discovery import scan_matches as goodvibe_scan_matches
 from .beds.goodvibe.discovery import suggested_profile as goodvibe_suggested_profile
 from .beds.hjbed.catalog import PROFILE_CHOICES as HJBED_PROFILES
 from .beds.kaidi.protocol import extract_kaidi_advertisement, is_floyd_advertisement
+from .beds.leggett.gen2_profiles import GEN2_PROFILES, compute_product_id
 from .beds.mlily import scan_matches as mlily_scan_matches
 from .beds.mlily import suggested_profile as mlily_suggested_profile
 from .beds.motion_bed.models import accepts_motion_bed_name
@@ -797,6 +798,15 @@ def _check_manufacturer_data(
     """
     if not manufacturer_data:
         return None, 0.0, None
+
+    first_company, first_value = next(iter(manufacturer_data.items()))
+    first_product = compute_product_id({first_company: first_value})
+    first_profile = GEN2_PROFILES.get(first_product) if first_product is not None else None
+    if first_profile is not None:
+        if not first_profile.is_chair:
+            return BED_TYPE_LEGGETT_GEN2, 0.95, first_company
+        if first_company == MANUFACTURER_ID_LEGGETT_GEN2:
+            return None, 0.0, None
 
     # DewertOkin: Company ID 1643 (0x066B)
     # Source: com.dewertokin.okinsmartcomfort app disassembly

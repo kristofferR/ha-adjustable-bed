@@ -2077,6 +2077,9 @@ class BedController(GattWriter):
         if not self.is_memory_slot_recallable(memory_num):
             raise ValueError("This memory slot is unavailable")
 
+    def validate_memory_programming(self, memory_num: int) -> None:
+        """Check live restrictions on an otherwise programmable memory slot."""
+
     def is_memory_slot_recallable(self, memory_num: int) -> bool:
         """Return whether this slot has a native recall action."""
         return self.supports_memory_presets and 1 <= memory_num <= self.memory_slot_count

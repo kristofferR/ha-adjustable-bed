@@ -1,4 +1,4 @@
-"""Independent LP Control 2.9.0, Comfort 1.16.0 and L&P app wire examples."""
+"""Independent LP Control, LP Comfort and L&P app wire examples."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ DISCOVERED = "11111111-2222-3333-4444-555555555555"
 PLAIN = "leggett_wilinke:lp_control"
 ENHANCED = "leggett_wilinke:lp_control_enhanced"
 CU170 = "leggett_okin:lp_control"
+LP_R0 = "leggett_okin:lp_control_r0"
 R0 = "leggett_okin:prodigy2l_r0"
 RECONNECT = "reconnect:fault:link_loss"
 ZERO = bytes.fromhex("040200000000")
@@ -307,12 +308,11 @@ def test_control_gen2_axis_release_and_light_reports(cases: dict[str, Trace]) ->
             "under_bed_lights_rgb": [255, 255, 255],
             "light_level": 255,
         }
-        # The integration and its existing Gen2 vectors use two colons on
-        # release. LP Control 2.9.0's gen2-head-stop example has three.
-        bed.writes("head_up", TX, *_burst(b"M :0:", 25, 207), (4975, b"M ::0"))
+        # A Gen2 axis release uses two colons on both releases.
+        bed.writes("head_up", TX, *_burst(b"M :0:", 25, 200), (4807, b"M ::0"))
         bed.writes("pillow_stop", TX, (0, b"M ::2"))
-        bed.writes("lease:expire", TX, *_burst(b"M 0::", 10, 207), (2000, b"M ::0"))
-        bed.writes("lease:stop", TX, *_burst(b"M 0::", 7, 207), (1375, b"M ::0"), (1382, b"STOP"))
+        bed.writes("lease:expire", TX, *_burst(b"M 0::", 10, 200), (2000, b"M ::0"))
+        bed.writes("lease:stop", TX, *_burst(b"M 0::", 7, 200), (1375, b"M ::0"), (1382, b"STOP"))
         assert bed.rows["preset_zero_g"]["intended"] and not bed.traffic("preset_zero_g")
         bed.writes("memory_recall_3", TX, (0, b"MEM 3"))
         bed.writes("memory_recall_4", TX, (0, b"MEM 4"))
@@ -389,19 +389,23 @@ def test_control_wilinke_plain_and_enhanced_keys(cases: dict[str, Trace]) -> Non
     for bed in (plain, enhanced):
         bed.writes("head_up", WRITER, *_burst(bytes.fromhex("6e01002493"), 10, 200))
         bed.writes("memory_program_1", WRITER, *_burst(bytes.fromhex("6e01002b9a"), 30, 200))
+        bed.writes("button:program_memory_1", WRITER, *_burst(bytes.fromhex("6e01002b9a"), 30, 200))
         # No release frame on this route, including on an explicit STOP.
         bed.writes("lease:expire", WRITER, *_burst(bytes.fromhex("6e01002594"), 10, 200))
         bed.writes("lease:stop", WRITER, *_burst(bytes.fromhex("6e01002594"), 7, 200))
     plain.writes("pillow_up", WRITER, *_burst(bytes.fromhex("6e01003fae"), 10, 200))
     plain.writes("preset_flat", WRITER, (0, bytes.fromhex("6e010031a0")))
+    automatic = cases["leggett_wilinke:lp_control_auto"]
+    automatic.writes("preset_flat", WRITER, *_burst(bytes.fromhex("6e010031a0"), 17, 300))
+    automatic.writes("memory_recall_3", WRITER, *_burst(bytes.fromhex("6e0100309f"), 17, 300))
     enhanced.writes("cover:second_head_open", WRITER, *_burst(bytes.fromhex("6e0100d03f"), 10, 200))
     enhanced.writes(
         "cover:second_head_close", WRITER, *_burst(bytes.fromhex("6e0100d140"), 10, 200)
     )
-    enhanced.writes("preset_flat", WRITER, *_burst(bytes.fromhex("6e010031a0"), 15, 200))
+    enhanced.writes("preset_flat", WRITER, (0, bytes.fromhex("6e010031a0")))
     for slot, key in enumerate(("6e014500b4", "6e012e009d", "6e014600b5"), 1):
         enhanced.writes(
-            f"button:lp_control_sleep_{slot}", WRITER, *_burst(bytes.fromhex(key), 15, 200)
+            f"button:lp_control_sleep_{slot}", WRITER, (0, bytes.fromhex(key))
         )
 
 
@@ -416,7 +420,7 @@ def test_control_model_and_records_enable_sonic_audio_and_frame7(cases: dict[str
         "6e2008060000009c",
         "6e20080b010000a2",
         "6e20080b000000a1",
-        "6e20090b03000000a5",
+        "6e20080b030000a4",
     )
     assert (
         bed.traffic("connect")
@@ -427,7 +431,7 @@ def test_control_model_and_records_enable_sonic_audio_and_frame7(cases: dict[str
             *((200 + 207 * i, WRITER, True, bytes.fromhex(frame)) for i, frame in enumerate(reads)),
         ]
     )
-    assert bed.timeline.device[0] == [0, 2, "value", MODEL, b"MYBED-038C0".hex()]
+    assert bed.timeline.device[0] == [0, 2, "value", MODEL, b"MYBED-C7AC0\x00\x00".hex()]
     # Frame7 isn't in the model mask. The 0B 03 reply enables the sleep keys.
     bed.report("connect", bytes.fromhex(reads[-1]), RX, bytes.fromhex("6e20090b03020001a8"))
     combined = bytes.fromhex(
@@ -436,6 +440,7 @@ def test_control_model_and_records_enable_sonic_audio_and_frame7(cases: dict[str
     assert bed.report("connect", bytes.fromhex(reads[0]), RX, combined) == {
         "massage_head_intensity": 3,
         "massage_foot_intensity": 1,
+        "massage_all_intensity": None,
         "lp_control_massage_mode": "wave_medium",
         "lp_control_sonic_frequency": "40_hz",
         "lp_control_sonic_level": "medium",
@@ -466,8 +471,8 @@ def test_control_model_and_records_enable_sonic_audio_and_frame7(cases: dict[str
 
 def test_control_local_clock_then_alarm_and_reconnect_readback(cases: dict[str, Trace]) -> None:
     bed = cases[ENHANCED]
-    sync = ("6e200d08030138010203043a23", "6e200d0803013807100214313d")[bed.instant]
-    clock = ("6e200d080301380102030510fa", "6e200d08030138071002150714")[bed.instant]
+    sync = ("6e200d0803013801020304311a", "6e200d08030138071002142834")[bed.instant]
+    clock = ("6e200d08030138010203051802", "6e200d08030138071002150f1c")[bed.instant]
     alarm = bytes.fromhex("6e200d0501010100071e458b98")
     bed.writes("sync_clock", WRITER, (0, bytes.fromhex(sync)))
     bed.writes("alarm:local", WRITER, (0, bytes.fromhex(clock)), (7, alarm))
@@ -475,7 +480,7 @@ def test_control_local_clock_then_alarm_and_reconnect_readback(cases: dict[str, 
         "lp_control_alarm_1": "07:30",
         "lp_control_alarm_1_enabled": True,
         "lp_control_alarm_1_weekdays": ["monday", "friday", "sunday"],
-        "lp_control_alarm_1_wake_action": "zero_g",
+        "lp_control_alarm_1_wake_action": "sleep_1",
     }
     assert (
         bed.report("alarm:local", alarm, RX, bytes.fromhex("6e200d0501030100071e458b9a")) == params
@@ -484,7 +489,7 @@ def test_control_local_clock_then_alarm_and_reconnect_readback(cases: dict[str, 
     response = bytes.fromhex("6e200d0501020300071e318b87 6e200d0501020100071e458b99")
     stored = bed.report(RECONNECT, bytes.fromhex("6e2008050100009c"), RX, response, 1)
     assert stored["lp_control_alarm_3_wake_action"] == "flat"
-    assert params.items() <= stored.items()
+    assert {**params, "lp_control_alarm_1_wake_action": "zero_g"}.items() <= stored.items()
     bed.writes("alarm:delete", WRITER, (0, bytes.fromhex("6e2008050201019f")))
 
 
@@ -548,15 +553,12 @@ def test_okin_revision_and_settings_guard(cases: dict[str, Trace]) -> None:
         response=False,
     )
     assert ce.rows["memory_program_3"]["status"] == "no_writes"
-    lp.writes(
-        "memory_program_3",
-        KEY,
-        *_burst(bytes.fromhex("040200010000"), 50, 100),
-        *_burst(bytes.fromhex("040200004000"), 20, 100, 5000),
-        *_burst(ZERO, 4, 100, 7000),
-        response=False,
-    )
-    lp.writes("preset_zero_g", KEY, *_burst(bytes.fromhex("040200001000"), 10, 100), response=False)
+    for save in ("memory_program_3", "button:program_memory_3"):
+        lp.writes(
+            save, KEY, *_burst(bytes.fromhex("040200010000"), 30, 200),
+            (7007, bytes.fromhex("040200004000")), response=False,
+        )
+    lp.writes("preset_zero_g", KEY, (0, bytes.fromhex("040200001000")), response=False)
 
 
 def test_okin_unknown_light_and_cu170_receipt_then_effect(cases: dict[str, Trace]) -> None:
@@ -576,6 +578,29 @@ def test_okin_unknown_light_and_cu170_receipt_then_effect(cases: dict[str, Trace
         lp.writes(name, KEY, (0, toggle), *_burst(ZERO, 4, 100, 107), response=False)
         assert lp.report(name, toggle, LED, old)["under_bed_lights_on"] is (old == on)
         assert lp.report(name, toggle, LED, new)["under_bed_lights_on"] is (new == on)
+
+
+def test_lp_control_revision_zero_keeps_its_gateway_commands(cases: dict[str, Trace]) -> None:
+    bed = cases[LP_R0]
+    assert bed.traffic("connect") == [
+        (0, LED, "notify", b""), *((i * 100, KEY, False, ZERO_R0) for i in range(4))
+    ]
+    bed.writes(
+        "head_up", KEY, *_burst(bytes.fromhex("e5fe160000000105"), 10, 100),
+        *_burst(ZERO_R0, 4, 100, 907), response=False,
+    )
+    bed.writes(
+        "stop_all", KEY, (0, bytes.fromhex("e5fe160004000002")),
+        *_burst(ZERO_R0, 4, 100, 7), response=False,
+    )
+    for save in ("memory_program_3", "button:program_memory_3"):
+        bed.writes(
+            save, KEY, *_burst(bytes.fromhex("e5fe160001000005"), 30, 200),
+            (7007, bytes.fromhex("e5fe1600004000c6")), response=False,
+        )
+    alarm = ("e5fe16fd20059a4a", "e5fe16fd200026c3")[bed.instant]
+    bed.writes("alarm:local", KEY, (0, bytes.fromhex(alarm)), response=False)
+    bed.writes("sleep_timer_90", KEY, (0, bytes.fromhex("0402ff10005a")), response=False)
 
 
 def test_okin_lease_cleanup_and_explicit_stop(cases: dict[str, Trace]) -> None:
@@ -643,7 +668,7 @@ def test_okin_alarm_uses_local_time_and_sleep_always_uses_plain_frame(
             ("alarm:local", alarm),
             ("alarm:disable", cancel),
         ):
-            bed.writes(name, KEY, *_burst(bytes.fromhex(data), 10, 100), response=False)
+            bed.writes(name, KEY, *_burst(bytes.fromhex(data), 1 if sid == CU170 else 10, 100), response=False)
         mask = "090b00c2000000c20000ff000000000000000000" if sid == CU170 else "06000b00c00000c000"
         armed = bed.report("alarm:local", bytes.fromhex(alarm), LED, bytes.fromhex(mask))
         assert armed["leggett_alarm_indicator"] is armed["leggett_sleep_timer_indicator"] is True

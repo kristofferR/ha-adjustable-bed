@@ -163,10 +163,11 @@ async def build_controller(ctx: BuildContext) -> BedController:
     # link's snapshot says the same.
     stored = ctx.stored_capabilities(BED_TYPE_LEGGETT_WILINKE) or {}
     saved = stored.get("capabilities")
-    saved_mask = saved if isinstance(saved, int) and not isinstance(saved, bool) else 0
+    saved_mask = saved if stored.get("enhanced") is True and type(saved) is int else None
     if ctx.client is not None:
         enhanced = ctx.has_characteristic(lp_control.DEVICE_INFO_SERVICE, lp_control.MODEL_NUMBER)
-        mask = saved_mask if ctx.ble_model is None else lp_control.capabilities(ctx.ble_model)
+        live_mask = lp_control.capabilities(ctx.ble_model)
+        mask = saved_mask if live_mask is None else live_mask
     else:
         enhanced = stored.get("enhanced") is True
         mask = saved_mask
@@ -179,6 +180,9 @@ async def build_controller(ctx: BuildContext) -> BedController:
     # the model has; the setup answers decide them on a plain receiver.
     massage = enhanced or bool(ctx.data.get(CONF_HAS_MASSAGE, True))
     light = enhanced or bool(ctx.data.get(CONF_HAS_LIGHT, True))
+    services = ctx.client.services if ctx.client is not None else None
+    writer = services.get_characteristic(LEGGETT_RICHMAT_CHAR_UUID) if services is not None else None
+    props = writer.properties if writer is not None else ()
     return LpControlRichmatController(
         ctx.coordinator,
         motors=product if isinstance(product, str) else None,
@@ -187,4 +191,6 @@ async def build_controller(ctx: BuildContext) -> BedController:
         enhanced=enhanced,
         capabilities=mask,
         frame7=frame7,
+        repeat_presets=product == "auto",
+        write_with_response="write-without-response" not in props or "read" in props,
     )

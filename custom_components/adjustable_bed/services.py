@@ -1228,6 +1228,7 @@ async def handle_save_preset(call: ServiceCall) -> None:
             raise invalid("feature_not_supported", device_name=target.name, feature=f"Memory {preset}")
         if controller.memory_programming_requires_confirmation is True and not confirmed:
             raise invalid("button_confirmation_required")
+        controller.validate_memory_programming(preset)
 
     def validate_remote_slot(controller: LimossRemoteController) -> None:
         if (
@@ -1903,6 +1904,7 @@ async def _timed_move_plan(
                         await asyncio.sleep(_hold_spec.release_delay_ms / 1000)
                     return
                 controller_timed_out = False
+                movement_client = ctrl.client
                 try:
                     await ctrl.prepare_for_movement()
                     if _hold_control is not None:
@@ -1927,7 +1929,11 @@ async def _timed_move_plan(
                     context = current_command_context()
                     # Leave a completed controller release for its admitted
                     # external STOP owner to consume after this wrapper returns.
-                    if ctrl.timed_move_owns_release is not True and (context is None or not context.cleanup_stop_sent):
+                    if (
+                        ctrl.timed_move_owns_release is not True
+                        and ctrl.client is movement_client
+                        and (context is None or not context.cleanup_stop_sent)
+                    ):
                         stop_task = asyncio.create_task(end_movement(lambda: _stop_fn(ctrl)))
                         try:
                             await asyncio.shield(stop_task)

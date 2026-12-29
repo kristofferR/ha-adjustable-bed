@@ -5837,7 +5837,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     f"{BED_TYPE_LEGGETT_WILINKE}:{lp_control.VARIANT}": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_DISABLE_ANGLE_SENSING: True},
         questions=(
-            Question(CONF_PRODUCT_TYPE, dict(lp_control.MOTOR_CHOICES), lp_control.DEFAULT_MOTORS),
+            Question(CONF_PRODUCT_TYPE, {"auto": "Automatic", **lp_control.MOTOR_CHOICES}, "auto"),
             Question(CONF_HAS_MASSAGE, default=True),
             Question(CONF_HAS_LIGHT, default=True),
         ),

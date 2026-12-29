@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -132,7 +133,8 @@ async def test_each_motor_choice_gets_its_covers(
 async def test_a_held_motor_repeats_every_200_ms_and_sends_no_release(
     hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, method, code
 ):
-    entry = _entry(hass, **{const.CONF_PRODUCT_TYPE: "pillow_head_lumbar_feet"})
+    layout = "head1_head2_feet" if "second_head" in method else "pillow_head_lumbar_feet"
+    entry = _entry(hass, **{const.CONF_PRODUCT_TYPE: layout})
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     controller = hass.data[const.DOMAIN][entry.entry_id].controller
@@ -178,6 +180,8 @@ async def test_massage_and_light_follow_the_user_choice(
     await hass.async_block_till_done()
     buttons = _keys(hass, entry, "button")
     for key, code in (
+        ("massage_head_toggle", 0x32),
+        ("massage_foot_toggle", 0x33),
         ("massage_head_up", 0x4C),
         ("massage_head_down", 0x4D),
         ("massage_foot_up", 0x4E),
@@ -191,6 +195,27 @@ async def test_massage_and_light_follow_the_user_choice(
         await _press(hass, key)
         assert _writes(mock_bleak_client) == [command(code)], key
     assert _keys(hass, entry, "light") == {"under_bed_lights_assumed"}
+
+
+async def test_third_memory_uses_the_ha_actions_with_save_confirmation(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    entry = _entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("button", const.DOMAIN, f"{ADDRESS}_preset_memory_3")
+    target = {"device_id": registry.async_get(entity_id).device_id, "preset": 3}
+    mock_bleak_client.write_gatt_char.reset_mock()
+    await hass.services.async_call(const.DOMAIN, "goto_preset", target, blocking=True)
+    assert _writes(mock_bleak_client) == [bytes.fromhex("6e0100309f")]
+    mock_bleak_client.write_gatt_char.reset_mock()
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(const.DOMAIN, "save_preset", target, blocking=True)
+    assert not _writes(mock_bleak_client)
+    with patch("asyncio.sleep", new=AsyncMock()):
+        await hass.services.async_call(const.DOMAIN, "save_preset", {**target, "confirmed": True}, blocking=True)
+    assert _writes(mock_bleak_client) == [bytes.fromhex("6e01002d9c")] * 30
 
 
 async def test_without_massage_or_light_their_controls_are_absent(

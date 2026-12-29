@@ -499,6 +499,18 @@ def save_button(
     return spec
 
 
+def confirmed_memory_button(slot: int) -> ControllerButtonSpec:
+    """Keep the standard memory button identity while requiring confirmation."""
+    key = f"program_memory_{slot}"
+    return ControllerButtonSpec(
+        key, f"Save memory {slot}", lambda controller: controller.program_memory(slot),
+        icon="mdi:content-save", translation_key=key, config=True, cancel_movement=False,
+        confirmed_press_fn=lambda controller: controller.program_memory_confirmed(slot),
+        requires_confirmation=True, enforce_confirmation=True, combine_confirmed=True,
+        card=memory_card(slot, save=True),
+    )
+
+
 def massage_button(
     key: str, label: str, press_fn: MotorCommandCallable, **kwargs: Any
 ) -> ControllerButtonSpec:

@@ -1,6 +1,7 @@
 """LP Control's Gen2 pages: massage levels, wave speed, lock, sensor sensitivity and light."""
 
-from unittest.mock import patch
+import asyncio
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
@@ -101,12 +102,33 @@ async def test_the_lock_follows_the_model(
 ):
     await _setup(hass, 5)
     lock = _entity_id(hass, "switch", "remote_control_lock")
-    assert await _call(hass, mock_bleak_client, "switch", "turn_on", {"entity_id": lock}) == [
-        b"LOCK ON"
-    ]
-    assert await _call(hass, mock_bleak_client, "switch", "turn_off", {"entity_id": lock}) == [
-        b"LOCK OFF"
-    ]
+    back = _entity_id(hass, "cover", "back")
+    notify = next(
+        call.args[1] for call in mock_bleak_client.start_notify.await_args_list
+        if call.args[0] == const.LEGGETT_GEN2_READ_CHAR_UUID
+    )
+    locked = False
+
+    async def receiver(_uuid, data, **_kwargs):
+        nonlocal locked
+        if data in (b"LOCK ON", b"LOCK OFF"):
+            locked = data == b"LOCK ON"
+        elif data == b"GET STATE":
+            notify(None, bytearray(12) + bytearray([0x80 if locked else 0]))
+
+    mock_bleak_client.write_gatt_char.side_effect = receiver
+    await hass.services.async_call("switch", "turn_on", {"entity_id": lock}, blocking=True)
+    assert _writes(mock_bleak_client)[-2:] == [b"LOCK ON", b"GET STATE"]
+    assert hass.states.get(lock).state == "on"
+    with pytest.raises(HomeAssistantError, match="Control lock"):
+        await hass.services.async_call("cover", "open_cover", {"entity_id": back}, blocking=True)
+    await hass.services.async_call("switch", "turn_off", {"entity_id": lock}, blocking=True)
+    assert _writes(mock_bleak_client)[-2:] == [b"LOCK OFF", b"GET STATE"]
+    assert hass.states.get(lock).state == "off"
+    coordinator = hass.data[const.DOMAIN][er.async_get(hass).async_get(back).config_entry_id]
+    with patch.object(coordinator.controller, "leased_hold_refreshes", return_value=1):
+        await hass.services.async_call("cover", "open_cover", {"entity_id": back}, blocking=True)
+    assert _writes(mock_bleak_client)[-2:] == [b"M :0:", b"M ::0"]
 
 
 async def test_a_model_without_a_lock_has_no_lock_switch(
@@ -116,10 +138,56 @@ async def test_a_model_without_a_lock_has_no_lock_switch(
     assert "remote_control_lock" not in _keys(hass, entry, "switch")
 
 
+async def test_unconfirmed_unlock_stays_unknown_and_blocks_movement(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, monkeypatch,
+):
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.leggett.gen2._INFO_REPLY_S", 0.01)
+    entry = await _setup(hass, 5)
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    previous = coordinator.controller
+    notify = next(
+        call.args[1] for call in mock_bleak_client.start_notify.await_args_list
+        if call.args[0] == const.LEGGETT_GEN2_READ_CHAR_UUID
+    )
+    notify(None, bytearray(12) + bytearray([0x80]))
+    lock = _entity_id(hass, "switch", "remote_control_lock")
+    back = _entity_id(hass, "cover", "back")
+    with pytest.raises(HomeAssistantError, match="did not report"):
+        await hass.services.async_call("switch", "turn_off", {"entity_id": lock}, blocking=True)
+    assert hass.states.get(lock).state == "unknown"
+    with pytest.raises(HomeAssistantError, match="Wait for the bed"):
+        await hass.services.async_call("cover", "open_cover", {"entity_id": back}, blocking=True)
+    assert _writes(mock_bleak_client)[-2:] == [b"LOCK OFF", b"GET STATE"]
+
+    await coordinator.async_disconnect("idle_timeout", serialize_with_commands=True)
+    await hass.async_block_till_done()
+    mock_bleak_client.write_gatt_char.reset_mock()
+    with pytest.raises(HomeAssistantError, match="Wait for the bed"):
+        await hass.services.async_call("cover", "open_cover", {"entity_id": back}, blocking=True)
+    assert coordinator.controller is not previous
+    assert _writes(mock_bleak_client) == [b"GET STATE"]
+    assert hass.states.get(lock).state == "unknown"
+
+    notify(None, bytearray(13))
+    await hass.async_block_till_done()
+    assert hass.states.get(lock).state == "unknown"
+
+    fresh = [
+        call.args[1] for call in mock_bleak_client.start_notify.await_args_list
+        if call.args[0] == const.LEGGETT_GEN2_READ_CHAR_UUID
+    ][-1]
+    fresh(None, bytearray(13))
+    await hass.async_block_till_done()
+    assert hass.states.get(lock).state == "off"
+    with patch.object(coordinator.controller, "leased_hold_refreshes", return_value=1):
+        await hass.services.async_call("cover", "open_cover", {"entity_id": back}, blocking=True)
+    assert _writes(mock_bleak_client)[-2:] == [b"M :0:", b"M ::0"]
+
+
 @pytest.mark.parametrize(
     ("product_id", "options", "option", "frame"),
     [
-        (10, ["high", "medium", "low", "off"], "off", b"LPSENS 0:3"),
+        (10, ["high", "medium_high", "medium", "medium_low", "low", "off"], "off", b"LPSENS 0:3"),
         (12, ["high", "medium_high", "medium", "medium_low", "low", "off"], "medium_low", b"LPSENS 0:3"),
     ],
 )
@@ -296,3 +364,105 @@ async def test_black_with_brightness_stays_on_so_off_still_toggles(
     assert await _call(hass, mock_bleak_client, "light", "turn_off", {"entity_id": light}) == [
         b"UBL TOGGLE"
     ]
+
+
+async def test_gen2_movement_and_frame_sensor_reports_reach_home_assistant(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    entry = await _setup(hass, 12)
+    callback = next(
+        call.args[1] for call in mock_bleak_client.start_notify.await_args_list
+        if call.args[0] == const.LEGGETT_GEN2_READ_CHAR_UUID
+    )
+    callback(None, bytearray.fromhex("2140c0c2000001ff800080200300c2"))
+    await hass.async_block_till_done()
+    moving = _entity_id(hass, "binary_sensor", "leggett_gen2_moving")
+    assert hass.states.get(moving).state == "on"
+    assert hass.states.get(moving).attributes["leggett_gen2_moving_to_memory"] is True
+    assert hass.states.get(moving).attributes["leggett_gen2_memory_target"] == 2
+    sense = _entity_id(hass, "select", "controller_select_leggett_gen2_lp_sense")
+    assert hass.states.get(sense).state == "medium_low"
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    await coordinator.async_disconnect("idle_timeout", serialize_with_commands=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(moving).state == "unknown"
+    assert hass.states.get(moving).attributes.get("leggett_gen2_memory_target") is None
+
+
+@pytest.mark.parametrize("replacement", ["reverse", "stop", "link"])
+async def test_gen2_settles_slow_write_and_releases_only_the_starting_link(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, replacement,
+):
+    entry = await _setup(hass, 7)
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    controller = coordinator.controller
+    back = _entity_id(hass, "cover", "back")
+    stop = _entity_id(hass, "button", "stop")
+    entered = asyncio.Event()
+    unblock = asyncio.Event()
+    frames = []
+
+    async def slow(_char, frame, **_kwargs):
+        frames.append(frame)
+        if frame == b"M :0:":
+            entered.set()
+            await unblock.wait()
+
+    mock_bleak_client.write_gatt_char.side_effect = slow
+    with patch.object(controller, "leased_hold_refreshes", return_value=1):
+        move = asyncio.create_task(
+            hass.services.async_call("cover", "open_cover", {"entity_id": back}, blocking=True)
+        )
+        await entered.wait()
+        if replacement == "link":
+            # The old write returns after HA has already attached a new GATT client.
+            mock_bleak_client.is_connected = False
+            new_client = AsyncMock()
+            new_client.is_connected = True
+            original = coordinator.client
+            with patch.object(type(coordinator), "client", new_callable=lambda: property(lambda _: new_client)):
+                unblock.set()
+                result, = await asyncio.gather(move, return_exceptions=True)
+                assert isinstance(result, Exception)
+                new_client.write_gatt_char.assert_not_awaited()
+            assert coordinator.client is original
+            assert frames == [b"M :0:"]
+            return
+        domain, action, entity = (
+            ("cover", "close_cover", back) if replacement == "reverse" else ("button", "press", stop)
+        )
+        next_command = asyncio.create_task(
+            hass.services.async_call(domain, action, {"entity_id": entity}, blocking=True)
+        )
+        await asyncio.sleep(0)
+        assert frames == [b"M :0:"]
+        unblock.set()
+        await asyncio.gather(move, next_command)
+    assert frames == (
+        [b"M :0:", b"M ::0", b"M 0::", b"M ::0"] if replacement == "reverse"
+        else [b"M :0:", b"M ::0", b"STOP"]
+    )
+
+
+async def test_saved_position_tap_and_held_activation_use_distinct_paths(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+):
+    await _setup(hass, 5)
+    button = _entity_id(hass, "button", "preset_memory_2")
+    target = {"device_id": er.async_get(hass).async_get(button).device_id, "preset": 2}
+    assert await _call(hass, mock_bleak_client, const.DOMAIN, "goto_preset", target) == [b"MEM 2"]
+    assert await _call(
+        hass, mock_bleak_client, const.DOMAIN, "goto_preset", {**target, "duration": 0.4}
+    ) == []
+    written_at = []
+    loop = asyncio.get_running_loop()
+
+    async def record(_uuid, frame, **_kwargs):
+        written_at.append((loop.time(), frame))
+
+    mock_bleak_client.write_gatt_char.side_effect = record
+    started = loop.time()
+    assert await _call(
+        hass, mock_bleak_client, const.DOMAIN, "goto_preset", {**target, "duration": 0.5}
+    ) == [b"MEM 2"]
+    assert [(time - started >= 0.5, frame) for time, frame in written_at] == [(True, b"MEM 2")]

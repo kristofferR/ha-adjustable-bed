@@ -17,7 +17,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Final, cast
 
@@ -41,12 +41,15 @@ from ...codec.okin_nframe import (
 from ...command_scheduler import note_release_failed
 from ...const import CONF_LEGGETT_APP_PROFILE, DEVICE_INFO_READ_TIMEOUT, LEGGETT_APP_DEFAULT_PROFILE
 from ...controller_state import StateKey
-from ...errors import failed
+from ...errors import BedNotConnectedError, failed
 from ...profiles.okin_nframe import (
     LEGGETT_POSITION_HOLD_MS,
     LEGGETT_PROFILES,
     LEGGETT_REFRESH_MS,
     LEGGETT_STORE_HOLD_MS,
+    LP_CONTROL_STORE_INTERVAL_MS,
+    LP_CONTROL_STORE_REPEATS,
+    LP_CONTROL_STORE_SETTLE_S,
     USERIES_SLEEP_MINUTES,
     LeggettKey,
     OkinNFrameProfile,
@@ -56,7 +59,9 @@ from ...profiles.okin_nframe import (
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import ProfileExecution
 from ..builder import BuildContext
+from ..catalog_buttons import confirmed_memory_button
 from ..entity_specs import (
+    ControllerButtonSpec,
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     MotorControlSpec,
@@ -64,6 +69,8 @@ from ..entity_specs import (
 from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
+
     from ...command_scheduler import StreamMember
     from ...coordinator import AdjustableBedCoordinator
 
@@ -130,6 +137,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         self._device_information: dict[str, str] = {}
         self._device_information_read: set[str] = set()
         self._motor_state: dict[str, MotorDirection] = {}
+        self._stream_client: BleakClient | None = None
         self._protocol_revision = self._detect_protocol_revision()
         self._notification_led_mask: int | None = None
         self._notification_status: int | None = None
@@ -185,6 +193,18 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
     def supports_memory_programming(self) -> bool:
         """Only the Prodigy apps prove the automated two-stage store sequence."""
         return self._app_profile != "useries"
+
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return self._app_profile == "lp_control"
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset(range(1, self.memory_slot_count + 1)) if self._app_profile == "lp_control" else frozenset()
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        return tuple(confirmed_memory_button(slot) for slot in sorted(self.memory_slots_programmed_by_presets))
 
     @property
     def memory_slot_names(self) -> tuple[str | None, ...]:
@@ -288,6 +308,9 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
             raise ValueError("Held duration must be an integer from 100 to 60000 ms")
         key = "memory_store" if control == "store" else self._HELD_CONTROLS.get(control, control)
         command = self.profile.keys[key]
+        client = self.client
+        if client is None:
+            raise BedNotConnectedError
         completed = False
         deadline = asyncio.get_running_loop().time() + duration_ms / 1000
         try:
@@ -296,11 +319,12 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
                 repeat_count=(duration_ms + 99) // 100,
                 repeat_delay_ms=100,
                 deadline=deadline,
+                expected_client=client,
             )
             await self._wait_hold_deadline(deadline)
             completed = True
         finally:
-            await self._send_release_frames(control, raise_on_error=completed)
+            await self._send_release_frames(control, raise_on_error=completed, expected_client=client)
 
     async def set_sleep_timer(self, minutes: int, memory_num: int = 1) -> None:
         """Schedule the profile's proven sleep action; successful timers have no zero tail."""
@@ -530,6 +554,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         cancel_event: asyncio.Event | None = None,
         *,
         deadline: float | None = None,
+        expected_client: BleakClient | None = None,
     ) -> None:
         """Write an unconfirmed stream; duration-bound holds stop starting late writes."""
         if deadline is not None:
@@ -544,6 +569,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
                     command,
                     cancel_event=cancel,
                     response=False,
+                    expected_client=expected_client,
                 )
                 await self._wait_hold_deadline(min(started + repeat_delay_ms / 1000, deadline))
             return
@@ -555,6 +581,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
             cancel_event=cancel_event,
             response=False,
             wall_clock_pacing=True,
+            expected_client=expected_client,
         )
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
@@ -770,6 +797,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         else:
             self._motor_state[motor] = direction
         command = self._get_move_command()
+        client = self.client
 
         completed = False
         try:
@@ -779,6 +807,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
                     self._build_command(command),
                     repeat_count=pulse_count,
                     repeat_delay_ms=pulse_delay_ms,
+                    expected_client=client,
                 )
             completed = True
         finally:
@@ -787,7 +816,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
             # succeeded, losing the release can leave the bed running, so it has
             # to surface. If we are already unwinding it is cleanup and must not
             # mask the original error.
-            await self._send_release_frames("motor movement", raise_on_error=completed)
+            await self._send_release_frames("motor movement", raise_on_error=completed, expected_client=client)
 
     async def _send_release_frames(
         self,
@@ -795,6 +824,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         *,
         raise_on_error: bool = False,
         repeat_count: int | None = None,
+        expected_client: BleakClient | None = None,
     ) -> None:
         """Send the release burst that ends a held keycode.
 
@@ -807,12 +837,17 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         already unwinding and have their own error to report.
         """
 
+        client = expected_client if expected_client is not None else self.client
+
         async def send_release() -> None:
+            if client is not None and self.client is not client:
+                raise ConnectionError("Motor release belongs to a previous BLE connection")
             await self.write_command(
                 self._build_command(0),
                 repeat_count=self.profile.hold.releases if repeat_count is None else repeat_count,
                 repeat_delay_ms=self.profile.hold.release_ms,
                 cancel_event=asyncio.Event(),
+                expected_client=client,
             )
 
         release = asyncio.ensure_future(send_release())
@@ -897,11 +932,14 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         so failures propagate here rather than being logged and swallowed.
         """
         self._motor_state = {}
+        client = self.client
+        if client is None:
+            raise BedNotConnectedError
         if self._holds_positions:
             head_up = self._build_command(self.profile.keys["head_up"])
             await self._press_then_stop(
-                lambda: self.write_command(head_up, cancel_event=asyncio.Event()),
-                lambda: self._send_release_frames("stop_all", raise_on_error=True),
+                lambda: self.write_command(head_up, cancel_event=asyncio.Event(), expected_client=client),
+                lambda: self._send_release_frames("stop_all", raise_on_error=True, expected_client=client),
                 repeat=True,
             )
             return
@@ -911,16 +949,28 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
                 await self.write_command(
                     self._build_command(self.profile.keys["cu170_stop"]),
                     cancel_event=asyncio.Event(),
+                    expected_client=client,
                 )
             completed = True
         finally:
-            await self._send_release_frames("stop_all", raise_on_error=completed)
+            await self._send_release_frames("stop_all", raise_on_error=completed, expected_client=client)
 
     # Merged stream (#516): Prodigy CE and U Series OR every held key into one
     # word; releasing a key sends the next word without its bit.
     @property
     def stream_tick_s(self) -> float:
         return LEGGETT_REFRESH_MS / 1000
+
+    @contextlib.asynccontextmanager
+    async def stream_session(self) -> AsyncGenerator[None]:
+        client = self.client
+        if client is None:
+            raise BedNotConnectedError
+        self._stream_client = client
+        try:
+            yield
+        finally:
+            self._stream_client = None
 
     def _stream_word(self, members: tuple[StreamMember, ...]) -> int:
         word = 0
@@ -932,7 +982,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         return word
 
     async def write_stream_tick(self, members: tuple[StreamMember, ...]) -> None:
-        await self.write_command(self._build_command(self._stream_word(members)))
+        await self.write_command(self._build_command(self._stream_word(members)), expected_client=self._stream_client)
 
     async def end_stream_member(
         self, member: StreamMember, remaining: tuple[StreamMember, ...]
@@ -946,10 +996,11 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
             await self.write_command(
                 self._build_command(self._stream_word(started)),
                 cancel_event=asyncio.Event(),
+                expected_client=self._stream_client,
             )
 
     async def release_stream(self) -> None:
-        await self._send_release_frames("merged stream", raise_on_error=True)
+        await self._send_release_frames("merged stream", raise_on_error=True, expected_client=self._stream_client)
 
     async def _go_to(self, command: int) -> None:
         """Press a memory or Snore key the way this box needs it."""
@@ -972,20 +1023,27 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         """Leave successful special bursts unterminated; cancel partial bursts safely."""
         recall = self.profile.recall
         assert recall is not None
+        client = self.client
+        if client is None:
+            raise BedNotConnectedError
         completed = False
         try:
             await self.write_command(
                 packet,
                 repeat_count=recall.repeats,
                 repeat_delay_ms=recall.repeat_ms,
+                expected_client=client,
             )
             completed = not self._coordinator.cancel_command.is_set()
         finally:
             if not completed:
-                await self._send_release_frames("interrupted special command")
+                await self._send_release_frames("interrupted special command", expected_client=client)
 
     async def preset_flat(self) -> None:
-        """Go to flat position. FLAT is a held button on every box."""
+        """Tap Flat on the LP Control route, or sustain an explicit hold."""
+        if self._app_profile == "lp_control" and self.leased_hold_refreshes(LEGGETT_REFRESH_MS) is None:
+            await self._recall(self.profile.keys["flat"])
+            return
         await self._hold_position(self.profile.keys["flat"])
 
     async def _hold_position(self, command: int) -> None:
@@ -1001,16 +1059,20 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         _, pulse_delay_ms = self.motor_pulse_settings()
         pulse_delay_ms = max(pulse_delay_ms, LEGGETT_REFRESH_MS)
         repeat_count = max(1, round(LEGGETT_POSITION_HOLD_MS / pulse_delay_ms))
+        client = self.client
+        if client is None:
+            raise BedNotConnectedError
         completed = False
         try:
             await self.write_command(
                 self._build_command(command),
                 repeat_count=repeat_count,
                 repeat_delay_ms=pulse_delay_ms,
+                expected_client=client,
             )
             completed = True
         finally:
-            await self._send_release_frames("a position", raise_on_error=completed)
+            await self._send_release_frames("a position", raise_on_error=completed, expected_client=client)
 
     async def preset_memory(self, memory_num: int) -> None:
         """Go to memory preset."""
@@ -1038,6 +1100,9 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         if command is None:
             _LOGGER.warning("Invalid memory slot for programming: %d", memory_num)
             return
+        if self._app_profile == "lp_control":
+            await self._program_lp_control_memory(command)
+            return
         store_ms, slot_ms = LEGGETT_STORE_HOLD_MS
 
         _LOGGER.debug("Arming memory store for slot %d", memory_num)
@@ -1057,6 +1122,28 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
             # we are already unwinding it is cleanup, and must not mask the
             # exception that got us here.
             await self._send_release_frames("memory store slot", raise_on_error=completed)
+
+    async def _program_lp_control_memory(self, slot: int) -> None:
+        cancel = self._coordinator.cancel_command
+        client = self.client
+        if client is None:
+            raise self.not_supported("saving a memory without a BLE link")
+        store_frame = self._build_command(self.profile.keys["memory_store"])
+        slot_frame = self._build_command(slot)
+        await self._write_gatt_with_retry(
+            WRITE_UUID, store_frame, response=False,
+            repeat_count=LP_CONTROL_STORE_REPEATS, repeat_delay_ms=LP_CONTROL_STORE_INTERVAL_MS,
+            cancel_event=cancel, expected_client=client, wall_clock_pacing=True,
+        )
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout((LP_CONTROL_STORE_INTERVAL_MS / 1000) + LP_CONTROL_STORE_SETTLE_S):
+                await cancel.wait()
+        if cancel.is_set():
+            return
+        with self._no_recall():
+            await self._write_gatt_with_retry(
+                WRITE_UUID, slot_frame, response=False, expected_client=client,
+            )
 
     async def _hold_keycode(self, command: int, hold_ms: int) -> None:
         """Stream a keycode for a fixed duration, as a held button would."""
@@ -1136,16 +1223,19 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
         Sending the frame alone can leave the key asserted, so the next press of the same
         control may not register.
         """
+        client = self.client
+        if client is None:
+            raise BedNotConnectedError
         completed = False
         try:
-            await self.write_command(self._build_command(command))
+            await self.write_command(self._build_command(command), expected_client=client)
             deadline = (
                 asyncio.get_running_loop().time() + self.profile.tap.repeat_ms / 1000
             )
             await self._wait_hold_deadline(deadline)
             completed = True
         finally:
-            await self._send_release_frames(context, raise_on_error=completed)
+            await self._send_release_frames(context, raise_on_error=completed, expected_client=client)
 
     # Light methods
     async def lights_toggle(self) -> None:
@@ -1221,6 +1311,36 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], RunningPosition
     async def massage_toggle(self) -> None:
         """Toggle massage / step through modes."""
         await self._tap_keycode(self.profile.keys["massage_step"], "massage_toggle")
+
+    @property
+    def supports_massage_off_control(self) -> bool:
+        return self._app_profile == "lp_control"
+
+    @property
+    def supports_head_massage_toggle_control(self) -> bool:
+        return self._app_profile == "lp_control"
+
+    @property
+    def supports_foot_massage_toggle_control(self) -> bool:
+        return self._app_profile == "lp_control"
+
+    async def massage_off(self) -> None:
+        if not self.supports_massage_off_control:
+            await super().massage_off()
+            return
+        await self.write_command(self._build_command(self.profile.keys["massage_stop"]))
+
+    async def massage_head_toggle(self) -> None:
+        if not self.supports_head_massage_toggle_control:
+            await super().massage_head_toggle()
+            return
+        await self.write_command(self._build_command(self.profile.keys["massage_head_toggle"]))
+
+    async def massage_foot_toggle(self) -> None:
+        if not self.supports_foot_massage_toggle_control:
+            await super().massage_foot_toggle()
+            return
+        await self.write_command(self._build_command(self.profile.keys["massage_foot_toggle"]))
 
     async def massage_mode_step(self) -> None:
         """Step through massage wave patterns."""
