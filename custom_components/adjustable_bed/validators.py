@@ -109,6 +109,7 @@ from .const import (
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SMART_BED_LEA,
+    BED_TYPE_SMARTOFFICE,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
@@ -160,7 +161,7 @@ from .const import (
     ZLEEP_BED_TYPES,
     ZSERIES_VARIANTS,
 )
-from .profiles import relax_remote
+from .profiles import relax_remote, smartoffice
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_VARIANTS
 from .profiles.air_pedic import ROUTES as AIR_PEDIC_ROUTES
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
@@ -431,6 +432,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
         "auto": "Comfort Smart Bed", ALYA_VARIANT: ALYA_LABEL, REST_ASSIST_VARIANT: REST_ASSIST_LABEL,
     },
     BED_TYPE_ZINUS: ZINUS_MODELS,
+    BED_TYPE_SMARTOFFICE: smartoffice.CHOICES,
     BED_TYPE_STAGEHANDS: STAGEHANDS_MODELS,
     BED_TYPE_SUTA_INTRETECH: SUTA_INTRETECH_MODELS,
     **{bed_type: relax_remote.choices(bed_type) for bed_type in relax_remote.MODELS},

@@ -3599,6 +3599,23 @@
       "smartlife:combined",
       "smartlife:cow"
     ],
+    "smartoffice": [
+      "smartoffice",
+      "smartoffice:desk_bt",
+      "smartoffice:dot_tv",
+      "smartoffice:shared:as_ble100",
+      "smartoffice:shared:elevate100",
+      "smartoffice:shared:palliser100",
+      "smartoffice:shared:smartbed0",
+      "smartoffice:shared:smartbed7123",
+      "smartoffice:shared:star25100",
+      "smartoffice:shared:star254202",
+      "smartoffice:shared:star254205",
+      "smartoffice:shared:star254257",
+      "smartoffice:shared:star255402",
+      "smartoffice:topsky",
+      "smartoffice:topsky_73p"
+    ],
     "smatic": [
       "smatic"
     ],

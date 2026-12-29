@@ -77,3 +77,10 @@ def software_version(data: bytes) -> str | None:
     if len(data) < 38 or data[3:5] != b"\x05\x82":
         return None
     return data[6:38].decode("latin-1").strip("\x00 \t\r\n")
+
+
+def configuration_notice(data: bytes) -> tuple[int, int] | None:
+    """Return the received page and the advertised page mask, when present."""
+    if len(data) < 20 or data[3:5] != b"\x05\x81":
+        return None
+    return data[7], data[6]

@@ -174,3 +174,80 @@ def tempur_release() -> str:
 
 
 BLOCKS.append(("docs/beds/linak.md", "linak-tempur-release", tempur_release))
+
+
+def bed_control_6_2() -> str:
+    from custom_components.adjustable_bed.beds.linak.controller import LinakCommands as commands
+    from custom_components.adjustable_bed.beds.linak.protocol import (
+        build_automatic_drive,
+        build_timer_recurrence,
+    )
+    from custom_components.adjustable_bed.codec.linak import (
+        massage_selection_frames,
+        selected_directions_frame,
+        timer_channel_frame,
+    )
+    from custom_components.adjustable_bed.profiles.linak import (
+        BED_CONTROL_6_2,
+        BED_CONTROL_DETECT_MASK_UUID,
+        LA10_STAGE_TIMEOUT_S,
+        LA10_STAGES_UP,
+    )
+
+    axes = ("back", "legs", "head", "feet")
+    movements = [(axis,) for axis in (*axes, "base")] + list(combinations(axes, 2))
+    controls = [
+        (f"{' and '.join(parts).capitalize()} {'up' if up else 'down'}",
+         _hex(selected_directions_frame(dict.fromkeys(parts, up))))
+        for parts in movements for up in (True, False)
+    ]
+    controls.extend((label, _hex(packet)) for label, packet in (
+        ("Home and whole-bed down", commands.MOVE_ALL_DOWN),
+        ("Whole-bed up", commands.MOVE_ALL_UP),
+        ("Release on Standard or Advanced", commands.MOVE_STOP),
+        ("Release on TD3 or Advanced with alarm", commands.WAKE),
+        ("Completed staged drive", commands.MOVE_STOP),
+        ("Toggle under-bed light", commands.LIGHTS_TOGGLE),
+        ("Reset defaults", commands.RESET_DEFAULTS),
+        ("Next massage mode", commands.MASSAGE_MODE_STEP),
+        ("Back massage intensity up", commands.MASSAGE_HEAD_UP),
+        ("Back massage intensity down", commands.MASSAGE_HEAD_DOWN),
+        ("Leg massage intensity up", commands.MASSAGE_FOOT_UP),
+        ("Leg massage intensity down", commands.MASSAGE_FOOT_DOWN),
+        ("Both massage intensities up", commands.MASSAGE_ALL_UP),
+        ("Both massage intensities down", commands.MASSAGE_ALL_DOWN),
+        ("Automatic drive on", build_automatic_drive(True)),
+        ("Automatic drive off", build_automatic_drive(False)),
+        ("One-time recurrence", build_timer_recurrence(0, 0)),
+        ("Daily recurrence", build_timer_recurrence(
+            BED_CONTROL_6_2.alarm_recurrence_count, BED_CONTROL_6_2.alarm_recurrence_minutes,
+        )),
+        ("Query timer 1", timer_channel_frame()),
+        ("Clear timer 1", timer_channel_frame(clear=True)),
+    ))
+    for i, (recall, save) in enumerate(
+        zip(BED_CONTROL_6_2.memory_opcodes, BED_CONTROL_6_2.save_opcodes, strict=True), start=1,
+    ):
+        controls.extend(((f"Recall favorite {i}", _hex(control_frame(recall))),
+                         (f"Save favorite {i}", _hex(control_frame(save)))))
+    for label, zones in (
+        ("Massage off", ()), ("Back massage only", ("back",)), ("Leg massage only", ("legs",)),
+        ("Both massage zones", ("back", "legs")),
+    ):
+        controls.append((label, " → ".join(map(_hex, massage_selection_frames(frozenset(zones))))))
+    stages = [" and ".join(axis for axis in axes if axis in stage) for stage in LA10_STAGES_UP]
+    return _block(
+        _table(("Control", "Bytes"), controls),
+        _table(("Setting", "Value"), (
+            ("Detect mask characteristic", f"`{BED_CONTROL_DETECT_MASK_UUID}`"),
+            ("Movement and favorite refresh", f"{BED_CONTROL_6_2.hold_interval_ms} ms after each completed dispatch"),
+            ("Massage zone gap", f"{BED_CONTROL_6_2.massage_zone_gap_s * 1000:g} ms"),
+            ("LA10 High order", " → ".join(stages)),
+            ("LA10 Flat order", " → ".join(reversed(stages))),
+            ("LA10 wait for an axis to start", f"{LA10_STAGE_TIMEOUT_S:g} s per stage"),
+            ("Max Bluetooth name length", f"{BED_CONTROL_6_2.name_code_units} UTF-16 code units"),
+        )),
+    )
+
+
+BLOCKS.append(("docs/beds/linak.md", "linak-bed-control-6-2", bed_control_6_2))

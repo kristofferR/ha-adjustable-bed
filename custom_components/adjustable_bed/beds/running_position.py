@@ -13,9 +13,10 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Final
 
-from ..command_scheduler import PAIRED_CLEANUP_STOP, current_command_context
+from ..command_scheduler import current_command_context
 from ..errors import BedNotConnectedError
-from .base import CONTROLLER_GESTURE_RELEASE, MOVEMENT_RELEASE, BedController
+from .base import BedController
+from .base import only_releases as only_releases
 from .cancellation import settled
 
 if TYPE_CHECKING:
@@ -319,15 +320,6 @@ class RunningPosition(BedController):
 
 def sides_of(side: int) -> tuple[int, ...]:
     return (side,) if side in (0, 1) else (0, 1)
-
-
-def only_releases() -> bool:
-    """Whether nobody pressed this STOP: it lets a key go, or cleans up after a movement."""
-    return (
-        CONTROLLER_GESTURE_RELEASE.get()
-        or MOVEMENT_RELEASE.get()
-        or PAIRED_CLEANUP_STOP.get() is not None
-    )
 
 
 async def _send_both(first: _Send, second: _Send, *, finish_on_cancel: bool = False) -> None:

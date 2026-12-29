@@ -6,9 +6,11 @@ from collections.abc import Callable
 from datetime import datetime
 
 from custom_components.adjustable_bed.beds.adjustable_lumbar import (
+    ADJUSTABLE_BED_RELEASE_STOP_OFFSETS_S,
     REFRESH_MS,
-    RELEASE_STOP_OFFSETS_S,
     SAVE_HOLD_MS,
+    check_massage_frame,
+    control_frame,
 )
 from custom_components.adjustable_bed.beds.okin_uuid.controller import (
     OKIN_UUID_REMOTES,
@@ -23,6 +25,7 @@ from custom_components.adjustable_bed.const import (
     OKIMAT_VARIANTS,
 )
 from custom_components.adjustable_bed.profiles import (
+    adjustable_lumbar,
     calma,
     customatic_demo,
     dewert_smart_remote,
@@ -615,6 +618,37 @@ def render_okin_nframe_okimat() -> str:
     )
 
 
+def render_adjustable_lumbar() -> str:
+    tables: tuple[adjustable_lumbar.Table, ...] = ("25_42_02", "35_22_01", "36_33_04a")
+    common = tuple(okin_profiles.ADJUSTABLE_LUMBAR_KEYS)
+    new_keys = tuple(adjustable_lumbar.STAR_KEYS)
+    rows = [
+        (action, *(_hex(control_frame(table, action)) for table in tables))
+        for action in common
+    ]
+    rows.extend(
+        (
+            action,
+            *(
+                _hex(frame) if (frame := adjustable_lumbar.layout_frame(table, action)) else "—"
+                for table in tables
+            ),
+        )
+        for action in new_keys
+    )
+    rows.extend(
+        (
+            ("Connect status query", *(_hex(adjustable_lumbar.STATUS_QUERY[table]) for table in tables)),
+            ("Massage status query", *(_hex(check_massage_frame(table)) for table in tables)),
+        )
+    )
+    rows.extend(
+        (f"Massage timer, {minutes} min", "—", _hex(adjustable_lumbar.massage_timer_frame(minutes)), "—")
+        for minutes in adjustable_lumbar.MASSAGE_TIMERS
+    )
+    return _block(_table(("Control", *(f"`{table}`" for table in tables)), rows))
+
+
 def render_adjustable_bed() -> str:
     rows = (
         (profile.key, profile.table, action, _hex(frame))
@@ -623,7 +657,7 @@ def render_adjustable_bed() -> str:
     )
     release = (
         "STOP at "
-        + " and ".join(str(round(offset * 1000)) for offset in RELEASE_STOP_OFFSETS_S)
+        + " and ".join(str(round(offset * 1000)) for offset in ADJUSTABLE_BED_RELEASE_STOP_OFFSETS_S)
         + " ms"
     )
     return _block(
@@ -1838,6 +1872,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "minamoto-controls", render_minamoto),
     (GUIDE, "simmons-blue", render_simmons_blue),
     (GUIDE, "adjustable-bed-commands", render_adjustable_bed),
+    (GUIDE, "adjustable-lumbar-commands", render_adjustable_lumbar),
     (GUIDE, "resident-session", render_resident_session),
     (GUIDE, "okin-nframe-jobs-settings", render_jobs_settings),
     (GUIDE, "okin-nframe-profiles", render_okin_nframe_profiles),

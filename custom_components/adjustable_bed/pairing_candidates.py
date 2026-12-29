@@ -18,6 +18,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
+from .beds.linak.support import claimed_support_entries
 from .const import (
     BED_TYPE_TRUEMOTION,
     CONF_BED_TYPE,
@@ -42,9 +43,8 @@ CONF_PAIR_SELECTION = "pair_selection"
 def active_pairing_candidates(hass: HomeAssistant) -> list[ConfigEntry]:
     """Return loaded standalone beds that another standalone bed could pair with.
 
-    Beds already claimed by a pair, StarCode lift groups and beds with no other
-    bed of the same protocol are left out. The pairing flow still validates
-    the chosen two in full (motor layout, capabilities and so on).
+    Leave out existing pair members, accessory groups, and beds without a partner
+    of the same protocol. The pairing flow validates the selected beds in full.
     """
     entries = hass.config_entries.async_entries(DOMAIN)
     absorbed_addresses = {
@@ -56,7 +56,7 @@ def active_pairing_candidates(hass: HomeAssistant) -> list[ConfigEntry]:
 
     # Absorbing either a main or one of its lifts would invalidate stored entry
     # references. Release the group selection before changing registry ownership.
-    group_members: set[str] = set()
+    group_members = claimed_support_entries(hass)
     for entry in entries:
         lifts = entry.data.get(CONF_STARCODE_LIFT_ENTRIES)
         if (

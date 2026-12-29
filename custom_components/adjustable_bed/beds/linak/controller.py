@@ -448,7 +448,9 @@ class LinakController(BedController):
 
     @property
     def _uses_raw_references(self) -> bool:
-        return self._profile in {LinakProfile.CARPE_DIEM, LinakProfile.TEMPUR_RELAX}
+        return self._profile in {
+            LinakProfile.CARPE_DIEM, LinakProfile.TEMPUR_RELAX, LinakProfile.BED_CONTROL_6_2,
+        }
 
     @property
     def _app_timing(self) -> LinakAppProfile:
@@ -933,7 +935,7 @@ class LinakController(BedController):
     @property
     def binds_grouped_abort_to_session(self) -> bool:
         """Whether paired grouped-motion cleanup requires the admitted session."""
-        return self._profile in {LinakProfile.AA_CONTROL_MY_BED, LinakProfile.CARPE_DIEM, LinakProfile.TEMPUR_RELAX}
+        return self._uses_raw_references or self._profile is LinakProfile.AA_CONTROL_MY_BED
 
     @property
     def paired_abort_requires_registered_stop(self) -> bool:
@@ -1522,6 +1524,9 @@ class LinakController(BedController):
         if aa_control and timer.enabled is None:
             self._aa_timer_event = timer
             return
+        self._publish_timer_state(timer)
+
+    def _publish_timer_state(self, timer: LinakTimerState) -> None:
         self._timer_revision += 1
         first_action = timer.first_action
         self.forward_controller_state_updates(
@@ -3249,6 +3254,11 @@ async def build_controller(ctx: BuildContext) -> BedController:
         if not manufacturer_product(first)["accepted"]:
             raise ValueError("This Tempur app excludes the advertised SDK product")
         return TempurRelaxController(ctx.coordinator)
+    if ctx.variant == LinakProfile.BED_CONTROL_6_2.value:
+        await ctx.preload("linak.bed_control")
+        from .bed_control import build_bed_control
+
+        return build_bed_control(ctx)
     profile = {
         LINAK_VARIANT_AA_CONTROL_MY_BED: LinakProfile.AA_CONTROL_MY_BED,
         LINAK_VARIANT_CARPE_DIEM: LinakProfile.CARPE_DIEM,

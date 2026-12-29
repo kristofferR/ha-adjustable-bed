@@ -3093,6 +3093,42 @@ def btvibro_cases() -> Iterator[Case]:
         yield Case("btvibro", app, setup, lines(app), family_actions=_btvibro_actions)
 
 
+def adjustable_lumbar_cases() -> Iterator[Case]:
+    """Drive all settled table/layout combinations through their HA controls."""
+    from custom_components.adjustable_bed.beds.adjustable_lumbar import (
+        check_massage_frame,
+        control_frame,
+    )
+    from custom_components.adjustable_bed.profiles import adjustable_lumbar as profile
+    from custom_components.adjustable_bed.profiles.okin_nframe import ADJUSTABLE_LUMBAR_KEYS
+
+    combinations: tuple[tuple[str, profile.Table, bool], ...] = (
+        ("adjustable_lumbar", "25_42_02", False),
+        ("adjustable_lumbar:three_motor_long", "25_42_02", True),
+        ("adjustable_lumbar:star_manufacturer", "35_22_01", False),
+        ("adjustable_lumbar:three_motor_5a", "35_22_01", True),
+        ("adjustable_lumbar:adjustable_lumbar_okin", "36_33_04a", False),
+    )
+    for sid, table, modern in combinations:
+        rows = {key: control_frame(table, key) for key in ADJUSTABLE_LUMBAR_KEYS}
+        rows.update(status_query=profile.STATUS_QUERY[table], massage_query=check_massage_frame(table))
+        if table == "35_22_01":
+            keys = ("white_light", *profile.VOICE_MOTORS)
+            if modern:
+                keys = tuple(profile.STAR_KEYS)
+                rows.update(
+                    {f"timer_{minutes}": profile.massage_timer_frame(minutes) for minutes in profile.MASSAGE_TIMERS}
+                )
+        elif modern:
+            keys = (*profile.LONG_MEMORY_KEYS, *profile.MASSAGE_STEP_KEYS)
+        else:
+            keys = ()
+        rows.update(
+            {key: frame for key in keys if (frame := profile.layout_frame(table, key)) is not None}
+        )
+        yield Case("adjustable_lumbar", sid.removeprefix("adjustable_lumbar:") or sid, scenario(sid), rows)
+
+
 def sleep_spa_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.profiles import sleep_spa as profile
 
@@ -3121,7 +3157,47 @@ def sleep_spa_cases() -> Iterator[Case]:
         yield Case("sleep_spa", sid.removeprefix("sleep_spa:"), scenario(sid), rows)
 
 
+def smartoffice_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.profiles import smartoffice as app
+
+    for variant, model in app.OFFICE_MODELS.items():
+        sid = "smartoffice" if variant == "dot_desk" else f"smartoffice:{variant}"
+        movement = app.DESK_MOVE if model.desk else app.TV_MOVE
+        rows = {
+            f"{axis}:{direction}": frame
+            for axis, frames in movement.items()
+            if axis != "rotation" or model.rotates
+            for direction, frame in zip(("up", "down"), frames, strict=True)
+        }
+        commands: dict[str, tuple[bytes, ...]]
+        if model.desk:
+            commands = {
+                "stop": (app.DESK_STOP,),
+                "reset": app.DESK_RESET,
+                **{f"recall {slot}": frames for slot, frames in app.DESK_RECALL.items()},
+                **{f"save {slot}": frames for slot, frames in app.DESK_SAVE.items()},
+                **{f"units {unit}": frames for unit, frames in app.DESK_UNITS.items()},
+            }
+            if variant == "desk_bt":
+                commands["start"] = app.DESK_START
+        else:
+            commands = {
+                "stop": (app.TV_STOP,),
+                "change mode": app.TV_MODE,
+                "home": app.TV_HOME,
+                "calibrate": (app.TV_CALIBRATE, app.TV_END_CALIBRATION),
+                **{f"recall {slot}": frames for slot, frames in app.TV_RECALL.items()},
+                **{f"save {slot}": frames for slot, frames in app.TV_SAVE.items()},
+            }
+        for command, frames in commands.items():
+            rows.update(
+                {f"{command}:{index}": frame for index, frame in enumerate(dict.fromkeys(frames))}
+            )
+        yield Case("smartoffice", variant, scenario(sid), rows)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    smartoffice_cases,
     sleep_spa_cases,
     ibedflex_cases,
     btvibro_cases,
@@ -3207,6 +3283,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     keeson_cases,
     ergomotion_sync_cases,
     okin_coway_cases,
+    adjustable_lumbar_cases,
 )
 
 

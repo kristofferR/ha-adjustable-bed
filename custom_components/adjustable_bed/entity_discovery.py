@@ -31,11 +31,12 @@ def async_setup_dynamic_entities(
     build_entities: Callable[[], Iterable[Entity]],
     *,
     additional_coordinators: Iterable[EntityRuntime] = (),
-) -> None:
+) -> Callable[[], None]:
     """Register initial entities, then add each newly proven capability once.
 
     A single runtime's builder runs with its side bound to a shared controller.
     A builder spanning ``additional_coordinators`` binds each runtime itself.
+    Return the refresh callback for platforms that also depend on another entry.
     """
     additional_coordinators = tuple(additional_coordinators)
     record = object()
@@ -88,10 +89,13 @@ def async_setup_dynamic_entities(
             continue
         controller = runtime.capability_controller
         if controller is None:
-            if runtime.bed_type == "linak" and entry_profile_id(runtime.entry.data) == "linak:tempur_relax":
+            if runtime.bed_type == "linak" and entry_profile_id(runtime.entry.data) in {
+                "linak:tempur_relax", "linak:bed_control_6_2",
+            }:
                 entry.async_on_unload(runtime.register_controller_state_callback(lambda _state: discover()))
             continue
         if reconciles_on_link(controller):
             entry.async_on_unload(runtime.register_capability_entity_callback(discover))
         elif controller.has_dynamic_controller_entities:
             entry.async_on_unload(runtime.register_controller_state_callback(lambda _state: discover()))
+    return discover

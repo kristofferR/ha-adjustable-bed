@@ -282,6 +282,7 @@ from .const import (
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_SMARTOFFICE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SMATIC,
     BED_TYPE_SOFASIS_HOME,
@@ -373,6 +374,7 @@ from .const import (
     CONF_KAIDI_ROOM_ID,
     CONF_KAIDI_SOFA_ACU_NO,
     CONF_LATTOFLEX_RECEIVER,
+    CONF_LINAK_SUPPORT_ENTRY,
     CONF_LOGICDATA_APP_FAMILY,
     CONF_LOGICDATA_APP_LAYOUT,
     CONF_LOGICDATA_APP_PROFILE,
@@ -553,6 +555,7 @@ from .profiles import (
     sleep_spa,
     sleeptone,
     smart_life_base,
+    smartoffice,
     softide_335,
     softide_eebb,
     ss_sleep,
@@ -3289,6 +3292,20 @@ def _lift_choices(context: FlowContext, data: Mapping[str, Any]) -> Mapping[Any,
     return lift_choices(context.hass, context.entry_id, main_data=data)
 
 
+def _linak_support_choices(context: FlowContext, data: Mapping[str, Any]) -> Mapping[Any, str]:
+    from .beds.linak.support import support_choices
+
+    return {"none": "None", **support_choices(context.hass, data, context.entry_id)}
+
+
+def _linak_support_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
+    from .beds.linak.support import support_selection_valid
+
+    if not support_selection_valid(context.hass, data, context.entry_id):
+        return {CONF_LINAK_SUPPORT_ENTRY: "linak_support_unavailable"}
+    return {}
+
+
 def _lift_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
     from .beds.starcode.accessory_group import validate_lift_entries
 
@@ -5232,6 +5249,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_PROTOCOL_VARIANT: "tempur_relax",
               CONF_MOTOR_PULSE_COUNT: 10, CONF_MOTOR_PULSE_DELAY_MS: 100},
         title=lambda _data: "Tempur Relax Control",
+    ),
+    "linak:bed_control_6_2": SetupProfile(
+        owns={CONF_PROTOCOL_VARIANT: "bed_control_6_2", CONF_MOTOR_PULSE_DELAY_MS: 100},
+        questions=(Question(
+            CONF_LINAK_SUPPORT_ENTRY, default="none", context_choices=_linak_support_choices, advanced=True,
+        ),),
+        check=_linak_support_check,
+        title=lambda _data: "Bed Control 6.2",
     ),
     "linak:carpe_diem": SetupProfile(
         owns={CONF_PROTOCOL_VARIANT: "carpe_diem",
@@ -8400,6 +8425,33 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_dandy_home_errors,
         imports=("profiles.dandy_home",),
     ),
+    **{
+        f"{BED_TYPE_SMARTOFFICE}:{variant}": SetupProfile(
+            owns={
+                CONF_MOTOR_COUNT: count,
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_COUNT: 1,
+                CONF_MOTOR_PULSE_DELAY_MS: 100,
+                CONF_PROTOCOL_VARIANT: variant,
+            },
+            questions=(Question(
+                CONF_BLE_DEVICE_NAME, text=True,
+                default=lambda data: data.get(CONF_ADDRESS, REQUIRED),
+            ),) if variant == "shared" else (),
+            seed=_discovered_name_seed,
+            normalize=(
+                lambda data, answers: {CONF_BLE_DEVICE_NAME: data.get(CONF_ADDRESS), **data, **answers}
+            ) if variant == "shared" else None,
+            validate=(
+                lambda data: {}
+                if isinstance(name := data.get(CONF_BLE_DEVICE_NAME), str) and name.strip()
+                else {CONF_BLE_DEVICE_NAME: "smartoffice_target_required"}
+            ) if variant == "shared" else None,
+            title=lambda _data: "OKIN SmartOffice",
+        )
+        for variant, count in smartoffice.MOTOR_COUNTS.items()
+    },
     BED_TYPE_EASY_REST: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,

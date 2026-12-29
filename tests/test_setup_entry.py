@@ -331,6 +331,7 @@ async def test_a_discovered_bed_lists_its_own_rows_and_every_other_app(
     iloom = f"{const.BED_TYPE_LINAK}:{const.LINAK_VARIANT_ILOOM}"
     assert list(options) == [
         aa_control,
+        "linak:bed_control_6_2",
         "linak:carpe_diem",
         iloom,
         const.BED_TYPE_LINAK,

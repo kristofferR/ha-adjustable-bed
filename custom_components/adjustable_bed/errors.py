@@ -55,7 +55,10 @@ class BedNotConnectedError(HomeAssistantError, ConnectionError):
     Pass a translation key when the user needs a more specific reason.
     """
 
-    def __init__(self, key: str = "bed_not_connected", **placeholders: object) -> None:
+    def __init__(
+        self, key: str = "bed_not_connected", *, receiver_address: str | None = None, **placeholders: object,
+    ) -> None:
+        self.receiver_address = receiver_address
         message, keywords = keyed(key, **placeholders)
         super().__init__(message, **keywords)
 
