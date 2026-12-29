@@ -4408,10 +4408,13 @@ def _symphony_seed(_hass: HomeAssistant, data: Mapping[str, Any], discovered: Bl
     return seeded
 
 
-def _symphony_products(_data: Mapping[str, Any]) -> Mapping[str, str]:
-    from .profiles.symphony import PRODUCTS
+def _symphony_products(data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.symphony import CATALOG_PRODUCTS, PRODUCTS
 
-    return {key: product.name for key, product in PRODUCTS.items()}
+    choices = {key: product.name for key, product in CATALOG_PRODUCTS.items()}
+    if data.get(CONF_PRODUCT_TYPE) == "20":
+        choices["20"] = PRODUCTS["20"].name
+    return choices
 
 
 def _symphony_selectors(_data: Mapping[str, Any]) -> Mapping[str, str]:

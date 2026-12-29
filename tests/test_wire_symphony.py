@@ -139,6 +139,31 @@ def _clock(capture: dict, op: Operation, driver: int) -> list[str]:
     return [(prefix + date + hour).hex()]
 
 
+@pytest.mark.parametrize("instant", (0, 1))
+def test_selector6_layouts_and_rtg_p1_use_the_clock_of_each_exchange(snapshot: dict, instant: int):
+    expected_products = {0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}
+    seen = set()
+    capture = snapshot["capture"]["instants"][instant]
+    for sid in snapshot["scenarios"]:
+        parts = sid.split(":")
+        if len(parts) < 3 or not parts[1].isdigit():
+            continue
+        product, selector = map(int, parts[1:3])
+        if not (selector == 6 and product in expected_products or selector == 4 and product in (16, 17)):
+            continue
+        seen.add((product, selector))
+        _, stream = _run(snapshot, sid, instant)
+        sync_driver = 3 if selector == 6 else 1
+        for key in ("connect", "sync_clock", "button:symphony_alarm_refresh", "alarm:enable_local", "alarm:disable_local"):
+            fixed_page_clock = product in (12, 13) and key not in ("connect", "sync_clock")
+            driver = 2 if fixed_page_clock else sync_driver
+            prefix = {1: "e78001", 2: "aa0000030107", 3: "0704"}[driver]
+            submissions = [op for op in stream.operations if op.command == key and op.payload.hex().startswith(prefix)]
+            assert submissions, (sid, key)
+            assert [op.payload.hex() for op in submissions] == _clock(capture, submissions[0], driver)
+    assert seen == {(product, 6) for product in expected_products} | {(16, 4), (17, 4)}
+
+
 @pytest.mark.parametrize("sid", _MOTION)
 @pytest.mark.parametrize("instant", (0, 1))
 def test_discovery_clock_and_status_triggers(snapshot: dict, sid: str, instant: int) -> None:
@@ -279,22 +304,35 @@ def test_alarm_programs_the_selected_side_and_preserves_the_peer(
     for name, setting in (("alarm:enable_local", enable), ("alarm:disable_local", disable)):
         ops = [op for op in stream.operations if op.command == name]
         clocks = _clock(capture, ops[0], driver)
-        repeats = 1 if driver == 2 else 2
-        assert rows[name]["step_starts"][1][1] == len(clocks) + 2
-        assert [op.payload.hex() for op in ops] == [
-            *clocks,
-            query,
-            query,
-            *[setting] * repeats,
-            query,
-        ]
-        if repeats == 2:
+        entry = [query] if driver == 2 else [query, query]
+        assert rows[name]["step_starts"][1][1] == len(clocks) + len(entry)
+        if sid == "symphony:13:4" and setting == disable:
+            assert rows[name]["intended"]
+            assert [op.payload.hex() for op in ops] == [*clocks, *entry]
+            assert not _readback(stream, name, "alarm_enabled")
+            continue
+        if sid.startswith("symphony:10:6"):
+            mutation = [setting, query, *([query] if setting == enable else [])]
+            at = len(clocks) + len(entry)
+            assert ops[at + 1].at_ms - ops[at].at_ms == 300
+        elif driver == 2:
+            mutation = [setting, query]
+        else:
+            mutation = [setting, setting, query]
             assert ops[-2].at_ms - ops[-3].at_ms == 307
+        assert [op.payload.hex() for op in ops] == [*clocks, *entry, *mutation]
+        if sid == "symphony:13:4":
+            assert not _readback(stream, name, "alarm_enabled")
+            continue
         assert _readback(stream, name, "alarm_enabled")[-1] is (setting == enable)
         if split:
             peer = "left" if sid.endswith(":right") else "right"
             for field, value in (("enabled", True), ("week", 193), ("hour", 21), ("minute", 5)):
-                assert _readback(stream, name, f"alarm_{field}_{peer}") == [value] * 3
+                assert _readback(stream, name, f"alarm_{field}_{peer}") == [value] * (
+                    4 if sid.startswith("symphony:10:6") and setting == enable else 3
+                )
+    if sid == "symphony:13:4":
+        return
     for key, value in (("week", 62), ("mode", mode), ("hour", 7), ("minute", 30)):
         assert _readback(stream, "alarm:enable_local", f"alarm_{key}")[-1] == value
     if sid.startswith("symphony:10:"):
@@ -320,9 +358,9 @@ def test_split_masks_and_massage_are_sided_independently(snapshot: dict, instant
         if sid.startswith("symphony:15:"):
             query = "e6fe16000000000005"
             assert writes["button:symphony_massage_foot_strength"] == ["e6fe16000400000001", query]
+            assert writes[name] == [press, query]
         else:
-            query = "00b0"
-        assert writes[name] == [press, query]
+            assert writes[name] == [press, "00b0", "00b0"]
         for side, initial, changed in zip(("left", "right"), (2, 3), levels, strict=True):
             key = f"head_strength_{side}"
             assert _readback(stream, "connect", key) == [initial]
@@ -341,7 +379,7 @@ def test_split_masks_and_massage_are_sided_independently(snapshot: dict, instant
 @pytest.mark.parametrize("instant", (0, 1))
 def test_soundwave_fixed_pages_and_cached_light_companion(snapshot: dict, instant: int) -> None:
     for sid in ("symphony:12:9", "symphony:13:4", _MIXED):
-        _, stream = _run(snapshot, sid, instant)
+        rows, stream = _run(snapshot, sid, instant)
         writes = _writes(stream)
         assert writes["memory_recall_1"] == ["aa000001030105"]
         assert writes["memory_program_1"] == ["aa000001050125"]
@@ -356,9 +394,13 @@ def test_soundwave_fixed_pages_and_cached_light_companion(snapshot: dict, instan
                 else ["aa000001010410000000", *_P2_STOP]
             )
         green = "select:symphony_light_color=green"
-        assert writes[green] == [_LIGHT, "aa0000040105020500000032", _LIGHT]
+        if sid == "symphony:13:4":
+            assert rows[green]["intended"] and not writes[green]
+            assert not _readback(stream, "connect", "light_on")
+            continue
+        assert writes[green] == [_LIGHT, "aa000004010502050000003c", _LIGHT]
         assert _readback(stream, green, "light_color_name")[-1] == "green"
-        assert _readback(stream, green, "light_brightness")[-1] == 50
+        assert _readback(stream, green, "light_brightness")[-1] == 60
         assert _readback(stream, "switch:symphony_light=off", "light_on")[-1] is False
         # A dark companion color is clamped to white on the next brightness change.
         for brightness, key in ((20, "aa0000040105020100000014"), (80, "aa0000040105020100000050")):
@@ -436,7 +478,8 @@ def test_silence_only_blocks_controls_requiring_a_fresh_report(
     healthy, _ = _run(snapshot, "symphony:12:9", instant)
     assert not any(r[4].startswith(("2a000004", "2a000006")) for r in stream.device)
     denials = {k for k, r in rows.items() if r.get("intended") and writes[k]}
-    assert len(denials) == 17
+    assert len(denials) == 18
+    assert "switch:symphony_light=off" in denials
     for name in denials:
         assert healthy[name]["status"] == "ok"
         assert writes[name] == [_LIGHT if "light" in name else _SONIC]

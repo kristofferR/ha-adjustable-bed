@@ -26642,6 +26642,15 @@
     "betterliving2_massage_owner_changed": {
       "message": "The selected bed changed while preparing massage. Try again."
     },
+    "symphony_alarm_not_enabled": {
+      "message": "The bed has not reported an enabled alarm."
+    },
+    "symphony_light_not_on": {
+      "message": "The bed has not reported that its light is on."
+    },
+    "symphony_light_settings_unreported": {
+      "message": "This receiver cannot report the light settings. Provide both color and brightness."
+    },
     "action_rejected": {
       "message": "{reason}"
     },

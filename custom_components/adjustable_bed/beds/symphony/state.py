@@ -49,7 +49,7 @@ def legacy_massage(
         if old and massage == _decode_legacy_massage(profile, old, side):
             return None
         return massage
-    if old and (len(old) < 16 or len(data) < 16 or old[4:16] == data[4:16]):
+    if old and (len(data) < 16 or old[4:16] == data[4:16]):
         return None
     return _decode_legacy_massage(profile, data, side)
 
@@ -166,6 +166,8 @@ def soundwave(data: bytes) -> Light | Massage | Snore | Alarm | None:
 def alarm(profile: SymphonyProfile, data: bytes, side: int) -> Alarm | None:
     page = profile.product.page
     if page == "soundwave":
+        if not profile.sonic:
+            return None
         value = soundwave(data)
         return value if isinstance(value, Alarm) else None
     if data[:3] == b"\xed\x80\x03" and page in ("premier", "st800", "hilo", "split_p1"):
@@ -181,6 +183,8 @@ def alarm(profile: SymphonyProfile, data: bytes, side: int) -> Alarm | None:
         if page == "split_p3"
         else data[:3] == b"\xa5\x0c\x0e" and not (page == "split_p1" and profile.selector == 6)
     ):
+        if page == "split_p3" and profile.selector == 6 and len(data) < 14:
+            return None
         wi, mi, hi, ni, ei = (
             (11, 12, 13, 14, 16) if page == "split_p3" and side == 2 else (4, 5, 6, 7, 9)
         )

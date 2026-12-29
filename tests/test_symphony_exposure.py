@@ -107,6 +107,20 @@ async def test_factory_restore_keeps_explicit_choices_and_unknown_numeric_fallba
         local(True)
 
 
+async def test_saved_hilo_keeps_its_axes_and_preset_keys():
+    coordinator = _FactoryCoordinator()
+    coordinator.entry.data = {"product_type": "20", "protocol_variant": "6"}
+    saved = await create_controller(coordinator, const.BED_TYPE_SYMPHONY, "6", None)
+    assert saved.app.key == "symphony_20_6"
+    assert "head_foot_lift_up" in saved.held_control_options
+    assert saved.supports_preset_tv and saved.supports_memory_programming
+    # Numeric runtime IDs are looked up in the current catalog, which lacks 20.
+    coordinator.entry.data = {"product_type": "020", "protocol_variant": "6"}
+    fallback = await create_controller(coordinator, const.BED_TYPE_SYMPHONY, "6", None)
+    assert fallback.app.key == "symphony_0_6"
+    assert "head_foot_lift_up" not in fallback.held_control_options
+
+
 def test_real_cover_attributes_advertise_renewable_movement_without_preset_leases():
     controller = bed("13", 9)
     runtime = SimpleNamespace(

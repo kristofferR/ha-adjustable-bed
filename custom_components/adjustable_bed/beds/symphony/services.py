@@ -36,6 +36,7 @@ async def _dispatch(
     execute: Callable[[SymphonyController], Awaitable[None]],
     *,
     alarm: bool = False,
+    alarm_enabling: bool = True,
     alarm_sides: dict[str, tuple[int, ...]] | None = None,
 ) -> None:
     from ...services import (
@@ -113,7 +114,7 @@ async def _dispatch(
             async def prepare(current: BedController) -> None:
                 if not isinstance(current, SymphonyController):
                     raise ValueError("The bed's settings changed while the action was starting. Try again")
-                await current.prepare_alarm()
+                await current.prepare_alarm(enabling=alarm_enabling)
 
             await target.async_execute_controller_query(
                 prepare, run_if=admit_all, skip_disconnect=True
@@ -129,7 +130,7 @@ async def _dispatch(
             if address in rehydrate:
                 # Sequential switching retired the preflight controller.
                 # Hydrate under the executing topology's connection lane.
-                await controller.prepare_alarm()
+                await controller.prepare_alarm(enabling=alarm_enabling)
             admit_all(check_pair=False)
             validate(controller)
             # A STOP can also arrive while the first frame waits for its write slot.
@@ -206,7 +207,9 @@ async def set_symphony_alarm(call: ServiceCall, alarm: AlarmRequest, given: list
     async def execute(value: SymphonyController) -> None:
         await value.set_alarm(sides=sides[value._coordinator.address.upper()], **fields(value))
 
-    await _dispatch(call, validate, execute, alarm=True, alarm_sides=sides)
+    await _dispatch(
+        call, validate, execute, alarm=True, alarm_enabling=alarm.enabled, alarm_sides=sides,
+    )
 
 
 def register_services(hass: HomeAssistant) -> None:
