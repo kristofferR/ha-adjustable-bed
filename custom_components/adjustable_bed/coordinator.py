@@ -87,6 +87,7 @@ from .const import (
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_JENSEN,
+    BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_JIECANG,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
@@ -1230,6 +1231,14 @@ class AdjustableBedCoordinator(
             return controller.reconnect_for_explicit_stop is True
         if CONTROLLER_GESTURE_RELEASE.get():
             return False
+        if self._bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE:
+            from .beds.running_position import RunningPosition, only_releases
+
+            return (
+                not only_releases()
+                and self.position_started_at is not None
+                and asyncio.get_running_loop().time() - self.position_started_at < RunningPosition.position_window_s
+            )
         if self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI):
             from .profiles.ai_mattress import has_motors
 
@@ -2173,7 +2182,9 @@ class AdjustableBedCoordinator(
 
         controller = self.capability_controller
         paired_cleanup = PAIRED_CLEANUP_STOP.get()
-        original_stop = paired_cleanup.get(self.address) if paired_cleanup is not None else None
+        paired_origin = paired_cleanup.get(self.address) if paired_cleanup is not None else None
+        original_stop = paired_origin.operation if paired_origin is not None else None
+        paired_session_is_live = paired_origin.session_is_live if paired_origin is not None else None
         session_bound_abort = (
             paired_cleanup is not None
             and (self._bed_type == BED_TYPE_MOVITA or self.address in PAIRED_SESSION_BOUND_ABORTS.get())
@@ -2190,8 +2201,16 @@ class AdjustableBedCoordinator(
         # A connected BedTech preset interrupt belongs to its admitted link.
         # A fresh STOP for an offline preset can still open one.
         bedtech_preset_stop = self.binds_stop_to_connected_preset
-        current_link_only = current_link_only or bedtech_preset_stop or (
-            traits.session_bound_stop and not opens_link
+        jerome_explicit_stop = False
+        if self._bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE and not current_link_only:
+            from .beds.running_position import only_releases
+
+            jerome_explicit_stop = not only_releases()
+        current_link_only = (
+            current_link_only
+            or paired_session_is_live is not None
+            or bedtech_preset_stop
+            or (traits.session_bound_stop and not opens_link)
         )
         distinct_stop = traits.session_bound_stop and not CONTROLLER_GESTURE_RELEASE.get()
         requires_ack = traits.requires_stop_ack
@@ -2220,7 +2239,20 @@ class AdjustableBedCoordinator(
             if isinstance(controller, Mattress1stController):
                 admitted_mattress1st_stop = controller.capture_stop()
 
+        def admitted_session_is_live() -> bool:
+            return (
+                controller is not None
+                and self._controller is controller
+                and client is not None
+                and self._client is client
+                and self.connection_generation == generation
+                and (not current_link_only or getattr(controller, "stop_session_token", None) is stop_session)
+                and self.is_connected
+            )
+
         async def stop_current_session(context: CommandContext) -> None:
+            if paired_session_is_live is not None and not paired_session_is_live():
+                return
             if aviada_stop:
                 if admitted_aviada_stop is None:
                     raise BedNotConnectedError
@@ -2261,15 +2293,8 @@ class AdjustableBedCoordinator(
                 unsettled_client, unsettled_generation = self._unconfirmed_stop_link
                 if unsettled_client is not client or unsettled_generation != generation:
                     raise BedNotConnectedError
-            if (
-                controller is not None
-                and self._controller is controller
-                and client is not None
-                and self._client is client
-                and self.connection_generation == generation
-                and (not current_link_only or getattr(controller, "stop_session_token", None) is stop_session)
-                and self.is_connected
-            ):
+            if admitted_session_is_live():
+                assert controller is not None and client is not None
                 if requires_ack:
                     self._unconfirmed_stop_link = (client, generation)
                 with controller.side_scope(side) if side is not None else contextlib.nullcontext():
@@ -2277,7 +2302,9 @@ class AdjustableBedCoordinator(
                 if requires_ack:
                     self._unconfirmed_stop_link = None
             elif (
-                not bedtech_preset_stop and self._controller is not None and self.is_connected
+                not bedtech_preset_stop
+                and self._bed_type != BED_TYPE_JEROME_ADJUSTABLE_BASE
+                and self._controller is not None and self.is_connected
                 and any(c.cleanup_stop_relinked for c in context.preempted_contexts)
             ):
                 # The interrupted movement already replaced the link this STOP was meant for.
@@ -2293,12 +2320,20 @@ class AdjustableBedCoordinator(
                     return
             await stop_current_session(context)
 
+        async def stop_jerome_session(context: CommandContext) -> None:
+            if admitted_session_is_live():
+                await stop_current_session(context)
+
         targets = capture_command_targets((self,))
 
         async def stop_operation(context: CommandContext) -> None:
             with command_target_scope(targets):
                 if self.has_failed_hold_release:
                     await self._async_fence_refresh_stop(lambda: stop_current_session(context))
+                elif paired_session_is_live is not None and not paired_session_is_live():
+                    # Settle this side's cancellation without taking another link.
+                    async with self._command_lock:
+                        return
                 elif mattress1st:
                     from .beds.reverie.mattress1st import require_stop_on_origin
 
@@ -2349,6 +2384,13 @@ class AdjustableBedCoordinator(
                 elif self._is_dr_oz_profile() and context.preempted_contexts:
                     with bluetooth_errors_translated():
                         await self._async_fence_refresh_stop(lambda: stop_interrupted_movement(context))
+                elif jerome_explicit_stop:
+                    await self._async_send_stop_command(
+                        lambda: stop_jerome_session(context),
+                        expected_generation=generation,
+                        side=side,
+                        reconnect_if=lambda: self.position_may_run and not admitted_session_is_live(),
+                    )
                 elif current_link_only or cleanup is not None:
                     await self._async_send_stop_command(
                         lambda: stop_current_session(context),
@@ -2362,10 +2404,16 @@ class AdjustableBedCoordinator(
         return self._command_scheduler.admit_stop(stop_operation, resources)
 
     async def async_stop_command(
-        self, *, current_link_only: bool = False, side: str | None = None,
+        self,
+        *,
+        current_link_only: bool = False,
+        resources: Collection[str] = ALL_COMMAND_RESOURCES,
+        side: str | None = None,
     ) -> None:
-        """Stop this receiver and settle the admitted wire operation."""
-        stop_task = self.admit_stop_command(current_link_only=current_link_only, side=side)
+        """Admit STOP for the specified resources and settle the wire operation."""
+        stop_task = self.admit_stop_command(
+            current_link_only=current_link_only, resources=resources, side=side,
+        )
         try:
             await asyncio.shield(stop_task)
         except asyncio.CancelledError:
@@ -2499,6 +2547,7 @@ class AdjustableBedCoordinator(
         *,
         expected_generation: int | None = None,
         side: str | None = None,
+        reconnect_if: Callable[[], bool] | None = None,
     ) -> None:
         """Send STOP while owning the legacy wire and connection lifecycle lane."""
         async def stop_controller(controller: BedController) -> None:
@@ -2516,8 +2565,10 @@ class AdjustableBedCoordinator(
             disconnected_transport = controller is not None and (
                 controller.requires_disconnected_transport is True
             )
+            finalization_generation = expected_generation
             try:
-                if cleanup is not None:
+                reconnecting = reconnect_if is not None and reconnect_if()
+                if cleanup is not None and not reconnecting:
                     with bluetooth_errors_translated():
                         await cleanup()
                     return
@@ -2530,6 +2581,9 @@ class AdjustableBedCoordinator(
                     if not await self.async_ensure_connected(reset_timer=False):
                         _LOGGER.debug("Cannot send stop: not connected to bed")
                         raise self._not_connected_error()
+                    if reconnecting and self.connection_generation != expected_generation:
+                        finalization_generation = self.connection_generation
+                        self._hold_link_for_command()
 
                     # Connecting can rebuild the controller from the selected
                     # path. STOP must use that live instance, not the offline
@@ -2561,7 +2615,7 @@ class AdjustableBedCoordinator(
             finally:
                 if (
                     not disconnected_transport
-                    and (expected_generation is None or self.connection_generation == expected_generation)
+                    and (finalization_generation is None or self.connection_generation == finalization_generation)
                     and self._client is not None
                     and self._client.is_connected
                 ):
@@ -2906,6 +2960,14 @@ class AdjustableBedCoordinator(
                     )
 
                 context = current_command_context()
+                if (
+                    context is not None
+                    and context.scheduler_token is self._command_scheduler.token
+                    and context.paired_abort_at_commit is not None
+                    and context.paired_abort_at_start is None
+                    and not disconnected_transport
+                ):
+                    context.paired_abort_at_start = self._capture_paired_abort_session()
                 stop_owner = (
                     (self._client, self.connection_generation)
                     if controller.static_traits.requires_stop_ack is True and self._client is not None
@@ -3145,6 +3207,11 @@ class AdjustableBedCoordinator(
         runs ``stop_fn`` as an ordinary command runs it. With
         ``require_current_link``, STOP is bound to the link present at admission.
         """
+        if self._bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE and resource == "motor:*":
+            await self.async_stop_command(
+                current_link_only=require_current_link, resources=command_resources(resource),
+            )
+            return
         if (
             self._bed_type in (BED_TYPE_MATTRESS1ST, BED_TYPE_MOVITA, BED_TYPE_RIZE_AVIADA)
             or bed_traits(self._bed_type, self._protocol_variant).requires_stop_ack
@@ -3581,7 +3648,34 @@ class AdjustableBedCoordinator(
 
     def commit_prepared_command(self, handle: CommandHandle) -> None:
         """Commit a prepared command after every linked device is ready."""
+        controller = self.capability_controller
+        if (
+            handle.context.kind is not CommandKind.INSPECTION
+            and bed_traits(self._bed_type, self._protocol_variant).session_bound_stop
+            and (controller is None or controller.requires_disconnected_transport is not True)
+        ):
+            # This covers failure before the controller starts. A command that
+            # connects or switches transport binds its first actual link instead.
+            handle.context.paired_abort_at_commit = self._capture_paired_abort_session()
         self._command_scheduler.commit(handle)
+
+    def _capture_paired_abort_session(self) -> Callable[[], bool]:
+        controller, client = self._controller, self._client
+        generation = self.connection_generation
+        if controller is None or client is None or not client.is_connected:
+            return lambda: False
+        token = controller.stop_session_token
+
+        def is_live() -> bool:
+            return (
+                controller is self._controller
+                and client is self._client
+                and generation == self.connection_generation
+                and token is controller.stop_session_token
+                and client.is_connected
+            )
+
+        return is_live
 
     async def async_wait_prepared_command_result(self, handle: CommandHandle) -> None:
         """Wait for a committed linked command and require successful completion."""

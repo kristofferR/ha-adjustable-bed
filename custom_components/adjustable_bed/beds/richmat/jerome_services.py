@@ -67,14 +67,14 @@ async def handle_repeat_alarm(call: ServiceCall) -> None:
     from .jerome_adjustable_base import JeromeAdjustableBaseController, PreparedRepeatAlarm
 
     preflighted = await _preflight_capability(
-        targets, JeromeAdjustableBaseController, lambda controller: controller.profile.split_head
+        targets, JeromeAdjustableBaseController, lambda controller: controller.supports_repeat_alarms
     )
     prepared: dict[JeromeAdjustableBaseController, PreparedRepeatAlarm] = {}
     started: set[JeromeAdjustableBaseController] = set()
     delivered: set[JeromeAdjustableBaseController] = set()
 
     async def prepare(controller: JeromeAdjustableBaseController) -> None:
-        if not controller.profile.split_head:
+        if not controller.supports_repeat_alarms:
             raise invalid("bed_changed")
         prepared[controller] = await controller.prepare_repeat_alarm(operation, slot)
 

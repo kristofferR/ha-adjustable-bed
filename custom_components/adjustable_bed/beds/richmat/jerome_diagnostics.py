@@ -1,4 +1,4 @@
-"""Receive-only reports reached by Jerome's Adjustable Base 1.0.3."""
+"""Receive-only reports reached by Jerome's Adjustable Base."""
 
 from typing import Final
 
@@ -15,7 +15,6 @@ _EXTENDED: Final = {
     (2, 2): ("massage", 9),
     (2, 4): ("massage", 9),
     (2, 6): ("massage", 9),
-    (3, 1): ("white_light", 9),
     (4, 1): ("rgb_strip", 11),
     (4, 2): ("rgb_strip", 10),
     (4, 3): ("rgb_strip", 9),
@@ -34,7 +33,7 @@ _EXTENDED: Final = {
 }
 _CHECKS: Final = {1: "motor", 2: "massage", 3: "white_light", 4: "rgb_strip"}
 _CHECK_STATES: Final = {1: "start", 2: "stop", 3: "pause", 4: "repeat"}
-_COMMON: Final = {0: "protocol", 1: "bed_mode", 3: "motor_status", 10: "massage_status"}
+_COMMON: Final = {0: "protocol", 1: "bed_mode", 10: "massage_status"}
 _BLANKET: Final = {
     1: ("blanket_power", 9, {"7": "on"}),
     2: ("blanket_delay", 11, {"2f": "enabled", "33": "minutes"}),
@@ -56,6 +55,8 @@ def decode_report(frame: bytes) -> Report | None:
             return "check", {"channel": channel}
         if direction not in (2, 3):
             return None
+        if (group, command) == (3, 1) and len(frame) >= 9:
+            return "white_light", {"power": frame[7] == 1, "state": frame[7]}
         if group == 13 and (blanket := _BLANKET.get(command)):
             name, minimum, fields = blanket
             if len(frame) >= minimum and (values := extended(frame)):
@@ -70,7 +71,9 @@ def decode_report(frame: bytes) -> Report | None:
         return None
     event = EXACT.get(frame.hex())
     if event in ("locked", "unlocked"):
-        return "lock", {"locked": event == "locked"}
+        return "box_lock_subscription", {
+            "event": "box_lock" if event == "locked" else "cancel_box_lock"
+        }
     if event == "aroma_available":
         return "atomizer_capability", {"available": True}
     if event == "detection_available":
@@ -78,6 +81,8 @@ def decode_report(frame: bytes) -> Report | None:
     if frame[:2] != b"\x6e\x90":
         return None
     tag, value = frame[2:4]
+    if tag >> 4 == 3:
+        return "motor_status", {"no": tag & 3, "status": (tag >> 2) & 3, "angle": value}
     if tag == 0xC2:
         if status := _CHECK_STATES.get(value >> 4):
             return "check_status", {"status": status}

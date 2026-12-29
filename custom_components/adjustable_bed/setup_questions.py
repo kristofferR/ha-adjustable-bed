@@ -578,6 +578,7 @@ from .profiles import ergoguest as ergoguest_app
 from .profiles import ergomotion_sync as sync_app
 from .profiles import ergosportive as ergosportive_app
 from .profiles import hugel as hugel_app
+from .profiles import jerome_adjustable_base as jerome_app
 from .profiles import jiecang as jiecang_profiles
 from .profiles import langjue as langjue_app
 from .profiles import logicdata as logicdata_profiles
@@ -613,7 +614,6 @@ from .profiles.dreamsense import PROFILES as DREAMSENSE_PROFILES
 from .profiles.flexx_link import CHOICES as FLEXX_LINK_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
 from .profiles.flexx_motion import PROFILES as FLEXX_PROFILES
-from .profiles.jerome_adjustable_base import PRODUCT_CHOICES as JEROME_ADJUSTABLE_BASE_PRODUCTS
 from .profiles.likimio import ABM10 as LIKIMIO_ABM10
 from .profiles.likimio import CHOICES as LIKIMIO_CHOICES
 from .profiles.linak import ILOOM
@@ -3645,6 +3645,11 @@ def _enso2_suggested_layout(name: str | None) -> object:
 def _asking(key: str, **declared: Any) -> SetupProfile:
     """Add questions and rules to a profile's owned-field declaration."""
     return replace(_BASE.get(key, SetupProfile()), **declared)
+
+
+def _jerome_motor_count(data: Mapping[str, Any]) -> dict[str, int]:
+    product = jerome_app.ALL_PRODUCTS.get(data.get(CONF_PROTOCOL_VARIANT, ""))
+    return {CONF_MOTOR_COUNT: 3 if product is not None and product.lumbar else 2}
 
 
 def _moteck_layouts(*layouts: str) -> FieldCondition:
@@ -7268,7 +7273,8 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_JEROME_ADJUSTABLE_BASE: _asking(
         BED_TYPE_JEROME_ADJUSTABLE_BASE,
-        questions=(Question(CONF_PROTOCOL_VARIANT, JEROME_ADJUSTABLE_BASE_PRODUCTS, searchable=True),),
+        questions=(Question(CONF_PROTOCOL_VARIANT, jerome_app.PRODUCT_CHOICES, searchable=True),),
+        derive=_jerome_motor_count,
     ),
     BED_TYPE_MYSIDE: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,

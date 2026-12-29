@@ -75,6 +75,7 @@ from custom_components.adjustable_bed.config_flow import (
 from custom_components.adjustable_bed.const import (
     BED_TYPE_COOLBASE,
     BED_TYPE_DIAGNOSTIC,
+    BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_JIECANG,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
@@ -4162,6 +4163,67 @@ async def test_verify_connection_success_then_creates_entry(
 
     assert created["type"] == FlowResultType.CREATE_ENTRY
     assert created["data"][CONF_BED_TYPE] == BED_TYPE_JIECANG
+
+
+@pytest.mark.parametrize("receiver", ["writable", "without_response_only", "slow"])
+async def test_jerome_setup_verification_uses_the_runtime_writer_and_deadline(
+    hass: HomeAssistant, enable_custom_integrations, receiver: str,
+) -> None:
+    from custom_components.adjustable_bed.codec.richmat import TRANSPORTS
+
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    flow_id = result["flow_id"]
+    await hass.config_entries.flow.async_configure(flow_id, {CONF_ADDRESS: "select_by_app"})
+    result = await hass.config_entries.flow.async_configure(flow_id, {CONF_BED_TYPE: BED_TYPE_JEROME_ADJUSTABLE_BASE})
+    link = TRANSPORTS["w1"]
+    client = _fake_connected_client()
+    service = client.services[0]
+    service.uuid = link.service_uuid
+    service.characteristics[0].uuid = link.write_uuid
+    service.characteristics[0].properties = [
+        "write-without-response" if receiver == "without_response_only" else "write",
+    ]
+    cancelled = asyncio.Event()
+
+    async def connect_probe(*_args, **kwargs):
+        assert kwargs["timeout"] == 5
+        if receiver == "slow":
+            try:
+                await asyncio.sleep(8)
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+        return client
+
+    connect = AsyncMock(side_effect=connect_probe)
+    with (
+        patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=True),
+        _patch_gate("hci0", -55),
+        patch("bleak_retry_connector.establish_connection", connect),
+        patch("custom_components.adjustable_bed.config_flow.discover_services", AsyncMock(return_value=True)),
+        patch("custom_components.adjustable_bed.config_flow.read_ble_device_info", AsyncMock(return_value=(None, None))),
+    ):
+        verify = await _typed_address(hass, result, "11:22:33:44:55:68", {}, {
+            "profile_questions": {CONF_PROTOCOL_VARIANT: "HARN"},
+        })
+        verify = await _advance_progress(hass, verify)
+        assert verify["step_id"] == "verify_connection"
+        connect.assert_awaited_once()
+        capabilities = verify["description_placeholders"]["capabilities"]
+        if receiver == "without_response_only":
+            assert "supported Jerome Bluetooth write channel" in capabilities
+            assert verify["data_schema"]({}) == {"action": "retry"}
+            connect.side_effect = TimeoutError
+            verify = await hass.config_entries.flow.async_configure(flow_id, {"action": "retry"})
+            verify = await _advance_progress(hass, verify)
+            assert verify["data_schema"]({}) == {"action": "retry"}
+        elif receiver == "slow":
+            assert cancelled.is_set()
+            assert "Connected" not in capabilities
+            client.disconnect.assert_not_awaited()
+        else:
+            assert "Connected" in capabilities
+            client.disconnect.assert_awaited_once()
 
 
 async def test_verify_connection_warns_when_no_writable_characteristic(

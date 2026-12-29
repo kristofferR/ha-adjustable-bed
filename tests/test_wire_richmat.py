@@ -301,8 +301,14 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
     check("svenson:gvrm-raw", _N1, False, "32", "6e", classic)
 
     queued = (100, 100, 19, 13, 2000, 1400)
-    check(_WAVE, _W1, True, "6e01012494", "6e01016ede", queued)
-    check("jerome_adjustable_base:nordic", _N1, False, "24", "6e", queued)
+    immediate = (100, 100, 19, 13, 2000, 1375)
+    check(_WAVE, _W1, True, "6e01012494", "6e01016ede", immediate)
+    check("jerome_adjustable_base:nordic jerome_adjustable_base:restored_s375:n1", _N1, False, "24", "6e", immediate)
+    check("jerome_adjustable_base:HARN:w2", _W2, False, "6e01002493", _STOP, immediate)
+    check("jerome_adjustable_base:HERN:w3", _W3, False, "6e01012494", "6e01016ede", immediate)
+    check("jerome_adjustable_base:restored_l300sh:w4", _W4, False, "6e01012494", "6e01016ede", immediate)
+    check("jerome_adjustable_base:restored_s175:w5", _W5, False, "6e01002493", _STOP, immediate)
+    check("jerome_adjustable_base:restored_s175sh:w1", _W1, False, "6e01012494", "6e01016ede", immediate)
     check(
         "purely_sleep purely_sleep:F0RM:w1 purely_sleep:VJRM:w1",
         _W1,
@@ -535,15 +541,15 @@ def test_enabled_local_time_alarms_and_acks(snapshot: wire_store.Snapshot, insta
         "richmat_easy_rest:bcrm": [low, zero_g],
         "richmat_easy_rest:a9rm": [low, ("6e060046ba", "6e060146bb")[instant]],
         "svenson:d7rm": ["6e08010178", low, ("6e06002ea2", "6e06012ea3")[instant]],
-        "jerome_adjustable_base:nordic": [
-            ("6e05dc004f", low)[instant],
-            ("6e060058cc", "6e060158cd")[instant],
-        ],
+        **{
+            sid: [("6e05dd0050", low)[instant], ("6e060058cc", "6e060158cd")[instant]]
+            for sid in ("jerome_adjustable_base:nordic", "jerome_adjustable_base:HARN:w2")
+        },
         _F0: [low, zero_g],
     }
     assert {
         sid for sid, v in snapshot["scenarios"].items() if "alarm" in v["info"]["time_controls"]
-    } == set(commands) | {_WAVE, "avocado_2", "avocado_2:P4RN:w1", "avocado_plus", *(f"avocado_plus:w{i}" for i in range(1, 6))}
+    } == set(commands) | {_WAVE, "jerome_adjustable_base:HERN:w3", "avocado_2", "avocado_2:P4RN:w1", "avocado_plus", *(f"avocado_plus:w{i}" for i in range(1, 6))}
     for sid, expected in commands.items():
         t = _timeline(snapshot, sid, instant)
         assert _frames(t, "alarm:set") == expected, sid
@@ -576,7 +582,7 @@ def test_wave_sh_repeat_schedule_is_read_back_from_the_list(
     assert _replies(t, "connect") == [("6e08010178", "6e09010078"), ("6e0a000179", "6e0e00037f")]
     assert _frames(t, "light_timer_5 min") == ["6e0b012ca6"]
     assert _frames(t, "sync_clock") == [
-        ("6e200d08030138010203041d06", "6e200d08030138071002141420")[instant]
+        ("6e200d08030138010203041a03", "6e200d0803013807100214111d")[instant]
     ]
     # Jerome's 1.0.3 vectors V125 and V127. The list record uses operation 02.
     assert _frames(t, "alarm:set") == ["6e200d0501010100062d58a1cf", "6e2008050100009c"]

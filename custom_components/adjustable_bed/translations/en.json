@@ -26995,7 +26995,7 @@
       "message": "Aminach Control does not offer memory presets."
     },
     "jerome_gatt_route": {
-      "message": "The bed must provide one supported writable Jerome Bluetooth service."
+      "message": "The bed must provide a supported Jerome Bluetooth write channel."
     },
     "jerome_session_ended": {
       "message": "The Jerome bed session has ended."
