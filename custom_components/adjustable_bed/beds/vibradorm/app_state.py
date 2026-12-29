@@ -86,16 +86,18 @@ class VibradormAppMassageIntent:
         self.zone_states = (states[0], states[1])
         self.wave = 7 if self.effect else 8
 
-    def callback(self, code: int) -> bool:
+    def callback(self, code: int, *, preserve_zero: bool = False) -> bool:
         """Mutate the distinct saved settings/flags; return whether OFF is written."""
         zones, saved = list(self.zones), list(self.saved_zones)
         flags, saved_flags = list(self.flags), list(self.saved_flags)
         if code in (1, 2, 3, 4):
             index = 0 if code < 3 else 1
+            # VMAT can restore a zero intensity while an automatic wave is running.
+            minimum = 1 if self.effect and (zones[index] or not preserve_zero) else 0
             zones[index] = (
                 min(5, zones[index] + 1)
                 if code in (1, 3)
-                else max(1 if self.effect else 0, zones[index] - 1)
+                else max(minimum, zones[index] - 1)
             )
         elif code in (5, 6):
             index = code - 5

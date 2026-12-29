@@ -48,6 +48,7 @@ from ...const import (
     VIBRADORM_NORDIC_APPS,
 )
 from ...controller_state import StateKey, StateUpdate
+from ...errors import invalid
 from ...execution import ExecutionCapabilities
 from ...profiles.vibradorm import (
     ARTICLE_REQUEST,
@@ -77,6 +78,7 @@ from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION
 from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import cancellable, settled, settled_within
+from ..catalog_buttons import save_button
 from ..entity_specs import (
     POSITION_AXIS_COMMANDS,
     ControllerButtonSpec,
@@ -579,6 +581,16 @@ class VibradormAppController(BedController):
         return not self.profile.basic
 
     @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return self.profile.app_profile == "vmat" and self.supports_memory_programming
+
+    @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        if self.memory_programming_requires_confirmation and self.profile.app_profile == "vmat":
+            return frozenset(f"program_memory_{slot}" for slot in range(1, self.memory_slot_count + 1))
+        return super().replaced_standard_button_keys
+
+    @property
     def supports_lights(self) -> bool:
         return self.profile.floor_light
 
@@ -675,7 +687,7 @@ class VibradormAppController(BedController):
             ]
         # All motors together is the shared all-motors row.
         rows = {"all_up": CardRole.UP, "all_down": CardRole.DOWN}
-        return tuple(
+        buttons = tuple(
             ControllerButtonSpec(
                 f"vibradorm_app_{action}",
                 name,
@@ -690,6 +702,20 @@ class VibradormAppController(BedController):
             )
             for action, name in actions
         )
+        if self.profile.app_profile != "vmat":
+            return buttons
+        saves = tuple(
+            save_button(
+                f"program_memory_{slot}",
+                f"Save memory {slot}",
+                lambda c, slot=slot: c.program_memory_confirmed(slot),
+                cancel_movement=False,
+                enforce_confirmation=True,
+                combine_confirmed=True,
+            )
+            for slot in range(1, self.memory_slot_count + 1)
+        )
+        return (*buttons, *saves)
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
@@ -847,6 +873,7 @@ class VibradormAppController(BedController):
         *,
         advance_at_execution: bool = False,
         link: BleakClient | None = None,
+        sync_reply: asyncio.Future[bool] | None = None,
     ) -> None:
         """Write one packet, on ``link`` only when the caller started on it."""
         effective_event = event or self._coordinator.cancel_command
@@ -885,6 +912,11 @@ class VibradormAppController(BedController):
                     controller_class=type(self).__name__,
                 )
             async def deliver() -> None:
+                if sync_reply is not None:
+                    if effective_event.is_set():
+                        raise asyncio.CancelledError
+                    # Ignore notifications during pacing, but allow an inline GATT reply.
+                    self._sync_reply = sync_reply
                 await client.write_gatt_char(char, packet, response=response)
                 note_frame_written(effective_event)
                 if self.profile.nordic_transport:
@@ -1105,7 +1137,7 @@ class VibradormAppController(BedController):
     @property
     def _starting_link(self) -> BleakClient | None:
         """The link a movement and its release must stay on; None allows any."""
-        return None
+        return self.client if self.profile.app_profile == "vmat" else None
 
     def _held_opcode(self, control: str) -> int:
         return MEMORY[int(control[7:]) - 1] if control.startswith("memory_") else MOTORS[control]
@@ -1116,18 +1148,24 @@ class VibradormAppController(BedController):
         _integer(duration_ms, 100, 60000, "Hold duration")
         event = self._coordinator.cancel_command
         link = self._starting_link
-        deadline = asyncio.get_running_loop().time() + duration_ms / 1000
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + duration_ms / 1000
         try:
             budget = asyncio.timeout_at(deadline)
             try:
                 async with budget:
                     if control == "sync":
-                        self._sync_reply = asyncio.get_running_loop().create_future()
-                        await self._write(codec.CBI_CHAR_UUID, self._header(*SYNC_REQUEST), link=link)
+                        reply = loop.create_future()
+                        arm_at_write = self.profile.app_profile == "vmat"
+                        if not arm_at_write:
+                            self._sync_reply = reply
+                        await self._write(
+                            codec.CBI_CHAR_UUID, self._header(*SYNC_REQUEST), link=link,
+                            sync_reply=reply if arm_at_write else None,
+                        )
 
                         async def receive() -> bool:
-                            assert self._sync_reply is not None
-                            return await self._sync_reply
+                            return await reply
 
                         active = await cancellable(receive(), event)
                         self._sync_reply = None
@@ -1147,6 +1185,8 @@ class VibradormAppController(BedController):
                 if not budget.expired():
                     raise
         finally:
+            if self._sync_reply is not None and not self._sync_reply.done():
+                self._sync_reply.cancel()
             self._sync_reply = None
             await self._cleanup_preserving_error(link=link)
 
@@ -1194,6 +1234,17 @@ class VibradormAppController(BedController):
         await self.hold_control(f"memory_{memory_num}", 1000)
 
     async def program_memory(self, memory_num: int) -> None:
+        if self.profile.app_profile == "vmat" and self.memory_programming_requires_confirmation:
+            raise invalid("button_confirmation_required")
+        await self._program_memory(memory_num)
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
+        if self.profile.app_profile == "vmat":
+            await self._program_memory(memory_num)
+        else:
+            await super().program_memory_confirmed(memory_num)
+
+    async def _program_memory(self, memory_num: int) -> None:
         _integer(memory_num, 1, self.memory_slot_count, "Memory slot")
         if not self.supports_memory_programming:
             raise ValueError("This bed model cannot save memory positions")
@@ -1386,7 +1437,9 @@ class VibradormAppController(BedController):
         )
 
     def _plan_massage_callback(self, code: int) -> bytes:
-        packet = self._massage_packet(self._massage.callback(code))
+        packet = self._massage_packet(
+            self._massage.callback(code, preserve_zero=self.profile.app_profile == "vmat")
+        )
         self._update_massage_indicators()
         return packet
 
