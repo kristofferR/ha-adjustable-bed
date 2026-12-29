@@ -147,7 +147,7 @@ Customatic app profiles.
 | ✅ | [Sleeptone](https://play.google.com/store/apps/details?id=com.okin.sleeptone) 1.0.3 (4) | `com.okin.sleeptone` | [Sleeptone](#sleeptone) |
 | ✅ | [Ultramatic Smart Bed](https://play.google.com/store/apps/details?id=com.okin.ultramaticSmartBed) 1.1.2 (5) | `com.okin.ultramaticSmartBed` | [Ultramatic Smart Bed](#ultramatic-smart-bed) |
 | ✅ | [Morpheus Bed](https://play.google.com/store/apps/details?id=com.okin.morpheus) 1.0.0 (1) | `com.okin.morpheus` | [Morpheus Bed](#morpheus-bed) |
-| ✅ | [Adjustable bed](https://play.google.com/store/apps/details?id=com.okin.bedding.adjustbed) 1.2.1 (33) | `com.okin.bedding.adjustbed` | [Adjustable bed app](#adjustable-bed-app) |
+| ✅ | [Adjustable bed](https://play.google.com/store/apps/details?id=com.okin.bedding.adjustbed) 1.2.1 (43) | `com.okin.bedding.adjustbed` | [Adjustable bed app](#adjustable-bed-app) |
 | ✅ | [Adjustable bed(Lumbar)](https://play.google.com/store/apps/details?id=com.okin.bedding.adjustablelumbar) 1.2.2 (code 33) | `com.okin.bedding.adjustablelumbar` | [Adjustable bed (Lumbar)](#adjustable-bed-lumbar) |
 | ✅ | [Eshine Sleep](https://play.google.com/store/apps/details?id=com.okin.eshine) 1.2.0 (24) | `com.okin.eshine` | [eShine](#eshine) (E2000, E3000/E3100, E3101G, E5000) |
 | ✅ | [Leva Smart App](https://play.google.com/store/apps/details?id=com.levasleep.bedremote) 1.0.3 (23) | `com.levasleep.bedremote` | [Leva Bed Remote](#leva-bed-remote) |
@@ -5171,32 +5171,45 @@ a held frame repeated about every 300 ms followed by STOP.
 
 ### Adjustable bed app
 
-**App:** [Adjustable bed](https://play.google.com/store/apps/details?id=com.okin.bedding.adjustbed) 1.2.1 (33), `com.okin.bedding.adjustbed`
+**App:** [Adjustable bed](https://play.google.com/store/apps/details?id=com.okin.bedding.adjustbed) 1.2.1 (43), `com.okin.bedding.adjustbed`
 
 **Status:** Not yet tested
 
 #### Setup
 
-Detection: none. Choose **Adjustable bed app** explicitly for this app, rather than the separate Lumbar app or legacy Okin 64-Bit receiver. Shared names and services do not identify the app or retail model.
+Choose **Adjustable bed app** when adding the receiver. Shared Star and OKIN names and
+services can belong to several apps.
 
-`auto` lowercases the raw Bluetooth name: `okin` selects `36_33_04a`; `star` starts at `25_42_02` and switches to `35_22_01` only for exactly the four bytes `STAR` read from Device Information manufacturer 180A/2A29. Advertisement manufacturer data is not that read. Other names need an explicit variant. Each paired receiver owns its variant; no packet selects a split side. A fixed STAR-table variant is available for a known table.
+`auto` uses the raw Bluetooth name. An `okin` prefix selects `36_33_04a` (P3).
+A `star` prefix starts with `25_42_02` (P1) and selects `35_22_01` (P2) only if
+the GATT Device Information manufacturer characteristic 2A29 returns exactly
+`STAR`. P1 and P2 use Nordic UART without response. P3 uses the custom OKIN
+service with response. P1 accepts a missing 2A29 characteristic in an existing
+Device Information service. P3 requires it. Fixed receiver selections are
+available when the Bluetooth name does not identify the transport.
 
-P1/P2 use Nordic UART without response; P3 uses the custom OKIN service with response, as in the Lumbar transport table. An absent Device Information service aborts setup for either name. P3 also aborts on an absent manufacturer characteristic; P1 allows that missing characteristic and retains P1. This read is a selector, not bonding, authentication, or a known firmware requirement. Home Assistant awaits it and fixes selection per connection, avoiding the app's asynchronous global asset/read race. A failed read retains the name-selected table as a deliberate integration fallback, not a claim about the app's error handling.
+The controls layout is a separate choice in setup and **Configure**. Existing
+entries without a saved layout retain **Legacy controls**. Choose **Use the
+Bluetooth name** to open the base head, foot, light and preset controls on
+`star252202` or the split layout on `star254205`. For a `star252202` bed,
+the two-actuator model with massage adds massage and more presets. The
+two-actuator model with under-bed light keeps the base controls.
 
 #### Controls
 
-| Feature | Supported |
-|---|---|
-| Motor control | Head, feet and speech-dispatched lumbar |
-| Presets | Flat, Zero Gravity, Anti-Snore, Lounge, Incline |
-| Programming | Save the four named presets with the Flat-plus-preset chord |
-| Massage | Global intensity up/down, waves 1–3, off and speech on |
-| Light | Toggle |
-| Positions / numbered memory / side packets | None in this app |
+| Layout | Position controls | Massage and lighting |
+|---|---|---|
+| Legacy | Head, foot, lumbar and named presets | Overall intensity, wave buttons, on/off and light toggle |
+| Two actuators with under-bed light | Head, foot, Flat, Zero gravity and Anti-snore | Light toggle. P2 also has explicit on/off and brightness steps. |
+| Two actuators with massage | Head, foot, named presets, and Memory 1 and 2 | On/off, waves and wave cycle. P2 adds combined head-and-foot movement, zone intensity, timer, and explicit light controls. |
+| Split | Select the bed side for applicable P2 controls, or use the dedicated left/right head and preset actions. P1 has shared foot and preset keys. | P2 routes supported massage and light controls to the selected side. P1 has shared massage and light keys. |
 
-Covers and the preset, save, wave, intensity and light buttons use the touch route. The **Voice: …** buttons (diagnostic, disabled by default) send the commands the app's voice control sends, without speech recognition. On P2, the lumbar cover uses that dispatcher too: the ordinary lumbar declarations are unused. No explicit light-on/off, brightness, color, numbered memory or alarm controls are inferred from unused declarations.
-
-Long tables use the N-frame encoder. The STAR-manufacturer table uses the [Okin 5A encoder](okin-5a.md), with no checksum despite the asset flag. The generated table contains the app's ordinary and speech packets and raw query:
+P2 can save numbered positions. Saved-position writes that overwrite settings
+require confirmation. The numbered save buttons use `adjustable_bed.press_confirmed`,
+and `adjustable_bed.save_preset` requires `confirmed: true`. The **Bed side** select
+starts at Left and clears the commanded massage switch state when it changes. P2 side-specific
+commands carry one side byte, while the ordinary release stops motion globally.
+The fixed left/right actions carry their own side regardless of the select.
 
 <!-- generated:adjustable-bed-commands -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -5228,6 +5241,10 @@ Long tables use the N-frame encoder. The STAR-manufacturer table uses the [Okin 
 | adjustable_bed_star | 25_42_02 | massage_down | `08 02 01 80 00 00 00 00 00 00` |
 | adjustable_bed_star | 25_42_02 | massage_on | `08 02 00 00 01 00 00 00 00 00` |
 | adjustable_bed_star | 25_42_02 | voice_stop | `08 02 00 00 00 00 00 00 00 00` |
+| adjustable_bed_star | 25_42_02 | check_state | `00 0B` |
+| adjustable_bed_star | 25_42_02 | memory_1 | `08 02 00 01 00 00 00 00 00 00` |
+| adjustable_bed_star | 25_42_02 | memory_2 | `08 02 00 04 00 00 00 00 00 00` |
+| adjustable_bed_star | 25_42_02 | wave_step | `08 02 10 00 00 00 00 00 00 00` |
 | adjustable_bed_star | 25_42_02 | check_massage | `02 04` |
 | adjustable_bed_star_5a | 35_22_01 | head_up | `5A 01 03 10 30 00 A5` |
 | adjustable_bed_star_5a | 35_22_01 | head_down | `5A 01 03 10 30 01 A5` |
@@ -5252,12 +5269,30 @@ Long tables use the N-frame encoder. The STAR-manufacturer table uses the [Okin 
 | adjustable_bed_star_5a | 35_22_01 | massage_up | `5A 01 03 10 40 60 A5` |
 | adjustable_bed_star_5a | 35_22_01 | massage_down | `5A 01 03 10 40 61 A5` |
 | adjustable_bed_star_5a | 35_22_01 | voice_stop | `5A 01 03 10 30 1F A5` |
+| adjustable_bed_star_5a | 35_22_01 | head_feet_up | `5A 01 03 10 30 0C A5` |
+| adjustable_bed_star_5a | 35_22_01 | head_feet_down | `5A 01 03 10 30 0D A5` |
+| adjustable_bed_star_5a | 35_22_01 | memory_1 | `5A 01 03 10 30 1A A5` |
+| adjustable_bed_star_5a | 35_22_01 | memory_2 | `5A 01 03 10 30 1B A5` |
+| adjustable_bed_star_5a | 35_22_01 | save_memory_1 | `5A 01 03 10 30 94 A5` |
+| adjustable_bed_star_5a | 35_22_01 | save_memory_2 | `5A 01 03 10 30 95 A5` |
+| adjustable_bed_star_5a | 35_22_01 | white_light | `5A 01 03 10 30 89 A5` |
+| adjustable_bed_star_5a | 35_22_01 | light_on | `5A 01 03 10 30 73 A5` |
+| adjustable_bed_star_5a | 35_22_01 | light_off | `5A 01 03 10 30 74 A5` |
+| adjustable_bed_star_5a | 35_22_01 | light_up | `5A 01 03 10 30 80 A5` |
+| adjustable_bed_star_5a | 35_22_01 | light_down | `5A 01 03 10 30 81 A5` |
+| adjustable_bed_star_5a | 35_22_01 | wave_step | `5A 01 03 10 30 58 A5` |
+| adjustable_bed_star_5a | 35_22_01 | massage_head_up | `5A 01 03 10 30 60 A5` |
+| adjustable_bed_star_5a | 35_22_01 | massage_head_down | `5A 01 03 10 30 61 A5` |
+| adjustable_bed_star_5a | 35_22_01 | massage_foot_up | `5A 01 03 10 30 62 A5` |
+| adjustable_bed_star_5a | 35_22_01 | massage_foot_down | `5A 01 03 10 30 63 A5` |
+| adjustable_bed_star_5a | 35_22_01 | reset_memory | `5A 01 03 10 40 37 A5` |
 | adjustable_bed_star_5a | 35_22_01 | voice_head_up | `5A 01 03 10 40 00 A5` |
 | adjustable_bed_star_5a | 35_22_01 | voice_head_down | `5A 01 03 10 40 01 A5` |
 | adjustable_bed_star_5a | 35_22_01 | voice_feet_up | `5A 01 03 10 40 02 A5` |
 | adjustable_bed_star_5a | 35_22_01 | voice_feet_down | `5A 01 03 10 40 03 A5` |
 | adjustable_bed_star_5a | 35_22_01 | voice_lumbar_up | `5A 01 03 10 40 06 A5` |
 | adjustable_bed_star_5a | 35_22_01 | voice_lumbar_down | `5A 01 03 10 40 07 A5` |
+| adjustable_bed_star_5a | 35_22_01 | check_state | `5A 0B 00 A5` |
 | adjustable_bed_star_5a | 35_22_01 | check_massage | `5A B0 00 A5` |
 | adjustable_bed_okin | 36_33_04a | head_up | `08 02 00 00 00 01 00 00 00 00` |
 | adjustable_bed_okin | 36_33_04a | head_down | `08 02 00 00 00 02 00 00 00 00` |
@@ -5286,37 +5321,76 @@ Long tables use the N-frame encoder. The STAR-manufacturer table uses the [Okin 
 | adjustable_bed_okin | 36_33_04a | voice_stop | `08 02 00 00 00 00 00 00 00 00` |
 | adjustable_bed_okin | 36_33_04a | check_massage | `02 04` |
 
+| Split control | Left | Right |
+|---|---|---|
+| head_up | `5A 01 04 10 30 00 01 A5` | `5A 01 04 10 30 00 02 A5` |
+| light | `5A 01 04 10 30 71 01 A5` | `5A 01 04 10 30 71 02 A5` |
+| stop | `5A 01 03 10 30 0F A5` | `5A 01 03 10 30 0F A5` |
+| voice_stop | `5A 01 04 10 30 1F 01 A5` | `5A 01 04 10 30 1F 02 A5` |
+| Timer 10 minutes | `5A E0 05 07 01 00 00 01 A5` | `5A E0 05 07 01 00 00 02 A5` |
+| Timer 20 minutes | `5A E0 05 07 02 00 00 01 A5` | `5A E0 05 07 02 00 00 02 A5` |
+| Timer 30 minutes | `5A E0 05 07 03 00 00 01 A5` | `5A E0 05 07 03 00 00 02 A5` |
+| Direct flat | `5A 01 04 10 40 10 01 A5` | `5A 01 04 10 40 10 02 A5` |
+| Direct incline | `5A 01 04 10 40 11 01 A5` | `5A 01 04 10 40 11 02 A5` |
+| Direct lounge | `5A 01 04 10 40 12 01 A5` | `5A 01 04 10 40 12 02 A5` |
+| Direct zero_g | `5A 01 04 10 40 13 01 A5` | `5A 01 04 10 40 13 02 A5` |
+| Direct anti_snore | `5A 01 04 10 40 16 01 A5` | `5A 01 04 10 40 16 02 A5` |
+| Direct memory_1 | `5A 01 04 10 40 1A 01 A5` | `5A 01 04 10 40 1A 02 A5` |
+| Direct memory_2 | `5A 01 04 10 40 1B 01 A5` | `5A 01 04 10 40 1B 02 A5` |
+| Direct save_zero_g | `5A 01 04 10 40 90 01 A5` | `5A 01 04 10 40 90 02 A5` |
+| Direct save_lounge | `5A 01 04 10 40 91 01 A5` | `5A 01 04 10 40 91 02 A5` |
+| Direct save_incline | `5A 01 04 10 40 92 01 A5` | `5A 01 04 10 40 92 02 A5` |
+| Direct save_memory_1 | `5A 01 04 10 40 94 01 A5` | `5A 01 04 10 40 94 02 A5` |
+| Direct save_memory_2 | `5A 01 04 10 40 95 01 A5` | `5A 01 04 10 40 95 02 A5` |
+
 | Gesture | Schedule | Release |
 |---|---|---|
-| Touch hold | Immediate, every 100 ms | STOP at 0 and 300 ms |
-| Save named preset | Hold chord for 6000 ms | STOP at 0 and 300 ms |
-| Speech motor P1/P3 | 100 ms stream, bounded by entry pulse count | Voice STOP and ordinary release |
-| Speech motor P2 | One start, bounded by entry pulse count × 100 ms | Voice STOP and ordinary release |
-| Speech preset, massage or light | Pre-STOP, two writes 100 ms apart | No post-STOP |
-| Massage query | Once on request | None |
+| Connect | Status at 100 ms, massage at 400 ms | None |
+| Touch movement | Immediate, every 100 ms | STOP at 0 and 100 ms |
+| Split position movement | Immediate, every 100 ms | STOP at 0, 100 and 200 ms |
+| Save preset | Repeat for 6000 ms | Ordinary release |
+| Set timer on a label | One setting | None |
+| Cycle timer | One setting | Two STOP writes, then massage query |
 <!-- /generated -->
 
 #### Timing
 
-The generated schedule gives refresh and release intervals. Home Assistant serializes physical commands and completes both ordinary release STOPs before admitting the next command. Fresh cancellation events protect cleanup. Save buttons hold the chord until the app's confirmation time, then release; actual storage remains unverified.
-
-Speech movement has a bounded window from the entry's pulse count. P2 sends one speech start, then voice STOP and ordinary release at the deadline or cancellation. A held P2 lumbar control uses its requested duration, bounded by the latched ceiling for a renewable lease. The whole P2 profile uses that conservative ceiling; its head/feet touch controls still refresh throughout the lease. This deliberate safety limit replaces the app's otherwise unbounded speech movement. Speech preset, light and massage buttons retain the finite two-write route, with pre-STOP and no post-STOP. Touch massage off sends its initial command followed by ordinary release, which replaces the app's scheduled extra copy.
-
-A pressed Stop, also a single cover's and the **Voice: Stop** button, ends a position the bed runs by itself, as [Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes. P2 sends voice STOP right after each ordinary STOP. P1 and P3 have no interrupt, so Stop taps Head up first while a preset may run.
+The receiver subscribes first, then Home Assistant sends the raw status query at
+about 100 ms and the massage query at about 400 ms. P3 sends only the massage
+query. A failed status query leaves a live receiver available for commands.
+Home Assistant sends releases on the original link before admitting the
+next command. A normal touch release sends STOP immediately and 100 ms later.
+Split position releases add a third STOP at 200 ms. A delayed query never
+replaces a STOP. Movement from the app's one-shot route is bounded and also
+released by Home Assistant. An explicit Stop can reopen the link when a preset
+may still be running. On a P1 split receiver, it uses the shared foot key to
+interrupt the preset before sending the ordinary release frames.
 
 #### Notifications
 
-Notifications are subscribed on the selected transport and preserved as raw diagnostics. No position, massage, alarm, battery or command-acknowledgement state is inferred. The app's massage matcher builds a four- or five-byte rule but requires exactly two bytes, so it never parses a reply. Its declared wave/strength decoder cases are also absent. Alarm packets only log; network callbacks have no bed-feature consumer. The broken fragment-buffer and parser paths do not establish usable feedback.
+P2 reports massage pattern, head and foot intensity, and a timer indication.
+The report is receiver-wide on a split bed. The shared timer offers 10, 20 and
+30 minutes after the receiver enables it. Its feedback indicates disabled or
+10 minutes on this receiver format, even after selecting a longer duration.
+The timer becomes unknown when the connection closes. P1 and P3 provide no
+usable massage feedback. This app does not expose motor-position readback.
+
+A P2 light report requesting white light triggers one correction and a follow-up
+massage query 300 ms later on the same link. Repeated copies of the same report
+do not create a command loop.
 
 #### Services
 
-Standard movement, STOP and held-control actions work through the command queue. The named save and app speech routes have buttons. Check Massage writes the raw query on demand; there is no Home Assistant massage-page initialization event to trigger the app's delayed page query. There is no additional app service.
+Use the standard cover and preset actions, the shared massage select, and
+**Refresh bed status** or **Refresh massage** for a manual query. Named preset
+saves, including on Legacy layouts, and resets use `adjustable_bed.press_confirmed`.
+The disabled diagnostic voice-route buttons send the corresponding bed command
+directly from Home Assistant.
 
 #### Evidence
 
-Based on `com.okin.bedding.adjustbed` 1.2.1 (33). Its command rows are in `tests/fixtures/adjustable_bed_vectors.json`.
-
-Hardware effects, watchdogs, retail compatibility, real replies and preset storage need testing by owners. Home Assistant uses its own Bluetooth connection policy; the app SDK's MTU, timeout and Android calls are not firmware requirements. Speech/audio/help, Wi-Fi/cloud/accounts and firmware updates are outside the integration. The legacy Okin 64-Bit profile remains separate, with its historical additional commands, for existing entries.
+Based on the Android app's 1.2.1 builds 33 and 43. Hardware motion, effects and
+preset storage are unverified.
 
 
 ### Adjustable bed (Lumbar)

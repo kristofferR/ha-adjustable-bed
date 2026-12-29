@@ -8025,6 +8025,18 @@
       "massage_foot_intensity": {
         "name": "Massage foot intensity"
       },
+      "adjustable_bed_head_intensity": {
+        "name": "Head massage intensity"
+      },
+      "adjustable_bed_foot_intensity": {
+        "name": "Foot massage intensity"
+      },
+      "adjustable_bed_intensity": {
+        "name": "Massage intensity"
+      },
+      "adjustable_bed_wave": {
+        "name": "Massage pattern"
+      },
       "lenart_wall_bed_cycles": {
         "name": "Cycle count"
       },
@@ -11975,6 +11987,9 @@
       "ergomotion_sync_automatic_anti_snore": {
         "name": "Automatic anti-snore"
       },
+      "adjustable_bed_massage": {
+        "name": "Massage"
+      },
       "teralife_a_power": {
         "name": "Side A power"
       },
@@ -15441,6 +15456,9 @@
           "medium": "Medium",
           "high": "High"
         }
+      },
+      "adjustable_bed_side": {
+        "name": "Bed side"
       },
       "sleep_smarter_wave": {
         "name": "Massage wave",

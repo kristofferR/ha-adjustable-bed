@@ -27,10 +27,6 @@ AUTO_STAR = "adjustable_lumbar:star_manufacturer"
 MODERN_SHORT = "adjustable_lumbar:three_motor_5a"
 MODERN_LONG = "adjustable_lumbar:three_motor_long"
 TABLES = {
-    "adjustable_bed": "36_33_04a",
-    "adjustable_bed:adjustable_bed_okin": "36_33_04a",
-    "adjustable_bed:adjustable_bed_star": "25_42_02",
-    "adjustable_bed:adjustable_bed_star_5a": "35_22_01",
     "adjustable_lumbar": "25_42_02",
     "adjustable_lumbar:adjustable_lumbar_okin": "36_33_04a",
     "adjustable_lumbar:adjustable_lumbar_star": "25_42_02",
@@ -280,9 +276,6 @@ def _check_app_controls(sid: str, app: str, short: bool, writes: dict[str, Frame
                 (1121, voice_stop),
             ]
     for action, pair in HELD.items():
-        if short and app == "adjustable_bed" and action.startswith("lumbar_"):
-            assert writes["hold_" + action] == writes[action] == writes[button + "voice_" + action]
-            continue
         if action in VOICE_P2:
             assert writes[action] == [
                 *((ms, pair[short]) for ms in range(0, 1000, 100)),
@@ -294,36 +287,6 @@ def _check_app_controls(sid: str, app: str, short: bool, writes: dict[str, Frame
             (1000, stop),
             (1000 + interval, stop),
         ]
-
-    if app == "adjustable_bed":
-        # A spoken preset came before it, so without an interrupt Head up ends that.
-        assert writes[button + "voice_stop"] == (
-            stopped if short else [(0, HELD["head_up"][0]), (107, stop), (407, stop)]
-        )
-        for action, voice in VOICE_P2.items():
-            start = [(7, voice)] if short else [(ms, HELD[action][0]) for ms in range(7, 1008, 100)]
-            assert writes[button + "voice_" + action] == [
-                (0, voice_stop),
-                *start,
-                (1014, voice_stop),
-                (1021, stop),
-                (1321, stop),
-            ]
-        for action in (
-            "flat",
-            "zero_g",
-            "lounge",
-            "anti_snore",
-            "incline",
-            "light",
-            "wave_1",
-            "wave_2",
-            "wave_3",
-        ):
-            frame = HELD[action][short]
-            assert writes[button + "voice_" + action] == [(0, voice_stop), (7, frame), (107, frame)]
-        assert writes[button + "voice_massage_on"] == writes[button + "massage_on"]
-        assert writes[button + "voice_massage_stop"] == [(0, voice_stop), (7, off), (107, off)]
 
 
 def _check_lease_endings(
@@ -341,14 +304,9 @@ def _check_lease_endings(
             release = expiry
         else:
             assert (call["duration_ms"], call["renew_after_ms"]) == (1200, 800)
-            if short:
-                assert call["mode"] == "latched"
-                active = [(0, "5a010310301fa5"), (7, "5a0103104006a5"), (expiry, "5a010310301fa5")]
-                release = expiry + 7
-            else:
-                assert call["mode"] == "stream"
-                active = [(ms, "08020000001000000000") for ms in range(0, expiry + 1, 100)]
-                release = 2007 if end == "expire" else expiry
+            assert call["mode"] == "stream"
+            active = [(ms, "08020000001000000000") for ms in range(0, expiry + 1, 100)]
+            release = 2007 if end == "expire" else expiry
         assert commands[name]["ended_ms"] == expiry
         released = [(release, stop), (release + interval, stop)]
         if end == "stop":
@@ -406,7 +364,7 @@ def test_short_table_requires_setup_and_distinguishes_the_lumbar_keys() -> None:
         write("5a0103103001a5")
     write("5a010310301fa5")
     write("5ab000a5")
-    notify.assert_not_called()
+    notify.assert_called_once_with(rx, bytes.fromhex("a50b0000006403520000000000000000"))
 
 
 async def test_replay_detects_a_changed_star_selection() -> None:

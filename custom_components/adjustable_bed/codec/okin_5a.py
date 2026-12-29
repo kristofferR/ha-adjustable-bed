@@ -71,8 +71,18 @@ def command(key: int, page: int = NORMAL) -> bytes:
     return normal(0x03100000 | page << 8 | key)
 
 
-def extended(parameter: int, value: int, value2: int = 0, value3: int = 0) -> bytes:
+def sided_command(key: int, page: int, side: int) -> bytes:
+    """Encode a key with a receiver selector after the key byte."""
+    frame = command(key, page)
+    return frame[:2] + b"\x04" + frame[3:-1] + bytes((side, 0xA5))
+
+
+def extended(
+    parameter: int, value: int, value2: int = 0, value3: int = 0, *, side: int | None = None
+) -> bytes:
     """Encode an 8-byte ``5A E0 04`` setting frame."""
+    if side is not None:
+        return bytes((0x5A, 0xE0, 0x05, parameter, value, value2, value3, side, 0xA5))
     return bytes((0x5A, 0xE0, 0x04, parameter, value, value2, value3, 0xA5))
 
 

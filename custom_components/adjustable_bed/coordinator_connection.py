@@ -2983,6 +2983,10 @@ class CoordinatorConnectionMixin:
                 self._furnimove_bond_declined = True
             self._furnimove_bond_task.cancel()
 
+        # Publish the reason before controllers invalidate connection-owned state.
+        # An intentional disconnect has already recorded its reason.
+        if not self._intentional_disconnect and not self._connecting:
+            self._last_disconnect_reason = "unexpected"
         # Invalidate connection-owned work even during Bleak initialization retries.
         controller = self._controller
         if controller is not None:
@@ -3006,11 +3010,6 @@ class CoordinatorConnectionMixin:
         # Store disconnect timestamp for binary sensor
         self._cancel_diagnostic_polling()
         self._last_disconnected = datetime.now(UTC)
-
-        # Track disconnect reason for diagnostics (issue #168)
-        # If intentional, reason is set by async_disconnect() or _async_idle_disconnect()
-        if not self._intentional_disconnect:
-            self._last_disconnect_reason = "unexpected"
 
         # Stop keepalive task before clearing controller to prevent task leak
         if controller is not None:

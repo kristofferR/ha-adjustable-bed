@@ -74,6 +74,7 @@ from .command_target import capture_command_targets, command_target_scope
 from .const import (
     ADAPTER_AUTO,
     BED_MOTOR_PULSE_DEFAULTS,
+    BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_AI_MATTRESS,
     BED_TYPE_AMBIENT,
@@ -1232,6 +1233,9 @@ class AdjustableBedCoordinator(
         ):
             # Link loss can interrupt a motor release even without a running preset.
             return not only_releases()
+        if self._bed_type == BED_TYPE_ADJUSTABLE_BED and not self.is_connected:
+            # The physical remote can start a preset HA has never seen.
+            return not only_releases()
         if (controller := self.capability_controller) is not None:
             return controller.reconnect_for_explicit_stop is True
         if CONTROLLER_GESTURE_RELEASE.get():
@@ -1264,6 +1268,8 @@ class AdjustableBedCoordinator(
         """Whether that STOP needs a new link: this one is closed, or closing already."""
         if self.is_connected and not self._intentional_disconnect:
             return False
+        if self._bed_type == BED_TYPE_ADJUSTABLE_BED:
+            return not self.is_connected and self.reconnect_for_explicit_stop
         if self._bed_type == BED_TYPE_ADJUSTABLE_LUMBAR:
             return self.reconnect_for_explicit_stop
         return self.position_may_run
