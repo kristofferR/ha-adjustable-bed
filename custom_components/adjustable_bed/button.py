@@ -1139,6 +1139,7 @@ def _combined_spec(
             and candidate.translation_placeholders == common.translation_placeholders
             and candidate.hold == common.hold
             and candidate.inspection == common.inspection
+            and candidate.save_preset_slot == common.save_preset_slot
         ),
         None,
     )
@@ -1988,8 +1989,16 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
 
     async def async_press_confirmed(self, confirmed: bool) -> None:
         """Run an action that asks first on both sides, once the caller acknowledges it."""
-        if confirmed is not True or self._spec is None or not self._spec.requires_confirmation:
+        spec = self._spec
+        if confirmed is not True or spec is None or not spec.requires_confirmation:
             raise invalid("button_confirmation_required")
+        if (slot := spec.save_preset_slot) is not None:
+            from .services import async_save_preset
+
+            if not self.available:
+                raise invalid("not_supported_by_bed", feature=spec.name)
+            await async_save_preset([(self._coordinator, SIDE_BOTH)], slot, confirmed=True)
+            return
         await self._async_press()
 
     async def async_press(self) -> None:

@@ -3208,7 +3208,7 @@
 [54048,44,"state","lp_control_special_memory",true],
 [71690,46,"state","lp_control_audio_playing",true],
 [71697,47,"state","lp_control_audio_playing",false],
-[71732,48,"state","lp_control_speaker_on",true],
+[71732,48,"state","lp_control_speaker_pairing",true],
 [71732,48,"state","lp_control_last_position_was_sleep",true],
 [71760,49,"state","lp_control_massage_mode","continuous"],
 [71760,49,"state","lp_control_massage_mode","continuous"],

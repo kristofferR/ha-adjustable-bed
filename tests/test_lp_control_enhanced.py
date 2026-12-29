@@ -9,6 +9,7 @@ import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -20,7 +21,10 @@ from custom_components.adjustable_bed.beds.leggett.wilinke import build_controll
 from custom_components.adjustable_bed.codec.richmat import command, record_20_len
 from custom_components.adjustable_bed.profiles import lp_control
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
+from scripts.wire_snapshot import FakeClock, virtual_time
 from tests.conftest import mock_bleak_client as bleak_client_fixture
+from tests.pair_mode import CONF_PAIR_CONNECTION_MODE
+from tests.test_paired_setup import LEFT_ADDR, PAIR_ID, RIGHT_ADDR, _paired_entry_data
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 # Head, foot and sonic head massage, an RGB light, sleep metrics and the
@@ -261,6 +265,117 @@ async def test_an_alarm_sets_the_clock_then_its_slot(
     off = AlarmRequest(enabled=False, slot=3, reference_time=now)
     await coordinator.async_execute_controller_command(lambda c: c.configure_alarm(off))
     assert _writes(enhanced_ble) == [bytes.fromhex("6E200805020103A1")]
+
+
+async def test_media_player_uses_playback_separately_from_pairing(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations,
+):
+    entry = _entry(hass)
+    registry = er.async_get(hass)
+    speaker = registry.async_get_or_create(
+        "media_player", const.DOMAIN, f"{ADDRESS}_controller_media_player_lp_control_speaker", config_entry=entry,
+    )
+    await _setup(hass, entry)
+    receive = _receiver(enhanced_ble)
+    receive(_report(0x09, 0x01, 0, 1))
+    await hass.async_block_till_done()
+    assert hass.states.get(speaker.entity_id).state == "playing"
+
+    receive(_report(0x09, 0x03, 0, 0))
+    await hass.async_block_till_done()
+    assert hass.states.get(speaker.entity_id).state == "playing"
+    receive(_report(0x09, 0x01, 0, 0))
+    await hass.async_block_till_done()
+    assert hass.states.get(speaker.entity_id).state == "paused"
+
+
+@pytest.mark.parametrize(("entry_point", "topology", "locked"), [
+    ("button", "concurrent", True),
+    ("button", "concurrent", False),
+    ("button", "sequential", True),
+    ("service", "concurrent", True),
+    ("service", "concurrent", False),
+    ("service", "sequential", True),
+])
+async def test_confirmed_save_checks_the_pair_before_writing_any_receiver(
+    hass, mock_coordinator_connected, mock_establish_connection, mock_async_ble_device_from_address,
+    enhanced_ble, enable_custom_integrations, entry_point, topology, locked,
+):
+    clients = {
+        LEFT_ADDR: enhanced_ble,
+        RIGHT_ADDR: _enhanced_client(bleak_client_fixture.__wrapped__()),
+        ADDRESS: _enhanced_client(bleak_client_fixture.__wrapped__()),
+    }
+    mock_async_ble_device_from_address.side_effect = lambda _hass, address, **kwargs: SimpleNamespace(
+        address=address, name="LP Control", details={"source": "local"},
+    )
+
+    async def connect(_client_class, device, *_args, **_kwargs):
+        client = clients[device.address]
+        client.address = device.address
+        client.is_connected = True
+        return client
+
+    mock_establish_connection.side_effect = connect
+    data = _paired_entry_data()
+    settings = {
+        const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_WILINKE,
+        const.CONF_PROTOCOL_VARIANT: lp_control.VARIANT,
+        const.CONF_PRODUCT_TYPE: "head_feet",
+        const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_ALWAYS,
+    }
+    data.update(settings)
+    data[CONF_PAIR_CONNECTION_MODE] = topology
+    for child in data[const.CONF_PAIR_CHILDREN]:
+        child.update(settings)
+        child["capabilities"] = {
+            const.BED_TYPE_LEGGETT_WILINKE: {"enhanced": True, "capabilities": CAPABILITIES},
+        }
+    standalone = _entry(hass, **settings) if entry_point == "service" else None
+    if standalone is not None:
+        await _setup(hass, standalone)
+    pair = MockConfigEntry(domain=const.DOMAIN, unique_id=PAIR_ID, data=data, version=4)
+    pair.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(pair.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    coordinator = hass.data[const.DOMAIN][pair.entry_id]
+    right = coordinator.children[const.SIDE_RIGHT]
+    if right.is_connected:
+        await right.async_disconnect("idle_timeout", serialize_with_commands=True)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert not right.is_connected
+    clients[RIGHT_ADDR].read_gatt_char.return_value = bytearray(MODEL.encode() + bytes([0, 0x80 if locked else 0]))
+    for client in clients.values():
+        client.write_gatt_char.reset_mock()
+
+    if entry_point == "button":
+        button = er.async_get(hass).async_get_entity_id("button", const.DOMAIN, f"{PAIR_ID}_program_memory_1_both")
+        assert button is not None
+        action = "press_confirmed"
+        arguments = {"entity_id": button, "confirmed": True}
+    else:
+        assert standalone is not None
+        devices = dr.async_get(hass)
+        first = devices.async_get_device_by_identifier((const.DOMAIN, ADDRESS), standalone.entry_id)
+        both = devices.async_get_device_by_identifier((const.DOMAIN, PAIR_ID), pair.entry_id)
+        assert first is not None and both is not None
+        # Even the unrelated receiver at the head of the batch must await preflight.
+        action = "save_preset"
+        arguments = {"device_id": [first.id, both.id], "preset": 1, "confirmed": True}
+
+    with virtual_time(FakeClock()):
+        if locked:
+            with pytest.raises(ServiceValidationError) as raised:
+                await hass.services.async_call(const.DOMAIN, action, arguments, blocking=True)
+            if topology == "sequential":
+                assert raised.value.translation_key == "live_capabilities_sequential"
+        else:
+            await hass.services.async_call(const.DOMAIN, action, arguments, blocking=True)
+    save = bytes.fromhex("6e01002b9a")
+    assert _writes(clients[LEFT_ADDR]).count(save) == (0 if locked else 30)
+    assert _writes(clients[RIGHT_ADDR]).count(save) == (0 if locked else 30)
+    assert _writes(clients[ADDRESS]).count(save) == (30 if not locked and standalone is not None else 0)
 
 
 async def test_sleep_alarm_checks_every_receivers_mode_before_writing(

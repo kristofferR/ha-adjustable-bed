@@ -1200,11 +1200,6 @@ async def handle_goto_preset(call: ServiceCall) -> None:
 
 async def handle_save_preset(call: ServiceCall) -> None:
     """Handle save_preset service call with sided all-target preflight."""
-    from .beds.limoss.remote_services import (
-        _limoss_remote_reload_transaction,
-        _preflight_live_limoss_remote,
-    )
-
     hass = call.hass
     preset = call.data[ATTR_PRESET]
     confirmed = call.data.get("confirmed") is True
@@ -1216,6 +1211,15 @@ async def handle_save_preset(call: ServiceCall) -> None:
     targets, missing = _resolve_sided_targets(hass, device_ids, explicit_side)
     if missing:
         raise _missing_device_error(missing[0])
+    await async_save_preset(targets, preset, confirmed=confirmed)
+
+
+async def async_save_preset(targets: list[tuple[BedTarget, str]], preset: int, *, confirmed: bool) -> None:
+    """Preflight and save a standard slot for actions and combined buttons."""
+    from .beds.limoss.remote_services import (
+        _limoss_remote_reload_transaction,
+        _preflight_live_limoss_remote,
+    )
 
     targets = _primary_app_targets(targets)
     admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]

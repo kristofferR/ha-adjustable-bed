@@ -91,13 +91,13 @@ _BED_DETECTION: Final = StateKey[bool | None]("lp_control_bed_detection")
 _PRESS_AND_HOLD: Final = StateKey[bool | None]("lp_control_press_and_hold")
 _SPECIAL_MEMORY: Final = StateKey[bool | None]("lp_control_special_memory")
 _AUDIO_PLAYING: Final = StateKey[bool | None]("lp_control_audio_playing")
-_SPEAKER_ON: Final = StateKey[bool | None]("lp_control_speaker_on")
+_SPEAKER_PAIRING: Final = StateKey[bool | None]("lp_control_speaker_pairing")
 _ANTI_SNORE: Final = StateKey[bool | None]("lp_control_anti_snore")
 # The settings each reported switch shows. The app shows no anti-snore or
 # Frame7 state; the reported Frame7 decides its saved positions instead.
 _SETTINGS: Final[dict[lp_control.Setting, StateKey[bool | None]]] = {
     "audio_playing": _AUDIO_PLAYING,
-    "speaker_pairing": _SPEAKER_ON,
+    "speaker_pairing": _SPEAKER_PAIRING,
     "anti_snore": _ANTI_SNORE,
     "motion_light": _MOTION_LIGHT,
     "bed_detection": _BED_DETECTION,
@@ -1078,7 +1078,6 @@ class LpControlRichmatController(RichmatProfileController):
             return ()
         return (ControllerMediaPlayerSpec(
             "lp_control_speaker",
-            power_key=_SPEAKER_ON,
             playing_key=_AUDIO_PLAYING,
             play_fn=lambda c: _lp_control(c).send_audio(lp_control.audio_play(True)),
             pause_fn=lambda c: _lp_control(c).send_audio(lp_control.audio_play(False)),

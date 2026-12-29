@@ -57,10 +57,11 @@ def _retained_identities(
             controller = runtime.capability_controller
             if controller is None or not controller.controller_entity_discovery_complete:
                 return None
-            retained.update(
-                (domain, runtime.entity_unique_id(key))
-                for domain, key in controller.retained_entity_keys
-            )
+            for domain, key in controller.retained_entity_keys:
+                retained.add((domain, runtime.entity_unique_id(key)))
+                # One side withdrawing a button also withdraws the combined button.
+                if domain == "button" and isinstance(coordinator, PairedBedCoordinator):
+                    retained.add((domain, coordinator.entity_unique_id(f"{key}_both")))
     return frozenset(retained)
 
 

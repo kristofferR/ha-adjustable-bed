@@ -506,7 +506,7 @@ def confirmed_memory_button(slot: int) -> ControllerButtonSpec:
         key, f"Save memory {slot}", lambda controller: controller.program_memory(slot),
         icon="mdi:content-save", translation_key=key, config=True, cancel_movement=False,
         confirmed_press_fn=lambda controller: controller.program_memory_confirmed(slot),
-        requires_confirmation=True, enforce_confirmation=True, combine_confirmed=True,
+        requires_confirmation=True, enforce_confirmation=True, combine_confirmed=True, save_preset_slot=slot,
         card=memory_card(slot, save=True),
     )
 

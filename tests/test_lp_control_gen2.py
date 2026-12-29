@@ -16,6 +16,7 @@ from custom_components.adjustable_bed.state_keys import (
     UNDER_BED_LIGHTS_ON,
     massage_intensity,
 )
+from scripts.wire_snapshot import FakeClock, virtual_time
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 
@@ -467,19 +468,45 @@ async def test_saved_position_tap_and_held_activation_use_distinct_paths(
     await _setup(hass, 5)
     button = _entity_id(hass, "button", "preset_memory_2")
     target = {"device_id": er.async_get(hass).async_get(button).device_id, "preset": 2}
-    assert await _call(hass, mock_bleak_client, const.DOMAIN, "goto_preset", target) == [b"MEM 2"]
-    assert await _call(
-        hass, mock_bleak_client, const.DOMAIN, "goto_preset", {**target, "duration": 0.4}
-    ) == []
+    clock = FakeClock()
     written_at = []
-    loop = asyncio.get_running_loop()
 
     async def record(_uuid, frame, **_kwargs):
-        written_at.append((loop.time(), frame))
+        if frame == b"MEM 2":
+            written_at.append(clock.now)
 
     mock_bleak_client.write_gatt_char.side_effect = record
-    started = loop.time()
-    assert await _call(
-        hass, mock_bleak_client, const.DOMAIN, "goto_preset", {**target, "duration": 0.5}
-    ) == [b"MEM 2"]
-    assert [(time - started >= 0.5, frame) for time, frame in written_at] == [(True, b"MEM 2")]
+    with virtual_time(clock):
+        started = clock.now
+        assert await _call(hass, mock_bleak_client, const.DOMAIN, "goto_preset", target) == [b"MEM 2"]
+        assert written_at == [started]
+        assert await _call(
+            hass, mock_bleak_client, const.DOMAIN, "goto_preset", {**target, "duration": 0.4}
+        ) == []
+        started = clock.now
+        assert await _call(
+            hass, mock_bleak_client, const.DOMAIN, "goto_preset", {**target, "duration": 0.5}
+        ) == [b"MEM 2"]
+        assert written_at[-1] - started == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("product_id", [10014, 10017])
+async def test_retired_flat_keeps_a_customized_registry_row(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, product_id,
+):
+    entry = await _setup(hass, 5)
+    registry = er.async_get(hass)
+    original = registry.async_update_entity(
+        _entity_id(hass, "button", "preset_flat"), new_entity_id="button.bedroom_flat", name="Bedroom Flat",
+    )
+    with patch(
+        "custom_components.adjustable_bed.beds.leggett.gen2.compute_product_id", return_value=product_id,
+    ):
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    row = registry.async_get(original.entity_id)
+    assert row is not None and row.id == original.id and row.name == "Bedroom Flat"
+    assert hass.states.get(row.entity_id).state == "unavailable"
+    mock_bleak_client.write_gatt_char.reset_mock()
+    await hass.services.async_call("button", "press", {"entity_id": row.entity_id}, blocking=True)
+    assert not _writes(mock_bleak_client)

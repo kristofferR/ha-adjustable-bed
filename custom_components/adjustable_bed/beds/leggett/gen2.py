@@ -701,6 +701,13 @@ class LeggettGen2Controller(BedController):
         return self._caps.has_flat
 
     @property
+    def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
+        retained = super().retained_entity_keys
+        if self.supports_preset_flat:
+            return retained
+        return retained | {("button", "preset_flat")}
+
+    @property
     def held_control_options(self) -> tuple[str, ...]:
         return ("flat",) if self.supports_preset_flat else ()
 
