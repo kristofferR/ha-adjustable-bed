@@ -730,9 +730,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_STARCODE_ABM5_4: SideProfile("AdjustableM5X4", frozenset({CONF_STARCODE_UI_SELECTOR})),
     BED_TYPE_STARCODE_M5X5: SideProfile("AdjustableM5X5"),
     BED_TYPE_STARCODE_M1X12: SideProfile("Adjustable Comfort M1X12"),
-    BED_TYPE_SLEEP_SPA: SideProfile(
-        "Sleep Spa Technology", frozenset({CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE}),
-    ),
+    BED_TYPE_SLEEP_SPA: SideProfile("Sleep Spa Technology"),
     BED_TYPE_VIBRADORM_APP: SideProfile("Vibradorm app", frozenset({CONF_VIBRADORM_APP_PROFILE})),
     BED_TYPE_VMATBASIC: SideProfile("V-MAT Basic"),
     BED_TYPE_ALYA: SideProfile("Alya Smart Furnishing", variant_owned=True),

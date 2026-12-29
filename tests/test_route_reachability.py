@@ -3062,7 +3062,7 @@ def sleep_spa_cases() -> Iterator[Case]:
             "stop": profile.STOP.frame(star),
         }
 
-    for sid in scenario_ids("sleep_spa:"):
+    for sid in scenario_ids("sleep_spa"):
         yield Case("sleep_spa", sid.removeprefix("sleep_spa:"), scenario(sid), rows)
 
 

@@ -73,7 +73,7 @@
         "model": 3
       }
     },
-    "sleep_spa:255:s5000:1:bitmap": {
+    "sleep_spa": {
       "bed_type": "sleep_spa",
       "layout_id": "sleep_spa",
       "entry_data": {

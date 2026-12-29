@@ -23,7 +23,8 @@ from scripts import wire_contract, wire_store
 )
 def test_current_receiver_write_vectors(suffix, base, model, dialect, cycle, query):
     snapshot = wire_store.load(family="sleep_spa")
-    case = snapshot["scenarios"][f"sleep_spa:{suffix}:{base}:{model}:{dialect}"]
+    key = f"sleep_spa:{suffix}:{base}:{model}:{dialect}"
+    case = snapshot["scenarios"]["sleep_spa" if key == "sleep_spa:255:s5000:1:bitmap" else key]
     wire_store.require_full(case, snapshot)
     runs = [wire_contract.timeline(case, snapshot["chars"], instant) for instant in (0, 1)]
 
