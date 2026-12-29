@@ -2912,6 +2912,14 @@ def _detect_with_first_pass(
     } and cheerssleep_advertisement(service_info.manufacturer_data or {}):
         result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "cheerssleep"]))
         result.signals.append("manufacturer:cheerssleep_model_candidate")
+    # Manufacturer key only suggests the app. Keep stronger receiver matches and
+    # explicit exclusions, since this service is shared with other app catalogs.
+    if first.service("easyctrl") and easyctrl_model(service_info.manufacturer_data or {}) is not None and not any(signal.startswith("excluded:") for signal in result.signals):
+        if result.bed_type is None:
+            result = DetectionResult("easyctrl", 0.3, [*result.signals, "manufacturer:easyctrl_app_candidate"])
+        elif result.bed_type != "easyctrl":
+            result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "easyctrl"]))
+            result.signals.append("manufacturer:easyctrl_app_candidate")
     if first.service(BED_TYPE_BEDTECH) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):
@@ -2928,14 +2936,6 @@ def _detect_with_first_pass(
                     *(result.ambiguous_types or ()), BED_TYPE_BEDTECH,
                 ]))
                 result.signals.append(signal)
-    # Manufacturer key only suggests the app. Keep stronger receiver matches and
-    # explicit exclusions, since this service is shared with other app catalogs.
-    if first.service("easyctrl") and easyctrl_model(service_info.manufacturer_data or {}) is not None and not any(signal.startswith("excluded:") for signal in result.signals):
-        if result.bed_type is None:
-            result = DetectionResult("easyctrl", 0.3, [*result.signals, "manufacturer:easyctrl_app_candidate"])
-        elif result.bed_type != "easyctrl":
-            result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "easyctrl"]))
-            result.signals.append("manufacturer:easyctrl_app_candidate")
     # Dawn House scans case-sensitive substrings, without a service filter.
     if any(name in (service_info.name or "") for name in ("KSWF07S", "KSWF19S")):
         if result.bed_type is None:

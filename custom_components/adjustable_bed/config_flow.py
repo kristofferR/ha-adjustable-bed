@@ -657,11 +657,12 @@ from .profile_migration import (
     reconfigure_family,
 )
 from .profiles import aeroflex as aeroflex_profile
-from .profiles import bedtech, gmmotors_302, lp_control, relax_remote, sealy_smart_life, svenson
 from .profiles import cheers_smart_bed as cheers
 from .profiles import ergoguest as ergoguest_app
+from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, svenson
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
+from .profiles.bedtech import matches_gatt as bedtech_matches_gatt
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.ibedflex import CONF_USER_CODE as CONF_IBEDFLEX_USER_CODE
 from .profiles.ibedflex import valid_code as valid_ibedflex_code
@@ -11338,7 +11339,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 writable += 1
                     report.writable_count = writable
                     if bed_type == BED_TYPE_BEDTECH:
-                        report.bedtech_transport_valid = bedtech.matches_gatt(
+                        report.bedtech_transport_valid = bedtech_matches_gatt(
                             services, protocol_variant
                         )
                         if not report.bedtech_transport_valid:
