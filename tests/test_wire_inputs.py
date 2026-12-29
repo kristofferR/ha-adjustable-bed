@@ -84,6 +84,7 @@ def test_variant_tables_keep_their_explicit_selections() -> None:
 def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
     """Adding a product to a previously enumerated table must still require new inputs."""
     from custom_components.adjustable_bed.beds.richmat_mh.controller import selectable_models
+    from custom_components.adjustable_bed.beds.rmcontrol.products_2141 import PRODUCTS_2141
     from custom_components.adjustable_bed.profiles import (
         avocado_2,
         bobpowerbase,
@@ -124,6 +125,10 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
 
     scenarios = wire_inputs.load_inputs().scenarios
     expected = set()
+    for code in PRODUCTS_2141:
+        sid = f"rmcontrol:2141:{code}"
+        assert scenarios[sid].entry_data[const.CONF_RMCONTROL_PRODUCT] == f"21.4.1:{code}"
+        expected.add(sid)
     for bed, products in (
         ("comfort_enhancement3", comfort_enhancement3.PROFILES),
         ("ormatek_smartbed", ormatek_smartbed.PROFILES),

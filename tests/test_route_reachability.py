@@ -957,6 +957,33 @@ def _richmat_product_rows(
     return rows
 
 
+def rmcontrol_2141_cases() -> Iterator[Case]:
+    """The 21.4.1 details rows, the selected side and both encodings."""
+    from custom_components.adjustable_bed.beds.rmcontrol import products_2141 as products
+    from custom_components.adjustable_bed.beds.rmcontrol.protocol import build_light_timer
+    from custom_components.adjustable_bed.beds.rmcontrol.protocol_2141 import action_frame
+
+    for sid in sorted(scenario_ids("rmcontrol:2141:")):
+        setup = scenario(sid)
+        _, _, model, *mixed = sid.split(":")
+        profile = products.product_profile(model)
+        side = ("left", "right", "both").index(setup.entry_data.get("rmcontrol_side", "left"))
+        nordic = bool(mixed)
+        rows = {}
+        for item in profile.actions:
+            if item.getter != products.DETAILS:
+                continue
+            rows[item.action] = action_frame(
+                item.nordic_short_opcode if nordic else item.short_opcode, side, nordic,
+            )
+            if item.operate == "shortAndLongPress":
+                rows[item.action + ":long"] = action_frame(item.long_opcode, side, nordic)
+        if profile.settings.is_have_light_strip:
+            timers = (0, 1800, 3600, 14400, 28800) if model == "RNRN" else (0, 300, 600, 900)
+            rows.update({f"timer:{time}": build_light_timer(time) for time in timers})
+        yield Case("rmcontrol_2141", sid.removeprefix("rmcontrol:2141:"), setup, rows)
+
+
 def richmat_early_cases() -> Iterator[Case]:
     """Every distinct key row of the five early Richmat apps, on each connection it works on."""
     from custom_components.adjustable_bed.codec import richmat as codec
@@ -3247,6 +3274,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     best_mattress_power_cases,
     ibedflex_cases,
     btvibro_cases,
+    rmcontrol_2141_cases,
     richmat_early_cases,
     richmat_ascii_cases,
     glamour_cases,

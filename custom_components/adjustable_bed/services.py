@@ -1909,6 +1909,22 @@ async def _timed_move_plan(
                     if _hold_spec.release_delay_ms:
                         await asyncio.sleep(_hold_spec.release_delay_ms / 1000)
                     return
+                # This runs on the command lane, after any queue wait or connection setup.
+                receiver = (
+                    coordinator.inner if isinstance(coordinator, SingleAddressSideCoordinator) else coordinator
+                )
+                client = ctrl.client
+                generation = receiver.connection_generation
+                gatt_services = client.services if client is not None and client.is_connected else None
+
+                async def release_on_origin() -> None:
+                    if (
+                        receiver.connection_generation == generation
+                        and ctrl.client is client
+                        and (client is None or client.is_connected and client.services is gatt_services)
+                    ):
+                        await end_movement(lambda: _stop_fn(ctrl))
+
                 controller_timed_out = False
                 try:
                     await ctrl.prepare_for_movement()
@@ -1935,7 +1951,7 @@ async def _timed_move_plan(
                     # Leave a completed controller release for its admitted
                     # external STOP owner to consume after this wrapper returns.
                     if ctrl.timed_move_owns_release is not True and (context is None or not context.cleanup_stop_sent):
-                        stop_task = asyncio.create_task(end_movement(lambda: _stop_fn(ctrl)))
+                        stop_task = asyncio.create_task(release_on_origin())
                         try:
                             await asyncio.shield(stop_task)
                         except asyncio.CancelledError:

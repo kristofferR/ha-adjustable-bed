@@ -10,8 +10,10 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable, Mapping
+from copy import copy
 from dataclasses import replace
 from datetime import datetime
+from functools import partial
 from typing import TYPE_CHECKING, Final, Literal, cast
 
 from bleak import BleakClient
@@ -19,9 +21,9 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...codec import richmat as codec
-from ...command_scheduler import note_release_failed
 from ...const import RICHMAT_PROTOCOL_SINGLE, RICHMAT_PROTOCOL_WILINKE, RichmatFeatures
 from ...controller_state import StateKey
+from ...errors import BedNotConnectedError
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import (
@@ -70,6 +72,8 @@ from .protocol import (
 )
 
 if TYPE_CHECKING:
+    from bleak.backends.service import BleakGATTServiceCollection
+
     from ...coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -80,6 +84,8 @@ _SLEEP_STATE_KEYS: Final = frozenset(
 _CAPABILITY_TIMEOUT = 5.0
 # The app's serialized queue: writes, sustain repeats and release at least this far apart.
 WRITE_SPACING_MS = 100
+# Bound an in-flight host GATT operation even while its caller is cancelled.
+WRITE_RESPONSE_TIMEOUT = 5.0
 _PREFIX = "deviceFunctionItem"
 # The catalog actions behind each motor control.
 _MOTOR_ACTIONS: Final = {
@@ -261,6 +267,9 @@ class RmcontrolController(RichmatController):
         self._alarm_records: dict[int, dict[str, StateValue]] = {}
         self._forwarded_state_keys: set[str] = set()
         self._notification_buffer = NotificationBuffer()
+        self._notification_privacy = codec.PrivateRecordFilter(
+            hide_unknown_fragments=True, check_alarm_commands=True
+        )
         self._notify_uuid: str | None = None
 
     @property
@@ -298,7 +307,10 @@ class RmcontrolController(RichmatController):
         return self._command_protocol == RICHMAT_PROTOCOL_SINGLE
 
     def _build_command(self, command_byte: int) -> bytes:
-        return build_action(command_byte, side=self._side_value, nordic=self._nordic)
+        return self._action_frame(command_byte)
+
+    def _action_frame(self, command_byte: int, action: str = "") -> bytes:
+        return build_action(command_byte, side=self._side_value, nordic=self._nordic, action=action)
 
     def _build_stop_command(self) -> bytes:
         return self._build_command(codec.STOP)
@@ -322,6 +334,31 @@ class RmcontrolController(RichmatController):
     def _app_sends_all_off(self) -> bool:
         return True
 
+    def _format_command_trace_payload(self, command: bytes) -> dict[str, object] | None:
+        if codec.PrivateRecordFilter(command_readback=True).feed(command):
+            return None
+        return super()._format_command_trace_payload(command)
+
+    def _write_link(self) -> tuple[BleakClient | None, BleakGATTServiceCollection | None, int]:
+        client = self.client
+        services = client.services if client is not None and client.is_connected else None
+        return client, services, self._coordinator.connection_generation
+
+    def _require_write_link(
+        self,
+        client: BleakClient | None,
+        services: BleakGATTServiceCollection | None,
+        generation: int,
+    ) -> None:
+        if (
+            client is None
+            or self.client is not client
+            or not client.is_connected
+            or self._coordinator.connection_generation != generation
+            or client.services is not services
+        ):
+            raise BedNotConnectedError
+
     async def write_command(
         self,
         command: bytes,
@@ -332,6 +369,7 @@ class RmcontrolController(RichmatController):
         """Preserve the app's 100 ms serialized queue spacing, including release."""
         cancel = cancel_event if cancel_event is not None else self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
+        link = self._write_link()
         for _ in range(repeat_count):
             if cancel is not None and cancel.is_set():
                 return
@@ -342,7 +380,16 @@ class RmcontrolController(RichmatController):
             if cancel is not None and cancel.is_set():
                 return
             self._last_write_at = loop.time()
-            await super().write_command(command, cancel_event=cancel)
+            await self._write_gatt_with_retry(
+                self.control_characteristic_uuid,
+                command,
+                cancel_event=cancel,
+                response=self._write_with_response,
+                expected_client=link[0],
+                before_write=partial(self._require_write_link, *link),
+                settle_write=True,
+                write_timeout=WRITE_RESPONSE_TIMEOUT,
+            )
 
     def _lookup(self, name: str) -> RichmatAction | None:
         action = _PREFIX + name
@@ -408,12 +455,21 @@ class RmcontrolController(RichmatController):
         command, holds = self._frames(selected, long_press)
         if command == MUSIC_LOCK_CODE:
             raise ValueError("This button cannot be used from Home Assistant")
-        packet = build_action(command, side=self._side_value, nordic=self._nordic, action=action)
+        packet = self._action_frame(command, action)
+        await self._send_product_gesture(packet, selected, holds)
+
+    async def _send_product_gesture(self, packet: bytes, action: RichmatAction, holds: bool) -> None:
         if not holds:
             await self.write_command(packet)
             return
-        movement_failed = False
-        try:
+        link = self._write_link()
+        stop = self._build_stop_command()
+
+        async def release() -> None:
+            self._require_write_link(*link)
+            await self.write_command(stop, cancel_event=asyncio.Event())
+
+        async with self.releasing(release):
             await self.write_command(
                 packet,
                 # A leased hold (#483) refreshes until its lease ends.
@@ -421,17 +477,6 @@ class RmcontrolController(RichmatController):
                 or self._coordinator.motor_pulse_count,
                 repeat_delay_ms=WRITE_SPACING_MS,
             )
-        except BaseException:
-            movement_failed = True
-            raise
-        finally:
-            try:
-                await self.write_command(self._build_stop_command(), cancel_event=asyncio.Event())
-            except Exception as err:
-                if not movement_failed:
-                    raise
-                note_release_failed(err)
-                _LOGGER.warning("Failed to release RMControl held action", exc_info=True)
 
     def _frames(self, action: RichmatAction, long_press: bool) -> Frames:
         """A gesture's command on this bed's transport, and whether it holds until STOP.
@@ -460,9 +505,10 @@ class RmcontrolController(RichmatController):
             add(*names)
         for name in (
             "MotorReset", "ZeroGravity", "AntiSnoring", "TVPosition", "LoungePosition",
-            "MassageSwitch", "MassageModeAllOff", "MassageModeChange",
+            "MassageSwitch", "MassageModeChange",
         ):
             add(name)
+        add("MassageModeAllOff", long=self._massage_off_long_press)
         if self.supports_discrete_light_control:
             add("BedLightOn", "BedLightClose")
         else:
@@ -494,9 +540,7 @@ class RmcontrolController(RichmatController):
         sent: dict[str, set[Frames]] = {}
         for (name, _long), group in shown.items():
             sent.setdefault(name, set()).update(group)
-        actions = sorted(
-            self.product_profile.actions, key=lambda a: a.getter != "get _ detailsPageDisplayList"
-        )
+        actions = self._button_actions()
         saved = {
             self._frames(action, False)[0]: function_label(action.action)
             for action in actions
@@ -560,7 +604,7 @@ class RmcontrolController(RichmatController):
                         # The product-action namespace keeps earlier unique IDs.
                         f"product_action_rmcontrol_{getter_key}_{action_key}_{action.occurrence}"
                         f"_{'long' if button_long else 'short'}".lower(),
-                        name,
+                        self._button_name(action, long_press, name),
                         press,
                         key_code=action.long_opcode if long_press else action.short_opcode,
                         kind=Kind.SAVE if saves else Kind.EXTRA if others else None,
@@ -570,6 +614,17 @@ class RmcontrolController(RichmatController):
                     )
                 )
         return unique_buttons(specs)
+
+    def _button_actions(self) -> tuple[RichmatAction, ...]:
+        return tuple(
+            sorted(
+                self.product_profile.actions,
+                key=lambda action: action.getter != "get _ detailsPageDisplayList",
+            )
+        )
+
+    def _button_name(self, action: RichmatAction, long_press: bool, name: str) -> str:
+        return name
 
     @property
     def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
@@ -754,7 +809,11 @@ class RmcontrolController(RichmatController):
 
     @property
     def supports_massage_off_control(self) -> bool:
-        return self._has("MassageModeAllOff")
+        return self._has("MassageModeAllOff", long_press=self._massage_off_long_press)
+
+    @property
+    def _massage_off_long_press(self) -> bool:
+        return False
 
     @property
     def supports_head_massage_toggle_control(self) -> bool:
@@ -857,7 +916,7 @@ class RmcontrolController(RichmatController):
         await self._execute("MassageSwitch")
 
     async def massage_off(self) -> None:
-        await self._execute("MassageModeAllOff")
+        await self._execute("MassageModeAllOff", long_press=self._massage_off_long_press)
 
     async def massage_head_up(self) -> None:
         await self._execute("MassageHeadInstensityStrengthen")
@@ -1119,8 +1178,9 @@ class RmcontrolController(RichmatController):
         self._notify_callback = callback
 
         def receive(_sender: object, data: bytearray) -> None:
-            self.forward_raw_notification(notify_uuid, bytes(data))
-            for notification in self._notification_buffer.feed(bytes(data)):
+            payload = bytes(data)
+            self._forward_notification(notify_uuid, payload)
+            for notification in self._notification_buffer.feed(payload):
                 self._accept_notification(notification)
 
         async with self.ble_lock:
@@ -1128,9 +1188,23 @@ class RmcontrolController(RichmatController):
         self._notify_uuid = notify_uuid
         await self._probe_menus()
 
+    def _forward_notification(self, uuid: str, payload: bytes) -> None:
+        self.forward_raw_notification(
+            uuid, payload, log_payload=not self._notification_privacy.feed(payload)
+        )
+
+    def capture_filter(self) -> tuple[str, codec.PrivateRecordFilter] | None:
+        """Seed an independent diagnostic capture at the current notification boundary."""
+        if self._notify_uuid is None:
+            return None
+        return self._notify_uuid.lower(), copy(self._notification_privacy)
+
     def _reset_session(self) -> None:
         """Forget what the previous connection reported and list the replies to wait for."""
         self._notification_buffer.clear()
+        self._notification_privacy = codec.PrivateRecordFilter(
+            hide_unknown_fragments=True, check_alarm_commands=True
+        )
         self._reported_capabilities.clear()
         self._pending_capabilities = set()
         if self.product_profile.settings.is_have_light_strip:
@@ -1157,13 +1231,14 @@ class RmcontrolController(RichmatController):
 
     def _query(self, action: str, code: int = 1) -> bytes:
         """One of the app's fixed frames: its exit limit or a question about a menu."""
-        return build_action(
-            code, side=self._side_value, nordic=self._nordic, action=_PREFIX + action
-        )
+        return self._action_frame(code, _PREFIX + action)
 
     def _clock_frames(self, now: datetime) -> tuple[bytes, ...]:
         """How the app sets the bed's clock."""
         return build_alarm_time_sync(now, build=self._record)
+
+    def _repeat_alarm_frame(self, alarm: RepeatAlarm) -> bytes:
+        return build_repeat_alarm(alarm, build=self._record)
 
     async def _startup_frames(self) -> AsyncIterator[bytes]:
         """The app's frames after subscribing, each built when it is sent."""
@@ -1176,11 +1251,14 @@ class RmcontrolController(RichmatController):
         yield self._query("CheckClock")
         yield self._query("CheckLight")
 
+    async def _write_startup_frame(self, frame: bytes) -> None:
+        await self.write_command(frame)
+
     async def _probe_menus(self) -> None:
         """Send the app's startup frames, then wait for the menus the product can show."""
         try:
             async for frame in self._startup_frames():
-                await self.write_command(frame)
+                await self._write_startup_frame(frame)
             try:
                 async with asyncio.timeout(_CAPABILITY_TIMEOUT):
                     await self._capabilities_ready.wait()
@@ -1322,7 +1400,7 @@ class RmcontrolController(RichmatController):
         # Bit 0 is the alarm's on/off switch.
         mask = 1 | sum(1 << (7 - day) for day in set(weekdays))
         alarm = RepeatAlarm(alarm_id, hour, minute, self._alarm_command(action), mask)
-        await self.write_command(build_repeat_alarm(alarm, build=self._record))
+        await self.write_command(self._repeat_alarm_frame(alarm))
 
     async def rmcontrol_delete_alarm(self, alarm_id: int) -> None:
         self._require_alarm(repeat=True)

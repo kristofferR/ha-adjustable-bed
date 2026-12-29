@@ -90,15 +90,159 @@ def _starts_with_valid_bed_record(data: bytes) -> bool:
     )
 
 
+def _extended_record_size(first: int, second: int) -> int:
+    return second if first == 0x20 else first if second == 0x20 else 0
+
+
+_GENESIS_TEST_REPLY: Final = b"\x6e\x21\x00\x02"
+_GENESIS_TEST_REPLY_SIZE: Final = 8
+
+
+def _genesis_reply_prefix(data: bytes) -> bool:
+    """The Genesis decoder restarts at every bed header."""
+    return bool(data) and _GENESIS_TEST_REPLY.startswith(data[:4]) and BED not in data[1:]
+
+
+def _bed_record_size(data: bytes) -> int:
+    # The countdown's 16-bit minute value can put 20 in byte two of a short record.
+    if len(data) < 3 or data[1] in (5, 6) or 0x20 not in data[1:3]:
+        return 5
+    size = _extended_record_size(data[1], data[2])
+    return size if size >= 7 else 0
+
+
+def _validated_record_size(data: bytes) -> int:
+    """Return the size of the checksum-valid record at the start of a buffer."""
+    if len(data) < 5 or data[0] != BED:
+        return 0
+    if (
+        len(data) >= _GENESIS_TEST_REPLY_SIZE
+        and _genesis_reply_prefix(data[:_GENESIS_TEST_REPLY_SIZE])
+        and is_valid(data[:_GENESIS_TEST_REPLY_SIZE])
+    ):
+        return _GENESIS_TEST_REPLY_SIZE
+    size = _bed_record_size(data)
+    return size if 0 < size <= len(data) and is_valid(data[:size]) else 0
+
+
+def _partial_record(data: bytes) -> bool:
+    """Whether bytes at an established boundary could start an incomplete record."""
+    return data[:1] == b"\x6e" and (
+        len(data) < _bed_record_size(data)
+        or (len(data) < _GENESIS_TEST_REPLY_SIZE and _genesis_reply_prefix(data))
+    )
+
+
+def _unvalidated_tail(data: bytes) -> bytes:
+    """Skip complete records from a known boundary, leaving any unverified tail."""
+    while size := _validated_record_size(data):
+        data = data[size:]
+    return data
+
+
+_ALARM_BODY_SIZES: Final = (9, 7)
+
+
+def _alarm_body_limit(data: bytes) -> int:
+    """Check the known fields of a possibly incomplete alarm list body."""
+    if (
+        not 1 <= data[0] <= 7
+        or (len(data) > 1 and data[1] not in (0, 1, 2))
+        or (len(data) > 2 and data[2] > 23)
+        or (len(data) > 3 and data[3] > 59)
+    ):
+        return 0
+    extended = (len(data) < 2 or data[1] == 1) and (len(data) < 5 or data[4] == 0)
+    return 9 if extended else 7
+
+
+def _alarm_body_size(data: bytes, limit: int) -> int:
+    """Validate the opening body against the missing reply header and its boundary."""
+    for size in _ALARM_BODY_SIZES:
+        if size <= min(len(data), limit):
+            # Swapping length and 20 in the two header orders leaves sum8 equal.
+            header = bytes((BED, size + 6, 0x20, 5, 1, 2))
+            if is_valid(header + data[:size]):
+                tail = _unvalidated_tail(data[size:])
+                if not tail or _partial_record(tail):
+                    return size
+    return 0
+
+
+def _alarm_command(data: bytes, size: int) -> bool:
+    """Recognize countdown and clock writes that contain private fields."""
+    if size == 5 and len(data) >= 3:
+        return data[1] == 6 or (data[1] == 5 and (len(data) == 3 or data[3] == 0))
+    return len(data) > 6 and (size, data[3:6]) in (
+        (12, b"\x08\x02\x01"), (13, b"\x08\x03\x01"),
+    )
+
+
 class PrivateRecordFilter:
     """Identify private fields even when the header or content spans callbacks."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        hide_unknown_fragments: bool = False,
+        command_readback: bool = False,
+        check_initial_alarm_body: bool = False,
+        check_alarm_commands: bool = False,
+    ) -> None:
         self._prefix = b""
         self._remaining = 0
+        self._hide_unknown_fragments = hide_unknown_fragments
+        self._command_readback = command_readback
+        self._check_initial_alarm_body = check_initial_alarm_body
+        self._alarm_body_prefix = b""
+        self._check_alarm_commands = check_alarm_commands
+        self._frame_prefix = b""
+        self._genesis_fragments: tuple[bytes, ...] = ()
 
-    def feed(self, data: bytes) -> bool:
-        sensitive = self._remaining > 0
+    def assemble_genesis(self, data: bytes) -> tuple[bytes, ...]:
+        """Hold a split component-test reply until it can pass the normal privacy filter."""
+        if not self._hide_unknown_fragments or not data:
+            return (data,)
+        previous = self._genesis_fragments
+        self._genesis_fragments = ()
+        if self._frame_prefix:
+            size = _validated_record_size(self._frame_prefix + data)
+            consumed = size - len(self._frame_prefix)
+            if consumed > 0:
+                return (*previous, data[:consumed], *self._buffer_genesis_tail(data[consumed:]))
+        if not previous:
+            if self._remaining or self._prefix or self._frame_prefix:
+                return (data,)
+            return self._buffer_genesis_tail(data)
+        fragments = (*previous, data)
+        candidate = b"".join(fragments)
+        if size := _validated_record_size(candidate):
+            if size == _GENESIS_TEST_REPLY_SIZE and _genesis_reply_prefix(candidate[:size]):
+                return (candidate[:size], *self._buffer_genesis_tail(candidate[size:]))
+            # A lone 6E can also start ordinary public feedback before the report.
+            consumed = size - (len(candidate) - len(data))
+            return (*previous, data[:consumed], *self._buffer_genesis_tail(candidate[size:]))
+        if _partial_record(candidate) and not _validated_record_size(data):
+            self._genesis_fragments = fragments
+            return ()
+        # An invalid or interrupted candidate still goes through ordinary redaction.
+        return (*previous, *self._buffer_genesis_tail(data))
+
+    def _buffer_genesis_tail(self, data: bytes) -> tuple[bytes, ...]:
+        tail = _unvalidated_tail(data)
+        if len(tail) < _GENESIS_TEST_REPLY_SIZE and _genesis_reply_prefix(tail):
+            self._genesis_fragments = (tail,)
+            data = data[: len(data) - len(tail)]
+        return (data,) if data else ()
+
+    def feed(self, data: bytes, *, fragmented: bool = True) -> bool:
+        # A raw subscription may start after the first private record's header.
+        initial_alarm = False
+        if data and (self._check_initial_alarm_body or self._alarm_body_prefix):
+            data, initial_alarm = self._consume_opening_alarm_body(data, fragmented=fragmented)
+        sensitive = initial_alarm or self._remaining > 0
+        if self._check_alarm_commands or self._hide_unknown_fragments:
+            sensitive = self._advance_record_boundary(data, fragmented=fragmented) or sensitive
         self._remaining = max(0, self._remaining - len(data))
         stream = self._prefix + data
         # Notify selection is property-based. No single UUID identifies this channel.
@@ -108,13 +252,54 @@ class PrivateRecordFilter:
             if len(stream) - offset < 5:
                 self._prefix = stream[offset:]
                 break
-            if stream[offset + 1] == 0x20 and stream[offset + 3:offset + 5] in (
-                b"\x05\x01", b"\x06\x03"
+            if stream[offset:offset + 5] in (b"\x6e\x07\x01\x01\x77", b"\x6e\x07\x01\x02\x78"):
+                sensitive = True
+            first, second = stream[offset + 1:offset + 3]
+            if self._command_readback and first in (5, 6) and is_valid(stream[offset:offset + 5]):
+                sensitive = True
+            size = _extended_record_size(first, second)
+            fields = stream[offset + 3:offset + 5]
+            if size >= 7 and (
+                fields in (b"\x05\x01", b"\x06\x03")
+                or (self._command_readback and fields[0] == 8)
             ):
                 sensitive = True
-                self._remaining = max(self._remaining, offset + stream[offset + 2] - len(stream))
+                self._remaining = max(self._remaining, offset + size - len(stream))
             offset = stream.find(b"\x6e", offset + 1)
-        return sensitive
+        return sensitive or self._hide_unknown_fragments and bool(_unvalidated_tail(data))
+
+    def _consume_opening_alarm_body(self, data: bytes, *, fragmented: bool) -> tuple[bytes, bool]:
+        """Mask possible opening alarm fragments and resume at a checked record boundary."""
+        self._check_initial_alarm_body = False
+        previous = self._alarm_body_prefix
+        self._alarm_body_prefix = b""
+        candidate = previous + data
+        limit = _alarm_body_limit(candidate)
+        if fragmented and len(candidate) < limit and not _validated_record_size(data):
+            # Seven bytes can pass sum8 while still being a prefix of the nine-byte body.
+            self._alarm_body_prefix = candidate
+            return b"", True
+        if size := _alarm_body_size(candidate, limit):
+            return candidate[size:], size > len(previous)
+        # An interrupted candidate stays private unless this callback starts a verified record.
+        return data, bool(previous) and not _validated_record_size(data)
+
+    def _advance_record_boundary(self, data: bytes, *, fragmented: bool) -> bool:
+        """Continue a candidate record and recognize sensitive commands at frame boundaries."""
+        if fragmented and self._frame_prefix:
+            continued = self._frame_prefix + data
+            if _validated_record_size(continued) or (
+                _partial_record(continued) and not _validated_record_size(data)
+            ):
+                data = continued
+        sensitive = False
+        while size := _validated_record_size(data):
+            sensitive = _alarm_command(data[:size], size) or sensitive
+            data = data[size:]
+        self._frame_prefix = data if fragmented and _partial_record(data) else b""
+        return self._check_alarm_commands and (
+            sensitive or (bool(self._frame_prefix) and _alarm_command(data, _bed_record_size(data)))
+        )
 
 
 def _short_checked_payload(record: bytes) -> bool:
@@ -305,6 +490,12 @@ def record_20_len(domain: int, command_id: int, operation: int, data: Iterable[i
     """
     body = (domain, command_id, operation, *data)
     return frame(BED, 0x20, len(body) + 4, *body)
+
+
+def record_len_20(domain: int, command_id: int, operation: int, data: Iterable[int]) -> bytes:
+    """Extended domain record with total length preceding the 20 selector."""
+    body = (domain, command_id, operation, *data)
+    return frame(BED, len(body) + 4, 0x20, *body)
 
 
 Record = Callable[[int, int, int, Iterable[int]], bytes]

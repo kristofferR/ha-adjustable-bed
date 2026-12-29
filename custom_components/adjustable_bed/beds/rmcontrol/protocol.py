@@ -390,6 +390,11 @@ class NotificationBuffer:
         """Discard an incomplete previous connection's frame."""
         self._buffer.clear()
 
+    def _frame_length(self) -> int:
+        if self._buffer[1] != 0x20:
+            return 5
+        return self._buffer[2] if self._buffer[2] >= 7 else 0
+
     def feed(self, data: bytes) -> tuple[Notification, ...]:
         """Consume bytes; retain at most one incomplete, length-bounded frame."""
         now = monotonic()
@@ -405,8 +410,8 @@ class NotificationBuffer:
                 continue
             if len(self._buffer) < 3:
                 break
-            length = self._buffer[2] if self._buffer[1] == 0x20 else 5
-            if length < 7 and self._buffer[1] == 0x20:
+            length = self._frame_length()
+            if length < 5:
                 del self._buffer[0]
                 continue
             if len(self._buffer) < length:
