@@ -458,6 +458,7 @@ async def test_wrs_level_number_scales_last_selected_binary_color(hass, brightne
         async with _receiver(hass, _moto_name("0")) as (co, client):
             light = _entity(_light_entities_for(hass, co), "under_bed_lights", hass)
             level = _entity(_number_entities_for(hass, co), "light_level", hass)
+            assert not level.should_poll
             remove_listener = co.register_controller_state_callback(light._handle_light_state)
             try:
                 await light.async_turn_on(rgb_color=(255, 0, 0), brightness=brightness)
