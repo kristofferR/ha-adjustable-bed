@@ -772,6 +772,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_BEST_MATTRESS_POWER,
         BED_TYPE_DIAMOND_MATTRESS,
         BED_TYPE_DUNLOPILLO_OFFLINE,
+        BED_TYPE_RUF_BETTEN,
         *MOTECK_ADAPTER_BED_TYPES,
         *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
@@ -2144,7 +2145,6 @@ def _shared_receiver_choice(result: DetectionResult) -> bool:
         or result.bed_type == BED_TYPE_LINAK and BED_TYPE_VINDO in alternatives
         or result.bed_type == BED_TYPE_OCTO and BED_TYPE_COSYWORLD in alternatives
         or result.bed_type == BED_TYPE_RICHMAT and BED_TYPE_AEROFLEX in alternatives
-        or result.bed_type == BED_TYPE_RICHMAT and BED_TYPE_RUF_BETTEN in alternatives
         or "app_hint:bedtech_bt9000" in result.signals and BED_TYPE_BEDTECH in alternatives
         or result.bed_type in (BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND)
         and BED_TYPE_PURPLE_POWERBASE in alternatives

@@ -17,6 +17,7 @@ from custom_components.adjustable_bed.beds.ruf_richmat.controller import (
 from custom_components.adjustable_bed.button import _button_entities_for
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_BEDTECH,
     BED_TYPE_RICHMAT,
     BED_TYPE_RUF_BETTEN,
     CONF_BED_TYPE,
@@ -28,10 +29,12 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.cover import _cover_entities_for
 from custom_components.adjustable_bed.detection import detect_new_bed
+from custom_components.adjustable_bed.discovery_hints import first_pass
 from custom_components.adjustable_bed.number import _position_number_specs
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.select import _select_entities_for
 from tests.alarm_helpers import call_set_alarm
+from tests.form_helpers import options_of
 from tests.hold_lease_wire import virtual_clock
 
 _W1, _TX, _RX = GATT_MAPS[1]
@@ -69,19 +72,41 @@ def test_other_names_can_keep_their_receiver_route_without_a_motor2_candidate(na
     assert BED_TYPE_RUF_BETTEN not in (result.bed_type, *(result.ambiguous_types or ()))
 
 
+@pytest.mark.parametrize("name", ["BQRMcontroller", "bQrMController"])
+def test_ruf_model_hint_requires_a_code_boundary(name):
+    info = advertisement(name)
+    assert not first_pass(info).name(BED_TYPE_RUF_BETTEN)
+    result = detect_new_bed(info)
+    assert BED_TYPE_RUF_BETTEN not in (result.bed_type, *(result.ambiguous_types or ()))
+
+
+async def test_uncertain_receiver_offers_motor2_beside_existing_choices(hass):
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    flow._discovery_info = advertisement("mPrN001")
+    ask = await flow.async_step_bluetooth_confirm()
+    assert ask["step_id"] == "bluetooth_disambiguate"
+    assert ask["data_schema"] is not None
+    choices = options_of(ask["data_schema"].schema["bed_type_choice"])
+    assert {BED_TYPE_RICHMAT, BED_TYPE_BEDTECH, BED_TYPE_RUF_BETTEN} <= set(choices)
+    confirm = await flow.async_step_bluetooth_disambiguate({"bed_type_choice": BED_TYPE_RUF_BETTEN})
+    assert confirm["step_id"] == "bluetooth_confirm"
+    assert confirm["data_schema"] is not None
+    settings = await flow.async_step_bluetooth_confirm(confirm["data_schema"]({}))
+    assert settings["step_id"] == "profile_questions"
+
+
 @pytest.mark.parametrize("variant", ["auto", "model_bqrm"])
 async def test_setup_keeps_the_fixed_remote_and_gates_optional_controls(hass, variant):
     flow = AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {}
     flow._discovery_info = advertisement("MNRN001")
     ask = await flow.async_step_bluetooth_confirm()
-    assert ask["step_id"] == "bluetooth_disambiguate"
+    assert ask["step_id"] == "richmat_family"
     assert ask["data_schema"] is not None
-    choice = ask["data_schema"]({"bed_type_choice": BED_TYPE_RUF_BETTEN})
-    confirm = await flow.async_step_bluetooth_disambiguate(choice)
-    assert confirm["step_id"] == "bluetooth_confirm"
-    assert confirm["data_schema"] is not None
-    settings = await flow.async_step_bluetooth_confirm(confirm["data_schema"]({}))
+    choices = options_of(ask["data_schema"].schema["choice"])
+    assert {"remote", "diamond_mattress", "ruf"} <= set(choices)
+    settings = await flow.async_step_richmat_family({"choice": "ruf"})
     assert settings["step_id"] == "profile_questions"
     settings = await flow.async_step_profile_questions({CONF_PROTOCOL_VARIANT: variant})
     assert settings["step_id"] == "finish_settings"

@@ -929,6 +929,7 @@ def _rests_on_shared_service(
                     "avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES,
                     "softide", BED_TYPE_SMART_AIR_BED, BED_TYPE_CHEERS_Z_SERIES, BED_TYPE_SS_SLEEP,
                     BED_TYPE_SWISS_SENSE, BED_TYPE_OCTO_INTELLIGENT_HOME, BED_TYPE_PMT, BED_TYPE_SMATIC,
+                    BED_TYPE_RUF_BETTEN,
                     BED_TYPE_FANGCHUIBO, BED_TYPE_NOWSLEEP, BED_TYPE_WHALE_SLEEP,
                 }
             )

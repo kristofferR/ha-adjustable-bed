@@ -16,7 +16,15 @@ from ..profiles.richmat_mh_apps import SURFACE_IDS, models
 from ..profiles.rmbed import SURFACES as RMBED_SURFACES
 from ..profiles.ruf_motor2 import SCAN_NAME as RUF_SCAN_NAME
 from ..profiles.ruf_motor2 import SCAN_PREFIXES as RUF_SCAN_PREFIXES
-from ._hints import Case, Hint, names
+from ._hints import Case, Hint, NameHint, names
+
+
+class _RufModelName(NameHint):
+    """Recognize the model code as a token before the receiver's suffix."""
+
+    def matches_name(self, name: str) -> bool:
+        return not name[4:5].isalpha() and super().matches_name(name)
+
 
 # No advertised UUID is required by either app's first-four-character rule.
 # Shared transport UUIDs cannot distinguish these apps from existing families.
@@ -52,11 +60,10 @@ HINTS: tuple[Hint, ...] = (
     ),
     names("HJ_Bed", bed_types={BED_TYPE_RICHMAT, *_OLDER_CATALOGS}, anywhere=True),
     names(*POSH_LAVISH_PREFIXES, bed_types={BED_TYPE_POSH_LAVISH}, case=Case.IGNORE_CASE),
-    # Admit advertised model codes in uppercase; check the receiver's actual
-    # Bluetooth name case-insensitively once HA has discovered it.
-    names(*RUF_SCAN_PREFIXES, bed_types={BED_TYPE_RUF_BETTEN}, device_name_only=True),
-    names(
-        *RUF_SCAN_PREFIXES, bed_types={BED_TYPE_RUF_BETTEN},
+    # Existing Richmat matchers admit the uppercase codes. Read the device name
+    # case-insensitively to offer the app after discovery.
+    _RufModelName(
+        patterns=RUF_SCAN_PREFIXES, bed_types=frozenset({BED_TYPE_RUF_BETTEN}),
         case=Case.IGNORE_CASE, manifest=False, device_name_only=True,
     ),
     names(

@@ -52,12 +52,14 @@
 1. Select the exact app name in setup. Shared Bluetooth services and four-character
    names cannot identify which app layout a bed uses.
 2. RUF always selects its fixed BQRM remote. A recognized Bluetooth name can put
-   RUF in the setup choices, including `Cool Touch`, `MNRN` and `MPRN`. A mixed-case
-   model code may need manual setup if its advertisement has no recognized
-   Bluetooth service UUID. Choose the app you use with the bed. For the other apps,
-   choose **Automatic (recommended)**
-   to use the first four characters of the Bluetooth name, ignoring case, or pick
-   an explicit model. Those apps need a model choice for `QRRM` and `Cool Touch`.
+   RUF in the setup choices, including `Cool Touch`, `MNRN` and `MPRN`. Home Assistant
+   reads a four-character code at the start of the name when it ends there or is
+   followed by a non-letter, such as a digit or space. A mixed-case model code may
+   need manual setup if its advertisement has no recognized Bluetooth service UUID.
+   Choose the app you use with the bed. For the other apps, choose **Automatic
+   (recommended)** to use the first four characters of the Bluetooth name,
+   ignoring case, or pick an explicit model. Those apps need a model choice for
+   `QRRM` and `Cool Touch`.
 3. Only choose a model ending in "with normal mattress" if your W.Silver, AMERICANSTAR or TX bed
    actually provides that function. The normal app constructors do not enable it.
    The apps can consume a saved Boolean enabling this page, but the origin and
