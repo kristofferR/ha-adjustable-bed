@@ -234,11 +234,11 @@ async def test_public_hold_service_released_during_preflight_cannot_start_later(
     c = runtime(hass, profile="selector-0001")
     obj = c._controller
     detail = next(d for d in obj.product.actions if ACTIONS[d].gesture == "sustainPress")
-    entered = asyncio.Event()
+    entered = asyncio.get_running_loop().create_future()
     gate = asyncio.get_running_loop().create_future()
 
-    async def validation(_owner, _target, _preflighted):
-        entered.set()
+    async def validation(_owner, _target, _preflighted, *, admit=None):
+        entered.set_result(None)
         await gate
         return obj
 
@@ -264,7 +264,10 @@ async def test_public_hold_service_released_during_preflight_cannot_start_later(
                 blocking=True,
             )
         )
-        await entered.wait()
+        await asyncio.wait((entered, task), return_when=asyncio.FIRST_COMPLETED)
+        if task.done():
+            await task
+        assert entered.done()
         await release.async_press()
         gate.set_result(None)
         await task

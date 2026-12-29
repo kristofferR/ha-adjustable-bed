@@ -96,7 +96,7 @@ async def test_calibration_failure_releases_links_opened_by_preflight():
     c.async_ensure_connected = AsyncMock(return_value=True)
     call = SimpleNamespace(hass=MagicMock(), data={"device_id": ["device"], "confirmed": True})
 
-    async def connect(parent, target, preflighted):
+    async def connect(parent, target, preflighted, *, admit=None):
         preflighted.append((parent, target))
         return ctrl
 

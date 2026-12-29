@@ -29,7 +29,7 @@ async def targets(hass):
     controllers = (make("nisco", "cfrm"), make("mlily_supreme", "cfrm"))
     coordinators = tuple(target(controller) for controller in controllers)
 
-    async def validation(_parent, child, _preflighted):
+    async def validation(_parent, child, _preflighted, *, admit=None):
         return controllers[coordinators.index(child)]
 
     with (
