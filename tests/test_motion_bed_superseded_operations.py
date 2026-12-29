@@ -32,7 +32,7 @@ from tests.test_motion_bed_controller import rig_for
 from tests.test_motion_bed_lifecycle import real_coordinator
 
 
-async def test_module_startup_failure_can_retry_same_connected_module(monkeypatch):
+async def test_reselecting_same_module_retries_failed_startup(monkeypatch):
     rig = rig_for("TL-Q")
     await rig.controller.async_discover_capabilities()
     rig.controller._state = replace(rig.controller._state, motor_module_present=True)
@@ -40,9 +40,12 @@ async def test_module_startup_failure_can_retry_same_connected_module(monkeypatc
     rig.client.write_gatt_char.side_effect = [ConnectionError("one failed write"), None, None]
     with pytest.raises(ConnectionError):
         await rig.controller._start_present_modules()
-    await rig.controller._start_present_modules()
+    await rig.controller.set_motion_bed_surface("motor")
+    (startup,) = rig.controller._tasks
+    await startup
     assert len(rig.writes) == 3
-    assert rig.writes[:2] == [SOURCE_COMMANDS["DiandongFragment:319"]] * 2
+    assert all(frame.startswith(bytes.fromhex("FFFFFFFF01000111")) for frame in rig.writes[:2])
+    assert rig.writes[2] == SOURCE_COMMANDS["DiandongFragment:319"]
 
 
 async def test_new_report_replaces_receiver_context_before_notification():

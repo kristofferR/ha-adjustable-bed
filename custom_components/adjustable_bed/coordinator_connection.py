@@ -95,6 +95,7 @@ from .const import (
     BED_TYPE_JD_JINGZAO,
     BED_TYPE_JENSEN,
     BED_TYPE_JEROME_ADJUSTABLE_BASE,
+    BED_TYPE_KEESON,
     BED_TYPE_LATTOFLEX,
     BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEGGETT_OKIN,
@@ -160,6 +161,7 @@ from .const import (
     OKIN_LEGACY_REMOTE_BED_TYPES,
     ORE_CHECKED_VARIANTS,
     PAIRLINK_ROLE_PERIPHERAL,
+    PURPLE_SMART_BASE_CHOICES,
     PV20_BED_TYPES,
     SONIC_RECEIVER_TYPES,
     STRICT_IFLEX_RECEIVER_TYPES,
@@ -3279,6 +3281,13 @@ class CoordinatorConnectionMixin:
         self._recovered_link_window = False
         if (
             reason == "sequential_switch"
+            and self._bed_type == BED_TYPE_KEESON
+            and self._protocol_variant in PURPLE_SMART_BASE_CHOICES
+            and not serialize_with_commands
+        ):
+            return await self._async_release_purple_sequential_link()
+        if (
+            reason == "sequential_switch"
             and (controller := self.controller) is not None
             and controller.sequential_stop_on_current_link is True
         ):
@@ -3308,6 +3317,36 @@ class CoordinatorConnectionMixin:
 
         async with self._lock:
             return await self._async_disconnect_locked(reason)
+
+    async def _async_release_purple_sequential_link(self: AdjustableBedCoordinator) -> bool:
+        """Keep the current link open for STOP through notification teardown."""
+        scheduler = self._command_scheduler
+        client, controller = self._client, self._controller
+        await scheduler.async_drain_admitted_stops()
+        async with self._lock:
+            if self._client is not client or self._controller is not controller:
+                return not self.is_connected
+            connect_lock = async_get_connect_lock(self.hass, self._address)
+            if connect_lock.proxy_write_in_flight or connect_lock.retained_setup_operation is not None:
+                return False
+            if client is not None and controller is not None:
+                self._cancel_diagnostic_polling()
+                try:
+                    await controller.stop_notify()
+                except Exception as err:
+                    _LOGGER.debug("Error stopping notifications: %s", err)
+
+        # STOP needs the command lane. Drain with neither lock held, then
+        # recheck admission after taking both locks in their normal order.
+        while True:
+            await scheduler.async_drain_admitted_stops()
+            async with self._command_lock, self._lock:
+                if self._client is not client or self._controller is not controller:
+                    return not self.is_connected
+                if scheduler.has_admitted_stops:
+                    continue
+                with scheduler.suspend_stop_admission():
+                    return await self._async_disconnect_locked("sequential_switch")
 
     async def async_recover_unresponsive_session(
         self: AdjustableBedCoordinator, expected_session: Callable[[], bool]

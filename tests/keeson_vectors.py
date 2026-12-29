@@ -2023,6 +2023,15 @@ FROZEN_FRAMES.update({
     for protocol, key in (("P1", "jalon_13"), ("P2", "jalon_15"), ("P3", "jalon_24"))
 })
 
+# The primary Purple Smart Base controls. The ancillary builders and repeated
+# sequences use the same fixture in test_purple_smart_base.
+_PURPLE_VECTORS = json.loads((Path(__file__).parent / "fixtures/purple_smart_base_vectors.json").read_text())
+FROZEN_FRAMES.update({
+    key: frozenset(literal.replace(" ", "") for vector_id, inputs, literal in _PURPLE_VECTORS
+                   if vector_id.startswith(protocol) and inputs["op"] == "command")
+    for protocol, key in (("P1", "purple_premium_plus"), ("P2", "purple_premium"))
+})
+
 # com.ore.yorkfeng.comfortbaseble2 1.1.2 (6), accepted literal builders.
 FROZEN_FRAMES["comfortbase"] = frozenset(
     row["expected_bytes"] for row in _json.loads(

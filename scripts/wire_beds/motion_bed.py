@@ -1,4 +1,4 @@
-"""Motion Bed P1, com.sn.blackdianqi 1.24 (34), including K4 repair IA001-F001.
+"""Motion Bed 1.24 and 1.36, including the corrected K4 split controls.
 
 The GATT table, commands and HomeActivity, SmartSleep, SleepAdjust and Kuaijie
 parsers supply the endpoint, frames and field meanings. Services, properties,
@@ -74,6 +74,14 @@ _PRESETS = {
 _CYCLES = {"05000500e3", "05000500e4", "05000500e5", "05000500e6"}
 _SLEEP = {"050000003f": True, "050000f03f": False}
 _NIGHT_LIGHT = {"0200110b01": True, "0200110b00": False}
+_HUB_QUERY = "010026140f000000000000000000"
+_MOTOR_STATUS = "01002a1400000000000000000000"
+# DiandongFragment and DianDongSetActivity one-shot motor controls.
+_MOTOR_KEYS = {
+    "004a", "004b", "011c", "001c", "0008", "000a", "000b", "0005", "0009", "000f", "006a",
+    "a10a", "b10b", "5105", "9109", "f10f", "0015", "0014", "0011", "0010", "0013", "0012",
+    "0019", "001b", "001a", "0016", "0017", "0018",
+}
 
 
 def _checksum(prefix: bytes) -> bytes:
@@ -117,6 +125,8 @@ class MotionBed:
         self.alarm: bytes | None = None
         self.sleep_enabled: bool | None = None
         self.night_light_enabled: bool | None = None
+        self.bedtime_slot = 0
+        self.fall_slot = 0
         self.moving: tuple[int, int] | None = None
         self.positions = bytearray([10] * 4)
         self._motion_ms = 0
@@ -150,13 +160,15 @@ class MotionBed:
                 self._subscribed = True
             elif not self._subscribed:
                 raise ValueError("Motion Bed write before subscription")
-            elif len(data) < 10 or data[:4] != _HEADER or data[4] not in (1, 2, 3, 5):
-                raise ValueError(f"invalid Motion Bed P1 envelope: {data.hex()}")
+            elif len(data) < 10 or data[:4] != _HEADER or data[4] not in self.frame_kinds:
+                raise ValueError(f"invalid Motion Bed envelope: {data.hex()}")
             elif data[-2:] != _checksum(data[:-2]):
                 raise ValueError(f"invalid Motion Bed checksum: {data.hex()}")
             elif reply := self._apply(data, now_ms):
                 notify(FFE1, _HEADER + reply)
         return b""
+
+    frame_kinds = (1, 2, 3, 5)
 
     def _advance(self, now_ms: int) -> None:
         if self.moving is None:
@@ -173,11 +185,7 @@ class MotionBed:
         split = self.layout == "K4"
         queries = _SPLIT if split else _MEMORY
         if body.startswith("01000111") and len(data) == 17:
-            hour, minute, second, weekday, year, month, day = map(_decimal, data[8:-2])
-            clock = datetime(2000 + year, month, day, hour, minute, second)
-            if weekday != clock.isoweekday():
-                raise ValueError("Motion Bed clock weekday does not match the date")
-            self.clock = clock
+            self.clock = _clock(*map(_decimal, data[8:-2]))
         elif body.startswith("01000213") and len(data) == 19:
             self._store_alarm(data[8:-2])
         elif body == "01000a0b0f":
@@ -189,7 +197,15 @@ class MotionBed:
                 flag |= 0xA0
             return bytes.fromhex("01000413") + bytes([flag]) + self.alarm[1:]
         elif body == "02000e0b00":
-            return bytes.fromhex("02000e0b0000")
+            return bytes.fromhex("02000e0b") + bytes([self.bedtime_slot, 0])
+        elif len(data) == 11 and body.startswith("02000d0b") and data[8] <= 8:
+            self.bedtime_slot = data[8]
+        elif len(data) == 11 and body.startswith("0200150b") and data[8] <= 4:
+            self.fall_slot = data[8]
+        elif body == "0200160b00":
+            return bytes.fromhex("0200160b") + bytes([self.fall_slot])
+        elif body == "0200030b1e":
+            return bytes.fromhex("020003141e50643c030501283c")
         elif body == "0100150b00" and self.layout == "K2M":
             if self.speaker:
                 return bytes.fromhex("0100150b03")
@@ -303,14 +319,250 @@ class MotionBed:
         return None
 
 
+def _clock(
+    hour: int, minute: int, second: int, weekday: int, year: int, month: int, day: int
+) -> datetime:
+    clock = datetime(2000 + year, month, day, hour, minute, second)
+    if weekday != clock.isoweekday():
+        raise ValueError("Motion Bed clock weekday does not match the date")
+    return clock
+
+
+class ModularMotionBed(MotionBed):
+    """Use the module parsers' layouts with synthetic values and reply latency."""
+
+    frame_kinds = (1, 5, 0xFE, 0xFF)
+
+    def __init__(self, route: str, service: str) -> None:
+        super().__init__("K2M", service)
+        self.hub = route == "TL-Q"
+        self.air_only = route == "TL-A"
+        standalone = {"TL-B": 10, "TL-A": 11, "TL-W": 12}
+        self.modules = {10, 11, 12} if self.hub else {standalone[route]}
+        self.thermal_clock: datetime | None = None
+        self.thermal_mode, self.thermal_gear = 0, 0
+        self.thermal_timer = False
+        self.schedule = bytes.fromhex("21300104")
+        self._directions = {4: ((2,), -1), 7: ((1,), -1)}
+
+    def _apply(self, data: bytes, now_ms: int) -> bytes:
+        body = data[4:-2].hex()
+        self._advance(now_ms)
+        if self.hub and body == _HUB_QUERY:
+            return (
+                bytes.fromhex("0100271400")
+                + b"".join(
+                    bytes([code if code in self.modules else 0, 0, 0]) for code in (10, 11, 12)
+                )
+                + bytes(2)
+            )
+        if self.hub and len(data) == 20 and body.startswith("01002814") and data[8] in (10, 11, 12):
+            if any(data[9:15]) and data[15:18] == bytes(3):
+                self.modules.add(data[8])
+                return bytes.fromhex("0100291400")
+            if data[9:18] == bytes.fromhex("000000000000000100"):
+                self.modules.discard(data[8])
+                return bytes.fromhex("0100281400")
+        if 10 in self.modules:
+            if body == _MOTOR_STATUS:
+                return bytes.fromhex("01002a14000001010100000000000000")
+            if body.startswith("01000213") and len(data) == 19:
+                self._store_alarm(data[8:-2])
+                flag = 0x0F if data[8] == 1 else 0xAF
+                return bytes.fromhex("01000413") + bytes([flag]) + data[9:-2] + bytes(2)
+            if body in {"0500000000", "0500000004", "0500000007"} or body.startswith("01000111"):
+                return super()._apply(data, now_ms)
+            if body.startswith("050000") and len(data) == 11 and body[-4:] in _MOTOR_KEYS:
+                return b""
+            if (
+                len(data) == 11
+                and data[4:7] == bytes.fromhex("050000")
+                and data[7] <= 10
+                and data[8] == 0x23
+            ):
+                return bytes.fromhex("050001") + bytes([data[7]])
+            if body in ("01001c1402000000000000000000", "01001c1404000000000000000000"):
+                return b""
+        if 11 in self.modules and data[4] == 0xFF:
+            return self._air(data, body)
+        if 12 in self.modules and data[4] == 0xFE:
+            return self._thermal(data, body)
+        raise ValueError(f"unsupported Motion Bed module write: {data.hex()}")
+
+    def _air(self, data: bytes, body: str) -> bytes:
+        if body == "ff14020900000000000000000000":
+            return bytes.fromhex("ff140209010001")
+        if body in ("ff0d030c000100", "ff0d030c000000"):
+            return bytes.fromhex("ff0d030c01") + bytes([data[9]])
+        if (
+            len(data) == 11
+            and data[5:7] == bytes.fromhex("0b01")
+            and data[8] == 0
+            and data[7] in (0, 3, 4, 5, 6, 9, 12, 18)
+        ):
+            return b""
+        raise ValueError(f"unsupported Motion Bed air write: {data.hex()}")
+
+    def _thermal(self, data: bytes, body: str) -> bytes:
+        if body == "fe1000000000000000aa":
+            mode = self.thermal_mode | (0x10 if self.thermal_timer else 0)
+            return (
+                bytes.fromhex("fe14000001")
+                + bytes([mode, self.thermal_gear])
+                + self.schedule
+                + bytes.fromhex("3025190000")
+            )
+        if body == "fe1000010000000000aa":
+            return (
+                bytes.fromhex("fe14000101")
+                + bytes([self.thermal_mode, self.thermal_gear])
+                + bytes(4)
+                + bytes.fromhex("2503")
+            )
+        if len(data) == 20 and body.startswith("fe1400070000") and data[17] == 0:
+            year, month, day, hour, minute, second, weekday = map(_decimal, data[10:17])
+            self.thermal_clock = _clock(hour, minute, second, weekday, year, month, day)
+            return bytes.fromhex("fe14000701")
+        if (
+            len(data) == 20
+            and body.startswith("fe1400020000")
+            and data[12] == 0
+            and not any(data[15:18])
+        ):
+            hour, minute, mode, gear = data[10:12] + data[13:15]
+            if (
+                _decimal(hour) < 24
+                and _decimal(minute) < 60
+                and mode in (1, 2)
+                and gear in range(1, 5)
+            ):
+                self.schedule = bytes([hour, minute, mode, gear])
+                return bytes.fromhex("fe14000201")
+        if body in ("fe1000030000010000aa", "fe1000030000000000aa"):
+            self.thermal_timer = data[10] == 1
+            return b""
+        if len(data) == 16 and data[8:10] == bytes(2) and data[11:14] == bytes.fromhex("0000aa"):
+            if (data[7] in (4, 5) and 1 <= data[10] <= 4) or (data[7] == 6 and data[10] == 0):
+                self.thermal_mode = {4: 1, 5: 2, 6: 0}[data[7]]
+                self.thermal_gear = data[10]
+                return b""
+        raise ValueError(f"unsupported Motion Bed thermal write: {data.hex()}")
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            self.air_only
+            and not declared
+            and (name, error, detail)
+            == (
+                "sync_clock",
+                "ValueError",
+                "Select the hub's motor or heating module first, then set its clock",
+            )
+        ):
+            return "The standalone air module has no clock. The motor and thermal modules each accept their own clock."
+        return None
+
+
+def _service(name: str, **data: object) -> wire_calls.Description:
+    return {"service": f"motion_bed.{name}", "data": data}
+
+
+def _modular_recipe(route: str, service: str) -> Recipe:
+    bed = ModularMotionBed(route, service)
+    motor = route in ("TL-Q", "TL-B")
+    extra: dict[str, wire_calls.Description] = {}
+
+    def select(module: str) -> wire_calls.Description:
+        return wire_calls.set_value("select", "motion_bed_active_module", module)
+
+    if route == "TL-Q":
+        extra.update(
+            {
+                "module:query": _service("module", operation="query"),
+                "module:thermal": select("thermal"),
+            }
+        )
+    if route in ("TL-Q", "TL-W"):
+        if route == "TL-Q":
+            extra["sync_clock:thermal"] = wire_calls.method("sync_clock")
+        extra.update(
+            {
+                "thermal:schedule": _service(
+                    "thermal_schedule", hour=21, minute=30, mode=2, gear=4, confirmed=True
+                ),
+                "thermal:timer_on": wire_calls.set_value(
+                    "switch", "motion_bed_thermal_timer_enabled", True
+                ),
+                "thermal:status": wire_calls.method(
+                    "async_execute_motion_bed_action", "lengnuan_fragment_thermal_status"
+                ),
+            }
+        )
+    if route == "TL-Q":
+        extra.update(
+            {
+                "module:motor": select("motor"),
+                "sync_clock:motor": wire_calls.method("sync_clock"),
+            }
+        )
+    if motor:
+        extra["set_alarm:enabled"] = wire_calls.method(
+            "configure_alarm",
+            {
+                "alarm": {
+                    "enabled": True,
+                    "hour": 6,
+                    "minute": 30,
+                    "weekdays": [0, 6],
+                    "wake_action": "zero_g",
+                    "massage": True,
+                    "sound": "alarm",
+                    "reference_time": "local_start",
+                    "record_identity": None,
+                }
+            },
+        )
+    if route == "TL-Q":
+        extra.update(
+            {
+                "module:delete_air": _service(
+                    "module", operation="delete", module_type=11, confirmed=True
+                ),
+                "module:query_after_delete": _service("module", operation="query"),
+                "module:bind_air": _service(
+                    "module",
+                    operation="bind",
+                    module_type=11,
+                    address="01:23:45:67:89:AB",
+                    confirmed=True,
+                ),
+            }
+        )
+    return Recipe(
+        bed,
+        finite=FiniteProbe(wire_calls.press("motion_bed_back_down"), expire_ms=650, stop_ms=325)
+        if motor
+        else None,
+        blocked_hold=not motor,
+        lease_setup=select("motor") if route == "TL-Q" else None,
+        extra=extra,
+        omit_undeclared_prefixes=("head_", "back_", "legs_", "feet_"),
+    )
+
+
 def build(route: Route) -> Recipe | None:
     if route.bed_type != "motion_bed" or route.variant not in (None, "auto"):
         return None
-    layout = _LAYOUTS.get(route.entry_data.get("ble_device_name", ""))
+    name = route.entry_data.get("ble_device_name", "")
+    layout = _LAYOUTS.get(name)
     services = [
         service for service, chars in route.layout.get("services", {}).items() if FFE1 in chars
     ]
-    if not layout or not services or (len(services) > 1 and not route.layout.get("service_scoped")):
+    if not services or (len(services) > 1 and not route.layout.get("service_scoped")):
+        return None
+    if name in ("TL-Q", "TL-B", "TL-A", "TL-W"):
+        return _modular_recipe(name, services[-1])
+    if not layout:
         return None
     split = layout == "K4"
     speaker = route.receiver_options.get("speaker_after_reconnect", False)
@@ -388,6 +640,14 @@ def build(route: Route) -> Recipe | None:
             "alarm_status:disabled": status,
         }
     )
+    if layout == "K1":
+        extra.update({
+            "sleep_timer:bedtime": _service("sleep_timer", slot=8, confirmed=True),
+            "sleep_timer:bedtime_status": wire_calls.method("async_execute_motion_bed_action", "home_activity_sleep_timer_status"),
+            "sleep_timer:fall": _service("sleep_timer", slot=4, fall=True, confirmed=True),
+            "sleep_report:timer": _service("sleep_report", kind="timer", offset=0),
+            "sleep_report:month": _service("sleep_report", kind="month", offset=0),
+        })
     back = "motion_bed_right_back" if split else "motion_bed_back"
     return Recipe(
         bed,

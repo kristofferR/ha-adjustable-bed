@@ -2834,6 +2834,12 @@ ERGOMOTION_SYNC_CHOICES: Final = {
 KEESON_VARIANT_OKIN: Final = "okin"
 KEESON_VARIANT_SINO: Final = "sino"
 KEESON_VARIANT_PURPLE: Final = "purple"
+KEESON_VARIANT_PURPLE_PREMIUM: Final = "purple_premium"
+KEESON_VARIANT_PURPLE_PREMIUM_PLUS: Final = "purple_premium_plus"
+PURPLE_SMART_BASE_CHOICES: Final = {
+    KEESON_VARIANT_PURPLE_PREMIUM: "Purple Smart Base app: Premium",
+    KEESON_VARIANT_PURPLE_PREMIUM_PLUS: "Purple Smart Base app: Premium Plus",
+}
 KEESON_VARIANT_KSBT04C: Final = "ksbt04c"
 KEESON_VARIANT_SLEEP_HARMONY: Final = "sleep_harmony"
 KEESON_VARIANT_ADJUSTABLE_LITE: Final = "adjustable_lite"
@@ -2928,7 +2934,8 @@ KEESON_VARIANTS: Final = {
     KEESON_VARIANT_ERGOMOTION: "Ergomotion base (reports positions)",
     KEESON_VARIANT_OKIN: "OKIN 13 or 15 series control box",
     KEESON_VARIANT_SINO: "BetterLiving base (Sino)",
-    KEESON_VARIANT_PURPLE: "Purple Smart Base (Premium / Premium Plus)",
+    KEESON_VARIANT_PURPLE: "Purple Smart Base (legacy automatic layout)",
+    **PURPLE_SMART_BASE_CHOICES,
 }
 
 # The models of the automatic Leggett & Platt setup. It finds Gen2 or MlRM

@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
+from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -23,6 +24,7 @@ from custom_components.adjustable_bed.const import (
     CONF_MOTION_BED_RESTORED,
     DOMAIN,
 )
+from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 
 
@@ -50,6 +52,44 @@ async def test_explicit_app_step_checks_identity_and_retained_layout_before_conn
     else:
         flow._finish_with_verify.assert_not_awaited()
         assert result["errors"] == {"base": "motion_bed_profile"}
+
+
+@pytest.mark.parametrize(
+    ("name", "surface"),
+    [
+        ("TL-Q", "hub"),
+        ("TL-A", "air"),
+        ("TL-B", "motor"),
+        ("TL-W", "thermal"),
+    ],
+)
+async def test_modular_profile_questions_reach_the_factory(
+    hass: HomeAssistant, name: str, surface: str
+) -> None:
+    flow = AdjustableBedConfigFlow()
+    flow.hass = hass
+    flow._manual_data = {
+        CONF_ADDRESS: "AA:BB:CC:DD:EE:FF",
+        CONF_NAME: "Bed",
+        CONF_BED_TYPE: BED_TYPE_MOTION_BED,
+    }
+    flow._finish_with_verify = AsyncMock(return_value={"type": FlowResultType.CREATE_ENTRY})
+    await flow.async_step_profile_questions({CONF_BLE_DEVICE_NAME: name})
+    flow._finish_with_verify.assert_awaited_once()
+    saved = flow._finish_with_verify.call_args.args[0]
+    entry = MockConfigEntry(domain=DOMAIN, data=saved)
+    entry.add_to_hass(hass)
+    controller = await create_controller(
+        AdjustableBedCoordinator(hass, entry),
+        BED_TYPE_MOTION_BED,
+        "auto",
+        None,
+        device_name=saved[CONF_BLE_DEVICE_NAME],
+    )
+    assert isinstance(controller, MotionBedController) and controller.selection.surface == surface
+    assert [spec.key for spec in controller.controller_select_specs] == (
+        ["motion_bed_active_module"] if surface == "hub" else []
+    )
 
 
 async def test_new_hub_modules_add_buttons_once_disable_removed_modules_and_unsubscribe(hass):

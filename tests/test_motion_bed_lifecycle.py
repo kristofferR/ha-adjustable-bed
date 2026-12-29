@@ -21,8 +21,8 @@ from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinato
 from tests.test_motion_bed_controller import characteristic, client_for, rig_for
 
 
-async def real_coordinator(hass, name):
-    entry = MockConfigEntry(domain=DOMAIN, data={CONF_ADDRESS: "AA:BB:CC:DD:EE:01", CONF_BED_TYPE: BED_TYPE_MOTION_BED, CONF_BLE_DEVICE_NAME: name})
+async def real_coordinator(hass, name, *, address="AA:BB:CC:DD:EE:01"):
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_ADDRESS: address, CONF_BED_TYPE: BED_TYPE_MOTION_BED, CONF_BLE_DEVICE_NAME: name})
     entry.add_to_hass(hass)
     coord = AdjustableBedCoordinator(hass, entry)
     coord._client = client_for(characteristic(29))

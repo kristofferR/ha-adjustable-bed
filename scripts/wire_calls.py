@@ -173,6 +173,13 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
     """Explicit service cases that prepare typed inputs or validate an action."""
     name = call["service"]
     data = _decode(call["data"], start)
+    if name.startswith("motion_bed."):
+        from custom_components.adjustable_bed.beds.motion_bed.services import (
+            build_motion_bed_request,
+        )
+
+        request = build_motion_bed_request(name.replace(".", "_", 1), data)
+        return lambda ctrl: ctrl.async_execute_motion_bed_write(request)
     if name in ("ergobq.custom_schedule", "ergobq.diy_schedule", "ergobq.run_diy"):
         from custom_components.adjustable_bed.codec import ergobq
 

@@ -546,6 +546,7 @@ from .const import (
     PAIRLINK_ROLE_CENTRAL,
     PAIRLINK_ROLE_PERIPHERAL,
     PRODUCT_TYPES,
+    PURPLE_SMART_BASE_CHOICES,
     PV20_BED_TYPES,
     RICHMAT_LEGACY_BED_TYPES,
     RICHMAT_MH_APPS,
@@ -3078,6 +3079,13 @@ def _is_checked_ore(data: Mapping[str, Any]) -> bool:
     )
 
 
+def _is_purple_smart_base(data: Mapping[str, Any]) -> bool:
+    return (
+        data.get(CONF_BED_TYPE) == BED_TYPE_KEESON
+        and data.get(CONF_PROTOCOL_VARIANT) in PURPLE_SMART_BASE_CHOICES
+    )
+
+
 def _skips_setup_connection_probe(bed_type: str | None) -> bool:
     """Return True when setup should avoid a redundant Gen2 connection cycle.
 
@@ -3137,6 +3145,8 @@ class CapabilityReport:
     movita_transport_valid: bool | None = None
     mlily_classic_transport_valid: bool = False
     qualified_keeson_receiver_valid: bool | None = None
+    purple_receiver_valid: bool | None = None
+    purple_verified_receiver: tuple[str, str] | None = None
     smartrest_backend_error: SmartrestManagementBackendError | None = None
     a8rm_receiver_verified: bool = False
     ergoguest_transport_valid: bool | None = None
@@ -3815,7 +3825,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             staged.get(CONF_BED_TYPE), staged.get(CONF_PROTOCOL_VARIANT)
         ):
             return True
-        if staged is not None and _is_checked_ore(staged):
+        if staged is not None and (_is_checked_ore(staged) or _is_purple_smart_base(staged)):
             return True
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, BED_TYPE_BANVILLE, BED_TYPE_BEDTECH, *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES,
@@ -4275,6 +4285,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         report = result.payload if result is not None else None
         if self._pending_entry is None or (
             self._migration_requires_check and not self._migration_verified
+        ) or (
+            _is_purple_smart_base(self._pending_entry)
+            and not self._purple_probe_verified(self._pending_entry)
         ) or (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE
             and not self._sealy_smart_life_verified(self._pending_entry)
@@ -8806,10 +8819,27 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and report.sync_verified_receiver[:2] == (data.get(CONF_ADDRESS), data.get(CONF_PROTOCOL_VARIANT))
         )
 
+    def _purple_probe_verified(self, data: Mapping[str, Any]) -> bool:
+        operation = self._operation
+        result = operation.result if operation is not None else None
+        report = result.payload if result is not None else None
+        address, variant = data.get(CONF_ADDRESS), data.get(CONF_PROTOCOL_VARIANT)
+        return (
+            isinstance(address, str) and isinstance(variant, str)
+            and operation is not None and operation.address == address
+            and result is not None and result.succeeded
+            and isinstance(report, CapabilityReport) and report.connected
+            and report.purple_receiver_valid is True
+            and report.purple_verified_receiver == (address, variant)
+            and async_get_connect_lock(self.hass, address).retained_setup_client is None
+        )
+
     async def _async_create_selected_app_entry(
         self, *, title: str, data: dict[str, Any]
     ) -> ConfigFlowResult:
         """Retain first-selection intent only in this running Home Assistant session."""
+        if _is_purple_smart_base(data) and not self._purple_probe_verified(data):
+            return await self._finish_with_verify(data, title)
         if (
             data.get(CONF_BED_TYPE) == BED_TYPE_SLEEPTONE
             and not await self._async_previous_probe_released(data[CONF_ADDRESS])
@@ -9232,8 +9262,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self._async_confirm_iflex_receiver(bed_type, None)
         is_svenson = svenson.is_route(bed_type, entry_data.get(CONF_PROTOCOL_VARIANT))
         is_five_star = cheers.is_five_star(bed_type, entry_data.get(CONF_PROTOCOL_VARIANT))
+        is_purple = _is_purple_smart_base(entry_data)
         needs_live_check = (
-            is_svenson or is_five_star or dandy_home or okin_gateway or hastens or emons or iflex
+            is_svenson or is_five_star or is_purple or dandy_home or okin_gateway or hastens or emons or iflex
             or _is_dr_oz(entry_data) or _is_garvee(entry_data) or _is_checked_ore(entry_data)
         ) or (
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_OCTO
@@ -9312,7 +9343,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or _skips_setup_connection_probe(entry_data.get(CONF_BED_TYPE))
         ):
             return await self._async_create_selected_app_entry(title=title, data=entry_data)
-        if (
+        if is_purple or (
             is_svenson or is_five_star
             or bed_type in (
                 BED_TYPE_AEROFLEX, BED_TYPE_AEROFLEX_BED, BED_TYPE_AXIS, BED_TYPE_ERGOMOTION_SYNC,
@@ -9691,6 +9722,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             outcome = OperationOutcome.NOT_ADVERTISING
         elif (
             not report.connected
+            or report.purple_receiver_valid is False
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AEROFLEX and not report.aeroflex_receiver_valid)
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_STAREEP
@@ -10215,6 +10247,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_stareep = bed_type == BED_TYPE_STAREEP
         is_zinus = bed_type == BED_TYPE_ZINUS
         is_checked_ore = bed_type == BED_TYPE_KEESON and protocol_variant in ORE_CHECKED_VARIANTS
+        purple_variant = protocol_variant if (
+            bed_type == BED_TYPE_KEESON and protocol_variant is not None
+            and protocol_variant in PURPLE_SMART_BASE_CHOICES
+        ) else None
+        if purple_variant is not None:
+            report.purple_receiver_valid = False
         require_fresh_gatt = require_fresh_gatt or is_checked_ore or is_luna or bed_type in (
             BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS, *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI,
         )
@@ -10254,6 +10292,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or is_motion_app
             or bed_type == BED_TYPE_DEWERT_SMART_REMOTE
             or receiver is not None
+            or purple_variant is not None
             or is_moteck_adapter
             or is_cheers_smart_butler
             or is_five_star
@@ -11079,6 +11118,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.qualified_keeson_receiver_valid = True
                         return report
                     _report(SetupAction.DISCOVERING_SERVICES)
+                    if purple_variant is not None:
+                        await async_import_modules(self.hass, "beds.keeson.purple_smart_base")
+                        from .beds.keeson.purple_smart_base import receiver_roles
+
+                        receiver_roles(self.hass, client, purple_variant, address, device.name)
+                        report.purple_receiver_valid = True
+                        report.purple_verified_receiver = (address, purple_variant)
+                        report.writable_count = 1
+                        return report
                     if softide_335_transport is not None:
                         softide_335_transport.qualify(
                             self.hass, client, address, protocol_variant or "", softide_335_name,
@@ -12127,6 +12175,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         except Exception as err:
             if bed_type == BED_TYPE_ERGOMOTION_SYNC:
                 report.connected = False
+            if purple_variant is not None:
+                report.connected = False
+                report.purple_receiver_valid = False
+                report.purple_verified_receiver = None
             if is_okin_key_remote:
                 report.flex_remote_receiver_valid = (
                     False if isinstance(err, BedNotConnectedError)
@@ -12835,6 +12887,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.roewa_profile_valid is not False
                 and not retained_vindo_link
                 and not axis_unverified
+                and (
+                    not _is_purple_smart_base(self._pending_entry)
+                    or self._purple_probe_verified(self._pending_entry)
+                )
                 and (self._migration_verified or allow_unreachable_vindo)
             ):
                 return await self._async_create_selected_app_entry(
@@ -12896,6 +12952,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         qualified_keeson_unverified = (
             self._pending_entry.get(CONF_BED_TYPE) in QUALIFIED_KEESON_RECEIVERS
             and (not report.connected or report.qualified_keeson_receiver_valid is not True)
+        )
+        purple_unverified = (
+            _is_purple_smart_base(self._pending_entry)
+            and not self._purple_probe_verified(self._pending_entry)
         )
         flexx_link_unverified = (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_FLEXX_LINK
@@ -13007,7 +13067,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or comfortbase_ore_unverified or dandy_home_unverified or lattoflex_unverified
             or legacy_remote_unverified or roles_unverified
             or duroflex_unverified
-            or jingzao_unverified or qualified_keeson_unverified
+            or jingzao_unverified or qualified_keeson_unverified or purple_unverified
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
             or mlily_classic_unverified
             or aeroflex_unverified
@@ -13228,6 +13288,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             capabilities = report.error
         elif jingzao_unverified:
             capabilities = await self._jd_jingzao_failure_reason(report)
+        elif purple_unverified:
+            capabilities = report.error or await self._format_capabilities(report)
         elif iflex_unverified:
             if (error := report.iflex_receiver_error) is not None:
                 capabilities = await _async_translation(

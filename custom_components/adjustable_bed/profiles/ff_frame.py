@@ -5,7 +5,7 @@ HomeKobo 1.4, Sealy MotionFlex 1.0.3 and Sweet Night 1.0.6 routes, the explicit
 Woosa Sleep 1.1.9 variant, and two routes without a report (the user-confirmed
 S4-Y layout and unidentified manual entries). ``BEDSENSE`` is BedSense 1.8
 and ``ELECTROBED_S3_4`` is the ELECTROBED 1.6 manual-motion route.
-``MOTION_BED`` is Motion Bed 1.24, whose callsite table
+``MOTION_BED`` covers Motion Bed 1.24 and 1.36, whose callsite table
 and typed builders live in ``beds/motion_bed/protocol.py``.
 """
 

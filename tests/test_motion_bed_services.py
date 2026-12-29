@@ -149,6 +149,56 @@ async def test_every_registered_public_action_validates_and_dispatches(
     assert target.coordinator.async_execute_controller_command.await_args.kwargs["resource"] == "*"
 
 
+@pytest.mark.parametrize(
+    ("service", "profile", "data", "expected"),
+    [
+        (
+            "motion_bed_sleep_timer",
+            "QMS-IQ",
+            {"slot": 8, "confirmed": True},
+            "ffffffff02000d0b081e04",
+        ),
+        (
+            "motion_bed_sleep_timer",
+            "QMS-IQ",
+            {"slot": 4, "fall": True, "confirmed": True},
+            "ffffffff0200150b042204",
+        ),
+        ("motion_bed_sleep_report", "QMS-IQ", {"kind": "month"}, "ffffffff0200030b1e2a04"),
+        ("motion_bed_sleep_report", "QMS-IQ", {"kind": "timer"}, "ffffffff0200160b001f04"),
+        (
+            "motion_bed_module",
+            "TL-Q",
+            {"operation": "query"},
+            "ffffffff010026140f0000000000000000004604",
+        ),
+        (
+            "motion_bed_thermal_schedule",
+            "TL-W",
+            {"hour": 21, "minute": 30, "mode": 1, "gear": 4, "confirmed": True},
+            "fffffffffe14000200002130000104000000b545",
+        ),
+        (
+            "motion_bed_thermal_schedule",
+            "TL-Q",
+            {"hour": 21, "minute": 30, "mode": 2, "gear": 4, "confirmed": True},
+            "fffffffffe14000200002130000204000000f145",
+        ),
+    ],
+)
+async def test_motion_bed_136_commands_keep_the_released_public_routes(
+    hass: HomeAssistant,
+    service: str,
+    profile: str,
+    data: dict[str, object],
+    expected: str,
+) -> None:
+    target = make_target(hass, profile)
+    with patch.object(target.controller, "_spawn"):
+        await invoke(hass, [target], service, data)
+    assert target.writes == [bytes.fromhex(expected)]
+
+
 async def test_exact_ble_action_schemas_are_registered(hass: HomeAssistant) -> None:
     await async_register_services(hass)
     registered = hass.services.async_services()[DOMAIN]
@@ -219,6 +269,7 @@ async def test_module_rebinding_and_deletion_are_confirmed(
         ("motion_bed_pressure", "TL-A", {"operation": "save", "values": [0] * 11}),
         ("motion_bed_pressure", "TL-A", {"operation": "live", "channel": 12, "value": 1}),
         ("motion_bed_pressure", "TL-A", {"operation": "live", "channel": 0, "value": 10}),
+        ("motion_bed_thermal_schedule", "TL-W", {"hour": 0, "minute": 0, "mode": 1, "gear": 0}),
         ("motion_bed_thermal_schedule", "TL-W", {"hour": 0, "minute": 0, "mode": 1, "gear": 5}),
         ("motion_bed_audio", "QMS4", {"operation": "volume", "value": 6}),
     ),

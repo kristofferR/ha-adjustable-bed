@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Callable, Coroutine, Mapping
-from contextvars import ContextVar
+from contextvars import Context, ContextVar
 from dataclasses import dataclass, fields, replace
 from functools import lru_cache, partial
 from hashlib import sha256
@@ -818,12 +818,13 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
         self._remembered_module = surface
         if self._active_module != surface:
             self._select_module(surface)
-            self._started_modules.discard(surface)
             self._publish()
+        if surface not in self._started_modules:
             self._spawn(self._start_present_modules)
 
     def _select_module(self, module: str | None, *, remember: bool = True) -> None:
         self._module_generation += 1
+        self._started_modules.clear()
         if self._thermal_task is not None:
             self._thermal_task.cancel()
             self._thermal_task = None
@@ -931,9 +932,15 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
             raise ConnectionError("Motion Bed target/session changed")
         return client, characteristic
 
-    async def write_command(self, command: bytes, repeat_count: int = 1,
-                            repeat_delay_ms: int = 100,
-                            cancel_event: asyncio.Event | None = None) -> None:
+    async def write_command(
+        self,
+        command: bytes,
+        repeat_count: int = 1,
+        repeat_delay_ms: int = 100,
+        cancel_event: asyncio.Event | None = None,
+        *,
+        raise_on_cancel: bool = False,
+    ) -> None:
         if repeat_count != 1:
             raise ValueError("Motion Bed starts once; held motion does not repeat its start frame")
         cancel = cancel_event or self._coordinator.cancel_command
@@ -941,6 +948,8 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
             client, characteristic = self._current_session()
             if cancel.is_set():
                 note_frame_skipped()
+                if raise_on_cancel:
+                    raise asyncio.CancelledError
                 return
             admit_frame(cancel)
             response = "write" in characteristic.properties
@@ -1157,7 +1166,21 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
             await asyncio.sleep(0.3)
             await self.write_command(SOURCE_COMMANDS["MainMcuActivity:182"])
         else:
-            await self._module_startup(surface)
+            await self._start_standalone_module(surface)
+
+    async def _start_standalone_module(self, module: str) -> None:
+        if not self._coordinator.command_scheduler.has_pending_stop:
+            try:
+                await self._module_startup(module)
+            except asyncio.CancelledError:
+                task = asyncio.current_task()
+                if task is None or task.cancelling() or not self._coordinator.cancel_command.is_set():
+                    raise
+            else:
+                return
+        # Connect may hold the locks STOP needs. Let connection setup return,
+        # then retry on this link outside the cancelled command's context.
+        Context().run(self._spawn, partial(self._start_module, module))
 
     def _module_is_active(self, module: str) -> bool:
         return self.selection.surface == module or (
@@ -1169,23 +1192,24 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
         module_generation = self._module_generation
         def current() -> bool:
             return module_generation == self._module_generation and self._module_is_active(module)
-        await asyncio.sleep(0.2)
+        # The app's visible motor and thermal callbacks both finish two 200 ms
+        # waits before the posted writes run. Air only waits once.
+        await asyncio.sleep(0.2 if module == "air" else 0.4)
         if not current():
             return
+        write = partial(self.write_command, raise_on_cancel=True)
         if module == "motor":
-            await self.write_command(SOURCE_COMMANDS["DiandongFragment:319"])
-            await asyncio.sleep(0.2)
-            if not current():
-                return
-            await self.write_command(build_clock(dt_util.now()))
+            # The inline clock write runs before the queued status write.
+            await write(build_clock(dt_util.now()))
+            if current():
+                await write(SOURCE_COMMANDS["DiandongFragment:319"])
         elif module == "air":
-            await self.write_command(SOURCE_COMMANDS["QinangFragment:133"])
+            await write(SOURCE_COMMANDS["QinangFragment:133"])
         elif module == "thermal":
-            await self.write_command(SOURCE_COMMANDS["LengnuanFragment:183"])
-            await asyncio.sleep(0.2)
+            await write(SOURCE_COMMANDS["LengnuanFragment:183"])
             if not current():
                 return
-            await self.write_command(build_thermal_clock(dt_util.now()))
+            await write(build_thermal_clock(dt_util.now()))
             if not current():
                 return
             if self._thermal_task is not None:
@@ -1200,26 +1224,50 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
             self._select_module(self._remembered_module if self._remembered_module in present
                                 else present[0] if present else None, remember=False)
             self._publish()
-        module = self._active_module
-        if module is None or module in self._started_modules:
+        if self._active_module is not None:
+            await self._start_module(self._active_module)
+
+    async def _start_module(self, module: str) -> None:
+        if module in self._started_modules:
             return
         self._started_modules.add(module)
         generation = self._generation
         module_generation = self._module_generation
         completed = False
+
+        def current() -> bool:
+            return (
+                module_generation == self._module_generation
+                and self._module_is_active(module)
+                and self._owned_session_current(generation)
+            )
+
         async def prepare(controller: BedController) -> None:
             nonlocal completed
-            if (controller is not self or not self._owned_session_current(generation) or self._active_module != module
-                    or module_generation != self._module_generation
-                    or getattr(self._state, module + "_module_present") is not True):
-                if module_generation == self._module_generation:
-                    self._started_modules.discard(module)
-                return
-            await self._module_startup(module)
-            completed = module_generation == self._module_generation and self._module_is_active(module)
+            if controller is self and current():
+                await self._module_startup(module)
+                completed = current()
+
         try:
-            await self._coordinator.async_execute_controller_query(prepare, cancel_running=False, skip_disconnect=True,
-                                                                     run_if=lambda: self._owned_session_current(generation) and module_generation == self._module_generation)
+            while not completed and current():
+                stop_epoch = self._coordinator.stop_epoch
+                # Wait outside the query lock so an admitted STOP gets the wire
+                # first, including when it preceded the inventory callback.
+                await self._coordinator.command_scheduler.async_drain_admitted_stops()
+                if not current():
+                    break
+                if self._coordinator.stop_epoch != stop_epoch:
+                    continue
+                try:
+                    await self._coordinator.async_execute_controller_query(
+                        prepare, skip_disconnect=True, run_if=current,
+                    )
+                except asyncio.CancelledError:
+                    task = asyncio.current_task()
+                    if task is None or task.cancelling() or self._coordinator.stop_epoch == stop_epoch:
+                        raise
+                else:
+                    break
         finally:
             if not completed and module_generation == self._module_generation:
                 self._started_modules.discard(module)

@@ -62,8 +62,10 @@ _KEESON_NAMES: dict[str, str] = {
     "ergomotion_sync_rio_6": "Ergomotion Sync (Rio 6.0)",
     "sleep_harmony": "Sleep Harmony (KSBT04C)",
     "sleep_harmony_base_i5": "Sleep Harmony (base-i5)",
-    "purple": "Purple Premium",
-    "purple_plus": "Purple Premium Plus",
+    "purple": "Purple Premium (legacy)",
+    "purple_plus": "Purple Premium Plus (legacy)",
+    "purple_premium": "Purple Premium",
+    "purple_premium_plus": "Purple Premium Plus",
     "jd_jingzao": "JD Jingzao",
     "adjustable_lite": "Adjustable Lite (KSBT01C)",
     "adjustable_lite_ksbt03c": "Adjustable Lite (KSBT03C)",
@@ -296,6 +298,8 @@ def render_keeson_profiles() -> str:
                 else "live FFE9 / FFE4" if key in ("okin_comfort_bed", "comfortfurniture", "sialiy")
                 else profile.transport.upper() + (" (fixed)" if profile.fixed_write else ""),
                 "app controller" if key in _KEESON_APP_TABLES else profile.lights or "none",
+                "2 zones, optional" if key == "purple_premium" else
+                "2 zones" if key == "purple_premium_plus" else
                 "app controller" if key in _KEESON_APP_TABLES else profile.massage,
                 _lease(profile),
             )
@@ -1247,6 +1251,23 @@ def render_comfortbase() -> str:
     ))
 
 
+def render_purple_smart_base() -> str:
+    """Shared Purple keys written on the selected model's GATT role."""
+    rows = [
+        ("Firmware query", _hex(keeson_codec.PURPLE_VERSION_QUERY)),
+        ("Status query", _hex(keeson_codec.STATUS_QUERY)),
+        ("Stop massage", _hex(keeson_codec.PURPLE_MASSAGE_STOP)),
+        *[(f"Start {zone.lower()} massage", _hex(keeson_codec.purple_massage_sequence(zone, 10)[1][1]))
+          for zone in keeson_codec.PURPLE_MASSAGE_ZONES],
+        ("Extend massage by 10 minutes", _hex(keeson_codec.purple_massage_sequence("Both", 20)[2][1])),
+        ("Turn motion lighting on (Plus)", _hex(keeson_codec.purple_motion_light(True))),
+        ("Turn motion lighting off (Plus)", _hex(keeson_codec.purple_motion_light(False))),
+        ("Extend motion lighting by 30 seconds", _hex(keeson_codec.purple_motion_light_duration(1))),
+        ("Shorten motion lighting by 30 seconds", _hex(keeson_codec.purple_motion_light_duration(-1))),
+    ]
+    return _block(_table(("Action", "Frame"), rows))
+
+
 def render_jd_jingzao() -> str:
     profile = keeson_profiles.JD_JINGZAO
     actions = {
@@ -1275,6 +1296,7 @@ def render_jd_jingzao() -> str:
 
 
 BLOCKS: list[Block] = [
+    (GUIDE, "keeson-purple-smart-base", render_purple_smart_base),
     (GUIDE, "keeson-jd-jingzao", render_jd_jingzao),
     *_OKIMATTMOTION_BLOCKS,
     (GUIDE, "keeson-jalon-bed", render_jalon_bed),
