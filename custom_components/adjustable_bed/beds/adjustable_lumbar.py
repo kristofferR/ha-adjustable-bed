@@ -12,7 +12,7 @@ from bleak.exc import BleakError
 
 from ..card import CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY, memory_card
 from ..codec import okin_5a, okin_nframe
-from ..command_scheduler import command_frames_not_counted
+from ..command_scheduler import Delivery, command_frames_not_counted, delivered
 from ..const import (
     ADJUSTABLE_LUMBAR_VARIANT_OKIN,
     ADJUSTABLE_LUMBAR_VARIANT_STAR,
@@ -687,22 +687,27 @@ class AdjustableLumbarController(_AdjustableAppController):
         protocol_variant: str | None = None,
         device_name: str | None = None,
         stored_5a: bool = False,
+        stored_three_motor: bool = False,
     ) -> None:
         super().__init__(coordinator, protocol_variant=protocol_variant, device_name=device_name)
         name = _protocol_name(device_name, coordinator.entry.data.get(CONF_BLE_DEVICE_NAME))
-        self._three_motor_layout = self._branch == "star" and bool(
-            name and name.lower().startswith(lumbar.THREE_MOTOR_PREFIX)
+        self._three_motor_layout = self._branch == "star" and (
+            name.lower().startswith(lumbar.THREE_MOTOR_PREFIX) if name else stored_three_motor
         )
         self._stored_5a = stored_5a
         self._before_write = self._require_link
         self._session: ControllerSession | None = None
         self._notification_token: object | None = None
-        self._massage_time = 0
+        self._massage_report: lumbar.MassageReport | None = None
         self._white_task: asyncio.Task[None] | None = None
 
     @property
     def _has_5a(self) -> bool:
         return self._table == "35_22_01" or (self._branch == "star" and self._stored_5a)
+
+    @property
+    def _massage_time(self) -> int:
+        return self._massage_report.time if self._massage_report else 0
 
     @property
     def _modern_5a(self) -> bool:
@@ -725,7 +730,7 @@ class AdjustableLumbarController(_AdjustableAppController):
         self._write_char = self._notify_char = None
         self._session = None
         self._notification_token = None
-        self._massage_time = 0
+        self._massage_report = None
         self._white_task = None
         self._stored_5a = False
         client = self.client
@@ -808,7 +813,7 @@ class AdjustableLumbarController(_AdjustableAppController):
         subscribed = self._notification_token is not None
         self._notification_token = None
         self._white_task = None
-        self._massage_time = 0
+        self._massage_report = None
         if subscribed and self._table == "35_22_01":
             self.forward_controller_state_updates(
                 MASSAGE_ACTIVE(None),
@@ -835,7 +840,7 @@ class AdjustableLumbarController(_AdjustableAppController):
             return
         if (report := lumbar.parse_massage_report(bytes(data))) is None:
             return
-        self._massage_time = report.time
+        self._massage_report = report
         self.forward_controller_state_updates(
             MASSAGE_ACTIVE(report.time > 0),
             MASSAGE_PATTERN(report.wave),
@@ -1000,8 +1005,21 @@ class AdjustableLumbarController(_AdjustableAppController):
 
     async def _tap_frame(self, action: str, *, refresh: bool = False, repeats: int = 1) -> None:
         frame = self._frame(action)
+        stopped = self._massage_report if action == "massage_stop" else None
+
+        def settle(result: Delivery) -> None:
+            # A report received during the tap supersedes the timer we stopped.
+            if (
+                stopped is not None
+                and self._massage_report is stopped
+                and result is not Delivery.NONE
+            ):
+                self._massage_report = None
+                self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(None))
+
         try:
-            await self.write_command(frame, repeat_count=repeats)
+            with delivered(settle):
+                await self.write_command(frame, repeat_count=repeats)
         finally:
             await self._release()
         if refresh:
@@ -1015,8 +1033,6 @@ class AdjustableLumbarController(_AdjustableAppController):
 
     async def massage_off(self) -> None:
         if self._modern_5a and self._massage_time:
-            self._massage_time = 0
-            self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(None))
             await self._tap_frame("massage_stop", refresh=True, repeats=2)
         elif self._three_motor_layout:
             # The voice off works before the page receives its first status reply.
@@ -1327,10 +1343,11 @@ async def build_controller(ctx: BuildContext) -> _AdjustableAppController:
         return AdjustableBedAppController(
             ctx.coordinator, protocol_variant=ctx.variant, device_name=ctx.live_device_name
         )
-    snapshot = ctx.stored_capabilities(BED_TYPE_ADJUSTABLE_LUMBAR) if ctx.client is None else None
+    snapshot = ctx.stored_capabilities(BED_TYPE_ADJUSTABLE_LUMBAR) or {}
     return AdjustableLumbarController(
         ctx.coordinator,
         protocol_variant=ctx.variant,
         device_name=ctx.live_device_name,
-        stored_5a=snapshot is not None and snapshot.get("star_5a") is True,
+        stored_5a=ctx.client is None and snapshot.get("star_5a") is True,
+        stored_three_motor=snapshot.get("three_motor_layout") is True,
     )

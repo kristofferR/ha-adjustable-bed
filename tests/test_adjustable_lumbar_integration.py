@@ -78,6 +78,27 @@ async def test_offline_factory_never_reads_the_display_name(variant, stored, bra
     assert {spec.key for spec in controller.motor_control_specs} == {"head", "feet", "lumbar"}
 
 
+@pytest.mark.parametrize(
+    ("live_name", "slots", "timer"),
+    [(None, 2, True), ("AA:BB:CC:DD:EE:FF", 2, False), ("STAR252202123", 0, False)],
+)
+async def test_fixed_star_restores_layout_but_checks_the_live_table(live_name, slots, timer):
+    coordinator = _FactoryCoordinator()
+    coordinator.entry.data.pop(CONF_BLE_DEVICE_NAME, None)
+    coordinator.entry.data["capabilities"] = {
+        BED_TYPE_ADJUSTABLE_LUMBAR: {"three_motor_layout": True, "star_5a": True}
+    }
+    controller = await create_controller(
+        coordinator,
+        BED_TYPE_ADJUSTABLE_LUMBAR,
+        "adjustable_lumbar_star",
+        MagicMock() if live_name else None,
+        device_name=live_name or "Legacy display name",
+    )
+    assert controller.memory_slot_count == slots
+    assert controller.supports_massage_timer is timer
+
+
 def test_profile_constants_and_setup_options():
     assert BED_TYPE_ADJUSTABLE_LUMBAR in OFFLINE_CAPABILITY_SAFE_BED_TYPES
     assert bed_traits(BED_TYPE_ADJUSTABLE_LUMBAR).no_angle_feedback
@@ -600,6 +621,33 @@ async def test_existing_light_toggle_uses_the_native_key_after_reconnect(
     star_client.write_gatt_char.reset_mock()
     await hass.services.async_call("light", "toggle", {"entity_id": light}, blocking=True)
     assert frames(star_client) == ["5A 01 03 10 30 71 A5", STOP_5A, STOP_5A]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("outcome", ("failed", "new_report", "sent"))
+async def test_massage_off_only_retires_the_report_it_stopped(
+    hass, setup_lumbar, star_client, outcome
+):
+    entry, _ = await setup_lumbar("STAR254201123", b"STAR")
+    callback = star_client.start_notify.await_args.args[1]
+    timer = entity_id(hass, "select", "massage_timer")
+    callback(None, bytearray(ACTIVE))
+    assert hass.states.get(timer).state == "10 min"
+
+    async def write(_char, data, **_):
+        if data == bytes.fromhex(STAR_ROWS["massage_stop"]):
+            if outcome == "failed":
+                raise BleakError("Off was not delivered")
+            if outcome == "new_report":
+                callback(None, bytearray(ACTIVE))
+
+    star_client.write_gatt_char.side_effect = write
+    if outcome == "failed":
+        with pytest.raises(BedCommandFailedError):
+            await press(hass, "massage_all_off")
+    else:
+        await press(hass, "massage_all_off")
+    assert hass.states.get(timer).state == (STATE_UNAVAILABLE if outcome == "sent" else "10 min")
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

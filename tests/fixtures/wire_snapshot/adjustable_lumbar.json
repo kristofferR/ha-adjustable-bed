@@ -852,7 +852,7 @@
 [421,4,"state","massage_foot_intensity",4],
 [1446,4,"diagnostic","adjustable_lumbar_table","35_22_01"],
 [1446,4,"diagnostic","adjustable_lumbar_manufacturer","53 54 41 52"],
-[12168,4,"state","massage_timer",null],
+[12275,4,"state","massage_timer",null],
 [12389,5,"state","massage_active",true],
 [12389,5,"state","massage_pattern",3],
 [12389,5,"state","massage_timer",10],
