@@ -6,6 +6,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 from datetime import time
+from itertools import pairwise
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -18,9 +19,9 @@ from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
 from bleak_esphome.backend.client import ESPHomeClient, ESPHomeClientData
 from bleak_esphome.backend.device import ESPHomeBluetoothDevice
-from homeassistant.const import CONF_ADDRESS, CONF_DEVICE_ID, CONF_NAME
+from homeassistant.const import CONF_ADDRESS, CONF_DEVICE_ID, CONF_NAME, STATE_OFF, STATE_UNKNOWN
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -31,20 +32,27 @@ from custom_components.adjustable_bed.beds.medeli_lace.controller import (
     MODE,
     REPORT_ACTIVE,
     SNORE_TOTAL,
+    VERSION,
+    MedeliLaceController,
 )
 from custom_components.adjustable_bed.beds.medeli_lace.link import probe_layout, resolve_roles
 from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner
 from custom_components.adjustable_bed.bluetooth_transport import TransportClass
 from custom_components.adjustable_bed.codec.medeli_lace import Group, key
+from custom_components.adjustable_bed.command_scheduler import (
+    CommandOutcome,
+    current_command_context,
+)
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed, detect_new_bed
-from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.errors import BedCommandFailedError, BedNotConnectedError
 from custom_components.adjustable_bed.pairing import get_child
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import medeli_lace as app
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from scripts.wire_beds.medeli_lace import NOTIFY, WRITER, Bed, reply
+from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import (
     _advance_progress,
     _past_app_question,
@@ -193,6 +201,24 @@ async def act(hass, domain, action, key, **data):
         {"entity_id": entity(hass, domain, key), **data},
         blocking=True,
     )
+
+
+def key_actions(profile):
+    for preset in profile.presets:
+        key = (
+            f"preset_{preset.name}"
+            if preset.name in {"flat", "zero_g", "anti_snore", "tv"}
+            else preset.name
+        )
+        yield "button", "press", key, {}, preset.key
+    yield "light", "turn_on", "under_bed_lights", {}, 0x28
+    yield "light", "turn_off", "under_bed_lights", {}, 0x29
+    zones = {"leg": app.LEG_LEVELS}
+    if profile is app.LACE:
+        zones["back"] = app.BACK_LEVELS
+    for zone, keys in zones.items():
+        for level, code in enumerate(keys):
+            yield "number", "set_value", f"{zone}_massage_level", {"value": level}, code
 
 
 class Receivers(list[Link]):
@@ -771,13 +797,10 @@ async def test_every_control_reaches_its_frozen_key(hass, receiver, route, motor
     assert (
         er.async_get(hass).async_get_entity_id("cover", DOMAIN, f"{ADDRESS}_lumbar") is not None
     ) == (motors == 3)
-    prefix = "preset_"
-    standard = {"flat", "zero_g", "anti_snore", "tv"}
-    for preset in profile.presets:
+    for domain, action, control, data, code in key_actions(profile):
         link.writes.clear()
-        key = f"{prefix}{preset.name}" if preset.name in standard else preset.name
-        await act(hass, "button", "press", key)
-        assert link.keys == [frames[preset.key]], key
+        await act(hass, domain, action, control, **data)
+        assert link.keys == [frames[code]], control
     for axis, keys in app.MOTORS.items():
         if axis == "lumbar" and motors == 2:
             continue
@@ -785,25 +808,13 @@ async def test_every_control_reaches_its_frozen_key(hass, receiver, route, motor
             link.writes.clear()
             await act(hass, "cover", action, axis)
             assert link.keys == [frames[code]]
-    for action, code in (("turn_on", 0x28), ("turn_off", 0x29)):
-        link.writes.clear()
-        await act(hass, "light", action, "under_bed_lights")
-        assert link.keys == [frames[code]]
-    zones = {"leg": app.LEG_LEVELS}
-    if route == LACE_TYPE:
-        zones["back"] = app.BACK_LEVELS
-    else:
+    if route == MEDELI_TYPE:
         assert (
             er.async_get(hass).async_get_entity_id(
                 "number", DOMAIN, f"{ADDRESS}_controller_number_back_massage_level"
             )
             is None
         )
-    for zone, keys in zones.items():
-        for level, code in enumerate(keys):
-            link.writes.clear()
-            await act(hass, "number", "set_value", f"{zone}_massage_level", value=level)
-            assert link.keys == [frames[code]]
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -924,27 +935,41 @@ async def test_schedules_report_and_light_feedback(hass, receiver, monkeypatch, 
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-@pytest.mark.parametrize(
-    ("route", "light_attempts", "massage_attempts"), [(MEDELI_TYPE, 1, 2), (LACE_TYPE, 3, 3)]
-)
-async def test_only_proved_echo_retries(
-    hass, receiver, monkeypatch, route, light_attempts, massage_attempts
-):
+@pytest.mark.parametrize(("route", "motors"), LAYOUTS)
+@pytest.mark.parametrize("echo_on", [2, 3, None])
+async def test_key_attempts_follow_the_expected_echo(hass, receiver, monkeypatch, route, motors, echo_on):
     monkeypatch.setattr(app, "ECHO_TIMEOUT", 0.01)
-    entry, _, link = await setup(hass, route, 2, receiver)
+    entry, _, link = await setup(hass, route, motors, receiver)
     link.ignore_echo = True
-    await act(hass, "light", "turn_on", "under_bed_lights")
-    assert len(link.keys) == light_attempts
-    link.writes.clear()
-    await act(hass, "number", "set_value", "leg_massage_level", value=1)
-    assert len(link.keys) == massage_attempts
+    write = link.write_gatt_char
+    frames = key_frames(MEDELI if route == MEDELI_TYPE else LACE)
+
+    async def emit_echo(target, data, response):
+        await write(target, data, response)
+        if data[8:10] == b"\x00\x01":
+            value = data[14]
+            echoed = value if len(link.keys) == echo_on else value ^ 1
+            link.publish(NOTIFY, reply(1, bytes((echoed,))))
+
+    link.write_gatt_char = emit_echo
+    light_entity = entity(hass, "light", "under_bed_lights")
+    for domain, action, control, data, code in key_actions(app.PROFILES[route]):
+        if code not in (0x12, 0x24, 0x28):
+            continue
+        link.writes.clear()
+        await act(hass, domain, action, control, **data)
+        assert link.keys == [frames[code]] * (echo_on or 3), control
+        if code == 0x28:
+            assert hass.states.get(light_entity).state == (
+                "on" if route == MEDELI_TYPE and echo_on is not None else "off"
+            )
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-@pytest.mark.parametrize(("route", "attempts"), [(MEDELI_TYPE, 1), (LACE_TYPE, 3)])
-async def test_light_echo_must_begin_after_submission(hass, receiver, monkeypatch, route, attempts):
+@pytest.mark.parametrize(("route", "motors"), LAYOUTS)
+async def test_light_echo_must_begin_after_submission(hass, receiver, monkeypatch, route, motors):
     monkeypatch.setattr(app, "ECHO_TIMEOUT", 0.01)
-    entry, _, link = await setup(hass, route, 2, receiver)
+    entry, _, link = await setup(hass, route, motors, receiver)
     old_echo = reply(1, b"\x28")
     link.ignore_echo = True
     link.publish(NOTIFY, old_echo[:-1])
@@ -958,7 +983,464 @@ async def test_light_echo_must_begin_after_submission(hass, receiver, monkeypatc
     link.write_gatt_char = finish_echo
     await act(hass, "light", "turn_on", "under_bed_lights")
     assert hass.states.get(entity(hass, "light", "under_bed_lights")).state == "off"
-    assert len(link.keys) == attempts
+    assert len(link.keys) == 3
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("motors", [2, 3])
+async def test_failed_notify_attempt_cannot_publish_or_acknowledge(hass, receiver, motors):
+    entry, runtime, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    controller = runtime.capability_controller
+    assert isinstance(controller, MedeliLaceController)
+    await controller.stop_keepalive()
+    previous = link.receiver
+    await controller.stop_notify()
+    subscribe = link.start_notify
+    failed_callbacks = []
+    light = entity(hass, "light", "under_bed_lights")
+    on_status = reply(Group.STATUS, b"\x00\x01" + bytes(10))
+    echo = reply(Group.KEY, b"\x28")
+    frame = key_frames(MEDELI)[0x28]
+    write = link.write_gatt_char
+    link.ignore_echo = True
+
+    async def restore(target, receive):
+        if not failed_callbacks:
+            failed_callbacks.append(receive)
+            receive(target, bytearray(on_status))
+            raise BleakError("Notification registration failed")
+        assert hass.states.get(light).state == STATE_OFF
+        await subscribe(target, receive)
+        version = reply(Group.VERSION, b"\x0a\x14")
+        receive(target, bytearray(version[:7]))
+        receive(target, bytearray(version[7:]))
+
+    async def echo_current_attempt(target, data, response):
+        await write(target, data, response)
+        if data != frame:
+            return
+        if len(link.keys) == 1:
+            for stale in (previous, *failed_callbacks):
+                stale(link.notify, bytearray(on_status + echo))
+        else:
+            assert hass.states.get(light).state == STATE_OFF
+            link.publish(NOTIFY, echo)
+
+    link.start_notify = restore
+    link.write_gatt_char = echo_current_attempt
+    with virtual_clock():
+        await controller.start_notify()
+        assert runtime.controller_state.get(VERSION) == "10.20"
+        await act(hass, "light", "turn_on", "under_bed_lights")
+    assert link.keys == [frame, frame]
+    assert hass.states.get(light).state == "on"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("motors", [2, 3])
+@pytest.mark.parametrize("result", ["immediate_echo", "delayed_echo", "failed_registration"])
+async def test_medeli_key_waits_for_registration_feedback(
+    hass, receiver, motors, result
+):
+    entry, runtime, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    controller = runtime.capability_controller
+    assert isinstance(controller, MedeliLaceController)
+    await controller.stop_keepalive()
+    await controller.stop_notify()
+    registering = asyncio.Event()
+    finish = asyncio.Event()
+    registered = asyncio.Event()
+    subscribe = link.start_notify
+    write = link.write_gatt_char
+    frame = key_frames(MEDELI)[0x28]
+    light = entity(hass, "light", "under_bed_lights")
+    writes_before_registration = []
+    link.ignore_echo = True
+
+    async def register(target, receive):
+        await subscribe(target, receive)
+        link.publish(NOTIFY, reply(Group.STATUS, bytes(12)))
+        registering.set()
+        await finish.wait()
+        registered.set()
+        if result == "failed_registration":
+            raise BleakError("Notification registration failed")
+
+    async def echo(target, data, response):
+        await write(target, data, response)
+        if data != frame:
+            return
+        writes_before_registration.append(not registered.is_set())
+        if result == "delayed_echo":
+            await registered.wait()
+        link.publish(NOTIFY, reply(Group.KEY, b"\x28"))
+
+    link.start_notify = register
+    link.write_gatt_char = echo
+    with virtual_clock():
+        async with asyncio.timeout(2), asyncio.TaskGroup() as calls:
+            calls.create_task(controller._poll_status())
+            await registering.wait()
+            calls.create_task(act(hass, "light", "turn_on", "under_bed_lights"))
+            await asyncio.sleep(0.075)
+            finish.set()
+
+    attempts = 3 if result == "failed_registration" else 1
+    assert link.keys == [frame] * attempts
+    assert hass.states.get(light).state == (STATE_OFF if result == "failed_registration" else "on")
+    assert writes_before_registration == [False] * attempts
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_medeli_heartbeat_defers_registration_during_a_key_write(hass, receiver):
+    entry, runtime, link = await setup(hass, MEDELI_TYPE, 2, receiver)
+    controller = runtime.capability_controller
+    assert isinstance(controller, MedeliLaceController)
+    await controller.stop_keepalive()
+    await controller.stop_notify()
+    previous_subscriptions = link.subscriptions
+    key_sent = asyncio.Event()
+    finish = asyncio.Event()
+    frame = key_frames(MEDELI)[0x28]
+    write = link.write_gatt_char
+    link.ignore_echo = True
+
+    async def hold_first_write(target, data, response):
+        await write(target, data, response)
+        if data == frame and len(link.keys) == 1:
+            key_sent.set()
+            await finish.wait()
+
+    link.write_gatt_char = hold_first_write
+    with virtual_clock():
+        async with asyncio.timeout(2), asyncio.TaskGroup() as calls:
+            calls.create_task(act(hass, "light", "turn_on", "under_bed_lights"))
+            await key_sent.wait()
+            calls.create_task(controller._poll_status())
+            await asyncio.sleep(0.075)
+            assert link.subscriptions == previous_subscriptions
+            finish.set()
+        await controller._poll_status()
+
+    assert link.keys == [frame] * 3
+    assert link.subscriptions == previous_subscriptions + 1
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("ending", ["stop", "caller_cancel"])
+async def test_medeli_waiting_key_cannot_submit_after_it_is_stopped(hass, receiver, ending):
+    entry, runtime, link = await setup(hass, MEDELI_TYPE, 2, receiver)
+    controller = runtime.capability_controller
+    assert isinstance(controller, MedeliLaceController)
+    await controller.stop_keepalive()
+    await controller.stop_notify()
+    registering = asyncio.Event()
+    finish = asyncio.Event()
+    subscribe = link.start_notify
+    device_id = er.async_get(hass).async_get(entity(hass, "cover", "back")).device_id
+
+    async def register(target, receive):
+        registering.set()
+        await finish.wait()
+        await subscribe(target, receive)
+
+    link.start_notify = register
+    with virtual_clock():
+        async with asyncio.timeout(2), asyncio.TaskGroup() as calls:
+            calls.create_task(controller._poll_status())
+            await registering.wait()
+            key_call = calls.create_task(act(hass, "light", "turn_on", "under_bed_lights"))
+            await asyncio.sleep(0.075)
+            if ending == "stop":
+                await hass.services.async_call(
+                    DOMAIN, "stop_all", {CONF_DEVICE_ID: device_id}, blocking=True
+                )
+                await key_call
+            else:
+                key_call.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await key_call
+            finish.set()
+        await asyncio.sleep(app.ECHO_TIMEOUT)
+
+    assert link.keys == []
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(("route", "motors"), LAYOUTS)
+async def test_light_echo_fragments_cannot_cross_subscription_boundaries(
+    hass, receiver, route, motors
+):
+    entry, runtime, link = await setup(hass, route, motors, receiver)
+    controller = runtime.capability_controller
+    assert isinstance(controller, MedeliLaceController)
+    await controller.stop_keepalive()
+    echo = reply(Group.KEY, b"\x28")
+    frame = key_frames(MEDELI if route == MEDELI_TYPE else LACE)[0x28]
+    link.ignore_echo = True
+    write = link.write_gatt_char
+
+    async def split_echo(target, data, response):
+        await write(target, data, response)
+        if data != frame:
+            return
+        if len(link.keys) == 1:
+            link.publish(NOTIFY, echo[:-1])
+            await controller.stop_notify()
+            await controller.start_notify()
+            link.publish(NOTIFY, echo[-1:])
+        else:
+            link.publish(NOTIFY, echo)
+
+    link.write_gatt_char = split_echo
+    with virtual_clock():
+        await act(hass, "light", "turn_on", "under_bed_lights")
+    assert link.keys == [frame, frame]
+    assert hass.states.get(entity(hass, "light", "under_bed_lights")).state == (
+        "on" if route == MEDELI_TYPE else STATE_OFF
+    )
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("motors", [2, 3])
+@pytest.mark.parametrize("attempt", [1, 2, 3])
+async def test_stop_preserves_a_submitted_key_write_error(hass, receiver, motors, attempt):
+    entry, runtime, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    controller = runtime.capability_controller
+    assert isinstance(controller, MedeliLaceController)
+    await controller.stop_keepalive()
+    submitted = asyncio.Event()
+    finish_write = asyncio.Event()
+    failed_frame = key_frames(MEDELI)[0x28]
+    contexts = []
+
+    async def write(target, data, response):
+        assert target is link.writer and data == failed_frame and not response
+        contexts.append(current_command_context())
+        if len(contexts) == attempt:
+            submitted.set()
+            await finish_write.wait()
+            raise BleakError("Write refused after STOP")
+
+    link.write_gatt_char = write
+    device_id = er.async_get(hass).async_get(entity(hass, "cover", "back")).device_id
+
+    async def expect_write_failure():
+        with pytest.raises(BedCommandFailedError):
+            await act(hass, "light", "turn_on", "under_bed_lights")
+
+    with virtual_clock():
+        async with asyncio.timeout(2), asyncio.TaskGroup() as calls:
+            calls.create_task(expect_write_failure())
+            await submitted.wait()
+            calls.create_task(
+                hass.services.async_call(DOMAIN, "stop_all", {CONF_DEVICE_ID: device_id}, blocking=True)
+            )
+            await asyncio.sleep(0.02)
+            context = contexts[0]
+            assert context is not None and context.cancel_reason is CommandOutcome.STOPPED
+            finish_write.set()
+        await asyncio.sleep(app.ECHO_TIMEOUT)
+
+    assert len(contexts) == attempt and all(item is context for item in contexts)
+    assert context.frames_written == attempt - 1
+    assert any(record.outcome is CommandOutcome.FAILED for record in runtime.command_scheduler.recent_records)
+    assert hass.states.get(entity(hass, "light", "under_bed_lights")).state == STATE_OFF
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("motors", [2, 3])
+@pytest.mark.parametrize("new_status_after_echo", [False, True])
+async def test_medeli_light_echo_uses_the_status_at_its_own_submission(
+    hass, receiver, motors, new_status_after_echo
+):
+    entry, runtime, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    controller = runtime.capability_controller
+    assert isinstance(controller, MedeliLaceController)
+    # Supply all status reports explicitly while the command runs on virtual time.
+    await controller.stop_keepalive()
+    frame = key_frames(MEDELI)[0x28]
+    status_off = reply(3, bytes(12))
+    link.ignore_echo = True
+    write = link.write_gatt_char
+
+    async def echo_second_attempt(target, data, response):
+        await write(target, data, response)
+        if data == frame:
+            if len(link.keys) == 1:
+                link.publish(NOTIFY, status_off)
+            else:
+                link.publish(NOTIFY, reply(1, b"\x28"))
+                if new_status_after_echo:
+                    link.publish(NOTIFY, status_off)
+
+    link.write_gatt_char = echo_second_attempt
+    with virtual_clock():
+        await act(hass, "light", "turn_on", "under_bed_lights")
+    assert link.keys == [frame, frame]
+    assert hass.states.get(entity(hass, "light", "under_bed_lights")).state == (
+        "off" if new_status_after_echo else "on"
+    )
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(("route", "motors"), LAYOUTS)
+async def test_light_echo_without_a_status_report_keeps_feedback_unknown(
+    hass, receiver, monkeypatch, route, motors
+):
+    respond = Bed._write
+
+    def ignore_status(self, group, fields):
+        if group == Group.STATUS:
+            return None
+        return respond(self, group, fields)
+
+    monkeypatch.setattr(Bed, "_write", ignore_status)
+    entry, _, link = await setup(hass, route, motors, receiver)
+    light = entity(hass, "light", "under_bed_lights")
+    assert Group.STATUS in link.groups
+    assert hass.states.get(light).state == STATE_UNKNOWN
+
+    with virtual_clock():
+        await act(hass, "light", "turn_on", "under_bed_lights")
+    frame = key_frames(MEDELI if route == MEDELI_TYPE else LACE)[0x28]
+    # The matching echo ended the request after one write but has no status to update.
+    assert link.keys == [frame]
+    assert hass.states.get(light).state == STATE_UNKNOWN
+    link.publish(NOTIFY, reply(Group.STATUS, bytes(12)))
+    assert hass.states.get(light).state == STATE_OFF
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("motors", [2, 3])
+async def test_preset_retry_is_one_selection_and_same_preset_can_be_pressed_again(
+    hass, receiver, monkeypatch, motors
+):
+    monkeypatch.setattr(app, "ECHO_TIMEOUT", 0.01)
+    entry, runtime, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    controller = runtime.capability_controller
+    assert isinstance(controller, MedeliLaceController)
+    write = link.write_gatt_char
+
+    async def reject_first_attempt(target, data, response):
+        if data == key_frames(MEDELI)[0x12]:
+            if not link.keys:
+                await write(target, data, response)
+                raise BleakError("Write failed after submission")
+            link.ignore_echo = len(link.keys) == 1
+        await write(target, data, response)
+
+    link.write_gatt_char = reject_first_attempt
+    with patch.object(controller, "_select_mode", wraps=controller._select_mode) as select:
+        await act(hass, "button", "press", "preset_flat")
+        assert link.keys == [key_frames(MEDELI)[0x12]] * 3
+        select.assert_called_once_with(0x12)
+        await act(hass, "button", "press", "preset_flat")
+        assert link.keys == [key_frames(MEDELI)[0x12]] * 4
+        assert select.call_count == 2
+    assert runtime.controller_state.get(MODE) == "Flat"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("motors", [2, 3])
+async def test_overlapping_light_calls_keep_separate_echo_waits(hass, receiver, monkeypatch, motors):
+    monkeypatch.setattr(app, "ECHO_TIMEOUT", 0.03)
+    entry, _, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    on_frame, off_frame = (key_frames(MEDELI)[value] for value in (0x28, 0x29))
+    on_submitted = asyncio.Event()
+    finish_on = asyncio.Event()
+    off_submitted = asyncio.Event()
+    finish_off = asyncio.Event()
+    link.ignore_echo = True
+    write = link.write_gatt_char
+
+    async def echo(target, data, response):
+        await write(target, data, response)
+        if data == on_frame:
+            on_submitted.set()
+            await finish_on.wait()
+            link.publish(NOTIFY, reply(1, b"\x28"))
+        elif data == off_frame and link.keys.count(off_frame) == 1:
+            off_submitted.set()
+            await finish_off.wait()
+            link.publish(NOTIFY, reply(1, b"\x28"))
+        elif data == off_frame:
+            link.publish(NOTIFY, reply(1, b"\x29"))
+
+    link.write_gatt_char = echo
+    light = entity(hass, "light", "under_bed_lights")
+    async with asyncio.timeout(2), asyncio.TaskGroup() as calls:
+        on = calls.create_task(act(hass, "light", "turn_on", "under_bed_lights"))
+        await on_submitted.wait()
+        calls.create_task(act(hass, "light", "turn_off", "under_bed_lights"))
+        await asyncio.sleep(0)
+        assert not off_submitted.is_set()
+        link.publish(NOTIFY, reply(1, b"\x29"))
+        # The echo timer does not run while the original GATT call is pending.
+        await asyncio.sleep(app.ECHO_TIMEOUT * 2)
+        finish_on.set()
+        await on
+        await off_submitted.wait()
+        assert hass.states.get(light).state == "on"
+        finish_off.set()
+    assert link.keys == [on_frame, off_frame, off_frame]
+    assert hass.states.get(light).state == "off"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("motors", [2, 3])
+@pytest.mark.parametrize("ending", ["caller", "stop", "disconnect"])
+async def test_medeli_key_does_not_retry_after_owner_ends(
+    hass, receiver, monkeypatch, motors, ending
+):
+    monkeypatch.setattr(app, "ECHO_TIMEOUT", 0.04)
+    entry, runtime, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    link.ignore_echo = True
+    link.sent.clear()
+    task = asyncio.create_task(act(hass, "light", "turn_on", "under_bed_lights"))
+    async with asyncio.timeout(2):
+        await link.sent.wait()
+        if ending == "caller":
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        elif ending == "stop":
+            device = er.async_get(hass).async_get(entity(hass, "cover", "back")).device_id
+            await hass.services.async_call(DOMAIN, "stop_all", {CONF_DEVICE_ID: device}, blocking=True)
+            await task
+        else:
+            await link.disconnect()
+            with pytest.raises(BedNotConnectedError):
+                await task
+            assert await runtime.async_ensure_connected()
+            assert receiver[-1] is not link
+    link.publish(NOTIFY, reply(1, b"\x28"))
+    await asyncio.sleep(app.ECHO_TIMEOUT * 2)
+    assert link.keys == [key_frames(MEDELI)[0x28]]
+    assert hass.states.get(entity(hass, "light", "under_bed_lights")).state != "on"
+    if ending == "disconnect":
+        assert receiver[-1].keys == []
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(("route", "attempts"), [(MEDELI_TYPE, 3), (LACE_TYPE, 1)])
+async def test_keys_on_a_live_link_without_notify(hass, receiver, monkeypatch, route, attempts):
+    init = Link.__init__
+
+    def no_notify(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        for characteristic in self.services[0].characteristics:
+            characteristic.properties = tuple(
+                prop for prop in characteristic.properties if prop != "notify"
+            )
+
+    monkeypatch.setattr(Link, "__init__", no_notify)
+    monkeypatch.setattr(app, "ECHO_TIMEOUT", 0.01)
+    entry, _, link = await setup(hass, route, 2, receiver)
+    assert link.subscriptions == 0
+    await act(hass, "light", "turn_on", "under_bed_lights")
+    frame = key_frames(MEDELI if route == MEDELI_TYPE else LACE)[0x28]
+    assert link.keys == [frame] * attempts
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -1024,6 +1506,7 @@ async def test_rejected_medeli_preset_keeps_selected_mode(hass, receiver):
     link.write_gatt_char = AsyncMock(side_effect=BleakError("Preset rejected"))
     with pytest.raises(HomeAssistantError):
         await act(hass, "button", "press", "preset_tv")
+    assert link.write_gatt_char.await_count == 3
     assert link.keys == writes
     assert runtime.controller_state.get(MODE) == "Flat"
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -1363,10 +1846,12 @@ async def test_old_report_prefix_does_not_consume_split_status_or_fresh_report(
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+@pytest.mark.parametrize(("route", "motors"), LAYOUTS)
 @pytest.mark.parametrize("ending", ["expiry", "stop", "replace", "task_cancel", "disconnect"])
-async def test_refresh_terminates_with_its_owner(hass, receiver, monkeypatch, ending):
+async def test_refresh_terminates_with_its_owner(hass, receiver, monkeypatch, route, motors, ending):
     monkeypatch.setattr(app, "REFRESH", 0.025)
-    entry, runtime, link = await setup(hass, LACE_TYPE, 3, receiver)
+    entry, runtime, link = await setup(hass, route, motors, receiver)
+    link.sent.clear()
     starts = asyncio.Event()
 
     async def move(controller):
@@ -1392,7 +1877,7 @@ async def test_refresh_terminates_with_its_owner(hass, receiver, monkeypatch, en
     await asyncio.wait_for(asyncio.gather(task, return_exceptions=True), 2)
     sent = list(link.keys)
     await asyncio.sleep(0.08)
-    up, down = (key_frames(LACE)[key] for key in (1, 2))
+    up, down = (key_frames(MEDELI if route == MEDELI_TYPE else LACE)[key] for key in (1, 2))
     assert link.keys == sent
     if ending == "task_cancel":
         assert sent == []
@@ -1405,6 +1890,185 @@ async def test_refresh_terminates_with_its_owner(hass, receiver, monkeypatch, en
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+@pytest.mark.parametrize("motors", [2, 3])
+@pytest.mark.parametrize("cancelled", [False, True])
+async def test_same_arrow_renewal_shares_one_stream_and_scoped_release_ends_it(
+    hass, receiver, monkeypatch, motors, cancelled
+):
+    monkeypatch.setattr(app, "REFRESH", 0.04)
+    entry, _, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    device = er.async_get(hass).async_get(entity(hass, "cover", "back")).device_id
+    lease = {CONF_DEVICE_ID: device, "hold_owner": "test-card", "hold_generation": 1}
+    axis, motion = ("lumbar", 9) if motors == 3 else ("back", 1)
+    hold = {**lease, "control": f"{axis}_up", "duration": 0.6}
+    submissions = []
+    first = asyncio.Event()
+    write = link.write_gatt_char
+
+    async def watch(target, data, response):
+        if data == key_frames(MEDELI)[motion]:
+            submissions.append(asyncio.get_running_loop().time())
+            first.set()
+        await write(target, data, response)
+
+    link.write_gatt_char = watch
+    async with asyncio.timeout(2), asyncio.TaskGroup() as calls:
+        start = calls.create_task(hass.services.async_call(DOMAIN, "hold_control", hold, blocking=True))
+        await first.wait()
+        await hass.services.async_call(DOMAIN, "hold_control", hold, blocking=True)
+        assert not start.done()
+        await asyncio.sleep(app.REFRESH * 2.5)
+        await hass.services.async_call(
+            DOMAIN, "stop_all", {**lease, "hold_cancelled": cancelled}, blocking=True,
+        )
+        await start
+        before_release = link.keys
+        with pytest.raises(ServiceValidationError) as error:
+            await hass.services.async_call(DOMAIN, "hold_control", hold, blocking=True)
+        assert error.value.translation_key == "hold_ended"
+        await asyncio.sleep(app.REFRESH * 2)
+    assert len(before_release) >= 2
+    assert link.keys == before_release == [key_frames(MEDELI)[motion]] * len(submissions)
+    assert all(
+        second - first >= app.REFRESH - 0.002 for first, second in pairwise(submissions)
+    )
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("motors", [2, 3])
+async def test_held_frame_waiting_for_gatt_does_not_outlive_its_deadline(
+    hass, receiver, monkeypatch, motors
+):
+    monkeypatch.setattr(app, "REFRESH", 0.025)
+    entry, runtime, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    controller = runtime.capability_controller
+    assert isinstance(controller, MedeliLaceController)
+    queued = asyncio.Event()
+    write = controller._write
+
+    async def watch(data, **kwargs):
+        if data == key_frames(MEDELI)[1]:
+            queued.set()
+        await write(data, **kwargs)
+
+    monkeypatch.setattr(controller, "_write", watch)
+    device = er.async_get(hass).async_get(entity(hass, "cover", "back")).device_id
+    request = {CONF_DEVICE_ID: device, "control": "back_up", "duration": 0.1}
+    async with asyncio.timeout(2), asyncio.TaskGroup() as calls, controller._ble_lock:
+        calls.create_task(hass.services.async_call(DOMAIN, "hold_control", request, blocking=True))
+        await queued.wait()
+        # Reopen the GATT lane only after the finite hold ends.
+        await asyncio.sleep(0.12)
+    assert link.keys == []
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("motors", [2, 3])
+@pytest.mark.parametrize("ending", ["release", "expiry", "expiry_during_write"])
+async def test_medeli_hold_continues_on_its_next_tick_after_a_failed_write(
+    hass, receiver, motors, ending
+):
+    entry, _, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    device = er.async_get(hass).async_get(entity(hass, "cover", "back")).device_id
+    lease = {CONF_DEVICE_ID: device, "hold_owner": "test-card", "hold_generation": 1}
+    frame = key_frames(MEDELI)[1]
+    write = link.write_gatt_char
+    attempts = []
+
+    with virtual_clock():
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+
+        async def reject_first(target, data, response):
+            if data == frame:
+                attempts.append(round((loop.time() - start) * 1000))
+                assert not response
+                if len(attempts) == 1:
+                    raise BleakError("First movement write refused")
+                if ending == "expiry_during_write":
+                    await asyncio.sleep(0.075)
+            await write(target, data, response)
+
+        link.write_gatt_char = reject_first
+        duration = 0.6 if ending == "release" else 0.25
+        async with asyncio.TaskGroup() as calls:
+            calls.create_task(hass.services.async_call(
+                DOMAIN, "hold_control", {**lease, "control": "back_up", "duration": duration},
+                blocking=True,
+            ))
+            if ending == "release":
+                await asyncio.sleep(0.25)
+                await hass.services.async_call(DOMAIN, "stop_all", lease, blocking=True)
+        await asyncio.sleep(0.35)
+
+    assert attempts == [100, 200]
+    assert link.keys == [frame]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("move", "failure", "attempts"),
+    [
+        ("tap", BleakError("Movement refused"), 1),
+        ("finite", BleakError("Movement refused"), 2),
+        ("lease", BleakError("Movement refused"), 2),
+        ("lease", BedNotConnectedError(), 1),
+    ],
+)
+async def test_medeli_reports_an_undelivered_move(hass, receiver, move, failure, attempts):
+    entry, _, link = await setup(hass, MEDELI_TYPE, 3, receiver)
+    write = AsyncMock(side_effect=failure)
+    link.write_gatt_char = write
+    device = er.async_get(hass).async_get(entity(hass, "cover", "back")).device_id
+    with virtual_clock(), pytest.raises(HomeAssistantError):
+        if move == "tap":
+            await act(hass, "cover", "open_cover", "back")
+        else:
+            request = {CONF_DEVICE_ID: device, "control": "back_up", "duration": 0.25}
+            if move == "lease":
+                request.update(hold_owner="test-card", hold_generation=1)
+            await hass.services.async_call(DOMAIN, "hold_control", request, blocking=True)
+    assert write.await_count == attempts
+    assert link.keys == []
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("motors", [2, 3])
+async def test_medeli_expiry_reports_the_failure_of_its_only_move_write(hass, receiver, motors):
+    entry, _, link = await setup(hass, MEDELI_TYPE, motors, receiver)
+    device = er.async_get(hass).async_get(entity(hass, "cover", "back")).device_id
+    request = {
+        CONF_DEVICE_ID: device,
+        "hold_owner": "test-card",
+        "hold_generation": 1,
+        "control": "back_up",
+        "duration": 0.25,
+    }
+    write = link.write_gatt_char
+    frame = key_frames(MEDELI)[1]
+    attempts = []
+
+    with virtual_clock() as clock:
+        async def fail_after_expiry(target, data, response):
+            if data == frame:
+                attempts.append(round(clock.time() * 1000))
+                assert not response
+                await asyncio.sleep(0.175)
+                assert round(clock.time() * 1000) == 275
+                raise BedNotConnectedError("medeli_lace_receiver")
+            await write(target, data, response)
+
+        link.write_gatt_char = fail_after_expiry
+        with pytest.raises(BedNotConnectedError) as error:
+            await hass.services.async_call(DOMAIN, "hold_control", request, blocking=True)
+        assert error.value.translation_key == "medeli_lace_receiver"
+        await asyncio.sleep(0.35)
+
+    assert attempts == [100]
+    assert link.keys == []
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 @pytest.mark.parametrize(("route", "count"), [(MEDELI_TYPE, 4), (LACE_TYPE, 0)])
 async def test_unrecognized_layout_count_keeps_two_motors(route, count):
     assert await probe_layout(Link(route, count), ADDRESS, app.PROFILES[route]) == 2
@@ -1412,8 +2076,6 @@ async def test_unrecognized_layout_count_keeps_two_motors(route, count):
 
 @pytest.mark.parametrize("route", (MEDELI_TYPE, LACE_TYPE))
 async def test_service_write_modes_are_admitted_per_key(hass, receiver, route):
-    from homeassistant.exceptions import ServiceValidationError
-
     entry, _, link = await setup(hass, route, 2, receiver)
     link.writer.properties = ("write",)
     link.writes.clear()

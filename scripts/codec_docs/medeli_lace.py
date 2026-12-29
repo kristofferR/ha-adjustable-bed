@@ -125,6 +125,7 @@ def timing() -> str:
                 ("Status resume after motion", f"{app.MOVEMENT_RESUME:g} s"),
                 ("Status resume after a key or setting", f"{app.ACTION_RESUME:g} s"),
                 ("Wait for an echo", f"{app.ECHO_TIMEOUT * 1000:g} ms"),
+                ("Medeli attempts per normal key", f"Up to {app.MEDELI.key_attempts}"),
                 ("Wait for a motor count or schedule reply", f"{app.QUERY_TIMEOUT:g} s"),
                 ("Maximum status pause for a missing history reply", f"{app.QUERY_TIMEOUT:g} s"),
                 (

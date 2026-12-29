@@ -20,6 +20,7 @@ from ...card import CARD_MASSAGE
 from ...codec import medeli_lace as codec
 from ...codec.medeli_lace import Group
 from ...command_scheduler import (
+    CommandOutcome,
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
@@ -90,6 +91,7 @@ class MedeliLaceController(BedController):
         self._buffer = self.profile.buffer()
         self._link: BleakClient | None = None
         self._roles: Roles | None = None
+        self._subscription: asyncio.Event | None = None
         self._subscribed = False
         self._pending: dict[ReplyId, asyncio.Future[bytes]] = {}
         self._retired = asyncio.Event()
@@ -149,21 +151,45 @@ class MedeliLaceController(BedController):
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         await self._subscribe(self.profile.notify_attempts)
 
-    async def _subscribe(self, attempts: int) -> None:
+    async def _subscribe(self, attempts: int, *, only_when_unpaused: bool = False) -> None:
+        if self._subscription is not None or (only_when_unpaused and self._pause_depth):
+            return
         client, roles = self._receiver()
-        if not self._subscribed:
-            self._subscribed = await subscribe(
+        subscription = self._subscription = asyncio.Event()
+
+        def is_current() -> bool:
+            return self._subscription is subscription and self._current() and self._link is client
+
+        try:
+            subscribed = await subscribe(
                 client,
                 roles,
                 self.profile,
                 self._receive,
                 attempts=attempts,
+                is_current=is_current,
             )
+            if is_current():
+                self._subscribed = subscribed
+        finally:
+            if self._subscription is subscription and not self._subscribed:
+                self._retire_notifications()
+            else:
+                subscription.set()
+
+    def _retire_notifications(self) -> None:
+        subscription, self._subscription = self._subscription, None
+        self._subscribed = False
+        self._buffer.clear()
+        self._reset_report()
+        if subscription is not None:
+            subscription.set()
 
     async def stop_notify(self) -> None:
-        if self._subscribed and self._current():
+        subscribed = self._subscribed
+        self._retire_notifications()
+        if subscribed and self._current():
             client, roles = self._receiver()
-            self._subscribed = False
             if roles.notify is not None:
                 await client.stop_notify(roles.notify)
 
@@ -174,7 +200,7 @@ class MedeliLaceController(BedController):
         if roles.without_response:
             async with asyncio.TaskGroup() as startup:
                 startup.create_task(self._sync_clock(counted=False))
-                startup.create_task(self._poll_status())
+                startup.create_task(self._poll_status(startup=True))
                 startup.create_task(self._query_version())
                 if self.profile.runtime_motor_query:
                     startup.create_task(self._query(Group.MOTORS))
@@ -210,8 +236,7 @@ class MedeliLaceController(BedController):
         if self._report_active:
             self.forward_controller_state_update(REPORT_ACTIVE, False)
         self._report_active = False
-        self._subscribed = False
-        self._buffer.clear()
+        self._retire_notifications()
         if self._moving is not None:
             self._moving.set()
         for task in (self._heartbeat, self._report):
@@ -242,14 +267,18 @@ class MedeliLaceController(BedController):
         motion_ended: Callable[[], bool] | None = None,
     ) -> None:
         client, roles = self._receiver()
+        command = current_command_context() if counted else None
         if forced and not roles.without_response:
             if counted:
                 note_frame_skipped()
             raise invalid("medeli_lace_write_mode")
 
         def guard() -> None:
-            if (counted and self._coordinator.cancel_command.is_set()) or (
-                motion_ended is not None and motion_ended()
+            caller_is_cancelling = command.caller_is_cancelling if command is not None else None
+            if (
+                (counted and self._coordinator.cancel_command.is_set())
+                or (caller_is_cancelling is not None and caller_is_cancelling())
+                or (motion_ended is not None and motion_ended())
             ):
                 note_frame_skipped()
                 raise asyncio.CancelledError
@@ -317,10 +346,10 @@ class MedeliLaceController(BedController):
         self._poll_after = asyncio.get_running_loop().time() + delay
         self._status_wake.set()
 
-    async def _poll_status(self) -> None:
+    async def _poll_status(self, *, startup: bool = False) -> None:
         if self.profile.notify_attempts > 1 and not self._subscribed:
             async with asyncio.TaskGroup() as poll:
-                poll.create_task(self._subscribe(1))
+                poll.create_task(self._subscribe(1, only_when_unpaused=not startup))
                 poll.create_task(self._query(Group.STATUS))
         else:
             await self._query(Group.STATUS)
@@ -389,16 +418,35 @@ class MedeliLaceController(BedController):
         attempts: int,
         timeout: float,
         on_write: Callable[[], None] | None = None,
-    ) -> bool:
-        # Register only at submission, so an echo arriving while waiting for the
-        # GATT lane cannot acknowledge a command that has yet to write.
+        retry_write_errors: bool = False,
+    ) -> int | None:
+        """Return the status revision at submission of the acknowledged write."""
+        # The command scheduler owns the operation across all attempts.
+        # Register at submission so a reply received while waiting for GATT
+        # cannot acknowledge a command that has yet to write.
         cancel = self._coordinator.cancel_command
-        for _ in range(attempts):
+        context = current_command_context()
+        link, _ = self._receiver()
+
+        def written() -> None:
+            nonlocal on_write
+            if on_write is not None:
+                # One preset selection per user request, even across retries.
+                on_write()
+                on_write = None
+
+        for attempt in range(attempts):
             if cancel.is_set() or self._retired.is_set():
+                note_frame_skipped()
                 raise asyncio.CancelledError
+            if self._link is not link:
+                raise BedNotConnectedError("medeli_lace_receiver")
             waiting: asyncio.Future[bytes] = asyncio.get_running_loop().create_future()
+            revision = None
 
             def submitted(waiting: asyncio.Future[bytes] = waiting) -> None:
+                nonlocal revision
+                revision = self._status_revision
                 self._buffer.mark_submission()
                 self._pending[reply_id] = waiting
 
@@ -407,50 +455,80 @@ class MedeliLaceController(BedController):
                     return await waiting
 
             try:
-                await self._write(frame, on_submit=submitted, on_write=on_write)
+                try:
+                    await self._write(frame, on_submit=submitted, on_write=written)
+                except BedNotConnectedError:
+                    # A rejected proxy reservation or a lost receiver must
+                    # never lead to another submission on a different link.
+                    raise
+                except (BleakError, OSError):
+                    if (
+                        not retry_write_errors
+                        or attempt + 1 == attempts
+                        or not self._current()
+                        or (
+                            revision is not None
+                            and context is not None
+                            and context.cancel_reason is CommandOutcome.STOPPED
+                        )
+                    ):
+                        raise
+                    continue
                 try:
                     await cancellable(receive(), cancel)
                 except TimeoutError:
                     if not self._current():
                         raise BedNotConnectedError("medeli_lace_receiver") from None
                 else:
-                    return True
+                    if not self._current() or self._link is not link:
+                        raise BedNotConnectedError("medeli_lace_receiver")
+                    return revision
             finally:
-                self._pending.pop(reply_id, None)
+                if self._pending.get(reply_id) is waiting:
+                    del self._pending[reply_id]
                 waiting.cancel()
-        return False
+        return None
 
     async def _send_key(
         self,
         value: int,
-        attempts: int,
         *,
         on_write: Callable[[], None] | None = None,
-    ) -> bool:
+    ) -> int | None:
+        frame = codec.key(value)
         with self._pause_status():
-            if not self._subscribed:
-                await self._write(codec.key(value), on_write=on_write)
-                return False
+            # Apply any reports buffered by an ongoing registration before
+            # submitting the key. Keep the GATT lane free while waiting.
+            cancel = self._coordinator.cancel_command
+            try:
+                while (subscription := self._subscription) is not None and not subscription.is_set():
+                    await cancellable(subscription.wait(), cancel)
+            except asyncio.CancelledError:
+                note_frame_skipped()
+                raise
+            if not self._subscribed and not self.profile.retry_unconfirmed_keys:
+                await self._write(frame, on_write=on_write)
+                return None
             return await self._request(
                 (Group.KEY, value),
-                codec.key(value),
-                attempts=attempts,
+                frame,
+                attempts=self.profile.key_attempts,
                 timeout=app.ECHO_TIMEOUT,
                 on_write=on_write,
+                retry_write_errors=self.profile.retry_unconfirmed_keys,
             )
 
-    def _receive(self, sender: BleakGATTCharacteristic, data: bytearray) -> None:
-        if not self._current() or self._roles is None or sender is not self._roles.notify:
-            return
-        payload = bytes(data)
+    def _receive(self, sender: BleakGATTCharacteristic, payload: bytes, initial: bool) -> None:
         self.forward_raw_notification(sender.uuid, payload, log_payload=False)
         for frame in self._buffer.push(payload):
             if (reply := codec.reply(frame.data)) is not None:
                 self._handle_reply(
                     reply,
-                    can_acknowledge=not frame.began_before_submission,
-                    report_current=frame.began_after_report_query,
+                    can_acknowledge=not initial and not frame.began_before_submission,
+                    report_current=not initial and frame.began_after_report_query,
                 )
+        if initial:
+            self._buffer.mark_prior_bytes()
 
     def _handle_reply(
         self, reply: codec.Reply, *, can_acknowledge: bool, report_current: bool
@@ -579,6 +657,7 @@ class MedeliLaceController(BedController):
 
     async def _move(self, key: int, duration_ms: int = 0) -> None:
         await self.stop_all()
+        link, _ = self._receiver()
         motion = self._moving = asyncio.Event()
         cancel = self._coordinator.cancel_command
         context = current_command_context()
@@ -588,6 +667,12 @@ class MedeliLaceController(BedController):
         duration = duration_ms / 1000
         deadline = start + duration
         frame = codec.key(key)
+        last_failure: BleakError | OSError | None = None
+        frame_written = False
+
+        def mark_written() -> None:
+            nonlocal frame_written
+            frame_written = True
 
         def ended() -> bool:
             lease_deadline = context.hold_deadline if context is not None else None
@@ -595,11 +680,13 @@ class MedeliLaceController(BedController):
                 motion.is_set()
                 or cancel.is_set()
                 or caller_is_cancelling()
+                or self._link is not link
                 or (lease_deadline is not None and loop.time() >= lease_deadline)
                 or (duration > app.REFRESH and loop.time() >= deadline)
             )
 
         async def refresh() -> None:
+            nonlocal last_failure
             next_write = start + min(app.REFRESH, duration)
             refresh_index = 1
             submitted_at: float | None = None
@@ -614,13 +701,29 @@ class MedeliLaceController(BedController):
                     note_frame_skipped()
                     return
                 submitted_at = None
-                await self._write(
-                    frame,
-                    forced=True,
-                    on_submit=remember_submission,
-                    paused_until=app.MOVEMENT_RESUME,
-                    motion_ended=ended,
-                )
+                try:
+                    await self._write(
+                        frame,
+                        forced=True,
+                        on_submit=remember_submission,
+                        on_write=mark_written,
+                        paused_until=app.MOVEMENT_RESUME,
+                        motion_ended=ended,
+                    )
+                except (BleakError, OSError) as err:
+                    if not self.profile.continue_after_motion_write_error:
+                        raise
+                    # Expiry can cancel the wait while this write settles.
+                    last_failure = err
+                    # Only a submitted tick on the live link can leave the next
+                    # scheduled tick in place.
+                    if (
+                        isinstance(err, ConnectionError)
+                        or submitted_at is None
+                        or not self._current()
+                        or self._link is not link
+                    ):
+                        raise
                 if submitted_at is None:
                     return
                 refresh_index += 1
@@ -633,6 +736,19 @@ class MedeliLaceController(BedController):
 
         try:
             await cancellable(run(), cancel)
+        except asyncio.CancelledError:
+            if (
+                context is not None
+                and context.cancel_reason is CommandOutcome.EXPIRED
+                and not caller_is_cancelling()
+                and not frame_written
+                and last_failure is not None
+            ):
+                raise last_failure from None
+            raise
+        else:
+            if last_failure is not None and not frame_written:
+                raise last_failure
         finally:
             motion.set()
             if self._moving is motion:
@@ -728,7 +844,7 @@ class MedeliLaceController(BedController):
     async def _preset(self, preset: app.Preset) -> None:
         key = preset.key
         on_write = partial(self._select_mode, key) if self.profile.medeli_mode_selection else None
-        await self._send_key(key, self.profile.key_attempts, on_write=on_write)
+        await self._send_key(key, on_write=on_write)
 
     def _select_mode(self, key: int) -> None:
         if not self._current():
@@ -778,12 +894,11 @@ class MedeliLaceController(BedController):
         await self._light(False)
 
     async def _light(self, on: bool) -> None:
-        revision = self._status_revision
-        echoed = await self._send_key(app.LIGHT[on], self.profile.key_attempts)
+        revision = await self._send_key(app.LIGHT[on])
+        # Medeli only applies a light echo to an existing status report.
         if (
             self.profile.light_updates_on_echo
-            and echoed
-            and revision
+            and self._status_revision > 0
             and self._status_revision == revision
         ):
             self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, on)
@@ -824,9 +939,9 @@ class MedeliLaceController(BedController):
         value = int(level)
         if back:
             with self.sent_state(BACK_LEVEL(value), is_current=self._current):
-                await self._send_key(app.BACK_LEVELS[value], self.profile.massage_attempts)
+                await self._send_key(app.BACK_LEVELS[value])
         else:
-            await self._send_key(app.LEG_LEVELS[value], self.profile.massage_attempts)
+            await self._send_key(app.LEG_LEVELS[value])
 
     @property
     def supports_clock_sync(self) -> bool:
@@ -875,7 +990,8 @@ class MedeliLaceController(BedController):
     async def _schedule(self, group: Group, frame: bytes) -> None:
         self.require_schedule_feedback()
         with self._pause_status():
-            if not await self._request(group, frame, attempts=1, timeout=app.QUERY_TIMEOUT):
+            revision = await self._request(group, frame, attempts=1, timeout=app.QUERY_TIMEOUT)
+            if revision is None:
                 raise BedCommandTimedOutError
 
     @property

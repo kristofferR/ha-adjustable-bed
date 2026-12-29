@@ -95,8 +95,12 @@ class _ReplyBuffer:
 
     def mark_submission(self) -> None:
         """Keep partial notifications but distinguish them from command replies."""
-        self._before_submission = len(self._pending)
+        self.mark_prior_bytes()
         self._command_since_query = True
+
+    def mark_prior_bytes(self) -> None:
+        """Keep buffered prefixes available only for unsolicited reports."""
+        self._before_submission = len(self._pending)
 
     def reset_report(self) -> None:
         """Clear report ownership while keeping fragments from this connection."""
