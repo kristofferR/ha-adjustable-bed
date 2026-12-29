@@ -346,12 +346,13 @@ async def test_interrupted_minimum_timed_move_cannot_start_after_writer_unlock(
             move = asyncio.create_task(call(DOMAIN, "timed_move", motor="back", direction="up", duration_ms=100))
             await asyncio.sleep(0.28)
             assert not move.done() and take() == []
+            stop = None
             if interrupt == "cancel":
                 move.cancel()
             else:
                 stop = asyncio.create_task(call(DOMAIN, "stop_all"))
             await asyncio.sleep(0.025)
-        if interrupt == "cancel":
+        if stop is None:
             with pytest.raises(asyncio.CancelledError):
                 await move
             assert take() == []
