@@ -118,7 +118,7 @@ Customatic app profiles.
 | ✅ | [Prodigy 2](https://play.google.com/store/apps/details?id=com.leggett.prodigy2) 2.2.0 (44) | `com.leggett.prodigy2` | [Prodigy 2](#prodigy-2) |
 | ✅ | [Prodigy CE / Prodigy 4](https://play.google.com/store/apps/details?id=com.leggett.prodigy4) 1.2.0 (18) | `com.leggett.prodigy4` | [Prodigy CE](#prodigy-ce-prodigy-4) |
 | ✅ | [U / Ultra Series](https://play.google.com/store/apps/details?id=com.leggett.useries) 2.1 (16) | `com.leggett.useries` | [U Series](#u-series) |
-| ✅ | DANDY HOME 1.0.50 (55) | `com.dandyhome.app` | [DANDY HOME](#dandy-home) |
+| ✅ | DANDY HOME 1.0.51 (63) | `com.dandyhome.app` | [DANDY HOME](#dandy-home) |
 | ✅ | [Simmons Blue](https://play.google.com/store/apps/details?id=com.okin.simmonsBlue) 1.0.0 (30) | `com.okin.simmonsBlue` | [Simmons Blue](#simmons-blue) |
 | ✅ | Minamoto Bed 1.1.4 (build 40) | `com.okin.minamotobed.release` | [Minamoto Bed](#minamoto-bed) |
 | ✅ | [SIMMONS](https://play.google.com/store/apps/details?id=com.okin.simmons) 1.12.9 (code 99) | `com.okin.simmons` | [SIMMONS](#simmons) |
@@ -523,7 +523,7 @@ Entry pulse settings are the configured motor pulse count and delay.
 | Prodigy 2 | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | 55 × 100 ms, 1 STOP |
 | Prodigy CE | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | 55 × 100 ms, 1 STOP |
 | U Series | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | n/a |
-| LP Control | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | n/a |
+| LP Control | once, no STOP | once, no STOP | 30 store writes at 200 ms intervals, 1 s after the final interval, then one slot write | n/a | head/foot toggle and massage stop once; other taps once, then 100 ms, 4 STOP | n/a |
 | SIMMONS SmartBed names | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | SIMMONS OKIN names | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | OKIN SleepEase | n/a | n/a | n/a | n/a | n/a | n/a |
@@ -571,16 +571,18 @@ Entry pulse settings are the configured motor pulse count and delay.
 | Adjustable bed (Lumbar) 36_33_04a | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | Adjustable bed (Lumbar) 25_42_02 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 
-Leggett Okin profiles also stream Flat for 30000 ms, and Prodigy 2 and 2L their
-memories and Snore as well. They program a favorite by holding the store key 5000
-ms, then the slot 2000 ms. Customatic named memory controls hold 2700 ms with no
-STOP. SIMMONS saves Custom Mode by holding its recall key 5500 ms. AdjustableM5X4
-presets and recalls are held keys on its refresh; it streams Flat for 600 ms and
-saves or resets for 6000 ms. SleepEase P1 presets are held keys on its refresh
-too, as are eShine presets, its Flat + Zero-G chord and its light; its massage
-keys are one write. The OKIN Bedding apps hold every action to its own deadline,
-saves for 5000 ms except Rize Remedy II, whose save chord has no threshold; see
-their profiles.
+Prodigy and U Series profiles also stream Flat for 30000 ms. Prodigy 2 and 2L also
+stream their memories and Snore. Prodigy profiles save a favorite by holding the
+store key 5000 ms, then the slot 2000 ms. The LP Control row gives its separate
+timing for Flat, memory recall and memory save.
+
+Customatic named memory controls hold 2700 ms with no STOP. SIMMONS saves Custom
+Mode by holding its recall key 5500 ms. AdjustableM5X4 presets and recalls are
+held keys on its refresh; it streams Flat for 600 ms and saves or resets for 6000
+ms. SleepEase P1 presets are held keys on its refresh too, as are eShine presets,
+its Flat + Zero-G chord and its light; its massage keys are one write. The OKIN
+Bedding apps hold every action to its own deadline, saves for 5000 ms except Rize
+Remedy II, whose save chord has no threshold; see their profiles.
 <!-- /generated -->
 
 ### Aliases
@@ -752,16 +754,20 @@ The stair profile has no STOP: release ends the refresh.
 | Head massage down | `0x00800000` | all | `04 02 00 80 00 00` | `E5 FE 16 00 80 00 00 86` |
 | Foot massage up | `0x00000400` | all | `04 02 00 00 04 00` | `E5 FE 16 00 00 04 00 02` |
 | Foot massage down | `0x01000000` | all | `04 02 01 00 00 00` | `E5 FE 16 01 00 00 00 05` |
-| Massage on/off | `0x00000100` | all | `04 02 00 00 01 00` | `E5 FE 16 00 00 01 00 05` |
+| Massage on/off | `0x00000100` | Prodigy 2L, Prodigy 2, Prodigy CE, U Series | `04 02 00 00 01 00` | `E5 FE 16 00 00 01 00 05` |
+| Massage on/off | `0x00200000` | LP Control | `04 02 00 20 00 00` | `E5 FE 16 00 20 00 00 E6` |
 | Massage wave mode step | `0x10000000` | all | `04 02 10 00 00 00` | `E5 FE 16 10 00 00 00 F6` |
 | Under-bed light toggle | `0x00020000` | all | `04 02 00 02 00 00` | `E5 FE 16 00 02 00 00 04` |
-| Control mode: press-and-hold | `0x08010000` | Prodigy 2L, Prodigy 2, Prodigy CE | `04 02 08 01 00 00` | `E5 FE 16 08 01 00 00 FD` |
-| Control mode: press-and-release | `0x01800000` | Prodigy 2L, Prodigy 2, Prodigy CE | `04 02 01 80 00 00` | `E5 FE 16 01 80 00 00 85` |
 | Sleep timer cancel | `0xFF200000` | all | `04 02 FF 20 00 00` | `E5 FE 16 FF 20 00 00 E7` |
 | Alarm cancel / stop | `0xFD000000` | U Series | `04 02 FD 00 00 00` | `E5 FE 16 FD 00 00 00 09` |
 | Alarm cancel / stop | `0xFD200000` | Prodigy 2L, Prodigy 2, Prodigy CE, LP Control | `04 02 FD 20 00 00` | `E5 FE 16 FD 20 00 00 E9` |
 | CU170 stop (DUMMY) | `0x00040000` | Prodigy CE, LP Control | `04 02 00 04 00 00` | `E5 FE 16 00 04 00 00 02` |
 | Zero-G | `0x00001000` | LP Control | `04 02 00 00 10 00` | `E5 FE 16 00 00 10 00 F6` |
+| Stop massage | `0x00000100` | LP Control | `04 02 00 00 01 00` | `E5 FE 16 00 00 01 00 05` |
+| Head massage on/off | `0x00080000` | LP Control | `04 02 00 08 00 00` | `E5 FE 16 00 08 00 00 FE` |
+| Foot massage on/off | `0x00100000` | LP Control | `04 02 00 10 00 00` | `E5 FE 16 00 10 00 00 F6` |
+| Control mode: press-and-hold | `0x08010000` | Prodigy 2L, Prodigy 2, Prodigy CE | `04 02 08 01 00 00` | `E5 FE 16 08 01 00 00 FD` |
+| Control mode: press-and-release | `0x01800000` | Prodigy 2L, Prodigy 2, Prodigy CE | `04 02 01 80 00 00` | `E5 FE 16 01 80 00 00 85` |
 | STOP / release | `0x00000000` | all | `04 02 00 00 00 00` | `E5 FE 16 00 00 00 00 06` |
 
 #### SIMMONS keys
@@ -1100,7 +1106,7 @@ Each app's action table, by the app's action names.
 | Massage wave 1 | `0x0000000000080000` | all | `08 02 00 00 00 00 00 08 00 00` |
 | Massage wave 2 | `0x0000000000100000` | all | `08 02 00 00 00 00 00 10 00 00` |
 | Massage wave 3 | `0x0000000000200000` | all | `08 02 00 00 00 00 00 20 00 00` |
-| `massage_stop` | `0x0200000000000000` | all | `08 02 02 00 00 00 00 00 00 00` |
+| Stop massage | `0x0200000000000000` | all | `08 02 02 00 00 00 00 00 00 00` |
 | `massage_up` | `0x00000C0000000000` | all | `08 02 00 00 0C 00 00 00 00 00` |
 | `massage_down` | `0x0180000000000000` | all | `08 02 01 80 00 00 00 00 00 00` |
 | `massage_on` | `0x0000010000000000` | all | `08 02 00 00 01 00 00 00 00 00` |
@@ -1867,7 +1873,7 @@ See the [timing tables](#hold-and-release-timing).
 
 - A recall interrupted by cancellation or a write failure ends with the zero
   release.
-- LP Control 2.9.0 uses a 200 ms cadence where Prodigy CE uses 100 ms; the
+- LP Control uses a 200 ms cadence where Prodigy CE uses 100 ms; the
   integration uses the accepted Prodigy/U Series cadence and the recorded CU170
   policy.
 - Every app streams a held key until release, so `timed_move` and
@@ -1926,7 +1932,7 @@ stop on Prodigy CE.
 
 ### LP Control
 
-**App:** [LP Control](https://play.google.com/store/apps/details?id=com.leggett.android.universal) 2.9.0 (46164), `com.leggett.android.universal`
+**App:** [LP Control](https://play.google.com/store/apps/details?id=com.leggett.android.universal) 2.13.0 (53723), `com.leggett.android.universal`
 
 **Status:** Not yet tested
 
@@ -1945,20 +1951,23 @@ lumbar.
 
 - **Zero-G** recalls memory 1 (`0x00001000`), and Anti-Snore memory 3, as the
   app's tiles do. Memories 1 to 4 can all be saved.
-- There is no press-and-hold setting.
+- **Stop massage** sends a dedicated key. **Massage**, **Head massage** and **Foot massage** have separate toggle keys.
+  **Head massage**, **Foot massage** and **Stop massage** send one write per tap, as in the app.
 - The sleep timer runs Flat, memory 1 or memory 2, and the alarm uses the
   `FD20` prefix; see [Services](#services).
 
 #### Timing
 
-LP Control refreshes a held key every 200 ms and saves a memory by sending the
-store key 30 times, then the slot once. The integration keeps Prodigy CE's
-100 ms cadence, release frames and store sequence, which were measured on this
-receiver's CU170 box.
+See [One-shot timing](#one-shot-timing) for Flat, memory recall and the
+confirmed memory-save sequence. Alarms and timers send one command. Revision 1
+uses the six-byte frame, and revision 0 uses the gateway envelope for keys and
+alarms. Setting a sleep timer always uses the six-byte frame. Held actuator
+motion keeps the CU170 receiver's refresh and release sequence in
+[Hold and release timing](#hold-and-release-timing).
 
 #### Evidence
 
-Based on LP Control 2.9.0, with Prodigy CE's CU170 measurements for timing.
+Based on LP Control 2.13.0, with Prodigy CE's CU170 measurements for timing.
 
 ### Prodigy 2L
 
@@ -6123,7 +6132,7 @@ This profile's own startup and controls have not yet run on that hardware.
 
 ### DANDY HOME
 
-**App:** DANDY HOME for Android 1.0.50 (55), `com.dandyhome.app`
+**App:** DANDY HOME for Android 1.0.51 (63), `com.dandyhome.app`
 
 **Status:** Not yet tested
 
@@ -6181,11 +6190,11 @@ action that sends the app's longer hold.
 | Recall | 3 writes within 1.5 s |
 | Save | 19 writes at 300 ms intervals |
 
-| Alarm dialect | Query | Clock example | Alarm example |
-|---|---|---|---|
-| VERSION_6 | `E2 80 03 00 9A` | `E7 80 01 7E 0B 03 05 07 09 F6` | `ED 80 03 06 2D 83 0E 00 00 00 00 00 00 00 00 CB` |
-| BOX_INFO | `2A 00 00 03 81 01 01` | `AA 00 00 03 01 07 1A 0C 03 04 05 07 09` | `AA 00 00 03 02 07 01 83 02 01 06 2D 00` |
-| LEGACY | `00 C0` | `07 04 1A 0C 03 04 05 07 09` | `07 05 83 02 06 2D 00 01 00` |
+| Alarm dialect | Query | Clock example | Alarm example | Clear |
+|---|---|---|---|---|
+| VERSION_6 | `E2 80 03 00 9A` | `E7 80 01 7E 0B 03 05 07 09 F6` | `ED 80 03 06 2D 83 0E 00 00 00 00 00 00 00 00 CB` | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` |
+| BOX_INFO | `2A 00 00 03 81 01 01` | `AA 00 00 03 01 07 1A 0C 03 04 05 07 09` | `AA 00 00 03 02 07 01 83 02 01 06 2D 00` | `AA 00 00 03 02 07 01 00 00 00 00 00 00` |
+| LEGACY | `00 C0` | `07 04 1A 0C 03 04 05 07 09` | `07 05 83 02 06 2D 00 01 00` | `07 05 00 00 00 00 00 00 00` |
 <!-- /generated -->
 
 #### Timing
@@ -6201,12 +6210,18 @@ A confirmed save begins the same sequence and keeps sending the preset every
 
 #### Notifications
 
-Enable the diagnostic **Refresh alarm status** button to read the receiver's
-first alarm and check for other slots. The connection must support acknowledged
-writes and notifications or indications. Home Assistant uses the receiver's
-recent advertisement to choose the probe order, then qualifies the dialect
-with a reply on the same link. The Legacy query runs before any clock write
-so a previously armed alarm can be checked first.
+Enable **Refresh alarm status** and **Bed alarm scheduled** under Diagnostics.
+The sensor shows what the receiver reported, including the first alarm's time,
+days, repeat setting, wake position and whether it reported additional alarms.
+A preset the receiver reports outside the supported list appears as **Unknown**.
+The sensor goes unknown if the connection closes or a table write is awaiting
+verification. Enable an idle or always-on Bluetooth connection when inspecting
+and clearing an alarm so the same connection stays open between actions.
+
+Clock and alarm operations require acknowledged writes and notifications or
+indications. Home Assistant uses the receiver's recent advertisement to choose
+the probe order and the reply on the same link to identify its format. It
+reads the alarm before changing the clock, including on Legacy receivers.
 
 If the STOP after a movement fails or the connection drops before it is sent,
 alarm queries stay blocked across reconnects until a later STOP goes through.
@@ -6217,19 +6232,32 @@ can be trusted, so sending STOP without an error is enough.
 
 #### Services
 
-Use `adjustable_bed.set_alarm` to set, update or clear the first alarm. The
-integration reads before writing, protects any additional slots, and checks
-the result with another read. Clearing an alarm set outside Home Assistant
-requires pressing **Refresh alarm status** first and
-`confirm_custom_position: true`. If the alarm has changed since, refresh again.
+Use `adjustable_bed.set_alarm` to set, update or clear the first alarm. A new
+schedule needs at least five seconds before its next occurrence. Choose
+`anti_snore` to wake to the bed's Snooze position. Home Assistant checks the
+table before writing and verifies any change with another read. If an action
+targets multiple DANDY HOME receivers, Home Assistant reads each table before
+sending the first setting. Movement, preset recall or STOP can interrupt the
+exchange. Refresh the status after an interruption to see what is on the bed.
+
+For an alarm set outside Home Assistant, press **Refresh alarm status**, review
+the reading, then call `adjustable_bed.set_alarm` with `enabled: false` and
+`confirm_custom_position: true`. This also works for an unrecognized wake
+position. Refresh again if the alarm or Bluetooth connection changes. After the
+bed reports no schedule, an identical alarm recreated in the app needs a new
+review and confirmation. An interrupted table write also requires review and
+confirmation before a later clear. If the receiver reports additional alarms,
+manage them in the DANDY HOME app.
 
 `adjustable_bed.sync_clock` writes the current local clock for the selected
 dialect. A positively identified receiver can also sync when it connects.
-The clock write waits if an alarm is about to fire or its one-time date is unknown.
+Home Assistant skips automatic clock writes if an alarm is about to fire, its
+one-time date is unknown or the receiver reports additional alarms. On a
+reconnect Home Assistant can synchronize the clock and refresh alarm status.
 
 #### Evidence
 
-Based on DANDY HOME for Android 1.0.50 (55).
+Based on DANDY HOME for Android 1.0.51 (63).
 
 ### Calma
 
@@ -7861,7 +7889,7 @@ massage page. UBL controls the bed light; the phone flashlight is separate.
 | Head massage | `0x00000800` | Comfort Enhancement 3 remote 3, Comfort Enhancement 3 remote 4, Comfort Enhancement 3 remote 5, Comfort Enhancement 3 remote 6, Comfort Enhancement 3 remote 8, Comfort Enhancement 3 remote 9, Comfort Enhancement 3 remote 10, Comfort Enhancement 3 remote 13, Comfort Enhancement 3 remote 14 | `04 02 00 00 08 00` |
 | Foot massage | `0x00400000` | Comfort Enhancement 3 remote 3, Comfort Enhancement 3 remote 4, Comfort Enhancement 3 remote 5, Comfort Enhancement 3 remote 6, Comfort Enhancement 3 remote 8, Comfort Enhancement 3 remote 9, Comfort Enhancement 3 remote 10, Comfort Enhancement 3 remote 13, Comfort Enhancement 3 remote 14 | `04 02 00 40 00 00` |
 | Wave massage | `0x80000000` | Comfort Enhancement 3 remote 3, Comfort Enhancement 3 remote 4, Comfort Enhancement 3 remote 5, Comfort Enhancement 3 remote 6, Comfort Enhancement 3 remote 8, Comfort Enhancement 3 remote 9, Comfort Enhancement 3 remote 10, Comfort Enhancement 3 remote 13, Comfort Enhancement 3 remote 14 | `04 02 80 00 00 00` |
-| `massage_stop` | `0x00000400` | Comfort Enhancement 3 remote 3, Comfort Enhancement 3 remote 4, Comfort Enhancement 3 remote 5, Comfort Enhancement 3 remote 6, Comfort Enhancement 3 remote 8, Comfort Enhancement 3 remote 9, Comfort Enhancement 3 remote 10, Comfort Enhancement 3 remote 13, Comfort Enhancement 3 remote 14 | `04 02 00 00 04 00` |
+| Stop massage | `0x00000400` | Comfort Enhancement 3 remote 3, Comfort Enhancement 3 remote 4, Comfort Enhancement 3 remote 5, Comfort Enhancement 3 remote 6, Comfort Enhancement 3 remote 8, Comfort Enhancement 3 remote 9, Comfort Enhancement 3 remote 10, Comfort Enhancement 3 remote 13, Comfort Enhancement 3 remote 14 | `04 02 00 00 04 00` |
 | `midbody_up` | `0x00000010` | Comfort Enhancement 3 remote 13, Comfort Enhancement 3 remote 14 | `04 02 00 00 00 10` |
 | `midbody_up` | `0x00000050` | Comfort Enhancement 3 remote 9, Comfort Enhancement 3 remote 11 | `04 02 00 00 00 50` |
 | `midbody_down` | `0x00000020` | Comfort Enhancement 3 remote 13, Comfort Enhancement 3 remote 14 | `04 02 00 00 00 20` |
@@ -8029,7 +8057,7 @@ you can retry turning it off. Remote 13 offers scheduled massage only.
 | Head massage | `0x00000800` | OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 08 00` |
 | Foot massage | `0x00400000` | OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 40 00 00` |
 | Wave massage | `0x80000000` | OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 80 00 00 00` |
-| `massage_stop` | `0x00000400` | OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 04 00` |
+| Stop massage | `0x00000400` | OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 04 00` |
 | `midbody_up` | `0x00000010` | OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 00 10` |
 | `midbody_up` | `0x00000050` | OrmatekSmartBed remote 10, OrmatekSmartBed remote 12 | `04 02 00 00 00 50` |
 | `midbody_down` | `0x00000020` | OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 00 20` |

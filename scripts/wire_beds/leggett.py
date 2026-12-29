@@ -63,6 +63,7 @@ class Gen2:
 
     def __init__(self, *, early_status: bool = False) -> None:
         self.subscribed = False
+        self.replies = False
         self.early_status = early_status
         self.pending = False
         self.motion = b""
@@ -72,12 +73,13 @@ class Gen2:
         self.mode = self.speed = 0
         self.locked = False
 
-    def _report(self, notify: Notify) -> None:
+    def _report(self, notify: Notify, *, motion: int | None = None) -> None:
         zones = bytes(0xC0 | level - 1 if level else 0x40 for level in self.levels)
         notify(
             _STATE,
             bytes((self.speed << 4 | self.mode, 0)) + zones + bytes(2)
-            + bytes((1 if self.light else 4,)) + self.rgba + bytes((0, 0x80 * self.locked)),
+            + bytes((1 if self.light else 4,)) + self.rgba + bytes((0, 0x80 * self.locked))
+            + (b"" if motion is None else bytes((0, motion))),
         )
         self.pending = False
 
@@ -105,6 +107,10 @@ class Gen2:
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if action == "subscribe" and uuid == _STATE:
             self.subscribed = True
+        elif action == "subscribe" and uuid == _ACK:
+            self.replies = True
+        elif action == "unsubscribe" and uuid == _ACK:
+            self.replies = False
         elif action == "before":
             if self.motion:
                 raise ValueError("Gen2 motion missing its axis release")
@@ -117,13 +123,19 @@ class Gen2:
             raise ValueError("expected Gen2 command after state subscription")
         elif data == b"GET STATE":
             self._report(notify)
+        elif self.replies and data in (b"STM VER", b"ESP VER"):
+            notify(_ACK, b"0.3.2" if data == b"STM VER" else b"1.4")
         elif _DIRECTION.fullmatch(data):
             if self.motion and self.motion != data:
                 raise ValueError("Gen2 changed direction before release")
+            if not self.motion:
+                self._report(notify, motion=0x80)
             self.motion = data
         elif re.fullmatch(rb"M ::[0-3]", data):
             if self.motion and data[-1:] not in self.motion:
                 raise ValueError("Gen2 released the wrong motor")
+            if self.motion:
+                self._report(notify, motion=0)
             self.motion = b""
         elif data == b"STOP":
             self.motion = b""
@@ -139,7 +151,9 @@ class Gen2:
         elif data.startswith(b"RGD 0,"):
             if data != b"RGD 0," + str(int.from_bytes(self.rgba, "big")).encode():
                 raise ValueError("Gen2 saved a different light default")
-        elif not self._massage(data) and not re.fullmatch(rb"MEM [0-4]|SMEM [1-4]|SNR|WVE TOGGLE|MVI [23]:[02]", data):
+        elif re.fullmatch(rb"MEM [0-4]", data):
+            self._report(notify, motion=0xC0 | int(data[-1:]))
+        elif not self._massage(data) and not re.fullmatch(rb"SMEM [1-4]|SNR|WVE TOGGLE|MVI [23]:[02]|PAIR ENABLE", data):
             raise ValueError(f"unknown Gen2 command {data!r}")
         return b""
 
@@ -531,9 +545,11 @@ class Okin:
         elif self.pressed == 0x10000 and word in _FAVORITES:
             if not lp and word == 0x4000:
                 raise ValueError("Prodigy Snore is fixed")
-            self.pressed = word
+            self.pressed = 0 if lp else word
         elif self.pressed:
             raise ValueError("LP BED changed a held key before release")
+        elif lp and (word in (0x100, 0x080000, 0x100000, 0x200000) or word == 0x8000000):
+            return
         elif word in _HELD or word in _PROFILE_HELD[self.profile]:
             self.pressed = word
             if word == 0x20000 and cu170 and not self.withhold:
@@ -642,7 +658,7 @@ class WriteOnly:
         return None
 
 
-_PLAIN_KEYS = frozenset(bytes.fromhex("24 25 26 27 2b 2c 2e 2f 31 39 3c 45 46 47 4c 4d 4e 4f"))
+_PLAIN_KEYS = frozenset(bytes.fromhex("24 25 26 27 2b 2c 2d 2e 2f 30 31 32 33 39 3c 45 46 47 4c 4d 4e 4f 5f 61 63"))
 _SLEEP_KEYS = {0x4500, 0x2E00, 0x4600}
 _READS = {
     0x0200: (0x0201, 0x0202, 0x0204, 0x0205),
@@ -693,6 +709,7 @@ class LpControl:
             0x0403: b"\x00\x01",
             0x0602: b"\x00\x01",
             0x0901: b"\x00\x01",
+            0x0903: b"\x00\x00",
             0x0B01: b"\x00\x01",
             0x0B03: b"\x00\x01",
             0x0B04: b"\x00\x01",
@@ -709,8 +726,8 @@ class LpControl:
             self.subscribed = True
         elif action == "read" and self.subscribed and uuid == _MODEL:
             self.identified = True
-            # Head, foot, sonic, RGB and occupancy. A later report supplies Frame7.
-            return b"MYBED-038C0"
+            # Head, foot, second head, massage, speaker, RGB and occupancy.
+            return b"MYBED-C7AC0\x00\x00"
         elif action != "write" or uuid != _WRITER or self.enhanced and not self.identified:
             raise ValueError("expected LP Control W1 write after discovery")
         elif len(data) < 5 or sum(data[:-1]) & 255 != data[-1]:
@@ -719,10 +736,10 @@ class LpControl:
             key = int.from_bytes(data[2:4], "big")
             if key not in self.keys and not (self.frame7 and key in _SLEEP_KEYS):
                 raise ValueError("LP Control key not in selected layout")
-        elif self.enhanced and data[:2] == b"\x6e\x20" and len(data) >= 8 and data[2] == len(data):
+        elif data[:2] == b"\x6e\x20" and len(data) >= 8 and data[2] == len(data):
             key = int.from_bytes(data[3:5], "big")
             value = data[6:-1]
-            if data[5] == 0 and value == (b"\0\0" if key == 0x0B03 else b"\0"):
+            if data[5] == 0 and value == b"\0":
                 if key == 0x0501:
                     frames = [_record(key, alarm) for alarm in self.alarms.values()]
                 elif key in _READS:
@@ -731,8 +748,9 @@ class LpControl:
                         self.frame7 = self.state[key] == b"\x00\x01"
                 else:
                     raise ValueError(f"unexpected LP Control read {key:04x}")
-                notify(_RX, b"".join(frames))
-            elif data[5] == 1:
+                if self.enhanced:
+                    notify(_RX, b"".join(frames))
+            elif self.enhanced and data[5] == 1:
                 self._write(key, value, notify)
             else:
                 raise ValueError("unexpected LP Control operation")
@@ -745,13 +763,14 @@ class LpControl:
             year, month, day, hour, minute, second = value
             self.clock = datetime(1970 + year, month, day, hour, minute, second)
             return
-        if key == 0x0502 and len(value) == 1 and 1 <= value[0] <= 7:
+        if key == 0x0502 and len(value) == 1 and value[0] <= 7:
             self.alarms.pop(value[0], None)
+            notify(_RX, _record(key, value, opcode=3))
             return
         if key == 0x0501 and len(value) == 6 and self.clock is not None:
             slot, reserved, hour, minute, action, days = value
             if not (
-                1 <= slot <= 7
+                slot <= 7
                 and reserved == 0
                 and hour < 24
                 and minute < 60
@@ -788,7 +807,15 @@ class LpControl:
             and detail == _LOST
         ):
             return "LP Control lost its enhanced receiver between movement refreshes"
-        if self.enhanced or declared or error != "ServiceValidationError":
+        if declared or error != "ServiceValidationError":
+            return None
+        for motor in ("pillow", "lumbar"):
+            if name in (f"{motor}_up", f"{motor}_down") and detail == f"Contract Test Bed does not support {motor} movement.":
+                return "The selected LP Control model has no matching actuator"
+        if self.enhanced:
+            for zone in ("head", "foot"):
+                if name == f"massage_{zone}_toggle" and detail == f"Contract Test Bed does not support toggling {zone} massage.":
+                    return "A model-present receiver sets the selected massage level"
             return None
         if name == "sync_clock" and detail == "Contract Test Bed has no clock to set.":
             return "The five-byte LP Control route has no calendar record"
@@ -902,7 +929,7 @@ def build(route: Route) -> Recipe | None:
     ):
         enhanced = _MODEL in services.get(_DIS, ())
         motors = route.entry_data.get("product_type")
-        if motors not in ("head1_head2_feet", "pillow_head_feet"):
+        if motors not in ("head1_head2_feet", "pillow_head_feet", "auto"):
             return None
         extra = (
             {

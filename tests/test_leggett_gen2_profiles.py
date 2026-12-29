@@ -32,6 +32,14 @@ class TestComputeProductId:
         data = {0x004C: b"\x10\x20", 0x092D: bytes.fromhex("585005000000")}
         assert compute_product_id(data) == 5
 
+    def test_reads_final_four_bytes_from_first_marked_value(self):
+        data = {0x004C: bytes.fromhex("5850aabb1a270000"), 0x092D: bytes.fromhex("585005000000")}
+        assert compute_product_id(data) == 10010
+
+    def test_short_first_record_does_not_hide_the_known_company_record(self):
+        data = {0x004C: b"XP", 0x092D: bytes.fromhex("58501b270000")}
+        assert compute_product_id(data) == 10011
+
 
 def test_memories_have_the_names_of_the_models_own_list():
     names = {product: caps.memory_names for product, caps in GEN2_PROFILES.items()}
