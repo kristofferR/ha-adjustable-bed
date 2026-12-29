@@ -1,25 +1,38 @@
 """ErgoBQ card placement and native timer actions on the HA command scheduler."""
 
 import asyncio
+from dataclasses import replace
 from unittest.mock import AsyncMock
 
 import pytest
+from homeassistant.components import cover as ha_cover
+from homeassistant.components import select as ha_select
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.helpers import device_registry as dr
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds.ergobq.controller import POSITIONS, SCHEDULES, SIDE
 from custom_components.adjustable_bed.codec import ergobq as codec
 from custom_components.adjustable_bed.command_scheduler import Delivery, delivered
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
 from custom_components.adjustable_bed.number import _number_entities_for
-from custom_components.adjustable_bed.select import _select_entities_for
+from custom_components.adjustable_bed.select import (
+    AdjustableBedControllerSelect,
+    _select_entities_for,
+)
+from custom_components.adjustable_bed.services import async_register_services
 from tests.error_helpers import raises_key
+from tests.hold_lease_wire import virtual_clock
 from tests.test_ergobq import bed, frames
 
 
 @pytest.fixture
-async def native(hass):
-    ctrl, original, client, receive, _ = await bed(serial="010203040405")
+async def native(hass, request):
+    current = getattr(request, "param", False)
+    ctrl, original, client, receive, _ = await bed(serial="010203040405", current=current)
     entry = MockConfigEntry(
         domain=const.DOMAIN,
         title="ErgoBQ",
@@ -31,6 +44,7 @@ async def native(hass):
             "has_massage": True,
             "disable_angle_sensing": True,
             "connection_mode": "always",
+            **({const.CONF_PROTOCOL_VARIANT: const.ERGOBQ_VARIANT_1_9} if current else {}),
         },
     )
     entry.add_to_hass(hass)
@@ -45,8 +59,149 @@ async def native(hass):
         await co.async_shutdown()
 
 
+@pytest.fixture
+async def service_device(hass, native):
+    co, _, _, _ = native
+    hass.data.setdefault(const.DOMAIN, {})[co.entry.entry_id] = co
+    co.entry.mock_state(hass, ConfigEntryState.LOADED)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=co.entry.entry_id, identifiers={(const.DOMAIN, co.address)},
+    )
+    await async_register_services(hass)
+    try:
+        yield device
+    finally:
+        co.entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
+        hass.data[const.DOMAIN].pop(co.entry.entry_id)
+
+
 def report(receive, *entries):
     receive(None, bytearray(codec.frame(5, b"".join(dp.encode() for dp in entries))))
+
+
+@pytest.mark.parametrize("native", [True], indirect=True)
+@pytest.mark.parametrize("confirmed_while_stopping", [False, True])
+async def test_stop_during_side_write_fences_the_next_cover_service(
+    hass, native, service_device, confirmed_while_stopping,
+):
+    co, controller, client, receive = native
+    assert await async_setup_component(hass, "select", {})
+    assert await async_setup_component(hass, "cover", {})
+    spec = next(spec for spec in controller.controller_select_specs if spec.key == "ergobq_side")
+    side = AdjustableBedControllerSelect(co, replace(spec, entity_registry_enabled_default=True))
+    head = AdjustableBedCover(co, _build_cover_description(controller.motor_control_specs[0]))
+    await hass.data[ha_select.DATA_COMPONENT].async_add_entities([side])
+    await hass.data[ha_cover.DATA_COMPONENT].async_add_entities([head])
+
+    route_write = codec.publish((codec.enumeration(9, 1),))
+    full_query = codec.frame(2)
+    stop_frame = codec.publish((codec.boolean(5, True),))
+    route_started, settle = asyncio.Event(), asyncio.Event()
+    full_reply = False
+
+    async def write(_characteristic, packet, **_kwargs):
+        if packet == route_write:
+            route_started.set()
+            await settle.wait()
+        elif packet == full_query:
+            report(receive, codec.enumeration(9, 0), codec.number(1, 28))
+            if full_reply:
+                report(receive, codec.enumeration(9, 0), codec.boolean(30, False),
+                       *(codec.number(dp, 20) for dp in controller.axes))
+
+    client.write_gatt_char.side_effect = write
+    report(receive, codec.enumeration(9, 0), codec.number(1, 40))
+    selection = asyncio.create_task(hass.services.async_call(
+        "select", "select_option", {"entity_id": side.entity_id, "option": "b"}, blocking=True,
+    ))
+    await asyncio.wait_for(route_started.wait(), 1)
+    active = co.command_scheduler.active
+    assert active is not None
+    stopping = asyncio.create_task(hass.services.async_call(
+        const.DOMAIN, "stop_all", {"device_id": service_device.id}, blocking=True,
+    ))
+    await asyncio.wait_for(active.context.cancel_event.wait(), 1)
+    if confirmed_while_stopping:
+        report(receive, codec.enumeration(9, 1), codec.number(1, 25))
+    settle.set()
+    await stopping
+    await asyncio.gather(selection, return_exceptions=True)
+    expected = [route_write.hex(), stop_frame.hex()]
+    assert frames(client) == expected
+
+    async def tap():
+        await hass.services.async_call("cover", "close_cover", {"entity_id": head.entity_id}, blocking=True)
+
+    with virtual_clock():
+        if confirmed_while_stopping:
+            await tap()
+            assert frames(client) == [*expected, codec.publish((codec.number(1, 24),)).hex()]
+        else:
+            report(receive, codec.enumeration(9, 0), codec.number(1, 28))
+            with raises_key("ergobq_position_required"):
+                await tap()
+            assert frames(client) == [*expected, full_query.hex()]
+            full_reply = True
+            await tap()
+            assert frames(client) == [
+                *expected, full_query.hex(), full_query.hex(), codec.publish((codec.number(1, 19),)).hex(),
+            ]
+            assert co.controller_state[SIDE] == "a"
+            assert co.controller_state[POSITIONS[1]] == 20
+
+
+@pytest.mark.parametrize("native", [True], indirect=True)
+@pytest.mark.parametrize("confirmation", ["record", "scalar", "full_state"])
+@pytest.mark.parametrize("new_hour", [10, 11], ids=["identical-save", "changed-save"])
+async def test_confirmed_delete_ignores_earlier_save_echo_and_accepts_the_next_save(
+    hass, native, service_device, confirmation, new_hour,
+):
+    co, controller, client, receive = native
+    survivor = codec.custom_schedule(1, 2, 0, 8, 0)
+    earlier = codec.custom_schedule(2, 2, 0, 9, 0)
+    saved = codec.raw(41, codec.custom_schedule(2, 1, 0, 10, 0))
+    deleted = codec.raw(41, codec.custom_schedule(2, 0, 0, 10, 0))
+    recreated = codec.raw(41, codec.custom_schedule(2, 1, 0, new_hour, 0))
+    report(receive, codec.raw(41, survivor + earlier))
+
+    def tasks():
+        return [row["task"] for row in co.controller_state[SCHEDULES]]
+
+    async def action(status, hour=10):
+        await hass.services.async_call(const.DOMAIN, "ergobq_schedule", {
+            "device_id": [service_device.id], "task": 2, "status": status,
+            "hour": hour, "minute": 0, "confirmed": True,
+        }, blocking=True)
+
+    with virtual_clock():
+        await action(1)
+        await action(0)
+        if confirmation == "full_state":
+            async def query(_characteristic, packet, **_kwargs):
+                if packet == codec.frame(2):
+                    report(receive, codec.raw(41, survivor), codec.enumeration(9, 0), codec.boolean(30, False),
+                           *(codec.number(dp, 20) for dp in controller.axes))
+
+            client.write_gatt_char.side_effect = query
+            await asyncio.sleep(1.01)
+            client.write_gatt_char.side_effect = None
+        else:
+            report(receive, deleted if confirmation == "record" else codec.number(41, 2))
+        assert tasks() == [1]
+        report(receive, saved)
+        assert tasks() == [1]
+        report(receive, saved)
+        assert tasks() == [1]
+
+        for _ in range(2):
+            await action(1, new_hour)
+            if new_hour != 10:
+                report(receive, saved)
+            report(receive, recreated)
+            assert tasks() == [1, 2]
+            report(receive, saved)
+            assert tasks() == [1, 2]
+            assert co.controller_state[SCHEDULES][1]["time"] == f"{new_hour}:00"
 
 
 def timers(hass, co):

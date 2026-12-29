@@ -29,6 +29,10 @@ _VECTORS = {
     v["id"]: v["expected_bytes"]
     for v in json.loads((Path(__file__).parent / "fixtures/ergobq/vectors.json").read_bytes())
 }
+_UPDATE_VECTORS = {
+    v["id"]: v["expected_bytes"]
+    for v in json.loads((Path(__file__).parent / "fixtures/ergobq/vectors_1_9.json").read_bytes())
+}
 
 
 @pytest.mark.parametrize("instant", (0, 1))
@@ -217,6 +221,90 @@ def test_travel_and_persisted_reports(sid: str, instant: int) -> None:
     assert saved["under_bed_lights_on"] is False and saved["light_level"] == 100
     assert state("program:run") == {"ergobq_diy_remaining": 300}
     assert state("program:stop") == {"ergobq_diy_remaining": 0}
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+@pytest.mark.parametrize(("layout", "motors"), [
+    ("four_motor", {1: "head", 2: "legs", 3: "motor_3", 4: "waist"}),
+    ("headrest", {1: "head", 2: "legs", 3: "motor_3"}),
+    ("waist", {1: "head", 2: "legs", 4: "waist"}),
+    ("head_legs", {1: "head", 2: "legs"}),
+])
+def test_current_products_travel_and_refresh_a_missing_schedule_reply(layout, motors, instant):
+    snapshot = wire_store.load(family="ergobq")
+    case = snapshot["scenarios"][f"ergobq:v1_9_{layout}"]
+    wire_store.require_full(case)
+    info = case["info"]
+    rows = dict(wire_contract.ordered(case["commands"], info["second"]["commands"] if instant else {}))
+    ops, device, published = wire_contract.timeline(case, snapshot["chars"], instant)
+    assert info["time_controls"] == ["clock"]
+
+    def writes(name):
+        return [op.payload.hex() for op in ops if op.command == name and op.characteristic == _TX]
+
+    assert writes("connect") == [_EMPTY, _CLOCK[instant], _FEATURES, _QUERY]
+    assert writes(_RECONNECT)[0::2] == [_EMPTY, _FEATURES]
+    assert writes(_RECONNECT)[-1] == _QUERY
+    assert writes("button:ergobq_metadata") == [_UPDATE_VECTORS["hardware-meta"]]
+    assert writes("fault:link_loss") == [_UP]
+    assert writes("after_reconnect:head_down") == [_DOWN, _STOP]
+    assert writes("lease:expire") == [_DOWN, _STOP]
+    assert writes("lease:stop") == [_DOWN, _STOP, _STOP]
+    assert rows["lease:stop"]["before_release"] == 1
+    for axis, motor in motors.items():
+        assert writes(f"hold_{axis}_up") == [_UPDATE_VECTORS[f"motor-{axis}-high"], _STOP]
+        assert writes(f"hold_{axis}_down") == [_UPDATE_VECTORS[f"motor-{axis}-low"], _STOP]
+        for direction in ("open", "close"):
+            *refresh, target = writes(f"cover:{motor}_{direction}")
+            assert refresh == ([_QUERY] if axis in (1, 2) and direction == "open" else [])
+            assert target.startswith(f"55aa00040008{axis:02x}020004")
+    assert all(f"hold_{axis}_up" not in rows for axis in set(range(1, 5)) - motors.keys())
+    assert writes("target:head_10") == ["55aa00040008010200040000000ac487"]
+    assert writes("cover:head_after_number") == [_QUERY, "55aa000400080102000400000009c5c7"]
+    assert [op.at_ms for op in ops if op.command == "background"] == [rows["schedule:delete"]["at_ms"] + 1007]
+    assert writes("background") == [_QUERY]
+    assert not any(
+        kind == "notify" and ops[index - 1].command == "schedule:saved_mode"
+        for _, index, kind, *_ in device
+    )
+    assert writes("schedule:delete") == [
+        "55aa0004001c29000018010000071e000000000000000000000000000032ff001005cb95"
+    ]
+    late_edits = [
+        at for at, index, kind, *_ in device
+        if kind == "notify" and ops[index - 1].command == "schedule:delete"
+    ]
+    assert late_edits == [rows["schedule:delete"]["at_ms"] + delay for delay in (257, 1257)]
+    recreate_at = next(
+        at for at, index, kind, *_ in device if kind == "notify" and ops[index - 1].command == "schedule:recreate"
+    )
+    assert recreate_at < late_edits[-1]
+    assert any(
+        item[0] == recreate_at and item[2:] == ["state", "ergobq_reported_schedules", [
+            {"task": 2, "enabled": False, "time": "06:45", "weekdays": ["sunday"]},
+            {"task": 1, "enabled": True, "time": "11:30", "weekdays": []},
+        ]]
+        for item in published
+    )
+    assert not any(
+        at == late_edits[-1] and kind == "state" and key == "ergobq_reported_schedules"
+        for at, _, kind, key, _ in published
+    )
+    side, tap = writes("side:b_tap")
+    assert side == _UPDATE_VECTORS["side-b"]
+    assert tap.startswith("55aa0004000801020004")
+    assert writes("program:upload") == ["55aa000400163d000004210000003c00000a210100018101a10201ff9535"]
+    refresh_reply_at = next(
+        at for at, index, kind, *_ in device if kind == "notify" and ops[index - 1].command == "background"
+    )
+    assert any(
+        item[0] == refresh_reply_at and item[2:] == ["state", "ergobq_reported_schedules", [
+            {"task": 2, "enabled": False, "time": "06:45", "weekdays": ["sunday"]},
+        ]]
+        for item in published
+    )
+    for zone, seconds in (("head", 65), ("legs", 80)):
+        assert any(item[2:] == ["state", f"ergobq_{zone}_remaining", seconds] for item in published)
 
 
 async def test_wrong_stamp_ends_the_handshake_before_rtc() -> None:

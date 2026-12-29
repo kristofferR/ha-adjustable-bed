@@ -6,6 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 import pytest
+from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.beds.ergobq.controller import (
     DEVICE_INFO,
@@ -166,3 +167,153 @@ async def test_metadata_labels_only_publish_after_channel_authentication():
     assert tuple(state[key] for key in DEVICE_INFO) == ("bed", "H2", "1.20")
     controller.on_disconnect()
     assert all(state.get(key) is None for key in DEVICE_INFO)
+
+
+@pytest.mark.parametrize(("size", "available"), [(6, 0), (9, 0), (10, 1), (13, 1), (14, 2), (18, 3), (24, 4)])
+def test_current_custom_schedule_retains_complete_blocks_and_defaults_missing_ones(size, available):
+    custom = bytes.fromhex("0202020a1e00017f01020103020f010502140164ff00100a")
+    row, = schedules.parse_schedule(custom[:size], current=True).schedules
+    assert (row.task, row.enabled, row.repeat, row.hour, row.minute) == (
+        (2, True, 2, 10, 30) if available else (1, False, 0, 0, 0)
+    )
+    assert row.actions == schedules.CustomActionBytes(
+        bytes.fromhex("017f0102" if available >= 1 else "00ff0000"),
+        bytes.fromhex("0103020f" if available >= 2 else "00000000"),
+        bytes.fromhex("01050214" if available >= 3 else "00000000"),
+        bytes.fromhex("0164ff00100a" if available >= 4 else "0064ffffff00"),
+    )
+
+
+@pytest.mark.parametrize(("program", "mode", "raw", "next_task"), [
+    ("0b", 11, None, False),
+    ("0b", 11, None, True),
+    ("2101000101000000000000000000", 33, "2101000101000000000000000000", True),
+    ("210100018101a10201ff", 33, "210100018101a10201ff", True),
+    ("ffff", 255, "ffff", True),
+    ("63", 99, None, False),
+])
+async def test_current_dp41_boundaries_reach_schedule_state_over_cmd05(program, mode, raw, next_task):
+    controller, _, _, receive, state = await bed(current=True)
+    record = "0102000a1e01" + program
+    if next_task:
+        record += "0202000b1e00" + "00" * 18
+    packet = codec.frame(5, bytes.fromhex(f"2900{len(record) // 2:04x}{record}"))
+    receive(None, bytearray(packet))
+    assert [row["task"] for row in state[SCHEDULES]] == ([1, 2] if next_task else [1])
+    assert controller.protocol_diagnostics["schedules"][0]["actions"] == {"mode": mode, "program": raw}
+
+    receive(None, bytearray(codec.frame(5, codec.number(41, 255).encode())))
+    assert state[SCHEDULE_COUNT] == (2 if next_task else 1)
+    receive(None, bytearray(codec.frame(5, codec.number(41, 1).encode())))
+    assert state[SCHEDULE_COUNT] == int(next_task)
+    receive(None, bytearray(codec.frame(5, bytes.fromhex("29000006ff0000000000"))))
+    assert state[SCHEDULE_COUNT] == 0
+
+
+@pytest.mark.parametrize("outcome", ["reply", "cache", "empty", "disconnect", "failure", "edit"])
+async def test_current_delete_fallback_only_queries_unconfirmed_success_on_original_link(outcome):
+    controller, coordinator, client, receive, state = await bed(current=True)
+    record = codec.custom_schedule(2, 2, 0, 10, 0)
+    if outcome in ("cache", "reply"):
+        receive(None, bytearray(codec.frame(5, codec.raw(41, record).encode())))
+    edit = outcome == "edit"
+    sent = codec.raw(41, record if edit else codec.custom_schedule(2, 0, 0, 10, 0))
+    with virtual_clock():
+        if outcome == "failure":
+            client.write_gatt_char.side_effect = BleakError("Write failed")
+            with pytest.raises(BleakError):
+                await controller.publish((sent,))
+        else:
+            await controller.publish((sent,))
+            if outcome == "reply":
+                receive(None, bytearray(codec.frame(5, bytes.fromhex("29000006020000000000"))))
+            elif outcome == "disconnect":
+                controller.on_disconnect()
+                await controller.start_notify()
+                controller._authorized = True
+        await asyncio.sleep(0.999)
+        coordinator.async_execute_controller_query.assert_not_awaited()
+        await asyncio.sleep(0.002)
+        await asyncio.gather(*coordinator.background)
+
+    expected = [codec.publish((sent,)).hex()] * (3 if outcome == "failure" else 1)
+    if outcome in ("cache", "empty"):
+        expected.append("55aa00020000c6b5")
+    assert frames(client) == expected
+    if outcome == "cache":
+        assert state[SCHEDULE_COUNT] == 1  # The latest cached report still contains the task.
+        receive(None, bytearray(codec.frame(5, codec.raw(41, bytes(0)).encode())))
+        assert state[SCHEDULE_COUNT] == 0
+    elif outcome in ("empty", "reply"):
+        assert state[SCHEDULE_COUNT] == 0
+
+
+async def test_late_schedule_edit_reply_cannot_consume_pending_delete():
+    controller, coordinator, client, receive, state = await bed(current=True)
+    first = codec.custom_schedule(1, 2, 0, 8, 0)
+    second = codec.custom_schedule(2, 2, 0, 9, 0)
+    edit = codec.raw(41, codec.custom_schedule(2, 1, 0, 10, 0))
+    edit_first = codec.raw(41, codec.custom_schedule(1, 1, 0, 11, 0))
+    delete = codec.raw(41, codec.custom_schedule(2, 0, 0, 10, 0))
+
+    def report(*entries):
+        receive(None, bytearray(codec.frame(5, b"".join(entry.encode() for entry in entries))))
+
+    async def reply_to_query(_characteristic, packet, **_kwargs):
+        if packet == bytes.fromhex("55aa00020000c6b5"):
+            # A second partial edit can arrive even while the query is in flight.
+            report(edit)
+            assert [row["task"] for row in state[SCHEDULES]] == [1, 2]
+            asyncio.get_running_loop().call_later(
+                0.05, report, codec.raw(41, first), codec.enumeration(9, 0),
+                codec.boolean(30, False), *(codec.number(dp, 20) for dp in controller.axes),
+            )
+
+    client.write_gatt_char.side_effect = reply_to_query
+    with virtual_clock():
+        report(codec.raw(41, first + second))
+        await controller.publish((edit,))
+        await controller.publish((edit_first,))
+        await controller.publish((delete,))
+        await asyncio.sleep(0.5)
+        report(edit)
+        assert [row["task"] for row in state[SCHEDULES]] == [1, 2]
+        coordinator.async_execute_controller_query.assert_not_awaited()
+        await asyncio.sleep(0.51)
+        await asyncio.gather(*coordinator.background)
+
+    assert frames(client) == [codec.publish((dp,)).hex() for dp in (edit, edit_first, delete)] + ["55aa00020000c6b5"]
+    assert [row["task"] for row in state[SCHEDULES]] == [1]
+
+    third = codec.raw(41, codec.custom_schedule(3, 2, 0, 12, 0))
+    await controller.publish((third,))
+    report(third)
+    report(edit_first)
+    assert [row["task"] for row in state[SCHEDULES]] == [1, 3]
+
+
+@pytest.mark.parametrize("fresh_snapshot", [False, True], ids=["expiry", "full-state"])
+async def test_confirmed_delete_does_not_indefinitely_hide_a_new_report(fresh_snapshot):
+    controller, _, client, receive, state = await bed(current=True)
+    save = codec.raw(41, codec.custom_schedule(2, 2, 0, 10, 0))
+
+    def report(*entries):
+        receive(None, bytearray(codec.frame(5, b"".join(entry.encode() for entry in entries))))
+
+    async def query(_characteristic, packet, **_kwargs):
+        if packet == codec.frame(2):
+            report(save, codec.enumeration(9, 0), codec.boolean(30, False),
+                   *(codec.number(dp, 25) for dp in controller.axes))
+
+    with virtual_clock():
+        report(save)
+        report(codec.number(41, 2))
+        report(save)
+        assert state[SCHEDULE_COUNT] == 0
+        if fresh_snapshot:
+            client.write_gatt_char.side_effect = query
+            await controller.refresh_state()
+        else:
+            await asyncio.sleep(5.01)
+            report(save)
+        assert [row["task"] for row in state[SCHEDULES]] == [2]

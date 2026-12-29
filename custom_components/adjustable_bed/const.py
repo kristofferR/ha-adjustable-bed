@@ -1078,6 +1078,7 @@ BED_TYPE_THRIVESLEEP: Final = "thrivesleep"
 BED_TYPE_SUPER_COLCHONES: Final = "super_colchones"
 BED_TYPE_SONICSLEEP: Final = "sonicsleep"
 BED_TYPE_ERGOBQ: Final = "ergobq"
+ERGOBQ_VARIANT_1_9: Final = "v1_9"
 BED_TYPE_LUNIOSMART: Final = "luniosmart"
 BED_TYPE_SILKSNOW: Final = "silksnow"
 BED_TYPE_HUSH_BASE: Final = "hush_base"
@@ -2927,6 +2928,7 @@ VARIANT_SIGNALS: Final = {
     "name:okin_ffe": (BED_TYPE_KEESON, KEESON_VARIANT_OKIN),
     "name:stagehands_ceily": (BED_TYPE_STAGEHANDS, "ceily"),
     "name:stagehands_wally": (BED_TYPE_STAGEHANDS, "wally"),
+    "service_data:ergobq_bed": (BED_TYPE_ERGOBQ, ERGOBQ_VARIANT_1_9),
 }
 
 # Bed types schema 5.14 saves as the bed type and variant that built the same
