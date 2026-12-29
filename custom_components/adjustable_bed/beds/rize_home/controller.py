@@ -17,7 +17,7 @@ from bleak.exc import BleakError
 from homeassistant.const import EntityCategory
 
 from ...card import CARD_MASSAGE, CARD_UTILITY
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...controller_state import StateKey
 from ...profiles import rize_home as p
 from ..base import BedController, ProfileExecution
@@ -491,6 +491,7 @@ class RizeHomeController(RunningPosition, ProfileExecution[p.RizeHomeProfile], O
                 p.WRITE_UUID, frame, response=False, characteristic=link.write
             )
             async with asyncio.timeout(15):
+                admit_frame(cancel)
                 self._frame_submitted(frame)
                 await link.client.write_gatt_char(link.write, frame, response=False)
                 note_frame_written(cancel)

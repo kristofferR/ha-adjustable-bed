@@ -1071,6 +1071,7 @@ class _FirstFrameCheck:
     check: Callable[[], object]
     # The command this check is for. A STOP started from its task is another one.
     command: CommandContext | None
+    on_submission: Callable[[bool], None] | None
     pending: bool = True
 
     def __call__(self) -> None:
@@ -1080,15 +1081,32 @@ class _FirstFrameCheck:
             note_frame_skipped()
             raise
 
+    def admit(self) -> None:
+        self()
+        self.pending = False
+
+    def reject(self) -> None:
+        self.pending = True
+        self.note_submission(False)
+
+    def note_submission(self, submitted: bool) -> None:
+        if self.on_submission is not None:
+            self.on_submission(submitted)
+
 
 # One object per block, so every task the command starts sees when it is spent.
 _FIRST_FRAME_CHECK: ContextVar[_FirstFrameCheck | None] = ContextVar(
     "adjustable_bed_first_frame_check", default=None
 )
+_GATT_FIRST_FRAME: ContextVar[_FirstFrameCheck | None] = ContextVar(
+    "adjustable_bed_gatt_first_frame", default=None
+)
 
 
 @contextlib.contextmanager
-def check_first_frame(check: Callable[[], object]) -> Generator[Callable[[], None]]:
+def check_first_frame(
+    check: Callable[[], object], *, on_submission: Callable[[bool], None] | None = None
+) -> Generator[Callable[[], None]]:
     """Run ``check`` right before the first of the command's own frames sent in this block.
 
     ``check`` raises to hold the frame back. Once a frame has passed, the ones
@@ -1096,31 +1114,70 @@ def check_first_frame(check: Callable[[], object]) -> Generator[Callable[[], Non
     that are not the command's frames (a STOP, a release, a keep-alive, a
     query) are never checked: see ``note_frame_written``. Yields the same check
     for a controller to run itself before one of those.
+    ``on_submission`` observes submission and a definitive transport rejection.
     """
-    first = _FirstFrameCheck(check, current_command_context())
+    first = _FirstFrameCheck(check, current_command_context(), on_submission)
     token = _FIRST_FRAME_CHECK.set(first)
     try:
         yield first
     finally:
         # A task that outlives the block keeps this object in its context.
         first.check = lambda: None
+        first.on_submission = None
         _FIRST_FRAME_CHECK.reset(token)
 
 
 def admit_frame(cancel_event: asyncio.Event | None) -> None:
     """Hold back a frame that ``check_first_frame`` refuses.
 
-    The shared GATT writer calls this. A controller with its own write loop
-    calls it under its write lock, right before ``write_gatt_char``, with the
-    event it gives ``note_frame_written``.
+    Controllers that write directly call this under their write lock, right
+    before ``write_gatt_char``, with the event they give ``note_frame_written``.
     """
+    if (first := _claim_first_frame(cancel_event)) is not None:
+        first.note_submission(True)
+
+
+def _claim_first_frame(cancel_event: asyncio.Event | None) -> _FirstFrameCheck | None:
     first = _FIRST_FRAME_CHECK.get()
     if first is None or not first.pending:
-        return
+        return None
     command = _frame_owner(cancel_event)
     if command is not None and command is first.command:
-        first()
-        first.pending = False
+        first.admit()
+        return first
+    return None
+
+
+@contextlib.contextmanager
+def gatt_frame_admission(
+    cancel_event: asyncio.Event | None, *, counted: bool
+) -> Generator[None]:
+    """Bind the consumed admission to this GATT operation, including its native retries."""
+    first = _claim_first_frame(cancel_event) if counted else None
+    token = _GATT_FIRST_FRAME.set(first)
+    try:
+        yield
+    finally:
+        _GATT_FIRST_FRAME.reset(token)
+
+
+def submit_gatt_first_frame() -> None:
+    """Record the first frame at the GATT dispatch boundary."""
+    if (first := _GATT_FIRST_FRAME.get()) is not None:
+        first.note_submission(True)
+
+
+def reject_gatt_first_frame() -> None:
+    """Restore admission when the transport definitively rejected this attempt."""
+    if (first := _GATT_FIRST_FRAME.get()) is not None:
+        first.reject()
+
+
+def readmit_gatt_first_frame() -> None:
+    """Check a rejected first frame again before submitting its retry."""
+    if (first := _GATT_FIRST_FRAME.get()) is not None and first.pending:
+        first.admit()
+        first.note_submission(True)
 
 
 def recheck_next_frame() -> None:

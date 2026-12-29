@@ -236,6 +236,34 @@ def test_adaptiq_characteristic_routes(sid: str) -> None:
     assert not (missing := expected - reached), sorted(missing)
 
 
+def softide_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.profiles import softide as app
+
+    for sid in ("softide", *scenario_ids("softide:")):
+        # ATT mode is covered independently by the two-way wire scenarios.
+        if sid.endswith(":no_response"):
+            continue
+        selected = scenario(sid)
+        settings = {**selected.entry_data, app.CONF_PREPARE: True}
+        profile = app.selected(settings)
+        rows = {"query": app.frame("query")}
+        for axis in profile.axes:
+            for direction in ("up", "down"):
+                key = f"{axis}_{direction}"
+                rows[key] = app.frame(key)
+        for action in profile.controls:
+            rows[action] = app.frame(action)
+        for action in profile.programs:
+            for step, (_, frame) in enumerate(app.program(action)):
+                rows[f"{action}:{step}"] = frame
+        if profile.controls:
+            rows["prepare_frequency"] = app.frame("prepare_frequency")
+        if profile.route == "primary":
+            rows["stop"] = app.frame("stop")
+            rows["disable_uploads"] = app.frame("disable_uploads")
+        yield Case("softide", f"{profile.model}:{profile.route}", replace(selected, entry_data=settings), rows)
+
+
 def homelink_cases() -> Iterator[Case]:
     """Each targeted command in the same layouts as the signed advertising values."""
     from custom_components.adjustable_bed.codec.homelink import angles
@@ -3533,6 +3561,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     rmbed_cases,
     fafacasa_cases,
     homelink_cases,
+    softide_cases,
     keeson_layout_app_cases,
     members_mark_cases,
     gmcontrol_cases,

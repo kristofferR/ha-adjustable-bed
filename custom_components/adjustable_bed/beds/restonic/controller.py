@@ -14,6 +14,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from ...card import CARD_LIGHTING, CARD_MASSAGE
 from ...command_scheduler import (
     CommandContext,
+    admit_frame,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
@@ -217,6 +218,8 @@ class RestonicController(KeesonController):
             route = press.link.route
 
             async def write() -> bool:
+                if not cleanup:
+                    admit_frame(press.cancel)
                 self._record_command_trace(
                     route.write, frame, response=route.response, characteristic=press.link.write
                 )

@@ -863,11 +863,13 @@ class _LiveCommandChecks:
         *,
         sequential_error: str = "live_capabilities_sequential",
         linked_receivers: Collection[BedChild] = (),
+        on_submission: Callable[[bool], None] | None = None,
     ) -> None:
         self.action = action
         self.validate = validate
         self.sequential_error = sequential_error
         self.linked_receivers = frozenset(linked_receivers)
+        self.on_submission = on_submission
         self.pending: dict[BedChild, tuple[BedController, object]] = {}
         self.shared_pairs: dict[BedChild, BedTarget] = {}
         for parent, side in targets:
@@ -928,7 +930,7 @@ class _LiveCommandChecks:
         self.require_current()
         self.require_writer(controller)
         if self.pending:
-            with check_first_frame(self.require_current):
+            with check_first_frame(self.require_current, on_submission=self.on_submission):
                 await command(controller)
         else:
             await command(controller)
@@ -2563,6 +2565,7 @@ async def _preflight_each(
     targets: list[tuple[BedTarget, str]],
     check: Callable[[BedChild, BedController], Awaitable[None] | None],
     *,
+    inspect_live: Callable[[BedController], bool] | None = None,
     require_live: Callable[[BedController], bool] | None = None,
     retain_sequential_link: Callable[[BedController], bool] | None = None,
     use_ready_link: bool = False,
@@ -2573,6 +2576,7 @@ async def _preflight_each(
     failure releases the sides connected only for validation. ``require_live``
     runs that check through the side's scheduler, connecting when needed, and
     keeps the checked link up until its write or ``_release_preflighted``.
+    ``inspect_live`` keeps a selected live check from preempting another command.
     A caller that needs the same sequential link must select only one side of
     that pair and opt out of the usual disconnect at the end of the check.
     A check that only reads already reported state can opt to use a ready link
@@ -2615,6 +2619,7 @@ async def _preflight_each(
                         await _execute_sided(
                             coordinator, _child_side(coordinator, SIDE_BOTH, target), check_live,
                             cancel_running=False, skip_disconnect=True, resource="configuration",
+                            inspection=live and inspect_live is not None and inspect_live(controller),
                         )
                     if not checked:
                         raise _bed_changed()
@@ -3248,14 +3253,19 @@ async def _hold_targets(
     # was current when the user pressed. Capture before _preflight_each awaits.
     if admissions is None:
         admissions = _capture_hold_admissions(targets, control)
-    live = _LiveCheck(check)
-    selection = _Selection.capture(targets) if bob_batch else None
+    receivers = {getattr(child, "operation_identity", id(child)) for child in children}
+    selection = _Selection.capture(targets) if bob_batch or len(receivers) > 1 else None
+    submitted_holds = 0
     checked_links: dict[int, tuple[BedController, object, int]] = {}
     checked_routes: dict[int, str] = {}
     pending_replacements: dict[int, tuple[BedChild, frozenset[str], int]] = {}
-    pending_admissions = dict(zip(targets, admissions, strict=True)) if bob_batch else {}
+    pending_admissions = {
+        (parent, side): admission
+        for (parent, side), admission in zip(targets, admissions, strict=True)
+        if bob_batch or isinstance(parent, PairedBedCoordinator)
+    }
     call_task = asyncio.current_task()
-    if selection is not None:
+    if bob_batch:
         for child in children:
             scope = command_resources(_held_control_resource(child, control) or "motor:*")
             pending_replacements[id(child)] = (
@@ -3280,7 +3290,11 @@ async def _hold_targets(
                 checked_routes[child.operation_identity] = "right" if controller.choices.side == 1 else "left"
 
     def require_batch() -> None:
-        if selection is None:
+        # A held movement that has started keeps its own STOP and release.
+        # Bob also needs its route checks at the delayed preset-save threshold.
+        if selection is None or (
+            not bob_batch and (submitted_holds or links is None or not links.pending)
+        ):
             return
         if selection.stopped() or any(
             child.command_replacement_generation(scope) != generation
@@ -3292,6 +3306,8 @@ async def _hold_targets(
             for (parent, side), admission in pending_admissions.items()
         ):
             raise invalid("action_stopped")
+        if not bob_batch:
+            return
         for (parent, side), group, mode in zip(
             selection.targets, selection.children, selection.modes, strict=True,
         ):
@@ -3320,9 +3336,25 @@ async def _hold_targets(
         # when it reconnects. Check the live link before writing to any bed.
         return controller.held_control_options_require_live is True or (
             bob_batch and controller._coordinator.bed_type == BED_TYPE_BOBPOWERBASE
-        )
+        ) or (links is not None and links.requires_live(controller))
 
-    preflighted = await _preflight_each(targets, check_live, require_live=requires_live)
+    def note_submission(submitted: bool) -> None:
+        nonlocal submitted_holds
+        submitted_holds += 1 if submitted else -1
+
+    def check_live_hold(target: BedChild, controller: BedController) -> None:
+        check(target, controller)
+        require_batch()
+
+    links = (
+        _LiveCommandChecks(targets, "hold", check_live_hold, on_submission=note_submission)
+        if len(receivers) > 1 else None
+    )
+    live = _LiveCheck(check, links)
+    preflighted = await _preflight_each(
+        targets, check_live, require_live=requires_live,
+        inspect_live=links.requires_live if links is not None else None,
+    )
     completed_shared_receivers: set[int] = set()
 
     async def hold_checked(controller: BedController) -> None:
@@ -3335,7 +3367,7 @@ async def _hold_targets(
                 return
             if (context := current_command_context()) is not None:
                 window.commands.append(context)
-        if selection is not None:
+        if bob_batch and selection is not None:
             for (parent, _), group in zip(selection.targets, selection.children, strict=True):
                 if not isinstance(parent, PairedBedCoordinator):
                     continue
@@ -3354,7 +3386,9 @@ async def _hold_targets(
                         # live check above already validated the new controller.
                         remember_link(child, controller)
             require_batch()
-        with check_first_frame(require_batch) if bob_batch else contextlib.nullcontext():
+        # A live hold already runs require_batch in the first-frame check.
+        check_bob = bob_batch and not (links is not None and links.pending)
+        with check_first_frame(require_batch) if check_bob else contextlib.nullcontext():
             await controller.hold_control(
                 control, duration_ms if lease is None else _hold_ceiling(controller, duration_ms)
             )
@@ -3366,13 +3400,16 @@ async def _hold_targets(
         if bob_batch:
             for owner in dict.fromkeys(receiver(child) for child in children):
                 connection_holds.enter_context(owner.hold_command_connection())
+        if links is not None:
+            links.require_current()
         for (coordinator, side), admission in zip(targets, admissions, strict=True):
             require_batch()
             if window is not None and window.lapsed:
                 # Renewals stopped during preflight: never replace another command.
                 break
             group = _command_targets(coordinator, side)
-            pending_admissions.pop((coordinator, side), None)
+            if bob_batch or isinstance(coordinator, PairedBedCoordinator):
+                pending_admissions.pop((coordinator, side), None)
             if checked_routes:
                 admission = dataclasses.replace(
                     admission,

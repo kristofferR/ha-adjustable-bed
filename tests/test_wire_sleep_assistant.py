@@ -71,7 +71,7 @@ class _Run:
 @pytest.fixture(scope="module", params=(0, 1))
 def runs(request: pytest.FixtureRequest) -> dict[str, _Run]:
     snapshot = wire_store.load(family="sleep_assistant")
-    assert len(snapshot["scenarios"]) == 57
+    assert len(snapshot["scenarios"]) == 65
     result = {}
     for sid, case in snapshot["scenarios"].items():
         wire_store.require_full(case)
@@ -448,7 +448,9 @@ def test_international_programs_and_primary_vs_care(runs: dict[str, _Run]) -> No
         is_care = data["product_type"] == "care"
         tx_mode = run.info["setup"]["gatt"]["properties"][_INTL[0]]
         layouts.add((model, is_care, tuple(tx_mode)))
-        assert ("button:softide_relaxation" in run.rows) == (model in {"3", "4", "8", "9"})
+        assert ("button:softide_relaxation" in run.rows) == (
+            model in {"3", "4", "8", "9", "10", "11"}
+        )
         assert ("button:softide_rest" in run.rows) != is_care
         assert ("button:softide_bow" in run.rows) == (
             not is_care and model in {"-1", "3", "4", "8", "9", "other"}
@@ -464,7 +466,21 @@ def test_international_programs_and_primary_vs_care(runs: dict[str, _Run]) -> No
             assert run.writes("head_up") == [(0, up), (300, up), (600, up)] + (
                 [] if is_care else [(900, _ZERO)]
             )
-    assert len(layouts) == 44
+    assert len(layouts) == 52
+
+
+def test_smart_relaxation_expires_without_a_control_write(runs: dict[str, _Run]) -> None:
+    for sid in ("softide:10:primary", "softide:10:primary:no_response"):
+        run = runs[sid]
+        begin = run.rows["relax:begin"]["at_ms"]
+        expired = run.rows["relax:expired"]["at_ms"]
+        assert [
+            (t - begin, value)
+            for t, _, event, key, value in run.trace.published
+            if event == "state" and key == "softide_program" and begin <= t <= expired
+        ] == [(0, None), (1500, "Smart relaxation program"), (601500, None)]
+        assert run.writes("relax:expired") == [(0, _QUERY)]
+        assert all(op.at_ms < begin + 1500 or op.at_ms >= expired for op in run.trace.operations)
 
 
 def test_sfd1_route_specific_programs_and_massage(runs: dict[str, _Run]) -> None:

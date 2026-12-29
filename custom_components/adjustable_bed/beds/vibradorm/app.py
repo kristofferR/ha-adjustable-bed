@@ -29,6 +29,7 @@ from ...card import (
 from ...codec import vibradorm as codec
 from ...command_scheduler import (
     Delivery,
+    admit_frame,
     command_frames_counted,
     delivered,
     note_frame_skipped,
@@ -912,6 +913,7 @@ class VibradormAppController(BedController):
                     controller_class=type(self).__name__,
                 )
             async def deliver() -> None:
+                admit_frame(effective_event)
                 if sync_reply is not None:
                     if effective_event.is_set():
                         raise asyncio.CancelledError

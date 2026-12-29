@@ -13,6 +13,7 @@ from homeassistant.const import STATE_UNKNOWN
 
 from ...codec import richmat as codec
 from ...command_scheduler import (
+    admit_frame,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
@@ -287,6 +288,8 @@ class SuperColchonesController(ProfileExecution[SuperColchonesProfile], RichmatS
                     return False
                 response = "write-without-response" not in link.write.properties
                 self._record_command_trace(link.write.uuid, packet, response=response, characteristic=link.write)
+                if count:
+                    admit_frame(cancel)
                 if before_write is not None:
                     before_write()
                 async with asyncio.timeout(5):

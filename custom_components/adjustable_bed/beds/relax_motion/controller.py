@@ -18,6 +18,7 @@ from ...card import CARD_MASSAGE
 from ...codec import relax_motion as codec
 from ...command_scheduler import (
     Delivery,
+    admit_frame,
     delivered,
     note_frame_skipped,
     note_frame_written,
@@ -316,6 +317,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], RunningPos
                         raise asyncio.CancelledError
                     if deadline is not None and monotonic() >= deadline:
                         return False
+                    admit_frame(cancel)
                 self._record_command_trace(
                     link.write.uuid, frame, response=link.response, characteristic=link.write
                 )

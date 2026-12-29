@@ -20,6 +20,7 @@ from ...card import (
     CARD_UTILITY,
 )
 from ...command_scheduler import (
+    admit_frame,
     copy_context_without_command,
     note_frame_skipped,
     note_frame_written,
@@ -611,6 +612,7 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
                     command_origin="app_control",
                     controller_class=type(self).__name__,
                 )
+            admit_frame(event)
             self._frame_submitted(packet)
             await target.write_gatt_char(role, packet, response=write_response)
             note_frame_written(event)
