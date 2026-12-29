@@ -370,8 +370,9 @@ Enable **Sleep recording** and **Refresh sleep recording** in the device's
 diagnostic entities. The sensor's **Recording mode** attribute shows the latest
 mode reported by the bed. For a selected side, the sensor is on when that side
 is included. With both sleepers selected, it is on when either side is
-recording. For one sleeper or an unknown side, side-only reports leave the
-sensor at its last known value. An active connection starts with unknown state.
+recording. For one sleeper or an unknown side, a side-only report sets the
+sensor to unknown. You can still see which side is recording in **Recording
+mode**. Each connection starts with an unknown state.
 
 **Set sleep recording** writes On for all or confirmed Off. Use the refresh
 button to read the current mode. Home Assistant also queries when the receiver

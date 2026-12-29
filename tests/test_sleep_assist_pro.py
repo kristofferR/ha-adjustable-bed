@@ -1056,7 +1056,7 @@ async def test_older_sleep_assist_profile_cannot_enable_p5_readings(hass):
 
 @pytest.mark.parametrize(
     ("side", "left_only", "right_only"),
-    [("none", "off", "off"), ("left", "on", "off"), ("right", "off", "on"), ("both", "on", "on")],
+    [("none", "unknown", "unknown"), ("left", "on", "off"), ("right", "off", "on"), ("both", "on", "on")],
 )
 async def test_p3_recording_setup_and_receiver_state(
     hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
@@ -1098,8 +1098,9 @@ async def test_p3_recording_setup_and_receiver_state(
     assert char.uuid == app.NORDIC_0001.notify_uuid
 
     for raw, state, label in [
-        (0, "off", "off"), (2, left_only, "left_only"), (3, right_only, "right_only"),
-        (1, "on", "all"), (0, "off", "off"),
+        (0, "off", "off"), (2, left_only, "left_only"), (1, "on", "all"),
+        (2, left_only, "left_only"), (1, "on", "all"), (3, right_only, "right_only"),
+        (0, "off", "off"), (3, right_only, "right_only"), (0, "off", "off"),
     ]:
         receive(char, _p3_recording(raw))
         observed = hass.states.get(recording)

@@ -454,10 +454,9 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                 self._publish_feedback(feedback)
         elif route == "p3":
             if (mode := codec.recording_report(data)) is not None:
-                enabled = mode.enabled_for(self.profile.recording_side)
                 self.forward_controller_state_updates(
                     RECORDING_MODE(mode.name.lower()),
-                    *((RECORDING_ENABLED(enabled),) if enabled is not None else ()),
+                    RECORDING_ENABLED(mode.enabled_for(self.profile.recording_side)),
                 )
                 return
             if (configuration := codec.sleep_configuration(data)) is not None:
