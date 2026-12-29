@@ -6068,6 +6068,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             display_name = CANDIDATE_LABELS.get(bed_type) or route_label(
                 {CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant}
             )
+            if bed_type == BED_TYPE_RICHMAT_CLASSIC_APPS and RICHMAT_BLBM_APP_CANDIDATE in detection.signals:
+                display_name = f"{richmat_blbm.NAME} / {display_name}"
             options.append(SelectOptionDict(value=bed_type, label=display_name))
 
         # Every app stays one choice away, with a translated label

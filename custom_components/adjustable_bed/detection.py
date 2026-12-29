@@ -4176,6 +4176,17 @@ def _detect_bed_type_with_app_candidates(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_RICHMAT_APP]))
             result.signals.append("name:richmat_app_candidate")
 
+    if first.name(BED_TYPE_POSH_LAVISH) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        # These wizard IDs also identify a Richmat receiver. Establish that
+        # candidate before RUF can claim a name-only match.
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_RICHMAT, 0.3, [*result.signals])
+        if result.bed_type == BED_TYPE_RICHMAT:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_POSH_LAVISH]
+            result.signals.append("app_hint:posh_lavish")
+
     if (
         first.name(BED_TYPE_RUF_BETTEN)
         and (
@@ -4191,16 +4202,6 @@ def _detect_bed_type_with_app_candidates(
                 *(result.ambiguous_types or ()), BED_TYPE_RUF_BETTEN,
             ]))
         result.signals.append("name:ruf_betten_app_candidate")
-
-    if first.name(BED_TYPE_POSH_LAVISH) and not any(
-        signal.startswith("excluded:") for signal in result.signals
-    ):
-        # These app-local wizard IDs are also valid names for other Richmat apps.
-        if result.bed_type is None:
-            result = DetectionResult(BED_TYPE_RICHMAT, 0.3, [*result.signals])
-        if result.bed_type == BED_TYPE_RICHMAT:
-            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_POSH_LAVISH]
-            result.signals.append("app_hint:posh_lavish")
 
     for avocado in (BED_TYPE_AVOCADO_PLUS, BED_TYPE_AVOCADO_2):
         if first.name(avocado) and not any(signal.startswith("excluded:") for signal in result.signals):

@@ -241,7 +241,7 @@ async def test_shared_word_picker_shows_existing_choices(
 
 @pytest.mark.parametrize("source", ["user", "bluetooth"])
 @pytest.mark.parametrize("name", ["vcrm918", "vfrm918"])
-async def test_blbm_overlap_keeps_posh_lavish_and_richmat(hass, enable_custom_integrations, source, name):
+async def test_blbm_overlap_keeps_ruf_posh_lavish_and_richmat(hass, enable_custom_integrations, source, name):
     info = advertisement(name, device_name=name)
     manager = hass.config_entries.flow
     with patch(
@@ -254,9 +254,11 @@ async def test_blbm_overlap_keeps_posh_lavish_and_richmat(hass, enable_custom_in
     if source == "user":
         result = await manager.async_configure(result["flow_id"], {CONF_ADDRESS: ADDRESS})
     assert result["step_id"] == "bluetooth_disambiguate"
-    assert {const.BED_TYPE_RICHMAT, const.BED_TYPE_POSH_LAVISH, CLASSIC} <= select_options(
-        result, "bed_type_choice",
-    ).keys()
+    choices = select_options(result, "bed_type_choice")
+    assert {
+        const.BED_TYPE_RICHMAT, const.BED_TYPE_POSH_LAVISH, const.BED_TYPE_RUF_BETTEN, CLASSIC,
+    } <= choices.keys()
+    assert "智能床遥控器" in choices[CLASSIC]
 
 
 @pytest.mark.parametrize("name", ["zR51", "WARM42"])

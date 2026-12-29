@@ -5509,36 +5509,36 @@ memory command sends one gesture and its release on the same connection.
 
 | Layout | Control | Write |
 |---|---|---|
-| bed_0 | Head up | `6E 01 00 24 93` |
-| bed_0 | Head down | `6E 01 00 25 94` |
-| bed_0 | Foot up | `6E 01 00 26 95` |
-| bed_0 | Foot down | `6E 01 00 27 96` |
-| bed_0 | Flat | `6E 01 00 31 A0` |
-| bed_0 | Zero gravity | `6E 01 00 45 B4` |
-| bed_0 | Anti-snore | `6E 01 00 46 B5` |
-| bed_0 | Recall memory 1 | `6E 01 00 2E 9D` |
-| bed_0 | Save memory 1 | `6E 01 00 2B 9A` |
-| bed_0 | Recall memory 2 | `6E 01 00 2F 9E` |
-| bed_0 | Save memory 2 | `6E 01 00 2C 9B` |
-| bed_0 | Zero gravity long press | `6E 01 00 66 D5` |
-| bed_0 | Anti-snore long press | `6E 01 00 69 D8` |
-| bed_1 | Head up | `6E 01 00 24 93` |
-| bed_1 | Head down | `6E 01 00 25 94` |
-| bed_1 | Foot up | `6E 01 00 26 95` |
-| bed_1 | Foot down | `6E 01 00 27 96` |
-| bed_1 | Flat | `6E 01 00 31 A0` |
-| bed_1 | Zero gravity | `6E 01 00 45 B4` |
-| bed_1 | Anti-snore | `6E 01 00 46 B5` |
-| bed_1 | Recall memory 1 | `6E 01 00 2E 9D` |
-| bed_1 | Save memory 1 | `6E 01 00 2B 9A` |
-| bed_1 | Recall memory 2 | `6E 01 00 2F 9E` |
-| bed_1 | Save memory 2 | `6E 01 00 2C 9B` |
-| bed_1 | Recall memory 3 | `6E 01 00 30 9F` |
-| bed_1 | Save memory 3 | `6E 01 00 2D 9C` |
+| Bed 0 (0号床) | Head up | `6E 01 00 24 93` |
+| Bed 0 (0号床) | Head down | `6E 01 00 25 94` |
+| Bed 0 (0号床) | Foot up | `6E 01 00 26 95` |
+| Bed 0 (0号床) | Foot down | `6E 01 00 27 96` |
+| Bed 0 (0号床) | Flat | `6E 01 00 31 A0` |
+| Bed 0 (0号床) | Zero gravity | `6E 01 00 45 B4` |
+| Bed 0 (0号床) | Anti-snore | `6E 01 00 46 B5` |
+| Bed 0 (0号床) | Recall memory 1 | `6E 01 00 2E 9D` |
+| Bed 0 (0号床) | Save memory 1 | `6E 01 00 2B 9A` |
+| Bed 0 (0号床) | Recall memory 2 | `6E 01 00 2F 9E` |
+| Bed 0 (0号床) | Save memory 2 | `6E 01 00 2C 9B` |
+| Bed 0 (0号床) | Zero gravity long press | `6E 01 00 66 D5` |
+| Bed 0 (0号床) | Anti-snore long press | `6E 01 00 69 D8` |
+| Bed 1 (1号床) | Head up | `6E 01 00 24 93` |
+| Bed 1 (1号床) | Head down | `6E 01 00 25 94` |
+| Bed 1 (1号床) | Foot up | `6E 01 00 26 95` |
+| Bed 1 (1号床) | Foot down | `6E 01 00 27 96` |
+| Bed 1 (1号床) | Flat | `6E 01 00 31 A0` |
+| Bed 1 (1号床) | Zero gravity | `6E 01 00 45 B4` |
+| Bed 1 (1号床) | Anti-snore | `6E 01 00 46 B5` |
+| Bed 1 (1号床) | Recall memory 1 | `6E 01 00 2E 9D` |
+| Bed 1 (1号床) | Save memory 1 | `6E 01 00 2B 9A` |
+| Bed 1 (1号床) | Recall memory 2 | `6E 01 00 2F 9E` |
+| Bed 1 (1号床) | Save memory 2 | `6E 01 00 2C 9B` |
+| Bed 1 (1号床) | Recall memory 3 | `6E 01 00 30 9F` |
+| Bed 1 (1号床) | Save memory 3 | `6E 01 00 2D 9C` |
 
 | Operation | Write or reply | Timing |
 |---|---|---|
-| Startup | `6E 02 01 00 71` | 200 ms after selecting the writer |
+| Startup | `6E 02 01 00 71` | After 200 ms, once per acknowledged writer |
 | Movement refresh | Repeat direction key | Immediately, then every 100 ms |
 | Movement release | `6E 01 00 6E DD` | Immediately on release |
 | Tap release | `6E 01 00 6E DD` | 100 ms after the key |
@@ -5548,33 +5548,36 @@ memory command sends one gesture and its release on the same connection.
 | Alarm on reply | `6E 07 01 01 77` | Notification |
 | Alarm off reply | `6E 07 01 02 78` | Notification |
 
-<details><summary>Bluetooth local-name prefixes</summary>  `6BRM`, `6CRM`, `6DRM`,
-`6ERM`, `6FRM`, `A0RM`, `A1RM`, `A3RM`, `A6RM`, `A7RM`, `A8RM`, `AARM` `ABRM`,
-`ACRM`, `ADRM`, `AHRM`, `AIRM`, `AJRM`, `AKRM`, `B0RM`, `B2RM`, `B3RM`, `B4RM`,
-`B5RM` `B6RM`, `B6RU`, `B7RM`, `B8RM`, `B8TT`, `B9RM`, `BARM`, `BBRM`, `BCRM`,
-`BDRM`, `BERM`, `BFRM` `BGRM`, `BHRM`, `BIRM`, `BJRM`, `BKRM`, `BMRM`, `BPRM`,
-`D0RM`, `D2RM`, `D4RM`, `D5RM`, `D6RM` `D7RM`, `FC20`, `GMRM`, `I0RM`, `I1RM`,
-`I2RM`, `I3RM`, `I4RM`, `I5RM`, `I6RM`, `I7RM`, `I8RM` `I9RM`, `IARM`, `IBRM`,
-`ICRM`, `IDRM`, `IERM`, `IFRM`, `IGRM`, `IHRM`, `IIRM`, `IJRM`, `IKRM` `IMRM`,
-`INRM`, `IORM`, `IPRM`, `IQRM`, `IRRM`, `M3RM`, `M4RM`, `M6RM`, `M7RM`, `M9RM`,
-`MARM` `MLRM`, `MRRM`, `O1RM`, `O4RM`, `O8RM`, `O9RM`, `OPRM`, `OQRM`, `ORRM`,
-`OSRM`, `OTRM`, `OVRM` `OWRM`, `OXRM`, `OYRM`, `P0RM`, `P1RM`, `P3RM`, `P4RM`,
-`P5RM`, `P6RM`, `P9RM`, `QRRM`, `R5RM` `S9RM`, `SARM`, `T0RM`, `T2RM`, `T4RM`,
-`T5RM`, `T6RM`, `T7RM`, `T8RM`, `T9RM`, `TLRM`, `TWRM` `TZRM`, `U1RM`, `U2RM`,
-`U4RM`, `U5RM`, `U7RM`, `U8RM`, `U9RM`, `UARM`, `UBRM`, `UCRM`, `UERM` `UFRM`,
-`UGRM`, `UHRM`, `UIRM`, `UJRM`, `UKRM`, `ULRM`, `UMRM`, `UNRM`, `UORM`, `UPRM`,
-`UQRM` `URRM`, `UTRM`, `UVRM`, `UWRM`, `UXRM`, `UYRM`, `V0RM`, `V1RM`, `V2RM`,
-`V3RM`, `V4RM`, `V5RM` `V6RM`, `V7RM`, `V8RM`, `V9RM`, `VARM`, `VBRM`, `VCRM`,
-`VDRM`, `VERM`, `VFRM`, `VGRM`, `VHRM` `VIRM`, `VJRM`, `VKRM`, `VLRM`, `VMRM`,
-`VNRM`, `VORM`, `VPRM`, `VQRM`, `VSRM`, `VTRM`, `VURM` `VVRM`, `VWRM`, `VXRM`,
-`VYRM`, `VZRM`, `W0RM`, `W1RM`, `W2RM`, `W3RM`, `W4RM`, `W5RM`, `W6RM` `W7RM`,
-`W8RM`, `W9RM`, `WARM`, `WBRM`, `WCRM`, `WDRM`, `WERM`, `WGRM`, `WHRM`, `WIRM`,
-`WMRM` `WNRM`, `WORM`, `WRRM`, `WSRM`, `WTRM`, `WURM`, `WVRM`, `WWRM`, `WZRM`,
-`X0RM`, `X1RM`, `X2RM` `Y1RM`, `Y2RM`, `Y3RM`, `Y5RM`, `Y7RM`, `Y8RM`, `Y9RM`,
-`YARM`, `YBRM`, `YCRM`, `YDRM`, `YERM` `YFRM`, `YGRM`, `YHRM`, `YIRM`, `YJRM`,
-`YKRM`, `YLRM`, `YMRM`, `YNRM`, `YORM`, `YPRM`, `ZQRM` `ZR00`, `ZR01`, `ZR10`,
-`ZR11`, `ZR12`, `ZR20`, `ZR21`, `ZR30`, `ZR40`, `ZR50`, `ZR51`, `ZR60` `ZRA1`,
-`ZRI0`  </details>
+<details><summary>Bluetooth local-name prefixes</summary>
+
+`6BRM`, `6CRM`, `6DRM`, `6ERM`, `6FRM`, `A0RM`, `A1RM`, `A3RM`, `A6RM`, `A7RM`,
+`A8RM`, `AARM`, `ABRM`, `ACRM`, `ADRM`, `AHRM`, `AIRM`, `AJRM`, `AKRM`, `B0RM`,
+`B2RM`, `B3RM`, `B4RM`, `B5RM`, `B6RM`, `B6RU`, `B7RM`, `B8RM`, `B8TT`, `B9RM`,
+`BARM`, `BBRM`, `BCRM`, `BDRM`, `BERM`, `BFRM`, `BGRM`, `BHRM`, `BIRM`, `BJRM`,
+`BKRM`, `BMRM`, `BPRM`, `D0RM`, `D2RM`, `D4RM`, `D5RM`, `D6RM`, `D7RM`, `FC20`,
+`GMRM`, `I0RM`, `I1RM`, `I2RM`, `I3RM`, `I4RM`, `I5RM`, `I6RM`, `I7RM`, `I8RM`,
+`I9RM`, `IARM`, `IBRM`, `ICRM`, `IDRM`, `IERM`, `IFRM`, `IGRM`, `IHRM`, `IIRM`,
+`IJRM`, `IKRM`, `IMRM`, `INRM`, `IORM`, `IPRM`, `IQRM`, `IRRM`, `M3RM`, `M4RM`,
+`M6RM`, `M7RM`, `M9RM`, `MARM`, `MLRM`, `MRRM`, `O1RM`, `O4RM`, `O8RM`, `O9RM`,
+`OPRM`, `OQRM`, `ORRM`, `OSRM`, `OTRM`, `OVRM`, `OWRM`, `OXRM`, `OYRM`, `P0RM`,
+`P1RM`, `P3RM`, `P4RM`, `P5RM`, `P6RM`, `P9RM`, `QRRM`, `R5RM`, `S9RM`, `SARM`,
+`T0RM`, `T2RM`, `T4RM`, `T5RM`, `T6RM`, `T7RM`, `T8RM`, `T9RM`, `TLRM`, `TWRM`,
+`TZRM`, `U1RM`, `U2RM`, `U4RM`, `U5RM`, `U7RM`, `U8RM`, `U9RM`, `UARM`, `UBRM`,
+`UCRM`, `UERM`, `UFRM`, `UGRM`, `UHRM`, `UIRM`, `UJRM`, `UKRM`, `ULRM`, `UMRM`,
+`UNRM`, `UORM`, `UPRM`, `UQRM`, `URRM`, `UTRM`, `UVRM`, `UWRM`, `UXRM`, `UYRM`,
+`V0RM`, `V1RM`, `V2RM`, `V3RM`, `V4RM`, `V5RM`, `V6RM`, `V7RM`, `V8RM`, `V9RM`,
+`VARM`, `VBRM`, `VCRM`, `VDRM`, `VERM`, `VFRM`, `VGRM`, `VHRM`, `VIRM`, `VJRM`,
+`VKRM`, `VLRM`, `VMRM`, `VNRM`, `VORM`, `VPRM`, `VQRM`, `VSRM`, `VTRM`, `VURM`,
+`VVRM`, `VWRM`, `VXRM`, `VYRM`, `VZRM`, `W0RM`, `W1RM`, `W2RM`, `W3RM`, `W4RM`,
+`W5RM`, `W6RM`, `W7RM`, `W8RM`, `W9RM`, `WARM`, `WBRM`, `WCRM`, `WDRM`, `WERM`,
+`WGRM`, `WHRM`, `WIRM`, `WMRM`, `WNRM`, `WORM`, `WRRM`, `WSRM`, `WTRM`, `WURM`,
+`WVRM`, `WWRM`, `WZRM`, `X0RM`, `X1RM`, `X2RM`, `Y1RM`, `Y2RM`, `Y3RM`, `Y5RM`,
+`Y7RM`, `Y8RM`, `Y9RM`, `YARM`, `YBRM`, `YCRM`, `YDRM`, `YERM`, `YFRM`, `YGRM`,
+`YHRM`, `YIRM`, `YJRM`, `YKRM`, `YLRM`, `YMRM`, `YNRM`, `YORM`, `YPRM`, `ZQRM`,
+`ZR00`, `ZR01`, `ZR10`, `ZR11`, `ZR12`, `ZR20`, `ZR21`, `ZR30`, `ZR40`, `ZR50`,
+`ZR51`, `ZR60`, `ZRA1`, `ZRI0`
+
+</details>
 <!-- /generated -->
 
 #### Notifications

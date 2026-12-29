@@ -1,7 +1,5 @@
 """Layout, gesture and session tables for 智能床遥控器."""
 
-from itertools import batched
-
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles import richmat_blbm as p
 
@@ -16,7 +14,8 @@ def render() -> str:
     }
 
     def keys():
-        for layout, model in p.LAYOUTS.items():
+        for model in p.LAYOUTS.values():
+            layout = model.label
             profile = model.profile
             for button, code in (profile.codes or {}).items():
                 yield layout, labels[button], _hex(profile.frame(code))
@@ -35,7 +34,7 @@ def render() -> str:
         )),
         _table(("Layout", "Control", "Write"), keys()),
         _table(("Operation", "Write or reply", "Timing"), (
-            ("Startup", _hex(p.STARTUP), f"{p.STARTUP_MS} ms after selecting the writer"),
+            ("Startup", _hex(p.STARTUP), f"After {p.STARTUP_MS} ms, once per acknowledged writer"),
             ("Movement refresh", "Repeat direction key", f"Immediately, then every {p.TICK_MS} ms"),
             ("Movement release", _hex(codec.command(codec.STOP)), "Immediately on release"),
             ("Tap release", _hex(codec.command(codec.STOP)), f"{p.TICK_MS} ms after the key"),
@@ -49,11 +48,9 @@ def render() -> str:
             ("Alarm on reply", _hex(p.ALARM_ON), "Notification"),
             ("Alarm off reply", _hex(p.ALARM_OFF), "Notification"),
         )),
-        "<details><summary>Bluetooth local-name prefixes</summary>\n\n"
-        + "\n".join(", ".join(f"`{alias}`" for alias in aliases) for aliases in batched(
-            sorted(p.SCAN_PREFIXES), 12, strict=False,
-        ))
-        + "\n\n</details>",
+        "<details><summary>Bluetooth local-name prefixes</summary>",
+        ", ".join(f"`{alias}`" for alias in sorted(p.SCAN_PREFIXES)),
+        "</details>",
     )
 
 
