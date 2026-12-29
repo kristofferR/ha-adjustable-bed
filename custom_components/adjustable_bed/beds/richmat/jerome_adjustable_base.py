@@ -8,7 +8,6 @@ from contextlib import suppress
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from functools import partial
-from time import monotonic
 from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
@@ -19,6 +18,7 @@ from ...codec import richmat as codec
 from ...command_scheduler import (
     CommandContext,
     admit_frame,
+    command_frames_counted,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
@@ -45,7 +45,7 @@ from ..richmat_app.receive import EXACT, FrameBuffer, Value
 from ..richmat_stop import RichmatStop, ends_position
 from ..running_position import only_releases
 from .jerome_alarm import RepeatAlarm
-from .jerome_diagnostics import decode_report
+from .jerome_diagnostics import decode_reports
 from .transport import AppLink, select_app_link
 
 if TYPE_CHECKING:
@@ -199,23 +199,25 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         frame: bytes,
         cancel: asyncio.Event | None,
         *,
+        queued: bool = False,
         expires_at: float | None = None,
         admit_write: Callable[[], bool] | None = None,
         on_delivery: Callable[[], None] | None = None,
         after_write: Callable[[], None] | None = None,
     ) -> bool:
-        queued = self.ble_lock.locked()
+        queued = queued or self.ble_lock.locked()
+        loop = asyncio.get_running_loop()
         async with self.ble_lock:
             if queued and self._is_current(link):
                 # A busy writer leaves pending frames to the 100 ms pump.
                 # Idle enqueues can write immediately even with a pending tick.
-                await asyncio.sleep((self._pump_at - monotonic()) % TICK_S)
+                until_tick = self._pump_at - loop.time()
+                await asyncio.sleep(until_tick if until_tick >= 0 else until_tick % TICK_S)
             if not self._is_current(link):
                 note_frame_skipped()
                 raise BedNotConnectedError("jerome_session_ended")
-            if (cancel is not None and cancel.is_set()) or (
-                expires_at is not None and monotonic() >= expires_at
-            ):
+            now = loop.time()
+            if (cancel is not None and cancel.is_set()) or (expires_at is not None and now >= expires_at):
                 note_frame_skipped()
                 return False
             if admit_write is not None and not admit_write():
@@ -224,8 +226,8 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
             if cancel is not None:
                 admit_frame(cancel)
             response = "write-without-response" not in link.tx.properties
-            if self._pump_at <= monotonic():
-                self._pump_at = monotonic() + TICK_S
+            if self._pump_at <= now:
+                self._pump_at = now + TICK_S
             self._record_command_trace(
                 link.tx.uuid, frame, characteristic=link.tx, response=response
             )
@@ -274,28 +276,44 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         except ValueError as err:
             raise invalid("jerome_gatt_route") from err
         self._link = link
-        self._side_supported = not link.query_single
-        self.forward_controller_state_update(SIDE, self._side)
         try:
             if link.rx is not None:
-                await client.start_notify(link.rx, partial(self._notification, link))
-            probes_at = monotonic() + profile.PROBE_DELAY_S
-            action, code = profile.EXIT_MODE
-            await self._send(
-                link, codec.function(code, action=action, single=link.query_single), None
-            )
-            await asyncio.sleep(max(0, probes_at - monotonic()))
-            for action, code in profile.PROBES:
+                async with asyncio.timeout(profile.NOTIFY_ENABLE_TIMEOUT_S):
+                    await client.start_notify(link.rx, partial(self._notification, link))
+            start_at = asyncio.get_running_loop().time() + profile.PROBE_DELAY_S
+            probes = asyncio.create_task(self._run_probes(link, start_at))
+            try:
+                action, code = profile.EXIT_MODE
                 await self._send(
                     link, codec.function(code, action=action, single=link.query_single), None
                 )
-            if self.profile.alarm:
-                await self._send(link, codec.calendar(dt_util.now(), build=codec.record_20_len), None)
+                await probes
+            finally:
+                if not probes.done():
+                    probes.cancel()
+                await asyncio.gather(probes, return_exceptions=True)
+            if not self._is_current(link):
+                raise BedNotConnectedError("jerome_session_ended")
+            self._side_supported = not link.query_single
+            self.forward_controller_state_update(SIDE, self._side)
         except BaseException:
             if self._link is link:
                 with suppress(Exception):
-                    await self.stop_notify()
+                    async with asyncio.timeout(profile.NOTIFY_ENABLE_TIMEOUT_S):
+                        await self.stop_notify()
             raise
+
+    async def _run_probes(self, link: AppLink, start_at: float) -> None:
+        # The delayed callback enqueues one batch, even while ExitLimit is busy.
+        await asyncio.sleep(max(0, start_at - asyncio.get_running_loop().time()))
+        frames = [
+            codec.function(code, action=action, single=link.query_single)
+            for action, code in profile.PROBES
+        ]
+        if self.profile.alarm:
+            frames.append(codec.calendar(dt_util.now(), build=codec.record_20_len))
+        for i, frame in enumerate(frames):
+            await self._send(link, frame, None, queued=i > 0)
 
     def _notification(
         self, link: AppLink, sender: BleakGATTCharacteristic, data: bytearray
@@ -317,8 +335,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
             )
 
     def _accept(self, frame: bytes) -> None:
-        if report := decode_report(frame):
-            name, values = report
+        for name, values in decode_reports(frame):
             self._reports.setdefault(name, {}).update(values)
         event = EXACT.get(frame.hex())
         if event == "clock_available" and self.profile.alarm:
@@ -451,19 +468,27 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
         side = self._wire_side(link)
         cancel = self._coordinator.cancel_command
         frame = codec.function(code, side, single=link.query_single)
-        start = monotonic()
+        loop = asyncio.get_running_loop()
+        start = loop.time()
         duration_ms = self.leased_hold_ms(duration_ms)
         tick = 1
         context = current_command_context()
+
+        def within_lease() -> bool:
+            return context is None or context.hold_deadline is None or loop.time() < context.hold_deadline
+
         try:
             while tick * profile.TICK_MS <= duration_ms:
                 scheduled = start + tick * TICK_S
-                if not await self._wait(max(0, scheduled - monotonic()), cancel):
+                if not await self._wait(max(0, scheduled - loop.time()), cancel):
                     note_frame_skipped()
                     break
-                if not await self._send(link, frame, cancel, expires_at=scheduled + TICK_S):
+                await self._send(
+                    link, frame, cancel, expires_at=scheduled + TICK_S, admit_write=within_lease,
+                )
+                if cancel.is_set() or not within_lease():
                     break
-                tick = max(tick + 1, int((monotonic() - start) / TICK_S) + 1)
+                tick = max(tick + 1, int((loop.time() - start) / TICK_S) + 1)
         finally:
             if self._is_current(link):
                 # Even a release before the first direction tick sends one END.
@@ -822,9 +847,19 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], RichmatS
             return
         minutes = alarm.minutes_until(dt_util.now()) if alarm.enabled else 0
         code = profile.PRESETS[alarm.wake_action][0] if alarm.enabled else 0
-        for frame in codec.countdown(minutes, code):
-            if not await self._send(link, frame, cancel):
-                break
+        low, high = codec.countdown(minutes, code)
+        caller = asyncio.current_task()
+
+        def may_start() -> bool:
+            return caller is None or not caller.cancelling()
+
+        async def send_countdown() -> None:
+            if await self._send(link, low, cancel, admit_write=may_start):
+                # Finish the setting on this link before giving the lane to STOP.
+                with command_frames_counted():
+                    await self._send(link, high, asyncio.Event(), queued=True)
+
+        await settled(send_countdown(), eager_start=True)
 
     def _first_record(self, slot: int) -> RepeatAlarm | None:
         return next((record for record in self._records if record.slot == slot), None)

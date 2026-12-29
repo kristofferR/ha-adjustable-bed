@@ -10,6 +10,7 @@ TRANSPORTS: Final[tuple[TransportKey, ...]] = ("n1", "w1", "w2", "w3", "w4", "w5
 SCAN_TERMS: Final = ("QRRM", "COOL", "MPE_", "209A", "BED-")
 TICK_MS: Final = 100
 CONNECT_TIMEOUT_S: Final = 5
+NOTIFY_ENABLE_TIMEOUT_S: Final = 15
 PROBE_DELAY_S: Final = 1.0
 PRESET_SAVE_S: Final = 3.0
 FLAT_LONG_PRESS_S: Final = 3.0
