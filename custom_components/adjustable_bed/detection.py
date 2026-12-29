@@ -2510,6 +2510,13 @@ def suggested_app(service_info: BluetoothServiceInfoBleak) -> str | None:
     return None
 
 
+def _listed_remacro_model(service_info: BluetoothServiceInfoBleak) -> bool:
+    """Keep the model-specific app picker when the shared service has a known Remacro ID."""
+    from .beds.remacro.protocol import advertised_model_id, apps_listing
+
+    return bool(apps_listing(advertised_model_id(service_info.manufacturer_data)))
+
+
 def detect_bed_type_detailed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
     """Detect a bed type with its confidence, signals and alternative app candidates."""
     # The first pass matches the declared discovery hints, as the manifest does.
@@ -2931,7 +2938,9 @@ def _detect_with_first_pass(
             signal = "app_hint:bedtech_bt9000"
             if result.bed_type is None:
                 result = DetectionResult(BED_TYPE_BEDTECH, 0.3, [*result.signals, signal])
-            elif result.bed_type != BED_TYPE_BEDTECH and new_device:
+            elif result.bed_type != BED_TYPE_BEDTECH and new_device and not (
+                result.bed_type == BED_TYPE_REMACRO and _listed_remacro_model(service_info)
+            ):
                 result.ambiguous_types = list(dict.fromkeys([
                     *(result.ambiguous_types or ()), BED_TYPE_BEDTECH,
                 ]))

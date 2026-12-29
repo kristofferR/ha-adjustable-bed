@@ -84,13 +84,17 @@ async def call(hass, targets, action, sleeper=None, *, confirm=False):
         "custom_components.adjustable_bed.services._resolve_sided_targets",
         return_value=(targets, []),
     ):
-        await hass.services.async_call(
-            DOMAIN,
-            "bedtech_app_command",
-            {"device_id": ["bed"], "action": action, "confirm": confirm}
-            | ({"sleeper": sleeper} if sleeper is not None else {}),
-            blocking=True,
-        )
+        await send(hass, action, sleeper, confirm=confirm)
+
+
+async def send(hass, action, sleeper=None, *, confirm=False):
+    await hass.services.async_call(
+        DOMAIN,
+        "bedtech_app_command",
+        {"device_id": ["bed"], "action": action, "confirm": confirm}
+        | ({"sleeper": sleeper} if sleeper is not None else {}),
+        blocking=True,
+    )
 
 
 def _attach(coordinator, model):
@@ -170,11 +174,19 @@ async def test_app_stop_fans_out_even_when_an_offline_receiver_cannot_connect(
         await finish.wait()
 
     client.write_gatt_char.side_effect = pending
-    move = asyncio.create_task(call(hass, [(live, SIDE_BOTH)], "headDown"))
-    await asyncio.wait_for(started.wait(), timeout=2)
-
-    with patch.object(offline, "async_ensure_connected", connect):
-        stop = asyncio.create_task(call(hass, [(offline, SIDE_BOTH), (live, SIDE_BOTH)], "stop"))
+    register_services(hass)
+    live_targets = [(live, SIDE_BOTH)]
+    # The two calls overlap and can finish in either order. Patch once for both.
+    with (
+        patch(
+            "custom_components.adjustable_bed.services._resolve_sided_targets",
+            side_effect=[(live_targets, []), ([(offline, SIDE_BOTH), *live_targets], [])],
+        ),
+        patch.object(offline, "async_ensure_connected", connect),
+    ):
+        move = asyncio.create_task(send(hass, "headDown"))
+        await asyncio.wait_for(started.wait(), timeout=2)
+        stop = asyncio.create_task(send(hass, "stop"))
         try:
             async with asyncio.timeout(2):
                 while not live.stop_epoch and not stop.done():

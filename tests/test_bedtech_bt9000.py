@@ -111,6 +111,14 @@ def test_bt9000_discovery_offers_a_model_on_full_uuids_without_claiming_remacro(
     assert profile.owns["disable_angle_sensing"] and profile.owns["has_massage"]
 
 
+def test_unlisted_company_on_the_shared_service_still_offers_bt9000():
+    result = detect_new_bed(_make_service_info(
+        "Unnamed receiver", service_uuids=[wire.SERVICE], manufacturer_data={65535: b""},
+    ))
+    assert result.bed_type == "remacro"
+    assert "bedtech" in result.ambiguous_types
+
+
 async def test_discovery_offers_bt9000_alongside_existing_receivers(hass, monkeypatch):
     flow = AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {"source": "bluetooth"}
