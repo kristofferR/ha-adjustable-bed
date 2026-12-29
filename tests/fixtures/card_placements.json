@@ -4510,6 +4510,9 @@
  "button:sleep_assist_pro_refresh_info": {
   "card_section": "hidden"
  },
+ "button:sleep_assist_pro_refresh_status": {
+  "card_section": "hidden"
+ },
  "button:sleep_assist_pro_side_b_down": {
   "card_section": "motors",
   "card_role": "down",

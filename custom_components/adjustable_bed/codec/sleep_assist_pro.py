@@ -1,8 +1,9 @@
-"""Sleep Assist Pro 1.1.3 carriers and remote feedback."""
+"""Sleep Assist Pro carriers and remote feedback."""
 
 from __future__ import annotations
 
 import json
+from binascii import unhexlify
 from dataclasses import dataclass
 from typing import Final, Literal
 
@@ -22,6 +23,7 @@ _P5_KEYS: Final = {0, 134348800} | (_ONE_BITS - {1 << bit for bit in (28, 29)})
 _JSON_MOVEMENT: Final = {1, 2, 4, 8, 16, 32, 64, 80, 128, 160}
 
 WRITE_CHUNK_SIZE: Final = 20
+_REALTIME_FRAGMENT_SECONDS: Final = 2
 MCU_CAPACITY_QUERY: Final = b"AA0100090022E0F7FF1F01DD55"
 
 
@@ -47,24 +49,31 @@ def key(route: Route, word: int, device_id: str = "", *, epoch_seconds: int = 0)
                 cmd["ctrm"] = 1
                 if word in (0x40000000, 0x80000000):
                     cmd["km"] = 6
-            return keeson.json_packet(2, cmd, device_id)
+            return keeson.json_packet(2, cmd, device_id, gson=True)
         case "p5":
             mask = word if word in _P5_KEYS else 0
             body = b"\xaa\x01\x08\x05\x01" + mask.to_bytes(4, "little") + b"\0"
             checked = body + bytes((keeson.checksum(body[3:]),))
-            envelope = {
-                "cmd": keeson.checked(checked).hex().upper(),
-                "id": device_id,
-                "ts": epoch_seconds,
-                "type": 12,
-            }
-            return json.dumps(envelope, separators=(",", ":"), ensure_ascii=False).encode()
+            return _type12(keeson.checked(checked).hex().upper(), device_id, epoch_seconds)
 
 
-def release(route: Route, device_id: str = "") -> bytes | None:
+def _type12(command: str, device_id: str, epoch_seconds: int) -> bytes:
+    envelope: dict[str, str | int] = {"cmd": command, "id": device_id}
+    if epoch_seconds:
+        envelope["ts"] = epoch_seconds
+    envelope["type"] = 12
+    return keeson.gson_packet(envelope)
+
+
+def status_query(device_id: str, *, epoch_seconds: int) -> bytes:
+    """Build the type-12 status request for the P5 and P4 writers."""
+    return _type12("AA00030002XXXX", device_id, epoch_seconds)
+
+
+def release(route: Route, device_id: str = "", *, epoch_seconds: int = 0) -> bytes:
     """The held-motion follow-up, which is a status request on P2."""
     if route == "p5":
-        return None
+        return _type12("AA050300040000", device_id, epoch_seconds)
     if route == "p2":
         return keeson.STATUS_QUERY
     return key(route, 0, device_id)
@@ -171,11 +180,121 @@ def mcu_capacity_marker(data: bytes) -> int | None:
 
 
 _TIMER_BANDS: Final = {0: 10, 1: 20, 2: 30, 0xFF: 0}
+_HEX_WHITESPACE: Final = str.maketrans("", "", " \n\r\t")
 
 
 def _remaining_minutes(seconds: int) -> int:
-    """Seconds left as the 10, 20 or 30 minute timer; the app shows one step too many."""
+    """Seconds left as the 10, 20 or 30 minute timer band."""
     return (seconds + 599) // 600 * 10 if 0 < seconds <= 1800 else 0
+
+
+def json_binary_feedback(data: bytes) -> Feedback | None:
+    """Decode one complete P5 notification, ignoring malformed callbacks."""
+    try:
+        envelope = json.loads(data.decode("utf-8"))
+        if not isinstance(envelope, dict) or not isinstance(hex_data := envelope.get("data_hex"), str):
+            return None
+        payload = unhexlify(hex_data.translate(_HEX_WHITESPACE).strip())
+    except (UnicodeError, ValueError, RecursionError):
+        return None
+    if len(payload) < 18:
+        return None
+    seconds = int.from_bytes(payload[14:18], "little") // 100
+    return Feedback(bool(payload[11] & 1), _remaining_minutes(seconds))
+
+
+@dataclass(frozen=True, slots=True)
+class RealtimeReading:
+    side: Literal["left", "right"] | None
+    heart: int
+    breath: int
+    status: tuple[int, ...]
+
+
+def _realtime_reading(frame: bytes, *, split: bool) -> RealtimeReading | None:
+    try:
+        message = json.loads(frame.decode("utf-8"))
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(message, dict) or not isinstance(values := message.get("data"), dict):
+        return None
+
+    side = None
+    if split:
+        identifier = message.get("id")
+        if not isinstance(identifier, str):
+            return None
+        if identifier.lower().startswith("ksslbed03"):
+            side = "left"
+        elif identifier.lower().startswith("ksslbed06"):
+            side = "right"
+        else:
+            return None
+
+    heart, breath = (0 if values.get(key) is None else values[key] for key in ("heart", "breath"))
+    status = values.get("status")
+    if status is None:
+        status = []
+    if not isinstance(status, list) or not all(
+        type(value) is int and -(2**31) <= value < 2**31 for value in (heart, breath, *status)
+    ):
+        return None
+    return RealtimeReading(side, heart, breath, tuple(status))
+
+
+class RealtimeStream:
+    """Frame fragmented and coalesced FF02 objects within a bounded buffer."""
+
+    def __init__(self) -> None:
+        self._frame = bytearray()
+        self._closers: list[int] = []
+        self._quoted = False
+        self._escaped = False
+        self.pending_until: float | None = None
+
+    def clear(self) -> None:
+        self._frame.clear()
+        self._closers.clear()
+        self._quoted = self._escaped = False
+        self.pending_until = None
+
+    def feed(self, data: bytes, *, split: bool, now: float) -> tuple[RealtimeReading, ...]:
+        if self.pending_until is not None and now >= self.pending_until:
+            self.clear()
+        readings = []
+        for byte in data:
+            if not self._frame:
+                if byte not in (ord("{"), ord("[")):
+                    continue
+                # Continuations don't extend the lifetime of the original fragment.
+                self.pending_until = now + _REALTIME_FRAGMENT_SECONDS
+            if len(self._frame) == 4096:
+                self.clear()
+                break
+            self._frame.append(byte)
+            if self._quoted:
+                if self._escaped:
+                    self._escaped = False
+                elif byte == ord("\\"):
+                    self._escaped = True
+                elif byte == ord('"'):
+                    self._quoted = False
+            elif byte == ord('"'):
+                self._quoted = True
+            elif byte == ord("{"):
+                self._closers.append(ord("}"))
+            elif byte == ord("["):
+                self._closers.append(ord("]"))
+            elif byte in (ord("}"), ord("]")):
+                if byte != self._closers.pop():
+                    # A suffix of the malformed wrapper may still contain children.
+                    self.clear()
+                    break
+                if not self._closers:
+                    if (reading := _realtime_reading(bytes(self._frame), split=split)) is not None:
+                        readings.append(reading)
+                    self.clear()
+        return tuple(readings)
 
 
 def _base_long(data: bytes) -> Feedback | None:

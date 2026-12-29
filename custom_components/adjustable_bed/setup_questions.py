@@ -3827,7 +3827,12 @@ def _sleep_assist_pro_validate(data: Mapping[str, Any]) -> dict[str, str]:
     try:
         sleep_assist_pro_app.selected(data)
     except ValueError as err:
-        return {str(err): "sleep_assist_pro_invalid_selection"}
+        field = str(err)
+        return {field: (
+            "sleep_assist_pro_realtime_unavailable"
+            if field == sleep_assist_pro_app.CONF_SLEEP_LAYOUT
+            else "sleep_assist_pro_invalid_selection"
+        )}
     return {}
 
 
@@ -3836,7 +3841,26 @@ def _sleep_assist_pro_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
     return {
         CONF_MOTOR_COUNT: max(2, len(profile.controls & {"head", "feet", "tilt", "side_b", "lumbar"})),
         CONF_HAS_MASSAGE: not sleep_assist_pro_app.MASSAGE.keys().isdisjoint(profile.controls),
+        CONF_HAS_LIGHT: profile.light,
+        CONF_MOTOR_PULSE_DELAY_MS: profile.motion_interval_ms,
     }
+
+
+_SLEEP_ASSIST_PRO_CUSTOM: Final[FieldCondition] = {
+    "field": sleep_assist_pro_app.CONF_MODEL,
+    "operator": ConditionOperator.NOT_IN,
+    "value": list(sleep_assist_pro_app.MODELS),
+}
+
+
+def _sleep_assist_pro_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    seeded = _discovered_name_seed(hass, data, discovered)
+    if sleep_assist_pro_app.CONF_MODEL not in seeded and sleep_assist_pro_app.CONF_CONTROLS not in seeded:
+        if (model := sleep_assist_pro_app.detected_model(seeded.get(CONF_BLE_DEVICE_NAME))) is not None:
+            seeded[sleep_assist_pro_app.CONF_MODEL] = model
+    return seeded
 
 
 # A listed series sets the remote's keys; Other asks for them.
@@ -5271,16 +5295,19 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_HAS_MASSAGE: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_PROTOCOL_VARIANT: "auto",
-            CONF_MOTOR_PULSE_DELAY_MS: sleep_assist_pro_app.MOTION_INTERVAL_MS,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
         },
         questions=(
             Question(CONF_BLE_DEVICE_NAME, text=True),
-            Question(CONF_PRODUCT_TYPE, default="", text=True),
+            Question(sleep_assist_pro_app.CONF_MODEL, sleep_assist_pro_app.MODEL_CHOICES,
+                     sleep_assist_pro_app.CUSTOM_MODEL),
+            Question(sleep_assist_pro_app.CONF_SLEEP_LAYOUT, sleep_assist_pro_app.SLEEP_LAYOUTS, "off"),
+            Question(CONF_PRODUCT_TYPE, default="", text=True, when=_SLEEP_ASSIST_PRO_CUSTOM),
             Question(sleep_assist_pro_app.CONF_CONTROLS, sleep_assist_pro_app.CONTROL_CHOICES,
-                     [], multiple=True),
-            Question(CONF_HAS_LIGHT, default=False),
+                     [], multiple=True, when=_SLEEP_ASSIST_PRO_CUSTOM),
+            Question(CONF_HAS_LIGHT, default=False, when=_SLEEP_ASSIST_PRO_CUSTOM),
         ),
-        seed=_discovered_name_seed,
+        seed=_sleep_assist_pro_seed,
         validate=_sleep_assist_pro_validate,
         derive=_sleep_assist_pro_derive,
     ),

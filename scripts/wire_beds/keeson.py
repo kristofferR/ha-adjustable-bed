@@ -12,7 +12,7 @@ App evidence comes from these frozen reports and their corrections:
   Simon Li 1.0.1.
 - King Koil Bed 1.0, KONFURT 1.0, LUFFABENZPRO3 1.0, Movita AI-1000 1.1.0,
   Ormatek TechnoSmart 1.2.0, PowersBedding 1.1.0, Sherwood Bedding 1.0,
-  Sleep Assist Pro 1.1.3, Smartrest 1.1.3, Soflier 1.2.3, SomosBeds 1.0.0,
+  Sleep Assist Pro 1.2.0, Smartrest 1.1.3, Soflier 1.2.3, SomosBeds 1.0.0,
   Symphony Sleep 1.1.0, Tempur China 2.0.3, Titan by Enso 2.0, Yamada 1.0.1.
 - 芝华仕 (CHEERS Bluetooth Bed Remote) 1.0 has its own ``_cheers_remote``.
 
@@ -32,7 +32,7 @@ import json
 
 from scripts.wire_calls import cover, method, press, set_value, steps, stop
 
-from . import FiniteProbe, Notify, Recipe, Route, _cheers_remote
+from . import FiniteProbe, Notify, Recipe, Route, _cheers_remote, _sleep_assist_pro
 from ._keeson_coway import CowayBed
 from ._keeson_frames import (
     KEESON_VARIANTS,
@@ -356,6 +356,8 @@ class Keeson:
 def build(route: Route) -> Recipe | None:
     if route.bed_type == "keeson" and route.variant == "cheers_remote":
         return _cheers_remote.recipe(route)
+    if route.bed_type == "sleep_assist_pro" and (carrier := route.receiver_options.get("carrier")):
+        return _sleep_assist_pro.recipe(route, carrier)
     if route.bed_type not in BED_TYPES or (
         route.bed_type == "keeson" and (route.variant or "auto") not in KEESON_VARIANTS
     ):
@@ -443,7 +445,7 @@ def build(route: Route) -> Recipe | None:
         "sleep_harmony",
     }:
         finite = FiniteProbe(cover("head", "open"), 90, 40)
-    elif kind in {"jd_jingzao", "titan_enso"} or bed.kind == "heal_every_night":
+    elif kind in {"jd_jingzao", "sleep_assist_pro", "titan_enso"} or bed.kind == "heal_every_night":
         control = "head_up"
     elif kind == "somos" and route.variant in {"b", "e"}:
         control = "head_up" if route.variant == "b" else "axis_1_up"
