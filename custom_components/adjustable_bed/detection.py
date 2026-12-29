@@ -2986,17 +2986,6 @@ def _detect_with_first_pass(
         elif result.bed_type != "agingplace":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "agingplace"]))
             result.signals.append("name:agingplace")
-    if first.name(BED_TYPE_BEST_MATTRESS_POWER) and not any(
-        signal.startswith("excluded:") for signal in result.signals
-    ):
-        signal = "name:best_mattress_power_app_candidate"
-        if result.bed_type is None:
-            result = DetectionResult(BED_TYPE_BEST_MATTRESS_POWER, 0.3, [*result.signals, signal])
-        elif result.bed_type != BED_TYPE_BEST_MATTRESS_POWER:
-            result.ambiguous_types = list(dict.fromkeys([
-                *(result.ambiguous_types or ()), BED_TYPE_BEST_MATTRESS_POWER,
-            ]))
-            result.signals.append(signal)
     # KSWF19S is shared by Dawn House. Offer Ergo Wellness only as an app choice.
     if first.name("ergo_wellness") and not any(signal.startswith("excluded:") for signal in result.signals):
         result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "ergo_wellness"]))
@@ -3778,6 +3767,19 @@ def _detect_shared_app_candidates(
     ):
         result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_MEISEMOBELL]
         result.signals.append("name:meisemobell_app_candidate")
+    # Shared names add an app choice after all existing receiver and app matches.
+    if first.name(BED_TYPE_BEST_MATTRESS_POWER) and not any(
+        signal.startswith("excluded:") or signal == "name:suta_accessory" for signal in result.signals
+    ):
+        signal = "name:best_mattress_power_app_candidate"
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_BEST_MATTRESS_POWER, 0.3
+            result.signals.append(signal)
+        elif result.bed_type != BED_TYPE_BEST_MATTRESS_POWER:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_BEST_MATTRESS_POWER,
+            ]))
+            result.signals.append(signal)
     return result
 
 

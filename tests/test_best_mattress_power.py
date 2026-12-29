@@ -14,6 +14,7 @@ from custom_components.adjustable_bed.codec import richmat
 from custom_components.adjustable_bed.config_flow import _confident_auto_detect
 from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.profile_recommendations import recommend_profile
 from custom_components.adjustable_bed.profiles import best_mattress
 from custom_components.adjustable_bed.runtime_data import loaded_runtime
 from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
@@ -84,6 +85,7 @@ def test_shared_scan_keywords_never_switch_a_released_route():
     result = detect_bed_type_detailed(info)
     assert result.bed_type != BED
     assert BED in result.ambiguous_types
+    assert recommend_profile({"bed_type": "octo"}, info, {}) is None
     # The hint is still advisory when the receiver itself is a confident match.
     result.confidence = 0.95
     result.ambiguous_types = [BED]
