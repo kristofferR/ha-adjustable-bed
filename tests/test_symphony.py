@@ -264,7 +264,9 @@ async def test_unknown_light_companion_requires_explicit_fields_and_child_mode_a
     ctrl.write_command = AsyncMock()
     with virtual_clock(), pytest.raises(ValueError, match="both"):
         await ctrl.set_light(color=3)
-    ctrl.write_command.assert_awaited_once_with(bytes.fromhex("2a0000048100"))
+    ctrl.write_command.assert_awaited_once_with(
+        bytes.fromhex("2a0000048100"), on_submit=ctrl._light_received.clear,
+    )
     ctrl.write_command.reset_mock()
     await ctrl.set_light(color=3, brightness=50)
     assert ctrl.write_command.call_args_list[0].args[0].hex() == "aa0000040105020300000032"

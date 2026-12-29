@@ -366,7 +366,13 @@ async def test_soundwave_off_uses_a_fresh_delayed_report(setup_layout, product, 
             await asyncio.gather(*pending)
 
 
-async def test_queued_light_off_uses_feedback_at_gatt_dispatch(setup_layout, monkeypatch):
+@pytest.mark.parametrize("selector", ("8", "9"))
+@pytest.mark.parametrize(("change", "expected"), (
+    ("off", None),
+    ("color", "aa000004010502060000003c"),
+    ("brightness", "aa0000040105020500000046"),
+))
+async def test_queued_light_uses_feedback_at_gatt_dispatch(setup_layout, monkeypatch, selector, change, expected):
     coordinator = None
 
     async def remember(_frame, _receive, target):
@@ -375,8 +381,7 @@ async def test_queued_light_off_uses_feedback_at_gatt_dispatch(setup_layout, mon
         return False
 
     with virtual_clock(), patch("homeassistant.util.dt.now", return_value=NOW):
-        entity, call, receive, _, writes = await setup_layout("13", "9", intercept=remember)
-        light = entity("switch", "controller_switch_symphony_light")
+        entity, call, receive, _, writes = await setup_layout("13", selector, intercept=remember)
         assert coordinator is not None
         lane = coordinator.capability_controller.ble_lock
         receive("2a0000048106020400000028")
@@ -389,13 +394,48 @@ async def test_queued_light_off_uses_feedback_at_gatt_dispatch(setup_layout, mon
 
         async with lane:
             monkeypatch.setattr(lane, "acquire", watch)
-            turn_off = asyncio.create_task(call("switch", "turn_off", entity_id=light))
+            if change == "off":
+                action = call("switch", "turn_off", entity_id=entity("switch", "controller_switch_symphony_light"))
+            else:
+                action = call("button", "press", entity_id=entity("button", f"symphony_light_change_{change}"))
+            task = asyncio.create_task(action)
             async with asyncio.timeout(2):
                 await queued.wait()
-            receive("2a0000048106020000000000")
-        with pytest.raises(ServiceValidationError):
-            await turn_off
-        assert not writes
+            receive("2a0000048106020000000000" if change == "off" else "2a000004810602050000003c")
+        if expected is None:
+            with pytest.raises(ServiceValidationError):
+                await task
+            assert not writes
+        else:
+            assert await task == [(0, expected), (0, LIGHT_QUERY)]
+
+
+async def test_single_light_setting_preserves_feedback_after_query(setup_layout, monkeypatch):
+    coordinator = None
+
+    async def reply(frame, receive, target):
+        nonlocal coordinator
+        coordinator = target
+        if frame == LIGHT_QUERY:
+            receive("2a0000048106020400000028")
+            return True
+        return False
+
+    with virtual_clock(), patch("homeassistant.util.dt.now", return_value=NOW):
+        entity, call, receive, _, writes = await setup_layout("13", "9", intercept=reply)
+        color = entity("select", "controller_select_symphony_light_color")
+        lane = coordinator.capability_controller.ble_lock
+        acquire = lane.acquire
+
+        async def update_before_write():
+            if [frame for _, frame in writes] == [LIGHT_QUERY]:
+                receive("2a000004810602050000003c")
+            return await acquire()
+
+        monkeypatch.setattr(lane, "acquire", update_before_write)
+        assert await call("select", "select_option", entity_id=color, option="orange") == [
+            (0, LIGHT_QUERY), (0, "aa000004010502030000003c"), (0, LIGHT_QUERY),
+        ]
 
 
 @pytest.mark.parametrize("product", ("5", "10", "15", "17"))

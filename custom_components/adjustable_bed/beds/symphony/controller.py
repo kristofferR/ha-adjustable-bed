@@ -817,35 +817,44 @@ class SymphonyController(KeesonController):
         generation = self._generation
         if self.app.product.page != "soundwave":
             raise ValueError("This product's light has no color/brightness controls")
-        if color is None or brightness is None:
-            if not self.app.sonic:
-                raise invalid("symphony_light_settings_unreported")
-            self._light_received.clear()
-            await self.write_command(okin_soundwave.query(4))
-            try:
-                await asyncio.wait_for(self._light_received.wait(), 2)
-            except TimeoutError as error:
-                raise ValueError(
-                    "No fresh light state; explicitly provide both color and brightness"
-                ) from error
-            self._admit()
-            if generation != self._generation:
-                raise ValueError("The light request belongs to an earlier session")
-            if self._light is None:
+        if color is not None and brightness is not None:
+            await self._write_soundwave_light(app.light(color, brightness))
+            return
+        if not self.app.sonic:
+            raise invalid("symphony_light_settings_unreported")
+        with command_frames_not_counted():
+            await self.write_command(okin_soundwave.query(4), on_submit=self._light_received.clear)
+        try:
+            await self._wait_for_feedback(self._light_received, generation)
+        except TimeoutError as error:
+            raise ValueError(
+                "No fresh light state; explicitly provide both color and brightness"
+            ) from error
+
+        def frame() -> bytes:
+            current = self._light
+            if current is None:
                 raise ValueError(
                     "Refresh light state first, or explicitly provide both color and brightness"
                 )
-            color = self._light.color if color is None else color
-            brightness = self._light.brightness if brightness is None else brightness
-        await self._write_soundwave_light(app.light(color, brightness))
+            return app.light(
+                current.color if color is None else color,
+                current.brightness if brightness is None else brightness,
+            )
+
+        await self._write_soundwave_light(frame)
 
     async def change_light(self, change: Literal["color", "brightness"]) -> None:
         self._admit()
         if self.app.product.page != "soundwave":
             raise ValueError("This product's light has no color/brightness controls")
-        current = self._light
-        color, brightness = (current.color, current.brightness) if current else (0, 0)
-        await self._write_soundwave_light(app.change_light(color, brightness, change=change))
+
+        def frame() -> bytes:
+            current = self._light
+            color, brightness = (current.color, current.brightness) if current else (0, 0)
+            return app.change_light(color, brightness, change=change)
+
+        await self._write_soundwave_light(frame)
 
     async def _write_soundwave_light(self, frame: bytes | Callable[[], bytes]) -> None:
         generation = self._generation
