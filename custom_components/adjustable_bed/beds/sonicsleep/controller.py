@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.util import dt as dt_util
 
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...profiles.sonicsleep import (
@@ -292,6 +292,8 @@ class SonicSleepController(ProfileExecution[SonicSleepProfile], RichmatStop):
                 if cancel.is_set() or deadline is not None and monotonic() >= deadline:
                     note_frame_skipped()
                     return
+                if not stop:
+                    admit_frame(cancel)
                 if plan is not None:
                     # Notifications may change the cache while the tick or BLE
                     # lock waits. Validate at the actual write boundary.

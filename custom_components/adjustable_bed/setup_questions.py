@@ -3541,6 +3541,10 @@ def _app_layout_profile(bed_type: str) -> SetupProfile:
         questions += (
             Question(CONF_PROTOCOL_VARIANT, {side: side for side in ("both", "side_a", "side_b")}, "both"),
         )
+    if bed_type == "members_mark":
+        questions += (
+            Question(CONF_CB24_BED_SELECTION, {0: "Both sides", 1: "Side A", 2: "Side B"}, 0),
+        )
     if bed_type == "serta_mp_remote":
         questions += tuple(
             Question(
@@ -3559,15 +3563,19 @@ def _app_layout_profile(bed_type: str) -> SetupProfile:
         CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
     }
     if bed_type != "qplus_app":
-        # Q-Plus asks its own selector, and reading its positions is the user's choice.
         owns[CONF_PROTOCOL_VARIANT] = SET_BY_PROFILE
+    if bed_type not in ("qplus_app", "members_mark"):
         # Serta MP Remote reads its positions for its local memories.
         owns[CONF_DISABLE_ANGLE_SENSING] = bed_type != "serta_mp_remote"
     return SetupProfile(
         owns=owns,
         questions=questions,
         validate=_app_layout_errors,
-        derive=_qplus_derive if bed_type == "qplus_app" else _scott_living_derive if bed_type == "scott_living" else lambda _data: _NO_PULSE_CHOICE,
+        derive={
+            "qplus_app": _qplus_derive,
+            "scott_living": _scott_living_derive,
+            "members_mark": _members_mark_derive,
+        }.get(bed_type, lambda _data: _NO_PULSE_CHOICE),
         title=_app_layout_title,
         imports=(
             ("profiles.keeson", "beds.ergomotion4.controller")
@@ -3580,6 +3588,13 @@ def _app_layout_profile(bed_type: str) -> SetupProfile:
 
 def _scott_living_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
     return {**_NO_PULSE_CHOICE, CONF_MOTOR_COUNT: 3 if data.get(CONF_PRODUCT_TYPE) == "C" else 2}
+
+
+def _members_mark_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    return {
+        **_NO_PULSE_CHOICE,
+        CONF_MOTOR_COUNT: {"M2": 3, "H": 4}.get(data.get(CONF_PRODUCT_TYPE, "M2"), 2),
+    }
 
 
 def _qplus_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -4434,7 +4449,7 @@ def _suta_derive(data: Mapping[str, Any]) -> dict[str, Any]:
     from .profiles.suta import profile_for_name
 
     name = str(data.get(CONF_BLE_DEVICE_NAME, ""))
-    profile = profile_for_name(name)
+    profile = profile_for_name(name, data.get(CONF_PROTOCOL_VARIANT))
     return {CONF_DISABLE_ANGLE_SENSING: not name.startswith("SUTA-RBHC"),
             CONF_MOTOR_PULSE_DELAY_MS: profile.refresh_ms or 150 if profile else 150}
 
@@ -4449,7 +4464,10 @@ def _suta_errors(data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.suta import profile_for_name
 
     name = data.get(CONF_BLE_DEVICE_NAME)
-    profile = profile_for_name(name) if isinstance(name, str) and name.startswith("SUTA-") else None
+    profile = (
+        profile_for_name(name, data.get(CONF_PROTOCOL_VARIANT))
+        if isinstance(name, str) and name.startswith("SUTA-") else None
+    )
     return {} if profile is not None and profile.key != "MattressControllerDrawerFragment" else {CONF_BLE_DEVICE_NAME: "suta_name"}
 
 

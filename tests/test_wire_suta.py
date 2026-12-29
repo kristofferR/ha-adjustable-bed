@@ -1,4 +1,4 @@
-"""SUTA Smart Home 3.20.0 report literals and stateful wire replay."""
+"""SUTA Smart Home report literals and stateful wire replay."""
 
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ _FFE0_RX = "0000ffe2-0000-1000-8000-00805f9b34fb"
 _MOON = "suta:SUTA-MOON*"
 _TEMP = "suta:SUTA-TEMP*"
 _RBHC = "suta:SUTA-RBHC*"
+_CURRENT = "suta:32337:"
+_STOP = b"AT+CTRL=BOTH STOP\r\n"
 
 
 @pytest.fixture(scope="module")
@@ -34,6 +36,62 @@ def _writes(trace: wire_contract.Timeline, command: str, tx: str) -> list[wire_c
     result = [op for op in trace.operations if op.command == command and type(op.kind) is bool]
     assert all(op.kind is True and op.characteristic == tx for op in result)
     return result
+
+
+@pytest.mark.parametrize(("instant", "clock"), [(0, b"2601020305"), (1, b"2607160220")])
+def test_current_clock_calibration_records_all_three_bursts(snapshot, instant, clock):
+    trace = _timeline(snapshot, _CURRENT + "SUTA-A810", instant)
+    writes = _writes(trace, "sync_clock", _ASCII_TX)
+    assert [op.payload for op in writes] == [b"AT+SD=" + clock + b"\r\n"] * 3 + [
+        b"AT+GD\r\n"
+    ] * 3 + [b"AT+GA\r\n"] * 3
+    assert [op.at_ms - writes[0].at_ms for op in writes] == [0, 200, 400, 1000, 1200, 1400, 2000, 2200, 2400]
+    assert any(kind == "diagnostic" and value.get("date") == clock.decode()
+               for _, _, kind, _, value in trace.published)
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+def test_current_panel_stop_and_massage_gear(snapshot, instant):
+    for name in ("SUTA-A810", "SUTA-F500"):
+        sid = _CURRENT + name
+        trace = _timeline(snapshot, sid, instant)
+        stops = [op for op in _writes(trace, "lease:stop", _ASCII_TX) if op.payload == _STOP]
+        assert len(stops) == 2 and stops[1].at_ms - stops[0].at_ms == 200
+        gear = [op for op in _writes(trace, "massage:gear", _ASCII_TX) if b" LV" in op.payload]
+        assert [op.payload for op in gear] == [
+            b"AT+MASS=BOTH HEAD LV10\r\n", b"AT+MASS=BOTH FOOT LV10\r\n",
+            b"AT+MASS=BOTH HEAD LV00\r\n", b"AT+MASS=BOTH FOOT LV00\r\n",
+        ]
+        assert [gear[1].at_ms - gear[0].at_ms, gear[3].at_ms - gear[2].at_ms] == [200, 200]
+        explicit = _writes(trace, "button:suta_panel_stop", _ASCII_TX)
+        assert [op.payload for op in explicit] == ([_STOP] if name == "SUTA-F500" else [])
+    trace = _timeline(snapshot, _CURRENT + "SUTA-F500:without_response", instant)
+    assert [(op.kind, op.payload) for op in trace.operations
+            if op.command == "button:suta_panel_stop"] == [(False, _STOP)]
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+def test_current_split_release_and_live_recall_bursts(snapshot, instant):
+    for model in ("SUTA-200i", "SUTA-300i", "SUTA-400i", "SUTA-B201", "SUTA-U600"):
+        trace = _timeline(snapshot, _CURRENT + "paired:" + model, instant)
+        movement = _writes(trace, "lease:stop", _ASCII_TX)
+        assert [op.payload for op in movement if op.payload == _STOP] == [_STOP]
+        # The write already submitted at release may take 7 ms to finish.
+        assert 1350 <= movement[-1].at_ms - movement[0].at_ms <= 1350 + snapshot["capture"]["write_ms"]
+        recall = _writes(trace, "memory_recall_1", _ASCII_TX)
+        assert [op.payload for op in recall] == [b"AT+MODE=BOTH M1\r\n"] * 3
+        assert [op.at_ms - recall[0].at_ms for op in recall] == [0, 200, 400]
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+def test_current_fan_restore_replays_the_saved_direction_and_timers(snapshot, instant):
+    trace = _timeline(snapshot, _CURRENT + "SUTA-F260:restored", instant)
+    writes = _writes(trace, "connect", _ASCII_TX)
+    assert [op.payload for op in writes] == [
+        b"AT+FUN=MODE UP\r\n", b"AT+FUN=BACK 3\r\n", b"AT+FUN=BACKTIME 005\r\n",
+        b"AT+FUN=WAIST 1\r\n", b"AT+FUN=WAISTTIME 092\r\n",
+    ] * 3
+    assert [op.at_ms for op in writes[::5]] == [200, 400, 600]
 
 
 @pytest.mark.parametrize(

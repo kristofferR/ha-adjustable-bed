@@ -15,7 +15,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmError
 from ...card import CARD_HIDDEN, CARD_LIGHTING, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
 from ...codec.okin_nframe import SideRecordParser, side_record_fields_match
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...const import CONF_CB24_BED_SELECTION, SIDE_BOTH, SIDE_LEFT, SIDE_RIGHT
 from ...profiles import ultramatic as app
 from ...profiles.okin_nframe import OkinNFrameProfile
@@ -348,6 +348,7 @@ class UltramaticController(ProfileExecution[OkinNFrameProfile], OkinNFrameContro
                 raise ConnectionError("Ultramatic alarm or query was superseded")
             if deadline is not None and asyncio.get_running_loop().time() + 1e-9 >= deadline:
                 raise _Elapsed
+            admit_frame(cancel)
             if validate is not None:
                 validate()
             self._record_command_trace(

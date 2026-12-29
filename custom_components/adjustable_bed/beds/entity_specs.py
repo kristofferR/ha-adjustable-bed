@@ -377,6 +377,8 @@ class MotorControlSpec:
     motion_state: StateKey[str | None] | None = field(default=None, kw_only=True)
     # The end of travel the motor rests at: closed, open, or None for in between.
     closed_state: StateKey[bool | None] | None = field(default=None, kw_only=True)
+    # Refresh the cover when this motor reports position outside a cover action.
+    reports_position: bool = field(default=False, kw_only=True)
     icon: str | None = field(default=None, kw_only=True)
     # The Richmat codes that raise and lower it, which decide its name on some remotes (``KeyNames``).
     key_codes: tuple[int | None, int | None] | None = field(default=None, kw_only=True)

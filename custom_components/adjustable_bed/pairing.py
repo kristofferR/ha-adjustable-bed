@@ -122,6 +122,7 @@ from .const import (
     BED_TYPE_SOMOS,
     BED_TYPE_STAGEHANDS,
     BED_TYPE_STAREEP,
+    BED_TYPE_SUTA,
     BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_SYMPHONY,
     BED_TYPE_TEMPUR_CHINA,
@@ -178,6 +179,7 @@ from .const import (
     SIDE_RIGHT,
     SLEEP_NUMBER_VARIANT_LEFT,
     SLEEP_NUMBER_VARIANT_RIGHT,
+    SUTA_VARIANT_32337,
     VARIANT_AUTO,
     VMATBASIC_CONFIG_KEYS,
 )
@@ -1040,6 +1042,28 @@ def is_bed_control_6_2(data: Mapping[str, Any]) -> bool:
     )
 
 
+def uses_suta_panels(left: Mapping[str, Any], right: Mapping[str, Any]) -> bool:
+    return any(
+        item.get(CONF_BED_TYPE) == BED_TYPE_SUTA
+        and item.get(CONF_PROTOCOL_VARIANT) == SUTA_VARIANT_32337
+        for item in (left, right)
+    )
+
+
+def suta_pair_supported(left: Mapping[str, Any], right: Mapping[str, Any]) -> bool:
+    """A pair starts from an eligible panel before the second address is selected."""
+    from .profiles.suta import can_start_pair, can_use_pair_side
+
+    if not all(
+        item.get(CONF_BED_TYPE) == BED_TYPE_SUTA
+        and item.get(CONF_PROTOCOL_VARIANT) == SUTA_VARIANT_32337
+        for item in (left, right)
+    ):
+        return False
+    names = tuple(str(item.get(CONF_BLE_DEVICE_NAME, "")) for item in (left, right))
+    return all(map(can_use_pair_side, names)) and any(map(can_start_pair, names))
+
+
 def build_pair_entry_data(
     left_data: Mapping[str, Any],
     right_data: Mapping[str, Any],
@@ -1113,6 +1137,8 @@ def build_pair_entry_data(
         and not truemotion_pair_supported(left_data, right_data)
     ):
         raise invalid("truemotion_pair")
+    if uses_suta_panels(left_data, right_data) and not suta_pair_supported(left_data, right_data):
+        raise invalid("action_rejected", reason="Choose two SUTA Smart Home 3.23.37 bases, including a model that supports paired control")
     if (
         BED_TYPE_AEROFLEX in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE))
         and not aeroflex_pair_supported(left_data, right_data)

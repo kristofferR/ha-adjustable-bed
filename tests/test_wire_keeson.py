@@ -70,6 +70,70 @@ def test_purple_smart_base_wire_contract(snapshot, instant, variant, tx, rx, res
 
 
 @pytest.mark.parametrize("instant", [0, 1])
+def test_members_mark_clocks_alarms_and_held_release(snapshot: dict, instant: int) -> None:
+    sid = "members_mark:M2:side_a"
+    wire_store.require_full(snapshot["scenarios"][sid], snapshot)
+    run = _run(snapshot, sid, instant)
+
+    def writes(command: str) -> list[str]:
+        return [
+            op.payload.hex() for op in run.operations if op.command == command and op.kind is False
+        ]
+
+    assert writes("connect") == [("e780017e000203040709", "e780017e061002133ab4")[instant]]
+    assert writes("sync_clock") == [("e780017e0002030414fc", "e780017e061002140be2")[instant]]
+    assert writes("alarm:move_to_one_time_tv") == [
+        "ed8003061e0420000000000000000047",
+        ("ed8002111937300000000000000000ff", "ed8002120a0430000000000000000040")[instant],
+    ]
+    assert writes("button:dismiss_alarm") == ["e180049a"] * 4
+    for command in ("lease:expire", "lease:stop", "stop:back_open"):
+        frames = writes(command)
+        assert len(frames) > 2 and frames[0] == "e6fe16010000000103"
+        assert set(frames[:-1]) == {"e6fe16010000000103"}
+        assert frames[-1] == "e6fe16000000000104"
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+@pytest.mark.parametrize("layout", ["H", "M1", "M2", "M3"])
+def test_members_mark_publishes_angles_for_the_selected_mode(
+    snapshot: dict, instant: int, layout: str
+) -> None:
+    for mode in ("both", "side_a", "side_b"):
+        run = _run(snapshot, f"members_mark:{layout}:{mode}", instant)
+        angle_keys = (
+            {("position", "back"), ("position", "legs")}
+            if mode == "both"
+            else {("state", "members_mark_back_angle"), ("state", "members_mark_legs_angle")}
+        )
+        angles = [
+            (ms, (kind, key), value)
+            for ms, _, kind, key, value in run.published
+            if kind == "position" or key.startswith("members_mark_")
+        ]
+        assert {key for _, key, _ in angles} == angle_keys, mode
+        assert {key: value for ms, key, value in angles if ms == 0} == dict.fromkeys(angle_keys, 1)
+        assert any(ms > 0 and value > 1 for ms, _, value in angles)
+
+
+def test_members_mark_uses_all_receive_matches_and_the_last_writer(snapshot: dict) -> None:
+    sid = "members_mark:M2:wwr"
+    run = _run(snapshot, sid, 0)
+    connect = [op for op in run.operations if op.command == "connect"]
+    assert [(op.characteristic, op.kind) for op in connect] == [
+        (_FFE4, "notify"),
+        (_FFE4, "notify"),
+        (_FFE9, False),
+    ]
+    targets = snapshot["scenarios"][sid]["info"]["gatt_services"]
+    assert [targets[str(index)] for index in (1, 2, 3)] == [
+        "0000ffff-0000-1000-8000-00805f9b34fb",
+        "0000ffe0-0000-1000-8000-00805f9b34fb",
+        _BASE_SERVICE,
+    ]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
 def test_sleep_assist_pro_records_motor_stop_and_query_on_their_original_roles(
     snapshot: dict, instant: int
 ) -> None:

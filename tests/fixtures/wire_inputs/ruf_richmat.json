@@ -50,6 +50,27 @@
     "ruf_betten:model_bqrm:ver2": {"bed_type": "ruf_betten", "protocol_variant": "model_bqrm", "entry_data": {"ble_device_name": "Cool Touch 123"}, "layout_id": "ruf_richmat:multi", "receiver_options": {"ver2": true}},
     "wsilver_products": {"bed_type": "wsilver_products", "entry_data": {"ble_device_name": "STAR252201123456"}, "layout_id": "ruf_richmat:multi"},
     "wsilver_products:model_6brm": {"bed_type": "wsilver_products", "protocol_variant": "model_6brm", "layout_id": "ruf_richmat:multi"},
-    "wsilver_products:model_l4rm": {"bed_type": "wsilver_products", "protocol_variant": "model_l4rm", "layout_id": "ruf_richmat:multi", "receiver_options": {"diagnostics": true}}
+    "wsilver_products:model_kprm": {"bed_type": "wsilver_products", "protocol_variant": "model_kprm", "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_l4rm": {"bed_type": "wsilver_products", "protocol_variant": "model_l4rm", "layout_id": "ruf_richmat:multi", "receiver_options": {"diagnostics": true}},
+    "wsilver_products:model_2i": {"bed_type": "wsilver_products", "protocol_variant": "model_2i", "layout_id": "ruf_richmat:multi", "receiver_options": {"ver2": true, "call_clock": true}, "environment": {"disable_angle_sensing": false}},
+    "wsilver_products:model_3i": {"bed_type": "wsilver_products", "protocol_variant": "model_3i", "layout_id": "ruf_richmat:multi", "receiver_options": {"ver2": true, "call_clock": true}, "environment": {"disable_angle_sensing": false}},
+    "wsilver_products:model_4i": {"bed_type": "wsilver_products", "protocol_variant": "model_4i", "layout_id": "ruf_richmat:multi", "receiver_options": {"ver2": true, "call_clock": true}, "environment": {"disable_angle_sensing": false}},
+    "wsilver_products:model_ufrm": {"bed_type": "wsilver_products", "protocol_variant": "model_ufrm", "layout_id": "ruf_richmat:multi", "receiver_options": {"countdown": true}},
+    "wsilver_products:model_durn": {"bed_type": "wsilver_products", "entry_data": {"ble_device_name": "DURN01234567"}, "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_dlrn": {"bed_type": "wsilver_products", "protocol_variant": "model_dlrn", "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_djrn": {"bed_type": "wsilver_products", "protocol_variant": "model_djrn", "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_dkrn": {"bed_type": "wsilver_products", "protocol_variant": "model_dkrn", "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_elrn": {"bed_type": "wsilver_products", "protocol_variant": "model_elrn", "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_efrn": {"bed_type": "wsilver_products", "protocol_variant": "model_efrn", "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_e2rn": {"bed_type": "wsilver_products", "protocol_variant": "model_e2rn", "layout_id": "ruf_richmat:multi", "receiver_options": {"usb": true}},
+    "wsilver_products:model_enrn": {"bed_type": "wsilver_products", "protocol_variant": "model_enrn", "layout_id": "ruf_richmat:multi", "receiver_options": {"usb": true}},
+    "wsilver_products:model_d1rn": {"bed_type": "wsilver_products", "protocol_variant": "model_d1rn", "layout_id": "ruf_richmat:multi", "receiver_options": {"usb": true}},
+    "wsilver_products:model_d9rn": {"bed_type": "wsilver_products", "protocol_variant": "model_d9rn", "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_darn": {"bed_type": "wsilver_products", "protocol_variant": "model_darn", "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_anrn": {"bed_type": "wsilver_products", "protocol_variant": "model_anrn", "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_czrn": {"bed_type": "wsilver_products", "protocol_variant": "model_czrn", "layout_id": "ruf_richmat:multi", "receiver_options": {"calendar": true}},
+    "wsilver_products:model_d2rn": {"bed_type": "wsilver_products", "protocol_variant": "model_d2rn", "layout_id": "ruf_richmat:multi", "receiver_options": {"calendar": true}},
+    "wsilver_products:model_amrn": {"bed_type": "wsilver_products", "protocol_variant": "model_amrn", "layout_id": "ruf_richmat:multi", "receiver_options": {"ver2": true, "call_clock": true, "calendar": true}},
+    "wsilver_products:model_f2rn": {"bed_type": "wsilver_products", "protocol_variant": "model_f2rn", "layout_id": "ruf_richmat:multi"}
   }
 }

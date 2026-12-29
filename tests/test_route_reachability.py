@@ -759,6 +759,25 @@ def keeson_layout_app_cases() -> Iterator[Case]:
         )
 
 
+def members_mark_cases() -> Iterator[Case]:
+    vectors = json.loads((FIXTURES / "members_mark_1_1.json").read_text())
+    for layout in ("H", "M1", "M2", "M3"):
+        for configured, wire in (("both", "Both"), ("side_a", "A"), ("side_b", "B")):
+            rows = {
+                row["id"]: bytes.fromhex(row["expected_bytes"])
+                for row in vectors
+                if row["id"].startswith(f"{layout}-")
+                and row["id"].endswith(f"-{wire}")
+                and "-btnReset-" not in row["id"]
+            }
+            rows["release"] = next(
+                bytes.fromhex(row["expected_bytes"])
+                for row in vectors if row["id"] == f"release-{wire}"
+            )
+            sid = f"members_mark:{layout}:{configured}"
+            yield Case("members_mark", f"{layout}:{configured}", scenario(sid), rows)
+
+
 def gmcontrol_cases() -> Iterator[Case]:
     """All GM Bed Control screens, including the second press of the local light toggle."""
     from tests.gmcontrol_vectors import EVENTS, OWN_SAVES, SCREENS, sid
@@ -1249,6 +1268,19 @@ def richmat_brand_app_cases() -> Iterator[Case]:
                     app, f"{code}:{'n1' if single else 'w1'}",
                     scenario(sid, bed_type=app, protocol_variant=code), rows, before=replies,
                 )
+
+
+def wsilver_cases() -> Iterator[Case]:
+    """Each verified updated W.Silver widget reaches the selected model's GATT role."""
+    from tests.wsilver_vectors import CONTROLS, SHORT_LAYOUTS
+
+    for model, rows in (CONTROLS | SHORT_LAYOUTS).items():
+        yield Case(
+            "wsilver_products",
+            model,
+            scenario(f"wsilver_products:model_{model}"),
+            {label: bytes.fromhex(frame) for label, frame in rows.items()},
+        )
 
 
 def dock_86_cases() -> Iterator[Case]:
@@ -3516,6 +3548,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     fafacasa_cases,
     homelink_cases,
     keeson_layout_app_cases,
+    members_mark_cases,
     gmcontrol_cases,
     flexispot_cases,
     bevmarks_cases,
@@ -3560,6 +3593,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     idealbed_1_cases,
     richmat_remote_app_cases,
     richmat_brand_app_cases,
+    wsilver_cases,
     dock_86_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,
@@ -3747,6 +3781,33 @@ def test_sofasis_routes(sid: str) -> None:
         for unit in motors(setup.receiver_options["units"]) for act in ("FWD", "REV", "STOP")
     }
     assert reached == expected
+
+
+def test_suta_current_panel_routes() -> None:
+    """Every released text route has a Home Assistant operation in both captures."""
+    from scripts import wire_contract, wire_inputs, wire_store
+
+    setup = wire_inputs.load_inputs("suta")
+    snapshot = wire_store.load(family="suta")
+    panels = json.loads((FIXTURES / "suta/current_receiver.json").read_text())
+    covered = set()
+    for sid, configured in setup.scenarios.items():
+        if not (panel := configured.receiver_options.get("current_panel")):
+            continue
+        covered.add(panel)
+        for instant in (0, 1):
+            trace = wire_contract.timeline(snapshot["scenarios"][sid], snapshot["chars"], instant)
+            frames = {
+                op.payload[:-2].decode()
+                for op in trace.operations
+                if type(op.kind) is bool and op.payload.isascii() and op.payload.endswith(b"\r\n")
+            }
+            missing = [
+                key for key, (stem, suffixes) in panels[panel].items()
+                if not any(frame.startswith(stem) if suffixes else frame == stem for frame in frames)
+            ]
+            assert not missing, f"{sid} at instant {instant}: {missing}"
+    assert set(panels) - covered == {"MattressControllerDrawerFragment"}
 
 
 @pytest.mark.parametrize(

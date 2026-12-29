@@ -65,6 +65,7 @@ def coordinator():
 def make(app="bailey2", model="2i", version="0000"):
     c = RufRichmatController(coordinator(), app=app, protocol_variant=f"model_{model}")
     c._version, c._call_page = version, version != "0000"
+    c._gatt_client = c.client
     c._write_char = SimpleNamespace(uuid=GATT_MAPS[0][1], properties=["write"], handle=1)
     if c.persisted_app_state is not None:
         c.restore_persisted_app_state({})
@@ -160,7 +161,7 @@ def test_every_motor_cover_has_a_translated_name(app):
         ("bailey2", "2i", 0.08, 0.12),
         ("tx", "3i", 0.1, 0.12),
         ("americanstar", "2i", 0.1, 0.12),
-        ("wsilver2", "6brm", 0.1, 0.12),
+        ("wsilver2", "6brm", 0.08, 0.12),
     ],
 )
 async def test_movement_uses_each_apps_interval_and_fresh_release(
@@ -221,7 +222,7 @@ async def test_bailey_once_uses_100ms_and_exact_memory_save(delays):
     [
         ("americanstar", "kurm", ("left", "right"), "left", 0.1),
         ("bailey2", "bgrn", ("right", "left"), "right", 0.08),
-        ("wsilver2", "dirm", ("left", "right"), "left", 0.1),
+        ("wsilver2", "dirm", ("left", "right"), "left", 0.08),
         ("tx", "7irm", ("mode1", "mode2", "mode3"), "mode1", 0.1),
     ],
 )
@@ -262,7 +263,7 @@ async def test_legacy_mode_select_and_head_up_end_vectors(
         ("americanstar", "kurm", "right", "lights_toggle", (), "6e01013cac", "6e01016ede", 0.12),
         ("bailey2", "bgrn", "left", "program_memory", (1,), "6e01012b9b", "6e01016ede", 0.1),
         ("bailey2", "bgrn", "left", "tap", (0xBC,), "6e0101bc2c", "6e01016ede", 0.1),
-        ("wsilver2", "dirm", "right", "set_massage_timer", (20,), "6e010163d3", "6e01016ede", 0.12),
+        ("wsilver2", "dirm", "right", "set_massage_timer", (20,), "6e010163d3", "6e01016ede", 0.1),
         ("tx", "7irm", "mode3", "set_massage_timer", (30,), "6e010261d2", "6e01026edf", 0.12),
         ("tx", "7irm", "mode3", "preset_flat", (), "6e010231a2", "6e01026edf", 0.12),
     ],
@@ -541,6 +542,7 @@ async def test_legacy_command_mode_persists_and_scheduler_stop_keeps_its_end(has
         disconnect=AsyncMock(),
     )
     coordinator._controller, coordinator._client = live, live_client
+    live._gatt_client = live_client
     live._write_char = MagicMock(uuid=GATT_MAPS[0][1], properties=["write"], handle=1)
     await coordinator._async_restore_app_state(live)
     assert coordinator.capability_controller is live and entity.current_option == "left"
@@ -563,7 +565,7 @@ async def test_legacy_command_mode_persists_and_scheduler_stop_keeps_its_end(has
     "app,model,version,first_delay,query_count",
     [
         ("ruf", "bqrm", "0000", 0.1, 11),
-        ("wsilver2", "6brm", "0000", 0.3, 3),
+        ("wsilver2", "6brm", "0000", 0.1, 3),
         ("bailey2", "2i", "0002", 0.1, 9),
         ("tx", "3i", "0001", 0.3, 16),
         ("americanstar", "2i", "0001", 0.1, 17),
@@ -1084,6 +1086,7 @@ def _timer_layout(kind: str, app: str, model: str):
     from tests.test_richmat_mh import make as make_mh
 
     c = make_mh(app, None, variant=f"model_{model}")
+    c._gatt_client = c.client
     c._write_char = SimpleNamespace(uuid=W1[1], properties=["write"], handle=1)
     return c
 
@@ -1099,7 +1102,7 @@ TEN, TWENTY, THIRTY = ["6e01005fce", "6e01006edd"], ["6e010063d2", "6e01006edd"]
     ("kind", "app", "model", "sent", "stop_after"),
     [
         ("mh", "revive", "farm", {10: TEN, 20: TWENTY, 30: THIRTY}, 0.12),
-        ("ruf", "wsilver2", "6hrm", {10: TEN, 20: TWENTY, 30: THIRTY}, 0.12),
+        ("ruf", "wsilver2", "6hrm", {10: TEN, 20: TWENTY, 30: THIRTY}, 0.1),
         ("ruf", "bailey2", "4i", {10: TEN, 20: TWENTY, 30: THIRTY}, 0.1),
         ("app", "nisco", "6hrm", {10: TEN, 20: TWENTY, 30: THIRTY}, 0.12),
         ("app", "nisco", "aerm", {10: TEN, 20: TWENTY, 30: THIRTY}, 0.15),
@@ -1155,7 +1158,7 @@ ONE, TWO, THREE = ["6e010067d6", "6e01006edd"], ["6e0100af1e", "6e01006edd"], ["
     ("kind", "app", "model", "stop_after"),
     [
         ("mh", "idealbed", "b1rm", 0.12),
-        ("ruf", "wsilver2", "b1rm", 0.12),
+        ("ruf", "wsilver2", "b1rm", 0.1),
         ("ruf", "bailey2", "b1rm", 0.1),
         ("app", "nisco", "r2rm", 0.12),
         ("bedtech", "bedtech_classic", "b1rm", 0.12),
@@ -1175,7 +1178,7 @@ async def test_massage_intensity_levels_are_one_number(delays, kind, app, model,
 
 # The 7 RUF layout pages with heat off, low, medium and high form 2 groups by
 # what they send; each level of the select sends what its button sent.
-@pytest.mark.parametrize(("app", "stop_after"), [("wsilver2", 0.12), ("bailey2", 0.1)])
+@pytest.mark.parametrize(("app", "stop_after"), [("wsilver2", 0.1), ("bailey2", 0.1)])
 async def test_heat_levels_are_one_select(delays, app, stop_after):
     c = make(app, "hsrm")
     (spec,) = [s for s in c.controller_select_specs if s.key == "heat_level"]

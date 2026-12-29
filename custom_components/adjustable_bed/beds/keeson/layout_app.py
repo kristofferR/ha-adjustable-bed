@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
@@ -37,7 +38,7 @@ from ...command_scheduler import (
 )
 from ...controller_state import StateKey
 from ...errors import invalid
-from ...profiles.keeson import MX_SINGLE_QUERIES_MS, RECALL_LIMIT_MS, AppAction, AppProfile
+from ...profiles.keeson import MX_SINGLE_QUERIES_MS, AppAction, AppProfile
 from ..base import BedController, ProfileExecution
 from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
@@ -86,6 +87,12 @@ def name_frame(name: str, *, max_units: int = 15) -> bytes:
 
 APP_TIMER_STATUS: Final = StateKey[int | None]("app_timer_status")
 type _AlarmSlots = dict[int, tuple[WeeklyAlarmRecord | OneTimeAlarmRecord, date | None]]
+
+
+@dataclass
+class _AlarmState:
+    slots: _AlarmSlots = field(default_factory=dict)
+    needs_both_tables: bool = False
 
 
 def app_timer_minutes(index: int) -> int | None:
@@ -240,7 +247,7 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         self._session_cancel = asyncio.Event()
         self._timer_status: int | None = None
         self._next_query: float | None = None
-        self._alarm_session: _AlarmSlots | None = None
+        self._alarm_session: _AlarmState | None = None
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -349,7 +356,7 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
             specs.append(
                 catalog_button(
                     "dismiss_alarm",
-                    "Dismiss wake vibration",
+                    self.profile.shutdown_label,
                     dismiss,
                     kind=Kind.MASSAGE,
                     cancel_movement=False,
@@ -457,7 +464,11 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
                     return
                 admit_frame(event)
                 assert self._tx is not None and self.client is not None
-                response = "write" in self._tx.properties
+                properties = self._tx.properties
+                response = "write" in properties and not (
+                    self.profile.prefer_unacknowledged_writes
+                    and "write-without-response" in properties
+                )
                 payload = self._format_command_trace_payload(command)
                 if payload is not None:
                     self._coordinator.record_command_trace(
@@ -505,19 +516,19 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         else:
             tx_uuids = {FFE9, NUS_TX} if self._qplus else {FFE9}
             rx_uuids = {FFE4, NUS_RX} if self._qplus else {FFE4}
-            # Independent last match, with no service filter. Q-Plus also
-            # enables notifications on each earlier matching reader.
+            # Independent last match, with no service filter. Q-Plus and Member's Mark also
+            # enable notifications on each earlier matching reader.
             for service in client.services:
                 for char in service.characteristics:
                     if char.uuid.lower() in tx_uuids:
                         self._tx = char
                     if char.uuid.lower() in rx_uuids:
-                        if self._qplus:
+                        if self.profile.subscribe_all_matches:
                             status.append(char)
                         else:
                             status = [char]
         if status:
-            self._rx = status[-1] if self._qplus else status[0]
+            self._rx = status[-1] if self.profile.subscribe_all_matches else status[0]
         if self._tx is None or (self._rx is None and roles is None):
             self.on_disconnect()
             raise ConnectionError(
@@ -637,7 +648,8 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         return any(frame == self._frame(mask) for mask in masks if p2_keys is None or mask in p2_keys)
 
     async def _release(self) -> None:
-        if self._session_client is not self.client or self._session_cancel.is_set():
+        session = self._session_cancel
+        if self._session_client is not self.client or session.is_set():
             return
         if self._mx:
             await self._queries((300, 600, 900), cleanup=True)
@@ -647,22 +659,24 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
             # frame. The app's
             # repeat has its own time limit, and goes out even if the first one failed.
             try:
-                await self._settle_release(self._send_zero(first, cleanup=False))
+                await self._settle_release(self._send_zero(first, session, cleanup=False))
             finally:
                 for wait_ms in repeats:
-                    await self._settle_release(self._send_zero(wait_ms, cleanup=True))
+                    await self._settle_release(self._send_zero(wait_ms, session, cleanup=True))
 
-    async def _send_zero(self, wait_ms: int, *, cleanup: bool) -> None:
+    async def _send_zero(self, wait_ms: int, session: asyncio.Event, *, cleanup: bool) -> None:
         if wait_ms:
             await self._wait(wait_ms, cleanup=cleanup)
-        await self.write_command(self._frame(codec.RELEASE), cancel_event=asyncio.Event())
+        if not session.is_set():
+            await self.write_command(self._frame(codec.RELEASE), cancel_event=asyncio.Event())
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
         action = self._action(control)
         if self._is_position(action):
-            duration_ms = min(duration_ms, RECALL_LIMIT_MS)
+            duration_ms = min(duration_ms, self.profile.recall_limit_ms)
         self._ready()
+        session = self._session_cancel
         elapsed = 0
         started = asyncio.get_running_loop().time()
         zeros = [300, 400, 500] if action.mode == "held_zeros" else []
@@ -671,11 +685,11 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
                 elapsed = max(elapsed, int((asyncio.get_running_loop().time() - started) * 1000))
                 if elapsed >= duration_ms:
                     break
-                if self._coordinator.cancel_command.is_set() or self._session_cancel.is_set():
+                if self._coordinator.cancel_command.is_set() or session.is_set():
                     break
                 await self.write_command(self._frame(action.mask))
                 for offset in tuple(zeros):
-                    if offset <= elapsed:
+                    if offset <= elapsed and not session.is_set():
                         await self.write_command(self._frame(0))
                         zeros.remove(offset)
                 elapsed = max(elapsed, int((asyncio.get_running_loop().time() - started) * 1000))
@@ -684,11 +698,12 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
                     break
                 elapsed += step
         finally:
-            await self._release()
+            if not session.is_set():
+                await self._release()
         # Source down-scheduled zeros remain after an ordinary early release.
         # Cancelled/disconnected sessions never retain background callbacks.
         for offset in zeros:
-            if await self._wait(max(0, offset - elapsed)):
+            if await self._wait(max(0, offset - elapsed)) or session.is_set():
                 return
             await self.write_command(self._frame(0))
             elapsed = max(elapsed, offset)
@@ -835,10 +850,16 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         # The apps keep up to three repeating and three one-time alarms. A slot
         # with weekdays joins the repeating table, one without them the one-time
         # table. The wake vibration is the massage flag.
+        if spec.wake_actions:
+            return AlarmCapability(
+                weekdays=True,
+                wake_actions=("none", *(key for key, _ in spec.wake_actions)),
+                slots=2 * spec.capacity,
+            )
         return AlarmCapability(weekdays=True, massage=True, slots=2 * spec.capacity)
 
     @property
-    def _alarms(self) -> _AlarmSlots:
+    def _alarm_state(self) -> _AlarmState:
         """The app's alarm lists by slot, shared by the bed's offline and live controllers.
 
         The bed has no read-back, so these are the whole tables Home Assistant
@@ -849,10 +870,14 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
                 self._coordinator.hass,
                 self._coordinator.address,
                 ("keeson_alarm_slots", self.profile.key),
-                dict,
+                _AlarmState,
                 exclusive=False,
             )
         return self._alarm_session
+
+    @property
+    def _alarms(self) -> _AlarmSlots:
+        return self._alarm_state.slots
 
     def _alarm_slots(self, alarm: AlarmRequest) -> _AlarmSlots:
         """The stored alarms after this request. A past one-time alarm has gone off."""
@@ -867,7 +892,10 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
             )
         }
         if alarm.enabled:
-            fields = {"enabled": True, "wake": alarm.massage, "hour": alarm.hour, "minute": alarm.minute}
+            fields = {
+                "enabled": True, "wake": alarm.massage, "hour": alarm.hour,
+                "minute": alarm.minute, "wake_action": alarm.wake_action,
+            }
             slots[alarm.slot] = (
                 (WeeklyAlarmRecord(**fields, weekdays=alarm.weekdays), None)
                 if alarm.weekdays
@@ -886,7 +914,7 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         }
         dispatch: Literal["both", "weekly", "one_time"] = (
             "both"
-            if len(kinds) != 1
+            if len(kinds) != 1 or self._alarm_state.needs_both_tables
             else "weekly"
             if WeeklyAlarmRecord in kinds
             else "one_time"
@@ -914,6 +942,12 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
             if delivery is Delivery.SENT:
                 self._alarms.clear()
                 self._alarms.update(slots)
+                self._alarm_state.needs_both_tables = False
+                self._coordinator.save_app_state(self)
+            elif delivery is Delivery.PARTIAL:
+                # A table may have replaced its contents before STOP or a link
+                # failure. Reconcile both on the next explicit alarm request.
+                self._alarm_state.needs_both_tables = True
                 self._coordinator.save_app_state(self)
 
         with delivered(commit):
@@ -924,12 +958,13 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
         if self.alarm_table_schedule_spec is None:
             return None
         return {
+            **({"needs_both_tables": True} if self._alarm_state.needs_both_tables else {}),
             "alarms": {
                 str(slot): [
                     row.hour,
                     row.minute,
                     list(getattr(row, "weekdays", ())),
-                    row.wake,
+                    row.wake_action if row.wake_action != "none" else row.wake,
                     None if day is None else day.isoformat(),
                 ]
                 for slot, (row, day) in self._alarms.items()
@@ -942,8 +977,11 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
 
     def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
         stored = state.get("alarms", {})
+        needs_both_tables = state.get("needs_both_tables", False)
         capability = self.alarm_capability
-        if not isinstance(stored, dict) or capability is None and stored:
+        if not isinstance(stored, dict) or type(needs_both_tables) is not bool or capability is None and (
+            stored or needs_both_tables
+        ):
             raise ValueError("Invalid stored alarms")
         alarms: _AlarmSlots = {}
         for slot, fields in stored.items():
@@ -961,11 +999,14 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
                 or type(minute) is not int or not 0 <= minute <= 59
                 or not isinstance(weekdays, list)
                 or any(type(weekday) is not int or not 0 <= weekday <= 6 for weekday in weekdays)
-                or type(wake) is not bool
+                or (type(wake) is not bool and wake not in capability.wake_actions)
                 or (day is None) != bool(weekdays)
             ):
                 raise ValueError("Invalid stored alarm")
-            row = {"enabled": True, "wake": wake, "hour": hour, "minute": minute}
+            row = {
+                "enabled": True, "wake": wake is True, "hour": hour, "minute": minute,
+                "wake_action": wake if isinstance(wake, str) else "none",
+            }
             alarms[int(slot)] = (
                 (WeeklyAlarmRecord(**row, weekdays=tuple(sorted(set(weekdays)))), None)
                 if weekdays
@@ -973,6 +1014,7 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
             )
         self._alarms.clear()
         self._alarms.update(alarms)
+        self._alarm_state.needs_both_tables = needs_both_tables
 
     async def configure_alarm_table_schedule(self, schedule: AlarmTableSchedule) -> None:
         spec = self.alarm_table_schedule_spec
@@ -991,6 +1033,8 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
             for frame in frames:
                 await self.write_command(frame)
                 sent += 1
+                if len(frames) > 1 and sent == len(frames) and not spec.pause_after_both:
+                    break
                 if await self._wait(spec.dispatch_delay_ms):
                     break
         except asyncio.CancelledError:

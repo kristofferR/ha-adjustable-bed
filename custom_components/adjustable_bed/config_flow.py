@@ -310,6 +310,7 @@ from .const import (
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MEDELI,
+    BED_TYPE_MEMBERS_MARK,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -650,7 +651,9 @@ from .pairing import (
     single_address_setup,
     standalone_only_app,
     supports_single_address_pairing,
+    suta_pair_supported,
     truemotion_pair_supported,
+    uses_suta_panels,
     vmatbasic_pair_supported,
     with_updated_child,
 )
@@ -751,6 +754,7 @@ CONFIGURED_RETRY_PREFIX = "configured_retry::"
 _MYISENSE_TYPES: Final = (BED_TYPE_MYISENSE, BED_TYPE_MYISENSE_PUMP)
 _MEDELI_LACE_TYPES: Final = (BED_TYPE_MEDELI, BED_TYPE_LACE_SMART_BED)
 _ROLE_CHECK_TYPES: Final = (
+    BED_TYPE_MEMBERS_MARK,
     BED_TYPE_NEUMA,
     BED_TYPE_SLEEP_SPA,
     BED_TYPE_SMARTOFFICE,
@@ -3934,6 +3938,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
             verify_receiver(client, address, info)
             return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_MEMBERS_MARK:
+            from .beds.keeson.members_mark import require_receiver
+
+            require_receiver(client)
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_SPA:
             from .beds.sleep_spa.transport import require_gatt_roles, require_receiver
 
@@ -4096,6 +4105,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_NEUMA:
             await async_import_modules(self.hass, "beds.neuma")
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_MEMBERS_MARK:
+            await async_import_modules(self.hass, "beds.keeson.members_mark")
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_SPA:
             await async_import_modules(self.hass, "beds.sleep_spa.transport")
@@ -4735,7 +4747,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 # Known only once connected, and never inferred from the same
                 # choice on both sides: combining two beds requires it too.
                 return "needs_connection", names
-            if not pair_layouts_match(bed_type, left_layout, right_layout):
+            if not (
+                pair_layouts_match(bed_type, left_layout, right_layout)
+                or suta_pair_supported(left, right)
+            ):
                 error = "mismatched_motor_layouts"
             self._pair_layouts = layouts
         if error is None:
@@ -7151,8 +7166,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 left.data, right.data,
             ):
                 errors["base"] = "truemotion_pair"
-            elif not left_6_2 and left_layout is not None and right_layout is not None and not pair_layouts_match(
-                self._offline_safe_bed_type(left), left_layout, right_layout
+            elif uses_suta_panels(left.data, right.data) and not suta_pair_supported(left.data, right.data):
+                errors["base"] = "suta_pair"
+            elif not left_6_2 and left_layout is not None and right_layout is not None and not (
+                pair_layouts_match(self._offline_safe_bed_type(left), left_layout, right_layout)
+                or suta_pair_supported(left.data, right.data)
             ):
                 errors["base"] = "mismatched_motor_layouts"
             else:

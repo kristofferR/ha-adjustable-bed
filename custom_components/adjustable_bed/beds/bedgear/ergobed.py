@@ -94,6 +94,7 @@ class ErgoBedController(BedgearController):
     async def _sync_clock(self, link: Link) -> None:
         cancel = self._coordinator.cancel_command
         await self._send(TIMER_PREFIX, link, cancel)
+        recheck_next_frame()
         await self._send(clock_frame(dt_util.now()), link, cancel)
 
     async def async_after_connect(self, session: ControllerSession) -> None:

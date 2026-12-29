@@ -43,7 +43,7 @@ from ...const import (
 )
 from ...controller_state import StateKey, StateUpdate
 from ...detection import is_mac_like_name
-from ...errors import invalid
+from ...errors import BedNotConnectedError, invalid
 from ...profiles import doctor_sleep, fafacasa, rmbed
 from ...profiles import richmat_mh_tabs as tabs
 from ...profiles.posh_lavish import APP as POSH_LAVISH
@@ -145,6 +145,7 @@ from .protocol import (
 )
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
     from ...coordinator import AdjustableBedCoordinator
@@ -587,8 +588,10 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
         # snapshot) keep the entities and command gates until it completes.
         self._pending: SessionFlags | None = None
         self._classifier = Classifier(self._app_groups[app])
+        self._gatt_client: BleakClient | None = None
         self._write_char: BleakGATTCharacteristic | None = None
         self._notify_chars: list[BleakGATTCharacteristic] = []
+        self._subscription: object | None = None
         self._init_task: asyncio.Task[None] | None = None
         self._motor_mode: str | None = None
         self._legacy_command_mode: str | None = None
@@ -1681,8 +1684,13 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
             selected_service is None or write not in selected_service.characteristics
         ):
             raise ValueError("The selected Richmat MH service has no matching write characteristic")
+        self._subscription = None
+        self._gatt_client = client
         self._write_char = write
         self._notify_chars = notifies
+
+    def _owns_gatt(self, client: BleakClient) -> bool:
+        return self._gatt_client is client and self.client is client and client.is_connected
 
     # Nothing assigns the write mode here; it follows the characteristic.
     @property
@@ -1699,27 +1707,67 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
     ) -> None:
-        if self._write_char is None:
+        client, characteristic = self._gatt_client, self._write_char
+        if characteristic is None:
             raise ConnectionError("Richmat MH write role is not resolved")
+        if client is None:
+            raise BedNotConnectedError
+        generation = self._coordinator.connection_generation
+
+        def require_link() -> None:
+            if (
+                not self._owns_gatt(client)
+                or self._write_char is not characteristic
+                or self._coordinator.connection_generation != generation
+            ):
+                raise BedNotConnectedError
+
+        require_link()
         await self._write_gatt_with_retry(
-            self._write_char.uuid,
+            characteristic.uuid,
             command,
             repeat_count=repeat_count,
             repeat_delay_ms=repeat_delay_ms,
             cancel_event=cancel_event,
             response=self._write_with_response,
             wall_clock_pacing=True,
-            characteristic=self._write_char,
+            characteristic=characteristic,
+            expected_client=client,
+            before_write=require_link,
         )
+        require_link()
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         self._notify_callback = callback
-        client = self.client
-        if client is None:
-            return
-        for char in self._notify_chars:
-            async with self._ble_lock:
-                await client.start_notify(char, self._handle_notification)
+        client = self._gatt_client
+        if client is None or not self._owns_gatt(client):
+            raise BedNotConnectedError
+        subscription = self._subscription = object()
+        generation = self._coordinator.connection_generation
+
+        def current_subscription() -> bool:
+            return (
+                self._subscription is subscription
+                and self._coordinator.connection_generation == generation
+                and self._owns_gatt(client)
+            )
+
+        def notify(sender: Any, data: bytearray) -> None:
+            if current_subscription():
+                self._handle_notification(sender, data)
+
+        try:
+            for char in self._notify_chars:
+                async with self._ble_lock:
+                    if not current_subscription():
+                        raise BedNotConnectedError
+                    await client.start_notify(char, notify)
+            if not current_subscription():
+                raise BedNotConnectedError
+        except BaseException:
+            if self._subscription is subscription:
+                self._subscription = None
+            raise
         # The coordinator subscribes inside its connect lock, and every command
         # waits for that lock, so awaiting the session here keeps the link up
         # until the snapshot is stored and keeps user frames out of the queries.
@@ -1733,16 +1781,21 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
             # A disconnect or stop_notify abandoned the session; the link is gone.
 
     async def stop_notify(self) -> None:
+        self._subscription = None
         self._notify_callback = None
         self._cancel_session()
-        client = self.client
-        if client is None or not client.is_connected:
+        client = self._gatt_client
+        if client is None:
             return
         for char in self._notify_chars:
             async with self._ble_lock:
+                if not self._owns_gatt(client):
+                    return
                 await client.stop_notify(char)
 
     def on_disconnect(self) -> None:
+        self._subscription = None
+        self._gatt_client = None
         self._cancel_session()
 
     def _start_session(self) -> asyncio.Task[None]:
