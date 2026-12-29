@@ -240,6 +240,31 @@ def reply(data: bytes) -> Reply | None:
     return Reply(group, data[14 : 14 + size])
 
 
+class PrivateReports:
+    """Identify snore data on one unnamed diagnostic stream before dispatch."""
+
+    def __init__(self) -> None:
+        self._tail = b""
+        self._remaining = 0
+
+    def feed(self, chunk: bytes) -> bool:
+        # The group ends at byte ten, before the first minute bitmap. A
+        # checksum cannot protect fragments already written to a capture.
+        data = self._tail + chunk
+        self._tail = data[-9:]
+        private = self._remaining > 0
+        self._remaining = max(0, self._remaining - len(chunk))
+        start = data.find(_MAGIC)
+        while 0 <= start <= len(data) - 10:
+            size = int.from_bytes(data[start + 2 : start + 4], "big")
+            group = int.from_bytes(data[start + 8 : start + 10], "big")
+            if 16 <= size <= 300 and data[start + 4] == 2 and group == Group.SNORE_HISTORY:
+                private = True
+                self._remaining = max(self._remaining, start + size - len(data))
+            start = data.find(_MAGIC, start + 1)
+        return private
+
+
 def snore_minutes(payload: bytes) -> tuple[tuple[int, ...], ...]:
     """Minute indices within each hourly record. The first byte is unused."""
     hours = []

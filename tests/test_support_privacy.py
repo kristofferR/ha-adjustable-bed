@@ -93,6 +93,8 @@ def test_health_readings_keep_only_their_type() -> None:
         "bed_presence": True,
         "inbedDuration": 420,
         "sleep_report": {"score": 80},
+        "medeli_lace_snore_minutes": 7,
+        "snore_minutes_by_hour": ((0, 7, 8), (1,)),
         "recent_movement_samples": (True, False),
         "mline_motion_window": (False, True),
         # Settings that only look similar stay readable.
@@ -107,6 +109,8 @@ def test_health_readings_keep_only_their_type() -> None:
         "bed_presence": "<bool>",
         "inbedDuration": "<int>",
         "sleep_report": "<dict>",
+        "medeli_lace_snore_minutes": "<int>",
+        "snore_minutes_by_hour": "<tuple>",
         "recent_movement_samples": "<tuple>",
         "mline_motion_window": "<tuple>",
         "anti_snore": 2,
@@ -401,6 +405,49 @@ async def test_raw_address_capture_redacts_mline_physiological_frames_and_contin
         non_private_json,
     ]
     assert list(runner._notification_payloads[mline_codec.FFE_NOTIFY]) == [bytes(len(history))]
+
+
+async def test_capture_hides_snore_reports_on_property_selected_channels(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A raw capture can bypass the controller and split a report anywhere."""
+    runner = BLEDiagnosticRunner(hass, TARGET, capture_duration=0)
+    channel = "00001234-0000-1000-8000-00805f9b34fb"
+    report = bytes.fromhex("585a00170200000300230001000881020000000000f100")
+    motors = bytes.fromhex("585a00100200000300040001000103d0")
+    with caplog.at_level(logging.DEBUG, logger="custom_components.adjustable_bed.ble_diagnostics"):
+        await runner._handle_notification(channel, motors + report[:1])
+        await runner._handle_notification(channel, report[1:16])
+        await runner._handle_notification(channel, report[16:])
+        await runner._handle_notification(channel, motors)
+    assert [entry.data_hex for entry in runner._notifications][-3:] == [
+        "**REDACTED**",
+        "**REDACTED**",
+        motors.hex(),
+    ]
+    assert list(runner._notification_payloads[channel])[-3:] == [bytes(15), bytes(7), motors]
+    assert report[1:16].hex() not in caplog.text
+    assert report[16:].hex() not in caplog.text
+
+    # A readable notifier may also expose its last reply.
+    runner._client = MagicMock()
+    runner._client.read_gatt_char = AsyncMock(return_value=bytearray(report))
+    info = CharacteristicInfo(uuid=channel, handle=3, properties=["read", "notify"])
+    await runner._read_characteristic(MagicMock(), info, runner._client)
+    assert info.read_result == {"hex": "**REDACTED**", "length": len(report), "ascii_preview": None}
+
+
+@pytest.mark.parametrize("packet_name", [True, False])
+async def test_snore_capture_starting_mid_report(hass: HomeAssistant, packet_name: bool) -> None:
+    runner = BLEDiagnosticRunner(hass, TARGET, capture_duration=0)
+    if packet_name:
+        snapshot = MagicMock(raw=b"\x07\x09MDL-2M")
+        runner._advertisement_snapshots = [(snapshot, True)]
+    else:
+        runner._selected_ble_device = MagicMock()
+        runner._selected_ble_device.name = "LS 3M"
+    await runner._handle_notification("1234", bytes.fromhex("81020000000000f100"))
+    assert runner._notifications[0].data_hex == "**REDACTED**"
 
 
 async def test_capture_hides_shus_reports_with_sleepers_rates(hass: HomeAssistant) -> None:

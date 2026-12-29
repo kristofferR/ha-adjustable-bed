@@ -30,13 +30,14 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
-from .bluetooth_transport import async_last_advertised_name
+from .bluetooth_transport import advertised_local_name, async_last_advertised_name
 from .codec import adaptiq, aireloom_adapt, auping, auto_pilot_2, cnzxa
 from .codec import ativita as ativita_codec
 from .codec import cheerssleep as cheerssleep_codec
 from .codec import emma_motion as emma_motion_codec
 from .codec import fitbed as fitbed_codec
 from .codec import heka as heka_codec
+from .codec import medeli_lace as medeli_lace_codec
 from .codec import mline as mline_codec
 from .codec import relax_remote as relax_remote_codec
 from .codec import richmat as richmat_codec
@@ -105,6 +106,7 @@ from .profiles import (
     ergo_wellness,
     heka,
     king_care,
+    medeli_lace,
     sensai,
     sleep_assist_pro,
     sleepyq,
@@ -351,6 +353,7 @@ class BLEDiagnosticRunner:
         self._smartlife_capture: dict[str, smartlife_codec.PrivateText] = {}
         self._richmat_reads: dict[str, richmat_codec.PrivateRecordFilter] = {}
         self._stareep_capture: dict[str, stareep_codec.PrivateReports] = {}
+        self._medeli_capture: dict[str, medeli_lace_codec.PrivateReports] = {}
         self._mline_capture: tuple[BleakClient | None, dict[str, mline_codec.Assembler]] | None = (
             None
         )
@@ -425,6 +428,19 @@ class BLEDiagnosticRunner:
             not isinstance(service_uuid, str)
             or not service_uuid
             or service_uuid.lower() == transport.service_uuid
+        )
+
+    def _medeli_lace_receiver(self) -> bool:
+        # Roles are property-selected. A capture can start on a headerless
+        # continuation even when the selected receiver has no config entry.
+        if self.coordinator is not None and self.coordinator.bed_type != BED_TYPE_DIAGNOSTIC:
+            return self.coordinator.bed_type in medeli_lace.PROFILES
+        names = [getattr(self._selected_ble_device, "name", None)]
+        for snapshot, _ in self._advertisement_snapshots:
+            names.extend((getattr(snapshot, "name", None), advertised_local_name(snapshot)))
+        return any(
+            isinstance(name, str) and any(profile.matches(name) for profile in medeli_lace.PROFILES.values())
+            for name in names
         )
 
     def _private_sleepyq_channel(self, uuid: str) -> bool:
@@ -1000,6 +1016,8 @@ class BLEDiagnosticRunner:
                 or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(bytes(value)))
                 or self._private_iobed_value(bytes(value), smartlife_codec.PrivateText())
                 or self._private_stareep_value(bytes(value), stareep_codec.PrivateReports())
+                or ("notify" in char_info.properties and self._medeli_lace_receiver())
+                or medeli_lace_codec.PrivateReports().feed(bytes(value))
                 or self._private_bryte_channel(uuid)
                 or (
                     uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
@@ -1538,6 +1556,9 @@ class BLEDiagnosticRunner:
         if self._private_stareep_value(
             payload, self._stareep_capture.setdefault(uuid, stareep_codec.PrivateReports())
         ):
+            sensitive = True
+        reports = self._medeli_capture.setdefault(uuid, medeli_lace_codec.PrivateReports())
+        if reports.feed(payload) or self._medeli_lace_receiver():
             sensitive = True
         if uuid in smart_zone_bed.NOTIFIERS:
             payload = self._redact_pump_id(uuid, payload)
