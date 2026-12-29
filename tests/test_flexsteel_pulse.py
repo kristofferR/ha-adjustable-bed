@@ -17,7 +17,7 @@ from custom_components.adjustable_bed.codec import okin_seating as codec
 from custom_components.adjustable_bed.profiles import flexsteel_pulse as app
 from scripts.wire_snapshot import FakeServices
 from tests.entity_sends import entity_sends, scenario
-from tests.form_helpers import form_answers, past_fitting_apps
+from tests.form_helpers import form_answers, past_fitting_apps, select_options
 from tests.test_config_flow import _PatchGate
 
 FIXTURES = Path(__file__).parent / "fixtures" / "flexsteel_pulse"
@@ -42,6 +42,24 @@ NAMES = {
     "palliser": "PALLISER-FLX",
     "cb37": "SMARTBED7FLX",
     "elevate": "ELEVATEFLX",
+    "cb2420": "SMARTBED0FLX",
+    "cb1221": "SMARTBED1FLX",
+    "cb1221_light": "SMARTBED0FLX",
+    "cb2422": "SMARTBED2FLX",
+    "cb2442": "SMARTBED4FLX",
+    "cb2454": "SMARTBED5FLX",
+    "cb2420_open": "SMARTBED8FLX",
+    "cb25_star": "STAR25FLX",
+    "cb254202": "STAR254202FLX",
+    "cb254206": "STAR254206FLX",
+    "cb254257": "STAR254257FLX",
+    "f23": "STAR254205FLX",
+    "kneading": "STAR255402FLX",
+    "desk_bt": "DESK_BT_FLX",
+    "dot_desk": "BLE#FLX",
+    "topsky": "TOPSKYTVFLX",
+    "topsky_73p": "TOPSKY-73PFLX",
+    "dot_tv": "DOTTVFLX",
 }
 
 
@@ -191,6 +209,25 @@ def test_selector_gate():
     assert app.identify("SOFA-OKIN", {}) is None
     assert app.identify("OKIN-FLX", {179: b"\xa6\xa8", 178: b"\xa6\x00\xa8"}) is None
     assert app.identify("OKIN-FLX", {178: b"\xff\xa6\xa8\x00"}) is app.MODELS["dot_air"]
+    assert app.identify("CON_NET_BT_FLX", {}) is None
+    assert app.identify("TOPSKYTV", {}) is None
+
+
+@pytest.mark.parametrize(
+    ("name", "manufacturer", "expected"),
+    (
+        ("SMARTBED7FLX", {12: b"DOT\x00\x04"}, "cb37"),
+        ("SMARTBED7404FLX", {3: b"DOT\x00\x13", 12: b"\xffDOT\x00\x31"}, "cb1221_light"),
+        ("SMARTBED5FLX", {1: b"DOT\x00\x13DOT\x00\x02DOT\x00\x00"}, "cb2422"),
+        ("SMARTBED5FLX", {1: b"DOT\x00\x13"}, "cb2454"),
+        ("star254201flx", {}, "cb254202"),
+        ("star254203flx", {}, "f23"),
+        ("star255401flx", {}, "f23"),
+        ("star255403flx", {}, "kneading"),
+    ),
+)
+def test_classifier_order_and_aliases(name, manufacturer, expected):
+    assert app.identify(name, manufacturer) is app.MODELS[expected]
 
 
 @pytest.mark.parametrize("model", NAMES)
@@ -206,22 +243,25 @@ async def test_discovery_and_setup_pick_each_receiver(
     info.name = info.device.name = info.advertisement.local_name = name
     info.address = info.device.address = ADDRESS
     info.service_uuids = [chosen.gatt[0]]
-    info.manufacturer_data = {178: b"\xa6\xa8"} if model == "dot_air" else {}
+    info.manufacturer_data = {
+        "dot_air": {178: b"\xa6\xa8"},
+        "cb1221_light": {13: b"DOT\x00\x31"},
+    }.get(model, {})
     service, write, notify = chosen.gatt
-    services = FakeServices(
-        {
-            "services": {service: [write, notify]},
-            "properties": {write: ["write-without-response"], notify: ["notify"]},
-        }
-    )
+    services = {"services": {service: [write, notify]},
+                "properties": {write: ["write-without-response"], notify: ["notify"]}}
+    if chosen.device_info:
+        revision = const.DEVICE_INFO_CHARS["software_revision"]
+        services["services"][const.DEVICE_INFO_SERVICE_UUID] = [revision]
+        services["properties"][revision] = ["read"]
     client = SimpleNamespace(
         address=ADDRESS,
         is_connected=True,
-        services=services,
+        services=FakeServices(services),
         disconnect=AsyncMock(),
         start_notify=AsyncMock(),
         stop_notify=AsyncMock(),
-        read_gatt_char=AsyncMock(),
+        read_gatt_char=AsyncMock(return_value=bytearray(b"175")),
         write_gatt_char=AsyncMock(),
     )
     client.disconnect.side_effect = lambda: setattr(client, "is_connected", False)
@@ -234,6 +274,12 @@ async def test_discovery_and_setup_pick_each_receiver(
         result = await flow.async_init(
             const.DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info
         )
+        if chosen.wire in (app.Wire.DESK, app.Wire.TV):
+            assert result["step_id"] == "bluetooth_disambiguate"
+            assert set(select_options(result, "bed_type_choice")) == {
+                const.BED_TYPE_SMARTOFFICE, FAMILY, "show_all",
+            }
+            result = await flow.async_configure(result["flow_id"], {"bed_type_choice": FAMILY})
         forms = []
         for _ in range(12):
             if result["type"] is FlowResultType.CREATE_ENTRY:
@@ -263,7 +309,7 @@ async def test_real_platform_controls_and_modes(model):
     drive = await entity_sends(scenario(f"{FAMILY}:{model}"), only=relevant)
     assert not drive.failures
     writes = {send.payload.hex() for send in drive.sends if send.source != "connect"}
-    if model in ("cb37", "elevate"):
+    if not app.MODELS[model].motors and model != "dot_sonic":
         assert not writes
     elif model == "dot_sonic":
         assert "a55aec01000c1203" in writes
@@ -358,6 +404,14 @@ async def connected_bed(hass):
     async def connect(model, coordinator=None, *, product_type="single", entry=None):
         app_model = app.MODELS[model]
         service, write, notify = app_model.gatt
+        services = {
+            "services": {service: [write, notify]},
+            "properties": {write: ["write-without-response"], notify: ["notify"]},
+        }
+        if app_model.device_info:
+            revision = const.DEVICE_INFO_CHARS["software_revision"]
+            services["services"][const.DEVICE_INFO_SERVICE_UUID] = [revision]
+            services["properties"][revision] = ["read"]
         client = SimpleNamespace(
             address=ADDRESS,
             is_connected=True,
@@ -365,12 +419,8 @@ async def connected_bed(hass):
             stop_notify=AsyncMock(),
             write_gatt_char=AsyncMock(),
             disconnect=AsyncMock(),
-            services=FakeServices(
-                {
-                    "services": {service: [write, notify]},
-                    "properties": {write: ["write-without-response"], notify: ["notify"]},
-                }
-            ),
+            read_gatt_char=AsyncMock(return_value=bytearray(b"175")),
+            services=FakeServices(services),
         )
         if coordinator is None:
             if entry is None:
@@ -911,10 +961,10 @@ async def test_stereo_role_restores_the_delivered_value_for_each_seat(hass, regi
         await asyncio.sleep(2.71)
         report[3] = 2
         receive(None, report)
-        assert hass.states.get(entities[role]).state == "secondary"
+        assert hass.states.get(entities[role]).state == "primary"
 
 
-async def test_complete_feedback_during_stereo_write_preserves_delivered_role(hass, registered_speaker):
+async def test_complete_feedback_during_stereo_write_takes_precedence(hass, registered_speaker):
     from tests.hold_lease_wire import virtual_clock
 
     _, clients, entities, call = registered_speaker
@@ -928,6 +978,7 @@ async def test_complete_feedback_during_stereo_write_preserves_delivered_role(ha
     async def reply_while_writing(_char, data, **_options):
         if data[5:7] == b"\x0c\x08":
             await asyncio.sleep(2.71)
+            report[10] = 4
             report[19] = 63
             receive(None, report)
 
@@ -936,10 +987,10 @@ async def test_complete_feedback_during_stereo_write_preserves_delivered_role(ha
         receive(None, report)
         await call(role, "select_option", option="primary")
         assert float(hass.states.get(entities[bass]).state) == 63
-        assert hass.states.get(entities[role]).state == "primary"
+        assert hass.states.get(entities[role]).state == "secondary"
         await call(seat, "select_option", option="right")
         await call(seat, "select_option", option="left")
-    assert hass.states.get(entities[role]).state == "primary"
+    assert hass.states.get(entities[role]).state == "secondary"
 
 
 async def test_sonic_power_restores_off_before_the_first_feedback(hass, registered_speaker):
@@ -1102,3 +1153,397 @@ async def test_speaker_write_and_feedback_from_a_dropped_link_do_not_change_repl
     stale[19] = 12
     old_receive(None, stale)
     assert float(hass.states.get(entities[bass]).state) == 50
+
+
+@pytest.mark.parametrize("model", ("audio", "rush", "sofa_okin", "dot_air", "kuka"))
+async def test_air_patterns_send_the_addressed_setter_then_query(connected_bed, model):
+    from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
+    from tests.hold_lease_wire import virtual_clock
+
+    with virtual_clock():
+        bed, client = await connected_bed(model, product_type="sofa")
+        selects = {
+            spec.key: AdjustableBedControllerSelect(bed, spec)
+            for spec in bed.controller.controller_select_specs
+        }
+        modes = selects["flexsteel_air_mode"]
+        assert modes.options == ["mode_1", "mode_2", "mode_3"]
+        for side, frames, query in (
+            ("left", ("a55aef01010b070301", "a55ae601010b070302", "a55ae101010b070303"), "a55a9201000b0103"),
+            ("right", ("a55a9402010b070301", "a55a9d02010b070302", "a55a9a02010b070303"), "a55a3402000b0103"),
+        ):
+            await selects["seat_side"].async_select_option(side)
+            for mode, frame in zip(modes.options, frames, strict=True):
+                client.write_gatt_char.reset_mock()
+                await modes.async_select_option(mode)
+                assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+                    frame, query,
+                ]
+
+
+@pytest.mark.parametrize(
+    ("model", "packets", "sensor", "value"),
+    (
+        ("desk_bt", ("aa0a000803", "aa0a00"), "desk_height", 83),
+        ("dot_desk", ("aa1e", "ee0a00"), "smartoffice_desk_status", "temperature_high"),
+        ("topsky", ("aea700000100000100", "aea7000004000100"), "smartoffice_tv_mode", "manual"),
+        ("topsky_73p", ("aea70000040001",), "smartoffice_tv_status", "overload"),
+        ("dot_tv", ("aea70000040001",), "flexsteel_tv_vertical", "down"),
+        ("cb2454", ("a50b0000012c00020600000000010000",), "flexsteel_receiver_motor_count", 5),
+        ("cb25_star", ("a50d00001122334455667700000000000001", "a50d00001122"), "flexsteel_head_position", 17),
+        ("cb254257", ("5abc10020000", "5abc1000"), "flexsteel_receiver_model", "XBUQ"),
+        ("yoga_5", ("a55a0001040a0101010f0832",), "heating_pad_remaining", 8),
+    ),
+)
+async def test_receiver_notifications_reach_read_only_entities(connected_bed, model, packets, sensor, value):
+    from custom_components.adjustable_bed.sensor import AdjustableBedControllerStateSensor
+
+    bed, client = await connected_bed(model)
+    receive = client.start_notify.await_args.args[1]
+    for packet in packets:
+        receive(None, bytearray.fromhex(packet))
+    specs = {spec.key: spec for spec in bed.controller.controller_state_sensor_specs}
+    assert AdjustableBedControllerStateSensor(bed, specs[sensor]).native_value == value
+    if not app.MODELS[model].motors:
+        assert not bed.controller.motor_control_specs
+        assert not bed.controller.controller_switch_specs
+        assert not bed.controller.controller_select_specs
+        client.write_gatt_char.assert_not_awaited()
+
+
+async def test_dot_air_displays_only_the_selected_seats_feedback(connected_bed):
+    from custom_components.adjustable_bed.binary_sensor import (
+        AdjustableBedControllerStateBinarySensor,
+    )
+    from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
+    from tests.hold_lease_wire import virtual_clock
+
+    bed, client = await connected_bed("dot_air", product_type="sofa")
+    controller = bed.controller
+    receive = client.start_notify.await_args.args[1]
+    spec = next(s for s in controller.controller_state_binary_sensor_specs if s.key == "flexsteel_rgb_light_active")
+    light = AdjustableBedControllerStateBinarySensor(bed, spec)
+    receive(None, bytearray.fromhex("a55a00020706070104070632640008"))
+    assert light.is_on is None
+    seat = next(s for s in controller.controller_select_specs if s.key == "seat_side")
+    with virtual_clock():
+        await AdjustableBedControllerSelect(bed, seat).async_select_option("right")
+    assert light.is_on is True
+    assert controller.protocol_diagnostics["seating_state"][2]["rgb_light"]["rgb"] == [128, 255, 0]
+    receive(None, bytearray.fromhex("a55a00020706080100070632640008"))
+    assert light.is_on is True
+
+
+async def test_palliser_rgb_offline_keeps_the_last_preset(connected_bed):
+    from custom_components.adjustable_bed.binary_sensor import (
+        AdjustableBedControllerStateBinarySensor,
+    )
+
+    bed, client = await connected_bed("palliser")
+    controller = bed.controller
+    receive = client.start_notify.await_args.args[1]
+    spec = next(s for s in controller.controller_state_binary_sensor_specs if s.key == "flexsteel_rgb_light_active")
+    light = AdjustableBedControllerStateBinarySensor(bed, spec)
+    receive(None, bytearray.fromhex("ffffff010304193d00000102033207"))
+    assert light.is_on is True
+    receive(None, bytearray.fromhex("ffffff0203040001000001020332ff"))
+    assert light.is_on is False
+    assert controller.protocol_diagnostics["receiver_state"]["rgb_light"] == {
+        "online": False, "on": False, "remaining_seconds": 60,
+        "rgb": [1, 2, 3], "brightness": 0, "preset": 7,
+    }
+
+
+async def test_cb37_optional_feedback_waits_for_configuration(connected_bed):
+    bed, client = await connected_bed("cb37")
+    receive = client.start_notify.await_args.args[1]
+    alarm = bytearray.fromhex("00000003810002350001173b000000")
+    receive(None, alarm)
+    assert "alarm_2" not in bed.controller.protocol_diagnostics["receiver_state"]
+    receive(None, bytearray.fromhex("0000000581000101070301430200000000000000"))
+    receive(None, alarm[:-1])
+    assert "alarm_2" not in bed.controller.protocol_diagnostics["receiver_state"]
+    receive(None, alarm)
+    receive(None, bytearray.fromhex("000000048100032aabcdef25"))
+    states = bed.controller.protocol_diagnostics["receiver_state"]
+    assert states["alarm_2"] == {
+        "slot": 2, "repeat": 53, "enabled": True, "hour": 23, "minute": 59, "wake": "none",
+    }
+    assert states["light"]["rgb"] == [171, 205, 239]
+    client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize("model", ("f23", "cb254206", "cb254257", "kneading"))
+async def test_f23_eq_preserves_early_noise_and_decodes_signed_bands(connected_bed, model):
+    bed, client = await connected_bed(model)
+    receive = client.start_notify.await_args.args[1]
+    packet = bytearray.fromhex("a50e00c2090000000000000200a521436587819a500742")
+    receive(None, packet[:-1])
+    state = bed.controller.protocol_diagnostics["receiver_state"]
+    assert state == {"noise": {"type": "white", "volume": 5}}
+    receive(None, packet)
+    assert state["audio_source"] == {"source": "usb", "usb_track": 66}
+    assert state["equalizer"] == {
+        "bands": {"32": 1, "64": -2, "125": 3, "250": -4, "500": -5, "1000": 6, "2000": -7, "4000": 8},
+        "low": 10, "high": 9, "cutoff": 80, "preset": "game",
+    }
+    client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("model", "firmware", "advanced", "compact"), (
+    ("cb25_star", "175", False, True),
+    ("cb254202", "149", False, True),
+    ("cb254202", "150", True, True),
+    ("cb254202", "199", True, True),
+    ("cb254202", "200", False, True),
+    ("f23", "149", True, False),
+))
+def test_star_alarm_layouts_use_exact_firmware_window(model, firmware, advanced, compact):
+    from custom_components.adjustable_bed.codec.okin_flexsteel_feedback import cb25
+
+    options = {"model": model, "f23": model == "f23", "star_code": True,
+               "version": int(firmware), "duplicate": False}
+    raw = bytes.fromhex("a50c0045060706000203053aaa000908636309001701bbcc02")
+    assert not cb25(raw[:16], **options)
+    state = cb25(raw, **options)
+    assert ("alarm_0" in state) is compact
+    assert "alarm_1" not in state
+    assert ("advanced_alarm_0" in state) is advanced
+    if advanced:
+        assert state["advanced_alarm_0"]["duration_minutes"] == 30
+        assert state["advanced_alarm_0"]["enabled"] is False
+        assert state["advanced_alarm_1"]["enabled"] is True
+        assert state["advanced_alarm_1"]["hour"] == 23
+
+
+@pytest.mark.parametrize(("model", "tone_min"), (("kuka", 0), ("sofa_okin", 1), ("dot_sonic", 1)))
+async def test_seat_sonic_minimum_tone_and_fixed_standalone_write_address(connected_bed, model, tone_min):
+    from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
+
+    bed, client = await connected_bed(model)
+    controller = bed.controller
+    receive = client.start_notify.await_args.args[1]
+    packet = bytearray.fromhex("a55a0001120c01010001020000001f0000000000fa00016e0003")
+    receive(None, packet)
+    spec = next(s for s in controller.controller_number_specs if s.key == "flexsteel_bass")
+    bass = AdjustableBedControllerNumber(bed, spec)
+    assert bass.native_value == tone_min
+    if model == "dot_sonic":
+        packet[3] = 2
+        packet[23] = 23
+        receive(None, packet)
+        assert controller.protocol_diagnostics["sonic"][2]["intensities"] == (23,)
+        assert controller.protocol_diagnostics["sonic"][2]["online"] is True
+        slider = next(s for s in controller.controller_number_specs if s.key == "flexsteel_sonic_channel_1")
+        assert AdjustableBedControllerNumber(bed, slider).native_value == 100
+
+
+async def test_dot_air_broadcast_includes_the_complete_record_past_the_declared_size(connected_bed):
+    bed, client = await connected_bed("dot_air")
+    receive = client.start_notify.await_args.args[1]
+    packet = bytearray.fromhex("a55a00ff0e01f00102040104010902031001050201020304")
+    receive(None, packet[:-1])
+    assert "leg_massage" not in bed.controller.protocol_diagnostics["seating_state"][255]
+    receive(None, packet)
+    state = bed.controller.protocol_diagnostics["seating_state"][255]
+    assert state["cup_light"]["remaining"] == 2
+    assert state["leg_massage"]["remaining"] == 1
+    assert state["leg_massage"]["intensity"] == 3
+    assert state["leg_massage"]["on"] is False
+    assert state["leg_massage"]["online"] is True
+    receive(None, bytearray.fromhex("a55a00ff0e01f00101040104010902031001"))
+    assert state["cup_light"]["online"] is True
+    assert state["leg_massage"]["online"] is True
+    receive(None, bytearray.fromhex("a55a00ff0801f0010104010401090203"))
+    assert state["cup_light"]["online"] is True
+    assert state["leg_massage"]["online"] is False
+
+
+@pytest.mark.parametrize("additional", (False, True))
+async def test_cb37_page_zero_satisfies_the_initial_query(connected_bed, additional):
+    from custom_components.adjustable_bed.beds.flexsteel_pulse.controller import CONFIG_LOADED
+    from tests.hold_lease_wire import virtual_clock
+
+    with virtual_clock():
+        bed, client = await connected_bed("cb37")
+        receive = client.start_notify.await_args.args[1]
+        primary = bytearray.fromhex("0000000581000100070301430200000000000000")
+        primary[6] = 3 if additional else 1
+        receive(None, primary)
+        await asyncio.sleep(0.1)
+        assert bed.controller_state.get(CONFIG_LOADED) is (not additional)
+        assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == (
+            ["2a000005810902ffff00002225124b"] if additional else []
+        )
+        if additional:
+            receive(None, bytearray.fromhex("00000005810003020901000500070000010800ff"))
+            assert bed.controller_state.get(CONFIG_LOADED) is True
+
+
+@pytest.mark.parametrize(("model", "packet", "key", "value"), (
+    ("topsky", "aea70000040001", "flexsteel_tv_vertical", "down"),
+    ("cb25_star", "a50d00001122334455667700000000000001", "flexsteel_head_position", 17),
+    ("desk_bt", "aa0a000803", "desk_height", 83),
+    ("yoga_5", "a55a0001040a0101010f0832", "heating_pad_remaining", 8),
+))
+async def test_passive_feedback_clears_on_disconnect_and_ignores_an_old_link(
+    connected_bed, model, packet, key, value,
+):
+    from custom_components.adjustable_bed.sensor import AdjustableBedControllerStateSensor
+
+    bed, client = await connected_bed(model)
+    spec = next(s for s in bed.controller.controller_state_sensor_specs if s.key == key)
+    sensor = AdjustableBedControllerStateSensor(bed, spec)
+    old_receive = client.start_notify.await_args.args[1]
+    old_receive(None, bytearray.fromhex(packet))
+    assert sensor.native_value == value
+    bed.controller.on_disconnect()
+    assert sensor.native_value is None
+    await connected_bed(model, coordinator=bed)
+    old_receive(None, bytearray.fromhex(packet))
+    assert sensor.native_value is None
+
+
+@pytest.mark.parametrize(("packet_name", "step"), (
+    ("DESK_BT_FLX", "bluetooth_disambiguate"),
+    ("DESK_BT_", "bluetooth_confirm"),
+))
+async def test_shared_office_discovery_preserves_smartoffice_route_and_name_provenance(
+    hass, enable_custom_integrations, mock_bluetooth_service_info, packet_name, step,
+):
+    info = mock_bluetooth_service_info
+    info.name = info.device.name = "DESK_BT_FLX"
+    info.raw = bytes((len(packet_name) + 1, 0x09)) + packet_name.encode()
+    info.address = info.device.address = ADDRESS
+    info.service_uuids = [app.NUS[0]]
+    info.manufacturer_data = {}
+    manager = hass.config_entries.flow
+    result = await manager.async_init(const.DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info)
+    assert result["step_id"] == step
+    if step == "bluetooth_disambiguate":
+        result = await manager.async_configure(
+            result["flow_id"], {"bed_type_choice": const.BED_TYPE_SMARTOFFICE}
+        )
+    assert result["step_id"] == "bluetooth_confirm"
+    assert form_answers(result)["bed_type"] == "smartoffice:desk_bt"
+
+
+@pytest.mark.parametrize(("value", "role", "peer"), (
+    (0, "single", False), (1, "primary", False), (2, "primary", True),
+    (3, "secondary", False), (4, "secondary", True),
+))
+async def test_stereo_feedback_reaches_the_role_selector_and_peer_state(connected_bed, value, role, peer):
+    from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
+
+    bed, client = await connected_bed("dot_sonic")
+    spec = next(s for s in bed.controller.controller_select_specs if s.key == "flexsteel_stereo_role")
+    select = AdjustableBedControllerSelect(bed, spec)
+    report = bytearray.fromhex("a55a0001130c010100020100000108000000003232000232320000")
+    report[10] = value
+    receive = client.start_notify.await_args.args[1]
+    receive(None, report)
+    assert select.current_option == role
+    assert bed.controller.protocol_diagnostics["sonic"][1]["stereo_peer_connected"] is peer
+    assert bed.controller_state["flexsteel_stereo_peer_connected"] is peer
+    client.write_gatt_char.assert_not_awaited()
+
+
+async def test_flex_broadcast_can_mark_an_omitted_module_offline_without_changing_power(connected_bed):
+    from custom_components.adjustable_bed.binary_sensor import (
+        AdjustableBedControllerStateBinarySensor,
+    )
+
+    bed, client = await connected_bed("rush", product_type="sofa")
+    controller = bed.controller
+    spec = next(s for s in controller.controller_state_binary_sensor_specs if s.key == "flexsteel_sonic_online")
+    entity = AdjustableBedControllerStateBinarySensor(bed, spec)
+    receive = client.start_notify.await_args.args[1]
+    packet = bytearray.fromhex("a55a0001130c010301020100000108000000003232000232320000")
+    receive(None, packet)
+    packet[3] = 2
+    receive(None, packet)
+    receive(None, bytearray.fromhex("a55a0001040d0103010f0832"))
+    assert entity.is_on is True
+    heat_only = bytearray.fromhex("a55a00010801f003010a0104010f0832")
+    receive(None, heat_only[:-1])
+    assert entity.is_on is True
+    receive(None, heat_only)
+    assert entity.is_on is False
+    assert controller.protocol_diagnostics["sonic"][1]["on"] is True
+    assert controller.protocol_diagnostics["sonic"][2]["online"] is True
+    assert controller.protocol_diagnostics["accessory_online"][1]["heat"] is True
+    assert controller.protocol_diagnostics["accessory_online"][1]["cool"] is False
+    client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize("sonic_prefix", ("", "0c", "0c01", "0c011301"))
+async def test_truncated_broadcast_publishes_complete_records_without_marking_sonic_offline(
+    connected_bed, sonic_prefix,
+):
+    from custom_components.adjustable_bed.binary_sensor import (
+        AdjustableBedControllerStateBinarySensor,
+    )
+    from custom_components.adjustable_bed.sensor import AdjustableBedControllerStateSensor
+
+    bed, client = await connected_bed("rush")
+    controller = bed.controller
+    online_spec = next(
+        spec for spec in controller.controller_state_binary_sensor_specs
+        if spec.key == "flexsteel_sonic_online"
+    )
+    timer_spec = next(
+        spec for spec in controller.controller_state_sensor_specs
+        if spec.key == "heating_pad_remaining"
+    )
+    online = AdjustableBedControllerStateBinarySensor(bed, online_spec)
+    timer = AdjustableBedControllerStateSensor(bed, timer_spec)
+    receive = client.start_notify.await_args.args[1]
+    receive(None, bytearray.fromhex("a55a0001130c010301020100000108000000003232000232320000"))
+    assert online.is_on is True
+    assert timer.native_value is None
+
+    receive(None, bytearray.fromhex("a55a00011e01f003010a0104010f0832" + sonic_prefix))
+
+    assert timer.native_value == 8
+    assert online.is_on is True
+
+
+async def test_dot_air_publishes_side_and_cached_cup_light_before_queries(connected_bed):
+    from custom_components.adjustable_bed.binary_sensor import (
+        AdjustableBedControllerStateBinarySensor,
+    )
+    from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
+
+    bed, client = await connected_bed("dot_air", product_type="sofa")
+    controller = bed.controller
+    light_spec = next(
+        s for s in controller.controller_state_binary_sensor_specs if s.key == "flexsteel_cup_light_active"
+    )
+    seat_spec = next(s for s in controller.controller_select_specs if s.key == "seat_side")
+    light = AdjustableBedControllerStateBinarySensor(bed, light_spec)
+    seat = AdjustableBedControllerSelect(bed, seat_spec)
+    receive = client.start_notify.await_args.args[1]
+    receive(None, bytearray.fromhex("a55a00010404010101090310"))
+    receive(None, bytearray.fromhex("a55a00020404010100090020"))
+    assert (seat.current_option, light.is_on) == ("left", True)
+
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def slow_query(_char, _data, **_options):
+        started.set()
+        await release.wait()
+
+    client.write_gatt_char.side_effect = slow_query
+    published = []
+    unsubscribe = bed.register_controller_state_callback(
+        lambda _state: published.append((seat.current_option, light.is_on))
+    )
+    selection = asyncio.create_task(seat.async_select_option("right"))
+    try:
+        await asyncio.wait_for(started.wait(), 1)
+        assert (seat.current_option, light.is_on) == ("right", False)
+        assert {value for side, value in published if side == "right"} == {False}
+    finally:
+        release.set()
+        await selection
+        unsubscribe()

@@ -245,6 +245,33 @@
  "binary_sensor:flexirest_zero_g_saved": {
   "card_section": "hidden"
  },
+ "binary_sensor:flexsteel_cup_light_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_heat_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_kneading_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_leg_massage_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_light_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_massage_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_moving": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_rgb_light_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_sonic_active": {
+  "card_section": "hidden"
+ },
  "binary_sensor:flexsteel_sonic_online": {
   "card_section": "hidden"
  },
@@ -8965,6 +8992,9 @@
  "select:flexsteel_air_mode": {
   "card_section": "utility"
  },
+ "select:flexsteel_air_pattern": {
+  "card_section": "utility"
+ },
  "select:flexsteel_playback_mode": {
   "card_section": "audio"
  },
@@ -10647,10 +10677,31 @@
  "sensor:flexirest_wave": {
   "card_section": "hidden"
  },
+ "sensor:flexsteel_foot_position": {
+  "card_section": "hidden"
+ },
  "sensor:flexsteel_hardware": {
   "card_section": "hidden"
  },
+ "sensor:flexsteel_head_position": {
+  "card_section": "hidden"
+ },
+ "sensor:flexsteel_lumbar_position": {
+  "card_section": "hidden"
+ },
+ "sensor:flexsteel_receiver_model": {
+  "card_section": "hidden"
+ },
+ "sensor:flexsteel_receiver_motor_count": {
+  "card_section": "hidden"
+ },
  "sensor:flexsteel_software": {
+  "card_section": "hidden"
+ },
+ "sensor:flexsteel_tv_horizontal": {
+  "card_section": "hidden"
+ },
+ "sensor:flexsteel_tv_vertical": {
   "card_section": "hidden"
  },
  "sensor:fsm_relax_hardware_version": {

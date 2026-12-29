@@ -326,7 +326,15 @@ from .const import (
     resolve_explicit_bed_type,
     resolve_folded_route,
 )
-from .profiles import heka, relax_remote, richmat_blbm, richmat_remote_apps, smartoffice, zleep
+from .profiles import (
+    flexsteel_pulse,
+    heka,
+    relax_remote,
+    richmat_blbm,
+    richmat_remote_apps,
+    smartoffice,
+    zleep,
+)
 from .profiles.ai_bed import ADAPTIVE_MODELS
 from .profiles.btvibro import MATTRESSES as BTVIBRO_MATTRESSES
 from .profiles.homelink import MAX_ANGLES as HOMELINK_MAX_ANGLES
@@ -1491,8 +1499,17 @@ _KINDS: Final[dict[str, DeviceKind]] = {
 # SmartBed headboards recall bed positions and CHEERS storage platforms are
 # part of the bed itself, so both keep BED.
 _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
-    (BED_TYPE_FLEXSTEEL_PULSE, "cb37"): DeviceKind.BED,
+    **{
+        (BED_TYPE_FLEXSTEEL_PULSE, key): DeviceKind.BED
+        for key, model in flexsteel_pulse.MODELS.items()
+        if model.wire in (
+            flexsteel_pulse.Wire.CB24, flexsteel_pulse.Wire.CB25,
+            flexsteel_pulse.Wire.CB37, flexsteel_pulse.Wire.F23,
+        )
+    },
     (BED_TYPE_FLEXSTEEL_PULSE, "elevate"): DeviceKind.LIFT,
+    **{(BED_TYPE_FLEXSTEEL_PULSE, key): DeviceKind.DESK if model.desk else DeviceKind.TV_LIFT
+       for key, model in smartoffice.OFFICE_MODELS.items()},
     **{(BED_TYPE_SMARTOFFICE, key): DeviceKind.DESK if model.desk else DeviceKind.TV_LIFT
        for key, model in smartoffice.OFFICE_MODELS.items()},
     (BED_TYPE_KEESON, KEESON_VARIANT_SIMON_LI): DeviceKind.SEAT,

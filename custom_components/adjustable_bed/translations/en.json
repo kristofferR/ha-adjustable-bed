@@ -8081,6 +8081,37 @@
       }
     },
     "sensor": {
+      "flexsteel_tv_vertical": {
+        "name": "Vertical movement",
+        "state": {
+          "up": "Up",
+          "down": "Down",
+          "stopped": "Stopped"
+        }
+      },
+      "flexsteel_tv_horizontal": {
+        "name": "Horizontal movement",
+        "state": {
+          "left": "Left",
+          "right": "Right",
+          "stopped": "Stopped"
+        }
+      },
+      "flexsteel_receiver_motor_count": {
+        "name": "Receiver motor count"
+      },
+      "flexsteel_receiver_model": {
+        "name": "Receiver model"
+      },
+      "flexsteel_head_position": {
+        "name": "Head position"
+      },
+      "flexsteel_foot_position": {
+        "name": "Foot position"
+      },
+      "flexsteel_lumbar_position": {
+        "name": "Lumbar position"
+      },
       "suta_second_back_angle": {
         "name": "Second back angle"
       },
@@ -13217,6 +13248,33 @@
       }
     },
     "binary_sensor": {
+      "flexsteel_heat_active": {
+        "name": "Heating on"
+      },
+      "flexsteel_light_active": {
+        "name": "Light on"
+      },
+      "flexsteel_cup_light_active": {
+        "name": "Cup holder light on"
+      },
+      "flexsteel_rgb_light_active": {
+        "name": "Color light on"
+      },
+      "flexsteel_leg_massage_active": {
+        "name": "Leg massage running"
+      },
+      "flexsteel_massage_active": {
+        "name": "Massage running"
+      },
+      "flexsteel_sonic_active": {
+        "name": "Sonic massage running"
+      },
+      "flexsteel_kneading_active": {
+        "name": "Kneading massage running"
+      },
+      "flexsteel_moving": {
+        "name": "Bed moving"
+      },
       "suta_low_water": {
         "name": "Low water level"
       },
@@ -18525,6 +18583,14 @@
         "state": {
           "left": "Left",
           "right": "Right"
+        }
+      },
+      "flexsteel_air_pattern": {
+        "name": "Air massage mode",
+        "state": {
+          "mode_1": "Climb",
+          "mode_2": "Pulse",
+          "mode_3": "Wave"
         }
       },
       "flexsteel_air_mode": {

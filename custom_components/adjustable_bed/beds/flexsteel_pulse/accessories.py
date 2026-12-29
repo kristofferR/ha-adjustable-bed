@@ -36,6 +36,7 @@ if TYPE_CHECKING:
 SIDE: Final = StateKey[str | None]("flexsteel_side")
 CHILD_LOCK: Final = StateKey[bool | None]("flexsteel_child_lock")
 SONIC_ONLINE: Final = StateKey[bool | None]("flexsteel_sonic_online")
+STEREO_PEER_CONNECTED: Final = StateKey[bool | None]("flexsteel_stereo_peer_connected")
 SONIC_POWER: Final = StateKey[bool | None]("flexsteel_sonic_power")
 SPEAKER: Final = StateKey[bool | None]("flexsteel_bluetooth")
 PLAYING: Final = StateKey[bool | None]("flexsteel_playing")
@@ -104,12 +105,16 @@ class Accessories(BedController):
     @abstractmethod
     def _channels_changed(self, count: int) -> None: ...
 
+    @abstractmethod
+    def _seat_feedback_updates(self, address: int) -> tuple[StateUpdate, ...]: ...
+
     def _startup_accessories(self) -> None:
         self._power: dict[Group, bool] = {}
         self._accessory_changed = asyncio.Event()
         self._locked: bool | None = None
         self._intensities: dict[int, tuple[int, ...]] = {}
         self._sonic_states: dict[int, codec.Sonic] = {}
+        self._reported_online: dict[int, dict[Group, bool]] = {}
         # A complete report supersedes settings it can resolve for its seat.
         self._sonic_settings: dict[int, dict[AnyStateKey, StateUpdate]] = {}
         self._sonic_may_be_on: set[int] = set()
@@ -142,10 +147,24 @@ class Accessories(BedController):
         self.address_byte = 1 if side == "left" else 2
         self._power.clear()
         self._locked = None
+        updates = {update.key: update for update in self._unknown_accessories()}
+        online = self._reported_online.get(self.address_byte, {}).get(Group.SONIC)
+        updates[SONIC_ONLINE] = SONIC_ONLINE(online)
+        if (state := self._sonic_states.get(self.address_byte)) is not None:
+            self._channels_changed(len(self._intensities.get(self.address_byte, ())))
+            updates.update((update.key, update) for update in self._apply_sonic_report(state))
+        elif settings := self._sonic_settings.get(self.address_byte):
+            updates.update(settings)
         self.forward_controller_state_updates(
-            SIDE(side),
+            SIDE(side), *updates.values(), *self._seat_feedback_updates(self.address_byte)
+        )
+        await self._query_accessories()
+
+    def _unknown_accessories(self) -> tuple[StateUpdate, ...]:
+        return (
             CHILD_LOCK(None),
             SONIC_ONLINE(None),
+            STEREO_PEER_CONNECTED(None),
             SONIC_POWER(None),
             SPEAKER(None),
             PLAYING(None),
@@ -160,12 +179,6 @@ class Accessories(BedController):
             *(key(None) for keys in (_POWER, _LEVEL, _TIMER, _REMAINING) for key in keys.values()),
             *(_channel(index)(None) for index in range(self._sonic_count)),
         )
-        if (state := self._sonic_states.get(self.address_byte)) is not None:
-            self._channels_changed(len(self._intensities.get(self.address_byte, ())))
-            self._publish_sonic(state)
-        elif settings := self._sonic_settings.get(self.address_byte):
-            self.forward_controller_state_updates(*settings.values())
-        await self._query_accessories()
 
     def _lock_report(self, value: bool) -> None:
         self._locked = value
@@ -190,15 +203,28 @@ class Accessories(BedController):
                 AIR_MODE(_AIR_MODES[mode - 1] if mode else None),
             )
 
-    def _accessory_report(self, group: int, payload: bytes) -> None:
+    def _accessory_report(self, address: int, group: int, payload: bytes) -> None:
+        active = address == self.address_byte
         if group == Group.INFO and self.model.lock and payload:
-            self._lock_report(payload[0] == 1)
-        elif group in self.model.accessories and group in _POWER:
+            self._set_reported_online(address, Group.INFO, True)
+            if active:
+                self._lock_report(payload[0] == 1)
+        elif group in self.model.feedback_accessories and group in _POWER:
             accessory = Group(group)
             if (reported := codec.countdown(payload, air=accessory == Group.AIR)) is not None:
-                self._power[accessory] = reported.on
-                self._accessory_changed.set()
-                self._publish_countdown(accessory, reported)
+                self._set_reported_online(address, accessory, True)
+                if active:
+                    self._power[accessory] = reported.on
+                    self._accessory_changed.set()
+                    self._publish_countdown(accessory, reported)
+
+    def _set_reported_online(self, address: int, group: Group, online: bool) -> None:
+        states = self._reported_online.setdefault(address, {})
+        if states.get(group) is online:
+            return
+        states[group] = online
+        if address == self.address_byte and group == Group.SONIC:
+            self.forward_controller_state_updates(SONIC_ONLINE(online))
 
     def _publish_countdown(self, group: Group, report: codec.Countdown) -> None:
         self.forward_controller_state_updates(
@@ -354,27 +380,25 @@ class Accessories(BedController):
         elapsed = (asyncio.get_running_loop().time() - last) * 1000
         report = codec.sonic(
             row.payload,
-            resolved=row.address in (1, 2) and (not standalone or row.address == 1),
+            resolved=row.address in (1, 2, 0xFF),
             elapsed_ms=float("inf") if direct else elapsed,
+            tone_minimum=0 if self.model.key == "kuka" else 1,
         )
         active = row.address == self.address_byte
-        if active and report.online:
-            self.forward_controller_state_updates(SONIC_ONLINE(True))
-        if report.cache is not None:
+        if report.online:
+            self._set_reported_online(row.address, Group.SONIC, True)
+        if report.cache is not None and (not standalone or row.address == 1):
             self._intensities[row.address] = report.cache
             if active:
                 self._channels_changed(len(report.cache))
         if report.state is not None:
             self._sonic_states[row.address] = report.state
-            settings = self._sonic_settings.pop(row.address, {})
-            # The reported stereo enum has no proven mapping to the selectable roles.
-            if (role := settings.get(TWS)) is not None:
-                self._sonic_settings[row.address] = {TWS: role}
+            self._sonic_settings.pop(row.address, None)
             self._sonic_may_be_on.discard(row.address)
             if active:
-                self._publish_sonic(report.state)
+                self.forward_controller_state_updates(*self._apply_sonic_report(report.state))
 
-    def _publish_sonic(self, state: codec.Sonic) -> None:
+    def _apply_sonic_report(self, state: codec.Sonic) -> tuple[StateUpdate, ...]:
         self._power[Group.SONIC] = state.on
         self._accessory_changed.set()
         values = state.intensities
@@ -386,6 +410,8 @@ class Accessories(BedController):
             BASS(state.bass),
             TREBLE(state.treble),
             MODE(_PLAYBACK[state.mode]),
+            TWS(state.stereo_role),
+            STEREO_PEER_CONNECTED(state.stereo_peer_connected),
             SONIC_ALL(values[0] if values and len(set(values)) == 1 else None),
             *(
                 _channel(index)(values[index] if index < len(values) else None)
@@ -394,11 +420,22 @@ class Accessories(BedController):
         )
         updates = {update.key: update for update in reported}
         updates.update(self._sonic_settings.get(self.address_byte, {}))
-        self.forward_controller_state_updates(*updates.values())
+        return tuple(updates.values())
 
     @property
     def _sonic_diagnostics(self) -> dict[int, dict[str, object]]:
-        return {seat: asdict(state) for seat, state in self._sonic_states.items()}
+        diagnostics = {}
+        for seat, states in self._reported_online.items():
+            if Group.SONIC not in states:
+                continue
+            state = self._sonic_states.get(seat)
+            fields = asdict(state) if state is not None else {}
+            fields["online"] = states[Group.SONIC]
+            if state is not None:
+                fields["stereo_role"] = state.stereo_role
+                fields["stereo_peer_connected"] = state.stereo_peer_connected
+            diagnostics[seat] = fields
+        return diagnostics
 
     async def _sonic(
         self,
@@ -421,15 +458,13 @@ class Accessories(BedController):
             await self._send(link, frame, on_submit=submitted)
             return
 
-        reports_settings = any(update.key != TWS for update in updates)
-
         def current() -> bool:
             return (
                 self._link is link
                 and self._coordinator.controller is self
                 and self.client is link.client
                 and link.client.is_connected
-                and (not reports_settings or self._sonic_states.get(address) is report)
+                and self._sonic_states.get(address) is report
             )
 
         def record(delivery: Delivery) -> None:
@@ -597,9 +632,9 @@ class Accessories(BedController):
             specs.append(
                 ControllerSelectSpec(
                     "flexsteel_air_mode",
-                    "flexsteel_air_mode",
+                    "flexsteel_air_mode" if self.model.key == "palliser" else "flexsteel_air_pattern",
                     AIR_MODE,
-                    _AIR_MODES if self.model.key == "palliser" else ("mode_2",),
+                    _AIR_MODES,
                     _air_mode,
                 )
             )
@@ -704,16 +739,28 @@ class Accessories(BedController):
                 UnitOfTime.MINUTES,
             )
             for group in (Group.HEAT, Group.AIR, Group.COOL)
-            if group in self.model.accessories and self.model.key != "palliser"
+            if group in self.model.feedback_accessories and self.model.key != "palliser"
         )
 
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        if self.model.key == "yoga_5":
+            return (
+                ControllerStateBinarySensorSpec(
+                    "flexsteel_heat_active", "flexsteel_heat_active", _POWER[Group.HEAT],
+                    "mdi:heating-coil", attribute_keys=(_LEVEL[Group.HEAT], _TIMER[Group.HEAT]),
+                ),
+                ControllerStateBinarySensorSpec(
+                    "flexsteel_massage_active", "flexsteel_massage_active", _POWER[Group.AIR],
+                    "mdi:massage", attribute_keys=(AIR_MODE, _LEVEL[Group.AIR], _TIMER[Group.AIR]),
+                ),
+            )
         if Group.SONIC not in self.model.accessories:
             return ()
         return (
             ControllerStateBinarySensorSpec(
-                "flexsteel_sonic_online", "flexsteel_sonic_online", SONIC_ONLINE, "mdi:speaker"
+                "flexsteel_sonic_online", "flexsteel_sonic_online", SONIC_ONLINE, "mdi:speaker",
+                attribute_keys=(STEREO_PEER_CONNECTED,),
             ),
         )
 
