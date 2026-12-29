@@ -1622,11 +1622,14 @@ class TestPairedSetup:
         assert motionflex_pair.memory_writes() == expected
         await hass.async_block_till_done()
 
+    @pytest.mark.parametrize("pair_first", [False, True])
     @pytest.mark.parametrize("motionflex_pair", ["uncached_right"], indirect=True)
     async def test_confirmed_save_checks_one_sequential_side_alongside_another_bed(
-        self, hass, motionflex_pair, mock_bleak_client,
+        self, hass, motionflex_pair, mock_bleak_client, pair_first,
     ):
-        """The standalone bed and Right can both stay connected through the write."""
+        """A new name for Right must not reload the pair before both writes."""
+        from custom_components.adjustable_bed.runtime_data import entry_runtime
+
         address = "AA:BB:CC:DD:EE:03"
         motionflex_pair.names[address] = "QMS2"
         motionflex_pair.clients[address] = mock_bleak_client
@@ -1647,12 +1650,14 @@ class TestPairedSetup:
         )
         motionflex_pair.names[RIGHT_ADDR] = "SealyMF"
         motionflex_pair.initial_slots[RIGHT_ADDR] = bytes.fromhex("FFFFFFFF0306000A")
-        data = {"device_id": [other.id, right.id], "preset": 1, "confirmed": True}
+        devices = [right.id, other.id] if pair_first else [other.id, right.id]
+        data = {"device_id": devices, "preset": 1, "confirmed": True}
         await hass.services.async_call(DOMAIN, "save_preset", data, blocking=True)
         assert motionflex_pair.memory_writes() == {
             address: ["ffffffff050000a00a2f07"], LEFT_ADDR: [], RIGHT_ADDR: ["ffffffff050000af0a2af7"],
         }
         await hass.async_block_till_done()
+        assert entry_runtime(hass, motionflex_pair.pair.entry.entry_id) is not motionflex_pair.pair
 
     @pytest.mark.parametrize("motionflex_pair", ["cached_common", "uncached_left"], indirect=True)
     async def test_stop_during_sequential_save_handoff_does_not_open_left(

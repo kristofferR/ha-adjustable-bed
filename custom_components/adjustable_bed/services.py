@@ -1631,7 +1631,12 @@ async def async_save_preset(
 
     if button_selection is not None:
         check_selection()
-    async with _limoss_remote_reload_transaction(targets):
+    # Learning a new name can reload a pair and advance its STOP epoch
+    # while another selected bed still needs its write.
+    async with (
+        _limoss_remote_reload_transaction(targets),
+        _defer_target_capability_reloads(targets) if guard_selection else contextlib.nullcontext(),
+    ):
         await _preflight_live_limoss_remote(targets, validate_remote_slot)
 
         # Validate that every targeted side can program this slot before
