@@ -9,6 +9,7 @@ smartbed-mqtt reverse engineering.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 from collections.abc import Callable
 from contextvars import ContextVar
@@ -186,7 +187,13 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
     ) -> None:
-        await self._write_profile_command(command, repeat_count, repeat_delay_ms, cancel_event)
+        # Keep the action that requested the write in the support trace.
+        frame = inspect.currentframe()
+        origin = frame.f_back.f_code.co_name if frame and frame.f_back else None
+        del frame
+        await self._write_profile_command(
+            command, repeat_count, repeat_delay_ms, cancel_event, command_origin=origin,
+        )
 
     async def _write_profile_command(
         self,
@@ -196,6 +203,7 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         cancel_event: asyncio.Event | None = None,
         *,
         deadline: float | None = None,
+        command_origin: str | None = None,
         on_submit: Callable[[], None] | None = None,
     ) -> None:
         """Write once per application action, without inventing ACK or retry packets."""
@@ -214,6 +222,7 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
             repeat_count=repeat_count,
             repeat_delay_ms=repeat_delay_ms,
             characteristic=characteristic,
+            command_origin=command_origin,
         )
         loop = asyncio.get_running_loop()
         started = loop.time()
