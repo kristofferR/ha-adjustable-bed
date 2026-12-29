@@ -9553,6 +9553,9 @@
  "sensor:adjustable_lite_massage_timer": {
   "card_section": "hidden"
  },
+ "sensor:adjustable_lumbar_massage_wave": {
+  "card_section": "hidden"
+ },
  "sensor:adjustamattress_foot_intensity": {
   "card_section": "massage"
  },
@@ -10999,10 +11002,19 @@
  "sensor:malouf_massage_remaining": {
   "card_section": "hidden"
  },
+ "sensor:massage_foot_intensity": {
+  "card_section": "hidden"
+ },
  "sensor:massage_foot_level": {
   "card_section": "hidden"
  },
+ "sensor:massage_head_intensity": {
+  "card_section": "hidden"
+ },
  "sensor:massage_head_level": {
+  "card_section": "hidden"
+ },
+ "sensor:massage_intensity": {
   "card_section": "hidden"
  },
  "sensor:massage_timer": {

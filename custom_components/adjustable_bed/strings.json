@@ -7960,6 +7960,18 @@
       }
     },
     "sensor": {
+      "adjustable_lumbar_massage_wave": {
+        "name": "Massage wave"
+      },
+      "massage_head_intensity": {
+        "name": "Massage head intensity"
+      },
+      "massage_intensity": {
+        "name": "Massage intensity"
+      },
+      "massage_foot_intensity": {
+        "name": "Massage foot intensity"
+      },
       "lenart_wall_bed_cycles": {
         "name": "Cycle count"
       },

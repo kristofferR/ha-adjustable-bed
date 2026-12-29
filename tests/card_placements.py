@@ -244,6 +244,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     offline configuration reaches.
     """
     from custom_components.adjustable_bed.beds.active_sleep.controller import ActiveSleepController
+    from custom_components.adjustable_bed.beds.adjustable_lumbar import AdjustableLumbarController
     from custom_components.adjustable_bed.beds.ativita.controller import AtivitaController
     from custom_components.adjustable_bed.beds.auto_pilot_2.controller import AutoPilotController
     from custom_components.adjustable_bed.beds.baseremote.controller import BaseRemoteController
@@ -361,6 +362,10 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
 
     dorsal_catalog_covered = False
     for controller in controllers:
+        if isinstance(controller, AdjustableLumbarController):
+            yield AdjustableLumbarController(
+                controller._coordinator, device_name="STAR254201", stored_5a=True
+            )
         if isinstance(controller, AutoPilotController):
             yield variant(controller, profile=AUTO_PILOT_MODELS["WTC-X6A"])
         if isinstance(controller, AtivitaController):

@@ -3058,6 +3058,42 @@ def btvibro_cases() -> Iterator[Case]:
         yield Case("btvibro", app, setup, lines(app), family_actions=_btvibro_actions)
 
 
+def adjustable_lumbar_cases() -> Iterator[Case]:
+    """Drive all settled table/layout combinations through their HA controls."""
+    from custom_components.adjustable_bed.beds.adjustable_lumbar import (
+        check_massage_frame,
+        control_frame,
+    )
+    from custom_components.adjustable_bed.profiles import adjustable_lumbar as profile
+    from custom_components.adjustable_bed.profiles.okin_nframe import ADJUSTABLE_LUMBAR_KEYS
+
+    combinations: tuple[tuple[str, profile.Table, bool], ...] = (
+        ("adjustable_lumbar", "25_42_02", False),
+        ("adjustable_lumbar:three_motor_long", "25_42_02", True),
+        ("adjustable_lumbar:star_manufacturer", "35_22_01", False),
+        ("adjustable_lumbar:three_motor_5a", "35_22_01", True),
+        ("adjustable_lumbar:adjustable_lumbar_okin", "36_33_04a", False),
+    )
+    for sid, table, modern in combinations:
+        rows = {key: control_frame(table, key) for key in ADJUSTABLE_LUMBAR_KEYS}
+        rows.update(status_query=profile.STATUS_QUERY[table], massage_query=check_massage_frame(table))
+        if table == "35_22_01":
+            keys = ("white_light", *profile.VOICE_MOTORS)
+            if modern:
+                keys = tuple(profile.STAR_KEYS)
+                rows.update(
+                    {f"timer_{minutes}": profile.massage_timer_frame(minutes) for minutes in profile.MASSAGE_TIMERS}
+                )
+        elif modern:
+            keys = (*profile.LONG_MEMORY_KEYS, *profile.MASSAGE_STEP_KEYS)
+        else:
+            keys = ()
+        rows.update(
+            {key: frame for key in keys if (frame := profile.layout_frame(table, key)) is not None}
+        )
+        yield Case("adjustable_lumbar", sid.removeprefix("adjustable_lumbar:") or sid, scenario(sid), rows)
+
+
 def sleep_spa_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.profiles import sleep_spa as profile
 
@@ -3171,6 +3207,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     keeson_cases,
     ergomotion_sync_cases,
     okin_coway_cases,
+    adjustable_lumbar_cases,
 )
 
 

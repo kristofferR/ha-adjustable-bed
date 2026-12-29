@@ -13,6 +13,7 @@ import pytest
 from bleak.exc import BleakError
 from freezegun import freeze_time
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import services
@@ -20,18 +21,35 @@ from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEAS
 from custom_components.adjustable_bed.beds.running_position import RunningPosition
 from custom_components.adjustable_bed.beds.starcode import accessory_group
 from custom_components.adjustable_bed.beds.starcode.m1x12 import StarcodeM1X12Controller
+from custom_components.adjustable_bed.button import PairedBedStopButton, _button_entities_for
 from custom_components.adjustable_bed.command_scheduler import (
     PAIRED_CLEANUP_STOP,
     current_command_context,
 )
-from custom_components.adjustable_bed.const import DOMAIN, SIDE_LEFT
+from custom_components.adjustable_bed.const import (
+    CONF_PAIR_ID,
+    DOMAIN,
+    PAIR_CONNECTION_MODE_CONCURRENT,
+    PAIR_CONNECTION_MODE_SEQUENTIAL,
+    SIDE_LEFT,
+    SIDE_RIGHT,
+)
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.cover import _cover_entities_for
 from custom_components.adjustable_bed.errors import BedNotConnectedError
-from custom_components.adjustable_bed.paired_coordinator import SingleAddressPairedCoordinator
+from custom_components.adjustable_bed.paired_coordinator import (
+    PairedBedCoordinator,
+    PairedSideError,
+    PairedSideProxy,
+    SingleAddressPairedCoordinator,
+)
+from custom_components.adjustable_bed.paired_devices import child_device_info
 from scripts import wire_inputs, wire_snapshot
 from tests.test_stop_running_position import (
     BOX25_INTERRUPT,
     LIFT_INTERRUPT,
+    LONG_HEAD_UP,
+    LONG_STOP,
     STAR_INTERRUPT,
     STAR_RESET,
     STAR_STOP,
@@ -48,6 +66,7 @@ pytestmark = pytest.mark.usefixtures("mock_coordinator_connected")
 class Live:
     coordinator: AdjustableBedCoordinator
     frames: list[bytes]
+    clock: wire_snapshot.FakeClock
 
     async def sent(self, action: Any) -> list[bytes]:
         """Return the key frames an action sends, without wakes and status queries."""
@@ -82,7 +101,7 @@ async def live(
             }
             entry = MockConfigEntry(domain=DOMAIN, unique_id=data["address"], data=data)
             entry.add_to_hass(hass)
-            bed = Live(AdjustableBedCoordinator(hass, entry), [])
+            bed = Live(AdjustableBedCoordinator(hass, entry), [], clock)
             read, write = client.read_gatt_char, client.write_gatt_char
 
             async def reading(char: Any, **kwargs: Any) -> bytes:
@@ -428,3 +447,269 @@ async def test_a_stop_during_or_after_a_recall_presses_a_motor_key(
                     await asyncio.sleep(0.01)
         assert key in await bed.sent(bed.coordinator.async_stop_command())
         await recall
+
+
+@pytest.mark.parametrize("scope", ("all", "motor"))
+@pytest.mark.parametrize("replacement_ready", (False, True), ids=("down", "reconnected"))
+async def test_admitted_lumbar_stop_does_not_reconnect_to_a_different_table(
+    hass: HomeAssistant, scope: str, replacement_ready: bool
+) -> None:
+    async with live(hass, "adjustable_lumbar:adjustable_lumbar_star", maker=b"STAR") as bed:
+        coordinator = bed.coordinator
+        client = coordinator.client
+        assert client is not None
+        bed.frames.clear()
+
+        async with coordinator._command_lock:
+            if scope == "all":
+                stop = coordinator.admit_stop_command()
+            else:
+                stop = asyncio.create_task(
+                    coordinator.async_stop_motor(lambda ctrl: ctrl.move_lumbar_stop(), "*")
+                )
+                await asyncio.sleep(0)
+            # The next GATT discovery will classify this link as P1.
+            client.read_gatt_char = AsyncMock(return_value=b"STAR\x00")
+            client.is_connected = False
+            if replacement_ready:
+                assert await coordinator.async_connect()
+                assert coordinator.controller.table == "25_42_02"
+                bed.frames.clear()
+
+        with pytest.raises(BedNotConnectedError):
+            await stop
+        assert bed.frames == []
+        assert coordinator.is_connected is replacement_ready
+
+
+async def test_lumbar_stop_after_handoff_interrupts_the_ongoing_preset(
+    hass: HomeAssistant,
+) -> None:
+    async with live(
+        hass, "adjustable_lumbar:adjustable_lumbar_star", maker=b"STAR", connection_mode="release"
+    ) as bed:
+        coordinator = bed.coordinator
+        coordinator.cache_capability_controller()  # As entry setup does.
+        await coordinator.async_execute_controller_command(flat)
+        await disconnect(coordinator)
+        assert not coordinator.is_connected
+        assert coordinator.stop_opens_link
+        assert await bed.sent(coordinator.async_stop_command()) == [
+            STAR_STOP,
+            STAR_INTERRUPT,
+            STAR_STOP,
+            STAR_INTERRUPT,
+        ]
+
+
+async def test_lumbar_cleanup_never_reopens_a_released_link(hass: HomeAssistant) -> None:
+    async with live(hass, "adjustable_lumbar:adjustable_lumbar_star", maker=b"STAR") as bed:
+        coordinator = bed.coordinator
+        await coordinator.async_execute_controller_command(flat)
+        await disconnect(coordinator)
+        bed.frames.clear()
+
+        with pytest.raises(BedNotConnectedError):
+            await let_go(coordinator)
+
+        token = PAIRED_CLEANUP_STOP.set({})
+        try:
+            with pytest.raises(BedNotConnectedError):
+                await coordinator.async_stop_command()
+        finally:
+            PAIRED_CLEANUP_STOP.reset(token)
+        assert bed.frames == []
+        assert not coordinator.is_connected
+
+
+@contextlib.asynccontextmanager
+async def _lumbar_pair(
+    hass: HomeAssistant, bed: Live, mode: str = PAIR_CONNECTION_MODE_SEQUENTIAL
+) -> AsyncGenerator[tuple[PairedBedCoordinator, AsyncMock]]:
+    left = bed.coordinator
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_PAIR_ID: "lumbar-pair-stop"})
+    entry.add_to_hass(hass)
+    right_entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**left.entry.data, "address": "AA:BB:CC:DD:EE:77", "name": "Right bed"},
+    )
+    right_entry.add_to_hass(hass)
+    right = AdjustableBedCoordinator(hass, right_entry)
+    pair = PairedBedCoordinator(
+        hass,
+        entry,
+        {SIDE_LEFT: left, SIDE_RIGHT: right},
+        connection_mode=mode,
+    )
+    registry = dr.async_get(hass)
+    registry.async_get_or_create_from_info(config_entry_id=entry.entry_id, device_info=pair.device_info)
+    registry.async_get_or_create_child_from_info(
+        config_entry_id=entry.entry_id, device_info=child_device_info(pair, SIDE_LEFT)
+    )
+    scenario, layout = wire_inputs.case("adjustable_lumbar:adjustable_lumbar_star")
+    right_client = wire_snapshot.FakeClient(wire_snapshot.Recorder(bed.clock), layout, scenario.replies)
+    right_client.address = right.address
+    right_client.read_gatt_char = AsyncMock(return_value=b"STAR")
+    right_write = AsyncMock(wraps=right_client.write_gatt_char)
+    right_client.write_gatt_char = right_write
+
+    async def connect_right(*_args, **_kwargs):
+        if mode == PAIR_CONNECTION_MODE_SEQUENTIAL:
+            assert not left.is_connected
+        right_client.is_connected = True
+        return right_client
+
+    left.cache_capability_controller()
+    try:
+        with patch.object(right, "_async_establish_connection", side_effect=connect_right):
+            yield pair, right_write
+    finally:
+        await pair.async_shutdown()
+
+
+async def _pair_lumbar_stop(hass: HomeAssistant, pair: PairedBedCoordinator, scope: str) -> None:
+    if scope == "all":
+        await PairedBedStopButton(pair).async_press()
+        return
+    proxy = PairedSideProxy(pair, pair.children[SIDE_LEFT], SIDE_LEFT)
+    if scope == "side":
+        button = next(
+            entity for entity in _button_entities_for(hass, proxy)
+            if entity.unique_id == proxy.entity_unique_id("stop")
+        )
+        await button.async_press()
+        return
+    cover = next(
+        entity for entity in _cover_entities_for(hass, proxy) if entity.entity_description.key == "head"
+    )
+    with patch.object(cover, "async_write_ha_state"):
+        await cover.async_stop_cover()
+
+
+@pytest.mark.parametrize("scope", ("all", "side", "motor"))
+@pytest.mark.parametrize("mode", (PAIR_CONNECTION_MODE_CONCURRENT, PAIR_CONNECTION_MODE_SEQUENTIAL))
+async def test_paired_lumbar_stop_binds_before_waiting_for_the_lane(
+    hass: HomeAssistant, scope: str, mode: str
+) -> None:
+    async with live(hass, "adjustable_lumbar:adjustable_lumbar_star", maker=b"STAR") as bed:
+        left = bed.coordinator
+        async with _lumbar_pair(hass, bed, mode) as (pair, _):
+            await left.async_execute_controller_command(flat)
+            assert left.position_may_run
+            client = left.client
+            assert client is not None
+            bed.frames.clear()
+            async with pair._connection_mode_transition_lock, left._command_lock:
+                stop = asyncio.create_task(_pair_lumbar_stop(hass, pair, scope), eager_start=True)
+                assert not stop.done()
+                client.read_gatt_char = AsyncMock(return_value=b"STAR\x00")
+                client.is_connected = False
+
+            with pytest.raises(PairedSideError) as raised:
+                await stop
+            assert isinstance(raised.value.side_errors[SIDE_LEFT], BedNotConnectedError)
+            assert bed.frames == []
+            assert not left.is_connected
+
+
+@pytest.mark.parametrize("scope", ("all", "side", "motor"))
+@pytest.mark.parametrize("mode", (PAIR_CONNECTION_MODE_CONCURRENT, PAIR_CONNECTION_MODE_SEQUENTIAL))
+async def test_fresh_paired_lumbar_stop_after_link_loss(
+    hass: HomeAssistant, scope: str, mode: str
+) -> None:
+    async with live(
+        hass, "adjustable_lumbar:adjustable_lumbar_star", maker=b"STAR", connection_mode="release"
+    ) as bed:
+        left = bed.coordinator
+        async with _lumbar_pair(hass, bed, mode) as (pair, right_write):
+            client = left.client
+            assert client is not None
+            write = client.write_gatt_char
+            motion = bytes.fromhex("5A 01 03 10 30 00 A5")
+
+            async def drop_after_move(char, frame, **kwargs):
+                await write(char, frame, **kwargs)
+                if frame == motion:
+                    client.is_connected = False
+                    left._on_disconnect(client)
+
+            client.write_gatt_char = drop_after_move
+            bed.frames.clear()
+            with pytest.raises((BedNotConnectedError, PairedSideError)):
+                await pair.async_execute_controller_command(head_up, side=SIDE_LEFT, resource="*")
+            assert bed.frames == [motion]
+            assert not left.is_connected and not left.position_may_run
+            client.write_gatt_char = write
+
+            stop = [STAR_STOP, STAR_INTERRUPT, STAR_STOP, STAR_INTERRUPT]
+            assert await bed.sent(_pair_lumbar_stop(hass, pair, scope)) == stop
+            right_keys = [call.args[1] for call in right_write.await_args_list if len(call.args[1]) > 4]
+            assert right_keys == (stop if scope == "all" else [])
+            if mode == PAIR_CONNECTION_MODE_SEQUENTIAL:
+                assert not left.is_connected and not pair.children[SIDE_RIGHT].is_connected
+
+
+@pytest.mark.parametrize("scope", ("all", "motor"))
+@pytest.mark.parametrize(
+    ("manufacturer", "expected"),
+    (
+        (b"STAR", [STAR_STOP, STAR_INTERRUPT, STAR_STOP, STAR_INTERRUPT]),
+        (b"STAR\x00", [LONG_HEAD_UP, LONG_STOP, LONG_STOP]),
+    ),
+    ids=("p2", "rebound-p1"),
+)
+async def test_fresh_paired_lumbar_stop_can_reopen_a_released_preset(
+    hass: HomeAssistant, scope: str, manufacturer: bytes, expected: list[bytes]
+) -> None:
+    async with live(hass, "adjustable_lumbar:adjustable_lumbar_star", maker=b"STAR") as bed:
+        left = bed.coordinator
+        async with _lumbar_pair(hass, bed) as (pair, _):
+            client = left.client
+            assert client is not None
+            await pair.async_execute_controller_command(flat, side=SIDE_LEFT)
+            assert not left.is_connected and left.stop_opens_link
+            client.read_gatt_char = AsyncMock(return_value=manufacturer)
+            assert await bed.sent(_pair_lumbar_stop(hass, pair, scope)) == expected
+            assert not left.is_connected
+
+
+@pytest.mark.parametrize("scope", ("all", "motor"))
+async def test_paired_lumbar_stop_preempts_motion_and_settles_before_sequential_release(
+    hass: HomeAssistant, scope: str
+) -> None:
+    async with live(hass, "adjustable_lumbar:adjustable_lumbar_star", maker=b"STAR") as bed:
+        left = bed.coordinator
+        async with _lumbar_pair(hass, bed) as (pair, _):
+            client = left.client
+            assert client is not None
+            write = client.write_gatt_char
+            moved = asyncio.Event()
+            resume = asyncio.Event()
+            head = bytes.fromhex("5A 01 03 10 30 00 A5")
+
+            async def blocked_after_head(char, frame, **kwargs):
+                await write(char, frame, **kwargs)
+                if frame == head:
+                    moved.set()
+                    await resume.wait()
+
+            client.write_gatt_char = blocked_after_head
+            bed.frames.clear()
+            move = asyncio.create_task(
+                pair.async_execute_controller_command(head_up, side=SIDE_LEFT, resource="*")
+            )
+            async with asyncio.timeout(2):
+                await moved.wait()
+            stop = asyncio.create_task(_pair_lumbar_stop(hass, pair, scope), eager_start=True)
+            resume.set()
+            await asyncio.gather(move, stop)
+            assert bed.frames == [
+                head,
+                STAR_STOP,
+                STAR_STOP,
+                STAR_STOP,
+                STAR_INTERRUPT,
+                STAR_STOP,
+                STAR_INTERRUPT,
+            ]
+            assert not left.is_connected

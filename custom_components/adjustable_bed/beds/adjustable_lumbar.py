@@ -1,12 +1,4 @@
-"""Adjustable bed (Lumbar) app profile (com.okin.bedding.adjustablelumbar 1.2.2).
-
-Based on Adjustable bed (Lumbar) 1.2.2. The app ships three command tables and picks one
-from the lowercase Bluetooth name: ``okin`` selects ``36_33_04a`` (OKIN service,
-write with response); ``star`` selects ``25_42_02`` (Nordic UART, write without
-response), upgraded to ``35_22_01`` when the Device Information manufacturer
-characteristic returns exactly the four bytes ``STAR``. Any other name has no
-table. All tables expose the same controls. Hardware is unverified.
-"""
+"""Adjustable bed (Lumbar) and the separate Adjustable bed app's shared GATT route."""
 
 from __future__ import annotations
 
@@ -18,15 +10,19 @@ from typing import TYPE_CHECKING, Final, Literal
 
 from bleak.exc import BleakError
 
-from ..card import CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
+from ..card import CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY, memory_card
 from ..codec import okin_5a, okin_nframe
+from ..command_scheduler import Delivery, command_frames_not_counted, delivered
 from ..const import (
     ADJUSTABLE_LUMBAR_VARIANT_OKIN,
     ADJUSTABLE_LUMBAR_VARIANT_STAR,
     BED_TYPE_ADJUSTABLE_BED,
+    BED_TYPE_ADJUSTABLE_LUMBAR,
     CONF_BLE_DEVICE_NAME,
 )
 from ..detection import is_mac_like_name
+from ..errors import BedNotConnectedError, invalid
+from ..profiles import adjustable_lumbar as lumbar
 from ..profiles.adjustable_bed import (
     PROFILES,
     VOICE_FINITE,
@@ -41,21 +37,34 @@ from ..profiles.okin_nframe import (
     ADJUSTABLE_LUMBAR_SAVE_HOLD_MS,
     OkinNFrameProfile,
 )
+from ..state_keys import (
+    MASSAGE_ACTIVE,
+    MASSAGE_PATTERN,
+    MASSAGE_TIMER_MINUTES,
+    massage_intensity,
+)
 from .base import BedController, ProfileExecution
 from .builder import BuildContext
 from .cancellation import settled
-from .catalog_buttons import as_save
-from .entity_specs import ControllerButtonSpec, MotorCommandCallable, MotorControlSpec
+from .catalog_buttons import Kind, as_save, catalog_button, massage_button, save_button
+from .entity_specs import (
+    ControllerButtonSpec,
+    ControllerStateSensorSpec,
+    MotorCommandCallable,
+    MotorControlSpec,
+)
+from .lifecycle import CapabilitySnapshotPolicy, ControllerSession
 from .running_position import RunningPosition, only_releases
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
     from ..coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
-Table = Literal["25_42_02", "35_22_01", "36_33_04a"]
+type Table = lumbar.Table
 Branch = Literal["okin", "star"]
 
 NUS_SERVICE: Final = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
@@ -69,11 +78,8 @@ MANUFACTURER_CHAR: Final = "00002a29-0000-1000-8000-00805f9b34fb"
 STAR_MANUFACTURER: Final = b"STAR"  # Exact, case-sensitive; a trailing NUL fails.
 
 REFRESH_MS: Final = ADJUSTABLE_LUMBAR_REFRESH_MS
-_RELEASE: Final = ADJUSTABLE_LUMBAR_PROFILES["25_42_02"].hold
-RELEASE_STOP_OFFSETS_S: Final = tuple(  # Release: STOP now and at +300 ms.
-    (_RELEASE.release_after_ms + index * _RELEASE.release_ms) / 1000
-    for index in range(_RELEASE.releases)
-)
+RELEASE_STOP_OFFSETS_S: Final = lumbar.RELEASE_STOP_OFFSETS_S
+ADJUSTABLE_BED_RELEASE_STOP_OFFSETS_S: Final = (0.0, 0.3)
 EXTRA_WRITE_S: Final = 0.1  # One-repeat commands write at 0 and +100 ms.
 # The save frame starts at once; storage is unverified.
 SAVE_HOLD_MS: Final = ADJUSTABLE_LUMBAR_SAVE_HOLD_MS
@@ -173,7 +179,7 @@ def resolve_branch(name: object) -> Branch | None:
         return "okin"
     if lowered.startswith("star"):
         return "star"
-    return None  # e.g. "smartbed": the app has no table for it.
+    return None  # The app ships no dedicated table for a "smartbed" name.
 
 
 def star_table(manufacturer: bytes | None) -> Table:
@@ -197,17 +203,21 @@ def _voice_label(action: str) -> str:
 def _action(name: str) -> MotorCommandCallable:
     async def invoke(controller: BedController) -> None:
         target = controller
-        if not isinstance(target, AdjustableLumbarController):
+        if not isinstance(target, _AdjustableAppController):
             raise TypeError("This action requires the Adjustable bed (Lumbar) app profile")
         await target.execute_app_action(name)
 
     return invoke
 
 
-class AdjustableLumbarController(
+class _AdjustableAppController(
     ProfileExecution[OkinNFrameProfile | AdjustableAppProfile | None], RunningPosition
 ):
-    """Faithful Adjustable bed (Lumbar) app controls for all three tables."""
+    """Common controls and the qualified GATT route used by both app profiles."""
+
+    release_offsets_s = ADJUSTABLE_BED_RELEASE_STOP_OFFSETS_S
+    _write_client: BleakClient | None = None
+    _before_write: Callable[[], None] | None = None
 
     position_frames = _motion_frames("flat", "zero_g", "lounge", "incline", "anti_snore")
     motor_frames = _motion_frames(
@@ -426,6 +436,8 @@ class AdjustableLumbarController(
             response=self._table == "36_33_04a",
             wall_clock_pacing=True,
             characteristic=self._write_char,
+            expected_client=self._write_client,
+            before_write=self._before_write,
         )
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
@@ -444,9 +456,8 @@ class AdjustableLumbarController(
         async with self._ble_lock:
             await client.stop_notify(self._notify_char)
 
-    def _handle_notification(self, _: object, data: bytearray) -> None:
-        # Every shipped dispatch is dead, log-only or fans out to empty
-        # callbacks, so replies are kept for diagnostics but never parsed.
+    def _handle_notification(self, sender: object, data: bytearray) -> None:
+        # Keep the raw reply available for diagnostics on both app profiles.
         if self._notify_char is not None:
             self.forward_raw_notification(self._notify_char.uuid, bytes(data))
 
@@ -458,7 +469,7 @@ class AdjustableLumbarController(
         return control_frame(self._table, action)
 
     async def _release(self, *, interrupt: bool = False) -> None:
-        """Send STOP now and at +300 ms, both attempted and never cancelled.
+        """Send both release STOPs, even after cancellation.
 
         ``interrupt`` sends the star box's stopVoice right after each. It goes last,
         because STOP is also what sets a recalled position moving there.
@@ -471,7 +482,7 @@ class AdjustableLumbarController(
             failure: Exception | None = None
             loop = asyncio.get_running_loop()
             started = loop.time()
-            for offset in RELEASE_STOP_OFFSETS_S:
+            for offset in self.release_offsets_s:
                 await asyncio.sleep(max(0, started + offset - loop.time()))
                 for action in actions:
                     try:
@@ -493,7 +504,7 @@ class AdjustableLumbarController(
             await self._release()
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
-        if control not in HELD_CONTROLS:
+        if control not in self.held_control_options:
             raise ValueError(f"'{control}' is not an Adjustable bed (Lumbar) held control")
         if (
             isinstance(duration_ms, bool)
@@ -527,7 +538,7 @@ class AdjustableLumbarController(
 
     async def tap(self, control: str) -> None:
         """An app tap: the button-down write, then the release STOPs."""
-        if control not in HELD_CONTROLS:
+        if control not in self.held_control_options:
             raise ValueError(f"'{control}' is not an Adjustable bed (Lumbar) control")
         try:
             await self.write_command(self._frame(control))
@@ -642,7 +653,7 @@ class AdjustableLumbarController(
         )
 
     async def check_massage(self) -> None:
-        """Write the massage page's raw query once; no reply is parsed."""
+        """Write the massage page's raw query once."""
         if self._table is None:
             raise ConnectionError("Adjustable bed (Lumbar) command table is not resolved")
         await self.write_command(check_massage_frame(self._table))
@@ -660,10 +671,550 @@ class AdjustableLumbarController(
             raise ValueError(f"Unknown Adjustable bed (Lumbar) action '{action}'")
 
 
-class AdjustableBedAppController(AdjustableLumbarController):
+class AdjustableLumbarController(_AdjustableAppController):
+    """Adjustable bed (Lumbar), with independent name layout and table selection."""
+
+    release_offsets_s = RELEASE_STOP_OFFSETS_S
+    position_frames = _AdjustableAppController.position_frames | lumbar.MEMORY_RECALL_FRAMES
+    motor_frames = _AdjustableAppController.motor_frames | frozenset(
+        okin_5a.command(key, 0x40) for key in lumbar.VOICE_MOTORS.values()
+    )
+
+    def __init__(
+        self,
+        coordinator: AdjustableBedCoordinator,
+        *,
+        protocol_variant: str | None = None,
+        device_name: str | None = None,
+        stored_5a: bool = False,
+        stored_three_motor: bool = False,
+    ) -> None:
+        super().__init__(coordinator, protocol_variant=protocol_variant, device_name=device_name)
+        name = _protocol_name(device_name, coordinator.entry.data.get(CONF_BLE_DEVICE_NAME))
+        self._three_motor_layout = self._branch == "star" and (
+            name.lower().startswith(lumbar.THREE_MOTOR_PREFIX) if name else stored_three_motor
+        )
+        self._stored_5a = stored_5a
+        self._before_write = self._require_link
+        self._session: ControllerSession | None = None
+        self._notification_token: object | None = None
+        self._massage_report: lumbar.MassageReport | None = None
+        self._white_task: asyncio.Task[None] | None = None
+
+    @property
+    def _has_5a(self) -> bool:
+        return self._table == "35_22_01" or (self._branch == "star" and self._stored_5a)
+
+    @property
+    def _massage_time(self) -> int:
+        return self._massage_report.time if self._massage_report else 0
+
+    @property
+    def _modern_5a(self) -> bool:
+        return self._three_motor_layout and self._has_5a
+
+    @property
+    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
+        return CapabilitySnapshotPolicy(deferred_reload=True, reconcile_on_persistent_link=True)
+
+    def capability_snapshot(self) -> dict[str, bool] | None:
+        if self._branch != "star" or self._write_client is None:
+            return None
+        return {
+            "star_5a": self._table == "35_22_01",
+            "three_motor_layout": self._three_motor_layout,
+        }
+
+    async def async_discover_capabilities(self) -> None:
+        self._write_client = None
+        self._write_char = self._notify_char = None
+        self._session = None
+        self._notification_token = None
+        self._massage_report = None
+        self._white_task = None
+        self._stored_5a = False
+        client = self.client
+        await super().async_discover_capabilities()
+        if client is None or self.client is not client or not client.is_connected:
+            raise BedNotConnectedError
+        self._write_client = client
+
+    async def async_on_connect(self, session: ControllerSession) -> None:
+        self._session = session
+        await super().async_on_connect(session)
+        session.persist_capability_snapshot()
+        if self._table is None:
+            return
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        for offset, frame in (
+            (0.1, lumbar.STATUS_QUERY[self._table]),
+            (0.4, check_massage_frame(self._table)),
+        ):
+            await asyncio.sleep(max(0, started + offset - loop.time()))
+            try:
+                await self._write_session_frame(frame)
+            except BleakError, OSError:
+                # A rejected status query must not prevent STOP on a live link.
+                self._require_link()
+
+    def _link_current(self) -> bool:
+        client = self._write_client
+        return (
+            client is not None
+            and self.client is client
+            and client.is_connected
+            and (self._session is None or self._session.is_current())
+        )
+
+    def _require_link(self) -> None:
+        if not self._link_current():
+            raise BedNotConnectedError
+
+    async def write_command(
+        self,
+        command: bytes,
+        repeat_count: int = 1,
+        repeat_delay_ms: int = REFRESH_MS,
+        cancel_event: asyncio.Event | None = None,
+    ) -> None:
+        self._require_link()
+        await super().write_command(command, repeat_count, repeat_delay_ms, cancel_event)
+
+    async def _write_session_frame(self, frame: bytes) -> None:
+        self._require_link()
+        assert self._write_char is not None
+        await self._write_gatt_with_retry(
+            self._write_char.uuid,
+            frame,
+            response=self._table == "36_33_04a",
+            characteristic=self._write_char,
+            expected_client=self._write_client,
+            before_write=self._require_link,
+            cancel_event=asyncio.Event(),
+            track_command_write=False,
+        )
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        self._notify_callback = callback
+        client, char = self._write_client, self._notify_char
+        if client is None or char is None:
+            return
+        token = self._notification_token = object()
+
+        def receive(sender: object, data: bytearray) -> None:
+            if self._notification_token is token and self._link_current():
+                self._handle_notification(sender, data)
+
+        async with self._ble_lock:
+            self._require_link()
+            await client.start_notify(char, receive)
+
+    def _retire_notifications(self) -> None:
+        subscribed = self._notification_token is not None
+        self._notification_token = None
+        self._white_task = None
+        self._massage_report = None
+        if subscribed and self._table == "35_22_01":
+            self.forward_controller_state_updates(
+                MASSAGE_ACTIVE(None),
+                MASSAGE_PATTERN(None),
+                MASSAGE_TIMER_MINUTES(None),
+                massage_intensity("all")(None),
+                massage_intensity("head")(None),
+                massage_intensity("foot")(None),
+            )
+
+    def on_disconnect(self) -> None:
+        self._retire_notifications()
+        self._write_client = None
+        super().on_disconnect()
+
+    async def stop_notify(self) -> None:
+        self._retire_notifications()
+        if self._link_current():
+            await super().stop_notify()
+
+    def _handle_notification(self, sender: object, data: bytearray) -> None:
+        super()._handle_notification(sender, data)
+        if self._table != "35_22_01":
+            return
+        if (report := lumbar.parse_massage_report(bytes(data))) is None:
+            return
+        self._massage_report = report
+        self.forward_controller_state_updates(
+            MASSAGE_ACTIVE(report.time > 0),
+            MASSAGE_PATTERN(report.wave),
+            MASSAGE_TIMER_MINUTES(
+                lumbar.MASSAGE_TIMERS[report.time - 1] if 1 <= report.time <= 3 else None
+            ),
+            massage_intensity("all")(max(report.head, report.foot)),
+            massage_intensity("head")(report.head),
+            massage_intensity("foot")(report.foot),
+        )
+        if report.light == 1 and self._white_task is None and self._notification_token is not None:
+            self._white_task = self._coordinator.hass.async_create_task(
+                self._select_white_light(self._notification_token),
+                "adjustable_lumbar_white_light",
+                eager_start=False,
+            )
+
+    async def _select_white_light(self, token: object) -> None:
+        def current() -> bool:
+            return self._notification_token is token and self._link_current()
+
+        async def select_white(controller: BedController) -> bool:
+            if controller is not self or not current():
+                return False
+            await self._write_session_frame(self._frame("white_light"))
+            return True
+
+        async def refresh(controller: BedController) -> None:
+            if controller is self and current():
+                # A reply to this query may request white again.
+                self._white_task = None
+                await self._write_session_frame(check_massage_frame("35_22_01"))
+
+        execute_query = self._coordinator.async_execute_controller_query
+        try:
+            if not current() or not await execute_query(
+                select_white,
+                skip_disconnect=True,
+                run_if=current,
+                preserve_idle_deadline=True,
+            ):
+                return
+            # The delay belongs to this subscription and does not hold the command lane.
+            await asyncio.sleep(0.3)
+            if current():
+                await execute_query(
+                    refresh,
+                    skip_disconnect=True,
+                    run_if=current,
+                    preserve_idle_deadline=True,
+                )
+        except BleakError, ConnectionError, TimeoutError:
+            _LOGGER.debug("Automatic white light could not finish on this connection")
+        finally:
+            if self._white_task is asyncio.current_task():
+                self._white_task = None
+
+    def _frame(self, action: str) -> bytes:
+        if self._table and (frame := lumbar.layout_frame(self._table, action)) is not None:
+            return frame
+        return super()._frame(action)
+
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        if not self._three_motor_layout:
+            return HELD_CONTROLS
+        steps = lumbar.MASSAGE_STEP_KEYS if self._has_5a else lumbar.MASSAGE_STEP_KEYS[::2]
+        return (*HELD_CONTROLS, "memory_1", "memory_2", *steps)
+
+    @property
+    def held_control_options_require_live(self) -> bool:
+        return self._three_motor_layout
+
+    def validate_hold_control(self, control: str, duration_ms: int) -> None:
+        super().validate_hold_control(control, duration_ms)
+        if control in ("head_massage_down", "foot_massage_down"):
+            self._require_massage_feedback()
+
+    async def hold_control(self, control: str, duration_ms: int) -> None:
+        await super().hold_control(control, duration_ms)
+        if control in lumbar.MASSAGE_STEP_KEYS:
+            await self.check_massage()
+
+    @property
+    def supports_memory_presets(self) -> bool:
+        return self._three_motor_layout
+
+    @property
+    def memory_slot_count(self) -> int:
+        return 2 if self._three_motor_layout else 0
+
+    @property
+    def supports_memory_programming(self) -> bool:
+        return self._modern_5a
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset((1, 2)) if self._modern_5a else frozenset()
+
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return True
+
+    async def preset_memory(self, memory_num: int) -> None:
+        self.validate_memory_recall(memory_num)
+        await self.tap(f"memory_{memory_num}")
+
+    async def program_memory(self, memory_num: int) -> None:
+        raise invalid("button_confirmation_required")
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
+        if self._table != "35_22_01" or not self._three_motor_layout or memory_num not in (1, 2):
+            raise invalid("option_unavailable")
+        await self._tap_frame(f"save_memory_{memory_num}")
+
+    @property
+    def supports_discrete_light_control(self) -> bool:
+        return self._modern_5a
+
+    @property
+    def sequential_stop_on_current_link(self) -> bool:
+        # Finish an admitted STOP before the pair hands its link to the other side.
+        return True
+
+    @property
+    def uses_assumed_light_entity(self) -> bool:
+        return True
+
+    @property
+    def exposes_light_toggle_beside_light(self) -> bool:
+        return True
+
+    async def lights_on(self) -> None:
+        await self._set_light(True)
+
+    async def lights_off(self) -> None:
+        await self._set_light(False)
+
+    async def _set_light(self, on: bool) -> None:
+        if not self._modern_5a:
+            raise invalid("option_unavailable")
+        await self._voice_finite("light_on" if on else "light_off")
+
+    @property
+    def supports_massage_timer(self) -> bool:
+        return self._modern_5a
+
+    @property
+    def massage_timer_options(self) -> list[int]:
+        return list(lumbar.MASSAGE_TIMERS) if self._modern_5a else []
+
+    @property
+    def massage_timer_can_turn_off(self) -> bool:
+        return False
+
+    @property
+    def unavailable_controller_entity_keys(self) -> tuple[str, ...]:
+        return ("massage_timer",) if not self._massage_time else ()
+
+    def _require_massage_feedback(self) -> None:
+        if not self._modern_5a or not self._massage_time or not self._link_current():
+            raise invalid("option_unavailable")
+
+    async def set_massage_timer(self, minutes: int) -> None:
+        self._require_massage_feedback()
+        if minutes not in lumbar.MASSAGE_TIMERS:
+            raise invalid("option_unavailable")
+        await self.write_command(lumbar.massage_timer_frame(minutes))
+
+    async def _tap_frame(self, action: str, *, refresh: bool = False, repeats: int = 1) -> None:
+        frame = self._frame(action)
+        stopped = self._massage_report if action == "massage_stop" else None
+
+        def settle(result: Delivery) -> None:
+            # A report received during the tap supersedes the timer we stopped.
+            if (
+                stopped is not None
+                and self._massage_report is stopped
+                and result is not Delivery.NONE
+            ):
+                self._massage_report = None
+                self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(None))
+
+        try:
+            with delivered(settle):
+                await self.write_command(frame, repeat_count=repeats)
+        finally:
+            await self._release()
+        if refresh:
+            await self.check_massage()
+
+    async def massage_on(self) -> None:
+        if self._three_motor_layout:
+            await self._tap_frame("massage_on", refresh=True, repeats=2)
+        else:
+            await self._voice_finite("massage_on")
+
+    async def massage_off(self) -> None:
+        if self._modern_5a and self._massage_time:
+            await self._tap_frame("massage_stop", refresh=True, repeats=2)
+        elif self._three_motor_layout:
+            # The voice off works before the page receives its first status reply.
+            await self._voice_finite("massage_stop")
+        else:
+            await super().massage_off()
+
+    async def _voice_finite(self, action: str) -> None:
+        frame = self._frame(action)
+        # Preparing the receiver must not count as delivering the requested action.
+        with command_frames_not_counted():
+            await self.write_command(self._frame("voice_stop"))
+        await self.write_command(frame, repeat_count=2, repeat_delay_ms=REFRESH_MS)
+
+    async def _voice_move(self, action: str) -> None:
+        if self._table != "35_22_01":
+            raise invalid("option_unavailable")
+        count = min(self._coordinator.motor_pulse_count, 10)
+        try:
+            await self.write_command(self._frame("voice_stop"))
+            await self.write_command(self._frame(action))
+            # A spoken 5A motor command latches. Give it a bounded pulse.
+            try:
+                await asyncio.wait_for(self._coordinator.cancel_command.wait(), count / 10)
+            except TimeoutError:
+                pass
+        finally:
+            await self._release(interrupt=True)
+
+    @property
+    def _voice_controls(self) -> tuple[str, ...]:
+        if self._has_5a:
+            return tuple(lumbar.VOICE_MOTORS)
+        if self._three_motor_layout:
+            # This table cannot unlock the touch decrease controls.
+            return ("voice_head_massage_down", "voice_foot_massage_down")
+        return ()
+
+    @property
+    def _voice_buttons(self) -> tuple[ControllerButtonSpec, ...]:
+        return tuple(
+            ControllerButtonSpec(
+                f"adjustable_lumbar_{action}",
+                _voice_label(action),
+                _action(action),
+                translation_key="adjustable_bed_speech",
+                translation_placeholders={"action": f"Voice: {_voice_label(action)}"},
+                diagnostic=True,
+                requires_live_connection=True,
+                invalidates_position=action in lumbar.VOICE_MOTORS,
+                card=CARD_UTILITY,
+            )
+            for action in self._voice_controls
+        )
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        if not self._has_5a:
+            return ()
+        return tuple(
+            ControllerStateSensorSpec(
+                key, key, state, "mdi:vibrate", entity_registry_enabled_default=True
+            )
+            for key, state in (
+                ("massage_intensity", massage_intensity("all")),
+                ("massage_head_intensity", massage_intensity("head")),
+                ("massage_foot_intensity", massage_intensity("foot")),
+                ("adjustable_lumbar_massage_wave", MASSAGE_PATTERN),
+            )
+        )
+
+    def controller_button_available(self, key: str) -> bool:
+        action = key.removeprefix("adjustable_lumbar_")
+        if action in (
+            "head_massage_down",
+            "foot_massage_down",
+            "next_massage_mode",
+            "next_massage_timer",
+        ):
+            return self._modern_5a and self._link_current() and self._massage_time > 0
+        return super().controller_button_available(key)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        specs = list(super().controller_button_specs)
+        specs.extend(self._voice_buttons)
+        if self._three_motor_layout:
+            specs.extend(
+                massage_button(f"adjustable_lumbar_{action}", label, _action(action))
+                for action, label in (
+                    ("head_massage_up", "Increase head massage"),
+                    ("foot_massage_up", "Increase foot massage"),
+                )
+            )
+        if self._modern_5a:
+            specs.extend(
+                massage_button(f"adjustable_lumbar_{action}", label, _action(action))
+                for action, label in (
+                    ("head_massage_down", "Decrease head massage"),
+                    ("foot_massage_down", "Decrease foot massage"),
+                    ("next_massage_mode", "Next massage mode"),
+                    ("next_massage_timer", "Next massage timer"),
+                )
+            )
+            specs.extend(
+                replace(
+                    save_button(
+                        f"program_memory_{slot}",
+                        f"Save to memory {slot}",
+                        lambda ctrl, slot=slot: ctrl.program_memory(slot),
+                        confirmed_press_fn=lambda ctrl, slot=slot: ctrl.program_memory_confirmed(
+                            slot
+                        ),
+                        enforce_confirmation=True,
+                    ),
+                    card=memory_card(slot, save=True),
+                )
+                for slot in (1, 2)
+            )
+            specs.append(
+                ControllerButtonSpec(
+                    "adjustable_lumbar_reset_memories",
+                    "Initialize memory positions",
+                    _action("reset_memories"),
+                    config=True,
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                )
+            )
+            for action, label in (
+                ("light_up", "Increase light brightness"),
+                ("light_down", "Decrease light brightness"),
+            ):
+                spec = catalog_button(
+                    f"adjustable_lumbar_{action}",
+                    label,
+                    _action(action),
+                    kind=Kind.LIGHT,
+                )
+                assert spec is not None
+                specs.append(spec)
+        return tuple(specs)
+
+    async def execute_app_action(self, action: str) -> None:
+        if action in lumbar.VOICE_MOTORS:
+            await self._voice_move(action)
+        elif action in self._voice_controls:
+            await self._voice_finite(action.removeprefix("voice_"))
+        elif action in ("reset_memories", "light_up", "light_down"):
+            if not self._modern_5a:
+                raise invalid("option_unavailable")
+            await self._voice_finite(action)
+        elif action in (*lumbar.MASSAGE_STEP_KEYS, "next_massage_mode", "next_massage_timer"):
+            if action not in ("head_massage_up", "foot_massage_up"):
+                self._require_massage_feedback()
+            elif not self._three_motor_layout:
+                raise invalid("option_unavailable")
+            if action == "next_massage_timer":
+                try:
+                    next_index = self._massage_time if self._massage_time < 3 else 0
+                    await self.set_massage_timer(lumbar.MASSAGE_TIMERS[next_index])
+                finally:
+                    await self._release()
+                await self.check_massage()
+            else:
+                await self._tap_frame(action, refresh=True)
+        else:
+            await super().execute_app_action(action)
+
+
+class AdjustableBedAppController(_AdjustableAppController):
     """Adjustable bed 1.2.1 app route, sharing the proven transport, gestures and release."""
 
-    motor_frames = AdjustableLumbarController.motor_frames | {
+    motor_frames = _AdjustableAppController.motor_frames | {
         PROFILES["35_22_01"].frames[action] for action in VOICE_MOTORS
     }
 
@@ -794,13 +1345,17 @@ class AdjustableBedAppController(AdjustableLumbarController):
             await super().execute_app_action(action)
 
 
-async def build_controller(ctx: BuildContext) -> AdjustableLumbarController:
-    """Build the controller; the app's name rule picks the table unless the variant fixes it."""
-    controller = (
-        AdjustableBedAppController
-        if ctx.bed_type == BED_TYPE_ADJUSTABLE_BED
-        else AdjustableLumbarController
-    )
-    return controller(
-        ctx.coordinator, protocol_variant=ctx.variant, device_name=ctx.live_device_name
+async def build_controller(ctx: BuildContext) -> _AdjustableAppController:
+    """Build the selected app, using the real advertisement name on live links."""
+    if ctx.bed_type == BED_TYPE_ADJUSTABLE_BED:
+        return AdjustableBedAppController(
+            ctx.coordinator, protocol_variant=ctx.variant, device_name=ctx.live_device_name
+        )
+    snapshot = ctx.stored_capabilities(BED_TYPE_ADJUSTABLE_LUMBAR) or {}
+    return AdjustableLumbarController(
+        ctx.coordinator,
+        protocol_variant=ctx.variant,
+        device_name=ctx.live_device_name,
+        stored_5a=ctx.client is None and snapshot.get("star_5a") is True,
+        stored_three_motor=snapshot.get("three_motor_layout") is True,
     )

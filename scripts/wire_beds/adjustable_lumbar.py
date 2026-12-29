@@ -1,9 +1,9 @@
 """Adjustable bed (Lumbar) and Adjustable bed, from two independent reports.
 
-com.okin.bedding.adjustablelumbar 1.2.2 repair 002 and com.okin.bedding.adjustbed
-1.2.1 queue002 (including F1) agree on P1/P3 wire bytes and P2 head and foot.
+com.okin.bedding.adjustablelumbar 1.2.1 (43) and com.okin.bedding.adjustbed
+1.2.1 agree on the common P1/P3 keys and P2 head and foot.
 Only Lumbar has P2 touch lumbar keys. Adjustable bed uses the voice pair instead.
-Neither dispatches massage status or reports positions. Do not answer the raw query.
+Only the updated Lumbar P2 route reports massage state. Neither reports motor positions.
 
 Names, 2A29 inputs, loss and rebind timing, and tracking a held motor are synthetic.
 The explicit 5A override is a capture of manual selection even with an empty read.
@@ -86,16 +86,42 @@ _SHORT_CONTROLS = {
     "5a0103104061a5",
     "5ab000a5",
 }
+_LUMBAR_THREE_LONG = {"08020001000000000000", "08020004000000000000", "080200"}
+_LUMBAR_THREE_SHORT = {
+    "5a010310301aa5",
+    "5a010310301ba5",
+    "5a0103103094a5",
+    "5a0103103095a5",
+    "5a0103104037a5",
+    "5a0103103060a5",
+    "5a0103103061a5",
+    "5a0103103062a5",
+    "5a0103103063a5",
+    "5a0103103058a5",
+    "5a0103103073a5",
+    "5a0103103074a5",
+    "5a0103103080a5",
+    "5a0103103081a5",
+    "5ae00407010000a5",
+    "5ae00407020000a5",
+    "5ae00407030000a5",
+}
 _VOICE_STOP = "5a010310301fa5"
 
 
 class Adjustable:
-    # Two 100 ms ticks and 300 ms between the unsuccessful cleanup attempts.
-    loss_deadline_ms = 500
+    loss_deadline_ms = 300
 
     def __init__(self, route: Route, *, star: bool) -> None:
         self.lumbar_app = route.bed_type == "adjustable_lumbar"
         self.star = star
+        self.three = (
+            self.lumbar_app
+            and star
+            and route.entry_data.get("ble_device_name", "").lower().startswith("star254201")
+        )
+        self.status_queries = 0
+        self.white_selected = False
         _, self.writer, self.report = _STAR if star else _OKIN
         self.fixed = route.variant == "adjustable_bed_star_5a"
         self.manufacturer = route.receiver_options.get("manufacturer", "").encode("ascii")
@@ -120,6 +146,8 @@ class Adjustable:
             self.read = self.subscribed = False
             self.interrupted = self.motor
             self.motor = self.last = None
+            self.status_queries = 0
+            self.white_selected = False
             if self.rebind is not None:
                 self.manufacturer = self.rebind.encode("ascii")
         elif action == "read" and uuid == _MANUFACTURER and self.has_reader:
@@ -130,12 +158,30 @@ class Adjustable:
                 raise ValueError("expected manufacturer read before subscription")
             self.subscribed = True
         elif action == "write" and uuid == self.writer and self.subscribed:
-            self._command(data.hex())
+            self._command(data.hex(), notify)
         else:
             raise ValueError(f"unexpected Adjustable bed operation {action} on {uuid}")
         return b""
 
-    def _command(self, frame: str) -> None:
+    def _command(self, frame: str, notify: Notify) -> None:
+        if self.lumbar_app:
+            state_query = "5a0b00a5" if self.short else "000b" if self.star else "00"
+            if frame == state_query or (self.short and frame == "5ab000a5"):
+                if self.short:
+                    # Report one interval, wave 3, head level 2 and foot level 4.
+                    # The first query also requests the automatic white selection.
+                    light = 0x10 if self.status_queries == 0 else 0x20
+                    self.status_queries += 1
+                    notify(
+                        self.report,
+                        bytes.fromhex("a50b00000258a34200000000000000") + bytes((light,)),
+                    )
+                return
+            if self.short and frame == "5a0103103089a5":
+                if self.status_queries == 0 or self.white_selected or self.motor is not None:
+                    raise ValueError("white selection must follow this link's status report")
+                self.white_selected = True
+                return
         stops = {"5a010310300fa5", _VOICE_STOP} if self.short else {"08020000000000000000"}
         if frame in stops:
             self.motor = None
@@ -149,7 +195,9 @@ class Adjustable:
             self.short and self.lumbar_app and frame in _TOUCH_LUMBAR
         ):
             self.motor = frame
-        elif frame not in (_SHORT_CONTROLS if self.short else _LONG_CONTROLS):
+        elif frame not in (_SHORT_CONTROLS if self.short else _LONG_CONTROLS) and not (
+            self.three and frame in (_LUMBAR_THREE_SHORT if self.short else _LUMBAR_THREE_LONG)
+        ):
             raise ValueError(f"unexpected Adjustable bed command {frame}")
         self.last = frame
 
@@ -166,6 +214,22 @@ class Adjustable:
             == "The bed is not connected. Check that it is powered on and in range, then try again."
         ):
             return "The synthetic disconnect interrupts lumbar travel before its next refresh."
+        if self.lumbar_app and not declared:
+            if (
+                name.startswith("memory_recall_")
+                and not self.three
+                and error == "ValueError"
+                and detail == "This memory slot is unavailable"
+            ):
+                return "The legacy layout exposes no numbered memories."
+            if (
+                (name.startswith("memory_program_") or name in {"lights_on", "lights_off"})
+                and not (self.three and self.short)
+                and error == "ServiceValidationError"
+                and detail
+                == "The bed no longer offers this option. Reload the bed, then try again."
+            ):
+                return "The selected layout and table do not expose this command."
         return None
 
 
@@ -199,6 +263,9 @@ def build(route: Route) -> Recipe | None:
     diagnostics = (f"{route.bed_type}_table", f"{route.bed_type}_manufacturer")
     observe = {"head_up": diagnostics}
     extra = {}
+    if bed.three and bed.short:
+        for minutes in (10, 20, 30):
+            extra[f"timer:{minutes}"] = method("set_massage_timer", minutes)
     if bed.rebind is not None:
         extra["fault:link_loss"] = method("move_lumbar_down")
         extra["after_reconnect:lumbar_up"] = method("move_lumbar_up")
@@ -208,9 +275,11 @@ def build(route: Route) -> Recipe | None:
     finite = bed.lumbar_app and bed.short
     return Recipe(
         bed,
+        connect=("async_discover_capabilities", "async_on_connect") if bed.lumbar_app else None,
+        startup=({"wait_ms": 25},) if bed.lumbar_app and bed.short else (),
         observe_after=observe,
         extra=extra,
-        loss_after_ms=155 if extra else None,
+        loss_after_ms=155 if bed.rebind is not None else None,
         finite=FiniteProbe(cover("lumbar", "open"), 450, 250) if finite else None,
         lease_control=None if finite else "lumbar_up",
         renew=None if finite else (1200, 800),
