@@ -3770,7 +3770,7 @@ def _softide_validate(data: Mapping[str, Any]) -> dict[str, str]:
 
 def _softide_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
     profile = softide_app.selected(data)
-    return {CONF_MOTOR_COUNT: 3 if profile.layout == "IQ3Y" else 2,
+    return {CONF_MOTOR_COUNT: 3 if profile.layout == "S300Y" else 2,
             CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_DELAY_MS: softide_app.REFRESH_MS}
 

@@ -25,7 +25,7 @@ from homeassistant.helpers.storage import Store
 
 from ...app_state_store import pairlink_sdk_store_key
 from ...card import CARD_MASSAGE, CARD_UTILITY
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...const import CONF_SIDE
 from ...controller_state import StateKey, StateUpdate
 from ...state_keys import (
@@ -211,6 +211,7 @@ class _TracedCentralWriter:
         self._controller._record_command_trace(
             char_specifier, data, response=bool(response), command_origin="pairlink"
         )
+        admit_frame(self._cancel)
         await self._client.write_gatt_char(char_specifier, data, response=response)
         note_frame_written(self._cancel)
 
@@ -2206,6 +2207,10 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
             ):
                 raise PermissionError("Pairlink signing state changed before transport")
 
+        def admit_notification() -> None:
+            validate_current()
+            admit_frame(cancel)
+
         async def send_current() -> None:
             validate_current()
             try:
@@ -2220,7 +2225,7 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
                     )
                 else:
                     await self._runtime.async_notify_to_peer(
-                        snapshot, outbound, validate_send=validate_current
+                        snapshot, outbound, validate_send=admit_notification
                     )
                     note_frame_written(cancel)
             except BleakError:

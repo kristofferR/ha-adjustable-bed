@@ -3,7 +3,7 @@
 * com.keeson.sleepassistant 2.5.5, including A01–A04 and A03-R1
 * com.keeson.smartbase 1.0.0, audited Smart Life Base controls only
 * com.keeson.wellness 1.0.5
-* com.sfd.i18n.smartbed 1.2.4, full contract
+* com.sfd.i18n.smartbed 1.2.4 and 1.2.6, full contract
 * com.sfd.smartbedpro 3.3.5, corrected A92 and both December 5 follow-ups
 
 These are already selected local beds. The Smart Life audit does not establish
@@ -13,7 +13,7 @@ separate sensors, network setup or account exchanges are simulated.
 
 Identities, firmware, ATT properties, initial settings, timer transitions,
 whole-minute heat countdowns, reports at write completion and loss are
-synthetic. International 1.2.4's optional preparation models a saved false
+synthetic. International Softide's optional preparation models a saved false
 frequency flag. No app writer of that value was found. There is no travel
 or position estimate and no generic acknowledgement.
 """
@@ -528,12 +528,12 @@ class _Softide(_Receiver):
         self.care = route.entry_data["product_type"] == "care"
         self.manual = self.care or route.variant != "-1"
         self.split = route.variant in {"4", "9"}
-        self.modes = self.split or route.variant in {"3", "8"}
+        self.modes = self.split or route.variant in {"3", "8", "10", "11"}
         self.keys = {1, 2, 4, 8, _FLAT, _ZERO_G, 0x2000, 0x4000} | _MASSAGE
         if self.split:
             self.keys.update((5, 10, 16, 32))
         self.targets = {_ONE_KEY, 0x80000000, _FLAT}
-        if route.variant not in {"1", "2", "5", "6", "7"}:
+        if route.variant in {"-1", "3", "4", "8", "9", "other"}:
             self.targets.update((0x8000, 0x40002000, _ZERO_G))
         self.needs_restore = route.entry_data.get("softide_prepare_massage", False)
         self.timer = 0
@@ -575,7 +575,7 @@ class _Softide(_Receiver):
             self.needs_restore = False
             return
         if data in _FREQUENCIES:
-            _require(self.modes, "IQ1 has no frequency buttons")
+            _require(self.modes, "S100 has no frequency buttons")
             self.timer = _FREQUENCIES.index(data) + 1
             if not self.care:
                 self._press(data, 1)
@@ -611,7 +611,7 @@ class _Softide(_Receiver):
         if name in _MEMORY:
             return (
                 "Softide has no verified memory recall or save command. Use Reading mode for its named preset.",
-                "Softide 1.2.4 has no verified memory command.",
+                "Softide has no verified memory command.",
             )
         if not self.manual and name in {
             "head_up",
@@ -897,6 +897,8 @@ def build(route: Route) -> Recipe | None:
             "7",
             "8",
             "9",
+            "10",
+            "11",
             "other",
         }:
             return None
@@ -954,6 +956,9 @@ def build(route: Route) -> Recipe | None:
             control = "combined_up"
         if route.variant == "3" and not bed.care:
             extra["stop_after_pose"] = steps(method("perform", "reverse_arrow"), method("stop_all"))
+        if route.variant == "10" and not bed.care:
+            extra["relax:begin"] = press("softide_smart_relaxation")
+            extra["relax:expired"] = {**press("softide_query"), "before": {"wait_ms": 600_001}}
     else:
         if bed.p2:
             bed.loss_deadline_ms = 500

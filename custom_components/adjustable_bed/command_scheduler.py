@@ -41,6 +41,7 @@ from .errors import BedNotConnectedError
 
 if TYPE_CHECKING:
     from .beds.base import BedController
+    from .paired_topology import SequentialCycle
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -743,6 +744,11 @@ class CommandContext:
     # incoming request can end that action without starting it again.
     active_action_key: str | None = None
     replaced_action_key: str | None = None
+    # The session that started the hold must still own its release before reversal.
+    hold_session_is_current: Callable[[], bool] | None = field(default=None, repr=False)
+    hold_intent: bool = False
+    on_hold_start: Callable[[], None] | None = field(default=None, repr=False)
+    hold_lane_cancel: asyncio.Event | None = field(default=None, repr=False)
     hold_cleanup_error: Exception | None = field(default=None, repr=False)
     # A submitted movement can restrict an explicit STOP to its originating link.
     capture_original_stop: Callable[[], Callable[[], Awaitable[None]] | None] | None = field(
@@ -788,6 +794,13 @@ class CommandContext:
     stop_reports_release: bool = False
     # Any frame went out for this operation, its own or not.
     wrote: bool = False
+
+    def start_hold(self, action: str, session_is_current: Callable[[], bool]) -> None:
+        """Bind a controller's hold and notify the lane that owns this command."""
+        self.active_action_key = action
+        self.hold_session_is_current = session_is_current
+        if self.on_hold_start is not None:
+            self.on_hold_start()
 
     def cleanup_stop_matches(self, generation: int, session: object | None) -> bool:
         """Check delivery and any session identity recorded by the writer."""
@@ -922,9 +935,47 @@ class CommandHandle:
     stream: _MergedStream | None = None
 
 
+@dataclass(slots=True, eq=False)
+class PairedHoldAdmission:
+    """An admitted pair side and its eventual physical hold."""
+
+    handle: CommandHandle | None = None
+    replaced: bool = False
+    sequential_cycle: SequentialCycle | None = None
+
+
 _CURRENT_COMMAND_CONTEXT: ContextVar[CommandContext | None] = ContextVar(
     "adjustable_bed_command_context", default=None
 )
+_HOLD_INTENT: ContextVar[Mapping[object, PairedHoldAdmission | None] | None] = ContextVar(
+    "adjustable_bed_hold_intent", default=None
+)
+_HOLD_START: ContextVar[tuple[object, Callable[[], None], asyncio.Event] | None] = ContextVar(
+    "adjustable_bed_hold_start", default=None
+)
+@contextlib.contextmanager
+def held_movement_intent(schedulers: Collection[DeviceCommandScheduler]) -> Generator[None]:
+    """Declare the physical schedulers that will admit a controller-owned hold."""
+    token = _HOLD_INTENT.set(dict.fromkeys(scheduler.token for scheduler in schedulers))
+    try:
+        yield
+    finally:
+        _HOLD_INTENT.reset(token)
+
+
+@contextlib.contextmanager
+def track_paired_hold_admissions(
+    admissions: Mapping[DeviceCommandScheduler, PairedHoldAdmission],
+) -> Generator[None]:
+    """Carry pair admission through the handoff to each physical scheduler."""
+    intent = dict(_HOLD_INTENT.get() or {})
+    intent.update((scheduler.token, admission) for scheduler, admission in admissions.items())
+    token = _HOLD_INTENT.set(intent)
+    try:
+        yield
+    finally:
+        _HOLD_INTENT.reset(token)
+
 
 @dataclass(frozen=True, slots=True)
 class PairedCleanupStop:
@@ -1071,6 +1122,7 @@ class _FirstFrameCheck:
     check: Callable[[], object]
     # The command this check is for. A STOP started from its task is another one.
     command: CommandContext | None
+    on_submission: Callable[[bool], None] | None
     pending: bool = True
 
     def __call__(self) -> None:
@@ -1080,15 +1132,32 @@ class _FirstFrameCheck:
             note_frame_skipped()
             raise
 
+    def admit(self) -> None:
+        self()
+        self.pending = False
+
+    def reject(self) -> None:
+        self.pending = True
+        self.note_submission(False)
+
+    def note_submission(self, submitted: bool) -> None:
+        if self.on_submission is not None:
+            self.on_submission(submitted)
+
 
 # One object per block, so every task the command starts sees when it is spent.
 _FIRST_FRAME_CHECK: ContextVar[_FirstFrameCheck | None] = ContextVar(
     "adjustable_bed_first_frame_check", default=None
 )
+_GATT_FIRST_FRAME: ContextVar[_FirstFrameCheck | None] = ContextVar(
+    "adjustable_bed_gatt_first_frame", default=None
+)
 
 
 @contextlib.contextmanager
-def check_first_frame(check: Callable[[], object]) -> Generator[Callable[[], None]]:
+def check_first_frame(
+    check: Callable[[], object], *, on_submission: Callable[[bool], None] | None = None
+) -> Generator[Callable[[], None]]:
     """Run ``check`` right before the first of the command's own frames sent in this block.
 
     ``check`` raises to hold the frame back. Once a frame has passed, the ones
@@ -1096,31 +1165,70 @@ def check_first_frame(check: Callable[[], object]) -> Generator[Callable[[], Non
     that are not the command's frames (a STOP, a release, a keep-alive, a
     query) are never checked: see ``note_frame_written``. Yields the same check
     for a controller to run itself before one of those.
+    ``on_submission`` observes submission and a definitive transport rejection.
     """
-    first = _FirstFrameCheck(check, current_command_context())
+    first = _FirstFrameCheck(check, current_command_context(), on_submission)
     token = _FIRST_FRAME_CHECK.set(first)
     try:
         yield first
     finally:
         # A task that outlives the block keeps this object in its context.
         first.check = lambda: None
+        first.on_submission = None
         _FIRST_FRAME_CHECK.reset(token)
 
 
 def admit_frame(cancel_event: asyncio.Event | None) -> None:
     """Hold back a frame that ``check_first_frame`` refuses.
 
-    The shared GATT writer calls this. A controller with its own write loop
-    calls it under its write lock, right before ``write_gatt_char``, with the
-    event it gives ``note_frame_written``.
+    Controllers that write directly call this under their write lock, right
+    before ``write_gatt_char``, with the event they give ``note_frame_written``.
     """
+    if (first := _claim_first_frame(cancel_event)) is not None:
+        first.note_submission(True)
+
+
+def _claim_first_frame(cancel_event: asyncio.Event | None) -> _FirstFrameCheck | None:
     first = _FIRST_FRAME_CHECK.get()
     if first is None or not first.pending:
-        return
+        return None
     command = _frame_owner(cancel_event)
     if command is not None and command is first.command:
-        first()
-        first.pending = False
+        first.admit()
+        return first
+    return None
+
+
+@contextlib.contextmanager
+def gatt_frame_admission(
+    cancel_event: asyncio.Event | None, *, counted: bool
+) -> Generator[None]:
+    """Bind the consumed admission to this GATT operation, including its native retries."""
+    first = _claim_first_frame(cancel_event) if counted else None
+    token = _GATT_FIRST_FRAME.set(first)
+    try:
+        yield
+    finally:
+        _GATT_FIRST_FRAME.reset(token)
+
+
+def submit_gatt_first_frame() -> None:
+    """Record the first frame at the GATT dispatch boundary."""
+    if (first := _GATT_FIRST_FRAME.get()) is not None:
+        first.note_submission(True)
+
+
+def reject_gatt_first_frame() -> None:
+    """Restore admission when the transport definitively rejected this attempt."""
+    if (first := _GATT_FIRST_FRAME.get()) is not None:
+        first.reject()
+
+
+def readmit_gatt_first_frame() -> None:
+    """Check a rejected first frame again before submitting its retry."""
+    if (first := _GATT_FIRST_FRAME.get()) is not None and first.pending:
+        first.admit()
+        first.note_submission(True)
 
 
 def recheck_next_frame() -> None:
@@ -1418,6 +1526,26 @@ class DeviceCommandScheduler:
         return self._active
 
     @property
+    def hold_requested(self) -> bool:
+        """Return whether the caller intends to admit a hold on this scheduler."""
+        intent = _HOLD_INTENT.get()
+        return intent is not None and self._token in intent
+
+    @property
+    def paired_hold_admission(self) -> PairedHoldAdmission | None:
+        intent = _HOLD_INTENT.get()
+        return intent.get(self._token) if intent is not None else None
+
+    def held_commands(self) -> tuple[CommandHandle, ...]:
+        """Snapshot admitted holds, including those queued or preparing a link."""
+        return tuple(
+            handle
+            for handle in (self._active, *self._queue)
+            if handle is not None and not handle.future.done()
+            and (handle.context.hold_intent or handle.context.hold_session_is_current is not None)
+        )
+
+    @property
     def operation_generation(self) -> int:
         """Identify the latest operation committed or started without preparation."""
         return self._operation_generation
@@ -1527,6 +1655,12 @@ class DeviceCommandScheduler:
             prepared=prepared,
             admitted_stop_epoch=expected_stop_epoch,
         )
+        paired_hold = (
+            self.paired_hold_admission
+            if handle.context.hold_intent and intent.kind is not CommandKind.INSPECTION
+            and (prepared or handle.context.hold_lane_cancel is not None)
+            else None
+        )
 
         async with self._lock:
             if self._closed:
@@ -1538,6 +1672,12 @@ class DeviceCommandScheduler:
                     invalidated_stop_epoch=self._stop_epoch,
                 )
                 return handle
+            if (
+                paired_hold is not None and paired_hold.replaced
+                or handle.context.hold_lane_cancel is not None and handle.context.hold_lane_cancel.is_set()
+            ):
+                self._finish_locked(handle, CommandOutcome.REPLACED)
+                return handle
             if intent.admit_if is not None and not intent.admit_if():
                 self._finish_locked(handle, CommandOutcome.REPLACED)
                 return handle
@@ -1548,6 +1688,8 @@ class DeviceCommandScheduler:
                 if handle.future.done():
                     return handle
             self._admit_locked(handle)
+            if paired_hold is not None:
+                paired_hold.handle = handle
         return handle
 
     def _admit_locked(self, handle: CommandHandle) -> None:
@@ -1812,6 +1954,17 @@ class DeviceCommandScheduler:
             self._active_stops.pop(handle.intent.intent_id, None)
             self.finish_stop(handle.context.admitted_stop_epoch)
 
+    @contextlib.contextmanager
+    def track_hold_start(
+        self, callback: Callable[[], None], lane_cancel: asyncio.Event,
+    ) -> Generator[None]:
+        """Track holds admitted on this scheduler from the current lane."""
+        token = _HOLD_START.set((self._token, callback, lane_cancel))
+        try:
+            yield
+        finally:
+            _HOLD_START.reset(token)
+
     def _new_handle(
         self,
         intent: CommandIntent,
@@ -1820,6 +1973,9 @@ class DeviceCommandScheduler:
         admitted_stop_epoch: int | None = None,
     ) -> CommandHandle:
         loop = asyncio.get_running_loop()
+        hold_start = _HOLD_START.get()
+        if hold_start is not None and hold_start[0] is not self._token:
+            hold_start = None
         context = CommandContext(
             scheduler_token=self._token,
             cancel_event=asyncio.Event(),
@@ -1833,6 +1989,9 @@ class DeviceCommandScheduler:
             pulse_count=intent.pulse_count,
             pulse_delay_ms=intent.pulse_delay_ms,
             lease=intent.lease,
+            hold_intent=self.hold_requested,
+            on_hold_start=hold_start[1] if hold_start is not None else None,
+            hold_lane_cancel=hold_start[2] if hold_start is not None else None,
         )
         handle = CommandHandle(
             intent=intent,
@@ -1909,6 +2068,16 @@ class DeviceCommandScheduler:
                 else None
             ),
         )
+
+    def replace_hold(self, handle: CommandHandle) -> None:
+        """End one captured hold without cancelling any newer queued command."""
+        if handle.future.done():
+            return
+        if not handle.context.cancel_event.is_set():
+            handle.context.request_cancel(CommandOutcome.REPLACED)
+        if handle in self._queue:
+            self._queue.remove(handle)
+            self._finish_locked(handle, handle.context.cancel_reason or CommandOutcome.REPLACED)
 
     def request_stop(self, resources: Collection[str] = ALL_COMMAND_RESOURCES) -> int:
         """Invalidate matching work and advance the monotonic STOP epoch."""
@@ -2394,6 +2563,10 @@ class DeviceCommandScheduler:
             )
 
     async def _run(self) -> None:
+        # These declarations belong to enqueue callers, not to commands started
+        # by a worker that may live across several unrelated admissions.
+        intent_token = _HOLD_INTENT.set(None)
+        lane_token = _HOLD_START.set(None)
         try:
             while True:
                 async with self._lock:
@@ -2502,6 +2675,8 @@ class DeviceCommandScheduler:
                 self._queue.remove(queued)
                 self._finish(queued, queued.context.cancel_reason or CommandOutcome.SHUTDOWN)
             self._worker = None
+            _HOLD_START.reset(lane_token)
+            _HOLD_INTENT.reset(intent_token)
 
     async def _wait_for_commit(self, handle: CommandHandle) -> bool:
         commit_task = asyncio.create_task(handle.commit.wait())

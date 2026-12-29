@@ -6,7 +6,11 @@ import asyncio
 import sys
 from typing import TYPE_CHECKING
 
-from ..command_scheduler import note_frame_skipped
+from ..command_scheduler import (
+    note_frame_skipped,
+    readmit_gatt_first_frame,
+    reject_gatt_first_frame,
+)
 from ..errors import BedNotConnectedError
 
 if TYPE_CHECKING:
@@ -67,6 +71,7 @@ async def write_bluez_with_admission(
             body=[frame, {"type": Variant("s", "request" if response else "command")}],
         )
         admit()
+        readmit_gatt_first_frame()
         if on_submit is not None:
             on_submit()
         reply = await (bus.call(message) if call_write is None else call_write(message))
@@ -74,6 +79,7 @@ async def write_bluez_with_admission(
             assert_gatt_reply(reply)
             return
         # BlueZ rejected this call. Check admission again before the next poll.
+        reject_gatt_first_frame()
         if on_rejected is not None:
             on_rejected()
         admit()

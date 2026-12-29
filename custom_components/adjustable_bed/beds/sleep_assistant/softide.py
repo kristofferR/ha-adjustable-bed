@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import asdict, dataclass, replace
 from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.exc import BleakError
 from homeassistant.components.sensor import SensorStateClass
 
 from ...card import CARD_MASSAGE_TIMER, CARD_UTILITY
@@ -99,6 +101,7 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
         self._diagnostics: dict[str, object] = {}
         self._frequency_pending = profile.prepare_massage
         self._followup: asyncio.Task[None] | None = None
+        self._program_expiry: asyncio.TimerHandle | None = None
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -112,6 +115,14 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
     def requires_linked_live_readiness(self) -> bool:
         return True
 
+    def command_capabilities_require_live(self, action: str) -> bool:
+        return action == "hold"
+
+    @property
+    def command_capability_session(self) -> object | None:
+        link, token = self._link, self._subscription
+        return token if link is not None and self._current(link, token) else None
+
     @property
     def supports_single_address_pairing(self) -> bool:
         return False
@@ -123,7 +134,7 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
     @property
     def requires_persistent_connection(self) -> bool:
         # These host consumers need notifications beyond the normal idle window.
-        return self._state.active_program in ("one_button_sleep", "smart_relaxation")
+        return self._state.active_program in app.SENSOR_PROGRAM_SECONDS
 
     @property
     def auto_stops_on_idle(self) -> bool:
@@ -176,7 +187,7 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
     def protocol_diagnostics(self) -> dict[str, object]:
         return {
             **self._diagnostics,
-            "app": "Softide 1.2.4",
+            "app": "Softide 1.2.6",
             "model": self.profile.model,
             "layout": self.profile.layout,
             "route": self.profile.route,
@@ -285,15 +296,7 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
                 and data.FuncF == 0
                 and self._state.active_program == "one_button_sleep"
             ):
-                self._state.retire()
-                self.forward_controller_state_updates(PROGRAM(None))
-                scheduler = self._coordinator.command_scheduler
-                if (
-                    scheduler.active is None
-                    and not scheduler.has_pending
-                    and not scheduler.has_pending_stop
-                ):
-                    self._coordinator.resume_disconnect_timer()
+                self._end_program(self._state.epoch)
             return
         pair = self._state.realtime.realtime(data, self.profile.sensors)
         if pair is not None:
@@ -320,6 +323,30 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
             and self._coordinator.ble_device_name == self.profile.identity
         )
 
+    def _cancel_program_expiry(self) -> None:
+        if self._program_expiry is not None:
+            self._program_expiry.cancel()
+            self._program_expiry = None
+
+    def _retire_program(self) -> object:
+        self._cancel_program_expiry()
+        self._state.retire()
+        epoch = self._state.epoch
+        self.forward_controller_state_updates(PROGRAM(None))
+        return epoch
+
+    def _end_program(self, epoch: object) -> None:
+        if self._state.epoch is not epoch:
+            return
+        self._retire_program()
+        scheduler = self._coordinator.command_scheduler
+        if (
+            scheduler.active is None
+            and not scheduler.has_pending
+            and not scheduler.has_pending_stop
+        ):
+            self._coordinator.resume_disconnect_timer()
+
     def _queue_rest(self, link: Link, token: object) -> None:
         epoch = self._state.epoch
         coordinator = self._coordinator
@@ -344,26 +371,13 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
         async def rest(controller: BedController) -> None:
             if controller is not self or not owned():
                 return
-            claimed_epoch = await self._run_program(
+            await self._run_program(
                 "rest",
                 link,
                 token,
                 coordinator.cancel_command,
                 claim=owned,
                 guard=target_owned,
-            )
-
-            def finish() -> None:
-                if not target_owned() or self._state.epoch is not claimed_epoch:
-                    note_frame_skipped()
-                    raise asyncio.CancelledError
-
-            await self._send(
-                link,
-                app.frame("disable_uploads"),
-                coordinator.cancel_command,
-                token,
-                on_start=finish,
             )
 
         async def admitted(_context: CommandContext) -> None:
@@ -383,6 +397,7 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
         self._followup = coordinator.hass.async_create_task(run(), "softide_no_data_rest")
 
     def invalidate_diagnostics(self) -> None:
+        self._cancel_program_expiry()
         self._state = SoftideState()
         self._diagnostics.clear()
         self.forward_controller_state_updates(
@@ -490,11 +505,19 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
             await self._send(link, command, cancel, token)
 
     async def _release(self, link: Link, token: object | None) -> None:
+        context = current_command_context()
         if not self._current(link, token, cleanup=True):
+            if (
+                self.profile.route == "primary"
+                and context is not None
+                and context.active_action_key is not None
+                and context.awaits_release
+            ):
+                raise BedNotConnectedError("bed_stop_unconfirmed")
             return
         if self.profile.route == "primary":
             await settled(self._send(link, app.frame("stop"), asyncio.Event(), token, cleanup=True))
-        if (context := current_command_context()) is not None:
+        if context is not None:
             context.cleanup_stop_sent = True
 
     @property
@@ -521,6 +544,9 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
+        if (context := current_command_context()) is not None:
+            link, token = self._live(), self._subscription
+            context.start_hold(control, lambda: self._current(link, token))
         await self.perform(control, duration_ms=duration_ms)
 
     async def _run_program(
@@ -532,17 +558,18 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
         *,
         claim: Callable[[], bool] | None = None,
         guard: Callable[[], bool] | None = None,
-    ) -> object:
+    ) -> None:
         attempted = complete = released = False
-        origin = target_at = asyncio.get_running_loop().time()
+        loop = asyncio.get_running_loop()
+        origin = loop.time()
+        duration = app.SENSOR_PROGRAM_SECONDS.get(action)
+        ending_moon = action == "rest" and self._state.active_program == "one_button_sleep"
         epoch = self._state.epoch
         context, caller = current_command_context(), asyncio.current_task()
 
         def retire() -> None:
             nonlocal epoch
-            self._state.retire()
-            epoch = self._state.epoch
-            self.forward_controller_state_updates(PROGRAM(None))
+            epoch = self._retire_program()
 
         if claim is None:
             # Public replacements retire their consumer before preparation.
@@ -572,10 +599,6 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
             ):
                 self._position_started()
 
-        def target_written() -> None:
-            nonlocal target_at
-            target_at = asyncio.get_running_loop().time()
-
         def current() -> bool:
             return (
                 complete
@@ -596,12 +619,10 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
             with self.sent_state(PROGRAM(app.PROGRAMS[action][0]), is_current=current):
                 if action == "one_button_sleep":
                     await self._send(link, app.frame("disable_uploads"), cancel, token)
-                    origin = asyncio.get_running_loop().time()
+                    origin = loop.time()
                 for index, (at, frame) in enumerate(app.program(action)):
                     await cancellable(
-                        asyncio.sleep(
-                            max(0, origin + at / 1000 - asyncio.get_running_loop().time())
-                        ),
+                        asyncio.sleep(max(0, origin + at / 1000 - loop.time())),
                         cancel,
                     )
                     await self._send(
@@ -610,16 +631,31 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
                         cancel,
                         token,
                         on_start=target_submitted if index == 5 else dispatched,
-                        on_write=target_written if index == 5 else None,
+                    )
+                    if index == 0 and claim is not None:
+                        # The no-data event queues 1054 alongside the new 1085
+                        # sequence. A failure of the separate upload write
+                        # leaves the guarded Rest stages eligible to run.
+                        with suppress(BleakError, TimeoutError):
+                            await self._send(
+                                link, app.frame("disable_uploads"), cancel, token, on_start=dispatched
+                            )
+                released = True
+                if duration is not None or ending_moon:
+                    delay = (
+                        app.SENSOR_START_DELAY_MS if duration is not None else app.MOON_END_DELAY_MS
+                    )
+                    await cancellable(
+                        asyncio.sleep(max(0, origin + delay / 1000 - loop.time())), cancel
                     )
                 complete = True
                 if not current():
                     complete = False
                     raise asyncio.CancelledError
-                self._state.start(action, target_at)
+                self._state.start(action, loop.time())
                 epoch = self._state.epoch
-            released = True
-            return epoch
+                if duration is not None:
+                    self._program_expiry = loop.call_later(duration, self._end_program, epoch)
         finally:
             if attempted and not released:
                 await self._release(link, token)
@@ -749,15 +785,34 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
                 await self._release(link, token)
 
     async def stop_all(self) -> None:
-        self._state.retire()
-        self.forward_controller_state_updates(PROGRAM(None))
+        link, token = self._link, self._subscription
+        epoch = self._retire_program()
+
+        async def stop() -> None:
+            try:
+                await self._stop_motors(link, token)
+            finally:
+                # The original-link STOP lane bypasses normal command timer cleanup.
+                if (
+                    self.profile.route == "primary"
+                    and link is not None
+                    and self._state.epoch is epoch
+                    and self._current(link, token)
+                ):
+                    self._coordinator.resume_disconnect_timer()
+
+        await settled(stop())
+
+    async def _stop_motors(self, link: Link | None, token: object | None) -> None:
         pending = self._position_may_run
         if not pending and (context := current_command_context()) is not None:
             for previous in context.preempted_contexts:
                 if previous.cleanup_stop_sent:
                     previous.cleanup_stop_sent = False
                     return
-        link, token = self._live(), self._subscription
+        if link is None:
+            raise BedNotConnectedError("softide_session")
+        self._live(link)
         if not pending or not self.profile.axes:
             await self._release(link, token)
             return
@@ -771,19 +826,19 @@ class SoftideController(ProfileExecution[app.SoftideProfile], RunningPosition):
         )
 
     async def move_head_up(self) -> None:
-        await self.perform("combined_up" if self.profile.layout == "IQ3Y" else "back_up")
+        await self.perform("combined_up" if self.profile.layout == "S300Y" else "back_up")
 
     async def move_head_down(self) -> None:
-        await self.perform("combined_down" if self.profile.layout == "IQ3Y" else "back_down")
+        await self.perform("combined_down" if self.profile.layout == "S300Y" else "back_down")
 
     move_back_up = move_head_up
     move_back_down = move_head_down
 
     async def move_feet_up(self) -> None:
-        await self.perform("foot_up" if self.profile.layout == "IQ3Y" else "legs_up")
+        await self.perform("foot_up" if self.profile.layout == "S300Y" else "legs_up")
 
     async def move_feet_down(self) -> None:
-        await self.perform("foot_down" if self.profile.layout == "IQ3Y" else "legs_down")
+        await self.perform("foot_down" if self.profile.layout == "S300Y" else "legs_down")
 
     move_legs_up = move_feet_up
     move_legs_down = move_feet_down
