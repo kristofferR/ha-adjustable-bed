@@ -357,6 +357,25 @@ async def test_model_feedback_retains_base_controls(
     ) + [STAR_STOP]
 
 
+@pytest.mark.parametrize("product", ("s5000", "s9000"))
+async def test_massage_timer_off_from_command_and_report(
+    hass, mock_coordinator_connected, enable_custom_integrations, receiver, product
+):
+    client = receiver()
+    entry = entry_for(hass, "STAR254257", product)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    target = loaded_runtime(hass, entry.entry_id)
+    assert target is not None and await target.async_connect()
+    timer = er.async_get(hass).async_get_entity_id("select", const.DOMAIN, f"{ADDRESS}_massage_timer")
+    assert timer is not None
+    await call(hass, "select", "select_option", timer, option="Off")
+    assert hass.states.is_state(timer, "Off")
+    await call(hass, "select", "select_option", timer, option="10 min")
+    assert hass.states.is_state(timer, "10 min")
+    notify(client, "a50b" + "00" * 18)
+    assert hass.states.is_state(timer, "Off")
+
+
 @pytest.mark.parametrize("running", (False, True))
 async def test_progress_action_admits_next_axis_on_either_report(
     hass, mock_coordinator_connected, enable_custom_integrations, receiver, running
@@ -373,7 +392,8 @@ async def test_progress_action_admits_next_axis_on_either_report(
     client.write_gatt_char.reset_mock()
 
     async def respond(_char, data, **_kwargs):
-        if data.hex() == "5af003003200a5":
+        if data.hex() in ("5af003003200a5", "5af003013c00a5"):
+            # The bed may still report identical positions when the second target arrives.
             reply = bytearray.fromhex(REPORT)
             reply[4], reply[17] = 31, int(running)
             notify(client, reply.hex())
@@ -384,13 +404,18 @@ async def test_progress_action_admits_next_axis_on_either_report(
         "set_positions",
         {
             "device_id": target_device,
-            "positions": [{"motor": "back", "position": 50}, {"motor": "legs", "position": 60}],
+            "positions": [
+                {"motor": "back", "position": 50},
+                {"motor": "legs", "position": 60},
+                {"motor": "lumbar", "position": 40},
+            ],
         },
         blocking=True,
     )
     assert [p for p in frames(client) if p.startswith("5af0")] == [
         "5af003003200a5",
         "5af003013c00a5",
+        "5af003022800a5",
     ]
     await target.async_stop_command()
     assert frames(client)[-2:] == [STAR_STOP, "5af003070000a5"]

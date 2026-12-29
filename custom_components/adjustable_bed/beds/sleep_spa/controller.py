@@ -235,6 +235,9 @@ class SleepSpaController(SleepSpaFeatures):
             if self._audio_reply is not None and len(data) >= 23 and data.startswith(b"\xa5\x0e"):
                 self._audio_report(data, duplicate=True)
             if not (position_report and self._awaiting_replacement_report):
+                if position_report and self._progress_axis is not None:
+                    # Admit the next axis without retiring a possibly moving target.
+                    self._progress_reply.set()
                 return
         else:
             self._last_payload, self._last_notification = data, now

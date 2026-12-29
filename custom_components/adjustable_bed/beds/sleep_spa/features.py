@@ -192,7 +192,7 @@ class SleepSpaFeatures(RunningPosition):
     async def set_massage_timer(self, minutes: int) -> None:
         if minutes not in (0, 10, 20, 30):
             raise self.not_supported("massage timer")
-        with self.sent_state(MASSAGE_TIMER_MINUTES(minutes or "off")):
+        with self.sent_state(MASSAGE_TIMER_MINUTES(minutes)):
             if self.sonic:
                 await self._released(okin_5a.extended(0x0B, minutes // 10), 2, star=True)
             elif minutes:
@@ -284,7 +284,7 @@ class SleepSpaFeatures(RunningPosition):
                 if isinstance(seconds, int) and isinstance(head, int) and isinstance(foot, int):
                     self.forward_controller_state_updates(
                         MASSAGE_ACTIVE(parsed[f"{prefix}_active"] is True),
-                        MASSAGE_TIMER_MINUTES((seconds + 59) // 60 if seconds else "off"),
+                        MASSAGE_TIMER_MINUTES((seconds + 59) // 60),
                         _MODE(str(parsed[f"{prefix}_mode"])),
                         _HEAD(head),
                         _FOOT(foot),
