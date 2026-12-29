@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING, Final
 
@@ -41,6 +41,7 @@ from ..richmat_mh.controller import (
 )
 from ..richmat_mh.protocol import (
     ALARM_OPTION_CODES,
+    DATA_TABLE_LEN,
     EXTENDED_ANGLE_QUERY,
     INIT_VER0,
     INIT_VER1,
@@ -48,25 +49,33 @@ from ..richmat_mh.protocol import (
     MOTOR_MODE_BITS,
     RX_ALARM,
     RX_ALARM_MULTI,
+    RX_DETECTION,
+    RX_HEAD_DETECTION,
     STOP_DELAY_S,
     TX_DETECTION,
     TX_EXIT_ONE_MIN,
     TX_MOTOR_ANGLES,
     TX_VERSION,
+    WAIST_SIDES,
     Classifier,
     Event,
     angle_frame,
+    chk_sum,
     control_frame,
+    detection_event,
     finalize,
     massage_intensity_frame,
     mattress_frame,
     motor_mode_frame,
     stop_frame,
+    waist_reply_pieces,
 )
 from .profiles import Field, fields, legacy_command_modes, profiles
 from .protocol import AlarmRequest
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
+
     from ...coordinator import AdjustableBedCoordinator
 
 VER2 = "0002"
@@ -147,13 +156,18 @@ class AppClassifier(Classifier):
     """The app-specific additions to the legacy classifier, with bounded input guards."""
 
     def __init__(self, app: str) -> None:
-        super().__init__("revive")
+        super().__init__("revive", extended_versions=app == "ruf")
         self.app = app
         self.music = False
+        self.diagnostics_enabled = False
 
     def feed(self, data: bytes) -> list[Event]:
+        if self.app == "ruf":
+            if self.buffer and self._is_complete_ruf_feedback(data.hex()):
+                self.buffer = ""
+            return super().feed(data)
         buf = self.buffer + data.hex()
-        if self.app in ("ruf", "bailey2", "americanstar"):
+        if self.app in ("bailey2", "americanstar"):
             if buf.startswith("6e9000") and buf.endswith("ff") and len(buf) >= 10:
                 version = {"01": "0001", "02": VER2}.get(buf[6:8])
                 if version:
@@ -184,8 +198,77 @@ class AppClassifier(Classifier):
             return [Event("extended", buf)]
         return super().feed(data)
 
+    def _is_complete_ruf_feedback(self, notification: str) -> bool:
+        """Keep a fresh feedback frame separate so its own checksum is checked."""
+        if notification.startswith(RX_HEAD_DETECTION):
+            return 10 <= len(notification) < DATA_TABLE_LEN
+        if notification.startswith("5e1b"):
+            return len(notification) == 62
+        if notification.startswith("5e03"):
+            pieces = waist_reply_pieces(notification)
+            return bool(pieces) and all(piece.startswith("5e03") for piece in pieces)
+        return False
 
-def waist_init(frame: str) -> dict[str, int]:
+    def _bed(self, buf: str) -> None:
+        if self.app != "ruf":
+            super()._bed(buf)
+        elif buf.startswith("6e20"):
+            self._ruf_extended(buf)
+        elif buf.startswith(RX_HEAD_DETECTION):
+            # The capability can arrive late. Exact capability and checksummed
+            # feedback survive independent changes to the legacy receive type.
+            if 10 <= len(buf) < DATA_TABLE_LEN:
+                if chk_sum(buf):
+                    self.diagnostics_enabled |= buf == RX_DETECTION
+                    if self.diagnostics_enabled:
+                        self.events.append(detection_event(buf))
+                self._done(reset_type=False)
+        elif buf.startswith(("6e90b", "6e90d")):
+            self._ruf_music(buf)
+        elif self.rx_type in ("NONE", "MUSIC") and buf in (RX_ALARM, RX_ALARM_MULTI):
+            # The alarm query reply can arrive after another startup report.
+            self.events.append(Event("init", buf))
+            self._done(reset_type=False)
+        elif self.rx_type == "MUSIC" and len(buf) >= 10:
+            self._done(reset_type=False)
+        else:
+            super()._bed(buf)
+
+    def _ruf_music(self, buf: str) -> None:
+        if len(buf) >= 10 and buf.startswith("6e90b"):
+            self.rx_type = "MUSIC"
+        if self.rx_type == "MUSIC":
+            for offset in range(0, len(buf) - 9, 10):
+                frame = buf[offset : offset + 10]
+                if frame.startswith(("6e90b", "6e90d1", "6e90d2")):
+                    self.events.append(Event("music", frame))
+        # These packets carry whole samples. A short tail must not consume
+        # bytes from a later notification.
+        self._done(reset_type=False)
+
+    def _ruf_extended(self, buf: str) -> None:
+        if len(buf) < 10:
+            return
+        device, kind = buf[6:8], buf[8:10]
+        minimum = {
+            ("01", "03"): 18,
+            ("01", "04"): 14,
+        }.get((device, kind), 10)
+        if device == "0b":
+            minimum = 16
+        elif (device, kind) == ("05", "01"):
+            if len(buf) < 12:
+                return
+            if buf[10:12] in ("02", "03"):
+                minimum = 24
+        if len(buf) < minimum:
+            return
+        resets_type = device in ("02", "0b") or (device == "01" and kind in ("03", "04", "05"))
+        self.events.append(Event("extended", buf))
+        self._done(reset_type=resets_type)
+
+
+def waist_init(frame: str, *, positional: bool = False) -> dict[str, int]:
     """Warmth routes by its keys; pressure and duration retain their reported keys."""
     raw = bytes.fromhex(frame)
     values: dict[str, int] = {"mode": raw[5]}
@@ -201,7 +284,15 @@ def waist_init(frame: str) -> dict[str, int]:
         10: "both_duration",
     }
     for offset in range(6, 24, 2):
-        if key := keys.get(raw[offset]):
+        code = raw[offset]
+        if positional:
+            if offset < 12 and code not in (2, 3, 4):
+                continue
+            if offset >= 12:
+                side = tuple(WAIST_SIDES)[((offset - 12) // 2) % 3]
+                if code not in WAIST_SIDES[side][:3]:
+                    continue
+        if key := keys.get(code):
             values[key] = raw[offset + 1]
     return values
 
@@ -230,6 +321,7 @@ class RufRichmatController(RichmatMhController):
             coordinator, app=app, protocol_variant=protocol_variant, device_name=device_name
         )
         self._classifier = AppClassifier(app)
+        self._ruf_notification_client: BleakClient | None = None
         self._normal_selected = bool(protocol_variant and protocol_variant.endswith("_mattress"))
         if self._stored_snapshot.get("app") != app:
             self._stored_snapshot = {}
@@ -538,6 +630,27 @@ class RufRichmatController(RichmatMhController):
         else:
             await super()._release_with_mode(mode)
 
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        if self._app == "ruf":
+            # Every subscription owns its own receive type and partial frame.
+            self._classifier = AppClassifier(self._app)
+            self._ruf_notification_client = self.client
+        await super().start_notify(callback)
+
+    async def stop_notify(self) -> None:
+        self._ruf_notification_client = None
+        await super().stop_notify()
+
+    def _handle_notification(self, sender: object, data: bytearray) -> None:
+        if self._app == "ruf":
+            client = self._ruf_notification_client
+            if (
+                client is None or not client.is_connected or client is not self.client
+                or self._coordinator.controller is not self
+            ):
+                return
+        super()._handle_notification(sender, data)
+
     async def _run_session_setup(self) -> None:
         pending = self._pending = SessionFlags()
         self._normal_ready = False
@@ -598,7 +711,7 @@ class RufRichmatController(RichmatMhController):
         if event.kind == "waist_init":
             if self._pending:
                 self._pending.waist = True
-            self._apply_waist(waist_init(event.data))
+            self._apply_waist(waist_init(event.data, positional=self._app == "ruf"))
             # Alarm begins at byte24: command, repeat, side, intensity, hour, minute.
             from ..richmat_mh.protocol import parse_waist_piece
 
@@ -643,12 +756,12 @@ class RufRichmatController(RichmatMhController):
         if self._pending and self._pending.version == VER2:
             self._pending.call_page = True
         if device == 1 and prop == 3:
+            if self._app == "ruf":
+                self._apply_angle(frame[6], str(int.from_bytes(frame[7:8], signed=True)))
+                return
             for offset in (6, 9) if len(frame) == 13 else (6,):
                 if offset + 2 < len(frame) - 1:
-                    angle = frame[offset + 2]
-                    if self._app == "ruf":
-                        angle = frame[offset + 1]
-                    self._apply_angle(frame[offset], str(angle))
+                    self._apply_angle(frame[offset], str(frame[offset + 2]))
         elif device == 1 and prop == 5 and len(frame) == 17:
             for offset in (6, 11):
                 self._ranges[frame[offset]] = (0, frame[offset + 4])
@@ -656,7 +769,7 @@ class RufRichmatController(RichmatMhController):
             self._apply_motor_mode(format(frame[6] + 1, "02b"))
         elif device == 0x0B and prop == 2:
             self._apply_motor_mode(format(frame[7] + 1, "02b"))
-        elif device == 5 and prop == 1 and len(frame) >= 13 and frame[5] in (2, 3):
+        elif device == 5 and prop == 1 and len(frame) >= (12 if self._app == "ruf" else 13) and frame[5] in (2, 3):
             try:
                 slot, bed = int(f"{frame[6]:02x}"), int(f"{frame[7]:02x}")
             except ValueError:
@@ -1068,6 +1181,7 @@ class RufRichmatController(RichmatMhController):
             self.forward_controller_state_update(LIGHT_TIMER_MINUTES_KEY, shown)
 
     def on_disconnect(self) -> None:
+        self._ruf_notification_client = None
         super().on_disconnect()
         self._normal_ready = False
         self._normal_values.clear()
