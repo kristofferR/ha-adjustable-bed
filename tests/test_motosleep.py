@@ -1797,7 +1797,9 @@ async def test_panel_seven_separate_massage_and_second_slot_gates(hass, no_foot,
     ("ending", "delay", "expected"),
     [("release", 0.05, [50, 150, 250]), ("release", 0.25, [100, 200, 250, 350, 450]),
      ("release", 0.55, [100, 200, 300, 400, 500]), ("cancel", 0.05, []), ("expire", 0.1, []),
-     ("stop_during_tail", 0.05, [50])],
+     ("stop_during_tail", 0.05, [50]), ("slow", 0.55, [100]),
+     ("slow", 0.25, [100, 600, 700, 800]), ("queued", 0.55, [500]),
+     ("renewed", 0.55, [500])],
 )
 async def test_panel_seven_zero_gravity_card_lease(hass, ending, delay, expected):
     await async_register_services(hass)
@@ -1815,6 +1817,8 @@ async def test_panel_seven_zero_gravity_card_lease(hass, ending, delay, expected
                 assert frame == b"$T" or (ending == "stop_during_tail" and frame == b"$b")
                 if frame == b"$T":
                     attempts.append(round((clock.time() - started) * 1000))
+                    if ending == "slow" and len(attempts) == 1:
+                        await asyncio.sleep(0.5)
 
             client.write_gatt_char.side_effect = write
             with patch(
@@ -1826,8 +1830,16 @@ async def test_panel_seven_zero_gravity_card_lease(hass, ending, delay, expected
                     {**hold, "control": "preset_zero_g", "duration": delay if ending == "expire" else 1},
                     blocking=True,
                 ))
+                if ending in ("queued", "renewed"):
+                    async with co._command_lock:
+                        await asyncio.sleep(0.4)
+                    if ending == "renewed":
+                        await hass.services.async_call(
+                            DOMAIN, "hold_control", {**hold, "control": "preset_zero_g", "duration": 1},
+                            blocking=True,
+                        )
                 if ending != "expire":
-                    await asyncio.sleep(delay)
+                    await asyncio.sleep(started + delay - clock.time())
                     release = asyncio.create_task(hass.services.async_call(
                         DOMAIN, "stop_all", {**hold, "hold_cancelled": ending == "cancel"}, blocking=True,
                     ))

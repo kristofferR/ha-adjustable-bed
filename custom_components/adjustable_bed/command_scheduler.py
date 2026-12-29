@@ -220,6 +220,7 @@ class _LeaseRecord:
     action: str
     resources: frozenset[str]
     deadline: float
+    reserved_at: float
     handle: CommandHandle | None = None
     member: StreamMember | None = None
     ended: bool = False
@@ -767,6 +768,8 @@ class CommandContext:
     lease: HoldLease | None = None
     hold_deadline: float | None = None
     """Event-loop time at which a held command's lease expires, if any."""
+    hold_reserved_at: float | None = None
+    """First press on the loop clock, before queueing, connection and renewals."""
     hold_preparation_started_at: float | None = None
     """When an opt-in hold started preparing its first link."""
     hold_connection_attempt_started: bool = False
@@ -2351,6 +2354,7 @@ class DeviceCommandScheduler:
             action=lease.action,
             resources=key[1],
             deadline=0.0,
+            reserved_at=asyncio.get_running_loop().time(),
         )
         self._leases[key] = record
         self._set_lease_deadline(record, lease)
@@ -2481,6 +2485,7 @@ class DeviceCommandScheduler:
             record = self._new_lease_record(key, lease)
         record.handle = handle
         handle.lease_record = record
+        handle.context.hold_reserved_at = record.reserved_at
         handle.context.hold_deadline = record.deadline
         if record.deadline <= asyncio.get_running_loop().time():
             # Reserved, then waited out its lease before admission.
@@ -2517,6 +2522,7 @@ class DeviceCommandScheduler:
         record.handle = handle
         handle.lease_record = record
         context.lease = lease
+        context.hold_reserved_at = record.reserved_at
         context.hold_deadline = record.deadline
         return True
 

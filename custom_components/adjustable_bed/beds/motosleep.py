@@ -1329,24 +1329,20 @@ class MotoSleepController(BedController):
             )
             link = self._link()
             context = current_command_context()
-            already_released = self._coordinator.cancel_command.is_set()
-            attempts = 0 if already_released else await self._periodic_action(
-                link, action, self.leased_hold_ms(duration_ms), bounded=True,
-            )
+            # The app counts timer ticks, even while a GATT write is pending.
+            # Measure from the original press, including any queue or connection wait.
+            started = context.hold_reserved_at if context is not None else None
+            if not self._coordinator.cancel_command.is_set():
+                await self._periodic_action(
+                    link, action, self.leased_hold_ms(duration_ms), bounded=True,
+                )
             if (
                 preset in self.profile.short_up_actions
                 and context is not None
                 and context.cancel_reason is CommandOutcome.RELEASED
-                and attempts < _SHORT_UP_TICKS
-                and (
-                    not already_released
-                    or (
-                        context.hold_preparation_started_at is not None
-                        and context.cancellation_started_at is not None
-                        and context.cancellation_started_at - context.hold_preparation_started_at
-                        < _SHORT_UP_TICKS * _REFRESH_MS / 1000
-                    )
-                )
+                and started is not None
+                and context.cancellation_started_at is not None
+                and context.cancellation_started_at < started + _SHORT_UP_TICKS * _REFRESH_MS / 1000
             ):
                 # Only a normal up edge owns the short recall. A later STOP
                 # can still cancel the remaining frames, even at BLE admission.
