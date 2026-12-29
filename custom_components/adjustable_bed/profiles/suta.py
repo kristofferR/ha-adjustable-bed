@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import gzip
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Final, Literal, cast, get_args
 
@@ -121,6 +121,18 @@ BINARY: Final = {
 FFE0: Final = "0000ffe0-0000-1000-8000-00805f9b34fb"
 FFF0: Final = "0000fff0-0000-1000-8000-00805f9b34fb"
 _FFE_NAMES: Final = ("MOON", "TEMP", "RBHC", "DRAWER", "STORAGE", "SOFA", "YOGABED", "ROLLSOFA")
+YOGA_BED_NAME_PREFIX: Final = "SUTA-YOGABED"
+YOGA_BED_PRESETS: Final = {
+    key: Command(f"AT+MODE=BOTH {mode}", "tap", 1, 0, 0, (), "T")
+    for key, mode in (
+        ("mode_swing", "SWING"),
+        ("mode_chair", "CHAIR"),
+        ("mode_both_yoga", "YOGA"),
+        ("mode_both_pull", "PULL"),
+    )
+}
+_YOGA_PANEL: Final = CURRENT_PROFILES["YogoControllerFragment"]
+YOGA_BED_PROFILE: Final = replace(_YOGA_PANEL, commands={**_YOGA_PANEL.commands, **YOGA_BED_PRESETS})
 
 
 def service_for_name(name: str, variant: str | None = None) -> str:
@@ -178,6 +190,8 @@ def can_use_pair_side(name: str) -> bool:
 def profile_for_name(name: str, variant: str | None = None, *, paired: bool = False) -> SutaProfile | None:
     if variant == SUTA_VARIANT_32337:
         key = CURRENT_ROUTES["pair" if paired else "single"][current_route(name, paired=paired)]
+        if key == _YOGA_PANEL.key and name.startswith(YOGA_BED_NAME_PREFIX):
+            return YOGA_BED_PROFILE
         return CURRENT_PROFILES[key] if key else None
     key = ROUTES[route_for_name(name)]
     return PROFILES[key] if key else None

@@ -3869,17 +3869,20 @@ def test_sofasis_routes(sid: str) -> None:
 def test_suta_current_panel_routes() -> None:
     """Every released text route has a Home Assistant operation in both captures."""
     from scripts import wire_contract, wire_inputs, wire_store
+    from tests.suta_32337_vectors import LOCK_KEYS, STANDARD_BUTTONS, TEXT_CLICKS
 
     setup = wire_inputs.load_inputs("suta")
     snapshot = wire_store.load(family="suta")
     panels = json.loads((FIXTURES / "suta/current_receiver.json").read_text())
+    click_panels = set()
     covered = set()
     for sid, configured in setup.scenarios.items():
         if not (panel := configured.receiver_options.get("current_panel")):
             continue
         covered.add(panel)
         for instant in (0, 1):
-            trace = wire_contract.timeline(snapshot["scenarios"][sid], snapshot["chars"], instant)
+            case = snapshot["scenarios"][sid]
+            trace = wire_contract.timeline(case, snapshot["chars"], instant)
             frames = {
                 op.payload[:-2].decode()
                 for op in trace.operations
@@ -3890,7 +3893,26 @@ def test_suta_current_panel_routes() -> None:
                 if not any(frame.startswith(stem) if suffixes else frame == stem for frame in frames)
             ]
             assert not missing, f"{sid} at instant {instant}: {missing}"
+            model = panel.removeprefix("MattressController").removesuffix("Fragment")
+            for key, frame, offsets, models in TEXT_CLICKS:
+                if model not in models.split():
+                    continue
+                click_panels.add(model)
+                if key in LOCK_KEYS:
+                    phase = "switch:suta_lock=" + ("on" if LOCK_KEYS[key] else "off")
+                elif key.startswith("mode_both_m"):
+                    phase = f"memory_recall_{key[-1]}"
+                elif key in STANDARD_BUTTONS:
+                    phase = STANDARD_BUTTONS[key]
+                else:
+                    phase = f"button:suta_{key}"
+                overlay = case["info"]["second"]["commands"] if instant else {}
+                start = overlay.get(phase, case["commands"][phase])["at_ms"]
+                calls = [(op.at_ms - start, op.payload) for op in trace.operations
+                         if op.command == phase and type(op.kind) is bool]
+                assert calls == [(offset, frame) for offset in offsets], (sid, instant, phase)
     assert set(panels) - covered == {"MattressControllerDrawerFragment"}
+    assert click_panels == {model for _, _, _, models in TEXT_CLICKS for model in models.split()}
 
 
 @pytest.mark.parametrize(

@@ -349,7 +349,9 @@ class HeatingSide:
 
 
 class Suta:
-    def __init__(self, product: str, tx: str, receivers: tuple[str, ...], *, panel: str | None = None) -> None:
+    def __init__(
+        self, product: str, tx: str, receivers: tuple[str, ...], *, panel: str | None = None, yoga_bed: bool = False,
+    ) -> None:
         self.product = product
         self.tx = tx
         self.receivers = receivers
@@ -361,6 +363,14 @@ class Suta:
             self.vocabulary.update(("both_snore", "mode_flat"))
         self.current_commands = _current_panels()[panel] if panel else None
         if self.current_commands is not None:
+            if yoga_bed:
+                self.current_commands = {
+                    **self.current_commands,
+                    "mode_swing": ("AT+MODE=BOTH SWING", []),
+                    "mode_chair": ("AT+MODE=BOTH CHAIR", []),
+                    "mode_both_yoga": ("AT+MODE=BOTH YOGA", []),
+                    "mode_both_pull": ("AT+MODE=BOTH PULL", []),
+                }
             self.controls = set(self.current_commands)
             self.vocabulary = {"get_alarm", "get_date", "get_sys_version"}
         self.refusal = (
@@ -482,7 +492,7 @@ class Suta:
             self._advance(now_ms)
             self.active = motion
             self._angle_report(notify)
-        elif key == "both_stop":
+        elif key in ("both_stop", "panel_stop"):
             self._advance(now_ms)
             self.active = None
             self._angle_report(notify)
@@ -528,6 +538,11 @@ class Suta:
             if opcode == 0x0A:
                 for side, value in ((1, 24.25), (2, 25.75)):
                     self._emit(_binary(group, opcode, struct.pack(">Bf", side, value)), notify)
+                if self.current_commands is not None:
+                    self._emit(_binary(0x88, 0x88, struct.pack(">BffB", 2, 10.0, 11.375, 0xFF)), notify)
+                    self._emit(_binary(0x97, 0x08, struct.pack(">B12f", 1, *range(12))), notify)
+                    self._emit(_binary(0x97, 0x8C, b"\x01\x03"), notify)
+                    self._emit(_binary(0x97, 0x8C, b"\x02\xff"), notify)
                 return
         side, value = _side_value(payload)
         receiver = self.mattress[side]
@@ -555,6 +570,10 @@ class Suta:
             left, right = self.heating.values()
             fields = bytes((left.timer, right.timer, self.light, self.power, 1))
             self._emit(_binary(0xA1, 0x85, left.status() + right.status() + fields), notify)
+            if self.current_commands is not None:
+                self._emit(_binary(0xA2, 0x81, b"\xfa\x19"), notify)
+                self._emit(_binary(0xA2, 0x83, b"\xff\x01"), notify)
+                self._emit(_binary(0xA2, 0x82, b"\x00"), notify)
             return
         if opcode in (1, 2) and payload in (b"\x00", b"\x01"):
             if opcode == 1:
@@ -690,7 +709,7 @@ def build(route: Route) -> Recipe | None:
         if uuid not in writers and set(properties.get(uuid, ())) & {"notify", "indicate"}
     )
     fault = route.receiver_options.get("drop_during_motion") is True
-    bed = Suta(product, writers[-1], receivers, panel=panel)
+    bed = Suta(product, writers[-1], receivers, panel=panel, yoga_bed=name.startswith("SUTA-YOGABED"))
     if bed.refusal:
         return Recipe(bed)
 
@@ -700,7 +719,7 @@ def build(route: Route) -> Recipe | None:
         "RollSofaController": ("mode_sofa_bed", "mode_sofa", "mode_sofa_bed"),
         "SofaBedController": ("mode_sofa_bed", "mode_sofa", "mode_sofa_bed"),
     }
-    if product in finite_keys and (panel is None or product in ("IMattress", "TempController")):
+    if product in finite_keys:
         probe = FiniteProbe(
             steps(*(press(f"suta_{key}") for key in finite_keys[product])), 10, 11, cancel_only=True
         )
@@ -736,7 +755,9 @@ def build(route: Route) -> Recipe | None:
                 extra[f"memory:save:{key}"] = method("action", key)
             if key in {"mode_prone", "mode_lateral", "mode_supine"}:
                 extra[f"posture:{key}"] = press(f"suta_{key}")
-        if "set_lock_off" in bed.controls and "set_lock_on" not in bed.controls:
+        if "set_lock_off" in bed.controls and (
+            "set_lock_on" not in bed.controls or product in ("B207", "B702")
+        ):
             extra["lock:off"] = method("action", "set_lock_off")
     if product == "Motor":
         if fault:

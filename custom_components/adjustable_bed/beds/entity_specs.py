@@ -49,6 +49,8 @@ class ControllerButtonSpec:
     invalidates_position: bool = field(default=False, kw_only=True)
     # Cancel held admission; only the held task owns its protocol release frame.
     release_only: bool = field(default=False, kw_only=True)
+    # A dedicated STOP with its own wire sequence still owns a STOP epoch.
+    stop_operation: bool = field(default=False, kw_only=True)
     # The native card asks before an explicit destructive/save action.
     requires_confirmation: bool = field(default=False, kw_only=True)
     # Reject ordinary presses before command admission.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import struct
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 
 def signed(value: int) -> int:
@@ -29,7 +29,7 @@ def temp(data: bytes) -> dict[str, object]:
             return {"power": b[6], **({"displayed_setpoint": 30} if b[6] == 1 else {})}
         if op == 0x82:
             return {"light": b[6]}
-        if op in (0x83, 0x84) and len(data) >= 8:
+        if op in (0x83, 0x84) and len(data) >= 8 and b[6] in (1, 2):
             return {f"side_{b[6]}_" + ("setpoint" if op == 0x83 else "timer"): b[7]}
         if op == 0x85 and len(data) >= 15:
             return dict(zip(("left_current", "side_1_setpoint", "right_current", "side_2_setpoint",
@@ -47,17 +47,25 @@ def moon(data: bytes) -> dict[str, object]:
     if len(data) < 7:
         return {}
     group, op = data[2:4]
-    if group == 0xA0:
-        return version(data) if op == 1 and len(data) >= 10 else {}
+    if group == 0xA0 and op == 1:
+        return version(data) if len(data) >= 10 else {}
     side = signed(data[6])
+    if side not in (1, 2) and op != 0x0D:
+        return {}
     prefix = f"side_{side}_"
     if op in (0x88, 0x08):
+        if len(data) < 10:
+            return {}
         raw = data[7:-3]
         values = tuple(value for (value,) in struct.iter_unpack(">f", raw[:len(raw)//4*4]))
         return {prefix + "pressure": values} if all(math.isfinite(x) for x in values) else {}
     if op in (0x0A, 0x8A) and len(data) >= 11:
         value = struct.unpack(">f", data[7:11])[0]
-        return {prefix + "temperature": float(Decimal(value).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))} if math.isfinite(value) else {}
+        if not math.isfinite(value):
+            return {}
+        with localcontext(prec=45):
+            rounded = Decimal(value).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+        return {prefix + "temperature": float(rounded)}
     if op == 0x0D and len(data) >= 14:
         result: dict[str, object] = {}
         for side, offset in ((1, 6), (2, 10)):

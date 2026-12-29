@@ -650,6 +650,9 @@
  "binary_sensor:superior_sleep_alarm_enabled": {
   "card_section": "hidden"
  },
+ "binary_sensor:suta_low_water": {
+  "card_section": "hidden"
+ },
  "binary_sensor:symphony_alarm_enabled": {
   "card_section": "utility"
  },
@@ -9667,6 +9670,12 @@
  "select:suta_king_koil_massage_mode": {
   "card_section": "massage"
  },
+ "select:suta_left_heating_timer": {
+  "card_section": "utility"
+ },
+ "select:suta_right_heating_timer": {
+  "card_section": "utility"
+ },
  "select:symphony_light_color": {
   "card_section": "lighting"
  },
@@ -12560,6 +12569,45 @@
  },
  "sensor:suta_intretech_massage_timer": {
   "card_section": "massage"
+ },
+ "sensor:suta_left_airbag_leak": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_left_circulation": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_left_current_temperature": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_left_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_left_reported_setpoint": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_mattress_temperature": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_right_airbag_leak": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_right_circulation": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_right_current_temperature": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_right_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_right_reported_setpoint": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_second_back_angle": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_second_foot_angle": {
+  "card_section": "hidden"
  },
  "sensor:svane_firmware": {
   "card_section": "hidden"

@@ -3,7 +3,9 @@
 
   },
   "MattressControllerA810Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -16,32 +18,54 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_m8": ["AT+MODE=BOTH M8", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerB206EFragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
     "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerB207Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
     "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_both_m2": ["AT+MODE=BOTH M2", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_pilates": ["AT+MODE=BOTH PILATES", []],
+    "mode_read": ["AT+MODE=BOTH READ", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_lock_off": ["AT+SETLOCK=OFF", []],
+    "set_lock_on": ["AT+SETLOCK=ON", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []],
     "set_mode_both_m2": ["AT+SETMODE=BOTH M2", []]
   },
   "MattressControllerB212DFragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -54,22 +78,37 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_both_m2": ["AT+MODE=BOTH M2", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []],
     "set_mode_both_m2": ["AT+SETMODE=BOTH M2", []]
   },
   "MattressControllerB301CFragment": {
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
-    "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []]
+    "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []]
   },
   "MattressControllerB302CFragment": {
+    "both_close_all": ["AT+MODE=BOTH CLOSEALL", []],
+    "both_open_all": ["AT+MODE=BOTH OPENALL", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
     "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []],
     "ctrl_head_down": ["AT+CTRL=BOTH HEAD DOWN", []],
-    "ctrl_head_up": ["AT+CTRL=BOTH HEAD UP", []]
+    "ctrl_head_up": ["AT+CTRL=BOTH HEAD UP", []],
+    "mode_close_bk": ["AT+MODE=BOTH CLOSEBK", []],
+    "mode_close_ft": ["AT+MODE=BOTH CLOSEFT", []],
+    "mode_close_hd": ["AT+MODE=BOTH CLOSEHD", []],
+    "mode_open_bk": ["AT+MODE=BOTH OPENBK", []],
+    "mode_open_ft": ["AT+MODE=BOTH OPENFT", []],
+    "mode_open_hd": ["AT+MODE=BOTH OPENHD", []]
   },
   "MattressControllerB402Fragment": {
     "both_stop": ["AT+CTRL=BOTH STOP", []],
@@ -94,11 +133,16 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_both_m2": ["AT+MODE=BOTH M2", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []],
     "set_mode_both_m2": ["AT+SETMODE=BOTH M2", []]
   },
   "MattressControllerB604Fragment": {
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -113,10 +157,15 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerB702Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_bott_down": ["AT+CTRL=BOTH BOTT DOWN", []],
@@ -125,7 +174,14 @@
     "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_both_m2": ["AT+MODE=BOTH M2", []],
+    "mode_both_m3": ["AT+MODE=BOTH M3", []],
+    "mode_both_m4": ["AT+MODE=BOTH M4", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_lock_off": ["AT+SETLOCK=OFF", []],
+    "set_lock_on": ["AT+SETLOCK=ON", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []],
     "set_mode_both_m2": ["AT+SETMODE=BOTH M2", []],
     "set_mode_both_m3": ["AT+SETMODE=BOTH M3", []],
@@ -137,7 +193,9 @@
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []]
   },
   "MattressControllerB801Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -150,6 +208,11 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_m8": ["AT+MODE=BOTH M8", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerB803DoubleFragment": {
@@ -176,7 +239,9 @@
     "set_mode_both_m3": ["AT+SETMODE=BOTH M3", []]
   },
   "MattressControllerB803Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -187,12 +252,19 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_both_m2": ["AT+MODE=BOTH M2", []],
+    "mode_both_m3": ["AT+MODE=BOTH M3", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []],
     "set_mode_both_m2": ["AT+SETMODE=BOTH M2", []],
     "set_mode_both_m3": ["AT+SETMODE=BOTH M3", []]
   },
   "MattressControllerB805Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -204,6 +276,9 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerB810iFragment": {
@@ -217,10 +292,14 @@
     "ctrl_tl_down": ["AT+CTRL=BOTH T/L DOWN", []],
     "ctrl_tl_up": ["AT+CTRL=BOTH T/L UP", []],
     "mass_foot_dt": ["AT+MASS=BOTH FOOT DT", ["00", "20", "33", "50"]],
-    "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]]
+    "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []]
   },
   "MattressControllerB901Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -233,10 +312,14 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerB903Fragment": {
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -251,11 +334,17 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_both_m2": ["AT+MODE=BOTH M2", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []],
     "set_mode_both_m2": ["AT+SETMODE=BOTH M2", []]
   },
   "MattressControllerB905Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -267,7 +356,11 @@
     "mass_foot_dt": ["AT+MASS=BOTH FOOT DT", ["00", "20", "33", "50"]],
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
-    "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]]
+    "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_m8": ["AT+MODE=BOTH M8", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []]
   },
   "MattressControllerDrawerFragment": {
 
@@ -282,6 +375,7 @@
   },
   "MattressControllerF260AFragment": {
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -295,10 +389,15 @@
     "fan_stop": ["AT+FUN=BOTH ALL DT0", []],
     "fan_waist_level": ["AT+FUN=WAIST ", ["0", "1", "2", "3"]],
     "fan_waist_timer": ["AT+FUN=WAISTTIME ", ["minutes"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerF500Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -311,21 +410,35 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_both_m2": ["AT+MODE=BOTH M2", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []],
     "set_mode_both_m2": ["AT+SETMODE=BOTH M2", []]
   },
   "MattressControllerH820Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
     "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_both_m2": ["AT+MODE=BOTH M2", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_m8": ["AT+MODE=BOTH M8", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
+    "panel_stop": ["AT+CTRL=BOTH STOP", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []],
     "set_mode_both_m2": ["AT+SETMODE=BOTH M2", []]
   },
   "MattressControllerJ200Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
@@ -333,6 +446,9 @@
     "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerJ300DoubleFragment": {
@@ -348,7 +464,9 @@
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerJ300Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -357,12 +475,18 @@
     "ctrl_head_up": ["AT+CTRL=BOTH HEAD UP", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_lock_off": ["AT+SETLOCK=OFF", []],
     "set_lock_on": ["AT+SETLOCK=ON", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerM205Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -371,6 +495,11 @@
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
     "light_disable": ["AT+DISABLE=LIGHT", []],
     "light_enable": ["AT+ENABLE=LIGHT", []],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_both_m2": ["AT+MODE=BOTH M2", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []],
     "set_mode_both_m2": ["AT+SETMODE=BOTH M2", []]
   },
@@ -391,27 +520,40 @@
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerM500DFragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
     "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerM500Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
     "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerM510CFragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -422,11 +564,19 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_m8": ["AT+MODE=BOTH M8", []],
+    "mode_read": ["AT+MODE=BOTH READ", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []],
     "set_mode_both_m2": ["AT+SETMODE=BOTH M2", []]
   },
   "MattressControllerM510DFragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -437,10 +587,17 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_m8": ["AT+MODE=BOTH M8", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerM510Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -451,11 +608,18 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_both_m2": ["AT+MODE=BOTH M2", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_read": ["AT+MODE=BOTH READ", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []],
     "set_mode_both_m2": ["AT+SETMODE=BOTH M2", []]
   },
   "MattressControllerM530Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -466,10 +630,16 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerM666Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -482,33 +652,48 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_m8": ["AT+MODE=BOTH M8", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerMotorFragment": {
     "angle_off": ["AT+ANGLE_OFF", []],
     "angle_on": ["AT+ANGLE_ON", []],
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
     "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_bed": ["AT+MODE=BOTH BED", []],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_both_m2": ["AT+MODE=BOTH M2", []],
+    "mode_chair": ["AT+MODE=BOTH CHAIR", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []],
     "set_mode_both_m2": ["AT+SETMODE=BOTH M2", []]
   },
   "MattressControllerN520Fragment": {
     "angle_off": ["AT+ANGLE_OFF", []],
     "angle_on": ["AT+ANGLE_ON", []],
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
     "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []],
-    "ctrl_tl_down": ["AT+CTRL=BOTH T/L DOWN", []],
-    "ctrl_tl_up": ["AT+CTRL=BOTH T/L UP", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
-    "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []]
+    "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_bed": ["AT+MODE=BOTH BED", []],
+    "mode_chair": ["AT+MODE=BOTH CHAIR", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []]
   },
   "MattressControllerP200DoubleFragment": {
     "both_stop": ["AT+CTRL=BOTH STOP", []],
@@ -536,9 +721,12 @@
     "ctrl_head_up": ["AT+CTRL=BOTH HEAD UP", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
     "mode_lateral": ["AT+MODE=BOTH LATERAL", []],
     "mode_prone": ["AT+MODE=BOTH PRONE", []],
     "mode_supine": ["AT+MODE=BOTH SUPINE", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerU600DoubleFragment": {
@@ -562,7 +750,9 @@
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerU600Fragment": {
+    "both_snore": ["AT+MODE=BOTH SNORE", []],
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
@@ -575,25 +765,35 @@
     "mass_foot_lv": ["AT+MASS=BOTH FOOT LV", ["00", "10", "20", "30"]],
     "mass_head_dt": ["AT+MASS=BOTH HEAD DT", ["00", "20", "33", "50"]],
     "mass_head_lv": ["AT+MASS=BOTH HEAD LV", ["00", "10", "20", "30"]],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_swing": ["AT+MODE=BOTH SWING", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_lock_off": ["AT+SETLOCK=OFF", []],
     "set_lock_on": ["AT+SETLOCK=ON", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "MattressControllerY255Fragment": {
     "both_stop": ["AT+CTRL=BOTH STOP", []],
+    "both_tv": ["AT+MODE=BOTH TV", []],
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
     "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []],
     "ctrl_two_down": ["AT+CTRL=BOTH TWO DOWN", []],
     "ctrl_two_up": ["AT+CTRL=BOTH TWO UP", []],
+    "mode_both_m1": ["AT+MODE=BOTH M1", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []],
+    "mode_zerog": ["AT+MODE=BOTH ZEROG", []],
     "set_mode_both_m1": ["AT+SETMODE=BOTH M1", []]
   },
   "RollSofaControllerFragment": {
-
+    "mode_sofa": ["AT+MODE=BOTH SOFA", []],
+    "mode_sofa_bed": ["AT+MODE=BOTH SBED", []]
   },
   "SofaBedControllerFragment": {
-
+    "mode_sofa": ["AT+MODE=BOTH SOFA", []],
+    "mode_sofa_bed": ["AT+MODE=BOTH SBED", []]
   },
   "TempControllerFragment": {
 
@@ -603,6 +803,7 @@
     "ctrl_back_down": ["AT+CTRL=BOTH BACK DOWN", []],
     "ctrl_back_up": ["AT+CTRL=BOTH BACK UP", []],
     "ctrl_foot_down": ["AT+CTRL=BOTH FOOT DOWN", []],
-    "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []]
+    "ctrl_foot_up": ["AT+CTRL=BOTH FOOT UP", []],
+    "mode_flat": ["AT+MODE=BOTH FLAT", []]
   }
 }
