@@ -1003,6 +1003,7 @@ class AdjustableBedMassageNumber(AdjustableBedEntity, NumberEntity):
 class AdjustableBedLevelNumber(AdjustableBedEntity, NumberEntity):
     """Level slider (light, fan) whose value the controller publishes as state."""
 
+    _attr_should_poll = False
     entity_description: AdjustableBedLevelNumberEntityDescription
 
     def __init__(

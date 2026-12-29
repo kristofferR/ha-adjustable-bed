@@ -1631,7 +1631,10 @@ async def _discover(
 class TestBluetoothDiscoveryFlow:
     """Test Bluetooth discovery flow."""
 
-    @pytest.mark.parametrize("name", ["HHC0000097BM00", "MOTOB0096BQNX0", "MOTOB00T1BANX0", "MOTOB0045BeNX0"])
+    @pytest.mark.parametrize("name", [
+        "HHC0000097BM00", "HHC0000070CMHZ", "MOTOB0096BQNX0", "MOTOB0074BAN00",
+        "MOTOB00T1BANX0", "MOTOB0045BeNX0",
+    ])
     async def test_motosleep_discovery_saves_original_control_name(
         self, hass: HomeAssistant, enable_custom_integrations, name: str,
     ) -> None:

@@ -4,10 +4,13 @@ from custom_components.adjustable_bed.codec import motomotion as codec
 from custom_components.adjustable_bed.profiles.bedgear import BedgearProfile
 from custom_components.adjustable_bed.profiles.motosleep import (
     HEADBOARD_FAN_VALUES,
+    HHC_MASSAGE_MODE,
     MOTO_AMP_CLEAR,
     MOTO_AMP_STEPS,
     MOTO_PAGES,
     MOTOSLEEP_EQ,
+    WR219_MASSAGE_MINUTES,
+    WR219_MASSAGE_TIMER,
     WRS_MASSAGE_BANKS,
     WRS_SOUND_BANK,
 )
@@ -109,13 +112,23 @@ def motosleep_pages() -> str:
             for key, (up, down) in profile.motors.items()
         ) or "—"
 
+    def special(page: str) -> str:
+        if page in HEADBOARD_FAN_VALUES:
+            return f"Fan cycle {HEADBOARD_FAN_VALUES[page]}"
+        profile = MOTO_PAGES[page]
+        controls = [f"Swing `{profile.swing:#06x}`"] if profile.swing is not None else []
+        if page == "9":
+            durations = ", ".join(map(str, WR219_MASSAGE_MINUTES))
+            controls.append(f"Head and foot massage, {durations} min timer")
+        return ", ".join(controls) or "—"
+
     return _block(_table(
-        ("Page character", "Motors (up/down)", "Memory slots", "Special controls"),
+        ("Page character", "Motors (up/down)", "Memory slots", "Special controls", "Preset saves"),
         (
             (
-                f"`{page}`", axes(page), str(len(profile.memory_recall)),
-                f"Fan cycle {HEADBOARD_FAN_VALUES[page]}" if page in HEADBOARD_FAN_VALUES else
-                f"Swing `{profile.swing:#06x}`" if profile.swing is not None else "—",
+                f"`{page}`", axes(page), str(len(profile.memory_recall)), special(page),
+                ", ".join(f"{key.replace('_', ' ')} `{word:#06x}`"
+                          for key, word in profile.preset_saves.items()) or "—",
             )
             for page, profile in MOTO_PAGES.items()
         ),
@@ -137,6 +150,12 @@ def motosleep_sound() -> str:
             ("Head (vibrator)", f"`{WRS_MASSAGE_BANKS[1][0]:#06x}`"),
             ("Foot (vibrator)", f"`{WRS_MASSAGE_BANKS[1][1]:#06x}`"),
             ("Sound vibration", f"`{WRS_SOUND_BANK:#06x}`"),
+        )),
+        _table(("Massage control", "Frame"), (
+            ("HHC F/G/H mode", f"{_hex(codec.binary_command(HHC_MASSAGE_MODE))} then "
+             f"{_hex(codec.binary_command(MOTO_AMP_CLEAR))}"),
+            *((f"WR219 timer, {minutes} min", _hex(codec.binary_command(WR219_MASSAGE_TIMER, minutes * 60)))
+              for minutes in WR219_MASSAGE_MINUTES),
         )),
     )
 

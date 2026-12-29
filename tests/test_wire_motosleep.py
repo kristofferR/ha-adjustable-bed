@@ -20,6 +20,8 @@ _MOOD = "motosleep:power_bob_wr1140"
 _NIGHT = "motosleep:power_bob_a15"
 _CHANNEL = "0000ffe1-0000-1000-8000-00805f9b34fb"
 _REPORTS = "0000ffe2-0000-1000-8000-00805f9b34fb"
+_MOTO_WRITE = "0000fff1-0000-1000-8000-00805f9b34fb"
+_MOTO_REPORT = "0000fff2-0000-1000-8000-00805f9b34fb"
 _TIMER = "power_bob_motion_sensor_timer"
 _RECONNECT = "reconnect:fault:link_loss"
 
@@ -73,7 +75,6 @@ class _Trace:
     ("sid", "first", "move", "release", "lumbar"),
     [
         (_LEGACY, 0, b"$#$KR\r", b"$#$bR\r", None),
-        (_RAW, 0, b"$K", b"$b", b"$p"),
         (_MOOD, 100, b"$K", b"$b", b"$p"),
         (_NIGHT, 100, b"$K", b"$b", b"$P"),
     ],
@@ -162,6 +163,7 @@ def test_motosleep_color_and_sync(sid: str) -> None:
         other = {
             f for f in frames if f.hex() not in MOTOSLEEP_FRAMES["motosleep"]
             and f[2:3] not in (b"M", b"T", b"B", b"V")
+            and f.hex() not in {"242382e2000060410d", "242381290000a8410d"}
         }
         assert b"$#003160006000002R\r" in other
         assert {f[2:7] for f in other} <= {b"00315", b"00316", b"00317"}
@@ -298,18 +300,20 @@ def test_motosleep_binary_and_text_speaker_paths() -> None:
         (0, b"$#M00\r$#T15\r$#B19\r$#V17\rR\r"),
     ]
     clear = bytes.fromhex("242381290000a8410d")
-    stop = bytes.fromhex("24230000000000410d")
     vertical = _Trace("motosleep:moto_headboard_a", 0)
     horizontal = _Trace("motosleep:moto_headboard_b", 0)
-    assert vertical.writes("button:motosleep_speaker_volume_up") == [
-        (100, clear),
-        (200, bytes.fromhex("242388bc000034410d")),
-        *((307 + i * 100, stop) for i in range(6)),
-    ]
+    for trace in (vertical, horizontal):
+        for key, frame in (
+            ("volume_up", "242388bc000034410d"),
+            ("volume_down", "242388bd000035410d"),
+            ("bass_up", "242388ba000032410d"),
+            ("treble_down", "242388b9000031410d"),
+            ("vibration_down", "242388bf000037410d"),
+        ):
+            assert trace.writes(f"button:motosleep_speaker_{key}") == [
+                (100, clear), (200, bytes.fromhex(frame))
+            ]
     assert "button:motosleep_speaker_light" not in vertical.rows
-    assert horizontal.writes("button:motosleep_speaker_volume_up") == [
-        (100, clear), (200, bytes.fromhex("242388bd000035410d"))
-    ]
     assert horizontal.writes("button:motosleep_speaker_light") == [
         (0, clear), (100, bytes.fromhex("242388c200004a410d"))
     ]
@@ -347,6 +351,47 @@ def test_lift_table_fallback_service_keeps_write_and_notify_separate() -> None:
         event.characteristic == "0000fff1-0000-1000-8000-00805f9b34fb"
         for event in trace.stream.operations if isinstance(event.kind, bool)
     )
+
+
+def test_single_dual_role_characteristic_receives_both_gatt_operations() -> None:
+    trace = _Trace("motosleep:moto_lift_table_dual_characteristic", 0)
+    uuid = "fff1fff2-0000-1000-8000-00805f9b34fb"
+    assert trace.stream.operations[0].kind == "notify"
+    assert {operation.characteristic for operation in trace.stream.operations} == {uuid}
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_wr219_massage_and_hhc_panel_writes(instant) -> None:
+    wr219 = _Trace("motosleep:moto_wr219", instant)
+    assert wr219.writes("button:motosleep_vibration_0") == [
+        (100, bytes.fromhex("2423840a00008e410d"))
+    ]
+    assert wr219.writes("button:motosleep_vibration_1") == [
+        (100, bytes.fromhex("24238415000091410d")),
+        *((107 + i * 100, bytes.fromhex("24230000000000410d")) for i in range(6)),
+    ]
+    for minutes, frame in (
+        (10, "242381340258ef410d"),
+        (20, "2423813404b001410d"),
+        (30, "242381340708ba410d"),
+    ):
+        assert wr219.writes(f"massage_timer_{minutes}") == [(100, bytes.fromhex(frame))]
+
+    seven = _Trace("motosleep:hhc_seven_head_only_zero_gravity", instant)
+    assert seven.writes("preset_zero_g") == [(i * 100, b"$#$TR\r") for i in range(3)]
+    assert seven.writes("massage_head_toggle") == [(0, b"$#$CR\r")]
+    assert seven.writes("massage_off") == [(0, b"$#$DR\r")]
+    assert not {"massage_foot_toggle", "memory_recall_2", "memory_program_2"} & seven.rows.keys()
+
+    raw = _Trace(_RAW, instant)
+    assert raw.writes("lease:stop") == [
+        *((i * 100, b"$K") for i in range(1, 4)),
+        *((350 + i * 30, b"$b") for i in range(5)),
+    ]
+    assert raw.writes("button:motosleep_massage_mode") == [
+        (0, bytes.fromhex("242382e2000060410d")),
+        (100, bytes.fromhex("242381290000a8410d")),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -456,15 +501,15 @@ def test_remote_rejects_mixed_transport_incomplete_stop_and_bad_settings() -> No
     hhc, mood, night = _receiver(_WRAPPED), _receiver(_MOOD), _receiver(_NIGHT)
     with pytest.raises(ValueError, match="Unexpected MotoSleep write"):
         hhc.respond("write", _CHANNEL, b"$#$KR\r", 0, notify)
-    hhc.respond("subscribe", _REPORTS, b"", 0, notify)
+    hhc.respond("subscribe", _MOTO_REPORT, b"", 0, Mock())
     with pytest.raises(ValueError, match="Unexpected MotoSleep frame"):
-        hhc.respond("write", _CHANNEL, b"$K", 0, notify)
-    hhc.respond("write", _CHANNEL, b"$#$KR\r", 0, notify)
+        hhc.respond("write", _MOTO_WRITE, b"$K", 0, notify)
+    hhc.respond("write", _MOTO_WRITE, b"$#$KR\r", 0, notify)
     for i in range(4):
-        hhc.respond("write", _CHANNEL, b"$#$bR\r", 7 + 37 * i, notify)
+        hhc.respond("write", _MOTO_WRITE, b"$#$bR\r", 7 + 37 * i, notify)
     with pytest.raises(ValueError, match="Incomplete motor release"):
         hhc.respond("before", "-", b"", 150, notify)
-    hhc.respond("write", _CHANNEL, b"$#$bR\r", 155, notify)
+    hhc.respond("write", _MOTO_WRITE, b"$#$bR\r", 155, notify)
     hhc.respond("before", "-", b"", 162, notify)
     with pytest.raises(ValueError, match="subscribed"):
         mood.respond("write", _CHANNEL, b"$z", 0, notify)

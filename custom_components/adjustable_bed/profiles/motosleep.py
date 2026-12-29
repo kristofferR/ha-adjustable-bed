@@ -109,14 +109,16 @@ class MotoSleepProfile:
     held_presets: bool = False
     short_up_actions: frozenset[str] = frozenset()
     alternate_stop: frozenset[str] = frozenset()
+    model_stop_motors: frozenset[str] = frozenset()
     named_stop: bool = True
     moto_page: str | None = None
     speaker: bool = False
     vibration: bool = False
     shared_vibrators: bool = False
+    massage_mode_toggle: bool = False
     binary_alarm: bool = False
     sync_mode: bool = False
-    save_flat: int | None = None
+    preset_saves: Mapping[str, int] = MappingProxyType({})
 
 
 def _frozen(mapping: Mapping[str, Command | MotorPair] | None = None) -> Mapping:
@@ -282,6 +284,9 @@ _POWER_BOB_MODELS: Final = frozenset("0123456789ABCD")
 # Single-colour lights on Power Bob's Mood page: PanelEight (issue #470), PanelSeven
 # (issue #973) and PanelA15 (Motomotion CB18B-CH13C, HHC4197815CDEF, PR #1318).
 _TOGGLE_LIGHT_PANELS: Final = frozenset({"seven", "eight", "a15"})
+_SHORT_UP_PRESET_PANELS: Final = frozenset(
+    {"five", "five_new", "six", "six_new", "eight", "eight_new", "a15", "d345", "f", "g", "h"}
+)
 
 
 def _hhc_panel(model: str, option: str) -> str:
@@ -388,8 +393,13 @@ def _resolve_hhc(name: str) -> MotoSleepProfile:
             rgb_step_ms=MOTOSLEEP_RGB_STEP_MS,
         )
     commands = _MODEL_COMMANDS.get(model, _PANEL_COMMANDS[panel])
-    if panel == "seven" and options[3] == "Z":
-        commands += "T"
+    if panel == "seven":
+        if options[2] == "H":
+            commands = commands.replace("B", "")
+        if options[3] == "Z":
+            commands = commands.replace("V", "").replace("a", "") + "T"
+    if not power_bob and panel == "d345":
+        commands += "RST"
     sections = _hhc_motors(panel, model, options)
     released = _released_motors(panel, model, sections)
     key_of = {keys: key for key, keys in released.items()}
@@ -407,21 +417,29 @@ def _resolve_hhc(name: str) -> MotoSleepProfile:
         rgb_light=panel not in _TOGGLE_LIGHT_PANELS if name[10] != "D" else not power_bob,
         wrapped=wrapped,
     )
+    short_up: frozenset[str] = frozenset()
+    if not power_bob and panel in _SHORT_UP_PRESET_PANELS:
+        short_up = frozenset(profile.presets)
+    elif panel == "seven" or (not power_bob and panel == "e"):
+        short_up = frozenset(profile.presets) - {"anti_snore"}
+    elif not power_bob and panel == "zero":
+        short_up = frozenset({"tilt_down", "flat", *profile.massage})
+    elif not power_bob and panel == "six_zg":
+        short_up = frozenset({"zero_g"})
     return replace(
         profile,
         rgb_step_ms=RGB_STEP_MS if power_bob else MOTOSLEEP_RGB_STEP_MS,
         motor_labels=_frozen(dict(zip(motors, sections, strict=True))),
         spare_motors=_frozen({k: keys for k, keys in released.items() if k not in motors}),
-        periodic=not power_bob and panel in ("i", "wr1140"),
-        held_presets=not power_bob and panel == "wr1140",
-        short_up_actions=frozenset({"tilt_down", "flat"})
-        if not power_bob and panel == "zero"
-        else frozenset(),
+        periodic=not power_bob or panel == "seven",
+        held_presets=not power_bob or panel == "seven",
+        short_up_actions=short_up,
         speaker=wrapped,
         motion_timer=True,
         alarm=name[11] == "E",
         binary_alarm=not power_bob and name[11] == "E",
         sync_mode=not power_bob and options[3] == "X",
+        massage_mode_toggle=panel in {"f", "g", "h"},
         # MainPanel sends 00012 when the current bind state is false and 00015 when
         # it is true.  Store desired-state opcodes as (enable, disable).
         synchro=(12, 15) if not power_bob and panel in _SYNCHRO_PANELS else None,
@@ -435,6 +453,10 @@ HEADBOARD_FAN_VALUES: Final = {"A": (0, 200, 255), "B": (2000, 14, 0)}
 WRS_VIBRATOR_PAGES: Final = frozenset("024578")
 WRS_MASSAGE_BANKS: Final = ((0x82DC, 0x8340), (0x8408, 0x8412))
 WRS_SOUND_BANK: Final = 0x8214
+WR219_MASSAGE_TIMER: Final = 0x8134
+WR219_MASSAGE_MINUTES: Final = (10, 20, 30)
+HHC_MASSAGE_MODE: Final = 0x82E2
+MOTO_PRESET_SAVES: Final = {"anti_snore": 0x811A, "tv": 0x811B, "zero_g": 0x811C}
 MOTO_AMP_CLEAR: Final = 0x8129
 MOTO_RGB_TIMERS: Final = {"Off": 0, "10 sec": 10}
 MOTO_RGB_TIMER_MAX_SECONDS: Final = 120 * 60 + 59
@@ -443,6 +465,8 @@ MOTO_AMP_STEPS: Final = {
     "treble_down": ("Treble down", 0x88B9),
     "bass_up": ("Bass up", 0x88BA),
     "bass_down": ("Bass down", 0x88BB),
+    "volume_up": ("Music volume up", 0x88BC),
+    "volume_down": ("Music volume down", 0x88BD),
     "vibration_up": ("Sound vibration up", 0x88BE),
     "vibration_down": ("Sound vibration down", 0x88BF),
     "power": ("Toggle speaker power", 0x88C0),
@@ -457,6 +481,8 @@ MOTOSLEEP_EQ: Final = {
 }
 
 # Name index 7 -> page, and its motors from the page's BarButton instances.
+# Use the visible arrows: the horizontal rocker highlights the down arrow
+# for its accessibility "Up" child and the up arrow for its "Down" child.
 _MOTO_MOTORS: dict[str, tuple[str, dict[str, MotorPair]]] = {
     "0": (
         "wrs23ms",
@@ -543,6 +569,7 @@ def _moto_page(page: str) -> MotoSleepProfile:
     name, motors = _MOTO_MOTORS[page]
     presets: dict[str, Command]
     swing: Command | None = None
+    preset_saves: dict[str, int] = {}
     if page == "9":
         presets = {"flat": 0x5555, "anti_snore": 0x8009, "zero_g": 0x800B}
         swing = 0x9089
@@ -550,6 +577,9 @@ def _moto_page(page: str) -> MotoSleepProfile:
         presets = {}
     else:
         presets = {"flat": 0x800E, "anti_snore": 0x8009, "tv": 0x800A, "zero_g": 0x800B}
+        preset_saves.update(MOTO_PRESET_SAVES)
+        if page in "023456":
+            preset_saves["flat"] = 0x811F
         if page == "8":
             swing = 0x8014
     slots = {"8": 1, "9": 0, "A": 0, "B": 0, "T": 0}.get(page, 2)
@@ -568,9 +598,12 @@ def _moto_page(page: str) -> MotoSleepProfile:
         swing=swing,
         periodic=bool(motors),
         alternate_stop=WR219_ALTERNATE_STOP if page == "9" else frozenset(),
+        model_stop_motors=frozenset(motors if page in "69" else motors.keys() - {"back", "legs"})
+        if page != "T"
+        else frozenset(),
         moto_page=page,
         shared_vibrators=page in WRS_VIBRATOR_PAGES,
-        save_flat=0x811F if page in "023456" else None,
+        preset_saves=MappingProxyType(preset_saves),
     )
 
 
@@ -620,7 +653,7 @@ def _resolve_moto(name: str) -> MotoSleepProfile:
         MOTO_PAGES.get(page, MOTO_PAGES["0"]),
         rgb_light=led == "D" or (led == "C" and delay),
         rgb_step_ms=MOTOSLEEP_RGB_STEP_MS,
-        named_stop=page not in {"6", "9"} or bool(mask & 16),
+        named_stop=bool(mask & 16),
         speaker=bool(mask & 8),
         vibration=bool(mask & 4),
         binary_alarm=alarm == "A" or name[11:12] == "E",
