@@ -14,6 +14,7 @@ OPERATIONS = (
     "query_shared",
     "position_light_toggle",
     "color_light_toggle",
+    "light_brightness",
     "massage_head",
     "massage_foot",
     "massage_mode",
@@ -84,9 +85,7 @@ async def handle_request(call: ServiceCall) -> None:
                 and previous._coordinator is controller._coordinator
             ):
                 if previous is not controller or controller._link is not link:
-                    raise _invalid(
-                        "bed_changed"
-                    )
+                    raise _invalid("bed_changed")
         controller.validate_request(request)
 
     executed: set[int] = set()
@@ -95,8 +94,14 @@ async def handle_request(call: ServiceCall) -> None:
         validate(controller)
         # These actions address one shared actuator or light on the receiver.
         receiver = id(controller._coordinator)
-        shared = request.operation in ("color_light_toggle", "ten_motion", "newten_motion") or (
-            request.operation == "seven_motion" and request.axis == "legs"
+        shared = (
+            request.operation
+            in ("color_light_toggle", "light_brightness", "ten_motion", "newten_motion")
+            or (request.operation == "seven_motion" and request.axis == "legs")
+            or (
+                controller.model.format == "p3"
+                and request.operation in ("position_light_toggle", "query", "query_shared")
+            )
         )
         if shared and receiver in executed:
             return

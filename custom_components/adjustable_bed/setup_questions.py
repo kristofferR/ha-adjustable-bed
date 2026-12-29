@@ -4466,7 +4466,8 @@ def _cheerssleep_errors(data: Mapping[str, Any]) -> dict[str, str]:
 def _cheerssleep_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     from .beds.cheerssleep.catalog import MODELS
     model = MODELS.get(int(data.get(CONF_PRODUCT_TYPE, 45)), MODELS[45])
-    return {CONF_MOTOR_COUNT: min(4, max(2, len(model.axes))), CONF_HAS_MASSAGE: model.massage or model.sonic or model.as_layout}
+    motors = len(model.axes) - ("all" in model.axes) if model.format == "p3" else min(4, max(2, len(model.axes)))
+    return {CONF_MOTOR_COUNT: motors, CONF_HAS_MASSAGE: model.massage or model.sonic or model.as_layout}
 
 
 def _legacy_choices(data: Mapping[str, Any]) -> Mapping[str, str]:

@@ -262,6 +262,8 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
 
     async def async_media_play_pause(self) -> None:
         def command(spec: ControllerMediaPlayerSpec) -> _Command | None:
+            if spec.play_pause_fn is not None:
+                return spec.play_pause_fn
             # Read when the queued command runs: unknown playback is never a guess.
             playing = self._reported(spec.playing_key, bool)
             if playing is None:

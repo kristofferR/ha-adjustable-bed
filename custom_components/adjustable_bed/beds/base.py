@@ -72,6 +72,7 @@ from .entity_specs import (
     POSITION_UNIT_DEGREES,
     ControllerButtonSpec,
     ControllerHoldSpec,
+    ControllerLightSpec,
     ControllerMediaPlayerSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
@@ -236,10 +237,13 @@ class BedController(GattWriter):
             data: The raw notification data bytes.
             log_payload: Include bytes in debug logs. Private channels log only their length.
         """
-        if characteristic_uuid.lower() == cheerssleep_codec.NOTIFY:
+        if cheerssleep_codec.matches_characteristic(characteristic_uuid, "3589"):
             # Several apps share this channel, so a bed can report a sleeper's rates
             # whichever app it is set up with.
-            log_payload = log_payload and not relax_remote_codec.private_notification(data)
+            log_payload = log_payload and not (
+                cheerssleep_codec.private_notification(data)
+                or relax_remote_codec.private_notification(data)
+            )
         _LOGGER.debug(
             "GATT notify from %s (%s): %s",
             self._coordinator.address,
@@ -1593,6 +1597,11 @@ class BedController(GattWriter):
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
         """Return product on/off settings for the selected profile."""
+        return ()
+
+    @property
+    def controller_light_specs(self) -> tuple[ControllerLightSpec, ...]:
+        """Return additional independently reported lights."""
         return ()
 
     @property
