@@ -45,6 +45,7 @@ from ..bed_traits import BedTraits, DeviceKind
 from ..codec import cheerssleep as cheerssleep_codec
 from ..codec import relax_remote as relax_remote_codec
 from ..command_scheduler import (
+    PAIRED_CLEANUP_STOP,
     CommandOutcome,
     Delivery,
     command_frames_not_counted,
@@ -105,6 +106,15 @@ _RELEASE_ANSWER_SECONDS = 0.5
 
 CONTROLLER_GESTURE_RELEASE: ContextVar[bool] = ContextVar("controller_gesture_release", default=False)
 MOVEMENT_RELEASE: ContextVar[bool] = ContextVar("movement_release", default=False)
+
+
+def only_releases() -> bool:
+    """Whether nobody pressed this STOP: it lets a key go, or cleans up after a movement."""
+    return (
+        CONTROLLER_GESTURE_RELEASE.get()
+        or MOVEMENT_RELEASE.get()
+        or PAIRED_CLEANUP_STOP.get() is not None
+    )
 
 
 async def end_movement(stop: Callable[[], Awaitable[None]]) -> None:
@@ -1316,6 +1326,11 @@ class BedController(GattWriter):
     def exposes_assumed_toggle_light(self) -> bool:
         """Offer the opt-in estimated on/off entity for a toggle-only light."""
         return True
+
+    @property
+    def uses_assumed_light_entity(self) -> bool:
+        """Keep the opt-in light and native toggle on a bed with discrete power."""
+        return False
 
     @property
     def light_color_carries_level(self) -> bool:

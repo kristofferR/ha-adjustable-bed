@@ -31,6 +31,17 @@
     "adjustable_lumbar": {"bed_type": "adjustable_lumbar", "layout_id": "adjustable_lumbar:star"},
     "adjustable_lumbar:adjustable_lumbar_okin": {"bed_type": "adjustable_lumbar", "protocol_variant": "adjustable_lumbar_okin", "layout_id": "adjustable_lumbar:okin"},
     "adjustable_lumbar:adjustable_lumbar_star": {"bed_type": "adjustable_lumbar", "protocol_variant": "adjustable_lumbar_star", "layout_id": "adjustable_lumbar:star"},
+    "adjustable_lumbar:three_motor_long": {
+      "bed_type": "adjustable_lumbar",
+      "entry_data": {"ble_device_name": "STAR254201-1"},
+      "layout_id": "adjustable_lumbar:star"
+    },
+    "adjustable_lumbar:three_motor_5a": {
+      "bed_type": "adjustable_lumbar",
+      "entry_data": {"ble_device_name": "STAR254201-1"},
+      "layout_id": "adjustable_lumbar:star",
+      "receiver_options": {"manufacturer": "STAR"}
+    },
     "adjustable_lumbar:star_manufacturer": {
       "bed_type": "adjustable_lumbar",
       "layout_id": "adjustable_lumbar:star",

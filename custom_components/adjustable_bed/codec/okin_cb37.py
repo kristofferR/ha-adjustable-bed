@@ -70,3 +70,10 @@ def holds_key(frame: bytes) -> bool:
     if frame[3:4] != b"\x01":
         return False
     return frame[4:5] == b"\x03" or (frame[4:5] == b"\x01" and any(frame[6:]))
+
+
+def configuration_notice(data: bytes) -> tuple[int, int] | None:
+    """Return the received page and the advertised page mask, when present."""
+    if len(data) < 20 or data[3:5] != b"\x05\x81":
+        return None
+    return data[7], data[6]

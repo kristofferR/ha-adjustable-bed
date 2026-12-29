@@ -743,7 +743,13 @@
       "local_name": "BKR[MN]*"
     },
     {
+      "local_name": "BLE#*"
+    },
+    {
       "local_name": "BLR[MN]*"
+    },
+    {
+      "local_name": "BLe#*"
     },
     {
       "local_name": "BMR[MN]*"
@@ -820,6 +826,12 @@
     },
     {
       "local_name": "Bioquantico*"
+    },
+    {
+      "local_name": "BlE#*"
+    },
+    {
+      "local_name": "Ble#*"
     },
     {
       "local_name": "BzR[Mm]*"
@@ -1124,6 +1136,12 @@
       "local_name": "DER[MN]*"
     },
     {
+      "local_name": "DES[kK]_[bB][tT]_*"
+    },
+    {
+      "local_name": "DEs[kK]_[bB][tT]_*"
+    },
+    {
       "local_name": "DFE[01679]*"
     },
     {
@@ -1169,7 +1187,13 @@
       "local_name": "DOS[sS][eE][rR][eE][tT]*"
     },
     {
+      "local_name": "DOT[tT][vV]*"
+    },
+    {
       "local_name": "DOs[sS][eE][rR][eE][tT]*"
+    },
+    {
+      "local_name": "DOt[tT][vV]*"
     },
     {
       "local_name": "DPR[MN]*"
@@ -1205,10 +1229,22 @@
       "local_name": "DZR[MN]*"
     },
     {
+      "local_name": "DeS[kK]_[bB][tT]_*"
+    },
+    {
+      "local_name": "Des[kK]_[bB][tT]_*"
+    },
+    {
       "local_name": "DoS[sS][eE][rR][eE][tT]*"
     },
     {
+      "local_name": "DoT[tT][vV]*"
+    },
+    {
       "local_name": "Dos[sS][eE][rR][eE][tT]*"
+    },
+    {
+      "local_name": "Dot[tT][vV]*"
     },
     {
       "local_name": "E0RM*"
@@ -3321,6 +3357,18 @@
       "local_name": "TLr[Mm]*"
     },
     {
+      "local_name": "TOP[sS][kK][yY]-73[pP]*"
+    },
+    {
+      "local_name": "TOP[sS][kK][yY][tT][vV]*"
+    },
+    {
+      "local_name": "TOp[sS][kK][yY]-73[pP]*"
+    },
+    {
+      "local_name": "TOp[sS][kK][yY][tT][vV]*"
+    },
+    {
       "local_name": "TQRN*"
     },
     {
@@ -3368,6 +3416,18 @@
     },
     {
       "local_name": "Tlr[Mm]*"
+    },
+    {
+      "local_name": "ToP[sS][kK][yY]-73[pP]*"
+    },
+    {
+      "local_name": "ToP[sS][kK][yY][tT][vV]*"
+    },
+    {
+      "local_name": "Top[sS][kK][yY]-73[pP]*"
+    },
+    {
+      "local_name": "Top[sS][kK][yY][tT][vV]*"
     },
     {
       "local_name": "TwR[Mm]*"
@@ -4456,6 +4516,12 @@
       "local_name": "bEr[Mm]*"
     },
     {
+      "local_name": "bLE#*"
+    },
+    {
+      "local_name": "bLe#*"
+    },
+    {
       "local_name": "bZR[Mm]*"
     },
     {
@@ -4482,6 +4548,12 @@
     },
     {
       "local_name": "ber[Mm]*"
+    },
+    {
+      "local_name": "blE#*"
+    },
+    {
+      "local_name": "ble#*"
     },
     {
       "local_name": "bzR[Mm]*"
@@ -4624,16 +4696,40 @@
       "local_name": "d9r[Mm]*"
     },
     {
+      "local_name": "dES[kK]_[bB][tT]_*"
+    },
+    {
+      "local_name": "dEs[kK]_[bB][tT]_*"
+    },
+    {
       "local_name": "dOS[sS][eE][rR][eE][tT]*"
+    },
+    {
+      "local_name": "dOT[tT][vV]*"
     },
     {
       "local_name": "dOs[sS][eE][rR][eE][tT]*"
     },
     {
+      "local_name": "dOt[tT][vV]*"
+    },
+    {
+      "local_name": "deS[kK]_[bB][tT]_*"
+    },
+    {
+      "local_name": "des[kK]_[bB][tT]_*"
+    },
+    {
       "local_name": "doS[sS][eE][rR][eE][tT]*"
     },
     {
+      "local_name": "doT[tT][vV]*"
+    },
+    {
       "local_name": "dos[sS][eE][rR][eE][tT]*"
+    },
+    {
+      "local_name": "dot[tT][vV]*"
     },
     {
       "local_name": "e104-[bB]*",
@@ -5370,6 +5466,18 @@
       "local_name": "tLr[Mm]*"
     },
     {
+      "local_name": "tOP[sS][kK][yY]-73[pP]*"
+    },
+    {
+      "local_name": "tOP[sS][kK][yY][tT][vV]*"
+    },
+    {
+      "local_name": "tOp[sS][kK][yY]-73[pP]*"
+    },
+    {
+      "local_name": "tOp[sS][kK][yY][tT][vV]*"
+    },
+    {
       "local_name": "tWR[Mm]*"
     },
     {
@@ -5411,6 +5519,18 @@
     },
     {
       "local_name": "tlr[Mm]*"
+    },
+    {
+      "local_name": "toP[sS][kK][yY]-73[pP]*"
+    },
+    {
+      "local_name": "toP[sS][kK][yY][tT][vV]*"
+    },
+    {
+      "local_name": "top[sS][kK][yY]-73[pP]*"
+    },
+    {
+      "local_name": "top[sS][kK][yY][tT][vV]*"
     },
     {
       "local_name": "twR[Mm]*"

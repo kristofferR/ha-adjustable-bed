@@ -389,6 +389,7 @@ from .const import (
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_SMARTOFFICE,
     BED_TYPE_SOFASIS_HOME,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
@@ -670,7 +671,7 @@ from .profiles import aeroflex as aeroflex_profile
 from .profiles import cheers_smart_bed as cheers
 from .profiles import ergoguest as ergoguest_app
 from .profiles import ergomotion_sync as sync_app
-from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, svenson
+from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, smartoffice, svenson
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
 from .profiles.bedtech import matches_gatt as bedtech_matches_gatt
@@ -730,7 +731,12 @@ CONFIGURED_RETRY_PREFIX = "configured_retry::"
 
 _MYISENSE_TYPES: Final = (BED_TYPE_MYISENSE, BED_TYPE_MYISENSE_PUMP)
 _ROLE_CHECK_TYPES: Final = (
-    BED_TYPE_NEUMA, BED_TYPE_SLEEP_SPA, BED_TYPE_TEC_MOON, BED_TYPE_VISPRING, *_MYISENSE_TYPES,
+    BED_TYPE_NEUMA,
+    BED_TYPE_SLEEP_SPA,
+    BED_TYPE_SMARTOFFICE,
+    BED_TYPE_TEC_MOON,
+    BED_TYPE_VISPRING,
+    *_MYISENSE_TYPES,
 )
 _OKIN_5A_RECEIVER_KEYS: Final = {
     BED_TYPE_RIZE_AVIADA: CONF_RIZE_AVIADA_RECEIVER,
@@ -1955,6 +1961,8 @@ def _motor_count_options(
     protocol_variant: str = DEFAULT_PROTOCOL_VARIANT,
 ) -> list[int]:
     """Return motor counts supported by the selected protocol."""
+    if bed_type == BED_TYPE_SMARTOFFICE:
+        return [smartoffice.MOTOR_COUNTS.get(protocol_variant, DEFAULT_MOTOR_COUNT)]
     if bed_type == BED_TYPE_OKIN_REMOTE_BTS:
         from .profiles.okin_remote_bts import LAYOUTS
 
@@ -3814,6 +3822,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_endpoint_check(self, client: BleakClient, data: dict[str, Any]) -> None:
         """Run the staged route's family check on the candidate link."""
         self._migration_preview = {}
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SMARTOFFICE:
+            from .beds.smartoffice import resolve_receiver
+
+            resolve_receiver(
+                self.hass, data[CONF_ADDRESS], client,
+                data.get(CONF_PROTOCOL_VARIANT, ""), data.get(CONF_BLE_DEVICE_NAME, ""),
+            )
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_AEROFLEX_BED:
             from .beds.richmat.aeroflex import select_receiver
             from .bluetooth_transport import async_last_advertised_local_name
@@ -3995,6 +4011,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
     async def _async_import_endpoint_check(self, data: Mapping[str, Any]) -> None:
         """Import what the staged route's family check reads, off the event loop."""
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SMARTOFFICE:
+            await async_import_modules(self.hass, "beds.smartoffice")
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_AEROFLEX_BED:
             await async_import_modules(self.hass, "beds.richmat.aeroflex")
             return
@@ -6033,7 +6052,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 )
                 self._another_app_step = None
                 self._final_settings_pending = False
-        route = staged or detected or BED_TYPE_DIAGNOSTIC
+        office = (
+            bed_type_choice(BED_TYPE_SMARTOFFICE, detected_variant)
+            if detected == BED_TYPE_SMARTOFFICE and detected_variant in smartoffice.OFFICE_MODELS
+            else None
+        )
+        route = staged or office or detected or BED_TYPE_DIAGNOSTIC
         if staged is None and detected == BED_TYPE_ERGOBQ:
             route = bed_type_choice(detected, detected_variant)
         another = await self._get_config_translation(
@@ -6043,6 +6067,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             *(
                 SelectOptionDict(value=choice, label=label)
                 for label, choice in _bed_type_rows(route).items()
+                if office is None or choice != bed_type_choice(BED_TYPE_SMARTOFFICE, smartoffice.SHARED)
             ),
             SelectOptionDict(value=_ANOTHER_APP, label=another),
         ]
@@ -6059,7 +6084,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             bed_type, variant = resolve_bed_type_choice(choice)
             return await self._async_start_new_bed(bed_type, variant)
         if route not in {option["value"] for option in options} or (
-            resolve_bed_type_choice(route)[0] in VARIANT_REQUIRED_BED_TYPES and len(options) > 2
+            office is None and resolve_bed_type_choice(route)[0] in VARIANT_REQUIRED_BED_TYPES
+            and len(options) > 2
         ):
             # A bed type that runs only as one of its apps suggests none of them.
             route = None

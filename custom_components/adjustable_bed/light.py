@@ -190,16 +190,18 @@ def _primary_lights_for(
         # registry identity and automations stable across this upgrade.
         return []
 
+    if controller.uses_assumed_light_entity is True or (
+        toggle_only and controller.exposes_assumed_toggle_light
+    ):
+        return [AdjustableBedAssumedLight(coordinator)]
+
     if controller.supports_light_state_feedback or controller.supports_discrete_light_control:
         return [AdjustableBedOnOffLight(coordinator, LIGHT_DESCRIPTION)]
-
-    if toggle_only and controller.exposes_assumed_toggle_light:
-        return [AdjustableBedAssumedLight(coordinator)]
     return []
 
 
 class AdjustableBedAssumedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
-    """Opt-in light state estimated from HA commands to a toggle-only controller."""
+    """Opt-in light with a native toggle and state estimated from HA commands."""
 
     entity_description = ASSUMED_LIGHT_DESCRIPTION
     _attr_should_poll = False
