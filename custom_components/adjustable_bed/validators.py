@@ -66,6 +66,7 @@ from .const import (
     BED_TYPE_HEKA,
     BED_TYPE_HJBED,
     BED_TYPE_IBEDFLEX,
+    BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_JOBS,
     BED_TYPE_JUNASLEEP,
     BED_TYPE_KAIDI,
@@ -198,6 +199,7 @@ from .profiles.heka import CHOICES as HEKA_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.ibedflex import APPS as IBEDFLEX_APPS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
+from .profiles.jerome_adjustable_base import PRODUCT_CHOICES as JEROME_ADJUSTABLE_BASE_PRODUCTS
 from .profiles.jiecang import (
     AVANTI_MODELS,
     DREAM_COMFORT_LAYOUT_CHOICES,
@@ -337,6 +339,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_SLEEPTONE: dict(SLEEPTONE_CHOICES),
     "mattresspoint": {"BOX2422": "BOX2422", "BOX2442": "BOX2442"},
     BED_TYPE_PURELY_SLEEP: dict(PURELY_SLEEP_PRODUCTS),
+    BED_TYPE_JEROME_ADJUSTABLE_BASE: JEROME_ADJUSTABLE_BASE_PRODUCTS,
     "ormatek": {"okin15": "Bluetooth name starts with Okin", "okin24": "Bluetooth name starts with SmartBed"},
     "leva": dict(LEVA_RECEIVERS),
     BED_TYPE_LIKIMIO: LIKIMIO_CHOICES,

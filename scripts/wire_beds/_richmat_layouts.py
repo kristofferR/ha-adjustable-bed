@@ -150,8 +150,10 @@ _SVENSON = {
     ),
 }
 
-# Jerome's 1.0.3 Wave SH and Wave. Purely Sleep 2.0.1 normal branch.
+# Jerome's 1.0.4 fresh models and catalogs reachable from saved 1.0.3 rows.
 _JEROME = {
+    "HARN": _keys("24 25 26 27 29 2a", "00 2b 2e 31 45 46 58 64 66 69", wake=("tv", 0x58)),
+    "HERN": _keys("24 25 26 27 29 2a", "00 2b 2e 31 45 46 58 64 66 69", modes=2, wake=("tv", 0x58)),
     "JERN": _keys(
         "24 25 26 27 29 2a",
         "00 2b 2c 2e 2f 31 45 46 48 4c 4e 50 58 59 5e 5f 61 63 64 65 66 69 75",
@@ -160,10 +162,23 @@ _JEROME = {
     ),
     "HDRN": _keys(
         "24 25 26 27 29 2a",
-        "00 2b 2c 2e 2f 31 45 46 48 4c 4e 58 59 5e 5f 61 63 64 65 66 69",
+        "00 2b 2c 2e 2f 31 45 46 48 4c 4e 50 58 59 5e 5f 61 63 64 65 66 69 75",
         wake=("tv", 0x58),
     ),
+    "restored_l300sh": _keys(
+        "24 25 26 27 29 2a",
+        "00 2b 2c 2d 2e 2f 30 31 45 46 48 4c 4e 58 59 5e 5f 61 63 64 65 66 69",
+        modes=2,
+    ),
+    "restored_s175": _keys("24 25 26 27 29 2a", "00 2b 2c 2d 2e 2f 30 31 45 46 58 59 64 65 66 69"),
+    "restored_s175sh": _keys(
+        "24 25 26 27 29 2a", "00 2b 2c 2d 2e 2f 30 31 45 46 58 59 64 65 66 69", modes=2,
+    ),
+    "restored_s375": _keys(
+        "24 25 26 27 3f 40", "00 2b 2c 2d 2e 2f 30 31 45 46 47 48 4c 4e 58 59 5f 61 63 64 65 66 69",
+    ),
 }
+# Purely Sleep 2.0.1 normal branch.
 _PURELY = {
     "F0RM": _keys(
         "24 25 26 27 3f 40",

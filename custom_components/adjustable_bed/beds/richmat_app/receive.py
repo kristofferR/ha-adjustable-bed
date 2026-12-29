@@ -217,6 +217,7 @@ def extended(b: bytes) -> dict[str, Value]:
 @dataclass
 class FrameBuffer:
     pending: bytearray = field(default_factory=bytearray)
+    split_common: bool = False
 
     def frames(self, chunk: bytes) -> Iterator[bytes]:
         self.pending.extend(chunk)
@@ -238,6 +239,22 @@ class FrameBuffer:
                 size = self.pending[2]
             else:
                 size = 5
+                if self.split_common:
+                    next_header = self.pending.find(b"\x6e", 1)
+                    # A status record can carry 6E in either data byte. Other
+                    # kinds still split on an interior marker, including 6E23A06E9F.
+                    marker_in_record = next_header == 4 or (
+                        kind == 0x90 and next_header in (2, 3)
+                    )
+                    if marker_in_record and len(self.pending) < size:
+                        return
+                    if next_header < 0:
+                        size = max(size, len(self.pending))
+                    elif not (marker_in_record and codec.is_valid(bytes(self.pending[:size]))):
+                        if next_header < 3:
+                            del self.pending[:next_header]
+                            continue
+                        size = next_header
             if size < (4 if kind == 64 else 3):
                 self.pending.clear()
                 raise ValueError("Nonprogressing Richmat frame")

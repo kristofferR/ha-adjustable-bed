@@ -10,9 +10,10 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from homeassistant.exceptions import ServiceValidationError
+from bleak.exc import BleakError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.alarm import WEEKDAYS, AlarmRequest
 from custom_components.adjustable_bed.beds.richmat import jerome_adjustable_base as bed
 from custom_components.adjustable_bed.beds.richmat.jerome_alarm import RepeatAlarm
 from custom_components.adjustable_bed.beds.richmat_app import protocol
@@ -24,32 +25,34 @@ from tests.hold_lease_wire import virtual_clock
 from tests.state_helpers import state_writer
 
 VECTORS = json.loads((Path(__file__).parent / "fixtures/jerome_adjustable_base.json").read_text())
+UPDATE = json.loads((Path(__file__).parent / "fixtures/jerome_adjustable_base_104.json").read_text())
 NOW = datetime(2026, 11, 26, 23, 59, 5, tzinfo=UTC)
+DAY_NAMES = {day[:3].title(): day for day in WEEKDAYS}
 
 ACTIONS = {
     **{
         f"{name} {direction}": code
-        for motor, name in zip(p.MOTORS, ("Head", "Foot", "Head and foot"), strict=True)
+        for motor, name in zip(p.MOTORS, ("Head", "Foot", "Head and foot", "Restored lumbar"), strict=True)
         for direction, code in zip(("up", "down"), p.MOTORS[motor], strict=True)
     },
     **{
-        f"{name} {gesture}": code
+        f"{'Restored ' if key == 'memory_3' else ''}{name} {gesture}": code
         for key, name in bed.PRESET_NAMES.items()
         for gesture, code in zip(("recall", "program"), p.PRESETS[key], strict=True)
     },
     "Flat": p.FLAT,
-    "Head massage intensity step up": p.WAVE_MASSAGE["Head massage intensity up"],
-    "Foot massage intensity step up": p.WAVE_MASSAGE["Foot massage intensity up"],
-    "Massage pattern step": p.WAVE_MASSAGE["Next massage pattern"],
-    "Massage off": p.WAVE_MASSAGE["Massage off"],
+    "Head massage intensity step up": p.MASSAGE["Head massage intensity up"],
+    "Foot massage intensity step up": p.MASSAGE["Foot massage intensity up"],
+    "Massage pattern step": p.MASSAGE["Next massage pattern"],
+    "Massage off": p.PRODUCTS["JERN"].massage["Massage off"],
+    "Restored S375 massage off": p.RESTORED_PRODUCTS["restored_s375"].massage["Massage off"],
     **{f"Massage {time} minutes": code for time, code in p.MASSAGE_TIMERS.items()},
     "Under-bed light board toggle": p.LIGHT_TOGGLE,
     "Motor STOP on release or cancellation": codec.STOP,
     "Onboarding head up test": p.MOTORS["head"][0],
     "Onboarding head down test": p.MOTORS["head"][1],
     "Onboarding STOP": codec.STOP,
-    # The codec reproduces the long Flat operand. The runtime does not offer it.
-    "Flat 3-second hold": 0,
+    "Flat 3-second hold": p.FLAT_LONG_PRESS,
 }
 STARTUP = dict(
     zip(
@@ -60,7 +63,16 @@ STARTUP = dict(
 )
 
 
-@pytest.mark.parametrize("vector", VECTORS["outbound"], ids=lambda vector: vector[0])
+def outbound_cases():
+    cases = {}
+    for vector in [*VECTORS["outbound"], *UPDATE["outbound"]]:
+        _, action, inputs, expected = vector
+        key = (action, json.dumps(inputs, sort_keys=True), bytes.fromhex(expected))
+        cases.setdefault(key, vector)
+    return list(cases.values())
+
+
+@pytest.mark.parametrize("vector", outbound_cases(), ids=lambda vector: vector[0])
 def test_outbound_vector(vector):
     _, action, row, expected = vector
     match row["form"]:
@@ -116,7 +128,7 @@ def test_frozen_gatt_and_exact_replies():
     ]
 
 
-@pytest.mark.parametrize("vector", VECTORS["incoming"], ids=lambda vector: vector[0])
+@pytest.mark.parametrize("vector", [*VECTORS["incoming"], *UPDATE["incoming"]], ids=lambda vector: vector[0])
 def test_frozen_receive_envelope(vector):
     _, chunks, expected = vector
     buffer = FrameBuffer()
@@ -130,7 +142,7 @@ def test_frozen_receive_envelope(vector):
             parsed = RepeatAlarm.decode(frame)
             if parsed is not None:
                 direction, record = parsed
-                assert record.raw_7 == 0
+                assert record.raw_7 == expected[len(events)].get("raw_7", 0)
                 events.append((direction, record.attributes()))
     assert events == [
         (
@@ -141,11 +153,23 @@ def test_frozen_receive_envelope(vector):
                 "minute": row["minute"],
                 "action_code": row["action_code"],
                 "enabled": row["enabled"],
-                "weekdays": ["monday" if day == "Mon" else "wednesday" for day in row["weekdays"]],
+                "weekdays": [DAY_NAMES[day] for day in row["weekdays"]],
             },
         )
         for row in expected
     ]
+
+
+@pytest.mark.parametrize("row", UPDATE["literal_listener"], ids=lambda row: row["id"])
+def test_current_listener_does_not_dispatch_internal_only_literals(row):
+    buffer = FrameBuffer(split_common=True)
+    data = bytes.fromhex(row["data"])
+    if row["id"] == "B10":
+        with pytest.raises(ValueError, match="Nonprogressing"):
+            list(buffer.frames(data))
+        assert not buffer.pending
+    else:
+        assert list(buffer.frames(data)) == [bytes.fromhex(raw) for raw in row["common"]]
 
 
 def make_client(route):
@@ -347,8 +371,8 @@ async def test_shared_receive_reports_are_link_local_diagnostics(create, route):
     observed = {
         "reports": {
             "motor_angle": {"position": 1, "angle": 30},
-            "white_light": {"power": True},
-            "lock": {"locked": True},
+            "white_light": {"power": True, "state": 1},
+            "box_lock_subscription": {"event": "box_lock"},
             "check_capability": {"available": True},
         }
     }
@@ -369,16 +393,34 @@ async def test_shared_receive_reports_are_link_local_diagnostics(create, route):
 
 async def test_legacy_reports_use_jerome_massage_and_check_bit_order(create):
     coordinator, controller = await create("JERN", "n1")
+    notify(coordinator, "6e903b2a63")
     notify(coordinator, codec.frame(0x6E, 0x90, 0xA2, 0x9C).hex())
     notify(coordinator, codec.frame(0x6E, 0x90, 0xC2, 0x20).hex())
     notify(coordinator, codec.frame(0x6E, 0x90, 0xC3, 0x21).hex())
     assert controller.protocol_diagnostics == {
         "reports": {
+            "motor_status": {"no": 3, "status": 2, "angle": 42},
             "massage_status": {"mode": 1, "massage1": 2, "massage2": 3, "massage3": 4},
             "check_status": {"status": "stop"},
             "check_result": {"type": "motor", "number": 2, "status": "normal"},
         }
     }
+
+
+@pytest.mark.parametrize("clock_prefix", range(6))
+async def test_legacy_checksum_header_byte_keeps_the_next_notification(create, clock_prefix):
+    coordinator, controller = await create("HARN", "w1")
+    motor = "6e903b356e"
+    clock = "6e09010078"
+    notify(coordinator, motor + clock[:clock_prefix * 2])
+    if clock_prefix < 5:
+        assert not controller._clock_ready.is_set()
+        notify(coordinator, clock[clock_prefix * 2:])
+    assert controller.protocol_diagnostics["reports"]["motor_status"] == {
+        "no": 3, "status": 2, "angle": 53,
+    }
+    assert controller._clock_ready.is_set()
+    await controller.check_alarm(AlarmRequest(enabled=False, reference_time=NOW))
 
 
 async def test_alarm_reply_stream_and_record_toggle_preserve_opaque_byte(create):
@@ -407,7 +449,7 @@ async def test_alarm_reply_stream_and_record_toggle_preserve_opaque_byte(create)
     ]
 
 
-async def test_only_the_massage_strength_keys_are_let_go(create):
+async def test_massage_keys_each_send_one_frame(create):
     coordinator, controller = await create("JERN", "w1")
     controller._select_side("right")
     sent = {}
@@ -417,8 +459,8 @@ async def test_only_the_massage_strength_keys_are_let_go(create):
             await spec.press_fn(controller)
             sent[spec.key.rsplit("_", 1)[1]] = writes(coordinator)
     assert sent == {
-        "4c": ["6e01014cbc", "6e01016ede"],
-        "4e": ["6e01014ebe", "6e01016ede"],
+        "4c": ["6e01014cbc"],
+        "4e": ["6e01014ebe"],
         "48": ["6e010148b8"],
         "5e": ["6e01015ece"],
     }
@@ -455,11 +497,106 @@ async def test_wave_light_gate_and_single_alarm_ack(create):
     ]
 
 
-def test_ambiguous_matched_services_cannot_mix_a_writer_and_encoding():
-    client = make_client(codec.TRANSPORTS["n1"])
-    client.services.extend(make_client(codec.TRANSPORTS["w1"]).services)
-    with pytest.raises(ValueError, match="More than one"):
-        bed.select_app_link(client, p.TRANSPORTS, unique_service=True)
+@pytest.mark.parametrize("first,last", [("n1", "w3"), ("w2", "n1")])
+async def test_discovery_selects_first_writer_first_notify_and_last_encoding(create, first, last):
+    coordinator, controller = await create("JERN", first)
+    client = coordinator.client
+    first_service = client.services[0]
+    first_notify, first_writer, _ = first_service.characteristics
+    first_notify.uuid = "custom-notify"
+    second_service = make_client(codec.TRANSPORTS[last]).services[0]
+    second_writer = second_service.characteristics[1]
+    if first == "w2":
+        first_writer.properties = ["write-without-response"]
+        second_writer.properties = ["write"]
+        second_service.characteristics = [second_writer]
+    client.services.append(second_service)
+    client.write_gatt_char.reset_mock()
+    await controller.start_notify()
+    client.stop_notify.assert_awaited_once_with(first_notify)
+    assert client.start_notify.await_args.args[0] is first_notify
+    assert writes(coordinator)[0] == ("00" if last == "n1" else "6e02010071")
+    assert client.write_gatt_char.await_args.args[0] is (second_writer if first == "w2" else first_writer)
+    assert client.write_gatt_char.await_args.kwargs == {"response": first == "w2"}
+
+
+async def test_writerless_discovery_rejects_without_leaking_writes_to_next_link(create):
+    coordinator, controller = await create("HARN", "w1")
+    original = coordinator.client
+    original.services[0].characteristics[1].properties = ["write-without-response"]
+    original.write_gatt_char.reset_mock()
+    with raises_key("jerome_gatt_route", ServiceValidationError):
+        await controller.start_notify()
+    original.write_gatt_char.assert_not_awaited()
+    coordinator.client = make_client(codec.TRANSPORTS["n1"])
+    await controller.start_notify()
+    assert writes(coordinator) == ["00", "01", "01", "01", "6e200d080301380b1a173b055b"]
+
+
+async def test_probe_window_starts_at_discovery_completion(create, monkeypatch):
+    coordinator, controller = await create("HARN", "w1")
+    with virtual_clock() as clock:
+        monkeypatch.setattr(bed, "monotonic", clock.time)
+        monkeypatch.setattr(p, "PROBE_DELAY_S", 1)
+        sent = []
+
+        async def write(_char, frame, **_kwargs):
+            sent.append((round(clock.time() * 1000), frame.hex()))
+            if frame == bytes.fromhex("6e02010071"):
+                await asyncio.sleep(0.2)
+
+        coordinator.client.write_gatt_char.side_effect = write
+        await controller.start_notify()
+
+    assert sent[:4] == [
+        (0, "6e02010071"),
+        (1000, "6e08010178"),
+        (1000, "6e0a000179"),
+        (1000, "6e15010185"),
+    ]
+
+
+@pytest.mark.parametrize("case", UPDATE["queue"], ids=lambda case: case["id"])
+async def test_write_pump_dispatches_idle_and_backlogged_frames_and_drops_stale_link(create, monkeypatch, case):
+    coordinator, controller = await create("HARN", "n1")
+    client = coordinator.client
+    events = case["events"]
+    finishes = iter([(ms, event) for ms, event, *_ in events if event in ("finish", "failure")])
+    sent = []
+
+    with virtual_clock() as clock:
+        monkeypatch.setattr(bed, "monotonic", clock.time)
+        monkeypatch.setattr(bed, "TICK_S", 0.1)
+        await controller.start_notify()
+        await asyncio.sleep(0.2)
+        clock.begin_phase()
+
+        async def write(_char, data, **_kwargs):
+            sent.append([round(clock.elapsed * 1000), data.hex(" ").upper()])
+            ms, event = next(finishes)
+            await asyncio.sleep(max(0, ms / 1000 - clock.elapsed))
+            if event == "failure":
+                raise OSError("synthetic write failure")
+
+        async def enqueue(ms, data):
+            await asyncio.sleep(ms / 1000)
+            await controller.write_command(bytes.fromhex(data))
+
+        async def disconnect(ms):
+            await asyncio.sleep(ms / 1000)
+            client.is_connected = False
+            controller.on_disconnect()
+
+        client.write_gatt_char.side_effect = write
+        tasks = [enqueue(ms, args[0]) for ms, event, *args in events if event == "enqueue"]
+        tasks.extend(disconnect(ms) for ms, event, *_ in events if event == "disconnect")
+        errors = await asyncio.gather(*tasks, return_exceptions=True)
+
+    assert sent == case["expected"]
+    expected_error = {"Q02": OSError, "Q03": bed.BedNotConnectedError}.get(case["id"])
+    assert [type(error) for error in errors if error is not None] == (
+        [] if expected_error is None else [expected_error]
+    )
 
 
 @pytest.fixture
@@ -485,7 +622,7 @@ async def ha_beds(hass, mock_coordinator_connected, mock_establish_connection, m
 
     monkeypatch.setattr("custom_components.adjustable_bed.services._resolve_sided_target", resolve)
 
-    async def add(model="JERN"):
+    async def add(model="JERN", *, connection_mode=None, clock_available=True):
         entry = MockConfigEntry(
             domain=const.DOMAIN,
             title="Jerome bed",
@@ -494,6 +631,7 @@ async def ha_beds(hass, mock_coordinator_connected, mock_establish_connection, m
                 const.CONF_BED_TYPE: const.BED_TYPE_JEROME_ADJUSTABLE_BASE,
                 const.CONF_PROTOCOL_VARIANT: model,
                 const.CONF_DISABLE_ANGLE_SENSING: True,
+                **({const.CONF_CONNECTION_MODE: connection_mode} if connection_mode else {}),
             },
         )
         entry.add_to_hass(hass)
@@ -508,7 +646,8 @@ async def ha_beds(hass, mock_coordinator_connected, mock_establish_connection, m
         client.read_gatt_char = AsyncMock()
         mock_establish_connection.side_effect = AsyncMock(return_value=client)
         assert await target.async_connect()
-        notify(target, "6e09010078")
+        if clock_available:
+            notify(target, "6e09010078")
         notify(target, "6e0e00037f")
         client.write_gatt_char.reset_mock()
         targets.append((target, "both"))
@@ -525,6 +664,21 @@ async def ha_beds(hass, mock_coordinator_connected, mock_establish_connection, m
     return targets, add, call
 
 
+async def _register_head_cover(hass, target):
+    from homeassistant.components import cover as ha_cover
+    from homeassistant.setup import async_setup_component
+
+    from custom_components.adjustable_bed.cover import _cover_entities_for
+
+    assert await async_setup_component(hass, "cover", {})
+    head = next(
+        entity for entity in _cover_entities_for(hass, target)
+        if entity.entity_description.key == "head"
+    )
+    await hass.data[ha_cover.DATA_COMPONENT].async_add_entities([head])
+    return head.entity_id
+
+
 async def test_public_memory_services_use_the_model_slots(ha_beds):
     _, add, call = ha_beds
     target = await add()
@@ -534,6 +688,180 @@ async def test_public_memory_services_use_the_model_slots(ha_beds):
     with pytest.raises(ServiceValidationError, match="preset"):
         await call("goto_preset", preset=3)
     assert len(writes(target)) == 2
+
+
+@pytest.mark.parametrize("packet", ["6e90a06e0c", "6e906e016d", "6e23a06e9f"])
+@pytest.mark.parametrize("split", [4, 5])
+async def test_public_alarm_with_clock_reply_after_payload_marker(ha_beds, packet, split):
+    _, add, call = ha_beds
+    target = await add("HDRN", clock_available=False)
+    notify(target, packet[:split * 2])
+    if split < 5:
+        notify(target, packet[split * 2:])
+    if packet == "6e90a06e0c":
+        assert target.controller.protocol_diagnostics["reports"]["massage_status"] == {
+            "mode": 0, "massage1": 1, "massage2": 5, "massage3": 6,
+        }
+    notify(target, "6e09010078")
+    await call("set_alarm", enabled=False)
+    assert writes(target) == ["6e05000073", "6e06000074"]
+
+
+@pytest.mark.parametrize(
+    ("service", "data", "expected"),
+    [
+        pytest.param(
+            "set_alarm", {"enabled": True, "time": "04:59", "wake_action": "tv"},
+            ["6e052c009f", "6e060158cd", "6e01006edd"], id="countdown",
+        ),
+        pytest.param(
+            "hold_control", {"control": "jerome_adjustable_base_head_up", "duration": 2},
+            ["6e01002493", "6e01006edd"], id="held-head",
+        ),
+    ],
+)
+async def test_public_cover_stop_interrupts_motion_and_lets_alarm_finish(
+    hass, ha_beds, monkeypatch, service, data, expected,
+):
+    _, add, call = ha_beds
+    target = await add("HARN")
+    head = await _register_head_cover(hass, target)
+    monkeypatch.setattr(bed.dt_util, "now", lambda: NOW)
+    submitted, settle = asyncio.Event(), asyncio.Event()
+
+    async def write(_characteristic, frame, **_kwargs):
+        if frame.hex() == expected[0]:
+            submitted.set()
+            await settle.wait()
+
+    target.client.write_gatt_char.side_effect = write
+    async with asyncio.TaskGroup() as commands:
+        commands.create_task(call(service, **data))
+        try:
+            await asyncio.wait_for(submitted.wait(), 1)
+            epoch = target.stop_epoch
+            stop = commands.create_task(hass.services.async_call(
+                "cover", "stop_cover", {"entity_id": head}, blocking=True,
+            ))
+            async with asyncio.timeout(1):
+                while target.stop_epoch == epoch:
+                    await asyncio.sleep(0)
+            assert not stop.done()
+        finally:
+            settle.set()
+
+    assert writes(target) == expected
+
+
+@pytest.mark.parametrize("model", p.RESTORED_PRODUCTS)
+async def test_restored_model_accepts_confirmed_memory_3_and_refuses_clock_services(ha_beds, model):
+    _, add, call = ha_beds
+    target = await add(model)
+    await call("goto_preset", preset=3)
+    with pytest.raises(ServiceValidationError):
+        await call("save_preset", preset=3)
+    await call("save_preset", preset=3, confirmed=True)
+    with pytest.raises(ServiceValidationError):
+        await call("jerome_repeat_alarm", operation="list")
+    with pytest.raises(ServiceValidationError):
+        await call("sync_clock")
+    assert writes(target) == ["6e0100309f", "6e01002d9c"]
+
+
+@pytest.mark.parametrize(("mode", "delay"), [("release", 1), ("idle", 40)])
+@pytest.mark.parametrize("reconnect", [False, True])
+async def test_explicit_stop_arms_the_timer_for_the_session_that_interrupts_the_preset(
+    ha_beds, mock_establish_connection, mode, delay, reconnect,
+):
+    _, add, call = ha_beds
+    target = await add("HARN", connection_mode=mode)
+    await call("goto_preset", preset=1)
+    old_timer = target._disconnect_timer
+    old = target.client
+    old_generation = target.connection_generation
+    if reconnect:
+        assert await target.async_disconnect("test")
+        replacement = make_client(codec.TRANSPORTS["w1"])
+        replacement.mtu_size = old.mtu_size
+        replacement.read_gatt_char = AsyncMock()
+        mock_establish_connection.side_effect = AsyncMock(return_value=replacement)
+
+    await call("stop_all")
+
+    assert (target.connection_generation != old_generation) is reconnect
+    if reconnect:
+        assert written_frames(old) == ["6e01002e9d"]
+    assert writes(target)[-3:] == ["6e01002493", "6e01002493", "6e01006edd"]
+    assert old_timer.cancelled()
+    timer = target._disconnect_timer
+    assert timer is not None and not timer.cancelled()
+    assert timer.when() - asyncio.get_running_loop().time() == pytest.approx(delay, abs=0.1)
+
+
+@pytest.mark.parametrize("source", ["service", "cover"])
+async def test_public_stop_reconnects_if_the_in_flight_preset_loses_its_link(
+    hass, ha_beds, mock_establish_connection, source,
+):
+    _, add, call = ha_beds
+    target = await add("HARN")
+    head = await _register_head_cover(hass, target) if source == "cover" else None
+    old = target.client
+    disconnected = mock_establish_connection.await_args.kwargs["disconnected_callback"]
+    submitted, settle = asyncio.Event(), asyncio.Event()
+
+    async def write(*_args, **_kwargs):
+        submitted.set()
+        await settle.wait()
+
+    old.write_gatt_char.side_effect = write
+    replacement = make_client(codec.TRANSPORTS["w1"])
+    replacement.mtu_size = old.mtu_size
+    replacement.read_gatt_char = AsyncMock()
+    mock_establish_connection.side_effect = AsyncMock(return_value=replacement)
+    preset = asyncio.create_task(call("goto_preset", preset=1))
+    await asyncio.wait_for(submitted.wait(), 1)
+    epoch = target.stop_epoch
+    stop = asyncio.create_task(
+        call("stop_all") if head is None else hass.services.async_call(
+            "cover", "stop_cover", {"entity_id": head}, blocking=True,
+        )
+    )
+    try:
+        async with asyncio.timeout(1):
+            while target.stop_epoch == epoch:
+                await asyncio.sleep(0)
+        old.is_connected = False
+        disconnected(old)
+    finally:
+        settle.set()
+        await asyncio.gather(preset, return_exceptions=True)
+        await stop
+
+    assert written_frames(old) == ["6e01002e9d"]
+    assert written_frames(replacement)[-3:] == ["6e01002493", "6e01002493", "6e01006edd"]
+
+
+async def test_connection_timeout_settles_each_attempt_before_retry(ha_beds, mock_establish_connection):
+    _, add, _ = ha_beds
+    target = await add("HARN")
+    assert await target.async_disconnect("test")
+    timeouts = []
+
+    with virtual_clock() as clock:
+        async def hanging_connect(*_args, **_kwargs):
+            started = clock.time()
+            assert len(timeouts) == mock_establish_connection.await_count - 1
+            try:
+                await asyncio.sleep(30)
+            finally:
+                timeouts.append(round(clock.time() - started, 3))
+
+        mock_establish_connection.reset_mock(side_effect=True)
+        mock_establish_connection.side_effect = hanging_connect
+        assert not await target.async_connect()
+
+    assert len(timeouts) >= 2
+    assert set(timeouts) == {5.0}
 
 
 async def _select_ha_side(target, side):
@@ -554,6 +882,145 @@ async def _ha_pair(hass, targets, left, right, *, mode="concurrent", side="both"
     pair = PairedBedCoordinator(hass, entry, {"left": left, "right": right}, connection_mode=mode)
     targets[:] = [(pair, side)]
     return pair
+
+
+@pytest.mark.parametrize("mode", ["concurrent", "sequential"])
+async def test_paired_stop_reconnects_only_the_side_with_a_live_preset(
+    hass, ha_beds, mock_establish_connection, mode,
+):
+    targets, add, call = ha_beds
+    left, right = await add("HARN"), await add("JERN")
+    # Only the left receiver has anything to interrupt.
+    targets.remove((right, "both"))
+    await call("goto_preset", preset=1)
+    old_left, old_right = left.client, right.client
+    assert await left.async_disconnect("test")
+    assert await right.async_disconnect("test")
+    await _ha_pair(hass, targets, left, right, mode=mode)
+
+    replacement = make_client(codec.TRANSPORTS["w1"])
+    replacement.mtu_size = old_left.mtu_size
+    replacement.read_gatt_char = AsyncMock()
+    replacement.disconnect = AsyncMock(side_effect=lambda: setattr(replacement, "is_connected", False))
+    mock_establish_connection.reset_mock(side_effect=True)
+    mock_establish_connection.side_effect = AsyncMock(return_value=replacement)
+    await call("stop_all")
+
+    mock_establish_connection.assert_awaited_once()
+    assert written_frames(old_left) == ["6e01002e9d"]
+    assert not written_frames(old_right)
+    assert written_frames(replacement)[-3:] == ["6e01002493", "6e01002493", "6e01006edd"]
+
+
+@pytest.mark.parametrize("dropped", [False, True])
+async def test_paired_failure_cleanup_only_releases_on_the_original_link(
+    hass, ha_beds, mock_establish_connection, dropped,
+):
+    targets, add, call = ha_beds
+    left = await add("HARN")
+    await call("goto_preset", preset=1)
+    old = left.client
+    right = await add("HARN")
+    pair = await _ha_pair(hass, targets, left, right)
+    replacement = make_client(codec.TRANSPORTS["w1"])
+    replacement.mtu_size = old.mtu_size
+    replacement.read_gatt_char = AsyncMock()
+    mock_establish_connection.reset_mock(side_effect=True)
+    mock_establish_connection.side_effect = AsyncMock(return_value=replacement)
+    if dropped:
+        assert await left.async_disconnect("test")
+
+    errors = await pair._stop_children([("left", left)])
+
+    mock_establish_connection.assert_not_awaited()
+    replacement.write_gatt_char.assert_not_awaited()
+    if dropped:
+        assert isinstance(errors.get("left"), bed.BedNotConnectedError)
+        assert written_frames(old) == ["6e01002e9d"]
+    else:
+        assert errors == {}
+        assert written_frames(old) == ["6e01002e9d", "6e01006edd"]
+
+
+async def test_paired_cleanup_rejects_a_restarted_session_on_the_same_client(hass, ha_beds):
+    targets, add, call = ha_beds
+    left = await add("HARN")
+    await call("goto_preset", preset=1)
+    right = await add("HARN")
+    pair = await _ha_pair(hass, targets, left, right)
+    epoch = left.stop_epoch
+    generation = left.connection_generation
+    client = left.client
+
+    async with left._command_lock:
+        stopping = asyncio.create_task(pair._stop_children([("left", left)]))
+        async with asyncio.timeout(1):
+            while left.stop_epoch == epoch:
+                await asyncio.sleep(0)
+        await left.controller.start_notify()
+        client.write_gatt_char.reset_mock()
+
+    errors = await stopping
+    assert left.client is client and left.connection_generation == generation
+    assert isinstance(errors.get("left"), bed.BedNotConnectedError)
+    client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("cold", "after"),
+    [(False, "same"), (True, "same"), (False, "renotify"), (True, "reconnect")],
+)
+async def test_linked_preset_failure_only_stops_the_sessions_it_started_on(
+    hass, ha_beds, mock_establish_connection, cold, after,
+):
+    targets, add, call = ha_beds
+    left, right = await add("HARN"), await add("HARN")
+    await _ha_pair(hass, targets, left, right)
+    old, sibling = left.client, right.client
+    replacement = None
+    if cold:
+        assert await left.async_disconnect("test")
+        old = make_client(codec.TRANSPORTS["w1"])
+        old.mtu_size = 23
+        old.disconnect = AsyncMock(side_effect=lambda: setattr(old, "is_connected", False))
+        mock_establish_connection.side_effect = AsyncMock(return_value=old)
+
+    submitted, fail = asyncio.Event(), asyncio.Event()
+    preset, stop = "6e01002e9d", "6e01006edd"
+
+    async def fail_preset(_characteristic, data, **_kwargs):
+        if data.hex() == preset:
+            submitted.set()
+            await fail.wait()
+            raise BleakError("sibling preset write failed")
+
+    sibling.write_gatt_char.side_effect = fail_preset
+    action = asyncio.create_task(call("goto_preset", preset=1))
+    try:
+        async with asyncio.timeout(3):
+            await submitted.wait()
+            while left.command_scheduler.active is not None or preset not in written_frames(old):
+                await asyncio.sleep(0)
+        if after == "reconnect":
+            assert await left.async_disconnect("test")
+            replacement = make_client(codec.TRANSPORTS["w1"])
+            replacement.mtu_size = 23
+            mock_establish_connection.side_effect = AsyncMock(return_value=replacement)
+            assert await left.async_connect()
+            replacement.write_gatt_char.reset_mock()
+        elif after == "renotify":
+            await left.controller.start_notify()
+    finally:
+        fail.set()
+        outcome, = await asyncio.gather(action, return_exceptions=True)
+
+    assert isinstance(outcome, HomeAssistantError)
+    assert [frame for frame in written_frames(old) if frame in (preset, stop)] == (
+        [preset, stop] if after == "same" else [preset]
+    )
+    if replacement is not None:
+        assert not written_frames(replacement)
+    assert written_frames(sibling) == [preset, stop]
 
 
 @pytest.mark.parametrize("paired", [False, True])

@@ -75,6 +75,7 @@ _STRIP_COLORS = {
 }
 _CALENDAR = bytes.fromhex("6e200d080301")
 _EPOCH = bytes.fromhex("6e200c080201")
+_JEROME_REPEAT = {"JERN", "HERN"}
 
 
 def _checked(body: bytes) -> bytes:
@@ -121,7 +122,10 @@ class Richmat:
         self.aroma = bool(route.receiver_options.get("aroma"))
         self.initial_alarm = bool(route.receiver_options.get("initial_alarm_report"))
         self.angle: int | None = route.receiver_options.get("initial_angle")
-        if self.angle is not None and (product not in {"F0RM", "P4RN", "UTRM", "URRM"} or not 0 <= self.angle <= 90):
+        if self.angle is not None and (
+            (self.app != _JEROME and product not in {"F0RM", "P4RN", "UTRM", "URRM"})
+            or not 0 <= self.angle <= 90
+        ):
             raise ValueError("expected a synthetic angle in 0..90")
         self.light_on = True
         self.color: bytes | None = None
@@ -204,8 +208,10 @@ class Richmat:
             if self.app == _AVOCADO_2 and self.product == "P4RN" and query == _CLOCK:
                 if self.clock is None or self.calendar_due:
                     raise ValueError("expected both clock frames before the Avocado probes")
-            self.calendar_due = self.app in {_JEROME, _AVOCADO} and not self.startup
-            if query == _CLOCK and (self.app not in {_PURELY, _AVOCADO_2} or self.remote.wake):
+            self.calendar_due = not self.startup and (
+                self.app == _AVOCADO or (self.app == _JEROME and self.remote.wake is not None)
+            )
+            if query == _CLOCK and (self.app not in {_PURELY, _AVOCADO_2, _JEROME} or self.remote.wake):
                 self._report_clock(notify)
             if query == _LAMP and (self.lamp or self.app in {"aminach_control", "atlas_lift"}):
                 self._report_light(notify)
@@ -257,7 +263,7 @@ class Richmat:
         elif (
             self.clock_seen
             and (self.remote.wake or self.initial_alarm)
-            and self.product != "JERN"
+            and self.product not in _JEROME_REPEAT
             and len(data) == 5
             and data[:2] == b"\x6e\x05"
             and data[3] == 0
@@ -287,7 +293,7 @@ class Richmat:
         return True
 
     def _sample_motion(self, now_ms: int, notify: Notify) -> None:
-        # F0RM and P4RN: synthetic 10 degrees/s, sampled on a refresh each second and
+        # Synthetic 10 degrees/s, sampled on a refresh each second and
         # again at release. The parser identifies a number, not a physical axis.
         if not self.active or self.angle is None or self.active[1] not in (0x24, 0x25):
             return
@@ -329,9 +335,7 @@ class Richmat:
                 self._sample_motion(now_ms, notify)
             self.active = side, key
         elif key in self.remote.taps:
-            if self.app in _CLASSIC | {"aeroflex_bed", "sven"} or (
-                self.app == _JEROME and key in (0x4C, 0x4E)
-            ):
+            if self.app in _CLASSIC | {"aeroflex_bed", "sven"}:
                 self.active = side, key
             if self.lamp and key == 0x3C and self.app in _SETTINGS:
                 self.light_on = not self.light_on
@@ -396,7 +400,7 @@ class Richmat:
                 raise ValueError("invalid Purely Sleep epoch or zone")
             self.calendar_due = True
         elif (
-            self.product in {"JERN", "P4RN"}
+            self.product in _JEROME_REPEAT | {"P4RN"}
             and data.startswith(bytes.fromhex("6e200d050101"))
             and len(data) == 13
         ):
@@ -413,7 +417,7 @@ class Richmat:
             if self.schedule is None or self.schedule[0] != data[6]:
                 raise ValueError("deleting an unreported repeat alarm")
             self.schedule = None
-        elif self.app != _AVOCADO_2 and self.product in {"JERN", "P4RN"} and data == _LIST:
+        elif self.app != _AVOCADO_2 and self.product in _JEROME_REPEAT | {"P4RN"} and data == _LIST:
             if self.schedule:
                 notify(self.link.rx, _checked(bytes.fromhex("6e200d050102") + self.schedule))
         else:
@@ -462,6 +466,11 @@ class Richmat:
             raise ValueError("invalid Casper strip command")
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if self.app == _JEROME and not declared and error == "ServiceValidationError":
+            if name == "preset_lounge" and self.product in {"HARN", "HERN"}:
+                return "Elevate models have no Lounge preset"
+            if name == "sync_clock" and not self.remote.wake:
+                return "Restored models have no clock controls"
         if (
             self.app == _PURELY
             and self.product == "F0RM"
@@ -531,7 +540,7 @@ def build(route: Route) -> Recipe | None:
     elif remote.wake:
         for action in ("set", "cancel"):
             key = f"alarm:{action}"
-            extra[key] = _alarm(remote.wake[0], repeat=product in {"JERN", "P4RN"}, enabled=action == "set")
+            extra[key] = _alarm(remote.wake[0], repeat=product in _JEROME_REPEAT | {"P4RN"}, enabled=action == "set")
             if bed.app in _SMART:
                 observe[key] = ("alarm_acknowledgement",)
             if bed.app == "richmat_classic_apps":

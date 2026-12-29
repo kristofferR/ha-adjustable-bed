@@ -94,6 +94,7 @@ from .const import (
     BED_TYPE_HOMELINK,
     BED_TYPE_JD_JINGZAO,
     BED_TYPE_JENSEN,
+    BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_LATTOFLEX,
     BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEGGETT_OKIN,
@@ -2909,6 +2910,13 @@ class CoordinatorConnectionMixin:
         **kwargs: Any,
     ) -> BleakClient:
         """Fence an opt-in gesture without changing Bluetooth retry behavior."""
+        if self._bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE:
+            # The retry connector passes its own timeout to client.connect().
+            # Bound the attempt while letting the backend unwind on cancellation.
+            async with asyncio.timeout(self._connection_timeout):
+                return await establish_connection(
+                    client_class, device, name, disconnected_callback=self._on_disconnect, **kwargs,
+                )
         if self._bed_type not in (BED_TYPE_VIBRA_SONIC, BED_TYPE_VIBRASONIC) or client_class is not BleakClient:
             return await establish_connection(
                 client_class, device, name, disconnected_callback=self._on_disconnect, **kwargs,

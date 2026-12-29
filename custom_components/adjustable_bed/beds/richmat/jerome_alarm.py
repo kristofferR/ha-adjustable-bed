@@ -20,8 +20,10 @@ class RepeatAlarm:
     @classmethod
     def decode(cls, frame: bytes) -> tuple[int, Self] | None:
         if (
-            len(frame) != 13
-            or frame[:5] != b"\x6e\x20\x0d\x05\x01"
+            len(frame) < 12
+            or frame[:2] != b"\x6e\x20"
+            or frame[2] != len(frame)
+            or frame[3:5] != b"\x05\x01"
             or frame[5] not in (2, 3)
             or not codec.is_valid(frame)
         ):

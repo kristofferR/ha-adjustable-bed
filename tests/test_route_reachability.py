@@ -949,6 +949,41 @@ def axisdrive_cases() -> Iterator[Case]:
         yield Case("axisdrive", f"{layout}:{route}", scenario(scenario_id), rows)
 
 
+def jerome_adjustable_cases() -> Iterator[Case]:
+    """Every product's ordinary controls against the fixed Nordic and framed literals."""
+    from tests.test_jerome_adjustable_base import UPDATE
+
+    literals = [
+        (action, inputs["form"], bytes.fromhex(frame))
+        for _, action, inputs, frame in UPDATE["outbound"]
+        if inputs["form"] in ("single", "side") and not inputs.get("side")
+        and not action.startswith("Onboarding")
+    ]
+    restored = dict(zip(
+        range(58, 62), ("restored_l300sh", "restored_s175", "restored_s175sh", "restored_s375"),
+        strict=True,
+    ))
+    catalogs = {
+        restored[row["stored_product"]]: set(row["commands"])
+        for row in UPDATE["restored"]
+        if row["stored_layout"] == 8
+    }
+    wave = {action for action, _, _ in literals if not action.startswith("Restored ")}
+    elevate = {
+        action for action in wave
+        if "massage" not in action.lower() and not action.startswith(("Lounge", "Memory 2", "Under-bed"))
+    }
+    catalogs.update(HARN=elevate, HERN=elevate, HDRN=wave, JERN=wave)
+    for product, actions in catalogs.items():
+        for form, layout in (("single", "dorsal:n1"), ("side", "dorsal")):
+            yield Case(
+                "jerome_adjustable_base", f"{product}:{form}",
+                scenario("jerome_adjustable_base", protocol_variant=product, layout_id=layout),
+                {action: data for action, encoding, data in literals if action in actions and encoding == form},
+                before=(bytes.fromhex("6e0e00037f"),),
+            )
+
+
 def _richmat_product_rows(
     actions: tuple[tuple[str, int, int | None], ...],
     indices: Iterable[int],
@@ -3324,6 +3359,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     zleep_cases,
     sleepone_cases,
     axisdrive_cases,
+    jerome_adjustable_cases,
     sleeptone_cases,
     mlily_remote_cases,
     avanti_cases,
