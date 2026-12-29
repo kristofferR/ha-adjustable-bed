@@ -5713,6 +5713,24 @@
       "agingplace_in": {
         "name": "In"
       },
+      "ergomotion_sync_side_a_head_up": {
+        "name": "Raise side A head"
+      },
+      "ergomotion_sync_side_a_head_down": {
+        "name": "Lower side A head"
+      },
+      "ergomotion_sync_side_b_head_up": {
+        "name": "Raise side B head"
+      },
+      "ergomotion_sync_side_b_head_down": {
+        "name": "Lower side B head"
+      },
+      "seat_extension_up": {
+        "name": "Extend seat"
+      },
+      "seat_extension_down": {
+        "name": "Retract seat"
+      },
       "ergo_wellness_head_extension_up": {
         "name": "Extend headrest"
       },
@@ -8246,14 +8264,6 @@
       },
       "ergosportive_twitch_right": {
         "name": "Right movement count"
-      },
-      "ergomotion_sync_anti_snore_sensitivity": {
-        "name": "Anti-snore sensitivity",
-        "state": {
-          "low": "Low",
-          "medium": "Medium",
-          "high": "High"
-        }
       },
       "ergoguest_anti_snore_sensitivity": {
         "name": "Anti-snore sensitivity",
@@ -11618,6 +11628,9 @@
       }
     },
     "switch": {
+      "ergomotion_sync_automatic_anti_snore": {
+        "name": "Automatic anti-snore"
+      },
       "teralife_a_power": {
         "name": "Side A power"
       },
@@ -12861,9 +12874,6 @@
       },
       "enso2_light_on": {
         "name": "Bed light"
-      },
-      "ergomotion_sync_automatic_anti_snore": {
-        "name": "Automatic anti-snore"
       },
       "rmcontrol_anti_snore_enabled": {
         "name": "Anti-snore intervention"
@@ -14906,6 +14916,14 @@
       }
     },
     "select": {
+      "ergomotion_sync_anti_snore_sensitivity": {
+        "name": "Anti-snore sensitivity",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
       "sleep_smarter_wave": {
         "name": "Massage wave",
         "state": {

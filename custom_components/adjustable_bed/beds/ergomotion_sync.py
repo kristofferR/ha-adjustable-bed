@@ -383,9 +383,6 @@ class ErgomotionSyncController(ProfileExecution[app.Remote], BedController):
 
     move_back_stop = move_head_stop = move_legs_stop = move_feet_stop = move_lumbar_stop = stop_all
 
-    async def read_positions(self, motor_count: int = 2) -> None:
-        """This remote's reports carry no motor positions."""
-
     async def preset_flat(self) -> None:
         link = self._live()
         try:
