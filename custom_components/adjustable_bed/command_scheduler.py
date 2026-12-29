@@ -1255,6 +1255,14 @@ def recheck_next_frame() -> None:
         first.pending = True
 
 
+def recheck_rejected_first_frame(cancel_event: asyncio.Event) -> None:
+    """Restore admission for a controller that retries its first GATT write."""
+    first = _FIRST_FRAME_CHECK.get()
+    command = _frame_owner(cancel_event)
+    if first is not None and not first.pending and command is not None and first.command is command:
+        first.reject()
+
+
 def note_write_not_counted() -> None:
     """Declare a write that is not the running command's frame.
 

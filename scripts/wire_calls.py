@@ -180,6 +180,10 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
 
         request = build_motion_bed_request(name.replace(".", "_", 1), data)
         return lambda ctrl: ctrl.async_execute_motion_bed_write(request)
+    if name == "ergobq.schedule":
+        from custom_components.adjustable_bed.beds.ergobq.services import prepare_schedule
+
+        return lambda ctrl: ctrl.publish(prepare_schedule(ctrl, data))
     if name in ("ergobq.custom_schedule", "ergobq.diy_schedule", "ergobq.run_diy"):
         from custom_components.adjustable_bed.codec import ergobq
 
@@ -187,7 +191,7 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         program = bytes.fromhex(program_hex) if program_hex is not None else None
         if name == "ergobq.run_diy":
             mode = data["mode"] if program is not None else ergobq.integer(data["mode"], 11, 30)
-            return lambda ctrl: ctrl.publish(ergobq.run_diy(mode, program))
+            return lambda ctrl: ctrl.select_diy(mode, program)
         if name == "ergobq.custom_schedule":
             for zone in ("head", "legs"):
                 if zone in data:

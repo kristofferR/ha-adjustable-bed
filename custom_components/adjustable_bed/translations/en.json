@@ -19530,7 +19530,7 @@
     },
     "ergobq_schedule": {
       "name": "Schedule (ErgoBQ BED)",
-      "description": "Write a complete local schedule. Status 0 deletes, 1 disables, and 2 enables. The ErgoBQ BED 1.9 profile requires confirmation to delete.",
+      "description": "Write a local schedule. Status 0 deletes, 1 disables, and 2 enables. ErgoBQ BED 1.9 can reuse a reported schedule and requires confirmation to delete.",
       "fields": {
         "device_id": {
           "name": "Device id"
@@ -19586,12 +19586,24 @@
         "program_hex": {
           "name": "Program hex",
           "description": "Saved DIY program data in hexadecimal, when using a DIY schedule."
+        },
+        "mode_type": {
+          "name": "Program type",
+          "description": "ErgoBQ 1.9 uses 1 for a saved mode and other numbers for a full program."
+        },
+        "catalog": {
+          "name": "Local program catalog",
+          "description": "Optional ErgoBQ 1.9 program entries to match by mode or program data."
+        },
+        "refreshed_catalog": {
+          "name": "Updated local program catalog",
+          "description": "Optional newer ErgoBQ 1.9 program entries. A matched entry can clear the program type."
         }
       }
     },
     "ergobq_diy": {
       "name": "Run ErgoBQ DIY program",
-      "description": "Run a saved mode, optionally using an existing app program.",
+      "description": "Run a saved mode or an existing app program. On ErgoBQ BED 1.9, selecting the active program again stops it.",
       "fields": {
         "device_id": {
           "name": "Device id"
@@ -26074,6 +26086,9 @@
     },
     "ergobq_request_invalid": {
       "message": "Check the bed schedule or DIY program. Without program data, choose a saved mode from 11 to 30. Synchronized massage needs matching head and leg settings."
+    },
+    "ergobq_schedule_state_required": {
+      "message": "Refresh the bed state before editing schedule {task}. The bed has not reported that schedule."
     },
     "ergobq_massage_state_required": {
       "message": "Wait for the bed to report its current massage settings before changing one setting."

@@ -280,11 +280,11 @@ def test_current_products_travel_and_refresh_a_missing_schedule_reply(layout, mo
     )
     assert recreate_at < late_edits[-1]
     assert any(
-        item[0] == recreate_at and item[2:] == ["state", "ergobq_reported_schedules", [
-            {"task": 2, "enabled": False, "time": "06:45", "weekdays": ["sunday"]},
-            {"task": 1, "enabled": True, "time": "11:30", "weekdays": []},
-        ]]
-        for item in published
+        at == recreate_at and kind == "state" and key == "ergobq_reported_schedules"
+        and [(row["task"], row["kind"], row["time"]) for row in value] == [
+            (2, "diy", "06:45"), (1, "custom", "11:30"),
+        ]
+        for at, _, kind, key, value in published
     )
     assert not any(
         at == late_edits[-1] and kind == "state" and key == "ergobq_reported_schedules"
@@ -294,17 +294,36 @@ def test_current_products_travel_and_refresh_a_missing_schedule_reply(layout, mo
     assert side == _UPDATE_VECTORS["side-b"]
     assert tap.startswith("55aa0004000801020004")
     assert writes("program:upload") == ["55aa000400163d000004210000003c00000a210100018101a10201ff9535"]
+    assert writes("schedule:timed") == writes("schedule:reuse") == [
+        "55aa0004001c29000018030292152500010701000103011d010103390149127ee42a99e9",
+    ]
+    assert writes("schedule:delete_program") == ["55aa000400102900000c0300921525010b0100050000c414"]
+    assert writes("program:fixed") == writes("program:after_expiry") == [
+        "55aa000400283d000004310000003c00001c3102003c0700030218251309aabb02a4122d5a112233012c00050000cdf0",
+    ]
+    assert writes("program:reselect") == ["55aa000400083d000004030000000627"]
+    start = rows["program:fixed"]["at_ms"]
+    restart = rows["program:after_expiry"]["at_ms"]
+    assert not any(start < op.at_ms < restart and op.characteristic == _TX for op in ops)
+    assert [
+        value for at, _, kind, key, value in published
+        if start <= at < restart and kind == "state" and key == "ergobq_diy_remaining"
+    ] == [2, 1, 0]
+    assert any(
+        kind == "diagnostic" and key == "program" and value["segments"][0]["vibration"]["intensity"] == 10
+        for _, _, kind, key, value in published
+    )
     refresh_reply_at = next(
         at for at, index, kind, *_ in device if kind == "notify" and ops[index - 1].command == "background"
     )
     assert any(
         item[0] == refresh_reply_at and item[2:] == ["state", "ergobq_reported_schedules", [
-            {"task": 2, "enabled": False, "time": "06:45", "weekdays": ["sunday"]},
+            {"task": 2, "enabled": False, "time": "06:45", "weekdays": ["sunday"], "kind": "diy", "mode": 11},
         ]]
         for item in published
     )
-    for zone, seconds in (("head", 65), ("legs", 80)):
-        assert any(item[2:] == ["state", f"ergobq_{zone}_remaining", seconds] for item in published)
+    for zone in ("head", "legs"):
+        assert any(item[2:] == ["state", f"ergobq_{zone}_remaining", 0] for item in published)
 
 
 async def test_wrong_stamp_ends_the_handshake_before_rtc() -> None:

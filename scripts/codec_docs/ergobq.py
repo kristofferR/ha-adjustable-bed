@@ -1,6 +1,7 @@
 """Tables from the shipped ErgoBQ profile and codec."""
 
 from custom_components.adjustable_bed.codec import ergobq as codec
+from custom_components.adjustable_bed.codec.ergobq_schedule import DiyMetadata
 from custom_components.adjustable_bed.profiles import ergobq as app
 
 from ._common import Block, _block, _hex, _table
@@ -118,9 +119,24 @@ def commands() -> str:
                 _hex(codec.publish((codec.raw(41, codec.diy_schedule(2, 1, 2, 6, 45, 11)),))),
             ),
             (
+                "Schedule an existing program (1.9)",
+                "DP41, header and full program",
+                _hex(codec.publish((codec.raw(41, DiyMetadata(49, 0, "310100050000").encode(3, 2, 0, 7, 30)),))),
+            ),
+            (
+                "Delete without program metadata (1.9)",
+                "DP41, status 0 and default custom actions",
+                _hex(codec.publish((codec.raw(41, DiyMetadata(None, None, None).encode(3, 0, 0, 7, 30)),))),
+            ),
+            (
                 "Run saved DIY example",
                 "DP61, saved modes 11..30",
                 _hex(codec.publish(codec.run_diy(11))),
+            ),
+            (
+                "Run an existing program (1.9)",
+                "DP61 and DP60 in one write",
+                _hex(codec.publish(codec.run_diy(49, bytes.fromhex("310100050000"), current=True))),
             ),
             ("Terminate DIY", "DP61, command 3", _hex(codec.publish(codec.run_diy(3)))),
             ("Feature query", "CMD00, reply acceptance unknown", _hex(codec.frame(0))),

@@ -3,7 +3,15 @@
 from dataclasses import dataclass
 from typing import Final
 
-from .ergobq import NO_MASSAGE, Light, Massage, diy_length
+from .ergobq import (
+    NO_MASSAGE,
+    Light,
+    Massage,
+    custom_schedule,
+    diy_length,
+    integer,
+    schedule_header,
+)
 
 _HEADER: Final = 6
 _CUSTOM_LENGTH: Final = 24
@@ -22,19 +30,64 @@ class CustomActions:
 
 
 @dataclass(frozen=True, slots=True)
-class CustomActionBytes:
-    """The 1.9 feedback record establishes boundaries and missing defaults."""
-
-    flags: bytes = b"\x00\xff\x00\x00"
-    head: bytes = bytes(4)
-    legs: bytes = bytes(4)
-    light: bytes = _APP_LIGHT_DEFAULT.encode()
-
-
-@dataclass(frozen=True, slots=True)
 class DiyAction:
     mode: int
     program: bytes | None
+
+
+@dataclass(frozen=True, slots=True)
+class DiyMetadata:
+    mode: int | None
+    mode_type: int | None
+    program_hex: str | None
+
+    @property
+    def _digits(self) -> str:
+        return "".join((self.program_hex or "").split()).lower()
+
+    def catalog_match(self, catalog: tuple[DiyMetadata, ...]) -> DiyMetadata | None:
+        if self.mode is not None:
+            match = next((entry for entry in catalog if entry.mode == self.mode), None)
+            if match is not None:
+                return match
+        if normalized := self._digits:
+            return next((entry for entry in catalog if entry._digits == normalized), None)
+        return None
+
+    def with_catalog(
+        self, catalog: tuple[DiyMetadata, ...], *, refresh: bool = False
+    ) -> DiyMetadata:
+        if (match := self.catalog_match(catalog)) is None:
+            return self
+        if refresh:
+            return DiyMetadata(
+                self.mode, match.mode_type, (match.program_hex or "").strip() or self.program_hex,
+            )
+        return DiyMetadata(
+            self.mode,
+            self.mode_type if match.mode_type is None else match.mode_type,
+            self.program_hex if match.program_hex is None else match.program_hex,
+        )
+
+    def encode(self, task: int, status: int, repeat: int, hour: int, minute: int) -> bytes:
+        header = schedule_header(task, status, repeat, hour, minute)
+        digits = self._digits
+        if self.mode_type != 1 and digits and (status == 0 or self.mode_type is not None):
+            # The editor forwards its selected bytes, including full programs
+            # recovered from a malformed schedule suffix.
+            program = bytes.fromhex(digits[:len(digits) - len(digits) % 2])
+            if program:
+                return header + b"\x01" + program
+            raise ValueError("DIY program is empty")
+        if (status == 0 and self.mode is not None) or (status != 0 and self.mode_type == 1):
+            if self.mode is None:
+                raise ValueError("A saved DIY program needs a mode")
+            return header + bytes((1, integer(self.mode, 11, 30)))
+        if status == 0:
+            return custom_schedule(
+                task, status, repeat, hour, minute, scene=255, light=_APP_LIGHT_DEFAULT, current=True,
+            )
+        raise ValueError("DIY schedule requires a saved mode or a typed program")
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,7 +97,7 @@ class Schedule:
     repeat: int
     hour: int
     minute: int
-    actions: CustomActions | CustomActionBytes | DiyAction
+    actions: CustomActions | DiyAction
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,20 +107,10 @@ class ScheduleReport:
     clear_all: bool = False
 
 
-def _custom(record: bytes, *, current: bool) -> Schedule:
+def _custom(record: bytes) -> Schedule:
     if len(record) < 10:
-        return Schedule(1, False, 0, 0, 0, CustomActionBytes() if current else CustomActions())
+        return Schedule(1, False, 0, 0, 0, CustomActions())
     task, status, repeat, hour, minute = record[:5]
-    if current:
-        return Schedule(
-            task, status == 2, repeat, hour, minute,
-            CustomActionBytes(
-                record[6:10],
-                record[10:14] if len(record) >= 14 else bytes(4),
-                record[14:18] if len(record) >= 18 else bytes(4),
-                record[18:24] if len(record) >= _CUSTOM_LENGTH else _APP_LIGHT_DEFAULT.encode(),
-            ),
-        )
     position, scene, massage, sync = record[6:10]
 
     def zone(offset: int) -> Massage:
@@ -142,9 +185,6 @@ def parse_schedule(data: bytes | int, *, current: bool = False) -> ScheduleRepor
                 end = body + length
             else:
                 end = next_candidate[body + 1]
-                if current and end == size:
-                    end = body + 1
-                    modes.add(pos)
         ends[pos] = end
         complete[pos] = end > 0 and complete[end]
         next_candidate[pos] = (
@@ -159,7 +199,7 @@ def parse_schedule(data: bytes | int, *, current: bool = False) -> ScheduleRepor
             # A reachable delete replaces any prefix, even if it is clear-all.
             return ScheduleReport(deleted_task=task, clear_all=task == 255)
         if family == 0:
-            schedules.append(_custom(data[pos:end], current=current))
+            schedules.append(_custom(data[pos:end]))
         else:
             body = data[pos + _HEADER : end]
             compact = pos in modes if current else len(body) == 1 and 11 <= body[0] <= 30

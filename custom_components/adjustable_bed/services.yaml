@@ -5594,7 +5594,6 @@ ergobq_schedule:
           step: 1
           mode: box
     hour:
-      required: true
       selector:
         number:
           min: 0
@@ -5602,7 +5601,6 @@ ergobq_schedule:
           step: 1
           mode: box
     minute:
-      required: true
       selector:
         number:
           min: 0
@@ -5628,6 +5626,7 @@ ergobq_schedule:
           options:
           - custom
           - diy
+          - reported
     position:
       selector:
         boolean: {}
@@ -5643,6 +5642,7 @@ ergobq_schedule:
           - memory_2
           - yoga
           - reading
+          - none
     massage:
       selector:
         boolean: {}
@@ -5661,10 +5661,23 @@ ergobq_schedule:
     mode:
       selector:
         number:
-          min: 11
-          max: 30
+          min: 0
+          max: 255
           step: 1
           mode: box
+    mode_type:
+      selector:
+        number:
+          min: 0
+          max: 255
+          step: 1
+          mode: box
+    catalog:
+      selector:
+        object: {}
+    refreshed_catalog:
+      selector:
+        object: {}
     program_hex:
       selector:
         text: {}

@@ -176,11 +176,13 @@ def test_current_custom_schedule_retains_complete_blocks_and_defaults_missing_on
     assert (row.task, row.enabled, row.repeat, row.hour, row.minute) == (
         (2, True, 2, 10, 30) if available else (1, False, 0, 0, 0)
     )
-    assert row.actions == schedules.CustomActionBytes(
-        bytes.fromhex("017f0102" if available >= 1 else "00ff0000"),
-        bytes.fromhex("0103020f" if available >= 2 else "00000000"),
-        bytes.fromhex("01050214" if available >= 3 else "00000000"),
-        bytes.fromhex("0164ff00100a" if available >= 4 else "0064ffffff00"),
+    assert row.actions == schedules.CustomActions(
+        position=available >= 1,
+        massage=available >= 1,
+        head=codec.Massage(True, 3, 2, 15) if available >= 2 else codec.Massage(),
+        legs=codec.Massage(True, 5, 2, 20) if available >= 3 else codec.Massage(),
+        light=(codec.Light(True, 100, 255, 0, 16, 10) if available >= 4
+               else codec.Light(False, 100, 255, 255, 255)),
     )
 
 
@@ -190,7 +192,9 @@ def test_current_custom_schedule_retains_complete_blocks_and_defaults_missing_on
     ("2101000101000000000000000000", 33, "2101000101000000000000000000", True),
     ("210100018101a10201ff", 33, "210100018101a10201ff", True),
     ("ffff", 255, "ffff", True),
-    ("63", 99, None, False),
+    ("63", 99, "63", False),
+    ("63ff", 99, "63ff", False),
+    ("0bff", 11, "0bff", False),
 ])
 async def test_current_dp41_boundaries_reach_schedule_state_over_cmd05(program, mode, raw, next_task):
     controller, _, _, receive, state = await bed(current=True)
@@ -325,3 +329,80 @@ async def test_confirmed_delete_does_not_indefinitely_hide_a_new_report(fresh_sn
             await asyncio.sleep(5.01)
             report(save)
         assert [row["task"] for row in state[SCHEDULES]] == [2]
+
+
+@pytest.mark.parametrize(("packet", "mode", "expected"), [
+    (
+        "55aa0005000d3c00000931020096035503cbff5300", 49,
+        (codec.Segment(150, None, codec.ProgramVibration(3, 12, 11), None, 3),),
+    ),
+    (
+        "55aa000500113c00000d0301000a04002b010203040501ed02", 3,
+        (codec.Segment(10, None, None, None, 4),),
+    ),
+    (
+        "55aa000500123c00000e3201003c8002210502aabb9900006d98", 50,
+        (codec.Segment(60, None, None, None, 128),),
+    ),
+    (
+        "55aa0005001a3c0000160301000905ea077f3c112233aabb240125010203012d1708", 3,
+        (codec.Segment(9, codec.ProgramMotor(7, 0, 60, (17, 34, 51)), None,
+                       codec.ProgramLight(False, True, 1, 37, (1, 2, 3), 301), 5),),
+    ),
+    ("55aa000500053c00000131a060", 0, ()),
+    ("55aa000500093c000005310106e407a634", 49, ()),
+])
+async def test_current_dp60_fixed_children_and_short_records_reach_diagnostics(packet, mode, expected):
+    controller, _, _, receive, _ = await bed(current=True)
+    receive(None, bytearray.fromhex(packet))
+    assert controller.protocol_diagnostics["program"] == {
+        "mode": mode, "segments": [asdict(segment) for segment in expected],
+    }
+    controller.on_disconnect()
+    receive(None, bytearray.fromhex(packet))
+    assert "program" not in controller.protocol_diagnostics
+
+
+@pytest.mark.parametrize(("packet", "decoded"), [
+    ("55aa000500043d0000009d4c", codec.PlaybackReport(0, 0, 0)),
+    ("55aa000500053d0000010b73dd", codec.PlaybackReport(11, 0, 0)),
+    ("55aa000500063d0000020b0298f1", codec.PlaybackReport(11, 2, 0)),
+    ("55aa000500073d0000030b027f54d8", codec.PlaybackReport(11, 2, 0)),
+    ("55aa000500083d0000040b0201020b00", codec.PlaybackReport(11, 2, 258)),
+])
+def test_current_dp61_feedback_fields_default_independently(packet, decoded):
+    frame = codec.parse_frame(bytes.fromhex(packet))
+    assert frame is not None
+    value = codec.parse_dps(frame.payload)[61]
+    assert isinstance(value, bytes)
+    assert codec.parse_playback(value) == decoded
+
+
+def test_current_diy_schedule_records_keep_fixed_and_tlv_program_bytes():
+    fixed = "3102003c0700030218251309aabb02a4122d5a112233012c00050000"
+    tlv = "3201003c8002210502aabb990000"
+    for args, data, expected in (
+        ((2, 2, 170, 7, 48), fixed, "55aa00040026290000220202aa073001" + fixed + "20a5"),
+        ((4, 2, 84, 20, 21), tlv, "55aa0004001829000014040254141501" + tlv + "566c"),
+    ):
+        record = schedules.DiyMetadata(None, 0, data).encode(*args)
+        assert codec.publish((codec.raw(41, record),)).hex() == expected
+        parsed, = schedules.parse_schedule(record, current=True).schedules
+        assert parsed.actions == schedules.DiyAction(bytes.fromhex(data)[0], bytes.fromhex(data))
+
+
+async def test_current_dp41_noncanonical_custom_feedback_keeps_unsigned_fields():
+    controller, _, _, receive, state = await bed(current=True)
+    receive(None, bytearray.fromhex(
+        "55aa0005001c290000180403ff1b490002fe800101c7fffe02090202024d2564f1c54e9c",
+    ))
+    assert state[SCHEDULES] == [{
+        "task": 4, "enabled": False, "time": "27:73", "weekdays": [
+            "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+        ], "kind": "custom",
+        "position": False, "scene": "none", "massage": False, "sync_massage": True,
+        "head": {"on": True, "intensity": 199, "mode": "wave", "minutes": 254},
+        "legs": {"on": False, "intensity": 9, "mode": "continuous", "minutes": 2},
+        "light": {"on": False, "brightness": 77, "red": 37, "green": 100, "blue": 241, "minutes": 197},
+    }]
+    assert controller.reported_schedule(4).repeat == 255

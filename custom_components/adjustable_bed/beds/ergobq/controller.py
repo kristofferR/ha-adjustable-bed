@@ -16,7 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from ...codec import ergobq as codec
 from ...codec import ergobq_schedule as schedule_codec
-from ...command_scheduler import current_command_context
+from ...command_scheduler import current_command_context, recheck_rejected_first_frame
 from ...const import ERGOBQ_VARIANT_1_9
 from ...controller_state import StateKey
 from ...errors import invalid
@@ -25,6 +25,7 @@ from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, UNDER_BED_LIGHTS_ON, 
 from ..base import BedController, ProfileExecution
 from ..cancellation import cancellable, settled
 from ..entity_specs import MotorControlSpec
+from .playback import Playback, PlaybackState, ProgramSelection
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -59,6 +60,7 @@ PARTNER_BROADCAST: Final = StateKey[bool | None]("ergobq_partner_broadcast")
 LIGHT_MINUTES: Final = StateKey[int | None]("ergobq_light_minutes")
 LIGHT_REMAINING: Final = StateKey[int | None]("ergobq_light_remaining")
 DIY_REMAINING: Final = StateKey[int | None]("ergobq_diy_remaining")
+DIY_PLAYBACK: Final = StateKey[dict[str, int | None] | None]("ergobq_program")
 SCHEDULE_COUNT: Final = StateKey[int | None]("ergobq_schedule_count")
 SCHEDULES: Final = StateKey[list[dict[str, object]] | None]("ergobq_reported_schedules")
 DEVICE_INFO: Final = tuple(
@@ -92,6 +94,7 @@ class Link:
 class ScheduleEchoGuard:
     until: float
     save: schedule_codec.Schedule | None = None
+    confirmation: asyncio.Event | None = None
 
 
 class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
@@ -116,17 +119,21 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._write_notification: asyncio.Future[None] | None = None
         self._full_state_reply: tuple[asyncio.Future[bool], asyncio.Event] | None = None
         self._massages: dict[str, codec.Massage] = {}
+        self._massage_remaining: dict[str, int] = {}
         self._massage_sync: bool | None = None
         self._sync_revision = 0
         self._private_write = ContextVar("ergobq_private_write", default=False)
         self._schedules: tuple[schedule_codec.Schedule, ...] | None = None
         self._schedule_report_seen = False
+        self._schedule_reply = asyncio.Event()
+        self._startup_schedule_deadline: float | None = None
         self._pending_schedules: Counter[int] = Counter()
         self._pending_schedule_deletes: dict[int, ScheduleEchoGuard] = {}
         self._superseded_schedule_echoes: dict[int, ScheduleEchoGuard] = {}
         self._schedule_timers: dict[int, asyncio.TimerHandle] = {}
         self._partner: bytes | None = None
         self._diy: tuple[int, tuple[codec.Segment, ...]] | None = None
+        self._playback = Playback(self._publish_playback)
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -293,6 +300,9 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         *,
         setup: bool = False,
         on_submit: Callable[[], None] | None = None,
+        on_final_submit: Callable[[], None] | None = None,
+        on_final_write: Callable[[], None] | None = None,
+        on_final_failure: Callable[[], None] | None = None,
         wait_for_notification: bool = False,
     ) -> None:
         chunk_size = max(1, link.client.mtu_size - 3)
@@ -300,16 +310,24 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             chunk_size = min(chunk_size, link.write.max_write_without_response_size)
         for pos in range(0, len(packet), chunk_size):
             chunk = packet[pos : pos + chunk_size]
+            final = pos + chunk_size >= len(packet)
+
+            def before_write(*, final: bool = final) -> None:
+                self._before_write(link, on_submit)
+                if final and on_final_submit is not None:
+                    on_final_submit()
+
             for attempt in range(self.profile.attempts):
                 if cancel.is_set():
                     raise asyncio.CancelledError
                 if not self._current(link):
                     raise ConnectionError("ErgoBQ session changed before write")
                 reply = None
-                if wait_for_notification and pos + chunk_size >= len(packet):
+                if wait_for_notification and final:
                     reply = asyncio.get_running_loop().create_future()
                     self._write_notification = reply
                 private = self._private_write.set(packet[:4] == b"\x55\xaa\x00\x03")
+                written = False
                 try:
                     await self._write_gatt_with_retry(
                         codec.WRITE,
@@ -318,20 +336,26 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                         response="write-without-response" not in link.write.properties,
                         characteristic=link.write,
                         expected_client=link.client,
-                        before_write=lambda: self._before_write(link, on_submit),
+                        before_write=before_write,
+                        on_write=on_final_write if final else None,
                         settle_write=True,
                         write_timeout=self.profile.write_timeout,
                         track_command_write=not setup,
                     )
+                    written = True
                     if cancel.is_set():
                         raise asyncio.CancelledError
                     self._check_link(link)
                     if reply is not None:
                         await self._wait(reply, self.profile.response_timeout, cancel)
                     break
-                except BleakError, TimeoutError:
-                    if attempt == self.profile.attempts - 1:
+                except BaseException as err:
+                    if final and on_final_failure is not None:
+                        on_final_failure()
+                    if not isinstance(err, (BleakError, TimeoutError)) or attempt == self.profile.attempts - 1:
                         raise
+                    if pos == 0 and not setup and not written:
+                        recheck_rejected_first_frame(cancel)
                     await cancellable(asyncio.sleep(self.profile.retry_delay), cancel)
                 finally:
                     self._private_write.reset(private)
@@ -359,7 +383,97 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         # App actions are single-shot. HA pulse settings never repeat a DP map.
         await self._send(self._live(), command, cancel_event or self._coordinator.cancel_command)
 
-    async def publish(self, entries: tuple[codec.DP, ...]) -> None:
+    def diy_reselection(self, mode: int, program: bytes | None) -> Callable[[], None] | None:
+        selection = ProgramSelection(mode, program)
+        if not self.uses_product_layout or self._playback.active_selection != selection:
+            return None
+        link, epoch = self._live(), self._playback.selection_epoch
+
+        def require_active() -> None:
+            if not self._current(link) or self._playback.selection_epoch != epoch:
+                raise invalid("bed_changed")
+
+        return require_active
+
+    async def select_diy(self, mode: int, program: bytes | None, *, reselect: bool | None = None) -> None:
+        if not self.uses_product_layout:
+            await self.publish(codec.run_diy(mode, program))
+            return
+        selection = ProgramSelection(mode, program)
+        if reselect is None:
+            reselect = self._playback.active_selection == selection
+        if reselect:
+            await self.publish(codec.run_diy(3))
+            return
+        if program is None and not selection.saved:
+            raise ValueError("A custom program needs program data")
+        packet = codec.publish(codec.run_diy(mode, program, current=True))
+
+        await self._send(
+            self._live(), packet, self._coordinator.cancel_command,
+            on_submit=lambda: self._start_motion(self.axes),
+            on_final_submit=lambda: self._playback.stage(selection),
+            on_final_write=self._playback.commit,
+            on_final_failure=self._playback.discard,
+        )
+
+    def _publish_playback(self, state: PlaybackState) -> None:
+        self.forward_controller_state_updates(
+            DIY_REMAINING(state.remaining),
+            DIY_PLAYBACK({
+                "mode": state.reported_mode,
+                "segment": state.segment if state.segment >= 0 else None,
+                "total_seconds": state.total,
+            }),
+        )
+
+    def _find_schedule(self, task: int) -> schedule_codec.Schedule | None:
+        return next((item for item in self._schedules or () if item.task == task), None)
+
+    def reported_schedule(self, task: int) -> schedule_codec.Schedule:
+        if not self.uses_product_layout:
+            raise ValueError("Reported schedule editing requires ErgoBQ 1.9")
+        schedule = self._find_schedule(task)
+        if schedule is None:
+            raise invalid("ergobq_schedule_state_required", task=task)
+        return schedule
+
+    def guard_schedule(self, task: int) -> Callable[[], None]:
+        schedule = self.reported_schedule(task)
+        link = self._live()
+
+        def require_current() -> None:
+            if not self._current(link) or self._find_schedule(task) is not schedule:
+                raise invalid("bed_changed")
+
+        return require_current
+
+    @property
+    def awaiting_startup_schedules(self) -> bool:
+        """Whether the current link still expects an authorized startup report."""
+        deadline = self._startup_schedule_deadline
+        return (
+            self._authorized and deadline is not None and not self._schedule_reply.is_set()
+            and asyncio.get_running_loop().time() < deadline
+        )
+
+    async def wait_for_startup_schedules(self) -> None:
+        """Allow the authorized startup CMD02's report to settle on this link."""
+        deadline = self._startup_schedule_deadline
+        if deadline is None or not self.awaiting_startup_schedules:
+            return
+        link = self._live()
+        remaining = deadline - asyncio.get_running_loop().time()
+        try:
+            async with asyncio.timeout(min(remaining, self.profile.response_timeout)):
+                await cancellable(self._schedule_reply.wait(), self._coordinator.cancel_command)
+        except TimeoutError:
+            pass
+        self._check_link(link)
+
+    async def publish(
+        self, entries: tuple[codec.DP, ...], *, wait_for_delete: bool = False,
+    ) -> None:
         packet = codec.publish(entries)
         record = next((dp.value for dp in entries if dp.id == 41 and dp.kind is codec.Kind.RAW
                      and len(dp.value) >= 2), None)
@@ -415,7 +529,11 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         if not self._current(link):
             return
         if delete:
-            if task in self._pending_schedule_deletes:
+            if (pending_delete := self._pending_schedule_deletes.get(task)) is None:
+                return
+            if wait_for_delete:
+                await self._wait_for_delete(link, task, pending_delete)
+            else:
                 self._schedule_refresh(link, task, delete=True)
         elif not self.uses_product_layout and status != 0 and task in self._pending_schedules:
             self._schedule_refresh(link, task)
@@ -434,6 +552,9 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
 
     def _clear_pending_schedules(self) -> None:
         self._pending_schedules.clear()
+        for pending in self._pending_schedule_deletes.values():
+            if pending.confirmation is not None:
+                pending.confirmation.set()
         self._pending_schedule_deletes.clear()
         for timer in self._schedule_timers.values():
             timer.cancel()
@@ -462,13 +583,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             )
 
         async def query(_controller: BedController) -> None:
-            if pending():
-                has_schedules = await self._refresh_status(link, self._coordinator.cancel_command, setup=True)
-                if delete and pending():
-                    if has_schedules:
-                        self._pending_schedule_deletes.pop(task, None)
-                    else:
-                        self._update_schedules(schedule_codec.ScheduleReport(deleted_task=task))
+            await self._refresh_schedule_if_pending(link, task, pending, delete=delete)
 
         try:
             if pending():
@@ -480,6 +595,33 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         finally:
             if self._schedule_timers.get(task) is timer:
                 self._schedule_timers.pop(task)
+
+    async def _wait_for_delete(self, link: Link, task: int, guard: ScheduleEchoGuard) -> None:
+        """Finish a sequential delete before its topology releases the link."""
+        guard.confirmation = confirmation = asyncio.Event()
+
+        def pending() -> bool:
+            return self._current(link) and self._authorized and self._pending_schedule_deletes.get(task) is guard
+
+        try:
+            async with asyncio.timeout(self.profile.schedule_refresh_delay):
+                await cancellable(confirmation.wait(), self._coordinator.cancel_command)
+        except TimeoutError:
+            await self._refresh_schedule_if_pending(link, task, pending, delete=True)
+        finally:
+            guard.confirmation = None
+
+    async def _refresh_schedule_if_pending(
+        self, link: Link, task: int, pending: Callable[[], bool], *, delete: bool,
+    ) -> None:
+        if not pending():
+            return
+        has_schedules = await self._refresh_status(link, self._coordinator.cancel_command, setup=True)
+        if delete and pending():
+            if has_schedules:
+                self._pending_schedule_deletes.pop(task, None)
+            else:
+                self._update_schedules(schedule_codec.ScheduleReport(deleted_task=task))
 
     async def _wait[T](
         self, future: asyncio.Future[T], seconds: float, cancel: asyncio.Event
@@ -596,6 +738,8 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                 asyncio.sleep(max(0, authorized_at + self.profile.state_delay - loop.time())), cancel,
             )
             await self._send(link, codec.frame(2), cancel, setup=True)
+            if self.uses_product_layout:
+                self._startup_schedule_deadline = loop.time() + self.profile.response_timeout
         except BaseException:
             self._authorized = False
             raise
@@ -666,9 +810,13 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._authorized = False
         self._receiver = codec.Receiver()
         self._massages.clear()
+        self._massage_remaining.clear()
         self._massage_sync = None
         self._schedules = None
         self._schedule_report_seen = False
+        self._startup_schedule_deadline = None
+        self._schedule_reply.set()
+        self._schedule_reply = asyncio.Event()
         self._position_route = None
         self._pending_position_route = None
         self._selected_position_route = False
@@ -677,6 +825,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._superseded_schedule_echoes.clear()
         self._partner = None
         self._diy = None
+        self._playback.disconnect()
         for _, waiter in self._waiters:
             waiter.cancel()
         self._waiters.clear()
@@ -696,6 +845,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             LIGHT_MINUTES,
             LIGHT_REMAINING,
             DIY_REMAINING,
+            *((DIY_PLAYBACK,) if self.uses_product_layout else ()),
             SCHEDULE_COUNT,
             SCHEDULES,
             *DEVICE_INFO,
@@ -837,8 +987,10 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             (51, LIGHT_LEVEL),
             (53, LIGHT_MINUTES),
             (55, LIGHT_REMAINING),
-            (16, MASSAGE_FIELDS["head", "remaining"]),
-            (17, MASSAGE_FIELDS["legs", "remaining"]),
+            *(() if self.uses_product_layout else (
+                (16, MASSAGE_FIELDS["head", "remaining"]),
+                (17, MASSAGE_FIELDS["legs", "remaining"]),
+            )),
         ):
             value = values.get(dp)
             if type(value) is int:
@@ -862,6 +1014,9 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                 self.forward_controller_state_update(key, options[0])
         for dp, zone in ((12, "head"), (14, "legs")):
             value = values.get(dp)
+            remaining = values.get(16 if dp == 12 else 17)
+            if self.uses_product_layout and type(remaining) is int:
+                self._massage_remaining[zone] = remaining
             if isinstance(value, bytes) and len(value) >= 4:
                 massage = codec.Massage(value[0] == 1, value[1], value[2], value[3])
                 try:
@@ -877,6 +1032,13 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                 for field in ("intensity", "minutes"):
                     self.forward_controller_state_update(
                         MASSAGE_FIELDS[zone, field], getattr(massage, field)
+                    )
+            if self.uses_product_layout and zone in self._massage_remaining:
+                if type(remaining) is int or isinstance(value, bytes) and len(value) >= 4:
+                    current = self._massages.get(zone, codec.NO_MASSAGE)
+                    seconds = min(max(self._massage_remaining[zone], 0), current.minutes * 60)
+                    self.forward_controller_state_update(
+                        MASSAGE_FIELDS[zone, "remaining"], seconds if current.on else 0,
                     )
         rgb = values.get(52)
         if isinstance(rgb, bytes) and len(rgb) >= 3:
@@ -908,25 +1070,29 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                 PARTNER_BROADCAST(self._partner == bytes([255] * 6)),
             )
         program = values.get(60)
-        if isinstance(program, bytes) and not self.uses_product_layout:
-            self._diy = codec.parse_diy(program)
+        if isinstance(program, bytes) and (not self.uses_product_layout or self._authorized):
+            self._diy = codec.parse_diy(program, current=self.uses_product_layout)
         diy = values.get(61)
-        if isinstance(diy, bytes) and len(diy) >= 4:
-            self.forward_controller_state_update(DIY_REMAINING, int.from_bytes(diy[2:4], "big"))
+        if isinstance(diy, bytes):
+            if self.uses_product_layout and self._authorized:
+                self._playback.report(codec.parse_playback(diy))
+            elif not self.uses_product_layout and len(diy) >= 4:
+                self.forward_controller_state_update(DIY_REMAINING, int.from_bytes(diy[2:4], "big"))
         schedule = values.get(41)
         if self._authorized and (
             isinstance(schedule, bytes) or self.uses_product_layout and type(schedule) is int
         ):
             self._schedule_report_seen = True
-            self._update_schedules(
-                schedule_codec.parse_schedule(schedule, current=self.uses_product_layout),
-                full_state=full_state,
-            )
+            report = schedule_codec.parse_schedule(schedule, current=self.uses_product_layout)
+            self._update_schedules(report, full_state=full_state)
+            if report.deleted_task is None or report.clear_all:
+                self._schedule_reply.set()
         if full_state and reply is not None and not reply.done():
             reply.set_result(41 in values)
 
     def _update_schedules(self, report: schedule_codec.ScheduleReport, *, full_state: bool = False) -> None:
         current = self._schedules or ()
+        previous_by_task = {item.task: item for item in current}
         if not full_state and len(report.schedules) == 1:
             item = report.schedules[0]
             if (guard := self._superseded_schedule_echoes.get(item.task)) is not None:
@@ -953,7 +1119,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             updated = report.schedules[0]
             current = (*(item for item in current if item.task != updated.task), updated)
         else:
-            current = report.schedules if self.uses_product_layout else report.schedules[:5]
+            current = report.schedules[:5]
         if report.clear_all:
             self._clear_pending_schedules()
         elif deleted is not None:
@@ -965,21 +1131,43 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         else:
             for item in report.schedules:
                 self._finish_schedule_write(item.task)
-        self._schedules = tuple(sorted(current, key=lambda item: item.hour * 60 + item.minute))
+        # Preserve identity for a repeat report. A delete and recreation must
+        # invalidate queued edits even when the new task has identical bytes.
+        self._schedules = tuple(sorted(
+            (previous if (previous := previous_by_task.get(item.task)) == item else item for item in current),
+            key=lambda item: item.hour * 60 + item.minute,
+        ))
         summary: list[dict[str, object]] = [
-            {
-                "task": item.task,
-                "enabled": item.enabled,
-                "time": f"{item.hour:02d}:{item.minute:02d}",
-                "weekdays": [day for index, day in enumerate(_WEEKDAYS, 1) if item.repeat & 1 << index],
-            }
-            for item in self._schedules
+            self._schedule_state(item) for item in self._schedules
         ]
         self.forward_controller_state_updates(SCHEDULE_COUNT(len(summary)), SCHEDULES(summary))
+
+    def _schedule_state(self, item: schedule_codec.Schedule) -> dict[str, object]:
+        state: dict[str, object] = {
+            "task": item.task,
+            "enabled": item.enabled,
+            "time": f"{item.hour:02d}:{item.minute:02d}",
+            "weekdays": [day for index, day in enumerate(_WEEKDAYS, 1) if item.repeat & 1 << index],
+        }
+        if self.uses_product_layout:
+            actions = item.actions
+            if isinstance(actions, schedule_codec.DiyAction):
+                state.update(kind="diy", mode=actions.mode)
+            else:
+                fields = asdict(actions)
+                fields["scene"] = next((name for name, value in app.SCENES.items()
+                                        if value == actions.scene), "none")
+                fields["sync_massage"] = fields.pop("sync")
+                fields["head"]["mode"] = app.MODES[actions.head.mode]
+                fields["legs"]["mode"] = app.MODES[actions.legs.mode]
+                state.update(kind="custom", **fields)
+        return state
 
     def _confirm_schedule_delete(self, task: int) -> None:
         guard = self._pending_schedule_deletes.pop(task, None)
         self._cancel_schedule_timer(task)
+        if guard is not None and guard.confirmation is not None:
+            guard.confirmation.set()
         if guard is not None and guard.save is not None:
             self._pending_schedules[task] = 1
             guard.until = asyncio.get_running_loop().time() + _SUPERSEDED_SCHEDULE_ECHO_SECONDS
@@ -999,17 +1187,19 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
-        if self._schedules is None:
-            return {}
-        rows = []
-        for item in self._schedules:
-            record = asdict(item)
-            if isinstance(item.actions, schedule_codec.DiyAction) and item.actions.program is not None:
-                record["actions"]["program"] = item.actions.program.hex()
-            elif isinstance(item.actions, schedule_codec.CustomActionBytes):
-                record["actions"] = {key: value.hex() for key, value in record["actions"].items()}
-            rows.append(record)
-        return {"schedules": rows}
+        diagnostics: dict[str, object] = {}
+        if self._schedules is not None:
+            rows = []
+            for item in self._schedules:
+                record = asdict(item)
+                if isinstance(item.actions, schedule_codec.DiyAction) and item.actions.program is not None:
+                    record["actions"]["program"] = item.actions.program.hex()
+                rows.append(record)
+            diagnostics["schedules"] = rows
+        if self.uses_product_layout and self._diy is not None:
+            mode, segments = self._diy
+            diagnostics["program"] = {"mode": mode, "segments": [asdict(segment) for segment in segments]}
+        return diagnostics
 
     async def target(self, motor: int, value: int) -> None:
         if motor not in self.axes:
