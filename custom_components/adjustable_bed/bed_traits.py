@@ -135,6 +135,7 @@ from .const import (
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
     BED_TYPE_KOMFYD,
+    BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
@@ -157,6 +158,7 @@ from .const import (
     BED_TYPE_M_MOTION,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
+    BED_TYPE_MEDELI,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -991,6 +993,18 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_SOFASIS_HOME: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     # The app holds its link, and a saved position keeps moving the bed after its one frame.
     BED_TYPE_AUPING: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
+    **{
+        bed_type: replace(
+            _NO_ANGLES_SCOPED,
+            owns_device_info_reads=True,
+            cancellation_only_stop=True,
+            scoped_hold_release=True,
+            single_command_target=True,
+            reconnect_delay=2,
+            connection_timeout=15,
+        )
+        for bed_type in (BED_TYPE_MEDELI, BED_TYPE_LACE_SMART_BED)
+    },
     # As above: the app holds its link, and a preset is one frame.
     BED_TYPE_LEISI: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     # The app holds its link too, and its modes run on after their one frame.

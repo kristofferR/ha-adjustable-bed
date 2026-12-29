@@ -844,6 +844,8 @@ CONF_POWER_BOB_ULTRA_RECEIVER: Final = "power_bob_ultra_receiver"
 CONF_IFIT_TRANSFORMER_RECEIVER: Final = "ifit_transformer_receiver"
 CONF_HASTENS_RECEIVER_ADDRESS: Final = "hastens_receiver_address"
 BED_TYPE_LANGJUE: Final = "langjue"
+BED_TYPE_LACE_SMART_BED: Final = "lace_smart_bed"
+BED_TYPE_MEDELI: Final = "medeli"
 BED_TYPE_LEISI: Final = "leisi"  # 蕾丝智慧睡眠V8, Restonic China
 BED_TYPE_LINX: Final = "linx"
 BED_TYPE_TALY: Final = "taly"
@@ -1445,6 +1447,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_HILDING_ANDERS,
     *OKIN_GATEWAY_APP_TYPES,
     BED_TYPE_LANGJUE,
+    BED_TYPE_LACE_SMART_BED,
+    BED_TYPE_MEDELI,
     BED_TYPE_LEISI,
     BED_TYPE_LINX,
     BED_TYPE_TALY,
@@ -3883,6 +3887,8 @@ OCTO_STAR2_PULSE_DEFAULTS: Final = (3, 50)
 # Per-bed-type motor pulse defaults based on app disassembly analysis
 # Target: ~1.0 second total motor movement duration (repeat_count = 1000ms / delay_ms)
 BED_MOTOR_PULSE_DEFAULTS: Final = {
+    BED_TYPE_MEDELI: (1, 100),
+    BED_TYPE_LACE_SMART_BED: (1, 100),
     BED_TYPE_MYISENSE: (1, 150),
     # The app refreshes a held key every 200 ms: 5 repeats = 1 s
     BED_TYPE_AHB_MYBED: (5, 200),

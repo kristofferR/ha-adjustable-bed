@@ -95,6 +95,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [M Line, Sinca Comfort Bed and meise.motion](beds/mline.md) | The M Line, Sinca Comfort Bed and meise.motion apps | Shared |
 | [M3 Ambient](beds/ambient.md) | The M3 Ambient app, one-piece and split beds | |
 | [Malouf / Lucid](beds/malouf.md) | Malouf Base, Lucid Base, Dr Oz Base and Malouf/Lucid receivers | Shared |
+| [Medeli Smart Bed and Lace Smart Bed](beds/medeli-lace.md) | iPhone apps for adjustable beds with two or three motors | Shared |
 | [Mianchong Sleep](beds/mianchong.md) | Ogawa bed base with alarms and sleep readings, and AI air mattress with six zones | Shared |
 | [Mok Planet](beds/mok-planet.md) | SDC100 anti-snoring bed with back, legs and six one-tap modes | |
 | [Moteck Bed Control](beds/moteck-bed-control.md) | The MOTECK iPhone app with remotes T1 to T5: motors, saved positions, massage, light and two sides with T1 | |

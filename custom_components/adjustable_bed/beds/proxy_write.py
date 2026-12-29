@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 # After an unanswered write no answer confirms a release any more. Wait for one
 # refresh of these remotes at most, so that the whole release still goes out.
 _UNCONFIRMED_RELEASE_WAIT: Final = 0.09
+PROXY_DISCONNECT_TIMEOUT: Final = 3.0
 
 
 def esphome_peer(client: BleakClient, address: str) -> ESPHomeClient | None:
@@ -95,6 +96,20 @@ def proxy_disconnect_confirmation(
     return confirm_disconnect
 
 
+async def close_proxy_link(
+    lock: ReentrantAddressLock,
+    confirm: Callable[[], Coroutine[object, object, None]],
+    *,
+    error_key: str,
+) -> None:
+    """Keep the address reserved while the proxy confirms physical teardown."""
+    if not lock.proxy_disconnect_pending:
+        if not lock.reserve_proxy_write(confirm, caller=asyncio.current_task()):
+            raise BedNotConnectedError(error_key)
+        lock.finish_proxy_write(confirm, settled=False)
+    await lock.async_confirm_proxy_disconnect()
+
+
 def proxy_link(client: BleakClient, proxy: ESPHomeClient, char: BleakGATTCharacteristic) -> object:
     """Name the connection and handle that a proxy's write reply belongs to."""
     return client, proxy, proxy._client, proxy._address_as_int, proxy._source, char.handle
@@ -105,7 +120,7 @@ async def write_proxy_response(
     char: BleakGATTCharacteristic, payload: bytes, expires: float, *,
     admit: Callable[[], None], on_submit: Callable[[], None] | None,
     owner: asyncio.Task[object] | None, error_key: str = "bed_stop_unconfirmed",
-    disconnect_timeout: float = 3.0, release: bool = False,
+    disconnect_timeout: float = PROXY_DISCONNECT_TIMEOUT, release: bool = False,
 ) -> None:
     """Keep the address and handle's waiter until reply or original-link teardown.
 
