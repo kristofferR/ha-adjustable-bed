@@ -3651,6 +3651,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # Their unqualified row is its own app choice, even on an entry using another variant.
         if variant is None and bed_type in (
             BED_TYPE_ADAPTIQ, BED_TYPE_ERGOBQ, BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS,
+            BED_TYPE_SLEEP_SPA,
         ):
             variant = VARIANT_AUTO
         hint = self.context.get(SUGGESTED_VARIANT)
@@ -3966,17 +3967,27 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             require_receiver(client)
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_SPA:
-            from .beds.sleep_spa.transport import require_gatt_roles, require_receiver
+            from .beds.sleep_spa.transport import (
+                receiver_advertisement,
+                require_gatt_roles,
+                require_receiver,
+            )
+            from .profiles.sleep_spa import HISTORICAL_VARIANT
 
             address = data[CONF_ADDRESS]
-            observed = async_last_advertised_name(self.hass, address)
+            observed, manufacturer = receiver_advertisement(self.hass, address)
             if observed is None:
                 device = bluetooth.async_ble_device_from_address(
                     self.hass, address, connectable=True
                 )
                 observed = device.name if device is not None else None
-            require_receiver(data.get(CONF_BLE_DEVICE_NAME), observed)
-            require_gatt_roles(client)
+            receiver = require_receiver(
+                data.get(CONF_BLE_DEVICE_NAME),
+                observed,
+                manufacturer,
+                historical=data.get(CONF_PROTOCOL_VARIANT) == HISTORICAL_VARIANT,
+            )
+            require_gatt_roles(client, receiver)
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_TEC_MOON:
             from .beds.tec_moon import select_link

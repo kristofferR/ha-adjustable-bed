@@ -87,6 +87,11 @@ ALARM_SOUNDS: Final = (
     "music_5",
 )
 ALARM_LIGHT_EFFECTS: Final = ("turn_on", "turn_off", "fade_on", "fade_off")
+ALARM_LIGHT_COLORS: Final = ("off", "white", "red", "orange", "yellow", "green", "blue", "purple")
+ALARM_MASSAGE_MODES: Final = (
+    "off", "level_1", "level_2", "level_3",
+    "normal_1", "normal_2", "normal_3", "acoustic_1", "acoustic_2", "acoustic_3",
+)
 
 MASSAGE_ZONES: Final = ("head", "feet", "both", "wave")
 MATTRESS_SIDES: Final = ("left", "right", "both")
@@ -111,6 +116,8 @@ OPTIONAL_FIELDS: Final = (
     "sound",
     "light",
     "light_effect",
+    "light_color",
+    "massage_mode",
     "light_duration",
     "gentle_wake",
     "confirm_custom_position",
@@ -157,6 +164,8 @@ class AlarmCapability:
     sounds: tuple[str, ...] = ()
     light: bool = False
     light_effects: tuple[str, ...] = ()
+    light_colors: tuple[str, ...] = ()
+    massage_modes: tuple[str, ...] = ()
     light_durations: tuple[int, ...] = ()
     gentle_wake: bool = False
     # The bed refuses to turn an alarm on without an explicit wake action.
@@ -186,6 +195,8 @@ class AlarmCapability:
         unknown = set(self.wake_actions).difference(WAKE_ACTIONS)
         unknown |= set(self.sounds).difference(ALARM_SOUNDS)
         unknown |= set(self.light_effects).difference(ALARM_LIGHT_EFFECTS)
+        unknown |= set(self.light_colors).difference(ALARM_LIGHT_COLORS)
+        unknown |= set(self.massage_modes).difference(ALARM_MASSAGE_MODES)
         unknown |= set(self.massage_zones).difference(MASSAGE_ZONES)
         if unknown:
             raise ValueError(f"Unknown alarm choices: {sorted(unknown)}")
@@ -212,6 +223,8 @@ class AlarmCapability:
             "sound": bool(self.sounds),
             "light": self.light,
             "light_effect": bool(self.light_effects),
+            "light_color": bool(self.light_colors),
+            "massage_mode": bool(self.massage_modes),
             "light_duration": bool(self.light_durations),
             "gentle_wake": self.gentle_wake,
             "confirm_custom_position": bool(self.confirm_actions),
@@ -246,6 +259,8 @@ class AlarmRequest:
     sound: str = "none"
     light: bool = False
     light_effect: str | None = None
+    light_color: str | None = None
+    massage_mode: str | None = None
     light_duration: int | None = None
     gentle_wake: bool = False
     confirm_custom_position: bool = False

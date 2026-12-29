@@ -482,6 +482,16 @@ set_alarm:
         select:
           options: [turn_on, turn_off, fade_on, fade_off]
           translation_key: set_alarm_light_effect
+    light_color:
+      selector:
+        select:
+          options: ["off", white, red, orange, yellow, green, blue, purple]
+          translation_key: set_alarm_light_color
+    massage_mode:
+      selector:
+        select:
+          options: ["off", level_1, level_2, level_3, normal_1, normal_2, normal_3, acoustic_1, acoustic_2, acoustic_3]
+          translation_key: set_alarm_massage_mode
     light_duration:
       selector:
         number:

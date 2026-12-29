@@ -3439,10 +3439,31 @@ def symphony_cases() -> Iterator[Case]:
 
 
 def sleep_spa_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.codec import okin_5a, okin_cb37
     from custom_components.adjustable_bed.profiles import sleep_spa as profile
+    from custom_components.adjustable_bed.profiles.easy_rest import Receiver, flat_frame, stop_frame
 
     def rows(controller: Any) -> Mapping[str, Frames]:
         star = controller.star
+        receiver = controller.receiver
+        if not receiver.cb25:
+            motor_keys = {}
+            for index, axis in enumerate(controller.motors):
+                for direction, name in enumerate(("up", "down")):
+                    key = profile.MOTORS[axis][direction]
+                    if receiver == Receiver.ELEVATE:
+                        frame = okin_5a.command(0x40 + index * 2 + direction)
+                    elif receiver == Receiver.CB37:
+                        frame = okin_cb37.motion(key.bitmap)
+                    else:
+                        frame = key.frame(False)
+                    motor_keys[f"{axis}_{name}"] = frame
+            return {
+                **motor_keys,
+                "flat": flat_frame(receiver, star),
+                "stop": stop_frame(receiver, star),
+                **({"cycle light": okin_cb37.LIGHT_CYCLE} if receiver == Receiver.CB37 else {}),
+            }
         motor_keys = {
             f"{axis}_{direction}": key.frame(star)
             for axis in controller.motors
@@ -3450,15 +3471,12 @@ def sleep_spa_cases() -> Iterator[Case]:
         }
         preset_keys = {
             name: key.frame(star)
-            for name, key in profile.PRESETS.items() if controller.j47 or name == "flat"
+            for name, key in profile.PRESETS.items()
         }
-        memory_keys = (
-            {f"save_{name}": key.frame(star) for name, key in profile.SAVE.items()}
-            if controller.j47 else {}
-        )
+        memory_keys = {f"save_{name}": key.frame(star) for name, key in profile.SAVE.items()}
         return {
             **motor_keys, **preset_keys, **memory_keys,
-            "cycle light": profile.CYCLE.frame(controller.j47 or star),
+            "cycle light": profile.CYCLE.frame(controller.f23 or star),
             "stop": profile.STOP.frame(star),
         }
 

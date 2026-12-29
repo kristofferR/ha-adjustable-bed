@@ -6,6 +6,7 @@ from typing import get_args
 
 from custom_components.adjustable_bed import controller_factory
 from custom_components.adjustable_bed.codec import okin_5a as okin_5a_codec
+from custom_components.adjustable_bed.codec import okin_cb37
 from custom_components.adjustable_bed.const import (
     BED_TYPE_STAR_ELEVATE,
 )
@@ -430,11 +431,20 @@ def render_sleep_spa_commands() -> str:
         ("Callback", "Frames in order"),
         (
             ("Wake", _hex(okin_5a_codec.WAKE)),
-            ("J47 color cycle", " → ".join(map(_hex, (sleep_spa.CYCLE.frame(True), okin_5a_codec.STOP)))),
-            ("255 / 256 color cycle", "Two cycle keys, followed by the active STOP"),
-            ("Sonic page refresh", " → ".join(map(_hex, sleep_spa.SONIC_ENTRY))),
+            ("F23-family color cycle", " → ".join(map(_hex, (sleep_spa.CYCLE.frame(True), okin_5a_codec.STOP)))),
+            ("CB25Star and CB254202 color cycle", "Two cycle keys, followed by the active STOP"),
+            ("Special CB25 RGB mode", f"35 copies of {_hex(sleep_spa.rgb_mode_frames('STAR252201000000', False, True)[0])} in bitmap mode"),
+            ("Modern sonic page refresh", " → ".join(map(_hex, sleep_spa.SONIC_ENTRY))),
+            ("Old sonic page refresh", " → ".join(map(_hex, sleep_spa.SONIC_STATUS))),
             ("Sonic mode or frequency follow-up", " → ".join(map(_hex, sleep_spa.SONIC_STATUS))),
             ("Play USB audio", " → ".join(map(_hex, sleep_spa.USB_SELECTION))),
+            ("Advanced alarm query", _hex(okin_5a_codec.request(0xC0))),
+            ("CB37 configuration, first page", _hex(okin_cb37.QUERY_CONFIG)),
+            ("CB37 software version", _hex(okin_cb37.QUERY_SOFTWARE)),
+            ("CB37 Flat", _hex(okin_cb37.FLAT)),
+            ("CB37 STOP", _hex(okin_cb37.STOP)),
+            ("CB37 light and massage queries", " / ".join(map(_hex, (okin_cb37.QUERY_LIGHT, okin_cb37.QUERY_MASSAGE)))),
+            ("CB37 cycle light color", _hex(okin_cb37.LIGHT_CYCLE)),
         ),
     )
     return _block([*ordinary, "", *callbacks])

@@ -589,6 +589,7 @@ from .profiles import (
     relax_remote,
     reverie_remote,
     sleep_smarter,
+    sleep_spa,
     ss_sleep,
     swiss_sense,
 )
@@ -1415,7 +1416,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SLEEP_NUMBER: "Sleep Number Fuzion (Climate 360, FlexFit)",
     BED_TYPE_SLEEP_NUMBER_MCR: "Sleep Number older base (i8, 360 FlexFit 2)",
     BED_TYPE_SLEEPSTAR: "SleepSpa S9000AI (SLEEPSTAR)",
-    BED_TYPE_SLEEP_SPA: "Sleep Spa Technology (S5000 / S9000)",
+    BED_TYPE_SLEEP_SPA: sleep_spa.CURRENT_LABEL,
     BED_TYPE_SLEEPYS_BOX15: "Sleepy's Elite BOX15 control box",
     BED_TYPE_SLEEPYS_BOX24: "Sleepy's Elite BOX24 control box",
     BED_TYPE_SLEEPYS_BOX25: "Sleepy's Elite BOX25 control box",
@@ -1468,6 +1469,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
+    (BED_TYPE_SLEEP_SPA, sleep_spa.HISTORICAL_VARIANT): sleep_spa.HISTORICAL_LABEL,
     (BED_TYPE_ADAPTIQ, ADAPTIQ_VARIANT_V2): adaptiq.V2_LABEL,
     (BED_TYPE_SUTA, SUTA_VARIANT_32337): "SUTA Smart Home app (3.23.37)",
     (BED_TYPE_ERGOBQ, ERGOBQ_VARIANT_1_9): "ErgoBQ BED app (1.9)",
@@ -3864,6 +3866,21 @@ def _detect_shared_app_candidates(
     ):
         result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_EASY_REST]
         result.signals.append("advertisement:easy_rest_receiver_candidate")
+    if (
+        first.name(BED_TYPE_SLEEP_SPA)
+        and any(
+            uuid.lower() == NORDIC_UART_SERVICE_UUID
+            for uuid in service_info.service_uuids or ()
+        )
+        and sleep_spa.saved_receiver(*sleep_spa.scan_identity(service_info))
+        and BED_TYPE_SLEEP_SPA not in (result.ambiguous_types or ())
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_SLEEP_SPA, 0.3
+        elif result.bed_type != BED_TYPE_SLEEP_SPA:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SLEEP_SPA]
+        result.signals.append("advertisement:sleep_spa_receiver_candidate")
     # BANVILLE's scan requires both the platform name and manufacturer data.
     # Its names and unconstrained manufacturer records are shared with other apps.
     device_name = getattr(getattr(service_info, "device", None), "name", None)

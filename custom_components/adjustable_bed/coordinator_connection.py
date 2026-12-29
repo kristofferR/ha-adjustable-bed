@@ -135,6 +135,7 @@ from .const import (
     BED_TYPE_SHUS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_AIR_BED,
@@ -2472,6 +2473,14 @@ class CoordinatorConnectionMixin:
 
                     advertisement_local_name, manufacturer_data = fresh_selection(
                         self.hass, self._address, self._client, device.name
+                    )
+                    advertisement_name = advertisement_local_name
+                elif self._bed_type == BED_TYPE_SLEEP_SPA:
+                    await async_import_modules(self.hass, "beds.sleep_spa.transport")
+                    from .beds.sleep_spa.transport import receiver_advertisement
+
+                    advertisement_local_name, manufacturer_data = receiver_advertisement(
+                        self.hass, self._address,
                     )
                     advertisement_name = advertisement_local_name
                 elif self._bed_type == BED_TYPE_HARLEQUIN:

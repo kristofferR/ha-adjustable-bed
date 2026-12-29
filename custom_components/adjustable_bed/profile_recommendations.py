@@ -94,6 +94,7 @@ from .const import (
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SIMMONS_PLUS,
     BED_TYPE_SLEEP_ASSIST_PRO,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SOMOS,
     BED_TYPE_STARCODE_ABM5_4,
@@ -194,6 +195,7 @@ _APP_HINTS: Final = _GMMOTOR_APP_HINTS | {
     "instant_comfort", "berun", BED_TYPE_SIMMONS_BLUE, "dorsal", BED_TYPE_ENSO2, BED_TYPE_MOODBASE,
     BED_TYPE_ERGOBED, BED_TYPE_HOLLYWOOD_DREAMS, BED_TYPE_TRUEMOTION, BED_TYPE_SUTA_KING_KOIL, BED_TYPE_AXIS, BED_TYPE_SLEEP_ASSIST_PRO, BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_AMADA, BED_TYPE_MYSIDE, "muuegm", "silksnow", "motionflex", "awmotion",
     *ORTHO_APP_BED_TYPES,
 }
@@ -307,7 +309,7 @@ def _reported_recommendation(
         or set(detected.ambiguous_types or ())
         - {BED_TYPE_STARCODE_ABM5_4, "sealy_posturematic"}
         - _GMMOTOR_APP_HINTS
-        - {BED_TYPE_MOODBASE, BED_TYPE_TRUEMOTION}
+        - {BED_TYPE_MOODBASE, BED_TYPE_TRUEMOTION, BED_TYPE_SLEEP_SPA}
     ):
         return None
     # This key changes only for materially different evidence, not releases,
