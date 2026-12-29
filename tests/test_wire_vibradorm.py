@@ -1,8 +1,9 @@
-"""Lattoflex 1.3.1, legacy Vibradorm, Caresse 0.3 and Werkmeister 0.2."""
+"""Lattoflex, legacy Vibradorm, Caresse, Werkmeister and VMAT wire contracts."""
 
 from __future__ import annotations
 
 import json
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,7 @@ _GENERIC = ("vibradorm", "vibradorm:props_write", "vibradorm:props_wwr")
 _BASIC = "vibradorm_app"
 _RESTORED = "vibradorm_app:caresse_restored"
 _WERK = "vibradorm_app:werkmeister_7"
+_VMAT = ("00", "01", "07", "11", "12", "13")
 _MOTOR = "00001526-9f03-0de5-96c5-b8f4f3081186"
 _LIGHT = "00001529-9f03-0de5-96c5-b8f4f3081186"
 _CBI = "00001550-9f03-0de5-96c5-b8f4f3081186"
@@ -39,6 +41,60 @@ def _traffic(
 
 def _packets(trace: wire_contract.Timeline, command: str) -> list[str]:
     return [op.payload.hex() for op in trace.operations if op.command == command and op.payload]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+@pytest.mark.parametrize("remote", _VMAT)
+def test_vmat_delivers_held_commands_and_releases(snapshot, instant, remote) -> None:
+    case = snapshot["scenarios"][f"vibradorm_app:vmat_{remote}"]
+    wire_store.require_full(case, snapshot)
+    trace = wire_contract.timeline(case, snapshot["chars"], instant)
+    basic = remote in ("00", "01", "12")
+    endpoint, stop = (_MOTOR, "ff") if basic else (_CBI, "00ff")
+    allowed = {"0b"} if basic else {"000b", "800b"}
+    assert _traffic(trace, "connect") == [(0, _RX, "notify", "")]
+    for phase, stop_count in (("expire", 1), ("stop", 2)):
+        frames = _traffic(trace, f"lease:{phase}")
+        held, released = frames[:-stop_count], frames[-stop_count:]
+        assert len(held) > 1 and {frame[3] for frame in held} <= allowed
+        assert len({frame[3] for frame in held}) == 1
+        assert all((uuid, response) == (endpoint, basic) for _, uuid, response, _ in frames)
+        assert all(later[0] - earlier[0] == 107 for earlier, later in pairwise(held))
+        assert [frame[3] for frame in released] == [stop] * stop_count
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_vmat_floor_memory_and_reply_gated_sync(snapshot, instant) -> None:
+    for remote, endpoint, response, phase in (("01", _LIGHT, True, ""), ("07", _CBI, False, "8011")):
+        case = snapshot["scenarios"][f"vibradorm_app:vmat_{remote}"]
+        trace = wire_contract.timeline(case, snapshot["chars"], instant)
+        for minutes in (1, 60):
+            packet = f"fa00{minutes:02x}" if response else f"{phase}fa{minutes:02x}"
+            assert _traffic(trace, f"floor:{minutes}") == [(0, endpoint, response, packet)]
+
+    case = snapshot["scenarios"]["vibradorm_app:vmat_07"]
+    trace = wire_contract.timeline(case, snapshot["chars"], instant)
+    for slot, code in enumerate(("0e", "0f", "0c", "1a", "1b", "1c"), 1):
+        packets = _packets(trace, f"button:program_memory_{slot}")
+        assert packets[:4] in [
+            ["000d", "800d", "000d", "800d"], ["800d", "000d", "800d", "000d"],
+        ]
+        assert packets[4:] == ["00" + code, *(["00ff"] * 4)]
+    assert not _traffic(trace, "save:refused")
+    for command, action, reply in (
+        ("hold_sync", "18", "3f0000"), ("button:vibradorm_app_sync", "19", "203f40"),
+    ):
+        traffic = _traffic(trace, command)
+        assert traffic[0][3] in ("003d3f", "803d3f")
+        assert traffic[1][0] == 107
+        assert {frame[3][2:] for frame in traffic[1:-1]} == {action}
+        assert traffic[-1][3] == "00ff"
+        trigger = next(i for i, op in enumerate(trace.operations, 1) if op.command == command)
+        at = trace.operations[trigger - 1].at_ms + 7
+        ordinal = trace.device.index([at, trigger, "notify", _RX, reply, 0]) + 1
+        assert [
+            at, ordinal, "state", "vibradorm_app_sync_observed", "on" if action == "19" else "off"
+        ] in trace.published
 
 
 @pytest.mark.parametrize("instant", [0, 1])

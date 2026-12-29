@@ -40,7 +40,7 @@
 | ✅ | [VIBRADORM Remote for Beds](https://play.google.com/store/apps/details?id=com.vibradorm.vmatbasic) (V-MAT Basic) 2.4.3 (code 14) | `com.vibradorm.vmatbasic` | [Generic controller](#generic-controller), [V-MAT Basic](#v-mat-basic) |
 | ✅ | [Caresse Remote](https://play.google.com/store/apps/details?id=de.vibradorm.diamant) 0.3, code 3 | `de.vibradorm.diamant` | [Caresse and Werkmeister](#caresse-and-werkmeister) |
 | ✅ | [Werkmeister Unterfederung](https://play.google.com/store/apps/details?id=de.vibradorm.werkmeister) 0.2, code 2 | `de.vibradorm.werkmeister` | [Caresse and Werkmeister](#caresse-and-werkmeister) |
-| ✅ | [VIBRADORM Remote](https://play.google.com/store/apps/details?id=de.vibradorm.vmat) (VMAT) 1.11 (49) | `de.vibradorm.vmat` | [VMAT](#vmat) |
+| ✅ | [VIBRADORM Remote](https://play.google.com/store/apps/details?id=de.vibradorm.vmat) (VMAT / Vib Control) 1.11 (49 and 50) | `de.vibradorm.vmat` | [VMAT](#vmat) |
 | ✅ | [Froli Control](https://play.google.com/store/apps/details?id=de.vibradorm.froli) 0.23 (20) | `de.vibradorm.froli` | [Froli Control](#froli-control) |
 | ✅ | riposa remote 1.5 (16) | `de.vibradorm.riposa` | [riposa remote](#riposa-remote) |
 | ✅ | Lattoflex 1.3.1 (11) | `de.fuse.lattoflex.lattoflex` | [Lattoflex](#lattoflex) |
@@ -978,7 +978,7 @@ Caresse, VMAT and Froli send the same values.
 
 ### VMAT
 
-**App:** [VIBRADORM Remote](https://play.google.com/store/apps/details?id=de.vibradorm.vmat) (VMAT) 1.11 (49), `de.vibradorm.vmat`
+**App:** [VIBRADORM Remote](https://play.google.com/store/apps/details?id=de.vibradorm.vmat) (VMAT / Vib Control) 1.11 (49 and 50), `de.vibradorm.vmat`
 
 **Status:** Not yet tested
 
@@ -1116,21 +1116,14 @@ After native pairing, setup closes with `01 A7`.
 
 ##### Discovery
 
-- The bounded raw parser concatenates FF records in original AD order, including
-  company IDs. It preserves company `03b0`, `ffff/BABE`, revisions 3/4/5, exact
-  flags, GID, signed revision 4/5 SGID and customer metadata.
-- Company `03b0` remains eligible even with an unknown revision.
-- A complete raw record without a Flags field uses the shipped SDK's `-1`
-  default; an available Flags field uses its first payload byte.
-- Teach selection uses the current third eligible report, followed by owner
-  teardown, rather than a cached strongest RSSI device.
-- Exact-address reconnect bypasses manufacturer classification.
-- HA's manufacturer mapping loses original AD order, duplicate records and raw
-  advertising flags. Diagnostics leave these unavailable flags unknown, never
-  replace them with zero or the raw-record default, and never infer the
-  app/remote. Select the exact address explicitly.
-- Malformed lengths that make Android hang, crash or pad missing bytes are
-  rejected safely.
+- The Android app concatenates manufacturer records in advertising order. Its
+  scanner uses the third eligible report for initial setup and the saved address
+  for reconnection. The SDK uses `-1` when the Flags field is absent.
+- Home Assistant uses the selected address and remote. Its Bluetooth data
+  includes decoded manufacturer records and omits original record order,
+  duplicate records and raw advertising flags. Diagnostics decode company
+  `03b0`, `ffff/BABE`, revisions 3–5, manufacturer flags, group ID, subgroup ID
+  and customer metadata when sufficient bytes are present.
 
 ##### Home Assistant setup
 
@@ -1181,6 +1174,10 @@ CBI frame on the others, and STOP (release) `FF` basic or `00 FF` CBI.
 
 The program sequence is the nine-frame save handshake referenced in the
 [issue #403 reconciliation](#issue-403-reconciliation).
+Saving replaces the existing position. Confirm in the dashboard card, use
+`adjustable_bed.press_confirmed` on the save button, or pass `confirmed: true`
+to `adjustable_bed.save_preset`. A save button waits for active movement or
+memory recall to finish before saving.
 
 ##### Sync
 
@@ -1193,7 +1190,9 @@ held action:
 | Reply | `20 3f flags` or `3f flags extra` (minimum length 3) |
 | Held action | Opcode 25 when reply bit `40` is set, otherwise 24 |
 
-Late replies cannot restart released movement. There is no partner selector.
+Each hold uses a reply received after its query reaches the Bluetooth writer.
+Late replies between holds or during the wait to send the next query cannot
+start movement. There is no partner selector.
 
 ##### Floor light
 
@@ -1205,8 +1204,9 @@ Late replies cannot restart released movement. There is no partner selector.
 - Floor levels 0–8 map to `0,32,64,96,128,160,192,224,250`. Off is 0. The first
   Light on after a new setup uses level 6, as the app's onboarding stores it.
   Later it uses the last level. A bed that was set up earlier keeps its stored level.
-- Timer minutes 1–60 and enabled state apply to the next floor packet;
-  timer-only changes send nothing.
+- Timer minutes 1–60 and enabled state apply to the next floor packet.
+  An enabled timer with no minutes selected sends zero on that packet.
+  Timer-only changes send nothing.
 - Cold current level 0 is assumed local state, not measured physical off state.
 
 ##### Mood light
@@ -1233,9 +1233,10 @@ Late replies cannot restart released movement. There is no partner selector.
 
 - Massage on remotes 12/13 exposes automatic/individual modes, two zone toggles
   and steps, four waves and speed 1–5.
-- Complete current/saved settings and flags are retained. Intensity is 0–5,
-  minimum 1 with nonzero effect; first automatic restore is effect 1/speed
-  1/zones 3/3.
+- Complete current and saved settings and flags are retained. Intensity is 0–5.
+  While an effect runs, decreasing a positive level stops at 1 and decreasing
+  a restored zero leaves it at zero. First automatic restore is effect 1,
+  speed 1 and both zones at 3.
 - ON is the full 10-byte `0030/1030` state; OFF is `0034/1034` plus `00`. Mode
   switching preserves off/restore order.
 - OFF `01`, which no app control sends, and the hidden massage timer are disabled.
@@ -1262,9 +1263,9 @@ Late replies cannot restart released movement. There is no partner selector.
 
 #### Evidence
 
-Based on `de.vibradorm.vmat` 1.11 (49) (`vmat` in `tests/vibradorm_vectors.py`,
-with the app's vectors in `tests/fixtures/vibradorm_vmat_vectors.json`). Not yet
-tested on hardware.
+Builds 49 and 50 of `de.vibradorm.vmat` 1.11 send the same controls for the same
+14 remote selections. The Vibradorm wire snapshot exercises both Bluetooth
+transports. Physical effects are unverified.
 
 #### Issue #403 reconciliation
 
